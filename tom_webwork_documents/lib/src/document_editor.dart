@@ -116,24 +116,22 @@ class WebworkDocumentEditor extends StatefulWidget {
   /// send the other spelling past itself to a different handler.
   static List<CommandShortcutEvent> commandShortcutsFor(
     KeyEventResult Function(bool redo) reverse,
-  ) =>
-      [
-        CommandShortcutEvent(
-          key: undoShortcutKey,
-          getDescription: () => 'Undo',
-          command: 'ctrl+z,cmd+z',
-          handler: (_) => reverse(false),
-        ),
-        CommandShortcutEvent(
-          key: redoShortcutKey,
-          getDescription: () => 'Redo',
-          command: 'ctrl+shift+z,cmd+shift+z,ctrl+y',
-          handler: (_) => reverse(true),
-        ),
-        for (final event in standardCommandShortcutEvents)
-          if (event.key != undoCommand.key && event.key != redoCommand.key)
-            event,
-      ];
+  ) => [
+    CommandShortcutEvent(
+      key: undoShortcutKey,
+      getDescription: () => 'Undo',
+      command: 'ctrl+z,cmd+z',
+      handler: (_) => reverse(false),
+    ),
+    CommandShortcutEvent(
+      key: redoShortcutKey,
+      getDescription: () => 'Redo',
+      command: 'ctrl+shift+z,cmd+shift+z,ctrl+y',
+      handler: (_) => reverse(true),
+    ),
+    for (final event in standardCommandShortcutEvents)
+      if (event.key != undoCommand.key && event.key != redoCommand.key) event,
+  ];
 
   @override
   State<WebworkDocumentEditor> createState() => _WebworkDocumentEditorState();
@@ -196,7 +194,8 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
     // blurred it, and the button keeps the focus it took.
     final previous = _editorState.selection;
     final focused =
-        previous != null && webworkFocusedEditingSurface(within: context) != null;
+        previous != null &&
+        webworkFocusedEditingSurface(within: context) != null;
     _dispose();
     _load();
     if (focused) _restoreAfterReload(previous);
@@ -211,13 +210,17 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
   void _restoreAfterReload(Selection previous) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _unreadable != null) return;
-      final selection =
-          webworkSelectionAfterReload(previous, _editorState.document);
+      final selection = webworkSelectionAfterReload(
+        previous,
+        _editorState.document,
+      );
       if (selection == null) return;
-      unawaited(_editorState.updateSelectionWithReason(
-        selection,
-        reason: SelectionUpdateReason.uiEvent,
-      ));
+      unawaited(
+        _editorState.updateSelectionWithReason(
+          selection,
+          reason: SelectionUpdateReason.uiEvent,
+        ),
+      );
     });
   }
 
@@ -346,13 +349,13 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
   /// inside a code block kept inside it — listed first, because the package's
   /// own Enter would otherwise take every Enter.
   List<CharacterShortcutEvent> _characterShortcuts() => [
-        webworkInsertNewLineInCodeBlock,
-        for (final event in standardCharacterShortcutEvents)
-          if (event.character == slashCommand.character)
-            customSlashCommand(WebworkDocumentEditor.menuItemsFor(widget.data))
-          else
-            event,
-      ];
+    webworkInsertNewLineInCodeBlock,
+    for (final event in standardCharacterShortcutEvents)
+      if (event.character == slashCommand.character)
+        customSlashCommand(WebworkDocumentEditor.menuItemsFor(widget.data))
+      else
+        event,
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -381,39 +384,68 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
   }
 
   Widget _editor() {
-    return AppFlowyEditor(
-      key: ValueKey(widget.data.section.id),
-      editorState: _editorState,
-      editable: !widget.data.readOnly,
-      characterShortcutEvents: _characterShortcuts(),
-      commandShortcutEvents: _commands,
-      blockComponentBuilders: {
-        ...standardBlockComponentBuilderMap,
-        // The two D6 §2.2 blocks the editor package does not draw. Without
-        // them a stored one is the package's generic placeholder, and the
-        // formatting group has nothing to make.
-        webworkCodeBlockNodeType: WebworkCodeBlockComponentBuilder(
-          configuration: standardBlockComponentConfiguration,
+    // The page margin follows the width. `EditorStyle.desktop` puts 100 px
+    // on each side, which is a page's margin on a wide desktop and 200 px
+    // of a 360 px phone — the body drew 160 px wide there, and every embed
+    // in it narrower still (woneqrc7). The margin shrinks continuously to
+    // 16 px as the pane narrows, so a resize never jumps.
+    return LayoutBuilder(
+      builder: (context, constraints) => AppFlowyEditor(
+        key: ValueKey(widget.data.section.id),
+        editorState: _editorState,
+        editable: !widget.data.readOnly,
+        editorStyle: EditorStyle.desktop(
+          padding: EdgeInsets.symmetric(
+            horizontal: webworkEditorMargin(constraints.maxWidth),
+          ),
         ),
-        webworkPageBreakNodeType: WebworkPageBreakBlockComponentBuilder(
-          configuration: standardBlockComponentConfiguration,
-        ),
-        // The embed block renders the referenced section through the §3.7
-        // frame, which reaches the one content-view registry through the
-        // scope this context carries.
-        // The host's real depth, path and categories, as the read-only text
-        // body passes them (D6 §3.1, D5 §6): a tab is depth 0, so an embed in
-        // it draws at 1, and the tab's section already heads the path.
-        webworkEmbedBlockType: WebworkEmbedBlockComponentBuilder(
-          scope: widget.data.scope,
-          hostDepth: widget.data.depth,
-          ancestors: widget.data.ancestors,
-          categories: widget.data.categories,
-        ),
-      },
+        characterShortcutEvents: _characterShortcuts(),
+        commandShortcutEvents: _commands,
+        blockComponentBuilders: {
+          ...standardBlockComponentBuilderMap,
+          // The two D6 §2.2 blocks the editor package does not draw. Without
+          // them a stored one is the package's generic placeholder, and the
+          // formatting group has nothing to make.
+          webworkCodeBlockNodeType: WebworkCodeBlockComponentBuilder(
+            configuration: standardBlockComponentConfiguration,
+          ),
+          webworkPageBreakNodeType: WebworkPageBreakBlockComponentBuilder(
+            configuration: standardBlockComponentConfiguration,
+          ),
+          // The embed block renders the referenced section through the §3.7
+          // frame, which reaches the one content-view registry through the
+          // scope this context carries.
+          // The host's real depth, path and categories, as the read-only text
+          // body passes them (D6 §3.1, D5 §6): a tab is depth 0, so an embed in
+          // it draws at 1, and the tab's section already heads the path.
+          webworkEmbedBlockType: WebworkEmbedBlockComponentBuilder(
+            scope: widget.data.scope,
+            hostDepth: widget.data.depth,
+            ancestors: widget.data.ancestors,
+            categories: widget.data.categories,
+          ),
+        },
+      ),
     );
   }
 }
+
+/// The editor's horizontal page margin for a body [width] wide.
+///
+/// 100 px — `EditorStyle.desktop`'s own — from 840 px up, 16 px — what the
+/// shell's other bodies pad with — at 672 px and below, and the line between:
+/// the margin gives way before the text column does, and never by a step.
+double webworkEditorMargin(double width) {
+  if (!width.isFinite) return _wideMargin;
+  return ((width - _textColumn) / 2).clamp(_narrowMargin, _wideMargin);
+}
+
+const double _wideMargin = 100;
+const double _narrowMargin = 16;
+
+/// The text column the margin yields to: below this plus two narrow margins
+/// the body is as narrow as the pane, margins and all.
+const double _textColumn = 640;
 
 /// Where the caret goes after the editor reloads over [document], given the
 /// selection [previous] it had before — or null when the document has no
@@ -450,9 +482,11 @@ Selection? webworkSelectionAfterReload(Selection previous, Document document) {
         ? Selection(start: start, end: previous.end)
         : Selection.collapsed(start);
   }
-  for (var path = _pathBefore(previous.start.path);
-      path != null;
-      path = _pathBefore(path)) {
+  for (
+    var path = _pathBefore(previous.start.path);
+    path != null;
+    path = _pathBefore(path)
+  ) {
     final delta = document.nodeAtPath(path)?.delta;
     if (delta != null) {
       return Selection.collapsed(Position(path: path, offset: delta.length));
@@ -466,7 +500,9 @@ Selection? webworkSelectionAfterReload(Selection previous, Document document) {
 /// parent, else null at the first root block.
 List<int>? _pathBefore(List<int> path) {
   if (path.isEmpty) return null;
-  if (path.last > 0) return [...path.sublist(0, path.length - 1), path.last - 1];
+  if (path.last > 0) {
+    return [...path.sublist(0, path.length - 1), path.last - 1];
+  }
   final parent = path.sublist(0, path.length - 1);
   return parent.isEmpty ? null : parent;
 }

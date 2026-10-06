@@ -15,7 +15,8 @@ class WebworkTabDrag {
 
 /// The open document holding the section an Explorer row stands for, or null
 /// when no open document does (an unresolved or hidden-document row).
-String? _holderOf(WebworkAppState app, Object? data) => data is WebworkExplorerSlot
+String? _holderOf(WebworkAppState app, Object? data) =>
+    data is WebworkExplorerSlot
     ? app.holderOf(data.locator, data.sectionId)
     : null;
 
@@ -58,7 +59,8 @@ class WebworkEditorPane extends StatelessWidget {
     return DragTarget<Object>(
       key: Key('webwork-pane-drop-$paneIndex'),
       onWillAcceptWithDetails: (details) =>
-          details.data is WebworkTabDrag || _holderOf(app, details.data) != null,
+          details.data is WebworkTabDrag ||
+          _holderOf(app, details.data) != null,
       onAcceptWithDetails: (details) {
         final data = details.data;
         if (data is WebworkTabDrag) {
@@ -105,8 +107,9 @@ class WebworkEditorPane extends StatelessWidget {
                             : GestureDetector(
                                 onTap: () =>
                                     app.workspace.setActivePane(paneIndex),
-                                child:
-                                    WebworkSectionEditor(tab: pane.activeTab!),
+                                child: WebworkSectionEditor(
+                                  tab: pane.activeTab!,
+                                ),
                               ),
                       ),
                     ],
@@ -190,12 +193,13 @@ class _EdgeZone extends StatelessWidget {
       builder: (context, candidate, rejected) => candidate.isEmpty
           ? const SizedBox.expand()
           : Container(
-              key: Key('webwork-pane-edge-active-'
-                  '${right ? 'right' : 'left'}-$paneIndex'),
-              color: Theme.of(context)
-                  .colorScheme
-                  .primary
-                  .withValues(alpha: 0.3),
+              key: Key(
+                'webwork-pane-edge-active-'
+                '${right ? 'right' : 'left'}-$paneIndex',
+              ),
+              color: Theme.of(
+                context,
+              ).colorScheme.primary.withValues(alpha: 0.3),
             ),
     );
   }
@@ -213,7 +217,8 @@ class WebworkEmptyPaneTarget extends StatelessWidget {
     final app = WebworkAppState.of(context);
     return DragTarget<WebworkExplorerSlot>(
       key: const Key('webwork-pane-drop-empty'),
-      onWillAcceptWithDetails: (details) => _holderOf(app, details.data) != null,
+      onWillAcceptWithDetails: (details) =>
+          _holderOf(app, details.data) != null,
       onAcceptWithDetails: (details) {
         final holder = _holderOf(app, details.data);
         if (holder == null) return;
@@ -226,10 +231,9 @@ class WebworkEmptyPaneTarget extends StatelessWidget {
       builder: (context, candidate, rejected) => Container(
         color: candidate.isEmpty
             ? null
-            : Theme.of(context)
-                .colorScheme
-                .primaryContainer
-                .withValues(alpha: 0.25),
+            : Theme.of(
+                context,
+              ).colorScheme.primaryContainer.withValues(alpha: 0.25),
         child: child,
       ),
     );
@@ -244,16 +248,26 @@ class _TabRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = WebworkAppState.of(context);
     final pane = app.workspace.panes[paneIndex];
-    return SizedBox(
-      height: 36,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
+    // A floor, not a height: a chip is one line of text, and at double text
+    // scale that line is taller than the 36 px the row used to be (woneqrc7).
+    return SingleChildScrollView(
+      key: const Key('webwork-tab-row'),
+      scrollDirection: Axis.horizontal,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 36),
         child: Row(
           children: [
             for (var i = 0; i < pane.tabs.length; i++)
               _TabChip(paneIndex: paneIndex, tabIndex: i),
             IconButton(
               tooltip: 'Split right',
+              // As tall as the row's floor, not Material's 48 px: the row
+              // is sized by its content now, and this is its tallest child.
+              style: IconButton.styleFrom(
+                minimumSize: const Size(36, 36),
+                padding: EdgeInsets.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
               icon: const Icon(Icons.splitscreen, size: 16),
               onPressed: () => app.workspace.splitRight(),
             ),
@@ -278,7 +292,8 @@ class _TabChip extends StatelessWidget {
     final section = app.workspace.sectionFor(tab);
     final title = section?.headline ?? tab.sectionId;
     final selected =
-        pane.activeIndex == tabIndex && app.workspace.activePaneIndex == paneIndex;
+        pane.activeIndex == tabIndex &&
+        app.workspace.activePaneIndex == paneIndex;
     final dirty = app.workspace.isDirty(tab.documentLocator);
 
     return DragTarget<WebworkTabDrag>(
@@ -292,10 +307,7 @@ class _TabChip extends StatelessWidget {
         data: WebworkTabDrag(paneIndex, tabIndex),
         feedback: Material(
           elevation: 4,
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Text(title),
-          ),
+          child: Padding(padding: const EdgeInsets.all(8), child: Text(title)),
         ),
         child: InkWell(
           onTap: () => app.workspace.setActiveTab(paneIndex, tabIndex),

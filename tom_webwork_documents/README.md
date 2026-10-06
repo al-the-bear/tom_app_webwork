@@ -30,6 +30,13 @@ from Webwork's own persistence (strategy §2.3 C1):
   stands up an `Overlay` of its own, which asserts on infinite constraints
   whatever `shrinkWrap` says. It is built only at depth 0 — a tab and a D5 §5
   merge pane, both bounded — and the §3.7 frame draws the text body instead.
+  Its **page margin follows the pane's width** (`webworkEditorMargin`): the
+  editor package's 100 px a side from 840 px up, 16 px at 672 px and below,
+  and the line between — on a 360 px phone the default left a 160 px body,
+  and every embed in it narrower still (woneqrc7). The page-break rule
+  (`WebworkPageBreakRule`, drawn by the editor block and the read-only body
+  alike) bounds its label by the row's width, so a narrow embed ellipsizes
+  the words rather than overflowing.
   It keeps **one history, the document's** (D2 §7, D6 §4): its state is
   `WebworkEditorState`, which records nothing on the editor package's own
   `UndoManager`, and the package's undo and redo shortcuts are replaced by

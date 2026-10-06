@@ -108,7 +108,11 @@ is scoped to exactly what needs a widget tree.
 
 - **`WebworkTodoBadges`** — the priority / due / estimate / tag badges, defined
   once and worn by both a checklist row and a board card. Two renderings of one
-  fact drift.
+  fact drift. In a checklist row the badges are capped at half the row and
+  wrap inside it — a `Wrap` placed in a `Row` is given no width and never
+  wrapped, so a row with a due date, an estimate and three tags ran 450 px
+  past a pane — and a single badge wider than its line ellipsizes rather
+  than overflowing (woneqrc7).
 
 - **Promote to section (D8 §3.4)** — the todo-flavoured entrance to the D5 §2
   extraction machinery, and its first caller: `webworkExtractToEmbedded` had existed

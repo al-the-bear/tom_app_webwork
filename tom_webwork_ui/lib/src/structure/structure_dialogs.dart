@@ -15,45 +15,47 @@ Future<void> showWebworkStructureNotice(
   required String title,
   required String message,
   List<String> items = const [],
-}) =>
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        key: const Key('webwork-structure-notice'),
-        title: Text(title),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(message),
-            if (items.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text('Affected: ${items.join(', ')}'),
-            ],
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('OK'),
-          ),
+}) => showDialog<void>(
+  context: context,
+  builder: (context) => AlertDialog(
+    key: const Key('webwork-structure-notice'),
+    // Eight affected items on a phone are taller than the window; the
+    // dialog scrolls rather than overflows (woneqrc7).
+    scrollable: true,
+    title: Text(title),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(message),
+        if (items.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text('Affected: ${items.join(', ')}'),
         ],
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('OK'),
       ),
-    );
+    ],
+  ),
+);
 
 /// How a section type reads in a sentence.
 String webworkSectionTypeLabel(WebworkSectionType type) => switch (type) {
-      WebworkSectionType.text => 'Text',
-      WebworkSectionType.spreadsheet => 'Spreadsheet',
-      WebworkSectionType.todo => 'Task list',
-      WebworkSectionType.kanban => 'Board',
-      WebworkSectionType.calendar => 'Calendar',
-      WebworkSectionType.password => 'Password',
-      WebworkSectionType.container => 'Container',
-      WebworkSectionType.dataset => 'Dataset',
-      WebworkSectionType.script => 'Script',
-      WebworkSectionType.unknown => 'Unsupported type',
-    };
+  WebworkSectionType.text => 'Text',
+  WebworkSectionType.spreadsheet => 'Spreadsheet',
+  WebworkSectionType.todo => 'Task list',
+  WebworkSectionType.kanban => 'Board',
+  WebworkSectionType.calendar => 'Calendar',
+  WebworkSectionType.password => 'Password',
+  WebworkSectionType.container => 'Container',
+  WebworkSectionType.dataset => 'Dataset',
+  WebworkSectionType.script => 'Script',
+  WebworkSectionType.unknown => 'Unsupported type',
+};
 
 // ---------------------------------------------------------------------------
 // Extract
@@ -89,8 +91,8 @@ List<_Unit>? _unitsOf(WebworkSection section) {
       final blocks = section.content['blocks'];
       const codec = WebworkRichTextCodec();
       return [
-        for (final (index, block) in (blocks is List ? blocks : const [])
-            .indexed)
+        for (final (index, block)
+            in (blocks is List ? blocks : const []).indexed)
           if (block is Map)
             _Unit(
               (block['id'] as String?) ?? '$index',
@@ -102,15 +104,19 @@ List<_Unit>? _unitsOf(WebworkSection section) {
       ];
     case WebworkSectionType.todo:
       return [
-        for (final item in const WebworkTodoCodec().listFromSection(section).items)
+        for (final item
+            in const WebworkTodoCodec().listFromSection(section).items)
           _Unit(item.id, _short(item.title)),
       ];
     case WebworkSectionType.calendar:
       return [
         for (final a in WebworkCalendarCodec.sortedAppointments(
-            const WebworkCalendarCodec().appointmentsFromSection(section)))
-          _Unit(a.id,
-              '${WebworkAppointment.encodeDate(a.start)} — ${_short(a.title)}'),
+          const WebworkCalendarCodec().appointmentsFromSection(section),
+        ))
+          _Unit(
+            a.id,
+            '${WebworkAppointment.encodeDate(a.start)} — ${_short(a.title)}',
+          ),
       ];
     case WebworkSectionType.container:
       final document = section.document;
@@ -119,7 +125,7 @@ List<_Unit>? _unitsOf(WebworkSection section) {
           _Unit(
             '$index',
             '${index + 1}. '
-            '${_short(document?.resolveRef(child.ref)?.headline ?? child.ref.encode())}',
+                '${_short(document?.resolveRef(child.ref)?.headline ?? child.ref.encode())}',
           ),
       ];
     default:
@@ -135,11 +141,10 @@ Future<WebworkExtractRequest?> showWebworkExtractDialog(
   BuildContext context, {
   required WebworkSection section,
   String? anchor,
-}) =>
-    showDialog<WebworkExtractRequest>(
-      context: context,
-      builder: (context) => _ExtractDialog(section: section, anchor: anchor),
-    );
+}) => showDialog<WebworkExtractRequest>(
+  context: context,
+  builder: (context) => _ExtractDialog(section: section, anchor: anchor),
+);
 
 class _ExtractDialog extends StatefulWidget {
   const _ExtractDialog({required this.section, this.anchor});
@@ -172,9 +177,11 @@ class _ExtractDialogState extends State<_ExtractDialog> {
         : '1',
   );
   late WebworkSectionType _target =
-      webworkExtractionTargets(widget.section.type).contains(widget.section.type)
-          ? widget.section.type
-          : webworkExtractionTargets(widget.section.type).first;
+      webworkExtractionTargets(
+        widget.section.type,
+      ).contains(widget.section.type)
+      ? widget.section.type
+      : webworkExtractionTargets(widget.section.type).first;
   String? _problem;
 
   /// Whether the type is selected as one contiguous run.
@@ -204,7 +211,8 @@ class _ExtractDialogState extends State<_ExtractDialog> {
         final from = int.tryParse(_from.text.trim());
         final to = int.tryParse(_to.text.trim());
         if (from == null || to == null || from < 1 || to < from) {
-          _problem = 'Enter a first and a last line, the last not before the '
+          _problem =
+              'Enter a first and a last line, the last not before the '
               'first.';
           return null;
         }
@@ -220,7 +228,8 @@ class _ExtractDialogState extends State<_ExtractDialog> {
         ];
         if (_contiguous) {
           if (picked.last - picked.first + 1 != picked.length) {
-            _problem = 'The selection must be one unbroken run: nothing '
+            _problem =
+                'The selection must be one unbroken run: nothing '
                 'unselected between the first and the last.';
             return null;
           }
@@ -284,8 +293,9 @@ class _ExtractDialogState extends State<_ExtractDialog> {
                       key: const Key('webwork-extract-from-line'),
                       controller: _from,
                       keyboardType: TextInputType.number,
-                      decoration:
-                          const InputDecoration(labelText: 'First line'),
+                      decoration: const InputDecoration(
+                        labelText: 'First line',
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -303,17 +313,23 @@ class _ExtractDialogState extends State<_ExtractDialog> {
             DropdownButtonFormField<WebworkSectionType>(
               key: const Key('webwork-extract-target'),
               initialValue: _target,
+              // The field's width, not its widest option's: at double text
+              // scale on a phone the option was wider than the dialog
+              // (woneqrc7).
+              isExpanded: true,
               decoration: const InputDecoration(labelText: 'Becomes'),
               items: [
                 for (final target in targets)
                   DropdownMenuItem(
                     key: Key('webwork-extract-target-${target.name}'),
                     value: target,
-                    child: Text(webworkSectionTypeLabel(target)),
+                    child: Text(
+                      webworkSectionTypeLabel(target),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
               ],
-              onChanged: (value) =>
-                  setState(() => _target = value ?? _target),
+              onChanged: (value) => setState(() => _target = value ?? _target),
             ),
             if (_problem != null) ...[
               const SizedBox(height: 8),
@@ -340,8 +356,9 @@ class _ExtractDialogState extends State<_ExtractDialog> {
               setState(() {});
               return;
             }
-            Navigator.of(context)
-                .pop(WebworkExtractRequest(selection, _target));
+            Navigator.of(
+              context,
+            ).pop(WebworkExtractRequest(selection, _target));
           },
           child: const Text('Extract'),
         ),
@@ -393,7 +410,11 @@ class WebworkInlineChoice {
   final WebworkInlineMode mode;
   final bool deletePart;
 
-  const WebworkInlineChoice(this.candidate, this.mode, {this.deletePart = false});
+  const WebworkInlineChoice(
+    this.candidate,
+    this.mode, {
+    this.deletePart = false,
+  });
 }
 
 /// The §3.1 sentence every inline shows: what cannot be seen from here.
@@ -406,11 +427,10 @@ Future<WebworkInlineChoice?> showWebworkInlineDialog(
   BuildContext context, {
   required WebworkSection host,
   required List<WebworkInlineCandidate> candidates,
-}) =>
-    showDialog<WebworkInlineChoice>(
-      context: context,
-      builder: (context) => _InlineDialog(host: host, candidates: candidates),
-    );
+}) => showDialog<WebworkInlineChoice>(
+  context: context,
+  builder: (context) => _InlineDialog(host: host, candidates: candidates),
+);
 
 class _InlineDialog extends StatefulWidget {
   const _InlineDialog({required this.host, required this.candidates});
@@ -435,6 +455,10 @@ class _InlineDialogState extends State<_InlineDialog> {
     final theme = Theme.of(context);
     return AlertDialog(
       key: const Key('webwork-inline-dialog'),
+      // The candidates, their refusal and their other sites are taller than a
+      // phone; the dialog scrolls as a whole, and the list is laid out in
+      // full inside it rather than scrolling on its own (woneqrc7).
+      scrollable: true,
       title: const Text('Inline section'),
       content: SizedBox(
         width: 440,
@@ -442,28 +466,28 @@ class _InlineDialogState extends State<_InlineDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Flexible(
-              child: RadioGroup<WebworkInlineCandidate>(
-                groupValue: chosen,
-                onChanged: (value) =>
-                    setState(() => _chosen = value ?? _chosen),
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    for (final candidate in widget.candidates)
-                      RadioListTile<WebworkInlineCandidate>(
-                        key: Key(
-                            'webwork-inline-candidate-${candidate.ref.sectionId}'),
-                        dense: true,
-                        value: candidate,
-                        title: Text(candidate.label),
-                        subtitle: candidate.part == null
-                            ? null
-                            : Text(webworkSectionTypeLabel(
-                                candidate.part!.type)),
+            RadioGroup<WebworkInlineCandidate>(
+              groupValue: chosen,
+              onChanged: (value) => setState(() => _chosen = value ?? _chosen),
+              // A column, not a shrink-wrapped list: a scrollable dialog
+              // measures its content's intrinsic height, which a viewport
+              // refuses to report, and the candidates are a handful.
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final candidate in widget.candidates)
+                    RadioListTile<WebworkInlineCandidate>(
+                      key: Key(
+                        'webwork-inline-candidate-${candidate.ref.sectionId}',
                       ),
-                  ],
-                ),
+                      dense: true,
+                      value: candidate,
+                      title: Text(candidate.label),
+                      subtitle: candidate.part == null
+                          ? null
+                          : Text(webworkSectionTypeLabel(candidate.part!.type)),
+                    ),
+                ],
               ),
             ),
             const SizedBox(height: 8),
@@ -477,12 +501,8 @@ class _InlineDialogState extends State<_InlineDialog> {
               if (chosen.shared)
                 Text(
                   'This section is shared. It is also referenced from: '
-                  '${[
-                    if (chosen.heldTwice) 'this section, a second time',
-                    for (final site in chosen.sharedWith)
-                      '${site.headline.isEmpty ? site.sectionId : site.headline}'
-                          '${site.documentLocator == null ? '' : ' (${site.documentLocator})'}',
-                  ].join('; ')}. '
+                  '${[if (chosen.heldTwice) 'this section, a second time', for (final site in chosen.sharedWith) '${site.headline.isEmpty ? site.sectionId : site.headline}'
+                        '${site.documentLocator == null ? '' : ' (${site.documentLocator})'}'].join('; ')}. '
                   'Inlining a copy leaves it in place for them.',
                   key: const Key('webwork-inline-shared-warning'),
                 ),
@@ -509,8 +529,9 @@ class _InlineDialogState extends State<_InlineDialog> {
         if (chosen.refusal == null)
           TextButton(
             key: const Key('webwork-inline-copy'),
-            onPressed: () => Navigator.of(context)
-                .pop(WebworkInlineChoice(chosen, WebworkInlineMode.copy)),
+            onPressed: () => Navigator.of(
+              context,
+            ).pop(WebworkInlineChoice(chosen, WebworkInlineMode.copy)),
             child: const Text('Inline a copy'),
           ),
         // Moving out a shared part would leave its other sites reading
@@ -519,11 +540,13 @@ class _InlineDialogState extends State<_InlineDialog> {
         if (chosen.refusal == null && !chosen.shared && !external)
           FilledButton(
             key: const Key('webwork-inline-move'),
-            onPressed: () => Navigator.of(context).pop(WebworkInlineChoice(
-              chosen,
-              WebworkInlineMode.move,
-              deletePart: true,
-            )),
+            onPressed: () => Navigator.of(context).pop(
+              WebworkInlineChoice(
+                chosen,
+                WebworkInlineMode.move,
+                deletePart: true,
+              ),
+            ),
             child: const Text('Inline and delete the section'),
           ),
       ],

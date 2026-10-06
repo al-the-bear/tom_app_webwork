@@ -20,9 +20,9 @@ enum WebworkSettingsScope {
 
   /// The words a field is labelled with.
   String get label => switch (this) {
-        device => 'this device',
-        synced => 'synced',
-      };
+    device => 'this device',
+    synced => 'synced',
+  };
 }
 
 /// States the scope of every settings heading below it.
@@ -88,13 +88,18 @@ class WebworkSettingsHeading extends StatelessWidget {
                 ),
                 if (scope != null) ...[
                   const SizedBox(width: 8),
-                  _Tag(
-                    key: Key('webwork-settings-scope-${scope.name}'),
-                    text: scope.label,
-                    icon: scope == WebworkSettingsScope.synced
-                        ? Icons.sync
-                        : Icons.computer_outlined,
-                    color: theme.colorScheme.outline,
+                  // Flexible like the title: in a 320 px panel at double
+                  // text scale the tag alone was wider than the row's half
+                  // (woneqrc7). It ellipsizes before the row overflows.
+                  Flexible(
+                    child: _Tag(
+                      key: Key('webwork-settings-scope-${scope.name}'),
+                      text: scope.label,
+                      icon: scope == WebworkSettingsScope.synced
+                          ? Icons.sync
+                          : Icons.computer_outlined,
+                      color: theme.colorScheme.outline,
+                    ),
                   ),
                 ],
               ],
@@ -143,24 +148,28 @@ class _Tag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-        decoration: BoxDecoration(
-          border: Border.all(color: color),
-          borderRadius: BorderRadius.circular(8),
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+    decoration: BoxDecoration(
+      border: Border.all(color: color),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 11, color: color),
+        const SizedBox(width: 3),
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(
+              context,
+            ).textTheme.labelSmall?.copyWith(color: color),
+          ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 11, color: color),
-            const SizedBox(width: 3),
-            Text(
-              text,
-              style: Theme.of(context)
-                  .textTheme
-                  .labelSmall
-                  ?.copyWith(color: color),
-            ),
-          ],
-        ),
-      );
+      ],
+    ),
+  );
 }

@@ -364,8 +364,7 @@ class _WebworkMergeViewState extends State<WebworkMergeView> {
 bool webworkResolutionNeedsSave({
   required bool isSectionConflict,
   required bool isTracked,
-}) =>
-    isSectionConflict && !isTracked;
+}) => isSectionConflict && !isTracked;
 
 // ── Rows ──────────────────────────────────────────────────────────────────
 
@@ -390,22 +389,23 @@ sealed class _ConflictRow {
     required String locator,
     required WebworkSyncConflict conflict,
     WebworkDocument? document,
-  }) =>
-      switch (conflict) {
-        WebworkMergeConflict() => _SectionRow(locator: locator, conflict: conflict),
-        WebworkConflictRecord() => _RecordRow(
-            locator: locator,
-            conflict: conflict,
-            kept: document?.sections[conflict.sectionId],
-          ),
-        WebworkAnnotationConflict() =>
-          _AnnotationRow(locator: locator, conflict: conflict),
-        _ => throw ArgumentError.value(
-            conflict,
-            'conflict',
-            'No merge row renders this conflict kind',
-          ),
-      };
+  }) => switch (conflict) {
+    WebworkMergeConflict() => _SectionRow(locator: locator, conflict: conflict),
+    WebworkConflictRecord() => _RecordRow(
+      locator: locator,
+      conflict: conflict,
+      kept: document?.sections[conflict.sectionId],
+    ),
+    WebworkAnnotationConflict() => _AnnotationRow(
+      locator: locator,
+      conflict: conflict,
+    ),
+    _ => throw ArgumentError.value(
+      conflict,
+      'conflict',
+      'No merge row renders this conflict kind',
+    ),
+  };
 
   /// Identifies the row across rebuilds and keys its pending decision.
   ///
@@ -472,15 +472,16 @@ final class _SectionRow extends _SectionScopedRow {
   String get headline => representative?.headline ?? conflict.sectionId;
 
   @override
-  String get subtitle => '${representative?.type.name ?? '?'} · '
+  String get subtitle =>
+      '${representative?.type.name ?? '?'} · '
       '${_ConflictRow._when(representative?.modified)}';
 
   @override
   List<_Side> get sides => [
-        if (conflict.base != null) _Side('base', conflict.base),
-        _Side('ours', conflict.ours),
-        _Side('theirs', conflict.theirs),
-      ];
+    if (conflict.base != null) _Side('base', conflict.base),
+    _Side('ours', conflict.ours),
+    _Side('theirs', conflict.theirs),
+  ];
 
   /// Cloned, because the result pane is editable and typing into it must not
   /// mutate the conflict record the list still renders from.
@@ -534,27 +535,29 @@ final class _RecordRow extends _SectionScopedRow {
       kept?.headline ?? conflict.retained?.headline ?? conflict.sectionId;
 
   @override
-  String get subtitle => '${kept?.type.name ?? conflict.retained?.type.name ?? '?'}'
+  String get subtitle =>
+      '${kept?.type.name ?? conflict.retained?.type.name ?? '?'}'
       ' · ${_ConflictRow._when(kept?.modified)}'
       ' · unresolved from an earlier session'
       '${conflict.retained == null ? ' · nothing to compare' : ''}';
 
   @override
   List<_Side> get sides => [
-        _Side('kept', kept),
-        _Side(
-          'superseded',
-          conflict.retained,
-          // Reached when the record survived a reopen but its snapshot did
-          // not — the `.history/` file was pruned, or the KDBX entry history
-          // trimmed. The record is deliberately kept in that state (D1 §9.6)
-          // because *which section is unsettled* is not re-derivable; what is
-          // gone is only the losing content.
-          absentBecause: 'The superseded state is no longer in the container '
-              'this document was read from, so it cannot be shown. The section '
-              'is still unsettled.',
-        ),
-      ];
+    _Side('kept', kept),
+    _Side(
+      'superseded',
+      conflict.retained,
+      // Reached when the record survived a reopen but its snapshot did
+      // not — the `.history/` file was pruned, or the KDBX entry history
+      // trimmed. The record is deliberately kept in that state (D1 §9.6)
+      // because *which section is unsettled* is not re-derivable; what is
+      // gone is only the losing content.
+      absentBecause:
+          'The superseded state is no longer in the container '
+          'this document was read from, so it cannot be shown. The section '
+          'is still unsettled.',
+    ),
+  ];
 
   /// Cloned for the reason [_SectionRow.seed] is: the result pane is editable
   /// and must not write through to the live section the row is rendering.
@@ -576,14 +579,15 @@ final class _AnnotationRow extends _ConflictRow {
 
   @override
   String get key => _ConflictRow._join([
-        locator,
-        conflict.sectionId,
-        conflict.kind.name,
-        conflict.id,
-      ]);
+    locator,
+    conflict.sectionId,
+    conflict.kind.name,
+    conflict.id,
+  ]);
 
   @override
-  String get headline => summarize(conflict.ours ?? conflict.theirs) ?? conflict.id;
+  String get headline =>
+      summarize(conflict.ours ?? conflict.theirs) ?? conflict.id;
 
   @override
   String get subtitle =>
@@ -595,9 +599,9 @@ final class _AnnotationRow extends _ConflictRow {
   /// claim there was no ancestor rather than that it is not carried.
   @override
   List<_Side> get sides => [
-        _Side('ours', conflict.ours),
-        _Side('theirs', conflict.theirs),
-      ];
+    _Side('ours', conflict.ours),
+    _Side('theirs', conflict.theirs),
+  ];
 
   /// Not cloned: an annotation side is never edited in place here — the
   /// decision is pick-a-side, and the item's own editor is in the collaboration
@@ -655,26 +659,26 @@ class _Frame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 1000,
-        height: 640,
-        child: Column(
-          children: [
-            AppBar(
-              title: Text(title),
-              automaticallyImplyLeading: false,
-              actions: [
-                TextButton(
-                  key: const Key('webwork-merge-close'),
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Close'),
-                ),
-                const SizedBox(width: 8),
-              ],
+    width: 1000,
+    height: 640,
+    child: Column(
+      children: [
+        AppBar(
+          title: Text(title),
+          automaticallyImplyLeading: false,
+          actions: [
+            TextButton(
+              key: const Key('webwork-merge-close'),
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Close'),
             ),
-            Expanded(child: child),
+            const SizedBox(width: 8),
           ],
         ),
-      );
+        Expanded(child: child),
+      ],
+    ),
+  );
 }
 
 class _ConflictList extends StatelessWidget {
@@ -690,19 +694,19 @@ class _ConflictList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListView.builder(
-        key: const Key('webwork-merge-conflict-list'),
-        itemCount: rows.length,
-        itemBuilder: (context, index) {
-          final row = rows[index];
-          return ListTile(
-            dense: true,
-            selected: row.key == selected.key,
-            title: Text(row.headline, overflow: TextOverflow.ellipsis),
-            subtitle: Text(row.subtitle, overflow: TextOverflow.ellipsis),
-            onTap: () => onSelected(row),
-          );
-        },
+    key: const Key('webwork-merge-conflict-list'),
+    itemCount: rows.length,
+    itemBuilder: (context, index) {
+      final row = rows[index];
+      return ListTile(
+        dense: true,
+        selected: row.key == selected.key,
+        title: Text(row.headline, overflow: TextOverflow.ellipsis),
+        subtitle: Text(row.subtitle, overflow: TextOverflow.ellipsis),
+        onTap: () => onSelected(row),
       );
+    },
+  );
 }
 
 class _ConflictDropdown extends StatelessWidget {
@@ -718,22 +722,21 @@ class _ConflictDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: DropdownButton<String>(
-          key: const Key('webwork-merge-conflict-picker'),
-          isExpanded: true,
-          value: selected.key,
-          items: [
-            for (final row in rows)
-              DropdownMenuItem(
-                value: row.key,
-                child: Text(row.headline, overflow: TextOverflow.ellipsis),
-              ),
-          ],
-          onChanged: (key) =>
-              onSelected(rows.firstWhere((row) => row.key == key)),
-        ),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    child: DropdownButton<String>(
+      key: const Key('webwork-merge-conflict-picker'),
+      isExpanded: true,
+      value: selected.key,
+      items: [
+        for (final row in rows)
+          DropdownMenuItem(
+            value: row.key,
+            child: Text(row.headline, overflow: TextOverflow.ellipsis),
+          ),
+      ],
+      onChanged: (key) => onSelected(rows.firstWhere((row) => row.key == key)),
+    ),
+  );
 }
 
 /// One conflict: the read-only sides, the result, and the decision buttons.
@@ -767,14 +770,14 @@ class _MergeDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, constraints) {
-          final column = _column(context);
-          if (constraints.maxHeight >= _minDetailHeight) return column;
-          return SingleChildScrollView(
-            child: SizedBox(height: _minDetailHeight, child: column),
-          );
-        },
+    builder: (context, constraints) {
+      final column = _column(context);
+      if (constraints.maxHeight >= _minDetailHeight) return column;
+      return SingleChildScrollView(
+        child: SizedBox(height: _minDetailHeight, child: column),
       );
+    },
+  );
 
   Widget _column(BuildContext context) {
     final app = WebworkAppState.of(context);
@@ -855,24 +858,41 @@ class _SideTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: sides.length,
-        child: Column(
-          children: [
-            TabBar(
-              tabs: [for (final side in sides) Tab(text: side.label)],
-            ),
-            Expanded(
-              child: TabBarView(
-                children: [
-                  for (final side in sides)
-                    _SidePane(side: side, row: row, document: document),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
+    length: sides.length,
+    child: _headerThenRest(
+      header: TabBar(tabs: [for (final side in sides) Tab(text: side.label)]),
+      body: TabBarView(
+        children: [
+          for (final side in sides)
+            _SidePane(side: side, row: row, document: document),
+        ],
+      ),
+    ),
+  );
 }
+
+/// A fixed header above a body that takes the rest.
+///
+/// The header is bounded by the height there is and clipped, and the body
+/// gets what remains, down to nothing. A plain `Column` of the two asserted
+/// instead: a D5 §5 side pane in a three-way split on a phone, at double
+/// text scale, is shorter than its own label — 31 px against a 46 px tab bar
+/// — and the column reported the difference as an overflow (woneqrc7). A
+/// pane that short shows nothing readable whichever way it is cut; what it
+/// must not do is paint a stripe over the decision bar.
+Widget _headerThenRest({required Widget header, required Widget body}) =>
+    LayoutBuilder(
+      builder: (context, constraints) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: constraints.maxHeight),
+            child: ClipRect(child: header),
+          ),
+          Expanded(child: body),
+        ],
+      ),
+    );
 
 /// One read-only side, rendered in whatever the row's content actually is.
 class _SidePane extends StatelessWidget {
@@ -888,16 +908,16 @@ class _SidePane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _PaneFrame(
-        label: side.label,
-        child: _MergeBody(
-          row: row,
-          value: side.value,
-          label: side.label,
-          document: document,
-          readOnly: true,
-          absentBecause: side.absentBecause,
-        ),
-      );
+    label: side.label,
+    child: _MergeBody(
+      row: row,
+      value: side.value,
+      label: side.label,
+      document: document,
+      readOnly: true,
+      absentBecause: side.absentBecause,
+    ),
+  );
 }
 
 /// Renders one version of whatever the row conflicts over.
@@ -935,45 +955,48 @@ class _MergeBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final absent = absentBecause;
     if (value == null && absent != null) {
-      return _AbsentSide(key: const Key('webwork-merge-absent'), reason: absent);
+      return _AbsentSide(
+        key: const Key('webwork-merge-absent'),
+        reason: absent,
+      );
     }
     return _body(context);
   }
 
   Widget _body(BuildContext context) => switch (row) {
-        _SectionRow(:final conflict) => WebworkMergeSectionBody(
-            section: value is WebworkSection ? value! as WebworkSection : null,
-            document: document,
-            readOnly: readOnly,
-            onChanged: onChanged,
-            counterpart: switch (label) {
-              'ours' => conflict.theirs,
-              'theirs' => conflict.ours,
-              _ => null,
-            },
-          ),
-        _RecordRow(:final conflict, :final kept) => WebworkMergeSectionBody(
-            section: value is WebworkSection ? value! as WebworkSection : null,
-            document: document,
-            readOnly: readOnly,
-            onChanged: onChanged,
-            // The same pane body as a live conflict, because a record's two
-            // sides are two versions of a section like any other; only which
-            // side faces which differs, and it is the row's two labels rather
-            // than ours/theirs.
-            counterpart: switch (label) {
-              'kept' => conflict.retained,
-              'superseded' => kept,
-              _ => null,
-            },
-          ),
-        _AnnotationRow(:final conflict) => WebworkAnnotationMergeBody(
-            kind: conflict.kind,
-            item: value is Map<String, Object?>
-                ? value! as Map<String, Object?>
-                : null,
-          ),
-      };
+    _SectionRow(:final conflict) => WebworkMergeSectionBody(
+      section: value is WebworkSection ? value! as WebworkSection : null,
+      document: document,
+      readOnly: readOnly,
+      onChanged: onChanged,
+      counterpart: switch (label) {
+        'ours' => conflict.theirs,
+        'theirs' => conflict.ours,
+        _ => null,
+      },
+    ),
+    _RecordRow(:final conflict, :final kept) => WebworkMergeSectionBody(
+      section: value is WebworkSection ? value! as WebworkSection : null,
+      document: document,
+      readOnly: readOnly,
+      onChanged: onChanged,
+      // The same pane body as a live conflict, because a record's two
+      // sides are two versions of a section like any other; only which
+      // side faces which differs, and it is the row's two labels rather
+      // than ours/theirs.
+      counterpart: switch (label) {
+        'kept' => conflict.retained,
+        'superseded' => kept,
+        _ => null,
+      },
+    ),
+    _AnnotationRow(:final conflict) => WebworkAnnotationMergeBody(
+      kind: conflict.kind,
+      item: value is Map<String, Object?>
+          ? value! as Map<String, Object?>
+          : null,
+    ),
+  };
 }
 
 class _PaneFrame extends StatelessWidget {
@@ -987,20 +1010,15 @@ class _PaneFrame extends StatelessWidget {
     final theme = Theme.of(context);
     return Container(
       decoration: BoxDecoration(
-        border: Border(
-          right: BorderSide(color: theme.dividerColor),
-        ),
+        border: Border(right: BorderSide(color: theme.dividerColor)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            color: theme.colorScheme.surfaceContainerHighest,
-            child: Text(label, style: theme.textTheme.labelSmall),
-          ),
-          Expanded(child: child),
-        ],
+      child: _headerThenRest(
+        header: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          color: theme.colorScheme.surfaceContainerHighest,
+          child: Text(label, style: theme.textTheme.labelSmall),
+        ),
+        body: child,
       ),
     );
   }
@@ -1042,62 +1060,62 @@ class _DecisionBar extends StatelessWidget {
   /// for a bar that is correct at every width.
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            // One side and nothing edited: there is nothing to take that is
-            // not already the result.
-            for (final side in sides)
-              if (!(keepsWhatIsThere &&
-                  sides.length == 1 &&
-                  current.source == side.label))
-                OutlinedButton(
-                key: Key('webwork-merge-take-${side.label}'),
-                onPressed: () => onResolutionChanged(
-                  WebworkMergeResolution(
-                    value: side.value is WebworkSection
-                        ? (side.value! as WebworkSection).clone()
-                        : side.value,
-                    source: side.label,
-                  ),
-                ),
-                child: Text(
-                  side.value == null
-                      ? 'Delete (${side.label})'
-                      : 'Use ${side.label}',
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    child: Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        // One side and nothing edited: there is nothing to take that is
+        // not already the result.
+        for (final side in sides)
+          if (!(keepsWhatIsThere &&
+              sides.length == 1 &&
+              current.source == side.label))
+            OutlinedButton(
+              key: Key('webwork-merge-take-${side.label}'),
+              onPressed: () => onResolutionChanged(
+                WebworkMergeResolution(
+                  value: side.value is WebworkSection
+                      ? (side.value! as WebworkSection).clone()
+                      : side.value,
+                  source: side.label,
                 ),
               ),
-            Text(
-              current.deletes
-                  ? 'Result: delete'
-                  : 'Result: ${current.source ?? 'edited'}',
-              style: Theme.of(context).textTheme.labelSmall,
-            ),
-            FilledButton(
-              key: const Key('webwork-merge-confirm'),
-              onPressed: onConfirm,
               child: Text(
-                keepsWhatIsThere && current.source == 'kept' && !current.deletes
-                    ? 'Keep this version'
-                    : 'Confirm',
+                side.value == null
+                    ? 'Delete (${side.label})'
+                    : 'Use ${side.label}',
               ),
             ),
-            // Only when it is true and only when the user cannot otherwise
-            // know: a line that is always there is a line nobody reads, and
-            // one that said this over an annotation or a synced document would
-            // be false.
-            if (needsSave)
-              Text(
-                key: const Key('webwork-merge-needs-save'),
-                'Saved with your next save',
-                style: Theme.of(context).textTheme.labelSmall,
-              ),
-          ],
+        Text(
+          current.deletes
+              ? 'Result: delete'
+              : 'Result: ${current.source ?? 'edited'}',
+          style: Theme.of(context).textTheme.labelSmall,
         ),
-      );
+        FilledButton(
+          key: const Key('webwork-merge-confirm'),
+          onPressed: onConfirm,
+          child: Text(
+            keepsWhatIsThere && current.source == 'kept' && !current.deletes
+                ? 'Keep this version'
+                : 'Confirm',
+          ),
+        ),
+        // Only when it is true and only when the user cannot otherwise
+        // know: a line that is always there is a line nobody reads, and
+        // one that said this over an annotation or a synced document would
+        // be false.
+        if (needsSave)
+          Text(
+            key: const Key('webwork-merge-needs-save'),
+            'Saved with your next save',
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
+      ],
+    ),
+  );
 }
 
 class _ResultPane extends StatelessWidget {
@@ -1115,27 +1133,27 @@ class _ResultPane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _PaneFrame(
-        label: 'result',
-        child: resolution.deletes
-            ? const Center(
-                key: Key('webwork-merge-result-delete'),
-                child: Text('This will be deleted.'),
-              )
-            : _MergeBody(
-                key: ValueKey(resolution.value),
-                row: row,
-                value: resolution.value,
-                label: 'result',
-                document: document,
-                // The result is the one editable pane (D5 §5, "or hand-edit the
-                // result") — except for passwords, which
-                // [WebworkMergeSectionBody] keeps masked whatever this says, and
-                // for annotations, whose decision is pick-a-side and whose
-                // editor lives in the collaboration panel.
-                readOnly: row is! _SectionRow,
-                onChanged: onEdited,
-              ),
-      );
+    label: 'result',
+    child: resolution.deletes
+        ? const Center(
+            key: Key('webwork-merge-result-delete'),
+            child: Text('This will be deleted.'),
+          )
+        : _MergeBody(
+            key: ValueKey(resolution.value),
+            row: row,
+            value: resolution.value,
+            label: 'result',
+            document: document,
+            // The result is the one editable pane (D5 §5, "or hand-edit the
+            // result") — except for passwords, which
+            // [WebworkMergeSectionBody] keeps masked whatever this says, and
+            // for annotations, whose decision is pick-a-side and whose
+            // editor lives in the collaboration panel.
+            readOnly: row is! _SectionRow,
+            onChanged: onEdited,
+          ),
+  );
 }
 
 /// Renders one version of a conflicted section.
@@ -1181,17 +1199,17 @@ class WebworkMergeSectionBody extends StatelessWidget {
     }
 
     return WebworkAppState.of(context).registry.build(
-          context,
-          WebworkContentViewContext(
-            // Depth 0, like a tab: a merge pane shows one *version* of a
-            // section at its own scope, not embedded in anything.
-            scope: WebworkAppState.of(context).renderScopeFor(document),
-            section: section,
-            ancestors: {section.id},
-            readOnly: readOnly,
-            onChanged: onChanged,
-          ),
-        );
+      context,
+      WebworkContentViewContext(
+        // Depth 0, like a tab: a merge pane shows one *version* of a
+        // section at its own scope, not embedded in anything.
+        scope: WebworkAppState.of(context).renderScopeFor(document),
+        section: section,
+        ancestors: {section.id},
+        readOnly: readOnly,
+        onChanged: onChanged,
+      ),
+    );
   }
 }
 
@@ -1226,11 +1244,13 @@ class WebworkAnnotationMergeBody extends StatelessWidget {
     // alphabetically, so the same field lands on the same line in both panes
     // and a difference is a difference in the text, not in the layout.
     final fields = item.keys.toList()
-      ..sort((a, b) => a == 'id'
-          ? -1
-          : b == 'id'
-              ? 1
-              : a.compareTo(b));
+      ..sort(
+        (a, b) => a == 'id'
+            ? -1
+            : b == 'id'
+            ? 1
+            : a.compareTo(b),
+      );
 
     return ListView(
       key: const Key('webwork-merge-annotation-table'),
@@ -1244,18 +1264,18 @@ class WebworkAnnotationMergeBody extends StatelessWidget {
   }
 
   Widget _row(BuildContext context, String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: 90,
-              child: Text(label, style: Theme.of(context).textTheme.labelSmall),
-            ),
-            Expanded(child: SelectableText(value)),
-          ],
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 90,
+          child: Text(label, style: Theme.of(context).textTheme.labelSmall),
         ),
-      );
+        Expanded(child: SelectableText(value)),
+      ],
+    ),
+  );
 }
 
 class _PasswordMergeTable extends StatelessWidget {
@@ -1291,19 +1311,18 @@ class _PasswordMergeTable extends StatelessWidget {
   }
 
   Widget _row(BuildContext context, String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: 90,
-              child: Text(label,
-                  style: Theme.of(context).textTheme.labelSmall),
-            ),
-            Expanded(child: SelectableText(value)),
-          ],
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 90,
+          child: Text(label, style: Theme.of(context).textTheme.labelSmall),
         ),
-      );
+        Expanded(child: SelectableText(value)),
+      ],
+    ),
+  );
 }
 
 /// A side that is empty for a stated reason other than deletion.
@@ -1332,14 +1351,18 @@ class _AbsentSide extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.history_toggle_off,
-                size: 20, color: theme.colorScheme.onSurfaceVariant),
+            Icon(
+              Icons.history_toggle_off,
+              size: 20,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
             const SizedBox(height: 8),
             Text(
               reason,
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),

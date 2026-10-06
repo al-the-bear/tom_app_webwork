@@ -36,8 +36,7 @@ class WebworkTextSectionBody extends StatelessWidget {
     // Core's one walk of the body (D5 §7). It is total over the D6 §2.2 block
     // set, and what it hands over is a sealed set of blocks, so the `switch`
     // below is total too: a block added to either does not compile here.
-    final blocks =
-        const WebworkRichTextCodec().project(data.section.content);
+    final blocks = const WebworkRichTextCodec().project(data.section.content);
     final rows = <Widget>[];
     var ordinal = 0;
     for (final block in blocks) {
@@ -49,10 +48,12 @@ class WebworkTextSectionBody extends StatelessWidget {
       // refuses two children with one key — so two code blocks, or two
       // quotes, in one body would not build. The position is the sibling
       // key; the kind stays on the row, where a test finds it.
-      rows.add(KeyedSubtree(
-        key: ValueKey(rows.length),
-        child: _render(context, block, ordinal),
-      ));
+      rows.add(
+        KeyedSubtree(
+          key: ValueKey(rows.length),
+          child: _render(context, block, ordinal),
+        ),
+      );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -74,116 +75,104 @@ class WebworkTextSectionBody extends StatelessWidget {
     BuildContext context,
     WebworkSerializedBlock block,
     int ordinal,
-  ) =>
-      switch (block) {
-        // The projection's level counts the section headline as 1; the
-        // stored level is one less, and §3.7 rebases that into the host.
-        WebworkHeadingBlock(:final level, :final text) => WebworkHeadline(
-            heading: WebworkRebasedHeading.under(data.depth, level - 1),
-            text: text,
-          ),
-        WebworkParagraphBlock(:final indent, :final quote) => _indented(
-            indent,
-            quote
-                ? Container(
-                    key: const Key('webwork-block-quote'),
-                    padding: const EdgeInsets.only(left: 8),
-                    decoration: const BoxDecoration(
-                      border: Border(left: BorderSide(width: 3)),
-                    ),
-                    child: _text(block.runs),
-                  )
-                : _text(block.runs),
-          ),
-        WebworkListItemBlock(:final indent, :final checked, :final ordered) =>
-          _indented(
-            indent,
-            checked != null
-                ? _TodoBlockRow(checked: checked, text: block.text)
-                : _text(block.runs, prefix: ordered ? '$ordinal. ' : '• '),
-          ),
-        // Plain rendering (D6 §2.2): the source, monospaced, and the
-        // language as a label when there is one. No highlighting, nothing
-        // that runs.
-        WebworkCodeBlock(:final source, :final language) => Container(
-            key: const Key('webwork-block-code'),
-            width: double.infinity,
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Theme.of(context)
-                  .colorScheme
-                  .surfaceContainerHighest
-                  .withValues(alpha: .5),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (language.isNotEmpty)
-                  Text(
-                    language,
-                    key: const Key('webwork-block-code-language'),
-                    style: const TextStyle(
-                        fontSize: 11, fontStyle: FontStyle.italic),
-                  ),
-                Text(source, style: const TextStyle(fontFamily: 'monospace')),
-              ],
-            ),
-          ),
-        WebworkTableBlock() => _table(block),
-        WebworkDividerBlock() => const Divider(),
-        WebworkPageBreakBlock() => const Row(
-            key: Key('webwork-block-page-break'),
-            children: [
-              Expanded(child: Divider()),
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8),
-                child: Text(webworkPageBreakLabel,
-                    style: TextStyle(fontSize: 11)),
+  ) => switch (block) {
+    // The projection's level counts the section headline as 1; the
+    // stored level is one less, and §3.7 rebases that into the host.
+    WebworkHeadingBlock(:final level, :final text) => WebworkHeadline(
+      heading: WebworkRebasedHeading.under(data.depth, level - 1),
+      text: text,
+    ),
+    WebworkParagraphBlock(:final indent, :final quote) => _indented(
+      indent,
+      quote
+          ? Container(
+              key: const Key('webwork-block-quote'),
+              padding: const EdgeInsets.only(left: 8),
+              decoration: const BoxDecoration(
+                border: Border(left: BorderSide(width: 3)),
               ),
-              Expanded(child: Divider()),
-            ],
-          ),
-        WebworkImageBlock(:final alt) =>
-          Text(alt.isEmpty ? '[image]' : '[image: $alt]'),
-        WebworkMarkerBlock(:final text) => Text(
-            text,
-            style: const TextStyle(fontStyle: FontStyle.italic),
-          ),
-        // D29 §9.4: the app is not an HTML target, and wave 1 draws no live
-        // embed. The degrade form — caption, link, "view online" — is the
-        // same blocks every non-HTML target gets.
-        WebworkWebEmbedBlock(:final degraded) => Column(
-            key: const Key('webwork-block-web-embed'),
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final part in degraded) _render(context, part, 0),
-            ],
-          ),
-        // A missing or malformed `ref` never gets here: the projection made
-        // it a marker block, drawn by the arm above (D6 §3.1).
-        // At the list depth of the position it sits at: the embedded
-        // section's own indents then compose onto it (D5 §6), and its frame
-        // adds the one step that says it is a section of its own.
-        WebworkEmbedBlock(:final ref, :final indent) => _indented(
-          indent,
-          WebworkEmbedView(
-            refString: ref.encode(),
-            scope: data.scope,
-            // The nested section renders one level below this one. At
-            // depth 0 that is level 1, the first level a host can offer.
-            depth: data.depth + 1,
-            // Forwarded, not reconstructed: the frame put this section
-            // into the path before calling here, so the D5 §6 cycle
-            // guard survives the hop out of the frame and back into it.
-            ancestors: data.ancestors,
-            // D6 §5: the embed renders under this host path's categories.
-            inheritedCategories: data.categories,
-          ),
-        ),
-      };
+              child: _text(block.runs),
+            )
+          : _text(block.runs),
+    ),
+    WebworkListItemBlock(:final indent, :final checked, :final ordered) =>
+      _indented(
+        indent,
+        checked != null
+            ? _TodoBlockRow(checked: checked, text: block.text)
+            : _text(block.runs, prefix: ordered ? '$ordinal. ' : '• '),
+      ),
+    // Plain rendering (D6 §2.2): the source, monospaced, and the
+    // language as a label when there is one. No highlighting, nothing
+    // that runs.
+    WebworkCodeBlock(:final source, :final language) => Container(
+      key: const Key('webwork-block-code'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: Theme.of(
+          context,
+        ).colorScheme.surfaceContainerHighest.withValues(alpha: .5),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (language.isNotEmpty)
+            Text(
+              language,
+              key: const Key('webwork-block-code-language'),
+              style: const TextStyle(fontSize: 11, fontStyle: FontStyle.italic),
+            ),
+          Text(source, style: const TextStyle(fontFamily: 'monospace')),
+        ],
+      ),
+    ),
+    WebworkTableBlock() => _table(block),
+    WebworkDividerBlock() => const Divider(),
+    WebworkPageBreakBlock() => WebworkPageBreakRule(
+      key: const Key('webwork-block-page-break'),
+      style: const TextStyle(fontSize: 11),
+    ),
+    WebworkImageBlock(:final alt) => Text(
+      alt.isEmpty ? '[image]' : '[image: $alt]',
+    ),
+    WebworkMarkerBlock(:final text) => Text(
+      text,
+      style: const TextStyle(fontStyle: FontStyle.italic),
+    ),
+    // D29 §9.4: the app is not an HTML target, and wave 1 draws no live
+    // embed. The degrade form — caption, link, "view online" — is the
+    // same blocks every non-HTML target gets.
+    WebworkWebEmbedBlock(:final degraded) => Column(
+      key: const Key('webwork-block-web-embed'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [for (final part in degraded) _render(context, part, 0)],
+    ),
+    // A missing or malformed `ref` never gets here: the projection made
+    // it a marker block, drawn by the arm above (D6 §3.1).
+    // At the list depth of the position it sits at: the embedded
+    // section's own indents then compose onto it (D5 §6), and its frame
+    // adds the one step that says it is a section of its own.
+    WebworkEmbedBlock(:final ref, :final indent) => _indented(
+      indent,
+      WebworkEmbedView(
+        refString: ref.encode(),
+        scope: data.scope,
+        // The nested section renders one level below this one. At
+        // depth 0 that is level 1, the first level a host can offer.
+        depth: data.depth + 1,
+        // Forwarded, not reconstructed: the frame put this section
+        // into the path before calling here, so the D5 §6 cycle
+        // guard survives the hop out of the frame and back into it.
+        ancestors: data.ancestors,
+        // D6 §5: the embed renders under this host path's categories.
+        inheritedCategories: data.categories,
+      ),
+    ),
+  };
 
   Widget _table(WebworkTableBlock table) {
     if (table.rows.isEmpty) return const SizedBox.shrink();
@@ -211,23 +200,27 @@ class WebworkTextSectionBody extends StatelessWidget {
 
   /// Runs of text with their D6 §2.3 marks.
   static Widget _text(List<WebworkInlineSpan> runs, {String prefix = ''}) =>
-      Text.rich(TextSpan(children: [
-        if (prefix.isNotEmpty) TextSpan(text: prefix),
-        for (final run in runs)
-          TextSpan(
-            text: run.text,
-            style: TextStyle(
-              fontWeight: run.bold ? FontWeight.bold : null,
-              fontStyle: run.italic ? FontStyle.italic : null,
-              fontFamily: run.code ? 'monospace' : null,
-              decoration: TextDecoration.combine([
-                if (run.underline || run.href != null)
-                  TextDecoration.underline,
-                if (run.strikethrough) TextDecoration.lineThrough,
-              ]),
-            ),
-          ),
-      ]));
+      Text.rich(
+        TextSpan(
+          children: [
+            if (prefix.isNotEmpty) TextSpan(text: prefix),
+            for (final run in runs)
+              TextSpan(
+                text: run.text,
+                style: TextStyle(
+                  fontWeight: run.bold ? FontWeight.bold : null,
+                  fontStyle: run.italic ? FontStyle.italic : null,
+                  fontFamily: run.code ? 'monospace' : null,
+                  decoration: TextDecoration.combine([
+                    if (run.underline || run.href != null)
+                      TextDecoration.underline,
+                    if (run.strikethrough) TextDecoration.lineThrough,
+                  ]),
+                ),
+              ),
+          ],
+        ),
+      );
 }
 
 /// A `todo_list` **block** inside a rich-text body.

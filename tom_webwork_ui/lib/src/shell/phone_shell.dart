@@ -73,7 +73,12 @@ class _PhoneDrawer extends StatelessWidget {
       label: 'Explorer',
       body: WebworkExplorerPanel(tocSubPanel: false),
     ),
-    (id: 'search', icon: Icons.search, label: 'Search', body: WebworkSearchPanel()),
+    (
+      id: 'search',
+      icon: Icons.search,
+      label: 'Search',
+      body: WebworkSearchPanel(),
+    ),
     (
       id: 'toc',
       icon: Icons.list_alt_outlined,
@@ -110,62 +115,57 @@ class _PhoneDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Drawer(
-        // §3.1: a full-screen drawer — the areas are the desktop's, at the
-        // desktop's width as near as a phone allows, not a side strip.
-        width: MediaQuery.sizeOf(context).width,
-        child: SafeArea(
-          child: DefaultTabController(
-            length: _tabs.length,
-            child: Column(
-              children: [
-                // Full screen leaves no scrim to tap, so the drawer closes
-                // from a button of its own.
-                Padding(
-                  padding: const EdgeInsets.only(left: 16),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Webwork',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                      ),
-                      IconButton(
-                        key: const Key('webwork-drawer-close'),
-                        tooltip: 'Close',
-                        icon: const Icon(Icons.close),
-                        onPressed: () => Navigator.pop(context),
-                      ),
-                    ],
+    // §3.1: a full-screen drawer — the areas are the desktop's, at the
+    // desktop's width as near as a phone allows, not a side strip.
+    width: MediaQuery.sizeOf(context).width,
+    child: SafeArea(
+      child: DefaultTabController(
+        length: _tabs.length,
+        child: Column(
+          children: [
+            // Full screen leaves no scrim to tap, so the drawer closes
+            // from a button of its own.
+            Padding(
+              padding: const EdgeInsets.only(left: 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Webwork',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                   ),
-                ),
-                // Scrollable: seven icons do not fit a 320 lp screen at the
-                // Material minimum touch size, and a tab squeezed below it is
-                // one a thumb misses.
-                TabBar(
-                  isScrollable: true,
-                  tabAlignment: TabAlignment.start,
-                  tabs: [
-                    for (final tab in _tabs)
-                      Tab(
-                        key: Key('webwork-drawer-tab-${tab.id}'),
-                        icon: Semantics(
-                          label: tab.label,
-                          child: Icon(tab.icon),
-                        ),
-                      ),
-                  ],
-                ),
-                Expanded(
-                  child: TabBarView(
-                    children: [for (final tab in _tabs) tab.body],
+                  IconButton(
+                    key: const Key('webwork-drawer-close'),
+                    tooltip: 'Close',
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(context),
                   ),
-                ),
+                ],
+              ),
+            ),
+            // Scrollable: seven icons do not fit a 320 lp screen at the
+            // Material minimum touch size, and a tab squeezed below it is
+            // one a thumb misses.
+            TabBar(
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              tabs: [
+                for (final tab in _tabs)
+                  Tab(
+                    key: Key('webwork-drawer-tab-${tab.id}'),
+                    icon: Semantics(label: tab.label, child: Icon(tab.icon)),
+                  ),
               ],
             ),
-          ),
+            Expanded(
+              child: TabBarView(children: [for (final tab in _tabs) tab.body]),
+            ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 /// The §3.1 reduced status panel: the dirty dot, the section headline, the
@@ -179,9 +179,12 @@ class _CompactStatus extends StatelessWidget {
     final tab = app.workspace.activeTab;
     final section = tab == null ? null : app.workspace.sectionFor(tab);
     final dirty = tab != null && app.workspace.isDirty(tab.documentLocator);
+    // A floor, not a height: the strip is as tall as its one line of text,
+    // which the user's text-scale setting decides (woneqrc7).
     return SafeArea(
       child: Container(
-        height: 32,
+        key: const Key('webwork-compact-status'),
+        constraints: const BoxConstraints(minHeight: 32),
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         child: Row(
@@ -218,27 +221,32 @@ class _CompactStatus extends StatelessWidget {
             IconButton(
               key: const Key('webwork-compact-details'),
               tooltip: 'Details',
+              // As tall as the strip's floor, not Material's 48 px: the strip
+              // is sized by its content now, and this is its tallest child.
+              style: IconButton.styleFrom(
+                minimumSize: const Size(32, 32),
+                padding: EdgeInsets.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
               icon: const Icon(Icons.info_outline, size: 18),
               onPressed: tab == null
                   ? null
                   : () => showModalBottomSheet<void>(
-                        context: context,
-                        isScrollControlled: true,
-                        builder: (sheetContext) => WebworkAppScope(
-                          // The sheet is a separate route, so it needs the app
-                          // scope handed to it explicitly.
-                          state: app,
-                          child: _DetailsSheet(
-                            // The merge view opens over the shell, from the
-                            // shell's own context: the sheet's route is gone
-                            // by then.
-                            onResolve: (locator) => showWebworkMergeView(
-                              context,
-                              locator: locator,
-                            ),
-                          ),
+                      context: context,
+                      isScrollControlled: true,
+                      builder: (sheetContext) => WebworkAppScope(
+                        // The sheet is a separate route, so it needs the app
+                        // scope handed to it explicitly.
+                        state: app,
+                        child: _DetailsSheet(
+                          // The merge view opens over the shell, from the
+                          // shell's own context: the sheet's route is gone
+                          // by then.
+                          onResolve: (locator) =>
+                              showWebworkMergeView(context, locator: locator),
                         ),
                       ),
+                    ),
             ),
           ],
         ),
@@ -308,8 +316,8 @@ class _DetailsSheet extends StatelessWidget {
                 !encrypted
                     ? 'Unlocked — plaintext, not encrypted'
                     : app.keys.provider.hasOverrideFor(locator)
-                        ? 'Locked — opened with a per-file key'
-                        : 'Locked — opened with the default document key',
+                    ? 'Locked — opened with a per-file key'
+                    : 'Locked — opened with the default document key',
               ),
             ),
             ListTile(
@@ -414,27 +422,35 @@ class _ViewRow extends StatelessWidget {
           );
     final toggles =
         section != null && section.type != WebworkSectionType.password;
+    // The control sits under the title, not beside it: as a trailing widget
+    // it took the whole tile at double text scale, which `ListTile` refuses
+    // (woneqrc7). Under the title it has the row's width, and scrolls
+    // sideways where even that is not enough.
     return ListTile(
       key: const Key('webwork-details-view'),
       title: const Text('View'),
-      subtitle: toggles ? null : Text(current.label),
-      trailing: !toggles
-          ? null
-          : SegmentedButton<WebworkViewMode>(
-              showSelectedIcon: false,
-              segments: [
-                for (final mode in webworkViewModesFor(WebworkLayoutMode.phone))
-                  ButtonSegment(
-                    value: mode,
-                    label: Text(
-                      mode.label,
-                      key: Key('webwork-details-view-${mode.name}'),
+      subtitle: !toggles
+          ? Text(current.label)
+          : SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SegmentedButton<WebworkViewMode>(
+                showSelectedIcon: false,
+                segments: [
+                  for (final mode in webworkViewModesFor(
+                    WebworkLayoutMode.phone,
+                  ))
+                    ButtonSegment(
+                      value: mode,
+                      label: Text(
+                        mode.label,
+                        key: Key('webwork-details-view-${mode.name}'),
+                      ),
                     ),
-                  ),
-              ],
-              selected: {current},
-              onSelectionChanged: (modes) =>
-                  app.workspace.setViewMode(tab, modes.single),
+                ],
+                selected: {current},
+                onSelectionChanged: (modes) =>
+                    app.workspace.setViewMode(tab, modes.single),
+              ),
             ),
     );
   }

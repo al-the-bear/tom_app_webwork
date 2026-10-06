@@ -59,8 +59,17 @@ class WebworkStatusLine extends StatelessWidget {
     final section = tab == null ? null : ws.sectionFor(tab);
     final style = Theme.of(context).textTheme.labelSmall;
 
+    // A floor, not a height. The line is one line of `labelSmall` text, and
+    // how tall that is belongs to the user's text-scale setting: at 2.0 a
+    // 24 px bar held 22 px glyphs on a 32 px line and painted over the editor
+    // above it (woneqrc7). The fields stay single-line and ellipsize (§2.3:
+    // one line, two on overflow — the second is the bar growing, never a
+    // field wrapping).
+    // No `alignment:` — that is an `Align`, which fills whatever height it
+    // is offered, and the shell offers this bar the whole column before the
+    // editor takes its share. The row centres its own children.
     return Container(
-      height: 24,
+      constraints: const BoxConstraints(minHeight: 24),
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(
@@ -482,10 +491,11 @@ class _DetailRow extends StatelessWidget {
 
 /// One status-line text: single line, ellipsized, never wrapping.
 ///
-/// The bar is a fixed 24 px high, so a field that wraps to a second line
-/// overflows vertically just as surely as a wide one overflows horizontally —
-/// and `overflow: ellipsis` alone does not prevent wrapping. Both are pinned
-/// here so no call site can forget one of them.
+/// The bar is one line high — the line's own height, 24 px at least — so a
+/// field that wraps to a second line makes the bar two lines tall just as
+/// surely as a wide one overflows horizontally — and `overflow: ellipsis`
+/// alone does not prevent wrapping. Both are pinned here so no call site can
+/// forget one of them.
 class _Text extends StatelessWidget {
   final String text;
   final TextStyle? style;

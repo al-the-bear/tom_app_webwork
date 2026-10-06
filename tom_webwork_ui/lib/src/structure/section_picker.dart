@@ -12,6 +12,8 @@
 /// plaintext ones included (D10 §3.4): a reference moves no content.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -39,12 +41,11 @@ WebworkRef webworkReferenceBetween({
   required String fromLocator,
   required String toLocator,
   required String sectionId,
-}) =>
-    fromLocator == toLocator
-        ? WebworkRef.section(sectionId)
-        : WebworkRef.section(sectionId).toExternal(
-            webworkRelativeLocator(from: fromLocator, to: toLocator),
-          );
+}) => fromLocator == toLocator
+    ? WebworkRef.section(sectionId)
+    : WebworkRef.section(
+        sectionId,
+      ).toExternal(webworkRelativeLocator(from: fromLocator, to: toLocator));
 
 /// Asks for a section to reference from [host], a section of the document
 /// open at [fromLocator].
@@ -64,18 +65,17 @@ Future<WebworkPickedReference?> showWebworkSectionPicker(
   required WebworkSection host,
   bool embedOnly = false,
   bool sheetsOnly = false,
-}) =>
-    showDialog<WebworkPickedReference>(
-      context: context,
-      builder: (_) => _SectionPicker(
-        app: app,
-        opener: context,
-        fromLocator: fromLocator,
-        host: host,
-        embedOnly: embedOnly,
-        sheetsOnly: sheetsOnly,
-      ),
-    );
+}) => showDialog<WebworkPickedReference>(
+  context: context,
+  builder: (_) => _SectionPicker(
+    app: app,
+    opener: context,
+    fromLocator: fromLocator,
+    host: host,
+    embedOnly: embedOnly,
+    sheetsOnly: sheetsOnly,
+  ),
+);
 
 class _SectionPicker extends StatefulWidget {
   const _SectionPicker({
@@ -130,7 +130,7 @@ class _SectionPickerState extends State<_SectionPicker> {
       _opening = false;
       _problem = document == null
           ? 'That document could not be opened, so none of its sections can '
-              'be referenced.'
+                'be referenced.'
           : null;
       if (document != null) _locator.clear();
     });
@@ -166,20 +166,25 @@ class _SectionPickerState extends State<_SectionPicker> {
         holder: widget.fromLocator,
         written: entry.key,
       );
-      rows.add(Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
-        child: Text(entry.key, style: theme.textTheme.labelSmall),
-      ));
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+          child: Text(entry.key, style: theme.textTheme.labelSmall),
+        ),
+      );
       if (crossing != null) {
-        rows.add(Padding(
-          key: Key('webwork-pick-cross-backend-${entry.key}'),
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-          child: Text(
-            crossing.message,
-            style: theme.textTheme.bodySmall
-                ?.copyWith(color: theme.colorScheme.error),
+        rows.add(
+          Padding(
+            key: Key('webwork-pick-cross-backend-${entry.key}'),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Text(
+              crossing.message,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
           ),
-        ));
+        );
       }
       for (final section in matching) {
         final ref = webworkReferenceBetween(
@@ -195,93 +200,131 @@ class _SectionPickerState extends State<_SectionPicker> {
                 resolver: resolver,
               );
         final available = crossing == null && cycle == null;
-        rows.add(ListTile(
-          key: Key('webwork-pick-${section.id}'),
-          dense: true,
-          enabled: available,
-          title: Text(section.headline.isEmpty ? section.id : section.headline),
-          subtitle: Text(switch ((crossing, cycle)) {
-            (final crossing?, _) =>
-              'On the ${crossing.targetBackend} storage backend',
-            (_, final cycle?) => 'Would embed itself: ${[
-                for (final s in cycle)
-                  s.headline.isEmpty ? s.id : s.headline,
-              ].join(' → ')}',
-            _ => webworkSectionTypeLabel(section.type),
-          }),
-          onTap: !available
-              ? null
-              : () => Navigator.of(context)
-                  .pop(WebworkPickedReference(ref, embedded: _embedded)),
-        ));
+        rows.add(
+          ListTile(
+            key: Key('webwork-pick-${section.id}'),
+            dense: true,
+            enabled: available,
+            title: Text(
+              section.headline.isEmpty ? section.id : section.headline,
+            ),
+            subtitle: Text(switch ((crossing, cycle)) {
+              (final crossing?, _) =>
+                'On the ${crossing.targetBackend} storage backend',
+              (_, final cycle?) =>
+                'Would embed itself: ${[for (final s in cycle) s.headline.isEmpty ? s.id : s.headline].join(' → ')}',
+              _ => webworkSectionTypeLabel(section.type),
+            }),
+            onTap: !available
+                ? null
+                : () => Navigator.of(
+                    context,
+                  ).pop(WebworkPickedReference(ref, embedded: _embedded)),
+          ),
+        );
       }
     }
 
     return AlertDialog(
       key: const Key('webwork-section-picker'),
-      title: Text(widget.sheetsOnly
-          ? 'Reference a sheet'
-          : widget.embedOnly
-              ? 'Embed section'
-              : 'Insert reference'),
+      title: Text(
+        widget.sheetsOnly
+            ? 'Reference a sheet'
+            : widget.embedOnly
+            ? 'Embed section'
+            : 'Insert reference',
+      ),
+      // Fills 420 px where there are 420 px, so the list takes the room; where
+      // there are not — a phone in landscape, or double text scale — the
+      // filter, the locator row and the checkbox alone are taller than the
+      // window, so the whole content scrolls and the list is a bounded slice
+      // of it (woneqrc7). The old fixed height overflowed by the difference.
       content: SizedBox(
         width: 460,
-        height: 420,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              key: const Key('webwork-pick-filter'),
-              controller: _filter,
-              decoration: const InputDecoration(
-                labelText: 'Filter by headline',
-                prefixIcon: Icon(Icons.search, size: 18),
-              ),
-              onChanged: (_) => setState(() {}),
-            ),
-            Expanded(
-              child: rows.isEmpty
-                  ? const Center(child: Text('No section matches.'))
-                  : ListView(children: rows),
-            ),
-            Row(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // The floor scales with the text: the filter, the locator row
+            // and the checkbox are text-sized, so what they need at 2.0 is
+            // twice what they need at 1.0.
+            final fills =
+                constraints.maxHeight >=
+                MediaQuery.textScalerOf(context).scale(_minFillHeight);
+            final column = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: fills ? MainAxisSize.max : MainAxisSize.min,
               children: [
-                Expanded(
-                  child: TextField(
-                    key: const Key('webwork-pick-locator'),
-                    controller: _locator,
-                    decoration: const InputDecoration(
-                      labelText: 'Open another document (locator)',
-                    ),
-                    onSubmitted: (_) => _open(),
+                TextField(
+                  key: const Key('webwork-pick-filter'),
+                  controller: _filter,
+                  decoration: const InputDecoration(
+                    labelText: 'Filter by headline',
+                    prefixIcon: Icon(Icons.search, size: 18),
                   ),
+                  onChanged: (_) => setState(() {}),
                 ),
-                TextButton(
-                  key: const Key('webwork-pick-open'),
-                  onPressed: _opening ? null : _open,
-                  child: const Text('Open'),
+                if (fills)
+                  Expanded(
+                    child: rows.isEmpty
+                        ? const Center(child: Text('No section matches.'))
+                        : ListView(children: rows),
+                  )
+                else
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: _sliceHeight),
+                    child: rows.isEmpty
+                        ? const SizedBox(
+                            height: 48,
+                            child: Center(child: Text('No section matches.')),
+                          )
+                        : ListView(shrinkWrap: true, children: rows),
+                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const Key('webwork-pick-locator'),
+                        controller: _locator,
+                        decoration: const InputDecoration(
+                          labelText: 'Open another document (locator)',
+                        ),
+                        onSubmitted: (_) => _open(),
+                      ),
+                    ),
+                    TextButton(
+                      key: const Key('webwork-pick-open'),
+                      onPressed: _opening ? null : _open,
+                      child: const Text('Open'),
+                    ),
+                  ],
                 ),
+                if (_problem != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      _problem!,
+                      key: const Key('webwork-pick-problem'),
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
+                  ),
+                if (!widget.embedOnly && !widget.sheetsOnly)
+                  CheckboxListTile(
+                    key: const Key('webwork-pick-embedded'),
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    value: _embedded,
+                    title: const Text('Embedded (shown in place)'),
+                    onChanged: (on) => setState(() => _embedded = on ?? true),
+                  ),
               ],
-            ),
-            if (_problem != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  _problem!,
-                  key: const Key('webwork-pick-problem'),
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
-              ),
-            if (!widget.embedOnly && !widget.sheetsOnly) CheckboxListTile(
-              key: const Key('webwork-pick-embedded'),
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              value: _embedded,
-              title: const Text('Embedded (shown in place)'),
-              onChanged: (on) => setState(() => _embedded = on ?? true),
-            ),
-          ],
+            );
+            return fills
+                ? SizedBox(
+                    height: math.min(_fillHeight, constraints.maxHeight),
+                    child: column,
+                  )
+                : SingleChildScrollView(child: column);
+          },
         ),
       ),
       actions: [
@@ -293,3 +336,14 @@ class _SectionPickerState extends State<_SectionPicker> {
     );
   }
 }
+
+/// The content height the picker fills when the window allows it.
+const double _fillHeight = 420;
+
+/// The least height the picker fills: the filter, the locator row and the
+/// checkbox, plus a few rows of list. Below it the content scrolls.
+const double _minFillHeight = 280;
+
+/// The most of a shorter window the section list takes, so the filter, the
+/// locator row and the checkbox stay reachable by scrolling the dialog.
+const double _sliceHeight = 160;

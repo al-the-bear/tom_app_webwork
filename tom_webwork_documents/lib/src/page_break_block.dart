@@ -22,6 +22,44 @@ const String webworkPageBreakLabel = 'page break';
 /// A `webwork_page_break` node. It carries nothing.
 Node webworkPageBreakNode() => Node(type: webworkPageBreakNodeType);
 
+/// The labelled rule both the editor's block and the read-only body draw: a
+/// line, [webworkPageBreakLabel], a line.
+///
+/// The label is bounded by the row's own width, so it ellipsizes where the
+/// row is narrower than the words — an embed in a narrow pane, or double
+/// text scale on a phone — and the two rules take whatever is left, down to
+/// nothing. As three flex children the label would have been capped at a
+/// third of the row and the rules would have left a gap beside a short one;
+/// as a plain child it overflowed (woneqrc7).
+class WebworkPageBreakRule extends StatelessWidget {
+  const WebworkPageBreakRule({super.key, this.style});
+
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => Row(
+      children: [
+        const Expanded(child: Divider()),
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              webworkPageBreakLabel,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
+          ),
+        ),
+        const Expanded(child: Divider()),
+      ],
+    ),
+  );
+}
+
 class WebworkPageBreakBlockComponentBuilder extends BlockComponentBuilder {
   WebworkPageBreakBlockComponentBuilder({super.configuration});
 
@@ -33,22 +71,20 @@ class WebworkPageBreakBlockComponentBuilder extends BlockComponentBuilder {
       node: node,
       configuration: configuration,
       showActions: showActions(node),
-      actionBuilder: (context, state) => actionBuilder(
-        blockComponentContext,
-        state,
-      ),
-      actionTrailingBuilder: (context, state) => actionTrailingBuilder(
-        blockComponentContext,
-        state,
-      ),
+      actionBuilder: (context, state) =>
+          actionBuilder(blockComponentContext, state),
+      actionTrailingBuilder: (context, state) =>
+          actionTrailingBuilder(blockComponentContext, state),
     );
   }
 
   @override
-  BlockComponentValidate get validate => (node) => node.children.isEmpty;
+  BlockComponentValidate get validate =>
+      (node) => node.children.isEmpty;
 }
 
-class WebworkPageBreakBlockComponentWidget extends BlockComponentStatefulWidget {
+class WebworkPageBreakBlockComponentWidget
+    extends BlockComponentStatefulWidget {
   const WebworkPageBreakBlockComponentWidget({
     super.key,
     required super.node,
@@ -79,26 +115,12 @@ class _WebworkPageBreakBlockComponentWidgetState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    Widget child = Row(
+    Widget child = WebworkPageBreakRule(
       key: const Key('webwork-editor-page-break'),
-      children: [
-        const Expanded(child: Divider()),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Text(
-            webworkPageBreakLabel,
-            style: theme.textTheme.labelSmall,
-          ),
-        ),
-        const Expanded(child: Divider()),
-      ],
+      style: theme.textTheme.labelSmall,
     );
 
-    child = Padding(
-      key: _breakKey,
-      padding: padding,
-      child: child,
-    );
+    child = Padding(key: _breakKey, padding: padding, child: child);
 
     final editorState = context.read<EditorState>();
 
@@ -188,11 +210,8 @@ class _WebworkPageBreakBlockComponentWidgetState
   }
 
   @override
-  Selection getSelectionInRange(Offset start, Offset end) => Selection.single(
-        path: widget.node.path,
-        startOffset: 0,
-        endOffset: 1,
-      );
+  Selection getSelectionInRange(Offset start, Offset end) =>
+      Selection.single(path: widget.node.path, startOffset: 0, endOffset: 1);
 
   @override
   Offset localToGlobal(Offset offset, {bool shiftWithBaseOffset = false}) =>

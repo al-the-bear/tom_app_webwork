@@ -37,28 +37,28 @@ enum WebworkAiAction {
 
 extension on WebworkAiAction {
   String get label => switch (this) {
-        WebworkAiAction.generate => 'Generate content…',
-        WebworkAiAction.todoExecution => 'Help complete task…',
-        WebworkAiAction.categorize => 'Suggest categories…',
-        WebworkAiAction.summarize => 'Summarize…',
-        WebworkAiAction.agent => 'Ask the agent…',
-      };
+    WebworkAiAction.generate => 'Generate content…',
+    WebworkAiAction.todoExecution => 'Help complete task…',
+    WebworkAiAction.categorize => 'Suggest categories…',
+    WebworkAiAction.summarize => 'Summarize…',
+    WebworkAiAction.agent => 'Ask the agent…',
+  };
 
   String get menuKey => switch (this) {
-        WebworkAiAction.generate => 'webwork-ai-generate',
-        WebworkAiAction.todoExecution => 'webwork-ai-todo',
-        WebworkAiAction.categorize => 'webwork-ai-categorize',
-        WebworkAiAction.summarize => 'webwork-ai-summarize',
-        WebworkAiAction.agent => 'webwork-ai-agent',
-      };
+    WebworkAiAction.generate => 'webwork-ai-generate',
+    WebworkAiAction.todoExecution => 'webwork-ai-todo',
+    WebworkAiAction.categorize => 'webwork-ai-categorize',
+    WebworkAiAction.summarize => 'webwork-ai-summarize',
+    WebworkAiAction.agent => 'webwork-ai-agent',
+  };
 
   WebworkAiTask get task => switch (this) {
-        WebworkAiAction.generate => WebworkAiTask.generate,
-        WebworkAiAction.todoExecution => WebworkAiTask.todoExecution,
-        WebworkAiAction.categorize => WebworkAiTask.categorize,
-        WebworkAiAction.summarize => WebworkAiTask.summarize,
-        WebworkAiAction.agent => WebworkAiTask.agent,
-      };
+    WebworkAiAction.generate => WebworkAiTask.generate,
+    WebworkAiAction.todoExecution => WebworkAiTask.todoExecution,
+    WebworkAiAction.categorize => WebworkAiTask.categorize,
+    WebworkAiAction.summarize => WebworkAiTask.summarize,
+    WebworkAiAction.agent => WebworkAiTask.agent,
+  };
 
   /// Whether accepting the answer writes into **this** section.
   ///
@@ -72,26 +72,26 @@ extension on WebworkAiAction {
 
   /// The undo entry an accepted answer becomes.
   String get undoLabel => switch (this) {
-        WebworkAiAction.generate => 'Generate content',
-        WebworkAiAction.summarize => 'Insert summary',
-        _ => label,
-      };
+    WebworkAiAction.generate => 'Generate content',
+    WebworkAiAction.summarize => 'Insert summary',
+    _ => label,
+  };
 
   String prompt(WebworkSection section) => switch (this) {
-        WebworkAiAction.generate =>
-          'Write the next paragraphs of the section "${section.headline}". '
-              'Answer with prose only, one paragraph per line.',
-        WebworkAiAction.todoExecution =>
-          'Draft the content this task asks for. Answer with the draft only.',
-        WebworkAiAction.categorize =>
-          'Suggest up to five categories for this section. Answer with a '
-              'single comma-separated line of plain names. Never use the "+" '
-              'or "-" inheritance prefixes.',
-        WebworkAiAction.summarize =>
-          'Summarize this section and everything beneath it.',
-        // The user writes the instruction; the agent dialog asks for it.
-        WebworkAiAction.agent => '',
-      };
+    WebworkAiAction.generate =>
+      'Write the next paragraphs of the section "${section.headline}". '
+          'Answer with prose only, one paragraph per line.',
+    WebworkAiAction.todoExecution =>
+      'Draft the content this task asks for. Answer with the draft only.',
+    WebworkAiAction.categorize =>
+      'Suggest up to five categories for this section. Answer with a '
+          'single comma-separated line of plain names. Never use the "+" '
+          'or "-" inheritance prefixes.',
+    WebworkAiAction.summarize =>
+      'Summarize this section and everything beneath it.',
+    // The user writes the instruction; the agent dialog asks for it.
+    WebworkAiAction.agent => '',
+  };
 }
 
 /// The §5 actions for the section a tab has open, as one menu.
@@ -154,7 +154,7 @@ class WebworkAiActionButton extends StatelessWidget {
       tooltip: available
           ? 'AI actions'
           : ai.unavailableReasonFor(doc, locator: tab.documentLocator) ??
-              'AI is unavailable.',
+                'AI is unavailable.',
       icon: const Icon(Icons.auto_awesome_outlined, size: 18),
       // Compact, because the frame bar's height is the editor body's loss: an
       // icon button at its default 48 px tap target is taller than the compact
@@ -203,15 +203,14 @@ WebworkAiAssembledContext webworkAssembleAiContext(
   WebworkAppState app,
   WebworkDocument document,
   String sectionId,
-) =>
-    WebworkAiContextAssembler().assemble(
-      document,
-      sectionId,
-      // D13 §3's context is the section *and its descendants*, which reach
-      // across documents like any other subtree.
-      resolver: app.ai.contextResolver(app.resolver),
-      maxContextTokens: app.ai.provider.capabilities.maxContextTokens,
-    );
+) => WebworkAiContextAssembler().assemble(
+  document,
+  sectionId,
+  // D13 §3's context is the section *and its descendants*, which reach
+  // across documents like any other subtree.
+  resolver: app.ai.contextResolver(app.resolver),
+  maxContextTokens: app.ai.provider.capabilities.maxContextTokens,
+);
 
 /// D13 §5.3's vocabulary for a section of the document open under [locator]:
 /// the categories already used in that document **and in the folder's other
@@ -503,21 +502,13 @@ class _AiActionDialogState extends State<_AiActionDialog> {
               ? answer
               : '$existing\n$answer';
         }
-        codec.storeListInSection(
-          section,
-          list,
-          label: widget.action.label,
-        );
+        codec.storeListInSection(section, list, label: widget.action.label);
       case WebworkAiAction.categorize:
-        webworkWriteCategories(
-          section,
-          [
-            ...section.categories,
-            for (final name in _acceptedCategories)
-              if (!section.categories.contains(name)) name,
-          ],
-          label: widget.action.label,
-        );
+        webworkWriteCategories(section, [
+          ...section.categories,
+          for (final name in _acceptedCategories)
+            if (!section.categories.contains(name)) name,
+        ], label: widget.action.label);
       case WebworkAiAction.summarize:
         _insertSummary(document, section, answer);
       // An agent run is applied by its own dialog and never reaches this one.
@@ -579,7 +570,8 @@ class _AiActionDialogState extends State<_AiActionDialog> {
         context,
         app,
         section: created,
-        message: 'Created ${webworkQuotedHeadline(created)} after '
+        message:
+            'Created ${webworkQuotedHeadline(created)} after '
             '${webworkQuotedHeadline(section)}.',
       );
     }
@@ -613,6 +605,10 @@ class _AiActionDialogState extends State<_AiActionDialog> {
     final deciding = _decision != null;
     final canApply = widget.action.isApplicable && answer != null && deciding;
     return AlertDialog(
+      // Scrolls as a whole where the window is shorter than the dialog —
+      // a phone at double text scale (woneqrc7). The answer keeps its own
+      // bounded scroll (`_bounded`), which is unaffected: it is bounded.
+      scrollable: true,
       title: Text(widget.action.label),
       content: SizedBox(
         width: 480,
@@ -635,10 +631,9 @@ class _AiActionDialogState extends State<_AiActionDialog> {
                 children: [
                   const LinearProgressIndicator(),
                   const SizedBox(height: 8),
-                  _bounded(Text(
-                    _streamed,
-                    key: const Key('webwork-ai-streaming'),
-                  )),
+                  _bounded(
+                    Text(_streamed, key: const Key('webwork-ai-streaming')),
+                  ),
                 ],
               )
             else if (widget.action == WebworkAiAction.categorize)
@@ -687,9 +682,9 @@ class _AiActionDialogState extends State<_AiActionDialog> {
   /// takes its natural size and the dialog overflows — measured at 916 px past
   /// the surface on a live answer.
   static Widget _bounded(Widget child) => ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 360),
-        child: SingleChildScrollView(child: child),
-      );
+    constraints: const BoxConstraints(maxHeight: 360),
+    child: SingleChildScrollView(child: child),
+  );
 
   Widget _targetPicker() {
     final items = _todos?.items ?? const <WebworkTodo>[];
@@ -722,22 +717,22 @@ class _AiActionDialogState extends State<_AiActionDialog> {
   /// §5.3 returns candidates, not a decision — a list the user cannot edit
   /// before accepting would make "suggestion" a euphemism.
   Widget _categoryChips(String answer) => Wrap(
-        key: const Key('webwork-ai-result'),
-        spacing: 6,
-        children: [
-          for (final name in _parseCategories(answer))
-            FilterChip(
-              key: Key('webwork-ai-category-$name'),
-              label: Text(name),
-              selected: _acceptedCategories.contains(name),
-              onSelected: (on) => setState(() {
-                if (on) {
-                  _acceptedCategories.add(name);
-                } else {
-                  _acceptedCategories.remove(name);
-                }
-              }),
-            ),
-        ],
-      );
+    key: const Key('webwork-ai-result'),
+    spacing: 6,
+    children: [
+      for (final name in _parseCategories(answer))
+        FilterChip(
+          key: Key('webwork-ai-category-$name'),
+          label: Text(name),
+          selected: _acceptedCategories.contains(name),
+          onSelected: (on) => setState(() {
+            if (on) {
+              _acceptedCategories.add(name);
+            } else {
+              _acceptedCategories.remove(name);
+            }
+          }),
+        ),
+    ],
+  );
 }

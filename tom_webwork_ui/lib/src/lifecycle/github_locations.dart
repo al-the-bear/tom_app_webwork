@@ -20,24 +20,23 @@ Future<String?> showWebworkGitHubLocatorDialog(
   required String title,
   required String initial,
   String? note,
-}) =>
-    showDialog<String>(
-      context: context,
-      builder: (context) => _LocatorDialog(
-        title: title,
-        initial: initial,
-        note: note,
-        hint: 'github:owner/repo@branch/path/doc.webwork',
-        problem: (value) {
-          try {
-            WebworkGitHubLocator.parse(value);
-          } on FormatException catch (e) {
-            return e.message;
-          }
-          return null;
-        },
-      ),
-    );
+}) => showDialog<String>(
+  context: context,
+  builder: (context) => _LocatorDialog(
+    title: title,
+    initial: initial,
+    note: note,
+    hint: 'github:owner/repo@branch/path/doc.webwork',
+    problem: (value) {
+      try {
+        WebworkGitHubLocator.parse(value);
+      } on FormatException catch (e) {
+        return e.message;
+      }
+      return null;
+    },
+  ),
+);
 
 /// Asks for a **place** on GitHub — `github:owner/repo[@branch][/folder]`,
 /// no document — for the Settings area's Add (D4 §5); null when cancelled.
@@ -166,8 +165,9 @@ class _LocatorDialog extends StatefulWidget {
 }
 
 class _LocatorDialogState extends State<_LocatorDialog> {
-  late final TextEditingController _controller =
-      TextEditingController(text: widget.initial);
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initial,
+  );
   String? _error;
 
   @override
@@ -188,39 +188,42 @@ class _LocatorDialogState extends State<_LocatorDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        key: const Key('webwork-github-locator-dialog'),
-        title: Text(widget.title),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              key: const Key('webwork-github-locator'),
-              controller: _controller,
-              autofocus: true,
-              decoration: InputDecoration(
-                labelText: 'GitHub locator',
-                hintText: widget.hint,
-                errorText: _error,
-              ),
-              onSubmitted: (_) => _submit(),
-            ),
-            if (widget.note != null) ...[
-              const SizedBox(height: 8),
-              Text(widget.note!, style: Theme.of(context).textTheme.bodySmall),
-            ],
-          ],
+    key: const Key('webwork-github-locator-dialog'),
+    // A phone in landscape is shorter than the field and its note; the
+    // dialog scrolls rather than overflows (woneqrc7).
+    scrollable: true,
+    title: Text(widget.title),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextField(
+          key: const Key('webwork-github-locator'),
+          controller: _controller,
+          autofocus: true,
+          decoration: InputDecoration(
+            labelText: 'GitHub locator',
+            hintText: widget.hint,
+            errorText: _error,
+          ),
+          onSubmitted: (_) => _submit(),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const Key('webwork-github-locator-confirm'),
-            onPressed: _submit,
-            child: const Text('OK'),
-          ),
+        if (widget.note != null) ...[
+          const SizedBox(height: 8),
+          Text(widget.note!, style: Theme.of(context).textTheme.bodySmall),
         ],
-      );
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        key: const Key('webwork-github-locator-confirm'),
+        onPressed: _submit,
+        child: const Text('OK'),
+      ),
+    ],
+  );
 }

@@ -89,49 +89,51 @@ class WebworkSettingsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 2,
-        initialIndex: 1,
-        child: Column(
-          key: const Key('webwork-settings-panel'),
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-              child:
-                  Text('Settings', style: Theme.of(context).textTheme.titleSmall),
+    length: 2,
+    initialIndex: 1,
+    child: Column(
+      key: const Key('webwork-settings-panel'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          child: Text(
+            'Settings',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+        ),
+        const TabBar(
+          key: Key('webwork-settings-tabs'),
+          tabs: [
+            Tab(
+              key: Key('webwork-settings-tab-device'),
+              child: _TabLabel('This device', Icons.computer_outlined),
             ),
-            const TabBar(
-              key: Key('webwork-settings-tabs'),
-              tabs: [
-                Tab(
-                  key: Key('webwork-settings-tab-device'),
-                  child: _TabLabel('This device', Icons.computer_outlined),
-                ),
-                Tab(
-                  key: Key('webwork-settings-tab-user'),
-                  child: _TabLabel('My settings', Icons.sync),
-                ),
-              ],
-            ),
-            Expanded(
-              child: TabBarView(
-                children: [
-                  _ScopedTab(
-                    key: const Key('webwork-settings-device'),
-                    scope: WebworkSettingsScope.device,
-                    sections: deviceSections,
-                  ),
-                  _ScopedTab(
-                    key: const Key('webwork-settings-user'),
-                    scope: WebworkSettingsScope.synced,
-                    sections: userSections,
-                  ),
-                ],
-              ),
+            Tab(
+              key: Key('webwork-settings-tab-user'),
+              child: _TabLabel('My settings', Icons.sync),
             ),
           ],
         ),
-      );
+        Expanded(
+          child: TabBarView(
+            children: [
+              _ScopedTab(
+                key: const Key('webwork-settings-device'),
+                scope: WebworkSettingsScope.device,
+                sections: deviceSections,
+              ),
+              _ScopedTab(
+                key: const Key('webwork-settings-user'),
+                scope: WebworkSettingsScope.synced,
+                sections: userSections,
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// A tab's name and the scope's icon, ellipsized before it overflows a
@@ -144,13 +146,13 @@ class _TabLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(child: Text(text, overflow: TextOverflow.ellipsis)),
-          const SizedBox(width: 4),
-          Icon(icon, size: 14),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Flexible(child: Text(text, overflow: TextOverflow.ellipsis)),
+      const SizedBox(width: 4),
+      Icon(icon, size: 14),
+    ],
+  );
 }
 
 /// One tab: its sections, each heading labelled with the tab's scope.
@@ -168,15 +170,15 @@ class _ScopedTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => WebworkSettingsScopeTag(
-        scope: scope,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: sections,
-          ),
-        ),
-      );
+    scope: scope,
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: sections,
+      ),
+    ),
+  );
 }
 
 /// The D3 §1.2 `identity` group — who authored content is attributed to.
@@ -403,14 +405,16 @@ class _PreferenceFieldsState extends State<_PreferenceFields> {
         if (part.trim().isNotEmpty) part.trim(),
     ];
     await _apply(
-        widget.controller.preferences.copyWith(defaultCategories: categories));
+      widget.controller.preferences.copyWith(defaultCategories: categories),
+    );
     if (!mounted) return;
     // Echoed back canonicalized, so the user sees the set that was stored
     // rather than the order they happened to type. D1 §5.1 treats these as a
     // set, and two devices adding the same two categories in opposite orders
     // must not present a merge conflict over nothing.
-    _categories.text =
-        widget.controller.preferences.canonicalCategories.join(', ');
+    _categories.text = widget.controller.preferences.canonicalCategories.join(
+      ', ',
+    );
   }
 
   @override
@@ -477,7 +481,8 @@ class _PreferenceFieldsState extends State<_PreferenceFields> {
                 decoration: const InputDecoration(
                   isDense: true,
                   labelText: 'Default categories',
-                  helperText: 'Comma-separated. Applied to the root of a new '
+                  helperText:
+                      'Comma-separated. Applied to the root of a new '
                       'document; nothing already written changes.',
                   helperMaxLines: 3,
                 ),
@@ -827,9 +832,11 @@ class _BackoffFieldsState extends State<_BackoffFields> {
       jitterPercent: jitter,
     );
     final problem = next.problem;
-    setState(() => _problem = problem == null
-        ? null
-        : '${problem[0].toUpperCase()}${problem.substring(1)}');
+    setState(
+      () => _problem = problem == null
+          ? null
+          : '${problem[0].toUpperCase()}${problem.substring(1)}',
+    );
     if (problem != null) return;
     widget.onChanged(widget.settings.copyWith(backoff: next));
   }
@@ -857,8 +864,8 @@ class _BackoffFieldsState extends State<_BackoffFields> {
         _policy.isDefault
             ? 'Measured defaults'
             : 'Custom: ${_policy.throttleFallback.inSeconds}s / '
-                '${_policy.blockFallback.inMinutes} min / '
-                '${_policy.jitterPercent}%',
+                  '${_policy.blockFallback.inMinutes} min / '
+                  '${_policy.jitterPercent}%',
       ),
       children: [
         Padding(
@@ -871,12 +878,21 @@ class _BackoffFieldsState extends State<_BackoffFields> {
             style: theme.textTheme.bodySmall,
           ),
         ),
-        _field(const Key('webwork-settings-sync-backoff-throttle'), _throttle,
-            'Throttle wait (seconds)'),
-        _field(const Key('webwork-settings-sync-backoff-block'), _block,
-            'Block wait (minutes)'),
-        _field(const Key('webwork-settings-sync-backoff-jitter'), _jitter,
-            'Spread (percent, added)'),
+        _field(
+          const Key('webwork-settings-sync-backoff-throttle'),
+          _throttle,
+          'Throttle wait (seconds)',
+        ),
+        _field(
+          const Key('webwork-settings-sync-backoff-block'),
+          _block,
+          'Block wait (minutes)',
+        ),
+        _field(
+          const Key('webwork-settings-sync-backoff-jitter'),
+          _jitter,
+          'Spread (percent, added)',
+        ),
         if (_problem != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
@@ -895,8 +911,11 @@ class _BackoffFieldsState extends State<_BackoffFields> {
                   ? null
                   : () {
                       setState(() => _problem = null);
-                      widget.onChanged(widget.settings
-                          .copyWith(backoff: WebworkBackoffPolicy.defaults));
+                      widget.onChanged(
+                        widget.settings.copyWith(
+                          backoff: WebworkBackoffPolicy.defaults,
+                        ),
+                      );
                     },
               child: const Text('Restore measured defaults'),
             ),
@@ -946,7 +965,8 @@ class _DirectionList extends StatelessWidget {
             title: Text(locator, overflow: TextOverflow.ellipsis),
             // D28 §10, said where each open document's sync is set. The
             // handle's own format, which is what its save will write.
-            subtitle: (app.workspace.handleFor(locator)?.format.isEncrypted ??
+            subtitle:
+                (app.workspace.handleFor(locator)?.format.isEncrypted ??
                     !webworkIsPlaintextSyncTarget(locator))
                 ? null
                 : Text(
@@ -1096,28 +1116,30 @@ class _LocationTile extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
-          Row(
+          // The label above the field, not beside it: the panel is 320 px
+          // wide, and at double text scale "Container format:" alone was
+          // wider than that (woneqrc7).
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Container format: '),
-              Expanded(
-                child: DropdownButton<WebworkCollaborationForm?>(
-                  key: Key('webwork-settings-form-$location'),
-                  isExpanded: true,
-                  value: pinned,
-                  items: [
-                    const DropdownMenuItem<WebworkCollaborationForm?>(
-                      value: null,
-                      child: Text('No preference'),
-                    ),
-                    for (final form in WebworkCollaborationForm.values)
-                      DropdownMenuItem<WebworkCollaborationForm?>(
-                        value: form,
-                        child: Text(webworkCollaborationFormLabel(form)),
-                      ),
-                  ],
-                  onChanged: (form) => controller.applySettings(
-                    controller.settings.withForm(location, form),
+              Text('Container format', style: theme.textTheme.labelSmall),
+              DropdownButton<WebworkCollaborationForm?>(
+                key: Key('webwork-settings-form-$location'),
+                isExpanded: true,
+                value: pinned,
+                items: [
+                  const DropdownMenuItem<WebworkCollaborationForm?>(
+                    value: null,
+                    child: Text('No preference'),
                   ),
+                  for (final form in WebworkCollaborationForm.values)
+                    DropdownMenuItem<WebworkCollaborationForm?>(
+                      value: form,
+                      child: Text(webworkCollaborationFormLabel(form)),
+                    ),
+                ],
+                onChanged: (form) => controller.applySettings(
+                  controller.settings.withForm(location, form),
                 ),
               ),
             ],
@@ -1223,7 +1245,6 @@ class _ConversionOffer extends StatelessWidget {
   }
 }
 
-
 /// The D3 §1.2 `ai` group — which VS Code window the hosted transport uses.
 ///
 /// **The choice is offered, never typed**, and that is the whole point of the
@@ -1320,14 +1341,17 @@ class _AiFieldsState extends State<_AiFields> {
     // them apart, so offering the name twice would promise a choice the pin
     // cannot express. Which of them is then used, and that it was ambiguous,
     // is the transport's own notice to give.
-    final offered = <String>{for (final c in candidates ?? const []) c.identity};
+    final offered = <String>{
+      for (final c in candidates ?? const []) c.identity,
+    };
 
     // A pin that nothing is answering to is KEPT and shown as such. Settings
     // are routinely edited with the editor closed, so dropping it would erase
     // a correct configuration for being momentarily unverifiable — and it is
     // exactly the case the user needs named, because otherwise the failure
     // arrives later as "unreachable".
-    final stale = pinned != null && candidates != null && !offered.contains(pinned);
+    final stale =
+        pinned != null && candidates != null && !offered.contains(pinned);
 
     // The field follows the setting when something other than the field
     // changed it — the picker, the settings container being read — but never
@@ -1349,202 +1373,203 @@ class _AiFieldsState extends State<_AiFields> {
         key: const Key('webwork-settings-ai'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-        const Divider(height: 16),
-        WebworkSettingsHeading(
-          'AI',
-          trailing: ai.isDiscovering
-              ? const SizedBox(
-                  key: Key('webwork-settings-ai-scanning'),
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : IconButton(
-                  key: const Key('webwork-settings-ai-rescan'),
-                  icon: const Icon(Icons.refresh, size: 18),
-                  tooltip: 'Look for VS Code windows again',
-                  onPressed: ai.refreshWorkspaces,
-                ),
-        ),
-        SwitchListTile(
-          key: const Key('webwork-settings-ai-enabled'),
-          dense: true,
-          title: const Text('Use AI'),
-          subtitle: Text(
-            ai.settings.enabled
-                ? 'AI actions are offered where a backend can serve them.'
-                : 'Every AI action is hidden, whether or not one is reachable.',
-          ),
-          value: ai.settings.enabled,
-          onChanged: (value) =>
-              ai.applySettings(ai.settings.copyWith(enabled: value)),
-        ),
-        // D13 §9 `ai.folderEnabled` (woneprpd109): one switch per folder of an
-        // open document, plus any location that carries a rule, so a rule on
-        // a folder that is closed now can still be seen and removed. Disabled
-        // while the global switch is off — that switch already wins.
-        for (final folder in _aiFolders(context, ai))
-          SwitchListTile(
-            key: Key('webwork-settings-ai-folder-$folder'),
-            dense: true,
-            title: Text(folder),
-            subtitle: Text(
-              ai.settings.folderEnabled.containsKey(folder)
-                  ? 'Rule set here.'
-                  : 'No rule here; follows the folder that contains it.',
-            ),
-            value: ai.settings.enabledForFolder(folder),
-            onChanged: ai.settings.enabled
-                ? (allowed) => ai.applySettings(_withFolder(
-                      ai.settings,
-                      folder,
-                      allowed,
-                    ))
-                : null,
-          ),
-        RadioListTile<String?>(
-          key: const Key('webwork-settings-ai-any'),
-          dense: true,
-          value: null,
-          title: const Text('Whichever VS Code window answers'),
-          subtitle: const Text('Right when only one window runs a CLI server.'),
-        ),
-        for (final identity in offered)
-          RadioListTile<String?>(
-            key: Key('webwork-settings-ai-workspace-$identity'),
-            dense: true,
-            value: identity,
-            title: Text(identity),
-            subtitle: Text(
-              _portsFor(identity, candidates!).length > 1
-                  ? 'Answering on ports '
-                      '${_portsFor(identity, candidates).join(', ')} — two '
-                      'windows, and a pin cannot tell them apart'
-                  : 'Answering on port ${_portsFor(identity, candidates).single}',
-            ),
-          ),
-        if (stale)
-          RadioListTile<String?>(
-            key: const Key('webwork-settings-ai-stale'),
-            dense: true,
-            value: pinned,
-            secondary: Icon(
-              Icons.help_outline,
-              color: theme.colorScheme.tertiary,
-            ),
-            title: Text(pinned),
-            subtitle: const Text(
-              'Not answering now. Kept, because settings are often edited '
-              'with the editor closed — but AI will be unavailable until a '
-              'window reports this workspace.',
-            ),
-          ),
-        if (candidates != null && candidates.isEmpty)
-          const ListTile(
-            key: Key('webwork-settings-ai-none'),
-            dense: true,
-            title: Text('No VS Code window is answering'),
-            subtitle: Text(
-              'The CLI server does not start with the editor: run the Tom '
-              'extension\'s "Start CLI Server" command in the window you want '
-              'to use, then look again.',
-            ),
-          ),
-        // D13 §9 `ai.nodePath` (woneqrb4): the Node.js the standalone AI
-        // server runs on. Absent for a build with no standalone transport —
-        // nothing would run on it. Typeable, unlike the workspace pin: a
-        // path is something a user can know, and Discover shows what the
-        // search finds without it so the override is an informed one.
-        if (ai.discoverNode != null) ...[
           const Divider(height: 16),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: Text(
-              'Node.js for the AI server',
-              style: theme.textTheme.labelMedium,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: TextField(
-                    key: const Key('webwork-settings-ai-node'),
-                    controller: _nodePath,
-                    focusNode: _nodeFocus,
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      hintText: 'Found automatically: PATH, nvm, Homebrew, '
-                          '/usr/local — or a path to node',
-                    ),
-                    onSubmitted: (_) => _applyNodePath(),
-                  ),
-                ),
-                if (executablePicker != null)
-                  IconButton(
-                    key: const Key('webwork-settings-ai-node-pick'),
-                    icon: const Icon(Icons.folder_open, size: 18),
-                    tooltip: 'Choose the node executable',
-                    onPressed: () => _pickNodePath(executablePicker),
-                  ),
-                if (ai.isDiscoveringNode)
-                  const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: SizedBox(
-                      key: Key('webwork-settings-ai-node-discovering'),
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
+          WebworkSettingsHeading(
+            'AI',
+            trailing: ai.isDiscovering
+                ? const SizedBox(
+                    key: Key('webwork-settings-ai-scanning'),
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                else
-                  TextButton(
-                    key: const Key('webwork-settings-ai-node-discover'),
-                    onPressed: () {
-                      _applyNodePath();
-                      unawaited(ai.refreshNode());
-                    },
-                    child: const Text('Discover'),
+                : IconButton(
+                    key: const Key('webwork-settings-ai-rescan'),
+                    icon: const Icon(Icons.refresh, size: 18),
+                    tooltip: 'Look for VS Code windows again',
+                    onPressed: ai.refreshWorkspaces,
                   ),
-              ],
+          ),
+          SwitchListTile(
+            key: const Key('webwork-settings-ai-enabled'),
+            dense: true,
+            title: const Text('Use AI'),
+            subtitle: Text(
+              ai.settings.enabled
+                  ? 'AI actions are offered where a backend can serve them.'
+                  : 'Every AI action is hidden, whether or not one is reachable.',
+            ),
+            value: ai.settings.enabled,
+            onChanged: (value) =>
+                ai.applySettings(ai.settings.copyWith(enabled: value)),
+          ),
+          // D13 §9 `ai.folderEnabled` (woneprpd109): one switch per folder of an
+          // open document, plus any location that carries a rule, so a rule on
+          // a folder that is closed now can still be seen and removed. Disabled
+          // while the global switch is off — that switch already wins.
+          for (final folder in _aiFolders(context, ai))
+            SwitchListTile(
+              key: Key('webwork-settings-ai-folder-$folder'),
+              dense: true,
+              title: Text(folder),
+              subtitle: Text(
+                ai.settings.folderEnabled.containsKey(folder)
+                    ? 'Rule set here.'
+                    : 'No rule here; follows the folder that contains it.',
+              ),
+              value: ai.settings.enabledForFolder(folder),
+              onChanged: ai.settings.enabled
+                  ? (allowed) => ai.applySettings(
+                      _withFolder(ai.settings, folder, allowed),
+                    )
+                  : null,
+            ),
+          RadioListTile<String?>(
+            key: const Key('webwork-settings-ai-any'),
+            dense: true,
+            value: null,
+            title: const Text('Whichever VS Code window answers'),
+            subtitle: const Text(
+              'Right when only one window runs a CLI server.',
             ),
           ),
-          if (ai.nodeDiscovery case final found?)
+          for (final identity in offered)
+            RadioListTile<String?>(
+              key: Key('webwork-settings-ai-workspace-$identity'),
+              dense: true,
+              value: identity,
+              title: Text(identity),
+              subtitle: Text(
+                _portsFor(identity, candidates!).length > 1
+                    ? 'Answering on ports '
+                          '${_portsFor(identity, candidates).join(', ')} — two '
+                          'windows, and a pin cannot tell them apart'
+                    : 'Answering on port ${_portsFor(identity, candidates).single}',
+              ),
+            ),
+          if (stale)
+            RadioListTile<String?>(
+              key: const Key('webwork-settings-ai-stale'),
+              dense: true,
+              value: pinned,
+              secondary: Icon(
+                Icons.help_outline,
+                color: theme.colorScheme.tertiary,
+              ),
+              title: Text(pinned),
+              subtitle: const Text(
+                'Not answering now. Kept, because settings are often edited '
+                'with the editor closed — but AI will be unavailable until a '
+                'window reports this workspace.',
+              ),
+            ),
+          if (candidates != null && candidates.isEmpty)
+            const ListTile(
+              key: Key('webwork-settings-ai-none'),
+              dense: true,
+              title: Text('No VS Code window is answering'),
+              subtitle: Text(
+                'The CLI server does not start with the editor: run the Tom '
+                'extension\'s "Start CLI Server" command in the window you want '
+                'to use, then look again.',
+              ),
+            ),
+          // D13 §9 `ai.nodePath` (woneqrb4): the Node.js the standalone AI
+          // server runs on. Absent for a build with no standalone transport —
+          // nothing would run on it. Typeable, unlike the workspace pin: a
+          // path is something a user can know, and Discover shows what the
+          // search finds without it so the override is an informed one.
+          if (ai.discoverNode != null) ...[
+            const Divider(height: 16),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: Text(
+                'Node.js for the AI server',
+                style: theme.textTheme.labelMedium,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: const Key('webwork-settings-ai-node'),
+                      controller: _nodePath,
+                      focusNode: _nodeFocus,
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        hintText:
+                            'Found automatically: PATH, nvm, Homebrew, '
+                            '/usr/local — or a path to node',
+                      ),
+                      onSubmitted: (_) => _applyNodePath(),
+                    ),
+                  ),
+                  if (executablePicker != null)
+                    IconButton(
+                      key: const Key('webwork-settings-ai-node-pick'),
+                      icon: const Icon(Icons.folder_open, size: 18),
+                      tooltip: 'Choose the node executable',
+                      onPressed: () => _pickNodePath(executablePicker),
+                    ),
+                  if (ai.isDiscoveringNode)
+                    const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: SizedBox(
+                        key: Key('webwork-settings-ai-node-discovering'),
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  else
+                    TextButton(
+                      key: const Key('webwork-settings-ai-node-discover'),
+                      onPressed: () {
+                        _applyNodePath();
+                        unawaited(ai.refreshNode());
+                      },
+                      child: const Text('Discover'),
+                    ),
+                ],
+              ),
+            ),
+            if (ai.nodeDiscovery case final found?)
+              ListTile(
+                key: const Key('webwork-settings-ai-node-found'),
+                dense: true,
+                leading: Icon(
+                  found.found ? Icons.check_circle_outline : Icons.help_outline,
+                  color: found.found
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.tertiary,
+                ),
+                title: Text(
+                  found.found
+                      ? 'Node.js found'
+                      : 'No Node.js ${found.floor} or newer found',
+                ),
+                subtitle: Text(found.report),
+              ),
+          ],
+          // Shown only after a write was actually refused — the same rule the
+          // sync group keeps, and for the same D3 §1.3 reason.
+          if (ai.settingsPersisted == false)
             ListTile(
-              key: const Key('webwork-settings-ai-node-found'),
+              key: const Key('webwork-settings-ai-unsaved'),
               dense: true,
               leading: Icon(
-                found.found ? Icons.check_circle_outline : Icons.help_outline,
-                color: found.found
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.tertiary,
+                Icons.warning_amber_outlined,
+                color: theme.colorScheme.tertiary,
               ),
-              title: Text(
-                found.found
-                    ? 'Node.js found'
-                    : 'No Node.js ${found.floor} or newer found',
+              title: const Text('This choice is not saved'),
+              subtitle: const Text(
+                'It applies now, but there is nowhere to keep it until this '
+                'workspace has a key for its settings file.',
               ),
-              subtitle: Text(found.report),
             ),
-        ],
-        // Shown only after a write was actually refused — the same rule the
-        // sync group keeps, and for the same D3 §1.3 reason.
-        if (ai.settingsPersisted == false)
-          ListTile(
-            key: const Key('webwork-settings-ai-unsaved'),
-            dense: true,
-            leading: Icon(
-              Icons.warning_amber_outlined,
-              color: theme.colorScheme.tertiary,
-            ),
-            title: const Text('This choice is not saved'),
-            subtitle: const Text(
-              'It applies now, but there is nowhere to keep it until this '
-              'workspace has a key for its settings file.',
-            ),
-          ),
         ],
       ),
     );
@@ -1553,11 +1578,10 @@ class _AiFieldsState extends State<_AiFields> {
   List<int> _portsFor(
     String identity,
     List<WebworkAiWorkspaceCandidate> candidates,
-  ) =>
-      [
-        for (final c in candidates)
-          if (c.identity == identity) c.port,
-      ]..sort();
+  ) => [
+    for (final c in candidates)
+      if (c.identity == identity) c.port,
+  ]..sort();
 }
 
 /// The D3 §7.1 diagnostics log — where it is, how to get at it, and how much
@@ -1583,11 +1607,11 @@ class WebworkDiagnosticsSettingsSection extends StatefulWidget {
 
 /// What each level keeps, in the words the section uses.
 String _logLevelLabel(WebworkDiagnosticLevel level) => switch (level) {
-      WebworkDiagnosticLevel.error => 'Errors only',
-      WebworkDiagnosticLevel.warn => 'Errors and warnings',
-      WebworkDiagnosticLevel.info => 'Operations (default)',
-      WebworkDiagnosticLevel.debug => 'Everything, for troubleshooting',
-    };
+  WebworkDiagnosticLevel.error => 'Errors only',
+  WebworkDiagnosticLevel.warn => 'Errors and warnings',
+  WebworkDiagnosticLevel.info => 'Operations (default)',
+  WebworkDiagnosticLevel.debug => 'Everything, for troubleshooting',
+};
 
 class _DiagnosticsSettingsSectionState
     extends State<WebworkDiagnosticsSettingsSection> {
@@ -1630,8 +1654,9 @@ class _DiagnosticsSettingsSectionState
             Text(
               'Logging stopped: $failure',
               key: const Key('webwork-diagnostics-failure'),
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.error),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
             ),
           ],
           const SizedBox(height: 6),
@@ -1780,8 +1805,7 @@ List<String> _aiFolders(BuildContext context, WebworkAiController ai) {
       for (final locator in app.workspace.documents.keys)
         WebworkAnnotationScope.forDocument(locator).folder,
     ...ai.settings.folderEnabled.keys,
-  }.toList()
-    ..sort();
+  }.toList()..sort();
 }
 
 /// [settings] with [folder] allowed or not, storing a rule only where one is

@@ -62,7 +62,8 @@ class WebworkLocationsSettingsSection extends StatelessWidget {
       picker: _pickerOf(app),
       renames: true,
       heading: 'Locations',
-      explanation: 'The places you keep documents. They follow you to every '
+      explanation:
+          'The places you keep documents. They follow you to every '
           'device you sign in on.',
       forgetLabel: 'Forget',
       rowKeyPrefix: 'webwork-settings-location',
@@ -83,7 +84,8 @@ class WebworkDeviceLocationsSettingsSection extends StatelessWidget {
       key: const Key('webwork-settings-device-locations'),
       browser: browser,
       heading: 'Kept for each location',
-      explanation: 'Forgetting a location removes what this device kept for '
+      explanation:
+          'Forgetting a location removes what this device kept for '
           'it — cached copies and remembered document keys — and stops '
           'offering it. Nothing stored at the location is deleted.',
       forgetLabel: 'Forget this repo…',
@@ -166,7 +168,10 @@ class _LocationListState extends State<_LocationList> {
     await _write(app, location.copyWith(displayName: name));
   }
 
-  Future<void> _write(WebworkAppState app, WebworkStorageLocation location) async {
+  Future<void> _write(
+    WebworkAppState app,
+    WebworkStorageLocation location,
+  ) async {
     final landed = await widget.browser.registerLocation(location);
     // The Explorer's LOCATIONS and the picker read the registry on build;
     // they are told so the new name is on them at once.
@@ -194,9 +199,9 @@ class _LocationListState extends State<_LocationList> {
             subtitle: Text(
               widget.picker == null
                   ? 'No location is registered yet. Opening or creating a '
-                      'document somewhere registers the place.'
+                        'document somewhere registers the place.'
                   : 'No location is registered yet. Add one, or open or '
-                      'create a document somewhere to register the place.',
+                        'create a document somewhere to register the place.',
             ),
           ),
         for (final location in locations)
@@ -222,15 +227,21 @@ class _LocationListState extends State<_LocationList> {
                 if (widget.renames)
                   IconButton(
                     key: Key(
-                        '${widget.rowKeyPrefix}-rename-${location.locator}'),
+                      '${widget.rowKeyPrefix}-rename-${location.locator}',
+                    ),
                     tooltip: 'Rename',
                     icon: const Icon(Icons.edit_outlined, size: 18),
                     onPressed: () => _rename(app, location),
                   ),
-                TextButton(
+                // An icon, like Rename beside it: as a labelled button the
+                // pair took the whole 320 px tile at double text scale,
+                // which `ListTile` refuses (woneqrc7). The label is the
+                // tooltip and the confirmation dialog's own title.
+                IconButton(
                   key: Key('${widget.rowKeyPrefix}-forget-${location.locator}'),
+                  tooltip: widget.forgetLabel,
+                  icon: const Icon(Icons.delete_outline, size: 18),
                   onPressed: () => _forget(app, location.locator),
-                  child: Text(widget.forgetLabel),
                 ),
               ],
             ),
@@ -283,16 +294,15 @@ Future<String?> showWebworkLocationNameDialog(
   required String locator,
   required String initial,
   required String action,
-}) =>
-    showDialog<String>(
-      context: context,
-      builder: (context) => _LocationNameDialog(
-        title: title,
-        locator: locator,
-        initial: initial,
-        action: action,
-      ),
-    );
+}) => showDialog<String>(
+  context: context,
+  builder: (context) => _LocationNameDialog(
+    title: title,
+    locator: locator,
+    initial: initial,
+    action: action,
+  ),
+);
 
 class _LocationNameDialog extends StatefulWidget {
   final String title;
@@ -312,8 +322,9 @@ class _LocationNameDialog extends StatefulWidget {
 }
 
 class _LocationNameDialogState extends State<_LocationNameDialog> {
-  late final TextEditingController _name =
-      TextEditingController(text: widget.initial);
+  late final TextEditingController _name = TextEditingController(
+    text: widget.initial,
+  );
   String? _problem;
 
   @override
@@ -333,41 +344,38 @@ class _LocationNameDialogState extends State<_LocationNameDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        key: const Key('webwork-location-name-dialog'),
-        scrollable: true,
-        title: Text(widget.title),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.locator,
-              key: const Key('webwork-location-name-locator'),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            TextField(
-              key: const Key('webwork-location-name'),
-              controller: _name,
-              autofocus: true,
-              decoration: InputDecoration(
-                labelText: 'Name',
-                errorText: _problem,
-              ),
-              onSubmitted: (_) => _submit(),
-            ),
-          ],
+    key: const Key('webwork-location-name-dialog'),
+    scrollable: true,
+    title: Text(widget.title),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          widget.locator,
+          key: const Key('webwork-location-name-locator'),
+          style: Theme.of(context).textTheme.bodySmall,
         ),
-        actions: [
-          TextButton(
-            key: const Key('webwork-location-name-cancel'),
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const Key('webwork-location-name-confirm'),
-            onPressed: _submit,
-            child: Text(widget.action),
-          ),
-        ],
-      );
+        TextField(
+          key: const Key('webwork-location-name'),
+          controller: _name,
+          autofocus: true,
+          decoration: InputDecoration(labelText: 'Name', errorText: _problem),
+          onSubmitted: (_) => _submit(),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        key: const Key('webwork-location-name-cancel'),
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        key: const Key('webwork-location-name-confirm'),
+        onPressed: _submit,
+        child: Text(widget.action),
+      ),
+    ],
+  );
 }

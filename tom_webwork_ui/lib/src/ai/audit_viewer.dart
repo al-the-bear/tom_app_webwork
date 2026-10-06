@@ -74,11 +74,59 @@ class _WebworkAuditViewerState extends State<WebworkAuditViewer> {
     ).reversed.toList();
     final theme = Theme.of(context);
 
+    // The filters and the note scroll with the entries, under a pinned title
+    // row: on a phone in landscape, and at double text scale, the three
+    // filters alone are taller than the dialog, and a column that pinned them
+    // above the list overflowed by exactly that (woneqrc7).
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            _Filter<String>(
+              key: const Key('webwork-audit-filter-invocation'),
+              label: 'Invocation',
+              value: _scopeId,
+              // Whole: two invocations whose ids share a prefix must not share
+              // a label, or the filter could pick the wrong one.
+              options: {for (final s in scopes) s: s},
+              onChanged: (v) => setState(() => _scopeId = v),
+            ),
+            _Filter<String>(
+              key: const Key('webwork-audit-filter-document'),
+              label: 'Document',
+              value: _document,
+              options: {for (final d in documents) d: d},
+              onChanged: (v) => setState(() => _document = v),
+            ),
+            _Filter<WebworkAuditOutcome>(
+              key: const Key('webwork-audit-filter-outcome'),
+              label: 'Outcome',
+              value: _outcome,
+              options: {for (final o in WebworkAuditOutcome.values) o: o.wire},
+              onChanged: (v) => setState(() => _outcome = v),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          '${shown.length} of ${all.length} entries, newest first. '
+          'The trail records operations, section ids, reasons and sizes — '
+          'never what a section says.',
+          style: theme.textTheme.bodySmall,
+        ),
+        const Divider(),
+      ],
+    );
+
     return Padding(
       key: const Key('webwork-audit-viewer'),
       padding: const EdgeInsets.all(16),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
@@ -96,55 +144,21 @@ class _WebworkAuditViewerState extends State<WebworkAuditViewer> {
             ],
           ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            children: [
-              _Filter<String>(
-                key: const Key('webwork-audit-filter-invocation'),
-                label: 'Invocation',
-                value: _scopeId,
-                // Whole: two invocations whose ids share a prefix must not share
-                // a label, or the filter could pick the wrong one.
-                options: {for (final s in scopes) s: s},
-                onChanged: (v) => setState(() => _scopeId = v),
-              ),
-              _Filter<String>(
-                key: const Key('webwork-audit-filter-document'),
-                label: 'Document',
-                value: _document,
-                options: {for (final d in documents) d: d},
-                onChanged: (v) => setState(() => _document = v),
-              ),
-              _Filter<WebworkAuditOutcome>(
-                key: const Key('webwork-audit-filter-outcome'),
-                label: 'Outcome',
-                value: _outcome,
-                options: {
-                  for (final o in WebworkAuditOutcome.values) o: o.wire,
-                },
-                onChanged: (v) => setState(() => _outcome = v),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '${shown.length} of ${all.length} entries, newest first. '
-            'The trail records operations, section ids, reasons and sizes — '
-            'never what a section says.',
-            style: theme.textTheme.bodySmall,
-          ),
-          const Divider(),
           Expanded(
-            child: shown.isEmpty
-                ? const Center(
-                    key: Key('webwork-audit-empty'),
-                    child: Text('Nothing recorded matches.'),
-                  )
-                : ListView.builder(
-                    itemCount: shown.length,
-                    itemBuilder: (context, i) => _Row(entry: shown[i]),
-                  ),
+            child: ListView.builder(
+              // The header, then the entries — or the one line that says
+              // there are none.
+              itemCount: 1 + (shown.isEmpty ? 1 : shown.length),
+              itemBuilder: (context, i) => i == 0
+                  ? header
+                  : shown.isEmpty
+                  ? const Padding(
+                      key: Key('webwork-audit-empty'),
+                      padding: EdgeInsets.symmetric(vertical: 24),
+                      child: Center(child: Text('Nothing recorded matches.')),
+                    )
+                  : _Row(entry: shown[i - 1]),
+            ),
           ),
         ],
       ),
@@ -168,19 +182,35 @@ class _Filter<T> extends StatelessWidget {
   final Map<T, String> options;
   final ValueChanged<T?> onChanged;
 
+  /// The most a filter is wide. An option is a scope id or a document
+  /// locator, which is as long as the user's repository paths are; a button
+  /// sized to its widest option ran 3800 px past a phone (woneqrc7). Bounded,
+  /// the selected option ellipsizes, and the open menu still shows it whole.
+  static const double maxWidth = 280;
+
   @override
-  Widget build(BuildContext context) => DropdownButton<T?>(
-    value: value,
-    hint: Text('$label: all'),
-    items: [
-      DropdownMenuItem<T?>(value: null, child: Text('$label: all')),
-      for (final entry in options.entries)
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: maxWidth),
+    child: DropdownButton<T?>(
+      isExpanded: true,
+      value: value,
+      hint: Text('$label: all', overflow: TextOverflow.ellipsis),
+      items: [
         DropdownMenuItem<T?>(
-          value: entry.key,
-          child: Text('$label: ${entry.value}'),
+          value: null,
+          child: Text('$label: all', overflow: TextOverflow.ellipsis),
         ),
-    ],
-    onChanged: onChanged,
+        for (final entry in options.entries)
+          DropdownMenuItem<T?>(
+            value: entry.key,
+            child: Text(
+              '$label: ${entry.value}',
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+      ],
+      onChanged: onChanged,
+    ),
   );
 }
 

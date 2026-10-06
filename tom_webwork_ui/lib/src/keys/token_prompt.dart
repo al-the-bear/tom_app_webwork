@@ -47,8 +47,11 @@ Future<T?> withWebworkTokenFlow<T>(
       rejected = true;
     }
     if (!context.mounted) return null;
-    final token =
-        await showWebworkTokenDialog(context, host: host, rejected: rejected);
+    final token = await showWebworkTokenDialog(
+      context,
+      host: host,
+      rejected: rejected,
+    );
     if (token == null) return null;
     await keeper.storeToken(token);
   }
@@ -63,11 +66,10 @@ Future<WebworkToken?> showWebworkTokenDialog(
   BuildContext context, {
   String? host,
   bool rejected = false,
-}) =>
-    showDialog<WebworkToken>(
-      context: context,
-      builder: (context) => _TokenPrompt(host: host, rejected: rejected),
-    );
+}) => showDialog<WebworkToken>(
+  context: context,
+  builder: (context) => _TokenPrompt(host: host, rejected: rejected),
+);
 
 class _TokenPrompt extends StatefulWidget {
   const _TokenPrompt({required this.host, required this.rejected});
@@ -111,72 +113,79 @@ class _TokenPromptState extends State<_TokenPrompt> {
   Widget build(BuildContext context) {
     final host = widget.host;
     return AlertDialog(
-        key: const Key('webwork-token-prompt'),
-        title: Text(host == null
+      key: const Key('webwork-token-prompt'),
+      // The explanation, the field and the buttons are taller than a phone
+      // in landscape; the dialog scrolls rather than overflows (woneqrc7).
+      scrollable: true,
+      title: Text(
+        host == null
             ? 'Add an access token'
             : widget.rejected
-                ? '$host refused the access token'
-                : 'Access token for $host'),
-        content: SizedBox(
-          width: 460,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(host == null
+            ? '$host refused the access token'
+            : 'Access token for $host',
+      ),
+      content: SizedBox(
+        width: 460,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              host == null
                   ? 'Documents on a remote host are read and written with a '
-                      'personal access token that can read and write the '
-                      'repository\'s contents.'
+                        'personal access token that can read and write the '
+                        'repository\'s contents.'
                   : widget.rejected
-                      ? 'The token held for $host was refused — it may '
-                          'have expired or been revoked. Enter a new one to '
-                          'try again.'
-                      : 'Documents on $host are read and written with a '
-                          'personal access token that can read and write the '
-                          'repository\'s contents.'),
-              const SizedBox(height: 12),
-              if (host == null)
-                TextField(
-                  key: const Key('webwork-token-host'),
-                  controller: _host,
-                  autofocus: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Host',
-                    hintText: 'github.com',
-                  ),
-                  onSubmitted: (_) => _submit(),
-                ),
+                  ? 'The token held for $host was refused — it may '
+                        'have expired or been revoked. Enter a new one to '
+                        'try again.'
+                  : 'Documents on $host are read and written with a '
+                        'personal access token that can read and write the '
+                        'repository\'s contents.',
+            ),
+            const SizedBox(height: 12),
+            if (host == null)
               TextField(
-                key: const Key('webwork-token-secret'),
-                controller: _secret,
-                autofocus: host != null,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: 'Token'),
-                onSubmitted: (_) => _submit(),
-              ),
-              TextField(
-                key: const Key('webwork-token-account'),
-                controller: _account,
+                key: const Key('webwork-token-host'),
+                controller: _host,
+                autofocus: true,
                 decoration: const InputDecoration(
-                  labelText: 'Account (optional)',
+                  labelText: 'Host',
+                  hintText: 'github.com',
                 ),
                 onSubmitted: (_) => _submit(),
               ),
-            ],
-          ),
+            TextField(
+              key: const Key('webwork-token-secret'),
+              controller: _secret,
+              autofocus: host != null,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'Token'),
+              onSubmitted: (_) => _submit(),
+            ),
+            TextField(
+              key: const Key('webwork-token-account'),
+              controller: _account,
+              decoration: const InputDecoration(
+                labelText: 'Account (optional)',
+              ),
+              onSubmitted: (_) => _submit(),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            key: const Key('webwork-token-cancel'),
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const Key('webwork-token-confirm'),
-            onPressed: _submit,
-            child: const Text('Use this token'),
-          ),
-        ],
-      );
+      ),
+      actions: [
+        TextButton(
+          key: const Key('webwork-token-cancel'),
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const Key('webwork-token-confirm'),
+          onPressed: _submit,
+          child: const Text('Use this token'),
+        ),
+      ],
+    );
   }
 }

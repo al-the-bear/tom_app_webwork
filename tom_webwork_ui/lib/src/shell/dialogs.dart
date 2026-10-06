@@ -424,42 +424,40 @@ class _KeyDialogState extends State<_KeyDialog> {
 Future<void> showWebworkSaveWarnings(
   BuildContext context,
   List<String> warnings,
-) =>
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        key: const Key('webwork-save-warnings'),
-        scrollable: true,
-        title: const Text('Saved, with changes to the saved copy'),
-        content: SizedBox(
-          width: 420,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'The document was written, but the serializer could not take '
-                'everything it was given:',
-              ),
-              const SizedBox(height: 8),
-              for (final w in warnings)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text('• $w',
-                      style: Theme.of(context).textTheme.bodySmall),
-                ),
-            ],
+) => showDialog<void>(
+  context: context,
+  builder: (context) => AlertDialog(
+    key: const Key('webwork-save-warnings'),
+    scrollable: true,
+    title: const Text('Saved, with changes to the saved copy'),
+    content: SizedBox(
+      width: 420,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'The document was written, but the serializer could not take '
+            'everything it was given:',
           ),
-        ),
-        actions: [
-          FilledButton(
-            key: const Key('webwork-save-warnings-ok'),
-            onPressed: () => Navigator.pop(context),
-            child: const Text('OK'),
-          ),
+          const SizedBox(height: 8),
+          for (final w in warnings)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text('• $w', style: Theme.of(context).textTheme.bodySmall),
+            ),
         ],
       ),
-    );
+    ),
+    actions: [
+      FilledButton(
+        key: const Key('webwork-save-warnings-ok'),
+        onPressed: () => Navigator.pop(context),
+        child: const Text('OK'),
+      ),
+    ],
+  ),
+);
 
 /// A password section a plaintext write would drop — what W13 lists.
 class WebworkStrippedSection {
@@ -527,15 +525,25 @@ Future<bool> showWebworkStripWarning(
                   child: Row(
                     children: [
                       Expanded(
+                        flex: 3,
                         child: Text(
                           '• ${section.headline.isEmpty ? '(untitled)' : section.headline}',
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       const SizedBox(width: 12),
-                      Text(
-                        webworkStatusShortId(section.id),
-                        style: small?.copyWith(fontFamily: 'monospace'),
+                      // Flexible, a quarter of the row at most: at double
+                      // text scale on a phone the id alone was wider than
+                      // the dialog (woneqrc7). The headline is what the
+                      // user recognises; the id is the tie-breaker.
+                      Flexible(
+                        child: Text(
+                          webworkStatusShortId(section.id),
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          style: small?.copyWith(fontFamily: 'monospace'),
+                        ),
                       ),
                     ],
                   ),
@@ -620,27 +628,33 @@ Future<WebworkDirtyChoice> showWebworkDirtyDialog(
           Text(
             resolved
                 ? '"$locator" has unsaved changes, including a conflict you '
-                    'resolved. If you discard them, the stored document keeps '
-                    'the merged version and not the one you chose, and the '
-                    'conflict will not be shown again.'
+                      'resolved. If you discard them, the stored document keeps '
+                      'the merged version and not the one you chose, and the '
+                      'conflict will not be shown again.'
                 : '"$locator" has unsaved changes.',
-            key: Key(resolved
-                ? 'webwork-dirty-with-resolution'
-                : 'webwork-dirty-plain'),
+            key: Key(
+              resolved
+                  ? 'webwork-dirty-with-resolution'
+                  : 'webwork-dirty-plain',
+            ),
           ),
           const SizedBox(height: 8),
           if (unsavedSections.isEmpty)
             const Text('The changes are to the document\'s properties.')
           else ...[
-            Text(unsavedSections.length == 1
-                ? 'Changed section:'
-                : 'Changed sections:'),
+            Text(
+              unsavedSections.length == 1
+                  ? 'Changed section:'
+                  : 'Changed sections:',
+            ),
             for (final name in unsavedSections)
               Padding(
                 padding: const EdgeInsets.only(left: 8, top: 2),
-                child: Text('• $name',
-                    key: const Key('webwork-dirty-section'),
-                    style: Theme.of(context).textTheme.bodySmall),
+                child: Text(
+                  '• $name',
+                  key: const Key('webwork-dirty-section'),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               ),
           ],
           const SizedBox(height: 8),
@@ -793,8 +807,7 @@ final class WebworkPickElsewhere extends WebworkLocationPick {
 Future<WebworkLocationPick?> showWebworkLocationPicker(
   BuildContext context, {
   required List<WebworkStorageLocation> locations,
-  required Future<bool> Function(BuildContext context, String locator)
-      onForget,
+  required Future<bool> Function(BuildContext context, String locator) onForget,
   required List<WebworkStorageTier> tiers,
 }) {
   final app = WebworkAppState.maybeOf(context);
@@ -836,21 +849,23 @@ class _LocationPickerState extends State<_LocationPicker> {
     // reports anything at all.
     final forgotten = await widget.onForget(context, locator);
     if (!mounted || !forgotten) return;
-    setState(() => _locations = [
-          for (final location in _locations)
-            if (location.locator != locator) location,
-        ]);
+    setState(
+      () => _locations = [
+        for (final location in _locations)
+          if (location.locator != locator) location,
+      ],
+    );
   }
 
   static IconData _icon(WebworkStorageTier tier) => switch (tier) {
-        WebworkStorageTier.localFolder => Icons.folder_outlined,
-        WebworkStorageTier.gitHub => Icons.cloud_outlined,
-      };
+    WebworkStorageTier.localFolder => Icons.folder_outlined,
+    WebworkStorageTier.gitHub => Icons.cloud_outlined,
+  };
 
   static String _elsewhere(WebworkStorageTier tier) => switch (tier) {
-        WebworkStorageTier.localFolder => 'A folder on this computer…',
-        WebworkStorageTier.gitHub => 'A GitHub repository…',
-      };
+    WebworkStorageTier.localFolder => 'A folder on this computer…',
+    WebworkStorageTier.gitHub => 'A GitHub repository…',
+  };
 
   @override
   Widget build(BuildContext context) {

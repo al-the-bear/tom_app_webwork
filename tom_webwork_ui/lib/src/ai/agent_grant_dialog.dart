@@ -26,12 +26,15 @@ Future<WebworkAgentInvocation?> showWebworkScriptExecutionGrant(
     barrierDismissible: false,
     builder: (context) => AlertDialog(
       key: const Key('webwork-script-execution-grant'),
+      // Title, statement and both buttons scroll together: at double text
+      // scale on a phone the title and the actions alone were taller than
+      // the window, and a scroll view around the statement only could not
+      // help (woneqrc7).
+      scrollable: true,
       title: const Text('Let the agent run scripts for this action?'),
-      content: SingleChildScrollView(
-        child: Text(
-          webworkAgentResidualRiskStatement,
-          key: const Key('webwork-script-execution-risk'),
-        ),
+      content: Text(
+        webworkAgentResidualRiskStatement,
+        key: const Key('webwork-script-execution-risk'),
       ),
       actions: [
         TextButton(

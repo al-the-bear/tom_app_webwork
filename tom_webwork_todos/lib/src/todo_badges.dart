@@ -12,7 +12,11 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 /// Priority, due, estimate and tag badges for one todo item. Renders nothing
 /// when the item has none of them.
 class WebworkTodoBadges extends StatelessWidget {
-  const WebworkTodoBadges({super.key, required this.item, this.showTags = true});
+  const WebworkTodoBadges({
+    super.key,
+    required this.item,
+    this.showTags = true,
+  });
 
   final WebworkTodo item;
   final bool showTags;
@@ -24,13 +28,12 @@ class WebworkTodoBadges extends StatelessWidget {
   /// Exhaustive on purpose, so a status the shared model gains is a compile
   /// error here rather than a silently unbadged row.
   static bool badgesStatus(WebworkTodoStatus status) => switch (status) {
-        WebworkTodoStatus.notStarted || WebworkTodoStatus.completed => false,
-        WebworkTodoStatus.inProgress ||
-        WebworkTodoStatus.blocked ||
-        WebworkTodoStatus.decisionNeeded ||
-        WebworkTodoStatus.cancelled =>
-          true,
-      };
+    WebworkTodoStatus.notStarted || WebworkTodoStatus.completed => false,
+    WebworkTodoStatus.inProgress ||
+    WebworkTodoStatus.blocked ||
+    WebworkTodoStatus.decisionNeeded ||
+    WebworkTodoStatus.cancelled => true,
+  };
 
   static Color priorityColor(WebworkTodoPriority priority) =>
       switch (priority) {
@@ -46,10 +49,7 @@ class WebworkTodoBadges extends StatelessWidget {
       if (badgesStatus(item.status))
         _Badge(text: item.status.wire, color: Colors.purple),
       if (item.priority != null)
-        _Badge(
-          text: item.priority!.wire,
-          color: priorityColor(item.priority!),
-        ),
+        _Badge(text: item.priority!.wire, color: priorityColor(item.priority!)),
       if (item.due != null)
         _Badge(
           text: WebworkTodo.encodeDate(item.due!),
@@ -79,24 +79,32 @@ class _Badge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: color.withValues(alpha: 0.4)),
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(4),
+      border: Border.all(color: color.withValues(alpha: 0.4)),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 11, color: color),
+          const SizedBox(width: 3),
+        ],
+        // Flexible, because a `Wrap` wraps *between* badges, never
+        // inside one: a single badge wider than the line — a long tag at
+        // double text scale on a 238 px card — overflowed (woneqrc7).
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 11, color: color),
+          ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 11, color: color),
-              const SizedBox(width: 3),
-            ],
-            Text(
-              text,
-              style: TextStyle(fontSize: 11, color: color),
-            ),
-          ],
-        ),
-      );
+      ],
+    ),
+  );
 }

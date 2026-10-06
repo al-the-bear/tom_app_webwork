@@ -367,16 +367,26 @@ class _WebworkIntegrateDialogState extends State<WebworkIntegrateDialog> {
                 : (v) => _toggleDocument(source, v),
           ),
           Expanded(child: Text(label, overflow: TextOverflow.ellipsis)),
-          DropdownButton<WebworkIntegrationMode>(
-            key: Key('webwork-integrate-mode-$index'),
-            value: _mode(source.locator),
-            items: [
-              for (final mode in WebworkIntegrationMode.values)
-                DropdownMenuItem(value: mode, child: Text(mode.name)),
-            ],
-            onChanged: (mode) => setState(() {
-              if (mode != null) _modes[source.locator] = mode;
-            }),
+          // Bounded: the button sizes to its widest mode name, which at
+          // double text scale on a phone was wider than the row left it
+          // (woneqrc7). The names are short; the bound bites only there.
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 140),
+            child: DropdownButton<WebworkIntegrationMode>(
+              key: Key('webwork-integrate-mode-$index'),
+              isExpanded: true,
+              value: _mode(source.locator),
+              items: [
+                for (final mode in WebworkIntegrationMode.values)
+                  DropdownMenuItem(
+                    value: mode,
+                    child: Text(mode.name, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (mode) => setState(() {
+                if (mode != null) _modes[source.locator] = mode;
+              }),
+            ),
           ),
         ],
       ),

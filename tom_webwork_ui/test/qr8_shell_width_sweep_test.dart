@@ -33,9 +33,19 @@
 /// `WebworkAppScope` the shell installs inside `MaterialApp.home`, so the
 /// lookup from inside the route asserted. **A dialog's route is part of its
 /// contract**, and a test that skips the route cannot see the route break.
+///
+/// **woneqrc7 added two axes and a check.** Every sweep below runs once more
+/// at the narrowest size under `MediaQuery(textScaler: TextScaler.linear(2.0))`
+/// — installed through `MaterialApp.builder`, so a dialog's route sees it as
+/// the shell does — because a bar sized for one line of 11 px text does not
+/// hold one line of 22 px text, and nothing else in the suite had ever asked.
+/// Group F pumps every remaining `showWebwork*` helper; and WONEQRC7-4 reads
+/// `lib/src/` and fails naming any public `Future<…> showWebwork*` this file
+/// does not pump, so a dialog added to the package is swept or is a red test.
 library;
 
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -63,16 +73,53 @@ const _sizes = <String, Size>{
   'wide desktop': Size(1920, 1080),
 };
 
+/// One pump: a window size and a text scale.
+typedef SweepAxis = ({String name, Size size, TextScaler scaler});
+
+/// The five sizes at the default scale, then the narrowest at 2.0 (woneqrc7).
+///
+/// Double is the largest scale the platform settings offer on every target,
+/// and the narrowest size is where a fixed height first fails; a second
+/// scaled size would find what this one finds, later.
+final List<SweepAxis> _axes = [
+  for (final entry in _sizes.entries)
+    (name: entry.key, size: entry.value, scaler: TextScaler.noScaling),
+  (
+    name: 'phone portrait ×2 text',
+    size: const Size(360, 800),
+    scaler: const TextScaler.linear(2.0),
+  ),
+];
+
+/// The scale the current pump runs at, read by [host] and [launcher].
+///
+/// A file-level value rather than a parameter: the twenty-five sweeps below
+/// take `(tester, size)` and build their widget through one of two hosts, and
+/// the axis is a property of the pump, not of the surface. [sweep] sets it
+/// before the body runs and resets it after.
+TextScaler _textScaler = TextScaler.noScaling;
+
+/// Installs [_textScaler] where every route reads it — the shell's and a
+/// dialog's alike. `MaterialApp.builder` wraps the navigator, so a `MediaQuery`
+/// around the home widget alone would scale the shell and leave a dialog at 1.0.
+Widget scaled(BuildContext context, Widget? child) => MediaQuery(
+  data: MediaQuery.of(context).copyWith(textScaler: _textScaler),
+  child: child!,
+);
+
 // ── The widest plausible content ───────────────────────────────────────────
 
 /// A locator as long as a real GitHub-backed workspace produces.
-const longLocator = 'github:al-the-bear/second-brain/library/2026/q3/'
+const longLocator =
+    'github:al-the-bear/second-brain/library/2026/q3/'
     'engineering/handbooks/distributed-systems-second-edition.webwork.kdbx';
 
-const otherLocator = 'github:al-the-bear/second-brain/library/2026/q3/'
+const otherLocator =
+    'github:al-the-bear/second-brain/library/2026/q3/'
     'operations/runbooks/incident-response-and-escalation.webwork.kdbx';
 
-const longHeadline = 'Chapter 12 — Conflict-aware merge across partitioned '
+const longHeadline =
+    'Chapter 12 — Conflict-aware merge across partitioned '
     'replicas, with worked examples';
 
 const idRoot = '00000000-0000-4000-8000-000000000001';
@@ -116,32 +163,36 @@ final loudAggregate = WebworkAggregateSyncStatus(
 /// A document deep enough that the section frame's breadcrumb has four rungs,
 /// each with a headline long enough to matter.
 WebworkDocument deepDocument() {
-  final d = WebworkDocument.of(rootId: idRoot, sections: [
-    WebworkSection(
-      id: idRoot,
-      headline: 'The Distributed Systems Handbook, Second Edition',
-      type: WebworkSectionType.container,
-      children: [WebworkChild(ref: const WebworkRef(sectionId: idPart))],
-    ),
-    WebworkSection(
-      id: idPart,
-      headline: 'Part III — Replication, Consistency and Recovery',
-      type: WebworkSectionType.container,
-      children: [WebworkChild(ref: const WebworkRef(sectionId: idChapter))],
-    ),
-    WebworkSection(
-      id: idChapter,
-      headline: longHeadline,
-      type: WebworkSectionType.container,
-      children: [WebworkChild(ref: const WebworkRef(sectionId: idLeaf))],
-    ),
-    WebworkSection(
-      id: idLeaf,
-      headline: 'Worked example — a three-way merge over a partitioned replica',
-      type: WebworkSectionType.text,
-      content: {'text': 'The body of the section.'},
-    ),
-  ]);
+  final d = WebworkDocument.of(
+    rootId: idRoot,
+    sections: [
+      WebworkSection(
+        id: idRoot,
+        headline: 'The Distributed Systems Handbook, Second Edition',
+        type: WebworkSectionType.container,
+        children: [WebworkChild(ref: const WebworkRef(sectionId: idPart))],
+      ),
+      WebworkSection(
+        id: idPart,
+        headline: 'Part III — Replication, Consistency and Recovery',
+        type: WebworkSectionType.container,
+        children: [WebworkChild(ref: const WebworkRef(sectionId: idChapter))],
+      ),
+      WebworkSection(
+        id: idChapter,
+        headline: longHeadline,
+        type: WebworkSectionType.container,
+        children: [WebworkChild(ref: const WebworkRef(sectionId: idLeaf))],
+      ),
+      WebworkSection(
+        id: idLeaf,
+        headline:
+            'Worked example — a three-way merge over a partitioned replica',
+        type: WebworkSectionType.text,
+        content: {'text': 'The body of the section.'},
+      ),
+    ],
+  );
   return d;
 }
 
@@ -149,11 +200,11 @@ WebworkOpenDocument opened(String locator, [WebworkDocument? document]) =>
     WebworkOpenDocument(locator: locator, document: document ?? deepDocument());
 
 WebworkSection text(String id, String headline, String body) => WebworkSection(
-      id: id,
-      headline: headline,
-      type: WebworkSectionType.text,
-      content: {'text': body},
-    );
+  id: id,
+  headline: headline,
+  type: WebworkSectionType.text,
+  content: {'text': body},
+);
 
 WebworkMergeConflict conflict({String sectionId = idChapter}) =>
     WebworkMergeConflict(
@@ -173,21 +224,21 @@ WebworkMergeConflict conflict({String sectionId = idChapter}) =>
 /// the indicator renders at all.
 class _LoudSyncController extends WebworkSyncController {
   _LoudSyncController()
-      : super(
-          scheduler: WebworkSyncScheduler(),
-          journal: WebworkMemoryCommitJournal(),
-        );
+    : super(
+        scheduler: WebworkSyncScheduler(),
+        journal: WebworkMemoryCommitJournal(),
+      );
 
   @override
   WebworkSyncStatus? statusFor(String locator) => WebworkSyncStatus(
-        locator: locator,
-        state: loudStatus.state,
-        pendingCount: loudStatus.pendingCount,
-        conflicts: const [],
-        offline: loudStatus.offline,
-        lastSyncedAt: loudStatus.lastSyncedAt,
-        lastError: null,
-      );
+    locator: locator,
+    state: loudStatus.state,
+    pendingCount: loudStatus.pendingCount,
+    conflicts: const [],
+    offline: loudStatus.offline,
+    lastSyncedAt: loudStatus.lastSyncedAt,
+    lastError: null,
+  );
 
   @override
   WebworkAggregateSyncStatus get aggregate => loudAggregate;
@@ -225,7 +276,8 @@ class _NoopActions implements WebworkShellActions {
 /// state in which the settings panel's last group is at its tallest.
 class _StoppedLog implements WebworkDiagnosticsLog {
   @override
-  String get path => '/Users/a-reviewer-with-a-long-account-name/Library/'
+  String get path =>
+      '/Users/a-reviewer-with-a-long-account-name/Library/'
       'Application Support/net.kyaw.webwork/logs/webwork.log';
 
   @override
@@ -246,9 +298,9 @@ class _StoppedLog implements WebworkDiagnosticsLog {
 class _LocatingActions extends _NoopActions implements WebworkLocationBrowser {
   @override
   List<WebworkStorageLocation> get registeredLocations => const [
-        WebworkStorageLocation(displayName: longHeadline, locator: longLocator),
-        WebworkStorageLocation(displayName: '', locator: otherLocator),
-      ];
+    WebworkStorageLocation(displayName: longHeadline, locator: longLocator),
+    WebworkStorageLocation(displayName: '', locator: otherLocator),
+  ];
 
   @override
   Future<void> openFrom(BuildContext context, String locator) async {}
@@ -258,8 +310,7 @@ class _LocatingActions extends _NoopActions implements WebworkLocationBrowser {
       false;
 
   @override
-  Future<bool> registerLocation(WebworkStorageLocation location) async =>
-      false;
+  Future<bool> registerLocation(WebworkStorageLocation location) async => false;
 }
 
 /// A token keeper holding a token for a long host and account.
@@ -269,11 +320,11 @@ class _LongTokens implements WebworkTokenKeeper {
 
   @override
   Future<List<WebworkTokenListing>> listTokens() async => const [
-        WebworkTokenListing(
-          host: 'git.a-very-long-enterprise-hostname.example.com',
-          account: 'a-reviewer-with-a-long-account-name',
-        ),
-      ];
+    WebworkTokenListing(
+      host: 'git.a-very-long-enterprise-hostname.example.com',
+      account: 'a-reviewer-with-a-long-account-name',
+    ),
+  ];
 
   @override
   Future<bool> storeToken(WebworkToken token) async => false;
@@ -287,18 +338,27 @@ WebworkAppState buildState({
   WebworkAnnotationController? annotations,
   WebworkDiagnosticsLog? diagnosticsLog,
   bool settingsFull = false,
+  WebworkAiController? ai,
 }) {
   final provider = WebworkKeyProvider();
   final keyStore = WebworkInMemoryKeyStore();
   final keys = WebworkKeyController(provider: provider, store: keyStore);
   if (settingsFull) {
     // The Keys section at its tallest: both defaults and a long override.
-    unawaited(keyStore.saveDefaultKey(
-        const WebworkKeyMaterial(passphrase: 'a')));
-    unawaited(keyStore.saveCollaborationDefaultKey(
-        const WebworkKeyMaterial(passphrase: 'b')));
-    unawaited(keyStore.saveOverride(
-        '$longLocator.webwork.kdbx', const WebworkKeyMaterial(passphrase: 'c')));
+    unawaited(
+      keyStore.saveDefaultKey(const WebworkKeyMaterial(passphrase: 'a')),
+    );
+    unawaited(
+      keyStore.saveCollaborationDefaultKey(
+        const WebworkKeyMaterial(passphrase: 'b'),
+      ),
+    );
+    unawaited(
+      keyStore.saveOverride(
+        '$longLocator.webwork.kdbx',
+        const WebworkKeyMaterial(passphrase: 'c'),
+      ),
+    );
   }
   return WebworkAppState(
     workspace: WebworkWorkspaceController(),
@@ -317,14 +377,16 @@ WebworkAppState buildState({
     tokens: settingsFull ? _LongTokens() : null,
     cache: settingsFull
         ? WebworkCacheController(
-            location: '/Users/a-reviewer-with-a-long-account-name/Library/'
+            location:
+                '/Users/a-reviewer-with-a-long-account-name/Library/'
                 'Application Support/net.kyaw.webwork/cache',
             persist: (_) async => false,
           )
         : null,
     device: settingsFull
         ? (WebworkDeviceSettingsController(
-            location: '/Users/a-reviewer-with-a-long-account-name/Library/'
+            location:
+                '/Users/a-reviewer-with-a-long-account-name/Library/'
                 'Application Support/net.kyaw.webwork/device.webwork.yaml',
             persistThemeOverride: (_) async => false,
           )..adoptThemeOverride(WebworkThemeMode.dark))
@@ -335,6 +397,7 @@ WebworkAppState buildState({
             scheduler: WebworkSyncScheduler(),
             journal: WebworkMemoryCommitJournal(),
           ),
+    ai: ai,
   );
 }
 
@@ -373,6 +436,7 @@ WebworkAnnotationController pinnedAnnotations() {
 /// overflow of six figures and buries the real finding.
 Widget host(WebworkAppState state, [Widget child = const WebworkShell()]) =>
     MaterialApp(
+      builder: scaled,
       home: WebworkAppScope(
         state: state,
         child: Scaffold(body: SafeArea(child: child)),
@@ -381,27 +445,55 @@ Widget host(WebworkAppState state, [Widget child = const WebworkShell()]) =>
 
 // ── The sweep ──────────────────────────────────────────────────────────────
 
-/// Registers one `testWidgets` per size, so a failure names both the surface
-/// and the width it broke at rather than just the first one that did.
+/// Every error the framework reported during the current pump, in full.
+///
+/// `tester.takeException()` hands back the exception alone, and an overflow's
+/// exception is one line — "overflowed by 19 pixels on the right". The widget
+/// that overflowed is in the *details* the framework reported with it, which
+/// the binding prints only when the test does not consume the exception. So
+/// the details are kept as they arrive and quoted when the pump fails.
+final List<FlutterErrorDetails> _reported = [];
+
+/// Fails if the framework reported anything since the last check, quoting
+/// every report in full, and clears the slate. [at] says where in the pump
+/// the check is made.
+void expectNothingReported(WidgetTester tester, String at) {
+  final error = tester.takeException();
+  final details = _reported.map((d) => d.toString()).join('\n');
+  _reported.clear();
+  expect(error, isNull, reason: 'overflowed at $at:\n$details');
+}
+
+/// Registers one `testWidgets` per axis — the five sizes, then the narrowest
+/// at double text scale — so a failure names the surface, the width and the
+/// scale it broke at rather than just the first one that did.
 void sweep(
   String id,
   String description,
   Future<void> Function(WidgetTester tester, Size size) body,
 ) {
-  for (final entry in _sizes.entries) {
-    testWidgets('$id: $description @ ${entry.key}', (tester) async {
-      final size = entry.value;
+  for (final axis in _axes) {
+    testWidgets('$id: $description @ ${axis.name}', (tester) async {
+      final size = axis.size;
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
+      _textScaler = axis.scaler;
+      addTearDown(() => _textScaler = TextScaler.noScaling);
+      final previous = FlutterError.onError;
+      _reported.clear();
+      FlutterError.onError = (details) {
+        _reported.add(details);
+        previous?.call(details);
+      };
+      addTearDown(() => FlutterError.onError = previous);
 
       await body(tester, size);
 
-      expect(
-        tester.takeException(),
-        isNull,
-        reason: 'overflowed at ${entry.key} '
-            '(${size.width.toInt()}×${size.height.toInt()})',
+      expectNothingReported(
+        tester,
+        '${axis.name} (${size.width.toInt()}×${size.height.toInt()}, '
+        'text ×${axis.scaler.scale(1).toStringAsFixed(1)})',
       );
     });
   }
@@ -413,12 +505,12 @@ double panelWidth(Size size) => math.min(size.width, 320);
 
 /// Hosts [panel] at the width the shell gives a panel.
 Widget panelHost(WebworkAppState state, Size size, Widget panel) => host(
-      state,
-      Align(
-        alignment: Alignment.topLeft,
-        child: SizedBox(width: panelWidth(size), child: panel),
-      ),
-    );
+  state,
+  Align(
+    alignment: Alignment.topLeft,
+    child: SizedBox(width: panelWidth(size), child: panel),
+  ),
+);
 
 /// Drives every vertical scrollable of [surface] to its end, a part of a
 /// screen at a time, and then requires [reaches] to be there.
@@ -460,29 +552,37 @@ Future<void> driveToEnd(
     // Bounded, because an extent that kept growing would otherwise never end.
     for (var step = 0; step < 400; step++) {
       if (position.pixels >= position.maxScrollExtent) break;
-      position.jumpTo(math.min(
-        position.pixels + position.viewportDimension / 2,
-        position.maxScrollExtent,
-      ));
-      await tester.pump();
-      expect(
-        tester.takeException(),
-        isNull,
-        reason: 'overflowed at $at, ${position.pixels.round()} px down',
+      position.jumpTo(
+        math.min(
+          position.pixels + position.viewportDimension / 2,
+          position.maxScrollExtent,
+        ),
       );
+      await tester.pump();
+      expectNothingReported(tester, '$at, ${position.pixels.round()} px down');
     }
-    expect(position.pixels, position.maxScrollExtent,
-        reason: 'the end was not reached at $at');
+    expect(
+      position.pixels,
+      position.maxScrollExtent,
+      reason: 'the end was not reached at $at',
+    );
   }
   // [mayFit] is for a dialog, which scrolls at the small sizes and fits at
   // the large ones. A panel with a tall fixture always has a fold.
   if (!mayFit) {
-    expect(driven, greaterThan(0),
-        reason: 'nothing scrolled at $at: the fixture is too short to have a '
-            'fold, so the walk proved nothing');
+    expect(
+      driven,
+      greaterThan(0),
+      reason:
+          'nothing scrolled at $at: the fixture is too short to have a '
+          'fold, so the walk proved nothing',
+    );
   }
-  expect(reaches, findsWidgets,
-      reason: 'the bottom of the surface was not drawn at $at');
+  expect(
+    reaches,
+    findsWidgets,
+    reason: 'the bottom of the surface was not drawn at $at',
+  );
 }
 
 /// How many sections the tall fixtures hold: enough to pass the fold at the
@@ -492,23 +592,27 @@ const tallCount = 60;
 String tallId(int n) =>
     '00000000-0000-4000-8000-0000000001${n.toString().padLeft(2, '0')}';
 
-String tallHeadline(int n) => 'Appendix ${n + 1} — a worked example of '
+String tallHeadline(int n) =>
+    'Appendix ${n + 1} — a worked example of '
     'conflict-aware merge over a partitioned replica';
 
 /// A document whose tree, table of contents and search results each run to
 /// several screens.
 WebworkDocument tallDocument() {
-  final d = WebworkDocument.of(rootId: idRoot, sections: [
-    WebworkSection(
-      id: idRoot,
-      headline: 'The Distributed Systems Handbook, Second Edition',
-      type: WebworkSectionType.container,
-      children: [
-        for (var n = 0; n < tallCount; n++)
-          WebworkChild(ref: WebworkRef(sectionId: tallId(n))),
-      ],
-    ),
-  ]);
+  final d = WebworkDocument.of(
+    rootId: idRoot,
+    sections: [
+      WebworkSection(
+        id: idRoot,
+        headline: 'The Distributed Systems Handbook, Second Edition',
+        type: WebworkSectionType.container,
+        children: [
+          for (var n = 0; n < tallCount; n++)
+            WebworkChild(ref: WebworkRef(sectionId: tallId(n))),
+        ],
+      ),
+    ],
+  );
   for (var n = 0; n < tallCount; n++) {
     d.attachSection(text(tallId(n), tallHeadline(n), 'Appendix body $n.'));
   }
@@ -519,32 +623,36 @@ const idTasks = '00000000-0000-4000-8000-000000000201';
 
 /// A document whose one task list runs to several screens of the Boards area.
 WebworkDocument taskDocument() {
-  final d = WebworkDocument.of(rootId: idRoot, sections: [
-    WebworkSection(
-      id: idRoot,
-      headline: 'Operations',
-      type: WebworkSectionType.container,
-      children: const [WebworkChild(ref: WebworkRef(sectionId: idTasks))],
-    ),
-    WebworkSection(
-      id: idTasks,
-      headline: 'Everything that has to happen before the release',
-      type: WebworkSectionType.todo,
-      content: {
-        'items': [
-          for (var n = 0; n < tallCount; n++)
-            {
-              // Padded, so the order of the ids is the order of the numbers.
-              'id': 'task-${n.toString().padLeft(2, '0')}',
-              'title': 'Task ${n + 1} — verify the replicated cluster '
-                  'recovers from a partition without operator action',
-              'status': 'not-started',
-              'priority': 'high',
-            },
-        ],
-      },
-    ),
-  ]);
+  final d = WebworkDocument.of(
+    rootId: idRoot,
+    sections: [
+      WebworkSection(
+        id: idRoot,
+        headline: 'Operations',
+        type: WebworkSectionType.container,
+        children: const [WebworkChild(ref: WebworkRef(sectionId: idTasks))],
+      ),
+      WebworkSection(
+        id: idTasks,
+        headline: 'Everything that has to happen before the release',
+        type: WebworkSectionType.todo,
+        content: {
+          'items': [
+            for (var n = 0; n < tallCount; n++)
+              {
+                // Padded, so the order of the ids is the order of the numbers.
+                'id': 'task-${n.toString().padLeft(2, '0')}',
+                'title':
+                    'Task ${n + 1} — verify the replicated cluster '
+                    'recovers from a partition without operator action',
+                'status': 'not-started',
+                'priority': 'high',
+              },
+          ],
+        },
+      ),
+    ],
+  );
   return d;
 }
 
@@ -565,7 +673,8 @@ Future<WebworkAnnotationController> annotatedFolder(String locator) async {
         id: 'remark-$n',
         created: at,
         author: 'a-reviewer-with-a-long-account-name',
-        body: 'Remark ${n + 1}: the second paragraph contradicts the table '
+        body:
+            'Remark ${n + 1}: the second paragraph contradicts the table '
             'above it, and one of the two has to change.',
       ),
     );
@@ -577,7 +686,8 @@ Future<WebworkAnnotationController> annotatedFolder(String locator) async {
         id: 'thread-$n',
         created: at.add(Duration(minutes: n + 1)),
         author: 'a-reviewer-with-a-long-account-name',
-        body: 'Thread entry ${n + 1}, which is long enough to wrap onto a '
+        body:
+            'Thread entry ${n + 1}, which is long enough to wrap onto a '
             'second line at the width a panel has.',
       ),
     );
@@ -605,23 +715,23 @@ void populate(WebworkAppState state) {
 Widget launcher(
   WebworkAppState state,
   Future<void> Function(BuildContext context) open,
-) =>
-    MaterialApp(
-      home: WebworkAppScope(
-        state: state,
-        child: Scaffold(
-          body: Builder(
-            builder: (context) => Center(
-              child: ElevatedButton(
-                key: const Key('qr8-launch'),
-                onPressed: () => open(context),
-                child: const Text('open'),
-              ),
-            ),
+) => MaterialApp(
+  builder: scaled,
+  home: WebworkAppScope(
+    state: state,
+    child: Scaffold(
+      body: Builder(
+        builder: (context) => Center(
+          child: ElevatedButton(
+            key: const Key('qr8-launch'),
+            onPressed: () => open(context),
+            child: const Text('open'),
           ),
         ),
       ),
-    );
+    ),
+  ),
+);
 
 Future<void> tapLauncher(WidgetTester tester) async {
   await tester.tap(find.byKey(const Key('qr8-launch')));
@@ -701,8 +811,10 @@ void main() {
       await tester.pump();
     });
 
-    sweep('QR8-5', 'the populated shell with two panes lays out',
-        (tester, size) async {
+    sweep('QR8-5', 'the populated shell with two panes lays out', (
+      tester,
+      size,
+    ) async {
       final state = buildState();
       addTearDown(state.dispose);
       await tester.pumpWidget(host(state));
@@ -716,8 +828,10 @@ void main() {
     });
 
     for (final area in WebworkActivityArea.values) {
-      sweep('QR8-6-${area.name}', 'the ${area.name} activity area lays out',
-          (tester, size) async {
+      sweep('QR8-6-${area.name}', 'the ${area.name} activity area lays out', (
+        tester,
+        size,
+      ) async {
         final state = buildState();
         addTearDown(state.dispose);
         await tester.pumpWidget(host(state));
@@ -727,26 +841,77 @@ void main() {
       });
     }
 
-    sweep('QR8-7', 'the icon bar lays out in both densities',
-        (tester, size) async {
+    // `takeException()` sees a main-axis overflow and nothing else: a bar of
+    // fixed height whose one line of text grew taller than it does not throw,
+    // it paints the text over whatever is above. So the bars are held to a
+    // second rule — every text in a bar lies inside the bar — which is what a
+    // fixed `height:` broke at double text scale (woneqrc7).
+    sweep('WONEQRC7-38', 'every text in a bar lies inside its bar', (
+      tester,
+      size,
+    ) async {
       final state = buildState();
       addTearDown(state.dispose);
-      await tester.pumpWidget(host(
-        state,
-        const Column(
-          children: [
-            WebworkIconBar(),
-            Divider(height: 1),
-            WebworkIconBar(compact: true),
-          ],
+      await tester.pumpWidget(host(state));
+      populate(state);
+      await tester.pump();
+
+      final bars = <String, Finder>{
+        'status line': find.byType(WebworkStatusLine),
+        'compact status': find.byKey(const Key('webwork-compact-status')),
+        'tab row': find.byKey(const Key('webwork-tab-row')),
+      };
+      var checked = 0;
+      for (final entry in bars.entries) {
+        if (entry.value.evaluate().isEmpty) continue;
+        final bar = tester.getRect(entry.value.first);
+        final texts = find.descendant(
+          of: entry.value.first,
+          matching: find.byType(Text),
+        );
+        for (final text in texts.evaluate()) {
+          final rect = tester.getRect(find.byWidget(text.widget));
+          expect(
+            bar.top <= rect.top && rect.bottom <= bar.bottom + 0.5,
+            isTrue,
+            reason:
+                '"${(text.widget as Text).data}" spans '
+                '${rect.top.round()}–${rect.bottom.round()} px, outside the '
+                '${entry.key} (${bar.top.round()}–${bar.bottom.round()} px) '
+                'at $size',
+          );
+          checked++;
+        }
+      }
+      expect(checked, greaterThan(0), reason: 'no bar text was checked');
+    });
+
+    sweep('QR8-7', 'the icon bar lays out in both densities', (
+      tester,
+      size,
+    ) async {
+      final state = buildState();
+      addTearDown(state.dispose);
+      await tester.pumpWidget(
+        host(
+          state,
+          const Column(
+            children: [
+              WebworkIconBar(),
+              Divider(height: 1),
+              WebworkIconBar(compact: true),
+            ],
+          ),
         ),
-      ));
+      );
       populate(state);
       await tester.pump();
     });
 
-    sweep('QR8-8', 'the section editor lays out over a four-rung breadcrumb',
-        (tester, size) async {
+    sweep('QR8-8', 'the section editor lays out over a four-rung breadcrumb', (
+      tester,
+      size,
+    ) async {
       final state = buildState();
       addTearDown(state.dispose);
       await tester.pumpWidget(host(state));
@@ -756,26 +921,33 @@ void main() {
       expect(find.byType(WebworkSectionEditor), findsWidgets);
     });
 
-    sweep('QR8-9', 'the explorer, search and TOC panels lay out at drawer width',
-        (tester, size) async {
-      final state = buildState();
-      addTearDown(state.dispose);
-      await tester.pumpWidget(host(
-        state,
-        const Row(
-          children: [
-            Expanded(child: WebworkExplorerPanel()),
-            Expanded(child: WebworkSearchPanel()),
-            Expanded(child: WebworkTocPanel()),
-          ],
-        ),
-      ));
-      populate(state);
-      await tester.pump();
-    });
+    sweep(
+      'QR8-9',
+      'the explorer, search and TOC panels lay out at drawer width',
+      (tester, size) async {
+        final state = buildState();
+        addTearDown(state.dispose);
+        await tester.pumpWidget(
+          host(
+            state,
+            const Row(
+              children: [
+                Expanded(child: WebworkExplorerPanel()),
+                Expanded(child: WebworkSearchPanel()),
+                Expanded(child: WebworkTocPanel()),
+              ],
+            ),
+          ),
+        );
+        populate(state);
+        await tester.pump();
+      },
+    );
 
-    sweep('QR8-10', 'the settings panel lays out, both tabs',
-        (tester, size) async {
+    sweep('QR8-10', 'the settings panel lays out, both tabs', (
+      tester,
+      size,
+    ) async {
       final annotations = pinnedAnnotations();
       final state = buildState(
         annotations: annotations,
@@ -796,7 +968,7 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('webwork-settings-tab-device')));
       await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
+      expectNothingReported(tester, '$size, switching to this device');
       await driveToEnd(
         tester,
         find.byKey(const Key('webwork-settings-panel')),
@@ -808,12 +980,15 @@ void main() {
 
   // ───────────────────────────────────────────────────────────────────────
   group('E every scrollable surface, walked to its end', () {
-    sweep('QR8-20', 'the explorer, to the last row of its tree',
-        (tester, size) async {
+    sweep('QR8-20', 'the explorer, to the last row of its tree', (
+      tester,
+      size,
+    ) async {
       final state = buildState();
       addTearDown(state.dispose);
       await tester.pumpWidget(
-          panelHost(state, size, const WebworkExplorerPanel()));
+        panelHost(state, size, const WebworkExplorerPanel()),
+      );
       state.workspace.openDocument(opened(longLocator, tallDocument()));
       await tester.pump();
 
@@ -825,8 +1000,10 @@ void main() {
       );
     });
 
-    sweep('QR8-21', 'the table of contents, to its last entry',
-        (tester, size) async {
+    sweep('QR8-21', 'the table of contents, to its last entry', (
+      tester,
+      size,
+    ) async {
       final state = buildState();
       addTearDown(state.dispose);
       await tester.pumpWidget(panelHost(state, size, const WebworkTocPanel()));
@@ -842,20 +1019,27 @@ void main() {
       );
     });
 
-    sweep('QR8-22', 'the search results, to the last hit',
-        (tester, size) async {
+    sweep('QR8-22', 'the search results, to the last hit', (
+      tester,
+      size,
+    ) async {
       final state = buildState();
       addTearDown(state.dispose);
       await tester.pumpWidget(
-          panelHost(state, size, const WebworkSearchPanel()));
+        panelHost(state, size, const WebworkSearchPanel()),
+      );
       state.workspace.openDocument(opened(longLocator, tallDocument()));
       await tester.pump();
       await tester.enterText(
-          find.byKey(const Key('webwork-search-field')), 'Appendix');
+        find.byKey(const Key('webwork-search-field')),
+        'Appendix',
+      );
       await tester.pump();
 
       // The hits come in the index's order, which is not the document's.
-      final hits = state.search.query(const WebworkSearchQuery(text: 'Appendix'));
+      final hits = state.search.query(
+        const WebworkSearchQuery(text: 'Appendix'),
+      );
       expect(hits, hasLength(tallCount));
       await driveToEnd(
         tester,
@@ -869,21 +1053,25 @@ void main() {
       final state = buildState();
       addTearDown(state.dispose);
       await tester.pumpWidget(
-          panelHost(state, size, const WebworkBoardsPanel()));
+        panelHost(state, size, const WebworkBoardsPanel()),
+      );
       state.workspace.openDocument(opened(longLocator, taskDocument()));
       await tester.pump();
 
       await driveToEnd(
         tester,
         find.byKey(const Key('webwork-boards-list')),
-        reaches:
-            find.byKey(const Key('webwork-boards-todo-task-${tallCount - 1}')),
+        reaches: find.byKey(
+          const Key('webwork-boards-todo-task-${tallCount - 1}'),
+        ),
         at: '$size',
       );
     });
 
-    sweep('QR8-24', 'the Collaboration area, to its last annotated section',
-        (tester, size) async {
+    sweep('QR8-24', 'the Collaboration area, to its last annotated section', (
+      tester,
+      size,
+    ) async {
       final annotations = (await tester.runAsync(
         () => annotatedFolder(longLocator),
       ))!;
@@ -891,7 +1079,8 @@ void main() {
       addTearDown(state.dispose);
       addTearDown(annotations.dispose);
       await tester.pumpWidget(
-          panelHost(state, size, const WebworkCollaborationPanel()));
+        panelHost(state, size, const WebworkCollaborationPanel()),
+      );
       state.workspace.openDocument(opened(longLocator, tallDocument()));
       await tester.pump();
 
@@ -903,8 +1092,10 @@ void main() {
       );
     });
 
-    sweep('QR8-25', 'the annotation panel, to the last comment of a thread',
-        (tester, size) async {
+    sweep('QR8-25', 'the annotation panel, to the last comment of a thread', (
+      tester,
+      size,
+    ) async {
       final annotations = (await tester.runAsync(
         () => annotatedFolder(longLocator),
       ))!;
@@ -912,14 +1103,16 @@ void main() {
       addTearDown(state.dispose);
       addTearDown(annotations.dispose);
       state.workspace.openDocument(opened(longLocator, tallDocument()));
-      await tester.pumpWidget(panelHost(
-        state,
-        size,
-        WebworkSectionAnnotationPanel(
-          documentLocator: longLocator,
-          sectionId: tallId(0),
+      await tester.pumpWidget(
+        panelHost(
+          state,
+          size,
+          WebworkSectionAnnotationPanel(
+            documentLocator: longLocator,
+            sectionId: tallId(0),
+          ),
         ),
-      ));
+      );
       await tester.pump();
 
       await driveToEnd(
@@ -985,7 +1178,10 @@ void main() {
       );
     });
 
-    sweep('QR8-27', 'the W8 cluster as a row, in each corner', (tester, size) async {
+    sweep('QR8-27', 'the W8 cluster as a row, in each corner', (
+      tester,
+      size,
+    ) async {
       final state = buildState();
       addTearDown(state.dispose);
       await tester.pumpWidget(host(state));
@@ -1029,13 +1225,15 @@ void main() {
       await tapLauncher(tester);
 
       // The fullest W10: a long place chosen, and the KDBX key step open.
-      await tester
-          .ensureVisible(find.byKey(const Key('webwork-create-location')));
+      await tester.ensureVisible(
+        find.byKey(const Key('webwork-create-location')),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('webwork-create-location')));
       await tester.pumpAndSettle();
-      await tester
-          .ensureVisible(find.byKey(const Key('webwork-create-key-own')));
+      await tester.ensureVisible(
+        find.byKey(const Key('webwork-create-key-own')),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('webwork-create-key-own')));
       await tester.pumpAndSettle();
@@ -1052,15 +1250,18 @@ void main() {
     sweep('QR8-14', 'W11 key prompt', (tester, size) async {
       final state = buildState();
       addTearDown(state.dispose);
-      await tester.pumpWidget(launcher(
-        state,
-        (context) => showWebworkKeyDialog(
-          context,
-          locator: longLocator,
-          reason: 'None of the configured keys opens this container, so the '
-              'sync cycle is paused before merge.',
+      await tester.pumpWidget(
+        launcher(
+          state,
+          (context) => showWebworkKeyDialog(
+            context,
+            locator: longLocator,
+            reason:
+                'None of the configured keys opens this container, so the '
+                'sync cycle is paused before merge.',
+          ),
         ),
-      ));
+      );
       await tapLauncher(tester);
 
       expect(find.byKey(const Key('webwork-key-confirm')), findsOneWidget);
@@ -1070,7 +1271,10 @@ void main() {
       final state = buildState();
       addTearDown(state.dispose);
       await tester.pumpWidget(
-        launcher(state, (context) => showWebworkDirtyDialog(context, longLocator)),
+        launcher(
+          state,
+          (context) => showWebworkDirtyDialog(context, longLocator),
+        ),
       );
       await tapLauncher(tester);
 
@@ -1080,22 +1284,25 @@ void main() {
     sweep('QR8-16', 'W13 strip-on-export warning', (tester, size) async {
       final state = buildState();
       addTearDown(state.dispose);
-      await tester.pumpWidget(launcher(
-        state,
-        (context) => showWebworkStripWarning(
-          context,
-          [
-            for (var i = 0; i < 8; i++)
-              WebworkStrippedSection(
-                id: '1600000$i-0000-4000-8000-000000000000',
-                headline: 'Production database credentials for the '
-                    'replicated cluster #$i',
-              ),
-          ],
-          target: longLocator,
-          originalKeepsThem: true,
+      await tester.pumpWidget(
+        launcher(
+          state,
+          (context) => showWebworkStripWarning(
+            context,
+            [
+              for (var i = 0; i < 8; i++)
+                WebworkStrippedSection(
+                  id: '1600000$i-0000-4000-8000-000000000000',
+                  headline:
+                      'Production database credentials for the '
+                      'replicated cluster #$i',
+                ),
+            ],
+            target: longLocator,
+            originalKeepsThem: true,
+          ),
         ),
-      ));
+      );
       await tapLauncher(tester);
 
       await driveToEnd(
@@ -1107,8 +1314,10 @@ void main() {
       );
     });
 
-    sweep('QR8-17', 'the D5 §5 merge view over an annotation conflict',
-        (tester, size) async {
+    sweep('QR8-17', 'the D5 §5 merge view over an annotation conflict', (
+      tester,
+      size,
+    ) async {
       final state = buildState(loud: false);
       addTearDown(state.dispose);
       await tester.pumpWidget(
@@ -1125,33 +1334,42 @@ void main() {
       expect(find.byType(WebworkMergeView), findsOneWidget);
     });
 
-    sweep('QR8-18', 'the D9 §6.2 iCalendar source dialog', (tester, size) async {
+    sweep('QR8-18', 'the D9 §6.2 iCalendar source dialog', (
+      tester,
+      size,
+    ) async {
       final state = buildState();
       addTearDown(state.dispose);
-      await tester.pumpWidget(launcher(
-        state,
-        (context) => showWebworkICalSourceDialog(
-          context,
-          pickFile: () async => null,
+      await tester.pumpWidget(
+        launcher(
+          state,
+          (context) =>
+              showWebworkICalSourceDialog(context, pickFile: () async => null),
         ),
-      ));
+      );
       await tapLauncher(tester);
 
-      expect(find.byKey(const Key('webwork-ical-source-continue')),
-          findsOneWidget);
+      expect(
+        find.byKey(const Key('webwork-ical-source-continue')),
+        findsOneWidget,
+      );
     });
 
     // The tallest legitimate content in the app: the report grows one line per
     // defect in a file the user did not write, so its height is bounded by
     // nothing this package controls — which is the case this sweep exists for.
-    sweep('QR8-19', 'the D9 §6.2 iCalendar import review', (tester, size) async {
+    sweep('QR8-19', 'the D9 §6.2 iCalendar import review', (
+      tester,
+      size,
+    ) async {
       final state = buildState();
       addTearDown(state.dispose);
-      await tester.pumpWidget(launcher(
-        state,
-        (context) =>
-            showWebworkICalImportReview(context, _noisyImportPlan()),
-      ));
+      await tester.pumpWidget(
+        launcher(
+          state,
+          (context) => showWebworkICalImportReview(context, _noisyImportPlan()),
+        ),
+      );
       await tapLauncher(tester);
 
       expect(find.byKey(const Key('webwork-ical-review')), findsOneWidget);
@@ -1165,6 +1383,537 @@ void main() {
       );
     });
   });
+
+  // ───────────────────────────────────────────────────────────────────────
+  group(
+    'F every other dialog helper, through its real entry point (woneqrc7)',
+    () {
+      /// One sweep per helper: a launcher over a populated state, the helper
+      /// opened by a tap, and [reaches] required on screen so a dialog that
+      /// drew nothing cannot pass. [prepare] runs between the pump and the tap
+      /// for helpers that read the workspace.
+      void dialog(
+        String id,
+        String name,
+        Future<void> Function(BuildContext context, WebworkAppState state)
+        open, {
+        Finder Function()? reaches,
+        Future<void> Function(WidgetTester tester, WebworkAppState state)?
+        prepare,
+        WebworkAppState Function()? state,
+      }) {
+        sweep(id, name, (tester, size) async {
+          final app = state?.call() ?? buildState();
+          addTearDown(app.dispose);
+          await tester.pumpWidget(
+            launcher(app, (context) => open(context, app)),
+          );
+          populate(app);
+          await tester.pump();
+          await prepare?.call(tester, app);
+          await tapLauncher(tester);
+          expect(
+            reaches?.call() ?? find.byType(Dialog),
+            findsWidgets,
+            reason: '$name drew nothing at $size',
+          );
+        });
+      }
+
+      final longReason =
+          'None of the configured keys opens this container, so '
+          'the sync cycle is paused before merge; the last attempt reported '
+          '"$longLocator: permission denied".';
+      final longLines = [
+        for (var i = 0; i < 8; i++)
+          'Line ${i + 1}: ${longHeadline.toLowerCase()} — $longLocator',
+      ];
+
+      dialog(
+        'WONEQRC7-5',
+        'showWebworkAddCategoryDialog',
+        (context, _) => showWebworkAddCategoryDialog(context),
+      );
+
+      dialog(
+        'WONEQRC7-6',
+        'showWebworkAgentRun',
+        (context, _) => showWebworkAgentRun(
+          context,
+          locator: longLocator,
+          sectionId: idLeaf,
+        ),
+      );
+
+      for (final action in WebworkAiAction.values) {
+        dialog(
+          'WONEQRC7-7-${action.name}',
+          'showWebworkAiAction(${action.name})',
+          (context, _) => showWebworkAiAction(
+            context,
+            locator: longLocator,
+            sectionId: idLeaf,
+            action: action,
+          ),
+        );
+      }
+
+      dialog(
+        'WONEQRC7-8',
+        'showWebworkAiInstallDialog',
+        (context, app) => showWebworkAiInstallDialog(context, app.ai),
+        state: () => buildState(
+          ai: WebworkAiController(
+            serverInstall: WebworkAiServerInstall(
+              isNeeded: () => true,
+              explanationUrl:
+                  'https://git.a-very-long-enterprise-hostname.'
+                  'example.com/al-the-bear/webwork/wiki/installing-the-local-'
+                  'model-server-on-a-workstation',
+              run: (onProgress) async {
+                for (final line in longLines) {
+                  onProgress(line);
+                }
+                return longReason;
+              },
+            ),
+          ),
+        ),
+      );
+
+      dialog(
+        'WONEQRC7-9',
+        'showWebworkAnnotationsDialog',
+        (context, app) => showWebworkAnnotationsDialog(
+          context,
+          app: app,
+          locator: longLocator,
+          section: tallDocument().sections[tallId(0)]!,
+        ),
+        reaches: () => find.byKey(const Key('webwork-annotations-dialog')),
+      );
+
+      dialog(
+        'WONEQRC7-10',
+        'showWebworkAuditViewer',
+        (context, app) => showWebworkAuditViewer(context, app.audit),
+        prepare: (tester, app) async {
+          app.audit.append([
+            for (var i = 0; i < 12; i++)
+              WebworkAuditEntry(
+                op: i.isEven ? 'replaceSection' : 'webwork_run_script',
+                targetId: tallId(i),
+                documentLocator: longLocator,
+                entry: WebworkAuditEntryPoint.values[i % 3],
+                scopeId: 'scope-with-a-long-name-$i',
+                allowed: i % 3 != 0,
+                denyReason: i % 3 == 0 ? longReason : null,
+                appliedAt: DateTime.utc(2026, 9, 30, 9, i),
+                toolName: 'webwork_update_section_with_a_long_tool_name',
+                scriptSectionId: i.isOdd ? tallId(i) : null,
+                scriptSourceSha256: i.isOdd ? 'a' * 64 : null,
+                outcome: WebworkAuditOutcome.values[i % 3],
+                mutationCount: i,
+              ),
+          ]);
+          await tester.pump();
+        },
+      );
+
+      dialog(
+        'WONEQRC7-11',
+        'showWebworkBackendMigration',
+        (context, app) => showWebworkBackendMigration(
+          context,
+          app.annotations!,
+          WebworkAnnotationScope.forDocument(longLocator),
+          heldSections: () => {for (var n = 0; n < tallCount; n++) tallId(n)},
+        ),
+        state: () => buildState(annotations: pinnedAnnotations()),
+      );
+
+      dialog(
+        'WONEQRC7-12',
+        'showWebworkDirtyDialog, listing eight unsaved sections',
+        (context, _) => showWebworkDirtyDialog(
+          context,
+          longLocator,
+          unsavedSections: [for (var n = 0; n < 8; n++) tallHeadline(n)],
+        ),
+        reaches: () => find.text('Cancel'),
+      );
+
+      dialog(
+        'WONEQRC7-13',
+        'showWebworkDocumentProperties',
+        (context, app) =>
+            showWebworkDocumentProperties(context, app, longLocator),
+      );
+
+      dialog(
+        'WONEQRC7-14',
+        'showWebworkDocumentSwitcher',
+        (context, _) => showWebworkDocumentSwitcher(context),
+        reaches: () => find.byKey(const Key('webwork-switcher')),
+      );
+
+      dialog(
+        'WONEQRC7-15',
+        'showWebworkExtractDialog over a sixty-item task list',
+        (context, _) => showWebworkExtractDialog(
+          context,
+          section: taskDocument().sections[idTasks]!,
+          anchor: 'task-00',
+        ),
+      );
+
+      dialog(
+        'WONEQRC7-16',
+        'showWebworkForgetLocationDialog with pending commits and overrides',
+        (context, _) => showWebworkForgetLocationDialog(
+          context,
+          traces: WebworkLocationTraces(
+            location: longLocator,
+            unpushed: [
+              for (var n = 0; n < 3; n++)
+                WebworkPendingCommit(
+                  sequence: n,
+                  locator: n.isEven ? longLocator : otherLocator,
+                  changeset: WebworkChangeset(),
+                  baseHead: 'f3a9c1d2e4b5',
+                  version: 1,
+                  queuedAt: DateTime.utc(2026, 9, 30, 9, n),
+                  message: longHeadline,
+                ),
+            ],
+            keyOverrides: [longLocator, otherLocator],
+          ),
+          displayName: longHeadline,
+        ),
+        reaches: () => find.text('Keep'),
+      );
+
+      dialog(
+        'WONEQRC7-17',
+        'showWebworkFormattingSheet',
+        (context, _) => showWebworkFormattingSheet(context),
+        reaches: () => find.byKey(const Key('webwork-format-sheet')),
+      );
+
+      dialog(
+        'WONEQRC7-18',
+        'showWebworkGitHubLocatorDialog',
+        (context, _) => showWebworkGitHubLocatorDialog(
+          context,
+          title: 'Open a document from a GitHub repository by its locator',
+          initial: longLocator,
+          note: longReason,
+        ),
+      );
+
+      dialog(
+        'WONEQRC7-19',
+        'showWebworkGitHubPlaceDialog',
+        (context, _) => showWebworkGitHubPlaceDialog(
+          context,
+          title: 'Register a GitHub folder as a place to keep documents',
+          note: longReason,
+        ),
+      );
+
+      dialog(
+        'WONEQRC7-20',
+        'showWebworkICalExportScopeDialog, every scope',
+        (context, _) => showWebworkICalExportScopeDialog(
+          context,
+          scopes: WebworkICalExportScope.values,
+        ),
+      );
+
+      dialog(
+        'WONEQRC7-21',
+        'showWebworkInlineDialog, a shared and a refused candidate',
+        (context, _) {
+          final document = deepDocument();
+          return showWebworkInlineDialog(
+            context,
+            host: document.sections[idChapter]!,
+            candidates: [
+              WebworkInlineCandidate(
+                ref: const WebworkRef.section(idLeaf),
+                part: document.sections[idLeaf],
+                refusal: null,
+                sharedWith: [
+                  for (var n = 0; n < 3; n++)
+                    WebworkReferenceSite(
+                      documentLocator: otherLocator,
+                      sectionId: tallId(n),
+                      headline: tallHeadline(n),
+                      count: n + 1,
+                    ),
+                ],
+                heldTwice: true,
+              ),
+              WebworkInlineCandidate(
+                ref: const WebworkRef(
+                  documentLocator: otherLocator,
+                  sectionId: idPart,
+                ),
+                part: null,
+                refusal: longReason,
+                sharedWith: const [],
+              ),
+            ],
+          );
+        },
+      );
+
+      dialog(
+        'WONEQRC7-22',
+        'showWebworkIntegrateDialog over a library in another document',
+        (context, _) {
+          final library = deepDocument();
+          final host = WebworkDocument.of(
+            rootId: idRoot,
+            sections: [
+              WebworkSection(
+                id: idRoot,
+                headline: 'Notes',
+                type: WebworkSectionType.container,
+                children: const [
+                  WebworkChild(
+                    ref: WebworkRef(
+                      documentLocator: otherLocator,
+                      sectionId: idPart,
+                    ),
+                  ),
+                  WebworkChild(
+                    ref: WebworkRef(
+                      documentLocator: otherLocator,
+                      sectionId: idLeaf,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          );
+          final resolver = WebworkOpenDocuments({
+            longLocator: host,
+            otherLocator: library,
+          });
+          return showWebworkIntegrateDialog(
+            context,
+            host: host,
+            sources: webworkIntegrationSources(host, resolver: resolver),
+            resolver: resolver,
+            hostEncrypted: false,
+            failureFor: (locator) => longReason,
+          );
+        },
+      );
+
+      dialog(
+        'WONEQRC7-23',
+        'showWebworkIntegratedNotSaved',
+        (context, _) => showWebworkIntegratedNotSaved(context),
+      );
+
+      dialog(
+        'WONEQRC7-24',
+        'showWebworkIntegrationRefused',
+        (context, _) => showWebworkIntegrationRefused(context, longReason),
+      );
+
+      dialog(
+        'WONEQRC7-25',
+        'showWebworkLocationNameDialog',
+        (context, _) => showWebworkLocationNameDialog(
+          context,
+          title: 'Rename this location, which is shown in the Locations list',
+          locator: longLocator,
+          initial: longHeadline,
+          action: 'Rename',
+        ),
+        reaches: () => find.byKey(const Key('webwork-location-name-dialog')),
+      );
+
+      dialog(
+        'WONEQRC7-26',
+        'showWebworkLocationPicker, both tiers',
+        (context, _) => showWebworkLocationPicker(
+          context,
+          locations: const [
+            WebworkStorageLocation(
+              displayName: longHeadline,
+              locator: longLocator,
+            ),
+            WebworkStorageLocation(displayName: '', locator: otherLocator),
+            WebworkStorageLocation(
+              displayName: 'Local',
+              locator:
+                  '/Users/a-reviewer-with-a-long-account-name/Documents/'
+                  'webwork/library/second-brain',
+            ),
+          ],
+          onForget: (context, locator) async => false,
+          tiers: WebworkStorageTier.values,
+        ),
+        reaches: () => find.byType(BottomSheet),
+      );
+
+      dialog(
+        'WONEQRC7-27',
+        'showWebworkNewSectionDialog, password explained',
+        (context, _) => showWebworkNewSectionDialog(context, kdbx: false),
+      );
+
+      dialog(
+        'WONEQRC7-28',
+        'showWebworkPendingOnExitDialog',
+        (context, _) => showWebworkPendingOnExitDialog(
+          context,
+          pendingCommits: 128,
+          undeliveredAnnotations: 37,
+        ),
+      );
+
+      dialog(
+        'WONEQRC7-29',
+        'showWebworkPrintDialog, every target',
+        (context, _) => showWebworkPrintDialog(
+          context,
+          sectionHeadline: longHeadline,
+          available: WebworkPrintTarget.values.toSet(),
+        ),
+      );
+
+      dialog(
+        'WONEQRC7-30',
+        'showWebworkSaveAsDialog, every format, passwords and unreadable parts',
+        (context, _) => showWebworkSaveAsDialog(
+          context,
+          source: longLocator,
+          formats: WebworkDocumentFormat.values.toSet(),
+          passwordSections: 3,
+          unreadableParts: 2,
+          hasDefaultKey: true,
+        ),
+      );
+
+      dialog(
+        'WONEQRC7-31',
+        'showWebworkSaveAsRefused',
+        (context, _) => showWebworkSaveAsRefused(context, longReason),
+      );
+
+      dialog(
+        'WONEQRC7-32',
+        'showWebworkSaveWarnings, eight of them',
+        (context, _) => showWebworkSaveWarnings(context, longLines),
+        reaches: () => find.byKey(const Key('webwork-save-warnings')),
+      );
+
+      dialog(
+        'WONEQRC7-33',
+        'showWebworkScriptExecutionGrant',
+        (context, app) => showWebworkScriptExecutionGrant(context, app.ai),
+        reaches: () => find.byKey(const Key('webwork-script-execution-grant')),
+      );
+
+      dialog(
+        'WONEQRC7-34',
+        'showWebworkSectionPicker over two open documents',
+        (context, app) => showWebworkSectionPicker(
+          context,
+          app: app,
+          fromLocator: longLocator,
+          host: app.workspace.documents[longLocator]!.sections[idChapter]!,
+        ),
+      );
+
+      dialog(
+        'WONEQRC7-35',
+        'showWebworkStorageFailure',
+        (context, _) => showWebworkStorageFailure(
+          context,
+          notice: WebworkDiagnosticNotice(
+            operation: 'storage.save',
+            fields: {'path': longLocator, 'cause': longReason},
+            message: longReason,
+            level: WebworkDiagnosticLevel.error,
+          ),
+          locator: longLocator,
+          step: WebworkStorageStep.save,
+          retryable: true,
+        ),
+        reaches: () => find.byKey(const Key('webwork-storage-failure')),
+      );
+
+      dialog(
+        'WONEQRC7-36',
+        'showWebworkStructureNotice, eight items',
+        (context, _) => showWebworkStructureNotice(
+          context,
+          title: 'Nothing could be extracted from this selection',
+          message: longReason,
+          items: longLines,
+        ),
+        reaches: () => find.byKey(const Key('webwork-structure-notice')),
+      );
+
+      dialog(
+        'WONEQRC7-37',
+        'showWebworkTokenDialog, rejected, for a long host',
+        (context, _) => showWebworkTokenDialog(
+          context,
+          host: 'git.a-very-long-enterprise-hostname.example.com',
+          rejected: true,
+        ),
+      );
+    },
+  );
+
+  // ───────────────────────────────────────────────────────────────────────
+  test(
+    'WONEQRC7-4: every public Future<…> showWebwork* helper under lib/src is '
+    'pumped by this file',
+    () {
+      // Every top-level public helper returning a Future, however its return
+      // type is spelled — `Future<void>`, `Future<List<X>?>`, split over lines.
+      final declaration = RegExp(
+        r'^Future<[^;{]*?>\s+(showWebwork\w+)\s*\(',
+        multiLine: true,
+      );
+      final helpers = <String, String>{};
+      for (final file
+          in Directory('lib/src')
+              .listSync(recursive: true)
+              .whereType<File>()
+              .where((f) => f.path.endsWith('.dart'))) {
+        for (final match in declaration.allMatches(file.readAsStringSync())) {
+          helpers[match.group(1)!] = file.path;
+        }
+      }
+      expect(helpers, isNotEmpty, reason: 'the scan found no helper at all');
+
+      final sweepSource = File(
+        'test/qr8_shell_width_sweep_test.dart',
+      ).readAsStringSync();
+      final unswept = [
+        for (final entry in helpers.entries)
+          if (!RegExp('\\b${entry.key}\\b').hasMatch(sweepSource))
+            '${entry.key} (${entry.value})',
+      ]..sort();
+      expect(
+        unswept,
+        isEmpty,
+        reason:
+            'dialog helpers this sweep does not pump — add a sweep for each, '
+            'opened through the helper itself, never by pumping its widget: '
+            '$unswept',
+      );
+    },
+  );
 }
 
 /// A plan over a foreign export defective in every way at once: eight events

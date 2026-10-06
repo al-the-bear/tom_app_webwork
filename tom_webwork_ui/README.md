@@ -1249,7 +1249,12 @@ token…* and *Sign out*. The phone strip carries it as an icon. The desktop
 roots bind none. Every field opens a detail popover;
 the view-mode field's is the menu that switches the mode. The last-save time is
 `WebworkOpenDocument.savedAt`, which the store stamps at the commit, so the
-save flow, Save all, a sync push and Save as all set it.
+save flow, Save all, a sync push and Save as all set it. The line is **as
+tall as its one line of text** — 24 px at least, more under a larger
+text-scale setting — and every field stays single-line and ellipsizes; a
+fixed height painted scaled glyphs over the editor (woneqrc7, D4 §2.3). The
+same floor-not-height rule sizes the phone strip (32 px) and the tab row
+(36 px).
 
 **The icon bar's View group** (§2.4 / W5) holds split-right and the source
 toggle: on, it opens the source beside the rendered view; off, it returns the
@@ -1522,7 +1527,10 @@ still reopen but the user's panes are kept.
 `WebworkPhoneShell` is what `WebworkShell` builds below the 600-lp shortest
 side: one editor filling the screen, the §3.1 reduced icon row (save, undo,
 redo, formatting, overflow — no hamburger), a compact status strip and the
-§3.2 overlay cluster.
+§3.2 overlay cluster. The strip is one line of text with a 32 px floor,
+growing with the text scale; in the W7 details sheet the View row's
+rendered/source control sits under the title and scrolls sideways, because
+as a trailing widget it took the whole tile at double text scale (woneqrc7).
 
 **The drawer** carries every activity area — Explorer, Search, Categories,
 Boards, Collaboration, Settings — each the same widget as on the desktop, plus

@@ -349,51 +349,47 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
 
   Widget _rows(List<WebworkTodo> visible, {required bool shrinkWrap}) =>
       ReorderableListView.builder(
-            shrinkWrap: shrinkWrap,
-            // Shrink-wrapped, the list is one element of the host's flow and
-            // the host scrolls; a list that scrolled on its own inside one
-            // would swallow the host's gesture.
-            physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
-            buildDefaultDragHandles: false,
-            itemCount: visible.length,
-            // `onReorderItem` reports `newIndex` against the list with the
-            // dragged row already removed, so the drop target is read from
-            // that same shortened list.
-            onReorderItem: (oldIndex, newIndex) {
-              final rest = [...visible]..removeAt(oldIndex);
-              _reorderById(
-                visible[oldIndex].id,
-                newIndex >= rest.length ? null : rest[newIndex].id,
-              );
-            },
-            itemBuilder: (context, index) {
-              final item = visible[index];
-              final Widget row = WebworkTodoRow(
-                index: index,
-                item: item,
-                readOnly: widget.readOnly,
-                controller: _controllers[item.id]!,
-                focusNode: _focusNodes[item.id]!,
-                onToggleDone: () => _toggleDone(item),
-                onCommitTitle: (text) => _commitTitle(item, text),
-                onSubmitted: () => _commitAndInsertBelow(item),
-                onStatus: (s) => _setStatus(item, s),
-                onPriority: (p) => _setPriority(item, p),
-                onDue: (d) => _setDue(item, d),
-                onPromote: widget.readOnly ? null : () => _promote(item),
-              );
-              return KeyedSubtree(
-                key: ValueKey(item.id),
-                child: item.id == widget.focusItemId
-                    ? _FocusedRow(
-                        key: _focusedRowKey,
-                        itemId: item.id,
-                        child: row,
-                      )
-                    : row,
-              );
-            },
+        shrinkWrap: shrinkWrap,
+        // Shrink-wrapped, the list is one element of the host's flow and
+        // the host scrolls; a list that scrolled on its own inside one
+        // would swallow the host's gesture.
+        physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
+        buildDefaultDragHandles: false,
+        itemCount: visible.length,
+        // `onReorderItem` reports `newIndex` against the list with the
+        // dragged row already removed, so the drop target is read from
+        // that same shortened list.
+        onReorderItem: (oldIndex, newIndex) {
+          final rest = [...visible]..removeAt(oldIndex);
+          _reorderById(
+            visible[oldIndex].id,
+            newIndex >= rest.length ? null : rest[newIndex].id,
           );
+        },
+        itemBuilder: (context, index) {
+          final item = visible[index];
+          final Widget row = WebworkTodoRow(
+            index: index,
+            item: item,
+            readOnly: widget.readOnly,
+            controller: _controllers[item.id]!,
+            focusNode: _focusNodes[item.id]!,
+            onToggleDone: () => _toggleDone(item),
+            onCommitTitle: (text) => _commitTitle(item, text),
+            onSubmitted: () => _commitAndInsertBelow(item),
+            onStatus: (s) => _setStatus(item, s),
+            onPriority: (p) => _setPriority(item, p),
+            onDue: (d) => _setDue(item, d),
+            onPromote: widget.readOnly ? null : () => _promote(item),
+          );
+          return KeyedSubtree(
+            key: ValueKey(item.id),
+            child: item.id == widget.focusItemId
+                ? _FocusedRow(key: _focusedRowKey, itemId: item.id, child: row)
+                : row,
+          );
+        },
+      );
 }
 
 /// The row the checklist was opened on, marked so the eye lands on it.
@@ -437,9 +433,17 @@ class _Header extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
     child: Row(
       children: [
-        Text(
-          '$doneCount of $total done',
-          style: Theme.of(context).textTheme.bodySmall,
+        // Flexible and ellipsized: the two buttons are the fixed part of this
+        // row, and at a phone's width with text at double scale they leave
+        // the count less than its natural width (woneqrc7).
+        Flexible(
+          child: Text(
+            '$doneCount of $total done',
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ),
         const Spacer(),
         if (onToggleCollapse != null)
