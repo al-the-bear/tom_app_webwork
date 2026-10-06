@@ -74,6 +74,22 @@ through a `WebworkSessionTokenKeeper` — listed, replaced and revoked for this
 tab only — and the Keys section is absent, since this build opens no encrypted
 document.
 
+**Sign-in is a pasted token, held for the tab (D3 §5, woneqrc5).** The status
+line carries **Sign in**, which raises the shell's token dialog — the same one
+a `github:` open raises when no token is held — and afterwards the host and
+account the session is signed into, with the note that it is kept for this
+tab only and a reload signs it out; its popover offers *Replace the token…*
+and *Sign out*. The root binds one `WebworkSignIn` over the session keeper as
+both `WebworkAppState.signIn` and the token keeper, so the status line, the
+storage prompt and the Settings area's Tokens section write to the one
+in-memory source the GitHub backend reads — and the backend re-reads it on
+every request, so a sign-out stops the next request rather than waiting for a
+401. Nothing about the token reaches `localStorage`, `sessionStorage` or
+IndexedDB; the browser suite's `test/browser/sign_in_test.dart` signs in on
+Chrome, opens a document from the testkit's fake GitHub server through the
+root's `gitHubClient` factory, and checks every store the browser has. An
+OAuth device flow needs a client id and a server, and is wave 3 (D15 §2).
+
 **The journals are the only things a browser build persists, and they are
 tested in a browser.** D3 §4's commit queue and the D11 §7.3 annotation
 queues ride `IndexedDbBundleMedium`, and so does the D35 §6 agent audit

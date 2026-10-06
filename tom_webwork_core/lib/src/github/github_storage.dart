@@ -61,7 +61,17 @@ class WebworkGitHubStorage extends WebworkStorage {
 
   final WebworkTokenSource? _tokens;
 
+  /// Builds the authenticated client from a secret. The default reaches
+  /// `api.github.com`; a test points it at the testkit's fake server, and a
+  /// root that reached GitHub through a proxy would bind one too. Null for a
+  /// backend built [WebworkGitHubStorage.withClient], which never builds one.
+  final GitHubApiClient Function(String secret)? _clientFactory;
+
   GitHubApiClient? _client;
+
+  /// The secret [_client] was built with, so that a replaced token is noticed
+  /// at the next request and a client is not rebuilt for an unchanged one.
+  String? _clientSecret;
 
   // ── What this client remembers, and for how long ─────────────────────────
   //
@@ -305,12 +315,17 @@ class WebworkGitHubStorage extends WebworkStorage {
   /// handed back from disk.
   final Set<String> _hydrated = {};
 
+  /// A backend that authenticates from [tokens] on first use (and re-reads
+  /// them on every request — see [authenticate]). [clientFactory] builds the
+  /// client from the secret; the default reaches `api.github.com`.
   WebworkGitHubStorage({
     required WebworkTokenSource tokens,
+    GitHubApiClient Function(String secret)? clientFactory,
     DateTime Function()? clock,
     this.diagnostics = const WebworkNullDiagnostics(),
     this.cache,
   })  : _tokens = tokens,
+        _clientFactory = clientFactory ?? _defaultClient,
         _clock = clock ?? _utcNow;
 
   /// A backend over an already-authenticated client. For tests and for a
@@ -321,10 +336,14 @@ class WebworkGitHubStorage extends WebworkStorage {
     this.diagnostics = const WebworkNullDiagnostics(),
     this.cache,
   })  : _tokens = null,
+        _clientFactory = null,
         _client = client,
         _clock = clock ?? _utcNow;
 
   static DateTime _utcNow() => DateTime.now().toUtc();
+
+  static GitHubApiClient _defaultClient(String secret) =>
+      GitHubApiClient(token: secret);
 
   @override
   bool handles(String locator) => WebworkGitHubLocator.matches(locator);
@@ -760,8 +779,7 @@ class WebworkGitHubStorage extends WebworkStorage {
 
   @override
   void close() {
-    _client?.close();
-    _client = null;
+    _dropClient();
     _snapshots.clear();
     _defaultBranches.clear();
     _authorities.clear();
@@ -833,16 +851,39 @@ class WebworkGitHubStorage extends WebworkStorage {
     return client;
   }
 
-  /// Resolves the credential once, on first use.
+  /// Resolves the credential, lazily and on every request.
   ///
   /// Lazily, because constructing a backend must not require a network call or
   /// an unlocked settings container — the app wires storage up long before the
   /// user opens anything from GitHub.
+  ///
+  /// On every request rather than once, because the credential is the user's
+  /// to change while the backend lives: a token replaced in the Settings area
+  /// or by a sign-in must be the one the next request carries, and a revoked
+  /// one — a sign-out — must stop being carried then, not when the service
+  /// gets round to refusing it. The source is asked each time (an in-memory
+  /// lookup on every root); the client is rebuilt only when the secret
+  /// differs, so its own conditional-request state survives an unchanged
+  /// answer. A backend built [WebworkGitHubStorage.withClient] has no source
+  /// and keeps the client it was given.
   Future<void> authenticate() async {
-    if (_client != null) return;
-    final token = await _tokens?.tokenFor(host);
-    if (token == null) throw const WebworkTokenRequiredException(host);
-    _client = GitHubApiClient(token: token.secret);
+    final tokens = _tokens;
+    if (tokens == null) return;
+    final token = await tokens.tokenFor(host);
+    if (token == null) {
+      _dropClient();
+      throw const WebworkTokenRequiredException(host);
+    }
+    if (_client != null && _clientSecret == token.secret) return;
+    _dropClient();
+    _client = _clientFactory!(token.secret);
+    _clientSecret = token.secret;
+  }
+
+  void _dropClient() {
+    _client?.close();
+    _client = null;
+    _clientSecret = null;
   }
 
   /// Parses [locator] and gives it a concrete branch.
@@ -1243,8 +1284,7 @@ class WebworkGitHubStorage extends WebworkStorage {
     } on GitHubAuthException catch (error) {
       // The client holds the refused token; dropping it is what lets a token
       // the user enters next take effect instead of being shadowed by this one.
-      _client?.close();
-      _client = null;
+      _dropClient();
       throw WebworkTokenRejectedException(
         locator,
         host,

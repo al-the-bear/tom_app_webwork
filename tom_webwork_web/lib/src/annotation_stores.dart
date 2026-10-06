@@ -77,7 +77,8 @@ Future<WebworkAnnotationStore> _issueStore({
     throw WebworkAnnotationBackendUnavailable(
       scope: scope,
       requested: WebworkAnnotationBackend.githubIssues,
-      reason: 'no GitHub token for this session — sign in and reopen',
+      reason: 'no GitHub token for this session — use "Sign in" on the '
+          'status line, then reopen the folder',
     );
   }
 

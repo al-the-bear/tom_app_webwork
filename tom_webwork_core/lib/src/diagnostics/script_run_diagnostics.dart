@@ -1,7 +1,7 @@
 /// Turning a finished run into a D3 §7 diagnostic line (D32 §7.6).
 library;
 
-import '../scripting/script_host.dart';
+import '../scripting/script_host_contract.dart';
 import '../scripting/script_run_record.dart';
 import 'diagnostics.dart';
 

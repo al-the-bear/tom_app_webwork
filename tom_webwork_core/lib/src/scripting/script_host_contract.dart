@@ -1,3 +1,8 @@
+// Not `script_host.dart`: `flutter test --platform chrome` serves its own test
+// host for any module path containing `host.dart.js`
+// (flutter_tools `flutter_web_platform.dart`), so a library whose file name
+// ends in `host.dart` loads as the harness and every importer reads
+// `undefined` (woneqrc5; `tom_webwork_web/test/woneqrc5_no_host_dart_libraries_test.dart`).
 import '../agents/agent_audit.dart';
 import 'dart:async';
 

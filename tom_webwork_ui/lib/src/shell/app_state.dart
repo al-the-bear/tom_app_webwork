@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../actions/action_focus.dart';
-import '../actions/context_menu_host.dart';
+import '../actions/context_menu_seam.dart';
 import '../ai/ai_controller.dart';
 import '../collaboration/annotation_controller.dart';
 import '../collaboration/annotation_editors.dart';
@@ -15,6 +15,7 @@ import '../content/rich_text_commands.dart';
 import '../controller/workspace_controller.dart';
 import '../keys/key_controller.dart';
 import '../keys/token_keeper.dart';
+import '../keys/sign_in.dart';
 import '../lifecycle/lifecycle_controller.dart';
 import '../lifecycle/referenced_documents.dart';
 import '../navigation/explorer_controller.dart';
@@ -172,7 +173,15 @@ class WebworkAppState extends ChangeNotifier {
   /// what the Settings area's Tokens section lists, replaces and revokes.
   /// Null when the build binds no keeper — a storage command then reports the
   /// missing token instead of asking for it, and the section is absent.
+  /// A root that binds [signIn] and no keeper gets the sign-in as its keeper.
   final WebworkTokenKeeper? tokens;
+
+  /// The status line's sign-in item (D4 §2.3): the host a session is signed
+  /// into, on a root whose credential lives for the session — the browser
+  /// root. Null on a root that binds none, and the item is absent: the
+  /// desktop roots keep tokens in the settings container and surface them in
+  /// the Settings area's Tokens section instead.
+  final WebworkSignIn? signIn;
 
   /// The D3 §1.1 device scope as the Settings area's "This device" tab shows
   /// it: where the file is, or that the build keeps none, and the device
@@ -458,7 +467,8 @@ class WebworkAppState extends ChangeNotifier {
     this.diagnosticsLog,
     this.formulaBackend,
     this.settingsStorage,
-    this.tokens,
+    WebworkTokenKeeper? tokens,
+    this.signIn,
     this.diagnostics = const WebworkNullDiagnostics(),
     this.cache,
     this.prefetchReferences = true,
@@ -474,6 +484,7 @@ class WebworkAppState extends ChangeNotifier {
     WebworkAuditLog? audit,
     WebworkClipboardPort clipboardPort = const WebworkFlutterClipboardPort(),
   })  : audit = audit ?? WebworkMemoryAuditLog(),
+        tokens = tokens ?? signIn,
         _clipboardPort = clipboardPort,
         registry = registry ?? WebworkContentViewRegistry(),
         annotationEditors =

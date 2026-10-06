@@ -17,11 +17,18 @@
 ///
 /// What these deliberately do **not** do is reach the network. A root test that
 /// needed a GitHub token would assert a property of the machine.
+///
+/// woneqrc5 adds the fourth claim, D3 §5's web sign-in: the status line's
+/// "Sign in" raises the shell's token dialog, the answer lands in the session's
+/// in-memory source and nowhere else, the line then names the signed-in host
+/// and that a reload signs it out, and "Sign out" empties it again. Still no
+/// network: what is driven is the dialog and the source it fills.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_web/main.dart';
@@ -31,9 +38,11 @@ import 'package:tom_webwork_web/src/github_actions.dart';
 Widget app({
   WebworkAuditLog? auditLog,
   WebworkScriptEditorOpening? scriptEditor,
+  WebworkInMemoryTokenSource? tokens,
 }) => WebworkWebApp(
   auditLog: auditLog ?? WebworkMemoryAuditLog(),
   scriptEditor: scriptEditor,
+  tokens: tokens,
 );
 
 /// The composition root's own [WebworkAppState], reached the way the shell
@@ -146,6 +155,87 @@ void main() {
         reason: '${type.name} must render in the browser build too',
       );
     }
+  });
+
+  testWidgets(
+      'WONEQRC5-1: the root boots signed out with "Sign in" on the status '
+      'line; the dialog driven puts the token in the session source and '
+      'nowhere else, and the line says who is signed in and for how long '
+      '[1006]', (tester) async {
+    final tokens = WebworkInMemoryTokenSource();
+    await tester.pumpWidget(app(tokens: tokens));
+    await tester.pump();
+    final state = stateOf(tester);
+    final signIn = state.signIn!;
+    expect(signIn.host, WebworkGitHubStorage.host);
+    expect(identical(state.tokens, signIn), isTrue,
+        reason: 'the status line, the storage prompt and Settings share one '
+            'keeper');
+    expect(signIn.keepsBeyondSession, isFalse);
+    expect(signIn.isSignedIn, isFalse);
+    expect(find.byKey(const Key('webwork-sign-in')), findsOneWidget);
+    expect(find.byKey(const Key('webwork-signed-in')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('webwork-sign-in')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('webwork-token-prompt')), findsOneWidget);
+    expect(find.text('Access token for github.com'), findsOneWidget);
+    await tester.enterText(
+        find.byKey(const Key('webwork-token-secret')), 'ghp_session');
+    await tester.enterText(
+        find.byKey(const Key('webwork-token-account')), 'octocat');
+    await tester.tap(find.byKey(const Key('webwork-token-confirm')));
+    await tester.pumpAndSettle();
+
+    // In the session source — the one the backend reads — and recorded
+    // nowhere: the keeper answers false, and the only settings posture this
+    // root has is "not persisted".
+    expect(tokens.listings,
+        const [WebworkTokenListing(host: 'github.com', account: 'octocat')]);
+    expect(
+      await signIn.storeToken(
+          const WebworkToken(host: 'github.com', secret: 'ghp_session')),
+      isFalse,
+    );
+    expect(state.settingsStorage!.state,
+        WebworkSettingsStorageState.notPersisted);
+    final github = state.lifecycle.store
+        .storageFor('github:owner/repo/doc.webwork') as WebworkGitHubStorage;
+    await github.authenticate(); // from the session source, without asking
+
+    expect(find.byKey(const Key('webwork-signed-in')), findsOneWidget);
+    expect(find.text('octocat@github.com'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('webwork-signed-in')));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Kept for this tab only; a reload signs you out.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('ghp_session'), findsNothing);
+  });
+
+  testWidgets(
+      'WONEQRC5-2: "Sign out" empties the session source, the line reads '
+      '"Sign in" again, and a github: locator needs a token again [1006]',
+      (tester) async {
+    final tokens = WebworkInMemoryTokenSource(
+        const [WebworkToken(host: 'github.com', secret: 'ghp_held')]);
+    await tester.pumpWidget(app(tokens: tokens));
+    await tester.pump();
+    final state = stateOf(tester);
+    expect(find.byKey(const Key('webwork-signed-in')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('webwork-signed-in')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('webwork-sign-out')));
+    await tester.pumpAndSettle();
+    expect(tokens.listings, isEmpty);
+    expect(find.byKey(const Key('webwork-sign-in')), findsOneWidget);
+    final github = state.lifecycle.store
+        .storageFor('github:owner/repo/doc.webwork') as WebworkGitHubStorage;
+    await expectLater(
+      github.authenticate(),
+      throwsA(isA<WebworkTokenRequiredException>()),
+    );
   });
 
   test('WONECODEPRPC6-4: the supported-format set is the plaintext pair, and '

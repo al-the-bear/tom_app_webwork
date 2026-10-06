@@ -47,6 +47,9 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  # The browser sign-in test wraps the fake server's client to record the
+  # credential each request carries.
+  http: ^1.2.0
   # Test support shared between the packages' suites — here the script-editor
   # summary staleness check both roots run.
   tom_webwork_testkit:

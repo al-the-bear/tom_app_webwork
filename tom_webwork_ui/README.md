@@ -534,7 +534,12 @@ more than one document at once:
   name is refused there) — and so is asking for an access token: the storage
   step every open, create and save runs through prompts for a missing or
   refused token and keeps it through `WebworkAppState.tokens`, the
-  `WebworkTokenKeeper` the root binds.
+  `WebworkTokenKeeper` the root binds. A root whose credential lives for the
+  session binds a `WebworkSignIn` instead (`keys/sign_in.dart`): a keeper
+  over the root's own, plus the host it signs into and a note on how long the
+  token lasts, which `WebworkAppState` takes as `tokens` when no other keeper
+  is given — so the status line's **Sign in** item, the storage prompt and the
+  Settings area's Tokens section keep a token through one object.
 
   Forgetting a row is D3 §6's **"Forget this repo/location"**, a confirmed
   action: the host's `onForget` runs `runWebworkForgetLocation`, which surveys
@@ -1235,7 +1240,13 @@ sync indicators (storage and merge state are one widget), the document's name
 and format mode (`dir` / `zip` / `kdbx`), the key lock (closed for KDBX, open
 for plaintext), the section's headline, type and short id (`…--3f9a12bc`),
 the modified dot with the last-save time, and the view mode — then the
-undelivered-annotation and AI indicators. Every field opens a detail popover;
+undelivered-annotation and AI indicators, and, on a root that bound a
+`WebworkSignIn`, the sign-in item (`WebworkSignInIndicator`, D3 §5): **Sign
+in**, which raises the token dialog for the root's host outside any command,
+or the host and account the session is signed into, whose popover carries the
+root's note ("kept for this tab only; a reload signs you out"), *Replace the
+token…* and *Sign out*. The phone strip carries it as an icon. The desktop
+roots bind none. Every field opens a detail popover;
 the view-mode field's is the menu that switches the mode. The last-save time is
 `WebworkOpenDocument.savedAt`, which the store stamps at the commit, so the
 save flow, Save all, a sync push and Save as all set it.
@@ -1311,8 +1322,9 @@ the same fact. The failure is logged from the same notice that is shown
 `.convert.failed`), with the locator
 and the failure's type and never its sentence.
 
-A host passes `explain` for a failure only it can explain: the browser root
-answers a missing token with its own sign-in.
+A host passes `explain` for a failure only it can explain. A missing token
+needs none: the storage step asks for one, and on the browser root the status
+line's **Sign in** holds the same dialog outside a command.
 
 ## A document that was saved without some of its sections
 

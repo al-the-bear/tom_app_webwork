@@ -13,7 +13,7 @@ import '../navigation/explorer_edits.dart';
 import '../navigation/tree.dart';
 import '../scripting/script_actions.dart';
 import '../actions/action_focus.dart';
-import '../actions/context_menu_host.dart';
+import '../actions/context_menu_seam.dart';
 import '../actions/action_table.dart';
 import '../structure/structure_flow.dart';
 import 'app_state.dart';

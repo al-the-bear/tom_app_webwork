@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../actions/action_focus.dart';
-import '../actions/context_menu_host.dart';
+import '../actions/context_menu_seam.dart';
 import 'history_commands.dart';
 import 'render_scope.dart';
 import 'rich_text_commands.dart';

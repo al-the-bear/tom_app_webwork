@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 // No `tom_webwork_kdbx.dart`. `package:kdbx` links under dart2js and then
@@ -53,6 +54,12 @@ Future<void> main() async {
 ///   in-session store, and persists nothing. §1.4's rule that a web build MUST
 ///   NOT write a key to localStorage in plaintext is honoured by there being no
 ///   key to write.
+/// * **Sign-in.** A pasted personal access token, held for the tab: the status
+///   line's "Sign in" raises the shell's token dialog outside any open, the
+///   same dialog a `github:` open raises when no token is held, and then shows
+///   the host the session is signed into and that a reload signs it out. The
+///   smallest thing that works and the only thing §1.4 allows; an OAuth device
+///   flow needs a client id and a server, and is D15's (wave 3).
 /// * **AI.** Absent. Both D13 §2.3 transports are local processes — a VS Code
 ///   server on a port, a Node child — and a browser tab can start neither. The
 ///   controller's default provider reports unavailable, which is the truthful
@@ -65,9 +72,16 @@ class WebworkWebApp extends StatefulWidget {
   /// The session's GitHub credential, held in memory and nowhere else.
   ///
   /// A parameter so a test can supply one; `main` passes none, and the user
-  /// signs in through the settings area. This is the whole of D3 §1.3's
-  /// credential story on web: a token that lives as long as the tab does.
+  /// signs in from the status line, or is asked by the first `github:` open,
+  /// or adds one in the Settings area — three ways into one dialog and one
+  /// source. This is the whole of D3 §1.3's credential story on web: a token
+  /// that lives as long as the tab does.
   final WebworkInMemoryTokenSource? tokens;
+
+  /// Builds the GitHub backend's client from the session's secret. A test
+  /// points it at the testkit's fake server; `main` passes none and the
+  /// backend reaches `api.github.com`.
+  final GitHubApiClient Function(String secret)? gitHubClient;
 
   /// The durable medium behind the D3 §4 commit journal.
   ///
@@ -93,6 +107,7 @@ class WebworkWebApp extends StatefulWidget {
     required this.auditLog,
     this.scriptEditor,
     this.tokens,
+    this.gitHubClient,
     this.journalMedium,
   });
 
@@ -107,6 +122,10 @@ const _sessionCacheBytes = 64 << 20;
 class _WebworkWebAppState extends State<WebworkWebApp> {
   late final WebworkKeyController _keys;
   late final WebworkInMemoryTokenSource _tokens;
+
+  /// The status line's sign-in over [_tokens], and the shell's token keeper:
+  /// one object, so the item and the backend's credential cannot disagree.
+  late final WebworkSignIn _signIn;
   late final WebworkLifecycleController _lifecycle;
   late final WebworkSyncScheduler _scheduler;
 
@@ -156,6 +175,14 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       store: WebworkInMemoryKeyStore(),
     );
     _tokens = widget.tokens ?? WebworkInMemoryTokenSource();
+    // D3 §5: the session's sign-in. The keeper beneath it holds the token in
+    // [_tokens] and nowhere else — every write answers "not recorded", which
+    // is true — and the note is what the status line says beside the host.
+    _signIn = WebworkSignIn(
+      host: WebworkGitHubStorage.host,
+      keeper: WebworkSessionTokenKeeper(_tokens),
+      sessionNote: 'Kept for this tab only; a reload signs you out.',
+    );
     // One backend. Not "the desktop list minus one" — D3 §5's web row is a
     // list of one, and a root says what its build contains.
     // The store is built here rather than left to the controller's default,
@@ -178,6 +205,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     );
     _github = WebworkGitHubStorage(
       tokens: _tokens,
+      clientFactory: widget.gitHubClient,
       diagnostics: _diagnostics,
       cache: _cache,
     );
@@ -208,10 +236,11 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       // cannot run under dart2js — so this build keeps none, permanently, and
       // the Settings area says so rather than looking like one that saves.
       settingsStorage: _settingsStorage,
-      // A token typed into the shell's prompt or set in the Settings area
-      // lives for this tab, like every other credential here (D3 §5): there is
-      // no container to keep it in.
-      tokens: WebworkSessionTokenKeeper(_tokens),
+      // A token typed into the status line's sign-in, the shell's prompt or
+      // the Settings area lives for this tab, like every other credential here
+      // (D3 §5): there is no container to keep it in. The sign-in is the
+      // keeper, so all three write to the one source and the item follows.
+      signIn: _signIn,
       // No `device`: a browser tab has no device settings file, and the
       // Settings area's "This device" tab says that nothing on it is kept.
       sync: WebworkSyncController(
@@ -289,6 +318,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     _removeUnloadGuard();
     unawaited(_scheduler.dispose());
     _app.dispose();
+    _signIn.dispose();
     _settingsStorage.dispose();
     super.dispose();
   }
