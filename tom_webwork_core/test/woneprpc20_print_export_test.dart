@@ -219,7 +219,7 @@ void main() {
             id: idPassword,
             headline: 'Mail account',
             type: WebworkSectionType.password,
-            content: const {'username': 'alexis', 'password': 'hunter2'},
+            content: {'username': 'alexis', 'password': WebworkProtectedValue.of('hunter2')},
           ),
         ]);
 

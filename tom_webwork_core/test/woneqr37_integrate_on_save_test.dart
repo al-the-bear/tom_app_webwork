@@ -96,7 +96,7 @@ WebworkDocument library() => WebworkDocument.of(rootId: idLibRoot, sections: [
         type: WebworkSectionType.password,
         created: t0,
         modified: t0,
-        content: const {'username': 'me', 'password': 'hunter2'},
+        content: {'username': 'me', 'password': WebworkProtectedValue.of('hunter2')},
       ),
     ]);
 

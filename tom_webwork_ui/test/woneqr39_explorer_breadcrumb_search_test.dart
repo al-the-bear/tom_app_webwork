@@ -139,7 +139,7 @@ WebworkDocument notes() => WebworkDocument.of(rootId: b0, sections: [
         id: b2,
         headline: 'Pricing vault',
         type: WebworkSectionType.password,
-        content: const {'username': 'root', 'password': 'pricing-secret'},
+        content: {'username': 'root', 'password': WebworkProtectedValue.of('pricing-secret')},
       ),
     ]);
 

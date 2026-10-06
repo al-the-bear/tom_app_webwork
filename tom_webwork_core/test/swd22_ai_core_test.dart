@@ -159,7 +159,7 @@ void main() {
           type: WebworkSectionType.password,
           content: {
             'username': 'admin',
-            'password': 'hunter2',
+            'password': WebworkProtectedValue.of('hunter2'),
             'url': 'https://example.com',
           },
         ));
@@ -184,7 +184,7 @@ void main() {
             path: [rootId],
             headingLevel: 1,
             text: '# My login\n\n'
-                '${document.sections[rootId]!.content['password']}',
+                '${WebworkPasswordFields.of(document.sections[rootId]!).revealPassword()}',
           ),
         ]),
       );
@@ -193,7 +193,7 @@ void main() {
           id: idPassword,
           headline: 'My login',
           type: WebworkSectionType.password,
-          content: {'password': 'hunter2'},
+          content: {'password': WebworkProtectedValue.of('hunter2')},
         ));
       // The backstop rejects the leak in every build (WONEQR51-8).
       expect(() => leaky.assemble(d, idPassword),
@@ -207,7 +207,7 @@ void main() {
           id: idPassword,
           headline: 'My login',
           type: WebworkSectionType.password,
-          content: {'username': 'admin', 'password': 'hunter2'},
+          content: {'username': 'admin', 'password': WebworkProtectedValue.of('hunter2')},
         ));
       expect(WebworkAiContextAssembler().assemble(d, idPassword).text,
           '# My login');

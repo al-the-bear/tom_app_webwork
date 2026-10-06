@@ -398,7 +398,7 @@ void main() {
       final section = _section(
         idPassword,
         WebworkSectionType.password,
-        content: {'username': 'ada', 'password': 'hunter2'},
+        content: {'username': 'ada', 'password': WebworkProtectedValue.of('hunter2')},
         presentation: const WebworkPresentation(slide: true),
         template: true,
       );

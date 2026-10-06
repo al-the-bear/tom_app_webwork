@@ -7,6 +7,7 @@ import '../controller/workspace_controller.dart';
 import '../sync/sync_controller.dart';
 import '../sync/sync_indicator.dart';
 import 'app_state.dart';
+import 'clipboard_clear_chip.dart';
 import 'section_editor.dart';
 import 'webwork_shell.dart';
 
@@ -123,6 +124,11 @@ class WebworkStatusLine extends StatelessWidget {
           // D13 §8: why AI is unavailable, on screen rather than behind a
           // hover over a greyed-out button; absent while it is available.
           Flexible(child: WebworkAiIndicator(controller: app.ai)),
+          // D10 §5 / D3 §6: the pending auto-clear of a copied protected
+          // value, counting down; absent while nothing is on the clipboard.
+          Flexible(
+            child: WebworkClipboardClearChip(clipboard: app.protectedClipboard),
+          ),
         ],
       ),
     );

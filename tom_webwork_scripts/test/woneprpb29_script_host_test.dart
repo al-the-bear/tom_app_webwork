@@ -447,7 +447,7 @@ int main() {
         headline: 'Bank',
         type: WebworkSectionType.password,
         created: t0,
-        content: {'username': 'alexis', 'password': 'hunter2'},
+        content: {'username': 'alexis', 'password': WebworkProtectedValue.of('hunter2')},
       ));
 
       final result = await runScript(doc, '''
@@ -466,7 +466,8 @@ String main() {
       // crossed the boundary, not of a check the worker could skip.
       expect(result.value, 'Bank|password|0');
       // And the owner's copy is untouched by the round trip.
-      expect(doc.sections[idPassword]!.content['password'], 'hunter2');
+      expect(doc.sections[idPassword]!.content['password'],
+          WebworkProtectedValue.of('hunter2'));
     });
   });
 }

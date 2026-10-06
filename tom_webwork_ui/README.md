@@ -114,7 +114,12 @@ more than one document at once:
   **A password section in a frame is its projection** (D10 §1, §3.4): the
   headline, and a line saying its fields are shown in its own tab. No field is
   read, whichever registered body the type has and whether the host is a KDBX
-  document or a plaintext one referencing it.
+  document or a plaintext one referencing it. In its own tab the registered
+  body draws it — `tom_webwork_passwords`' read-only D10 body in both roots —
+  and the shell's fallback, reached only in a build with no such body, says
+  that the build cannot open encrypted documents rather than that an editor is
+  missing (WONEQRC3-C3). The merge view's password table compares the two
+  sides' secrets by digest (`WebworkPasswordFields`), never by text (W12-59).
 
   **A reference that does not resolve is a placeholder, never a gap or a
   crash** (D5 §3.3, D6 §3.1). The marker carries the raw reference and a
@@ -552,9 +557,12 @@ more than one document at once:
   when the app state is disposed. The root binds the port
   (`clipboardPort:`): the default `WebworkFlutterClipboardPort` places plain
   text and recognises its value by comparing text; the desktop roots bind
-  `tom_webwork_desktop`'s concealed one. The D10 password field's copy
-  (woneqr16, not built yet) is the first consumer; no shell surface copies a
-  protected value today (WONEQR36-B27).
+  `tom_webwork_desktop`'s concealed one. The D10 password body's copy
+  buttons (`tom_webwork_passwords`, woneqrc3) are its consumers; no shell
+  surface copies a protected value any other way (WONEQR36-B27). The service
+  reports its state (`states`, `state`), and the status line's
+  `WebworkClipboardClearChip` counts the pending clear down from it (D10 §5)
+  — the value itself is in neither (WONEQRC3-C1, -C2).
 
 - **Print / export and copy-with-formatting (D5 §7/§8)** — `runWebworkPrint`
   with the W17 dialog (scope, target, three chrome switches) and

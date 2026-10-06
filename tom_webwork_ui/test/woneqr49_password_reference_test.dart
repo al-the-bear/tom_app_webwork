@@ -58,9 +58,9 @@ WebworkSection login(String id, String headline) => WebworkSection(
       id: id,
       headline: headline,
       type: WebworkSectionType.password,
-      content: const {
+      content: {
         'username': secretUser,
-        'password': secretPassword,
+        'password': WebworkProtectedValue.of(secretPassword),
         'url': secretUrl,
         'notes': secretNotes,
       },
@@ -107,7 +107,8 @@ WebworkContentViewRegistry registry() => WebworkContentViewRegistry()
   ..register(
     WebworkSectionType.password,
     (context, data) => Text(
-        '${data.section.content['username']} ${data.section.content['password']}'),
+        '${data.section.content['username']} '
+        '${WebworkPasswordFields.of(data.section).revealPassword()}'),
   );
 
 WebworkAppState shell() {
@@ -265,7 +266,8 @@ void main() {
       expect(chapter.children.single.embedded, isTrue);
       // The target's content stays where it is.
       expect(notes.sections.containsKey(idLogin), isFalse);
-      expect(vault.sections[idLogin]!.content['password'], secretPassword);
+      expect(vault.sections[idLogin]!.content['password'],
+          WebworkProtectedValue.of(secretPassword));
 
       await tester.pumpWidget(frame(state, notes, idChapter));
       await tester.pumpAndSettle();

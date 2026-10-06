@@ -1,6 +1,6 @@
 /// The one registration of Webwork's content-type editors.
 ///
-/// A **composition** package: it names the four content-type packages and the
+/// A **composition** package: it names the five content-type packages and the
 /// shell, and holds the single function every composition root calls. It is not
 /// part of the shell — `tom_webwork_ui` may name none of the editors — and it
 /// is not a root: it chooses no storage backend, no key binding and no store.
@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_documents/tom_webwork_documents.dart';
+import 'package:tom_webwork_passwords/tom_webwork_passwords.dart';
 import 'package:tom_webwork_spreadsheets/tom_webwork_spreadsheets.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -41,7 +42,15 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// * `kanban` → [WebworkBoardView], the D8 §7 board, projecting body items and
 ///   anchored D11 todos alike;
 /// * `script` → [WebworkScriptSectionBody], the D33 §3.7 editor, which comes
-///   from the shell rather than a content package because C9 has none.
+///   from the shell rather than a content package because C9 has none;
+/// * `password` → [WebworkPasswordSectionBody], the D10 body — read-only in
+///   wave 1 (woneqrc3) — over the shell's protected clipboard, so a copy of a
+///   field clears itself and the status line counts it down (D3 §6). It is
+///   drawn in the section's own tab and in a merge pane; inside a host the
+///   frame draws the D10 §1 projection instead (woneqr49), whatever the
+///   registry holds. Both roots register it: the body is KDBX-free, and the
+///   browser root — which opens no encrypted document (D3 §5) — never reaches
+///   it, structurally rather than by a flag here.
 ///
 /// The two aggregating types take `data.annotations` — the store for the
 /// document's folder, resolved once by the shell (D11 §1.1). They are the two
@@ -49,8 +58,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// appointments and a board missing the collaboration todos both look complete
 /// while being wrong, which is worse than being empty.
 ///
-/// `container` and `password` keep the read-only fallback until their
-/// dedicated editors land (C8 is D10).
+/// `container` keeps the read-only fallback.
 ///
 /// **Block anchors (D2 §4.1).** Four registrations hand the body
 /// `data.onBlockSelected`: the D6 editor reports the caret's block, the grid
@@ -184,6 +192,17 @@ void registerWebworkContentViews(WebworkAppState app) {
       (context, data) => WebworkScriptSectionBody(
         key: ValueKey(data.section.id),
         data: data,
+      ),
+    )
+    // C8. The D10 body, read-only in wave 1. The shell's protected clipboard
+    // is what every copy goes through — handed in here rather than looked up
+    // by the body, so a body drawn outside the shell has no copy at all.
+    ..register(
+      WebworkSectionType.password,
+      (context, data) => WebworkPasswordSectionBody(
+        key: ValueKey(data.section.id),
+        data: data,
+        clipboard: app.protectedClipboard,
       ),
     )
     ..register(

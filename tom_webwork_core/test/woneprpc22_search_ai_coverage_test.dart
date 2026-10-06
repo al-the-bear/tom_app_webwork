@@ -56,9 +56,9 @@ WebworkSection passwordSection() => WebworkSection(
       id: idPassword,
       headline: 'Deploy login',
       type: WebworkSectionType.password,
-      content: const {
+      content: {
         'username': 'admin',
-        'password': 'hunter2',
+        'password': WebworkProtectedValue.of('hunter2'),
         'url': 'https://example.com',
       },
     );

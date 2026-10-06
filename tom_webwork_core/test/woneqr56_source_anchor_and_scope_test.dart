@@ -74,7 +74,7 @@ WebworkDocument sampleDoc() => WebworkDocument.of(
           id: idVault,
           headline: 'Router login',
           type: WebworkSectionType.password,
-          content: const {'username': 'admin', 'password': 'hunter2'},
+          content: {'username': 'admin', 'password': WebworkProtectedValue.of('hunter2')},
         ),
         WebworkSection(
           id: idScript,

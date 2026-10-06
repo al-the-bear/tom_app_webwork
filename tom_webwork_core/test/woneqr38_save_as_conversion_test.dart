@@ -93,7 +93,7 @@ WebworkDocument seed({bool withPassword = false, String? externalRef}) =>
           type: WebworkSectionType.password,
           created: t0,
           modified: t0,
-          content: const {'username': 'root', 'password': 'hunter2'},
+          content: {'username': 'root', 'password': WebworkProtectedValue.of('hunter2')},
         ),
     ]);
 

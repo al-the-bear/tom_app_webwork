@@ -250,7 +250,7 @@ void main() {
         id: idRoot,
         headline: 'My login',
         type: WebworkSectionType.password,
-        content: {'password': 'hunter2'},
+        content: {'password': WebworkProtectedValue.of('hunter2')},
       ));
 
     final leaky = WebworkAiContextAssembler(
@@ -261,7 +261,7 @@ void main() {
           path: [rootId],
           headingLevel: 1,
           text: '# My login\n\n'
-              '${document.sections[rootId]!.content['password']}',
+              '${WebworkPasswordFields.of(document.sections[rootId]!).revealPassword()}',
         ),
       ]),
     );
@@ -303,7 +303,7 @@ void main() {
           id: idOffChapter,
           headline: 'Router login',
           type: WebworkSectionType.password,
-          content: {'username': 'admin-x9', 'password': 'hunter2-x9'},
+          content: {'username': 'admin-x9', 'password': WebworkProtectedValue.of('hunter2-x9')},
         ));
       return (
         main: main,

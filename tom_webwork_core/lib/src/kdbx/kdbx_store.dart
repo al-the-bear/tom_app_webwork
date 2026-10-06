@@ -4,12 +4,15 @@ import 'package:kdbx/kdbx.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/asset.dart';
+import '../model/content_hash.dart';
 import '../model/conflict.dart';
 import '../model/document.dart';
 import '../model/errors.dart';
 import '../model/format_migration.dart';
 import '../model/format_version.dart';
+import '../model/password_fields.dart';
 import '../model/preferences.dart';
+import '../model/protected_value.dart';
 import '../model/ref.dart';
 import '../model/section.dart';
 import '../store/bundle_store.dart' show webworkHistoryDepth;
@@ -749,30 +752,67 @@ class WebworkKdbxStore {
         entry.getString(KdbxKeyCommon.TITLE)?.getText() == section.headline) {
       return;
     }
+    // A password section has no fragment to compare, so its D10 §2.1 fields
+    // are compared one by one — the secret by digest, never by text. Read
+    // through the typed view, which is what refuses a `String` secret
+    // (D10 §2.3) before any of it reaches the entry.
+    final fields = isPassword ? WebworkPasswordFields.of(section) : null;
+    if (fields != null && _passwordEntryHolds(entry, section, fields)) return;
 
     entry.setString(KdbxKeyCommon.TITLE, PlainValue(section.headline));
     entry.tags.set(section.categories.join(';'));
     entry.setString(keyType, PlainValue(section.typeName));
-    if (isPassword) {
-      final username = section.content['username'] as String?;
-      final password = section.content['password'] as String?;
-      final url = section.content['url'] as String?;
-      final notes = section.content['notes'] as String?;
+    if (fields != null) {
+      // Only the five D10 §2.1 fields plus the common ones above (§6.2):
+      // every other string field and every attachment on the entry is a
+      // foreign application's and stays exactly as it was (D10 §2.2).
       entry.setString(
         KdbxKeyCommon.USER_NAME,
-        username == null ? null : PlainValue(username),
+        fields.username == null ? null : PlainValue(fields.username!),
       );
       entry.setString(
         KdbxKeyCommon.PASSWORD,
-        password == null ? null : ProtectedValue.fromString(password),
+        fields.password == null
+            ? null
+            : ProtectedValue.fromString(fields.password!.reveal()),
       );
-      entry.setString(KdbxKeyCommon.URL, url == null ? null : PlainValue(url));
-      entry.setString(keyNotes, notes == null ? null : PlainValue(notes));
+      entry.setString(
+        KdbxKeyCommon.URL,
+        fields.url == null ? null : PlainValue(fields.url!),
+      );
+      entry.setString(
+        keyNotes,
+        fields.notes == null ? null : PlainValue(fields.notes!),
+      );
     } else {
       entry.setString(keyContent, PlainValue(fragment!));
     }
     entry.times.creationTime.set(section.created);
     entry.times.lastModificationTime.set(section.modified);
+  }
+
+  /// Whether [entry] already holds [section] exactly — Title, Tags, the four
+  /// §2.1 text fields, the secret by digest, and the Times — so that a save
+  /// which touched another section does not push a history snapshot onto
+  /// this entry (§6.3 step 3, "skip the write when unchanged").
+  bool _passwordEntryHolds(
+    KdbxEntry entry,
+    WebworkSection section,
+    WebworkPasswordFields fields,
+  ) {
+    String? text(KdbxKey key) => entry.getString(key)?.getText();
+    if (text(KdbxKeyCommon.TITLE) != section.headline) return false;
+    if ((entry.tags.get() ?? '') != section.categories.join(';')) return false;
+    if (text(keyType) != section.typeName) return false;
+    if (text(KdbxKeyCommon.USER_NAME) != fields.username) return false;
+    if (text(KdbxKeyCommon.URL) != fields.url) return false;
+    if (text(keyNotes) != fields.notes) return false;
+    final stored = entry.getString(KdbxKeyCommon.PASSWORD);
+    final storedDigest =
+        stored == null ? null : webworkSha256OfText(stored.getText() ?? '');
+    if (storedDigest != fields.password?.digest) return false;
+    return entry.times.creationTime.get() == section.created &&
+        entry.times.lastModificationTime.get() == section.modified;
   }
 
   // ── Read ────────────────────────────────────────────────────────────────
@@ -1008,16 +1048,7 @@ class WebworkKdbxStore {
         created: entry.times.creationTime.get() ?? DateTime.now().toUtc(),
         modified:
             entry.times.lastModificationTime.get() ?? DateTime.now().toUtc(),
-        content: {
-          if (entry.getString(KdbxKeyCommon.USER_NAME) != null)
-            'username': entry.getString(KdbxKeyCommon.USER_NAME)!.getText(),
-          if (entry.getString(KdbxKeyCommon.PASSWORD) != null)
-            'password': entry.getString(KdbxKeyCommon.PASSWORD)!.getText(),
-          if (entry.getString(KdbxKeyCommon.URL) != null)
-            'url': entry.getString(KdbxKeyCommon.URL)!.getText(),
-          if (entry.getString(keyNotes) != null)
-            'notes': entry.getString(keyNotes)!.getText(),
-        },
+        content: _readPasswordFields(entry).toContent(),
       );
     }
     final fragment = entry.getString(keyContent)?.getText() ??
@@ -1036,6 +1067,42 @@ class WebworkKdbxStore {
     }
     return section;
   }
+
+  /// The D10 §2.1 fields of a password [entry]: the secret wrapped in a
+  /// [WebworkProtectedValue] the moment it is read, so no `String` of it is
+  /// held by the model; every other string field listed by **name** with its
+  /// protected flag, and the attachments counted (D10 §2.2) — the values stay
+  /// on the entry, preserved and never read.
+  static WebworkPasswordFields _readPasswordFields(KdbxEntry entry) {
+    final secret = entry.getString(KdbxKeyCommon.PASSWORD);
+    return WebworkPasswordFields(
+      username: entry.getString(KdbxKeyCommon.USER_NAME)?.getText(),
+      password: secret == null
+          ? null
+          : WebworkProtectedValue.of(secret.getText() ?? ''),
+      url: entry.getString(KdbxKeyCommon.URL)?.getText(),
+      notes: entry.getString(keyNotes)?.getText(),
+      foreignFields: [
+        for (final field in entry.stringEntries)
+          if (!_ownsPasswordField(field.key))
+            WebworkForeignField(
+              field.key.key,
+              protected: field.value is ProtectedValue,
+            ),
+      ],
+      attachmentCount: entry.binaryEntries.length,
+    );
+  }
+
+  /// Whether [key] is one Webwork writes on a password entry (§6.2): the
+  /// five native fields and every `webwork.*` field. Anything else is foreign.
+  static bool _ownsPasswordField(KdbxKey key) =>
+      key == KdbxKeyCommon.TITLE ||
+      key == KdbxKeyCommon.USER_NAME ||
+      key == KdbxKeyCommon.PASSWORD ||
+      key == KdbxKeyCommon.URL ||
+      key == keyNotes ||
+      key.key.startsWith('webwork.');
 
   // ── Bytes / merge ───────────────────────────────────────────────────────
 

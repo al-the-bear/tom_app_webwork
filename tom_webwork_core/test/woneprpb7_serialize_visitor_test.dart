@@ -366,7 +366,7 @@ void main() {
         id: idPassword,
         headline: 'Mail account',
         type: WebworkSectionType.password,
-        content: {'username': 'alexis', 'password': 'hunter2'},
+        content: {'username': 'alexis', 'password': WebworkProtectedValue.of('hunter2')},
       );
       final document = documentWith([section]);
       final lines = serializeLines(document, idPassword);
@@ -612,7 +612,7 @@ void main() {
             id: idPassword,
             headline: 'Mail account',
             type: WebworkSectionType.password,
-            content: {'username': 'alexis', 'password': 'hunter2'},
+            content: {'username': 'alexis', 'password': WebworkProtectedValue.of('hunter2')},
           ),
         ], rootId: idRoot);
 

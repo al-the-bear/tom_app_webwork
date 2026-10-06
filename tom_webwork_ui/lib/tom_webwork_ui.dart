@@ -136,6 +136,7 @@ export 'src/shell/section_source_view.dart';
 export 'src/shell/formatting_group.dart';
 export 'src/shell/icon_bar.dart';
 export 'src/shell/status_line.dart';
+export 'src/shell/clipboard_clear_chip.dart';
 export 'src/shell/overlay_cluster.dart';
 export 'src/shell/document_switcher.dart';
 export 'src/shell/dialogs.dart';

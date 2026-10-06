@@ -71,7 +71,7 @@ WebworkDocument sampleDoc({bool withPassword = false}) {
       created: t0,
       content: {
         'username': 'al-the-bear',
-        'password': 's3cret!',
+        'password': WebworkProtectedValue.of('s3cret!'),
         'url': 'https://github.com/login',
       },
     ));
@@ -166,7 +166,7 @@ void main() async {
       expect(login.type, WebworkSectionType.password);
       expect(login.headline, 'GitHub Login');
       expect(login.content['username'], 'al-the-bear');
-      expect(login.content['password'], 's3cret!');
+      expect(login.content['password'], WebworkProtectedValue.of('s3cret!'));
       expect(login.content['url'], 'https://github.com/login');
     });
   });

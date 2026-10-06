@@ -24,9 +24,9 @@ void main() {
   );
 
   // The one call every composition root makes. After it, `text`, `todo`,
-  // `kanban`, `spreadsheet`, `calendar` and `script` sections render through
-  // their real editors, and the annotation panel can add a todo or an
-  // appointment.
+  // `kanban`, `spreadsheet`, `calendar`, `script` and `password` sections
+  // render through their real bodies, and the annotation panel can add a todo
+  // or an appointment.
   registerWebworkContentViews(app);
 
   runApp(MaterialApp(

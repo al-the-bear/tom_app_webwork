@@ -43,6 +43,8 @@ dependencies:
     path: ../tom_webwork_calendars
   tom_webwork_todos:
     path: ../tom_webwork_todos
+  tom_webwork_passwords:
+    path: ../tom_webwork_passwords
   # The one content-view registration, shared with the browser root.
   tom_webwork_views:
     path: ../tom_webwork_views

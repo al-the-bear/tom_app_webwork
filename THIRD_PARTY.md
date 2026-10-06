@@ -137,6 +137,7 @@ original authors published.
 | `pointycastle` | <https://pub.dev/packages/pointycastle>, The Legion of the Bouncy Castle Inc. | MIT | `tom_webwork_core` |
 | `pluto_grid` | see *Modified third-party work* | MIT | `tom_webwork_spreadsheets` |
 | `table_calendar` | <https://pub.dev/packages/table_calendar>, Aleksander Woźniak | Apache-2.0 | `tom_webwork_calendars` |
+| `url_launcher` | <https://pub.dev/packages/url_launcher>, the Flutter Authors | BSD-3-Clause | `tom_webwork_passwords` — the D10 §5 open-in-browser affordance on a password section's URL field |
 | `uuid` | <https://pub.dev/packages/uuid>, Yulian Kuncheff | MIT | `tom_webwork_core`, `_ui`, `_app`, `_todos`, `_calendars`, `_scripts` |
 | `web` | <https://pub.dev/packages/web>, the Dart project authors | BSD-3-Clause | `tom_webwork_web` |
 | `yaml` | <https://pub.dev/packages/yaml>, the Dart project authors and Kirill Simonov | MIT | `tom_webwork_core`, `_documents`, `_spreadsheets` |

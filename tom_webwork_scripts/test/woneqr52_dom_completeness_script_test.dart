@@ -85,7 +85,7 @@ WebworkDocument fixture() => WebworkDocument.of(rootId: idRoot, sections: [
         headline: 'Bank',
         type: WebworkSectionType.password,
         created: t0.add(const Duration(hours: 5)),
-        content: const {'username': 'alexis', 'password': 'hunter2'},
+        content: {'username': 'alexis', 'password': WebworkProtectedValue.of('hunter2')},
       ),
       WebworkSection(
         id: idProse,

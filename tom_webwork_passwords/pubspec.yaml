@@ -1,0 +1,32 @@
+name: tom_webwork_passwords
+description: >-
+  Webwork password content type: the D10 read-only body — the §2.1 field set
+  over the protected value that lives in tom_webwork_core, the §5 reveal and
+  the protected-clipboard copy, the §2.2 foreign fields by name. This package
+  is exactly the part that needs Flutter. License: GPL-3.0-or-later.
+publish_to: none
+version: 0.1.0
+repository: https://github.com/al-the-bear/tom_app_webwork
+
+environment:
+  sdk: ^3.10.8
+
+dependencies:
+  flutter:
+    sdk: flutter
+  tom_webwork_core:
+    path: ../tom_webwork_core
+  # The content-view context the body is drawn in, the editing-surface marker
+  # a host reads, and the protected clipboard the copies go through (D3 §6).
+  # Core and the shell, and no other content package (arc §5).
+  tom_webwork_ui:
+    path: ../tom_webwork_ui
+  # The D10 §5 open-in-browser affordance on the URL field. The one plugin
+  # this package names; it links for the browser root as well as the desktop
+  # ones.
+  url_launcher: ^6.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

@@ -104,7 +104,7 @@ WebworkDocument deck({WebworkPresentation? rootMarker}) {
     idLogin,
     'Bank login',
     WebworkSectionType.password,
-    content: {'username': 'u', 'password': 'secret'},
+    content: {'username': 'u', 'password': WebworkProtectedValue.of('secret')},
   );
   doc.markClean();
   return doc;

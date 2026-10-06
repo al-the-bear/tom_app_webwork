@@ -621,7 +621,7 @@ void main() {
         modified: t0,
         content: {
           'username': 'al',
-          'password': 's3cret',
+          'password': WebworkProtectedValue.of('s3cret'),
           'url': 'https://github.com',
           'notes': 'Recovery codes are in the safe.\nRotate yearly.',
         },
@@ -636,7 +636,7 @@ void main() {
       final back = store.read(file);
       expect(back.sections[idPw]!.content, {
         'username': 'al',
-        'password': 's3cret',
+        'password': WebworkProtectedValue.of('s3cret'),
         'url': 'https://github.com',
         'notes': 'Recovery codes are in the safe.\nRotate yearly.',
       });
@@ -648,7 +648,7 @@ void main() {
         type: WebworkSectionType.password,
         created: t0,
         modified: t0,
-        content: {'username': 'al', 'password': 's3cret'},
+        content: {'username': 'al', 'password': WebworkProtectedValue.of('s3cret')},
       ));
       store.writeInto(back, file);
       expect(entry.getString(KdbxKey('Notes')), isNull);

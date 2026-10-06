@@ -708,13 +708,13 @@ void main() {
         id: idSecret,
         headline: 'Bank',
         type: WebworkSectionType.password,
-        content: {'username': 'ada', 'url': 'https://b', 'password': 'red'},
+        content: {'username': 'ada', 'url': 'https://b', 'password': WebworkProtectedValue.of('red')},
       );
       final theirs = WebworkSection(
         id: idSecret,
         headline: 'Bank',
         type: WebworkSectionType.password,
-        content: {'username': 'ada', 'url': 'https://b', 'password': 'blue'},
+        content: {'username': 'ada', 'url': 'https://b', 'password': WebworkProtectedValue.of('blue')},
       );
       await tester.pumpWidget(hostWidget(state, const WebworkMergeView()));
       flagConflicts(

@@ -207,7 +207,7 @@ void main() {
         type: WebworkSectionType.password,
         content: {
           'username': 'admin',
-          'password': 'hunter2',
+          'password': WebworkProtectedValue.of('hunter2'),
           'url': 'https://example.com',
         },
       ));

@@ -1266,9 +1266,14 @@ class _PasswordMergeTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final content = section.content;
-    final ours = content['password'];
-    final theirs = counterpart?.content['password'];
+    // D10 §2.3 / §5: the secret is compared by digest — the typed view holds
+    // a `WebworkProtectedValue`, and two of them are equal when their SHA-256
+    // digests are. No plaintext is read here, so none can be drawn.
+    final fields = WebworkPasswordFields.of(section);
+    final ours = fields.password?.digest;
+    final theirs = counterpart == null
+        ? null
+        : WebworkPasswordFields.of(counterpart!).password?.digest;
     final verdict = counterpart == null
         ? '••••••••'
         : (ours == theirs ? '•••••••• (same)' : '•••••••• (differs)');
@@ -1278,8 +1283,8 @@ class _PasswordMergeTable extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       children: [
         _row(context, 'Title', section.headline),
-        _row(context, 'UserName', content['username']?.toString() ?? ''),
-        _row(context, 'URL', content['url']?.toString() ?? ''),
+        _row(context, 'UserName', fields.username ?? ''),
+        _row(context, 'URL', fields.url ?? ''),
         _row(context, 'Password', verdict),
       ],
     );

@@ -75,7 +75,7 @@ WebworkDocument fixture() => WebworkDocument.of(rootId: idRoot, sections: [
         headline: 'Bank',
         type: WebworkSectionType.password,
         created: t0.add(const Duration(hours: 5)),
-        content: const {'username': 'alexis', 'password': 'hunter2'},
+        content: {'username': 'alexis', 'password': WebworkProtectedValue.of('hunter2')},
       ),
       WebworkSection(
         id: idProse,
@@ -247,7 +247,8 @@ void main() {
       expect(view.title, 'Bank');
       expect(view.fieldNames, {'username', 'password'});
       // The model is untouched: the withholding is the surface's.
-      expect(document.sections[idPassword]!.content['password'], 'hunter2');
+      expect(document.sections[idPassword]!.content['password'],
+          WebworkProtectedValue.of('hunter2'));
     });
 
     test('WONEQR52-3b: through every route an unscoped DOM offers — the list, '

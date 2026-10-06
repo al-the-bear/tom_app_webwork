@@ -463,6 +463,11 @@ class WebworkFallbackSectionBody extends StatelessWidget {
     // demands a floor there overflows rather than degrades. Losing the pinned
     // header is the cheaper trade: the notice is read once, the content is
     // read repeatedly.
+    // A password section reaches this body only in a build that registered
+    // no D10 body — and D3 §5 makes that the build that cannot open encrypted
+    // documents, since passwords exist in those alone (P7). So the notice
+    // says that, rather than "no editor": the reader is not missing a widget,
+    // they are in a build that cannot hold the section at all.
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -470,15 +475,19 @@ class WebworkFallbackSectionBody extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'No editor registered for "${section.type.name}" sections.',
+            isPassword
+                ? 'This build cannot open encrypted documents.'
+                : 'No editor registered for "${section.type.name}" sections.',
             style: theme.textTheme.bodySmall
                 ?.copyWith(fontStyle: FontStyle.italic),
           ),
           const SizedBox(height: 12),
           if (isPassword)
             const Text(
-              'Password sections are edited through the dedicated password '
-              'editor and are never shown in the fallback view.',
+              'Password sections live only in encrypted (KDBX) documents, '
+              'and this build opens none — open the document in the desktop '
+              'application or in Tom Forge to see its fields. No field is '
+              'shown here.',
             )
           else
             SelectableText(

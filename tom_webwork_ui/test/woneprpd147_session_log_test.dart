@@ -49,7 +49,10 @@ WebworkDocument _doc() => WebworkDocument.of(rootId: idRoot, sections: [
     id: idLogin,
     headline: 'Mail login',
     type: WebworkSectionType.password,
-    content: const {'username': 'alexis', 'password': secretMarker},
+    content: {
+      'username': 'alexis',
+      'password': WebworkProtectedValue.of(secretMarker),
+    },
   ),
 ]);
 

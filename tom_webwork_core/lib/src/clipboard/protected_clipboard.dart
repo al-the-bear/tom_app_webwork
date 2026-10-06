@@ -58,6 +58,33 @@ typedef WebworkTimerFactory = Timer Function(
   void Function() callback,
 );
 
+/// What the clipboard service holds right now — what a status chip shows
+/// (D10 §5: "a countdown chip in the status line shows the pending
+/// auto-clear").
+///
+/// [armed] with its [clearAfter] while a copied value waits to be cleared;
+/// [cleared] once the clear ran, the user's own copy superseded it, or the
+/// service was told to let go. The state carries the delay the copy was armed
+/// with and nothing of the value: a chip counts down from it.
+class WebworkProtectedClipboardState {
+  /// Whether a copied value is still waiting to be cleared.
+  final bool armed;
+
+  /// The delay the pending clear was armed with; zero when nothing is.
+  final Duration clearAfter;
+
+  const WebworkProtectedClipboardState.armed(this.clearAfter) : armed = true;
+
+  const WebworkProtectedClipboardState.cleared()
+      : armed = false,
+        clearAfter = Duration.zero;
+
+  @override
+  String toString() => armed
+      ? 'WebworkProtectedClipboardState.armed(${clearAfter.inSeconds}s)'
+      : 'WebworkProtectedClipboardState.cleared';
+}
+
 /// What [WebworkProtectedClipboard.copy] did.
 class WebworkProtectedCopy {
   /// Whether the value reached the clipboard.
@@ -84,6 +111,10 @@ class WebworkProtectedClipboard {
 
   Timer? _pending;
   WebworkClipboardReceipt? _held;
+  final StreamController<WebworkProtectedClipboardState> _states =
+      StreamController<WebworkProtectedClipboardState>.broadcast(sync: true);
+  WebworkProtectedClipboardState _state =
+      const WebworkProtectedClipboardState.cleared();
 
   /// [clearAfter] is asked on every copy — a root binds it to the
   /// `preferences` group's `clipboardClearSeconds`.
@@ -97,6 +128,13 @@ class WebworkProtectedClipboard {
   /// Whether a copied value is still waiting to be cleared.
   bool get isArmed => _pending != null;
 
+  /// The current state — armed with its delay, or cleared.
+  WebworkProtectedClipboardState get state => _state;
+
+  /// Every change of [state], synchronously as it happens: the copy that
+  /// arms, the clear that runs, the supersession, the disposal.
+  Stream<WebworkProtectedClipboardState> get states => _states.stream;
+
   /// Places [value] and arms the clear.
   Future<WebworkProtectedCopy> copy(String value) async {
     final delay = _clearAfter();
@@ -107,6 +145,7 @@ class WebworkProtectedClipboard {
     }
     _held = receipt;
     _pending = _timer(delay, () => unawaited(_expire(receipt)));
+    _emit(WebworkProtectedClipboardState.armed(delay));
     return WebworkProtectedCopy(placed: true, clearAfter: delay);
   }
 
@@ -119,14 +158,18 @@ class WebworkProtectedClipboard {
     return port.clearIfHolding(held);
   }
 
-  /// Drops the pending clear without running it.
-  void dispose() => _disarm();
+  /// Drops the pending clear without running it, and closes [states].
+  void dispose() {
+    _disarm();
+    unawaited(_states.close());
+  }
 
   Future<void> _expire(WebworkClipboardReceipt receipt) async {
     // A later copy replaced this one; its own timer owns the clipboard now.
     if (!identical(_held, receipt)) return;
     _pending = null;
     _held = null;
+    _emit(const WebworkProtectedClipboardState.cleared());
     await port.clearIfHolding(receipt);
   }
 
@@ -134,5 +177,14 @@ class WebworkProtectedClipboard {
     _pending?.cancel();
     _pending = null;
     _held = null;
+    _emit(const WebworkProtectedClipboardState.cleared());
+  }
+
+  void _emit(WebworkProtectedClipboardState next) {
+    if (next.armed == _state.armed && next.clearAfter == _state.clearAfter) {
+      return;
+    }
+    _state = next;
+    if (!_states.isClosed) _states.add(next);
   }
 }

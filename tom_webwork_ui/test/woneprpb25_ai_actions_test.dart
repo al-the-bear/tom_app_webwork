@@ -124,7 +124,7 @@ WebworkDocument _doc() {
       id: idPassword,
       headline: 'Router login',
       type: WebworkSectionType.password,
-      content: {'username': 'admin', 'password': 'hunter2-not-for-a-model'},
+      content: {'username': 'admin', 'password': WebworkProtectedValue.of('hunter2-not-for-a-model')},
     ),
     WebworkSection(
       id: idSheet,

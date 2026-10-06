@@ -70,7 +70,7 @@ WebworkDocument documentWith(
         id: idSecret,
         headline: 'Bank',
         type: WebworkSectionType.password,
-        content: const {'username': 'u', 'password': 'p'},
+        content: {'username': 'u', 'password': WebworkProtectedValue.of('p')},
       ),
     ]);
 

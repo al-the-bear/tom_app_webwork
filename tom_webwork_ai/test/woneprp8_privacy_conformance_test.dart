@@ -90,7 +90,7 @@ WebworkDocument _documentWithASecret() => WebworkDocument.of(rootId: _idFocus, s
     type: WebworkSectionType.password,
     content: {
       'username': _secretUser,
-      'password': _secretPassword,
+      'password': WebworkProtectedValue.of(_secretPassword),
       'url': _secretUrl,
       'notes': _secretNotes,
     },

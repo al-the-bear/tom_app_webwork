@@ -15,6 +15,7 @@ serialized two ways over **one** in-memory model: a plaintext YAML bundle
 | [`tom_webwork_spreadsheets`](tom_webwork_spreadsheets/) | Spreadsheet content type — PlutoGrid plus Webwork's own Excel-style formula engine | D7, D34 |
 | [`tom_webwork_calendars`](tom_webwork_calendars/) | Calendar content type — `table_calendar` over Webwork's own appointment model | D9 |
 | [`tom_webwork_todos`](tom_webwork_todos/) | Todo and kanban content types — the checklist editor and the board; the model, codec and index live in core | D8 |
+| [`tom_webwork_passwords`](tom_webwork_passwords/) | Password content type — the D10 body, **read-only in wave 1**: the field set with the password masked, a thirty-second reveal, copies through the protected clipboard, foreign KDBX fields by name; the protected value, the typed fields and the KDBX mapping live in core | D10 |
 | [`tom_webwork_scripts`](tom_webwork_scripts/) | The script host — the D32 `ScriptHost` port over the D4rt interpreter, and the one package that may name an interpreter | D32, D33 |
 | [`tom_webwork_ai`](tom_webwork_ai/) | The AI adapter — one Anthropic provider over one transport seam | D13 |
 | [`tom_webwork_ui`](tom_webwork_ui/) | The application shell — desktop/tablet and phone layouts, panes and tabs, sync status, merge view, print/export | D4, D5, D28 §8 |
@@ -25,8 +26,9 @@ serialized two ways over **one** in-memory model: a plaintext YAML bundle
 | [`tom_webwork_testkit`](tom_webwork_testkit/) | Test support shared between the packages' suites — the fake GitHub server, the in-memory remote, the live-credential contract, the workspace-root walk. A dev dependency only; nothing shipped depends on it | — |
 | [`tom_webwork_forge`](tom_webwork_forge/) | The **Tom Forge** adapter — `ForgeWebworkEditor` and `WebworkForgeModule`, on the Webwork side of the licence boundary because it depends on both shells. Hosted documents keep their settings and remembered keys in Webwork's own container, and print, copy with formatting and export iCalendar through the desktop capabilities. Its `example/` is the runnable **Forge-hosted Webwork application**, a project separate from `tom_webwork_app` | D12 |
 
-Still to be built: `tom_webwork_passwords` (D10) and `tom_kdbx_inspect` (D14)
-in wave 1, and `tom_webwork_fileformats` (D23) in wave 2.
+Still to be built: `tom_kdbx_inspect` (D14) in wave 1, and
+`tom_webwork_fileformats` (D23) in wave 2. The password type's editing half —
+field editing, the generator, creation — is a separate todo (`woneexta2`).
 
 Each package's README covers its entry points, its public surface and a
 runnable example; the specifications live in the quest folder.

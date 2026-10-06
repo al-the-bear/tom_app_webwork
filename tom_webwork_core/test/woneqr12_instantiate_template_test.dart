@@ -128,7 +128,7 @@ WebworkDocument fixture() {
     idLogin,
     WebworkSectionType.password,
     'Login',
-    content: {'username': 'u', 'password': 'p'},
+    content: {'username': 'u', 'password': WebworkProtectedValue.of('p')},
   );
   add(idTarget, WebworkSectionType.container, 'Meetings');
   doc.markClean();

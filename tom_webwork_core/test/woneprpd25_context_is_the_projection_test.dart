@@ -74,7 +74,7 @@ WebworkDocument document({List<WebworkChild>? rootChildren}) {
     id: idSecret,
     headline: 'Bank login',
     type: WebworkSectionType.password,
-    content: {'username': 'admin', 'password': 'hunter2'},
+    content: {'username': 'admin', 'password': WebworkProtectedValue.of('hunter2')},
   ));
   d.attachSection(WebworkSection(
     id: idText,

@@ -124,7 +124,7 @@ Widget host(WebworkAppState state) => MaterialApp(
     );
 
 void main() {
-  testWidgets('registers editors for the five wired content types',
+  testWidgets('registers editors for the six wired content types',
       (tester) async {
     final state = buildState();
     addTearDown(state.dispose);
@@ -133,8 +133,8 @@ void main() {
     expect(state.registry.hasBuilderFor(WebworkSectionType.calendar), isTrue);
     expect(state.registry.hasBuilderFor(WebworkSectionType.todo), isTrue);
     expect(state.registry.hasBuilderFor(WebworkSectionType.kanban), isTrue);
-    // Unwired types keep the fallback. C8 is `woneprpb4`.
-    expect(state.registry.hasBuilderFor(WebworkSectionType.password), isFalse);
+    // C8 (woneqrc3): the D10 read-only body. `container` keeps the fallback.
+    expect(state.registry.hasBuilderFor(WebworkSectionType.password), isTrue);
     expect(state.registry.hasBuilderFor(WebworkSectionType.container), isFalse);
   });
 

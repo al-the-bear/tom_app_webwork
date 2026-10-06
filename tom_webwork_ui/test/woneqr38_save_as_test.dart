@@ -58,7 +58,7 @@ WebworkDocument handbook({bool withPassword = false, String? external}) =>
           id: idPw,
           headline: 'Server root',
           type: WebworkSectionType.password,
-          content: const {'username': 'root', 'password': 'hunter2'},
+          content: {'username': 'root', 'password': WebworkProtectedValue.of('hunter2')},
         ),
     ]);
 

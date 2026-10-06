@@ -12,7 +12,7 @@ place both can depend on.
 
 ## What is here
 
-- **`registerWebworkContentViews(app)`** — registers the editors for the six
+- **`registerWebworkContentViews(app)`** — registers the editors for the seven
   section types that have one, and fills the annotation panel's two editor
   slots:
 
@@ -24,8 +24,15 @@ place both can depend on.
   | `todo` | `WebworkTodoChecklist` | `tom_webwork_todos` |
   | `kanban` | `WebworkBoardView` | `tom_webwork_todos` |
   | `script` | `WebworkScriptSectionBody` | `tom_webwork_ui` — C9 has no Flutter package of its own |
+  | `password` | `WebworkPasswordSectionBody`, read-only in wave 1, over the shell's protected clipboard | `tom_webwork_passwords` |
 
-  `container` and `password` keep the shell's read-only fallback.
+  `container` keeps the shell's read-only fallback.
+
+  The `password` body is drawn in the section's own tab and in a merge pane;
+  a password section inside a host is the frame's D10 §1 projection (headline
+  and a line saying where the fields are), whatever the registry holds. Both
+  roots register it — the body links no `kdbx` — and the browser root, which
+  opens no encrypted document (D3 §5), never reaches it.
 
   The `text` split by depth is D6 §3.3: a section embedded in a host is a
   view, drawn read-only with its headings rebased, and is edited in its own
@@ -39,9 +46,10 @@ place both can depend on.
     checklist (row), the calendar (its own appointment). The rest report
     nothing, each for a stated reason: the board has no unit of its own (a
     card is another section's todo, anchored there by D8 §5.4), the script
-    body is one block scalar, the text body at depth ≥ 1 is an embed, and the
-    fallback that draws `container`, `password` and `dataset` has no selection
-    (the dataset's record *is* a unit; its wave-2 editor will offer it).
+    body is one block scalar, the text body at depth ≥ 1 is an embed, the
+    password body has no unit (D10 §1: annotations are section-level), and
+    the fallback that draws `container` and `dataset` has no selection (the
+    dataset's record *is* a unit; its wave-2 editor will offer it).
     `webworkSectionHasBlock` in core is exhaustive over the enum and is where
     each answer is decided.
   - **Unbounded height (D6 §1).** The §3.7 frame hands a body an unbounded
@@ -76,8 +84,8 @@ each root's scope test holds its generated helper to.
 ## Entry point
 
 `package:tom_webwork_views/tom_webwork_views.dart` — the only one. It pulls in
-Flutter, the shell and the four content-type packages, and through them
-`appflowy_editor`, `pluto_grid` and `table_calendar`.
+Flutter, the shell and the five content-type packages, and through them
+`appflowy_editor`, `pluto_grid`, `table_calendar` and `url_launcher`.
 
 ## Example
 
@@ -100,9 +108,9 @@ void main() {
   );
 
   // The one call every composition root makes. After it, `text`, `todo`,
-  // `kanban`, `spreadsheet`, `calendar` and `script` sections render through
-  // their real editors, and the annotation panel can add a todo or an
-  // appointment.
+  // `kanban`, `spreadsheet`, `calendar`, `script` and `password` sections
+  // render through their real bodies, and the annotation panel can add a todo
+  // or an appointment.
   registerWebworkContentViews(app);
 
   runApp(MaterialApp(
