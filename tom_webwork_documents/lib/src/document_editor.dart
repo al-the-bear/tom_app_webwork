@@ -398,6 +398,11 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
           padding: EdgeInsets.symmetric(
             horizontal: webworkEditorMargin(constraints.maxWidth),
           ),
+          // The editor paints its own text and does not read MediaQuery, so
+          // the user's text-scale setting reaches it only through this field;
+          // left at the default 1.0 the body alone stayed small while every
+          // frame around it grew (woneqrc7).
+          textScaleFactor: MediaQuery.textScalerOf(context).scale(1),
         ),
         characterShortcutEvents: _characterShortcuts(),
         commandShortcutEvents: _commands,
