@@ -24,3 +24,6 @@ commits:
   - sha: 0a2b7648af3dc9b1616b13833b15edd385990183
     subject: "chore: widen device_info_plus to >=11.0.0 <14.0.0"
     why: dependency constraint widened for the app's resolution (woneqr26)
+  - sha: 5f829fc05468e0c265ccf3f9c5e6e7e709f448cc
+    subject: "chore: move to file_picker ^12 (drops the win32 5 pin)"
+    why: file_picker 12 no longer depends on win32, which lets the app take tom_d4rt_dcli 1.5.0 (dcli 10, win32 6); its API change is adapted in the fork's internal picker service (woneqrb3)

@@ -6,6 +6,7 @@ import 'document.dart';
 import 'errors.dart';
 import 'mutation.dart';
 import 'ref.dart';
+import 'rich_text.dart' show WebworkEmbedResolver;
 import 'section.dart';
 
 /// The §5.3 spreadsheet body format identifier semantics: each cell is
@@ -303,35 +304,69 @@ class WebworkSheetCodec {
   /// in an agent tool — and a serializer that could not evaluate would have had
   /// to emit `=A1*2` and call it a table.
   ///
-  /// A cell holding an embedded section renders as its `$ref` marker: §7
-  /// expands embeds "in place at their `$ref` positions", and only the visitor
-  /// can do that (it owns the depth budget and the ancestor path), so the
-  /// projection names the position and stops. Formula errors print as their
-  /// Excel code (`#DIV/0!`), because a printed sheet that silently blanks its
-  /// broken cells is worse than one that admits them.
+  /// A cell holding an embedded section is **placed at its cell** (D7 §7,
+  /// D5 §1.1), in the one form a table allows: a table cell cannot hold a
+  /// block stream, so the cell shows the reference label — `↳ ` and the
+  /// section's headline, or the reference as written when it does not resolve
+  /// — and the section itself follows **immediately after the table**, as a
+  /// [WebworkEmbedBlock] the visitor expands there, before anything else of
+  /// the host, in cell order (row-major). The visitor owns the expansion (it
+  /// owns the depth budget and the ancestor path); the projection names the
+  /// position and stops. Formula errors print as their Excel code (`#DIV/0!`),
+  /// because a printed sheet that silently blanks its broken cells is worse
+  /// than one that admits them.
   ///
   /// [engine] is supplied by a caller that can resolve D7 §2.3 references —
   /// [projectBody] does — and built over the sheet alone otherwise, in which
-  /// case a reference into another sheet prints as `#REF!`.
-  List<WebworkSerializedBlock> project(WebworkSheet sheet,
-      {SheetEngine? engine}) {
+  /// case a reference into another sheet prints as `#REF!`. [resolve], when
+  /// given, names the section a section cell points at, for the label and the
+  /// embed's headline.
+  List<WebworkSerializedBlock> project(
+    WebworkSheet sheet, {
+    SheetEngine? engine,
+    WebworkEmbedResolver? resolve,
+  }) {
     if (sheet.cells.isEmpty) return const [];
     engine ??= SheetEngine(sheet);
     final maxColumn = sheet.cells.keys
         .map((a) => a.column)
         .reduce((a, b) => a > b ? a : b);
     final rows = <List<String>>[];
+    final embeds = <WebworkSerializedBlock>[];
     for (var row = 1; row <= sheet.maxRow; row++) {
-      rows.add([
-        for (var column = 0; column <= maxColumn; column++)
-          _cellText(sheet, engine, CellAddress(column, row)),
-      ]);
+      final texts = <String>[];
+      for (var column = 0; column <= maxColumn; column++) {
+        final address = CellAddress(column, row);
+        final cell = sheet.cells[address];
+        if (cell?.kind == WebworkSheetCellKind.section) {
+          final ref = cell!.ref!;
+          final target = resolve?.call(ref);
+          texts.add(sectionCellLabel(ref, target));
+          embeds.add(WebworkEmbedBlock(
+            ref: ref,
+            sectionId: target?.id ?? '',
+            headline: target?.headline ?? '',
+            blocks: const [],
+          ));
+        } else {
+          texts.add(_cellText(cell, engine, address));
+        }
+      }
+      rows.add(texts);
     }
-    return [WebworkTableBlock(rows)];
+    return [WebworkTableBlock(rows), ...embeds];
+  }
+
+  /// What a section cell shows in a projected table (D7 §7): `↳ ` and the
+  /// headline of [target], or the reference as written when there is none.
+  static String sectionCellLabel(WebworkRef ref, WebworkSection? target) {
+    final headline = target?.headline;
+    return '↳ ${headline == null || headline.isEmpty ? ref.encode() : headline}';
   }
 
   /// [project] over a `spreadsheet` section — the [WebworkSectionProjection]
-  /// the §7 registry binds.
+  /// the §7 registry binds. A section cell's target is named through the
+  /// context's own document and resolver, as the visitor would name it.
   List<WebworkSerializedBlock> projectBody(WebworkProjectionContext context) =>
       project(
         sheetFromSection(context.section),
@@ -339,6 +374,8 @@ class WebworkSheetCodec {
           context.section,
           resolver: context.resolver,
         ),
+        resolve: (ref) =>
+            context.document.resolveRef(ref, resolver: context.resolver),
       );
 
   /// The plain-text flavor of [project] — derived, never written twice.
@@ -346,13 +383,9 @@ class WebworkSheetCodec {
       const WebworkPlainTextEmitter().emit(project(sheet));
 
   static String _cellText(
-    WebworkSheet sheet,
+    WebworkSheetCell? cell,
     SheetEngine engine,
     CellAddress address,
-  ) {
-    final cell = sheet.cells[address];
-    if (cell == null) return '';
-    if (cell.kind == WebworkSheetCellKind.section) return cell.ref!.encode();
-    return engine.valueOf(address).display;
-  }
+  ) =>
+      cell == null ? '' : engine.valueOf(address).display;
 }

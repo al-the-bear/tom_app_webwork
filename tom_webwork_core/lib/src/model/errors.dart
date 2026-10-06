@@ -199,7 +199,12 @@ class WebworkBlockScalarTabException implements Exception {
 /// same container, so the next save does not turn a load error into a
 /// deletion. Saving into a different container cannot carry it — the model
 /// never understood it — which is why the error stays on the document
-/// ([WebworkDocument.partLoadErrors]) for a UI to report.
+/// ([WebworkDocument.partLoadErrors]) for a UI to report. A reference to the
+/// section resolves to nothing, and `unresolvedFrom` says why
+/// (`WebworkUnresolvedReason.unreadablePart`).
+///
+/// The one part that cannot be absent is the root: a store meeting this error
+/// on the root part refuses the load with [rootRefusal] instead.
 class WebworkPartLoadError {
   /// The container's locator, when the store was given one.
   final String? container;
@@ -233,6 +238,25 @@ class WebworkPartLoadError {
         if (line != null) ', line $line',
         ': $cause',
       ].join();
+
+  /// The part, the line and the cause — [message] without the container, for
+  /// a sentence that has already named it.
+  String get detail => [
+        part,
+        if (line != null) ', line $line',
+        ': $cause',
+      ].join();
+
+  /// The refusal a store throws when this part holds the **root** (D1 §5.3,
+  /// D33 §2.5). A document whose root cannot be read has nothing to open, so
+  /// the load fails naming the container, the part and the line — rather than
+  /// loading a document whose `root` throws later, which no caller can report
+  /// against the file.
+  WebworkFormatException get rootRefusal => WebworkFormatException(
+        'the root section $sectionId could not be read: $detail',
+        location: container,
+        sectionId: sectionId,
+      );
 
   @override
   String toString() => 'WebworkPartLoadError: $message';

@@ -11,6 +11,11 @@
 ///
 /// * **no key yet** — desktop, at start-up: §1.3 forbids a plaintext copy, so
 ///   nothing can be kept until the §1.4 bootstrap has a key;
+/// * **key unavailable** — desktop: the §1.4 bootstrap asked the device's
+///   secret store and it could not answer (a locked or denied keychain, a
+///   missing entitlement, a channel that errored), so the session runs on
+///   in-memory settings. Recoverable by unlocking or restoring the store and
+///   pressing "Try again", which re-runs the bootstrap (woneqrb9);
 /// * **not kept by this build** — the browser root, permanently: the encrypted
 ///   format does not run in a browser;
 /// * **locked** — a key exists and the file refuses it, almost always a wiped
@@ -28,6 +33,7 @@ import '../app_state.dart';
 enum WebworkSettingsStorageState {
   writable,
   keyPending,
+  keyUnavailable,
   notPersisted,
   locked,
   unreadable,
@@ -38,14 +44,18 @@ enum WebworkSettingsStorageState {
 /// A composition root owns the container and sets [state] once it has tried
 /// to open it; the shell only reads it — and, for a locked container, asks the
 /// root to start fresh through the [onStartFresh] it was given, which is the
-/// only path in the product that removes a settings container.
+/// only path in the product that removes a settings container; and, for a
+/// secret store that could not be asked, asks the root to run its bootstrap
+/// again through [onRetry].
 class WebworkSettingsStorageStatus extends ChangeNotifier {
   WebworkSettingsStorageStatus({
     WebworkSettingsStorageState state = WebworkSettingsStorageState.writable,
     this.location,
     Future<String?> Function({required bool keepBackup})? onStartFresh,
+    Future<WebworkSettingsStorageState> Function()? onRetry,
   }) : _state = state,
-       _onStartFresh = onStartFresh;
+       _onStartFresh = onStartFresh,
+       _onRetry = onRetry;
 
   WebworkSettingsStorageState _state;
 
@@ -53,6 +63,16 @@ class WebworkSettingsStorageStatus extends ChangeNotifier {
   final String? location;
 
   final Future<String?> Function({required bool keepBackup})? _onStartFresh;
+
+  /// The root's bootstrap, run again; answers the state it left the container
+  /// in. Answered rather than set by the root, so the status is the one place
+  /// the state changes and the banner's listener sees every change.
+  final Future<WebworkSettingsStorageState> Function()? _onRetry;
+
+  /// Whether a [retry] is in flight, so the banner can disable the button
+  /// rather than queue a second bootstrap behind the first.
+  bool get retrying => _retrying;
+  bool _retrying = false;
 
   /// The old file's new name after a start-fresh that kept it, so the banner
   /// can say where it went.
@@ -70,6 +90,34 @@ class WebworkSettingsStorageStatus extends ChangeNotifier {
   /// Offered only for a locked container, and only where the root can do it.
   bool get canStartFresh =>
       _state == WebworkSettingsStorageState.locked && _onStartFresh != null;
+
+  /// Offered only while the secret store could not be asked, and only where
+  /// the root can ask it again.
+  bool get canRetry =>
+      _state == WebworkSettingsStorageState.keyUnavailable && _onRetry != null;
+
+  /// Runs the root's bootstrap again and adopts the state it reports —
+  /// writable when the store now answers and the key opens the file, locked or
+  /// unreadable when the store answers but the container does not, and
+  /// unchanged when the store still cannot be asked. Answers the new state.
+  Future<WebworkSettingsStorageState> retry() async {
+    final run = _onRetry;
+    if (!canRetry || run == null) {
+      throw StateError(
+        'Only a settings key the secret store could not provide can be '
+        'asked for again.',
+      );
+    }
+    _retrying = true;
+    notifyListeners();
+    try {
+      _state = await run();
+    } finally {
+      _retrying = false;
+      notifyListeners();
+    }
+    return _state;
+  }
 
   /// Replaces the locked container with fresh settings, keeping the old file
   /// beside it when [keepBackup] is set. Answers the backup's name, or null.
@@ -117,6 +165,16 @@ class WebworkSettingsStorageBanner extends StatelessWidget {
                     'opens again.',
                 false,
               ),
+      WebworkSettingsStorageState.keyUnavailable => (
+        'Settings are not being saved',
+        'This device\'s secret store — the system keychain — could not be '
+            'reached, so Webwork has no key for your settings file. Settings '
+            'you change in this session apply now but are not saved, and a '
+            'key you ask Webwork to remember is kept only until it closes. '
+            'Your documents are unaffected: they have their own keys.\n\n'
+            'Unlock or restore the keychain, then try again.',
+        true,
+      ),
       WebworkSettingsStorageState.keyPending => (
         'Settings are not being saved yet',
         'This device has no settings key yet, and settings are only ever '
@@ -200,6 +258,15 @@ class WebworkSettingsStorageBanner extends StatelessWidget {
                   child: const Text('Start with fresh settings…'),
                 ),
               ],
+              if (status.canRetry) ...[
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  key: const Key('webwork-settings-retry-key'),
+                  onPressed:
+                      status.retrying ? null : () => _retry(context, status),
+                  child: const Text('Try again'),
+                ),
+              ],
             ],
           ),
         ),
@@ -225,6 +292,32 @@ Future<void> _confirmStartFresh(
   } on Object catch (error) {
     messenger?.showSnackBar(
       SnackBar(content: Text('Fresh settings could not be started: $error')),
+    );
+  }
+}
+
+/// The banner's "Try again". A store that still cannot be asked leaves the
+/// banner as it is, and that is said in a snack bar so the press is seen to
+/// have done something; a store that answers changes the banner itself.
+Future<void> _retry(
+  BuildContext context,
+  WebworkSettingsStorageStatus status,
+) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  try {
+    final state = await status.retry();
+    if (state == WebworkSettingsStorageState.keyUnavailable) {
+      messenger?.showSnackBar(
+        const SnackBar(
+          key: Key('webwork-settings-retry-key-still-unavailable'),
+          content: Text('The device\'s secret store still could not be '
+              'reached. Settings are not being saved.'),
+        ),
+      );
+    }
+  } on Object catch (error) {
+    messenger?.showSnackBar(
+      SnackBar(content: Text('The settings key could not be asked for: $error')),
     );
   }
 }

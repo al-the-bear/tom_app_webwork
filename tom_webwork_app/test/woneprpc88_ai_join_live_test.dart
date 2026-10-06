@@ -100,7 +100,7 @@ List<WebworkAiTransport> _transports() => [
       // ordinary. A key is passed through when one is set.
       if (_set(_liveVar))
         StandaloneNodeAiTransport(
-          nodeExecutable: Platform.environment[_nodeVar] ?? 'node',
+          node: webworkNodeAt(Platform.environment[_nodeVar] ?? 'node'),
           apiKey: Platform.environment[_keyVar] ?? '',
           startupTimeout: const Duration(seconds: 60),
         ),

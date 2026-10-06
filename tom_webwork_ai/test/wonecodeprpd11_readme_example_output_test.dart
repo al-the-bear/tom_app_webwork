@@ -18,6 +18,7 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_webwork_core/tom_webwork_io.dart';
 
 import '../example/readme_example.dart' as example;
 
@@ -51,7 +52,9 @@ void main() {
     // through the transport's own probe, which starts nothing and sends
     // nothing.
     final responders = await discoverHostedAiWorkspaces();
-    final standalone = await StandaloneNodeAiTransport().probe();
+    final standalone = await StandaloneNodeAiTransport(
+      node: webworkNodeResolverFor(),
+    ).probe();
     if (responders.isNotEmpty ||
         standalone ||
         Platform.environment.containsKey('ANTHROPIC_API_KEY')) {

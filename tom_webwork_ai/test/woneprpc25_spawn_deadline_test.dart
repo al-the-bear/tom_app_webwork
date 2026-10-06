@@ -31,7 +31,7 @@ library;
 
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart'
-    show WebworkAiTransportErrorKind, WebworkAiTransportException;
+    show WebworkAiTransportErrorKind, WebworkAiTransportException, webworkNodeAt;
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 
 import 'support/spawn_timings.dart';
@@ -67,7 +67,7 @@ void main() {
       // error read "exited with code -15 before it was ready" — blaming the
       // child for a signal we sent.
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: standInExecutable,
+        node: webworkNodeAt(standInExecutable),
         // A fixture that starts a VM and then waits for stdin without ever
         // printing a ready line: the startup wait is live and open.
         serverScript: 'test/support/never_ready_server.dart',
@@ -102,7 +102,7 @@ void main() {
       // still name the exit code, because that is the one number a reader can
       // act on.
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: standInExecutable,
+        node: webworkNodeAt(standInExecutable),
         serverScript: 'test/support/dying_server.dart',
         startupTimeout: spawnStartupTimeout,
       );
@@ -130,7 +130,7 @@ void main() {
       // that nothing is left running: a leaked child was the second half of the
       // original flake.
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: standInExecutable,
+        node: webworkNodeAt(standInExecutable),
         serverScript: 'test/support/never_ready_server.dart',
         startupTimeout: const Duration(milliseconds: 700),
       );

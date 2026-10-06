@@ -471,6 +471,15 @@ more than one document at once:
   and two histories would need an ordering between them that neither could see. The buttons are **present but
   disabled** when there is nothing to reverse rather than hidden, so the bar's
   geometry does not shift under the pointer as a document's history grows.
+  A body built on an editor package keeps **no history of its own** (D6 §4):
+  its undo and redo keys go to a `WebworkHistoryCommandSink`
+  (`WebworkAppState.historyFor`, bound on a tab's
+  `WebworkContentViewContext.history` and null for an embed and a merge
+  pane), which answers through the same `undo` / `redo` calls — so a key
+  pressed inside a body is a third way to ask for the one history, not a
+  second history, in the standalone shell and hosted in Forge alike
+  (`test/woneqrb12_one_history_shell_test.dart`;
+  `tom_webwork_forge/test/woneqrb12_forge_one_history_test.dart`).
 - **Boards area (D8 §9)** — `WebworkBoardsPanel`, the cross-cutting view: every
   `kanban` section and every todo in the **open set**, not the active document's.
   Grouped by document, filterable through the §5.2 facet vocabulary (status —
@@ -514,10 +523,13 @@ more than one document at once:
   Collapsing a dismissal into "somewhere else" would make Escape open a dialog,
   which is the opposite of what Escape means. The GitHub half of naming a place
   is shared too — `showWebworkGitHubLocatorDialog`, validated by the locator
-  parser, and `webworkGitHubFolderLocation`, what a document there registers —
-  and so is asking for an access token: the storage step every open, create
-  and save runs through prompts for a missing or refused token and keeps it
-  through `WebworkAppState.tokens`, the `WebworkTokenKeeper` the root binds.
+  parser, `webworkGitHubFolderLocation`, what a document there registers, and
+  `showWebworkGitHubPlaceDialog` / `webworkGitHubPlaceLocation`, a repository
+  or a folder in one with no document (the Settings area's Add; a document
+  name is refused there) — and so is asking for an access token: the storage
+  step every open, create and save runs through prompts for a missing or
+  refused token and keeps it through `WebworkAppState.tokens`, the
+  `WebworkTokenKeeper` the root binds.
 
   Forgetting a row is D3 §6's **"Forget this repo/location"**, a confirmed
   action: the host's `onForget` runs `runWebworkForgetLocation`, which surveys
@@ -694,11 +706,21 @@ more than one document at once:
 - **Settings storage (D3 §1.3/§1.4)** — `WebworkSettingsStorageStatus`, set by
   the composition root once it has tried to open the settings container, and
   `WebworkSettingsStorageBanner`, which the Settings area leads with whenever
-  edits there cannot be kept: no key yet, not kept by this build (the browser),
-  locked, or unreadable — each said differently, because what follows differs.
-  A locked container offers the confirmed start-fresh the root supplies, which
-  keeps the old file beside the new one unless the user declines; afterwards
-  the banner says where the old file went.
+  edits there cannot be kept: no key yet, key unavailable, not kept by this
+  build (the browser), locked, or unreadable — each said differently, because
+  what follows differs. A locked container offers the confirmed start-fresh
+  the root supplies, which keeps the old file beside the new one unless the
+  user declines; afterwards the banner says where the old file went. **Key
+  unavailable** (woneqrb9) is the device's secret store not answering the
+  D3 §1.4 bootstrap: the banner says the store could not be reached, that
+  settings edited this session are not saved and a remembered key is kept
+  only until Webwork closes, and that documents are unaffected, and it
+  carries a "Try again" (`webwork-settings-retry-key`) that runs the root's
+  `onRetry` and adopts the state it answers — writable when the store now
+  answers and the key opens the file, locked or unreadable when the store
+  answers but the container does not, unchanged (said in a snack bar) when
+  the store still cannot be asked. `retrying` disables the button while one
+  is in flight. WONEQRB9-9/10.
 - **Diagnostics (D3 §7.1)** — `WebworkDiagnosticsLog`, a port saying where
   this build's rolling log is, whether it stopped and at what level it keeps
   lines, with a request to reveal it and one to set the level. The Settings
@@ -887,14 +909,29 @@ today the device theme (`appearanceThemeMode`) over the synced
 
 **Locations** are listed on both tabs and forgotten through the host's one
 `WebworkLocationBrowser.forgetLocation`, which runs `runWebworkForgetLocation`
-— the same scrub the `locations` picker uses. **Tokens** come through
-`WebworkTokenKeeper` (`listTokens`, `storeToken`, `revokeToken`; a
-`WebworkTokenListing` names host and account and cannot carry a secret), are
-shown masked, replaced through an empty `showWebworkTokenDialog` and revoked
-after a question. **Keys** lists `WebworkKeyController.inventory()` — whether
-the document default and the D11 §2.3 collaboration default are set, and the
-files with their own key — and sets each default separately (passphrase typed
-twice), removes either, and removes a per-file key. No token or key value is
+— the same scrub the `locations` picker uses. The group is **edited** on "My
+settings" (W15's ⊕ ✎ ×): *Add…* runs the host's `WebworkLocationPicker` — the
+place picker New and Open use, stopped at the place; the desktop root offers
+a folder or a GitHub repository, the browser root a repository alone — then
+`showWebworkLocationNameDialog`, prefilled with the name the host gave the
+place; *Rename* on a row is the same dialog. Both write through
+`WebworkLocationBrowser.registerLocation` (keyed by locator) and tell the
+shell through `locationsChanged`, so the Explorer's LOCATIONS and the picker
+show the result at once. Add is offered only where the bound actions are a
+`WebworkLocationPicker`; a write the registry did not persist shows "Applied,
+but not saved". **Tokens** come through `WebworkTokenKeeper` (`listTokens`,
+`storeToken`, `revokeToken`; a `WebworkTokenListing` names host and account
+and cannot carry a secret), are shown masked, replaced through an empty
+`showWebworkTokenDialog` and revoked after a question. **Keys** lists
+`WebworkKeyController.inventory()` — the *shape* (`WebworkKeyShape`) of the
+document default, the D11 §2.3 collaboration default and each file's own key:
+whether it is set, and the key file it names, if any — and edits all three
+through `WebworkKeyFields`, the fields the W10/W11/W14 key dialogs share: a
+passphrase (typed twice), a key file through the host's `WebworkKeyFilePicker`,
+or both, with no "remember" row (what is set here is kept by definition). A
+key file is stored as its path (D3 §1.3) and a row names the file, never its
+location or a value. Where no picker is bound only the passphrase is offered.
+Either default and any per-file key can be removed. No token or key value is
 ever displayed. Keys is absent on a build with no KDBX codec, Tokens without a
 keeper, Locations on a host that keeps none.
 
@@ -1227,12 +1264,13 @@ The W11 key prompt (`showWebworkKeyDialog`, raised by `withWebworkKeyFlow`
 on open, create and save, and by `resolveWebworkKeyBlocks` for sync) names the
 file and its locator, says why no configured key opened it, and takes a
 passphrase and/or a key file with *Remember for this file*
-(`WebworkKeyFields`). A key file comes from the host: a composition root whose
-actions implement `WebworkKeyFilePicker` gets a *Key file* row — the desktop
-root through the platform's file dialog. A remembered override stores the key
-file's locator, not its bytes, and the settings container reads it again next
-session. The browser root has no KDBX codec, never reaches a key dialog, and
-implements no picker.
+(`WebworkKeyFields`; `offersRemember: false` leaves the checkbox out where
+the answer is given, as in the Settings editors). A key file comes from the
+host: a composition root whose actions implement `WebworkKeyFilePicker` gets a
+*Key file* row — the desktop root through the platform's file dialog. A
+remembered override stores the key file's locator, not its bytes, and the
+settings container reads it again next session. The browser root has no KDBX
+codec, never reaches a key dialog, and implements no picker.
 
 ## The password-strip warning (W13, D10 §4)
 
@@ -1276,6 +1314,37 @@ workspace in a session, naming the sections by headline. It is a notice and
 not a dialog, because nothing can be chosen. A document reopened in the same
 session says nothing further; a new session says it again.
 
+## A document with parts that could not be read (D33 §2.5)
+
+A container whose part is hand-broken — a tab in a block scalar's
+indentation — opens without that section (`WebworkDocument.partLoadErrors`).
+When it enters the workspace, `WebworkAppState` reports **one notice per
+document, on every open**, naming each part, its line and the cause, logged
+as `document.part.unreadable` with the locator, the section ids and the lines.
+Every open rather than once per session, because the broken part is still in
+the container and its section is still missing from what is shown; a notice
+said once would leave the next open looking whole. A Save as moving the
+document to another locator does not repeat it.
+
+The missing slot is marked where it is drawn. The Explorer row reads *section
+could not be read* with an error icon (`webwork-tree-unreadable-<id>`) rather
+than the broken-reference link icon, and its tooltip carries the part, the
+line and the cause; the section frame draws the same marker
+(`webwork-embed-unresolved-unreadablePart`), with no retry, because the part is
+mended on disk and the document reopened. Both read from
+`unresolvedFrom`'s `unreadablePart` reason.
+
+The document is saved as usual — the store leaves the broken part exactly as
+it is — but a Save as into another container cannot carry the part, and the
+W14 dialog says so (`webwork-save-as-unreadable`) before the place is asked
+for. A statement rather than a confirmation: Cancel is the alternative. The
+model keeps the errors after the move, so the slot stays marked and its
+tooltip still names the source container, where the part is.
+
+**A broken root fails the open.** With no root there is nothing to show, so
+both stores refuse the load naming the container, the part and the line, and
+the open reports it through the ordinary storage-failure dialog.
+
 ## A row or column operation across documents (D7 §6)
 
 `runWebworkSheetShift` performs a D7 §6 insert or delete as **one** entry in the
@@ -1307,6 +1376,13 @@ as a root of its own, then the active document's TOC as a foldable sub-panel
 view state — folds, selection, which sub-panels are open — is a
 `WebworkExplorerController` on the app state, so it outlives the panel.
 
+- **Across documents.** The tree follows a cross-document reference into the
+  document it names and resolves each level from the document that holds it
+  (`WebworkTreeBuilder`, with the workspace's resolver). A node is **external**
+  (badge ↗, no move offered) whenever its document is not the tree's root
+  document — past the crossing slot and equally through a bare `#uuid` inside
+  the referenced document — and when it was reached through another
+  document's slot, whose move would write that document.
 - **Folding** is per tree position, not per section: a section in two places
   folds in one of them.
 - **Reveal-on-activate.** When the active tab changes, its section's ancestors

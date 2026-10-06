@@ -25,11 +25,17 @@
 /// stdout; nothing is hard-coded and nothing collides with the 19900–19909
 /// range the VS Code server uses, so both can run at once.
 ///
-/// **Node.** [nodeExecutable] governs the whole subtree, not just the server:
-/// the Agent SDK spawns the Claude Code CLI as a grandchild under the bare name
-/// `node`, so the chosen interpreter's directory is put at the front of the
-/// child's `PATH` — see [StandaloneNodeAiTransport._nodeOnPath] for what goes
-/// wrong when it is not.
+/// **Node.** The transport is handed a [WebworkNodeResolver] — a search of
+/// the machine (`webworkDiscoverNode`) or the one executable `ai.nodePath`
+/// names — and never the bare name `node`: a desktop app launched from Finder
+/// gets `/usr/bin:/bin:/usr/sbin:/sbin` as its `PATH`, on which `node` is
+/// nowhere (woneqrb4). The resolution is made once, on the first probe, and
+/// the probe, the connect and the installer all run the one executable it
+/// names. It governs the whole subtree, not just the server: the Agent SDK
+/// spawns the Claude Code CLI as a grandchild under the bare name `node`, so
+/// the resolved interpreter's directory is put at the front of the child's
+/// `PATH` — see [webworkStandaloneChildEnvironment] for what goes wrong when
+/// it is not.
 library;
 
 import 'dart:async';
@@ -84,13 +90,40 @@ const webworkAiServerPayloadDir = 'ai';
 /// failure the floor exists to prevent. This floor is currently above the
 /// SDK's, which needs no separate defence: npm enforces the manifest at
 /// install time, so a runtime below it cannot install the payload at all.
-const requiredNodeMajorVersion = 20;
+///
+/// The number itself is core's `webworkRequiredNodeMajorVersion`, so the
+/// discovery that picks a Node and the probe that checks one enforce the same
+/// floor.
+const requiredNodeMajorVersion = webworkRequiredNodeMajorVersion;
 
 /// Reaches Anthropic through a Node server Webwork starts and owns.
 class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
-  /// The Node executable. A name is resolved on `PATH`; an absolute path is
-  /// used as given.
-  final String nodeExecutable;
+  /// Produces the Node this transport runs on: the app's search of the
+  /// machine, or a path the caller vouches for (`webworkNodeAt`).
+  ///
+  /// Run on the first probe rather than at construction, because the search
+  /// spawns `--version` runs and the selector is built before the settings
+  /// that may name a path are read. A resolution that found a Node is kept
+  /// for the transport's lifetime; one that found none is run again on the
+  /// next probe, so a user who installs Node and presses Retry is not told
+  /// about the machine as it was.
+  final WebworkNodeResolver resolveNode;
+
+  WebworkNodeResolution? _node;
+
+  /// The resolution this transport is running on, once a probe has made it;
+  /// null before that.
+  WebworkNodeResolution? get node => _node;
+
+  /// The executable the resolution named, or null before a probe or when it
+  /// named none.
+  String? get nodeExecutable => _node?.executable;
+
+  Future<WebworkNodeResolution> _resolved() async {
+    final kept = _node;
+    if (kept != null && kept.found) return kept;
+    return _node = await resolveNode();
+  }
 
   /// The server script to run. Defaults to the [installer]'s installed
   /// script, or to [resolveDefaultServerScript] when there is no installer.
@@ -166,7 +199,7 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
   final void Function(String line)? onStderr;
 
   StandaloneNodeAiTransport({
-    this.nodeExecutable = 'node',
+    required WebworkNodeResolver node,
     String? serverScript,
     this.installer,
     this.apiKey,
@@ -174,40 +207,42 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
     this.stallTimeout = defaultAiStallTimeout,
     this.onStderr,
     CliServerAiChannel Function(int port)? channelFactory,
-  })  : serverScript = serverScript ??
+  })  : resolveNode = node,
+        serverScript = serverScript ??
             installer?.serverScript ??
             resolveDefaultServerScript(),
         _channelFactory = channelFactory;
 
   /// The transport a packaged app uses: the server installed under
   /// [appDataDirectory], from the source the app carries beside its
-  /// executable (or, run from a checkout, `tom_webwork_ai/node`).
+  /// executable (or, run from a checkout, `tom_webwork_ai/node`), on the Node
+  /// [node] resolves — the root's search of the machine, honouring
+  /// `ai.nodePath`.
   ///
   /// `$standaloneScriptEnvVar` still wins, and then there is no installer: a
   /// developer who points at a server has installed it already.
   factory StandaloneNodeAiTransport.forApp({
     required String appDataDirectory,
-    String nodeExecutable = 'node',
+    required WebworkNodeResolver node,
     String? apiKey,
     void Function(String line)? onStderr,
   }) {
     final override = Platform.environment[standaloneScriptEnvVar];
     if (override != null && override.isNotEmpty) {
       return StandaloneNodeAiTransport(
-        nodeExecutable: nodeExecutable,
+        node: node,
         serverScript: override,
         apiKey: apiKey,
         onStderr: onStderr,
       );
     }
     return StandaloneNodeAiTransport(
-      nodeExecutable: nodeExecutable,
+      node: node,
       installer: WebworkAiServerInstaller(
         sourceDir: resolveWebworkAiServerSourceFor(
           executableDir: File(Platform.resolvedExecutable).parent.path,
         ),
         installDir: WebworkAiServerInstaller.installDirFor(appDataDirectory),
-        nodeExecutable: nodeExecutable,
       ),
       apiKey: apiKey,
       onStderr: onStderr,
@@ -244,7 +279,9 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
   @override
   WebworkAiUnavailableKind? get unavailableKind => _unavailableKind;
 
-  /// Runs the [installer], on the user's request. A transport without one has
+  /// Runs the [installer], on the user's request, with the Node this
+  /// transport resolved — the same one the server will run on, so npm picks
+  /// the CLI the SDK will look for. A transport without an installer has
   /// nothing to install and says so rather than pretending to.
   @override
   Future<WebworkAiInstallOutcome> install({
@@ -259,7 +296,7 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
       );
     }
     return webworkAiInstallOutcomeOf(
-      await installer.install(onProgress: onProgress),
+      await installer.install(node: await _resolved(), onProgress: onProgress),
     );
   }
 
@@ -310,7 +347,7 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
     if (installProblem != null) {
       // Node first: an install needs it, so offering Install on a machine
       // without one offers a button that can only fail.
-      final nodeProblem = await webworkNodeProblem(nodeExecutable);
+      final nodeProblem = await webworkNodeProblemFor(await _resolved());
       if (nodeProblem != null) {
         _unavailableReason = nodeProblem;
         _unavailableKind = WebworkAiUnavailableKind.noRuntime;
@@ -333,7 +370,7 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
       _unavailableKind = WebworkAiUnavailableKind.unreachable;
       return false;
     }
-    final problem = await webworkNodeProblem(nodeExecutable);
+    final problem = await webworkNodeProblemFor(await _resolved());
     if (problem != null) {
       _unavailableReason = problem;
       _unavailableKind = WebworkAiUnavailableKind.noRuntime;
@@ -373,7 +410,8 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
     // Before spawning, not after: an under-floor Node starts the server fine
     // and only fails as a grandchild the user cannot see, so the one moment
     // this is cheap to explain is now.
-    final nodeProblem = await webworkNodeProblem(nodeExecutable);
+    final resolution = await _resolved();
+    final nodeProblem = await webworkNodeProblemFor(resolution);
     if (nodeProblem != null) {
       throw WebworkAiTransportException(
         // Permanent until the machine changes, so closing the §8 gate is the
@@ -385,6 +423,7 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
       );
     }
 
+    final nodeExecutable = resolution.executable!;
     final Process process;
     try {
       process = await Process.start(
@@ -392,12 +431,16 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
         [serverScript],
         // The credential travels here and nowhere else. `runInShell: false`
         // is the load-bearing part: with a shell in the way the environment
-        // would be assembled by a command line.
-        environment: {
-          'ANTHROPIC_API_KEY': ?apiKey,
-          ..._nodeOnPath(),
-        },
-        includeParentEnvironment: true,
+        // would be assembled by a command line. The parent environment is
+        // copied by [webworkStandaloneChildEnvironment] rather than inherited
+        // wholesale, so a session token the app was launched with stays with
+        // the app.
+        environment: webworkStandaloneChildEnvironment(
+          parent: Platform.environment,
+          nodeExecutable: nodeExecutable,
+          apiKey: apiKey,
+        ),
+        includeParentEnvironment: false,
         runInShell: false,
       );
     } on ProcessException catch (e) {
@@ -569,34 +612,6 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
     }
   }
 
-  /// Puts [nodeExecutable]'s own directory at the front of the child's `PATH`.
-  ///
-  /// **Why this is not cosmetic.** The Agent SDK does not run in the server
-  /// process: it spawns the Claude Code CLI as a *grandchild*, and it spawns it
-  /// as the bare name `node`. So the grandchild resolves its interpreter from
-  /// `PATH`, not from the Node that Webwork chose. On a machine whose `PATH`
-  /// still points at an older Node — an nvm default of v16 is the case this was
-  /// measured on — the grandchild fails to parse the CLI bundle and dies with a
-  /// syntax error, while the server it was launched from is running happily on
-  /// the Node 20 it was given. The symptom is a completion that reports "the
-  /// Claude Code process exited with code 1" and names no cause.
-  ///
-  /// Prepending rather than replacing keeps everything else the SDK looks up on
-  /// `PATH` reachable, and prepending rather than appending is what makes it
-  /// win over the stale entry that caused the problem.
-  ///
-  /// A bare executable name is left alone: it was itself resolved through
-  /// `PATH`, so the grandchild would find the same one anyway.
-  Map<String, String> _nodeOnPath() {
-    if (!nodeExecutable.contains(Platform.pathSeparator)) return const {};
-    final nodeDir = File(nodeExecutable).parent.path;
-    final separator = Platform.isWindows ? ';' : ':';
-    final inherited = Platform.environment['PATH'] ?? '';
-    return {
-      'PATH': inherited.isEmpty ? nodeDir : '$nodeDir$separator$inherited',
-    };
-  }
-
   CliServerAiChannel _buildChannel(int port) => CliServerAiChannel(
         transportId: id,
         client: VSCodeBridgeClient(host: '127.0.0.1', port: port),
@@ -604,13 +619,23 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
       );
 }
 
-/// Why [nodeExecutable] cannot run the AI server, as a sentence naming the
-/// remedy, or null when it can.
+/// Why the Node [node] resolved cannot run the AI server, as a sentence naming
+/// the remedy, or null when it can: the search's own account when it found
+/// nothing ([webworkNodeMissingReason]), else [webworkNodeProblem] for the
+/// executable it named.
 ///
 /// One function for the transport's probe, its connect and the installer, so
 /// the three can never disagree about the same runtime, and the sentence a
 /// user sees in the §8 gate is the one they get if they force a connection or
 /// press Install anyway.
+Future<String?> webworkNodeProblemFor(WebworkNodeResolution node) async {
+  final executable = node.executable;
+  if (executable == null) return webworkNodeMissingReason(node);
+  return webworkNodeProblem(executable);
+}
+
+/// Why [nodeExecutable] cannot run the AI server, as a sentence naming the
+/// remedy, or null when it can.
 ///
 /// **Why the version is checked and not only the runnability.** The Agent SDK
 /// does not run the CLI in the server process: it spawns Claude Code as a
@@ -644,6 +669,19 @@ Future<String?> webworkNodeProblem(String nodeExecutable) async {
   }
   return null;
 }
+
+/// The sentence for a search that found no Node at or above the floor: where
+/// it looked and what it found (woneqrb4), then the remedy.
+///
+/// "No Node.js runtime" was true of the Finder-launched app on a machine with
+/// nine Nodes, and sent its user to install a tenth. The account of the
+/// search is what makes the sentence answerable: "`/usr/local/bin/node` is
+/// v16.17.0, below 20" says to upgrade or to point the setting at the one
+/// that is new enough.
+String webworkNodeMissingReason(WebworkNodeResolution node) =>
+    'no Node.js ${node.floor} or newer was found — ${node.report}. Install '
+    'Node.js ${node.floor} or newer, or point the setting (Settings › AI › '
+    'Node.js) at an existing installation';
 
 /// The sentence for a Node that cannot be run at all.
 String webworkNodeNotRunnableReason(String nodeExecutable) =>
@@ -765,4 +803,66 @@ List<String> _walkUpFor(Directory start, String scriptName, String sep) {
     dir = parent;
   }
   return const [];
+}
+
+/// The environment the standalone server child is started with: [parent] —
+/// the app's own — with [nodeExecutable]'s directory at the front of `PATH`,
+/// the Anthropic credential set when [apiKey] is given (inherited from
+/// [parent] otherwise), and **without** the session tokens a desktop root may
+/// have been launched with ([webworkGitHubSessionTokenEnvVar]).
+///
+/// **Why the token is scrubbed.** A GitHub token the user handed the app for
+/// one session is the app's to use, not the AI server's to inherit: the
+/// server runs Anthropic's Agent SDK, which runs tools, and a credential in a
+/// tool-running process's environment is one a tool can read. The Anthropic
+/// key is the one credential that process exists to hold; nothing else the
+/// app was given travels with it.
+///
+/// **Why `PATH` is not cosmetic.** The Agent SDK does not run in the server
+/// process: it spawns the Claude Code CLI as a *grandchild*, and it spawns it
+/// as the bare name `node`. So the grandchild resolves its interpreter from
+/// `PATH`, not from the Node that Webwork chose. On a machine whose `PATH`
+/// still points at an older Node — an nvm default of v16 is the case this was
+/// measured on — the grandchild fails to parse the CLI bundle and dies with a
+/// syntax error, while the server it was launched from is running happily on
+/// the Node 20 it was given. The symptom is a completion that reports "the
+/// Claude Code process exited with code 1" and names no cause.
+///
+/// Prepending rather than replacing keeps everything else the SDK looks up on
+/// `PATH` reachable, and prepending rather than appending is what makes it
+/// win over the stale entry that caused the problem.
+///
+/// A bare executable name is left alone: it was itself resolved through
+/// `PATH`, so the grandchild would find the same one anyway. (A discovered
+/// Node is always an absolute path; only a vouched-for one can be bare.)
+///
+/// A top-level function over a plain map rather than a method over
+/// `Platform.environment`, so what the child is handed can be asserted
+/// without spawning one.
+Map<String, String> webworkStandaloneChildEnvironment({
+  required Map<String, String> parent,
+  required String nodeExecutable,
+  String? apiKey,
+}) {
+  final environment = <String, String>{
+    for (final entry in parent.entries)
+      if (entry.key != webworkGitHubSessionTokenEnvVar)
+        entry.key: entry.value,
+  };
+  if (apiKey != null) environment['ANTHROPIC_API_KEY'] = apiKey;
+  if (nodeExecutable.contains(Platform.pathSeparator)) {
+    final nodeDir = File(nodeExecutable).parent.path;
+    final separator = Platform.isWindows ? ';' : ':';
+    // The variable as the parent spells it: Windows environments are
+    // case-insensitive and commonly carry `Path`, and a second spelling would
+    // be two variables to a map and one to the child.
+    final pathKey = environment.keys
+            .where((k) => k.toUpperCase() == 'PATH')
+            .firstOrNull ??
+        'PATH';
+    final inherited = environment[pathKey] ?? '';
+    environment[pathKey] =
+        inherited.isEmpty ? nodeDir : '$nodeDir$separator$inherited';
+  }
+  return environment;
 }

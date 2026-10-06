@@ -66,6 +66,7 @@ class WebworkAiController extends ChangeNotifier {
     Stream<String>? notices,
     this.diagnostics = const WebworkNullDiagnostics(),
     this.discoverWorkspaces,
+    this.discoverNode,
     this.persistSettings,
     this.persistAgentToolSettings,
     this.retryAvailability,
@@ -91,6 +92,18 @@ class WebworkAiController extends ChangeNotifier {
   /// is absent rather than empty.
   final Future<List<WebworkAiWorkspaceCandidate>> Function()?
   discoverWorkspaces;
+
+  /// Runs the Node search the standalone transport runs — honouring
+  /// `ai.nodePath` as [settings] states it — and answers what it found, or
+  /// null when this build has no standalone transport (D13 §9, woneqrb4).
+  ///
+  /// A callback for the S26 reason [discoverWorkspaces] is one: the search
+  /// over this machine lives behind `tom_webwork_io.dart`, and which Node the
+  /// app runs on is the composition root's decision. A function of the
+  /// settings rather than of the stored ones, so the panel's Discover shows
+  /// what the path the user just typed would do.
+  final Future<WebworkNodeResolution> Function(WebworkAiSettings settings)?
+  discoverNode;
 
   /// Writes the D3 §1.2 `ai` group, answering whether it landed.
   ///
@@ -241,6 +254,8 @@ class WebworkAiController extends ChangeNotifier {
   WebworkAiSettings _settings;
   List<WebworkAiWorkspaceCandidate>? _candidates;
   bool _discovering = false;
+  WebworkNodeResolution? _nodeDiscovery;
+  bool _discoveringNode = false;
   bool? _settingsPersisted;
 
   WebworkAiProvider get provider => _provider;
@@ -472,6 +487,38 @@ class WebworkAiController extends ChangeNotifier {
       _candidates = const [];
     } finally {
       _discovering = false;
+      notifyListeners();
+    }
+  }
+
+  /// What the last Node search found, or null when none has been run.
+  WebworkNodeResolution? get nodeDiscovery => _nodeDiscovery;
+
+  /// Whether a Node search is in flight.
+  bool get isDiscoveringNode => _discoveringNode;
+
+  /// Runs the Node search over the current settings and keeps the result.
+  ///
+  /// Never throws: a machine with no Node is the ordinary answer, and the
+  /// resolution says so in its own words. A search that fails outright is
+  /// kept as nothing found, which is what the user would be told anyway.
+  Future<void> refreshNode() async {
+    final discover = discoverNode;
+    if (discover == null || _discoveringNode) return;
+    _discoveringNode = true;
+    notifyListeners();
+    try {
+      _nodeDiscovery = await discover(_settings);
+    } on Object {
+      _nodeDiscovery = WebworkNodeResolution(
+        executable: null,
+        version: null,
+        looked: const [],
+        setting: _settings.nodePath,
+        pathEntries: const [],
+      );
+    } finally {
+      _discoveringNode = false;
       notifyListeners();
     }
   }

@@ -12,16 +12,16 @@ import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-import 'src/annotation_stores.dart';
 import 'src/audit_log.dart';
 import 'generated/summary_scopes.g.dart';
 import 'src/device_cache.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'src/diagnostics_log.dart';
 import 'src/formula_backend.dart';
+import 'src/launch_arguments.dart';
 import 'src/local_file_actions.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> arguments) async {
   // path_provider needs the binding.
   WidgetsFlutterBinding.ensureInitialized();
   // Resolved here rather than inside the app, because something built in
@@ -58,6 +58,11 @@ Future<void> main() async {
     auditLog: audit,
     scriptEditor: scriptEditor,
     formulaBackend: formulaBackend,
+    // woneqrb8: `--open <locator>` on the command line, and a session GitHub
+    // token in the environment. Read here, in the one place that has a
+    // command line, and handed down as values.
+    openOnLaunch: webworkLaunchLocators(arguments),
+    sessionTokens: webworkSessionTokens(Platform.environment),
   ));
 }
 
@@ -75,13 +80,51 @@ Future<void> main() async {
 /// including the many launches where there is nothing to read.
 /// The D13 §2.3 transports for one D3 §1.2 `ai` group, in preference order.
 ///
-/// A function of the settings rather than a list, because one of them is
-/// configured by a setting: the hosted transport is pinned to the workspace
-/// `ai.hostedWorkspace` names (§9), and a list built before the settings
-/// container is read could only ever be unpinned.
+/// A function of the settings rather than a list, because two of its inputs
+/// are settings: the hosted transport is pinned to the workspace
+/// `ai.hostedWorkspace` names (§9), the standalone one runs on the Node
+/// `ai.nodePath` names or the search finds, and a list built before the
+/// settings container is read could only ever be unpinned and undirected.
 typedef WebworkAiTransportsFor = List<WebworkAiTransport> Function(
   WebworkAiSettings settings,
 );
+
+/// The Node search this desktop root hands its standalone transport and its
+/// settings section (D13 §2.3, §9; woneqrb4): the machine as this process
+/// sees it, honouring `ai.nodePath`, with what it found written to the D3 §7
+/// log — the one place a Finder-launched app can be asked what `PATH` it
+/// got and which Node it chose.
+///
+/// A top-level function rather than a method, so the wiring can be tested
+/// without booting the root over the production transports.
+WebworkNodeResolver webworkDesktopNodeResolver(
+  WebworkAiSettings settings, {
+  required WebworkDiagnostics diagnostics,
+}) {
+  final search = webworkNodeResolverFor(nodePath: settings.nodePath);
+  return () async {
+    final resolution = await search();
+    diagnostics.log(WebworkDiagnosticEvent(
+      operation: 'ai.node.resolved',
+      level: resolution.found
+          ? WebworkDiagnosticLevel.info
+          : WebworkDiagnosticLevel.warn,
+      fields: {
+        'executable': resolution.executable,
+        'version': resolution.version,
+        'setting': resolution.setting,
+        'path': resolution.pathEntries,
+        'looked': [
+          for (final c in resolution.looked)
+            '${c.source.name}: ${c.path} → ${c.outcome.name}'
+                '${c.version == null ? '' : ' ${c.version}'}',
+        ],
+        'report': resolution.report,
+      },
+    ));
+    return resolution;
+  };
+}
 
 class WebworkApp extends StatefulWidget {
   /// The D13 §2.3 transports, or null for the production pair.
@@ -158,6 +201,19 @@ class WebworkApp extends StatefulWidget {
   /// — because the file's writes are queued on one object (D4 §5).
   final WebworkDeviceSettings? device;
 
+  /// Documents to open once the start has restored the remembered workspace
+  /// — `--open <locator>` on the command line (woneqrb8,
+  /// `webworkLaunchLocators`). Opened through the lifecycle on the terms a
+  /// restore uses: with the keys and tokens this device holds, never through
+  /// a dialog. One that would need a key or a token typed is reported and
+  /// skipped; one the restore already reopened is left as it is.
+  final List<String> openOnLaunch;
+
+  /// Credentials for this session from the environment
+  /// (`webworkSessionTokens`), held by the token source and never written to
+  /// the settings container.
+  final List<WebworkToken> sessionTokens;
+
   const WebworkApp({
     super.key,
     required this.dataDirectory,
@@ -168,6 +224,8 @@ class WebworkApp extends StatefulWidget {
     this.scriptHost,
     this.scriptEditor,
     this.formulaBackend,
+    this.openOnLaunch = const [],
+    this.sessionTokens = const [],
   });
 
   @override
@@ -198,11 +256,11 @@ class _WebworkAppState extends State<WebworkApp> {
   /// open it.
   late final WebworkDeviceCache _cache;
   /// The D13 §2.3 selector, rebuilt whenever the `ai.hostedWorkspace` pin
-  /// changes ([_onAiSettings]).
+  /// or the `ai.nodePath` changes ([_onAiSettings]).
   late WebworkAiTransportSelector _aiTransports;
 
-  /// The pin [_aiTransports] was built with.
-  String? _aiPin;
+  /// The pin and the Node path [_aiTransports] was built with.
+  (String?, String?) _aiPin = (null, null);
 
   /// The notices of whichever selector is current, as the shell's one stream.
   /// The controller subscribes once; a rebuilt selector is forwarded here.
@@ -255,7 +313,28 @@ class _WebworkAppState extends State<WebworkApp> {
     location:
         '${widget.dataDirectory}/${WebworkSettingsContainer.fileName}',
     onStartFresh: _startFreshSettings,
+    onRetry: _retrySettings,
   );
+
+  /// The banner's "Try again" over a secret store that could not be asked
+  /// (woneqrb9): the §1.4 bootstrap again and, if the store now answers, the
+  /// container read and every group adopted as a launch adopts them. The
+  /// `keys` group is adopted too, so a key remembered while the store was
+  /// down is carried into it rather than left in the session store.
+  Future<WebworkSettingsStorageState> _retrySettings() async {
+    final settings = _settings;
+    if (settings == null) {
+      throw StateError('The settings container has not been opened yet.');
+    }
+    await settings.retryBootstrap();
+    for (final notice in settings.takeNotices()) {
+      _app.reportNotice(notice);
+    }
+    final keyStore = settings.keyStore;
+    if (keyStore != null) await _keys.adoptStore(keyStore);
+    if (mounted) _adoptSettings(settings);
+    return settings.storageState;
+  }
 
   /// The banner's confirmed start-fresh: a new container in place of a locked
   /// one, and the `keys` group re-read from it so a document key typed from
@@ -267,10 +346,7 @@ class _WebworkAppState extends State<WebworkApp> {
     }
     final backup = await settings.startFresh(keepBackup: keepBackup);
     final keyStore = settings.keyStore;
-    if (keyStore != null) {
-      _keys.store = keyStore;
-      await _keys.hydrate();
-    }
+    if (keyStore != null) await _keys.adoptStore(keyStore);
     return backup;
   }
 
@@ -311,6 +387,15 @@ class _WebworkAppState extends State<WebworkApp> {
       path: '${widget.dataDirectory}/logs/webwork.log',
     );
     _diagnosticsLog = WebworkDesktopDiagnosticsLog(_diagnostics);
+    // A token the launch carried is held for the session, ahead of the
+    // container — the host is logged, never the secret (D3 §1.3).
+    for (final token in widget.sessionTokens) {
+      _tokens.holdForSession(token);
+      _diagnostics.log(WebworkDiagnosticEvent(
+        operation: 'token.session',
+        fields: {'host': token.host, 'source': 'environment'},
+      ));
+    }
     // The composition root — not the shell — decides which storage backends
     // exist (D3 §5). This is the desktop build, so it registers both wave-1
     // tiers: the local filesystem and GitHub (D3 §2.3). A web build would
@@ -501,6 +586,11 @@ class _WebworkAppState extends State<WebworkApp> {
         // `tom_webwork_ai` (S26), so this root performs it and hands back the
         // plain result.
         discoverWorkspaces: discoverHostedAiWorkspaces,
+        // D13 §9 `ai.nodePath` (woneqrb4): the same search the standalone
+        // transport runs, so what the panel's Discover shows is what the
+        // transport will do.
+        discoverNode: (settings) =>
+            webworkDesktopNodeResolver(settings, diagnostics: _diagnostics)(),
         persistSettings: (settings) async =>
             await _settings?.persistAi(settings) ?? false,
         persistAgentToolSettings: (settings) async =>
@@ -621,13 +711,23 @@ class _WebworkAppState extends State<WebworkApp> {
     // The `keys` group exists only once the container has been read; before
     // then the controller keeps its in-session store, which is the truthful
     // state rather than a stub that answers null for a key that is on disk.
+    // Adopted, not assigned: a key the prompt was told to remember while the
+    // container was still opening is carried into the group, so "remember"
+    // ticked in the first seconds after launch is not lost at the next one.
     final keyStore = settings.keyStore;
-    if (keyStore != null) {
-      _keys.store = keyStore;
-      await _keys.hydrate();
-    }
+    if (keyStore != null) await _keys.adoptStore(keyStore);
     if (!mounted) return;
     _settings = settings;
+    _adoptSettings(settings);
+    _bindDeviceTheme(settings.device);
+    await _restoreLayout(settings.device);
+    await _openOnLaunch();
+    await _reconcileLogLocation(settings);
+  }
+
+  /// Hands each D3 §1.2 group to the object that runs on it — on launch, and
+  /// again after a retried bootstrap has read the container (woneqrb9).
+  void _adoptSettings(WebworkAppSettings settings) {
     // D3 §1.2 `identity`: who annotations are attributed to. Adopted rather
     // than applied, so reading the container does not immediately commit it
     // back — the same distinction the sync group makes two lines down. Absent
@@ -669,10 +769,64 @@ class _WebworkAppState extends State<WebworkApp> {
     // app (no settings surface writes it yet), so there is no round trip to
     // avoid.
     _app.scripts.adoptSettings(settings.scripting);
-    _bindDeviceTheme(settings.device);
-    await _restoreLayout(settings.device);
-    await _reconcileLogLocation(settings);
   }
+
+  /// Opens the documents named on the command line (woneqrb8), after the
+  /// restore: the `keys` group is hydrated by then, so a KDBX document opens
+  /// with its remembered key, and a stored or session token opens a GitHub
+  /// one. Each lands as a picked open does — the lifecycle, the location
+  /// registered, the workspace told — and is written into the remembered
+  /// layout by the persistence the restore armed, so the next start restores
+  /// it without the argument.
+  ///
+  /// Never a dialog: a launch has no prompt to show, so one that would need
+  /// a key or a token typed is reported and skipped, as a restore does.
+  Future<void> _openOnLaunch() async {
+    for (final locator in widget.openOnLaunch) {
+      if (!mounted) return;
+      if (_app.workspace.handleFor(locator) != null) continue;
+      WebworkOpenDocument? open;
+      String? why;
+      try {
+        open = await _app.lifecycle.open(locator);
+      } on WebworkKeyRequiredException {
+        why = 'It needs its key, and a launch does not ask for one; open it '
+            'to enter the key.';
+      } on WebworkTokenRequiredException {
+        why = 'It needs an access token, and a launch does not ask for one; '
+            'open it to enter the token.';
+      } on Exception catch (error) {
+        why = _openFailure(locator, error);
+      } on StateError catch (error) {
+        why = _openFailure(locator, error);
+      }
+      if (open == null) {
+        final notice = WebworkDiagnosticNotice(
+          operation: 'launch.open.failed',
+          fields: {'locator': locator},
+          message: '"$locator" was not opened at launch. $why',
+        );
+        _diagnostics.log(notice.event);
+        _app.reportNotice(notice);
+        continue;
+      }
+      if (!mounted) return;
+      final actions = _app.actions;
+      if (actions is WebworkLocalFileActions) await actions.remember(locator);
+      _app.workspace.openDocument(open);
+      _diagnostics.log(WebworkDiagnosticEvent(
+        operation: 'launch.open',
+        fields: {'locator': locator},
+      ));
+    }
+  }
+
+  String _openFailure(String locator, Object error) =>
+      webworkStorageFailureNotice(
+        step: WebworkStorageStep.open,
+        locator: locator,
+        error: error,
+      ).message;
 
   /// D4 §5 "Appearance": this device's theme, the one device key that
   /// shadows a user setting (`preferences.themeMode`). Adopted from the file,
@@ -797,9 +951,12 @@ class _WebworkAppState extends State<WebworkApp> {
       [
         HostedCliServerAiTransport(workspaceName: settings.hostedWorkspace),
         // woneqr26: the server runs from `<data>/ai`, where the user's Install
-        // put it — the build ships its source, never the Agent SDK.
+        // put it — the build ships its source, never the Agent SDK. woneqrb4:
+        // on the Node the search finds or `ai.nodePath` names, never a bare
+        // `node` — a Finder-launched app has no Node on its PATH.
         StandaloneNodeAiTransport.forApp(
           appDataDirectory: widget.dataDirectory,
+          node: webworkDesktopNodeResolver(settings, diagnostics: _diagnostics),
         ),
       ];
 
@@ -807,7 +964,7 @@ class _WebworkAppState extends State<WebworkApp> {
   /// shell's one stream.
   WebworkAiTransportSelector _selectorFor(WebworkAiSettings settings) {
     final selector = WebworkAiTransportSelector(_transportsFor(settings));
-    _aiPin = settings.hostedWorkspace;
+    _aiPin = (settings.hostedWorkspace, settings.nodePath);
     unawaited(_aiNoticeForward?.cancel());
     _aiNoticeForward = selector.notices.listen((notice) {
       if (!_aiNotices.isClosed) _aiNotices.add(notice.message);
@@ -815,14 +972,17 @@ class _WebworkAppState extends State<WebworkApp> {
     return selector;
   }
 
-  /// D13 §2.3 / §9: a changed `ai.hostedWorkspace` pin rebuilds the selector
-  /// over the pinned transport, then probes it.
+  /// D13 §2.3 / §9: a changed `ai.hostedWorkspace` pin or `ai.nodePath`
+  /// rebuilds the selector over the pinned transport and the newly resolved
+  /// Node, then probes it.
   ///
   /// Rebuilt rather than re-pinned: the hosted transport resolves its port
   /// when it connects, so a pin is a property of the transport from its
   /// construction, and a selector already holding a connected one would keep
-  /// answering from the old window. The replaced selector is disposed before
-  /// the new one probes, in the order the work was asked for.
+  /// answering from the old window; the standalone transport keeps the Node
+  /// it resolved for its lifetime, so a new path is a new transport. The
+  /// replaced selector is disposed before the new one probes, in the order
+  /// the work was asked for.
   /// The D13 provider over [selector], holding the D35 §10 `agentTools`
   /// switch: off, it reports no tool use and neither transport is handed a
   /// tool declaration. Read live, so a switch flipped in the settings panel
@@ -836,7 +996,7 @@ class _WebworkAppState extends State<WebworkApp> {
   void _onAiSettings() {
     if (_aiClosed) return;
     final settings = _app.ai.settings;
-    if (settings.hostedWorkspace == _aiPin) return;
+    if ((settings.hostedWorkspace, settings.nodePath) == _aiPin) return;
     final previous = _aiTransports;
     final next = _selectorFor(settings);
     _aiTransports = next;

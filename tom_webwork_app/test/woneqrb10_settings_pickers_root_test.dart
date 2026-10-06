@@ -1,0 +1,116 @@
+/// woneqrb10 — the desktop root binds its platform dialogs to the Settings
+/// area (D4 §5): the place picker behind Locations' Add, and the key-file
+/// picker behind the Keys editors.
+library;
+
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_webwork_app/main.dart';
+import 'package:tom_webwork_app/src/local_file_actions.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+
+Directory _scratch() {
+  var dir = Directory.current;
+  while (!Directory('${dir.path}/ztmp').existsSync()) {
+    final parent = dir.parent;
+    if (parent.path == dir.path) {
+      fail('no ztmp above ${Directory.current.path}');
+    }
+    dir = parent;
+  }
+  return (Directory('${dir.path}/ztmp/woneqrb10')..createSync(recursive: true))
+      .createTempSync('app-');
+}
+
+/// The platform dialogs, answered by the test.
+class _Pickers extends WebworkNativeFilePickers {
+  const _Pickers();
+
+  @override
+  Future<String?> directory({String? initialDirectory}) async =>
+      '/Users/me/Documents/Notes';
+
+  @override
+  Future<WebworkKeyFile?> keyFile() async => WebworkKeyFile(
+        locator: '/Users/me/keys/master.keyx',
+        bytes: Uint8List.fromList([1, 2, 3]),
+      );
+}
+
+void main() {
+  testWidgets(
+      'WONEQRB10-B7: the root\'s actions are the place picker behind '
+      'Settings\' Add and the key-file picker behind Keys, over the '
+      'platform dialogs [1005]', (tester) async {
+    final dir = _scratch();
+    addTearDown(() => dir.deleteSync(recursive: true));
+    await tester.binding.setSurfaceSize(const Size(1400, 2000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(WebworkApp(
+      key: UniqueKey(),
+      auditLog: WebworkMemoryAuditLog(),
+      aiTransports: (_) => const [],
+      secrets: WebworkInMemorySecretStore(),
+      dataDirectory: dir.path,
+    ));
+    await tester.pumpAndSettle();
+    final shell = find.byType(WebworkShell);
+    final app = WebworkAppState.of(tester.element(shell));
+    expect(app.actions, isA<WebworkLocationPicker>(),
+        reason: 'so Settings offers Add on the desktop');
+    expect(app.actions, isA<WebworkKeyFilePicker>(),
+        reason: 'so the Keys editors offer a key file');
+
+    app.workspace.setActivityArea(WebworkActivityArea.settings);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('webwork-settings-location-add')),
+        findsOneWidget);
+    final setKey = find.byKey(const Key('webwork-settings-key-set-documents'));
+    await tester.ensureVisible(setKey);
+    await tester.pumpAndSettle();
+    await tester.tap(setKey);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('webwork-settings-key-keyfile')),
+        findsOneWidget, reason: 'the host picker reaches the dialog');
+    await tester.tap(find.byKey(const Key('webwork-settings-key-cancel')));
+    await tester.pumpAndSettle();
+
+    // The place picker: the tier sheet, then the platform directory dialog.
+    final registry = WebworkInMemoryLocationRegistry();
+    final actions = WebworkLocalFileActions(
+      app,
+      pickers: const _Pickers(),
+      locations: registry,
+    );
+    final picked = actions.pickLocation(tester.element(shell));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('webwork-location-picker')), findsOneWidget);
+    expect(find.byKey(const Key('webwork-location-elsewhere-localFolder')),
+        findsOneWidget);
+    expect(find.byKey(const Key('webwork-location-elsewhere-gitHub')),
+        findsOneWidget);
+    await tester
+        .tap(find.byKey(const Key('webwork-location-elsewhere-localFolder')));
+    await tester.pumpAndSettle();
+    expect(
+      await picked,
+      const WebworkStorageLocation(
+          displayName: 'Notes', locator: '/Users/me/Documents/Notes'),
+    );
+    expect(
+      await actions.registerLocation(const WebworkStorageLocation(
+          displayName: 'My notes', locator: '/Users/me/Documents/Notes')),
+      isFalse,
+      reason: 'an in-session registry says so',
+    );
+    expect(registry.locations.single.displayName, 'My notes');
+
+    final file = await actions.pickKeyFile(tester.element(shell));
+    expect(file!.locator, '/Users/me/keys/master.keyx');
+    expect(file.name, 'master.keyx');
+  });
+}

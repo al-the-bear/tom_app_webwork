@@ -36,6 +36,11 @@ class WebworkNativeFilePickers {
     initialDirectory: initialDirectory,
   ))?.path;
 
+  /// An executable — the Node.js the AI settings point at (D13 §9
+  /// `ai.nodePath`) — or null. Any file: an executable has no extension on
+  /// macOS and Linux, and a filter would hide exactly the file wanted.
+  Future<String?> executable() async => (await openFile())?.path;
+
   /// A KDBX key file, read (D4 §4.2) — any file, since KeePass accepts any
   /// file as a key — or null.
   Future<WebworkKeyFile?> keyFile() async {
@@ -64,7 +69,9 @@ class WebworkLocalFileActions
     implements
         WebworkShellActions,
         WebworkLocationBrowser,
-        WebworkKeyFilePicker {
+        WebworkLocationPicker,
+        WebworkKeyFilePicker,
+        WebworkExecutablePicker {
   final WebworkAppState app;
   final Uuid _uuid;
 
@@ -109,7 +116,7 @@ class WebworkLocalFileActions
     pickLocator: (context, request) =>
         _pickSaveLocation(context, request.format, request.title),
     newId: _uuid.v4,
-    onCreated: _remember,
+    onCreated: remember,
   );
 
   /// D4 §4.4 Save as. The conversion, its dialogs and what happens to the
@@ -126,7 +133,7 @@ class WebworkLocalFileActions
         request.title,
         gitHubTitle: 'Save as on GitHub',
       ),
-      onSaved: _remember,
+      onSaved: remember,
     );
   }
 
@@ -136,13 +143,18 @@ class WebworkLocalFileActions
   Future<WebworkKeyFile?> pickKeyFile(BuildContext context) =>
       pickers.keyFile();
 
+  /// D13 §9 `ai.nodePath` — the node executable, through the platform's
+  /// file dialog.
+  @override
+  Future<String?> pickExecutable(BuildContext context) => pickers.executable();
+
   @override
   Future<void> openDocument(BuildContext context) => runWebworkOpen(
     context,
     // The flow — the P8 key prompt, and the report when the backend
     // refuses — is the shell's. This host supplies the picker.
     pickLocator: _pickOpenLocation,
-    onOpened: _remember,
+    onOpened: remember,
   );
 
   /// D4 §6.1 — the Explorer's LOCATIONS rows: the `locations` group, empty
@@ -159,17 +171,20 @@ class WebworkLocalFileActions
         context,
         pickLocator: (context) =>
             _pickOpenWithin(context, WebworkPickedLocation(locator)),
-        onOpened: _remember,
+        onOpened: remember,
       );
 
   /// Registers the folder [locator] sits in as a D3 §1.2 location — the
   /// repository folder for a GitHub document, the directory for a local one.
+  /// Every command that lands a document calls it, and so does the root for
+  /// a document opened by `--open` at launch (woneqrb8), which is why it is
+  /// public.
   ///
   /// The **containing folder**, not the document: the group is a list of
   /// places to look, and a list of every document ever opened is the recent-
   /// files list the platform already keeps. The display name is the folder's
   /// own, because that is what the user calls it.
-  Future<void> _remember(String locator) async {
+  Future<void> remember(String locator) async {
     final registry = locations;
     if (registry == null) return;
     if (WebworkStorageTier.of(locator) == WebworkStorageTier.gitHub) {
@@ -177,13 +192,54 @@ class WebworkLocalFileActions
       if (location != null) await registry.register(location);
       return;
     }
-    final folder = File(locator).parent.path;
+    await registry.register(_folderLocation(File(locator).parent.path));
+  }
+
+  /// D4 §5 — the Settings area's Add: the same sheet New and Open start
+  /// from, asking only "a folder or a repository?" — the registered rows are
+  /// left off it, since a place already registered is not one to add — then
+  /// the tier's own way of naming a place: the platform's directory dialog,
+  /// or the GitHub place dialog.
+  @override
+  Future<WebworkStorageLocation?> pickLocation(BuildContext context) async {
+    final pick = await showWebworkLocationPicker(
+      context,
+      locations: const [],
+      onForget: forgetLocation,
+      tiers: const [
+        WebworkStorageTier.localFolder,
+        WebworkStorageTier.gitHub,
+      ],
+    );
+    if (pick is! WebworkPickElsewhere || !context.mounted) return null;
+    switch (pick.tier) {
+      case WebworkStorageTier.gitHub:
+        return showWebworkGitHubPlaceDialog(
+          context,
+          title: 'Add a GitHub repository',
+        );
+      case WebworkStorageTier.localFolder:
+        final folder = await pickers.directory();
+        return folder == null ? null : _folderLocation(folder);
+    }
+  }
+
+  /// D4 §5 — a location the Settings area added or renamed. Before the
+  /// settings container has been read there is nothing to write to, and
+  /// "not saved" is the truthful answer.
+  @override
+  Future<bool> registerLocation(WebworkStorageLocation location) async {
+    final registry = locations;
+    if (registry == null) return false;
+    return registry.register(location);
+  }
+
+  /// A folder as a location, named by its own name — what the user calls it.
+  static WebworkStorageLocation _folderLocation(String folder) {
     final name = folder.split(Platform.pathSeparator).last;
-    await registry.register(
-      WebworkStorageLocation(
-        displayName: name.isEmpty ? folder : name,
-        locator: folder,
-      ),
+    return WebworkStorageLocation(
+      displayName: name.isEmpty ? folder : name,
+      locator: folder,
     );
   }
 

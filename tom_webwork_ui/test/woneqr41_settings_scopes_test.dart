@@ -52,6 +52,10 @@ class _Host implements WebworkShellActions, WebworkLocationBrowser {
   }
 
   @override
+  Future<bool> registerLocation(WebworkStorageLocation location) =>
+      registry.register(location);
+
+  @override
   Future<void> newDocument(BuildContext context) async {}
   @override
   Future<void> openDocument(BuildContext context) async {}
@@ -483,7 +487,15 @@ void main() {
     expect(rig.keys.collaborationProvider.hasDefault, isTrue);
     expect(find.textContaining('doc-key'), findsNothing);
     expect(find.textContaining('collab-key'), findsNothing);
-    expect(find.text('Change'), findsNWidgets(2));
+    for (final which in const ['documents', 'collaboration']) {
+      expect(
+        find.descendant(
+          of: find.byKey(Key('webwork-settings-key-set-$which')),
+          matching: find.text('Change'),
+        ),
+        findsOneWidget,
+      );
+    }
 
     // The collaboration default goes on its own; the document one stays.
     await _tapVisible(tester,

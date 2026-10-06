@@ -511,6 +511,30 @@ a text body and, in the same undo group, removes one `embedded` child slot per
 `webwork_embed` block the write took out — only the reference; the section
 stays. It is the editor package's write path.
 
+**Where an embedded section expands is the D5 §1.1 placement rule**, and the
+visitor takes it from `webworkUnplacedEmbeds` — the function the frame asks —
+so a print and the page put each embed in one place. A body that marks the
+place of a reference projects an unexpanded `WebworkEmbedBlock` there and the
+visitor expands it there: a text body at its `webwork_embed` block; a sheet at
+its **section cell**, in the one form a table allows — the cell shows the
+reference label, `↳ ` and the section's headline (the reference as written when
+it does not resolve), and the section follows **immediately after the table**,
+before anything else of the host, in row-major cell order (D7 §7); a script at
+its `// webwork:embed` **marker**, which splits the fence — the code before is
+one region, the section stands where the line stood, the code after is the next
+region (D33 §7); a region a first- or last-line marker leaves empty is not
+emitted, and the marker's indentation is code, not list depth. Only the slots no
+body places — all of a checklist's, a calendar's, a container's or a board's —
+expand after the body, in slot order, less any the body drew as a placeholder:
+a script's marker with no slot is the D5 §3.3 placeholder at its line and is
+never resolved (the slot is the authority), and its slot with no marker is the
+placeholder after the source (`webworkScriptUnmatchedMarkerLabel`,
+`webworkScriptUnmarkedSlotLabel`, the sentences the script body draws). The
+emitters change nothing for any of this: the stream already carries two code
+regions and an embed between them. Cycles, the depth-8 limit, a withheld
+document and an unresolved reference are decided in the one `_expand`, so a
+section cell's cycle is the same `[cycle: …]` marker a text embed's is.
+
 A **table** carries runs per cell on the same terms. `WebworkTableBlock(rows)`
 takes a grid of strings and stays `const`, which is what the sheet and dataset
 projections build — their cells are values. `WebworkTableBlock.rich(cells)`
@@ -561,9 +585,11 @@ holder's, names another backend than the holder's
 script's DOM insert, whose sinks carry the run's document locator) and never
 resolves on load, whatever is open. Another GitHub repository is the same
 backend. `WebworkReferenceResolution.unresolvedFrom` says why any reference
-does not resolve — `crossBackend`, `notLoaded` or `missingSection` — and is
-what the serialize visitor's markers and warnings, and the shell's frame and
-Explorer, render from. A crossing is not reported in `unloadedDocuments`:
+does not resolve — `crossBackend`, `notLoaded`, `missingSection` or
+`unreadablePart` (the section is bound to a part that could not be read,
+D33 §2.5, with the `WebworkPartLoadError` attached) — and is what the
+serialize visitor's markers and warnings, and the shell's frame and Explorer,
+render from. A crossing is not reported in `unloadedDocuments`:
 loading cannot resolve it.
 
 **Totality is not enough on its own**, which is the one thing that registry
@@ -979,9 +1005,16 @@ is remapped iff it is internal and its target was copied — in child slots
 the sheet a formula names, and script embed markers — and everything else is
 copied verbatim, a broken reference included. The template is only read.
 `clearTemplateFlag` (default true) leaves the instance root an ordinary
-section. From another open document, pass it as `source` with the
-`sourceLocator` the target knows it by: a reference that leaves the copied
-subtree then names that document, and the copies bring their images (D21 §8).
+section. From another open document, pass it as `source` with a `resolver`
+that places both documents: every reference the copies hold is then written
+as the receiving document reads it (D1 §4.1) — one that leaves the copied
+subtree names the source document relative to the target, one the template
+held into a third document is re-relativized from the target, one back into
+the target becomes internal, an absolute one stays absolute, and one that never
+resolved from the source (another storage backend) is kept as written. A stamp
+whose references would have to cross into another backend is refused before
+anything is written (`WebworkTemplateRefused`); a resolver that cannot place
+the source is an `ArgumentError`. The copies bring their images (D21 §8).
 `webworkTemplateSubtree` answers which sections a stamp copies, in the order it
 mints their ids — what the D32 DOM uses to mint them before its command
 crosses an isolate, so a script's replica and the owner end up with the same
@@ -1209,7 +1242,16 @@ line, and both stores turn that into a **per-part** load error
 (`WebworkDocument.partLoadErrors`, each a `WebworkPartLoadError` naming the
 container, the part file or entry UUID, the line and the cause) while the rest
 of the document loads. Saving back into the same container leaves the broken
-part — file and manifest binding, or KDBX entry — exactly as it was.
+part — file and manifest binding, or KDBX entry — exactly as it was; a save
+into another container cannot carry it, and the error stays on the document
+(a clone carries it too) for a UI to say so. A reference to the section
+resolves to nothing, and `unresolvedFrom` reports it as `unreadablePart`
+with the error attached, so a renderer can tell a file to mend from a
+reference to fix. **The root part is the exception**: a document whose root
+cannot be read has nothing to open, so both stores refuse the load with a
+`WebworkFormatException` (`WebworkPartLoadError.rootRefusal`) whose
+`location` is the container and whose message names the part, the line and
+the cause — rather than loading a document whose `root` throws later.
 
 ## What a bundle left out (D1 §5.3, §9.3)
 
@@ -1268,7 +1310,8 @@ constraining the nine it knows.
 section entry, is refused on load with a `WebworkFormatException` naming the
 container; a save of a document whose root is not one of its sections is
 refused the same way, before anything is written (§2.1, §5.3). A root part
-that failed to load (D33 §2.5) still counts as present.
+that fails to load (D33 §2.5) is refused the same way too, naming the part and
+the line.
 
 **Case is never identity.** Every section UUID a store reads — manifest keys
 and `root`, a fragment's `id`, the UUID part of a `$ref`, the KDBX
@@ -1963,6 +2006,7 @@ map is **data**: nothing is interpolated into a sentence on the way in.
 | `document.key.required` | info | `WebworkDocumentStore` | A KDBX container needed a key this device did not hold, so the P8 prompt follows: `locator`, `step` |
 | `document.open.failed`, `document.create.failed`, `document.save.failed`, `document.convert.failed` | warn when retryable, else error | the shell's storage step | The backend refused: `locator`, `step`, `error`, `cause` (for a commit that did not land), `retryable`, `kind` and `retryAfterMs` for a rate limit |
 | `document.opened.incomplete` | info | the shell | A document opened with sections it could not resolve: `locator`, `sections` |
+| `document.part.unreadable` | warn | the shell | A document opened with parts that could not be read (D33 §2.5), on every open: `locator`, `parts` (each a `section` id and a `line`) |
 | `workspace.restore.skipped` | warn | the shell's start-up restore | A document the stored D4 §2.2 arrangement names was not reopened — it needed a key or a token, which a restore never prompts for, or it could not be opened: `locator` |
 | `document.reverse` | error | the undo stack | An undo or redo the document refused: `error` |
 | `sync.cycle` | debug when nothing moved; info; warn when refused or conflicted | `WebworkSyncEngine` | One D28 cycle: `locator`, `outcome` (`synced`, `journaled`, `unqueued` — offline and the journal refused it too, `rate-limited`, `unreachable`, `contended`, `key-required`, `failed`), `pulled`, `pushed`, `journalDrained`, `conflicts`, `pending`, `error`, `kind`, `until` |
@@ -1991,10 +2035,14 @@ map is **data**: nothing is interpolated into a sentence on the way in.
 | `ai.request.failed` | warn, error | the AI controller | A D13 request failed: `task`, `transport`, `kind`, `message` (the transport's own, safe to show), or `error` |
 | `ai.request.cancelled` | info | the AI controller | A D13 request was cancelled before it ended — its dialog was closed: `task` |
 | `ai.unavailable` | warn | the AI controller | The §8 gate closed: `reason` |
+| `ai.node.resolved` | info / warn | the desktop root | The Node search the standalone transport runs on finished (woneqrb4): `executable` and `version` (null when none at or above the floor was found — then warn), `setting` (`ai.nodePath`, when set), `path` (the entries searched), `looked` (every place and its outcome), `report` (the gate's sentence fragment) |
 | `settings.container.locked`, `settings.container.unreadable` | warn | the desktop root | The D3 §1.4 settings container would not open: `locator`, `reason` |
 | `settings.group.unreadable` | warn | the desktop root | One settings group could not be read: `group`, `reason` |
 | `settings.write.locked`, `settings.write.unreadable` | warn | the desktop root | A settings write was refused: `locator`, `action`, `reason` |
 | `settings.container.reset` | warn | the desktop root | A locked settings container was replaced with fresh settings, confirmed in the Settings area: `locator`, `backup` when the old file was kept |
+| `settings.key.unavailable` | warn | the desktop root | The D3 §1.4 secret store could not be asked, so the session runs on in-memory settings until the Settings area's "Try again" finds it answering (woneqrb9): `locator`, `step` (`read` / `write`), `error` (the failure's type), `code` (the platform's, when it gave one) — never the secret, and never the store's message |
+| `token.session` | info | the standalone root | A credential the process was launched with (`WEBWORK_GITHUB_TOKEN`, woneqrb8) is held for the session and never written: `host`, `source` (`environment`) |
+| `launch.open`, `launch.open.failed` | info, warn | the standalone root | A document named on the command line was opened at launch, or was not — a key or token it would have had to prompt for, or a storage failure — and the reason was said (woneqrb8): `locator` |
 
 ## Settings (D3 §1)
 
@@ -2068,8 +2116,14 @@ wave 1.
 
 The `ai` group (`WebworkAiSettings`) carries the D13 §9 keys: `hostedWorkspace`
 (the workspace pin), `enabled` (the master switch, default on), `folderEnabled`
-(per-location rules, longest prefix on a path boundary) and `semanticSearch`
-(the §6 switch, default off). `semanticSearch` is inert in wave 1 — no wave-1
+(per-location rules, longest prefix on a path boundary), `semanticSearch`
+(the §6 switch, default off) and `nodePath` (the Node.js the standalone AI
+server runs on; absent for "discover one" — `webworkDiscoverNode`, the search
+over `PATH`, nvm, Homebrew and `/usr/local` that takes the first Node at or
+above `webworkRequiredNodeMajorVersion`, is in the default barrel behind the
+`WebworkNodeHost` port, and `WebworkProcessNodeHost` /
+`webworkNodeResolverFor` are the `dart:io` half behind `tom_webwork_io.dart`;
+woneqrb4). `semanticSearch` is inert in wave 1 — no wave-1
 provider can embed, and the shell ANDs the setting with the provider's
 `canEmbed` — and is in the group so the first provider that can embed needs no
 settings migration. Only non-default values are written. A provider's
@@ -2092,6 +2146,8 @@ to type one without reading — and losing it loses only the settings, because
 documents carry their own P8 keys. `ensure()` is idempotent and writes the
 device file only when the handle changed, so a wiped keychain re-mints the
 secret without orphaning a handle a restored keychain might have brought back.
+
+A secret store that cannot be *asked* — a locked or denied keychain, a missing entitlement, a channel that errored — is a different situation from a miss, which the bootstrap handles by minting. The bootstrap raises it as `WebworkSecretStoreException`, naming the call that failed (`WebworkSecretStoreStep.read` / `.write`) and carrying the store's own exception as `cause`, so a host can tell it from a container that would not open without this package naming any platform's exception type. The desktop hosts absorb it as a settings state (`keyUnavailable`) and log its type and code (WONEQRB9-1..4, woneqrb9).
 
 The **P8 key port** (`WebworkKeyMaterial`, `WebworkKeyStore`,
 `WebworkKeyRegistry`) lives here rather than in the shell for the same reason:
@@ -2148,8 +2204,13 @@ built *from* them and holds no per-function code — a catalog function added
 tomorrow appears in the `formula` namespace with no edit, and none can appear
 there that the grid does not also have. The sealed type stops at the script
 boundary: results reach a script as plain Dart, an error as a `FormulaError` it
-can hold. `formula.sheet(ref)` resolves a D7 §2.3 reference against the run's
-document and reads it by 0-based index (`WebworkFormulaSheetReference`).
+can hold. `formula.sheet(ref)` resolves a D7 §2.3 reference **from** the run's
+document **through** the run's resolver (`WebworkDom.resolver`: the document
+under its own locator plus what the owner lends), exactly as a cell's reference
+resolves, and reads it by 0-based index (`WebworkFormulaSheetReference`); the
+sheet it names reads its own references from its own document. A document the
+resolver does not hold is `#REF!` throughout — inside a worker that is every
+other open document, since the owner lends none across the isolate.
 
 ## Lowering and the evaluation port (D34 §2–§4)
 
@@ -2564,7 +2625,7 @@ Five libraries, split by what they force a consumer to link:
 | `package:tom_webwork_core/tom_webwork_kdbx.dart` | `kdbx` (GPL-3.0) | the KDBX container: `WebworkKdbxStore`, `WebworkKeyProvider` (the KDBX binding of the key port), the settings store |
 | `package:tom_webwork_core/tom_webwork_github.dart` | `tom_github_api` + an HTTP stack | GitHub-backed storage (D3 §2.3) and issue-thread annotations (D11 §6) |
 | `package:tom_webwork_core/tom_webwork_cipher.dart` | `pointycastle` | D3 §3.2's cache encryption: `WebworkAesGcmCacheCipher` |
-| `package:tom_webwork_core/tom_webwork_io.dart` | `dart:io` | the local filesystem: `WebworkLocalFileSystemStorage`, `WebworkDirectoryBundleMedium`, the directory save/load pair, the directory ↔ ZIP repackaging pair (`webworkZipFromDirectory`, `webworkDirectoryFromZip`) — and the D3 §7.1 rolling log, `WebworkFileDiagnostics` |
+| `package:tom_webwork_core/tom_webwork_io.dart` | `dart:io` | the local filesystem: `WebworkLocalFileSystemStorage`, `WebworkDirectoryBundleMedium`, the directory save/load pair, the directory ↔ ZIP repackaging pair (`webworkZipFromDirectory`, `webworkDirectoryFromZip`) — the D3 §7.1 rolling log, `WebworkFileDiagnostics` — and the machine as the Node search sees it, `WebworkProcessNodeHost` / `webworkNodeResolverFor` (woneqrb4) |
 
 **Sharing a test helper between packages.** A package's `test/` directory
 cannot be imported from another package, so a helper two packages' suites need

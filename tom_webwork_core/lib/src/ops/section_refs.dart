@@ -76,30 +76,54 @@ WebworkScriptEmbedMismatch webworkScriptEmbedMismatches(
     return const WebworkScriptEmbedMismatch([], []);
   }
   final source = section.content['source'];
-  final markers = webworkScriptMarkers(source is String ? source : '');
-  WebworkRef? parse(String raw) {
-    try {
-      return WebworkRef.parse(raw);
-    } on FormatException {
-      return null;
-    }
-  }
+  return webworkScriptEmbedMismatchesOf(
+    source is String ? source : '',
+    section.children,
+  );
+}
 
+/// [webworkScriptEmbedMismatches] over a bare [source] and the [children] it
+/// is held with — the form the D5 §7 script projection asks, which has the
+/// script and its slots but no section.
+WebworkScriptEmbedMismatch webworkScriptEmbedMismatchesOf(
+  String source,
+  List<WebworkChild> children,
+) {
+  final markers = webworkScriptMarkers(source);
   final marked = {
-    for (final marker in markers) ?parse(marker.ref),
+    for (final marker in markers) ?webworkScriptMarkerRef(marker),
   };
-  final slotted = {for (final child in section.children) child.ref};
+  final slotted = {for (final child in children) child.ref};
   return WebworkScriptEmbedMismatch(
     [
       for (final marker in markers)
-        if (!slotted.contains(parse(marker.ref))) marker,
+        if (!slotted.contains(webworkScriptMarkerRef(marker))) marker,
     ],
     [
-      for (final child in section.children)
+      for (final child in children)
         if (child.embedded && !marked.contains(child.ref)) child,
     ],
   );
 }
+
+/// The reference [marker] carries, or null when it is not a §4.1 reference —
+/// which counts as matching no slot (D33 §6.3).
+WebworkRef? webworkScriptMarkerRef(WebworkScriptMarker marker) {
+  try {
+    return WebworkRef.parse(marker.ref);
+  } on FormatException {
+    return null;
+  }
+}
+
+/// The D5 §3.3 placeholder for a marker no child slot matches (D33 §6.3) —
+/// one sentence for the script body, the print and the clipboard alike.
+String webworkScriptUnmatchedMarkerLabel(String ref) =>
+    'No embedded section is attached for this marker: $ref';
+
+/// The D5 §3.3 placeholder for an embedded slot no marker places (D33 §6.3).
+String webworkScriptUnmarkedSlotLabel(WebworkRef ref) =>
+    'Embedded section with no marker in the source: ${ref.encode()}';
 
 /// Every reference [section] holds: its child slots first, then the ones in
 /// its body, in body order. A reference held twice appears twice.
@@ -119,6 +143,12 @@ List<WebworkRef> webworkOutgoingRefs(WebworkSection section) => [
 /// body, which is the rule the D5 §7 serialize visitor applies: a slot whose
 /// reference the body already placed is the same reference a second time,
 /// not a second embed.
+///
+/// The visitor subtracts one more thing: a slot whose **placeholder** the
+/// body drew. A script's embedded slot with no marker has no line to stand
+/// at, so the script body shows it after the source as the D5 §3.3
+/// placeholder (woneqr49); it is listed here — nothing in the source places
+/// it — and the frame and the visitor each leave it to the body.
 ///
 /// Slot order, and a slot repeated in `children` appears once per repetition.
 List<WebworkChild> webworkUnplacedEmbeds(WebworkSection section) {

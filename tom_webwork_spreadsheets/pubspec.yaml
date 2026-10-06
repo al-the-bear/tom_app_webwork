@@ -14,7 +14,16 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  pluto_grid: ^8.1.0
+  # The al-the-bear fork of pluto_grid 8.1.0 with per-row heights (D7 §6 —
+  # a row's `rows.height`, a section row's 4× default). What the branch
+  # carries is recorded in `pluto_grid_fork.yaml` and held by
+  # `test/woneqrb11_fork_conformance_test.dart`; the change is offered
+  # upstream as a pull-request candidate. Back to pub.dev once a release
+  # draws per-row heights.
+  pluto_grid:
+    git:
+      url: https://github.com/al-the-bear/tom_pluto_grid.git
+      ref: tom/8.1.0-row-heights
   tom_webwork_core:
     path: ../tom_webwork_core
   # Reused for rendering an embedded section inside a cell with the same

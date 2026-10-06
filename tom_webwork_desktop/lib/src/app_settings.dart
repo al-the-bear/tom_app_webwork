@@ -19,8 +19,16 @@
 /// write therefore reports whether it landed, and [storageState] says for the
 /// whole session which of the states the container is in — what the Settings
 /// area leads with.
+///
+/// **A secret store that fails is a state, not a crash (woneqrb9).** The §1.4
+/// bootstrap reaches the platform keychain, and a keychain can be locked,
+/// denied, missing an entitlement, or behind a channel that errors. That is
+/// caught here, logged as `settings.key.unavailable` (the failure's type and
+/// the platform's code — never a secret), said once, and the session runs on
+/// in-memory settings until [retryBootstrap] finds the store answering.
 library;
 
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -98,10 +106,17 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   /// fact worth logging and never a reason to fail a launch.
   final WebworkDiagnostics diagnostics;
 
+  /// The D3 §1.4 bootstrap that mints or recovers the container's key, held
+  /// so a secret store that failed can be asked again ([retryBootstrap]).
+  /// Null for a settings object built over a container whose key the caller
+  /// registered itself.
+  final WebworkSettingsBootstrap? bootstrap;
+
   WebworkAppSettings(
     this.container, {
     this.device,
     this.diagnostics = const WebworkNullDiagnostics(),
+    this.bootstrap,
   });
 
   /// Builds the container over the local filesystem in the app-support
@@ -127,6 +142,13 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   /// backend. **One object per file**, because its writes are queued on the
   /// object: two objects over one file would each believe they hold its head,
   /// and one's write would be refused for the other's. Null opens it here.
+  ///
+  /// **Never throws for the secret store.** A keychain that cannot be asked
+  /// leaves the returned object in [WebworkSettingsStorageState.keyUnavailable]
+  /// with the failure logged and a notice queued; [hydrate] then keeps every
+  /// group at its defaults and the session runs in memory. Device-file
+  /// failures still propagate: a directory that cannot be read is the host's
+  /// problem, not the keychain's.
   static Future<WebworkAppSettings> local({
     required WebworkKeyProvider keys,
     required WebworkSecretStore secrets,
@@ -139,15 +161,92 @@ class WebworkAppSettings implements WebworkLocationRegistry {
       locator: '$directory/${WebworkDeviceSettings.fileName}',
       storage: storage,
     );
+    final locator = '$directory/${WebworkSettingsContainer.fileName}';
     final bootstrap = WebworkSettingsBootstrap(
       device: device,
       secrets: secrets,
       keys: keys,
       storage: storage,
-      locator: '$directory/${WebworkSettingsContainer.fileName}',
+      locator: locator,
     );
-    return WebworkAppSettings(await bootstrap.ensure(),
-        device: device, diagnostics: diagnostics);
+    // The container is built here rather than taken from `ensure`, so the
+    // object every caller holds outlives a bootstrap that failed and is the
+    // same one a retry opens: the bootstrap's effect is the key it registers
+    // on [keys], and the container reads that provider at load time.
+    final settings = WebworkAppSettings(
+      WebworkSettingsContainer(locator: locator, storage: storage, keys: keys),
+      device: device,
+      diagnostics: diagnostics,
+      bootstrap: bootstrap,
+    );
+    await settings._ensureKey();
+    return settings;
+  }
+
+  /// Runs the §1.4 bootstrap; answers whether the key is registered.
+  ///
+  /// A [WebworkSecretStoreException] — the store could not be asked — is the
+  /// one failure absorbed: the state becomes [keyUnavailable], the event is
+  /// logged on **every** attempt (each is a line a support reader may need),
+  /// and the notice is queued **once per episode** — when the state *enters*
+  /// `keyUnavailable`, not when a retry finds it still there. The person who
+  /// pressed "Try again" is looking at the banner; a second sentence would
+  /// tell them what they can see.
+  ///
+  /// The event carries the failed step, the failure's type and the platform's
+  /// code when it gave one. Not its message: a keychain's message is prose
+  /// about the failure, and D3 §7.1 keeps the log to the structural facts.
+  Future<bool> _ensureKey() async {
+    final bootstrap = this.bootstrap;
+    if (bootstrap == null) return true;
+    try {
+      await bootstrap.ensure();
+      // A store that answers ends the episode: the state goes back to "not
+      // read yet" so [hydrate] reads the container rather than standing on
+      // the failure it was told to keep.
+      if (storageState == WebworkSettingsStorageState.keyUnavailable) {
+        storageState = WebworkSettingsStorageState.keyPending;
+      }
+      return true;
+    } on WebworkSecretStoreException catch (error) {
+      final cause = error.cause;
+      final notice = WebworkDiagnosticNotice(
+        operation: 'settings.key.unavailable',
+        fields: {
+          'locator': container.locator,
+          'step': error.step.name,
+          'error': '${cause.runtimeType}',
+          if (cause is PlatformException) 'code': cause.code,
+        },
+        message: 'Webwork could not reach this device\'s secret store, so it '
+            'has no key for your settings. Changes you make apply until '
+            'Webwork closes but are not saved. Your documents are '
+            'unaffected: they have their own keys.',
+      );
+      if (storageState == WebworkSettingsStorageState.keyUnavailable) {
+        diagnostics.log(notice.event);
+      } else {
+        _report(notice);
+      }
+      storageState = WebworkSettingsStorageState.keyUnavailable;
+      return false;
+    }
+  }
+
+  /// Asks the secret store again — the Settings banner's "Try again" — and,
+  /// if it now answers, reads the container as a launch would.
+  ///
+  /// Afterwards [storageState] is whatever [hydrate] found: writable when the
+  /// key opens the file, locked or unreadable when the store answered but the
+  /// container does not, and still `keyUnavailable` when the store did not.
+  /// The groups are re-read from the container, so what it holds supersedes
+  /// what this session edited in memory — those edits were reported unsaved,
+  /// and a retry that succeeds should leave the session where a launch over
+  /// a working keychain would. The caller re-adopts [keyStore] so a key
+  /// remembered while the store was down is carried into the `keys` group.
+  Future<void> retryBootstrap() async {
+    if (!await _ensureKey()) return;
+    await hydrate();
   }
 
   /// The D3 §1.2 `keys` group, once the container is open.
@@ -177,7 +276,8 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   }
 
   /// Which of the D3 §1.3/§1.4 states the container is in, as [hydrate] found
-  /// it: writable, no key yet, locked (a key the file refuses), or unreadable.
+  /// it: writable, no key yet, key unavailable (the secret store could not be
+  /// asked), locked (a key the file refuses), or unreadable.
   ///
   /// `keyPending` until [hydrate] has run, which is the truthful answer before
   /// anything has been read. The composition root hands it to the shell's
@@ -222,7 +322,12 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   /// Reading them in one `try` would make a single malformed `preferences`
   /// fragment silently reset the sync cadence and the collaboration pin, which
   /// is a far larger consequence than the fault that caused it.
+  ///
+  /// **A key the secret store could not provide is left as it was found.**
+  /// The bootstrap already said so, so the read is not attempted: it would
+  /// raise the same "no key" condition and then mislabel it `keyPending`.
   Future<void> hydrate() async {
+    if (storageState == WebworkSettingsStorageState.keyUnavailable) return;
     final WebworkKdbxSettingsStore store;
     try {
       // No `container.hasKey` guard: `load` raises the same
@@ -232,7 +337,9 @@ class WebworkAppSettings implements WebworkLocationRegistry {
     } on WebworkKeyRequiredException catch (error) {
       if (!container.hasKey) {
         // Not locked: there is no key to refuse. The §1.4 bootstrap mints one
-        // at start-up, so this is a keychain that could not provide one.
+        // at start-up and reports a store that could not, so this is a
+        // settings object built without a bootstrap whose caller has not
+        // registered a key yet.
         storageState = WebworkSettingsStorageState.keyPending;
         return;
       }
@@ -614,6 +721,14 @@ class WebworkAppTokenSource extends WebworkTokenSource
     _session.put(token);
     return await _settings()?.persistToken(token) ?? false;
   }
+
+  /// Keeps [token] for this session **only** — never written to the
+  /// container. The root calls this with a credential it was launched with
+  /// ([webworkGitHubSessionTokenEnvVar], woneqrb8): the environment
+  /// is the user's to manage, and a token that arrived through it is not one
+  /// the user asked to have remembered. It is consulted before the container,
+  /// like a typed one, and [revokeToken] forgets it the same way.
+  void holdForSession(WebworkToken token) => _session.put(token);
 
   /// Forgets [host]'s token in the session and the container, so the next
   /// request asks for one; answers whether the container's copy went.

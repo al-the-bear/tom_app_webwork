@@ -7,8 +7,9 @@
 /// ```
 ///
 /// Runs `npm ci --omit=dev` from the server's shipped lockfile into
-/// `<dir>/ai`, with the Node the server will run on, then runs the
-/// post-install check. It downloads Anthropic's Claude Agent SDK, which
+/// `<dir>/ai`, with the Node the server will run on — found the way the app
+/// finds it (`PATH`, nvm, Homebrew, `/usr/local`; the first at or above 20)
+/// unless `--node` names one — then runs the post-install check. It downloads Anthropic's Claude Agent SDK, which
 /// Webwork does not ship: run it only when you mean to install that SDK under
 /// Anthropic's terms. CI uses it to exercise the installer end to end.
 library;
@@ -16,12 +17,14 @@ library;
 import 'dart:io';
 
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_io.dart';
 
 Future<void> main(List<String> args) async {
   String? appData;
   String? installDir;
   var source = _defaultSourceDir();
-  var node = 'node';
+  String? node;
 
   for (var i = 0; i < args.length; i++) {
     final arg = args[i];
@@ -59,12 +62,20 @@ Future<void> main(List<String> args) async {
     exit(2);
   }
 
+  // The same search the app runs, so what this installs is what the app
+  // will run; `--node` is the explicit path, vouched for as `ai.nodePath` is.
+  final resolution = node == null
+      ? await webworkNodeResolverFor()()
+      : WebworkNodeResolution.explicit(node);
+  stdout.writeln('Node.js: ${resolution.report}');
   final installer = WebworkAiServerInstaller(
     sourceDir: source,
     installDir: target,
-    nodeExecutable: node,
   );
-  final result = await installer.install(onProgress: stdout.writeln);
+  final result = await installer.install(
+    node: resolution,
+    onProgress: stdout.writeln,
+  );
   if (!result.ok) {
     stderr.writeln('AI server install failed: ${result.failure}');
     exit(1);
@@ -94,7 +105,10 @@ Usage: dart run tom_webwork_ai:install_ai_server --app-data <dir> [options]
   -d, --dest <dir>      Install into <dir> exactly, instead of <app-data>/ai.
   -s, --source <dir>    The server source (webwork_ai_server.js, package.json,
                         package-lock.json). Defaults to this package's node/.
-  -n, --node <exe>      The Node.js the server will run on (>= 20). Default
-                        `node`. npm installs the Claude Code CLI for THIS
-                        Node's platform, so it must be the same one.
+  -n, --node <exe>      The Node.js the server will run on (>= 20). By default
+                        it is found as the app finds it: PATH, then
+                        ~/.nvm/versions/node (newest first), then
+                        /opt/homebrew/bin and /usr/local/bin. npm installs the
+                        Claude Code CLI for THIS Node's platform, so it must
+                        be the one the app runs.
 ''';

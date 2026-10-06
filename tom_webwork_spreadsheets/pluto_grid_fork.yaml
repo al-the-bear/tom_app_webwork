@@ -1,0 +1,28 @@
+# The pluto_grid fork this package pins, and everything it carries.
+#
+# The fork exists for one thing: per-row heights (D7 §6 — a row's
+# `rows.height`, a section row's 4× default), which upstream 8.1.0 lacks (its
+# body is a list with one fixed item extent). The change is a generic grid
+# feature, carries nothing Webwork-specific, and is offered upstream as a
+# pull-request candidate (webwork PR-6); the fork goes away once a release
+# draws per-row heights.
+#
+# `test/woneqrb11_fork_conformance_test.dart` reads this file and checks the
+# pinned commit against it: the commits between `upstream.base` and the pin
+# must be exactly `commits`, in order. A commit added to the fork without a
+# line here fails that test, and so does a line here the pin does not carry.
+#
+# Mirrored in the opensource quest's fork registry ("PlutoGrid fork").
+fork: al-the-bear/tom_pluto_grid
+url: https://github.com/al-the-bear/tom_pluto_grid.git
+branch: tom/8.1.0-row-heights
+upstream:
+  package: pluto_grid
+  version: 8.1.0
+  # Upstream's tag `8.1.0`, whose `lib/` is byte-identical to the pub.dev
+  # 8.1.0 archive.
+  base: fb44c410e9f584b6eda8365d3c4a2666a20f0d20
+commits:
+  - sha: f2ac6043e17d9d498f5a6a3fead551755f52e3ab
+    subject: "feat: per-row heights (PlutoRow.height, extent-aware scrolling, paging and selection)"
+    why: per-row heights — the reason the fork exists (woneqrb11); offered upstream as PR-6

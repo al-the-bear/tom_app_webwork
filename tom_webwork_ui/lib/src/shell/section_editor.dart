@@ -13,6 +13,7 @@ import '../navigation/explorer_edits.dart';
 import '../navigation/tree.dart';
 import '../scripting/script_actions.dart';
 import '../actions/action_focus.dart';
+import '../actions/context_menu_host.dart';
 import '../actions/action_table.dart';
 import '../structure/structure_flow.dart';
 import 'app_state.dart';
@@ -193,6 +194,26 @@ class _WebworkSectionEditorState extends State<WebworkSectionEditor> {
           // D12 §3.3: where the user is in the body, for the action table.
           onActionFocus: (focus) => _deferred(() =>
               app.reportBodyFocus(tab.documentLocator, section.id, focus)),
+          // D12 §3.3: when a host draws the context menus, a body's menu is
+          // asked of it at the focus the body names — the pointer is in the
+          // editor, so the Explorer row no longer stands for the focus.
+          onContextMenu: switch (app.contextMenuHost) {
+            final host? => (focus, at, own) {
+                app.setTreeFocus(null);
+                app.reportBodyFocus(tab.documentLocator, section.id, focus);
+                return host(WebworkContextMenuRequest(
+                  context: context,
+                  focus: WebworkActionFocus.forTab(app, tab),
+                  at: at,
+                  own: own,
+                ));
+              },
+            null => null,
+          },
+          // D2 §7, D6 §4: the body's own undo and redo keys reach the
+          // document's one history — the icon bar's, the shell's Ctrl-Z's
+          // and Forge's `forge.edit.undo`'s — and no history of the body's.
+          history: app.historyFor(tab.documentLocator),
           onRichTextBody: (body) => _deferred(() {
             if (body == null) {
               final held =

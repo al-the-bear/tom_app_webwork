@@ -29,6 +29,12 @@ dependencies:
   # area leads with, and the clipboard placement the copy flow reports.
   tom_webwork_ui:
     path: ../tom_webwork_ui
+  # The D11 §6 issue store owns its GitHub client (it closes it on dispose), so
+  # it cannot share a storage backend's, and the store factory both desktop
+  # hosts call has to build one. This is the one Webwork package outside
+  # `tom_webwork_core` that names the GitHub client directly.
+  tom_github_api:
+    path: ../../tom_ai/devops/tom_github_api
 
 dev_dependencies:
   flutter_test:

@@ -21,16 +21,15 @@ import 'package:tom_webwork_core/tom_webwork_io.dart';
 // codec, the stores and `WebworkKeyProvider` from behind this entry point
 // (S26). The shell itself names none of them.
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
-// The settings container and the token source over it: desktop host
-// capabilities this root shares with the Forge adapter.
+// The settings container, the token source over it and the D11 store
+// factory: desktop host capabilities this root shares with the Forge module.
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 // In-package, because an application exports nothing. A file under `lib/`
-// writes these as relative imports; a file outside it, like this one, says
-// `package:tom_webwork_app/src/…` — the same libraries, addressed from where
+// writes this as a relative import; a file outside it, like this one, says
+// `package:tom_webwork_app/src/…` — the same library, addressed from where
 // the reader is standing.
-import 'package:tom_webwork_app/src/annotation_stores.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_app/src/local_file_actions.dart';
 

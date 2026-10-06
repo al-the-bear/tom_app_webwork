@@ -35,7 +35,9 @@ final _sites = <String, _Site>{
       const _Site.remedy(
         ['Upgrade Node', 'Install ', 'point the setting'],
         via: [
+          'Future<String?> webworkNodeProblemFor(',
           'Future<String?> webworkNodeProblem(',
+          'String webworkNodeMissingReason(',
           'String webworkNodeNotRunnableReason(',
           'String webworkNodeTooOldReason(',
         ],
@@ -242,7 +244,7 @@ void main() {
           );
         Process.runSync('chmod', ['755', node.path]);
         final transport = StandaloneNodeAiTransport(
-          nodeExecutable: node.path,
+          node: webworkNodeAt(node.path),
           serverScript: script.path,
           startupTimeout: const Duration(seconds: 10),
         );
@@ -288,7 +290,7 @@ void main() {
         );
       Process.runSync('chmod', ['755', node.path]);
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: node.path,
+        node: webworkNodeAt(node.path),
         serverScript: script.path,
         startupTimeout: const Duration(seconds: 10),
       );

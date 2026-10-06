@@ -63,6 +63,22 @@ Future<void> main(List<String> args) async {
   final verifyOnly = args.contains('--verify');
   final skipFlutter = verifyOnly || args.contains('--no-flutter-build');
   if (!skipFlutter) {
+    // A previous run's staged source is removed before the build, not after.
+    // On macOS the `ai/` folder sits in `Contents/MacOS`, which codesign
+    // treats as code: a `flutter build` over a bundle that already carries it
+    // fails at CodeSign with "code object is not signed at all … in
+    // subcomponent … ai/package-lock.json" (measured 2026-10-05, woneqrb4).
+    // The staging step rewrites the folder anyway.
+    final previous = _executableDirFor(platform);
+    if (previous != null) {
+      final staged = Directory(
+        '$previous${Platform.pathSeparator}$webworkAiServerPayloadDir',
+      );
+      if (staged.existsSync()) {
+        stdout.writeln('Removing the previous build\'s ${staged.path}');
+        staged.deleteSync(recursive: true);
+      }
+    }
     stdout.writeln('flutter build $platform --release');
     final build = await Process.start(
       'flutter',

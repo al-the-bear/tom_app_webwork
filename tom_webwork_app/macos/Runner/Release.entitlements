@@ -2,7 +2,17 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!--
+	  Not sandboxed (woneqrb4). The D13 §2.3 standalone AI transport runs a
+	  Node.js the user supplies — under ~/.nvm, in /usr/local, wherever
+	  ai.nodePath points — installs Anthropic's Agent SDK with npm into the
+	  app's data folder, and reaches api.anthropic.com. Under App Sandbox HOME
+	  is redirected into the container (so ~/.nvm is never found), a Node
+	  outside the container cannot be run, and without a network entitlement
+	  neither npm nor Anthropic is reachable. The app is not distributed
+	  through the App Store, so the sandbox buys nothing it needs.
+	-->
 	<key>com.apple.security.app-sandbox</key>
-	<true/>
+	<false/>
 </dict>
 </plist>

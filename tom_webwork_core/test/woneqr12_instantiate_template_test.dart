@@ -369,7 +369,10 @@ void main() {
         parentId: idTarget,
         newId: minter(),
         source: library,
-        sourceLocator: 'library.webwork',
+        resolver: WebworkOpenDocuments({
+          '/w/host.webwork': host,
+          '/w/library.webwork': library,
+        }),
       );
       final notesCopy = host.sections[rootId]!.children.first.ref.sectionId;
       expect(

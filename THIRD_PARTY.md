@@ -18,7 +18,7 @@ nothing declares.
 
 ## Modified third-party work
 
-Webwork consumes four packages in a form that differs from what their
+Webwork consumes five packages in a form that differs from what their
 original authors published.
 
 ### `kdbx` — GPL-3.0
@@ -46,13 +46,36 @@ original authors published.
   License 2.0.
 - **Modified.** Webwork uses the fork
   <https://github.com/al-the-bear/tom_appflowy_editor>, branch
-  `tom/6.2.0-flutter-3.44`. The branch is the published 6.2.0 plus one change:
+  `tom/6.2.0-flutter-3.44`. The branch is the published 6.2.0 plus three
+  changes:
   - 2026-07-20 — `TextInputClient.onFocusReceived` implemented, which
     Flutter 3.44 and later require.
+  - 2026-10-02 — the `device_info_plus` constraint widened to `<14`.
+  - 2026-10-05 — `file_picker` raised to `^12`, and the editor's internal
+    picker service adapted to its API.
 - **Where the changes are:** the commits on that branch after the 6.2.0
   import. The modified source files remain under upstream's terms; the MPL-2.0
   text is at <https://mozilla.org/MPL/2.0/>.
 - **Used by:** `tom_webwork_documents`.
+
+### `pluto_grid` — MIT
+
+- **Upstream:** <https://github.com/bosskmk/pluto_grid>, by PlutoGrid
+  (bosskmk). Version 8.1.0. Copyright (c) 2020 PlutoGrid.
+- **Modified.** Webwork uses the fork
+  <https://github.com/al-the-bear/tom_pluto_grid>, branch
+  `tom/8.1.0-row-heights`. The branch is upstream's `8.1.0` tag plus one
+  change:
+  - 2026-10-05 — per-row heights: a `PlutoRow.height`, the body and
+    frozen-column lists laid out by each row's own extent, and scrolling,
+    paging and pointer selection following those extents. A generic grid
+    feature, offered upstream as a pull request; nothing in it is specific
+    to Webwork.
+- **Where the changes are:** the commits on that branch after the `8.1.0`
+  tag, recorded in `tom_webwork_spreadsheets/pluto_grid_fork.yaml` and held
+  by `tom_webwork_spreadsheets/test/woneqrb11_fork_conformance_test.dart`.
+  The modified files remain under upstream's MIT terms.
+- **Used by:** `tom_webwork_spreadsheets`.
 
 ### `tom_d4rt` — MIT
 
@@ -112,7 +135,7 @@ original authors published.
 | `path_provider` | <https://pub.dev/packages/path_provider>, the Flutter Authors | BSD-3-Clause | `tom_webwork_app` |
 | `provider` | <https://pub.dev/packages/provider>, Remi Rousselet | MIT | `tom_webwork_documents` — how the editor package's own block components reach the `EditorState`; the two components written here (`code`, `webwork_page_break`) do the same |
 | `pointycastle` | <https://pub.dev/packages/pointycastle>, The Legion of the Bouncy Castle Inc. | MIT | `tom_webwork_core` |
-| `pluto_grid` | <https://pub.dev/packages/pluto_grid>, PlutoGrid | MIT | `tom_webwork_spreadsheets` |
+| `pluto_grid` | see *Modified third-party work* | MIT | `tom_webwork_spreadsheets` |
 | `table_calendar` | <https://pub.dev/packages/table_calendar>, Aleksander Woźniak | Apache-2.0 | `tom_webwork_calendars` |
 | `uuid` | <https://pub.dev/packages/uuid>, Yulian Kuncheff | MIT | `tom_webwork_core`, `_ui`, `_app`, `_todos`, `_calendars`, `_scripts` |
 | `web` | <https://pub.dev/packages/web>, the Dart project authors | BSD-3-Clause | `tom_webwork_web` |

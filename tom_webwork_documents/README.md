@@ -30,6 +30,26 @@ from Webwork's own persistence (strategy §2.3 C1):
   stands up an `Overlay` of its own, which asserts on infinite constraints
   whatever `shrinkWrap` says. It is built only at depth 0 — a tab and a D5 §5
   merge pane, both bounded — and the §3.7 frame draws the text body instead.
+  It keeps **one history, the document's** (D2 §7, D6 §4): its state is
+  `WebworkEditorState`, which records nothing on the editor package's own
+  `UndoManager`, and the package's undo and redo shortcuts are replaced by
+  two (`WebworkDocumentEditor.commandShortcutsFor`; Ctrl-Z/Cmd-Z and
+  Ctrl-Shift-Z/Cmd-Shift-Z/Ctrl-Y, both spellings on every platform as the
+  shell binds them) that hand the key to the `WebworkHistoryCommandSink` the
+  shell binds on the tab's `WebworkContentViewContext.history` — the same call
+  the icon bar's pair, the shell's own Ctrl-Z and Forge's `forge.edit.undo`
+  make. A second history inside the editor rewound its derived copy out of
+  step with the model and brought a deleted embed block back without its
+  child slot, which only the shell's group holds. The reversal is then a
+  write the editor did not make, and the reconcile shows it; the caret is put
+  back where it can be (`webworkSelectionAfterReload`: a block still there
+  keeps the caret, clamped to its text; a block that is gone sends it to the
+  end of the nearest text block before it; a block without text is selected
+  whole) and the editor keeps the focus, so typing goes on after an undo. With
+  no sink bound — a merge pane — the keys are left unhandled and pass to the
+  shell's binding. No fork change was needed: the state is a subclass, and
+  `appflowy_editor_fork.yaml` is unchanged
+  (`test/woneqrb12_one_undo_history_test.dart`).
 
 - **`WebworkTextSectionBody`** — the same blocks drawn as widgets, which is
   what a section embedded **inside a host** gets. It draws what core's one

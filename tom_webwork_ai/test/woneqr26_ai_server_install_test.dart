@@ -35,7 +35,9 @@ import 'package:tom_webwork_core/tom_webwork_core.dart'
     show
         WebworkAiCapabilities,
         WebworkAiTransportErrorKind,
-        WebworkAiTransportException;
+        WebworkAiTransportException,
+        WebworkNodeResolution,
+        webworkNodeAt;
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 
 import 'support/stand_in.dart';
@@ -194,9 +196,12 @@ WebworkAiServerInstaller _installer({
 }) => WebworkAiServerInstaller(
   sourceDir: source,
   installDir: installDir,
-  nodeExecutable: 'node',
   runCommand: commands.call,
 );
+
+/// The installer's Node, as the transport would hand it over: a path the
+/// caller vouches for, probed through the fake runner like any other.
+const _node = WebworkNodeResolution.explicit('node');
 
 /// A transport whose install the test controls, for the selector's half.
 class _InstallableTransport implements WebworkAiInstallableTransport {
@@ -357,7 +362,7 @@ void main() {
       final appData = _tempDir('webwork_app_data').path;
       final transport = StandaloneNodeAiTransport(
         // A runnable stand-in: Node is fine, only the install is missing.
-        nodeExecutable: standInExecutable,
+        node: webworkNodeAt(standInExecutable),
         installer: WebworkAiServerInstaller(
           sourceDir: _source(),
           installDir: WebworkAiServerInstaller.installDirFor(appData),
@@ -397,7 +402,7 @@ void main() {
       final appData = _tempDir('webwork_app_data').path;
       final selector = WebworkAiTransportSelector([
         StandaloneNodeAiTransport(
-          nodeExecutable: standInExecutable,
+          node: webworkNodeAt(standInExecutable),
           installer: WebworkAiServerInstaller(
             sourceDir: _source(),
             installDir: WebworkAiServerInstaller.installDirFor(appData),
@@ -426,7 +431,7 @@ void main() {
       final appData = _tempDir('webwork_app_data').path;
       final selector = WebworkAiTransportSelector([
         StandaloneNodeAiTransport(
-          nodeExecutable: _absentNode,
+          node: webworkNodeAt(_absentNode),
           installer: WebworkAiServerInstaller(
             sourceDir: _source(),
             installDir: WebworkAiServerInstaller.installDirFor(appData),
@@ -494,7 +499,7 @@ void main() {
       expect(installer.state, WebworkAiServerInstallState.notInstalled);
 
       final progress = <String>[];
-      final result = await installer.install(onProgress: progress.add);
+      final result = await installer.install(node: _node, onProgress: progress.add);
 
       expect(result.ok, isTrue, reason: '$result');
       expect(result.platform, 'darwin-arm64');
@@ -521,7 +526,7 @@ void main() {
       // After the install, the transport sees a server and the post-install
       // check passes on the tree where it now lives.
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: standInExecutable,
+        node: webworkNodeAt(standInExecutable),
         installer: installer,
       );
       addTearDown(transport.close);
@@ -547,7 +552,7 @@ void main() {
         commands: _FakeCommands(npmExit: 1),
       );
 
-      final result = await installer.install();
+      final result = await installer.install(node: _node);
 
       expect(result.ok, isFalse);
       expect(result.failure, contains('exit code 1'));
@@ -567,7 +572,7 @@ void main() {
           source: source,
           installDir: installDir,
           commands: _FakeCommands(),
-        ).install()).ok,
+        ).install(node: _node)).ok,
         isTrue,
       );
 
@@ -576,7 +581,7 @@ void main() {
         installDir: installDir,
         commands: _FakeCommands(npmExit: 1),
       );
-      expect((await again.install()).ok, isFalse);
+      expect((await again.install(node: _node)).ok, isFalse);
       expect(again.state, WebworkAiServerInstallState.installed);
     });
 
@@ -590,7 +595,7 @@ void main() {
         commands: _FakeCommands(writeCli: false),
       );
 
-      final result = await installer.install();
+      final result = await installer.install(node: _node);
 
       expect(result.ok, isFalse);
       expect(result.failure, contains('no Claude Code CLI'));
@@ -605,7 +610,7 @@ void main() {
         source: _source(),
         installDir: WebworkAiServerInstaller.installDirFor(appData),
         commands: missing,
-      ).install();
+      ).install(node: _node);
       expect(result.ok, isFalse);
       expect(result.failure, webworkNodeNotRunnableReason('node'));
       expect(missing.ranNpm, isFalse);
@@ -615,7 +620,7 @@ void main() {
         source: _source(),
         installDir: WebworkAiServerInstaller.installDirFor(appData),
         commands: old,
-      ).install();
+      ).install(node: _node);
       expect(tooOld.failure, webworkNodeTooOldReason('node', 18));
       expect(old.ranNpm, isFalse);
     });
@@ -630,7 +635,7 @@ void main() {
         installDir: installDir,
         commands: _FakeCommands(),
       );
-      expect((await installer.install()).ok, isTrue);
+      expect((await installer.install(node: _node)).ok, isTrue);
 
       File(
         '$source$_sep$webworkAiServerLockfileName',
@@ -638,7 +643,7 @@ void main() {
       expect(installer.state, WebworkAiServerInstallState.outdated);
 
       final transport = StandaloneNodeAiTransport(
-        nodeExecutable: standInExecutable,
+        node: webworkNodeAt(standInExecutable),
         installer: installer,
       );
       addTearDown(transport.close);
@@ -655,7 +660,7 @@ void main() {
         source: '${_tempDir('webwork_no_source').path}${_sep}ai',
         installDir: WebworkAiServerInstaller.installDirFor(appData),
         commands: commands,
-      ).install();
+      ).install(node: _node);
       expect(result.ok, isFalse);
       expect(result.failure, contains('package_app.dart'));
       expect(commands.calls, isEmpty);
@@ -751,7 +756,7 @@ void main() {
         ),
         installDir: WebworkAiServerInstaller.installDirFor(appData),
         commands: commands,
-      ).install();
+      ).install(node: _node);
       expect(result.ok, isFalse);
       expect(result.failure, contains('x64 build of Node.js'));
       expect(commands.ranNpm, isFalse);

@@ -34,6 +34,32 @@ abstract interface class WebworkSecretStore {
   Future<void> delete(String handle);
 }
 
+/// Which call on a [WebworkSecretStore] failed.
+enum WebworkSecretStoreStep { read, write }
+
+/// A platform secret store that could not answer (D3 §1.4).
+///
+/// Thrown by the settings bootstrap in place of whatever the store threw — a
+/// keychain that is locked or denied, a missing entitlement, a platform
+/// channel that errored — so a host can tell a *store that failed* from a
+/// container that would not open, and from a miss, which is an ordinary
+/// answer. The [cause] is the store's own exception, kept for its type and any
+/// platform code; it is never a secret, and a host logs those two and nothing
+/// else of it (§7.1).
+class WebworkSecretStoreException implements Exception {
+  /// The call that failed.
+  final WebworkSecretStoreStep step;
+
+  /// What the store threw.
+  final Object cause;
+
+  const WebworkSecretStoreException(this.step, this.cause);
+
+  @override
+  String toString() =>
+      'WebworkSecretStoreException(${step.name}: ${cause.runtimeType})';
+}
+
 /// Volatile [WebworkSecretStore] — secrets live only for the session.
 ///
 /// Used by tests and by any build with no platform secret store to speak of.

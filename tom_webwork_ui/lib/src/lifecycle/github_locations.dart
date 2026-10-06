@@ -23,9 +23,96 @@ Future<String?> showWebworkGitHubLocatorDialog(
 }) =>
     showDialog<String>(
       context: context,
-      builder: (context) =>
-          _LocatorDialog(title: title, initial: initial, note: note),
+      builder: (context) => _LocatorDialog(
+        title: title,
+        initial: initial,
+        note: note,
+        hint: 'github:owner/repo@branch/path/doc.webwork',
+        problem: (value) {
+          try {
+            WebworkGitHubLocator.parse(value);
+          } on FormatException catch (e) {
+            return e.message;
+          }
+          return null;
+        },
+      ),
     );
+
+/// Asks for a **place** on GitHub — `github:owner/repo[@branch][/folder]`,
+/// no document — for the Settings area's Add (D4 §5); null when cancelled.
+///
+/// The same dialog as [showWebworkGitHubLocatorDialog] with the grammar of
+/// [webworkGitHubPlaceLocation] behind it, and one refusal of its own: text
+/// ending in a document extension names a document, which is the one thing
+/// a location is not — the folder it sits in is.
+Future<WebworkStorageLocation?> showWebworkGitHubPlaceDialog(
+  BuildContext context, {
+  required String title,
+  String? note,
+}) async {
+  final value = await showDialog<String>(
+    context: context,
+    builder: (context) => _LocatorDialog(
+      title: title,
+      initial: 'github:',
+      note: note,
+      hint: 'github:owner/repo/folder',
+      problem: (value) {
+        if (webworkGitHubPlaceLocation(value) == null) {
+          return 'A place on GitHub is "github:owner/repo", optionally with '
+              'a branch ("@main") and a folder inside the repository.';
+        }
+        if (_namesDocument(value)) {
+          return 'That names a document. A location is the repository or '
+              'the folder it is in.';
+        }
+        return null;
+      },
+    ),
+  );
+  return value == null ? null : webworkGitHubPlaceLocation(value);
+}
+
+bool _namesDocument(String value) {
+  try {
+    WebworkDocumentFormat.fromLocator(value.trim());
+  } on FormatException {
+    return false;
+  }
+  return true;
+}
+
+/// The location a place `github:owner/repo[@branch][/folder]` registers,
+/// on the terms [webworkGitHubFolderLocation] registers a document's folder:
+/// the locator without the branch, named `owner/repo[/folder]`. Null when
+/// the text names no place — no owner, no repository, an empty segment.
+///
+/// A branch is accepted and dropped, as it is for a document's folder: the
+/// group names places, and the branch is the storage backend's business.
+WebworkStorageLocation? webworkGitHubPlaceLocation(String place) {
+  var text = place.trim();
+  if (!text.startsWith(WebworkGitHubLocator.scheme)) return null;
+  text = text.substring(WebworkGitHubLocator.scheme.length);
+  while (text.endsWith('/')) {
+    text = text.substring(0, text.length - 1);
+  }
+  final segments = text.split('/');
+  if (segments.length < 2 || segments.any((s) => s.isEmpty)) return null;
+  final owner = segments[0];
+  final repoAndBranch = segments[1];
+  final at = repoAndBranch.indexOf('@');
+  final repo = at < 0 ? repoAndBranch : repoAndBranch.substring(0, at);
+  if (repo.isEmpty || (at >= 0 && at == repoAndBranch.length - 1)) {
+    return null;
+  }
+  final folder = segments.sublist(2).join('/');
+  final repository = '$owner/$repo';
+  return WebworkStorageLocation(
+    displayName: folder.isEmpty ? repository : '$repository/$folder',
+    locator: 'github:$repository${folder.isEmpty ? '' : '/$folder'}',
+  );
+}
 
 /// The location [locator]'s document registers: the folder it sits in inside
 /// its repository, or the repository itself for a document at its root. Null
@@ -61,8 +148,18 @@ class _LocatorDialog extends StatefulWidget {
   final String title;
   final String initial;
   final String? note;
+  final String hint;
 
-  const _LocatorDialog({required this.title, required this.initial, this.note});
+  /// Why [initial]-style text is refused, or null to accept it.
+  final String? Function(String value) problem;
+
+  const _LocatorDialog({
+    required this.title,
+    required this.initial,
+    required this.hint,
+    required this.problem,
+    this.note,
+  });
 
   @override
   State<_LocatorDialog> createState() => _LocatorDialogState();
@@ -81,10 +178,9 @@ class _LocatorDialogState extends State<_LocatorDialog> {
 
   void _submit() {
     final value = _controller.text.trim();
-    try {
-      WebworkGitHubLocator.parse(value);
-    } on FormatException catch (e) {
-      setState(() => _error = e.message);
+    final problem = widget.problem(value);
+    if (problem != null) {
+      setState(() => _error = problem);
       return;
     }
     Navigator.pop(context, value);
@@ -104,7 +200,7 @@ class _LocatorDialogState extends State<_LocatorDialog> {
               autofocus: true,
               decoration: InputDecoration(
                 labelText: 'GitHub locator',
-                hintText: 'github:owner/repo@branch/path/doc.webwork',
+                hintText: widget.hint,
                 errorText: _error,
               ),
               onSubmitted: (_) => _submit(),

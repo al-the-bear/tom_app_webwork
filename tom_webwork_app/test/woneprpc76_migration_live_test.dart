@@ -42,7 +42,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_github_api/tom_github_api.dart';
-import 'package:tom_webwork_app/src/annotation_stores.dart';
+import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';

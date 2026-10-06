@@ -65,12 +65,16 @@ and the Dart half of the clipboard — comes from
   sink and records it beside the path (`info` is recorded as nothing), so it
   survives a restart.
 - **`webworkAnnotationStores`** — the D11 store factory, and the one function
-  that has to know all three backends. It lives here for the reason seam S26
-  exists: the backends take three unrelated transports (a `WebworkBundleMedium`; a
-  `WebworkStorage` plus a `WebworkKeyProvider`; a `GitHubApiClient`), and two of
-  them sit behind non-default `tom_webwork_core` entry points — a shell that
-  built them would drag `kdbx` and an HTTP stack into every build, including the
-  web one that cannot link either. It never *chooses* a backend
+  that has to know all three backends, which this root binds from
+  `tom_webwork_desktop` with the converter and the sync-unit factory beside it:
+  the Forge module binds the same three, so the builder lives in the package
+  both desktop hosts share rather than once in each root. It is out of the
+  shell for the reason seam S26 exists: the backends take three unrelated
+  transports (a `WebworkBundleMedium`; a `WebworkStorage` plus a
+  `WebworkKeyProvider`; a `GitHubApiClient`), and two of them sit behind
+  non-default `tom_webwork_core` entry points — a shell that built them would
+  drag `kdbx` and an HTTP stack into every build, including the web one that
+  cannot link either. It never *chooses* a backend
   (`webworkResolveAnnotationBackend` already did, inside the controller, from the
   settings), and it reads no settings of its own: the §4.2 form the settings
   ask for is handed to it with the backend. It builds what was chosen and
@@ -81,10 +85,12 @@ and the Dart half of the clipboard — comes from
   plaintext sidecar reads through a synchronous `WebworkBundleMedium`, which
   cannot reach a remote folder, so a `github:` folder defaults to the encrypted
   form and a plaintext form — configured, or a `collaboration.webwork.yaml`
-  already in the repository — is refused (D11 §2.1, §4.2). This is also why this package is the
-  one Webwork package outside `tom_webwork_core` that names `tom_github_api`
-  directly: the §6 issue store *owns* its client (it closes it on dispose), so
-  it cannot share the storage backend's.
+  already in the repository — is refused (D11 §2.1, §4.2). What this root still
+  decides is what the factory is built *over*: the key registry, the token
+  source, the journal medium under its data directory and the storage-backend
+  set the documents resolve through. This root names `tom_github_api` for the
+  direct GitHub storage tier (D3 §2.3); the issue store's own client is built
+  in the desktop package.
 - **`WebworkLocalFileActions`** — the shell's `WebworkShellActions` over the
   local filesystem (D3 §2). A locator is a path whose extension picks the
   format: `…/doc.webwork/` (bundle directory), `…/doc.webwork.zip`,
@@ -129,14 +135,20 @@ and the Dart half of the clipboard — comes from
   a copied password, token or key is cleared after the `preferences` group's
   `clipboardClearSeconds`.
 
-**The macOS build is sandboxed and ad-hoc signed** (`CODE_SIGN_IDENTITY =
-"-"`), so its entitlements carry no `keychain-access-groups` — Xcode refuses
-that entitlement without a development certificate — and the D3 §1.4 secret
-store uses the login keychain instead of the data-protection keychain (see
-`tom_webwork_desktop`). `test/woneqr36_macos_entitlements_test.dart` keeps the
-two together. `flutter build macos --release` was run sandboxed on 2026-10-02
-and launched twice: the settings key was minted into the login keychain on the
-first launch and read back on the second, with no keychain error in
+**The macOS build is ad-hoc signed** (`CODE_SIGN_IDENTITY = "-"`) **and not
+sandboxed** (see "Packaging a release"). Its entitlements carry no
+`keychain-access-groups` — Xcode refuses that entitlement without a
+development certificate — and the D3 §1.4 secret store uses the login
+keychain instead of the data-protection keychain (see `tom_webwork_desktop`).
+The hardened runtime is off for the same reason the access group is: a
+hardened ad-hoc app enforces library validation, which refuses the ad-hoc
+signed Flutter frameworks beside it ("mapped file has no Team ID and is not a
+platform binary"); both come with a team signing identity, which is a release
+decision outside wave 1 (D3 §5). `test/woneqr36_macos_entitlements_test.dart`
+keeps the entitlement files to that shape, and its WONEQRB8-1 reads the
+packaged app's own signature (`codesign -d --entitlements`, `codesign -dv`).
+A release build launched twice mints the settings key into the login keychain
+on the first launch and reads it back on the second, with no keychain error in
 `<data>/logs/webwork.log`. A stale `ai/node_modules` left inside a previous
 build's `.app` fails the build's final `codesign` ("code object is not signed
 at all"); deleting the `.app` before building clears it.
@@ -160,7 +172,11 @@ Within the hydration, the order is dictated by the D3 key hierarchy rather than
 by preference: **container → key store → key hydrate → groups**. The container's
 own key is not a P8 key — §1.4 mints it into the platform secret store precisely
 so the `keys` group can live *inside* the container — so hydrating the key
-controller first would find nothing and then unlock nothing. Three edges of this
+controller first would find nothing and then unlock nothing. The key store is
+**adopted**, not assigned (`WebworkKeyController.adoptStore`): a key the prompt
+was told to remember while the container was still opening is carried into
+the `keys` group, so "remember" ticked in the first seconds after launch is
+not lost at the next one. Three edges of this
 root reach outside the process and are therefore constructor parameters rather
 than literals (`aiTransports`, `secrets`, `dataDirectory`): probing a
 transport is a port scan, the real secret store is the platform keychain, and
@@ -253,6 +269,28 @@ cd tom_webwork_app
 flutter run -d macos     # or: -d linux, -d windows
 ```
 
+A launch can name documents and carry a session credential
+(`lib/src/launch_arguments.dart`):
+
+- **`--open <locator>`**, repeatable, opens each document once the start has
+  restored the remembered workspace — through the lifecycle on the terms a
+  restore uses: with the keys and tokens this device holds, never through a
+  dialog. One that would need a key or a token typed is reported
+  (`launch.open.failed` in the D3 §7 log, and a notice) and skipped; one the
+  restore already reopened is left as it is. A document opened this way lands
+  in the remembered layout (`launch.open`), so the next start restores it
+  without the argument. On macOS a packaged app takes it through
+  `open <app> --args --open /path/to/doc.webwork`; `flutter run` takes it
+  after `--dart-entrypoint-args`.
+- **`WEBWORK_GITHUB_TOKEN`** holds a GitHub token for **this session only**:
+  consulted ahead of the settings container, listed under Settings › Tokens,
+  never written to the container, and scrubbed from the standalone AI server's
+  environment (`webworkStandaloneChildEnvironment` in `tom_webwork_ai`) — the
+  same terms as the `ANTHROPIC_API_KEY` that transport inherits. On macOS:
+  `open <app> --env WEBWORK_GITHUB_TOKEN=… --args --open
+  github:owner/repo@branch/doc.webwork`. The log records `token.session`
+  with the host, never the value.
+
 **This app is the desktop composition root**, and only that. `macos/`, `linux/`
 and `windows/` are configured and build; there is deliberately **no `web/`
 scaffold**.
@@ -268,7 +306,22 @@ dart run tool/package_app.dart --verify # check a build, change nothing
 The step runs the Flutter build and then stages the D13 §2.3 AI server's
 **source** — `webwork_ai_server.js`, `package.json` and `package-lock.json` —
 into `<app-executable-dir>/ai/`. Pass `--no-flutter-build` to refresh only that
-folder.
+folder. A previous run's staged folder is removed **before** the build: on
+macOS it sits in `Contents/MacOS`, which codesign treats as code, and a
+`flutter build` over a bundle that still carries it fails at CodeSign.
+
+**The macOS app is not sandboxed** (`macos/Runner/*.entitlements`,
+woneqrb4). The standalone AI transport runs a Node.js the user supplies —
+under `~/.nvm`, in `/usr/local`, wherever `ai.nodePath` points — installs the
+Agent SDK with npm into the app's data folder and reaches `api.anthropic.com`.
+Under App Sandbox `HOME` is redirected into the app's container (so `~/.nvm`
+is never found), a Node outside the container cannot be run (measured:
+`/usr/local/bin/node` reported *could not be run* from the sandboxed app and
+*v16.17.0, below 20* from a shell), and without a network entitlement neither
+npm nor Anthropic is reachable. The app is not distributed through the App
+Store, so the sandbox bought nothing the app needs. The data folder is
+therefore `~/Library/Application Support/com.althebear.tomWebworkApp/`, not
+the container path.
 
 **The build ships no `node_modules` and nothing of the Agent SDK.** Anthropic's
 Claude Agent SDK is proprietary; the user installs it under Anthropic's terms
@@ -286,7 +339,18 @@ pipeline gates on.
 
 **Node is not shipped either.** It is a prerequisite the user supplies (D13
 §2.3); without it the AI gate stays shut with a sentence saying to install
-Node.js 20 or newer, and Install is not offered.
+Node.js 20 or newer, and Install is not offered. **It is found, not assumed
+on `PATH`** (woneqrb4): an app started from Finder gets
+`/usr/bin:/bin:/usr/sbin:/sbin`, so this root hands the standalone transport
+`webworkDesktopNodeResolver` — the `tom_webwork_core` search over `PATH`,
+`~/.nvm/versions/node` (newest first), `/opt/homebrew/bin` and
+`/usr/local/bin`, honouring **Settings › AI › Node.js for the AI server**
+(`ai.nodePath`) when set — and logs what it found as `ai.node.resolved` in the
+D3 §7 log (`<app-data>/logs/webwork.log`). That log line is how to check which
+Node a packaged app chose: launch it from Finder (or `open <app>` from a
+shell, which gives it the same minimal `PATH`) and read the event's
+`executable`, `path` and `looked` fields. The settings section's **Discover**
+button shows the same search's result in the app.
 
 The staged source is platform-neutral — the platform's Claude Code CLI is
 chosen by the user's own install — so the only cross-build limit is
@@ -391,16 +455,15 @@ import 'package:tom_webwork_core/tom_webwork_io.dart';
 // codec, the stores and `WebworkKeyProvider` from behind this entry point
 // (S26). The shell itself names none of them.
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
-// The settings container and the token source over it: desktop host
-// capabilities this root shares with the Forge adapter.
+// The settings container, the token source over it and the D11 store
+// factory: desktop host capabilities this root shares with the Forge module.
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 // In-package, because an application exports nothing. A file under `lib/`
-// writes these as relative imports; a file outside it, like this one, says
-// `package:tom_webwork_app/src/…` — the same libraries, addressed from where
+// writes this as a relative import; a file outside it, like this one, says
+// `package:tom_webwork_app/src/…` — the same library, addressed from where
 // the reader is standing.
-import 'package:tom_webwork_app/src/annotation_stores.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_app/src/local_file_actions.dart';
 

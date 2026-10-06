@@ -338,14 +338,18 @@ class WebworkBundleStore {
         );
       } on WebworkBlockScalarTabException catch (e) {
         // D33 §2.5: a hard load error for this part, and for this part only —
-        // a document is not lost because one file in it was hand-broken.
-        doc.adoptPartLoadError(WebworkPartLoadError(
+        // a document is not lost because one file in it was hand-broken. The
+        // root is the exception: with no root there is nothing to open, so
+        // the load is refused naming the container, the part and the line.
+        final error = WebworkPartLoadError(
           container: locator,
           part: entry.value,
           sectionId: entry.key,
           line: e.line,
           cause: WebworkBlockScalarTabException.cause,
-        ));
+        );
+        if (entry.key == manifest.root) throw error.rootRefusal;
+        doc.adoptPartLoadError(error);
         continue;
       }
       if (section.id != entry.key) {

@@ -9,8 +9,10 @@ library;
 
 import '../model/change_event.dart';
 import '../model/document.dart';
+import '../model/locator.dart';
 import '../model/password_exclusion.dart';
 import '../model/ref.dart';
+import '../model/ref_resolver.dart';
 import '../model/section.dart';
 import 'section_refs.dart';
 
@@ -45,12 +47,23 @@ class WebworkTemplateRefused implements Exception {
 ///   included: it is a value (D1 §4.3), never a phantom copy.
 /// * **[clearTemplateFlag]** (default true): the instance root is not itself a
 ///   template. Sections below it keep whatever flag they carried.
-/// * **From another open document**: pass it as [source] together with the
-///   [sourceLocator] [document] knows it by. An internal reference that leaves
-///   the copied subtree then names the source document explicitly, since in
-///   [document] the bare id would point at nothing — and the copies bring the
-///   assets they show (D21 §8). A template in a document that is not open
-///   cannot be named here at all.
+/// * **From another open document**: pass it as [source], with a [resolver]
+///   that places it — `locatorOf(source)` is where the template is, and
+///   `locatorOf(document)` where the copies go. Every reference the copies
+///   hold is then written **as [document] reads it** (D1 §4.1: a locator is
+///   relative to the document that holds it): an internal reference that
+///   leaves the copied subtree names the source document, relative to
+///   [document]; a cross-document reference the template held — into a third
+///   document, or back into its own — is resolved from the source and
+///   re-relativized from [document], one that named [document] itself
+///   becoming internal, one written absolute staying absolute, and one that
+///   never resolved from the source (another storage backend, D3 §2.2) kept
+///   as written. A reference that *would* have to cross into another backend
+///   to be written from [document] refuses the whole stamp before anything is
+///   written. The copies bring the assets they show (D21 §8). A resolver that
+///   cannot place the source is an [ArgumentError]: a template in a document
+///   that is not open cannot be named at all; a [document] the resolver cannot
+///   place reads every locator absolute.
 ///
 /// One undo group: the copies and the new slot undo together. The template is
 /// only read, never written (§3.4). Placeholder substitution (§4) is D27's
@@ -63,20 +76,22 @@ String webworkInstantiateTemplate({
   int? index,
   bool clearTemplateFlag = true,
   WebworkDocument? source,
-  String? sourceLocator,
+  WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
   DateTime? now,
   String label = 'Instantiate template',
   WebworkChangeOrigin origin = WebworkChangeOrigin.user,
 }) {
   final from = source ?? document;
   final crossDocument = !identical(from, document);
+  final sourceLocator = crossDocument ? resolver.locatorOf(from) : null;
   if (crossDocument && sourceLocator == null) {
     throw ArgumentError.value(
-      sourceLocator,
-      'sourceLocator',
-      'is required when the template is in another document',
+      resolver,
+      'resolver',
+      'must place the template\'s document when it is not the target',
     );
   }
+  final targetLocator = crossDocument ? resolver.locatorOf(document) : null;
   final template = from.sections[templateId];
   if (template == null) {
     throw WebworkTemplateRefused(templateId, 'no such section.');
@@ -104,11 +119,33 @@ String webworkInstantiateTemplate({
   final ids = {for (final id in order) id: newId()};
 
   // 2. The remap, as one function over reference strings and references.
+  //    Across documents, every locator is written as [document] reads it.
+  String fromTarget(String absolute) {
+    if (targetLocator == null) return absolute;
+    if (webworkLocatorBackend(absolute) != webworkLocatorBackend(targetLocator)) {
+      throw WebworkTemplateRefused(
+        templateId,
+        'a reference it holds, into "$absolute", would cross into another '
+        'storage backend from $targetLocator (D3 §2.2).',
+      );
+    }
+    return webworkRelativeLocator(from: targetLocator, to: absolute);
+  }
+
   WebworkRef remap(WebworkRef ref) {
-    if (!ref.isInternal) return ref;
-    final copied = ids[ref.sectionId];
-    if (copied != null) return WebworkRef.section(copied);
-    return crossDocument ? ref.toExternal(sourceLocator!) : ref;
+    final written = ref.documentLocator;
+    if (written == null) {
+      final copied = ids[ref.sectionId];
+      if (copied != null) return WebworkRef.section(copied);
+      return crossDocument ? ref.toExternal(fromTarget(sourceLocator!)) : ref;
+    }
+    if (!crossDocument) return ref;
+    // One that never resolved from the source does not start to by moving.
+    if (resolver.crossBackendFrom(from, written) != null) return ref;
+    final absolute = resolver.locatorFrom(from, written);
+    if (absolute == targetLocator) return ref.toInternal();
+    if (webworkLocatorIsAbsolute(written)) return ref;
+    return ref.toExternal(fromTarget(absolute));
   }
 
 

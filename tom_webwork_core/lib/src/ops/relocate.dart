@@ -55,7 +55,7 @@ Set<String> webworkRelocateReferences(
     final named = absolute == from ? to : absolute;
     if (webworkLocatorBackend(named) != toBackend) return ref;
     if (webworkAbsoluteLocator(base: to, ref: written) == named) return ref;
-    return ref.toExternal(_isAbsolute(written)
+    return ref.toExternal(webworkLocatorIsAbsolute(written)
         ? named
         : webworkRelativeLocator(from: to, to: named));
   });
@@ -91,7 +91,7 @@ Set<String> webworkRetargetReferences(
     if (webworkAbsoluteLocator(base: holderLocator, ref: written) != from) {
       return ref;
     }
-    return ref.toExternal(_isAbsolute(written)
+    return ref.toExternal(webworkLocatorIsAbsolute(written)
         ? to
         : webworkRelativeLocator(from: holderLocator, to: to));
   });
@@ -123,12 +123,6 @@ List<String> webworkDropPasswordSections(
   });
   return removed;
 }
-
-final _scheme = RegExp(r'^[A-Za-z][A-Za-z0-9+.-]*:');
-
-/// Whether [written] names its document without reference to its holder.
-bool _isAbsolute(String written) =>
-    _scheme.hasMatch(written) || written.startsWith('/');
 
 /// Passes every slot and body reference of [document] through [remap], as one
 /// group. Answers the sections that changed.

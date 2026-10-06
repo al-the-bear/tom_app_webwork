@@ -6,11 +6,19 @@
 /// path, and a clipboard that carries both D5 §7 flavors. Those answers live
 /// here once, so the two hosts bind one implementation rather than two copies.
 ///
+/// The D11 collaboration stores are built here as well — the store factory,
+/// the §4.2 container converter and the D28 §9 sync-unit factory — because
+/// both desktop hosts hand their annotation controller the same three
+/// builders, and one builder with two callers is the shape the seam audit
+/// names this package for (D11-5). They build what a controller has already
+/// chosen; the *choice* stays with the controller and the settings pin.
+///
 /// What is **not** here is anything a composition root decides — no storage
-/// backend list, no annotation store, no codec registration. A host still
-/// states what its build contains; this package supplies capabilities it binds.
+/// backend list, no codec registration, no AI transport. A host still states
+/// what its build contains; this package supplies capabilities it binds.
 library;
 
+export 'src/annotation_stores.dart';
 export 'src/app_settings.dart';
 export 'src/desktop_print.dart';
 export 'src/protected_clipboard.dart';

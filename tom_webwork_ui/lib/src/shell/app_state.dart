@@ -4,10 +4,12 @@ import 'package:flutter/widgets.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../actions/action_focus.dart';
+import '../actions/context_menu_host.dart';
 import '../ai/ai_controller.dart';
 import '../collaboration/annotation_controller.dart';
 import '../collaboration/annotation_editors.dart';
 import '../content/content_view_registry.dart';
+import '../content/history_commands.dart';
 import '../content/render_scope.dart';
 import '../content/rich_text_commands.dart';
 import '../controller/workspace_controller.dart';
@@ -275,6 +277,45 @@ class WebworkAppState extends ChangeNotifier {
     // started, and that pass ends in one.
   }
 
+  /// Says that parts of the container [document] was read from could not be
+  /// read (D33 §2.5), naming each part, its line and the cause.
+  ///
+  /// **On every open**, unlike [_reportStripped]: a stripped section is gone
+  /// and the sentence is a fact about the past, whereas a broken part is still
+  /// in the container, its section is still missing from what is shown, and
+  /// the file is still waiting to be mended. A notice that said it once would
+  /// leave the next open looking whole.
+  ///
+  /// Shown and logged from one notice (D3 §7). The log carries the locator,
+  /// the section ids and the lines — not the part names, which in a bundle
+  /// are built from the headline — and never the cause's text.
+  void _reportPartLoadErrors(String locator, WebworkDocument document) {
+    final errors = document.partLoadErrors;
+    if (errors.isEmpty) return;
+    final count = errors.length;
+    final notice = WebworkDiagnosticNotice(
+      operation: 'document.part.unreadable',
+      fields: {
+        'locator': locator,
+        'parts': [
+          for (final error in errors)
+            {'section': error.sectionId, 'line': error.line},
+        ],
+      },
+      message: '${count == 1 ? 'A part' : '$count parts'} of "$locator" could '
+          'not be read, so ${count == 1 ? 'its section is' : 'their sections '
+              'are'} not shown: '
+          '${errors.map((e) => e.detail).join('; ')}. '
+          '${count == 1 ? 'It is' : 'They are'} left as ${count == 1 ? 'it '
+              'is' : 'they are'} when the document is saved here; fix the '
+          '${count == 1 ? 'part' : 'parts'} and reopen the document.',
+    );
+    diagnostics.log(notice.event);
+    _notices.add(notice);
+    // No `notifyListeners`: as [_reportStripped], this runs inside the pass a
+    // workspace change started, and that pass ends in one.
+  }
+
   /// Returns the pending notices and empties the queue.
   List<WebworkDiagnosticNotice> takeNotices() {
     if (_notices.isEmpty) return const [];
@@ -286,6 +327,12 @@ class WebworkAppState extends ChangeNotifier {
   /// The document-lifecycle command handlers (icon bar / overlay cluster). The
   /// standalone app sets these; when `null` the corresponding buttons disable.
   WebworkShellActions? actions;
+
+  /// The host that draws this state's context menus (D12 §3.3), or null when
+  /// the Explorer and the bodies draw their own — the standalone app. Forge's
+  /// adapter sets it, so the tree-node, cell and card menus of a hosted
+  /// document are the shell's, with the table's entries.
+  WebworkContextMenuHost? contextMenuHost;
 
   /// D33 §3's analyzer-backed script editor, supplied by a composition root
   /// that can mount one here; null keeps every `script` section on the §3.7
@@ -514,6 +561,19 @@ class WebworkAppState extends ChangeNotifier {
 
   /// Re-applies the newest undone entry of [locator]'s history.
   Future<void> redo(String locator) => _reverse(locator, (s) => s.redo());
+
+  /// [locator]'s history as a tab's body reaches it from its own undo and
+  /// redo keys (D6 §4, `WebworkContentViewContext.history`), or null when the
+  /// locator is not open.
+  ///
+  /// The sink answers through [undo] and [redo] — the calls the icon bar, the
+  /// shell's `CallbackShortcuts` and Forge's `forge.edit.undo` make — so a key
+  /// pressed inside a body is a third way to ask for the one history, not a
+  /// second history. It reads the stack through [undoFor] on every call rather
+  /// than holding it, for the reason [_bindModel] gives: re-opening the locator
+  /// binds a new stack, and a held one would outlive its model.
+  WebworkHistoryCommandSink? historyFor(String locator) =>
+      _undo.containsKey(locator) ? _DocumentHistorySink(this, locator) : null;
 
   /// The save a script's `document.save()` reaches (D32 §2.2): the
   /// lifecycle's, the D3 path the Save button takes — commit, advance the
@@ -813,7 +873,12 @@ class WebworkAppState extends ChangeNotifier {
     if (carried != null && !identical(carried.document, document)) {
       carried.dispose();
     }
-    _undo[locator] = carried != null && identical(carried.document, document)
+    final relocated = carried != null && identical(carried.document, document);
+    // A model newly bound — an open, or a document opened over itself — and
+    // not one a Save as moved here: the W14 dialog already said the part was
+    // not carried.
+    if (!relocated) _reportPartLoadErrors(locator, document);
+    _undo[locator] = relocated
         ? carried
         : WebworkUndoStack(
             document,
@@ -1073,4 +1138,25 @@ class _WebworkAppScope extends InheritedWidget {
   // Always re-notify dependents.
   @override
   bool updateShouldNotify(_WebworkAppScope oldWidget) => true;
+}
+
+/// [WebworkAppState.historyFor]'s answer: one document's D2 §7 stack behind
+/// the seam a body's undo and redo keys use.
+class _DocumentHistorySink implements WebworkHistoryCommandSink {
+  const _DocumentHistorySink(this._app, this._locator);
+
+  final WebworkAppState _app;
+  final String _locator;
+
+  @override
+  bool get canUndo => _app.undoFor(_locator)?.canUndo ?? false;
+
+  @override
+  bool get canRedo => _app.undoFor(_locator)?.canRedo ?? false;
+
+  @override
+  Future<void> undo() => _app.undo(_locator);
+
+  @override
+  Future<void> redo() => _app.redo(_locator);
 }

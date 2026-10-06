@@ -200,8 +200,7 @@ class WebworkKdbxStore {
     if (stored != null) {
       WebworkFormatVersion.checkReadable(stored, location: locator);
     }
-    if (!doc.sections.containsKey(doc.rootId) &&
-        !doc.partLoadErrors.any((e) => e.sectionId == doc.rootId)) {
+    if (!doc.sections.containsKey(doc.rootId)) {
       throw _rootNotASection(doc.rootId, locator);
     }
     final fragments = _checkedFragments(doc, file, extraHistory, locator);
@@ -842,22 +841,25 @@ class WebworkKdbxStore {
         section = _readSection(entry, plan, locator);
       } on WebworkBlockScalarTabException catch (e) {
         // D33 §2.5: a hard load error for this entry alone; the rest of the
-        // document loads, and [writeInto] leaves the entry where it is.
+        // document loads, and [writeInto] leaves the entry where it is. The
+        // root entry is the exception: with no root there is nothing to open,
+        // so the load is refused naming the container, the entry and the line.
         final id = webworkCanonicalFromKdbxUuid(entry.uuid);
-        doc.adoptPartLoadError(WebworkPartLoadError(
+        final error = WebworkPartLoadError(
           container: locator,
           part: id,
           sectionId: id,
           line: e.line,
           cause: WebworkBlockScalarTabException.cause,
-        ));
+        );
+        if (id == rootId) throw error.rootRefusal;
+        doc.adoptPartLoadError(error);
         continue;
       }
       sectionEntries[section.id] = entry;
       doc.adoptSection(section);
     }
-    if (!doc.sections.containsKey(rootId) &&
-        !doc.partLoadErrors.any((e) => e.sectionId == rootId)) {
+    if (!doc.sections.containsKey(rootId)) {
       throw _rootNotASection(rootId, locator);
     }
     doc.adoptConflicts(

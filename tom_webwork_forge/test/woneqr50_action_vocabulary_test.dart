@@ -349,7 +349,7 @@ void main() {
         ...shared,
         ...forgeHost,
       });
-      expect(module.contextMenus.map((c) => c.action.id), containsAll(shared));
+      expect(module.contextMenus.map((c) => c.actionId), containsAll(shared));
       final shortcuts = {for (final s in module.shortcuts) s.action.id};
       for (final action in webworkActions) {
         if (action.shortcut != null) {
