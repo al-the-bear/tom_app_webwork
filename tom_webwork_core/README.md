@@ -464,7 +464,7 @@ That negative claim is enforced rather than documented:
 `test/woneprpb7_serialize_visitor_test.dart` asserts line-for-line equality
 against each type's own projection, substitutes a sentinel projection to prove
 there is no second path, and guards the visitor's **source text** against any
-mention of `WebworkSectionType` — so a `switch (section.type)` fails CI.
+mention of `WebworkSectionType` — so a `switch (section.type)` fails the suite.
 
 **The IR carries inline runs, not just block structure.** §7 says "text → rich
 text verbatim"; it was verbatim in structure only, because the projection
@@ -964,6 +964,10 @@ README's packages table to the package directories
 dart run tool/check_package_seams.dart           # the twenty-seven boundaries
 dart run tool/check_unreferenced_exports.dart    # every export has a consumer
 ```
+
+Both are the `:seams` stage of the manually driven CI
+(`tom_webwork_build/ci.sh :seams`), which resolves every Forge package first so
+the licence-direction audit has graphs to follow.
 
 The D5 one (S10, "one walk") is the same species as the two above it, one
 subsystem over. §7 ends with "backends MUST NOT re-implement the walk", and

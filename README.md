@@ -23,6 +23,7 @@ serialized two ways over **one** in-memory model: a plaintext YAML bundle
 | [`tom_webwork_desktop`](tom_webwork_desktop/) | The **desktop host capabilities** both desktop roots bind — the D3 §1 settings container and its bootstrap, the platform secret store, the D5 §8 print path and the D5 §7 two-flavor clipboard. Not a composition root: it supplies capabilities and decides no implementations | D3 §1, D5 §7/§8, D12 §5 |
 | [`tom_webwork_app`](tom_webwork_app/) | The standalone **desktop** composition root — the shell over the local filesystem and GitHub | D3, D4 |
 | [`tom_webwork_web`](tom_webwork_web/) | The **browser** composition root — the same shell over GitHub alone; a separate root rather than a flag, because every decision a root makes differs | D3 §5 |
+| [`tom_webwork_build`](tom_webwork_build/) | The **manually driven CI** — the stages that analyze, test, audit and build every package, strictly serially and keeping every log, started by a person with `ci.sh` (macOS, Linux) or `ci.ps1` / `ci.cmd` (Windows). Tooling, like the testkit: nothing shipped depends on it | conformance (how the gates are run) |
 | [`tom_webwork_testkit`](tom_webwork_testkit/) | Test support shared between the packages' suites — the fake GitHub server, the in-memory remote, the live-credential contract, the workspace-root walk. A dev dependency only; nothing shipped depends on it | — |
 | [`tom_webwork_forge`](tom_webwork_forge/) | The **Tom Forge** adapter — `ForgeWebworkEditor` and `WebworkForgeModule`, on the Webwork side of the licence boundary because it depends on both shells. Hosted documents keep their settings and remembered keys in Webwork's own container, and print, copy with formatting and export iCalendar through the desktop capabilities. Its `example/` is the runnable **Forge-hosted Webwork application**, a project separate from `tom_webwork_app` | D12 |
 
@@ -32,6 +33,23 @@ field editing, the generator, creation — is a separate todo (`woneexta2`).
 
 Each package's README covers its entry points, its public surface and a
 runnable example; the specifications live in the quest folder.
+
+## Verifying
+
+Nothing verifies this repository automatically — no workflow, no scheduled
+job, by decision. The whole verification is one command, run by hand from the
+repository:
+
+```bash
+cd tom_webwork_build && ./ci.sh :all      # Windows: ci.cmd :all
+```
+
+It analyzes and tests every package, runs the package-seam and licence
+audits, builds the web and desktop roots, verifies the packaged AI server and
+runs Forge core's suite — one step at a time, under the workspace flutter
+lock — and ends with one summary line naming any red step and its log.
+[`tom_webwork_build/README.md`](tom_webwork_build/README.md) documents every
+stage, where the logs land, and how to report a red.
 
 ## Architecture in one paragraph
 

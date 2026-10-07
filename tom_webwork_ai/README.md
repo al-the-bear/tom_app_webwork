@@ -233,7 +233,7 @@ A set path *replaces* the search — the transport runs that executable and
 nothing else, so a path to an old Node is reported as too old rather than
 quietly passed over.
 
-**From a terminal** (what CI does):
+**From a terminal** (what the `:package` stage of `tom_webwork_build` does):
 
 ```bash
 dart run tom_webwork_ai:install_ai_server --app-data <dir> [--node <node>]

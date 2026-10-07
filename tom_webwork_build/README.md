@@ -1,0 +1,208 @@
+# tom_webwork_build
+
+Webwork's continuous integration — complete, and driven by hand.
+
+License: GPL-3.0-or-later.
+Quest context: `_ai/quests/webwork/` (`specification.webwork.md`, conformance:
+how the gates are run).
+
+Status: 0.1.0 — every stage runs on macOS; the Linux and Windows entry
+scripts exist and parse, and have not yet been run on a Linux or Windows host.
+
+## Why it is shaped like this
+
+The decision (2026-10-06): **no CI automation runs anywhere** — not on any
+fleet machine at the OS level (no launchd agent, crontab entry, systemd timer,
+scheduled task or git hook) and not in the cloud (no GitHub Actions workflow).
+**The CI is nonetheless complete**, and every part of it is started by a
+person, from the cloned repository, with one script. This directory is that
+script, its stages and their logs. Nothing schedules it, and nothing may be
+added that does.
+
+What it replaces: three GitHub workflows in the container and one in the `_ai`
+repository, none of which ran (they needed a credential the repositories never
+held), and the ad-hoc verification scripts kept under `ztmp/` on one machine.
+Their lessons are built in — see *The serial rule* and *Logs* below.
+
+## Entry scripts
+
+| Script | Platform | What it does |
+| --- | --- | --- |
+| `ci.sh` | macOS, Linux | Finds the Flutter SDK's Dart (`FLUTTER_ROOT`, else `flutter` on `PATH`, else `dart` on `PATH`), runs `dart pub get` here when the lockfile is missing or older than the pubspec, then runs `bin/tom_webwork_build.dart` with the arguments it was given. Exits with the tool's exit code. |
+| `ci.ps1` | Windows (PowerShell) | The same as `ci.sh`, in PowerShell (`dart.bat` of the Flutter SDK). |
+| `ci.cmd` | Windows (cmd.exe) | Starts `ci.ps1` with the same arguments — under `pwsh` when installed, else Windows PowerShell — with `-ExecutionPolicy Bypass` for that one process. |
+| `bin/tom_webwork_build.dart` | any | The tool itself, on `tom_build_base`: parses the stage commands, `--help` and `--version`, runs the stages, prints the summary line. The scripts only locate Dart and start it. |
+
+```bash
+cd app_webwork/tom_webwork_build
+./ci.sh :all              # everything, in order, continuing past a red
+./ci.sh :test             # one stage
+./ci.sh :seams :forge     # several, in the order given, one summary
+./ci.sh --help            # the stages
+```
+
+On Windows, `ci.cmd :all` or `.\ci.ps1 :all`. A stage name may be shortened
+to any unambiguous prefix (`:te` is `:test`).
+
+## Stages
+
+`:all` runs them in this order. Every stage runs every step even when one is
+red: a verification run that stops at the first red hides the second.
+
+| Stage | Runs | Log(s) in the run folder |
+| --- | --- | --- |
+| `:analyze` | in every package: `pub get`, then `flutter analyze` (Flutter packages) or `dart analyze --fatal-infos` (Dart packages) — infos are fatal in both | `analyze.<package>.log` |
+| `:test` | in every package: `flutter test` or `dart test`, the package's whole default suite | `<package>.log` |
+| `:seams` | `flutter pub get` in every Tom Forge package (the licence-direction audit follows their resolved graphs, and reports an unresolved one as unverifiable), then `tom_webwork_core`'s `tool/check_package_seams.dart` — the package boundaries, including the D12 Webwork → Forge licence direction — and `tool/check_unreferenced_exports.dart` | `seams.forge-pub-get.log`, `seams.log`, `unreferenced_exports.log` |
+| `:licences` | the licence tests by name: core's `wonecodeprpd10_third_party_test.dart` (`THIRD_PARTY.md` against every pubspec) and `wonecodeprpb4_package_readme_test.dart` (the GPL line and text in every package), and the app's `woneqr49_editor_licence_path_test.dart` (the script editor's path is permissively licensed). A listed file that no longer exists turns the stage red | `licences.<package>.log` |
+| `:web` | `flutter build web --release` in `tom_webwork_web`, and a check that `build/web/main.dart.js` was written | `web.log` |
+| `:desktop` | `dart run tool/package_app.dart <host>` in `tom_webwork_app`: the host's own `flutter build macos`, `linux` or `windows --release`, with the AI server's source staged beside the executable and verified | `desktop.log` |
+| `:package` | `package_app.dart --verify` against the existing release build (the source is there, and no `node_modules` or Agent SDK is); then the AI server's install-then-run: `install_ai_server` into a fresh app-data folder under `ztmp/`, and the two packaging suites with the payload required | `package.verify.log`, `package.ai-payload.log` |
+| `:forge` | `tom_forge_core`'s suite — found through `tom_webwork_core`'s path dependency on it, since core's undo contract is Forge's code | `forge.log` |
+| `:all` | all of the above | all of the above |
+
+**`:web` owns the web build; `:test` does not repeat it.** The web package's
+suite carries `web_build_test.dart`, which runs the same release build when
+nothing tells it not to. `:test` sets `TOM_SKIP_WEB_BUILD=1` for every suite,
+so that test skips and says why in the log, and the build runs once, in
+`:web`, where a red names the build rather than a test. The browser tests on
+Chrome stay in `:test`.
+
+**`:package` needs `:desktop` first** — it checks a release build — and it
+needs the network and Node.js 20 or later (found the way the app finds it:
+`PATH`, nvm, Homebrew, `/usr/local`). The installer downloads Anthropic's
+Agent SDK into `tom_webwork_build/ztmp/ai-app-data`, which is gitignored and
+never shipped.
+
+**Prerequisites:** a Flutter SDK; Chrome (the web suite's browser tests); the
+host's desktop toolchain (Xcode on macOS, the GTK and clang packages on Linux,
+Visual Studio's C++ workload on Windows); Node.js and the network for
+`:package`.
+
+### The packages a stage runs over
+
+Found, never listed: every `tom_webwork_*` directory that holds a
+`pubspec.yaml`, plus a package nested one level inside one of them when it has
+its own `test/` directory — `tom_webwork_forge/example` — because the parent's
+suite does not reach it. A nested package without a suite
+(`tom_webwork_scripts/script_api`) is analysed as part of its parent. This
+package is one of the packages: its own analysis and suite run in `:analyze`
+and `:test` like any other.
+
+## The serial rule
+
+**Never two `flutter` processes at once in this workspace.** Concurrent
+invocations corrupt each other — the shared build cache, the tester's ports,
+the tool's own state — and the result reads as a flaky test rather than as a
+collision (measured, qr29). So:
+
+- The stages run strictly one step at a time; nothing in a run is parallel.
+- Every child process is started under the **workspace flutter lock**, the
+  same lock agent sessions here take by hand:
+  `<workspace>/ztmp/flutter.lock`, a directory created with `mkdir` (atomic;
+  whoever creates it holds it). A run that finds it taken waits, says so on the
+  console once a minute, and starts when it is free. A person running `:all`
+  while an agent runs `flutter test` therefore takes turns with it.
+- The lock is held per child process, not for the whole run, so neither side
+  waits for the other's entire run; it is released when the child ends, when
+  it fails, and on Ctrl-C.
+- `TOM_FLUTTER_LOCK` overrides the path. A repository checked out outside the
+  workspace uses `app_webwork/ztmp/flutter.lock`.
+- A lock left by a killed process is an empty directory: `rmdir` it.
+
+## Logs
+
+Every run writes into **`tom_webwork_build/testlog/<yyyyMMdd-HHmmss>/`**
+(gitignored — `testlog/` is ignored repository-wide):
+
+- one log per step, named as in the stage table, holding the step's
+  **complete** output: each command, its directory and start time, every line
+  of stdout and stderr as it arrived, and its exit code;
+- `summary.txt`: one line per step (green/RED, duration, test counts, log)
+  and the summary line.
+
+Output is written line by line as the child produces it — never piped through
+`tail`, never held until exit — so a long suite can be followed with
+`tail -f` while it runs, and a killed run keeps everything up to the kill. The
+console shows one progress line per step.
+
+**The last line of output is the one summary line**, and the exit code is
+non-zero when any step is red:
+
+```text
+CI GREEN: analyze test seams licences web desktop package forge — <n> steps, 0 red, in <time> — logs tom_webwork_build/testlog/<timestamp>
+CI RED: 1 of <n> steps red — test tom_webwork_ai (tom_webwork_build/testlog/<timestamp>/tom_webwork_ai.log) — in <time>
+```
+
+Old run folders are not pruned; delete them by hand when they are no longer
+wanted.
+
+## Reporting a red, especially a one-off
+
+**The log is the finding.** A red that a rerun does not reproduce was lost
+three times before this existed, because nothing had kept the run that failed
+(qr37) — and the rerun's green is exactly the thing that cannot tell a flake
+from a defect. So:
+
+1. Do not rerun first. Open the log the summary line names, and copy the
+   failing test's name, its assertion and its stack trace.
+2. Record it — in the todo or issue the work belongs to — with the run
+   folder's path, the commit (`git rev-parse --short HEAD`), the host, and the
+   excerpt. Keep the run folder until the finding is resolved.
+3. Then rerun the one package (`./ci.sh :test` runs them all; for one,
+   `flutter test` or `dart test` in that package, under the lock). A green
+   rerun makes it an intermittent, which is still a finding; it does not make
+   it nothing.
+
+## What is not a stage
+
+- **The live suites.** They spend real quota against GitHub and Anthropic, so
+  they skip unless `WEBWORK_LIVE` is set, and the only thing that sets it is
+  their own ledgered runner, started on purpose:
+  `cd tom_webwork_core && dart run tool/run_live_tests.dart` (see that file's
+  header for the credential and the `--history` view).
+- **The todo-schema guard** of the `_ai` repository. It is the pre-commit hook
+  on each machine, plus, by hand, `python3 schemas/validate_todo_corpus.py -v
+  --root .` and `python3 schemas/test_todo_schema_guard.py` in `_ai` (see
+  `_ai/schemas/README.md`).
+
+## Where the retired cloud workflows' checks run now
+
+| Workflow (deleted) | What it checked | Where it runs now |
+| --- | --- | --- |
+| container `.github/workflows/ai-payload.yaml` | the AI server installs from its lockfile and the installed server runs | `:package` (the install-then-run step) |
+| container `.github/workflows/forge-core-suite.yaml` | `tom_forge_core`'s suite | `:forge` |
+| container `.github/workflows/package-seams.yaml` | `check_package_seams`, including the Webwork → Forge licence direction over every resolved Forge package | `:seams` |
+| `_ai` `.github/workflows/todo-schema.yml` | the todo corpus, the guard suite, schema edits against the corpus | the pre-commit hook, and `validate_todo_corpus.py` / the guard suite run by hand |
+
+## Entry point
+
+The scripts above are the entry. The library behind them, for a tool or test
+that wants the stage list, the package discovery or the lock:
+
+- `package:tom_webwork_build/tom_webwork_build.dart` — `WebworkCiWorkspace`
+  (the repository, its packages, Forge's core, the lock path),
+  `WebworkCiLock`, `WebworkCiProcessRunner` (a child's output streamed whole
+  into its log), `webworkCiStages`, `WebworkCiRun`, `webworkCiSummaryLine`
+  and `webworkCiRunner` (the `tom_build_base` runner the binary starts).
+
+## Example
+
+What a run would cover, without running anything — the packages, Forge's core
+and the lock:
+
+```dart
+import 'package:tom_webwork_build/tom_webwork_build.dart';
+
+void main() {
+  final workspace = WebworkCiWorkspace.find();
+  for (final package in workspace.discoverPackages()) {
+    print('${package.name} (${package.isFlutter ? 'flutter' : 'dart'})');
+  }
+  print('forge core: ${workspace.forgeCoreDir()}');
+  print('lock: ${workspace.flutterLockPath()}');
+  print('stages: ${resolveWebworkCiStages(['all']).join(' ')}');
+}
+```
+
+The compiled form is `example/readme_example.dart`; keep the two in step.
