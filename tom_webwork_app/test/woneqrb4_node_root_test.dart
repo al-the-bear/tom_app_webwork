@@ -52,8 +52,8 @@ class _Built implements WebworkAiTransport {
   Future<void> connect() async => _connected = true;
 
   @override
-  Stream<String> complete(WebworkAiCompletionRequest request) =>
-      Stream.value('ok');
+  Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) =>
+      Stream.value(const WebworkAiTextDelta('ok'));
 
   @override
   Future<void> close() async {

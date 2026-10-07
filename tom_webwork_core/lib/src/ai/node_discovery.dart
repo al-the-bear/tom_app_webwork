@@ -37,6 +37,8 @@
 /// `WebworkProcessNodeHost`, behind `tom_webwork_io.dart`.
 library;
 
+import 'package:meta/meta.dart';
+
 /// The lowest Node major version the shipped AI server and the Agent SDK
 /// accept. Declared here, in the package every other one depends on, so the
 /// discovery, the transport's probe and the installer compare against one
@@ -285,6 +287,7 @@ typedef WebworkNodeResolver = Future<WebworkNodeResolution> Function();
 
 /// A resolver for a path the caller vouches for — see
 /// [WebworkNodeResolution.explicit].
+@visibleForTesting
 WebworkNodeResolver webworkNodeAt(String path) =>
     () async => WebworkNodeResolution.explicit(path);
 

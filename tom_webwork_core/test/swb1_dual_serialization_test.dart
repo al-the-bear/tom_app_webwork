@@ -5,6 +5,7 @@
 library;
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -125,8 +126,8 @@ void main() async {
       final original = sampleDoc();
 
       // (a) YAML bundle (ZIP flavour)
-      final zip1 = await store.saveToZip(original.clone());
-      final fromBundle = await store.loadFromZip(zip1);
+      final zip1 = await _zip(store, original.clone());
+      final fromBundle = await store.load(WebworkMemoryBundleMedium.fromZip(zip1));
       expect(webworkDeepEquals(canonical(fromBundle), canonical(original)), isTrue);
 
       // (a) -> (b) KDBX
@@ -139,8 +140,8 @@ void main() async {
       expect(webworkDeepEquals(canonical(fromKdbx), canonical(original)), isTrue);
 
       // (b) -> (a) bundle again
-      final zip2 = await store.saveToZip(fromKdbx.clone());
-      final backToBundle = await store.loadFromZip(zip2);
+      final zip2 = await _zip(store, fromKdbx.clone());
+      final backToBundle = await store.load(WebworkMemoryBundleMedium.fromZip(zip2));
       expect(webworkDeepEquals(canonical(backToBundle), canonical(original)), isTrue);
 
       // UUIDs and refs unchanged, byte-identical ref strings.
@@ -244,7 +245,7 @@ void main() async {
           },
         ),
       );
-      final reloaded = await store.loadFromZip(await store.saveToZip(doc));
+      final reloaded = await store.load(WebworkMemoryBundleMedium.fromZip(await _zip(store, doc)));
       final host = reloaded.sections[idIntro]!;
       expect(host.children.single.ref.encode(), '#$extractedId');
       expect(host.children.single.embedded, isTrue);
@@ -569,4 +570,15 @@ void main() async {
       );
     });
   });
+}
+
+/// [doc] saved as a `.webwork.zip` by [store] — the ZIP flavour of the bundle.
+Future<Uint8List> _zip(
+  WebworkBundleStore store,
+  WebworkDocument doc, {
+  DateTime? now,
+}) async {
+  final medium = WebworkMemoryBundleMedium();
+  await store.save(doc, medium, now: now);
+  return medium.toZip();
 }

@@ -82,7 +82,7 @@ void main() {
       expect(DateTime.parse(lines[0]['at']! as String).isUtc, isTrue,
           reason: 'a local stamp makes two hosts\' lines uncomparable');
       expect(lines[1]['operation'], 'sync.commit');
-      expect(sink.isWriting, isTrue);
+      expect(sink.failure, isNull);
     });
 
     test('WONEPRPC109-2: appends across instances [0923]', () {
@@ -216,13 +216,13 @@ void main() {
       //
       // The blocker is a **file** where the log's parent directory should be,
       // so creating the directory fails — and it can be removed, which is what
-      // makes "it stopped" checkable. Asserting `isWriting` twice would not:
+      // makes "it stopped" checkable. Asserting `failure` twice would not:
       // a sink that retried would fail again and report exactly the same thing.
       final blocker = File('${dir.path}/blocked')..writeAsStringSync('x');
       final sink = WebworkFileDiagnostics(path: '${blocker.path}/webwork.log');
 
       expect(() => sink.log(event('a')), returnsNormally);
-      expect(sink.isWriting, isFalse);
+      expect(sink.failure, isNotNull);
       expect(sink.failure, isA<FileSystemException>());
 
       // The obstruction goes away. A retrying sink would now succeed; this one
@@ -231,7 +231,7 @@ void main() {
       sink.log(event('b'));
       expect(File('${blocker.path}/webwork.log').existsSync(), isFalse,
           reason: 'it did not try again');
-      expect(sink.isWriting, isFalse);
+      expect(sink.failure, isNotNull);
     });
 
     test('WONEPRPC109-9: repointing the path gives it another chance [0923]',
@@ -242,7 +242,7 @@ void main() {
       // one, and the reason it gave up may have *been* the old path.
       final sink = WebworkFileDiagnostics(path: '${dir.path}/nope/../');
       sink.log(event('lost'));
-      expect(sink.isWriting, isFalse);
+      expect(sink.failure, isNotNull);
 
       sink.path = path;
       expect(sink.failure, isNull);

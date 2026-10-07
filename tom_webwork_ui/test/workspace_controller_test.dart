@@ -81,11 +81,16 @@ void main() {
       expect(c.panes, hasLength(1));
     });
 
-    test('reorderTab moves within a pane', () {
+    test('moveTab within one pane reorders it', () {
       final c = WebworkWorkspaceController();
       c.openDocument(opened('a.webwork'));
       c.openSection(locator: 'a.webwork', sectionId: idA);
-      c.reorderTab(0, 0, 1);
+      c.moveTab(
+        fromPaneIndex: 0,
+        fromTabIndex: 0,
+        toPaneIndex: 0,
+        toTabIndex: 1,
+      );
       expect(c.activePane.tabs.first.sectionId, idA);
     });
 
@@ -109,14 +114,6 @@ void main() {
       expect(c.splitRight(), 3);
       expect(c.splitRight(), -1);
       expect(c.panes, hasLength(WebworkWorkspaceController.maxPanes));
-    });
-
-    test('closePane never removes the last pane; clears it instead', () {
-      final c = WebworkWorkspaceController();
-      c.openDocument(opened('a.webwork'));
-      c.closePane(0);
-      expect(c.panes, hasLength(1));
-      expect(c.panes.first.isEmpty, isTrue);
     });
   });
 

@@ -297,9 +297,8 @@ more than one document at once:
   are **logged but not displayed**, because an operator reading a §5 report does
   not need a folder-shaped notice on top of it, and declining to interrupt is
   not the same as declining to record. `WebworkAiController` takes the same
-  port; its payload carries the flattened sentence as a field, because the
-  structured facts live in `WebworkAiUnavailableNotice.perTransport`, in a
-  package the shell may not name.
+  port; its payload carries the notice's sentence as a field — every
+  transport's reason is already written into it.
 - **Container-form conversion (D11 §4.2)** — the second axis of
   `WebworkBackendMigrationPanel`, and a genuinely different question about the
   same folder: §5 asks which backend holds the annotations, §4.2 asks what shape

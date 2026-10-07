@@ -1,3 +1,5 @@
+import 'package:meta/meta.dart';
+
 import '../model/document.dart';
 import '../model/errors.dart';
 import '../model/ref.dart';
@@ -699,6 +701,7 @@ class SheetEngine implements WebworkFormulaSheet {
 
   /// Addresses recomputed by the most recent edit (dependency-tracking
   /// evidence for tests; includes the edited cell itself).
+  @visibleForTesting
   List<CellAddress> lastRecalculated = const [];
 
   /// Resolves a D7 §2.3 reference to the section it names, or null.
@@ -786,6 +789,7 @@ class SheetEngine implements WebworkFormulaSheet {
       ]);
 
   /// Direct + transitive formula dependents of [address] in this sheet.
+  @visibleForTesting
   Set<CellAddress> dependentsOf(CellAddress address) {
     final out = <CellAddress>{};
     final pending = [address];
@@ -800,6 +804,7 @@ class SheetEngine implements WebworkFormulaSheet {
 
   /// The §2.3 cells [address]'s formula reads in other sections, as
   /// `(sectionId, address)` pairs.
+  @visibleForTesting
   Set<FormulaCellKey> crossDependenciesOf(CellAddress address) => {
         for (final (ref, target)
             in _crossReads[address] ?? const <(WebworkRef, CellAddress)>{})
@@ -808,6 +813,7 @@ class SheetEngine implements WebworkFormulaSheet {
 
   /// The formula cells of this sheet that read [sectionId] — at [addresses],
   /// or anywhere in it when that is null.
+  @visibleForTesting
   Set<CellAddress> readersOf(
     String sectionId, [
     Iterable<CellAddress>? addresses,
@@ -823,6 +829,7 @@ class SheetEngine implements WebworkFormulaSheet {
   }
 
   /// Whether [address] is on or downstream of a dependency cycle (§4.3).
+  @visibleForTesting
   bool isCyclic(CellAddress address) => _cyclic.contains(address);
 
   /// Recalculates the cells of this sheet that read [sectionId] (at

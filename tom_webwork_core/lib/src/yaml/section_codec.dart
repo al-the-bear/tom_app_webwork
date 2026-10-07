@@ -1,3 +1,4 @@
+import 'package:meta/meta.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/errors.dart';
@@ -23,7 +24,7 @@ class WebworkSectionCodec {
   /// common field, in the order §3.4 rule 1 makes normative — history
   /// diffing and merge equality compare fragments byte-wise, so a reordering is
   /// a spurious change. A row that yields null is omitted. Children entries
-  /// come from [childFields] the same way.
+  /// come from [_childFields] the same way.
   ///
   /// Four fields are **withheld from a password section** — `content`,
   /// `presentation`, `template` and `source` (§7.6, §3.1 fields 9–11). The withholding
@@ -91,22 +92,24 @@ class WebworkSectionCodec {
   ];
 
   /// The keys of [fields], in order.
+  @visibleForTesting
   static List<String> get fieldOrder => [for (final f in fields) f.key];
 
   /// A children entry's fields (§3.2): `$ref`, `embedded` (omitted when
   /// false), `alias` (omitted when absent).
-  static final List<WebworkFragmentField<WebworkChild>> childFields = [
+  static final List<WebworkFragmentField<WebworkChild>> _childFields = [
     WebworkFragmentField(r'$ref', (_, c) => c.ref.encode()),
     WebworkFragmentField('embedded', (_, c) => c.embedded ? true : null),
     WebworkFragmentField('alias', (_, c) => c.alias),
   ];
 
-  /// The keys of [childFields], in order.
-  static List<String> get childFieldOrder => [for (final f in childFields) f.key];
+  /// The keys of [_childFields], in order.
+  @visibleForTesting
+  static List<String> get childFieldOrder => [for (final f in _childFields) f.key];
 
   static Map<String, Object?> _childMap(WebworkChild child) {
     final map = <String, Object?>{};
-    for (final field in childFields) {
+    for (final field in _childFields) {
       final value = field.emit(const WebworkSectionCodec(), child);
       if (value != null) map[field.key] = value;
     }

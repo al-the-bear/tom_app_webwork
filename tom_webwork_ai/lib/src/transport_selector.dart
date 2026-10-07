@@ -39,10 +39,7 @@ class WebworkAiNotice {
   /// (spec_ai_integration §4 rule 3).
   final String message;
 
-  /// What each transport reported, for the diagnostics log.
-  final Map<String, String> perTransport;
-
-  const WebworkAiNotice(this.message, this.perTransport);
+  const WebworkAiNotice(this.message);
 
   @override
   String toString() => 'WebworkAiNotice: $message';
@@ -267,7 +264,7 @@ class WebworkAiTransportSelector {
     }
     if (_reportedSelection) return;
     _reportedSelection = true;
-    _notices.add(WebworkAiNotice(notice, {transport.id: notice}));
+    _notices.add(WebworkAiNotice(notice));
   }
 
   void _report(Map<String, String> failures) {
@@ -278,10 +275,7 @@ class WebworkAiTransportSelector {
     _unavailableReason = _messageFor(failures);
     if (_reportedUnavailable) return;
     _reportedUnavailable = true;
-    _notices.add(WebworkAiNotice(
-      _messageFor(failures),
-      Map.unmodifiable(failures),
-    ));
+    _notices.add(WebworkAiNotice(_messageFor(failures)));
   }
 
   /// The sentence a user is shown.

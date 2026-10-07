@@ -89,7 +89,7 @@ class WebworkPlainTextEmitter {
     final width = rows.map((r) => r.length).reduce((a, b) => a > b ? a : b);
     String row(int index) => '| ${[
           for (var column = 0; column < width; column++)
-            tableCell(table.runsAt(index, column)),
+            _tableCell(table.runsAt(index, column)),
         ].join(' | ')} |';
     return [
       row(0),
@@ -113,7 +113,7 @@ class WebworkPlainTextEmitter {
   ///   in the flavor whose job is not to be HTML — the objection that keeps
   ///   underline out of [spans]. The words survive and the break does not; the
   ///   HTML flavor keeps it.
-  static String tableCell(List<WebworkInlineSpan> runs) => spans(runs)
+  static String _tableCell(List<WebworkInlineSpan> runs) => spans(runs)
       .replaceAll(RegExp(r'\r\n|\r|\n'), ' ')
       .replaceAll('|', r'\|');
 

@@ -13,6 +13,7 @@
 /// document. The shell only chooses whether to go ahead.
 library;
 
+import 'package:meta/meta.dart';
 import 'package:uuid/uuid.dart';
 
 import '../collaboration/annotation_edit.dart';
@@ -143,17 +144,19 @@ class WebworkICalImportPlan {
 
   /// Appointments anchored on a calendar section **other than the target**,
   /// by that section's id. They go into that section's body.
-  final Map<String, List<WebworkAppointment>> appointmentsElsewhere;
+  final Map<String, List<WebworkAppointment>> _appointmentsElsewhere;
 
   /// Todos anchored on a C3 section, by that section's id. They go into that
   /// section's body, and the destination picker is not asked about them.
-  final Map<String, List<WebworkTodo>> todosElsewhere;
+  final Map<String, List<WebworkTodo>> _todosElsewhere;
 
   /// Appointments that go to the folder's annotation store, each anchored on
   /// the section its [WebworkICalEvent.sectionId] names.
+  @visibleForTesting
   final List<WebworkICalEvent> annotatedAppointments;
 
   /// Todos that go to the folder's annotation store, anchored likewise.
+  @visibleForTesting
   final List<WebworkICalTodo> annotatedTodos;
 
   /// One entry per `X-WEBWORK-SECTION` anchor that could not be honoured,
@@ -163,7 +166,7 @@ class WebworkICalImportPlan {
   /// The component is still imported — into the target, or offered to the
   /// destination picker — so what is lost is where it belonged, and §6.2's
   /// premise is that a reinterpretation is announced.
-  final List<WebworkICalWarning> lostAnchors;
+  final List<WebworkICalWarning> _lostAnchors;
 
   /// C3 sections in the same document that [unplacedTodos] could be written
   /// into, in document order.
@@ -179,22 +182,24 @@ class WebworkICalImportPlan {
     required this.updated,
     required this.unplacedTodos,
     required this.todoTargets,
-    required this.appointmentsElsewhere,
-    required this.todosElsewhere,
+    required Map<String, List<WebworkAppointment>> appointmentsElsewhere,
+    required Map<String, List<WebworkTodo>> todosElsewhere,
     required this.annotatedAppointments,
     required this.annotatedTodos,
-    required this.lostAnchors,
-  });
+    required List<WebworkICalWarning> lostAnchors,
+  })  : _appointmentsElsewhere = appointmentsElsewhere,
+        _todosElsewhere = todosElsewhere,
+        _lostAnchors = lostAnchors;
 
   /// Everything the decode reinterpreted or discarded (D9 §6.2), followed by
   /// the anchors this document could not honour.
-  List<WebworkICalWarning> get warnings => [...import.warnings, ...lostAnchors];
+  List<WebworkICalWarning> get warnings => [...import.warnings, ..._lostAnchors];
 
   /// How many components go back to a section their anchor names, rather than
   /// to the target or the picker.
   int get anchoredCount =>
-      appointmentsElsewhere.values.fold<int>(0, (n, l) => n + l.length) +
-      todosElsewhere.values.fold<int>(0, (n, l) => n + l.length) +
+      _appointmentsElsewhere.values.fold<int>(0, (n, l) => n + l.length) +
+      _todosElsewhere.values.fold<int>(0, (n, l) => n + l.length) +
       annotatedAppointments.length +
       annotatedTodos.length;
 
@@ -247,7 +252,7 @@ class WebworkICalImportPlan {
   /// this reads it and writes nothing. Null means the folder has none open.
   /// An anchor naming a section that is not in the document, or needing a
   /// store that is absent, cannot be honoured: the component is imported as
-  /// if unanchored and the anchor is listed in [lostAnchors].
+  /// if unanchored and the anchor is listed in [warnings].
   static WebworkICalImportPlan compute({
     required WebworkICalImport import,
     required WebworkSection target,
@@ -504,7 +509,7 @@ class WebworkICalImportPlan {
   }
 
   /// The whole import: the document half of [applyTo] and the annotation half
-  /// of [applyAnnotations], as **one** history entry.
+  /// of [_applyAnnotations], as **one** history entry.
   ///
   /// A document group cannot hold a collaboration write, so the two halves
   /// meet in [history]'s manager, where both are recorded
@@ -526,7 +531,7 @@ class WebworkICalImportPlan {
       applyTo(target, destination: destination);
       if (annotations == null) return const <WebworkAnnotationEdit>[];
       final edits =
-          await applyAnnotations(annotations, author: author, now: now);
+          await _applyAnnotations(annotations, author: author, now: now);
       edits.forEach(history.recordAnnotation);
       return edits;
     });
@@ -554,7 +559,7 @@ class WebworkICalImportPlan {
   /// An imported todo has no envelope of its own — the file carries none — so
   /// a new one is created by [author] at [now], and an updated one keeps its
   /// creation and is stamped as edited by [author].
-  Future<List<WebworkAnnotationEdit>> applyAnnotations(
+  Future<List<WebworkAnnotationEdit>> _applyAnnotations(
     WebworkAnnotationStore annotations, {
     required String author,
     required DateTime now,
@@ -605,7 +610,7 @@ class WebworkICalImportPlan {
   /// bodies, by the rule the target's own merge uses.
   void _writeElsewhere(WebworkDocument document) {
     const calendars = WebworkCalendarCodec();
-    for (final entry in appointmentsElsewhere.entries) {
+    for (final entry in _appointmentsElsewhere.entries) {
       final section = document.sections[entry.key]!;
       final incoming = {for (final a in entry.value) a.id: a};
       calendars.storeAppointmentsInSection(
@@ -619,7 +624,7 @@ class WebworkICalImportPlan {
       );
     }
     const todos = WebworkTodoCodec();
-    for (final entry in todosElsewhere.entries) {
+    for (final entry in _todosElsewhere.entries) {
       final section = document.sections[entry.key]!;
       final incoming = {for (final t in entry.value) t.id: t};
       todos.storeListInSection(

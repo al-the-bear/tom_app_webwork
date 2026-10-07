@@ -6,7 +6,6 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import '../controller/workspace_controller.dart';
 import '../content/sheet_shift_flow.dart';
 import '../shell/app_state.dart';
-import 'script_result_presentation.dart';
 
 /// What the D33 §5.1 affordance offers.
 enum WebworkScriptAction {
@@ -153,12 +152,3 @@ void runWebworkScriptSection(
 /// about *where a rendering is rooted* and not about which file it came from.
 String? webworkLocatorOf(WebworkAppState app, WebworkDocument document) =>
     app.workspace.locatorOf(document);
-
-/// The §5.4 state a section is in, for a surface that wants it without
-/// reaching for the controller twice.
-WebworkScriptRunState webworkScriptRunState(
-  WebworkAppState app, {
-  required String locator,
-  required String sectionId,
-}) =>
-    app.scripts.stateFor(locator, sectionId);

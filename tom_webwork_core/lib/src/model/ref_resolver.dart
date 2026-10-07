@@ -15,6 +15,8 @@
 /// content should have been.
 library;
 
+import 'package:meta/meta.dart';
+
 import 'document.dart';
 import 'errors.dart';
 import 'locator.dart';
@@ -234,6 +236,7 @@ class WebworkUnresolvedReference {
 /// Holds the map by reference rather than copying it, so a shell can hand over
 /// its live open-document map and have a later-opened document resolve without
 /// rebuilding anything.
+@visibleForTesting
 class WebworkOpenDocuments implements WebworkDocumentResolver {
   final Map<String, WebworkDocument> documents;
 

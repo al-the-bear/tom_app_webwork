@@ -26,6 +26,8 @@ library;
 
 import 'dart:async';
 
+import 'package:meta/meta.dart';
+
 /// What a binding placed: enough to recognise it later.
 class WebworkClipboardReceipt {
   /// The text placed — compared with the clipboard's text by a binding that
@@ -103,7 +105,7 @@ class WebworkProtectedCopy {
 /// clipboard until something else replaced it.
 class WebworkProtectedClipboard {
   /// D3 §6's default.
-  static const defaultClearAfter = Duration(seconds: 30);
+  static const _defaultClearAfter = Duration(seconds: 30);
 
   final WebworkClipboardPort port;
   final Duration Function() _clearAfter;
@@ -122,10 +124,11 @@ class WebworkProtectedClipboard {
     required this.port,
     Duration Function()? clearAfter,
     WebworkTimerFactory? timer,
-  })  : _clearAfter = clearAfter ?? (() => defaultClearAfter),
+  })  : _clearAfter = clearAfter ?? (() => _defaultClearAfter),
         _timer = timer ?? Timer.new;
 
   /// Whether a copied value is still waiting to be cleared.
+  @visibleForTesting
   bool get isArmed => _pending != null;
 
   /// The current state — armed with its delay, or cleared.

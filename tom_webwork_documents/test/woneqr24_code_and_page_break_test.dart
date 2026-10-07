@@ -291,7 +291,13 @@ void main() {
     // What the nodes this package makes store.
     final made = codec.contentFromDocument(Document(
       root: pageNode(children: [
-        webworkCodeBlockNode(delta: Delta()..insert('x'), language: 'yaml'),
+        Node(
+          type: webworkCodeBlockNodeType,
+          attributes: {
+            blockComponentDelta: (Delta()..insert('x')).toJson(),
+            webworkCodeBlockLanguageKey: 'yaml',
+          },
+        ),
         webworkPageBreakNode(),
       ]),
     ));

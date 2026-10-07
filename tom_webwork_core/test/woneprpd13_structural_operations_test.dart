@@ -786,14 +786,20 @@ void main() {
       for (final host in WebworkSectionType.values) {
         for (final part in WebworkSectionType.values) {
           final reason = webworkInlineRefusal(host: host, part: part);
-          expect(webworkInlineSources(host).contains(part), reason == null);
           if (host == WebworkSectionType.password ||
               part == WebworkSectionType.password) {
             expect(reason, contains('protected content'));
           }
         }
       }
-      expect(webworkInlineSources(WebworkSectionType.script),
+      expect(
+          {
+            for (final part in WebworkSectionType.values)
+              if (webworkInlineRefusal(
+                      host: WebworkSectionType.script, part: part) ==
+                  null)
+                part,
+          },
           {WebworkSectionType.script},
           reason: 'only source goes into source');
     });

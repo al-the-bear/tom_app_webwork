@@ -162,7 +162,14 @@ void main() {
 
     test('C54-05: the fraction is clamped and total-zero is complete [0918]',
         () {
-      expect(WebworkCommitProgress.nothingToSend.fraction, 1.0);
+      expect(
+          const WebworkCommitProgress(
+            bytesCompleted: 0,
+            bytesTotal: 0,
+            objectsCompleted: 0,
+            objectsTotal: 0,
+          ).fraction,
+          1.0);
       expect(
           const WebworkCommitProgress(
             bytesCompleted: 5,

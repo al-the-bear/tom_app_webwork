@@ -8,7 +8,7 @@
 /// moment it is detectable, and only if something asks.
 ///
 /// `tom_webwork_ai`'s packaging suite covers the *check*
-/// (`verifyWebworkAiPayload`, WONEPRPC91-1..8). This covers the **gate**: that
+/// (`verifyWebworkAiPayloadFor`, WONEPRPC91-1..8). This covers the **gate**: that
 /// the command exits non-zero, which is the whole difference between a check
 /// and a thing that stops a build. The two were nearly not the same — a flag
 /// in first position parsed as a platform name, so `--verify` exited 2 with

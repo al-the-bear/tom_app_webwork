@@ -1,4 +1,7 @@
+import 'package:meta/meta.dart';
 import 'package:kdbx/kdbx.dart';
+
+import '../storage/storage.dart';
 
 /// The user-settings container `settings.webwork.kdbx` (D3 §1.2).
 ///
@@ -15,11 +18,11 @@ import 'package:kdbx/kdbx.dart';
 /// has closed.
 class WebworkKdbxSettingsStore {
   /// Meta custom-data marking the container as a settings file (D3 §1.2).
-  static const metaMarker = 'webwork.settings';
-  static const metaVersion = 'webwork.settingsVersion';
+  static const _metaMarker = 'webwork.settings';
+  static const _metaVersion = 'webwork.settingsVersion';
 
   /// Version of the settings layout this build writes.
-  static const currentVersion = '1.0';
+  static const _currentVersion = '1.0';
 
   /// The one string field a single-entry group carries. Same key as a
   /// document section's content field on purpose: it is the same idea —
@@ -39,16 +42,43 @@ class WebworkKdbxSettingsStore {
       WebworkKdbxSettingsStore(format.create(credentials, name))..markAsSettings();
 
   /// Whether [file] carries the §1.2 settings markers.
+  @visibleForTesting
   bool get isSettingsContainer =>
-      file.body.meta.customData[metaMarker] == 'true';
+      file.body.meta.customData[_metaMarker] == 'true';
 
-  /// The layout version recorded in the container, or null when unmarked.
-  String? get settingsVersion => file.body.meta.customData[metaVersion];
+  /// The layout version the container records (D3 §7.2), or null when it
+  /// carries no marker yet.
+  String? get _settingsVersion => file.body.meta.customData[_metaVersion];
+
+  /// D3 §7.2: a container whose layout has a newer **major** version than
+  /// this build writes is refused, with both versions named.
+  ///
+  /// Checked before [markAsSettings], which stamps this build's version: run
+  /// the other way round, the first load of a newer container would quietly
+  /// relabel it as this build's layout, and every later write would be made
+  /// in a format the file no longer admits to. An older or equal major is
+  /// accepted — 1 is the only major there is, so "migrate forward" has
+  /// nothing to do yet — and a version this build cannot parse is accepted
+  /// too: refusing on a malformed marker would lock the user out of settings
+  /// over the one field that says nothing about the content.
+  void refuseNewerLayout(String locator) {
+    final found = _settingsVersion;
+    final major = found == null ? null : int.tryParse(found.split('.').first);
+    if (major != null && major > _majorOf(_currentVersion)) {
+      throw WebworkSettingsVersionException(
+        locator,
+        found: found!,
+        supported: _currentVersion,
+      );
+    }
+  }
+
+  static int _majorOf(String version) => int.parse(version.split('.').first);
 
   /// Writes the §1.2 markers. Idempotent.
   void markAsSettings() {
-    file.body.meta.customData[metaMarker] = 'true';
-    file.body.meta.customData[metaVersion] = currentVersion;
+    file.body.meta.customData[_metaMarker] = 'true';
+    file.body.meta.customData[_metaVersion] = _currentVersion;
   }
 
   // ── Groups & entries ────────────────────────────────────────────────────
@@ -127,4 +157,26 @@ class WebworkKdbxSettingsStore {
   }
 
   Future<List<int>> saveBytes() => file.save();
+}
+
+/// A settings container written by a newer major layout than this build
+/// reads (D3 §7.2): refused rather than opened, so nothing this build writes
+/// can damage it. [found] and [supported] are the two versions the refusal
+/// names.
+class WebworkSettingsVersionException extends WebworkStorageException {
+  /// The `webwork.settingsVersion` the container records.
+  final String found;
+
+  /// The newest layout this build writes.
+  final String supported;
+
+  WebworkSettingsVersionException(
+    String locator, {
+    required this.found,
+    required this.supported,
+  }) : super(
+          locator,
+          'These settings were written by a newer Webwork (settings version '
+          '$found); this build reads settings version $supported and older.',
+        );
 }

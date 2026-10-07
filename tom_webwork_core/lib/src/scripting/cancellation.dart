@@ -1,21 +1,5 @@
 import 'dart:async';
 
-/// Raised inside a run that observed its own cancellation (D32 §6.2).
-///
-/// It is an ordinary exception rather than an `Error` because a script run's
-/// failure path is the D2 §7 group rollback, and `runGroup` rolls back on any
-/// throw. Making it an `Error` would only invite a `catch (e)` somewhere to
-/// treat it as a bug and swallow it.
-class WebworkScriptCancelledException implements Exception {
-  /// Why the run was cancelled — a timeout, a user action, a closing document.
-  final String reason;
-
-  const WebworkScriptCancelledException(this.reason);
-
-  @override
-  String toString() => 'WebworkScriptCancelledException: $reason';
-}
-
 /// The read side of a cancellation, handed to whatever is being cancelled
 /// (D32 §6.2).
 ///
@@ -44,13 +28,6 @@ class WebworkCancellationToken {
   /// Completes with the reason when cancellation happens. Never completes for
   /// [none].
   Future<String> get whenCancelled => _completer.future;
-
-  /// Throws [WebworkScriptCancelledException] when this token has been
-  /// cancelled — the cooperative check a long-running step makes.
-  void throwIfCancelled() {
-    final reason = _reason;
-    if (reason != null) throw WebworkScriptCancelledException(reason);
-  }
 
   void _cancel(String reason) {
     if (_reason != null) return;

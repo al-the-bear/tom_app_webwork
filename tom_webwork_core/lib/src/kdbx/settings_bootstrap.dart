@@ -40,7 +40,7 @@ class WebworkSettingsBootstrap {
   /// 32 — the same order as the KDBX master key it protects. The point of
   /// minting rather than prompting is that this number can be chosen for the
   /// threat model instead of for what a person will retype.
-  static const secretBytes = 32;
+  static const _secretBytes = 32;
 
   final WebworkDeviceSettings device;
   final WebworkSecretStore secrets;
@@ -93,7 +93,7 @@ class WebworkSettingsBootstrap {
       () => secrets.read(handle),
     );
     if (secret == null || secret.isEmpty) {
-      final minted = mintSecret();
+      final minted = _mintSecret();
       await _ask(
         WebworkSecretStoreStep.write,
         () => secrets.write(handle, minted),
@@ -137,12 +137,12 @@ class WebworkSettingsBootstrap {
     }
   }
 
-  /// A fresh device key: [secretBytes] cryptographically random bytes, base64url
+  /// A fresh device key: [_secretBytes] cryptographically random bytes, base64url
   /// so it survives being stored as text by a platform secret store.
-  static String mintSecret() {
+  static String _mintSecret() {
     final random = Random.secure();
     return base64Url.encode(
-      List<int>.generate(secretBytes, (_) => random.nextInt(256)),
+      List<int>.generate(_secretBytes, (_) => random.nextInt(256)),
     );
   }
 }

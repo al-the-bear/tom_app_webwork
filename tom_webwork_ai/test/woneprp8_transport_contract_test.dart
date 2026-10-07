@@ -29,9 +29,15 @@ import 'dart:io';
 import 'package:test/test.dart';
 import 'package:tom_vscode_scripting_api/tom_vscode_scripting_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart'
-    show WebworkAiTransportErrorKind, WebworkAiTransportException, webworkNodeAt;
+    show
+        WebworkAiRequest,
+        WebworkAiTask,
+        WebworkAiTransportErrorKind,
+        WebworkAiTransportException,
+        webworkNodeAt;
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 
+import 'support/completion_events.dart';
 import 'support/fake_ai_server.dart';
 import 'support/spawn_timings.dart';
 import 'support/stand_in.dart';
@@ -88,9 +94,11 @@ void main() {
         await transport.connect();
         expect(transport.isConnected, isTrue);
 
-        final deltas = await transport
-            .complete(const WebworkAiCompletionRequest(prompt: 'Say hello.'))
-            .toList();
+        final deltas = await textOf(
+          transport.complete(
+            const WebworkAiCompletionRequest(prompt: 'Say hello.'),
+          ),
+        ).toList();
 
         // Both fixtures stream more than one delta, so this also proves the
         // stream is a stream rather than one buffered answer.
@@ -533,6 +541,10 @@ void main() {
       // to a *reported* failure — never learns anything is wrong. The `timeout`
       // kind exists for exactly this ("the far end accepted the request and
       // then went quiet past the deadline") and had no way to be raised.
+      //
+      // The bound is the provider's (woneqrc9), so this drives the hosted
+      // transport through it: what is proved is that the provider's clock
+      // reaches the wire — the abandonment cancels the query on the socket.
       final server =
           await FakeAiServer.start(behaviour: FakeAiServerBehaviour.hang);
       addTearDown(server.stop);
@@ -540,14 +552,19 @@ void main() {
       final transport = HostedCliServerAiTransport(
         minPort: server.port,
         maxPort: server.port,
-        stallTimeout: const Duration(milliseconds: 300),
       );
-      await transport.connect();
+      final provider = await _providerOver(
+        transport,
+        stallGap: const Duration(milliseconds: 300),
+      );
       addTearDown(transport.close);
 
       await expectLater(
-        transport
-            .complete(const WebworkAiCompletionRequest(prompt: 'x'))
+        provider
+            .complete(const WebworkAiRequest(
+              task: WebworkAiTask.generate,
+              prompt: 'x',
+            ))
             .toList(),
         throwsA(isA<WebworkAiTransportException>().having(
           (e) => e.kind,
@@ -558,6 +575,9 @@ void main() {
           WebworkAiTransportErrorKind.timeout,
         )),
       );
+      expect(provider.isAvailable, isTrue,
+          reason: 'a stall says nothing about the server; the §8 gate stays '
+              'open (D13 §2.3 amendment, decision 3)');
 
       await Future<void>.delayed(const Duration(milliseconds: 200));
       expect(server.cancelled, isNotEmpty,
@@ -586,13 +606,12 @@ void main() {
       final transport = HostedCliServerAiTransport(
         minPort: server.port,
         maxPort: server.port,
-        // Far longer than the test may take: an answer arriving at all proves
-        // it did not come from the stall bound.
-        stallTimeout: const Duration(minutes: 5),
       );
       await transport.connect();
       addTearDown(transport.close);
 
+      // Driven without any bound at all: an answer arriving proves it came
+      // from the channel reading the rejection, not from a stall clock.
       final started = DateTime.now();
       await expectLater(
         transport
@@ -626,17 +645,16 @@ void main() {
       addTearDown(server.stop);
 
       // Below the whole run (~1200ms) and above one gap (200ms): the retries
-      // themselves must keep the completion alive.
+      // themselves must keep the completion alive — the channel reports each
+      // as liveness, and the bound counts it.
       final transport = HostedCliServerAiTransport(
         minPort: server.port,
         maxPort: server.port,
-        stallTimeout: const Duration(milliseconds: 700),
       );
       await transport.connect();
       addTearDown(transport.close);
 
-      final deltas = await transport
-          .complete(const WebworkAiCompletionRequest(prompt: 'x'))
+      final deltas = await _bounded(transport, const Duration(milliseconds: 700))
           .toList();
       expect(deltas.join(), 'recovered.');
     });
@@ -660,13 +678,11 @@ void main() {
       final transport = HostedCliServerAiTransport(
         minPort: server.port,
         maxPort: server.port,
-        stallTimeout: const Duration(milliseconds: 700),
       );
       await transport.connect();
       addTearDown(transport.close);
 
-      final deltas = await transport
-          .complete(const WebworkAiCompletionRequest(prompt: 'x'))
+      final deltas = await _bounded(transport, const Duration(milliseconds: 700))
           .toList();
       expect(deltas.join(), 'one two three four five');
     });
@@ -692,9 +708,9 @@ void main() {
       await transport.connect();
       addTearDown(transport.close);
 
-      await transport
-          .complete(const WebworkAiCompletionRequest(prompt: 'x'))
-          .toList();
+      await textOf(
+        transport.complete(const WebworkAiCompletionRequest(prompt: 'x')),
+      ).toList();
 
       // Asserted against the bytes that actually crossed the socket, in the
       // same style as the privacy test: what the adapter intended to send is
@@ -706,8 +722,8 @@ void main() {
       // The behavioural half of the test above. Here the fixture produces no
       // assistant message for five beats — exactly what a thinking model does
       // — and the run outlasts the stall bound several times over. It must
-      // still complete: partial-message events are evidence of life, and the
-      // channel counts every SdkMessage as such.
+      // still complete: partial-message events are evidence of life, which the
+      // channel reports as `WebworkAiLiveness` and the bound counts.
       final server = await FakeAiServer.start(
         behaviour: FakeAiServerBehaviour.thinkAloudThenAnswer,
         replies: const ['thought it through.'],
@@ -719,14 +735,19 @@ void main() {
       final transport = HostedCliServerAiTransport(
         minPort: server.port,
         maxPort: server.port,
-        // Below the ~1000ms the run takes, above the 200ms between beats.
-        stallTimeout: const Duration(milliseconds: 700),
       );
       await transport.connect();
       addTearDown(transport.close);
 
-      final deltas = await transport
+      final events = await transport
           .complete(const WebworkAiCompletionRequest(prompt: 'x'))
+          .toList();
+      expect(events.whereType<WebworkAiLiveness>(), isNotEmpty,
+          reason: 'thinking must reach the bound as liveness, or the bound '
+              'measures model latency');
+
+      // Below the ~1000ms the run takes, above the 200ms between beats.
+      final deltas = await _bounded(transport, const Duration(milliseconds: 700))
           .toList();
       expect(deltas.join(), 'thought it through.',
           reason: 'a thinking model must not be mistaken for a dead one');
@@ -745,27 +766,23 @@ void main() {
       expect(defaultAiStallTimeout, greaterThanOrEqualTo(largestMeasuredGap * 10));
     });
 
-    test('the standalone transport applies its own stall bound too', () async {
-      // The bound lives in the shared channel, but each transport has to hand
-      // its `stallTimeout` to the channel it builds — and the rest of this
-      // group drives the hosted path only. A `_buildChannel` that dropped the
-      // argument would leave this path on the production default and nothing
-      // here would notice, which is the wrong place for a silent regression:
-      // the long silent retry was *measured* on the standalone path, against
-      // the real Agent SDK.
+    test('a hung standalone child is abandoned by the same bound', () async {
+      // The bound is the provider's and reaches every transport by
+      // construction, but the rest of this group drives the hosted path only,
+      // and the long silent retry was *measured* on the standalone path,
+      // against the real Agent SDK. So the one place a stream that never ends
+      // must not go unexercised is here: a hung child gives the bound nothing
+      // to count, and the abandonment names this transport.
       final transport = StandaloneNodeAiTransport(
         node: webworkNodeAt(standInExecutable),
         serverScript: 'test/support/fake_ai_server_hang.dart',
         startupTimeout: spawnStartupTimeout,
-        stallTimeout: const Duration(milliseconds: 300),
       );
       await transport.connect();
       addTearDown(transport.close);
 
       await expectLater(
-        transport
-            .complete(const WebworkAiCompletionRequest(prompt: 'x'))
-            .toList(),
+        _bounded(transport, const Duration(milliseconds: 300)).toList(),
         throwsA(isA<WebworkAiTransportException>()
             .having((e) => e.kind, 'kind',
                 WebworkAiTransportErrorKind.timeout)
@@ -775,6 +792,27 @@ void main() {
   });
 }
 
+
+/// A provider over [transport] alone, with the stall gap a test chooses.
+Future<AnthropicWebworkAiProvider> _providerOver(
+  WebworkAiTransport transport, {
+  required Duration stallGap,
+}) async {
+  final selector = WebworkAiTransportSelector([transport]);
+  await selector.initialize();
+  expect(selector.isAvailable, isTrue,
+      reason: 'the fixture transport must be reachable for this test to mean '
+          'anything');
+  return AnthropicWebworkAiProvider(selector: selector, stallGap: stallGap);
+}
+
+/// One completion over [transport], under the provider's bound at [gap].
+Stream<String> _bounded(WebworkAiTransport transport, Duration gap) =>
+    boundedAiCompletionText(
+      transport.complete(const WebworkAiCompletionRequest(prompt: 'x')),
+      stallGap: gap,
+      transportId: transport.id,
+    );
 
 /// Two fixture servers on ADJACENT ports, both reporting [workspaceName].
 ///

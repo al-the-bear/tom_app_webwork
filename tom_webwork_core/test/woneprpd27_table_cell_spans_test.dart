@@ -384,7 +384,9 @@ void main() {
         ['Item', '2'],
         ['Total', '42'],
       ]);
-      expect(block.runsAt(0, 0).single.isPlain, isTrue);
+      expect(
+          block.runsAt(0, 0).single.sameMarks(const WebworkInlineSpan('')),
+          isTrue);
       expect(plain.emitText(blocks), '| Item | 2 |\n| Total | 42 |');
       expect(html.emit(blocks), contains('<td>Total</td><td>42</td>'));
     });

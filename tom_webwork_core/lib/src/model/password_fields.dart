@@ -10,6 +10,8 @@
 /// is doing the same work with no check.
 library;
 
+import 'package:meta/meta.dart';
+
 import 'protected_value.dart';
 import 'section.dart';
 
@@ -51,17 +53,22 @@ final class WebworkForeignField {
 /// The D10 §2.1 fields of a password section, typed.
 final class WebworkPasswordFields {
   /// The content keys (D1 §7.6 for the first four).
+  @visibleForTesting
   static const keyUsername = 'username';
+  @visibleForTesting
   static const keyPassword = 'password';
+  @visibleForTesting
   static const keyUrl = 'url';
   static const keyNotes = 'notes';
 
   /// The names of the entry's foreign string fields (D10 §2.2), as a list of
   /// `{name, protected}` maps. Read-only metadata the KDBX store records on
   /// read and never writes back: the fields themselves stay on the entry.
+  @visibleForTesting
   static const keyForeignFields = 'foreignFields';
 
   /// How many attachments the entry carries — a count, never the bytes.
+  @visibleForTesting
   static const keyAttachments = 'attachments';
 
   final String? username;

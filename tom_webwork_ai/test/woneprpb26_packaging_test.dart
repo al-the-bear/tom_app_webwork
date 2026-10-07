@@ -15,7 +15,7 @@
 ///     installer. Here: the source resolves from the packaged layout, and the
 ///     packaged layout is never *run* from.
 ///  3. **What an install produces is checked before it is trusted** — the
-///     post-install verification (`verifyWebworkAiPayload`), taken apart one
+///     post-install verification (`verifyWebworkAiPayloadFor`), taken apart one
 ///     piece at a time on a fixture.
 ///
 /// The last group starts the real server out of a real install, so it needs
@@ -127,7 +127,7 @@ Directory? _sourceNodeDir() {
 /// segments deep and the noise otherwise buries what each path is for.
 final String _sep = Platform.pathSeparator;
 
-/// A payload holding everything `verifyWebworkAiPayload` asks for.
+/// A payload holding everything `verifyWebworkAiPayloadFor` asks for.
 ///
 /// A fixture rather than a real bundle, because the point of most of these
 /// tests is to remove exactly one piece and see exactly one problem — and a
@@ -255,11 +255,11 @@ void main() {
       await pumpEventQueue();
 
       expect(notices, hasLength(1));
-      final reported = notices.single.perTransport['standalone-node'];
+      final reported = notices.single.message;
       // "Not reachable" is true of a missing runtime, a missing script and a
       // stopped editor alike, and is actionable for none of them. Node is the
       // user's to supply, so the message has to say so.
-      expect(reported, isNot('not reachable'));
+      expect(reported, isNot(contains('not reachable')));
       expect(reported, contains('Node.js'));
       expect(reported, contains('$requiredNodeMajorVersion'));
     });
@@ -437,8 +437,9 @@ void main() {
         'remedy [1002]', () {
       final appData = _tempDir('webwork_app_data');
 
-      final result = verifyWebworkAiPayload(
+      final result = verifyWebworkAiPayloadFor(
         payloadDir: '${appData.path}${Platform.pathSeparator}ai',
+        expectedPlatform: webworkHostAgentSdkPlatform,
       );
 
       expect(result.ok, isFalse);
@@ -646,7 +647,10 @@ void main() {
           markTestSkipped(_noInstall);
           return;
         }
-        final result = verifyWebworkAiPayload(payloadDir: installDir);
+        final result = verifyWebworkAiPayloadFor(
+          payloadDir: installDir,
+          expectedPlatform: webworkHostAgentSdkPlatform,
+        );
         expect(result.problems, isEmpty, reason: result.toString());
         expect(result.cliPlatforms, contains(webworkHostAgentSdkPlatform));
       },

@@ -136,8 +136,8 @@ final class WebworkCollaborationTodoEdit extends WebworkTodoEdit {
 /// ## Writing through (§3.3)
 ///
 /// The index is also the **one write path** for a todo whose origin the caller
-/// should not have to know: [apply] (and the [setStatus] / [setPriority] /
-/// [toggleDone] conveniences built on it) route by [WebworkIndexEntry<WebworkTodo>.source] —
+/// should not have to know: [apply] (and the [setStatus] convenience built on
+/// it) route by [WebworkIndexEntry<WebworkTodo>.source] —
 /// a section item through the section body, an anchored todo through
 /// [WebworkAnnotationStore] — and return the matching [WebworkTodoEdit].
 ///
@@ -418,10 +418,6 @@ class WebworkTodoIndex with WebworkIndexQuery<WebworkTodo> {
   Iterable<WebworkIndexEntry<WebworkTodo>> get open =>
       entries.where((e) => !e.payload.isDone);
 
-  /// Entries carrying [tag] — the facet D19 projects milestone membership on.
-  Iterable<WebworkIndexEntry<WebworkTodo>> withTag(String tag) =>
-      entries.where((e) => e.payload.tags.contains(tag));
-
   /// The entry for todo [id], or null. Todo ids are unique across the index:
   /// they are the annotation anchor `blockId` and the board anchor qualifier.
   WebworkIndexEntry<WebworkTodo>? byId(String id) {
@@ -475,33 +471,6 @@ class WebworkTodoIndex with WebworkIndexQuery<WebworkTodo> {
   /// Sets [todoId]'s status, wherever it is stored.
   Future<WebworkTodoEdit?> setStatus(String todoId, WebworkTodoStatus status) =>
       apply(todoId, (draft) => draft.status = status, label: 'Set status');
-
-  /// Sets [todoId]'s priority (null clears it), wherever it is stored.
-  Future<WebworkTodoEdit?> setPriority(
-    String todoId,
-    WebworkTodoPriority? priority,
-  ) => apply(
-    todoId,
-    (draft) => draft.priority = priority,
-    label: 'Set priority',
-  );
-
-  /// The D8 §4 checkbox action: `not-started` ↔ `completed`, and nothing else.
-  ///
-  /// Ticking a `blocked` item completes it; un-ticking any done item reopens it
-  /// as `not-started`. The other three statuses are reached from the row menu,
-  /// which is why this is a named operation rather than a `setStatus` call the
-  /// checkbox has to spell out — and why its labels read as the user's action.
-  Future<WebworkTodoEdit?> toggleDone(String todoId) {
-    final done = _requireEntry(todoId).payload.isDone;
-    return apply(
-      todoId,
-      (draft) => draft.status = done
-          ? WebworkTodoStatus.notStarted
-          : WebworkTodoStatus.completed,
-      label: done ? 'Reopen todo' : 'Complete todo',
-    );
-  }
 
   WebworkIndexEntry<WebworkTodo> _requireEntry(String todoId) {
     final entry = byId(todoId);

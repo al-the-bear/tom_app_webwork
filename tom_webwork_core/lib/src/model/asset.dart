@@ -42,15 +42,15 @@ const webworkAssetMimeTypes = <String, (String, WebworkAssetKind)>{
 /// corrupted one, and reporting the second as the first would hide it.
 class WebworkAssetCorruptException implements Exception {
   final String assetId;
-  final String actualHash;
+  final String _actualHash;
   final String where;
 
-  const WebworkAssetCorruptException(this.assetId, this.actualHash, this.where);
+  const WebworkAssetCorruptException(this.assetId, this._actualHash, this.where);
 
   @override
   String toString() =>
       'Asset $assetId in $where does not match its id: its bytes hash to '
-      '$actualHash. The container is corrupted; the asset was not used.';
+      '$_actualHash. The container is corrupted; the asset was not used.';
 }
 
 /// One embedded graphics asset (D21 §3.1): content-addressed bytes plus the

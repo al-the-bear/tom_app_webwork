@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:meta/meta.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/asset.dart';
@@ -55,10 +54,11 @@ class WebworkBundleSaveResult {
 /// `tom_webwork_kdbx.dart`).
 class WebworkBundleStore {
   static const manifestFileName = 'webwork.yaml';
+  @visibleForTesting
   static const historyDirName = '.history';
 
   /// The live asset folder (format spec §5.6).
-  static const assetsDirName = 'assets';
+  static const _assetsDirName = 'assets';
 
   /// Where retired assets go (§5.6): `.history/.assets/<assetId>.<ext>`.
   ///
@@ -68,7 +68,7 @@ class WebworkBundleStore {
   /// deciding that would mean reading every snapshot on every save. The KDBX
   /// counterpart keeps the asset entry's history unpruned for the same reason,
   /// so the two modes agree.
-  static const assetHistoryDirName = '$historyDirName/.assets';
+  static const _assetHistoryDirName = '$historyDirName/.assets';
 
   final WebworkSectionCodec codec;
 
@@ -411,38 +411,13 @@ class WebworkBundleStore {
         ..sort();
 
   /// Decoded history versions for [sectionId], oldest first.
+  @visibleForTesting
   Future<List<WebworkSection>> historyVersions(
           WebworkBundleMedium medium, String sectionId) async =>
       [
         for (final path in await historyFiles(medium, sectionId))
           codec.decode(await medium.readString(path)),
       ];
-
-  // ── Convenience wrappers ────────────────────────────────────────────────
-  //
-  // The directory-backed pair lives in `bundle_store_io.dart` as an extension,
-  // behind the `tom_webwork_io.dart` entry point. Keeping them here would have
-  // put `dart:io` in the signature of the store itself, and with it every
-  // consumer of the plaintext path — including web, which D3 §5 gives a GitHub
-  // backend and no filesystem. ZIP has no such problem: it is bytes.
-
-  /// Saves to a ZIP archive; [existing] preserves prior state (history,
-  /// version counter) across saves.
-  Future<Uint8List> saveToZip(
-    WebworkDocument doc, {
-    Uint8List? existing,
-    Map<String, WebworkSection> extraHistory = const {},
-    DateTime? now,
-  }) async {
-    final medium = existing == null
-        ? WebworkMemoryBundleMedium()
-        : WebworkMemoryBundleMedium.fromZip(existing);
-    await save(doc, medium, extraHistory: extraHistory, now: now);
-    return medium.toZip();
-  }
-
-  Future<WebworkDocument> loadFromZip(Uint8List bytes) =>
-      load(WebworkMemoryBundleMedium.fromZip(bytes));
 
   // ── Internals ───────────────────────────────────────────────────────────
 
@@ -508,7 +483,7 @@ class WebworkBundleStore {
         }
         continue;
       }
-      final file = '$assetsDirName/${asset.id}.${asset.extension}';
+      final file = '$_assetsDirName/${asset.id}.${asset.extension}';
       if (!await medium.exists(file)) {
         await medium.writeBytes(file, await asset.bytes());
       }
@@ -519,7 +494,7 @@ class WebworkBundleStore {
       if (live.contains(entry.key)) continue;
       final file = entry.value['file'] as String;
       if (!await medium.exists(file)) continue;
-      final retired = '$assetHistoryDirName/${file.split('/').last}';
+      final retired = '$_assetHistoryDirName/${file.split('/').last}';
       if (!await medium.exists(retired)) {
         await medium.writeBytes(retired, await medium.readBytes(file));
       }
@@ -528,7 +503,7 @@ class WebworkBundleStore {
     for (final asset in doc.assets.assets.values.toList()) {
       if (live.contains(asset.id)) continue;
       if (!oldAssets.containsKey(asset.id)) {
-        final retired = '$assetHistoryDirName/${asset.id}.${asset.extension}';
+        final retired = '$_assetHistoryDirName/${asset.id}.${asset.extension}';
         if (!await medium.exists(retired)) {
           await medium.writeBytes(retired, await asset.bytes());
         }
@@ -546,7 +521,7 @@ class WebworkBundleStore {
   /// gone with the asset. The bytes are still verified against the id.
   Future<WebworkAsset?> _historicalAsset(WebworkBundleMedium medium, String id) async {
     for (final entry in webworkAssetMimeTypes.entries) {
-      final path = '$assetHistoryDirName/$id.${entry.value.$1}';
+      final path = '$_assetHistoryDirName/$id.${entry.value.$1}';
       if (!await medium.exists(path)) continue;
       final bytes = await medium.readBytes(path);
       return WebworkAsset.verified(
@@ -619,7 +594,7 @@ class WebworkBundleStore {
         // Nothing left to name — see the KDBX writer's twin. Reported rather
         // than dropped in silence (D1 §9.6), in the same words, because it is
         // the same loss whichever container it happens in.
-        warnings.add(unwritableConflictWarning(record.sectionId));
+        warnings.add(_unwritableConflictWarning(record.sectionId));
         continue;
       }
       record.loser = path;
@@ -633,7 +608,7 @@ class WebworkBundleStore {
   /// Public and shared with `WebworkKdbxStore`: the two serializations report
   /// the same loss and D1 §9.6 asks them to spell it alike, so a reader cannot
   /// tell from the sentence which container they were in.
-  static String unwritableConflictWarning(String sectionId) =>
+  static String _unwritableConflictWarning(String sectionId) =>
       'Unresolved conflict on section $sectionId is no longer recorded: its '
       'superseded state was missing from the container it was read from.';
 
@@ -669,9 +644,9 @@ class WebworkBundleStore {
       final slash = rest.indexOf('/');
       // `.history/collaboration/…` is the D11 §5 sidecar's tree, not a
       // section's, and is not this policy's to prune; `.history/.assets/` is
-      // append-only (see [assetHistoryDirName]).
+      // append-only (see [_assetHistoryDirName]).
       if (slash <= 0) continue;
-      if (path.startsWith('$assetHistoryDirName/')) continue;
+      if (path.startsWith('$_assetHistoryDirName/')) continue;
       bySection.putIfAbsent(rest.substring(0, slash), () => []).add(path);
     }
     for (final paths in bySection.values) {

@@ -7,6 +7,8 @@
 /// the order the program produced it in.
 library;
 
+import 'package:meta/meta.dart';
+
 /// Which stream a line came from.
 enum WebworkScriptStream {
   /// `print`, the `stdout` sink a script sees, and `dart:io`'s `stdout`,
@@ -89,6 +91,7 @@ class WebworkScriptTranscript {
   /// The per-line ceiling. A single line can be arbitrarily long — a script
   /// that prints a whole document body makes one — and a transcript that kept
   /// it would defeat [maxLines] with one write.
+  @visibleForTesting
   static const maxLineLength = 4000;
 
   bool get isEmpty => lines.isEmpty && droppedLines == 0;

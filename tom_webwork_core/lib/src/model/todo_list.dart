@@ -114,7 +114,4 @@ class WebworkTodoCodec {
   /// projection into an HTML checkbox.
   List<String> plainTextLines(WebworkTodoList list) =>
       const WebworkPlainTextEmitter().emit(project(list));
-
-  String plainTextLine(WebworkTodo item) =>
-      const WebworkPlainTextEmitter().emit([projectItem(item)]).single;
 }

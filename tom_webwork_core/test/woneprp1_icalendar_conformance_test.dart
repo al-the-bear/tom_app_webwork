@@ -308,7 +308,7 @@ void main() {
 
   // ---------------------------------------------------------------------
   // Recurrence expansion (D9 §4.2). The model gained `recurrence`, so
-  // `occursOn` must answer in occurrences — otherwise adding the field
+  // `occurrencesOn` must answer in occurrences — otherwise adding the field
   // would introduce the very silent-loss class this todo exists to remove.
   // ---------------------------------------------------------------------
   group('recurrence expansion (D9 §4.1/§4.2)', () {
@@ -335,14 +335,14 @@ void main() {
       ]);
     });
 
-    test('occursOn answers per occurrence, not per series entry', () {
+    test('occurrencesOn answers per occurrence, not per series entry', () {
       final s = weekdayStandup();
-      expect(s.occursOn(DateTime.utc(2026, 7, 22)), isTrue);
-      expect(s.occursOn(DateTime.utc(2026, 7, 24)), isFalse,
+      expect(s.occurrencesOn(DateTime.utc(2026, 7, 22)).isNotEmpty, isTrue);
+      expect(s.occurrencesOn(DateTime.utc(2026, 7, 24)).isNotEmpty, isFalse,
           reason: 'excluded by EXDATE');
-      expect(s.occursOn(DateTime.utc(2026, 7, 25)), isFalse,
+      expect(s.occurrencesOn(DateTime.utc(2026, 7, 25)).isNotEmpty, isFalse,
           reason: 'Saturday is not in BYDAY');
-      expect(s.occursOn(DateTime.utc(2026, 7, 27)), isTrue,
+      expect(s.occurrencesOn(DateTime.utc(2026, 7, 27)).isNotEmpty, isTrue,
           reason: 'the series is unbounded — the next Monday recurs');
     });
 
@@ -1003,8 +1003,8 @@ void main() {
         expect(standup.recurrence, 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR');
         expect(standup.exceptions, hasLength(1));
         // 5 June 2026 is a Friday; the series would otherwise cover it.
-        expect(standup.occursOn(DateTime.utc(2026, 6, 5)), isFalse);
-        expect(standup.occursOn(DateTime.utc(2026, 6, 4)), isTrue);
+        expect(standup.occurrencesOn(DateTime.utc(2026, 6, 5)).isNotEmpty, isFalse);
+        expect(standup.occurrencesOn(DateTime.utc(2026, 6, 4)).isNotEmpty, isTrue);
       });
 
       test('the all-day span converts exclusive wire end to inclusive', () {

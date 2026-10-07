@@ -266,6 +266,7 @@ abstract base class WebworkAnnotationStoreBase
   /// produce the two-writer state silently; a rule tied to the object cannot
   /// be forgotten, and `trackUnit` disposing a redundant unit releases it
   /// again for free.
+  @visibleForTesting
   bool get containerIsSynced => _syncOwner != null;
 
   Object? _syncOwner;

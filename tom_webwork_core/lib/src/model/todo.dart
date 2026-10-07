@@ -98,7 +98,7 @@ class WebworkTodo {
   })  : tags = List.of(tags),
         dependencies = List.of(dependencies),
         _due = _canonicalDue(due) {
-    if (estimate != null) checkEstimate(estimate!);
+    if (estimate != null) _checkEstimate(estimate!);
   }
 
   /// Due date, always UTC midnight.
@@ -163,7 +163,7 @@ class WebworkTodo {
 
   /// Validates the **form** of an `estimate` without interpreting its value —
   /// the string is stored exactly as authored (D8 §2.1).
-  static void checkEstimate(String estimate) {
+  static void _checkEstimate(String estimate) {
     if (!_durationRe.hasMatch(estimate)) {
       throw FormatException(
           'Todo "estimate" must be an ISO-8601 duration: "$estimate"');

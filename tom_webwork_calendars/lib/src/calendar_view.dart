@@ -149,14 +149,18 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   }
 
   /// Test hooks: the current navigation state.
+  @visibleForTesting
   CalendarFormat get calendarFormat => _calendarFormat;
+  @visibleForTesting
   DateTime get focusedDay => _focusedDay;
+  @visibleForTesting
   DateTime? get selectedDay => _selectedDay;
 
   /// Test hooks: the index this view follows, and whether it still follows
   /// anything — the observable halves of "converges instead of rebuilding"
   /// and "cancels on dispose".
   WebworkEventIndex get index => _index;
+  @visibleForTesting
   bool get isFollowing => _documentFeed != null || _storeFeed != null;
 
   @override
@@ -183,7 +187,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
             kind: WebworkFocusKind.section,
             perform: {
               webworkCalendarAddAppointmentId: () =>
-                  createAppointment(_selectedDay ?? _focusedDay),
+                  _createAppointment(_selectedDay ?? _focusedDay),
             },
           ));
   }
@@ -256,7 +260,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   /// Opens [event]'s section: fires [WebworkCalendarView.onOpenSection] and
   /// shows the overlay editor (the section rendered in place over the
   /// calendar; closing returns to the calendar unchanged).
-  void openEvent(WebworkIndexEntry<WebworkAppointment> event) {
+  void _openEvent(WebworkIndexEntry<WebworkAppointment> event) {
     _report(event);
     final section = widget.scope.resolver(WebworkRef.section(event.sectionId));
     if (section == null) return;
@@ -349,7 +353,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   }
 
   /// Creates an appointment on [day] (D9 §7's "tap an empty day").
-  Future<void> createAppointment(DateTime day) async {
+  Future<void> _createAppointment(DateTime day) async {
     final section = _createTarget();
     if (section == null) return;
     // The tapped square is a local day, and the default hour is a local hour:
@@ -525,7 +529,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
                     icon: Icon(
                         webworkAction(webworkCalendarAddAppointmentId).icon),
                     onPressed: () =>
-                        createAppointment(_selectedDay ?? _focusedDay),
+                        _createAppointment(_selectedDay ?? _focusedDay),
                   ),
                 _formatButton(CalendarFormat.month, 'Month'),
                 _formatButton(CalendarFormat.twoWeeks, '2 Weeks'),
@@ -580,7 +584,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
                             : Text(event.payload.title),
                         subtitle: Text(_when(event.payload)),
                         trailing: _occurrenceMenu(event),
-                        onTap: () => activateEvent(event, tileContext),
+                        onTap: () => _activateEvent(event, tileContext),
                       ),
                     ),
                 ],
@@ -662,13 +666,13 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   /// meant the occurrence or the series, and §4.4 makes that the user's call.
   /// Any other event — a sidecar appointment, or every event of a read-only
   /// view — opens the section it belongs to, in an overlay (§5).
-  Future<void> activateEvent(
+  Future<void> _activateEvent(
     WebworkIndexEntry<WebworkAppointment> event, [
     BuildContext? anchor,
   ]) async {
     final series = _index.seriesOf(event.payload.id);
     if (_editableSection(event) == null || series == null) {
-      openEvent(event);
+      _openEvent(event);
       return;
     }
     _report(event);
@@ -712,7 +716,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
       _focusedDay = focusedDay;
     });
     if (_createTarget() != null && _eventsOnSquare(selectedDay).isEmpty) {
-      unawaited(createAppointment(selectedDay));
+      unawaited(_createAppointment(selectedDay));
     }
   }
 

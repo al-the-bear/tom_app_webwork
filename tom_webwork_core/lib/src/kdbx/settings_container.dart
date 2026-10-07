@@ -78,7 +78,10 @@ class WebworkSettingsContainer {
   /// and "a file that states nothing" is invisible to every group, all of which
   /// read an absent fragment as the defaults.
   ///
-  /// Throws [WebworkKeyRequiredException] when no configured key opens it.
+  /// Throws [WebworkKeyRequiredException] when no configured key opens it,
+  /// and [WebworkSettingsVersionException] when it was written by a newer
+  /// major layout (D3 §7.2) — refused before this build stamps its own
+  /// version on it.
   Future<WebworkKdbxSettingsStore> load() async {
     final credentials = keys.keyFor(locator);
     if (credentials == null) {
@@ -100,9 +103,9 @@ class WebworkSettingsContainer {
             credentials,
             name: databaseName,
           )
-        : WebworkKdbxSettingsStore(
+        : (WebworkKdbxSettingsStore(
             await keys.open(format, locator, bytes),
-          )
+          )..refuseNewerLayout(locator))
       ..markAsSettings();
 
     _store = store;

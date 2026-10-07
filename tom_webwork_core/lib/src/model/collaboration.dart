@@ -31,45 +31,6 @@ class WebworkCollaboration {
   WebworkSectionAnnotations bucketFor(String sectionId) =>
       sections.putIfAbsent(sectionId, WebworkSectionAnnotations.new);
 
-  /// Comments anchored on [sectionId] (empty if none).
-  List<WebworkComment> commentsFor(String sectionId) =>
-      sections[sectionId]?.comments ?? const [];
-
-  /// Appointments anchored on [sectionId] (empty if none).
-  List<WebworkAppointment> appointmentsFor(String sectionId) =>
-      sections[sectionId]?.appointments ?? const [];
-
-  /// Todos anchored on [sectionId] (empty if none).
-  List<WebworkAnnotatedTodo> todosFor(String sectionId) =>
-      sections[sectionId]?.todos ?? const [];
-
-  /// All `(sectionId, comment)` pairs across every bucket.
-  Iterable<(String, WebworkComment)> get allComments sync* {
-    for (final entry in sections.entries) {
-      for (final comment in entry.value.comments) {
-        yield (entry.key, comment);
-      }
-    }
-  }
-
-  /// All `(sectionId, appointment)` pairs across every bucket.
-  Iterable<(String, WebworkAppointment)> get allAppointments sync* {
-    for (final entry in sections.entries) {
-      for (final appointment in entry.value.appointments) {
-        yield (entry.key, appointment);
-      }
-    }
-  }
-
-  /// All `(sectionId, todo)` pairs across every bucket.
-  Iterable<(String, WebworkAnnotatedTodo)> get allTodos sync* {
-    for (final entry in sections.entries) {
-      for (final todo in entry.value.todos) {
-        yield (entry.key, todo);
-      }
-    }
-  }
-
   /// Drops buckets that hold nothing — the in-memory counterpart of the codec
   /// rule that empty buckets are absent from the serialized form. Called after
   /// a removal so `allSections()` does not hand consumers phantom sections.

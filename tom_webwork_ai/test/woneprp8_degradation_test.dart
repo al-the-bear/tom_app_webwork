@@ -64,7 +64,7 @@ class _DeadTransport implements WebworkAiTransport {
   }
 
   @override
-  Stream<String> complete(WebworkAiCompletionRequest request) =>
+  Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) =>
       Stream.error(WebworkAiTransportException(
         WebworkAiTransportErrorKind.unreachable,
         'nothing is listening',
@@ -129,8 +129,8 @@ class _SwitchableTransport implements WebworkAiTransport {
   }
 
   @override
-  Stream<String> complete(WebworkAiCompletionRequest request) =>
-      const Stream<String>.empty();
+  Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) =>
+      const Stream<WebworkAiCompletionEvent>.empty();
   @override
   Future<void> close() async {}
 }
@@ -164,8 +164,8 @@ class _TalkativeTransport implements WebworkAiTransport {
   @override
   Future<void> connect() async {}
   @override
-  Stream<String> complete(WebworkAiCompletionRequest request) =>
-      const Stream<String>.empty();
+  Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) =>
+      const Stream<WebworkAiCompletionEvent>.empty();
   @override
   Future<void> close() async {}
 }
@@ -192,7 +192,7 @@ class _DropsMidUseTransport implements WebworkAiTransport {
   @override
   Future<void> connect() async {}
   @override
-  Stream<String> complete(WebworkAiCompletionRequest request) =>
+  Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) =>
       Stream.error(WebworkAiTransportException(
         WebworkAiTransportErrorKind.unreachable,
         'the server went away',
@@ -285,7 +285,7 @@ void main() {
 
       expect(notices, hasLength(1));
       expect(notices.single.message, contains('unavailable'));
-      expect(notices.single.perTransport, {'a': 'not reachable'});
+      expect(notices.single.message, contains('not reachable'));
     });
 
     test('a root with no transports is silent, not unreachable', () async {
@@ -336,8 +336,7 @@ void main() {
       // §4 rule 3: diagnostics never leak a secret. The notice is assembled
       // from transport ids and transport messages, neither of which can carry
       // one — this asserts the assembled result rather than the intent.
-      final rendered =
-          '${notices.single.message} ${notices.single.perTransport}';
+      final rendered = notices.single.message;
       expect(rendered, isNot(contains('sk-ant')));
       expect(rendered, isNot(contains('ANTHROPIC_API_KEY')));
     });
@@ -521,7 +520,6 @@ void main() {
       expect(selector.active, same(transport));
       expect(seen, hasLength(1));
       expect(seen.single.message, contains('alpha'));
-      expect(seen.single.perTransport, containsPair('talkative', isNotNull));
     });
 
     test('WONEPRPC83-6: said once per episode, not once per initialize',

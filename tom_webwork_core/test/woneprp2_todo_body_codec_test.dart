@@ -169,8 +169,8 @@ void main() async {
     test(
         'WONEPRP2-05: a todo section round-trips through a real bundle '
         'directory unchanged [0727]', () async {
-      await bundleStore.saveToDirectory(sampleDoc(), dir, now: t0);
-      final loaded = await bundleStore.loadFromDirectory(dir);
+      await bundleStore.save(sampleDoc(), WebworkDirectoryBundleMedium(dir), now: t0);
+      final loaded = await bundleStore.load(WebworkDirectoryBundleMedium(dir));
       final items = codec.listFromSection(loaded.sections[idTasks]!).items;
       expect(items, sampleList().items);
       expect(items.first, fullItem());
@@ -179,7 +179,7 @@ void main() async {
     test(
         'WONEPRP2-06: the on-disk section file itself carries the §2.1 order '
         'and re-saving it is byte-identical [0727]', () async {
-      await bundleStore.saveToDirectory(sampleDoc(), dir, now: t0);
+      await bundleStore.save(sampleDoc(), WebworkDirectoryBundleMedium(dir), now: t0);
       final file = dir
           .listSync()
           .whereType<File>()
@@ -188,14 +188,14 @@ void main() async {
       expect(_itemKeyOrder(onDisk).first.first, 'id');
       expect(_itemKeyOrder(onDisk).first[1], 'title');
 
-      final reloaded = await bundleStore.loadFromDirectory(dir);
+      final reloaded = await bundleStore.load(WebworkDirectoryBundleMedium(dir));
       expect(const WebworkSectionCodec().encode(reloaded.sections[idTasks]!), onDisk);
     });
 
     test(
         'WONEPRP2-07: `estimate` survives the real YAML emitter VERBATIM — '
         'P1D stays P1D, never PT24H [0727]', () async {
-      await bundleStore.saveToDirectory(sampleDoc(), dir, now: t0);
+      await bundleStore.save(sampleDoc(), WebworkDirectoryBundleMedium(dir), now: t0);
       final file = dir
           .listSync()
           .whereType<File>()
@@ -204,7 +204,7 @@ void main() async {
       expect(onDisk, contains('estimate: P1D'));
       expect(onDisk, isNot(contains('PT24H')));
 
-      final loaded = await bundleStore.loadFromDirectory(dir);
+      final loaded = await bundleStore.load(WebworkDirectoryBundleMedium(dir));
       final items = codec.listFromSection(loaded.sections[idTasks]!).items;
       expect(items.first.estimate, 'P1D');
       expect(items.last.estimate, 'PT2H30M');
@@ -213,7 +213,7 @@ void main() async {
     test(
         'WONEPRP2-08: `due` stays date-only through the real serialization '
         '[0727]', () async {
-      await bundleStore.saveToDirectory(sampleDoc(), dir, now: t0);
+      await bundleStore.save(sampleDoc(), WebworkDirectoryBundleMedium(dir), now: t0);
       final file = dir
           .listSync()
           .whereType<File>()
@@ -223,7 +223,7 @@ void main() async {
       // No time-of-day, no timezone marker smuggled onto the date.
       expect(onDisk, isNot(contains('2026-08-01T')));
 
-      final loaded = await bundleStore.loadFromDirectory(dir);
+      final loaded = await bundleStore.load(WebworkDirectoryBundleMedium(dir));
       final due = codec.listFromSection(loaded.sections[idTasks]!).items.first.due!;
       expect(due, DateTime.utc(2026, 8, 1));
       expect(due.isUtc, isTrue);

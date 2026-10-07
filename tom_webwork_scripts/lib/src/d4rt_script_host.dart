@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:isolate';
 
+import 'package:meta/meta.dart';
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/error/error.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -45,6 +46,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
   /// A budget rather than no limit because a runaway loop that mutates is worse
   /// than one that spins — the spin ends at the timeout with nothing to undo,
   /// while the mutations have to be rolled back one at a time.
+  @visibleForTesting
   final int mutationBudget;
 
   /// Cache of [analyze] results, keyed on `sourceHash` (§6.1).
@@ -86,6 +88,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
   /// reports 2. Timing would say the same thing far less reliably — the saving
   /// is around half a run, which is milliseconds, and a threshold assertion on
   /// milliseconds is a test that fails on a loaded machine.
+  @visibleForTesting
   int get workerSpawnCount => _workerSpawnCount;
   int _workerSpawnCount = 0;
 
@@ -96,6 +99,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
   /// cache as a property: three runs of one unmodified source report 1. A run
   /// that never reached the worker's parse (a timeout before it, a dead
   /// worker) adds nothing.
+  @visibleForTesting
   int get programParseCount => _programParseCount;
   int _programParseCount = 0;
 
@@ -599,6 +603,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
   }
 
   /// Whether [dispose] has been called.
+  @visibleForTesting
   bool get isDisposed => _disposed;
   bool _disposed = false;
 

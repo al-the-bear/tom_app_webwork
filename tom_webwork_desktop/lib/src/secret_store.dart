@@ -39,12 +39,12 @@ class WebworkPlatformSecretStore implements WebworkSecretStore {
   /// encrypted at rest under the user's login, and holds the one secret §1.4
   /// gives a device. A build signed with a team identity may switch to the
   /// data-protection keychain together with the entitlement.
-  static const platformStorage = FlutterSecureStorage(
+  static const _platformStorage = FlutterSecureStorage(
     mOptions: MacOsOptions(usesDataProtectionKeychain: false),
   );
 
   const WebworkPlatformSecretStore({
-    FlutterSecureStorage storage = platformStorage,
+    FlutterSecureStorage storage = _platformStorage,
   }) : _storage = storage;
 
   String _key(String handle) => '$keyPrefix$handle';

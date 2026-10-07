@@ -41,14 +41,6 @@ class WebworkKdbxLocationStore {
             ),
       ];
 
-  /// The location registered for [locator], or null.
-  WebworkStorageLocation? forLocator(String locator) {
-    for (final location in locations) {
-      if (location.locator == locator) return location;
-    }
-    return null;
-  }
-
   /// Registers [location], replacing whatever was held for its locator.
   void put(WebworkStorageLocation location) {
     final entry = _entryForLocator(location.locator) ?? _create();

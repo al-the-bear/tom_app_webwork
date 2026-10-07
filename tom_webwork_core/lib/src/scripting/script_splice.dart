@@ -41,14 +41,14 @@ class WebworkSplicedScript {
   final String source;
 
   /// One entry per line of [source], in order.
-  final List<WebworkSplicedLine> lineMap;
+  final List<WebworkSplicedLine> _lineMap;
 
-  const WebworkSplicedScript(this.source, this.lineMap);
+  const WebworkSplicedScript(this.source, this._lineMap);
 
   /// Where the 1-based [line] of [source] was written, or null when [source]
   /// has no such line.
   WebworkSplicedLine? origin(int line) =>
-      line < 1 || line > lineMap.length ? null : lineMap[line - 1];
+      line < 1 || line > _lineMap.length ? null : _lineMap[line - 1];
 }
 
 /// Raised when a source cannot be spliced. The run must not start.

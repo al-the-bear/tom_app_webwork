@@ -99,7 +99,7 @@ void main() {
       final result = await runWith(sink, doc, 'int main() => 1;');
 
       expect(result.record.documentWithheld, contains('dcliBridges'));
-      expect(webworkDiagnosticShowsNarrowing(sink.events.single), isTrue);
+      expect(sink.events.single.fields['documentNarrowed'], isTrue);
       expect(sink.events.single.level, WebworkDiagnosticLevel.info);
       expect(sink.events.single.fields['documentWithheld'], ['dcliBridges']);
     });

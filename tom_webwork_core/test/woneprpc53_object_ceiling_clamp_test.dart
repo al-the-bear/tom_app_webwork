@@ -163,11 +163,15 @@ void main() {
       );
 
       expect(
-        () => store.guardAssetIngest('tight:doc.webwork', 2000),
+        () => store
+            .objectCeilingFor('tight:doc.webwork')
+            .enforce(2000, locator: 'tight:doc.webwork', what: 'This asset'),
         throwsA(isA<WebworkObjectTooLargeException>()),
       );
       expect(
-        () => store.guardAssetIngest('/var/data/doc.webwork', 2000),
+        () => store
+            .objectCeilingFor('/var/data/doc.webwork')
+            .enforce(2000, locator: '/var/data/doc.webwork', what: 'This asset'),
         returnsNormally,
         reason: 'the local backend declares no ceiling of its own, and 2000 is '
             'under the configured default',

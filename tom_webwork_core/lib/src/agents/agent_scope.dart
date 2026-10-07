@@ -63,10 +63,6 @@ final class WebworkScope {
     }
   }
 
-  /// Every id, every type, writes allowed — what an invocation is minted with
-  /// when nothing narrows it.
-  static final WebworkScope unbounded = WebworkScope();
-
   /// Whether this scope admits every section the D35 §4 proxy carries: any
   /// id and every type. A script run reaches the whole proxy, so it is
   /// admitted only under such a scope.

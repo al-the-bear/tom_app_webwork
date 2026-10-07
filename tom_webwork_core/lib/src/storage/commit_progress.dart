@@ -64,14 +64,6 @@ class WebworkCommitProgress {
     this.currentBytes = 0,
   });
 
-  /// Nothing to send — a changeset of pure deletes, or an empty one.
-  static const nothingToSend = WebworkCommitProgress(
-    bytesCompleted: 0,
-    bytesTotal: 0,
-    objectsCompleted: 0,
-    objectsTotal: 0,
-  );
-
   /// Landed bytes over total, in `[0, 1]`.
   ///
   /// A changeset with nothing to upload is 1, not 0: a bar at zero for a save

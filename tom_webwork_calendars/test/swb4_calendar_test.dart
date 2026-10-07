@@ -207,8 +207,8 @@ void main() {
       final collab = collaboration();
       final encoded = collabCodec.encode(collab);
       final decoded = collabCodec.decode(encoded);
-      expect(decoded.appointmentsFor(idTodo),
-          collab.appointmentsFor(idTodo));
+      expect(decoded.sections[idTodo]?.appointments,
+          collab.sections[idTodo]?.appointments);
       expect(collabCodec.encode(decoded), encoded);
     });
 

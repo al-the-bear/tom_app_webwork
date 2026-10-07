@@ -8,6 +8,8 @@
 /// is omitted when absent.
 library;
 
+import 'dart:typed_data';
+
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -320,8 +322,8 @@ void main() {
       );
 
       const bundles = WebworkBundleStore();
-      final zip = await bundles.saveToZip(a, now: t0);
-      final fromZip = await bundles.loadFromZip(zip);
+      final zip = await _zip(bundles, a, now: t0);
+      final fromZip = await bundles.load(WebworkMemoryBundleMedium.fromZip(zip));
       expect(codec.encode(fromZip.sections[idRootA]!), fragment);
 
       final kdbx = WebworkKdbxStore();
@@ -366,4 +368,15 @@ void main() {
       expect(host.resolveRef(slot.ref)?.headline, 'Target');
     });
   });
+}
+
+/// [doc] saved as a `.webwork.zip` by [store] — the ZIP flavour of the bundle.
+Future<Uint8List> _zip(
+  WebworkBundleStore store,
+  WebworkDocument doc, {
+  DateTime? now,
+}) async {
+  final medium = WebworkMemoryBundleMedium();
+  await store.save(doc, medium, now: now);
+  return medium.toZip();
 }

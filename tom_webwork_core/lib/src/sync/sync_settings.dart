@@ -103,8 +103,8 @@ class WebworkSyncSettings {
   final Set<String> targets;
 
   /// Per-document direction overrides, keyed by document locator. Anything
-  /// absent is [WebworkSyncDirection.twoWay].
-  final Map<String, WebworkSyncDirection> directions;
+  /// absent is [WebworkSyncDirection.twoWay]. Read through [directionFor].
+  final Map<String, WebworkSyncDirection> _directions;
 
   /// The D28 §7 content-blind relay, named by an `integrations` account id.
   ///
@@ -128,9 +128,9 @@ class WebworkSyncSettings {
     required this.pollInterval,
     required this.requestedPollInterval,
     required this.targets,
-    required this.directions,
+    required Map<String, WebworkSyncDirection> directions,
     required this.relayAccount,
-  });
+  }) : _directions = directions;
 
   factory WebworkSyncSettings({
     bool enabled = true,
@@ -166,7 +166,7 @@ class WebworkSyncSettings {
       targets.isEmpty || targets.any(locator.startsWith);
 
   WebworkSyncDirection directionFor(String locator) =>
-      directions[locator] ?? WebworkSyncDirection.twoWay;
+      _directions[locator] ?? WebworkSyncDirection.twoWay;
 
   /// This settings object with [locator]'s direction replaced. A [direction]
   /// of [WebworkSyncDirection.twoWay] removes the override, so the default has
@@ -175,7 +175,7 @@ class WebworkSyncSettings {
     String locator,
     WebworkSyncDirection direction,
   ) {
-    final next = Map<String, WebworkSyncDirection>.from(directions);
+    final next = Map<String, WebworkSyncDirection>.from(_directions);
     if (direction == WebworkSyncDirection.twoWay) {
       next.remove(locator);
     } else {
@@ -200,7 +200,7 @@ class WebworkSyncSettings {
         // would let a floor change silently become permanent.
         pollInterval: pollInterval ?? requestedPollInterval,
         targets: targets ?? this.targets,
-        directions: directions ?? this.directions,
+        directions: directions ?? _directions,
         relayAccount:
             clearRelayAccount ? null : (relayAccount ?? this.relayAccount),
       );
@@ -422,10 +422,10 @@ class WebworkSyncSettings {
         if (requestedPollInterval != defaultPollInterval)
           _keyPollInterval: requestedPollInterval.inSeconds,
         if (targets.isNotEmpty) _keyTargets: targets.toList()..sort(),
-        if (directions.isNotEmpty)
+        if (_directions.isNotEmpty)
           _keyDirection: {
-            for (final key in directions.keys.toList()..sort())
-              key: directions[key]!.name,
+            for (final key in _directions.keys.toList()..sort())
+              key: _directions[key]!.name,
           },
         if (relayAccount != null) _keyRelayAccount: relayAccount,
         if (!backoff.isDefault)
@@ -455,7 +455,7 @@ class WebworkSyncSettings {
       'pollInterval: ${pollInterval.inSeconds}s'
       '${pollIntervalWasClamped ? ' (asked ${requestedPollInterval.inSeconds}s)' : ''}'
       '${targets.isEmpty ? '' : ', targets: ${targets.length}'}'
-      '${directions.isEmpty ? '' : ', directions: ${directions.length}'}'
+      '${_directions.isEmpty ? '' : ', directions: ${_directions.length}'}'
       '${relayAccount == null ? '' : ', relay: $relayAccount'}'
       '${backoff.isDefault ? '' : ', $backoff'})';
 }

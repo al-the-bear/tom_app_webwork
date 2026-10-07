@@ -19,6 +19,7 @@ library;
 
 import 'dart:convert';
 
+import 'package:meta/meta.dart';
 import 'package:uuid/uuid.dart';
 
 import '../model/appointment.dart';
@@ -168,6 +169,7 @@ class WebworkICalDetachedOccurrence {
 class WebworkICalendarCodec {
   const WebworkICalendarCodec();
 
+  @visibleForTesting
   static const String prodId = '-//Webwork//tom_webwork_core//EN';
 
   /// Properties [decode] maps onto the model — everything else in a VEVENT is

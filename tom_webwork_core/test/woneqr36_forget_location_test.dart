@@ -183,7 +183,7 @@ void main() {
         'WONEQR36-B9: survey reports the unpushed entries and the key '
         'overrides inside the location, and changes nothing [1002]', () async {
       final traces = await forgetting().survey(docsLocation);
-      expect(traces.hasUnpushed, isTrue);
+      expect(traces.unpushed, isNotEmpty);
       expect(traces.unpushedLocators, [docA]);
       expect(traces.keyOverrides, [docA, docB]);
 
@@ -219,7 +219,7 @@ void main() {
       expect(await cache.readBlob('o'), bytes('o'));
 
       final again = await forgetting().survey(docsLocation);
-      expect(again.hasUnpushed, isFalse);
+      expect(again.unpushed, isEmpty);
       expect(again.keyOverrides, isEmpty);
     });
 

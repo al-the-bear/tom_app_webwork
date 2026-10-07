@@ -148,7 +148,6 @@ final loudAggregate = WebworkAggregateSyncStatus(
   documentCount: 2,
   state: WebworkSyncState.dirty,
   dirtyDocuments: 2,
-  conflictedDocuments: 0,
   conflictCount: 0,
   pendingCount: 128,
   offline: true,

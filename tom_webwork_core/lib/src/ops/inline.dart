@@ -40,12 +40,6 @@ enum WebworkInlineMode {
   copy,
 }
 
-/// The part types that can be inlined into a [host]-typed section.
-Set<WebworkSectionType> webworkInlineSources(WebworkSectionType host) => {
-      for (final part in WebworkSectionType.values)
-        if (webworkInlineRefusal(host: host, part: part) == null) part,
-    };
-
 /// Why a [part]-typed section cannot be inlined into a [host]-typed one, or
 /// null when it can.
 String? webworkInlineRefusal({

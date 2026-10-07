@@ -29,6 +29,8 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:meta/meta.dart';
+
 import 'diagnostics.dart';
 
 /// Appends structured events to a rolling file (D3 §7.1).
@@ -45,11 +47,13 @@ class WebworkFileDiagnostics implements WebworkDiagnostics {
   /// The size at which the current file is rotated. One mebibyte by default:
   /// large enough that an ordinary session never rotates, small enough that a
   /// bug report can carry the whole set.
+  @visibleForTesting
   final int maxBytes;
 
   /// How many files are kept, the live one included. Older ones are deleted,
   /// because "rolling" with no ceiling is the unbounded growth §7.1 is guarding
   /// against wearing a different name.
+  @visibleForTesting
   final int generations;
 
   /// Events at or above this level are written; the rest are dropped at the
@@ -93,8 +97,6 @@ class WebworkFileDiagnostics implements WebworkDiagnostics {
   /// per line turns the second into a stall on every operation that logs. A
   /// surface that wants to say so reads this; nothing else changes.
   Object? get failure => _failure;
-
-  bool get isWriting => _failure == null;
 
   @override
   void log(WebworkDiagnosticEvent event) {

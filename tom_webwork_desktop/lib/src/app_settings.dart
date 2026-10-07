@@ -110,14 +110,14 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   /// so a secret store that failed can be asked again ([retryBootstrap]).
   /// Null for a settings object built over a container whose key the caller
   /// registered itself.
-  final WebworkSettingsBootstrap? bootstrap;
+  final WebworkSettingsBootstrap? _bootstrap;
 
   WebworkAppSettings(
     this.container, {
     this.device,
     this.diagnostics = const WebworkNullDiagnostics(),
-    this.bootstrap,
-  });
+    WebworkSettingsBootstrap? bootstrap,
+  }) : _bootstrap = bootstrap;
 
   /// Builds the container over the local filesystem in the app-support
   /// directory, minting or recovering its key through the D3 §1.4 bootstrap.
@@ -197,7 +197,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   /// code when it gave one. Not its message: a keychain's message is prose
   /// about the failure, and D3 §7.1 keeps the log to the structural facts.
   Future<bool> _ensureKey() async {
-    final bootstrap = this.bootstrap;
+    final bootstrap = _bootstrap;
     if (bootstrap == null) return true;
     try {
       await bootstrap.ensure();
@@ -357,6 +357,23 @@ class WebworkAppSettings implements WebworkLocationRegistry {
         message: 'Your settings could not be opened — this device\'s settings '
             'key no longer matches the file, so Webwork is running on its '
             'defaults. Your documents are unaffected: they have their own keys.',
+      ));
+      return;
+    } on WebworkSettingsVersionException catch (error) {
+      // D3 §7.2: a newer major layout is refused with both versions named.
+      // Unreadable rather than locked — the key is fine, the format is not
+      // this build's — and fail-closed like every unreadable state, so the
+      // newer build's settings are never overwritten by this one's defaults.
+      storageState = WebworkSettingsStorageState.unreadable;
+      _report(WebworkDiagnosticNotice(
+        operation: 'settings.container.newer-version',
+        fields: {
+          'locator': container.locator,
+          'found': error.found,
+          'supported': error.supported,
+        },
+        message: '${error.message} Webwork is running on its defaults and '
+            'will not change that file. Your documents are unaffected.',
       ));
       return;
     } on WebworkStorageException catch (error) {

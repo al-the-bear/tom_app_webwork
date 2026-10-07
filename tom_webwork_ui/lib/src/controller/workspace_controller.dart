@@ -25,9 +25,6 @@ enum WebworkViewMode {
 
   /// Whether the canonical source editor is on screen in this mode.
   bool get showsSource => this != WebworkViewMode.rendered;
-
-  /// Whether the registered rendered body is on screen in this mode.
-  bool get showsRendered => this != WebworkViewMode.source;
 }
 
 /// The view mode [tab] is actually drawn in, for a section of [type] in
@@ -121,10 +118,12 @@ class WebworkWorkspaceController extends ChangeNotifier {
   static const int maxPanes = 4;
 
   /// The side panel's width before anybody drags it (§2.1).
+  @visibleForTesting
   static const double defaultSidePanelWidth = 260;
 
   /// The narrowest side panel a drag leaves: the Explorer's rows need a
   /// headline's worth of room beside their indentation.
+  @visibleForTesting
   static const double minSidePanelWidth = 180;
 
   /// The widest side panel a drag makes. The shell further caps it at half the
@@ -132,6 +131,7 @@ class WebworkWorkspaceController extends ChangeNotifier {
   static const double maxSidePanelWidth = 640;
 
   /// The narrowest a pane separator drag leaves a pane.
+  @visibleForTesting
   static const double minPaneWidth = 96;
 
   /// Open documents by locator, as **handles** rather than bare models.
@@ -323,7 +323,7 @@ class WebworkWorkspaceController extends ChangeNotifier {
   }) {
     var targetIndex = paneIndex ?? _activePaneIndex;
     if (newPaneAt != null) {
-      final created = insertPane(newPaneAt, beside: targetIndex);
+      final created = _insertPane(newPaneAt, beside: targetIndex);
       if (created != -1) targetIndex = created;
     } else if (split) {
       final created = splitRight(sourcePaneIndex: targetIndex);
@@ -361,7 +361,7 @@ class WebworkWorkspaceController extends ChangeNotifier {
   }
 
   /// Reorders a tab within one pane (drag within a tab row, §2.2).
-  void reorderTab(int paneIndex, int from, int to) {
+  void _reorderTab(int paneIndex, int from, int to) {
     final pane = _panes[paneIndex];
     if (from < 0 || from >= pane.tabs.length) return;
     final tab = pane.tabs.removeAt(from);
@@ -372,7 +372,7 @@ class WebworkWorkspaceController extends ChangeNotifier {
   }
 
   /// Moves a tab from one pane to another (drag onto another pane, §2.2). When
-  /// [toPaneIndex] equals [fromPaneIndex] this degrades to [reorderTab]. Moving
+  /// [toPaneIndex] equals [fromPaneIndex] this degrades to [_reorderTab]. Moving
   /// the last tab out of a pane removes that pane.
   void moveTab({
     required int fromPaneIndex,
@@ -381,7 +381,7 @@ class WebworkWorkspaceController extends ChangeNotifier {
     int? toTabIndex,
   }) {
     if (fromPaneIndex == toPaneIndex) {
-      reorderTab(fromPaneIndex, fromTabIndex,
+      _reorderTab(fromPaneIndex, fromTabIndex,
           toTabIndex ?? _panes[toPaneIndex].tabs.length);
       return;
     }
@@ -411,7 +411,7 @@ class WebworkWorkspaceController extends ChangeNotifier {
   /// Returns the new pane index, or -1 when already at [maxPanes].
   int splitRight({int? sourcePaneIndex}) {
     final source = sourcePaneIndex ?? _activePaneIndex;
-    return insertPane(source + 1, beside: source);
+    return _insertPane(source + 1, beside: source);
   }
 
   /// Inserts an empty pane at [at] and makes it active; answers its index, or
@@ -419,7 +419,7 @@ class WebworkWorkspaceController extends ChangeNotifier {
   ///
   /// The new pane takes half of [beside]'s width — the pane that was split —
   /// so every other pane keeps the width it had.
-  int insertPane(int at, {int? beside}) {
+  int _insertPane(int at, {int? beside}) {
     if (_panes.length >= maxPanes) return -1;
     final index = at.clamp(0, _panes.length);
     final neighbour =
@@ -452,7 +452,7 @@ class WebworkWorkspaceController extends ChangeNotifier {
         (at == fromPaneIndex || at == fromPaneIndex + 1)) {
       return true;
     }
-    final created = insertPane(at, beside: beside);
+    final created = _insertPane(at, beside: beside);
     if (created == -1) return false;
     moveTab(
       fromPaneIndex: fromPaneIndex >= created ? fromPaneIndex + 1 : fromPaneIndex,
@@ -479,30 +479,6 @@ class WebworkWorkspaceController extends ChangeNotifier {
     if (next == left.weight) return;
     left.weight = next;
     right.weight = pair - next;
-    notifyListeners();
-  }
-
-  /// Splits [sourcePaneIndex] right and moves the given tab into the new pane.
-  void splitTabRight({required int fromPaneIndex, required int fromTabIndex}) {
-    final created = splitRight(sourcePaneIndex: fromPaneIndex);
-    if (created == -1) return;
-    moveTab(
-      fromPaneIndex: fromPaneIndex,
-      fromTabIndex: fromTabIndex,
-      toPaneIndex: created,
-      toTabIndex: 0,
-    );
-  }
-
-  /// Closes a pane (and its tabs); the last remaining pane is never removed.
-  void closePane(int paneIndex) {
-    if (_panes.length <= 1) {
-      _panes.first.tabs.clear();
-      _panes.first.activeIndex = 0;
-    } else {
-      _panes.removeAt(paneIndex);
-    }
-    _activePaneIndex = _activePaneIndex.clamp(0, _panes.length - 1);
     notifyListeners();
   }
 
@@ -616,11 +592,6 @@ class WebworkWorkspaceController extends ChangeNotifier {
     _overlayArrangement = WebworkOverlayArrangement.column;
     notifyListeners();
   }
-
-  /// Whether nothing is open and no pane holds a tab — the state a start is
-  /// in before it restores anything.
-  bool get isPristine =>
-      _documents.isEmpty && _panes.every((pane) => pane.isEmpty);
 
   /// Takes the documents a restore re-opened and lays out [layout]'s panes
   /// over them (§2.2).

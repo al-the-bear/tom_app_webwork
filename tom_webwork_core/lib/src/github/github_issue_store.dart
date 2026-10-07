@@ -77,6 +77,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// Put on every Webwork-managed issue so one label query finds the whole
   /// family. Without it, loading a folder would mean either listing every
   /// issue in the repository or issuing one query per known section.
+  @visibleForTesting
   static const familyLabel = 'webwork:annotations';
 
   /// Deliberately terse. **GitHub caps a label name at 50 characters**, and a
@@ -85,11 +86,11 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// characters keeps the *whole* id in the label, which is worth more than
   /// legibility: a truncated id would make the label ambiguous and turn every
   /// label hit into a possible mismatch.
-  static const sectionLabelPrefix = 'webwork:s:';
+  static const _sectionLabelPrefix = 'webwork:s:';
 
   /// The searchable text of the body marker.
   ///
-  /// Separate from [sectionLabelPrefix] on purpose: the two used to be the same
+  /// Separate from [_sectionLabelPrefix] on purpose: the two used to be the same
   /// string, which silently coupled the marker's wording to a label-length
   /// limit that has nothing to do with issue bodies. The body is not capped, so
   /// the marker stays spelled out.
@@ -167,11 +168,13 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// short costs a section a **second issue**, which nothing afterwards merges
   /// and no user can see happening. Tests set it to zero to skip the settle
   /// entirely.
+  @visibleForTesting
   final Duration listConsistencyWindow;
 
   /// The shipped default for [listConsistencyWindow], named so that a caller
   /// reasoning about the margin — a scale test, say — can compare against the
   /// value that actually ships rather than restating it.
+  @visibleForTesting
   static const defaultListConsistencyWindow = Duration(seconds: 15);
 
   /// sectionId → issue number (the D3 §3 cache §6.1 calls for).
@@ -221,6 +224,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// heals itself as GitHub's index catches up — but a suite that cannot see
   /// which of the two regimes it measured is reporting a number without its
   /// units.
+  @visibleForTesting
   bool get markerIndexComplete => _markerIndexComplete;
 
   /// What the marker search claimed to hold, against how many markered issues
@@ -229,6 +233,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// These are the two figures whose disagreement `_enumerateByMarker` refuses
   /// to ignore; see its doc for why `known` counts the enumeration's own
   /// rescues as well as the family-label walk's issues.
+  @visibleForTesting
   ({int indexed, int known})? get markerIndexCoverage => _markerIndexCoverage;
 
   ({int indexed, int known})? _markerIndexCoverage;
@@ -318,22 +323,25 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   })  : journal = journal ?? WebworkMemoryAnnotationJournal(),
         clock = clock ?? (() => DateTime.now().toUtc());
 
+  @visibleForTesting
   static String sectionLabel(String sectionId) =>
-      '$sectionLabelPrefix$sectionId';
+      '$_sectionLabelPrefix$sectionId';
 
   /// The hidden first line that makes an issue findable after a rename, a
   /// label edit, or a transfer into another repository.
+  @visibleForTesting
   static String sectionMarker(String sectionId) =>
       '$_markerPrefix$sectionId$_markerSuffix';
 
   /// The section a body belongs to, or null if it carries no marker.
+  @visibleForTesting
   static String? sectionIdOf(String? body) => _markedSectionIdOf(
         body,
         _markerPrefix,
       );
 
   /// The marker a retired issue carries in place of [sectionMarker].
-  static String retiredSectionMarker(String sectionId) =>
+  static String _retiredSectionMarker(String sectionId) =>
       '$_retiredMarkerPrefix$sectionId$_markerSuffix';
 
   /// The section a **retired** body once belonged to, or null.
@@ -342,6 +350,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// retired marker keeps the id at all: without it a retirement would be
   /// indistinguishable from a human having deleted the marker line, and there
   /// would be nothing to un-retire against.
+  @visibleForTesting
   static String? retiredSectionIdOf(String? body) => _markedSectionIdOf(
         body,
         _retiredMarkerPrefix,
@@ -365,13 +374,14 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// Only the marker line is touched: the prose, the §6.2 fenced block and the
   /// comment thread are the annotations themselves, and retirement is required
   /// not to destroy them.
+  @visibleForTesting
   static String retireIssueBody(String body, String sectionId) {
     final lines = body.split('\n');
     for (var i = 0; i < lines.length; i++) {
       final trimmed = lines[i].trim();
       if (trimmed.startsWith(_markerPrefix) &&
           trimmed.endsWith(_markerSuffix)) {
-        lines[i] = retiredSectionMarker(sectionId);
+        lines[i] = _retiredSectionMarker(sectionId);
         break;
       }
     }
@@ -380,6 +390,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
 
   /// The issue number currently cached for [sectionId]; for diagnostics and
   /// for a test that wants to assert the correspondence directly.
+  @visibleForTesting
   int? issueNumberFor(String sectionId) => _issueNumbers[sectionId];
 
   /// Every section with an annotation issue, plus anything already in memory.
@@ -554,15 +565,18 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
 
   /// GitHub answered `incomplete_results`: the search index was under load
   /// and declined to finish. Transient; a later load may complete.
+  @visibleForTesting
   static const markerEnumerationIncompleteResults = 'incomplete-results';
 
   /// The walk ran out of pages with more to come: the repository holds more
   /// annotated sections than search will enumerate (the 1000-result ceiling).
   /// Permanent for this repository, and the cost law changes with it.
+  @visibleForTesting
   static const markerEnumerationPageCeiling = 'page-ceiling';
 
   /// Search's total fell short of the markered issues this load already
   /// knew of (the §6.1.1 local witness): the index is behind the repository.
+  @visibleForTesting
   static const markerEnumerationBehindWitness = 'behind-witness';
 
   /// One D3 §7 finding per enumeration that could not complete, at `warn` —
@@ -1264,6 +1278,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// ~130 issues a run and GitHub cannot delete one, so the only way down is
   /// this, per surplus issue, and a second copy of these steps would be the
   /// one that stopped agreeing with the walk and the search (woneprpd91).
+  @visibleForTesting
   Future<void> retireIssue({
     required String sectionId,
     required int number,
@@ -1523,6 +1538,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// and a caller that has to *produce* one without driving a whole flush —
   /// a fixture seeding a repository, a migration, a diagnostic — would
   /// otherwise reimplement it, and a second encoding is a second format.
+  @visibleForTesting
   static String encodeIssueBody(
     String sectionId,
     String? prose,
@@ -1689,6 +1705,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   ///
   /// The original transport error died with the process that saw it, and
   /// inventing one would be worse than saying so.
+  @visibleForTesting
   static const queuedBeforeThisSession =
       'queued before this session and not yet delivered';
 
@@ -1762,6 +1779,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// Entries are applied into memory first and completed **only after** the
   /// section's push succeeds, so a network that drops again mid-replay costs a
   /// repeat, never a loss.
+  @visibleForTesting
   Future<void> replayJournal() async {
     final entries = await journal.pending();
     if (entries.isEmpty) return;

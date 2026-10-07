@@ -8,12 +8,13 @@
 /// production surface bought entirely by a test. A second entry point costs
 /// nothing and keeps the spawn line exactly as it ships.
 ///
-/// **Why it exists at all.** `stallTimeout` is threaded through *both*
-/// transports, but the shared `error mapping` group only drives the hosted one.
-/// A `_buildChannel` that dropped `stallTimeout:` would leave the standalone
-/// path silently on the 60-second default — and the standalone path is the one
-/// where the Agent SDK's indefinite stall was actually measured, so it is the
-/// last place that regression should be invisible.
+/// **Why it exists at all.** The stall bound is the provider's and reaches
+/// every transport by construction, but the shared `error mapping` group only
+/// drives the hosted one. The standalone path is the one where the Agent
+/// SDK's indefinite stall was actually measured, so it is the last place a
+/// stream that never ends should go unexercised: this fixture proves that a
+/// hung child yields the bound nothing to count, and that the abandonment
+/// names `standalone-node`.
 library;
 
 import 'dart:convert';

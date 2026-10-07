@@ -1,3 +1,5 @@
+import 'package:meta/meta.dart';
+
 import 'serialized_block.dart';
 
 /// Renders the D5 §7 IR into the **HTML flavor** — §8's canonical rendering,
@@ -196,6 +198,7 @@ class WebworkHtmlEmitter {
   /// artifact a user mails to someone else. A refused href loses the link and
   /// keeps the text — the reader sees the words, not a live scheme nobody
   /// audited. `data:` is refused on the same grounds.
+  @visibleForTesting
   static bool isSafeHref(String href) {
     final trimmed = href.trimLeft().toLowerCase();
     if (trimmed.startsWith('#') || trimmed.startsWith('/')) return true;

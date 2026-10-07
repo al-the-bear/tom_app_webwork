@@ -226,7 +226,9 @@ void main() {
 
       expect(locations.locations, hasLength(2));
       expect(
-        locations.forLocator('github:al-the-bear/handbook')!.displayName,
+        locations.locations
+            .singleWhere((l) => l.locator == 'github:al-the-bear/handbook')
+            .displayName,
         'Handbook',
       );
 
@@ -237,7 +239,9 @@ void main() {
       ));
       expect(locations.locations, hasLength(2));
       expect(
-        locations.forLocator('file:/Users/a/notes')!.displayName,
+        locations.locations
+            .singleWhere((l) => l.locator == 'file:/Users/a/notes')
+            .displayName,
         'Handbook',
       );
 

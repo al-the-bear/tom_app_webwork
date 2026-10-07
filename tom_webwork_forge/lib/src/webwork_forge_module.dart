@@ -463,6 +463,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
 
   /// Completes when the container has been opened and read — or has failed
   /// to, which is logged — and every open document has adopted it.
+  @visibleForTesting
   Future<void> get settingsLoaded => _settingsLoaded.future;
   Completer<void> _settingsLoaded = Completer<void>();
 
@@ -1098,11 +1099,13 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
       );
 
   /// The shared vocabulary, generated from the table in its order.
+  @visibleForTesting
   late final List<ForgeAction> sharedActions = [
     for (final action in webworkActions) _generated(action),
   ];
 
   /// The generated action [id].
+  @visibleForTesting
   ForgeAction sharedAction(String id) =>
       sharedActions.firstWhere((a) => a.id == id);
 
@@ -1138,6 +1141,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   /// tier's own way of naming the document. With no navigator to show the
   /// picker on, the platform's file dialog alone, as a host with one tier
   /// would offer.
+  @visibleForTesting
   late final ForgeAction openDocumentAction = _host(
     'webwork.openDocument',
     menu: ForgeMenuLocation.file,
@@ -1289,7 +1293,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     );
   }
 
-  late final ForgeAction openBundleAction = _host(
+  late final ForgeAction _openBundleAction = _host(
     'webwork.openBundle',
     menu: ForgeMenuLocation.file,
     execute: (_) async {
@@ -1301,7 +1305,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     isEnabled: () => _shell != null,
   );
 
-  late final ForgeAction conflictsAction = _host(
+  late final ForgeAction _conflictsAction = _host(
     'webwork.showConflicts',
     menu: ForgeMenuLocation.view,
     execute: (_) => _inActive((context) => showWebworkMergeView(context,
@@ -1325,6 +1329,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
 
   /// D5 §8 print/export of the active section, through the platform print
   /// path or to an HTML file the shell's save dialog picks.
+  @visibleForTesting
   late final ForgeAction printAction = _host(
     'webwork.print',
     menu: ForgeMenuLocation.file,
@@ -1335,6 +1340,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
 
   /// D5 §7 copy with formatting of the active section — both flavors, in one
   /// act, through the desktop clipboard channel.
+  @visibleForTesting
   late final ForgeAction copyFormattedAction = _host(
     'webwork.copyFormatted',
     menu: ForgeMenuLocation.edit,
@@ -1345,6 +1351,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
 
   /// D9 §6.2 iCalendar export of the active calendar or task list, to a file
   /// the shell's save dialog picks.
+  @visibleForTesting
   late final ForgeAction exportICalendarAction = _host(
     'webwork.exportICalendar',
     menu: ForgeMenuLocation.file,
@@ -1355,10 +1362,11 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
 
   /// The host-scoped actions this module contributes, each named in
   /// [webworkHostActions] as a Forge one.
+  @visibleForTesting
   late final List<ForgeAction> hostActions = [
     openDocumentAction,
-    openBundleAction,
-    conflictsAction,
+    _openBundleAction,
+    _conflictsAction,
     printAction,
     copyFormattedAction,
     exportICalendarAction,
@@ -1444,6 +1452,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   /// module's contributions at it. The host every hosted state is bound to.
   /// False — and the surface draws its own menu — while no Forge shell is on
   /// screen to draw on, or for a state this module does not present.
+  @visibleForTesting
   Future<bool> showContextMenu(WebworkContextMenuRequest request) async {
     final shell = _shell;
     if (shell == null) return false;

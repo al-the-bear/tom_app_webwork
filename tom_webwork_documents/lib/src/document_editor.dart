@@ -100,9 +100,11 @@ class WebworkDocumentEditor extends StatefulWidget {
   }
 
   /// The key of the undo shortcut [commandShortcutsFor] binds.
+  @visibleForTesting
   static const undoShortcutKey = 'webwork.undo';
 
   /// The key of the redo shortcut [commandShortcutsFor] binds.
+  @visibleForTesting
   static const redoShortcutKey = 'webwork.redo';
 
   /// The editor's command shortcuts: the package's standard set with its

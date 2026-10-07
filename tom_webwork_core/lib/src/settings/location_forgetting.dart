@@ -48,10 +48,6 @@ class WebworkLocationTraces {
     this.keyOverrides = const [],
   });
 
-  /// Whether forgetting needs the stronger confirmation: it would discard
-  /// changes that never reached the remote.
-  bool get hasUnpushed => unpushed.isNotEmpty;
-
   /// The distinct documents [unpushed] is for.
   List<String> get unpushedLocators =>
       {for (final entry in unpushed) entry.locator}.toList()..sort();

@@ -294,7 +294,7 @@ void main() {
     test(
         'WONEQR35-6: the default is headlines and is not written; a stated '
         'set round-trips canonically [1002]', () {
-      expect(WebworkRoamingPreferences.defaults.tocGenerators,
+      expect(WebworkRoamingPreferences.defaults.canonicalTocGenerators,
           [WebworkTocGeneratorKind.headlines]);
       expect(WebworkRoamingPreferences.defaults.encode(), isEmpty);
 

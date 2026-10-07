@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
 import '../store/bundle_medium.dart';
@@ -41,6 +42,7 @@ class WebworkLocalFileSystemStorage extends WebworkStorage {
   static const tempSuffix = '.webwork-tmp';
 
   /// The recorded intent of a directory commit, inside the container.
+  @visibleForTesting
   static const intentName = '.webwork-commit.json';
 
   /// Called between the steps of a directory commit — a test's way of failing

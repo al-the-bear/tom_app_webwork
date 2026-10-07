@@ -2,7 +2,6 @@
 library;
 
 import '../scripting/script_host_contract.dart';
-import '../scripting/script_run_record.dart';
 import 'diagnostics.dart';
 
 /// The operation name every script run logs under.
@@ -30,29 +29,5 @@ void webworkLogScriptRun(WebworkDiagnostics sink, WebworkScriptResult result) {
         ? WebworkDiagnosticLevel.info
         : WebworkDiagnosticLevel.error,
     fields: result.toDiagnostics(),
-  ));
-}
-
-/// Whether [event] is a script run that a document narrowed.
-///
-/// Reads the field the record wrote rather than re-deriving it from
-/// `documentWithheld`, so the log and the panel agree by construction about
-/// what "narrowed" meant for a given run.
-bool webworkDiagnosticShowsNarrowing(WebworkDiagnosticEvent event) =>
-    event.operation == webworkScriptRunOperation &&
-    event.fields['documentNarrowed'] == true;
-
-/// The §7.6 record fields, for a caller holding a record but no result — the
-/// unavailable path, where there is nothing to report but the wiring fault.
-void webworkLogScriptRunRecord(
-  WebworkDiagnostics sink,
-  ScriptRunRecord record,
-) {
-  sink.log(WebworkDiagnosticEvent(
-    operation: webworkScriptRunOperation,
-    level: record.status == ScriptRunStatus.ok
-        ? WebworkDiagnosticLevel.info
-        : WebworkDiagnosticLevel.error,
-    fields: record.toDiagnostics(),
   ));
 }

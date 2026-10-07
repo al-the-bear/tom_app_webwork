@@ -493,11 +493,6 @@ T webworkAuditEntering<T>(WebworkAuditEntryPoint entry, T Function() body) =>
 void webworkAuditCallIsOneGroup() =>
     (Zone.current[_recordingKey] as WebworkAuditRecording?)?._oneGroup = true;
 
-/// Runs [body] so that no DOM write it makes is attributed to an enclosing
-/// tool call — for a path that reports its own writes differently.
-T webworkAuditUnobserved<T>(T Function() body) =>
-    runZoned(body, zoneValues: {webworkDomCommandObserverKey: null});
-
 const _recordingKey = #webworkAuditRecording;
 const _entryPointKey = #webworkAuditEntryPoint;
 

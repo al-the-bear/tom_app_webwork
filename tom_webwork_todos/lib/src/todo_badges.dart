@@ -15,11 +15,9 @@ class WebworkTodoBadges extends StatelessWidget {
   const WebworkTodoBadges({
     super.key,
     required this.item,
-    this.showTags = true,
   });
 
   final WebworkTodo item;
-  final bool showTags;
 
   /// Whether [status] wears a badge: every status the checkbox cannot express
   /// (§4). `not-started` and `completed` are already visible as the checkbox
@@ -27,7 +25,7 @@ class WebworkTodoBadges extends StatelessWidget {
   ///
   /// Exhaustive on purpose, so a status the shared model gains is a compile
   /// error here rather than a silently unbadged row.
-  static bool badgesStatus(WebworkTodoStatus status) => switch (status) {
+  static bool _badgesStatus(WebworkTodoStatus status) => switch (status) {
     WebworkTodoStatus.notStarted || WebworkTodoStatus.completed => false,
     WebworkTodoStatus.inProgress ||
     WebworkTodoStatus.blocked ||
@@ -35,7 +33,7 @@ class WebworkTodoBadges extends StatelessWidget {
     WebworkTodoStatus.cancelled => true,
   };
 
-  static Color priorityColor(WebworkTodoPriority priority) =>
+  static Color _priorityColor(WebworkTodoPriority priority) =>
       switch (priority) {
         WebworkTodoPriority.low => Colors.blueGrey,
         WebworkTodoPriority.medium => Colors.blue,
@@ -46,10 +44,10 @@ class WebworkTodoBadges extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final badges = <Widget>[
-      if (badgesStatus(item.status))
+      if (_badgesStatus(item.status))
         _Badge(text: item.status.wire, color: Colors.purple),
       if (item.priority != null)
-        _Badge(text: item.priority!.wire, color: priorityColor(item.priority!)),
+        _Badge(text: item.priority!.wire, color: _priorityColor(item.priority!)),
       if (item.due != null)
         _Badge(
           text: WebworkTodo.encodeDate(item.due!),
@@ -62,8 +60,7 @@ class WebworkTodoBadges extends StatelessWidget {
           color: Colors.indigo,
           icon: Icons.timer_outlined,
         ),
-      if (showTags)
-        for (final tag in item.tags) _Badge(text: '#$tag', color: Colors.grey),
+      for (final tag in item.tags) _Badge(text: '#$tag', color: Colors.grey),
     ];
     if (badges.isEmpty) return const SizedBox.shrink();
     return Wrap(spacing: 4, runSpacing: 2, children: badges);

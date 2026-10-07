@@ -24,6 +24,7 @@ library;
 
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
 import 'package:kdbx/kdbx.dart';
 
 import '../storage/storage.dart';
@@ -37,15 +38,17 @@ class WebworkKdbxKeyStore implements WebworkKeyStore {
   static const groupName = 'keys';
 
   /// Title of the entry holding the default document key (P8).
+  @visibleForTesting
   static const documentsDefaultScope = 'documents.default';
 
   /// Title of the entry holding the default collaboration-file key (P8).
-  static const collaborationDefaultScope = 'collaboration.default';
+  static const _collaborationDefaultScope = 'collaboration.default';
 
   /// The unprotected field holding a key file's **locator**.
   ///
   /// Deliberately not a [ProtectedValue]: a path is not the secret, the bytes
   /// are, and the bytes are never stored here at all (§1.3).
+  @visibleForTesting
   static final keyFileField = KdbxKey('webwork.keyFile');
 
   final WebworkKdbxSettingsStore settings;
@@ -75,11 +78,11 @@ class WebworkKdbxKeyStore implements WebworkKeyStore {
 
   @override
   Future<WebworkKeyMaterial?> loadCollaborationDefaultKey() =>
-      _readScope(collaborationDefaultScope);
+      _readScope(_collaborationDefaultScope);
 
   @override
   Future<void> saveCollaborationDefaultKey(WebworkKeyMaterial? material) async =>
-      _writeScope(collaborationDefaultScope, material);
+      _writeScope(_collaborationDefaultScope, material);
 
   Future<WebworkKeyMaterial?> _readScope(String scope) =>
       _readMaterial(settings.entryByTitle(groupName, scope));

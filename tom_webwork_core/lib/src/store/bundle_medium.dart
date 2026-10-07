@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
 import 'package:archive/archive.dart';
 
 /// Storage abstraction under a YAML bundle: the same layout (section files,
@@ -107,6 +108,7 @@ class WebworkMemoryBundleMedium extends WebworkBundleMedium {
   /// A bundle whose files are given as text — the shape a test or a fixture
   /// naturally writes, encoded utf8 on the way in so the map this holds is
   /// the same map either constructor produces.
+  @visibleForTesting
   factory WebworkMemoryBundleMedium.fromText(Map<String, String> files) =>
       WebworkMemoryBundleMedium({
         for (final entry in files.entries)

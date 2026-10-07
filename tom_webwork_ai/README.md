@@ -19,7 +19,7 @@ this package is only the Anthropic implementation of that port.
   `package-lock.json`) in `<app-executable-dir>/ai/` and **no `node_modules`**:
   Anthropic's Claude Agent SDK is proprietary and is not redistributed. When
   the user presses Install in the §8 notice, `WebworkAiServerInstaller` runs
-  `npm ci --omit=dev` into `<app-data>/ai/` and `verifyWebworkAiPayload`
+  `npm ci --omit=dev` into `<app-data>/ai/` and `verifyWebworkAiPayloadFor`
   checks the result before anything calls it installed. `stageWebworkAiServer`
   and `verifyWebworkAiServerSource` are the build side, used by
   `tom_webwork_app`'s `tool/package_app.dart` (`--verify` is the release gate).
@@ -74,28 +74,35 @@ this package is only the Anthropic implementation of that port.
   That misattribution is what turned one slow start into two failures
   (`woneprpc25`).
 - **`CliServerAiChannel`** — the wire both transports hold, rather than a base
-  class they extend. It owns the **stall bound**: a completion that hears
-  nothing at all for `defaultAiStallTimeout` is abandoned as
-  `WebworkAiTransportErrorKind.timeout`. The bound is a *gap*, not a total
-  budget — every message resets it, so a long completion is never cut off while
+  class they extend. It translates the Agent SDK's messages into the seam's
+  events: assistant text as `WebworkAiTextDelta`, every other sign of life —
+  `system/init`, a partial message, a tool call arriving or answered, an
+  announced retry — as `WebworkAiLiveness`. It holds no stall bound. What it
+  keeps is what only the wire can know: the pinned Agent SDK 0.3.286 announces
+  each retry as a `system/api_retry` event, and the channel treats one carrying
+  a 401 as the answer — a `remote` failure at once, with the query cancelled —
+  rather than sitting through ten retries; any other retry is liveness. The
+  query sets `includePartialMessages`, because without it a thinking model is
+  silent until its answer is complete and the provider's gap bound would be a
+  cap on model latency wearing a liveness bound's name.
+- **The stall bound** (`boundedAiCompletionText`, D13 §2.3) — applied by
+  `AnthropicWebworkAiProvider` over whatever stream a transport returns, so a
+  transport cannot escape it by not holding the channel. A completion that
+  hears nothing at all — no text, no liveness — for `defaultAiStallTimeout` is
+  abandoned as `WebworkAiTransportErrorKind.timeout` and its transport stream
+  cancelled, which aborts the remote query. The bound is a *gap*, not a total
+  budget — every event resets it, so a long completion is never cut off while
   a dead one is — and it exists because the far end can accept a query and then
   say nothing for longer than a caller should wait: with an invalid credential
   Agent SDK 0.1.77 emitted `system/init` and then stayed silent for about
-  three minutes while it retried the 401 invisibly. The pinned 0.3.286
-  announces each retry as a `system/api_retry` event, and the channel treats
-  one carrying a 401 as the answer — a `remote` failure at once, with the
-  query cancelled — rather than sitting through the retries; any other retry
-  is liveness. That is
-  also why the query sets
-  `includePartialMessages`: without it a thinking model is silent until its
-  answer is complete, and the gap bound would be a cap on model latency wearing
-  a liveness bound's name. Partial messages count as life and are otherwise
-  dropped. A stall is **not** `unreachable` and does not close the §8 gate — the
-  server is up and answering. The bound sits at ten times the largest silence a
-  long thinking completion was measured to contain, and that figure is
-  re-measured on demand over both transports by
-  `test/woneprpd165_stall_gap_measure_live_test.dart`, behind its own gate
-  (`WEBWORK_AI_LIVE_MEASURE=1`, ~170k input tokens per transport).
+  three minutes while it retried the 401 invisibly. A stall is **not**
+  `unreachable` and does not close the §8 gate — the server is up and
+  answering. The bound sits at ten times the largest silence a long thinking
+  completion was measured to contain, and that figure is re-measured on demand
+  over both transports by `test/woneprpd165_stall_gap_measure_live_test.dart`,
+  behind its own gate (`WEBWORK_AI_LIVE_MEASURE=1`, ~170k input tokens per
+  transport). `test/woneqrc9_stall_bound_test.dart` proves the bound over a
+  fake transport that holds no channel at all.
 - **`WebworkAiTransportSelector`** — owns the §8 availability gate. It probes
   the candidates in preference order; `initialize()` **never throws**, because
   "nothing reachable" is the ordinary offline case and must leave the app fully

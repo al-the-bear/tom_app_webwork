@@ -667,11 +667,11 @@ void main() {
         'byte and leaves the version alone [1002]', () async {
       final source = Directory('${scratch.path}/a.webwork');
       final doc = await bundles.load(fixtureBundle());
-      await bundles.saveToDirectory(doc, source, now: t0);
+      await bundles.save(doc, WebworkDirectoryBundleMedium(source), now: t0);
       // A second save that replaces a section gives the bundle a .history/
       // tree to carry.
       doc.putSection(textSection(idB, headline: 'Board'));
-      await bundles.saveToDirectory(doc, source,
+      await bundles.save(doc, WebworkDirectoryBundleMedium(source),
           now: t0.add(const Duration(minutes: 1)));
       final before = await WebworkDirectoryBundleMedium(source).listFiles();
       expect(before, contains(startsWith('.history/')));

@@ -206,7 +206,7 @@ void main() {
       expect([for (final v in dataset.views) v.id], [idViewB, idViewA],
           reason: 'the reader keeps stored order; the writer sorts');
       final pipeline = dataset.views.first;
-      expect(pipeline.rendererKind, WebworkDatasetRenderer.board);
+      expect(pipeline.renderer, 'board');
       expect(pipeline.groupBy, 'tier');
       expect(pipeline.sort, [
         {'key': 'name', 'asc': false},

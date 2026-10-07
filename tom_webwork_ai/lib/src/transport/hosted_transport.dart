@@ -6,7 +6,7 @@
 /// **Discovery.** The CLI server binds the first free port in 19900–19909, so
 /// there is no fixed address to connect to. The scan-and-identify procedure
 /// that resolves it already exists in `tom_vscode_scripting_api`
-/// (`scanBridgePorts` / `findBridgePortForWorkspace`) and is used verbatim; a
+/// (`scanBridgePorts` / `findBridgePortsForWorkspace`) and is used verbatim; a
 /// second copy here would drift the moment the port range moved. When
 /// [workspaceName] is given the scan matches that workspace, which is what a
 /// user with several VS Code windows open needs. When it is null, the
@@ -107,14 +107,9 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
   final int minPort;
   final int maxPort;
 
-  /// The silence a completion may contain before it is abandoned — see
-  /// [CliServerAiChannel.stallTimeout].
-  final Duration stallTimeout;
-
   /// Builds the channel for a resolved port. Injected so a test can drive the
   /// discovery-and-connect logic against a fixture server; null means the
-  /// ordinary channel, which is built at the use site so it can carry
-  /// [stallTimeout] (an initializer list cannot reach `this`).
+  /// ordinary channel.
   final CliServerAiChannel Function(String host, int port)? _channelFactory;
 
   /// Resolves the scan. Injected for the same reason as [_channelFactory].
@@ -130,7 +125,6 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
     this.workspaceName,
     this.minPort = defaultVSCodeBridgePort,
     this.maxPort = maxVSCodeBridgePort,
-    this.stallTimeout = defaultAiStallTimeout,
     CliServerAiChannel Function(String host, int port)? channelFactory,
     Future<HostedServerResolution> Function(
       String host,
@@ -273,9 +267,10 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
   /// Returns the channel's stream **directly**, rather than re-yielding it from
   /// a generator: a wrapping `async*` would swallow cancellation exactly when
   /// the completion is still in flight, which is the only time cancelling is
-  /// worth anything.
+  /// worth anything. No stall bound is applied here; the provider applies the
+  /// one bound every transport gets (`boundedAiCompletionText`).
   @override
-  Stream<String> complete(WebworkAiCompletionRequest request) {
+  Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) {
     final channel = _channel;
     if (channel == null) {
       return Stream.error(WebworkAiTransportException(
@@ -296,47 +291,47 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
   CliServerAiChannel _buildChannel(int port) => CliServerAiChannel(
         transportId: id,
         client: VSCodeBridgeClient(host: host, port: port),
-        stallTimeout: stallTimeout,
       );
 
-  /// The default resolver: **one** upstream scan, matched here.
+  /// The default resolver: **one** upstream scan, either way.
   ///
-  /// `findBridgePortForWorkspace` is deliberately not used, though it exists
-  /// and does the pinned half. It returns the first match and stops, which is
-  /// precisely the behaviour that made a duplicate workspace invisible: a
-  /// caller cannot report what the callee declined to look for. `scanBridgePorts`
-  /// answers the whole question in one pass, so matching here costs one scan
-  /// rather than two entry points, and it collapses the pinned and unpinned
-  /// paths into one.
-  ///
-  /// The matching rule stays upstream's: [normalizeWorkspaceName], so a bare
-  /// name, a `.code-workspace` filename and VS Code's `" (Workspace)"` suffix
-  /// go on matching each other exactly as they did.
+  /// Pinned, `findBridgePortsForWorkspace` answers with every window that
+  /// reports the workspace, ascending — the whole question in one pass, so
+  /// this transport can take the lowest and still name the others in
+  /// [selectionNotice]. Its singular, `findBridgePortForWorkspace`, stops at
+  /// the first match by design and is the wrong call here for exactly that
+  /// reason: a caller cannot report what the callee declined to look for.
+  /// Unpinned, `scanBridgePorts` lists every responder and the lowest port
+  /// wins by documented rule. The matching rule is upstream's in both cases
+  /// (`normalizeWorkspaceName`), so a bare name, a `.code-workspace` filename
+  /// and VS Code's `" (Workspace)"` suffix match each other here exactly as
+  /// they do there.
   static Future<HostedServerResolution> _defaultResolve(
     String host,
     int minPort,
     int maxPort,
     String? workspaceName,
   ) async {
+    if (workspaceName != null) {
+      final matches = await findBridgePortsForWorkspace(
+        workspaceName,
+        host: host,
+        minPort: minPort,
+        maxPort: maxPort,
+      );
+      if (matches.isEmpty) return const HostedServerResolution(null);
+      return HostedServerResolution(matches.first, pinMatches: matches);
+    }
     final table = await scanBridgePorts(
       host: host,
       minPort: minPort,
       maxPort: maxPort,
     );
     if (table.isEmpty) return const HostedServerResolution(null);
-
     // Ascending, so "the one we take" is a rule and not an accident of map
     // ordering. `scanBridgePorts` already returns ascending order; sorting is
     // cheap and makes this file's guarantee independent of that.
     final ports = table.keys.toList()..sort();
-    if (workspaceName == null) return HostedServerResolution(ports.first);
-
-    final target = normalizeWorkspaceName(workspaceName);
-    final matches = [
-      for (final port in ports)
-        if (normalizeWorkspaceName(table[port]!) == target) port,
-    ];
-    if (matches.isEmpty) return const HostedServerResolution(null);
-    return HostedServerResolution(matches.first, pinMatches: matches);
+    return HostedServerResolution(ports.first);
   }
 }

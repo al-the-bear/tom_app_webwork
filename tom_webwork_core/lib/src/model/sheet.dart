@@ -172,10 +172,10 @@ class WebworkSheet {
 
   /// The D7 §6 multiple of the base height a row holding a section cell
   /// defaults to.
-  static const int sectionRowFactor = 4;
+  static const int _sectionRowFactor = 4;
 
   /// The height of [row] (1-based) under D7 §6: its `rows:` override when it
-  /// has one, else [sectionRowFactor] × [base] when the row holds a section
+  /// has one, else [_sectionRowFactor] × [base] when the row holds a section
   /// cell, else [base].
   double heightOf(int row, {required double base}) {
     for (final override in rows) {
@@ -185,7 +185,7 @@ class WebworkSheet {
     }
     final holdsSection = cells.entries.any((entry) =>
         entry.key.row == row && entry.value.kind == WebworkSheetCellKind.section);
-    return holdsSection ? base * sectionRowFactor : base;
+    return holdsSection ? base * _sectionRowFactor : base;
   }
 }
 
@@ -341,7 +341,7 @@ class WebworkSheetCodec {
         if (cell?.kind == WebworkSheetCellKind.section) {
           final ref = cell!.ref!;
           final target = resolve?.call(ref);
-          texts.add(sectionCellLabel(ref, target));
+          texts.add(_sectionCellLabel(ref, target));
           embeds.add(WebworkEmbedBlock(
             ref: ref,
             sectionId: target?.id ?? '',
@@ -359,7 +359,7 @@ class WebworkSheetCodec {
 
   /// What a section cell shows in a projected table (D7 §7): `↳ ` and the
   /// headline of [target], or the reference as written when there is none.
-  static String sectionCellLabel(WebworkRef ref, WebworkSection? target) {
+  static String _sectionCellLabel(WebworkRef ref, WebworkSection? target) {
     final headline = target?.headline;
     return '↳ ${headline == null || headline.isEmpty ? ref.encode() : headline}';
   }

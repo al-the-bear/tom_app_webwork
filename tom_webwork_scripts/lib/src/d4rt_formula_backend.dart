@@ -44,9 +44,6 @@ final class D4rtFormulaBackend implements FormulaEvaluationBackend {
   final List<_FormulaInterpreter> _pool = [];
   int _depth = 0;
 
-  /// How many interpreters exist — one per nesting depth reached.
-  int get interpreterCount => _pool.length;
-
   @override
   FormulaValue evaluate(
     FormulaProgram program,

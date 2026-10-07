@@ -115,7 +115,7 @@ void main() {
       final section = todoSection();
       final index = WebworkTodoIndex.build(sections: [section]);
 
-      final edit = (await index.toggleDone(idItemA))!;
+      final edit = (await index.setStatus(idItemA, WebworkTodoStatus.completed))!;
 
       expect(storedItem(section, idItemA).status, WebworkTodoStatus.completed,
           reason: 'the write landed in the body, not merely in the index');
@@ -131,7 +131,11 @@ void main() {
       final before = codec.listFromSection(section).items.map((i) => i.toMap());
       final index = WebworkTodoIndex.build(sections: [section]);
 
-      final edit = (await index.setPriority(idItemA, WebworkTodoPriority.critical))!;
+      final edit = (await index.apply(
+        idItemA,
+        (draft) => draft.priority = WebworkTodoPriority.critical,
+        label: 'Set priority',
+      ))!;
       expect(storedItem(section, idItemA).priority,
           WebworkTodoPriority.critical);
 
@@ -173,25 +177,6 @@ void main() {
     });
 
     test(
-        'WONEPRPB6-04: toggleDone is the checkbox action only — it completes a '
-        'blocked item and reopens a done one as not-started [0803]', () async {
-      final section = todoSection();
-      var index = WebworkTodoIndex.build(sections: [section]);
-
-      final complete = (await index.toggleDone(idItemA))!;
-      expect(complete.label, 'Complete todo');
-      expect(storedItem(section, idItemA).status, WebworkTodoStatus.completed);
-
-      index = index.rebuild();
-      final reopen = (await index.toggleDone(idItemA))!;
-      expect(reopen.label, 'Reopen todo');
-      expect(storedItem(section, idItemA).status,
-          WebworkTodoStatus.notStarted,
-          reason: 'un-ticking never restores `blocked` — that is a row-menu '
-              'status, not a checkbox one');
-    });
-
-    test(
         'WONEPRPB6-05: a write touches only its own item, leaving the rest of '
         'the body byte-identical [0803]', () async {
       final section = todoSection();
@@ -219,7 +204,7 @@ void main() {
         clock: () => tWrite,
       );
 
-      final edit = (await index.toggleDone(idAnchored))!;
+      final edit = (await index.setStatus(idAnchored, WebworkTodoStatus.completed))!;
 
       expect(edit.source, WebworkIndexSource.collaboration);
       expect(edit.sectionId, idIntro);
@@ -380,7 +365,11 @@ void main() {
       // The rebuilt index must still be able to write — and with the same
       // identity — or "rebuild after every write" would degrade the store on
       // the second edit.
-      await rebuilt.setPriority(idAnchored, WebworkTodoPriority.low);
+      await rebuilt.apply(
+        idAnchored,
+        (draft) => draft.priority = WebworkTodoPriority.low,
+        label: 'Set priority',
+      );
       expect(storedAnnotation(store, idIntro, idAnchored).envelope.editedBy,
           'bea');
       await store.dispose();
@@ -397,8 +386,8 @@ void main() {
         clock: () => tWrite,
       );
 
-      final a = await index.toggleDone(idItemA);
-      final b = await index.toggleDone(idAnchored);
+      final a = await index.setStatus(idItemA, WebworkTodoStatus.completed);
+      final b = await index.setStatus(idAnchored, WebworkTodoStatus.completed);
 
       expect(a, isA<WebworkSectionTodoEdit>());
       expect(b, isA<WebworkCollaborationTodoEdit>());

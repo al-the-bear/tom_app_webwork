@@ -57,6 +57,7 @@ class WebworkGitHubStorage extends WebworkStorage {
   ///    backend writes objects through the REST API, which never consults
   ///    `.gitattributes`. A 1 MiB write to an LFS-tracked path stored 1 MiB of
   ///    raw bytes, not a pointer.
+  @visibleForTesting
   static const maxBlobBytes = 41820160;
 
   final WebworkTokenSource? _tokens;
@@ -244,6 +245,7 @@ class WebworkGitHubStorage extends WebworkStorage {
   /// the measured tail and a sixth of the shortest interval the loop will ever
   /// poll at. Both bounds are asserted: the floor by the live measurement, the
   /// ceiling by `WONECODEPRPC13-01`, which needs no network.
+  @visibleForTesting
   Duration refReplicaWindow = const Duration(seconds: 10);
 
   /// How long after [refReplicaWindow] has passed a write is still remembered,
@@ -259,6 +261,7 @@ class WebworkGitHubStorage extends WebworkStorage {
   ///
   /// Two minutes, because the read that would observe it is the next poll and
   /// the shortest interval the loop polls at is one minute.
+  @visibleForTesting
   Duration refLagWatch = const Duration(minutes: 2);
 
   /// How long to hold off after a rate limit GitHub stated no instant for.
@@ -805,13 +808,17 @@ class WebworkGitHubStorage extends WebworkStorage {
   /// request it answers `304`, so a poll that issues nothing but 304s costs no
   /// quota without anyone reading a quota counter.
   ///
-  /// Not `@visibleForTesting`: unlike [cacheSizes], this is a legitimate thing
-  /// for a diagnostics surface to show — "this session has issued N requests,
-  /// M of them free" is the sentence a user debugging a sync budget wants.
+  /// A test seam: no surface shows it, so it is the suites' instrument — the
+  /// live budget measurements and the poll-cheapness checks read it. A
+  /// diagnostics surface that wanted to say "this session has issued N
+  /// requests, M of them free" would make it product surface, and the
+  /// annotation would go.
+  @visibleForTesting
   ({int requests, int notModified}) get requestCounts =>
       _client?.requestCounts ?? (requests: 0, notModified: 0);
 
   /// Zero the tally, to measure one stretch of traffic.
+  @visibleForTesting
   void resetRequestCounts() => _client?.resetRequestCounts();
 
   /// What this client is currently holding, for the tests that assert it is
@@ -866,6 +873,7 @@ class WebworkGitHubStorage extends WebworkStorage {
   /// differs, so its own conditional-request state survives an unchanged
   /// answer. A backend built [WebworkGitHubStorage.withClient] has no source
   /// and keeps the client it was given.
+  @visibleForTesting
   Future<void> authenticate() async {
     final tokens = _tokens;
     if (tokens == null) return;

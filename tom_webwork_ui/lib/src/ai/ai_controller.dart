@@ -17,10 +17,9 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 /// every call site on the way to the same answer.
 ///
 /// **Notices arrive as plain strings.** `WebworkAiNotice` lives in
-/// `tom_webwork_ai`, which the shell may not name, and its `perTransport` map
-/// is diagnostic detail that belongs where the transports are. The composition
-/// root therefore maps the selector's stream down to the message it wants
-/// shown. The stream is already deduplicated to one notice per episode by the
+/// `tom_webwork_ai`, which the shell may not name, and it carries nothing but
+/// its sentence — every transport's reason is already in it. The composition
+/// root therefore maps the selector's stream down to that message. The stream is already deduplicated to one notice per episode by the
 /// selector, so the shell shows what arrives rather than deciding when an
 /// episode started — which is what keeps "once per episode, not once per
 /// rebuild" a property of the design instead of a rule the widget layer has to
@@ -346,6 +345,7 @@ class WebworkAiController extends ChangeNotifier {
   /// The D35 §10 effective state for the agent surface on one document: the
   /// D13 §4.2 AND with `agentTools.enabled` conjoined (never an exception to
   /// it).
+  @visibleForTesting
   WebworkAiSwitch agentSwitchFor(WebworkDocument? document, {String? locator}) =>
       webworkAiSwitchFor(
         settings: _settings,
@@ -648,16 +648,13 @@ class WebworkAiController extends ChangeNotifier {
   void _onNotice(String message) {
     // The message is carried as a field rather than decomposed, and that is the
     // one place this path differs from the D11 findings, which carry structured
-    // payloads from their producer. The structured facts here live in
-    // `WebworkAiNotice.perTransport`, in a package the shell may not
-    // name (S26), and are already flattened to a sentence by the composition
-    // root before they arrive. §7.1's redaction rule still holds by
+    // payloads from their producer. A `WebworkAiNotice` is a sentence and
+    // nothing else — the selector writes each transport's reason into it —
+    // so there is no structure to restore here. §7.1's redaction rule still holds by
     // construction rather than by care: the sentence is about transport
     // reachability, and no wave-1 transport carries a credential the shell
     // could interpolate — the hosted one never sees a key and the standalone
-    // child inherits it from the environment. Restoring the structure would
-    // mean widening the port the root maps *through*, which is D13's call and
-    // not this controller's.
+    // child inherits it from the environment.
     diagnostics.log(
       WebworkDiagnosticEvent(
         operation: 'ai.unavailable',
@@ -732,9 +729,6 @@ class WebworkAiCompletion {
   /// The whole answer, or the failure — [WebworkAiRequestCancelled] when it
   /// was cancelled.
   Future<String> get done => _done.future;
-
-  /// Whether it has ended, by finishing, failing or being cancelled.
-  bool get isEnded => _done.isCompleted;
 
   /// Stops the request. A no-op once it has ended.
   void cancel() {

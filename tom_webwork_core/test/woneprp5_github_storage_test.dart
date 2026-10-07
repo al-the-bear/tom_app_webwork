@@ -540,7 +540,7 @@ void main() {
           await h.store.save(a, now: t0.add(const Duration(minutes: 9)));
 
       expect(result.attempts, 2);
-      expect(result.hadConflicts, isTrue);
+      expect(result.conflicts, isNotEmpty);
       expect(result.conflicts.single.sectionId, idIntro);
 
       final converged = await h.store.open(locator);

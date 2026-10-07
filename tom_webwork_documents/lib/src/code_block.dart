@@ -48,15 +48,6 @@ const List<String> webworkCodeBlockLanguages = [
   'sql',
 ];
 
-/// A `code` node holding [delta] in [language].
-Node webworkCodeBlockNode({Delta? delta, String language = ''}) => Node(
-      type: webworkCodeBlockNodeType,
-      attributes: {
-        blockComponentDelta: (delta ?? Delta()).toJson(),
-        webworkCodeBlockLanguageKey: language,
-      },
-    );
-
 /// The `language` a code [node] carries, `''` when none or not a string.
 String webworkCodeBlockLanguageOf(Node node) {
   final raw = node.attributes[webworkCodeBlockLanguageKey];

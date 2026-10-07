@@ -456,7 +456,7 @@ void main() {
 
     test('a manifest with every section type validates', () async {
       final doc = documentOfEachType();
-      await bundleStore.saveToDirectory(doc, dir);
+      await bundleStore.save(doc, WebworkDirectoryBundleMedium(dir));
       expectMatchesSchema(
         manifestSchema,
         File('${dir.path}/webwork.yaml').readAsStringSync(),
@@ -472,7 +472,7 @@ void main() {
         });
       // The password section is stripped on export (P7, §9.3), which is what
       // populates `warnings:` — so this one save exercises both keys.
-      final result = await bundleStore.saveToDirectory(doc, dir);
+      final result = await bundleStore.save(doc, WebworkDirectoryBundleMedium(dir));
       expect(result.warnings, isNotEmpty);
 
       final manifest = File('${dir.path}/webwork.yaml').readAsStringSync();
@@ -491,11 +491,11 @@ void main() {
       // validated perfectly for as long as it never wrote it. The key is only
       // guarded once an instance carries it, so this test manufactures a real
       // §8.4 conflict rather than asserting over an absent key.
-      await bundleStore.saveToDirectory(documentOfEachType(), dir);
+      await bundleStore.save(documentOfEachType(), WebworkDirectoryBundleMedium(dir));
 
-      final ancestor = await bundleStore.loadFromDirectory(dir);
-      final ours = await bundleStore.loadFromDirectory(dir);
-      final theirs = await bundleStore.loadFromDirectory(dir);
+      final ancestor = await bundleStore.load(WebworkDirectoryBundleMedium(dir));
+      final ours = await bundleStore.load(WebworkDirectoryBundleMedium(dir));
+      final theirs = await bundleStore.load(WebworkDirectoryBundleMedium(dir));
       restateSection(ours, idText,
           content: {'blocks': <Object?>[]},
           modified: t0.add(const Duration(minutes: 10)));
@@ -505,7 +505,7 @@ void main() {
 
       final result = webworkMergeDocuments(ours, theirs, base: ancestor);
       expect(result.conflicts, hasLength(1));
-      await bundleStore.saveToDirectory(result.merged, dir,
+      await bundleStore.save(result.merged, WebworkDirectoryBundleMedium(dir),
           extraHistory: result.losersForHistory);
 
       final manifest = File('${dir.path}/webwork.yaml').readAsStringSync();
@@ -529,7 +529,7 @@ void main() {
       // The manifest names the files; validating what it names closes the
       // loop between the two schemas on one real save.
       final doc = documentOfEachType();
-      await bundleStore.saveToDirectory(doc, dir);
+      await bundleStore.save(doc, WebworkDirectoryBundleMedium(dir));
       final manifest = (webworkToPlain(yaml.loadYaml(
         File('${dir.path}/webwork.yaml').readAsStringSync(),
       )) as Map<String, Object?>)['webwork'] as Map<String, Object?>;

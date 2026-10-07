@@ -151,7 +151,7 @@ class ScriptPermissions {
 class WebworkScriptPermissionsNarrowing {
   /// The YAML key for [timeout]. Spelled with its unit because YAML has no
   /// duration type and a bare `timeout: 30` would be ambiguous.
-  static const timeoutKey = 'timeoutMs';
+  static const _timeoutKey = 'timeoutMs';
 
   final bool? dcliBridges;
   final bool? agentsApi;
@@ -190,17 +190,17 @@ class WebworkScriptPermissionsNarrowing {
     }
 
     Duration? timeoutAt() {
-      if (!raw.containsKey(timeoutKey)) return null;
-      final value = raw[timeoutKey];
+      if (!raw.containsKey(_timeoutKey)) return null;
+      final value = raw[_timeoutKey];
       if (value is int && value > 0) return Duration(milliseconds: value);
       throw WebworkFormatException(
-        'scripting permission "$timeoutKey" must be a positive integer number '
+        'scripting permission "$_timeoutKey" must be a positive integer number '
         'of milliseconds, found $value',
         location: location,
       );
     }
 
-    const known = {'dcliBridges', 'agentsApi', 'allowSave', timeoutKey};
+    const known = {'dcliBridges', 'agentsApi', 'allowSave', _timeoutKey};
     for (final key in raw.keys) {
       if (known.contains(key)) continue;
       throw WebworkFormatException(
@@ -221,7 +221,7 @@ class WebworkScriptPermissionsNarrowing {
         if (agentsApi != null) 'agentsApi': agentsApi,
         if (allowSave != null) 'allowSave': allowSave,
         if (dcliBridges != null) 'dcliBridges': dcliBridges,
-        if (timeout != null) timeoutKey: timeout!.inMilliseconds,
+        if (timeout != null) _timeoutKey: timeout!.inMilliseconds,
       };
 
   @override

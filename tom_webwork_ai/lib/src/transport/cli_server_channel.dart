@@ -20,57 +20,26 @@
 /// `tom_vscode_scripting_api`, which owns framing, discovery, stream-id
 /// correlation, and the `SDKMessage` mirror. Reimplementing any of it here
 /// would be exactly the downstream duplication the workspace rules forbid.
+///
+/// **The channel holds no stall bound.** It translates the wire into
+/// [WebworkAiCompletionEvent]s — text as [WebworkAiTextDelta], every other
+/// sign of life (`system/init`, a partial message, a tool call, an announced
+/// retry) as [WebworkAiLiveness] — and the D13 §2.3 gap bound is applied by
+/// the provider over that stream, as it is over every transport's
+/// (`boundedAiCompletionText`). A bound here would bind the two transports
+/// that happen to hold a channel and leave a third free; a bound there binds
+/// the seam. What stays here is what only the wire can know: that a
+/// `system/api_retry` carrying a 401 is a stated credential rejection, which
+/// ends the completion at once rather than feeding the bound ten retries.
 library;
 
 import 'dart:async';
 
+import 'package:meta/meta.dart';
 import 'package:tom_vscode_scripting_api/tom_vscode_scripting_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'ai_transport.dart';
-
-/// How long a completion may go without hearing anything at all before it is
-/// declared stalled.
-///
-/// A **gap**, not a total budget — see [CliServerAiChannel.stallTimeout] for
-/// why that distinction is the whole design. The bound is reset by *any*
-/// `SdkMessage`, `system/init` and partial-message events included.
-///
-/// **Measured, 2026-09-28.** The largest silence between two consecutive
-/// messages of a real completion was **8.3 s**: a pause between
-/// `thinking_delta` bursts of Opus 4.5 (Agent SDK 0.1.77, which the
-/// standalone server pinned at the time) thinking on a 32k budget over a 170k-token context — the size the
-/// D13 context assembler is allowed to reach. The other long silence is
-/// prefill, before `message_start`: 1.8 s at 50k tokens, 7.8 s at 170k.
-/// Over the hosted path (Agent SDK 0.3.282, Opus 5.5, 223k tokens, 16k
-/// thinking budget) the largest gap was 2.2 s, because that SDK also emits
-/// `system/thinking_tokens` progress events while the model thinks. A
-/// 188-second completion arrived with no gap above 8.3 s — which is why this
-/// is a gap and not a budget: a one-minute budget would have killed it.
-///
-/// **Re-measured, 2026-10-01**, with Agent SDK 0.3.286 and Opus 5.5 over a
-/// ~170k-token context and a 32k thinking budget: largest gap 1.9 s over the
-/// standalone server and 4.5 s over the hosted one (the prefill, before
-/// `message_start`); prefill 4.7 s and 7.6 s. Well inside the margin below.
-///
-/// **Why 120 s.** Ten times the measured maximum is the floor (a test pins
-/// it): the bound has to sit far enough above ordinary silence that API load
-/// and larger thinking budgets do not read as death. The cost of the margin is
-/// only how long a genuinely dead far end takes to be reported.
-///
-/// **Rechecking it.** The figure has to be re-measured whenever the SDK, the
-/// model or a transport changes, and one command does it for both transports:
-/// `WEBWORK_AI_LIVE_MEASURE=1 WEBWORK_AI_LIVE_HOSTED=1 dart test
-/// test/woneprpd165_stall_gap_measure_live_test.dart` in `tom_webwork_ai`
-/// (about 170k input tokens per transport; drop `WEBWORK_AI_LIVE_HOSTED` to
-/// measure the standalone server alone). It prints the largest gap and the
-/// prefill, and fails when the largest gap exceeds a tenth of this bound.
-///
-/// All of that holds only because the query sets `includePartialMessages` —
-/// without it a thinking model is silent until its answer is complete, and
-/// this constant would be a cap on model latency wearing the name of a
-/// liveness bound.
-const defaultAiStallTimeout = Duration(seconds: 120);
 
 /// The in-process MCP server name the D35 tools are declared under; the model
 /// sees them as `mcp__webwork__<tool>`.
@@ -99,41 +68,11 @@ class CliServerAiChannel {
   /// The JSON-RPC client. Owned by this channel: [close] disconnects it.
   final VSCodeBridgeClient client;
 
-  /// The longest silence a completion may contain before it is abandoned as
-  /// [WebworkAiTransportErrorKind.timeout].
-  ///
-  /// **Why a bound exists at all.** The far end can accept a query and then
-  /// stay silent far longer than any caller should wait. That is not
-  /// hypothetical: with an invalid credential Agent SDK 0.1.77 emitted
-  /// `system/init` and then said nothing for about three minutes while it
-  /// retried the 401 invisibly, reporting only afterwards a failure the
-  /// Anthropic API itself states in a fifth of a second. 0.3.286, which the
-  /// standalone server now pins, announces each retry instead (see
-  /// [isCredentialRejection]), but the bound does not exist for that one
-  /// defect: any far end can die mid-run. Without it the stream never closes,
-  /// the caller waits forever, and §8's availability gate — which reacts only
-  /// to a *reported* failure — never learns anything is wrong.
-  ///
-  /// **Why a gap and not a total budget.** A total budget would cut off long
-  /// completions, which are exactly the ones worth waiting for; a gap bound
-  /// fires only when nothing at all has arrived, which is the condition we
-  /// actually mean. Every `SdkMessage` resets it, so a model that is thinking
-  /// out loud is never mistaken for one that has died.
-  ///
-  /// **Why it is not `unreachable`.** A stalled completion says nothing about
-  /// the server, which is up and answering; degrading the gate would hide
-  /// every AI affordance in the app because one request went quiet.
-  final Duration stallTimeout;
-
   late final AgentSdkClient _agent = AgentSdkClient(
     VSCodeBridgeAgentSdkTransport(client),
   );
 
-  CliServerAiChannel({
-    required this.transportId,
-    required this.client,
-    this.stallTimeout = defaultAiStallTimeout,
-  });
+  CliServerAiChannel({required this.transportId, required this.client});
 
   /// Whether the underlying socket is connected.
   bool get isConnected => client.isConnected;
@@ -159,16 +98,25 @@ class CliServerAiChannel {
     }
   }
 
-  /// Runs one completion, mapping `SDKMessage`s to text deltas.
+  /// Runs one completion, mapping `SDKMessage`s to [WebworkAiCompletionEvent]s.
   ///
-  /// Only assistant `text` blocks are emitted. `thinking` blocks are
-  /// deliberately dropped — they are model scratch space, not the completion,
-  /// and forwarding them would put text in the editor the user did not ask
-  /// for. Tool blocks are not emitted either: without [WebworkAiCompletionRequest.tools]
-  /// the query disables tools outright, and with them a call is answered
-  /// through the reverse request (see [_toolOptions]), not shown as text.
-  /// Text the model writes after a tool call is separated from what it wrote
-  /// before by a blank line, so the turns of a run do not run together.
+  /// Only assistant `text` blocks become [WebworkAiTextDelta]s. `thinking`
+  /// blocks are deliberately dropped — they are model scratch space, not the
+  /// completion, and forwarding them would put text in the editor the user did
+  /// not ask for. Tool blocks are not emitted either: without
+  /// [WebworkAiCompletionRequest.tools] the query disables tools outright, and
+  /// with them a call is answered through the reverse request (see
+  /// [_toolOptions]), not shown as text. Text the model writes after a tool
+  /// call is separated from what it wrote before by a blank line, so the turns
+  /// of a run do not run together.
+  ///
+  /// Every other message is [WebworkAiLiveness]: `system/init`, the partial
+  /// messages `includePartialMessages` asks for, a tool call arriving and
+  /// being answered, an announced retry, the result. The provider's gap bound
+  /// counts each as evidence of life, so a model thinking for two minutes
+  /// before its first token is never mistaken on this wire for one that has
+  /// died — which is what makes that bound a liveness bound rather than a cap
+  /// on model latency.
   ///
   /// **Why this is a controller and not an `async*`.** The seam promises that
   /// cancelling the subscription aborts the remote completion, and an `async*`
@@ -178,16 +126,14 @@ class CliServerAiChannel {
   /// an event that a cancelled request will never produce. A controller makes
   /// `onCancel` a first-class hook, so the abort happens the moment it is
   /// asked for, precisely in the case that matters most: a long completion the
-  /// user has changed their mind about.
-  Stream<String> complete(WebworkAiCompletionRequest request) {
-    final controller = StreamController<String>();
+  /// user has changed their mind about — or one the provider's bound has just
+  /// abandoned.
+  Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) {
+    final controller = StreamController<WebworkAiCompletionEvent>();
     StreamSubscription<SdkMessage>? subscription;
-    Timer? stall;
 
     /// Ends the completion with [failure] and aborts the remote query.
     void abandon(WebworkAiTransportException failure) {
-      stall?.cancel();
-      stall = null;
       if (controller.isClosed) return;
       final sub = subscription;
       subscription = null;
@@ -203,27 +149,9 @@ class CliServerAiChannel {
       if (sub != null) unawaited(sub.cancel());
     }
 
-    /// Ends the completion because nothing has arrived for [stallTimeout].
-    void abandonAsStalled() => abandon(
-      WebworkAiTransportException(
-        WebworkAiTransportErrorKind.timeout,
-        'The AI server accepted the request and then sent nothing for '
-        '${stallTimeout.inSeconds}s.',
-        transportId: transportId,
-      ),
-    );
-
-    /// Restarts the silence clock. Called for **every** message, not only for
-    /// text: `system/init` and partial-message events are evidence of life
-    /// just as much as a delta is.
-    void noteLiveness() {
-      stall?.cancel();
-      stall = Timer(stallTimeout, abandonAsStalled);
-    }
-
-    void stopStallTimer() {
-      stall?.cancel();
-      stall = null;
+    /// Reports that the far end is alive without having produced text.
+    void alive(String source) {
+      if (!controller.isClosed) controller.add(WebworkAiLiveness(source));
     }
 
     controller.onListen = () {
@@ -249,18 +177,18 @@ class CliServerAiChannel {
                   for (final declaration in tools.declarations)
                     webworkMcpToolName(declaration.name),
                 ],
-          mcpServers: tools == null ? null : _toolOptions(tools, noteLiveness),
+          mcpServers: tools == null ? null : _toolOptions(tools, alive),
           strictMcpConfig: tools == null ? null : true,
           maxTurns: tools == null ? 1 : agentRunMaxTurns,
-          // What makes [stallTimeout] a *gap* bound rather than a disguised
-          // budget on model latency. Without this the only messages in a run
-          // are `system/init`, the finished assistant message, and the result
-          // — so a model that thinks for two minutes before its first token is
-          // indistinguishable on this socket from one that has died, and the
-          // bound would abandon exactly the completions worth waiting for.
-          // The events are counted as liveness and otherwise ignored: text is
-          // emitted from the assembled `SdkAssistantMessage` alone, so nothing
-          // is delivered twice.
+          // What makes the provider's gap bound a *gap* bound rather than a
+          // disguised budget on model latency. Without this the only messages
+          // in a run are `system/init`, the finished assistant message, and
+          // the result — so a model that thinks for two minutes before its
+          // first token is indistinguishable on this socket from one that has
+          // died, and the bound would abandon exactly the completions worth
+          // waiting for. The events are reported as liveness and otherwise
+          // ignored: text is emitted from the assembled `SdkAssistantMessage`
+          // alone, so nothing is delivered twice.
           includePartialMessages: true,
         ),
       );
@@ -274,7 +202,7 @@ class CliServerAiChannel {
       subscription = query.listen(
         (message) {
           if (controller.isClosed) return;
-          if (message is SdkSystemEvent && isCredentialRejection(message.raw)) {
+          if (message is SdkSystemEvent && _isCredentialRejection(message.raw)) {
             abandon(
               WebworkAiTransportException(
                 WebworkAiTransportErrorKind.remote,
@@ -286,19 +214,24 @@ class CliServerAiChannel {
             );
             return;
           }
-          noteLiveness();
           switch (message) {
             case SdkAssistantMessage():
+              var emittedHere = false;
               for (final block in message.content) {
                 if (block is ToolUseBlock) {
                   toolCallSinceText = true;
                 } else if (block is TextBlock && block.text.isNotEmpty) {
                   final separate = emittedText && toolCallSinceText;
-                  controller.add(separate ? '\n\n${block.text}' : block.text);
+                  controller.add(WebworkAiTextDelta(
+                    separate ? '\n\n${block.text}' : block.text,
+                  ));
                   emittedText = true;
+                  emittedHere = true;
                   toolCallSinceText = false;
                 }
               }
+              // A turn that only called tools, or only thought, is life.
+              if (!emittedHere) alive('assistant');
             case SdkResultMessage(isError: true, :final result):
               controller.addError(
                 WebworkAiTransportException(
@@ -307,33 +240,34 @@ class CliServerAiChannel {
                   transportId: transportId,
                 ),
               );
-            default:
-              // System init, partial-message events, and the success result
-              // carry no completion text of their own.
-              break;
+            case SdkSystemMessage():
+              alive('system/${message.subtype ?? 'init'}');
+            case SdkSystemEvent():
+              alive('system/${message.subtype ?? 'event'}');
+            case SdkPartialAssistantMessage():
+              alive('stream_event');
+            case SdkUserMessage():
+              alive('user');
+            case SdkResultMessage():
+              alive('result');
+            case SdkUnknownMessage():
+              alive('unknown');
           }
         },
         onError: (Object error, StackTrace stack) {
           if (controller.isClosed) return;
-          noteLiveness();
           controller.addError(_translate(error), stack);
         },
         onDone: () {
-          stopStallTimer();
           if (!controller.isClosed) unawaited(controller.close());
         },
       );
-
-      // Armed only once the query is in flight, so the clock measures the far
-      // end's silence rather than our own setup.
-      noteLiveness();
     };
 
     // Cancelling the underlying query is what sends `agentSdk.cancelVce`. The
     // controller is not closed here: it is already being torn down by the very
     // cancel we are servicing.
     controller.onCancel = () async {
-      stopStallTimer();
       final sub = subscription;
       subscription = null;
       await sub?.cancel();
@@ -359,11 +293,11 @@ class CliServerAiChannel {
   /// end, not a model choice to report as a refusal.
   ///
   /// A call is evidence of life, and the far end says nothing while the app
-  /// runs one, so [noteLiveness] restarts the stall clock when a call arrives
-  /// and again when it has been answered.
+  /// runs one, so [alive] reports a call when it arrives and again when it
+  /// has been answered — the provider's stall clock restarts on each.
   static Map<String, McpServerConfig> _toolOptions(
     WebworkAiToolSet tools,
-    void Function() noteLiveness,
+    void Function(String source) alive,
   ) => {
     webworkToolServerName: McpSdkServerConfig(
       name: webworkToolServerName,
@@ -374,12 +308,12 @@ class CliServerAiChannel {
             description: declaration.description,
             inputSchema: declaration.inputSchema,
             handler: (args) async {
-              noteLiveness();
+              alive('tool call ${declaration.name}');
               final answer = await tools.call(
                 declaration.name,
                 args.cast<String, Object?>(),
               );
-              noteLiveness();
+              alive('tool answered ${declaration.name}');
               return CallToolResult.text(answer.text, isError: answer.isError);
             },
           ),
@@ -395,15 +329,18 @@ class CliServerAiChannel {
   /// Most of those are worth waiting through — an overloaded or failing server
   /// recovers, and the run then succeeds. A **401** does not: the SDK retries
   /// it all the same (measured on 0.3.284: ten attempts over about three
-  /// minutes, then an error result), and every attempt resets the stall bound.
-  /// Waiting would report after three minutes what the first event already
-  /// said, so the first one is taken as the answer.
+  /// minutes, then an error result), and every attempt is liveness that
+  /// resets the provider's stall bound. Waiting would report after three
+  /// minutes what the first event already said, so the first one is taken as
+  /// the answer. It is detected here, not in the provider, because it is a
+  /// fact about this wire: only the CLI-server protocol has a
+  /// `system/api_retry` event to read it from.
   ///
   /// Deliberately narrow: only the status and classification a rejected key
   /// was *observed* to produce. Other non-recoverable classes the SDK may name
   /// are not guessed at; they still terminate, through the SDK's own error
   /// result.
-  static bool isCredentialRejection(Map<String, dynamic> raw) =>
+  static bool _isCredentialRejection(Map<String, dynamic> raw) =>
       raw['subtype'] == 'api_retry' &&
       (raw['error_status'] == 401 || raw['error'] == 'authentication_failed');
 
@@ -425,6 +362,7 @@ class CliServerAiChannel {
   };
 
   /// How long [close] waits for the socket to finish closing.
+  @visibleForTesting
   static const closeBound = Duration(seconds: 2);
 
   /// Disconnects, waiting at most [closeBound]. Idempotent.

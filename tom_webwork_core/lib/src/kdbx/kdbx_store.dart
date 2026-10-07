@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
@@ -44,8 +45,10 @@ import 'uuid_convert.dart';
 class WebworkKdbxStore {
   static final keyType = KdbxKey('webwork.type');
   static final keyContent = KdbxKey('webwork.content');
+  @visibleForTesting
   static const keyRootEntry = 'webwork.rootEntry';
   static const keyFormatVersion = 'webwork.formatVersion';
+  @visibleForTesting
   static const keyVersion = 'webwork.version';
 
   /// The native KDBX `Notes` string field — a password section's
@@ -59,32 +62,38 @@ class WebworkKdbxStore {
   /// three keys above it. §6.2's "`webwork.*` must be entry *string* fields"
   /// rule exists so that per-entry writes push a history snapshot, and this
   /// value belongs to no entry — it is the index *into* those histories.
+  @visibleForTesting
   static const keyConflicts = 'webwork.conflicts';
 
   /// The reserved asset-store entry (§6.6, D21): every asset's bytes as a
   /// binary attachment keyed by its id, and the metadata map as its
   /// `webwork.content`.
+  @visibleForTesting
   static const assetsEntryUuid = '00000000-0000-4000-8000-000000000021';
 
   /// Title of the reserved asset entry (§6.6) — informational, for a KDBX
   /// browser.
-  static const assetsEntryTitle = 'Webwork Assets';
+  static const _assetsEntryTitle = 'Webwork Assets';
 
   /// The reserved preferences entry (§6.7). Its `webwork.content` is the
   /// document's `preferences:` mapping as a canonical fragment — byte-identical
   /// with the bundle manifest block's value.
+  @visibleForTesting
   static const preferencesEntryUuid = '00000000-0000-4000-8000-000000000032';
 
   /// Title of the reserved preferences entry (§6.7). The Title of a section
   /// entry is its headline; a reserved entry has no headline, so the fixed
   /// string is there purely so a KDBX browser shows something meaningful.
+  @visibleForTesting
   static const preferencesEntryTitle = 'Webwork Preferences';
 
   /// `webwork.type` values that mark a **reserved** entry: document-scoped data
   /// rather than a section (§6.4).
+  @visibleForTesting
   static const preferencesEntryType = 'preferences';
+  @visibleForTesting
   static const assetsEntryType = 'assets';
-  static const reservedEntryTypes = <String>{
+  static const _reservedEntryTypes = <String>{
     preferencesEntryType,
     assetsEntryType,
   };
@@ -94,7 +103,7 @@ class WebworkKdbxStore {
   /// in the file.
   ///
   /// The discriminator is deliberately *the absence of a section type*, not
-  /// membership of [reservedEntryTypes]: a wave-1 build must skip a wave-2
+  /// membership of [_reservedEntryTypes]: a wave-1 build must skip a wave-2
   /// asset store, and a TomPass entry, without having been told they exist.
   /// Everything this returns true for is read-skipped **and write-untouched** —
   /// a build that cannot interpret an entry must not be able to destroy it.
@@ -108,12 +117,13 @@ class WebworkKdbxStore {
   /// unknown type — a reserved entry of a later wave, whose content is
   /// document-scoped data, or anything that does not decode — stays a
   /// non-section, read-skipped and write-untouched. The reserved types this
-  /// build interprets ([reservedEntryTypes]) are never sections.
+  /// build interprets ([_reservedEntryTypes]) are never sections.
+  @visibleForTesting
   static bool isNonSectionEntry(KdbxEntry entry) {
     final typeName = entry.getString(keyType)?.getText();
     if (typeName == null || typeName.isEmpty) return true;
     if (WebworkSectionType.tryParse(typeName) != null) return false;
-    if (reservedEntryTypes.contains(typeName)) return true;
+    if (_reservedEntryTypes.contains(typeName)) return true;
     return !_isOpaqueSectionEntry(entry, typeName);
   }
 
@@ -674,7 +684,7 @@ class WebworkKdbxStore {
     }
     final target = entry;
     target.modify(() {
-      target.setString(KdbxKeyCommon.TITLE, PlainValue(assetsEntryTitle));
+      target.setString(KdbxKeyCommon.TITLE, PlainValue(_assetsEntryTitle));
       target.setString(keyType, PlainValue(assetsEntryType));
       target.setString(keyContent, PlainValue(fragment));
       for (final id in current.difference(keep)) {

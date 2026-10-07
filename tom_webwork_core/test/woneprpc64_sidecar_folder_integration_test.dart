@@ -123,7 +123,7 @@ void main() {
   Future<void> writeBundleDocument() async {
     final dir = Directory(p.join(folder.path, 'notes.webwork'))
       ..createSync(recursive: true);
-    await WebworkBundleStore().saveToDirectory(document(headline: 'Notes'), dir);
+    await WebworkBundleStore().save(document(headline: 'Notes'), WebworkDirectoryBundleMedium(dir));
   }
 
   /// A real single-file KDBX **document** in the folder.

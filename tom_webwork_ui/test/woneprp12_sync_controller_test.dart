@@ -191,7 +191,6 @@ void main() {
       ]);
       expect(aggregate.documentCount, 2);
       expect(aggregate.dirtyDocuments, 1);
-      expect(aggregate.conflictedDocuments, 1);
       expect(aggregate.conflictCount, 2);
       expect(aggregate.pendingCount, 5);
       expect(aggregate.hasConflicts, isTrue);

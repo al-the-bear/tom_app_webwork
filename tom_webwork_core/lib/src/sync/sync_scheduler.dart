@@ -74,8 +74,8 @@ abstract interface class WebworkSyncRetry {
 /// - [WebworkSyncSettings.targets] gates which documents a **tick** touches.
 ///   Again not the engines: a document outside the enabled targets is still
 ///   syncable by hand, it simply costs no automatic requests.
-/// - [WebworkSyncSettings.directions] is pushed onto the engines, because the
-///   engine is where a phase is skipped.
+/// - each document's [WebworkSyncSettings.directionFor] is pushed onto the
+///   engines, because the engine is where a phase is skipped.
 class WebworkSyncScheduler {
   WebworkSyncSettings _settings;
 

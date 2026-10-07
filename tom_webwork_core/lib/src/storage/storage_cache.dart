@@ -23,6 +23,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
+
 import '../diagnostics/diagnostics.dart';
 import '../settings/location_prefix.dart';
 import '../store/bundle_medium.dart';
@@ -45,9 +47,6 @@ abstract interface class WebworkCacheCipher {
 class WebworkCachePolicy {
   /// D3 §3.1's desktop default: 1 GiB.
   static const desktopQuotaBytes = 1 << 30;
-
-  /// D3 §3.1's iPad/phone default: 256 MiB.
-  static const handheldQuotaBytes = 256 << 20;
 
   /// How much `blobs/` may hold. `meta/` is outside it.
   final int quotaBytes;
@@ -130,14 +129,15 @@ class WebworkCacheScrub {
 /// cache. A composition root gives it a directory, browser storage or memory,
 /// as it does for the journal.
 class WebworkStorageCache {
-  static const blobsArea = 'blobs';
-  static const metaArea = 'meta';
+  static const _blobsArea = 'blobs';
+  static const _metaArea = 'meta';
 
   /// The least-recently-used order of `blobs/`, kept beside what it orders.
   ///
   /// Rebuilt from a listing when it is missing or unreadable, so losing it
   /// costs the order and not the blobs.
-  static const indexPath = '$blobsArea/index.json';
+  @visibleForTesting
+  static const indexPath = '$_blobsArea/index.json';
 
   static const _sealedSuffix = '.sealed';
 
@@ -375,7 +375,7 @@ class WebworkStorageCache {
         var meta = 0;
         if (metaScope != null && metaScope.isNotEmpty) {
           final prefix =
-              '$metaArea/${metaScope.map(Uri.encodeComponent).join('/')}';
+              '$_metaArea/${metaScope.map(Uri.encodeComponent).join('/')}';
           try {
             for (final path in await medium.listFiles()) {
               if (path != '$prefix.json' &&
@@ -434,11 +434,11 @@ class WebworkStorageCache {
   static String _blobPath(String address, {required bool sealed}) {
     final safe = Uri.encodeComponent(address);
     final shard = safe.length < 2 ? safe : safe.substring(0, 2);
-    return '$blobsArea/$shard/$safe${sealed ? _sealedSuffix : ''}';
+    return '$_blobsArea/$shard/$safe${sealed ? _sealedSuffix : ''}';
   }
 
   static String _metaPath(List<String> key, {required bool sealed}) =>
-      '$metaArea/${key.map(Uri.encodeComponent).join('/')}.json'
+      '$_metaArea/${key.map(Uri.encodeComponent).join('/')}.json'
       '${sealed ? _sealedSuffix : ''}';
 
   /// The index, read once per process and reconciled with what is actually in
@@ -475,7 +475,7 @@ class WebworkStorageCache {
     final present = <String, bool>{};
     try {
       for (final path in await medium.listFiles()) {
-        if (!path.startsWith('$blobsArea/') || path == indexPath) continue;
+        if (!path.startsWith('$_blobsArea/') || path == indexPath) continue;
         var name = path.substring(path.lastIndexOf('/') + 1);
         final sealed = name.endsWith(_sealedSuffix);
         if (sealed) {

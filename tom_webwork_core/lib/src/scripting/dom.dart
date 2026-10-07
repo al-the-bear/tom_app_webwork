@@ -117,7 +117,7 @@ class WebworkLocalDomSink implements WebworkDomSink {
 }
 
 /// The worker-side sink: applies to the replica so the script reads back its
-/// own writes, and hands the command to [onCommand] for the owner to apply.
+/// own writes, and hands the command to [_onCommand] for the owner to apply.
 ///
 /// The forward is deliberately fire-and-forget. There is no synchronous
 /// cross-isolate call in Dart and `D4rt.execute` is synchronous, so a blocking
@@ -126,7 +126,7 @@ class WebworkLocalDomSink implements WebworkDomSink {
 /// script made them, which is what D2 §8.2 promises about the change stream.
 class WebworkReplicaDomSink implements WebworkDomSink {
   final WebworkDocument replica;
-  final void Function(WebworkDomCommand command) onCommand;
+  final void Function(WebworkDomCommand command) _onCommand;
   final int budget;
 
   /// Where the document the replica copies is loaded, when known — see
@@ -135,7 +135,7 @@ class WebworkReplicaDomSink implements WebworkDomSink {
 
   WebworkReplicaDomSink(
     this.replica,
-    this.onCommand, {
+    this._onCommand, {
     this.budget = 100000,
     this.documentLocator,
   });
@@ -149,7 +149,7 @@ class WebworkReplicaDomSink implements WebworkDomSink {
     if (!command.kind.isMutation) {
       // A save changes nothing the replica holds; it is the owner's to
       // perform, so it only travels.
-      onCommand(command);
+      _onCommand(command);
       return;
     }
     if (_count >= budget) throw WebworkDomBudgetException(budget);
@@ -159,7 +159,7 @@ class WebworkReplicaDomSink implements WebworkDomSink {
     webworkApplyDomCommand(replica, command,
         documentLocator: documentLocator);
     _count++;
-    onCommand(command);
+    _onCommand(command);
   }
 }
 

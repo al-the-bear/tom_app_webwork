@@ -111,6 +111,7 @@ class ForgeWebworkEditor extends ForgeSchemaEditor
   /// because the shell binds a new stack when the locator is re-opened with a
   /// new model — a cached handle would outlive the model its inverses were
   /// captured against. A §8.3 merge does not: it is an entry in this stack.
+  @visibleForTesting
   WebworkUndoStack? get undoStack => app.undoFor(documentLocator);
 
   WebworkDocument? get _document => app.workspace.documents[documentLocator];
@@ -396,6 +397,7 @@ class ForgeWebworkEditor extends ForgeSchemaEditor
   // ── View state (§2.2) ──
 
   /// The version of the map [saveState] writes.
+  @visibleForTesting
   static const viewStateVersion = 1;
 
   /// D12 §2.2: the **view** only — which of this document's sections are open

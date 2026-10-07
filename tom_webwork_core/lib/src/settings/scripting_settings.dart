@@ -36,7 +36,7 @@ class ScriptingPermissionSet {
   /// A **settings-layer** key only: the cache is process-local, so its size is
   /// a fact about the machine running scripts, and the document binding
   /// ([WebworkDocumentScripting.scriptingPermissions]) rejects it.
-  static const astCacheCapacityKey = 'astCacheCapacity';
+  static const _astCacheCapacityKey = 'astCacheCapacity';
 
   /// The §6.1 cache size when the group states none.
   ///
@@ -82,7 +82,7 @@ class ScriptingPermissionSet {
   /// Decodes the group's mapping.
   ///
   /// [documentLayer] is true for a document's `preferences.scripting` group,
-  /// which may narrow permissions but may not carry [astCacheCapacityKey]:
+  /// which may narrow permissions but may not carry [_astCacheCapacityKey]:
   /// rejected rather than ignored, because a key that is accepted and then has
   /// no effect reads as a working setting.
   factory ScriptingPermissionSet.fromMap(
@@ -103,10 +103,10 @@ class ScriptingPermissionSet {
     final byProfile = <ScriptProfile, WebworkScriptPermissionsNarrowing>{};
     int? capacity;
     for (final entry in raw.entries) {
-      if (entry.key == astCacheCapacityKey) {
+      if (entry.key == _astCacheCapacityKey) {
         if (documentLayer) {
           throw WebworkFormatException(
-            'the document scripting group carries "$astCacheCapacityKey", '
+            'the document scripting group carries "$_astCacheCapacityKey", '
             'which sizes a process-local cache and belongs to the D3 §1.2 '
             'settings group of the machine that runs scripts (D32 §6.1).',
             location: location,
@@ -115,7 +115,7 @@ class ScriptingPermissionSet {
         final value = entry.value;
         if (value is! int || value < 1) {
           throw WebworkFormatException(
-            'scripting "$astCacheCapacityKey" must be a positive integer, '
+            'scripting "$_astCacheCapacityKey" must be a positive integer, '
             'found $value',
             location: location,
           );
@@ -202,7 +202,7 @@ class ScriptingPermissionSet {
   }
 
   Map<String, Object?> toMap() => {
-    if (astCacheCapacity != null) astCacheCapacityKey: astCacheCapacity,
+    if (astCacheCapacity != null) _astCacheCapacityKey: astCacheCapacity,
     for (final profile in ScriptProfile.values)
       if (_byProfile[profile] case final narrowing?
           when narrowing.isEmpty == false)

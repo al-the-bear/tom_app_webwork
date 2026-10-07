@@ -20,6 +20,20 @@
 /// completion.** There is no separate `cancel(requestId)` method, because a
 /// request id would be a wire detail leaking into the seam and a second way to
 /// express something `StreamSubscription.cancel` already expresses exactly.
+///
+/// **Liveness is reported by the transport and bounded above it.** The stream
+/// carries [WebworkAiCompletionEvent]s rather than bare text: a
+/// [WebworkAiTextDelta] for every piece of the answer, and a
+/// [WebworkAiLiveness] whenever the far end shows it is alive without
+/// producing text. The transport holds **no** stall bound of its own — the
+/// D13 §2.3 gap bound is applied by the provider over whatever stream any
+/// transport returns (`boundedAiCompletionText`), so a third implementation
+/// that never touches the CLI-server wire is bounded exactly as the two that
+/// do. What an implementation owes the bound is evidence: a transport that
+/// emits nothing for the gap is abandoned as
+/// [WebworkAiTransportErrorKind.timeout], so one whose far end thinks in
+/// silence must translate that silence into events, or it will be read as
+/// dead.
 library;
 
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -119,6 +133,45 @@ final class WebworkAiToolSet {
       );
 }
 
+/// One thing a running completion says: a piece of its answer, or the fact
+/// that it is still alive.
+///
+/// Sealed, because the provider's stall bound must be able to count every
+/// kind as evidence of life and forward exactly one of them as text; a third
+/// kind added later is a decision about that bound, not a detail.
+sealed class WebworkAiCompletionEvent {
+  const WebworkAiCompletionEvent();
+}
+
+/// A piece of the completion's text, in order.
+final class WebworkAiTextDelta extends WebworkAiCompletionEvent {
+  /// The text. Never empty: an empty delta would be liveness wearing a
+  /// delta's name, and [WebworkAiLiveness] exists to say that honestly.
+  final String text;
+
+  const WebworkAiTextDelta(this.text);
+
+  @override
+  String toString() => 'WebworkAiTextDelta(${text.length} chars)';
+}
+
+/// The far end showed it is alive without producing text: a session started,
+/// a partial message arrived while the model thinks, a tool call came in or
+/// was answered, a retry was announced.
+///
+/// Counted by the provider's gap bound and otherwise dropped — nothing a
+/// caller reads as the answer comes from one of these, so nothing is delivered
+/// twice. [source] names the evidence, for a diagnostic.
+final class WebworkAiLiveness extends WebworkAiCompletionEvent {
+  /// What the far end did — `system/init`, `stream_event`, `tool call`, …
+  final String source;
+
+  const WebworkAiLiveness(this.source);
+
+  @override
+  String toString() => 'WebworkAiLiveness($source)';
+}
+
 /// The seam. One contract; the hosted and standalone paths implement it and
 /// are selected at startup (spec_ai_integration §2.3).
 abstract class WebworkAiTransport {
@@ -172,11 +225,14 @@ abstract class WebworkAiTransport {
   /// [WebworkAiTransportErrorKind.unreachable] when no server can be reached.
   Future<void> connect();
 
-  /// Streams a completion. The stream emits text deltas in order and closes on
-  /// completion; it emits a [WebworkAiTransportException] as its error.
+  /// Streams a completion. The stream emits [WebworkAiTextDelta]s in order,
+  /// [WebworkAiLiveness] whenever the far end is alive but silent, and closes
+  /// on completion; it emits a [WebworkAiTransportException] as its error.
   ///
-  /// Cancelling the subscription aborts the remote completion.
-  Stream<String> complete(WebworkAiCompletionRequest request);
+  /// Cancelling the subscription aborts the remote completion. The transport
+  /// applies no stall bound — the provider does, over this stream, for every
+  /// transport alike (see the library comment).
+  Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request);
 
   /// Releases the connection and everything the transport owns — for the
   /// standalone path, that includes terminating the child process it started.

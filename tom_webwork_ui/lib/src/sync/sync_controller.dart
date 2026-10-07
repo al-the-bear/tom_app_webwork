@@ -120,7 +120,6 @@ class WebworkAggregateSyncStatus {
   final WebworkSyncState state;
 
   final int dirtyDocuments;
-  final int conflictedDocuments;
 
   /// Flagged conflicts across every document — what the status line counts.
   final int conflictCount;
@@ -195,7 +194,6 @@ class WebworkAggregateSyncStatus {
     required this.documentCount,
     required this.state,
     required this.dirtyDocuments,
-    required this.conflictedDocuments,
     required this.conflictCount,
     required this.pendingCount,
     required this.offline,
@@ -209,7 +207,6 @@ class WebworkAggregateSyncStatus {
     documentCount: 0,
     state: WebworkSyncState.clean,
     dirtyDocuments: 0,
-    conflictedDocuments: 0,
     conflictCount: 0,
     pendingCount: 0,
     offline: false,
@@ -243,7 +240,6 @@ class WebworkAggregateSyncStatus {
     var state = WebworkSyncState.clean;
     var documents = 0;
     var dirty = 0;
-    var conflicted = 0;
     var conflictCount = 0;
     var pending = 0;
     var offline = false;
@@ -265,10 +261,7 @@ class WebworkAggregateSyncStatus {
       }
       if (_severity(status.state) > _severity(state)) state = status.state;
       if (status.state == WebworkSyncState.dirty) dirty++;
-      if (status.conflicts.isNotEmpty) {
-        conflicted++;
-        conflictCount += status.conflicts.length;
-      }
+      conflictCount += status.conflicts.length;
       pending += status.pendingCount;
       offline = offline || status.offline;
       if (status.needsKey) keyRequired++;
@@ -316,7 +309,6 @@ class WebworkAggregateSyncStatus {
       documentCount: documents,
       state: state,
       dirtyDocuments: dirty,
-      conflictedDocuments: conflicted,
       conflictCount: conflictCount,
       pendingCount: pending,
       offline: offline,
@@ -861,10 +853,6 @@ class WebworkSyncController extends ChangeNotifier {
   bool get hasCommitInFlight =>
       _statuses.values.any((status) => status.commitProgress != null);
 
-  /// Where [locator]'s commit has got to, or null when none is in flight.
-  WebworkCommitProgress? commitProgressFor(String locator) =>
-      _statuses[locator]?.commitProgress;
-
   /// Reports a **foreground** save's progress (D28 §8).
   ///
   /// The sync engine publishes its own through the status stream; this is the
@@ -1045,17 +1033,17 @@ class WebworkSyncController extends ChangeNotifier {
 /// this side's estimate and carries a `~`; a throttle never refuses, so it
 /// never appears here.
 class WebworkManualSyncVerdict {
-  final WebworkSyncDeferral? refusedBy;
+  final WebworkSyncDeferral? _refusedBy;
 
-  const WebworkManualSyncVerdict.allowed() : refusedBy = null;
+  const WebworkManualSyncVerdict.allowed() : _refusedBy = null;
 
-  const WebworkManualSyncVerdict.refused(WebworkSyncDeferral this.refusedBy);
+  const WebworkManualSyncVerdict.refused(WebworkSyncDeferral this._refusedBy);
 
-  bool get allowed => refusedBy == null;
+  bool get allowed => _refusedBy == null;
 
   /// The tooltip for a refused button, or null when it is allowed.
   String? get reason {
-    final deferral = refusedBy;
+    final deferral = _refusedBy;
     if (deferral == null) return null;
     final stamp = _stamp(deferral.until);
     return switch (deferral.kind) {

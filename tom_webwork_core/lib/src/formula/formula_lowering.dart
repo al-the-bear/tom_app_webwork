@@ -22,6 +22,8 @@ library;
 
 import 'dart:collection';
 
+import 'package:meta/meta.dart';
+
 import 'formula_engine.dart';
 import 'formula_functions.dart';
 import 'formula_value.dart';
@@ -168,6 +170,7 @@ String webworkDartStringLiteral(String text) {
 /// costs nothing.
 class WebworkFormulaLowering {
   /// The recommended default (§3.2).
+  @visibleForTesting
   static const defaultCapacity = 4096;
 
   WebworkFormulaLowering({int capacity = defaultCapacity})

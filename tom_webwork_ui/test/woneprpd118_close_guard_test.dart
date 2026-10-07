@@ -54,7 +54,6 @@ class _PendingSync extends WebworkSyncController {
     documentCount: 1,
     state: WebworkSyncState.dirty,
     dirtyDocuments: 0,
-    conflictedDocuments: 0,
     conflictCount: 0,
     pendingCount: pending,
     offline: true,

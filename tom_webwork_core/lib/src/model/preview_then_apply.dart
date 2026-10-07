@@ -66,8 +66,6 @@ final class WebworkProposalOutcome<P> {
     this.refusal,
     this.error,
   });
-
-  bool get isAccepted => status == WebworkProposalStatus.accepted;
 }
 
 /// Runs a body as one atomic unit — one group per document it may write, all

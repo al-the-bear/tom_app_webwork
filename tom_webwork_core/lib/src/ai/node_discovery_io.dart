@@ -18,11 +18,9 @@ class WebworkProcessNodeHost implements WebworkNodeHost {
   /// How long one candidate is given to answer `--version` before it is
   /// recorded as not runnable. A real Node answers in milliseconds; a wrapper
   /// that waits on something is not a Node this search should pick.
-  final Duration versionTimeout;
+  static const _versionTimeout = Duration(seconds: 10);
 
-  const WebworkProcessNodeHost({
-    this.versionTimeout = const Duration(seconds: 10),
-  });
+  const WebworkProcessNodeHost();
 
   @override
   List<String> get pathEntries {
@@ -75,7 +73,7 @@ class WebworkProcessNodeHost implements WebworkNodeHost {
     ]);
     final int code;
     try {
-      code = await process.exitCode.timeout(versionTimeout);
+      code = await process.exitCode.timeout(_versionTimeout);
     } on TimeoutException {
       process.kill(ProcessSignal.sigkill);
       return null;

@@ -19,6 +19,7 @@ import 'package:tom_vscode_scripting_api/tom_vscode_scripting_api.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import 'support/completion_events.dart';
 import 'support/fake_ai_server.dart';
 
 /// A zone like `testWidgets`' fake-async one: microtasks scheduled in it run
@@ -56,10 +57,9 @@ void main() {
   ) async {
     final done = Completer<String>();
     zone.zone.run(() {
-      unawaited(channel
-          .complete(const WebworkAiCompletionRequest(prompt: 'hi'))
-          .join()
-          .then(done.complete));
+      unawaited(textOf(
+        channel.complete(const WebworkAiCompletionRequest(prompt: 'hi')),
+      ).join().then(done.complete));
     });
     while (!done.isCompleted) {
       zone.pump();

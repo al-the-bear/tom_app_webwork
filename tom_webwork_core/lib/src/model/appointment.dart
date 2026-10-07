@@ -1,3 +1,5 @@
+import 'package:meta/meta.dart';
+
 import '../serialize/plain_text_emitter.dart';
 import '../serialize/section_projection.dart';
 import '../serialize/serialized_block.dart';
@@ -332,9 +334,6 @@ class WebworkAppointment {
         for (final s in _occurrenceStartsOn(day)) occurrenceAt(s),
       ];
 
-  /// Whether any occurrence touches the UTC calendar day of [day].
-  bool occursOn(DateTime day) => _occurrenceStartsOn(day).isNotEmpty;
-
   List<DateTime> _occurrenceStartsOn(DateTime day) {
     final dayStart = DateTime.utc(day.year, day.month, day.day);
     final dayEnd = dayStart.add(const Duration(days: 1));
@@ -512,6 +511,7 @@ class WebworkCalendarCodec {
   }
 
   /// The most occurrences of one bounded series a printout lists.
+  @visibleForTesting
   static const int maxPrintedOccurrences = 500;
 
   /// The occurrence starts [a] prints, and how many of its bounded series

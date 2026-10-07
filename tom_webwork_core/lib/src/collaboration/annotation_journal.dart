@@ -26,6 +26,7 @@ library;
 
 import 'dart:math';
 
+import 'package:meta/meta.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../yaml/yaml_writer.dart';
@@ -250,6 +251,7 @@ final class WebworkMemoryAnnotationJournal implements WebworkAnnotationJournal {
 final class WebworkMediumAnnotationJournal implements WebworkAnnotationJournal {
   /// Deliberately dot-prefixed and outside the section-file naming scheme, so
   /// a bundle load never mistakes a queue for a document part.
+  @visibleForTesting
   static const defaultPath = '.webwork/annotation-journal';
 
   static const formatVersion = '2';

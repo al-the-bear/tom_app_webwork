@@ -62,6 +62,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:meta/meta.dart';
 import 'package:tom_d4rt/d4rt.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -324,10 +325,12 @@ class WebworkResidentScriptWorker {
   /// The observable form of §6.1's "MUST NOT re-parse": a test that runs one
   /// source twice reads 1 here. Counts attempts, so a source that fails to
   /// parse — and is therefore not cached — counts every time.
+  @visibleForTesting
   int get parseCount => _parseCount;
   int _parseCount = 0;
 
   /// How many programs the cache holds now.
+  @visibleForTesting
   int get cachedProgramCount => _programs.length;
 
   /// The cached program for [request], parsing and caching it on a miss.

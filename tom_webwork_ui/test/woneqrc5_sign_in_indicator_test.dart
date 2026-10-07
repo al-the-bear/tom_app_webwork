@@ -179,7 +179,7 @@ void main() {
     expect(find.byKey(const Key('webwork-sign-in')), findsNothing);
     expect(find.byKey(const Key('webwork-signed-in')), findsOneWidget);
     expect(find.text('octocat@github.com'), findsOneWidget);
-    expect(r.signIn!.isSignedIn, isTrue);
+    expect(r.signIn!.signedIn, isNotNull);
 
     // The popover carries the root's note on how long the credential lasts.
     await tester.tap(find.byKey(const Key('webwork-signed-in')));
@@ -251,7 +251,7 @@ void main() {
     await tester.tap(find.byKey(const Key('webwork-sign-in')));
     await tester.pumpAndSettle();
     await _answer(tester, 'ghp_phone');
-    expect(r.signIn!.isSignedIn, isTrue);
+    expect(r.signIn!.signedIn, isNotNull);
     expect(find.byKey(const Key('webwork-signed-in')), findsOneWidget);
     expect(find.byKey(const Key('webwork-signed-in-label')), findsNothing);
   });

@@ -557,16 +557,6 @@ Iterable<WebworkAction> webworkActionsIn(WebworkActionGroup group) =>
 Iterable<WebworkAction> webworkActionsAt(WebworkActionFocus focus) =>
     webworkActions.where((a) => a.appliesTo(focus));
 
-/// The ids of the shared actions that can run at [focus] — what both hosts
-/// enable there.
-Set<String> webworkOfferedActionIds(
-  WebworkAppState app,
-  WebworkActionFocus focus,
-) => {
-  for (final action in webworkActions)
-    if (action.offeredAt(app, focus)) action.id,
-};
-
 /// D11 §8's annotation panel for [section], as a dialog — what
 /// [webworkAnnotateId] opens in both hosts.
 Future<void> showWebworkAnnotationsDialog(

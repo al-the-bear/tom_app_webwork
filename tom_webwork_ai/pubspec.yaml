@@ -12,6 +12,9 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
+  # `@visibleForTesting`: the test seams this package declares (the
+  # unreferenced-export audit, `tom_webwork_core/tool/check_unreferenced_exports.dart`).
+  meta: ^1.15.0
   tom_webwork_core:
     path: ../tom_webwork_core
   # The CLI-server wire, its 19900–19909 discovery scan, and the Agent SDK

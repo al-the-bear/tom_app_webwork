@@ -133,7 +133,7 @@ class WebworkSyncPresentation {
 
   /// `owner/repo: offline — 2 pending changes` — one storage location's line
   /// in a rollup's tooltip (D3 §4).
-  static String offlineLocationLine(WebworkOfflineLocation location) {
+  static String _offlineLocationLine(WebworkOfflineLocation location) {
     final n = location.pendingCount;
     final pending = n == 0
         ? ''
@@ -277,7 +277,7 @@ class WebworkSyncPresentation {
       // back; the label stays the total, because the status bar has one line.
       final where = offlineLocations.length < 2
           ? ''
-          : '${offlineLocations.map(offlineLocationLine).join('; ')}. ';
+          : '${offlineLocations.map(_offlineLocationLine).join('; ')}. ';
       final unreachable = offlineLocations.length < 2
           ? 'the remote is unreachable'
           : '${offlineLocations.length} storage locations are unreachable';

@@ -42,6 +42,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:meta/meta.dart';
 import 'package:tom_vscode_scripting_api/tom_vscode_scripting_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -107,7 +108,7 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
   /// for the transport's lifetime; one that found none is run again on the
   /// next probe, so a user who installs Node and presses Retry is not told
   /// about the machine as it was.
-  final WebworkNodeResolver resolveNode;
+  final WebworkNodeResolver _resolveNode;
 
   WebworkNodeResolution? _node;
 
@@ -122,7 +123,7 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
   Future<WebworkNodeResolution> _resolved() async {
     final kept = _node;
     if (kept != null && kept.found) return kept;
-    return _node = await resolveNode();
+    return _node = await _resolveNode();
   }
 
   /// The server script to run. Defaults to the [installer]'s installed
@@ -147,16 +148,15 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
   final String? apiKey;
 
   /// How long to wait for the child's ready line before giving up.
+  ///
+  /// Bounds a process that has not started. A process that has started and
+  /// then gone quiet mid-completion is bounded by the provider's stall gap,
+  /// which applies to every transport alike (`boundedAiCompletionText`).
+  @visibleForTesting
   final Duration startupTimeout;
 
-  /// The silence a completion may contain before it is abandoned — see
-  /// [CliServerAiChannel.stallTimeout]. Distinct from [startupTimeout], which
-  /// bounds a process that has not started rather than one that has gone quiet.
-  final Duration stallTimeout;
-
   /// Builds the channel once the port is known. Injected for tests; null means
-  /// the ordinary channel, built at the use site so it can carry
-  /// [stallTimeout].
+  /// the ordinary channel.
   final CliServerAiChannel Function(int port)? _channelFactory;
 
   Process? _process;
@@ -173,6 +173,7 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
   /// about a child that stated its cause. Bounded rather than unconditional,
   /// because a grandchild holding the inherited pipe keeps it open after the
   /// child has gone.
+  @visibleForTesting
   static const stderrDrainBound = Duration(seconds: 2);
 
   /// The child's most recent stderr lines, kept whether or not [onStderr] is
@@ -196,6 +197,7 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
 
   /// The child's stderr lines, for the diagnostics log. Never contains the
   /// credential: the child is written not to echo it.
+  @visibleForTesting
   final void Function(String line)? onStderr;
 
   StandaloneNodeAiTransport({
@@ -204,10 +206,9 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
     this.installer,
     this.apiKey,
     this.startupTimeout = const Duration(seconds: 20),
-    this.stallTimeout = defaultAiStallTimeout,
     this.onStderr,
     CliServerAiChannel Function(int port)? channelFactory,
-  })  : resolveNode = node,
+  })  : _resolveNode = node,
         serverScript = serverScript ??
             installer?.serverScript ??
             resolveDefaultServerScript(),
@@ -490,7 +491,7 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
   /// Returns the channel's stream **directly** — see the hosted transport for
   /// why a wrapping generator would break cancellation.
   @override
-  Stream<String> complete(WebworkAiCompletionRequest request) {
+  Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) {
     final channel = _channel;
     if (channel == null) {
       return Stream.error(WebworkAiTransportException(
@@ -615,7 +616,6 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
   CliServerAiChannel _buildChannel(int port) => CliServerAiChannel(
         transportId: id,
         client: VSCodeBridgeClient(host: '127.0.0.1', port: port),
-        stallTimeout: stallTimeout,
       );
 }
 

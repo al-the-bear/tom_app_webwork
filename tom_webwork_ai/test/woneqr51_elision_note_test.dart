@@ -44,9 +44,9 @@ class _RecordingTransport implements WebworkAiTransport {
   Future<void> connect() async => _connected = true;
 
   @override
-  Stream<String> complete(WebworkAiCompletionRequest request) {
+  Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) {
     received.add(request);
-    return Stream.value('ok');
+    return Stream.value(const WebworkAiTextDelta('ok'));
   }
 
   @override

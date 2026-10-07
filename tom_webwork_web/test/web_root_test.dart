@@ -172,7 +172,7 @@ void main() {
         reason: 'the status line, the storage prompt and Settings share one '
             'keeper');
     expect(signIn.keepsBeyondSession, isFalse);
-    expect(signIn.isSignedIn, isFalse);
+    expect(signIn.signedIn, isNull);
     expect(find.byKey(const Key('webwork-sign-in')), findsOneWidget);
     expect(find.byKey(const Key('webwork-signed-in')), findsNothing);
 

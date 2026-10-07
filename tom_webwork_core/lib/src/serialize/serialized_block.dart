@@ -132,18 +132,6 @@ class WebworkInlineSpan {
     this.extra = const {},
   });
 
-  /// Whether this run carries no formatting at all.
-  bool get isPlain =>
-      !bold &&
-      !italic &&
-      !underline &&
-      !strikethrough &&
-      !code &&
-      href == null &&
-      fontColor == null &&
-      bgColor == null &&
-      extra.isEmpty;
-
   /// Whether [other] carries exactly the same marks, so the two runs may merge.
   ///
   /// Seam S20 requires adjacent-identical-run merging as part of delta

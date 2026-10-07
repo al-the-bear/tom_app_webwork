@@ -111,26 +111,6 @@ class WebworkDatasetProperty {
   Map<String, Object?> toMap() => canonicalMap(raw);
 }
 
-/// The D25 §8.2 renderer set.
-enum WebworkDatasetRenderer {
-  table,
-  board,
-  calendar,
-  gallery,
-  list,
-  timeline,
-  form,
-  chart;
-
-  /// The renderer [name] denotes, or null when this build does not know it.
-  static WebworkDatasetRenderer? tryParse(String? name) {
-    for (final renderer in values) {
-      if (renderer.name == name) return renderer;
-    }
-    return null;
-  }
-}
-
 /// A saved view descriptor (D25 §8.3): `{id, name, renderer, filter?, sort?,
 /// groupBy?}` over one dataset — pure configuration, no computed data, no
 /// storage of its own.
@@ -145,8 +125,8 @@ class WebworkDatasetView {
   final String id;
   final String name;
 
-  /// The renderer as written — kept as a string, so a renderer a later build
-  /// adds survives this one. [rendererKind] is the typed reading.
+  /// The renderer as written (D25 §8.2) — kept as a string, so a renderer a
+  /// later build adds survives this one. No wave-1 renderer reads it.
   final String renderer;
 
   /// The §4.1 `match:` condition, or null for every record.
@@ -175,16 +155,12 @@ class WebworkDatasetView {
   static const keyOrder = ['id', 'name', 'renderer', 'filter', 'sort', 'groupBy'];
 
   /// A sort entry's keys (§4.2).
-  static const sortKeyOrder = ['key', 'asc'];
-
-  /// The typed renderer, or null when this build does not know it.
-  WebworkDatasetRenderer? get rendererKind =>
-      WebworkDatasetRenderer.tryParse(renderer);
+  static const _sortKeyOrder = ['key', 'asc'];
 
   /// [raw] — one entry of a `views` list — in canonical order: [keyOrder],
   /// then unknown keys by code point; the `filter` mapping sorted by code
   /// point (an open `match:` vocabulary, as a kanban column's is); each `sort`
-  /// entry in [sortKeyOrder]. Total: a value of the wrong shape passes
+  /// entry in [_sortKeyOrder]. Total: a value of the wrong shape passes
   /// through untouched.
   static Map<String, Object?> canonicalMap(Map<Object?, Object?> raw) =>
       webworkOrderedMapping(
@@ -199,7 +175,7 @@ class WebworkDatasetView {
               : [
                   for (final entry in value)
                     if (entry is Map<Object?, Object?>)
-                      webworkOrderedMapping(entry, sortKeyOrder)
+                      webworkOrderedMapping(entry, _sortKeyOrder)
                     else
                       entry,
                 ],
@@ -470,7 +446,7 @@ class WebworkDatasetCodec {
   /// Insertion order is deliberately not used — the bytes of a canonical body
   /// do not depend on the order a writer happened to learn a key, and neither
   /// should the columns.
-  List<String> columnsOf(WebworkDataset dataset) {
+  List<String> _columnsOf(WebworkDataset dataset) {
     final named = {for (final property in dataset.schema) property.name};
     final extras = <String>{};
     for (final record in dataset.records) {
@@ -546,7 +522,7 @@ class WebworkDatasetCodec {
           'evaluator (wtwoprp25).');
     }
 
-    final columns = columnsOf(dataset);
+    final columns = _columnsOf(dataset);
     if (columns.isEmpty) return const [];
     return [
       WebworkTableBlock(
@@ -582,7 +558,7 @@ class WebworkDatasetCodec {
   /// mean a dataset's columns are the one part of a document nothing indexes.
   String searchText(WebworkDataset dataset) {
     if (!dataset.wellFormed || dataset.sectionBacked) return '';
-    final columns = columnsOf(dataset);
+    final columns = _columnsOf(dataset);
     return [
       ...columns,
       for (final record in dataset.records)
@@ -599,7 +575,7 @@ class WebworkDatasetCodec {
   /// checklist row. Without this a dataset row would be the one list entry in
   /// the product that cannot be quoted in a comment.
   String recordText(WebworkDatasetRecord record, WebworkDataset dataset) => [
-        for (final column in columnsOf(dataset)) _cellText(record.values[column]),
+        for (final column in _columnsOf(dataset)) _cellText(record.values[column]),
       ].where((value) => value.isNotEmpty).join(' ');
 
   /// One cell's text.

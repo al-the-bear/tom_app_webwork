@@ -313,7 +313,7 @@ class WebworkRecurrenceRule {
   List<DateTime> _daysInPeriod(int year, int month, DateTime start) {
     final days = <DateTime>[];
     if (byMonthDay.isNotEmpty) {
-      final last = daysInMonth(year, month);
+      final last = _daysInMonth(year, month);
       for (final day in byMonthDay) {
         final resolved = day > 0 ? day : last + day + 1;
         if (resolved >= 1 && resolved <= last) {
@@ -323,11 +323,11 @@ class WebworkRecurrenceRule {
     } else if (byDay.isNotEmpty) {
       for (final entry in byDay) {
         final resolved =
-            nthWeekdayOfMonth(year, month, entry.weekday, entry.ordinal ?? 1);
+            _nthWeekdayOfMonth(year, month, entry.weekday, entry.ordinal ?? 1);
         if (resolved != null) days.add(resolved);
       }
     } else {
-      if (start.day <= daysInMonth(year, month)) {
+      if (start.day <= _daysInMonth(year, month)) {
         days.add(DateTime.utc(year, month, start.day));
       }
     }
@@ -343,14 +343,14 @@ class WebworkRecurrenceRule {
   static DateTime _weekStart(DateTime t) => DateTime.utc(t.year, t.month, t.day)
       .subtract(Duration(days: t.weekday - DateTime.monday));
 
-  static int daysInMonth(int year, int month) =>
+  static int _daysInMonth(int year, int month) =>
       DateTime.utc(year, month + 1, 0).day;
 
   /// The [ordinal]-th [weekday] of a month, or `null` if the month has none
   /// (e.g. a fifth Monday). Negative [ordinal] counts back from the end.
-  static DateTime? nthWeekdayOfMonth(
+  static DateTime? _nthWeekdayOfMonth(
       int year, int month, int weekday, int ordinal) {
-    final last = daysInMonth(year, month);
+    final last = _daysInMonth(year, month);
     if (ordinal > 0) {
       final first = DateTime.utc(year, month, 1);
       final offset = (weekday - first.weekday) % 7;

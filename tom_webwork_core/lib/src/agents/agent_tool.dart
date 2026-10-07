@@ -563,6 +563,7 @@ class WebworkAgentToolContext {
   /// carries ([WebworkScope.coversWholeHandle]). A narrower scope refuses it
   /// at the gate it narrows: 3 for types, then 4 for ids.
   void admitWholeHandle() {
+    if (scope.coversWholeHandle) return;
     if (!scope.allowedTypes.containsAll(webworkScopeTypes)) {
       _refuse(WebworkScopeGate.type);
     }

@@ -767,7 +767,7 @@ void main() {
       expect(File(path(WebworkCollaborationFiles.kdbx)).existsSync(), isFalse);
       final text =
           File(path(WebworkCollaborationFiles.yaml)).readAsStringSync();
-      expect(codec.decode(text).commentsFor(idIntro), hasLength(2));
+      expect(codec.decode(text).sections[idIntro]!.comments, hasLength(2));
 
       final snapshots =
           Directory('$folder/${WebworkCollaborationFiles.historyDir}')
@@ -776,7 +776,7 @@ void main() {
               .toList();
       expect(snapshots, hasLength(1));
       expect(codec.decode(snapshots.single.readAsStringSync())
-          .commentsFor(idIntro), hasLength(1));
+          .sections[idIntro]!.comments, hasLength(1));
     });
 
     test(

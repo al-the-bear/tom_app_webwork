@@ -9,6 +9,7 @@
 /// one that might.
 library;
 
+import 'package:meta/meta.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/errors.dart';
@@ -170,19 +171,21 @@ class WebworkAgentToolSettings {
     this.enabled = true,
     this.defaultScope = WebworkAgentDefaultScope.defaults,
     this.scriptStepBudget = defaultStepBudget,
-    this.scriptTimeBudget = defaultTimeBudget,
+    this.scriptTimeBudget = _defaultTimeBudget,
     this.auditRetention = defaultAuditRetention,
   });
 
   /// A thousand writes is far past what a document-editing script needs and
   /// far short of what a runaway loop reaches in its first second.
+  @visibleForTesting
   static const defaultStepBudget = 1000;
 
   /// Thirty seconds: a tool call is something an agent waits on.
-  static const defaultTimeBudget = Duration(seconds: 30);
+  static const _defaultTimeBudget = Duration(seconds: 30);
 
   /// Ninety days: long enough to look back over a quarter's agent activity,
   /// short enough that the trail stays a record rather than an archive.
+  @visibleForTesting
   static const defaultAuditRetention = Duration(days: 90);
 
   static const defaults = WebworkAgentToolSettings();
@@ -275,7 +278,7 @@ class WebworkAgentToolSettings {
             ),
       scriptStepBudget: positive(_keyStep, defaultStepBudget),
       scriptTimeBudget: Duration(
-        milliseconds: positive(_keyTime, defaultTimeBudget.inMilliseconds),
+        milliseconds: positive(_keyTime, _defaultTimeBudget.inMilliseconds),
       ),
       auditRetention: Duration(
         days: positive(_keyRetention, defaultAuditRetention.inDays),
@@ -289,7 +292,7 @@ class WebworkAgentToolSettings {
         if (defaultScope != WebworkAgentDefaultScope.defaults)
           _keyScope: defaultScope.toMap(),
         if (scriptStepBudget != defaultStepBudget) _keyStep: scriptStepBudget,
-        if (scriptTimeBudget != defaultTimeBudget)
+        if (scriptTimeBudget != _defaultTimeBudget)
           _keyTime: scriptTimeBudget.inMilliseconds,
         if (auditRetention != defaultAuditRetention)
           _keyRetention: auditRetention.inDays,

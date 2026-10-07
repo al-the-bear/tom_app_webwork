@@ -141,7 +141,7 @@ class WebworkMatchCondition {
   /// D19 §3.3's item facet: the todo items whose `tags` include a listed
   /// value. It lowers onto the todo's own `tags` property, so the evaluator,
   /// the todo index and the drop planner need no name of their own for it.
-  static const keyTag = 'tag';
+  static const _keyTag = 'tag';
 
   /// §5.1 fixed facet order, with D19's `tag` last.
   static const _facetOrder = [
@@ -150,7 +150,7 @@ class WebworkMatchCondition {
     keyStatus,
     keyPriority,
     keyDue,
-    keyTag,
+    _keyTag,
   ];
 
   final List<WebworkSectionType> types;
@@ -218,7 +218,7 @@ class WebworkMatchCondition {
         if (dueTo != null) 'to': WebworkTodo.encodeDate(dueTo!),
       };
     }
-    if (tags.isNotEmpty) map[keyTag] = _collapse(tags);
+    if (tags.isNotEmpty) map[_keyTag] = _collapse(tags);
     return map;
   }
 
@@ -271,7 +271,7 @@ class WebworkMatchCondition {
       dueKeyword: dueKeyword,
       dueFrom: dueFrom,
       dueTo: dueTo,
-      tags: _list(keyTag, map[keyTag]),
+      tags: _list(_keyTag, map[_keyTag]),
     );
   }
 
@@ -429,9 +429,6 @@ class WebworkBoardColumn {
 
   bool get manual => match == null;
 
-  /// Whether this column is a D19 milestone — exactly "carries a `milestone`
-  /// block". Its identity is the column on its board; there is no milestone id.
-  bool get isMilestone => milestone != null;
 
   /// The canonical mapping, keys in §5.1 order as D19 §3.1 extends it
   /// (`name, match, manual, milestone, sort, order`).

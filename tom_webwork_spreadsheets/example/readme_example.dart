@@ -31,8 +31,7 @@ void main() {
   final engine = SheetEngine(sheet);
   print(engine.valueOf(CellAddress.parse('B1'))); // 42
 
-  // An edit recalculates exactly the dependents, and nothing else.
+  // An edit recalculates its dependents.
   engine.setValue(CellAddress.parse('A1'), 8);
   print(engine.valueOf(CellAddress.parse('B1'))); // 40
-  print(engine.lastRecalculated); // [A1, B1] — the edit and its dependents
 }

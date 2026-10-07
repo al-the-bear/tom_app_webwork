@@ -12,7 +12,7 @@
 /// Each tab is an **open registry** of sections, and a group's section is the
 /// only place in the shell that knows the group exists — the same shape the
 /// settings *container* has (seam S23). Adding a group is adding a widget to
-/// [WebworkSettingsPanel.deviceSections] or [WebworkSettingsPanel.userSections],
+/// [WebworkSettingsPanel._deviceSections] or [WebworkSettingsPanel._userSections],
 /// never editing this panel's plumbing. A section whose group has nothing to
 /// configure on this build is absent rather than empty.
 ///
@@ -61,7 +61,7 @@ class WebworkSettingsPanel extends StatelessWidget {
   const WebworkSettingsPanel({super.key});
 
   /// The "This device" tab — D3 §1.1 device keys.
-  static const deviceSections = <Widget>[
+  static const _deviceSections = <Widget>[
     WebworkDeviceScopeHeader(),
     WebworkAppearanceSettingsSection(),
     WebworkCacheSettingsSection(),
@@ -72,7 +72,7 @@ class WebworkSettingsPanel extends StatelessWidget {
   ];
 
   /// The "My settings (synced)" tab — the D3 §1.2 groups.
-  static const userSections = <Widget>[
+  static const _userSections = <Widget>[
     // First, because it decides what every section below can promise.
     WebworkSettingsStorageBanner(),
     WebworkIdentitySettingsSection(),
@@ -121,12 +121,12 @@ class WebworkSettingsPanel extends StatelessWidget {
               _ScopedTab(
                 key: const Key('webwork-settings-device'),
                 scope: WebworkSettingsScope.device,
-                sections: deviceSections,
+                sections: _deviceSections,
               ),
               _ScopedTab(
                 key: const Key('webwork-settings-user'),
                 scope: WebworkSettingsScope.synced,
-                sections: userSections,
+                sections: _userSections,
               ),
             ],
           ),

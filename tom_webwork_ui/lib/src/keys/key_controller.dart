@@ -281,12 +281,6 @@ class WebworkKeyInventory {
     required this.overrides,
   });
 
-  /// Whether a P8 default document key is set.
-  bool get hasDocumentDefault => documentDefault != null;
-
-  /// Whether the D11 §2.3 collaboration default key is set.
-  bool get hasCollaborationDefault => collaborationDefault != null;
-
   /// The files with a key of their own, sorted.
   List<String> get overriddenLocators => overrides.keys.toList();
 }

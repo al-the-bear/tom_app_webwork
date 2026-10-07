@@ -36,7 +36,7 @@ void main() {
       expect(settings.enabled, isTrue);
       expect(settings.pollInterval, const Duration(seconds: 300));
       expect(settings.targets, isEmpty);
-      expect(settings.directions, isEmpty);
+      expect(settings.toMap(), isNot(contains('direction')));
       expect(settings.relayAccount, isNull);
     });
 
@@ -104,7 +104,7 @@ void main() {
       final settings = WebworkSyncSettings()
           .withDirection(locatorA, WebworkSyncDirection.pushOnly)
           .withDirection(locatorA, WebworkSyncDirection.twoWay);
-      expect(settings.directions, isEmpty);
+      expect(settings.toMap(), isNot(contains('direction')));
       expect(settings.encode(), isEmpty);
     });
 

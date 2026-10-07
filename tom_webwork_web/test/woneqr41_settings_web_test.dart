@@ -19,7 +19,7 @@ void main() {
     await tester.pumpWidget(WebworkWebApp(auditLog: WebworkMemoryAuditLog()));
     await tester.pumpAndSettle();
     final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));
-    expect(app.device.keepsFile, isFalse);
+    expect(app.device.location, isNull);
 
     app.workspace.setActivityArea(WebworkActivityArea.settings);
     await tester.pumpAndSettle();

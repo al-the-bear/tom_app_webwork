@@ -25,9 +25,6 @@ class WebworkDeviceSettingsController extends ChangeNotifier {
   /// the session.
   final String? location;
 
-  /// Whether the build keeps a device settings file.
-  bool get keepsFile => location != null;
-
   /// Writes the device theme (null removes it), answering whether it landed.
   /// Null for a build that keeps no device file — the theme override is then
   /// not offered at all, since a device value nothing can keep overrides

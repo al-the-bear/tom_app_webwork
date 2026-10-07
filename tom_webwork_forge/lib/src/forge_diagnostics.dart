@@ -5,6 +5,7 @@ import 'package:tom_forge_core/tom_forge_core.dart'
         ForgeDiagnosticCollection,
         ForgeSeverity,
         ForgeTextRange;
+import 'package:flutter/foundation.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// D12 §6: Webwork's D3 §7 diagnostics, surfaced in Forge's Problems panel.
@@ -28,6 +29,7 @@ class WebworkForgeDiagnostics implements WebworkDiagnostics {
   final int perDocument;
 
   /// Where a finding with no document goes.
+  @visibleForTesting
   static final Uri workspaceUri = Uri.parse('webwork:workspace');
 
   final Map<Uri, List<ForgeDiagnostic>> _byUri = {};

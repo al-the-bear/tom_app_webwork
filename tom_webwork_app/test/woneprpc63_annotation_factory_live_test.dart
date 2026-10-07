@@ -237,7 +237,6 @@ void main() {
     expect(controller.errors, hasLength(1));
     expect(controller.errors.single.error,
         isA<WebworkAnnotationBackendUnavailable>());
-    expect(controller.errors.single.isBackendUnavailable, isTrue);
   });
 
   test(

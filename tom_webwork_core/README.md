@@ -938,6 +938,27 @@ and the scripting framing vocabulary described next. `specification.webwork.md` 
 classifies all 33 integration seams as mechanical, test or prose, so a seam that
 is *not* audited says so rather than being missing.
 
+`tool/check_unreferenced_exports.dart` is the audit beside it: every public
+symbol a `tom_webwork_*` package exports from `lib/` — a top-level declaration
+or a public member of an exported type — that no other `lib/` or `bin/` file
+of the workspace names (nor the Forge-hosted application in
+`tom_webwork_forge/example`). Built by tests and nowhere else is the shape it
+was written for: a panel, a getter and a setting that each looked finished and
+reached no user. A symbol a test needs to drive or observe what production
+does internally is marked `@visibleForTesting` where it is declared — the
+audit accepts it while a test names it, and the analyzer stops another
+package's `lib/` from turning it into product surface. Anything else
+unreferenced is listed in `unreferencedExportAllowlist` with its reason
+(release tooling, a package's documented API, or a surface a wave-1
+specification requires for a consumer it does not ship), and an entry that
+stops matching fails the run. `test/woneqrc9_unreferenced_exports_test.dart`
+runs it on the real tree and on planted ones.
+
+```bash
+dart run tool/check_package_seams.dart           # the twenty-seven boundaries
+dart run tool/check_unreferenced_exports.dart    # every export has a consumer
+```
+
 The D5 one (S10, "one walk") is the same species as the two above it, one
 subsystem over. §7 ends with "backends MUST NOT re-implement the walk", and
 until `woneprpc20` that sentence was enforced only *inside* the visitor's own
@@ -1591,8 +1612,9 @@ LFS client: that is a separate protocol with its own authorization, and the
 honest answer is a clear refusal.
 
 **`maxObjectBytes` has a consumer.** `WebworkObjectCeiling` is D21 §3.4's
-`min(configured, backend)`, and `WebworkDocumentStore.guardAssetIngest` is §4.3
-step 2 — it resolves `storageFor(locator)`, so "the document's own backend" is
+`min(configured, backend)`, and `WebworkDocumentStore.objectCeilingFor` is the
+ceiling §4.3 step 2 hands `WebworkAssetStore.ingest` — it resolves
+`storageFor(locator)`, so "the document's own backend" is
 structural rather than a caller's discipline and two documents open side by side
 legitimately have different ceilings. A **null** backend ceiling means "no limit
 of its own", never "skip the check". A save enforces the backend ceiling and
@@ -1724,7 +1746,7 @@ final forgetting = WebworkLocationForgetting(
   backends: backends,
 );
 final traces = await forgetting.survey('github:acme/notes@main/docs');
-if (traces.hasUnpushed) {
+if (traces.unpushed.isNotEmpty) {
   // Unpushed work: the shell's dialog names traces.unpushedLocators and asks
   // before anything is removed.
 }
@@ -2037,6 +2059,7 @@ map is **data**: nothing is interpolated into a sentence on the way in.
 | `ai.unavailable` | warn | the AI controller | The §8 gate closed: `reason` |
 | `ai.node.resolved` | info / warn | the desktop root | The Node search the standalone transport runs on finished (woneqrb4): `executable` and `version` (null when none at or above the floor was found — then warn), `setting` (`ai.nodePath`, when set), `path` (the entries searched), `looked` (every place and its outcome), `report` (the gate's sentence fragment) |
 | `settings.container.locked`, `settings.container.unreadable` | warn | the desktop root | The D3 §1.4 settings container would not open: `locator`, `reason` |
+| `settings.container.newer-version` | warn | the desktop root | The settings container was written by a newer major layout and is refused (D3 §7.2): `locator`, `found`, `supported` |
 | `settings.group.unreadable` | warn | the desktop root | One settings group could not be read: `group`, `reason` |
 | `settings.write.locked`, `settings.write.unreadable` | warn | the desktop root | A settings write was refused: `locator`, `action`, `reason` |
 | `settings.container.reset` | warn | the desktop root | A locked settings container was replaced with fresh settings, confirmed in the Settings area: `locator`, `backup` when the old file was kept |

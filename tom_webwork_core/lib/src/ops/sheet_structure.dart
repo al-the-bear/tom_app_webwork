@@ -74,7 +74,7 @@ class WebworkSheetShift {
 
   /// Where the 0-based coordinate [c] on this axis goes, or null when it was
   /// deleted.
-  int? moveIndex(int c) {
+  int? _moveIndex(int c) {
     if (c < at) return c;
     if (insert) return c + count;
     if (c < at + count) return null;
@@ -90,8 +90,8 @@ class WebworkSheetShift {
       : CellAddress(c, a.row);
 
   /// Where the cell at [address] goes, or null when it was deleted.
-  CellAddress? moveAddress(CellAddress address) {
-    final moved = moveIndex(_coordinate(address));
+  CellAddress? _moveAddress(CellAddress address) {
+    final moved = _moveIndex(_coordinate(address));
     return moved == null ? null : _withCoordinate(address, moved);
   }
 
@@ -105,7 +105,7 @@ class WebworkSheetShift {
     } on FormatException {
       return anchor;
     }
-    return moveAddress(address)?.encode();
+    return _moveAddress(address)?.encode();
   }
 
   /// [reference] pointing at the same cells after the shift (D7 §2.2).
@@ -117,10 +117,10 @@ class WebworkSheetShift {
   /// `#REF!` literal. A range keeps whatever of it survives — an insert inside
   /// it widens it, a delete inside it narrows it — and is `#REF!` only when
   /// none of it does.
-  FormulaNode moveReference(FormulaNode reference) {
+  FormulaNode _moveReference(FormulaNode reference) {
     switch (reference) {
       case CellReference():
-        final moved = moveAddress(reference.address);
+        final moved = _moveAddress(reference.address);
         if (moved == null) return const ErrorLiteral(FormulaError.ref);
         return CellReference(
           moved,
@@ -134,7 +134,7 @@ class WebworkSheetShift {
         int? first;
         int? last;
         for (var c = low; c <= high; c++) {
-          final moved = moveIndex(c);
+          final moved = _moveIndex(c);
           if (moved == null) continue;
           first ??= moved;
           last = moved;
@@ -165,7 +165,7 @@ class WebworkSheetShift {
   WebworkSheet applyTo(WebworkSheet sheet, {String? selfId}) {
     final cells = <CellAddress, WebworkSheetCell>{};
     for (final entry in sheet.cells.entries) {
-      final moved = moveAddress(entry.key);
+      final moved = _moveAddress(entry.key);
       if (moved == null) continue;
       final formula = entry.value.formula;
       cells[moved] = formula == null
@@ -199,7 +199,7 @@ class WebworkSheetShift {
           RangeReference(:final sheet) => sheet,
           _ => null,
         })
-        ? moveReference(reference)
+        ? _moveReference(reference)
         : reference,
   );
 
@@ -225,7 +225,7 @@ class WebworkSheetShift {
 
   List<WebworkSheetRow> _rows(List<WebworkSheetRow> rows) => [
     for (final row in rows)
-      if (moveIndex(row.row - 1) case final moved?)
+      if (_moveIndex(row.row - 1) case final moved?)
         WebworkSheetRow(row: moved + 1, height: row.height),
   ];
 

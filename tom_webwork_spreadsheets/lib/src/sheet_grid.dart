@@ -25,7 +25,6 @@ class WebworkSheetCellView extends StatelessWidget {
     required this.cell,
     required this.engine,
     required this.scope,
-    this.embedDepth = 3,
   });
 
   final CellAddress address;
@@ -35,7 +34,7 @@ class WebworkSheetCellView extends StatelessWidget {
 
   /// Rendered headline level for a section embedded in this cell (§3.7 —
   /// cells are a compact host context, so embeds start at a small level).
-  final int embedDepth;
+  static const _embedDepth = 3;
 
   @override
   Widget build(BuildContext context) {
@@ -53,7 +52,7 @@ class WebworkSheetCellView extends StatelessWidget {
           child: SingleChildScrollView(
             child: WebworkEmbedView(
               refString: cell.ref!.encode(),
-              depth: embedDepth,
+              depth: _embedDepth,
               scope: scope,
             ),
           ),
@@ -121,6 +120,7 @@ class WebworkSheetGrid extends StatefulWidget {
   }
 
   /// The cap on [embeddedHeight].
+  @visibleForTesting
   static const double maxEmbeddedHeight = 400;
 
   /// The base row height of D7 §6 — the height every row has unless it holds
@@ -426,6 +426,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
   ///
   /// A read-only grid offers what changes nothing: *Copy*, *Open section* and
   /// *Show as Dart* (diagnostic only, D34 §1.4).
+  @visibleForTesting
   List<WebworkFrameCommand> commandsAt(CellAddress address) {
     final editable = !widget.readOnly;
     final cell = _sheet.cells[address];
@@ -464,13 +465,13 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
           id: 'cell.embed',
           label: 'Embed section in cell…',
           enabled: cell == null,
-          run: () => embedSectionAt(address),
+          run: () => _embedSectionAt(address),
         ),
       if (ref != null && open != null)
         WebworkFrameCommand(
           id: 'cell.open',
           label: 'Open section',
-          run: () async => openSectionAt(address),
+          run: () async => _openSectionAt(address),
         ),
       if (editable)
         WebworkFrameCommand(
@@ -505,7 +506,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
   /// a right-click on a cell does: [commandsAt], grouped. When a host draws
   /// context menus it is asked first, for this cell, with these commands;
   /// the grid draws them itself when it has no host or the host drew nothing.
-  Future<void> showCommands(CellAddress address, Offset position) async {
+  Future<void> _showCommands(CellAddress address, Offset position) async {
     final commands = commandsAt(address);
     final host = widget.onContextMenu;
     if (host != null) {
@@ -617,7 +618,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
 
   /// D7 §5.3 *Embed section in cell…*, through the shell's picker and its
   /// cycle refusal.
-  Future<void> embedSectionAt(CellAddress address) async {
+  Future<void> _embedSectionAt(CellAddress address) async {
     final embed = widget.onEmbedSection;
     if (embed == null || widget.readOnly) return;
     final section = widget.section;
@@ -628,7 +629,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
   }
 
   /// Opens the section a section cell at [address] embeds as a tab (§5.2).
-  void openSectionAt(CellAddress address) {
+  void _openSectionAt(CellAddress address) {
     final ref = _sheet.cells[address]?.ref;
     final open = widget.scope.onOpenSection;
     if (ref == null || open == null) return;
@@ -660,6 +661,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
   ///
   /// A section cell is never edited as text (D7 §5.2): an edit aimed at one is
   /// refused here whatever sent it. An empty entry over a cell clears it.
+  @visibleForTesting
   bool applyRawEdit(CellAddress address, String raw) {
     if (widget.readOnly) return false;
     final cell = _sheet.cells[address];
@@ -691,7 +693,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
 
   /// The raw form of [address] — what the formula bar and the in-cell editor
   /// show. A section cell's is its reference string.
-  String rawOf(CellAddress address) {
+  String _rawOf(CellAddress address) {
     final cell = _sheet.cells[address];
     if (cell == null) return '';
     return switch (cell.kind) {
@@ -706,7 +708,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
   String _plutoValueOf(CellAddress address) =>
       _sheet.cells[address]?.kind == WebworkSheetCellKind.section
       ? ''
-      : rawOf(address);
+      : _rawOf(address);
 
   bool _isSectionCell(PlutoRow row, PlutoCell cell) {
     // The row's number is its header cell's value — PlutoGrid's own indexes
@@ -750,7 +752,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
 
   /// Writes [height] as row [row]'s height — the end of a divider drag. One
   /// undo entry.
-  bool setRowHeight(int row, double height) {
+  bool _setRowHeight(int row, double height) {
     if (widget.readOnly) return false;
     final changed = webworkSetSheetRowHeight(widget.section, row, height);
     if (changed) _afterWrite();
@@ -760,7 +762,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
   /// Writes every column PlutoGrid has been resized to since the body was
   /// read into `columns.width` — called when the pointer that resized it
   /// lifts, so one drag is one undo entry.
-  bool commitColumnWidths() {
+  bool _commitColumnWidths() {
     final manager = _stateManager;
     if (manager == null || widget.readOnly) return false;
     final resized = <(int, double)>[];
@@ -833,7 +835,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
           height: () => heightOf(rendererContext.rowIdx + 1),
           drag: _rowDrag,
           onPreview: _previewRowHeight,
-          onResized: editable ? setRowHeight : null,
+          onResized: editable ? _setRowHeight : null,
         ),
       ),
       for (final column in _sheet.columns)
@@ -900,7 +902,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
       onRowSecondaryTap: (event) {
         final address = _addressOf(event.cell.column.field, event.rowIdx);
         if (address == null) return;
-        unawaited(showCommands(address, event.offset));
+        unawaited(_showCommands(address, event.offset));
       },
       onChanged: (event) {
         final address = _addressOf(event.column.field, event.rowIdx);
@@ -911,7 +913,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     // A column resize is a drag on the header; it is written when the pointer
     // lifts, so the whole drag is one edit.
     final resizable = editable
-        ? Listener(onPointerUp: (_) => commitColumnWidths(), child: grid)
+        ? Listener(onPointerUp: (_) => _commitColumnWidths(), child: grid)
         : grid;
     // A PlutoGrid lays itself out to fill its constraints, so it needs a
     // bounded height. It has one in a tab and none where the §3.7 frame draws
@@ -959,7 +961,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     final pick = widget.scope.pickSheetReference;
     return WebworkFormulaBar(
       address: address,
-      raw: address == null ? '' : rawOf(address),
+      raw: address == null ? '' : _rawOf(address),
       isSection: isSection,
       editable: !widget.readOnly,
       onCommit: (text) {
@@ -968,7 +970,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
       headlinesOf: (formula) =>
           webworkFormulaReferenceHeadlines(formula, widget.scope.resolver),
       onOpenSection: isSection && widget.scope.onOpenSection != null
-          ? () => openSectionAt(address!)
+          ? () => _openSectionAt(address!)
           : null,
       onPickReference: pick == null
           ? null

@@ -155,16 +155,10 @@ void main() {
       webworkLogScriptRun(sink, resultOf(narrowed()));
       webworkLogScriptRun(sink, resultOf(wideOpen()));
 
-      expect(sink.events.map(webworkDiagnosticShowsNarrowing), [true, false]);
-
-      // And an event from some other operation is not a script run, however
-      // its fields happen to be spelled — the predicate is about `script.run`.
-      final impostor = WebworkDiagnosticEvent(
-        operation: 'sync.cycle',
-        level: WebworkDiagnosticLevel.info,
-        fields: const {'documentNarrowed': true},
-      );
-      expect(webworkDiagnosticShowsNarrowing(impostor), isFalse);
+      expect(sink.events.map((e) => e.operation),
+          everyElement(webworkScriptRunOperation));
+      expect(sink.events.map((e) => e.fields['documentNarrowed']),
+          [true, false]);
     });
 
     test(
@@ -193,31 +187,6 @@ void main() {
       // vocabulary scan guards would only be guarded in one of them.
       expect(record.documentNarrowingSummary,
           resolution.documentNarrowingSummary);
-    });
-
-    test(
-        'WONEPRPB30-7: a record with no result still logs — the unavailable '
-        'path has nothing to report but the wiring fault [0905]', () {
-      // §1.2 hides the Run affordance when no host is linked, so this status
-      // means the affordance was shown anyway. That is a bug in the build, and
-      // a bug in the build is exactly what a diagnostic is for.
-      final sink = WebworkInMemoryDiagnostics();
-      webworkLogScriptRunRecord(
-        sink,
-        ScriptRunRecord(
-          runId: 'run-2',
-          startedAt: DateTime.utc(2026, 9, 5, 12),
-          profile: ScriptProfile.full,
-          permissions: ScriptPermissions.defaultsFor(ScriptProfile.full),
-          sourceHash: 'sha256:none',
-          status: ScriptRunStatus.unavailable,
-          elapsed: Duration.zero,
-        ),
-      );
-
-      expect(sink.events.single.level, WebworkDiagnosticLevel.error);
-      expect(sink.events.single.fields['status'], 'unavailable');
-      expect(sink.events.single.fields['documentNarrowed'], isFalse);
     });
   });
 

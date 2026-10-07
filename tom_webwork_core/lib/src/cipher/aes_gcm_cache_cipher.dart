@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
 import 'package:pointycastle/export.dart';
 
 import '../settings/secret_store.dart';
@@ -22,6 +23,7 @@ import '../storage/storage_cache.dart';
 class WebworkAesGcmCacheCipher implements WebworkCacheCipher {
   /// The secret-store handle the cache key is kept under. A handle, not a
   /// secret (D3 §1.4).
+  @visibleForTesting
   static const keyHandle = 'webwork.cache.key';
 
   static const _keyBytes = 32;

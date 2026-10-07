@@ -433,7 +433,7 @@ void main() {
       };
       final board = codec.boardFromContent(content);
       final column = board.columns.single;
-      expect(column.isMilestone, isTrue);
+      expect(column.milestone, isNotNull);
       expect(column.milestone!.target, DateTime.utc(2026, 12, 1));
       final again = codec.contentFromBoard(board);
       expect(((again['columns'] as List).single as Map).keys.toList(), [
@@ -443,7 +443,7 @@ void main() {
         'order',
       ]);
       expect(codec.contentFromBoard(codec.boardFromContent(again)), again);
-      expect(WebworkBoardColumn.manual(name: 'Plain').isMilestone, isFalse);
+      expect(WebworkBoardColumn.manual(name: 'Plain').milestone, isNull);
     });
 
     test('WONEQR14-12: a milestone is refused on a condition column, without '

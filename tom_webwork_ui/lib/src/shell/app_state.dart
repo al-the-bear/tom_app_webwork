@@ -70,6 +70,7 @@ class WebworkAppState extends ChangeNotifier {
   /// Whether the shell prefetches the documents an opened document refers to
   /// directly (D3 §2.4). On by default; a host that must not read anything the
   /// user did not ask for turns it off.
+  @visibleForTesting
   final bool prefetchReferences;
 
   /// The D28 §8 sync surface.
@@ -634,7 +635,7 @@ class WebworkAppState extends ChangeNotifier {
         registry: registry,
         documents: resolver,
         references: referenced,
-        onOpenSection: openSectionInTab,
+        onOpenSection: _openSectionInTab,
         categoryDefaults: categoryDefaults,
         restructureSheet: (section, shift) =>
             runWebworkSheetShift(this, section, shift),
@@ -670,7 +671,7 @@ class WebworkAppState extends ChangeNotifier {
   /// necessarily the one the rendering is rooted in, and an id alone does not
   /// say which: two open documents can each hold a section with one id, a
   /// copy and its original. A section no open document holds opens nothing.
-  void openSectionInTab(WebworkSection section) {
+  void _openSectionInTab(WebworkSection section) {
     for (final entry in workspace.documents.entries) {
       if (identical(entry.value.sections[section.id], section)) {
         workspace.openSection(locator: entry.key, sectionId: section.id);

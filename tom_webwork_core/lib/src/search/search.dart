@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:meta/meta.dart';
+
 import '../categories/category_resolver.dart';
 import '../model/change_event.dart';
 import '../model/document.dart';
@@ -117,6 +119,7 @@ class WebworkSearch {
   /// Re-indexes a single [section] under [locator] (incremental update). The
   /// caller provides the section's resolved effective categories; when omitted
   /// the verbatim list is resolved at root context (no inheritance).
+  @visibleForTesting
   void reindexSection(
     String locator,
     WebworkSection section, {
@@ -132,6 +135,7 @@ class WebworkSearch {
   }
 
   /// Removes a single section entry.
+  @visibleForTesting
   void removeSection(String locator, String sectionId) {
     _byDocument[locator]?.remove(sectionId);
   }

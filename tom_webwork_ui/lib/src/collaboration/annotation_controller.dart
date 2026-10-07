@@ -210,9 +210,6 @@ class WebworkAnnotationError {
     required this.stackTrace,
   });
 
-  /// True for the D11 §5 case the user can act on by changing the setting.
-  bool get isBackendUnavailable => error is WebworkAnnotationBackendUnavailable;
-
   @override
   String toString() => 'WebworkAnnotationError(${scope.folder}: $error)';
 }
@@ -274,6 +271,7 @@ class WebworkOrphanedSource {
           : const {};
 
   /// True once this source has been retired.
+  @visibleForTesting
   bool get isRetired => _retired;
 
   /// Retire it — the same observable as the §5 second act: a freshly
@@ -383,6 +381,7 @@ class WebworkBackendMigration {
         _settle = settle;
 
   /// True once the source has been retired or abandoned.
+  @visibleForTesting
   bool get isSettled => _settled;
 
   /// The second act: retire the source (D11 §5).
@@ -713,6 +712,7 @@ class WebworkAnnotationController extends ChangeNotifier {
       _folders[WebworkAnnotationScope.forDocument(documentLocator)]?.store;
 
   /// The live store for [scope], if one is open.
+  @visibleForTesting
   WebworkAnnotationStore? storeForScope(WebworkAnnotationScope scope) =>
       _folders[scope]?.store;
 

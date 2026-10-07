@@ -14,6 +14,8 @@
 /// backends.
 library;
 
+import 'package:meta/meta.dart';
+
 /// Reads and writes device-local secrets by opaque handle.
 ///
 /// A *handle* is not a secret and not a name the user chose; it is an
@@ -66,6 +68,7 @@ class WebworkSecretStoreException implements Exception {
 /// It is honest rather than convenient: a run against this store re-mints the
 /// settings key every launch, and the *existing* settings container then
 /// refuses to open, which is exactly what a lost device secret means.
+@visibleForTesting
 class WebworkInMemorySecretStore implements WebworkSecretStore {
   final Map<String, String> _secrets = {};
 

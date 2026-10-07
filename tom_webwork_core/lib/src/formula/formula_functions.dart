@@ -38,6 +38,8 @@ library;
 
 import 'dart:math' as math;
 
+import 'package:meta/meta.dart';
+
 import '../model/document.dart';
 import '../model/ref_resolver.dart';
 import '../model/ref.dart';
@@ -847,6 +849,7 @@ class WebworkFormulaNamespace {
   /// The identity door, and the reason it is public: "the same object the
   /// catalog resolves for `SUM`" must be something a caller — or a test — can
   /// hold.
+  @visibleForTesting
   WebworkFormulaFunction? functionFor(String catalogName) =>
       webworkFormulaCatalog[catalogName];
 

@@ -26,6 +26,7 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../settings/location_prefix.dart';
@@ -174,6 +175,7 @@ abstract interface class WebworkCommitJournal {
 /// purpose: the sync suite runs the same scenarios over both, and two
 /// implementations that differed in some *other* observable way would let a
 /// scenario pass on one and mean nothing on the other.
+@visibleForTesting
 final class WebworkMemoryCommitJournal implements WebworkCommitJournal {
   final List<WebworkPendingCommit> _entries = [];
   int _next = 1;

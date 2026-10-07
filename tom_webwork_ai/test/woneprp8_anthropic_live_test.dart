@@ -72,6 +72,7 @@ import 'package:tom_webwork_ai/live_probe.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import 'support/completion_events.dart';
 import 'support/fake_ai_server.dart';
 import 'support/node_runtime.dart';
 
@@ -88,6 +89,10 @@ const _workspaceVar = 'WEBWORK_AI_LIVE_WORKSPACE';
 
 /// The identity the second responder claims, and the line only it can answer
 /// with — the evidence that discovery reached past the editor.
+/// The provider's stall gap, shortened for a far end whose silence is known
+/// to be permanent.
+const _liveStallGap = Duration(seconds: 10);
+
 const _secondWindowName = 'webwork-second-window';
 const _fixtureAnswer = 'ANSWERED-BY-THE-SECOND-WINDOW';
 
@@ -237,9 +242,6 @@ void main() {
         serverScript: script,
         apiKey: 'sk-ant-invalid-key-for-a-wire-test',
         startupTimeout: const Duration(seconds: 60),
-        // Short on purpose: the silence here is permanent, so waiting the
-        // production two minutes would only spend them learning that.
-        stallTimeout: const Duration(seconds: 10),
         onStderr: (line) => printOnFailure('[server] $line'),
       );
 
@@ -250,9 +252,14 @@ void main() {
       expect(transport.isConnected, isTrue);
 
       await expectLater(
-        transport
-            .complete(const WebworkAiCompletionRequest(prompt: 'ping'))
-            .toList(),
+        // The provider's bound, short on purpose: the silence here is
+        // permanent, so waiting the production two minutes would only spend
+        // them learning that.
+        boundedAiCompletionText(
+          transport.complete(const WebworkAiCompletionRequest(prompt: 'ping')),
+          stallGap: _liveStallGap,
+          transportId: transport.id,
+        ).toList(),
         throwsA(isA<WebworkAiTransportException>().having(
           (e) => e.kind,
           'kind',
@@ -279,15 +286,16 @@ void main() {
         serverScript: script,
         apiKey: 'sk-ant-invalid-key-for-a-wire-test',
         startupTimeout: const Duration(seconds: 60),
-        stallTimeout: const Duration(seconds: 10),
       );
       await transport.connect();
       addTearDown(transport.close);
 
       try {
-        await transport
-            .complete(const WebworkAiCompletionRequest(prompt: 'ping'))
-            .toList();
+        await boundedAiCompletionText(
+          transport.complete(const WebworkAiCompletionRequest(prompt: 'ping')),
+          stallGap: _liveStallGap,
+          transportId: transport.id,
+        ).toList();
         fail('an invalid credential must not produce a successful completion');
       } on WebworkAiTransportException catch (e) {
         expect(e.kind, isNot(WebworkAiTransportErrorKind.unreachable));
@@ -500,9 +508,9 @@ void main() {
       await transport.connect();
       addTearDown(transport.close);
 
-      final answer = (await transport
-              .complete(const WebworkAiCompletionRequest(prompt: 'ping'))
-              .toList())
+      final answer = (await textOf(
+        transport.complete(const WebworkAiCompletionRequest(prompt: 'ping')),
+      ).toList())
           .join();
 
       // The fixture's scripted reply is the evidence: only the second server
@@ -526,9 +534,9 @@ void main() {
       addTearDown(transport.close);
       // Whatever the editor answers, it is not the fixture's line — and the
       // fixture was never asked to run a query.
-      final answer = (await transport
-              .complete(const WebworkAiCompletionRequest(prompt: _prompt))
-              .toList())
+      final answer = (await textOf(
+        transport.complete(const WebworkAiCompletionRequest(prompt: _prompt)),
+      ).toList())
           .join();
       expect(answer, isNot(contains(_fixtureAnswer)));
       expect(second.requests.any((r) => r['method'] == 'agentSdk.queryVce'),

@@ -46,7 +46,7 @@ class WebworkEditorPane extends StatelessWidget {
 
   /// How wide an edge drop zone is: a band a pointer can find, never more than
   /// a fifth of the pane, so the pane's own body stays the larger target.
-  static double edgeWidth(double paneWidth) =>
+  static double _edgeWidth(double paneWidth) =>
       (paneWidth * 0.2).clamp(0, 48).toDouble();
 
   @override
@@ -93,7 +93,7 @@ class WebworkEditorPane extends StatelessWidget {
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final edge = edgeWidth(constraints.maxWidth);
+            final edge = _edgeWidth(constraints.maxWidth);
             return Stack(
               children: [
                 Positioned.fill(

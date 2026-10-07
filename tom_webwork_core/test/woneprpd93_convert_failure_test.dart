@@ -142,7 +142,7 @@ void main() {
     expect(found.form, WebworkCollaborationForm.yaml);
     expect(found.bothPresent, isFalse);
     expect(codec.decode(File(yamlPath()).readAsStringSync())
-        .commentsFor(idIntro), hasLength(1));
+        .sections[idIntro]!.comments, hasLength(1));
   });
 
   test('D93-04: when the discard fails too, both files survive and discovery '

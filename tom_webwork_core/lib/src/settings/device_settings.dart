@@ -28,6 +28,7 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../diagnostics/diagnostics.dart';
@@ -43,6 +44,7 @@ class WebworkDeviceSettings {
 
   /// D3 §1.4: the handle under which the platform secret store holds this
   /// device's `settings.webwork.kdbx` master key.
+  @visibleForTesting
   static const settingsKeyHandleKey = 'settingsKeyHandle';
 
   /// D3 §7.1: where this device's rolling diagnostics log is written.
@@ -51,6 +53,7 @@ class WebworkDeviceSettings {
   /// describes the machine — a path that is right on one device is meaningless
   /// on another — and because it has to be readable when the settings container
   /// will not open, which is one of the situations somebody reads a log for.
+  @visibleForTesting
   static const diagnosticsLogPathKey = 'diagnosticsLogPath';
 
   /// D3 §7.1: the least severe level this device's log keeps.
@@ -59,12 +62,15 @@ class WebworkDeviceSettings {
   /// verbose logging is turned on where a problem is being chased, not
   /// everywhere the user signs in — and it has to be readable when the settings
   /// container will not open.
+  @visibleForTesting
   static const diagnosticsLogLevelKey = 'diagnosticsLogLevel';
 
   /// D3 §3.1: how many bytes of file content this device's cache may hold.
+  @visibleForTesting
   static const cacheQuotaBytesKey = 'cacheQuotaBytes';
 
   /// D3 §3.2: whether plaintext cache files are sealed on this device.
+  @visibleForTesting
   static const cacheEncryptionKey = 'cacheEncryption';
 
   /// D34 §4.5: which formula backend this device evaluates with — a
@@ -75,6 +81,7 @@ class WebworkDeviceSettings {
   /// composition time (§4.1), from a file read before the first frame; and
   /// because a promotion decision is about a machine's measurements, not about
   /// the user who signs in.
+  @visibleForTesting
   static const formulaBackendKey = 'formulaBackend';
 
   /// D4 §2.1: how wide the desktop side panel is on this device, in logical
@@ -83,6 +90,7 @@ class WebworkDeviceSettings {
   /// Device-scoped because it is a fact about a screen: the width that suits a
   /// 27-inch monitor is wrong on a laptop the same user signs in on (D3 §1.1
   /// lists window and pane layout among the device keys).
+  @visibleForTesting
   static const sidePanelWidthKey = 'sidePanelWidth';
 
   /// D4 §2.2: the editing area as it was left — which documents were open,
@@ -92,6 +100,7 @@ class WebworkDeviceSettings {
   /// it stores every key it does not interpret. Device-scoped as D3 §1.1's
   /// "last-open state": the documents open on one machine say nothing about
   /// what should open on another.
+  @visibleForTesting
   static const workspaceLayoutKey = 'workspaceLayout';
 
   /// D4 §3.2: the corner the phone overlay cluster sits in on this device —
@@ -100,9 +109,11 @@ class WebworkDeviceSettings {
   /// Device-scoped for the reason [sidePanelWidthKey] is: where a thumb rests
   /// is a fact about the hand and the handset, and the same user's tablet has
   /// no cluster at all.
+  @visibleForTesting
   static const overlayClusterCornerKey = 'overlayClusterCorner';
 
   /// The values [overlayClusterCornerKey] may hold.
+  @visibleForTesting
   static const overlayClusterCorners = {
     'topLeft',
     'topRight',
@@ -112,13 +123,16 @@ class WebworkDeviceSettings {
 
   /// D4 §3.2: whether the phone overlay cluster is a column or a row on this
   /// device — one of [overlayClusterArrangements].
+  @visibleForTesting
   static const overlayClusterArrangementKey = 'overlayClusterArrangement';
 
   /// The values [overlayClusterArrangementKey] may hold.
+  @visibleForTesting
   static const overlayClusterArrangements = {'column', 'row'};
 
   /// The keys D4 §5's "Reset pane layout" clears: everything the shell writes
   /// as it is arranged, and nothing else on the file.
+  @visibleForTesting
   static const layoutKeys = {
     sidePanelWidthKey,
     workspaceLayoutKey,
@@ -134,6 +148,7 @@ class WebworkDeviceSettings {
   /// name rather than `themeMode` repeated here. A dark room is a fact about
   /// a machine; the theme a person prefers everywhere else still roams, and
   /// the Settings area shows the device value with an override badge.
+  @visibleForTesting
   static const appearanceThemeModeKey = 'appearanceThemeMode';
 
   final String locator;

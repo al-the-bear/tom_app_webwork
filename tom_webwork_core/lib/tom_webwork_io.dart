@@ -25,5 +25,4 @@ export 'src/ai/node_discovery_io.dart';
 export 'src/diagnostics/file_diagnostics.dart';
 export 'src/storage/local_storage.dart';
 export 'src/store/bundle_repackage_io.dart';
-export 'src/store/bundle_store_io.dart';
 export 'src/store/directory_medium.dart';

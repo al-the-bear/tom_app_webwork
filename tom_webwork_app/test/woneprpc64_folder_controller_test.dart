@@ -68,7 +68,7 @@ void main() {
     // locator that actually exists rather than a string.
     final dir = Directory(p.join(folder.path, 'handbook.webwork'))
       ..createSync(recursive: true);
-    await WebworkBundleStore().saveToDirectory(document(), dir);
+    await WebworkBundleStore().save(document(), WebworkDirectoryBundleMedium(dir));
     locator = dir.path;
   });
 
@@ -140,7 +140,7 @@ void main() {
         reason: 'the folder holds a collaboration file; failing to open it '
             'would be reported as an error, not as an empty store');
     final sections =
-        await WebworkBundleStore().loadFromDirectory(Directory(locator));
+        await WebworkBundleStore().load(WebworkDirectoryBundleMedium(Directory(locator)));
     return (
       todos: WebworkTodoIndex.build(
           sections: sections.sections.values.toList(), annotations: store),

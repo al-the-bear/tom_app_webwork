@@ -62,12 +62,13 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
   /// mistaken for a section entry even if the two containers were merged by
   /// hand — and so any *other* entry in the file (a foreign one, a future
   /// reserved one) is skipped on read and left untouched on write.
-  static const bucketType = 'collaboration-bucket';
+  static const _bucketType = 'collaboration-bucket';
 
   /// How many times a losing compare-and-swap is retried before giving up.
   ///
   /// Bounded rather than unbounded: each retry re-reads and merges, so a loop
   /// that never gives up would hide a backend that rejects every commit.
+  @visibleForTesting
   static const maxCommitAttempts = 3;
 
   static const _codec = WebworkCollaborationCodec();
@@ -358,7 +359,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
     for (final stale in existing.values) {
       file.deleteEntry(stale);
     }
-    pruneHistory(file, historyDepth);
+    _pruneHistory(file, historyDepth);
   }
 
   /// D11 §2.2's retention: each bucket keeps its newest [depth] versions.
@@ -366,7 +367,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
   /// Every bucket in the file, the recycled ones with them: a bucket is
   /// recycled with its history, and one that is never written again is the
   /// one a walk of the live buckets would never bound.
-  static void pruneHistory(KdbxFile file, int depth) {
+  static void _pruneHistory(KdbxFile file, int depth) {
     if (depth < 0) return;
     for (final entry in file.body.rootGroup.getAllEntries()) {
       if (!isBucketEntry(entry)) continue;
@@ -395,7 +396,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
       return; // Untouched — no spurious history snapshot.
     }
     entry.setString(KdbxKeyCommon.TITLE, PlainValue(sectionId));
-    entry.setString(keyType, PlainValue(bucketType));
+    entry.setString(keyType, PlainValue(_bucketType));
     entry.setString(keyContent, PlainValue(fragment));
   }
 
@@ -404,7 +405,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
   /// write-untouched — a build that cannot interpret an entry must not be able
   /// to destroy it.
   static bool isBucketEntry(KdbxEntry entry) =>
-      entry.getString(keyType)?.getText() == bucketType;
+      entry.getString(keyType)?.getText() == _bucketType;
 }
 
 /// Converts a folder's collaboration file to the other container form

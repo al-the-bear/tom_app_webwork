@@ -22,6 +22,7 @@ library;
 
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import 'stall_bound.dart';
 import 'transport/ai_transport.dart';
 import 'transport_selector.dart';
 
@@ -48,11 +49,25 @@ class AnthropicWebworkAiProvider implements WebworkAiProvider {
   /// which this package may not name.
   final bool Function()? agentToolsEnabled;
 
+  /// The D13 §2.3 liveness bound: the longest silence a completion may
+  /// contain before it is abandoned as
+  /// [WebworkAiTransportErrorKind.timeout].
+  ///
+  /// Held **here**, above the transport seam, because this is the one place
+  /// every completion passes: a transport cannot escape it by not
+  /// constructing the CLI-server channel. A constant rather than a §9
+  /// setting — it is a liveness threshold, not a preference, and a user has
+  /// no way to know a good value for it; see [defaultAiStallTimeout] for the
+  /// measurement behind the default. Settable only so a test can prove the
+  /// bound with a fake transport in milliseconds rather than minutes.
+  final Duration stallGap;
+
   const AnthropicWebworkAiProvider({
     required this.selector,
     this.systemPrompt,
     this.model,
     this.agentToolsEnabled,
+    this.stallGap = defaultAiStallTimeout,
   });
 
   /// The §8 gate, delegated to the selector. Free to read; see
@@ -82,10 +97,11 @@ class AnthropicWebworkAiProvider implements WebworkAiProvider {
     );
   }
 
-  /// Hands the transport's stream through **untouched**, save for one error
-  /// side-effect. A wrapping generator here would break cancellation for the
-  /// same reason it does one layer down, and there is nothing to transform:
-  /// the transport already emits text deltas.
+  /// The transport's event stream, bounded by [stallGap] and reduced to its
+  /// text, with one error side-effect. The bound is a controller rather than
+  /// a wrapping generator, so a caller's cancel still aborts the remote
+  /// completion while nothing is arriving — the only time cancelling is worth
+  /// anything.
   @override
   Stream<String> complete(WebworkAiRequest request) {
     // D35 §7.3: a provider that reports no tool use never sees a tool
@@ -118,7 +134,11 @@ class AnthropicWebworkAiProvider implements WebworkAiProvider {
       tools: binding == null ? null : WebworkAiToolSet.fromBinding(binding),
     );
 
-    return transport.complete(completion).handleError((Object error) {
+    return boundedAiCompletionText(
+      transport.complete(completion),
+      stallGap: stallGap,
+      transportId: transport.id,
+    ).handleError((Object error) {
       // The backend is gone, not merely unhappy: close the gate and report
       // once, so the editor hides the affordance instead of failing again on
       // the next attempt. The error still propagates — `handleError` without a

@@ -56,8 +56,6 @@ class WebworkSignIn extends ChangeNotifier implements WebworkTokenKeeper {
   /// null while signed out.
   WebworkTokenListing? get signedIn => _signedIn;
 
-  bool get isSignedIn => _signedIn != null;
-
   @override
   bool get keepsBeyondSession => _keeper.keepsBeyondSession;
 

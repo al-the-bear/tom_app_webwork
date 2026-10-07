@@ -21,6 +21,7 @@ library;
 
 import 'dart:async';
 
+import 'package:meta/meta.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'transport/ai_transport.dart';
@@ -70,6 +71,7 @@ const _credentialHint =
 /// suite builds its own for the real tests. [bound] limits the wait for the
 /// first text of the answer — the probe asks whether a model is there, not
 /// how well it writes.
+@visibleForTesting
 Future<WebworkAiProbe> probeWebworkAiModel(
   WebworkAiTransport transport, {
   Duration bound = webworkAiProbeBound,
@@ -92,7 +94,9 @@ Future<WebworkAiProbe> probeWebworkAiModel(
               prompt: 'Reply with the single word OK.',
             ),
           )
-          .where((delta) => delta.trim().isNotEmpty)
+          .where((event) => event is WebworkAiTextDelta)
+          .map((event) => (event as WebworkAiTextDelta).text)
+          .where((text) => text.trim().isNotEmpty)
           .first
           .timeout(bound);
       return WebworkAiProbe(

@@ -35,6 +35,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:meta/meta.dart';
 // For `webworkAiServerScriptName` and the Node floor. The producer, the
 // verifier and the consumer must name the same file, and one declaration is
 // how that stops being a thing anyone has to remember.
@@ -96,6 +97,11 @@ String? webworkAgentSdkPlatformFor({
 }
 
 /// The platform suffix for the machine this Dart process is running on.
+///
+/// A test seam: the installer verifies against the platform of the Node it
+/// installs with, which is not necessarily this process's, so only the
+/// suites — checking a payload on the machine that built it — ask this.
+@visibleForTesting
 String? get webworkHostAgentSdkPlatform => webworkAgentSdkPlatformFor(
   operatingSystem: Platform.operatingSystem,
   isArm64: Platform.version.contains('arm64'),
@@ -392,7 +398,7 @@ WebworkAiSourceVerification verifyWebworkAiServerSource({
 
 // ─── The user's side: the post-install check ───────────────────────────────
 
-/// What [verifyWebworkAiPayload] found.
+/// What [verifyWebworkAiPayloadFor] found.
 ///
 /// A list of problems rather than a throw on the first one: a check that
 /// reports one fault per run makes fixing three faults three installs.
@@ -442,16 +448,9 @@ class WebworkAiPayloadVerification {
 /// release that renames its entry or adds a peer is checked for what it now
 /// requires rather than for what an earlier one did.
 ///
-/// Verifies against this Dart host's platform. The installer states the
-/// installing Node's platform through [verifyWebworkAiPayloadFor] instead.
-WebworkAiPayloadVerification verifyWebworkAiPayload({
-  required String payloadDir,
-}) => verifyWebworkAiPayloadFor(
-  payloadDir: payloadDir,
-  expectedPlatform: webworkHostAgentSdkPlatform,
-);
-
-/// The verification proper, with the platform passed in.
+/// The installer states the installing Node's platform, which is the one the
+/// SDK will look for; a caller checking for this Dart host passes
+/// [webworkHostAgentSdkPlatform].
 ///
 /// [expectedPlatform] null means "any one CLI" — not a way to switch the check
 /// off: a tree with no CLI at all is a problem either way.
@@ -700,7 +699,7 @@ class WebworkAiServerInstaller {
   /// The npm command, as executable plus leading arguments, or null to use the
   /// npm that ships with the Node the install is given (falling back to `npm`
   /// on `PATH`).
-  final List<String>? npmCommand;
+  final List<String>? _npmCommand;
 
   final WebworkAiCommandRunner _run;
 
@@ -711,9 +710,10 @@ class WebworkAiServerInstaller {
   WebworkAiServerInstaller({
     required this.sourceDir,
     required this.installDir,
-    this.npmCommand,
+    List<String>? npmCommand,
     WebworkAiCommandRunner? runCommand,
-  }) : _run = runCommand ?? runWebworkAiCommand;
+  })  : _npmCommand = npmCommand,
+        _run = runCommand ?? runWebworkAiCommand;
 
   /// The `<app-data>/ai` directory for an app data directory.
   static String installDirFor(String appDataDirectory) =>
@@ -742,16 +742,13 @@ class WebworkAiServerInstaller {
     return WebworkAiServerInstallState.installed;
   }
 
-  /// Whether [state] is [WebworkAiServerInstallState.installed].
-  bool get isInstalled => state == WebworkAiServerInstallState.installed;
-
   /// Asks the Node [node] resolved for its version, platform, architecture
   /// and path.
   ///
   /// Returns the runtime, or the sentence the transport's probe would give for
   /// the same resolution — nothing found, not runnable, or below the floor —
   /// so the notice says the same thing whichever of the two looked first.
-  Future<(WebworkNodeRuntime?, String?)> probeNode(
+  Future<(WebworkNodeRuntime?, String?)> _probeNode(
     WebworkNodeResolution node,
   ) async {
     final nodeExecutable = node.executable;
@@ -794,7 +791,7 @@ class WebworkAiServerInstaller {
     );
   }
 
-  /// The npm to run: [npmCommand], else the `npm-cli.js` that ships with the
+  /// The npm to run: [_npmCommand], else the `npm-cli.js` that ships with the
   /// probed Node run by that Node, else `npm` on `PATH`.
   ///
   /// Through the Node rather than through `npm` on `PATH`, because a desktop
@@ -802,7 +799,7 @@ class WebworkAiServerInstaller {
   /// user's Node at all — and an `npm` found there may belong to a different
   /// Node than the one the transport runs, which would install the wrong CLI.
   (String, List<String>) _npm(WebworkNodeRuntime node) {
-    final explicit = npmCommand;
+    final explicit = _npmCommand;
     if (explicit != null && explicit.isNotEmpty) {
       return (explicit.first, explicit.sublist(1));
     }
@@ -845,7 +842,7 @@ class WebworkAiServerInstaller {
     }
 
     say('Checking Node.js (${node.executable ?? 'none found'})…');
-    final (runtime, nodeProblem) = await probeNode(node);
+    final (runtime, nodeProblem) = await _probeNode(node);
     if (runtime == null) {
       return WebworkAiServerInstallResult.failed(nodeProblem!);
     }

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
+
 import 'storage.dart';
 
 /// A Git-LFS pointer file — the ~130 bytes git-lfs leaves in the tree in place
@@ -43,6 +45,7 @@ class WebworkLfsPointer {
   /// looking — rather than a number invented here. It is checked first, so the
   /// overwhelmingly common case (a blob of real content) costs one integer
   /// comparison and never a decode.
+  @visibleForTesting
   static const maxPointerBytes = 1024;
 
   /// The version lines git-lfs itself accepts. The two legacy URLs are not

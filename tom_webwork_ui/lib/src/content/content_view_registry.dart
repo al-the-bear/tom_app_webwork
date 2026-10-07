@@ -350,6 +350,7 @@ class WebworkContentViewRegistry {
   /// Overrides the built-in read-only fallback used for unregistered types.
   set fallback(WebworkContentViewBuilder builder) => _fallback = builder;
 
+  @visibleForTesting
   bool hasBuilderFor(WebworkSectionType type) => _builders.containsKey(type);
 
   /// Builds the body for [data], using the registered builder for its type or

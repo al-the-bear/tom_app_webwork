@@ -367,7 +367,8 @@ void main() {
       expect(paragraph.spans, isEmpty);
       expect(paragraph.runs, hasLength(1));
       expect(paragraph.runs.single.text, 'just text');
-      expect(paragraph.runs.single.isPlain, isTrue);
+      expect(paragraph.runs.single.sameMarks(const WebworkInlineSpan('')),
+          isTrue);
       expect(plain.emitText(const [paragraph]), 'just text');
       expect(html.emit(const [paragraph]), contains('<p>just text</p>'));
     });

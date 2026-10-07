@@ -319,7 +319,7 @@ class WebworkAppointmentEditing {
   /// the first day, so the choice is a working day, and the user adjusts the
   /// pickers that are already open in front of them.
   static const int defaultStartHour = 9;
-  static const int defaultEndHour = 17;
+  static const int _defaultEndHour = 17;
 
   /// Returns [appointment] in the requested form, or the same instance when it
   /// is already in it.
@@ -328,7 +328,7 @@ class WebworkAppointmentEditing {
   /// inclusive-last-day end is the day the timed event ended on.
   ///
   /// **To timed**: the first day gets [defaultStartHour] and the **last
-  /// included** day gets [defaultEndHour] — not the midnight that starts the
+  /// included** day gets [_defaultEndHour] — not the midnight that starts the
   /// day after, and not the midnight that starts the last day, either of which
   /// would silently shorten a multi-day event by a day.
   ///
@@ -353,7 +353,7 @@ class WebworkAppointmentEditing {
       title: appointment.title,
       allDay: allDay,
       start: convert(appointment.start, defaultStartHour),
-      end: convert(appointment.end, defaultEndHour),
+      end: convert(appointment.end, _defaultEndHour),
       description: appointment.description,
       location: appointment.location,
       createdIn: appointment.createdIn,
