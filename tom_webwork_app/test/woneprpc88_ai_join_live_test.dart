@@ -61,6 +61,8 @@ import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
+import 'support/pump_until.dart';
+
 const _liveVar = 'WEBWORK_AI_LIVE';
 const _liveHostedVar = 'WEBWORK_AI_LIVE_HOSTED';
 const _keyVar = 'ANTHROPIC_API_KEY';
@@ -164,46 +166,25 @@ WebworkAppState _buildState(WebworkAiController ai) {
   return state;
 }
 
-/// Waits for [finder] to appear, alternating real time with frames.
-///
-/// Two things here are not style. **`pump` must not be called inside
-/// `runAsync`** — the binding asserts `_parentZone != null` and the failure
-/// arrives as an assertion from inside the framework, which says nothing about
-/// the test. And the wait is **bounded, with its own message**: a far end that
-/// accepts a query and never answers is the documented shape of an Agent SDK
-/// with no usable credential (`woneprpb39`), and letting the framework's
-/// five-minute timeout fire instead reports "test timed out", which sends a
-/// reader to look at the test rather than at the backend.
-Future<void> _waitFor(
-  WidgetTester tester,
-  Finder finder, {
-  Duration limit = const Duration(minutes: 2),
-  required String what,
-}) async {
-  final deadline = DateTime.now().add(limit);
-  while (finder.evaluate().isEmpty) {
-    if (DateTime.now().isAfter(deadline)) {
-      fail('Waited ${limit.inSeconds}s for $what and it never arrived. The '
-          'transport was reachable — the gate opened — so this is the far end '
-          'accepting the query and going quiet, which is what an Agent SDK '
-          'with no usable Anthropic credential does. Check that the editor (or '
-          'the standalone server) can actually reach a model before reading '
-          'this as a defect in Webwork.');
-    }
-    // Real time passes here and frames are pumped outside it, never together.
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 250)),
-    );
-    await tester.pump();
-  }
-}
-
 Widget _host(WebworkAppState state) => MaterialApp(
       home: WebworkAppScope(
         state: state,
         child: const Scaffold(body: SafeArea(child: WebworkShell())),
       ),
     );
+
+/// Where to look when a wait on the model runs out. The wait is bounded with
+/// its own message (`pumpUntil`) rather than left to the framework's
+/// timeout, which would report "test timed out" and send a reader to the
+/// test instead of the backend: a far end that accepts a query and never
+/// answers is the documented shape of an Agent SDK with no usable credential
+/// (`woneprpb39`).
+const _quietFarEnd =
+    'The transport was reachable (the gate opened), so this is the far end '
+    'accepting the query and going quiet — what an Agent SDK with no usable '
+    'Anthropic credential does. Check that the editor (or the standalone '
+    'server) can actually reach a model before reading this as a defect in '
+    'Webwork.';
 
 void main() {
   final transports = _transports();
@@ -248,8 +229,6 @@ void main() {
       provider = AnthropicWebworkAiProvider(selector: selector);
     });
 
-
-
     WebworkAiController controller() {
       final ai = WebworkAiController(provider: provider);
       addTearDown(ai.dispose);
@@ -287,10 +266,10 @@ void main() {
       await tester.tap(find.byKey(const Key('webwork-ai-generate')));
       // The model, not the framework: a real completion takes seconds, and
       // `pumpAndSettle` would give up long before one arrives.
-      await _waitFor(
-        tester,
+      await tester.pumpUntil(
         find.byKey(const Key('webwork-ai-result')),
         what: "the model's generated text",
+        hint: _quietFarEnd,
       );
       await tester.pumpAndSettle();
 
@@ -337,10 +316,10 @@ void main() {
       await tester.tap(find.byKey(const Key('webwork-action-ai')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('webwork-ai-categorize')));
-      await _waitFor(
-        tester,
+      await tester.pumpUntil(
         find.byKey(const Key('webwork-ai-apply')),
         what: "the model's suggested categories",
+        hint: _quietFarEnd,
       );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('webwork-ai-apply')));

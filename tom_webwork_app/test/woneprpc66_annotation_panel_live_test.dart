@@ -17,6 +17,13 @@
 /// like the panel not having written. `HttpOverrides.global = null` is the
 /// other half: the binding installs a mock that answers every request `400`.
 ///
+/// **And no `pumpAndSettle` ever waits for GitHub.** The wait for a round trip
+/// is `tester.pumpUntil` (`support/pump_until.dart`, policy in the testkit):
+/// real time for the request, frames for the panel, until the result shows.
+/// A settle over a load in flight times out on the panel's own loading state
+/// — four of four, ledger run 2026-09-30 (qr36) — and is only issued once a
+/// wait has proved the load over, or after a purely local interaction.
+///
 /// Skipped without a credential, like every other live suite:
 ///
 /// ```bash
@@ -51,6 +58,8 @@ import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:tom_webwork_testkit/github_live_config.dart';
+
+import 'support/pump_until.dart';
 
 const _uuid = Uuid();
 final _t0 = DateTime.utc(2026, 9, 21, 9);
@@ -194,30 +203,25 @@ void main() {
 
   /// One widget interaction whose handler reaches GitHub.
   ///
-  /// The whole gesture runs inside `runAsync` — see the library comment. The
-  /// loop polls rather than sleeping a fixed time, so a fast round trip is not
-  /// charged for a slow one's budget and a slow one is not cut off.
+  /// The gesture runs inside `runAsync` — see the library comment — and the
+  /// wait for its result is `pumpUntilTrue`: real time for the round trip,
+  /// frames for the panel, never a settle over a request in flight. [until]
+  /// states the *result* ("the comment is in the store and nothing is
+  /// pending") and never the absence of one — "nothing is pending" is true
+  /// the instant the tap returns, before the handler has reached its first
+  /// await; measured, the first version of this helper reported a comment
+  /// count of zero on a panel that went on to write one. [what] names the
+  /// result for the report.
   Future<void> act(
     WidgetTester tester,
     Future<void> Function() interaction, {
     required bool Function() until,
+    required String what,
   }) async {
-    await tester.runAsync(() async {
-      await interaction();
-      // Delay **before** the first check, and [until] states the *result*
-      // rather than the absence of one. A predicate like "nothing is pending"
-      // is true the instant the tap returns and before the handler has even
-      // reached its first await, so the loop would exit having waited for
-      // nothing and the assertion after it would read the state before the
-      // write. Measured — the first version of this helper reported a comment
-      // count of zero on a panel that went on to write one.
-      for (var attempt = 0; attempt < 240; attempt++) {
-        await Future<void>.delayed(const Duration(milliseconds: 250));
-        await tester.pump();
-        if (until()) return;
-      }
-      fail('the interaction did not reach its goal within 60 s');
-    });
+    await tester.runAsync(interaction);
+    await tester.pumpUntilTrue(until, what: what);
+    // Nothing is in flight now — [until] said so — so there is something to
+    // settle to.
     await tester.pumpAndSettle();
   }
 
@@ -227,25 +231,19 @@ void main() {
 
   /// Waits for the panel's thread to **arrive**, then settles.
   ///
-  /// Not `pumpAndSettle` alone: while `loadSection` is in flight against real
-  /// GitHub the panel shows its indeterminate loading spinner (D11 §8.1), which
-  /// animates for as long as the load takes. The load runs in real time,
-  /// outside the tester's fake clock, so a settle can never happen and times
-  /// out — correct UI, wrong wait (qr36). So the network is given real time in
-  /// `runAsync`, and the frames are pumped, until the loading key is gone;
-  /// only then is there anything to settle. The load itself must have been
-  /// started in real time as well — see [openPanel].
+  /// While `loadSection` is in flight against real GitHub the panel shows its
+  /// indeterminate loading state (D11 §8.1), which schedules a frame for as
+  /// long as the load takes — in real time, outside the tester's clock — so a
+  /// settle over it can never finish (qr36). The wait is for the loading key
+  /// to go; only then is there anything to settle. The load itself must have
+  /// been started in real time as well — see [openPanel].
   Future<void> threadArrived(WidgetTester tester) async {
-    const loading = Key('webwork-annotations-loading');
-    await tester.runAsync(() async {
-      for (var attempt = 0; attempt < 240; attempt++) {
-        await tester.pump();
-        if (find.byKey(loading).evaluate().isEmpty) return;
-        await Future<void>.delayed(const Duration(milliseconds: 250));
-      }
-      fail('the section\'s thread never arrived: the panel still showed '
-          '`webwork-annotations-loading` after 60 s of real time');
-    });
+    await tester.pumpUntilGone(
+      find.byKey(const Key('webwork-annotations-loading')),
+      what: "the section's thread (the loading state ending)",
+      hint: 'The store is the subject, not the panel: loadSection did not '
+          'return inside the deadline.',
+    );
     await tester.pumpAndSettle();
   }
 
@@ -293,6 +291,7 @@ void main() {
       until: () =>
           store.annotationsFor(sectionId).comments.any((c) => c.body == body) &&
           !store.hasPendingWrites,
+      what: 'the comment "$body" on real Issues',
     );
     return store
         .annotationsFor(sectionId)
@@ -359,6 +358,7 @@ void main() {
                   .body ==
               'Edited in place.' &&
           !store.hasPendingWrites,
+      what: 'the edit on real Issues',
     );
 
     // Resolve, which §1.2 says collapses and never deletes.
@@ -372,6 +372,7 @@ void main() {
               .firstWhere((c) => c.id == root.id)
               .resolved &&
           !store.hasPendingWrites,
+      what: 'the resolve on real Issues',
     );
 
     final second = await clone(tester);
@@ -398,6 +399,7 @@ void main() {
       until: () =>
           store.annotationsFor(sectionId).todos.isNotEmpty &&
           !store.hasPendingWrites,
+      what: 'the todo on real Issues',
     );
     track(app);
     final todo = store.annotationsFor(sectionId).todos.single;
@@ -412,6 +414,7 @@ void main() {
       until: () =>
           store.annotationsFor(sectionId).todos.single.todo.isDone &&
           !store.hasPendingWrites,
+      what: 'the todo marked done on real Issues',
     );
 
     await act(
@@ -421,6 +424,7 @@ void main() {
       until: () =>
           store.annotationsFor(sectionId).appointments.isNotEmpty &&
           !store.hasPendingWrites,
+      what: 'the appointment on real Issues',
     );
 
     final second = await clone(tester);
@@ -455,10 +459,13 @@ void main() {
     });
     track(app);
 
-    await tester.pumpAndSettle();
+    // The flush is over; what is waited for is the panel showing the comment
+    // with its anchor marked orphaned.
     final comment = store.annotationsFor(sectionId).comments.single;
-    expect(find.byKey(Key('webwork-anchor-orphaned-${comment.id}')),
-        findsOneWidget);
+    await tester.pumpUntil(
+      find.byKey(Key('webwork-anchor-orphaned-${comment.id}')),
+      what: 'the comment, with its anchor marked orphaned',
+    );
 
     final second = await clone(tester);
     final mirrored = second.annotationsFor(sectionId).comments.single;
@@ -509,6 +516,7 @@ void main() {
       tester,
       () => tester.tap(find.byKey(const Key('webwork-comment-submit'))),
       until: () => store.offlineFailures.isNotEmpty,
+      what: 'the write journalled as an offline failure',
     );
 
     // §7.3: the flush **succeeds** because the work is durable in the queue,

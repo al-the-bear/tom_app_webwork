@@ -48,12 +48,15 @@
 ///   `Retry-After`; **cleared by 70 s, 70 s and 70 s**, each at the first
 ///   probe — so "by", an upper bound at the probe's resolution. A git-data
 ///   commit went through during each.
+/// * block, 2026-10-07 (23:12 UTC the evening before) — one run: 81 comments
+///   in 13 s; no `Retry-After`; **cleared by 71 s** at the first probe. A
+///   git-data commit went through during it.
 ///
-/// Six of six blocks were over within two minutes for a client that stopped
-/// at the first refusal, which is why `WebworkBackoffPolicy.blockFallback` is
-/// five minutes: the D11 Issues store pauses for it (woneprpd161), and one
-/// that kept sending was earlier seen to hold a block for fifteen to
-/// twenty-four.
+/// Seven of seven blocks, on three days, were over within two minutes for a
+/// client that stopped at the first refusal, which is why
+/// `WebworkBackoffPolicy.blockFallback` is five minutes: the D11 Issues store
+/// pauses for it (woneprpd161), and one that kept sending was earlier seen to
+/// hold a block for fifteen to twenty-four.
 ///
 /// **Gates.** Three, on purpose. The token; `WEBWORK_EARN_SECONDARY_LIMIT=1`,
 /// because configuring the token for the round-trip suites is not agreeing to

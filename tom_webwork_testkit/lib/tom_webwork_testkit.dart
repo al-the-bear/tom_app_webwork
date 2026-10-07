@@ -14,14 +14,17 @@
 ///   landmark;
 /// * `dart_cli.dart` — the Dart CLI a test may spawn;
 /// * `script_editor_summaries.dart` — whether a root's committed script-editor
-///   bundles are what the bundler builds now.
+///   bundles are what the bundler builds now;
+/// * `pump_until.dart` — the wait a widget suite makes for a network-backed
+///   action, framework-free; the `WidgetTester` binding is the suite's.
 ///
-/// This library exports all six.
+/// This library exports all seven.
 library;
 
 export 'dart_cli.dart';
 export 'fake_github_server.dart';
 export 'github_live_config.dart';
 export 'memory_remote.dart';
+export 'pump_until.dart';
 export 'script_editor_summaries.dart';
 export 'workspace_roots.dart';
