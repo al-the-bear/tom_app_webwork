@@ -206,9 +206,10 @@ const unreferencedExportAllowlist = <AllowedUnreferencedExport>[
       'this build has a choice to read'),
   AllowedUnreferencedExport('tom_webwork_core',
       'WebworkSettingsGroups.publishingSettings',
-      'D1 §1.2 `publishing` group (D29 §9.3): the read path the renders are to '
-      'sanitize `web_embed` against; no composition root reads it yet, so '
-      'every render uses the defaults — wiring it is woneqrc13'),
+      'D3 §1.2 `publishing` group (D29 §9.3), a reserved store: wave-1 '
+      'renders sanitize against webworkDefaultEmbedHosts and no surface '
+      'authors an embed; its first reader is the wave-4 publish and '
+      'authoring flow (wfourprp15), which passes the value to the renders'),
 ];
 
 /// One exported symbol the audit checked.

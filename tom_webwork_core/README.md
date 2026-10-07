@@ -1534,7 +1534,9 @@ rule.
   group) is the whole iframe allowlist, `webworkDefaultEmbedHosts` when
   absent; an empty list admits no iframe. `webworkRenderPrint` and
   `webworkRenderBackendStream` take `embedHosts` and pass it through the
-  profile.
+  profile. In wave 1 no caller passes the setting: every render sanitizes
+  against the default list, and the group is a reserved store whose first
+  reader is the wave-4 publish and authoring flow.
 * **Publish root.** `webworkPublishRootRefusal(section)` refuses a password
   section as the root of a publish (D29 §11), for the wave-4 publish flow.
 
@@ -2141,7 +2143,8 @@ The `publishing` group (`WebworkPublishingSettings`, D29 §9.3) carries one
 key, `embedHosts`: the whole iframe host allowlist for a `web_embed`, replacing
 `webworkDefaultEmbedHosts` rather than adding to it. Exact lower-case host
 names; a wildcard, scheme, port or path is refused on decode. No settings UI in
-wave 1.
+wave 1, and no reader: wave 1 renders sanitize against the default list, and the
+wave-4 publish and authoring flow is the first surface to read the group.
 
 The `ai` group (`WebworkAiSettings`) carries the D13 §9 keys: `hostedWorkspace`
 (the workspace pin), `enabled` (the master switch, default on), `folderEnabled`
