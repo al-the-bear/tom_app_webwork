@@ -279,7 +279,7 @@ so the body can draw each as the D5 §3.3 placeholder; neither is removed.
 appointments; the workspace-level calendar view shows the full index."* The two
 scopes are deliberately different, and the section editor's narrowness is a
 rule rather than an omission — D8 §9.3 is where the wide one lands, since
-`WebworkActivityArea` is closed and Boards is the panel §9 gives the
+`tom_webwork_ui`'s `WebworkActivityArea` is closed and Boards is the panel §9 gives the
 cross-cutting views to. A recurring appointment appears there **once**, as its
 series: expansion is a grid's business, and a list that expanded would be
 unbounded for a rule with no `COUNT`.
@@ -544,7 +544,7 @@ and `runsAt(row, column)` always the runs, one unstyled run for a plain cell.
 
 A Markdown table row is one line and a `|` ends a cell, so the plain-text flavor
 makes every cell safe to sit in one, whichever projection built the table
-(`WebworkPlainTextEmitter.tableCell`): a pipe is written `\|`, including inside
+(`WebworkPlainTextEmitter` escapes each cell privately): a pipe is written `\|`, including inside
 a code span or a link target, and a line break becomes a space. The HTML flavor
 renders the pipe as it is and the break as `<br>`.
 
@@ -954,6 +954,12 @@ specification requires for a consumer it does not ship), and an entry that
 stops matching fails the run. `test/woneqrc9_unreferenced_exports_test.dart`
 runs it on the real tree and on planted ones.
 
+The package READMEs are audited the same way, by a test rather than a tool:
+`test/woneqrc10_readme_claims_test.dart` holds every API-shaped name a README
+puts in backticks to the code its package can reach, and the repository
+README's packages table to the package directories
+(`_copilot_guidelines/readme_claims.md`).
+
 ```bash
 dart run tool/check_package_seams.dart           # the twenty-seven boundaries
 dart run tool/check_unreferenced_exports.dart    # every export has a consumer
@@ -1345,7 +1351,7 @@ is a `WebworkFormatException` whose `sectionId` names the section (§4.1).
 **The fragment is emitted from a declared table.** `WebworkSectionCodec.fields` is
 the §3.1 field-order table (seam S1): one `WebworkFragmentField` per common
 field, `id` to `source`, a null value omitting the key;
-`WebworkSectionCodec.childFields` is the same for a children entry (`$ref`,
+a private table of the same shape does it for a children entry (`$ref`,
 `embedded`, `alias`). The manifest's `sections:` map is sorted by id. Rule-4
 quoting escapes `\\`, `\"`, `\n`, `\t` and `\r` by name and every other
 non-printable code point (C0 and C1 controls, DEL, U+2028, U+2029, U+FEFF, a
@@ -1767,8 +1773,8 @@ timer, and clears **only while the clipboard still holds what it placed**: what
 the user copied since survives. A second protected copy supersedes the first.
 The delay is asked at copy time; roots bind it to the roaming `preferences`
 key `clipboardClearSeconds` (`WebworkRoamingPreferences.clipboardClearAfter`,
-default 30 s, at least 1). The bindings are the shell's
-`WebworkFlutterClipboardPort` and the desktop package's
+default 30 s, at least 1). The bindings are `tom_webwork_ui`'s
+`WebworkFlutterClipboardPort` and `tom_webwork_desktop`'s
 `WebworkDesktopClipboardPort`. The D10 password field's copy (woneqr16) is its
 first consumer; today no other surface copies a protected value
 (WONEQR36-B14…B18).
