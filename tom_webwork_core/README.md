@@ -767,6 +767,13 @@ so ten characters are ten entries and the inherited 100 was about one sentence
 of typing. Past the bound the oldest entry is dropped silently, because every
 further write drops another and a notice would be permanently on.
 
+**A script creates no password section.** Wave 1 ships the password type
+read-only (D10, woneqrc14 amendment), so the DOM's `createSection` refuses
+`type: password` with a `WebworkDomException` in every document and under every
+profile, before a command exists — the worker's replica and the owner's
+document never hold it. Core's own `WebworkDocument.createSection` is not
+refused: stores, the merge and the later editing flow create through it.
+
 **An operation is whole or not at all.** `createSection`, `deleteSection` and a
 cross-parent `moveChild` each run as one `runGroup`, so a step that throws — a
 parent that does not exist — rolls the others back and records nothing, and a

@@ -657,6 +657,19 @@ class WebworkDocumentHandle {
     bool embedded = false,
     String? alias,
   }) {
+    // D10, woneqrc3/woneqrc14 amendments: wave 1 ships the password type
+    // read-only, so no script creates one — in any document, under any
+    // profile. Refused here, before a command exists, so neither the worker's
+    // replica nor the owner's document ever holds it. Core's own
+    // `WebworkDocument.createSection` is unchanged: stores, the merge and the
+    // later editing flow (woneexta2) create through it.
+    if (webworkTypeWithholdsContent(type)) {
+      throw WebworkDomException(
+        'A ${type.name} section cannot be created from a script: password '
+        'entries are read-only in this version. Create the entry in TomPass '
+        'or another KeePass-family app.',
+      );
+    }
     _sink.apply(WebworkDomCommand(WebworkDomCommandKind.createSection, {
       'id': id,
       'type': type.name,

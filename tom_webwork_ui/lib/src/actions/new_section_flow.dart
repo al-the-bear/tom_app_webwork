@@ -32,6 +32,14 @@ const webworkCreatableSectionTypes = [
 const webworkPasswordNeedsKdbx =
     'Passwords require an encrypted (KDBX) document';
 
+/// Why a password section cannot be created inside a KDBX document in wave 1
+/// (D10, woneqrc3/woneqrc14 amendments): the type is read-only in this
+/// version. The entry stays in the picker, disabled, so D10 §3 point 1's
+/// explainer has its place when the editing flow (woneexta2) enables it.
+const webworkPasswordReadOnly =
+    'Passwords are read-only in this version — create the entry in TomPass or '
+    'another KeePass-family app';
+
 /// Why [parent] takes no new section, or null when it does.
 String? webworkNewSectionUnavailable(WebworkSection parent) =>
     parent.type == WebworkSectionType.container
@@ -148,11 +156,11 @@ class _NewSectionDialogState extends State<_NewSectionDialog> {
               for (final type in webworkCreatableSectionTypes)
                 DropdownMenuItem(
                   value: type,
-                  enabled: type != WebworkSectionType.password || widget.kdbx,
+                  enabled: type != WebworkSectionType.password,
                   child: Text(
-                    type == WebworkSectionType.password && !widget.kdbx
-                        ? 'password — $webworkPasswordNeedsKdbx'
-                        : type.name,
+                    type != WebworkSectionType.password
+                        ? type.name
+                        : 'password — ${widget.kdbx ? webworkPasswordReadOnly : webworkPasswordNeedsKdbx}',
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),

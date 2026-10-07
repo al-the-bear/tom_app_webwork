@@ -615,7 +615,9 @@ more than one document at once:
   the standard editing set, in both hosts: the Structure group
   (`webwork.extract`, `webwork.inline`, `webwork.insertReference`),
   `webwork.newSection` (a section of a chosen type appended to a container;
-  `password` only in a KDBX document, D10 §3), `webwork.annotate` (the D11 §8
+  `password` is listed but disabled in every document in wave 1 — outside
+  KDBX with D10 §3's explainer, inside KDBX with the read-only reason
+  `webworkPasswordReadOnly`), `webwork.annotate` (the D11 §8
   panel as a dialog), `webwork.toggleFold` (the Explorer row), the six
   `webwork.sheet.*` row and column commands, `webwork.board.moveCard` and
   `webwork.calendar.addAppointment`. Each `WebworkAction` has an id, a label,
