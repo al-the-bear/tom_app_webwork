@@ -150,7 +150,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
       firstDate: DateTime.utc(2000),
       lastDate: DateTime.utc(2100),
     );
-    if (picked != null) setState(() => _draft.due = picked);
+    if (picked != null && mounted) setState(() => _draft.due = picked);
   }
 
   @override

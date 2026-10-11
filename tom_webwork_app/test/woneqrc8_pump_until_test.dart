@@ -81,7 +81,13 @@ void main() {
     'the premise, reproduced offline — and pumpUntil ends when the load does '
     '[1007]',
     (tester) async {
-      final load = await realLoad(tester, const Duration(milliseconds: 1500));
+      // Started before the load, so what is measured is the load itself: the
+      // settle below spends an unpredictable share of the load's real time
+      // (0.8 s of it under a full suite's load, measured), so a stopwatch
+      // started after it measured the machine rather than the property.
+      final clock = Stopwatch()..start();
+      const loadTime = Duration(milliseconds: 1500);
+      final load = await realLoad(tester, loadTime);
       await tester.runAsync(() => tester.pumpWidget(host(load)));
       expect(find.byKey(loading), findsOneWidget);
 
@@ -115,11 +121,10 @@ void main() {
         reason: 'the settle gave up; the load is still in flight',
       );
 
-      final clock = Stopwatch()..start();
       await tester.pumpUntil(find.byKey(loaded), what: 'the thread');
       expect(
         clock.elapsed,
-        greaterThanOrEqualTo(const Duration(seconds: 1)),
+        greaterThanOrEqualTo(loadTime),
         reason: 'the wait lasted as long as the load, in real time',
       );
       expect(find.byKey(loading), findsNothing);
