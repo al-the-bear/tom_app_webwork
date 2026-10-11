@@ -118,6 +118,7 @@ export 'src/actions/action_table.dart';
 export 'src/actions/context_menu_seam.dart';
 export 'src/actions/new_section_flow.dart';
 export 'src/shell/app_state.dart';
+export 'src/shell/app_theme.dart';
 export 'src/shell/created_section_notice.dart';
 export 'src/shell/document_properties.dart';
 export 'src/shell/cache_controller.dart';

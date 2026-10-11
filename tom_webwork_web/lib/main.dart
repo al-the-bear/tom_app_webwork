@@ -328,12 +328,8 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
         listenable: _app.preferences,
         builder: (context, _) => MaterialApp(
           title: 'Webwork',
-          theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.indigo),
-          darkTheme: ThemeData(
-            useMaterial3: true,
-            brightness: Brightness.dark,
-            colorSchemeSeed: Colors.indigo,
-          ),
+          theme: webworkLightTheme(),
+          darkTheme: webworkDarkTheme(),
           // The D3 §1.2 roaming `preferences` group, for **this session only**.
           // There is no container to read it from or write it to here (D3 §5),
           // so the controller starts at its defaults and the settings panel

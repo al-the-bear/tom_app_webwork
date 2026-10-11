@@ -1055,12 +1055,8 @@ class _WebworkAppState extends State<WebworkApp> {
   Widget _buildApp(BuildContext context, WebworkThemeMode themeMode) {
     return MaterialApp(
       title: 'Webwork',
-      theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.indigo),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        colorSchemeSeed: Colors.indigo,
-      ),
+      theme: webworkLightTheme(),
+      darkTheme: webworkDarkTheme(),
       // D3 §1.2 roaming `preferences`. `system` is a real choice, not the
       // absence of one, and maps to Flutter's own `ThemeMode.system` — so
       // "follow the platform" behaves identically whether the user picked it or

@@ -1,0 +1,4 @@
+tags:
+  # Pixel comparisons against baselines in test/goldens/macos/. macOS only;
+  # see test/goldens/README.md.
+  golden: {}

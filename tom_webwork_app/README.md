@@ -376,6 +376,19 @@ dart2js on every test run, and the `dart:io` half lives behind
 root would not. Mobile targets are not scaffolded; the phone layout itself is
 exercised by `tom_webwork_ui`'s widget tests.
 
+## Golden shots of every section type
+
+`test/goldens/` draws every section type through the real registration in the
+real shell — in a tab, light and dark; embedded in a text host; the text
+section on a phone; and a text section the AI generate action writes into —
+and compares the picture with a baseline in `test/goldens/macos/`. Each case
+first checks that its content is in the editor area, so an empty body fails
+with a sentence and not only with a diff image, and a shot that shows a
+defect is skipped with the todo that fixes it rather than baselined. Both
+roots draw with `webworkLightTheme` / `webworkDarkTheme` from
+`tom_webwork_ui`, and so do the goldens. How to run, regenerate and review
+them is in `test/goldens/README.md`.
+
 ## What only this package can test
 
 Registering the content views is what makes this root the only place a
