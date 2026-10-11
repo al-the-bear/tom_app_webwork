@@ -323,7 +323,7 @@ void main() {
         tester, find.byKey(const Key('webwork-settings-layout-reset')));
 
     expect(workspace.panes, hasLength(1));
-    expect(workspace.panes.single.tabs.map((t) => t.sectionId), ['r', 's']);
+    expect(workspace.panes.single.sectionTabs.map((t) => t.sectionId), ['r', 's']);
     expect(workspace.documents.keys, ['mem:/a.webwork'],
         reason: 'nothing is closed');
     expect(workspace.sidePanelWidth,

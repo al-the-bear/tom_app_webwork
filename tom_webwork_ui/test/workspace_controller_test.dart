@@ -91,7 +91,7 @@ void main() {
         toPaneIndex: 0,
         toTabIndex: 1,
       );
-      expect(c.activePane.tabs.first.sectionId, idA);
+      expect(c.activePane.sectionTabs.first.sectionId, idA);
     });
 
     test('moveTab across panes removes the emptied source pane', () {
@@ -101,7 +101,7 @@ void main() {
       // Pane 1 has one tab (A); move it back to pane 0.
       c.moveTab(fromPaneIndex: 1, fromTabIndex: 0, toPaneIndex: 0);
       expect(c.panes, hasLength(1));
-      expect(c.activePane.tabs.map((t) => t.sectionId), containsAll([idRoot, idA]));
+      expect(c.activePane.sectionTabs.map((t) => t.sectionId), containsAll([idRoot, idA]));
     });
   });
 

@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../controller/workspace_controller.dart';
 import 'app_state.dart';
 
 /// Opens the W9 switcher as a bottom sheet: every open document with its
@@ -43,7 +44,8 @@ void _bringForward(WebworkAppState app, String locator) {
   if (document == null) return;
   final pane = ws.activePane;
   for (var i = pane.tabs.length - 1; i >= 0; i--) {
-    if (pane.tabs[i].documentLocator == locator) {
+    final tab = pane.tabs[i];
+    if (tab is WebworkTab && tab.documentLocator == locator) {
       ws.setActiveTab(ws.activePaneIndex, i);
       return;
     }

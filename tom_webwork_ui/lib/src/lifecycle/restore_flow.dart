@@ -53,7 +53,14 @@ Future<void> restoreWebworkWorkspace(
       app.diagnostics.log(notice.event);
       app.reportNotice(notice);
     }
-    app.workspace.restoreLayout(opened, layout);
+    // D36 §5.4: a remembered file or view comes back when its root still
+    // holds it, and is dropped when the root does not — or when this root
+    // registered no Workspace browser to draw it.
+    app.workspace.restoreLayout(
+      opened,
+      layout,
+      fileExists: app.workspaceHost?.exists,
+    );
   }
   app.layoutPersistence.arm();
 }

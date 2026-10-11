@@ -62,6 +62,7 @@ class _ActivityBar extends StatelessWidget {
 
   static const _icons = {
     WebworkActivityArea.explorer: Icons.folder_outlined,
+    WebworkActivityArea.workspace: Icons.account_tree_outlined,
     WebworkActivityArea.search: Icons.search,
     WebworkActivityArea.categories: Icons.label_outline,
     WebworkActivityArea.boards: Icons.view_kanban_outlined,
@@ -78,14 +79,18 @@ class _ActivityBar extends StatelessWidget {
       child: Column(
         children: [
           for (final area in WebworkActivityArea.values)
-            IconButton(
-              key: Key('webwork-activity-${area.name}'),
-              tooltip: area.name,
-              isSelected: app.workspace.activityArea == area &&
-                  !app.workspace.sidePanelCollapsed,
-              icon: Icon(_icons[area]),
-              onPressed: () => app.workspace.setActivityArea(area),
-            ),
+            // D36 §3.1: Workspace only where a root registered a browser.
+            if (area != WebworkActivityArea.workspace ||
+                app.workspaceHost != null)
+              IconButton(
+                key: Key('webwork-activity-${area.name}'),
+                tooltip: area.name,
+                isSelected:
+                    app.workspace.activityArea == area &&
+                    !app.workspace.sidePanelCollapsed,
+                icon: Icon(_icons[area]),
+                onPressed: () => app.workspace.setActivityArea(area),
+              ),
         ],
       ),
     );
@@ -101,6 +106,11 @@ class _SidePanel extends StatelessWidget {
     switch (area) {
       case WebworkActivityArea.explorer:
         return const WebworkExplorerPanel();
+      case WebworkActivityArea.workspace:
+        final host = WebworkAppState.of(context).workspaceHost;
+        return host == null
+            ? const WebworkExplorerPanel()
+            : Builder(builder: host.buildArea);
       case WebworkActivityArea.search:
         return const WebworkSearchPanel();
       case WebworkActivityArea.categories:
@@ -134,8 +144,8 @@ class _SidePanelSeparator extends StatelessWidget {
     final app = WebworkAppState.of(context);
     return _Separator(
       key: const Key('webwork-side-panel-separator'),
-      onDrag: (dx) => app.workspace
-          .setSidePanelWidth(app.workspace.sidePanelWidth + dx),
+      onDrag: (dx) =>
+          app.workspace.setSidePanelWidth(app.workspace.sidePanelWidth + dx),
     );
   }
 }
@@ -192,21 +202,18 @@ class _Separator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MouseRegion(
-        cursor: SystemMouseCursors.resizeColumn,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onHorizontalDragUpdate: (details) => onDrag(details.delta.dx),
-          child: SizedBox(
-            width: _EditingArea.separatorWidth,
-            child: Center(
-              child: Container(
-                width: 1,
-                color: Theme.of(context).dividerColor,
-              ),
-            ),
-          ),
+    cursor: SystemMouseCursors.resizeColumn,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragUpdate: (details) => onDrag(details.delta.dx),
+      child: SizedBox(
+        width: _EditingArea.separatorWidth,
+        child: Center(
+          child: Container(width: 1, color: Theme.of(context).dividerColor),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _WelcomePane extends StatelessWidget {
@@ -214,12 +221,11 @@ class _WelcomePane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Text(
-          'Open or create a document to begin.',
-          style: Theme.of(context)
-              .textTheme
-              .bodyMedium
-              ?.copyWith(fontStyle: FontStyle.italic),
-        ),
-      );
+    child: Text(
+      'Open or create a document to begin.',
+      style: Theme.of(
+        context,
+      ).textTheme.bodyMedium?.copyWith(fontStyle: FontStyle.italic),
+    ),
+  );
 }

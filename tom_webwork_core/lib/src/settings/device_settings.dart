@@ -140,6 +140,28 @@ class WebworkDeviceSettings {
     overlayClusterArrangementKey,
   };
 
+  /// D36 §2.1: the folders registered as Workspace roots on this device, a
+  /// list of `{name, path}` mappings.
+  ///
+  /// Like [workspaceLayoutKey], a value whose shape the owner reads — here
+  /// `tom_webwork_workspace` — stored verbatim. Device-scoped because a root
+  /// is a path on this machine (D36 §13).
+  @visibleForTesting
+  static const workspaceRootsKey = 'workspaceRoots';
+
+  /// D36 §2.1: the path of the root the Workspace area showed last.
+  @visibleForTesting
+  static const workspaceLastRootKey = 'workspaceLastRoot';
+
+  /// D36 §4.5: per root path, the selected filter preset and any unsaved
+  /// edit of its rules.
+  @visibleForTesting
+  static const workspaceFiltersKey = 'workspaceFilters';
+
+  /// D36 §4.3: the user's own filter presets, a list of `{name, rules}`.
+  @visibleForTesting
+  static const workspacePresetsKey = 'workspacePresets';
+
   /// D4 §5 "Appearance": this device's theme, shadowing the roaming
   /// `preferences.themeMode` (D3 §1.2) while it is stated.
   ///
@@ -265,6 +287,44 @@ class WebworkDeviceSettings {
 
   set workspaceLayout(Map<String, Object?>? layout) =>
       this[workspaceLayoutKey] = layout;
+
+  /// D36 §2.1: the registered Workspace roots as stored, or null when this
+  /// device states none. What is inside a mapping is the workspace's to read.
+  List<Object?>? get workspaceRoots {
+    final value = _values[workspaceRootsKey];
+    return value is List ? value.cast<Object?>() : null;
+  }
+
+  set workspaceRoots(List<Object?>? roots) =>
+      this[workspaceRootsKey] = (roots == null || roots.isEmpty) ? null : roots;
+
+  /// D36 §2.1: the root shown last, or null.
+  String? get workspaceLastRoot {
+    final value = _values[workspaceLastRootKey];
+    return value is String && value.isNotEmpty ? value : null;
+  }
+
+  set workspaceLastRoot(String? path) => this[workspaceLastRootKey] = path;
+
+  /// D36 §4.5: the per-root filter state as stored, or null.
+  Map<String, Object?>? get workspaceFilters {
+    final value = _values[workspaceFiltersKey];
+    return value is Map ? value.cast<String, Object?>() : null;
+  }
+
+  set workspaceFilters(Map<String, Object?>? filters) =>
+      this[workspaceFiltersKey] =
+          (filters == null || filters.isEmpty) ? null : filters;
+
+  /// D36 §4.3: the user's presets as stored, or null.
+  List<Object?>? get workspacePresets {
+    final value = _values[workspacePresetsKey];
+    return value is List ? value.cast<Object?>() : null;
+  }
+
+  set workspacePresets(List<Object?>? presets) =>
+      this[workspacePresetsKey] =
+          (presets == null || presets.isEmpty) ? null : presets;
 
   /// D4 §3.2: the overlay cluster's corner, or null when this device states
   /// none and the default (lower right) applies. A value that names no corner

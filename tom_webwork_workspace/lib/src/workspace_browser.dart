@@ -1,0 +1,488 @@
+/// The Workspace browser's state (D36 §2–§4): the registered roots, the one
+/// shown, its filter, and the tree as that filter sees it.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+
+import 'file_tree.dart';
+import 'filter.dart';
+import 'glob.dart';
+import 'workspace_settings.dart';
+
+/// One row of the tree.
+class WebworkFileTreeNode {
+  final WebworkFileEntry entry;
+
+  /// The D36 §5.1 kind; null for a plain folder.
+  final WebworkFileKind? kind;
+
+  /// For a todo file, its family and sibling state.
+  final WebworkTodoFileName? todo;
+
+  const WebworkFileTreeNode(this.entry, this.kind, this.todo);
+
+  String get path => entry.path;
+  String get name => entry.name;
+
+  /// A plain folder the tree can open — not a `.webwork` document folder,
+  /// which opens as a document.
+  bool get isFolder => entry.isDirectory && kind == null;
+}
+
+/// An entry the filter hid, and the rule that hid it (D36 §4.2).
+class WebworkHiddenEntry {
+  final String path;
+  final String rule;
+
+  const WebworkHiddenEntry(this.path, this.rule);
+}
+
+/// The tree of one root under one filter: computed in one walk, so every
+/// count is exact and a folder knows whether anything inside it shows.
+class WebworkTreeModel {
+  /// Visible children by folder path (`''` is the root), sorted folders first
+  /// and then by name, case-insensitively (D36 §3.2).
+  final Map<String, List<WebworkFileTreeNode>> children;
+
+  /// Hidden entries counted per folder — direct children only.
+  final Map<String, int> hiddenIn;
+
+  /// Every hidden entry with its rule, for the header's list.
+  final List<WebworkHiddenEntry> hidden;
+
+  /// True when the walk stopped at [WebworkWorkspaceBrowser.maxEntries].
+  final bool truncated;
+
+  const WebworkTreeModel({
+    required this.children,
+    required this.hiddenIn,
+    required this.hidden,
+    this.truncated = false,
+  });
+
+  int get hiddenTotal => hidden.length;
+}
+
+/// The Workspace browser: roots, presets, the per-root filter, the tree.
+class WebworkWorkspaceBrowser extends ChangeNotifier {
+  WebworkWorkspaceBrowser({
+    WebworkWorkspaceSettings settings = const WebworkWorkspaceSettings(),
+    this.write,
+    WebworkFileTree Function(String root)? treeFor,
+  })  : _roots = [...settings.roots],
+        _filters = {...settings.filters},
+        _presets = [...settings.presets],
+        _treeFor = treeFor ?? WebworkLocalFileTree.new {
+    final last = settings.lastRoot;
+    _currentPath = _roots.any((r) => r.path == last)
+        ? last
+        : (_roots.isEmpty ? null : _roots.first.path);
+  }
+
+  /// D36 §2.2 bounds the walk so a root pointed at a home folder cannot hang
+  /// the browser; past it the tree says it stopped.
+  static const maxEntries = 50000;
+
+  /// How long watch events are gathered before one rescan.
+  static const _watchDebounce = Duration(milliseconds: 300);
+
+  /// Where the settings are kept; null keeps them in memory only. A root sets
+  /// it once the device file is open, which is after the browser exists.
+  WebworkWorkspaceSettingsWriter? write;
+
+  final WebworkFileTree Function(String root) _treeFor;
+
+  final List<WebworkWorkspaceRoot> _roots;
+  final Map<String, WebworkRootFilterState> _filters;
+  final List<WebworkFilterPreset> _presets;
+  String? _currentPath;
+
+  WebworkFileTree? _tree;
+  WebworkTreeModel? _model;
+  Object? _scanError;
+  bool _scanning = false;
+  int _generation = 0;
+  StreamSubscription<WebworkFileChange>? _watch;
+  bool _watching = false;
+  Timer? _debounce;
+  bool? _lastWriteLanded;
+  final Map<String, Set<String>> _expanded = {};
+
+  /// The registered roots, in the order they were added.
+  List<WebworkWorkspaceRoot> get roots => List.unmodifiable(_roots);
+
+  /// The root shown, or null when none is registered.
+  WebworkWorkspaceRoot? get current =>
+      _roots.where((r) => r.path == _currentPath).firstOrNull;
+
+  /// The port over [current].
+  WebworkFileTree? get tree => _tree;
+
+  /// The tree as the filter sees it, or null before the first walk ends.
+  WebworkTreeModel? get model => _model;
+
+  /// Why the last walk failed, or null.
+  Object? get scanError => _scanError;
+
+  bool get scanning => _scanning;
+
+  /// Whether changes under the root arrive by themselves (D36 §3.4).
+  bool get watching => _watching;
+
+  /// Whether the last settings write landed; null before any.
+  bool? get lastWriteLanded => _lastWriteLanded;
+
+  /// The three built-ins and then the user's presets (D36 §4.3).
+  List<WebworkFilterPreset> get presets =>
+      [...WebworkBuiltInPresets.all, ..._presets];
+
+  /// [current]'s filter state.
+  WebworkRootFilterState get filterState => _currentPath == null
+      ? WebworkRootFilterState.initial
+      : _filters[_currentPath] ?? WebworkRootFilterState.initial;
+
+  /// The selected preset, falling back to **All files** when its name no
+  /// longer exists.
+  WebworkFilterPreset get preset =>
+      presets.where((p) => p.name == filterState.preset).firstOrNull ??
+      WebworkBuiltInPresets.allFiles;
+
+  /// The filter in force: the edited rules when there are some, else the
+  /// preset's.
+  WebworkFilter get filter => filterState.rules ?? preset.filter;
+
+  /// The folders open in [current]'s tree.
+  Set<String> get expanded =>
+      _expanded.putIfAbsent(_currentPath ?? '', () => {});
+
+  /// The settings as they stand.
+  WebworkWorkspaceSettings get settings => WebworkWorkspaceSettings(
+        roots: _roots,
+        lastRoot: _currentPath,
+        filters: _filters,
+        presets: _presets,
+      );
+
+  // --- Roots ---------------------------------------------------------------
+
+  /// Registers the folder [path] as a root named [name] (default: its base
+  /// name) and shows it. An already registered path is just shown.
+  Future<void> addRoot(String path, {String? name}) async {
+    final normalized = p.normalize(p.absolute(path));
+    if (!_roots.any((r) => r.path == normalized)) {
+      _roots.add(WebworkWorkspaceRoot(
+        name: (name == null || name.trim().isEmpty)
+            ? p.basename(normalized)
+            : name.trim(),
+        path: normalized,
+      ));
+    }
+    await selectRoot(normalized);
+  }
+
+  /// Forgets [path] as a root. Touches nothing in the folder (D36 §2.1).
+  Future<void> removeRoot(String path) async {
+    _roots.removeWhere((r) => r.path == path);
+    _filters.remove(path);
+    _expanded.remove(path);
+    if (_currentPath == path) {
+      await _show(_roots.isEmpty ? null : _roots.first.path);
+    } else {
+      notifyListeners();
+    }
+    await _persist();
+  }
+
+  /// Renames [path]'s root.
+  Future<void> renameRoot(String path, String name) async {
+    final i = _roots.indexWhere((r) => r.path == path);
+    if (i == -1 || name.trim().isEmpty) return;
+    _roots[i] = _roots[i].renamed(name.trim());
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Shows [path]'s tree.
+  Future<void> selectRoot(String path) async {
+    await _show(path);
+    await _persist();
+  }
+
+  /// Whether [root]'s folder still exists — a missing one stays listed,
+  /// marked, and is never removed silently (D36 §2.1).
+  bool rootExists(WebworkWorkspaceRoot root) => _treeFor(root.path).exists('');
+
+  /// Starts the browser on the last root; a root calls it once.
+  Future<void> start() => _show(_currentPath);
+
+  /// Takes [settings] as read from the device file, **without writing them
+  /// back** — hydrating must not author a device-file revision — and shows
+  /// the last root.
+  Future<void> adopt(WebworkWorkspaceSettings settings) async {
+    _roots
+      ..clear()
+      ..addAll(settings.roots);
+    _filters
+      ..clear()
+      ..addAll(settings.filters);
+    _presets
+      ..clear()
+      ..addAll(settings.presets);
+    final last = settings.lastRoot;
+    await _show(_roots.any((r) => r.path == last)
+        ? last
+        : (_roots.isEmpty ? null : _roots.first.path));
+  }
+
+  // --- Filter --------------------------------------------------------------
+
+  /// Chooses the preset [name] for [current], dropping any unsaved edit.
+  Future<void> selectPreset(String name) =>
+      _setFilter(WebworkRootFilterState(preset: name));
+
+  /// Puts [filter] in force for [current] as an unsaved edit of the preset.
+  Future<void> editFilter(WebworkFilter filter) =>
+      _setFilter(WebworkRootFilterState(preset: preset.name, rules: filter));
+
+  /// Saves the filter in force as the user preset [name] and selects it. A
+  /// built-in's name cannot be taken.
+  Future<bool> saveAsPreset(String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty ||
+        WebworkBuiltInPresets.all.any((b) => b.name == trimmed)) {
+      return false;
+    }
+    final saved = WebworkFilterPreset(trimmed, filter);
+    final i = _presets.indexWhere((p) => p.name == trimmed);
+    if (i == -1) {
+      _presets.add(saved);
+    } else {
+      _presets[i] = saved;
+    }
+    await _setFilter(WebworkRootFilterState(preset: trimmed));
+    return true;
+  }
+
+  /// Deletes the user preset [name]; roots that chose it fall back to
+  /// **All files**. Built-ins cannot be deleted.
+  Future<void> deletePreset(String name) async {
+    _presets.removeWhere((p) => p.name == name);
+    for (final e in [..._filters.entries]) {
+      if (e.value.preset == name) {
+        _filters[e.key] = WebworkRootFilterState.initial;
+      }
+    }
+    await _rescan();
+    await _persist();
+  }
+
+  /// Renames the user preset [from] to [to].
+  Future<bool> renamePreset(String from, String to) async {
+    final trimmed = to.trim();
+    final i = _presets.indexWhere((p) => p.name == from);
+    if (i == -1 ||
+        trimmed.isEmpty ||
+        presets.any((p) => p.name == trimmed)) {
+      return false;
+    }
+    _presets[i] = WebworkFilterPreset(trimmed, _presets[i].filter);
+    for (final e in [..._filters.entries]) {
+      if (e.value.preset == from) {
+        _filters[e.key] =
+            WebworkRootFilterState(preset: trimmed, rules: e.value.rules);
+      }
+    }
+    notifyListeners();
+    await _persist();
+    return true;
+  }
+
+  Future<void> _setFilter(WebworkRootFilterState state) async {
+    final path = _currentPath;
+    if (path == null) return;
+    _filters[path] = state;
+    await _rescan();
+    await _persist();
+  }
+
+  // --- Tree ----------------------------------------------------------------
+
+  /// Opens or closes the folder [path].
+  void toggle(String path) {
+    final open = expanded;
+    if (!open.remove(path)) open.add(path);
+    notifyListeners();
+  }
+
+  /// Walks the root again — what a watch event or a focus does.
+  Future<void> refresh() => _rescan();
+
+  Future<void> _show(String? path) async {
+    _currentPath = path;
+    // Not awaited: a cancel takes effect when called (the shell's rule).
+    unawaited(_watch?.cancel());
+    _watch = null;
+    _watching = false;
+    _debounce?.cancel();
+    _tree = path == null ? null : _treeFor(path);
+    _model = null;
+    _scanError = null;
+    notifyListeners();
+    final tree = _tree;
+    if (tree == null) return;
+    final changes = tree.exists('') ? tree.watch() : null;
+    if (changes != null) {
+      _watching = true;
+      _watch = changes.listen(
+        (change) {
+          _debounce?.cancel();
+          _debounce = Timer(_watchDebounce, () => unawaited(_rescan()));
+        },
+        // D36 §3.4: a watch the platform gives up degrades to refresh on
+        // focus, and the footer says so.
+        onError: (Object _) {
+          _watching = false;
+          notifyListeners();
+        },
+        onDone: () {
+          _watching = false;
+          notifyListeners();
+        },
+      );
+    }
+    await _rescan();
+  }
+
+  Future<void> _rescan() async {
+    final tree = _tree;
+    if (tree == null) {
+      notifyListeners();
+      return;
+    }
+    final generation = ++_generation;
+    _scanning = true;
+    notifyListeners();
+    try {
+      final model = await webworkScanTree(tree, filter, limit: maxEntries);
+      if (generation != _generation) return;
+      _model = model;
+      _scanError = null;
+    } on Object catch (error) {
+      if (generation != _generation) return;
+      _scanError = error;
+    } finally {
+      if (generation == _generation) {
+        _scanning = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<void> _persist() async {
+    final write = this.write;
+    if (write == null) return;
+    _lastWriteLanded = await write(settings);
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    unawaited(_watch?.cancel());
+    super.dispose();
+  }
+}
+
+/// Walks [tree] under [filter] once (D36 §4): every entry evaluated, hidden
+/// entries counted with their rule, and each folder shown when it is shown
+/// itself or anything inside it is. A folder hidden as hidden or gitignored
+/// is not descended into; a `.webwork` folder is a document and is not
+/// descended into either.
+Future<WebworkTreeModel> webworkScanTree(
+  WebworkFileTree tree,
+  WebworkFilter filter, {
+  int limit = WebworkWorkspaceBrowser.maxEntries,
+}) async {
+  final children = <String, List<WebworkFileTreeNode>>{};
+  final hiddenIn = <String, int>{};
+  final hidden = <WebworkHiddenEntry>[];
+  var seen = 0;
+  var truncated = false;
+
+  Future<bool> walk(String dir, List<WebworkGitignore> ignores) async {
+    final entries = await tree.list(dir);
+    final scoped = [...ignores];
+    if (entries.any((e) => e.name == '.gitignore' && !e.isDirectory)) {
+      try {
+        final file = await tree.read(dir.isEmpty ? '.gitignore' : '$dir/.gitignore');
+        scoped.add(WebworkGitignore.parse(dir, utf8.decode(file.bytes,
+            allowMalformed: true)));
+      } on Object {
+        // An unreadable .gitignore ignores nothing.
+      }
+    }
+    final visible = <WebworkFileTreeNode>[];
+    for (final entry in entries) {
+      if (++seen > limit) {
+        truncated = true;
+        break;
+      }
+      final isDir = entry.isDirectory;
+      bool? ignored;
+      for (final g in scoped) {
+        final v = g.verdict(entry.path, isDirectory: isDir);
+        if (v != null) ignored = v;
+      }
+      final subject = WebworkFilterSubject(
+        path: entry.path,
+        name: entry.name,
+        isDirectory: isDir,
+        gitignored: ignored ?? false,
+      );
+      final verdict = filter.evaluate(subject);
+      final kind = webworkFileKindOf(entry.name, isDirectory: isDir);
+      final node = WebworkFileTreeNode(
+        entry,
+        kind,
+        kind == WebworkFileKind.todoFile
+            ? WebworkTodoFileName.parse(entry.name)
+            : null,
+      );
+      var shown = verdict.shown;
+      if (isDir && kind == null && entry.expandable) {
+        if (!filter.hidesSubtree(subject, verdict)) {
+          final inner = await walk(entry.path, scoped);
+          shown = shown || inner;
+        }
+      }
+      if (shown) {
+        visible.add(node);
+      } else {
+        hiddenIn[dir] = (hiddenIn[dir] ?? 0) + 1;
+        hidden.add(WebworkHiddenEntry(
+          entry.path,
+          verdict.rule?.describe() ?? 'no rule',
+        ));
+      }
+    }
+    visible.sort((a, b) {
+      if (a.isFolder != b.isFolder) return a.isFolder ? -1 : 1;
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+    children[dir] = visible;
+    return visible.isNotEmpty;
+  }
+
+  await walk('', const []);
+  return WebworkTreeModel(
+    children: children,
+    hiddenIn: hiddenIn,
+    hidden: hidden,
+    truncated: truncated,
+  );
+}

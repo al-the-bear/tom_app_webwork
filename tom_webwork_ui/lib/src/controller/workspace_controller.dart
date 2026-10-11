@@ -48,9 +48,11 @@ WebworkViewMode webworkEffectiveViewMode(
 }
 
 /// The fixed activity-panel areas (spec_app_shell §2.1). The set is closed in
-/// 1.0 — no plug-in areas.
+/// 1.0 — no plug-in areas — but a composition root may omit [workspace]
+/// (D36 §3.1): it is shown only where a root registered the Workspace browser.
 enum WebworkActivityArea {
   explorer,
+  workspace,
   search,
   categories,
   boards,
@@ -64,10 +66,67 @@ enum WebworkLayoutMode { desktop, phone }
 /// The 600-lp breakpoint between the two layout modes (§1.1).
 const double kWebworkPhoneBreakpoint = 600;
 
-/// An open tab: a section of an open document, with its own view mode. The
-/// same section MAY be open in two panes — each is a distinct tab instance
-/// (identity by reference) that views the one shared model (§2.2).
-class WebworkTab {
+/// What a pane's tab row holds: one of the four D4 §2.2 tab kinds (D36 §5.4).
+///
+/// Sealed, so every place that draws or persists a tab says what it does for
+/// each kind. A **section** tab ([WebworkTab]) views a section of an open
+/// document — the document root included, which is its root section; a
+/// [WebworkFileTab] views a plain file in a Workspace root; a [WebworkViewTab]
+/// is a view a registered host draws over a folder, the D36 §11 quest view
+/// first. Every tab carries its own view mode.
+sealed class WebworkPaneTab {
+  WebworkViewMode viewMode;
+
+  WebworkPaneTab({this.viewMode = WebworkViewMode.rendered});
+}
+
+/// A plain file in a D36 Workspace root, open in a pane.
+///
+/// Identified by the root's path and the file's path relative to it — the
+/// root because a file is shown "in" the root it was opened from, which is
+/// what restores it (D36 §5.4).
+class WebworkFileTab extends WebworkPaneTab {
+  /// The root's absolute path.
+  final String root;
+
+  /// The file's path relative to [root], with `/` separators.
+  final String path;
+
+  WebworkFileTab({
+    required this.root,
+    required this.path,
+    super.viewMode,
+  });
+
+  /// The file's own name — the tab's title (D36 §5.4).
+  String get name => path.split('/').last;
+
+  /// Whether [other] names the same file.
+  bool sameFile(WebworkFileTab other) => other.root == root && other.path == path;
+}
+
+/// A view a registered host draws over a folder of a Workspace root — the
+/// D36 §11 quest view — keyed by the view's id.
+class WebworkViewTab extends WebworkPaneTab {
+  /// The registered view's id (`WebworkPaneViewRegistry`).
+  final String viewId;
+
+  /// The root's absolute path.
+  final String root;
+
+  /// The folder's path relative to [root].
+  final String path;
+
+  WebworkViewTab({required this.viewId, required this.root, required this.path});
+
+  bool sameView(WebworkViewTab other) =>
+      other.viewId == viewId && other.root == root && other.path == path;
+}
+
+/// An open section tab: a section of an open document, with its own view
+/// mode. The same section MAY be open in two panes — each is a distinct tab
+/// instance (identity by reference) that views the one shared model (§2.2).
+class WebworkTab extends WebworkPaneTab {
   /// The document this tab views.
   ///
   /// Read-only outside this library. It changes in exactly one case, D4 §4.4's
@@ -79,29 +138,43 @@ class WebworkTab {
   String _documentLocator;
 
   final String sectionId;
-  WebworkViewMode viewMode;
 
   WebworkTab({
     required String documentLocator,
     required this.sectionId,
-    this.viewMode = WebworkViewMode.rendered,
+    super.viewMode,
   }) : _documentLocator = documentLocator;
 }
 
 /// One editor pane: an ordered tab row with an active tab (§2.2).
 class WebworkPane {
-  final List<WebworkTab> tabs;
+  final List<WebworkPaneTab> tabs;
   int activeIndex;
 
   /// The pane's share of the editing area's width, relative to the other
   /// panes' — what a separator drag moves (§2.2). Equal shares by default.
   double weight;
 
-  WebworkPane({List<WebworkTab>? tabs, this.activeIndex = 0, this.weight = 1})
-      : tabs = tabs ?? [];
+  WebworkPane({
+    List<WebworkPaneTab>? tabs,
+    this.activeIndex = 0,
+    this.weight = 1,
+  }) : tabs = tabs ?? [];
 
-  WebworkTab? get activeTab =>
+  /// The tab in front, whatever its kind.
+  WebworkPaneTab? get activeItem =>
       (activeIndex >= 0 && activeIndex < tabs.length) ? tabs[activeIndex] : null;
+
+  /// The tab in front when it is a **section** tab, else null — what every
+  /// section command (format, structure, AI, print) acts on, so a file tab in
+  /// front leaves them with nothing to act on rather than a wrong target.
+  WebworkTab? get activeTab => switch (activeItem) {
+        final WebworkTab tab => tab,
+        _ => null,
+      };
+
+  /// The section tabs, in order.
+  Iterable<WebworkTab> get sectionTabs => tabs.whereType<WebworkTab>();
 
   bool get isEmpty => tabs.isEmpty;
 }
@@ -207,6 +280,9 @@ class WebworkWorkspaceController extends ChangeNotifier {
 
   WebworkTab? get activeTab => activePane.activeTab;
 
+  /// The tab in front of the active pane, whatever its kind.
+  WebworkPaneTab? get activeItem => activePane.activeItem;
+
   /// Whether [locator]'s document has unsaved work.
   ///
   /// A **projection of the document's own flag**, never a set the shell keeps.
@@ -285,7 +361,9 @@ class WebworkWorkspaceController extends ChangeNotifier {
     }
     for (final pane in _panes) {
       for (final tab in pane.tabs) {
-        if (tab._documentLocator == from) tab._documentLocator = to.locator;
+        if (tab is WebworkTab && tab._documentLocator == from) {
+          tab._documentLocator = to.locator;
+        }
       }
     }
     notifyListeners();
@@ -298,7 +376,9 @@ class WebworkWorkspaceController extends ChangeNotifier {
     // projection stops reporting it by virtue of the close itself.
     _documents.remove(locator);
     for (final pane in _panes) {
-      pane.tabs.removeWhere((t) => t.documentLocator == locator);
+      pane.tabs.removeWhere(
+        (t) => t is WebworkTab && t.documentLocator == locator,
+      );
       pane.activeIndex = pane.tabs.isEmpty ? 0 : pane.activeIndex.clamp(0, pane.tabs.length - 1);
     }
     _pruneEmptyPanes();
@@ -331,11 +411,14 @@ class WebworkWorkspaceController extends ChangeNotifier {
     }
     final pane = _panes[targetIndex];
     final existing = pane.tabs.indexWhere(
-      (t) => t.documentLocator == locator && t.sectionId == sectionId,
+      (t) =>
+          t is WebworkTab &&
+          t.documentLocator == locator &&
+          t.sectionId == sectionId,
     );
     final WebworkTab tab;
     if (existing != -1) {
-      tab = pane.tabs[existing];
+      tab = pane.tabs[existing] as WebworkTab;
       pane.activeIndex = existing;
     } else {
       tab = WebworkTab(documentLocator: locator, sectionId: sectionId);
@@ -343,6 +426,62 @@ class WebworkWorkspaceController extends ChangeNotifier {
       pane.activeIndex = pane.tabs.length - 1;
     }
     _activePaneIndex = targetIndex;
+    notifyListeners();
+    return tab;
+  }
+
+  /// Opens the file [path] of [root] (D36 §3.3): in [paneIndex] (default the
+  /// active pane) — revealing the tab already showing it there — or, with
+  /// [newTab], as a fresh tab beside the others even when one shows it.
+  WebworkFileTab openFile({
+    required String root,
+    required String path,
+    int? paneIndex,
+    bool newTab = false,
+  }) {
+    final target = paneIndex ?? _activePaneIndex;
+    final pane = _panes[target];
+    final wanted = WebworkFileTab(root: root, path: path);
+    final existing = newTab
+        ? -1
+        : pane.tabs.indexWhere((t) => t is WebworkFileTab && t.sameFile(wanted));
+    final WebworkFileTab tab;
+    if (existing != -1) {
+      tab = pane.tabs[existing] as WebworkFileTab;
+      pane.activeIndex = existing;
+    } else {
+      tab = wanted;
+      pane.tabs.add(tab);
+      pane.activeIndex = pane.tabs.length - 1;
+    }
+    _activePaneIndex = target;
+    notifyListeners();
+    return tab;
+  }
+
+  /// Opens the registered view [viewId] over the folder [path] of [root]
+  /// (D36 §11), revealing the tab already showing it in the target pane.
+  WebworkViewTab openView({
+    required String viewId,
+    required String root,
+    required String path,
+    int? paneIndex,
+  }) {
+    final target = paneIndex ?? _activePaneIndex;
+    final pane = _panes[target];
+    final wanted = WebworkViewTab(viewId: viewId, root: root, path: path);
+    final existing = pane.tabs
+        .indexWhere((t) => t is WebworkViewTab && t.sameView(wanted));
+    final WebworkViewTab tab;
+    if (existing != -1) {
+      tab = pane.tabs[existing] as WebworkViewTab;
+      pane.activeIndex = existing;
+    } else {
+      tab = wanted;
+      pane.tabs.add(tab);
+      pane.activeIndex = pane.tabs.length - 1;
+    }
+    _activePaneIndex = target;
     notifyListeners();
     return tab;
   }
@@ -512,7 +651,7 @@ class WebworkWorkspaceController extends ChangeNotifier {
 
   // --- View mode & dirty ---------------------------------------------------
 
-  void setViewMode(WebworkTab tab, WebworkViewMode mode) {
+  void setViewMode(WebworkPaneTab tab, WebworkViewMode mode) {
     tab.viewMode = mode;
     notifyListeners();
   }
@@ -547,11 +686,23 @@ class WebworkWorkspaceController extends ChangeNotifier {
               activeIndex: pane.activeIndex,
               tabs: [
                 for (final tab in pane.tabs)
-                  WebworkTabLayout(
-                    document: tab.documentLocator,
-                    section: tab.sectionId,
-                    viewMode: tab.viewMode,
-                  ),
+                  switch (tab) {
+                    WebworkTab() => WebworkSectionTabLayout(
+                        document: tab.documentLocator,
+                        section: tab.sectionId,
+                        viewMode: tab.viewMode,
+                      ),
+                    WebworkFileTab() => WebworkFileTabLayout(
+                        root: tab.root,
+                        path: tab.path,
+                        viewMode: tab.viewMode,
+                      ),
+                    WebworkViewTab() => WebworkViewTabLayout(
+                        viewId: tab.viewId,
+                        root: tab.root,
+                        path: tab.path,
+                      ),
+                  },
               ],
             ),
         ],
@@ -566,21 +717,16 @@ class WebworkWorkspaceController extends ChangeNotifier {
   /// cluster to the lower right, as a column. Documents stay open, because a
   /// reset that closed them would discard unsaved work to tidy a screen.
   void resetLayout() {
-    final active = activeTab;
-    final tabs = <WebworkTab>[];
+    final active = activeItem;
+    final tabs = <WebworkPaneTab>[];
     for (final pane in _panes) {
       for (final tab in pane.tabs) {
-        final duplicate = tabs.any((kept) =>
-            kept.documentLocator == tab.documentLocator &&
-            kept.sectionId == tab.sectionId);
-        if (!duplicate) tabs.add(tab);
+        if (!tabs.any((kept) => _sameTarget(kept, tab))) tabs.add(tab);
       }
     }
     var activeIndex = 0;
     if (active != null) {
-      final index = tabs.indexWhere((tab) =>
-          tab.documentLocator == active.documentLocator &&
-          tab.sectionId == active.sectionId);
+      final index = tabs.indexWhere((tab) => _sameTarget(tab, active));
       if (index >= 0) activeIndex = index;
     }
     _panes
@@ -603,10 +749,16 @@ class WebworkWorkspaceController extends ChangeNotifier {
   /// all empty: a user who opened something while the start was still
   /// reading its settings has arranged the area already, and that wins over
   /// the arrangement remembered from last time.
+  ///
+  /// A file or view tab is kept when [fileExists] says its target still
+  /// exists, and dropped otherwise; with no [fileExists] — a root that
+  /// registered no Workspace browser — every file and view tab is dropped,
+  /// since nothing could draw it (D36 §5.4).
   void restoreLayout(
     Iterable<WebworkOpenDocument> opened,
-    WebworkWorkspaceLayout layout,
-  ) {
+    WebworkWorkspaceLayout layout, {
+    bool Function(String root, String path)? fileExists,
+  }) {
     for (final open in opened) {
       _documents[open.locator] = open;
     }
@@ -624,20 +776,36 @@ class WebworkWorkspaceController extends ChangeNotifier {
       for (var p = 0; p < layout.panes.length; p++) {
         if (restored.length == maxPanes) break;
         final remembered = layout.panes[p];
-        final tabs = <WebworkTab>[];
+        final tabs = <WebworkPaneTab>[];
         var active = 0;
         for (var t = 0; t < remembered.tabs.length; t++) {
-          final tab = remembered.tabs[t];
-          final document = _documents[tab.document]?.document;
-          if (document == null || !document.sections.containsKey(tab.section)) {
-            continue;
-          }
+          final WebworkPaneTab? tab = switch (remembered.tabs[t]) {
+            final WebworkSectionTabLayout tab
+                when _documents[tab.document]
+                        ?.document
+                        .sections
+                        .containsKey(tab.section) ??
+                    false =>
+              WebworkTab(
+                documentLocator: tab.document,
+                sectionId: tab.section,
+                viewMode: tab.viewMode,
+              ),
+            final WebworkFileTabLayout tab
+                when fileExists?.call(tab.root, tab.path) ?? false =>
+              WebworkFileTab(
+                root: tab.root,
+                path: tab.path,
+                viewMode: tab.viewMode,
+              ),
+            final WebworkViewTabLayout tab
+                when fileExists?.call(tab.root, tab.path) ?? false =>
+              WebworkViewTab(viewId: tab.viewId, root: tab.root, path: tab.path),
+            _ => null,
+          };
+          if (tab == null) continue;
           if (t <= remembered.activeIndex) active = tabs.length;
-          tabs.add(WebworkTab(
-            documentLocator: tab.document,
-            sectionId: tab.section,
-            viewMode: tab.viewMode,
-          ));
+          tabs.add(tab);
         }
         if (tabs.isEmpty) continue;
         if (p <= layout.activePane) activePane = restored.length;
@@ -658,6 +826,17 @@ class WebworkWorkspaceController extends ChangeNotifier {
   }
 
   // --- Internal ------------------------------------------------------------
+
+  /// Whether [a] and [b] show the same thing — the duplicate test of
+  /// [resetLayout].
+  static bool _sameTarget(WebworkPaneTab a, WebworkPaneTab b) =>
+      switch ((a, b)) {
+        (final WebworkTab a, final WebworkTab b) =>
+          a.documentLocator == b.documentLocator && a.sectionId == b.sectionId,
+        (final WebworkFileTab a, final WebworkFileTab b) => a.sameFile(b),
+        (final WebworkViewTab a, final WebworkViewTab b) => a.sameView(b),
+        _ => false,
+      };
 
   /// Removes the pane at [index] when it is empty and not the last pane.
   /// Returns [index] when it was removed, -1 otherwise. Adjusts

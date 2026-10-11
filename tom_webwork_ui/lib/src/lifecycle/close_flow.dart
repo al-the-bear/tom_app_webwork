@@ -104,11 +104,21 @@ Future<bool> runWebworkCloseTab(
   if (paneIndex < 0 || paneIndex >= workspace.panes.length) return false;
   final tabs = workspace.panes[paneIndex].tabs;
   if (tabIndex < 0 || tabIndex >= tabs.length) return false;
-  final tab = tabs[tabIndex];
+  final item = tabs[tabIndex];
+  final WebworkTab tab;
+  switch (item) {
+    case WebworkTab():
+      tab = item;
+    case WebworkFileTab():
+      return _closeFileTab(context, app, item);
+    case WebworkViewTab():
+      workspace.closeTab(paneIndex, tabIndex);
+      return true;
+  }
   final locator = tab.documentLocator;
 
   final views = workspace.panes
-      .expand((pane) => pane.tabs)
+      .expand((pane) => pane.sectionTabs)
       .where((t) => t.documentLocator == locator)
       .length;
   if (views > 1 || !workspace.isDirty(locator)) {
@@ -135,7 +145,27 @@ Future<bool> runWebworkCloseTab(
   }
 }
 
-(int, int)? _find(WebworkWorkspaceController workspace, WebworkTab tab) {
+/// D36 §6.2: a file tab's unsaved work is its host's to guard.
+Future<bool> _closeFileTab(
+  BuildContext context,
+  WebworkAppState app,
+  WebworkFileTab tab,
+) async {
+  final host = app.workspaceHost;
+  if (host != null && !await host.mayClose(context, tab)) return false;
+  // Found again rather than by index: the host's question is an await.
+  final at = _findItem(app.workspace, tab);
+  if (at != null) app.workspace.closeTab(at.$1, at.$2);
+  return true;
+}
+
+(int, int)? _find(WebworkWorkspaceController workspace, WebworkTab tab) =>
+    _findItem(workspace, tab);
+
+(int, int)? _findItem(
+  WebworkWorkspaceController workspace,
+  WebworkPaneTab tab,
+) {
   final panes = workspace.panes;
   for (var p = 0; p < panes.length; p++) {
     final i = panes[p].tabs.indexOf(tab);

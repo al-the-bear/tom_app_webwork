@@ -407,11 +407,11 @@ class ForgeWebworkEditor extends ForgeSchemaEditor
   Map<String, dynamic>? saveState() {
     final pane = app.workspace.panes.first;
     final ids = [
-      for (final tab in pane.tabs)
+      for (final tab in pane.sectionTabs)
         if (tab.documentLocator == documentLocator) tab.sectionId,
     ];
     if (ids.isEmpty) return null;
-    final active = pane.tabs.isEmpty ? null : pane.tabs[pane.activeIndex];
+    final active = pane.activeTab;
     return {
       'version': viewStateVersion,
       'sections': ids,

@@ -14,6 +14,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'src/audit_log.dart';
 import 'generated/summary_scopes.g.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
+import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 import 'src/diagnostics_log.dart';
 import 'src/formula_backend.dart';
 import 'src/launch_arguments.dart';
@@ -284,6 +285,9 @@ class _WebworkAppState extends State<WebworkApp> {
   /// it.
   late final WebworkD4rtScriptHost _scriptHost;
   late final WebworkAppState _app;
+
+  /// D36: the Workspace browser — roots, filters and the tree.
+  final WebworkWorkspaceBrowser _workspaceBrowser = WebworkWorkspaceBrowser();
 
   WebworkAppSettings? _settings;
 
@@ -656,6 +660,14 @@ class _WebworkAppState extends State<WebworkApp> {
     // Register the production content-type editors (documents / spreadsheets /
     // calendars) into the shell's content-view registry (swd21).
     registerWebworkContentViews(_app);
+    // D36: the Workspace area over local folders. This root has a file system,
+    // so it registers the browser; its roots, filters and presets arrive with
+    // the device file at hydration.
+    registerWebworkWorkspace(
+      _app,
+      browser: _workspaceBrowser,
+      pickFolder: () => const WebworkNativeFilePickers().directory(),
+    );
     _scheduler.start();
     unawaited(_hydrate());
     // Probed independently of `_hydrate`, because it depends on nothing the
@@ -715,6 +727,7 @@ class _WebworkAppState extends State<WebworkApp> {
     _settings = settings;
     _adoptSettings(settings);
     _bindDeviceTheme(settings.device);
+    await _bindWorkspace(settings.device);
     await _restoreLayout(settings.device);
     await _openOnLaunch();
     await _reconcileLogLocation(settings);
@@ -839,6 +852,35 @@ class _WebworkAppState extends State<WebworkApp> {
           return false;
         }
       };
+  }
+
+  /// D36 §13: the Workspace browser's roots, filters and presets live in
+  /// **device** settings — adopted from the file without writing it, then
+  /// written through the file's one writer queue as they change.
+  Future<void> _bindWorkspace(WebworkDeviceSettings? device) async {
+    if (device == null) {
+      await _workspaceBrowser.start();
+      return;
+    }
+    _workspaceBrowser.write = (settings) async {
+      device
+        ..workspaceRoots = settings.encodeRoots()
+        ..workspaceLastRoot = settings.lastRoot
+        ..workspaceFilters = settings.encodeFilters()
+        ..workspacePresets = settings.encodePresets();
+      try {
+        await device.save(message: 'Record the Webwork workspace roots');
+        return true;
+      } on WebworkStorageException {
+        return false;
+      }
+    };
+    await _workspaceBrowser.adopt(WebworkWorkspaceSettings.decode(
+      roots: device.workspaceRoots,
+      lastRoot: device.workspaceLastRoot,
+      filters: device.workspaceFilters,
+      presets: device.workspacePresets,
+    ));
   }
 
   /// D4 §2.1/§2.2/§3.2: the side panel's width, the pane and tab arrangement
@@ -1030,6 +1072,7 @@ class _WebworkAppState extends State<WebworkApp> {
     // host owns a resident isolate and nothing else in the process will free
     // it.
     unawaited(_scriptHost.dispose());
+    _workspaceBrowser.dispose();
     _app.dispose();
     _settingsStorage.dispose();
     super.dispose();

@@ -38,6 +38,17 @@ because the test binding's default is Android. Offline, pending and key-needed
 states need a remote the real root does not have, so they are drawn over a
 composed shell whose backend refuses.
 
+`wonetesta10_workspace_goldens_test.dart` draws the D36 Workspace area in the
+same real root, over a fixture folder written to
+`testlog/workspace_goldens_root/notes/` on every boot. Its shots are
+`workspace_*.png`:
+
+| Shot | Shows |
+| --- | --- |
+| `workspace_all_files`, `_text_files`, `_quest_folder` | the tree under each built-in preset, two folders open, with the hidden counts |
+| `workspace_hidden_list` | the list of hidden entries, each with the rule that hid it |
+| `workspace_file_tab` | a Markdown file opened from the tree, read-only with the sentence that says so |
+
 ## The rules
 
 - **The marker is the verdict, the picture is the evidence.** Every case first

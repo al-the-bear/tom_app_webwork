@@ -102,15 +102,14 @@ class WebworkEditorPane extends StatelessWidget {
                       _TabRow(paneIndex: paneIndex),
                       const Divider(height: 1),
                       Expanded(
-                        child: pane.activeTab == null
-                            ? const Center(child: Text('Empty pane'))
-                            : GestureDetector(
-                                onTap: () =>
-                                    app.workspace.setActivePane(paneIndex),
-                                child: WebworkSectionEditor(
-                                  tab: pane.activeTab!,
-                                ),
-                              ),
+                        child: switch (pane.activeItem) {
+                          null => const Center(child: Text('Empty pane')),
+                          final item => GestureDetector(
+                              onTap: () =>
+                                  app.workspace.setActivePane(paneIndex),
+                              child: _body(context, app, item),
+                            ),
+                        },
                       ),
                     ],
                   ),
@@ -137,6 +136,17 @@ class WebworkEditorPane extends StatelessWidget {
     );
   }
 }
+
+/// The body of the tab in front: a section's editor, a file's editor (D36
+/// §5.3, through the registered Workspace host) or a registered view (§11).
+Widget _body(BuildContext context, WebworkAppState app, WebworkPaneTab item) =>
+    switch (item) {
+      WebworkTab() => WebworkSectionEditor(tab: item),
+      WebworkFileTab() => app.workspaceHost?.buildFileTab(context, item) ??
+          const Center(child: Text('No Workspace browser in this build')),
+      WebworkViewTab() => app.paneViews[item.viewId]?.build(context, item) ??
+          const Center(child: Text('No such view in this build')),
+    };
 
 /// A pane's left or right edge as a drop zone (§2.2, W3): a tab or an
 /// Explorer node dropped here opens in a new pane on that side.
@@ -289,12 +299,27 @@ class _TabChip extends StatelessWidget {
     final app = WebworkAppState.of(context);
     final pane = app.workspace.panes[paneIndex];
     final tab = pane.tabs[tabIndex];
-    final section = app.workspace.sectionFor(tab);
-    final title = section?.headline ?? tab.sectionId;
+    final (title, tooltip, dirty) = switch (tab) {
+      WebworkTab() => (
+          app.workspace.sectionFor(tab)?.headline ?? tab.sectionId,
+          null,
+          app.workspace.isDirty(tab.documentLocator),
+        ),
+      // D36 §5.4: titled by the file name, the path in the tooltip.
+      WebworkFileTab() => (
+          tab.name,
+          '${tab.root}/${tab.path}',
+          app.workspaceHost?.isDirty(tab) ?? false,
+        ),
+      WebworkViewTab() => (
+          app.paneViews[tab.viewId]?.title(tab) ?? tab.path,
+          '${tab.root}/${tab.path}',
+          false,
+        ),
+    };
     final selected =
         pane.activeIndex == tabIndex &&
         app.workspace.activePaneIndex == paneIndex;
-    final dirty = app.workspace.isDirty(tab.documentLocator);
 
     return DragTarget<WebworkTabDrag>(
       onAcceptWithDetails: (details) => app.workspace.moveTab(
@@ -326,7 +351,9 @@ class _TabChip extends StatelessWidget {
                     padding: EdgeInsets.only(right: 4),
                     child: Icon(Icons.circle, size: 8),
                   ),
-                Text(title),
+                tooltip == null
+                    ? Text(title)
+                    : Tooltip(message: tooltip, child: Text(title)),
                 const SizedBox(width: 4),
                 InkWell(
                   onTap: () => runWebworkCloseTab(context, paneIndex, tabIndex),

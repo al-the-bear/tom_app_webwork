@@ -109,7 +109,7 @@ Future<void> _pump(WidgetTester tester, WebworkAppState state) async {
 }
 
 int _tabsOn(WebworkAppState state, String locator) => state.workspace.panes
-    .expand((p) => p.tabs)
+    .expand((p) => p.sectionTabs)
     .where((t) => t.documentLocator == locator)
     .length;
 

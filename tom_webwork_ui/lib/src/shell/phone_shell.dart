@@ -113,59 +113,76 @@ class _PhoneDrawer extends StatelessWidget {
     ),
   ];
 
+  /// D36 §3.1: the Workspace area joins the drawer, after Explorer, when a
+  /// composition root registered a browser.
+  static List<_DrawerTab> _tabsFor(WebworkAppState app) => [
+    _tabs.first,
+    if (app.workspaceHost case final host?)
+      (
+        id: 'workspace',
+        icon: Icons.account_tree_outlined,
+        label: 'Workspace',
+        body: Builder(builder: host.buildArea),
+      ),
+    ..._tabs.skip(1),
+  ];
+
   @override
-  Widget build(BuildContext context) => Drawer(
-    // §3.1: a full-screen drawer — the areas are the desktop's, at the
-    // desktop's width as near as a phone allows, not a side strip.
-    width: MediaQuery.sizeOf(context).width,
-    child: SafeArea(
-      child: DefaultTabController(
-        length: _tabs.length,
-        child: Column(
-          children: [
-            // Full screen leaves no scrim to tap, so the drawer closes
-            // from a button of its own.
-            Padding(
-              padding: const EdgeInsets.only(left: 16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Webwork',
-                      style: Theme.of(context).textTheme.titleMedium,
+  Widget build(BuildContext context) {
+    final tabs = _tabsFor(WebworkAppState.of(context));
+    return Drawer(
+      // §3.1: a full-screen drawer — the areas are the desktop's, at the
+      // desktop's width as near as a phone allows, not a side strip.
+      width: MediaQuery.sizeOf(context).width,
+      child: SafeArea(
+        child: DefaultTabController(
+          length: tabs.length,
+          child: Column(
+            children: [
+              // Full screen leaves no scrim to tap, so the drawer closes
+              // from a button of its own.
+              Padding(
+                padding: const EdgeInsets.only(left: 16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Webwork',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    key: const Key('webwork-drawer-close'),
-                    tooltip: 'Close',
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(context),
-                  ),
+                    IconButton(
+                      key: const Key('webwork-drawer-close'),
+                      tooltip: 'Close',
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
+                ),
+              ),
+              // Scrollable: seven icons do not fit a 320 lp screen at the
+              // Material minimum touch size, and a tab squeezed below it is
+              // one a thumb misses.
+              TabBar(
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                tabs: [
+                  for (final tab in tabs)
+                    Tab(
+                      key: Key('webwork-drawer-tab-${tab.id}'),
+                      icon: Semantics(label: tab.label, child: Icon(tab.icon)),
+                    ),
                 ],
               ),
-            ),
-            // Scrollable: seven icons do not fit a 320 lp screen at the
-            // Material minimum touch size, and a tab squeezed below it is
-            // one a thumb misses.
-            TabBar(
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              tabs: [
-                for (final tab in _tabs)
-                  Tab(
-                    key: Key('webwork-drawer-tab-${tab.id}'),
-                    icon: Semantics(label: tab.label, child: Icon(tab.icon)),
-                  ),
-              ],
-            ),
-            Expanded(
-              child: TabBarView(children: [for (final tab in _tabs) tab.body]),
-            ),
-          ],
+              Expanded(
+                child: TabBarView(children: [for (final tab in tabs) tab.body]),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// The §3.1 reduced status panel: the dirty dot, the section headline, the

@@ -179,10 +179,10 @@ void main() {
       }
       h.editor.restoreState(jsonDecode(encoded) as Map<String, dynamic>);
 
-      final tabs = ws.panes.first.tabs.map((t) => t.sectionId).toList();
+      final tabs = ws.panes.first.sectionTabs.map((t) => t.sectionId).toList();
       expect(tabs, containsAll([_idRoot, _idA, _idB]));
       expect(
-        ws.panes.first.tabs[ws.panes.first.activeIndex].sectionId,
+        ws.panes.first.activeTab?.sectionId,
         _idA,
         reason: 'the active tab comes back active',
       );
@@ -201,7 +201,7 @@ void main() {
         'active': 'd1260000-0000-4000-8000-00000000dead',
       });
       expect(
-        h.app.workspace.panes.first.tabs.map((t) => t.sectionId),
+        h.app.workspace.panes.first.sectionTabs.map((t) => t.sectionId),
         isNot(contains('d1260000-0000-4000-8000-00000000dead')),
       );
       expect(h.app.workspace.documents[_locator]!.dirty, isFalse);

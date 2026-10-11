@@ -10,6 +10,8 @@ library;
 
 // Controller (workspace state, panes, tabs).
 export 'src/controller/workspace_controller.dart';
+export 'src/files/file_kind.dart';
+export 'src/files/workspace_seam.dart';
 
 // Content-view registry seam, plus the §3.7 scope-aware renderer every content
 // type draws embedded sections with. Both dispatch on section type, so both

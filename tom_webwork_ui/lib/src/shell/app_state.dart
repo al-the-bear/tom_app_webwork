@@ -13,6 +13,7 @@ import '../content/history_commands.dart';
 import '../content/render_scope.dart';
 import '../content/rich_text_commands.dart';
 import '../controller/workspace_controller.dart';
+import '../files/workspace_seam.dart';
 import '../keys/key_controller.dart';
 import '../keys/token_keeper.dart';
 import '../keys/sign_in.dart';
@@ -337,6 +338,17 @@ class WebworkAppState extends ChangeNotifier {
   /// The document-lifecycle command handlers (icon bar / overlay cluster). The
   /// standalone app sets these; when `null` the corresponding buttons disable.
   WebworkShellActions? actions;
+
+  /// The Workspace browser (D36), when a composition root registered one;
+  /// null keeps the Workspace area out of the activity bar and the drawer, and
+  /// drops any remembered file tab (D36 §12).
+  WebworkWorkspaceHost? workspaceHost;
+
+  /// D36 §5.3: the file editors, by file kind.
+  final WebworkFileEditorRegistry fileEditors = WebworkFileEditorRegistry();
+
+  /// D36 §11: the views a pane can show over a folder — the quest view first.
+  final WebworkPaneViewRegistry paneViews = WebworkPaneViewRegistry();
 
   /// The host that draws this state's context menus (D12 §3.3), or null when
   /// the Explorer and the bodies draw their own — the standalone app. Forge's

@@ -40,21 +40,51 @@ enum WebworkOverlayArrangement {
       values.where((a) => a.name == name).firstOrNull;
 }
 
-/// One tab as it is remembered: a section of a document, and its view mode.
-class WebworkTabLayout {
+/// One remembered tab, by kind (D36 §5.4 adds files and views to D4 §2.2's
+/// sections).
+sealed class WebworkTabLayout {
+  const WebworkTabLayout();
+}
+
+/// A remembered section tab: the document, the section and the view mode.
+class WebworkSectionTabLayout extends WebworkTabLayout {
   final String document;
   final String section;
   final WebworkViewMode viewMode;
 
-  const WebworkTabLayout({
+  const WebworkSectionTabLayout({
     required this.document,
     required this.section,
     this.viewMode = WebworkViewMode.rendered,
   });
 }
 
-/// One pane as it is remembered: its share of the editing area's width, its
-/// tabs in order, and which of them was in front.
+/// A remembered file tab (D36 §5.4).
+class WebworkFileTabLayout extends WebworkTabLayout {
+  final String root;
+  final String path;
+  final WebworkViewMode viewMode;
+
+  const WebworkFileTabLayout({
+    required this.root,
+    required this.path,
+    this.viewMode = WebworkViewMode.rendered,
+  });
+}
+
+/// A remembered view tab (D36 §11).
+class WebworkViewTabLayout extends WebworkTabLayout {
+  final String viewId;
+  final String root;
+  final String path;
+
+  const WebworkViewTabLayout({
+    required this.viewId,
+    required this.root,
+    required this.path,
+  });
+}
+
 class WebworkPaneLayout {
   final double weight;
   final int activeIndex;
@@ -107,10 +137,22 @@ class WebworkWorkspaceLayout {
               'active': pane.activeIndex,
               'tabs': [
                 for (final tab in pane.tabs)
-                  {
-                    'document': tab.document,
-                    'section': tab.section,
-                    'view': tab.viewMode.name,
+                  switch (tab) {
+                    WebworkSectionTabLayout() => {
+                        'document': tab.document,
+                        'section': tab.section,
+                        'view': tab.viewMode.name,
+                      },
+                    WebworkFileTabLayout() => {
+                        'file': tab.path,
+                        'root': tab.root,
+                        'view': tab.viewMode.name,
+                      },
+                    WebworkViewTabLayout() => {
+                        'viewId': tab.viewId,
+                        'root': tab.root,
+                        'folder': tab.path,
+                      },
                   },
               ],
             },
@@ -146,17 +188,28 @@ class WebworkWorkspaceLayout {
       final tabs = <WebworkTabLayout>[];
       for (final tab in _list(pane['tabs'])) {
         if (tab is! Map) continue;
-        final document = tab['document'];
-        final section = tab['section'];
-        if (document is! String || section is! String) continue;
-        tabs.add(WebworkTabLayout(
-          document: document,
-          section: section,
-          viewMode: WebworkViewMode.values
-                  .where((m) => m.name == tab['view'])
-                  .firstOrNull ??
-              WebworkViewMode.rendered,
-        ));
+        final view = WebworkViewMode.values
+                .where((m) => m.name == tab['view'])
+                .firstOrNull ??
+            WebworkViewMode.rendered;
+        final root = tab['root'];
+        switch ((tab['document'], tab['section'], tab['file'], tab['viewId'],
+            tab['folder'])) {
+          case (final String document, final String section, _, _, _):
+            tabs.add(WebworkSectionTabLayout(
+              document: document,
+              section: section,
+              viewMode: view,
+            ));
+          case (_, _, final String file, _, _) when root is String:
+            tabs.add(WebworkFileTabLayout(root: root, path: file, viewMode: view));
+          case (_, _, _, final String viewId, final String folder)
+              when root is String:
+            tabs.add(
+                WebworkViewTabLayout(viewId: viewId, root: root, path: folder));
+          default:
+            continue;
+        }
       }
       panes.add(WebworkPaneLayout(
         weight: weight is num && weight > 0 ? weight.toDouble() : 1,

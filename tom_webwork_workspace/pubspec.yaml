@@ -1,0 +1,28 @@
+name: tom_webwork_workspace
+description: >-
+  Webwork's Workspace browser (D36): registered local folders, a file-tree
+  port with atomic, revision-checked writes, ordered filter rules and presets,
+  file kinds and the Workspace area of the shell. License: GPL-3.0-or-later.
+publish_to: none
+version: 0.1.0
+repository: https://github.com/al-the-bear/tom_app_webwork
+
+environment:
+  sdk: ^3.10.8
+
+dependencies:
+  flutter:
+    sdk: flutter
+  path: ^1.9.0
+  tom_webwork_core:
+    path: ../tom_webwork_core
+  # The shell the area joins: its host seam, the file-editor registry, the
+  # pane tabs and the open flow a Webwork document found in the tree goes
+  # through. The shell names this package nowhere (S26).
+  tom_webwork_ui:
+    path: ../tom_webwork_ui
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

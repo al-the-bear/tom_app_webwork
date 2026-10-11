@@ -275,7 +275,7 @@ Future<void> dragSeparator(WidgetTester tester, Finder separator, double dx) asy
 /// The tabs of every pane, by section id.
 List<List<String>> arrangement(WebworkWorkspaceController workspace) => [
       for (final pane in workspace.panes)
-        [for (final tab in pane.tabs) tab.sectionId],
+        [for (final tab in pane.sectionTabs) tab.sectionId],
     ];
 
 final desktop = TargetPlatformVariant.only(TargetPlatform.macOS);
