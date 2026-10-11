@@ -18,7 +18,7 @@ Future<bool> webworkOpenUrlExternally(Uri url) =>
 /// set drawn inside the common section frame — UserName, URL with the
 /// open-in-browser affordance and Notes in the clear, Password masked with a
 /// momentary reveal — plus the §2.2 foreign fields by name and the §5
-/// footer. Editing, the §6 generator and creation are `woneexta2`.
+/// footer. Editing, the §6 generator and creation are `wtwoprp32`.
 ///
 /// What it never does:
 ///

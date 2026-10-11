@@ -18,7 +18,7 @@
 ///   footer counting what is preserved.
 ///
 /// **Read-only, by the wave-1 decision** (woneqrc3): editing the fields, the §6
-/// generator and the §3 creation flow are `woneexta2`. Nothing here writes a
+/// generator and the §3 creation flow are `wtwoprp32`. Nothing here writes a
 /// section, so there is no mutation path to hold to the D2 §2.3 API — the body
 /// hands no inverse out because it makes no change.
 ///

@@ -41,7 +41,7 @@ visitor and the scripting DOM read them and cannot depend on Flutter (D2
   `.webwork.kdbx` that mixes password sections with other content, and one
   whose sections are all passwords, both open and show their entries. Editing
   the fields, the §6 generator and the §3 creation flow are a separate todo
-  (`woneexta2`). Nothing here writes a section, so there is no mutation path
+  (`wtwoprp32`). Nothing here writes a section, so there is no mutation path
   to hold to the D2 §2.3 API.
 
 - **A plain KeePass database is not a Webwork document.** A KDBX file without

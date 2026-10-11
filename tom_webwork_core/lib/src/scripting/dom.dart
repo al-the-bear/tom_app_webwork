@@ -662,7 +662,7 @@ class WebworkDocumentHandle {
     // profile. Refused here, before a command exists, so neither the worker's
     // replica nor the owner's document ever holds it. Core's own
     // `WebworkDocument.createSection` is unchanged: stores, the merge and the
-    // later editing flow (woneexta2) create through it.
+    // later editing flow (wtwoprp32) create through it.
     if (webworkTypeWithholdsContent(type)) {
       throw WebworkDomException(
         'A ${type.name} section cannot be created from a script: password '

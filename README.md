@@ -29,7 +29,7 @@ serialized two ways over **one** in-memory model: a plaintext YAML bundle
 
 Still to be built: `tom_kdbx_inspect` (D14) in wave 1, and
 `tom_webwork_fileformats` (D23) in wave 2. The password type's editing half —
-field editing, the generator, creation — is a separate todo (`woneexta2`).
+field editing, the generator, creation — is a separate todo (`wtwoprp32`).
 
 Each package's README covers its entry points, its public surface and a
 runnable example; the specifications live in the quest folder.
