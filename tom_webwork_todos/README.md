@@ -18,7 +18,11 @@ is scoped to exactly what needs a widget tree.
   statuses (`in-progress`, `blocked`, `decision-needed`, `cancelled`) come from
   the row menu and render as badges, so a blocked item's box is unchecked and
   stays that way. **Enter** commits a row and inserts a fresh
-  one below it; an emptied row is removed. The done group renders
+  one below it; an emptied row is removed. An item is **deleted** from the row
+  menu's *Delete todo*, with Backspace in an emptied title, or with
+  Cmd/Ctrl+Shift+Backspace — one undo entry each; an item another todo depends
+  on or a board pins is deleted only after a confirmation that lists those
+  places, which are left untouched (`webworkTodoItemReferences`). The done group renders
   struck-through behind a collapse toggle that is **device-local state, never
   written to the body** (§4).
 

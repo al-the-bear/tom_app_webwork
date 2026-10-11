@@ -121,4 +121,22 @@ void main() {
       goldenName: 'text_ai_written_tab',
     );
   });
+
+  goldenTestWidgets(
+      'WONETESTA3-G: the todo row menu, with Delete todo at its end [1011]',
+      'todo_row_menu', (tester) async {
+    await pumpGoldenShell(
+      tester,
+      document: goldenDocument(),
+      locator: goldenLocator,
+      sectionId: idTodo,
+    );
+    await tester.tap(find.byTooltip('Todo options').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Delete todo'), findsOneWidget);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('macos/todo_row_menu.png'),
+    );
+  });
 }

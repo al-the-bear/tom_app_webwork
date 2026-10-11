@@ -36,6 +36,7 @@ class WebworkTodoRow extends StatelessWidget {
     required this.onPriority,
     required this.onDue,
     this.onPromote,
+    this.onDelete,
   });
 
   /// Position within the enclosing reorderable list, or null when there is
@@ -69,6 +70,13 @@ class WebworkTodoRow extends StatelessWidget {
   /// a section's `content.items`, so there is nothing for the D5 §2 extraction
   /// to move out.
   final VoidCallback? onPromote;
+
+  /// Deletes the item (D8 §4), offered where the host's list owns deletion.
+  ///
+  /// Null in the D11 §8 annotation panel, and absent from the menu there:
+  /// D11 §7.2 makes deleting an anchored todo the panel's own explicit act,
+  /// with its own control beside the row.
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -154,6 +162,7 @@ class WebworkTodoRow extends StatelessWidget {
                 onPriority: onPriority,
                 onDue: onDue,
                 onPromote: onPromote,
+                onDelete: onDelete,
               ),
             if (!readOnly && index != null)
               ReorderableDragStartListener(
@@ -184,6 +193,7 @@ class WebworkTodoRowMenu extends StatelessWidget {
     required this.onPriority,
     required this.onDue,
     this.onPromote,
+    this.onDelete,
   });
 
   final WebworkTodo item;
@@ -191,6 +201,7 @@ class WebworkTodoRowMenu extends StatelessWidget {
   final ValueChanged<WebworkTodoPriority?> onPriority;
   final ValueChanged<DateTime?> onDue;
   final VoidCallback? onPromote;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) => PopupMenuButton<void>(
@@ -255,6 +266,20 @@ class WebworkTodoRowMenu extends StatelessWidget {
           key: const Key('webwork-todo-promote'),
           onTap: onPromote,
           child: const Text('Promote to section…'),
+        ),
+      ],
+      if (onDelete != null) ...[
+        const PopupMenuDivider(),
+        PopupMenuItem<void>(
+          key: const Key('webwork-todo-delete'),
+          onTap: onDelete,
+          child: const Row(
+            children: [
+              Icon(Icons.delete_outline, size: 16),
+              SizedBox(width: 8),
+              Text('Delete todo'),
+            ],
+          ),
         ),
       ],
     ],

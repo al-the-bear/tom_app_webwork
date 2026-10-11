@@ -4,10 +4,12 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:uuid/uuid.dart';
 
 import 'promote_flow.dart';
+import 'todo_references.dart';
 import 'todo_row.dart';
 
 /// One row per item: checkbox, title field, badges, drag handle.
@@ -151,6 +153,27 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
     node.addListener(() {
       if (node.hasFocus) _report(id);
     });
+    // The two keyboard deletes (D8 §4). Handled on the title's own focus node,
+    // which sees a key before the text field's editing shortcuts do — Backspace
+    // in an empty field would otherwise be consumed as a no-op character
+    // delete and never reach the row.
+    node.onKeyEvent = (node, event) {
+      if (widget.readOnly || event is! KeyDownEvent) {
+        return KeyEventResult.ignored;
+      }
+      if (event.logicalKey != LogicalKeyboardKey.backspace) {
+        return KeyEventResult.ignored;
+      }
+      final keyboard = HardwareKeyboard.instance;
+      final command = keyboard.isMetaPressed || keyboard.isControlPressed;
+      final shortcut = command && keyboard.isShiftPressed;
+      final emptied = _controllers[id]?.text.isEmpty ?? false;
+      if (!shortcut && !emptied) return KeyEventResult.ignored;
+      final item = _list.byId(id);
+      if (item == null) return KeyEventResult.ignored;
+      unawaited(_delete(item, fromKeyboard: true));
+      return KeyEventResult.handled;
+    };
     _focusNodes[id] = node;
     return _controllers[id] = TextEditingController(text: item.title);
   }
@@ -200,6 +223,63 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
       newSectionId: widget.newSectionId,
     );
     if (mounted) setState(() {});
+  }
+
+  /// Deletes [item] from the list (D8 §4): one undo entry, through the same
+  /// §2.3 write as every other edit here.
+  ///
+  /// When something else in the document names the item — another todo's
+  /// dependency, a board's pin — the user is asked first, with those places
+  /// listed; they are left as they are, pointing at nothing, because rewriting
+  /// other sections is not what a delete asked for. From the keyboard the
+  /// cursor moves to the row above (or the next one), so deleting several in
+  /// a row is a run of keypresses rather than a hunt for the next field.
+  Future<void> _delete(WebworkTodo item, {bool fromKeyboard = false}) async {
+    final references = webworkTodoItemReferences(widget.section, item.id);
+    if (references.isNotEmpty) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Delete todo?'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('"${item.title.isEmpty ? 'Untitled' : item.title}" is '
+                  'named elsewhere in this document:'),
+              const SizedBox(height: 8),
+              for (final reference in references)
+                Text('• ${reference.description}'),
+              const SizedBox(height: 8),
+              const Text('Those references stay and will point at nothing.'),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              key: const Key('webwork-todo-delete-confirm'),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Delete'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+    final items = _list.items;
+    final at = items.indexWhere((i) => i.id == item.id);
+    if (at < 0) return;
+    final neighbour = at > 0
+        ? items[at - 1].id
+        : (at + 1 < items.length ? items[at + 1].id : null);
+    _mutate(
+      'Delete todo',
+      (list) => list.items.removeWhere((i) => i.id == item.id),
+    );
+    if (fromKeyboard && neighbour != null) _pendingFocusId = neighbour;
   }
 
   void _commitTitle(WebworkTodo item, String title) {
@@ -381,6 +461,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
             onPriority: (p) => _setPriority(item, p),
             onDue: (d) => _setDue(item, d),
             onPromote: widget.readOnly ? null : () => _promote(item),
+            onDelete: widget.readOnly ? null : () => _delete(item),
           );
           return KeyedSubtree(
             key: ValueKey(item.id),
