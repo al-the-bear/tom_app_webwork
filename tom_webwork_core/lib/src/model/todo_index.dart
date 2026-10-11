@@ -180,6 +180,15 @@ Object? webworkTodoProperty(WebworkTodo todo, String key) => switch (key) {
       'estimate' => todo.estimate,
       webworkTodoTagsProperty => todo.tags,
       'dependencies' => todo.dependencies,
+      // The workspace schema's fields (wonetesta5), by their schema names.
+      'blocked_by' => todo.blockedBy,
+      'blocked_until' => todo.blockedUntil,
+      'notes' => todo.notes,
+      'author' => todo.author,
+      'completed_by' => todo.completedBy,
+      'created' => todo.created,
+      'updated' => todo.updated,
+      'completed_date' => todo.completedDate,
       _ => null,
     };
 
@@ -230,6 +239,14 @@ class WebworkTodoIndex with WebworkIndexQuery<WebworkTodo> {
     'estimate',
     'tags',
     'dependencies',
+    'blocked_by',
+    'blocked_until',
+    'notes',
+    'author',
+    'completed_by',
+    'created',
+    'updated',
+    'completed_date',
   };
 
   @override

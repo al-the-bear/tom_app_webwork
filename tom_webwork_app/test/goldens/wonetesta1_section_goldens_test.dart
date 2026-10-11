@@ -175,4 +175,39 @@ void main() {
       );
     });
   }
+
+  goldenTestWidgets(
+      'WONETESTA5-G: the lower half of the details editor — blockers, '
+      'decisions, notes, scope, references, the record [1011]',
+      'todo_details_lower', (tester) async {
+    await pumpGoldenShell(
+      tester,
+      document: goldenDocument(),
+      locator: goldenLocator,
+      sectionId: idTodo,
+    );
+    await tester.tap(find.byTooltip('Todo options').at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Details…'));
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.byType(SingleChildScrollView),
+      ),
+      const Offset(0, -2000),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text('Which venue?'),
+      ),
+      findsOneWidget,
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('macos/todo_details_lower.png'),
+    );
+  });
 }

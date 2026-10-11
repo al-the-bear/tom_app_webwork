@@ -52,6 +52,15 @@ WebworkDocument document() {
         priority: WebworkTodoPriority.high,
         due: DateTime.utc(2026, 9, 20),
         tags: const ['release'],
+        // The workspace-schema fields the index also answers (wonetesta5).
+        blockedBy: const ['two'],
+        blockedUntil: const ['tom_webwork_core >= 1.0.0'],
+        notes: 'Ask first.',
+        author: 'alexis',
+        completedBy: 'ada',
+        created: DateTime.utc(2026, 9, 1),
+        updated: DateTime.utc(2026, 9, 2),
+        completedDate: DateTime.utc(2026, 9, 3),
       ),
       WebworkTodo(id: 'two', title: 'Book the room'),
       WebworkTodo(

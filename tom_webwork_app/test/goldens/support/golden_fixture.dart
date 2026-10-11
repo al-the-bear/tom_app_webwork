@@ -174,12 +174,24 @@ WebworkDocument goldenDocument() {
             'description': 'Hosting, domains and the launch event.',
             'dependencies': ['t3'],
           },
-          {'id': 't2', 'title': 'Book the venue', 'status': 'not-started'},
+          {
+            'id': 't2',
+            'title': 'Book the venue',
+            'status': 'decision-needed',
+            'decisions': [
+              {
+                'summary': 'Which venue?',
+                'decision_needed': 'Hall A seats 80, Hall B 120.',
+              },
+            ],
+          },
           {
             'id': 't3',
             'title': 'Waiting on legal',
             'status': 'blocked',
             'priority': 'critical',
+            'blocked_by': ['t2'],
+            'blocked_until': ['tom_webwork_core >= 1.2.0'],
           },
           {'id': 't4', 'title': 'Pick a name', 'status': 'cancelled'},
           {

@@ -19,10 +19,15 @@ is scoped to exactly what needs a widget tree.
   the details editor and render as badges, so a blocked item's box is
   unchecked and stays that way. **The details editor** (`Details…` in the row
   menu, `Details` on a board card's overlay, the same in the D11 annotation
-  panel) edits every facet — title, status, priority, due date, estimate,
-  tags, description, dependencies — and writes it as one edit through the
-  host's own write path; the row menu is otherwise only *Promote* and
-  *Delete*. Rows and cards badge a description and dependencies. **Enter** commits a row and inserts a fresh
+  panel) edits every field of the workspace todo schema — title, status,
+  priority, due date, estimate, tags, description, dependencies, blockers
+  (todos and release conditions), decisions, notes, scope and references, with
+  author and dates shown read-only — and writes it as one edit through the
+  host's own write path. Saving applies the decision rule (an open decision
+  makes the todo decision-needed, answering the last moves it back to
+  not-started, in the same undo entry) and stamps `updated`. The row menu is
+  otherwise only *Promote* and *Delete*. Rows and cards badge a description or
+  notes, dependencies, blockers and open decisions. **Enter** commits a row and inserts a fresh
   one below it; an emptied row is removed. An item is **deleted** from the row
   menu's *Delete todo*, with Backspace in an emptied title, or with
   Cmd/Ctrl+Shift+Backspace — one undo entry each; an item another todo depends

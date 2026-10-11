@@ -65,10 +65,39 @@ class WebworkTodoBadges extends StatelessWidget {
       // description) and what the todo waits on (its dependencies). Shown on
       // the row and on a board card alike, so the details are discoverable
       // without opening every todo.
-      if ((item.description ?? '').trim().isNotEmpty)
+      if (item.hasBlocker)
+        Tooltip(
+          key: Key('webwork-todo-has-blockers-${item.id}'),
+          message: [
+            if (item.blockedBy.isNotEmpty)
+              'Blocked by ${item.blockedBy.length} '
+                  '${item.blockedBy.length == 1 ? 'todo' : 'todos'}',
+            for (final condition in item.blockedUntil) 'Until $condition',
+          ].join('\n'),
+          child: _Badge(
+            text: '${item.blockedBy.length + item.blockedUntil.length}',
+            color: Colors.red,
+            icon: Icons.block,
+          ),
+        ),
+      if (item.hasOpenDecision)
+        Tooltip(
+          key: Key('webwork-todo-has-open-decisions-${item.id}'),
+          message: [
+            for (final d in item.decisions)
+              if (d.isOpen) d.summary,
+          ].join('\n'),
+          child: _Badge(
+            text: '${item.decisions.where((d) => d.isOpen).length}',
+            color: Colors.purple,
+            icon: Icons.help_outline,
+          ),
+        ),
+      if ((item.description ?? '').trim().isNotEmpty ||
+          (item.notes ?? '').trim().isNotEmpty)
         Tooltip(
           key: Key('webwork-todo-has-description-${item.id}'),
-          message: 'Has a description',
+          message: 'Has a description or notes',
           child: const _Badge(
             text: 'notes',
             color: Colors.brown,

@@ -77,6 +77,15 @@ todo / collaboration models and their codecs, the iCalendar codec, the D3 §4
 commit journal, the D28 sync engine over the `WebworkStorage` CAS port, and the
 settings container.
 
+The todo model, `WebworkTodo`, carries every field of the workspace todo
+schema (D8 §2.2, wonetesta5): beside the nine shared fields it has `scope`
+(`WebworkTodoScope`), `decisions` (`WebworkTodoDecision`), `references`
+(`WebworkTodoReference`), `blocked_by`, `blocked_until`, `notes`, the authors
+and the dates. Its field set is closed and equal to the schema's, which the
+workspace script `_bin/check_todo_model.py` checks in both directions;
+`webworkApplyDecisionRule` is the schema's rule that an open decision means
+`decision-needed`.
+
 The two cross-cutting **indexes** are here for the same reason — a type's
 model, codec and index live in core while only its Flutter-bearing editor lives
 in the type package. `WebworkTodoIndex` aggregates C3 section items and

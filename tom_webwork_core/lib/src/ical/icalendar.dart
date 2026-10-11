@@ -203,6 +203,7 @@ class WebworkICalendarCodec {
     'X-WEBWORK-DEPENDS',
     'X-WEBWORK-ESTIMATE',
     'X-WEBWORK-TAGS',
+    'X-WEBWORK-FIELDS',
   };
 
   // ---------------------------------------------------------------- encode
@@ -289,6 +290,12 @@ class WebworkICalendarCodec {
       if (entry.sectionId != null)
         'X-WEBWORK-SECTION:${_escape(entry.sectionId!)}',
       if (t.tags.isNotEmpty) 'X-WEBWORK-TAGS:${t.tags.map(_escape).join(',')}',
+      // The workspace-schema fields (wonetesta5) — blockers, decisions,
+      // notes, scope, references, authorship and the dates — as one JSON
+      // value in the schema's own field names, so the export stays lossless
+      // and an import of our own file restores them exactly.
+      if (_extraFields(t) case final extra?)
+        'X-WEBWORK-FIELDS:${_escape(jsonEncode(extra))}',
       'END:VTODO',
     ];
   }
@@ -701,6 +708,11 @@ class WebworkICalendarCodec {
     final sectionId = byName['X-WEBWORK-SECTION']?.first.value;
     final estimate = byName['X-WEBWORK-ESTIMATE']?.first.value;
 
+    final extra = _decodeExtraFields(
+      byName['X-WEBWORK-FIELDS']?.first.value,
+      uid,
+      report,
+    );
     return WebworkICalTodo(
       todo: WebworkTodo(
         id: uid,
@@ -713,9 +725,69 @@ class WebworkICalendarCodec {
         estimate: estimate == null ? null : _unescape(estimate),
         tags: _splitList(byName['X-WEBWORK-TAGS']?.first.value),
         dependencies: _splitList(byName['X-WEBWORK-DEPENDS']?.first.value),
+        scope: extra?.scope,
+        decisions: extra?.decisions ?? const [],
+        references: extra?.references ?? const [],
+        blockedBy: extra?.blockedBy ?? const [],
+        blockedUntil: extra?.blockedUntil ?? const [],
+        notes: extra?.notes,
+        created: extra?.created,
+        updated: extra?.updated,
+        completedDate: extra?.completedDate,
+        author: extra?.author,
+        completedBy: extra?.completedBy,
+        archived: extra?.archived,
+        deleted: extra?.deleted,
       ),
       sectionId: sectionId == null ? null : _unescape(sectionId),
     );
+  }
+
+  /// The fields a VTODO's own properties carry; everything else of a todo
+  /// travels in `X-WEBWORK-FIELDS`.
+  static const _carriedFields = {
+    'id',
+    'title',
+    'description',
+    'status',
+    'priority',
+    'due',
+    'estimate',
+    'tags',
+    'dependencies',
+  };
+
+  static Map<String, Object?>? _extraFields(WebworkTodo todo) {
+    final extra = {
+      for (final entry in todo.toMap().entries)
+        if (!_carriedFields.contains(entry.key)) entry.key: entry.value,
+    };
+    return extra.isEmpty ? null : extra;
+  }
+
+  /// Reads `X-WEBWORK-FIELDS` back through the todo codec's own parser, so an
+  /// import accepts exactly what a body accepts. A value that does not parse
+  /// is reported and dropped — the todo itself still imports.
+  WebworkTodo? _decodeExtraFields(
+    String? raw,
+    String uid,
+    _WarningReport report,
+  ) {
+    if (raw == null) return null;
+    try {
+      final map = jsonDecode(_unescape(raw));
+      if (map is! Map) throw const FormatException('not an object');
+      return WebworkTodo.fromMap({
+        ...map,
+        'id': uid,
+        'title': '',
+      });
+    } on Object catch (error) {
+      final reason = error is FormatException ? error.message : '$error';
+      report.dropped('X-WEBWORK-FIELDS',
+          'X-WEBWORK-FIELDS of VTODO $uid could not be read: $reason');
+      return null;
+    }
   }
 
   static List<String> _splitList(String? value) => value == null || value.isEmpty

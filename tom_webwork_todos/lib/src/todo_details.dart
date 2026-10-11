@@ -31,15 +31,98 @@ class WebworkTodoCandidate {
 /// Copies every editable field of [from] onto [to] — the one place that knows
 /// what "the details" are, so the three hosts cannot apply a different subset.
 void webworkCopyTodoDetails(WebworkTodo from, WebworkTodo to) {
+  final copy = from.copy();
   to
-    ..title = from.title
-    ..description = from.description
-    ..status = from.status
-    ..priority = from.priority
-    ..due = from.due
-    ..estimate = from.estimate
-    ..tags = List.of(from.tags)
-    ..dependencies = List.of(from.dependencies);
+    ..title = copy.title
+    ..description = copy.description
+    ..status = copy.status
+    ..priority = copy.priority
+    ..due = copy.due
+    ..estimate = copy.estimate
+    ..tags = copy.tags
+    ..scope = copy.scope
+    ..decisions = copy.decisions
+    ..references = copy.references
+    ..dependencies = copy.dependencies
+    ..blockedBy = copy.blockedBy
+    ..blockedUntil = copy.blockedUntil
+    ..notes = copy.notes
+    ..created = copy.created
+    ..updated = copy.updated
+    ..completedDate = copy.completedDate
+    ..author = copy.author
+    ..completedBy = copy.completedBy
+    ..archived = copy.archived
+    ..deleted = copy.deleted;
+}
+
+/// One decision's three fields in the editor.
+class _DecisionFields {
+  _DecisionFields(WebworkTodoDecision d)
+      : summary = TextEditingController(text: d.summary),
+        question = TextEditingController(text: d.decisionNeeded),
+        answer = TextEditingController(text: d.decision ?? '');
+
+  final TextEditingController summary;
+  final TextEditingController question;
+  final TextEditingController answer;
+
+  WebworkTodoDecision toDecision() => WebworkTodoDecision(
+        summary: summary.text.trim(),
+        decisionNeeded: question.text.trim(),
+        decision: answer.text.trim().isEmpty ? null : answer.text.trim(),
+      );
+
+  void dispose() {
+    summary.dispose();
+    question.dispose();
+    answer.dispose();
+  }
+}
+
+/// One reference's fields in the editor.
+class _ReferenceFields {
+  _ReferenceFields(WebworkTodoReference r)
+      : path = TextEditingController(text: r.path ?? ''),
+        url = TextEditingController(text: r.url ?? ''),
+        description = TextEditingController(text: r.description ?? ''),
+        type = TextEditingController(text: r.type ?? ''),
+        lines = TextEditingController(text: r.lines ?? '');
+
+  final TextEditingController path;
+  final TextEditingController url;
+  final TextEditingController description;
+  final TextEditingController type;
+  final TextEditingController lines;
+
+  static String? _value(TextEditingController c) =>
+      c.text.trim().isEmpty ? null : c.text.trim();
+
+  /// Null when the row is empty; a reference needs a path, a URL or a
+  /// description (the schema's rule).
+  WebworkTodoReference? toReference() {
+    final reference = WebworkTodoReference(
+      path: _value(path),
+      url: _value(url),
+      description: _value(description),
+      type: _value(type),
+      lines: _value(lines),
+    );
+    return reference.path == null &&
+            reference.url == null &&
+            reference.description == null
+        ? null
+        : reference;
+  }
+
+  bool get isBlank => [path, url, description, type, lines]
+      .every((c) => c.text.trim().isEmpty);
+
+  void dispose() {
+    for (final c in [path, url, description, type, lines]) {
+      c.dispose();
+    }
+  }
 }
 
 /// Opens the details editor for [todo] and returns the edited copy, or null
@@ -90,15 +173,74 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
   late final TextEditingController _estimate =
       TextEditingController(text: _draft.estimate ?? '');
   final TextEditingController _tag = TextEditingController();
+  late final TextEditingController _notes =
+      TextEditingController(text: _draft.notes ?? '');
+  late final TextEditingController _blockedUntil =
+      TextEditingController(text: _draft.blockedUntil.join('\n'));
+  late final TextEditingController _scopeProject =
+      TextEditingController(text: _draft.scope?.project ?? '');
+  late final TextEditingController _scopeProjects =
+      TextEditingController(text: (_draft.scope?.projects ?? []).join(', '));
+  late final TextEditingController _scopeModule =
+      TextEditingController(text: _draft.scope?.module ?? '');
+  late final TextEditingController _scopeArea =
+      TextEditingController(text: _draft.scope?.area ?? '');
+  late final TextEditingController _scopePath =
+      TextEditingController(text: _draft.scope?.path ?? '');
+  late final TextEditingController _scopeFiles =
+      TextEditingController(text: (_draft.scope?.files ?? []).join('\n'));
+  late final List<_DecisionFields> _decisions = [
+    for (final d in _draft.decisions) _DecisionFields(d),
+  ];
+  late final List<_ReferenceFields> _references = [
+    for (final r in _draft.references) _ReferenceFields(r),
+  ];
   String? _estimateError;
+  String? _blockedUntilError;
 
   @override
   void dispose() {
-    _title.dispose();
-    _description.dispose();
-    _estimate.dispose();
-    _tag.dispose();
+    for (final c in [
+      _title,
+      _description,
+      _estimate,
+      _tag,
+      _notes,
+      _blockedUntil,
+      _scopeProject,
+      _scopeProjects,
+      _scopeModule,
+      _scopeArea,
+      _scopePath,
+      _scopeFiles,
+    ]) {
+      c.dispose();
+    }
+    for (final d in _decisions) {
+      d.dispose();
+    }
+    for (final r in _references) {
+      r.dispose();
+    }
     super.dispose();
+  }
+
+  static List<String> _lines(String text) => [
+        for (final line in text.split('\n'))
+          if (line.trim().isNotEmpty) line.trim(),
+      ];
+
+  /// The `blocked_until` lines, validated as the model validates them.
+  String? _checkBlockedUntil(String text) {
+    for (final line in _lines(text)) {
+      try {
+        WebworkTodo.checkBlockedUntil(line);
+      } on FormatException {
+        return '"$line" — one condition per line, like '
+            '"tom_webwork_core >= 1.2.0"';
+      }
+    }
+    return null;
   }
 
   /// The estimate as the model would store it, or the reason it would not.
@@ -116,7 +258,11 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
   }
 
   bool get _canSave =>
-      _title.text.trim().isNotEmpty && _estimateError == null;
+      _title.text.trim().isNotEmpty &&
+      _estimateError == null &&
+      _blockedUntilError == null &&
+      _decisions.every((d) => d.summary.text.trim().isNotEmpty) &&
+      _references.every((r) => r.isBlank || r.toReference() != null);
 
   void _addTag() {
     final tag = _tag.text.trim().replaceFirst(RegExp('^#'), '');
@@ -127,12 +273,45 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
     });
   }
 
+  String? _text(TextEditingController c) =>
+      c.text.trim().isEmpty ? null : c.text.trim();
+
   void _save() {
+    final scope = WebworkTodoScope(
+      project: _text(_scopeProject),
+      projects: [
+        for (final p in _scopeProjects.text.split(','))
+          if (p.trim().isNotEmpty) p.trim(),
+      ],
+      module: _text(_scopeModule),
+      area: _text(_scopeArea),
+      path: _text(_scopePath),
+      files: _lines(_scopeFiles.text),
+    );
+    final wasCompleted = widget.todo.status == WebworkTodoStatus.completed;
     _draft
       ..title = _title.text.trim()
       ..description =
           _description.text.trim().isEmpty ? null : _description.text
-      ..estimate = _estimate.text.trim().isEmpty ? null : _estimate.text.trim();
+      ..estimate = _estimate.text.trim().isEmpty ? null : _estimate.text.trim()
+      ..notes = _notes.text.trim().isEmpty ? null : _notes.text
+      ..blockedUntil = _lines(_blockedUntil.text)
+      ..scope = scope.isEmpty ? null : scope
+      ..decisions = [for (final d in _decisions) d.toDecision()]
+      ..references = [
+        for (final r in _references) ?r.toReference(),
+      ];
+    // The schema's decision rule, applied in the same edit: an open question
+    // makes the todo decision-needed, answering the last one moves it back to
+    // not-started — so the answer and the status are one undo entry.
+    webworkApplyDecisionRule(_draft, previous: widget.todo);
+    final today = DateTime.now();
+    _draft.updated = today;
+    if (!wasCompleted &&
+        _draft.status == WebworkTodoStatus.completed &&
+        _draft.completedDate == null) {
+      _draft.completedDate = today;
+    }
     Navigator.of(context).pop(_draft);
   }
 
@@ -326,6 +505,27 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                   ],
                 ),
                 const SizedBox(height: 16),
+                ..._blockerFields(theme),
+                const SizedBox(height: 16),
+                ..._decisionFields(theme),
+                const SizedBox(height: 16),
+                TextField(
+                  key: const Key('webwork-todo-details-notes'),
+                  controller: _notes,
+                  minLines: 2,
+                  maxLines: 8,
+                  keyboardType: TextInputType.multiline,
+                  decoration: const InputDecoration(
+                    labelText: 'Notes',
+                    alignLabelWithHint: true,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _scopeTile(),
+                _referencesTile(),
+                _record(theme),
+                const SizedBox(height: 16),
               ],
             ),
           ),
@@ -349,6 +549,272 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
           ),
         ),
       ],
+    );
+  }
+
+  List<Widget> _blockerFields(ThemeData theme) {
+    final offered = [
+      for (final c in widget.candidates)
+        if (c.id != _draft.id && !_draft.blockedBy.contains(c.id)) c,
+    ];
+    return [
+      Text('Blocked by', style: theme.textTheme.labelLarge),
+      const SizedBox(height: 4),
+      Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final id in _draft.blockedBy)
+            InputChip(
+              key: Key('webwork-todo-details-blocker-$id'),
+              avatar: const Icon(Icons.block, size: 18),
+              label: Text(_candidate(id)?.title ?? id),
+              tooltip: _candidate(id)?.where,
+              onDeleted: () => setState(() => _draft.blockedBy.remove(id)),
+            ),
+          if (offered.isNotEmpty)
+            PopupMenuButton<String>(
+              key: const Key('webwork-todo-details-add-blocker'),
+              tooltip: 'Add a blocking todo',
+              onSelected: (id) => setState(() => _draft.blockedBy.add(id)),
+              itemBuilder: (context) => [
+                for (final c in offered)
+                  PopupMenuItem(
+                    value: c.id,
+                    child: Text('${c.title} — ${c.where}'),
+                  ),
+              ],
+              child: const Chip(
+                avatar: Icon(Icons.add, size: 18),
+                label: Text('Add blocker'),
+              ),
+            ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      TextField(
+        key: const Key('webwork-todo-details-blocked-until'),
+        controller: _blockedUntil,
+        minLines: 1,
+        maxLines: 4,
+        decoration: InputDecoration(
+          labelText: 'Blocked until a release',
+          hintText: 'tom_webwork_core >= 1.2.0',
+          helperText: 'One condition per line',
+          errorText: _blockedUntilError,
+          errorMaxLines: 2,
+        ),
+        onChanged: (text) =>
+            setState(() => _blockedUntilError = _checkBlockedUntil(text)),
+      ),
+    ];
+  }
+
+  List<Widget> _decisionFields(ThemeData theme) => [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Decisions',
+                style: theme.textTheme.labelLarge,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            TextButton.icon(
+              key: const Key('webwork-todo-details-add-decision'),
+              onPressed: () => setState(() => _decisions.add(
+                    _DecisionFields(WebworkTodoDecision(
+                      summary: '',
+                      decisionNeeded: '',
+                    )),
+                  )),
+              icon: const Icon(Icons.add),
+              label: const Text('Add decision'),
+            ),
+          ],
+        ),
+        for (final (i, d) in _decisions.indexed)
+          Card(
+            key: Key('webwork-todo-details-decision-$i'),
+            margin: const EdgeInsets.symmetric(vertical: 4),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 4, 12),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          key: Key('webwork-todo-details-decision-$i-summary'),
+                          controller: d.summary,
+                          decoration: const InputDecoration(
+                            labelText: 'What has to be decided',
+                          ),
+                          onChanged: (_) => setState(() {}),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Remove decision',
+                        icon: const Icon(Icons.close),
+                        onPressed: () => setState(() {
+                          _decisions.removeAt(i).dispose();
+                        }),
+                      ),
+                    ],
+                  ),
+                  TextField(
+                    key: Key('webwork-todo-details-decision-$i-question'),
+                    controller: d.question,
+                    minLines: 1,
+                    maxLines: 6,
+                    decoration: const InputDecoration(
+                      labelText: 'The question, its context and the options',
+                    ),
+                  ),
+                  TextField(
+                    key: Key('webwork-todo-details-decision-$i-answer'),
+                    controller: d.answer,
+                    minLines: 1,
+                    maxLines: 4,
+                    decoration: const InputDecoration(
+                      labelText: 'Decision (empty while open)',
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ];
+
+  Widget _scopeTile() {
+    Widget field(String label, TextEditingController c, {int lines = 1}) =>
+        TextField(
+          controller: c,
+          minLines: 1,
+          maxLines: lines,
+          decoration: InputDecoration(labelText: label),
+        );
+    return ExpansionTile(
+      key: const Key('webwork-todo-details-scope'),
+      title: const Text('Scope'),
+      tilePadding: EdgeInsets.zero,
+      initiallyExpanded: !(_draft.scope?.isEmpty ?? true),
+      children: [
+        field('Project', _scopeProject),
+        field('Projects (comma-separated)', _scopeProjects),
+        field('Module', _scopeModule),
+        field('Area', _scopeArea),
+        field('Path', _scopePath),
+        field('Files (one per line)', _scopeFiles, lines: 6),
+      ],
+    );
+  }
+
+  Widget _referencesTile() => ExpansionTile(
+        key: const Key('webwork-todo-details-references'),
+        title: Text('References (${_references.length})'),
+        tilePadding: EdgeInsets.zero,
+        initiallyExpanded: _references.isNotEmpty,
+        children: [
+          for (final (i, r) in _references.indexed)
+            Card(
+              margin: const EdgeInsets.symmetric(vertical: 4),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 4, 12),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            key: Key('webwork-todo-details-reference-$i-path'),
+                            controller: r.path,
+                            decoration: const InputDecoration(
+                              labelText: 'Path',
+                            ),
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Remove reference',
+                          icon: const Icon(Icons.close),
+                          onPressed: () => setState(() {
+                            _references.removeAt(i).dispose();
+                          }),
+                        ),
+                      ],
+                    ),
+                    TextField(
+                      controller: r.url,
+                      decoration: const InputDecoration(labelText: 'URL'),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    TextField(
+                      controller: r.description,
+                      decoration:
+                          const InputDecoration(labelText: 'Description'),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: r.type,
+                            decoration:
+                                const InputDecoration(labelText: 'Type'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextField(
+                            controller: r.lines,
+                            decoration:
+                                const InputDecoration(labelText: 'Lines'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const Key('webwork-todo-details-add-reference'),
+              onPressed: () => setState(() => _references
+                  .add(_ReferenceFields(const WebworkTodoReference()))),
+              icon: const Icon(Icons.add),
+              label: const Text('Add reference'),
+            ),
+          ),
+        ],
+      );
+
+  /// Who and when — set by whoever wrote the todo, shown and never edited
+  /// here. A save stamps `updated`, and `completed_date` when this save
+  /// completes it.
+  Widget _record(ThemeData theme) {
+    String date(DateTime? d) => d == null ? '—' : WebworkTodo.encodeDate(d);
+    final rows = <(String, String)>[
+      ('Author', _draft.author ?? '—'),
+      ('Created', date(_draft.created)),
+      ('Updated', date(_draft.updated)),
+      ('Completed', date(_draft.completedDate)),
+      ('Completed by', _draft.completedBy ?? '—'),
+    ];
+    return Padding(
+      key: const Key('webwork-todo-details-record'),
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 4,
+        children: [
+          for (final (label, value) in rows)
+            Text('$label: $value', style: theme.textTheme.bodySmall),
+        ],
+      ),
     );
   }
 }
