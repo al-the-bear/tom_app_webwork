@@ -12,11 +12,14 @@ void main() {
     test(
       'WONEQRC4-15: all expands in order; order and repeats are kept/dropped',
       () {
-        expect(resolveWebworkCiStages(['all']), webworkCiStages);
+        expect(
+          resolveWebworkCiStages(['all'], host: 'macos'),
+          webworkCiStages,
+        );
         expect(resolveWebworkCiStages(['web', 'test', 'web']), ['web', 'test']);
         expect(resolveWebworkCiStages(['forge', 'all']).first, 'forge');
         expect(
-          resolveWebworkCiStages(['forge', 'all']),
+          resolveWebworkCiStages(['forge', 'all'], host: 'macos'),
           hasLength(webworkCiStages.length),
         );
         expect(() => resolveWebworkCiStages(['nope']), throwsArgumentError);
@@ -29,6 +32,7 @@ void main() {
         'test',
         'seams',
         'licences',
+        'ui',
         'web',
         'desktop',
         'package',

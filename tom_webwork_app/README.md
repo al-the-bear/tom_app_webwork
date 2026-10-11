@@ -376,7 +376,7 @@ dart2js on every test run, and the `dart:io` half lives behind
 root would not. Mobile targets are not scaffolded; the phone layout itself is
 exercised by `tom_webwork_ui`'s widget tests.
 
-## Golden shots of every section type
+## Golden shots of the section types and the shell
 
 `test/goldens/` draws every section type through the real registration in the
 real shell — in a tab, light and dark; embedded in a text host; the text
@@ -386,8 +386,11 @@ first checks that its content is in the editor area, so an empty body fails
 with a sentence and not only with a diff image, and a shot that shows a
 defect is skipped with the todo that fixes it rather than baselined. Both
 roots draw with `webworkLightTheme` / `webworkDarkTheme` from
-`tom_webwork_ui`, and so do the goldens. How to run, regenerate and review
-them is in `test/goldens/README.md`.
+`tom_webwork_ui`, and so do the goldens. Beside them, the shell's own
+surfaces — the activity areas, both settings tabs, the status line's states,
+the icon bar, the dialogs, the merge view, the script result panel, the phone,
+dark and text scale 2.0 — are shot through the real `WebworkApp`. How to run,
+regenerate and review them is in `test/goldens/README.md`.
 
 ## UI flows with a screenshot per step
 
@@ -411,6 +414,12 @@ isolate run inside `tester.runAsync`. They are not `integration_test`s on
 purpose: a desktop integration test draws only while its window is in front,
 and a run started from a terminal stalls with no frames and no error the
 moment another window has focus.
+
+The manual CI runs both, and only on macOS: `tom_webwork_build/ci.sh :ui`
+selects every test tagged `golden` or `ui-flow` and names the folders that
+hold the failure diffs and the screenshots; `:test` leaves those tests out.
+How to add a golden case or a flow step is in the repository's development
+guidelines, `_copilot_guidelines/ui_testing.md`.
 
 ## What only this package can test
 

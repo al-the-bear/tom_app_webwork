@@ -6,7 +6,7 @@ License: GPL-3.0-or-later.
 Quest context: `_ai/quests/webwork/` (`specification.webwork.md`, conformance:
 how the gates are run).
 
-Status: 0.1.0 — every stage runs on macOS; the Linux and Windows entry
+Status: 0.2.0 — every stage runs on macOS; the Linux and Windows entry
 scripts exist and parse, and have not yet been run on a Linux or Windows host.
 
 ## Why it is shaped like this
@@ -52,14 +52,23 @@ red: a verification run that stops at the first red hides the second.
 | Stage | Runs | Log(s) in the run folder |
 | --- | --- | --- |
 | `:analyze` | in every package: `pub get`, then `flutter analyze` (Flutter packages) or `dart analyze --fatal-infos` (Dart packages) — infos are fatal in both | `analyze.<package>.log` |
-| `:test` | in every package: `flutter test` or `dart test`, the package's whole default suite | `<package>.log` |
+| `:test` | in every package: `flutter test` or `dart test`, the package's default suite **less its UI tests** (`--exclude-tags "golden \|\| ui-flow"` where the package has them) | `<package>.log` |
 | `:seams` | `flutter pub get` in every Tom Forge package (the licence-direction audit follows their resolved graphs, and reports an unresolved one as unverifiable), then `tom_webwork_core`'s `tool/check_package_seams.dart` — the package boundaries, including the D12 Webwork → Forge licence direction — and `tool/check_unreferenced_exports.dart` | `seams.forge-pub-get.log`, `seams.log`, `unreferenced_exports.log` |
 | `:licences` | the licence tests by name: core's `wonecodeprpd10_third_party_test.dart` (`THIRD_PARTY.md` against every pubspec) and `wonecodeprpb4_package_readme_test.dart` (the GPL line and text in every package), and the app's `woneqr49_editor_licence_path_test.dart` (the script editor's path is permissively licensed). A listed file that no longer exists turns the stage red | `licences.<package>.log` |
+| `:ui` | **macOS only.** In every package whose tests declare `@Tags(['golden'])` or `@Tags(['ui-flow'])`: `flutter test --tags "golden \|\| ui-flow"` — the pixel comparisons and the UI flows. After each package it names where a failed golden's diff images are (`<package>/testlog/goldens/`, cleared before the run) and where the flows' screenshots are (`<package>/testlog/ui_flows/`). On another host it is a named skip | `ui.<package>.log` |
 | `:web` | `flutter build web --release` in `tom_webwork_web`, and a check that `build/web/main.dart.js` was written | `web.log` |
 | `:desktop` | `dart run tool/package_app.dart <host>` in `tom_webwork_app`: the host's own `flutter build macos`, `linux` or `windows --release`, with the AI server's source staged beside the executable and verified | `desktop.log` |
 | `:package` | `package_app.dart --verify` against the existing release build (the source is there, and no `node_modules` or Agent SDK is); then the AI server's install-then-run: `install_ai_server` into a fresh app-data folder under `ztmp/`, and the two packaging suites with the payload required | `package.verify.log`, `package.ai-payload.log` |
 | `:forge` | `tom_forge_core`'s suite — found through `tom_webwork_core`'s path dependency on it, since core's undo contract is Forge's code | `forge.log` |
-| `:all` | all of the above | all of the above |
+| `:all` | all of the above — `:ui` only on macOS | all of the above |
+
+**`:ui` owns the UI tests; `:test` does not repeat them.** A golden is a
+macOS-baselined picture and a flow is a slow walk through the real app, so
+they run once, in `:ui`, where a red is reported beside the folders that hold
+the evidence. The packages are found by the tags their test files declare, so
+a new golden or flow suite joins the stage by being tagged. How to read, add
+and regenerate them is in the repository's development guidelines,
+`_copilot_guidelines/ui_testing.md`.
 
 **`:web` owns the web build; `:test` does not repeat it.** The web package's
 suite carries `web_build_test.dart`, which runs the same release build when

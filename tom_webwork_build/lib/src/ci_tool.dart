@@ -16,7 +16,7 @@ import 'ci_workspace.dart';
 
 /// This package's version, as its pubspec declares it (a test holds the two
 /// together).
-const String webworkCiVersion = '0.1.0';
+const String webworkCiVersion = '0.2.0';
 
 /// The tool definition: one command per stage, plus `all`.
 final ToolDefinition webworkCiTool = ToolDefinition(

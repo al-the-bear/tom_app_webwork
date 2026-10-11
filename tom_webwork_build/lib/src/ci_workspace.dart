@@ -41,6 +41,11 @@ class WebworkCiPackage {
 }
 
 /// The repository and the workspace around it.
+/// The test tags `:ui` runs and `:test` leaves to it: pixel comparisons
+/// against baselines (`golden`) and whole user paths driven through the real
+/// root with a screenshot per step (`ui-flow`).
+const List<String> webworkCiUiTags = ['golden', 'ui-flow'];
+
 class WebworkCiWorkspace {
   WebworkCiWorkspace({required this.repoRoot, this.workspaceRoot});
 
@@ -161,6 +166,45 @@ class WebworkCiWorkspace {
     if (override != null && override.isNotEmpty) return override;
     return p.join(workspaceRoot ?? repoRoot, 'ztmp', 'flutter.lock');
   }
+
+  /// The UI tags [pkg]'s suite uses — those of [webworkCiUiTags] that some
+  /// test file under its `test/` declares in an `@Tags([...])` annotation.
+  ///
+  /// Read from the files, not from `dart_test.yaml`: a tag declared there and
+  /// used by no test would make `:ui` run an empty selection and call it
+  /// green. Empty for a package with no such tests.
+  List<String> uiTagsOf(WebworkCiPackage pkg) {
+    final tests = Directory(p.join(pkg.directory, 'test'));
+    if (!tests.existsSync()) return const [];
+    final found = <String>{};
+    // An annotation starts its line; the same text inside a string (a test
+    // of this very scan) is not one.
+    final annotation = RegExp(
+      r'^@Tags\(\s*\[([^\]]*)\]',
+      multiLine: true,
+    );
+    for (final file in tests.listSync(recursive: true)) {
+      if (file is! File || !file.path.endsWith('.dart')) continue;
+      for (final m in annotation.allMatches(file.readAsStringSync())) {
+        for (final tag in webworkCiUiTags) {
+          if (m.group(1)!.contains("'$tag'") ||
+              m.group(1)!.contains('"$tag"')) {
+            found.add(tag);
+          }
+        }
+      }
+    }
+    return [
+      for (final tag in webworkCiUiTags)
+        if (found.contains(tag)) tag,
+    ];
+  }
+
+  /// Every package whose suite has UI tests, with the tags it uses.
+  Map<WebworkCiPackage, List<String>> uiPackages() => {
+    for (final pkg in discoverPackages())
+      if (uiTagsOf(pkg) case final tags when tags.isNotEmpty) pkg: tags,
+  };
 
   WebworkCiPackage _package(String name, String dir) =>
       WebworkCiPackage(name: name, directory: dir, isFlutter: _isFlutter(dir));

@@ -1,0 +1,136 @@
+# UI testing: goldens and UI flows
+
+Two kinds of test look at what a user sees rather than at a model:
+
+- **Goldens** compare a picture of a surface with a baseline PNG.
+- **UI flows** drive the real app through a user path and write a screenshot at
+  every step.
+
+Both live in `tom_webwork_app/test/`, because that is the one package that can
+name the real composition root and every content view. They carry the test tags
+`golden` and `ui-flow`. The manual CI runs them in its own stage:
+`tom_webwork_build/ci.sh :ui`, which runs on macOS only and leaves them out of
+`:test`. See [the build README](../tom_webwork_build/README.md).
+
+## Rules for both
+
+1. **The assertion is the verdict and the picture is the evidence.** Every
+   golden case checks a piece of its content before it compares pixels, and
+   every flow step asserts on the widget tree before it takes its screenshot.
+   A golden alone only says "the same as last time", so an empty body that was
+   baselined would pass forever.
+2. **Look at every picture you produce.** After regenerating goldens or running
+   a flow, open each changed PNG and say what it shows against what the
+   fixture holds. Record the result in the todo you are working on.
+3. **Baselines are macOS rasterisation.** Font rendering differs per platform,
+   so the goldens skip themselves elsewhere, and `:ui` is a named skip
+   elsewhere too.
+4. **Artifacts go to `testlog/`, which is gitignored.** Failure diffs go to
+   `tom_webwork_app/testlog/goldens/` and screenshots to
+   `tom_webwork_app/testlog/ui_flows/<flow>/`. Nothing a test writes is
+   committed except the baselines in `test/goldens/macos/`.
+
+## Goldens
+
+There are two suites, both in `test/goldens/`:
+
+| Suite | What it shoots |
+| --- | --- |
+| `wonetesta1_section_goldens_test.dart` | every section type in a tab (light and dark), embedded in a text host, and on a phone, over a composed shell |
+| `wonetesta7_shell_goldens_test.dart` | the shell surfaces through the real `WebworkApp`: activity areas, settings, status-line states, icon bar, dialogs, merge view, script result panel, phone surfaces, dark theme, text scale 2.0 |
+
+[`tom_webwork_app/test/goldens/README.md`](../tom_webwork_app/test/goldens/README.md)
+lists the shots one by one.
+
+**Fonts.** The test engine draws an unloaded font as boxes. `loadGoldenFonts`
+(`test/goldens/support/golden_harness.dart`) loads Roboto and the Material icon
+font from the running Flutter SDK. It registers Roboto under every family name
+the bodies ask for, including the Cupertino names Material uses under iOS. A
+symbol Roboto lacks (`⧉`, `⚠`, a list bullet) still draws as a box. That box
+comes from the harness, not the app, so do not file it.
+
+**Platform.** The binding's default target platform is Android, which draws
+touch selection handles and Android density. Shell cases therefore pass
+`TargetPlatformVariant.only(...)`: macOS for the desktop and iOS for the phone.
+
+**Determinism.** A picture must not depend on today:
+
+- The calendar opens on a fixed day (`goldenCalendarDay`).
+- A section that shows a date is built with fixed `created`/`modified` values.
+- The real root's data directory is a fixed path under `testlog/`, cleared on
+  every boot.
+
+After a new case, compare twice without `--update-goldens`. Both runs must be
+green.
+
+**A defect is never a baseline.** A case whose picture shows a defect goes into
+`knownRedCases` with the todo that fixes it, and is skipped with that sentence.
+The fixing todo removes the entry, regenerates the shot and reviews it.
+
+**Adding a case.**
+
+1. Write it with `goldenTestWidgets` (section suite) or `_case` (shell suite).
+2. Assert its content first.
+3. Call `expectShot` / `_shot` with a new name.
+
+**Regenerating.**
+
+```bash
+cd tom_webwork_app
+flutter test --tags golden --update-goldens test/goldens   # rewrite
+flutter test --tags golden test/goldens                    # compare
+```
+
+Under `--update-goldens` a case writes its picture before it checks its marker,
+so a failing case still leaves evidence. That picture is never committed.
+
+## UI flows
+
+`test/ui_flows/wonetesta6_ui_flows_test.dart` holds seven flows.
+`test/ui_flows/support/ui_flow.dart` is the harness. The flows are widget tests
+that pump the real `WebworkApp`, not `integration_test`s: a desktop
+integration test draws only while its window is in front. A run started from a
+terminal stalled with no frames and no error the moment another window had
+focus.
+
+**The harness.**
+
+| Name | What it does |
+| --- | --- |
+| `UiFlow(name)` | one flow: a temporary data directory, a `docs` folder, a fake AI transport whose `answers` you queue |
+| `flow.boot(tester, size:)` | boots the real root and returns its `WebworkAppState`; boot again after `flow.quit` for a relaunch |
+| `flow.shot(tester, step)` | settles, then writes `<nn>_<step>.png` into `testlog/ui_flows/<name>/` |
+| `flow.real(tester, () async => …)` | runs real IO or isolate work (`runAsync`) and rethrows its error, so an expected refusal can be caught |
+| `settle`, `waitFor`, `tapOn` | settle with a bound; wait for a condition while real time passes; scroll into view and tap |
+| `newSection`, `treeAction` | start a shell command through the action table, then drive its dialog by taps |
+
+**Adding a step.** A step is an action, an assertion and a shot, in that
+order:
+
+```dart
+await tapOn(tester, find.byTooltip('Add todo'));
+await tester.enterText(find.byType(TextField).last, 'Book the venue');
+await tester.testTextInput.receiveAction(TextInputAction.done);
+await settle(tester);
+expect(items().map((t) => t.title), contains('Book the venue'));
+await flow.shot(tester, 'todo_added');
+```
+
+**When a synthetic gesture does not arrive.** Some gestures never reach their
+target in a test: a second context-menu long-press, an Alt shortcut. Start the
+command through `webworkAction(id).run(...)` and drive the dialog it opens. The
+command still goes through the real flow. Text goes into the D6 editor
+through its `EditorState` transaction, which is the path a keystroke takes.
+
+**A defect a flow finds** is fixed in the same todo or filed as a new todo.
+Leave the flow asserting what the app does today, with a comment that names
+that todo, so the change shows when the todo lands. Never loosen an assertion
+to make a flow pass.
+
+## Adding a new UI suite elsewhere
+
+Tag the test file `@Tags(['golden'])` or `@Tags(['ui-flow'])`, and declare the
+tag in that package's `dart_test.yaml`. `:ui` finds suites by the tags their
+test files carry, so a package joins the stage just by being tagged. A tag
+declared in `dart_test.yaml` but used by no test does not count, so an empty
+selection cannot pass as green.

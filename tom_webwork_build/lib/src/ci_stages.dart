@@ -18,6 +18,7 @@ const List<String> webworkCiStages = [
   'test',
   'seams',
   'licences',
+  'ui',
   'web',
   'desktop',
   'package',
@@ -32,11 +33,16 @@ const Map<String, String> webworkCiStageDescriptions = {
       'check_package_seams (incl. the Webwork -> Forge licence '
       'direction) and check_unreferenced_exports',
   'licences': 'the THIRD_PARTY, per-package GPL and editor licence-path tests',
+  'ui':
+      'the golden suites and the UI flows (tags golden, ui-flow) on macOS; '
+      'prints where the failure diffs and the screenshots are',
   'web': 'flutter build web --release in tom_webwork_web',
   'desktop': "the host's release build of tom_webwork_app (package_app.dart)",
   'package': 'package_app.dart --verify, and the AI server install-then-run',
   'forge': "tom_forge_core's suite, which tom_webwork_core path-depends on",
-  'all': 'every stage above, in that order, continuing past a red',
+  'all':
+      'every stage above, in that order, continuing past a red '
+      '(:ui only on macOS)',
 };
 
 /// The licence tests `:licences` runs, by package. Named, not searched for —
@@ -50,12 +56,27 @@ const Map<String, List<String>> webworkCiLicenceTests = {
   'tom_webwork_app': ['test/woneqr49_editor_licence_path_test.dart'],
 };
 
+/// Where `:ui` can run: its baselines are macOS rasterisation.
+const String webworkCiUiHost = 'macos';
+
 /// Expands `all`, keeps the given order, drops repeats. Unknown names throw.
-List<String> resolveWebworkCiStages(Iterable<String> requested) {
+///
+/// `all` takes `:ui` only on [webworkCiUiHost]: elsewhere every golden would
+/// skip itself, and a stage that runs and skips everything is not a step of
+/// a full run. Named on its own, `:ui` runs anywhere and reports the skip.
+List<String> resolveWebworkCiStages(
+  Iterable<String> requested, {
+  String? host,
+}) {
+  final onUiHost = (host ?? Platform.operatingSystem) == webworkCiUiHost;
   final out = <String>[];
   for (final name in requested) {
     if (name == 'all') {
-      out.addAll(webworkCiStages.where((s) => !out.contains(s)));
+      out.addAll(
+        webworkCiStages.where(
+          (s) => !out.contains(s) && (s != 'ui' || onUiHost),
+        ),
+      );
     } else if (webworkCiStages.contains(name)) {
       if (!out.contains(name)) out.add(name);
     } else {
@@ -74,6 +95,7 @@ class WebworkCiOutcome {
     required this.logPath,
     this.detail = '',
     this.elapsed = Duration.zero,
+    this.skipped = false,
   });
 
   final String stage;
@@ -84,6 +106,9 @@ class WebworkCiOutcome {
   final String logPath;
   final String detail;
   final Duration elapsed;
+
+  /// Not run, for a reason in [detail] — counted apart from green and red.
+  final bool skipped;
 
   String get label => subject == stage ? stage : '$stage $subject';
 }
@@ -114,9 +139,12 @@ String webworkCiSummaryLine({
   if (outcomes.isEmpty) {
     return 'CI RED: no step ran (${stages.join(' ')}) in $time';
   }
+  final skipped = outcomes.where((o) => o.skipped).length;
+  final skips = skipped == 0 ? '' : ', $skipped skipped';
   if (red.isEmpty) {
-    return 'CI GREEN: ${stages.join(' ')} — ${outcomes.length} steps, 0 red, '
-        'in $time — logs ${rel(runDir)}';
+    final steps = outcomes.length == 1 ? '1 step' : '${outcomes.length} steps';
+    return 'CI GREEN: ${stages.join(' ')} — $steps, 0 red'
+        '$skips, in $time — logs ${rel(runDir)}';
   }
   final named = red.map((o) => '${o.label} (${rel(o.logPath)})').join('; ');
   return 'CI RED: ${red.length} of ${outcomes.length} steps red — $named — '
@@ -219,7 +247,7 @@ class WebworkCiRun {
     final body = StringBuffer();
     for (final o in outcomes) {
       body.writeln(
-        '${o.ok ? 'green' : 'RED  '}  ${o.label}  '
+        '${o.skipped ? 'skip ' : o.ok ? 'green' : 'RED  '}  ${o.label}  '
         '${formatWebworkCiDuration(o.elapsed)}  ${o.detail}  '
         '${p.relative(o.logPath, from: workspace.repoRoot)}',
       );
@@ -241,13 +269,19 @@ class WebworkCiRun {
         }
       case 'test':
         for (final pkg in workspace.discoverPackages()) {
+          // The UI tests are `:ui`'s, so they run once and their failures
+          // are reported where the diffs and screenshots are named.
+          final ui = workspace.uiTagsOf(pkg);
           await _step(
             stage,
             pkg.name,
             '${pkg.logName}.log',
             [
               // The web build is `:web`'s, so the suite does not build it twice.
-              _tool(pkg, ['test'], env: const {'TOM_SKIP_WEB_BUILD': '1'}),
+              _tool(pkg, [
+                'test',
+                if (ui.isNotEmpty) ...['--exclude-tags', ui.join(' || ')],
+              ], env: const {'TOM_SKIP_WEB_BUILD': '1'}),
             ],
             needsFlutter: pkg.isFlutter,
             counts: true,
@@ -305,6 +339,8 @@ class WebworkCiRun {
             counts: true,
           );
         }
+      case 'ui':
+        await _uiStage(stage);
       case 'web':
         final web = workspace.package('tom_webwork_web');
         await _step(
@@ -410,6 +446,76 @@ class WebworkCiRun {
           counts: true,
         );
     }
+  }
+
+  /// `:ui`: every package whose suite has golden or UI-flow tests, those
+  /// tests only, on macOS; a named skip elsewhere. After each package it says
+  /// where a failed golden's diff images and the flows' screenshots are.
+  Future<void> _uiStage(String stage) async {
+    if (Platform.operatingSystem != webworkCiUiHost) {
+      _skip(
+        stage,
+        stage,
+        'ui.log',
+        'goldens are baselined on macOS only (font rasterisation differs per '
+            'platform); this host is ${Platform.operatingSystem}',
+      );
+      return;
+    }
+    final packages = workspace.uiPackages();
+    if (packages.isEmpty) {
+      _fail(
+        stage,
+        stage,
+        'ui.log',
+        'no package declares a ${webworkCiUiTags.join(' or ')} test',
+      );
+      return;
+    }
+    for (final MapEntry(key: pkg, value: tags) in packages.entries) {
+      // A failed golden leaves its diff here; old ones would read as new.
+      final diffs = Directory(p.join(pkg.directory, 'testlog', 'goldens'));
+      if (diffs.existsSync()) diffs.deleteSync(recursive: true);
+      await _step(
+        stage,
+        pkg.name,
+        'ui.${pkg.logName}.log',
+        [
+          _tool(pkg, ['test', '--tags', tags.join(' || ')]),
+        ],
+        needsFlutter: pkg.isFlutter,
+        counts: true,
+      );
+      for (final (what, folder) in [
+        ('golden diffs', diffs.path),
+        ('screenshots ', p.join(pkg.directory, 'testlog', 'ui_flows')),
+      ]) {
+        final dir = Directory(folder);
+        if (dir.existsSync() && dir.listSync().isNotEmpty) {
+          console.writeln(
+            '    $what ${p.relative(folder, from: workspace.repoRoot)}',
+          );
+        }
+      }
+    }
+  }
+
+  /// A step deliberately not run; the reason is its log.
+  void _skip(String stage, String subject, String logName, String reason) {
+    final logPath = p.join(runDir, logName);
+    File(logPath).writeAsStringSync('skipped: $reason\n');
+    outcomes.add(
+      WebworkCiOutcome(
+        stage: stage,
+        subject: subject,
+        ok: true,
+        logPath: logPath,
+        detail: 'skipped — $reason',
+        skipped: true,
+      ),
+    );
+    final label = subject == stage ? '[$stage]' : '[$stage] $subject';
+    console.writeln('$label skipped — $reason');
   }
 
   WebworkCiCommand _tool(
