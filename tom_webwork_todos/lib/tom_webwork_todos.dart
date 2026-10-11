@@ -27,6 +27,10 @@
 ///   editing a section body in place.
 /// - [WebworkTodoBadges] — the priority/due/estimate/tag badges both surfaces
 ///   show, defined once.
+/// - [showWebworkTodoDetails] — the details editor every host opens (D8 §4):
+///   it edits a copy and returns it, and the host writes it. A todo section,
+///   an anchored todo, a board card and a `*.todo.yaml` file (D36 §7.2) are
+///   its hosts.
 ///
 /// Neither editor hands an inverse out. Every write goes through the D2 §2.3
 /// mutation API, so the owning document's recorder — the shell's
@@ -42,4 +46,6 @@ export 'src/board_view.dart';
 export 'src/promote_flow.dart';
 export 'src/todo_badges.dart';
 export 'src/todo_checklist_view.dart';
+export 'src/todo_details.dart'
+    show WebworkTodoCandidate, showWebworkTodoDetails;
 export 'src/todo_row.dart';

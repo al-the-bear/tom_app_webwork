@@ -12,14 +12,25 @@ export 'src/area/workspace_area.dart'
     show WebworkWorkspaceArea, webworkIsQuestShaped, webworkQuestViewId;
 export 'src/file_tab_view.dart'
     show
+        WebworkFileSessionScope,
         WebworkFileTabView,
-        webworkDecodeText,
-        webworkNoEditorSentence,
-        webworkReadOnlyAbove,
-        webworkRefuseAbove;
+        webworkLineDiff,
+        webworkNoEditorSentence;
 export 'src/file_tree.dart';
 export 'src/filter.dart';
 export 'src/glob.dart';
+export 'src/text/file_session.dart';
+export 'src/text/text_codec.dart';
+export 'src/todo_file/decisions_journal.dart';
+export 'src/todo_file/todo_aggregate.dart';
+export 'src/todo_file/todo_file.dart';
+export 'src/todo_file/todo_file_board.dart';
+export 'src/todo_file/todo_file_controller.dart';
+export 'src/todo_file/todo_file_editor.dart';
+export 'src/todo_file/todo_ids.dart';
+export 'src/todo_file/todo_relocation.dart';
+export 'src/todo_file/todo_validation.dart';
+export 'src/todo_file/yaml_emit.dart';
 export 'src/workspace_browser.dart';
 export 'src/workspace_host.dart';
 export 'src/workspace_settings.dart';

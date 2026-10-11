@@ -129,6 +129,7 @@ original authors published.
 | `file_picker` | <https://pub.dev/packages/file_picker>, Miguel Ruivo | MIT | `tom_webwork_forge` |
 | `file_selector` | <https://pub.dev/packages/file_selector>, the Flutter Authors | BSD-3-Clause | `tom_webwork_app` |
 | `flutter_secure_storage` | <https://pub.dev/packages/flutter_secure_storage>, German Saprykin | BSD-3-Clause | `tom_webwork_desktop`, which both desktop roots (`tom_webwork_app`, `tom_webwork_forge`) link |
+| `json_schema` | <https://pub.dev/packages/json_schema>, Workiva Inc. | BSL-1.0 | `tom_webwork_workspace` — a todo file is validated against the schema it names (D36 §7.3) |
 | `http` | <https://pub.dev/packages/http>, the Dart project authors | BSD-3-Clause | `tom_webwork_testkit`, which is test support and is not shipped |
 | `meta` | <https://pub.dev/packages/meta>, the Dart project authors | BSD-3-Clause | `tom_webwork_core` |
 | `path` | <https://pub.dev/packages/path>, the Dart project authors | BSD-3-Clause | `tom_webwork_core`, `tom_webwork_workspace`, `tom_webwork_testkit`; `tom_webwork_build`, which is CI tooling and is not shipped |
@@ -140,7 +141,7 @@ original authors published.
 | `url_launcher` | <https://pub.dev/packages/url_launcher>, the Flutter Authors | BSD-3-Clause | `tom_webwork_passwords` — the D10 §5 open-in-browser affordance on a password section's URL field |
 | `uuid` | <https://pub.dev/packages/uuid>, Yulian Kuncheff | MIT | `tom_webwork_core`, `_ui`, `_app`, `_todos`, `_calendars`, `_scripts` |
 | `web` | <https://pub.dev/packages/web>, the Dart project authors | BSD-3-Clause | `tom_webwork_web` |
-| `yaml` | <https://pub.dev/packages/yaml>, the Dart project authors and Kirill Simonov | MIT | `tom_webwork_core`, `_documents`, `_spreadsheets`; `tom_webwork_build`, which is CI tooling and is not shipped |
+| `yaml` | <https://pub.dev/packages/yaml>, the Dart project authors and Kirill Simonov | MIT | `tom_webwork_core`, `_documents`, `_spreadsheets`, `_workspace`; `tom_webwork_build`, which is CI tooling and is not shipped |
 | `tom_build_base` | <https://pub.dev/packages/tom_build_base>, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_build`, which is CI tooling and is not shipped — the workspace's command-line framework |
 | `tom_d4rt_dcli` | <https://github.com/al-the-bear/tom_d4rt>, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_scripts` |
 | `tom_github_api` | Tom workspace, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_app`, `_web` |

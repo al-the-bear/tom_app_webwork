@@ -1873,6 +1873,17 @@ void main() {
           rejected: true,
         ),
       );
+
+      dialog(
+        'WONEQRC7-38',
+        'showWebworkDirtyFileDialog, a long file name and ten changes',
+        (context, _) => showWebworkDirtyFileDialog(
+          context,
+          'session-todo-archived.a-very-long-host-name.a-long-quest.todo.yaml',
+          changes: [for (var n = 0; n < 10; n++) tallHeadline(n)],
+        ),
+        reaches: () => find.byKey(const Key('webwork-dirty-save')),
+      );
     },
   );
 

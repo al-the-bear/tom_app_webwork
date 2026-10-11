@@ -36,6 +36,11 @@ class WebworkIconBar extends StatelessWidget {
     final actions = app.actions;
     final tab = app.workspace.activeTab;
     final hasActive = tab != null;
+    // D36 §6.2/§6.4: Save, Undo and Redo act on the active tab whatever its
+    // kind; a file tab's history and save are its host's.
+    final item = app.workspace.activeItem;
+    final fileTab = item is WebworkFileTab ? item : null;
+    final host = app.workspaceHost;
     // D4 §2.4 group 6, "per-type file actions" (woneqrc6): a bounded, NAMED
     // set of content-type-specific actions that reach a file through the
     // host, listed in the spec, with the iCalendar pair as its only wave-1
@@ -115,7 +120,9 @@ class WebworkIconBar extends StatelessWidget {
               // In the reduced row although the §3.2 cluster saves too: the
               // cluster is not anchored, and this is the one action whose
               // absence costs work rather than time.
-              onPressed: !hasActive ? null : () => runWebworkSave(context),
+              onPressed: !hasActive && fileTab == null
+                  ? null
+                  : () => runWebworkSave(context),
             ),
             // D4 §4.4 Save as… (W14). Desktop row only, on the §3.1 rule:
             // the Explorer's row menu carries it, which is anchored. Needs a
@@ -137,7 +144,8 @@ class WebworkIconBar extends StatelessWidget {
                 key: const Key('webwork-action-save-all'),
                 tooltip: _host('webwork.saveAll').label,
                 icon: Icon(_host('webwork.saveAll').icon, size: 18),
-                onPressed: !app.workspace.hasDirtyDocuments
+                onPressed: !app.workspace.hasDirtyDocuments &&
+                        (host?.dirtyFiles.isEmpty ?? true)
                     ? null
                     : () => runWebworkSaveAll(context),
               ),
@@ -150,7 +158,11 @@ class WebworkIconBar extends StatelessWidget {
               key: const Key('webwork-action-undo'),
               tooltip: _host('webwork.undo').label,
               icon: Icon(_host('webwork.undo').icon, size: 18),
-              onPressed: tab == null || undo == null || !undo.canUndo
+              onPressed: fileTab != null && host != null
+                  ? (host.canUndo(fileTab)
+                      ? () => host.undo(context, fileTab)
+                      : null)
+                  : tab == null || undo == null || !undo.canUndo
                   ? null
                   : () => app.undo(tab.documentLocator),
             ),
@@ -158,7 +170,11 @@ class WebworkIconBar extends StatelessWidget {
               key: const Key('webwork-action-redo'),
               tooltip: _host('webwork.redo').label,
               icon: Icon(_host('webwork.redo').icon, size: 18),
-              onPressed: tab == null || undo == null || !undo.canRedo
+              onPressed: fileTab != null && host != null
+                  ? (host.canRedo(fileTab)
+                      ? () => host.redo(context, fileTab)
+                      : null)
+                  : tab == null || undo == null || !undo.canRedo
                   ? null
                   : () => app.redo(tab.documentLocator),
             ),

@@ -342,7 +342,18 @@ class WebworkAppState extends ChangeNotifier {
   /// The Workspace browser (D36), when a composition root registered one;
   /// null keeps the Workspace area out of the activity bar and the drawer, and
   /// drops any remembered file tab (D36 §12).
-  WebworkWorkspaceHost? workspaceHost;
+  ///
+  /// The host's [WebworkWorkspaceHost.changes] are this state's changes too:
+  /// a file tab going dirty redraws the tab row, the icon bar's Save and Undo
+  /// and the quit guard exactly as a document does.
+  WebworkWorkspaceHost? get workspaceHost => _workspaceHost;
+  WebworkWorkspaceHost? _workspaceHost;
+  set workspaceHost(WebworkWorkspaceHost? host) {
+    _workspaceHost?.changes.removeListener(notifyListeners);
+    _workspaceHost = host;
+    host?.changes.addListener(notifyListeners);
+    notifyListeners();
+  }
 
   /// D36 §5.3: the file editors, by file kind.
   final WebworkFileEditorRegistry fileEditors = WebworkFileEditorRegistry();
@@ -1077,6 +1088,7 @@ class WebworkAppState extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _workspaceHost?.changes.removeListener(notifyListeners);
     layoutPersistence.dispose();
     // A protected value must not outlive the window that copied it.
     unawaited(protectedClipboard.clearNow());

@@ -1,0 +1,207 @@
+/// D36 §7: the todo-file editor's logic, apart from its widgets.
+///
+/// One controller per open todo file, over the file's [WebworkFileSession].
+/// It reads the session's text into a [WebworkTodoFile], validates it, and
+/// turns each gesture — a status, a title, the details, an added todo, a
+/// move, a header key, an archive — into one text edit with one label, which
+/// is one entry in the file's history (D36 §6.4).
+library;
+
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+
+import '../text/file_session.dart';
+import '../text/text_codec.dart';
+import 'todo_file.dart';
+import 'todo_ids.dart';
+import 'todo_relocation.dart';
+import 'todo_validation.dart';
+
+/// The todo-file editor's state over one session.
+class WebworkTodoFileController extends ChangeNotifier {
+  WebworkTodoFileController({
+    required this.session,
+    required this.absolutePath,
+    required this.validator,
+    required this.relocator,
+    DateTime Function()? clock,
+  }) : clock = clock ?? DateTime.now {
+    session.addListener(_onSession);
+    _onSession();
+  }
+
+  final WebworkFileSession session;
+
+  /// The file's absolute path: where its schema is resolved from.
+  final String absolutePath;
+  final WebworkTodoFileValidator validator;
+  final WebworkTodoRelocator relocator;
+  final DateTime Function() clock;
+
+  String? _parsedText;
+  WebworkTodoFile? _file;
+  String? _parseError;
+  WebworkTodoFileValidation? _validation;
+  String? _validatedText;
+
+  /// The file as last parsed, or null when it is not a todo file
+  /// ([parseError] says why).
+  WebworkTodoFile? get file => _file;
+  String? get parseError => _parseError;
+
+  /// The validation of the current text, or null while it runs.
+  WebworkTodoFileValidation? get validation =>
+      _validatedText == session.text ? _validation : null;
+
+  /// The file's name.
+  String get fileName => p.posix.basename(session.path);
+
+  bool get editable => session.readOnlyReason == null && _file != null;
+
+  void _onSession() {
+    if (session.state != WebworkFileSessionState.ready) return;
+    final text = session.text;
+    if (text == _parsedText) return;
+    _parsedText = text;
+    try {
+      _file = WebworkTodoFile.parse(text);
+      _parseError = null;
+    } on WebworkTodoFileFormatException catch (e) {
+      _file = null;
+      _parseError = e.message;
+    }
+    notifyListeners();
+    unawaited(_validate(text));
+  }
+
+  Future<void> _validate(String text) async {
+    final file = _file;
+    if (file == null) return;
+    final result = await validator.validate(file, absolutePath);
+    if (_disposed || session.text != text) return;
+    _validation = result;
+    _validatedText = text;
+    notifyListeners();
+  }
+
+  /// Validates now and answers the result — what a save consults.
+  Future<WebworkTodoFileValidation?> validateNow() async {
+    final file = _file;
+    if (file == null) return null;
+    final text = session.text;
+    await _validate(text);
+    return validation;
+  }
+
+  /// The date-only today, local.
+  DateTime get today {
+    final now = clock();
+    return DateTime.utc(now.year, now.month, now.day);
+  }
+
+  /// Writes [edited] over todo [index] as one history entry. The todo's
+  /// `updated` date is stamped when anything else changed.
+  void write(int index, WebworkTodo edited, String label) {
+    final file = _file!;
+    final before = file.entries[index].todo!;
+    if (before == edited) return;
+    final stamped = edited.copy()..updated = today;
+    session.edit(file.withTodo(index, stamped), label);
+  }
+
+  /// Checks or unchecks todo [index] (D8 §4: `not-started` ↔ `completed`).
+  /// Completing records the date; reopening clears it.
+  void toggleDone(int index) {
+    final todo = _file!.entries[index].todo!.copy();
+    if (todo.isDone) {
+      todo
+        ..status = WebworkTodoStatus.notStarted
+        ..completedDate = null;
+    } else {
+      todo
+        ..status = WebworkTodoStatus.completed
+        ..completedDate = today;
+    }
+    write(index, todo, 'Set status of `${todo.id}` to ${todo.status.wire}');
+  }
+
+  /// Retitles todo [index].
+  void retitle(int index, String title) {
+    final todo = _file!.entries[index].todo!.copy()..title = title.trim();
+    write(index, todo, 'Retitle `${todo.id}`');
+  }
+
+  /// Appends [todo] (D36 §7.3). Its id must be new to the file.
+  void add(WebworkTodo todo) {
+    final file = _file!;
+    if (file.entryFor(todo.id) != null) {
+      throw StateError('The id "${todo.id}" is already in this file.');
+    }
+    final created = todo.copy()..created = todo.created ?? today;
+    session.edit(file.withInserted(created), 'Add `${todo.id}`');
+  }
+
+  /// Moves todo [from] to position [to].
+  void move(int from, int to) {
+    final file = _file!;
+    if (from == to) return;
+    session.edit(file.withMoved(from, to),
+        'Move `${file.entries[from].id}`');
+  }
+
+  /// Sets or clears a file-level key.
+  void setFileKey(String key, Object? value) {
+    final file = _file!;
+    final text = file.withFileKey(key, value);
+    if (text == session.text) return;
+    session.edit(text, value == null ? 'Clear $key' : 'Set $key');
+  }
+
+  /// Why todo [index] cannot be relocated by [kind], or null.
+  String? relocationRefusal(int index, WebworkTodoRelocationKind kind) =>
+      WebworkTodoRelocator.refusal(_file!, fileName, index, kind);
+
+  /// Archives or deletes todo [index] (D36 §7.4). The session must be clean.
+  Future<void> relocate(int index, WebworkTodoRelocationKind kind) =>
+      relocator.relocate(session, index, kind);
+
+  /// The ids in every todo file of this file's folder — for the stem-reuse
+  /// warning and the next base (D36 §7.3).
+  Future<Set<String>> folderIds() async {
+    final dir = p.posix.dirname(session.path);
+    final listing = await session.tree.list(dir == '.' ? '' : dir);
+    final ids = <String>{...?_file?.entries.map((e) => e.id)};
+    for (final entry in listing) {
+      if (entry.isDirectory || !entry.name.endsWith('.todo.yaml')) continue;
+      if (entry.path == session.path) continue;
+      try {
+        final content = await session.tree.read(entry.path);
+        final file =
+            WebworkTodoFile.parse(webworkDecodeTextBytes(content.bytes).text);
+        ids.addAll(file.entries.map((e) => e.id));
+      } on Object {
+        // A sibling that cannot be read names no ids.
+      }
+    }
+    return ids;
+  }
+
+  /// The base a new todo is offered: the series of the file's last todo,
+  /// numbered one past the folder's highest.
+  String suggestedBase(Set<String> folderIds) {
+    final last = _file?.entries.isEmpty ?? true ? '' : _file!.entries.last.id;
+    return last.isEmpty ? 'todo1' : webworkNextTodoBase(last, folderIds);
+  }
+
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    session.removeListener(_onSession);
+    super.dispose();
+  }
+}

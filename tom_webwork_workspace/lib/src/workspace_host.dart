@@ -2,35 +2,140 @@
 /// composition root registers, over one [WebworkWorkspaceBrowser].
 library;
 
-import 'package:flutter/widgets.dart';
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'area/workspace_area.dart';
 import 'file_tab_view.dart';
 import 'file_tree.dart';
+import 'text/file_session.dart';
+import 'todo_file/todo_file_editor.dart';
+import 'todo_file/todo_relocation.dart';
+import 'todo_file/todo_validation.dart';
 import 'workspace_browser.dart';
 
 /// The [WebworkWorkspaceHost] over a local [browser].
-class WebworkLocalWorkspaceHost implements WebworkWorkspaceHost {
+///
+/// It holds one [WebworkFileSession] per open file — shared by every tab that
+/// shows it, so two tabs on one file edit one text with one history — and
+/// lets a session go when the last tab on its file closes.
+class WebworkLocalWorkspaceHost extends ChangeNotifier
+    implements WebworkWorkspaceHost {
   WebworkLocalWorkspaceHost({
+    required this.app,
     required this.browser,
     this.pickFolder,
     WebworkFileTree Function(String root)? treeFor,
-  }) : _treeFor = treeFor ?? WebworkLocalFileTree.new;
+    DateTime Function()? clock,
+    WebworkSchemaReader? readSchema,
+  })  : _treeFor = treeFor ?? WebworkLocalFileTree.new,
+        clock = clock ?? DateTime.now,
+        validator = WebworkTodoFileValidator(read: readSchema ?? _readFile) {
+    app.workspace.addListener(_prune);
+    browser.addListener(_onBrowser);
+  }
 
+  final WebworkAppState app;
   final WebworkWorkspaceBrowser browser;
 
   /// The platform's folder picker; null leaves *Add folder…* out.
   final Future<String?> Function()? pickFolder;
 
+  /// The clock new ids and the archive stamps are read from.
+  final DateTime Function() clock;
+
+  /// Validates every todo file the host opens (D36 §7.3).
+  final WebworkTodoFileValidator validator;
+
+  late final WebworkTodoRelocator relocator =
+      WebworkTodoRelocator(clock: clock);
+
   final WebworkFileTree Function(String root) _treeFor;
   final Map<String, WebworkFileTree> _trees = {};
+  final Map<String, WebworkFileSession> _sessions = {};
 
-  WebworkFileTree _tree(String root) {
+  /// A todo to select when its file's editor next draws (D36 §7.5: an
+  /// aggregate row opens its file with the todo selected).
+  final Map<String, String> _pendingSelection = {};
+
+  static Future<String?> _readFile(String path) async {
+    final file = File(path);
+    return file.existsSync() ? file.readAsString() : null;
+  }
+
+  static String _key(String root, String path) => '$root\u0000$path';
+
+  /// The tree over [root] — the browser's when it shows that root.
+  WebworkFileTree treeFor(String root) {
     final shown = browser.tree;
     if (shown != null && shown.root == root) return shown;
     return _trees.putIfAbsent(root, () => _treeFor(root));
   }
+
+  /// The session for [tab]'s file, opened on first use.
+  WebworkFileSession _sessionFor(WebworkFileTab tab) {
+    final key = _key(tab.root, tab.path);
+    final existing = _sessions[key];
+    if (existing != null) return existing;
+    final session = WebworkFileSession(tree: treeFor(tab.root), path: tab.path)
+      ..addListener(notifyListeners);
+    _sessions[key] = session;
+    unawaited(session.load());
+    return session;
+  }
+
+  /// The session for [tab]'s file, when one is open.
+  @visibleForTesting
+  WebworkFileSession? openSessionFor(WebworkFileTab tab) =>
+      _sessions[_key(tab.root, tab.path)];
+
+  /// Opens [path] of [root] in a tab and asks its editor to select the todo
+  /// [todoId] (D36 §7.5).
+  void openTodo(String root, String path, String todoId) {
+    _pendingSelection[_key(root, path)] = todoId;
+    app.workspace.openFile(root: root, path: path);
+    notifyListeners();
+  }
+
+  /// The todo the editor of [tab] was asked to select; taken once.
+  String? takeSelection(WebworkFileTab tab) =>
+      _pendingSelection.remove(_key(tab.root, tab.path));
+
+  Iterable<WebworkFileTab> get _fileTabs => [
+        for (final pane in app.workspace.panes)
+          for (final tab in pane.tabs)
+            if (tab is WebworkFileTab) tab,
+      ];
+
+  /// Lets go of every session no tab shows any more.
+  void _prune() {
+    final open = {for (final t in _fileTabs) _key(t.root, t.path)};
+    final gone = [
+      for (final key in _sessions.keys)
+        if (!open.contains(key)) key,
+    ];
+    for (final key in gone) {
+      _sessions.remove(key)!
+        ..removeListener(notifyListeners)
+        ..dispose();
+    }
+    if (gone.isNotEmpty) notifyListeners();
+  }
+
+  /// A watch event (or a refresh on focus) is a reason to compare every
+  /// open file with the disk (D36 §6.3).
+  void _onBrowser() {
+    for (final session in _sessions.values) {
+      unawaited(session.checkExternal());
+    }
+  }
+
+  @override
+  Listenable get changes => this;
 
   @override
   Widget buildArea(BuildContext context) =>
@@ -41,35 +146,152 @@ class WebworkLocalWorkspaceHost implements WebworkWorkspaceHost {
       WebworkFileTabView(
         key: ValueKey('${tab.root}/${tab.path}'),
         tab: tab,
-        tree: _tree(tab.root),
-        changes: browser,
+        session: _sessionFor(tab),
       );
 
   @override
-  bool exists(String root, String path) => _tree(root).exists(path);
-
-  /// No editor of this build holds unsaved changes: the read-only view is
-  /// all a file tab shows until the D36 §7–§9 editors register.
-  @override
-  bool isDirty(WebworkFileTab tab) => false;
+  bool exists(String root, String path) => treeFor(root).exists(path);
 
   @override
-  Future<bool> mayClose(BuildContext context, WebworkFileTab tab) async =>
-      !isDirty(tab);
+  bool isDirty(WebworkFileTab tab) => openSessionFor(tab)?.dirty ?? false;
+
+  @override
+  List<WebworkFileTab> get dirtyFiles {
+    final seen = <String>{};
+    return [
+      for (final tab in _fileTabs)
+        if ((openSessionFor(tab)?.dirty ?? false) &&
+            seen.add(_key(tab.root, tab.path)))
+          tab,
+    ];
+  }
+
+  @override
+  Future<bool> save(BuildContext context, WebworkFileTab tab) async {
+    final session = openSessionFor(tab);
+    if (session == null) return true;
+    final outcome = await session.save();
+    if (!context.mounted) return false;
+    switch (outcome) {
+      case WebworkFileSaveOutcome.saved:
+      case WebworkFileSaveOutcome.clean:
+        return true;
+      case WebworkFileSaveOutcome.conflict:
+        _say(context, '"${tab.name}" changed on disk. Choose in the bar above '
+            'the file before saving.');
+        return false;
+      case WebworkFileSaveOutcome.refused:
+        if (session.readOnlyReason != null) {
+          _say(context, session.readOnlyReason!);
+        }
+        return false;
+    }
+  }
+
+  @override
+  Future<bool> settle(BuildContext context, WebworkFileTab tab) async {
+    final session = openSessionFor(tab);
+    if (session == null || !session.dirty) return true;
+    final labels = [
+      for (final entry in session.history.reversed.take(10)) entry.label,
+    ];
+    final choice =
+        await showWebworkDirtyFileDialog(context, tab.name, changes: labels);
+    if (!context.mounted) return false;
+    switch (choice) {
+      case WebworkDirtyChoice.cancel:
+        return false;
+      case WebworkDirtyChoice.discard:
+        session.discard();
+        return true;
+      case WebworkDirtyChoice.save:
+        return save(context, tab);
+    }
+  }
+
+  @override
+  Future<bool> mayClose(BuildContext context, WebworkFileTab tab) async {
+    final others = _fileTabs
+        .where((t) => !identical(t, tab) && t.sameFile(tab))
+        .length;
+    if (others > 0) return true;
+    return settle(context, tab);
+  }
+
+  @override
+  bool canUndo(WebworkFileTab tab) => openSessionFor(tab)?.canUndo ?? false;
+
+  @override
+  bool canRedo(WebworkFileTab tab) => openSessionFor(tab)?.canRedo ?? false;
+
+  @override
+  Future<void> undo(BuildContext context, WebworkFileTab tab) =>
+      _step(context, tab, redo: false);
+
+  @override
+  Future<void> redo(BuildContext context, WebworkFileTab tab) =>
+      _step(context, tab, redo: true);
+
+  Future<void> _step(BuildContext context, WebworkFileTab tab,
+      {required bool redo}) async {
+    final session = openSessionFor(tab);
+    if (session == null) return;
+    try {
+      await (redo ? session.redo() : session.undo());
+    } on StateError catch (e) {
+      if (context.mounted) _say(context, e.message);
+    } on WebworkFileConflict catch (e) {
+      if (context.mounted) {
+        _say(context, '${e.path} changed on disk since; the step was not '
+            '${redo ? 'redone' : 'undone'}.');
+      }
+    }
+  }
+
+  void _say(BuildContext context, String message) =>
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(message)));
+
+  /// The absolute path of [tab]'s file.
+  String absolutePath(WebworkFileTab tab) =>
+      p.joinAll([tab.root, ...tab.path.split('/')]);
+
+  @override
+  void dispose() {
+    app.workspace.removeListener(_prune);
+    browser.removeListener(_onBrowser);
+    for (final session in _sessions.values) {
+      session
+        ..removeListener(notifyListeners)
+        ..dispose();
+    }
+    _sessions.clear();
+    super.dispose();
+  }
 }
 
-/// Gives [app] a Workspace area over [browser] (D36 §1.3): what a composition
+/// Gives [app] a Workspace area over [browser] (D36 §1.3) and the file editors
+/// this package carries — the todo-file editor (D36 §7). What a composition
 /// root that has a local file system calls. A root that does not call it — the
 /// browser root, the Forge host — has no Workspace area (D36 §12).
 WebworkLocalWorkspaceHost registerWebworkWorkspace(
   WebworkAppState app, {
   required WebworkWorkspaceBrowser browser,
   Future<String?> Function()? pickFolder,
+  DateTime Function()? clock,
+  WebworkSchemaReader? readSchema,
 }) {
   final host = WebworkLocalWorkspaceHost(
+    app: app,
     browser: browser,
     pickFolder: pickFolder,
+    clock: clock,
+    readSchema: readSchema,
   );
   app.workspaceHost = host;
+  app.fileEditors.register(
+    WebworkFileKind.todoFile,
+    (context, tab) => WebworkTodoFileEditor(host: host, tab: tab),
+  );
   return host;
 }

@@ -34,6 +34,7 @@ class WebworkTodoRow extends StatelessWidget {
     this.onSubmitted,
     this.onDetails,
     this.onPromote,
+    this.onArchive,
     this.onDelete,
   });
 
@@ -75,6 +76,13 @@ class WebworkTodoRow extends StatelessWidget {
   /// D11 §7.2 makes deleting an anchored todo the panel's own explicit act,
   /// with its own control beside the row.
   final VoidCallback? onDelete;
+
+  /// Moves a completed todo to its file's archived sibling (D36 §7.4).
+  ///
+  /// Offered only by a host that has a sibling to move to — a todo file. A
+  /// section, an annotation and a board card have no archive, so it is null
+  /// and absent from the menu there.
+  final VoidCallback? onArchive;
 
   @override
   Widget build(BuildContext context) {
@@ -157,6 +165,7 @@ class WebworkTodoRow extends StatelessWidget {
               WebworkTodoRowMenu(
                 onDetails: onDetails,
                 onPromote: onPromote,
+                onArchive: onArchive,
                 onDelete: onDelete,
               ),
             if (!readOnly && index != null)
@@ -188,11 +197,13 @@ class WebworkTodoRowMenu extends StatelessWidget {
     super.key,
     this.onDetails,
     this.onPromote,
+    this.onArchive,
     this.onDelete,
   });
 
   final VoidCallback? onDetails;
   final VoidCallback? onPromote;
+  final VoidCallback? onArchive;
   final VoidCallback? onDelete;
 
   @override
@@ -230,8 +241,23 @@ class WebworkTodoRowMenu extends StatelessWidget {
             ],
           ),
         ),
+      if (onArchive != null || onDelete != null) const PopupMenuDivider(),
+      if (onArchive != null)
+        PopupMenuItem<void>(
+          key: const Key('webwork-todo-archive'),
+          onTap: onArchive,
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.archive_outlined, size: 16),
+              SizedBox(width: 8),
+              Flexible(
+                child: Text('Archive todo', overflow: TextOverflow.ellipsis),
+              ),
+            ],
+          ),
+        ),
       if (onDelete != null) ...[
-        const PopupMenuDivider(),
         PopupMenuItem<void>(
           key: const Key('webwork-todo-delete'),
           onTap: onDelete,

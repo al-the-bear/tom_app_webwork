@@ -686,6 +686,67 @@ Future<WebworkDirtyChoice> showWebworkDirtyDialog(
   return choice ?? WebworkDirtyChoice.cancel;
 }
 
+/// The D4 §4.5 question for a file tab (D36 §6.2): the same three answers
+/// as a document's, worded for a file, with the file's own history as the
+/// list of what changed.
+Future<WebworkDirtyChoice> showWebworkDirtyFileDialog(
+  BuildContext context,
+  String name, {
+  List<String> changes = const [],
+}) async {
+  final choice = await showDialog<WebworkDirtyChoice>(
+    context: context,
+    builder: (context) => AlertDialog(
+      key: const Key('webwork-dirty-file'),
+      scrollable: true,
+      title: const Text('Unsaved changes'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('"$name" has unsaved changes.'),
+          if (changes.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(changes.length == 1 ? 'Change:' : 'Changes:'),
+            for (final change in changes)
+              Padding(
+                padding: const EdgeInsets.only(left: 8, top: 2),
+                child: Text(
+                  '• $change',
+                  key: const Key('webwork-dirty-file-change'),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+          ],
+          const SizedBox(height: 8),
+          const Text(
+            'Discarding closes the file without saving; the file on disk is '
+            'left as it is.',
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          key: const Key('webwork-dirty-cancel'),
+          onPressed: () => Navigator.pop(context, WebworkDirtyChoice.cancel),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          key: const Key('webwork-dirty-discard'),
+          onPressed: () => Navigator.pop(context, WebworkDirtyChoice.discard),
+          child: const Text('Discard'),
+        ),
+        FilledButton(
+          key: const Key('webwork-dirty-save'),
+          onPressed: () => Navigator.pop(context, WebworkDirtyChoice.save),
+          child: const Text('Save'),
+        ),
+      ],
+    ),
+  );
+  return choice ?? WebworkDirtyChoice.cancel;
+}
+
 /// The exit warning for work that is saved but not yet delivered (D4 §4.5).
 ///
 /// Deliberately not [showWebworkDirtyDialog]: nothing here is lost. The D3 §4

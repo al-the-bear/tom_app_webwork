@@ -1109,6 +1109,32 @@ delivered, since both survive a restart. `webworkWorkAtRisk` is the one
 question for a host with no dialogs of its own; the browser root asks it from
 `beforeunload`.
 
+**File tabs (D36 §6.2).** A file tab's unsaved work is its host's
+(`WebworkWorkspaceHost.isDirty` / `dirtyFiles` / `save` / `settle`), and every
+flow above covers it: closing the last tab on a dirty file asks the same three
+questions through `showWebworkDirtyFileDialog`, worded for a file and listing
+the file's own history; save-all saves the dirty files after the documents; a
+quit settles them after the documents; `webworkWorkAtRisk` counts them.
+
+## The Workspace seam (D36 §1.3, §5.3, §6)
+
+`files/workspace_seam.dart` (the name avoids `host.dart`, which `flutter test
+--platform chrome` serves as its own runner). The shell names no workspace
+package (S26); a composition root that has a local file system registers a
+`WebworkWorkspaceHost` on `WebworkAppState.workspaceHost`, and only then does
+the activity bar and the phone drawer show *Workspace*. The host draws the
+area and every file tab, says whether a remembered file still exists (a file
+tab is restored only then), and owns each file's unsaved state and history.
+Its `changes` are forwarded into the app state's own notifications, so the tab
+row's dirty dot, the icon bar and the quit guard redraw for a file as they do
+for a document. **Save, Undo and Redo act on the active tab whatever its
+kind** — the icon bar's buttons, `Ctrl`/`Cmd`-`S` (bound here for documents and
+files alike) and the `Z`/`Y` shortcuts ask the host for a file tab and the
+document's stack otherwise. `WebworkFileEditorRegistry` maps a file kind to its
+editor and `WebworkPaneViewRegistry` names the views a pane can show over a
+folder; file kinds themselves (`webworkFileKindOf`, `WebworkTodoFileName`) are
+decided here, by name.
+
 **The default categories are the root context.** `WebworkAppState
 .categoryDefaults` — the `preferences` group's set — is what search, a board in
 a tab (through `WebworkRenderScope.categoryDefaults`) and the Boards area

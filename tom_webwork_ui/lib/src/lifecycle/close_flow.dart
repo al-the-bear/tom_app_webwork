@@ -193,12 +193,20 @@ Future<bool> runWebworkCloseDocument(
 /// run is waiting on a dialog is the user's next change, not this command's.
 /// A document the user declines to save (strip warning, key prompt) is left
 /// dirty and the run goes on to the next — declining one is not declining all.
+///
+/// Dirty file tabs are covered too (D36 §6.2), each saved by its host.
 Future<int> runWebworkSaveAll(BuildContext context) async {
-  final workspace = WebworkAppState.of(context).workspace;
+  final app = WebworkAppState.of(context);
+  final workspace = app.workspace;
   var saved = 0;
   for (final locator in workspace.dirtyDocuments.toList()) {
     if (!context.mounted) break;
     if (await runWebworkSaveDocument(context, locator) != null) saved++;
+  }
+  final host = app.workspaceHost;
+  for (final file in host?.dirtyFiles.toList() ?? const <WebworkFileTab>[]) {
+    if (!context.mounted) break;
+    if (await host!.save(context, file)) saved++;
   }
   return saved;
 }
@@ -210,6 +218,7 @@ Future<int> runWebworkSaveAll(BuildContext context) async {
 /// halves separately.
 bool webworkWorkAtRisk(WebworkAppState app) =>
     app.workspace.hasDirtyDocuments ||
+    (app.workspaceHost?.dirtyFiles.isNotEmpty ?? false) ||
     app.sync.aggregate.pendingCount > 0 ||
     (app.annotations?.offlineFailureCount ?? 0) > 0;
 
@@ -225,6 +234,12 @@ Future<bool> runWebworkExitGuard(BuildContext context) async {
   for (final locator in app.workspace.dirtyDocuments.toList()) {
     if (!context.mounted) return false;
     if (!await _settle(context, locator)) return false;
+  }
+  // D36 §6.2: quitting lists dirty file tabs with the dirty documents.
+  final host = app.workspaceHost;
+  for (final file in host?.dirtyFiles.toList() ?? const <WebworkFileTab>[]) {
+    if (!context.mounted) return false;
+    if (!await host!.settle(context, file)) return false;
   }
   final commits = app.sync.aggregate.pendingCount;
   final annotations = app.annotations?.offlineFailureCount ?? 0;

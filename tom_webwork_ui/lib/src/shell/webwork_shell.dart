@@ -10,6 +10,7 @@ import '../collaboration/annotation_controller.dart';
 import '../collaboration/annotation_indicator.dart';
 import '../controller/workspace_controller.dart';
 import '../lifecycle/close_flow.dart';
+import '../lifecycle/save_flow.dart';
 import 'app_state.dart';
 import 'desktop_shell.dart';
 import 'phone_shell.dart';
@@ -259,11 +260,26 @@ class _WebworkShellState extends State<WebworkShell> {
   /// The shortcut and the icon-bar button reach the same method on the same
   /// history; the keyboard is not a second undo path, only a second way to ask
   /// for the one that exists.
-  void _reverseActive(Future<void> Function(WebworkAppState, String) act) {
+  void _reverseActive(Future<void> Function(WebworkAppState, String) act,
+      {required bool redo}) {
     final app = _app;
-    final tab = app?.workspace.activeTab;
-    if (app == null || tab == null) return;
+    if (app == null) return;
+    // D36 §6.4: the active tab's history, whatever its kind.
+    final item = app.workspace.activeItem;
+    final host = app.workspaceHost;
+    if (item is WebworkFileTab && host != null) {
+      unawaited(redo ? host.redo(context, item) : host.undo(context, item));
+      return;
+    }
+    final tab = app.workspace.activeTab;
+    if (tab == null) return;
     unawaited(act(app, tab.documentLocator));
+  }
+
+  /// D36 §6.2: Ctrl/Cmd-S saves the active tab, document or file.
+  void _saveActive() {
+    if (_app == null) return;
+    unawaited(runWebworkSave(context));
   }
 
   @override
@@ -277,15 +293,21 @@ class _WebworkShellState extends State<WebworkShell> {
         // Ctrl/Cmd-Shift-Z each own a platform.
         bindings: {
           const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
-              () => _reverseActive((a, l) => a.undo(l)),
+              () => _reverseActive((a, l) => a.undo(l), redo: false),
           const SingleActivator(LogicalKeyboardKey.keyZ, meta: true):
-              () => _reverseActive((a, l) => a.undo(l)),
+              () => _reverseActive((a, l) => a.undo(l), redo: false),
           const SingleActivator(LogicalKeyboardKey.keyZ,
-              control: true, shift: true): () => _reverseActive((a, l) => a.redo(l)),
+                  control: true, shift: true):
+              () => _reverseActive((a, l) => a.redo(l), redo: true),
           const SingleActivator(LogicalKeyboardKey.keyZ,
-              meta: true, shift: true): () => _reverseActive((a, l) => a.redo(l)),
+                  meta: true, shift: true):
+              () => _reverseActive((a, l) => a.redo(l), redo: true),
           const SingleActivator(LogicalKeyboardKey.keyY, control: true):
-              () => _reverseActive((a, l) => a.redo(l)),
+              () => _reverseActive((a, l) => a.redo(l), redo: true),
+          const SingleActivator(LogicalKeyboardKey.keyS, control: true):
+              _saveActive,
+          const SingleActivator(LogicalKeyboardKey.keyS, meta: true):
+              _saveActive,
         },
         child: Focus(
           autofocus: true,

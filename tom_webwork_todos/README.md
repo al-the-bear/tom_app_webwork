@@ -26,7 +26,11 @@ is scoped to exactly what needs a widget tree.
   host's own write path. Saving applies the decision rule (an open decision
   makes the todo decision-needed, answering the last moves it back to
   not-started, in the same undo entry) and stamps `updated`. The row menu is
-  otherwise only *Promote* and *Delete*. Rows and cards badge a description or
+  otherwise only *Promote* and *Delete* — and *Archive*, where the host has an
+  archive to move a todo to (a `*.todo.yaml` file, D36 §7.4; `onArchive` is
+  null in every D8 host). The details editor is exported as
+  `showWebworkTodoDetails` so a host outside this package — the D36 todo-file
+  editor — opens the same dialog rather than a second form. Rows and cards badge a description or
   notes, dependencies, blockers and open decisions. **Enter** commits a row and inserts a fresh
   one below it; an emptied row is removed. An item is **deleted** from the row
   menu's *Delete todo*, with Backspace in an emptied title, or with

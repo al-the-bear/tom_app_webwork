@@ -42,6 +42,56 @@ in the editing area like a section is.
   file larger than 2 MiB opens read-only, one larger than 50 MiB is not
   opened, and a binary file is refused with its reason.
 
+## Editing a file (D36 §6)
+
+Every file editor works through one `WebworkFileSession`, shared by every tab
+showing the same file:
+
+- **Bytes.** The file is decoded once — UTF-8, UTF-8 behind a BOM, or UTF-16
+  behind its mark (`webworkDecodeTextBytes`) — and a save writes the same
+  encoding back. Every edit is a splice into the decoded text, so the line
+  endings and every byte outside the edit stay as they were. Opening never
+  writes.
+- **Save.** Only explicit: the shell's Save, `Ctrl`/`Cmd`-`S`, save-all, or
+  the close and quit prompts. Before writing, the disk is checked; a file that
+  changed since it was read is never written over.
+- **External changes.** A clean tab reloads with a notice. A dirty one shows a
+  bar — *Keep mine* (after confirming), *Take theirs*, *Compare* (a line diff
+  of both and a text to save: either side, or a hand merge). A file deleted on
+  disk is marked; Save recreates it.
+- **History.** Each file has its own undo and redo, independent of any
+  document's, one entry per edit, at most a thousand.
+- **Limits.** Larger than 2 MiB opens read-only; larger than 50 MiB, binary,
+  or unreadable does not open, and says why.
+
+## Todo files (D36 §7)
+
+A `*.todo.yaml` opens in `WebworkTodoFileEditor`, which reads the file into
+the shared todo model and draws it with `tom_webwork_todos`'s row, menu and
+details editor — the same widgets a todo section uses.
+
+- **Writing keeps the file.** `WebworkTodoFile` locates each todo by the
+  parser's spans; a change rewrites only that todo's changed keys and copies
+  every other key, comment and todo verbatim, so the header — the schema line,
+  an ACTIVE SET block — keeps its bytes. Keys the model does not know are kept.
+  A value is written so a YAML 1.1 reader (the workspace's validator) reads the
+  same string back: dates, numbers and words such as `yes` are quoted,
+  multi-line text is a literal block.
+- **Validation.** Against the schema the file's `yaml-language-server` comment
+  names, resolved next to the file; problems show on the row they belong to,
+  and a save is refused while the file is invalid unless the user insists.
+- **Ids.** `<base>_<date code>-<slug>`, the date code being the workspace id
+  tool's, with the warning when the base is already used under another code.
+- **Archive and delete** move a todo to the `-archived` or `-deleted` sibling,
+  stamped with the date, and an archived completed todo's decisions are copied
+  to `decisions.<quest>.md` in the workspace tooling's format. The move is one
+  entry in the file's history; undoing it puts all three files back, and
+  refuses when one of them changed since.
+- **Views.** The list (filters, drag to reorder, the header's file-level keys),
+  a board with a column per status — `tom_webwork_todos`'s board, drawn over
+  the file — and *All files*, every todo file under the root with filters by
+  status, priority, tag, quest, kind of file, blocked and decision-needed.
+
 The shell names this package nowhere. It declares a host seam,
 `WebworkWorkspaceHost`, and shows the Workspace area only when a root has set
 one through `registerWebworkWorkspace`. The desktop root does; the browser
@@ -96,5 +146,6 @@ License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
 Quest context: `_ai/quests/webwork/` (D36, the Workspace browser).
 
 Status: 0.1.0 — green under `flutter test` over synthetic fixture trees, with
-no network, credential or device needed. The todo, Markdown, text, `.env` and
-YAML editors are not yet registered, so every file opens read-only.
+no network, credential or device needed. Todo files have their editor; the
+Markdown, text, `.env` and YAML editors are not yet registered, so those files
+open read-only.

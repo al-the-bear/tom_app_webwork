@@ -49,6 +49,18 @@ same real root, over a fixture folder written to
 | `workspace_hidden_list` | the list of hidden entries, each with the rule that hid it |
 | `workspace_file_tab` | a Markdown file opened from the tree, read-only with the sentence that says so |
 
+`wonetesta11_todo_file_goldens_test.dart` draws the D36 §7 todo-file editor in
+the same root, over a fixture folder written to
+`testlog/todo_file_goldens_root/notes/` and removed after each case. Its shots
+are `todo_file_*.png`:
+
+| Shot | Shows |
+| --- | --- |
+| `todo_file_list`, `_list_dark` | a todo file as the D8 rows, with its header keys and its validity, in both themes |
+| `todo_file_details` | the details editor over one of the file's todos |
+| `todo_file_board` | the board over the file, a column per status |
+| `todo_file_aggregate` | every todo file under the root, with the filters |
+
 ## The rules
 
 - **The marker is the verdict, the picture is the evidence.** Every case first

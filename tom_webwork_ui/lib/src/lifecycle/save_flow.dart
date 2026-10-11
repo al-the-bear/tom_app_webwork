@@ -19,6 +19,7 @@ library;
 import 'package:flutter/widgets.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../controller/workspace_controller.dart';
 import 'integrate_dialog.dart';
 import 'open_flow.dart';
 import '../merge/merge_view.dart';
@@ -65,8 +66,17 @@ List<String> webworkUnreportedSaveWarnings({
 /// declined at the strip warning or the key prompt. The result is returned
 /// rather than swallowed so a host that wants to say more about a save can,
 /// without having to reproduce any of the steps to get at it.
+///
+/// A file tab is saved by its host (D36 §6.2), which reports nothing a
+/// document save would; the result is then null.
 Future<WebworkSaveResult?> runWebworkSave(BuildContext context) async {
-  final tab = WebworkAppState.of(context).workspace.activeTab;
+  final app = WebworkAppState.of(context);
+  final item = app.workspace.activeItem;
+  if (item is WebworkFileTab) {
+    await app.workspaceHost?.save(context, item);
+    return null;
+  }
+  final tab = app.workspace.activeTab;
   if (tab == null) return null;
   return runWebworkSaveDocument(context, tab.documentLocator);
 }

@@ -27,12 +27,37 @@ abstract interface class WebworkWorkspaceHost {
   /// whether a remembered tab is restored (D36 §5.4).
   bool exists(String root, String path);
 
+  /// Notifies whenever a file's unsaved state or history changes, so the tab
+  /// row, the icon bar and the status line can redraw.
+  Listenable get changes;
+
   /// Whether [tab] holds unsaved changes — the tab row's dirty dot.
   bool isDirty(WebworkFileTab tab);
 
-  /// Whether [tab] may close now — asking the D4 §4.5 question first when it
-  /// is dirty (D36 §6.2). False keeps the tab open.
+  /// One tab for each open file with unsaved changes — what save-all and the
+  /// quit prompt cover (D36 §6.2).
+  List<WebworkFileTab> get dirtyFiles;
+
+  /// Saves [tab]'s file (D36 §6.2). True when the file is saved — or had
+  /// nothing to save; false when the save did not happen (a refusal, a
+  /// change on disk the user has to settle first, a declined confirmation).
+  Future<bool> save(BuildContext context, WebworkFileTab tab);
+
+  /// Settles [tab]'s unsaved changes the way D4 §4.5 settles a document's:
+  /// asks save / discard / cancel and acts on the answer. True when the
+  /// caller may go ahead.
+  Future<bool> settle(BuildContext context, WebworkFileTab tab);
+
+  /// Whether [tab] may close now — settling it first when it is the last
+  /// tab on a dirty file (D36 §6.2). False keeps the tab open.
   Future<bool> mayClose(BuildContext context, WebworkFileTab tab);
+
+  /// [tab]'s own history (D36 §6.4), which the shell's Undo and Redo act on
+  /// while it is the active tab.
+  bool canUndo(WebworkFileTab tab);
+  bool canRedo(WebworkFileTab tab);
+  Future<void> undo(BuildContext context, WebworkFileTab tab);
+  Future<void> redo(BuildContext context, WebworkFileTab tab);
 }
 
 /// Draws a file of one kind (D36 §5.3).

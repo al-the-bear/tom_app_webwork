@@ -21,6 +21,15 @@ dependencies:
   # through. The shell names this package nowhere (S26).
   tom_webwork_ui:
     path: ../tom_webwork_ui
+  # The D8 §4 row, the details editor and the §7 board: a todo file is edited
+  # with the same widgets as a todo section (D36 §7.2).
+  tom_webwork_todos:
+    path: ../tom_webwork_todos
+  # D36 §7.3: a todo file is read for the spans of its nodes, so an edit
+  # rewrites one todo's changed keys and every other byte stays as it was.
+  yaml: ^3.1.0
+  # D36 §7.3: a todo file is validated against the schema it names.
+  json_schema: ^5.2.2
 
 dev_dependencies:
   flutter_test:

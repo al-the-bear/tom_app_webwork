@@ -24,6 +24,40 @@ class _StubHost implements WebworkWorkspaceHost {
 
   @override
   Future<bool> mayClose(BuildContext context, WebworkFileTab tab) async => true;
+
+  @override
+  Listenable get changes => const _Never();
+
+  @override
+  List<WebworkFileTab> get dirtyFiles => const [];
+
+  @override
+  Future<bool> save(BuildContext context, WebworkFileTab tab) async => true;
+
+  @override
+  Future<bool> settle(BuildContext context, WebworkFileTab tab) async => true;
+
+  @override
+  bool canUndo(WebworkFileTab tab) => false;
+
+  @override
+  bool canRedo(WebworkFileTab tab) => false;
+
+  @override
+  Future<void> undo(BuildContext context, WebworkFileTab tab) async {}
+
+  @override
+  Future<void> redo(BuildContext context, WebworkFileTab tab) async {}
+}
+
+class _Never implements Listenable {
+  const _Never();
+
+  @override
+  void addListener(VoidCallback listener) {}
+
+  @override
+  void removeListener(VoidCallback listener) {}
 }
 
 WebworkAppState _state() {
