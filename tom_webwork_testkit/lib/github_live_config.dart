@@ -108,7 +108,7 @@ const githubRepoVar = 'GITHUB_TEST_REPO';
 const githubRepo2Var = 'GITHUB_TEST_REPO_2';
 
 /// The workspace's shared scratch repository.
-const defaultGitHubTestRepo = 'al-the-bear/tom_github_api_test';
+const defaultGitHubTestRepo = 'al-the-bear-automated/tom_github_api_test';
 
 /// The credential for suites that **create and delete whole repositories** —
 /// a token of its own, never [githubTokenVar].

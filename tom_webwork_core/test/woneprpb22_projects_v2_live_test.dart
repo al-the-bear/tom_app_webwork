@@ -23,7 +23,7 @@
 ///
 /// ```bash
 /// export GITHUB_TEST_TOKEN=ghp_…                  # classic PAT with `project`
-/// export GITHUB_TEST_REPO=al-the-bear/tom_github_api_test   # optional
+/// export GITHUB_TEST_REPO=al-the-bear-automated/tom_github_api_test   # optional
 /// dart test test/woneprpb22_projects_v2_live_test.dart
 /// ```
 ///

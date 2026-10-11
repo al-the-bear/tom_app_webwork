@@ -48,7 +48,7 @@ import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const _githubDoc =
-    'github:al-the-bear/tom_github_api_test/woneprpc76/handbook.webwork.kdbx';
+    'github:al-the-bear-automated/tom_github_api_test/woneprpc76/handbook.webwork.kdbx';
 const _localDoc = '/tmp-not-used/woneprpc76/handbook.webwork.kdbx';
 
 /// A backend that claims `github:` locators, so the resolution under test has

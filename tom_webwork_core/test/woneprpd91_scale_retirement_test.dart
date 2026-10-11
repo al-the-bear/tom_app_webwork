@@ -27,7 +27,7 @@ void main() {
   test('D91-02: the ledger row and header carry retired and after [0930]', () {
     final row = scaleLedgerRow(
       at: DateTime.utc(2026, 9, 30, 12),
-      repository: 'al-the-bear/tom_webwork_livetest',
+      repository: 'al-the-bear-automated/tom_webwork_livetest',
       corpus: 722,
       worst: const Duration(milliseconds: 6400),
       window: const Duration(seconds: 15),

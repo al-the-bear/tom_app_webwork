@@ -47,7 +47,7 @@ const scaleSizeVar = 'WEBWORK_SCALE_SECTIONS';
 /// The flush sizes S3 and S4 measure at, comma-separated.
 const scaleArmsVar = 'WEBWORK_SCALE_ARMS';
 
-const defaultScaleRepo = 'al-the-bear/tom_webwork_livetest';
+const defaultScaleRepo = 'al-the-bear-automated/tom_webwork_livetest';
 const defaultScaleSections = 250;
 const defaultScaleArms = [1, 10, 50];
 

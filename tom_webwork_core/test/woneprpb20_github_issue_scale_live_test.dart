@@ -50,7 +50,7 @@
 /// size are still environment-set when the defaults do not suit:
 ///
 /// ```bash
-/// export WEBWORK_SCALE_REPO=al-the-bear/tom_webwork_livetest   # optional
+/// export WEBWORK_SCALE_REPO=al-the-bear-automated/tom_webwork_livetest   # optional
 /// export WEBWORK_SCALE_SECTIONS=250                            # optional
 /// ```
 ///

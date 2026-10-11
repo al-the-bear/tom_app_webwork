@@ -162,7 +162,7 @@ void main() {
       final at = DateTime.utc(2026, 9, 22, 1, 23, 45);
       final measured = scaleLedgerRow(
         at: at,
-        repository: 'al-the-bear/tom_webwork_livetest',
+        repository: 'al-the-bear-automated/tom_webwork_livetest',
         corpus: 465,
         retired: 0,
         after: 465,
@@ -180,7 +180,7 @@ void main() {
 
       final unmeasured = scaleLedgerRow(
         at: at,
-        repository: 'al-the-bear/tom_webwork_livetest',
+        repository: 'al-the-bear-automated/tom_webwork_livetest',
         corpus: 0,
         retired: 0,
         after: 0,
