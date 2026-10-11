@@ -103,9 +103,10 @@ class _FileTabViewState extends State<WebworkFileTabView> {
     }
     final app = WebworkAppState.of(context);
     final kind = webworkFileKindOf(widget.tab.name);
-    final builder = session.readOnlyReason == null && kind != null
-        ? app.fileEditors.builderFor(kind)
-        : null;
+    // A read-only file still opens in its editor, which shows it without
+    // offering to change it (D36 §6.5): a large Markdown file is still read
+    // rendered.
+    final builder = kind == null ? null : app.fileEditors.builderFor(kind);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

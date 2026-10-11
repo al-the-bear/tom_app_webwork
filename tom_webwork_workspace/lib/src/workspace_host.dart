@@ -12,6 +12,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'area/workspace_area.dart';
 import 'file_tab_view.dart';
 import 'file_tree.dart';
+import 'markdown/markdown_file_editor.dart';
 import 'text/file_session.dart';
 import 'todo_file/todo_file_editor.dart';
 import 'todo_file/todo_relocation.dart';
@@ -271,7 +272,8 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
 }
 
 /// Gives [app] a Workspace area over [browser] (D36 §1.3) and the file editors
-/// this package carries — the todo-file editor (D36 §7). What a composition
+/// this package carries — the todo-file editor (D36 §7) and the Markdown
+/// editor (D36 §8). What a composition
 /// root that has a local file system calls. A root that does not call it — the
 /// browser root, the Forge host — has no Workspace area (D36 §12).
 WebworkLocalWorkspaceHost registerWebworkWorkspace(
@@ -289,9 +291,14 @@ WebworkLocalWorkspaceHost registerWebworkWorkspace(
     readSchema: readSchema,
   );
   app.workspaceHost = host;
-  app.fileEditors.register(
-    WebworkFileKind.todoFile,
-    (context, tab) => WebworkTodoFileEditor(host: host, tab: tab),
-  );
+  app.fileEditors
+    ..register(
+      WebworkFileKind.todoFile,
+      (context, tab) => WebworkTodoFileEditor(host: host, tab: tab),
+    )
+    ..register(
+      WebworkFileKind.markdown,
+      (context, tab) => WebworkMarkdownFileEditor(host: host, tab: tab),
+    );
   return host;
 }

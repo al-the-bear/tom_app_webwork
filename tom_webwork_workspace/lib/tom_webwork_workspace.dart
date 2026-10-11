@@ -19,6 +19,10 @@ export 'src/file_tab_view.dart'
 export 'src/file_tree.dart';
 export 'src/filter.dart';
 export 'src/glob.dart';
+export 'src/markdown/markdown_file_editor.dart';
+export 'src/markdown/markdown_outline.dart';
+export 'src/markdown/markdown_render.dart';
+export 'src/markdown/markdown_source.dart';
 export 'src/text/file_session.dart';
 export 'src/text/text_codec.dart';
 export 'src/todo_file/decisions_journal.dart';

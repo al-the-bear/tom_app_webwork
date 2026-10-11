@@ -319,6 +319,17 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Opens [path] and every folder above it, so the folder shows in the tree
+  /// with its contents (D36 §8.1: a link to a folder reveals it).
+  void revealFolder(String path) {
+    final open = expanded;
+    final parts = path.split('/').where((s) => s.isNotEmpty).toList();
+    for (var i = 1; i <= parts.length; i++) {
+      open.add(parts.sublist(0, i).join('/'));
+    }
+    notifyListeners();
+  }
+
   /// Walks the root again — what a watch event or a focus does.
   Future<void> refresh() => _rescan();
 

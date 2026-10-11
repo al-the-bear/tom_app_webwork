@@ -2082,6 +2082,11 @@ List<SeamViolation> auditClosedBlockSet(String webworkRoot) {
       final source = stripDartComments(file.readAsStringSync());
       final where =
           '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)}';
+      // A file that reads `package:markdown`'s AST switches on HTML element
+      // and attribute names — `table`, `code`, `href` — which share spelling
+      // with D6 members and nothing else. It is a different vocabulary, and
+      // naming D6 members there would claim a relation that does not exist.
+      if (source.contains("import 'package:markdown/")) continue;
       if (blockInTypePosition.hasMatch(source)) {
         violations.add(SeamViolation(
           'S20',

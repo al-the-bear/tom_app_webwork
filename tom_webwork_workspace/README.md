@@ -92,6 +92,29 @@ details editor — the same widgets a todo section uses.
   the file — and *All files*, every todo file under the root with filters by
   status, priority, tag, quest, kind of file, blocked and decision-needed.
 
+## Markdown files (D36 §8)
+
+A `*.md` file opens in `WebworkMarkdownFileEditor`, with the view switch a
+section has: *Rendered*, *Source* and *Split*.
+
+- **Rendered** is drawn from the `markdown` package's GitHub-flavoured AST —
+  headings, lists and task lists, tables with their alignment, block quotes,
+  fenced code with highlighting, links and images. Front matter is a muted
+  block at the top and HTML comments (a `<!-- docspec: … -->` line) are muted
+  notes: shown, never dropped. A relative link opens its file in a tab,
+  reveals a folder in the tree or, with `#anchor`, scrolls to the heading;
+  a web address opens outside; images resolve against the file's folder.
+- **Source** is the editing surface: monospaced, with line numbers,
+  highlighting and *Find in file*. A burst of typing is one entry in the
+  file's history, and Undo and Redo inside the editor reach that history.
+- **Split** shows both, the rendered side following the source's scroll.
+- **The outline** of the headings is in all three and jumps to a heading.
+- **Editing in the rendered view** is offered only when the file survives the
+  round trip through the D6 block model byte for byte. Otherwise the rendered
+  view is read-only and says which construct, on which line, editing there
+  would rewrite, with *Edit source* beside it — so opening a file never
+  rewrites it and a save writes only the bytes that were typed.
+
 The shell names this package nowhere. It declares a host seam,
 `WebworkWorkspaceHost`, and shows the Workspace area only when a root has set
 one through `registerWebworkWorkspace`. The desktop root does; the browser
@@ -146,6 +169,6 @@ License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
 Quest context: `_ai/quests/webwork/` (D36, the Workspace browser).
 
 Status: 0.1.0 — green under `flutter test` over synthetic fixture trees, with
-no network, credential or device needed. Todo files have their editor; the
-Markdown, text, `.env` and YAML editors are not yet registered, so those files
-open read-only.
+no network, credential or device needed. Todo and Markdown files have their
+editors; the text, `.env` and YAML editors are not yet registered, so those
+files open read-only.

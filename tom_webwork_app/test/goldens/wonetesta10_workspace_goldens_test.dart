@@ -199,14 +199,15 @@ void main() {
     await _shot(tester, 'hidden_list');
   });
 
-  _case('WONETESTA10-G5', 'a Markdown file opened from the tree, read-only '
-      'with the sentence that says so', (tester) async {
+  _case('WONETESTA10-G5', 'a file of a kind with no editor yet, opened from '
+      'the tree read-only with the sentence that says so', (tester) async {
     final (app, _) = await _boot(tester, preset: 'All files');
-    await tester.tap(find.byKey(const Key('webwork-workspace-row-README.md')));
+    await tester
+        .tap(find.byKey(const Key('webwork-workspace-row-scripts/sync.sh')));
     await _real(tester);
     expect(app.workspace.activeItem, isA<WebworkFileTab>());
     expect(find.text(webworkNoEditorSentence), findsOneWidget);
-    expect(find.text('# Notes\n'), findsOneWidget);
+    expect(find.text('echo sync\n'), findsOneWidget);
     await _shot(tester, 'file_tab');
   });
 }

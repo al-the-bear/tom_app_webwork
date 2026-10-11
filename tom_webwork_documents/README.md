@@ -114,6 +114,18 @@ from Webwork's own persistence (strategy §2.3 C1):
   `break-before: page` element. The formatting group makes both:
   `WebworkSetBlock(WebworkRichTextBlock.code)` and `WebworkInsertPageBreak`
   (`test/woneqr24_code_and_page_break_test.dart`).
+- **Markdown through the block model (D36 §8.2)** —
+  `webworkMarkdownRoundTrip` runs a Markdown file through the editor's
+  document and the D6 block body and back, and reports whether the result is
+  the file byte for byte; when it is not, `webworkFirstMarkdownChange` names
+  the first construct that would change (front matter, an HTML comment, a
+  table, a fenced code block, a reference-style link, a hard line break, a
+  list marked with `*`, CRLF line endings, …) and its line. The writer keeps
+  the common hand-written style — a blank line between blocks, none between
+  the items of one list, `-` bullets, ordered items numbered from one — so a
+  plain note round-trips. `WebworkMarkdownWysiwyg` is the editor the D36
+  Markdown tab mounts for such a file: the same `appflowy_editor`, over the
+  file's Markdown, reporting every edit as the file's new text.
 - **The selection menu** — `WebworkDocumentEditor.menuItemsFor` is the list
   the editor shows when `/` is typed. It makes blocks of the D6 §2.2 set and
   no other: the editor package's image entry is left out, because the block

@@ -136,16 +136,6 @@ const unreferencedExportAllowlist = <AllowedUnreferencedExport>[
   AllowedUnreferencedExport('tom_webwork_ai', 'verifyWebworkAiServerSource',
       'release tooling: `tom_webwork_app/tool/package_app.dart` refuses a '
       'payload that is missing or carries the Agent SDK with it'),
-  // ── A package's documented API, shown by its compiled README example ────
-  AllowedUnreferencedExport('tom_webwork_documents',
-      'WebworkBlocksCodec.documentFromContent',
-      'the D6 §2.1 conversion this package documents as its API — the README '
-      'example (`example/readme_example.dart`, held verbatim by '
-      'wonecodeprpb4) is the round trip; inside the package the editor calls it'),
-  AllowedUnreferencedExport('tom_webwork_documents',
-      'WebworkBlocksCodec.contentFromDocument',
-      'the other half of the documented D6 §2.1 round trip (see '
-      '`documentFromContent`)'),
   // ── Required by a wave-1 specification for a consumer it does not ship ──
   AllowedUnreferencedExport('tom_webwork_core',
       'WebworkAgentToolBinding.nativeDeclarations',

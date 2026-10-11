@@ -29,3 +29,17 @@ Future<bool> webworkReveal(String absolute) async {
   }
   return result.exitCode == 0;
 }
+
+/// Opens [url] — a web address or `mailto:` — with the platform's own
+/// handler. Answers whether it was accepted.
+Future<bool> webworkOpenExternal(String url) async {
+  final ProcessResult result;
+  if (Platform.isWindows) {
+    result = await Process.run('rundll32', ['url.dll,FileProtocolHandler', url]);
+  } else if (Platform.isMacOS) {
+    result = await Process.run('open', [url]);
+  } else {
+    result = await Process.run('xdg-open', [url]);
+  }
+  return result.exitCode == 0;
+}

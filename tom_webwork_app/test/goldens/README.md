@@ -47,7 +47,7 @@ same real root, over a fixture folder written to
 | --- | --- |
 | `workspace_all_files`, `_text_files`, `_quest_folder` | the tree under each built-in preset, two folders open, with the hidden counts |
 | `workspace_hidden_list` | the list of hidden entries, each with the rule that hid it |
-| `workspace_file_tab` | a Markdown file opened from the tree, read-only with the sentence that says so |
+| `workspace_file_tab` | a file of a kind with no editor yet (a shell script) opened from the tree, read-only with the sentence that says so |
 
 `wonetesta11_todo_file_goldens_test.dart` draws the D36 §7 todo-file editor in
 the same root, over a fixture folder written to
@@ -60,6 +60,17 @@ are `todo_file_*.png`:
 | `todo_file_details` | the details editor over one of the file's todos |
 | `todo_file_board` | the board over the file, a column per status |
 | `todo_file_aggregate` | every todo file under the root, with the filters |
+
+`wonetesta12_markdown_goldens_test.dart` draws the D36 §8 Markdown editor in
+the same root, over a fixture written to `testlog/markdown_goldens_root/notes/`
+and removed after each case. Its shots are `markdown_*.png`:
+
+| Shot | Shows |
+| --- | --- |
+| `markdown_rendered`, `_rendered_dark` | a quest document rendered — front matter, the docspec comment, a table, code, a task list — read-only with the construct that would change, in both themes |
+| `markdown_source` | the same document in source: line numbers and highlighting |
+| `markdown_split` | source and rendered side by side |
+| `markdown_wysiwyg` | a plain note that round-trips, edited in its rendered view |
 
 ## The rules
 

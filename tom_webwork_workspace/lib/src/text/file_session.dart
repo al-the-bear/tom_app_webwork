@@ -20,6 +20,9 @@ const int webworkReadOnlyAbove = 2 * 1024 * 1024;
 /// D36 §6.5: larger than this is not opened.
 const int webworkRefuseAbove = 50 * 1024 * 1024;
 
+/// How long a pause ends one burst of typing and starts the next entry.
+const Duration webworkFileTypingPause = Duration(milliseconds: 1500);
+
 /// D36 §6.4: a file's history keeps this many entries, oldest dropped first.
 const int webworkFileHistoryDepth = 1000;
 
@@ -204,6 +207,7 @@ class WebworkFileSession extends ChangeNotifier {
   }
 
   void _adopt(WebworkFileContent content) {
+    _lastGroup = null;
     final decoded = webworkDecodeTextBytes(content.bytes);
     _text = decoded.text;
     _saved = decoded.text;
@@ -219,15 +223,42 @@ class WebworkFileSession extends ChangeNotifier {
   }
 
   /// Replaces the text with [newText] as one history entry labelled [label].
-  void edit(String newText, String label) {
+  ///
+  /// Typing is many edits and one gesture: edits that name the same [group]
+  /// and follow each other within [webworkFileTypingPause] merge into one
+  /// entry, so one Undo takes back a burst of typing rather than a letter.
+  void edit(String newText, String label, {String? group}) {
     if (_readOnly != null) throw StateError(_readOnly!);
     if (newText == _text) return;
-    final change = _diff(_text, newText);
-    _push(WebworkFileTextEdit(label, change.$1, change.$2, change.$3));
+    final now = DateTime.now();
+    final last = _undo.isEmpty ? null : _undo.last;
+    if (group != null &&
+        group == _lastGroup &&
+        last is WebworkFileTextEdit &&
+        _redo.isEmpty &&
+        _lastEditAt != null &&
+        now.difference(_lastEditAt!) <= webworkFileTypingPause) {
+      // The text before the last entry, and one replacement from it.
+      final before = _text.replaceRange(
+          last.start, last.start + last.inserted.length, last.removed);
+      _undo.removeLast();
+      final change = _diff(before, newText);
+      if (change.$2.isNotEmpty || change.$3.isNotEmpty) {
+        _push(WebworkFileTextEdit(last.label, change.$1, change.$2, change.$3));
+      }
+    } else {
+      final change = _diff(_text, newText);
+      _push(WebworkFileTextEdit(label, change.$1, change.$2, change.$3));
+    }
     _redo.clear();
+    _lastGroup = group;
+    _lastEditAt = now;
     _text = newText;
     notifyListeners();
   }
+
+  String? _lastGroup;
+  DateTime? _lastEditAt;
 
   void _push(WebworkFileHistoryEntry entry) {
     _undo.add(entry);
@@ -285,6 +316,7 @@ class WebworkFileSession extends ChangeNotifier {
     }
     from.removeLast();
     to.add(entry);
+    _lastGroup = null;
     notifyListeners();
   }
 
@@ -379,6 +411,7 @@ class WebworkFileSession extends ChangeNotifier {
   void takeTheirs() {
     final change = _external;
     if (change == null) return;
+    _lastGroup = null;
     _text = change.theirs!;
     _saved = change.theirs!;
     _revision = change.revision;
@@ -399,6 +432,7 @@ class WebworkFileSession extends ChangeNotifier {
 
   /// Discards the unsaved edits.
   void discard() {
+    _lastGroup = null;
     if (_text == _saved) return;
     _text = _saved;
     _undo.clear();
