@@ -286,9 +286,6 @@ void main() {
         focusNode: focus,
         onToggleDone: () {},
         onCommitTitle: (_) {},
-        onStatus: (_) {},
-        onPriority: (_) {},
-        onDue: (_) {},
       )));
 
       await t.tap(find.byIcon(Icons.more_horiz));

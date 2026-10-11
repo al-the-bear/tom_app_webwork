@@ -43,10 +43,16 @@ class WebworkAnnotationTodoContext {
   /// Receives the **edited copy**. The editor must not hand back [todo].
   final void Function(WebworkTodo edited) onChanged;
 
+  /// The section the todo is anchored on, or null where there is none. Its
+  /// document is where the details editor (D8 §4) finds the todos a
+  /// dependency may name.
+  final WebworkSection? section;
+
   const WebworkAnnotationTodoContext({
     required this.todo,
     required this.readOnly,
     required this.onChanged,
+    this.section,
   });
 }
 

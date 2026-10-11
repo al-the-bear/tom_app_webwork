@@ -15,6 +15,8 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
+import 'todo_details.dart';
+import 'todo_references.dart';
 import 'todo_row.dart';
 
 /// One D11 annotated todo, rendered as the D8 §4 row.
@@ -77,9 +79,22 @@ class _WebworkAnnotationTodoRowState extends State<WebworkAnnotationTodoRow> {
         if (trimmed.isEmpty || trimmed == todo.title) return;
         _report((d) => d.title = trimmed);
       },
-      onStatus: (status) => _report((d) => d.status = status),
-      onPriority: (priority) => _report((d) => d.priority = priority),
-      onDue: (due) => _report((d) => d.due = due),
+      // The facets are edited in the details editor (D8 §4); what it returns
+      // is reported like every other edit, so the panel writes it through
+      // the D11 store as one edit.
+      onDetails: widget.data.readOnly
+          ? null
+          : () async {
+              final edited = await showWebworkTodoDetails(
+                context,
+                todo: todo,
+                candidates: webworkTodoCandidates(
+                  widget.data.section?.document,
+                ),
+              );
+              if (edited == null) return;
+              _report((d) => webworkCopyTodoDetails(edited, d));
+            },
     );
   }
 }

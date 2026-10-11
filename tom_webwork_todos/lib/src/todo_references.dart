@@ -14,6 +14,8 @@ library;
 
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import 'todo_details.dart';
+
 /// One place that names the item.
 class WebworkTodoReference {
   const WebworkTodoReference(this.description);
@@ -71,4 +73,29 @@ List<WebworkTodoReference> webworkTodoItemReferences(
     }
   }
   return found;
+}
+
+/// The todos of [document]'s C3 sections a dependency may name (D8 §4), in
+/// document order, each with the headline of the list it is in.
+List<WebworkTodoCandidate> webworkTodoCandidates(WebworkDocument? document) {
+  if (document == null) return const [];
+  const codec = WebworkTodoCodec();
+  return [
+    for (final section in document.sections.values)
+      if (section.type == WebworkSectionType.todo)
+        for (final todo in _itemsOf(codec, section))
+          WebworkTodoCandidate(
+            id: todo.id,
+            title: todo.title.isEmpty ? '(untitled)' : todo.title,
+            where: section.headline,
+          ),
+  ];
+}
+
+List<WebworkTodo> _itemsOf(WebworkTodoCodec codec, WebworkSection section) {
+  try {
+    return codec.listFromSection(section).items;
+  } on FormatException {
+    return const [];
+  }
 }

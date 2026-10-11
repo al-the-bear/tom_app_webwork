@@ -240,9 +240,6 @@ void main() {
           focusNode: FocusNode(),
           onToggleDone: () {},
           onCommitTitle: (_) {},
-          onStatus: (_) {},
-          onPriority: (_) {},
-          onDue: (_) {},
         ),
       ),
     ));

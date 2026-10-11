@@ -32,9 +32,7 @@ class WebworkTodoRow extends StatelessWidget {
     required this.onToggleDone,
     required this.onCommitTitle,
     this.onSubmitted,
-    required this.onStatus,
-    required this.onPriority,
-    required this.onDue,
+    this.onDetails,
     this.onPromote,
     this.onDelete,
   });
@@ -59,9 +57,9 @@ class WebworkTodoRow extends StatelessWidget {
   /// panel edits one todo, not a list), in which case Enter commits in place.
   final VoidCallback? onSubmitted;
 
-  final ValueChanged<WebworkTodoStatus> onStatus;
-  final ValueChanged<WebworkTodoPriority?> onPriority;
-  final ValueChanged<DateTime?> onDue;
+  /// Opens the details editor (D8 §4) — status, priority, due date, estimate,
+  /// tags, description and dependencies are edited there, not on the row.
+  final VoidCallback? onDetails;
 
   /// D8 §3.4 promotion, offered only where the item is a **section body** item.
   ///
@@ -157,10 +155,7 @@ class WebworkTodoRow extends StatelessWidget {
             ),
             if (!readOnly)
               WebworkTodoRowMenu(
-                item: item,
-                onStatus: onStatus,
-                onPriority: onPriority,
-                onDue: onDue,
+                onDetails: onDetails,
                 onPromote: onPromote,
                 onDelete: onDelete,
               ),
@@ -182,24 +177,21 @@ class WebworkTodoRow extends StatelessWidget {
   static const double _badgeShare = 0.5;
 }
 
-/// The row's status / priority / due control (§4: "context menu / detail
-/// popover"). One menu rather than three inline pickers, because a checklist
-/// row is read far more often than its facets are changed.
+/// The row's menu: the details editor, promotion and deletion (§4).
+///
+/// Short on purpose. The facets — status, priority, due date, estimate, tags,
+/// description, dependencies — are edited in the details dialog; a menu that
+/// listed every status and priority as its own entry grew to fifteen entries
+/// and filled the window.
 class WebworkTodoRowMenu extends StatelessWidget {
   const WebworkTodoRowMenu({
     super.key,
-    required this.item,
-    required this.onStatus,
-    required this.onPriority,
-    required this.onDue,
+    this.onDetails,
     this.onPromote,
     this.onDelete,
   });
 
-  final WebworkTodo item;
-  final ValueChanged<WebworkTodoStatus> onStatus;
-  final ValueChanged<WebworkTodoPriority?> onPriority;
-  final ValueChanged<DateTime?> onDue;
+  final VoidCallback? onDetails;
   final VoidCallback? onPromote;
   final VoidCallback? onDelete;
 
@@ -208,76 +200,49 @@ class WebworkTodoRowMenu extends StatelessWidget {
     icon: const Icon(Icons.more_horiz, size: 18),
     tooltip: 'Todo options',
     itemBuilder: (context) => [
-      for (final status in WebworkTodoStatus.values)
+      if (onDetails != null)
         PopupMenuItem<void>(
-          value: null,
-          onTap: () => onStatus(status),
-          child: Row(
+          key: const Key('webwork-todo-details'),
+          onTap: onDetails,
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                status == item.status
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_unchecked,
-                size: 16,
+              Icon(Icons.edit_note, size: 16),
+              SizedBox(width: 8),
+              Flexible(
+                child: Text('Details…', overflow: TextOverflow.ellipsis),
               ),
-              const SizedBox(width: 8),
-              Text(status.wire),
             ],
           ),
         ),
-      const PopupMenuDivider(),
-      for (final priority in WebworkTodoPriority.values)
-        PopupMenuItem<void>(
-          onTap: () => onPriority(priority == item.priority ? null : priority),
-          child: Row(
-            children: [
-              Icon(
-                priority == item.priority
-                    ? Icons.check_box
-                    : Icons.check_box_outline_blank,
-                size: 16,
-              ),
-              const SizedBox(width: 8),
-              Text(priority.wire),
-            ],
-          ),
-        ),
-      const PopupMenuDivider(),
-      PopupMenuItem<void>(
-        onTap: () async {
-          final picked = await showDatePicker(
-            context: context,
-            initialDate: item.due ?? DateTime.now(),
-            firstDate: DateTime.utc(2000),
-            lastDate: DateTime.utc(2100),
-          );
-          if (picked != null) onDue(picked);
-        },
-        child: const Text('Set due date…'),
-      ),
-      if (item.due != null)
-        PopupMenuItem<void>(
-          onTap: () => onDue(null),
-          child: const Text('Clear due date'),
-        ),
-      if (onPromote != null) ...[
-        const PopupMenuDivider(),
+      if (onPromote != null)
         PopupMenuItem<void>(
           key: const Key('webwork-todo-promote'),
           onTap: onPromote,
-          child: const Text('Promote to section…'),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.call_split, size: 16),
+              SizedBox(width: 8),
+              Flexible(
+                child: Text('Promote to section…', overflow: TextOverflow.ellipsis),
+              ),
+            ],
+          ),
         ),
-      ],
       if (onDelete != null) ...[
         const PopupMenuDivider(),
         PopupMenuItem<void>(
           key: const Key('webwork-todo-delete'),
           onTap: onDelete,
           child: const Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.delete_outline, size: 16),
               SizedBox(width: 8),
-              Text('Delete todo'),
+              Flexible(
+                child: Text('Delete todo', overflow: TextOverflow.ellipsis),
+              ),
             ],
           ),
         ),

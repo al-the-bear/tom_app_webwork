@@ -9,6 +9,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:uuid/uuid.dart';
 
 import 'promote_flow.dart';
+import 'todo_details.dart';
 import 'todo_references.dart';
 import 'todo_row.dart';
 
@@ -198,16 +199,20 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
         : WebworkTodoStatus.completed,
   );
 
-  void _setStatus(WebworkTodo item, WebworkTodoStatus status) =>
-      _mutate('Set status', (list) => list.byId(item.id)!.status = status);
-
-  void _setPriority(WebworkTodo item, WebworkTodoPriority? priority) => _mutate(
-    'Set priority',
-    (list) => list.byId(item.id)!.priority = priority,
-  );
-
-  void _setDue(WebworkTodo item, DateTime? due) =>
-      _mutate('Set due date', (list) => list.byId(item.id)!.due = due);
+  /// Opens the details editor (D8 §4) for [item] and writes what it returns
+  /// as one edit — one undo entry however many fields changed.
+  Future<void> _editDetails(WebworkTodo item) async {
+    final edited = await showWebworkTodoDetails(
+      context,
+      todo: item,
+      candidates: webworkTodoCandidates(widget.section.document),
+    );
+    if (edited == null || !mounted) return;
+    _mutate('Edit todo details', (list) {
+      final current = list.byId(item.id);
+      if (current != null) webworkCopyTodoDetails(edited, current);
+    });
+  }
 
   /// D8 §3.4: promote [item] into its own section (D5 §2 extraction).
   ///
@@ -457,9 +462,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
             onToggleDone: () => _toggleDone(item),
             onCommitTitle: (text) => _commitTitle(item, text),
             onSubmitted: () => _commitAndInsertBelow(item),
-            onStatus: (s) => _setStatus(item, s),
-            onPriority: (p) => _setPriority(item, p),
-            onDue: (d) => _setDue(item, d),
+            onDetails: widget.readOnly ? null : () => _editDetails(item),
             onPromote: widget.readOnly ? null : () => _promote(item),
             onDelete: widget.readOnly ? null : () => _delete(item),
           );

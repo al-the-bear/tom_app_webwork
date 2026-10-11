@@ -15,6 +15,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'board_column_dialogs.dart';
 import 'promote_flow.dart';
 import 'todo_badges.dart';
+import 'todo_details.dart';
 
 /// What a drag carries: the card, plus the column it came from.
 class _CardDrag {
@@ -473,6 +474,64 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
     if (mounted) setState(() {});
   }
 
+  /// Opens the details editor (D8 §4) for [card]'s todo and writes what it
+  /// returns through the D8 §3.3 write-through — the one write path that knows
+  /// whether the todo lives in a section body or in the folder's
+  /// collaboration file, so a body item and an anchored todo are edited alike
+  /// and either is one undo entry.
+  Future<void> _editCardDetails(WebworkBoardCard card) async {
+    Navigator.pop(context);
+    final index = widget.todoIndex ??
+        WebworkTodoIndex.build(
+          sections: widget.document.sections.values.toList(),
+          annotations: widget.annotations,
+          author: widget.author,
+        );
+    final entry = index.byId(card.itemId!);
+    if (entry == null) {
+      _refuse('The card\'s item is no longer in its section.');
+      return;
+    }
+    final edited = await showWebworkTodoDetails(
+      context,
+      todo: entry.payload,
+      candidates: [
+        for (final e in index.entries)
+          WebworkTodoCandidate(
+            id: e.payload.id,
+            title: e.payload.title.isEmpty ? '(untitled)' : e.payload.title,
+            where: widget.document.sections[e.sectionId]?.headline ?? '',
+          ),
+      ],
+    );
+    if (edited == null || !mounted) return;
+    try {
+      final edit = await index.apply(
+        card.itemId!,
+        (draft) => webworkCopyTodoDetails(edited, draft),
+        label: 'Edit todo details',
+      );
+      // An anchored todo's write lands in the annotation store, which the
+      // document's recorder does not see on its own; recording it there is
+      // what puts it in the same history as every other edit (D2 §7).
+      final history = widget.document.recorder;
+      if (edit is WebworkCollaborationTodoEdit &&
+          history is WebworkUndoStack) {
+        history.recordAnnotation(edit.annotationEdit);
+      }
+    } on Object catch (error) {
+      if (!mounted) return;
+      await _explain(
+        title: 'The todo was not changed',
+        message: 'Saving the details of "${entry.payload.title}" failed: '
+            '$error',
+      );
+      return;
+    }
+    widget.onChanged?.call();
+    if (mounted) setState(() {});
+  }
+
   /// A failure, as a dialog: what was attempted, why it failed and what it
   /// left behind. A snack bar is for a refusal the user caused and can read
   /// in passing; this is for something they have to know happened.
@@ -731,6 +790,15 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
                       icon: const Icon(Icons.call_split),
                       tooltip: 'Promote to section',
                       onPressed: () => _promoteCard(card, section),
+                    ),
+                  // The details editor for an item card, whichever store
+                  // the item lives in: the write goes through the index.
+                  if (!widget.readOnly && card.kind == WebworkCardKind.item)
+                    IconButton(
+                      key: const Key('webwork-board-details'),
+                      icon: const Icon(Icons.edit_note),
+                      tooltip: 'Details',
+                      onPressed: () => _editCardDetails(card),
                     ),
                   IconButton(
                     icon: const Icon(Icons.close),

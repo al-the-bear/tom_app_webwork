@@ -61,6 +61,31 @@ class WebworkTodoBadges extends StatelessWidget {
           icon: Icons.timer_outlined,
         ),
       for (final tag in item.tags) _Badge(text: '#$tag', color: Colors.grey),
+      // What the row does not show: that there is more to read (a
+      // description) and what the todo waits on (its dependencies). Shown on
+      // the row and on a board card alike, so the details are discoverable
+      // without opening every todo.
+      if ((item.description ?? '').trim().isNotEmpty)
+        Tooltip(
+          key: Key('webwork-todo-has-description-${item.id}'),
+          message: 'Has a description',
+          child: const _Badge(
+            text: 'notes',
+            color: Colors.brown,
+            icon: Icons.notes,
+          ),
+        ),
+      if (item.dependencies.isNotEmpty)
+        Tooltip(
+          key: Key('webwork-todo-has-dependencies-${item.id}'),
+          message: 'Depends on ${item.dependencies.length} '
+              '${item.dependencies.length == 1 ? 'todo' : 'todos'}',
+          child: _Badge(
+            text: '${item.dependencies.length}',
+            color: Colors.deepOrange,
+            icon: Icons.link,
+          ),
+        ),
     ];
     if (badges.isEmpty) return const SizedBox.shrink();
     return Wrap(spacing: 4, runSpacing: 2, children: badges);

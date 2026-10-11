@@ -863,6 +863,7 @@ class _WebworkSectionAnnotationPanelState
                       WebworkAnnotationTodoContext(
                         todo: annotated.todo,
                         readOnly: widget.readOnly,
+                        section: _section,
                         onChanged: (edited) => _write(
                           store,
                           () => WebworkTodoAnnotationEdit.update(
