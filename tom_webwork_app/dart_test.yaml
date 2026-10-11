@@ -2,3 +2,6 @@ tags:
   # Pixel comparisons against baselines in test/goldens/macos/. macOS only;
   # see test/goldens/README.md.
   golden: {}
+  # The UI flow tests (test/ui_flows/): the real root driven through whole
+  # user paths, a screenshot per step in testlog/ui_flows/.
+  ui-flow: {}

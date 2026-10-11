@@ -389,6 +389,29 @@ roots draw with `webworkLightTheme` / `webworkDarkTheme` from
 `tom_webwork_ui`, and so do the goldens. How to run, regenerate and review
 them is in `test/goldens/README.md`.
 
+## UI flows with a screenshot per step
+
+`test/ui_flows/` drives the real `WebworkApp` through seven user flows — a
+bundle document with every authorable type edited, saved and reopened after a
+relaunch; an encrypted document with a key and a password section; the
+rendered, source and split view of every type; the AI action writing into a
+text section and a todo; inserting a reference and extracting a selection;
+undo and redo; panes and the phone layout. Every step asserts, and every step
+writes a picture to `testlog/ui_flows/<flow>/<nn>_<step>.png` (gitignored),
+which is what a reviewer looks at.
+
+```
+tool/run_ui_flows.sh                 # all seven
+tool/run_ui_flows.sh WONETESTA6-2    # one flow, by its id
+```
+
+They are widget tests, tagged `ui-flow`, and run headless as part of the
+package's ordinary `flutter test`. Real file IO, the KDBX codec and the script
+isolate run inside `tester.runAsync`. They are not `integration_test`s on
+purpose: a desktop integration test draws only while its window is in front,
+and a run started from a terminal stalls with no frames and no error the
+moment another window has focus.
+
 ## What only this package can test
 
 Registering the content views is what makes this root the only place a

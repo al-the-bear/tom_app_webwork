@@ -289,9 +289,10 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
 
   void _commitTitle(WebworkTodo item, String title) {
     final trimmed = title.trim();
-    if (trimmed == item.title) return;
     // An emptied row is removed rather than kept as a blank item (§4) — a
-    // checklist entry with no text is not a todo anybody can act on.
+    // checklist entry with no text is not a todo anybody can act on. Checked
+    // before the unchanged test: a row inserted by Enter or Add is stored with
+    // an empty title, so leaving it untouched is "unchanged" and would keep it.
     if (trimmed.isEmpty) {
       _mutate(
         'Remove todo',
@@ -299,6 +300,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
       );
       return;
     }
+    if (trimmed == item.title) return;
     _mutate('Edit todo', (list) => list.byId(item.id)!.title = trimmed);
   }
 
