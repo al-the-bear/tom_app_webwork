@@ -14,6 +14,7 @@ import 'package:uuid/uuid.dart';
 
 import '../shell/app_state.dart';
 import '../shell/created_section_notice.dart';
+import '../structure/structure_dialogs.dart' show webworkSectionTypeLabel;
 
 /// The types a new section may have, in the picker's order. `dataset` waits
 /// for its wave-2 editor, and an opaque section is loaded, never made.
@@ -45,7 +46,7 @@ String? webworkNewSectionUnavailable(WebworkSection parent) =>
     parent.type == WebworkSectionType.container
     ? null
     : 'New sections are created inside a container section; use Insert '
-          'reference to place one in this ${parent.type.name} section.';
+          'reference to place one in this ${webworkSectionTypeLabel(parent.type).toLowerCase()} section.';
 
 /// Whether the document at [locator] is a KDBX container (D10 §3).
 bool webworkIsKdbxLocator(String locator) {
@@ -159,8 +160,8 @@ class _NewSectionDialogState extends State<_NewSectionDialog> {
                   enabled: type != WebworkSectionType.password,
                   child: Text(
                     type != WebworkSectionType.password
-                        ? type.name
-                        : 'password — ${widget.kdbx ? webworkPasswordReadOnly : webworkPasswordNeedsKdbx}',
+                        ? webworkSectionTypeLabel(type)
+                        : '${webworkSectionTypeLabel(type)} — ${widget.kdbx ? webworkPasswordReadOnly : webworkPasswordNeedsKdbx}',
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),

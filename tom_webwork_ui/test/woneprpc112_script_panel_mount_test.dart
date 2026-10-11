@@ -184,7 +184,7 @@ void main() {
       await startRun(tester);
       await finish(tester, resultOf(host, narrowed: true, value: 1), host);
 
-      expect(find.textContaining('withholds dcliBridges'), findsOneWidget);
+      expect(find.textContaining('withholds the shell and file commands'), findsOneWidget);
       expect(find.textContaining('for full scripts'), findsOneWidget);
     });
 

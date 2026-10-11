@@ -213,7 +213,7 @@ Future<String> newSection(
   );
   await tester.tap(find.byKey(const Key('webwork-new-section-type')));
   await settle(tester);
-  await tester.tap(find.text(type.name).last);
+  await tester.tap(find.text(webworkSectionTypeLabel(type)).last);
   await settle(tester);
   await tester.tap(find.byKey(const Key('webwork-new-section-create')));
   await settle(tester);

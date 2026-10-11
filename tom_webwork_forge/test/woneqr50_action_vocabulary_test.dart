@@ -594,7 +594,7 @@ void main() {
             .last,
       );
       expect(password.enabled, isFalse, reason: 'D10 §3: a .zip is plaintext');
-      await tester.tap(find.text('spreadsheet').last);
+      await tester.tap(find.text('Spreadsheet').last);
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('webwork-new-section-headline')),

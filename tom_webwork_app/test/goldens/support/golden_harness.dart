@@ -103,6 +103,12 @@ Future<void> loadGoldenFonts() async {
     '.SF UI Text',
     '.SF UI Display',
     '.AppleSystemUIFont',
+    // What Material resolves to under the iOS target platform, which the
+    // phone shots are drawn as.
+    'CupertinoSystemText',
+    'CupertinoSystemDisplay',
+    '.SF Pro Text',
+    '.SF Pro Display',
     'monospace',
     'Courier',
     'Menlo',

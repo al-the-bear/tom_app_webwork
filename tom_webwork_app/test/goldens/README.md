@@ -1,4 +1,4 @@
-# Golden shots of the section bodies
+# Golden shots of the section bodies and the shell
 
 `wonetesta1_section_goldens_test.dart` draws every section type through the
 real content-view registration in the real shell and compares the picture with
@@ -14,6 +14,29 @@ a baseline in `macos/`. Four contexts per type where they apply:
 
 The fixture (`support/golden_fixture.dart`) holds one non-empty section of
 every type, so a body that shows nothing is visibly wrong.
+
+`wonetesta7_shell_goldens_test.dart` draws the D4 shell around them, through
+the **real desktop root** (`WebworkApp`) so every settings section, controller
+and indicator is bound as a user sees it. Its shots are `shell_*.png`:
+
+| Shots | What they are |
+| --- | --- |
+| `shell_explorer`, `_search`, `_categories`, `_boards`, `_collaboration` | the activity areas, a text section open |
+| `shell_settings_device`, `_user` | both settings tabs in a 1280×4400 window, every section visible |
+| `shell_status_*` | the status line: no document, modified, conflicts, offline with a pending commit, key required, AI unavailable |
+| `shell_iconbar_*` | the icon bar with a text body focused (formatting live) and with a sheet open (formatting off) |
+| `shell_dialog_*` | W10–W14 and W17, new section, the location picker, the token prompt, unsaved changes, pending on quit, document properties |
+| `shell_merge_three_panes`, `_two_panes` | the D5 §5 merge view with and without a base |
+| `shell_script_*` | the D33 §5.4 result panel: running, succeeded, failed, narrowed, timed out |
+| `shell_phone_*` | W6–W9: the phone shell, details sheet, cluster after a long hold, switcher, drawer, formatting sheet |
+| `*_dark`, `*_scale2` | the dark theme and text scale 2.0 |
+
+The root's data directory is `testlog/shell_goldens_data/`, cleared on every
+boot, so paths in a shot are the same on every run on this machine. Desktop
+cases are drawn as macOS and phone cases as iOS (`TargetPlatformVariant`),
+because the test binding's default is Android. Offline, pending and key-needed
+states need a remote the real root does not have, so they are drawn over a
+composed shell whose backend refuses.
 
 ## The rules
 

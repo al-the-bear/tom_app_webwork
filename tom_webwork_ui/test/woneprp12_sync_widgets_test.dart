@@ -286,6 +286,23 @@ void main() {
       expect(find.text('Synced'), findsWidgets);
       expect(find.byKey(const Key('webwork-sync-indicator-$locA')),
           findsOneWidget);
+      // With one document open the workspace rollup would repeat the
+      // document's own words, so the status line leaves it out (wonetesta7).
+      expect(find.byKey(const Key('webwork-sync-indicator')), findsNothing);
+    });
+
+    testWidgets('W12-46b: with two documents open the workspace rollup '
+        'appears beside the active document [1011]', (tester) async {
+      final state = buildState();
+      addTearDown(state.dispose);
+      await tester.pumpWidget(host(state));
+      state.workspace.openDocument(opened(locA));
+      state.workspace.openDocument(opened(locB));
+      state.workspace.openSection(locator: locB, sectionId: idIntro);
+      await tester.pump();
+
+      expect(find.byKey(const Key('webwork-sync-indicator-$locB')),
+          findsOneWidget);
       expect(find.byKey(const Key('webwork-sync-indicator')), findsOneWidget);
     });
 
@@ -880,7 +897,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(dropdown);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('pullOnly').last);
+      await tester.tap(find.text('Receive only').last);
       await tester.pumpAndSettle();
 
       expect(state.sync.settings.directionFor(locA),

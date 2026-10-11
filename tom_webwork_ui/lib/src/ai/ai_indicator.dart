@@ -82,6 +82,10 @@ class WebworkAiIndicator extends StatelessWidget {
                           ? 'AI: installing the AI server…'
                           : retrying
                           ? 'AI: trying again…'
+                          // A reason that names AI already needs no
+                          // prefix: "AI: AI features are unavailable…".
+                          : reason.startsWith('AI')
+                          ? reason
                           : 'AI: $reason',
                       key: const Key('webwork-ai-indicator-label'),
                       style: Theme.of(

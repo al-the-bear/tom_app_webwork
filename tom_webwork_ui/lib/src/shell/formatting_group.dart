@@ -13,7 +13,11 @@ import 'app_state.dart';
 /// The controls are the closed command set of `rich_text_commands.dart`. A
 /// content type adds nothing here and ships no formatting control of its own.
 class WebworkFormattingGroup extends StatelessWidget {
-  const WebworkFormattingGroup({super.key});
+  const WebworkFormattingGroup({super.key, this.wrap = false});
+
+  /// Lays the controls out in rows that wrap rather than one row: the phone's
+  /// sheet, where a single row would put most controls off-screen.
+  final bool wrap;
 
   /// The colours offered for text and for its background. A fixed few: D6
   /// §2.3 stores any colour, and what the toolbar offers is a choice a
@@ -39,8 +43,8 @@ class WebworkFormattingGroup extends StatelessWidget {
 
     VoidCallback? send(WebworkRichTextCommand command) =>
         sink == null || !sink.supports(command)
-            ? null
-            : () => sink.apply(command);
+        ? null
+        : () => sink.apply(command);
 
     Widget toggle(
       String id,
@@ -48,111 +52,145 @@ class WebworkFormattingGroup extends StatelessWidget {
       IconData icon,
       WebworkRichTextCommand command, {
       bool on = false,
-    }) =>
-        IconButton(
-          key: Key('webwork-format-$id'),
-          tooltip: tooltip,
-          isSelected: on,
-          visualDensity: VisualDensity.compact,
-          constraints: _tight,
-          padding: EdgeInsets.zero,
-          icon: Icon(icon, size: 18),
-          onPressed: send(command),
-        );
+    }) => IconButton(
+      key: Key('webwork-format-$id'),
+      tooltip: tooltip,
+      isSelected: on,
+      visualDensity: VisualDensity.compact,
+      constraints: _tight,
+      padding: EdgeInsets.zero,
+      icon: Icon(icon, size: 18),
+      onPressed: send(command),
+    );
 
     bool blockIs(WebworkRichTextBlock block) => state.block == block;
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final mark in WebworkRichTextMark.values)
-          toggle(
-            mark.name,
-            mark.label,
-            _markIcons[mark]!,
-            WebworkToggleMark(mark),
-            on: state.marks.contains(mark),
-          ),
-        IconButton(
-          key: const Key('webwork-format-link'),
-          tooltip: 'Link',
-          visualDensity: VisualDensity.compact,
-          constraints: _tight,
-          padding: EdgeInsets.zero,
-          icon: const Icon(Icons.link, size: 18),
-          // A link is put on text, so it needs some.
-          onPressed: sink == null ||
-                  !state.hasRange ||
-                  !sink.supports(const WebworkSetLink(''))
-              ? null
-              : () => _editLink(context, sink),
+    final children = <Widget>[
+      for (final mark in WebworkRichTextMark.values)
+        toggle(
+          mark.name,
+          mark.label,
+          _markIcons[mark]!,
+          WebworkToggleMark(mark),
+          on: state.marks.contains(mark),
         ),
-        _ColorMenu(
-          id: 'text-color',
-          tooltip: 'Text colour',
-          icon: Icons.format_color_text,
-          enabled: sink != null &&
-              state.hasRange &&
-              sink.supports(const WebworkSetTextColor(null)),
-          onChosen: (color) => sink?.apply(WebworkSetTextColor(color)),
-        ),
-        _ColorMenu(
-          id: 'background-color',
-          tooltip: 'Background colour',
-          icon: Icons.format_color_fill,
-          enabled: sink != null &&
-              state.hasRange &&
-              sink.supports(const WebworkSetBackgroundColor(null)),
-          onChosen: (color) => sink?.apply(WebworkSetBackgroundColor(color)),
-        ),
+      IconButton(
+        key: const Key('webwork-format-link'),
+        tooltip: 'Link',
+        visualDensity: VisualDensity.compact,
+        constraints: _tight,
+        padding: EdgeInsets.zero,
+        icon: const Icon(Icons.link, size: 18),
+        // A link is put on text, so it needs some.
+        onPressed:
+            sink == null ||
+                !state.hasRange ||
+                !sink.supports(const WebworkSetLink(''))
+            ? null
+            : () => _editLink(context, sink),
+      ),
+      _ColorMenu(
+        id: 'text-color',
+        tooltip: 'Text colour',
+        icon: Icons.format_color_text,
+        enabled:
+            sink != null &&
+            state.hasRange &&
+            sink.supports(const WebworkSetTextColor(null)),
+        onChosen: (color) => sink?.apply(WebworkSetTextColor(color)),
+      ),
+      _ColorMenu(
+        id: 'background-color',
+        tooltip: 'Background colour',
+        icon: Icons.format_color_fill,
+        enabled:
+            sink != null &&
+            state.hasRange &&
+            sink.supports(const WebworkSetBackgroundColor(null)),
+        onChosen: (color) => sink?.apply(WebworkSetBackgroundColor(color)),
+      ),
+      // A divider needs a bounded height; in wrapping rows a gap says the
+      // same thing.
+      if (wrap)
+        const SizedBox(width: 8)
+      else
         const VerticalDivider(width: 8, indent: 8, endIndent: 8),
-        _BlockMenu(sink: sink, state: state),
-        toggle(
-          'bulleted-list',
-          'Bulleted list',
-          Icons.format_list_bulleted,
-          WebworkSetBlock(blockIs(WebworkRichTextBlock.bulletedList)
+      _BlockMenu(sink: sink, state: state),
+      toggle(
+        'bulleted-list',
+        'Bulleted list',
+        Icons.format_list_bulleted,
+        WebworkSetBlock(
+          blockIs(WebworkRichTextBlock.bulletedList)
               ? WebworkRichTextBlock.paragraph
-              : WebworkRichTextBlock.bulletedList),
-          on: blockIs(WebworkRichTextBlock.bulletedList),
+              : WebworkRichTextBlock.bulletedList,
         ),
-        toggle(
-          'numbered-list',
-          'Numbered list',
-          Icons.format_list_numbered,
-          WebworkSetBlock(blockIs(WebworkRichTextBlock.numberedList)
+        on: blockIs(WebworkRichTextBlock.bulletedList),
+      ),
+      toggle(
+        'numbered-list',
+        'Numbered list',
+        Icons.format_list_numbered,
+        WebworkSetBlock(
+          blockIs(WebworkRichTextBlock.numberedList)
               ? WebworkRichTextBlock.paragraph
-              : WebworkRichTextBlock.numberedList),
-          on: blockIs(WebworkRichTextBlock.numberedList),
+              : WebworkRichTextBlock.numberedList,
         ),
-        toggle(
-          'todo-list',
-          'Checklist',
-          Icons.checklist,
-          WebworkSetBlock(blockIs(WebworkRichTextBlock.todoList)
+        on: blockIs(WebworkRichTextBlock.numberedList),
+      ),
+      toggle(
+        'todo-list',
+        'Checklist',
+        Icons.checklist,
+        WebworkSetBlock(
+          blockIs(WebworkRichTextBlock.todoList)
               ? WebworkRichTextBlock.paragraph
-              : WebworkRichTextBlock.todoList),
-          on: blockIs(WebworkRichTextBlock.todoList),
+              : WebworkRichTextBlock.todoList,
         ),
-        toggle('outdent', 'Decrease indent', Icons.format_indent_decrease,
-            const WebworkOutdent()),
-        toggle('indent', 'Increase indent', Icons.format_indent_increase,
-            const WebworkIndent()),
-        toggle(
-          'code-block',
-          'Code block',
-          Icons.terminal,
-          WebworkSetBlock(blockIs(WebworkRichTextBlock.code)
+        on: blockIs(WebworkRichTextBlock.todoList),
+      ),
+      toggle(
+        'outdent',
+        'Decrease indent',
+        Icons.format_indent_decrease,
+        const WebworkOutdent(),
+      ),
+      toggle(
+        'indent',
+        'Increase indent',
+        Icons.format_indent_increase,
+        const WebworkIndent(),
+      ),
+      toggle(
+        'code-block',
+        'Code block',
+        Icons.terminal,
+        WebworkSetBlock(
+          blockIs(WebworkRichTextBlock.code)
               ? WebworkRichTextBlock.paragraph
-              : WebworkRichTextBlock.code),
-          on: blockIs(WebworkRichTextBlock.code),
+              : WebworkRichTextBlock.code,
         ),
-        toggle('divider', 'Divider', Icons.horizontal_rule,
-            const WebworkInsertDivider()),
-        toggle('page-break', 'Page break', Icons.insert_page_break,
-            const WebworkInsertPageBreak()),
-      ],
-    );
+        on: blockIs(WebworkRichTextBlock.code),
+      ),
+      toggle(
+        'divider',
+        'Divider',
+        Icons.horizontal_rule,
+        const WebworkInsertDivider(),
+      ),
+      toggle(
+        'page-break',
+        'Page break',
+        Icons.insert_page_break,
+        const WebworkInsertPageBreak(),
+      ),
+    ];
+    return wrap
+        ? Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: children,
+          )
+        : Row(mainAxisSize: MainAxisSize.min, children: children);
   }
 
   /// Narrower than the bar's other buttons. The group is seventeen controls
@@ -193,11 +231,17 @@ class _BlockMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final sink = this.sink;
     final choices = <(String, String, WebworkSetBlock)>[
-      ('paragraph', 'Paragraph',
-          const WebworkSetBlock(WebworkRichTextBlock.paragraph)),
+      (
+        'paragraph',
+        'Paragraph',
+        const WebworkSetBlock(WebworkRichTextBlock.paragraph),
+      ),
       for (var level = 1; level <= 6; level++)
-        ('heading-$level', 'Heading $level',
-            WebworkSetBlock(WebworkRichTextBlock.heading, level: level)),
+        (
+          'heading-$level',
+          'Heading $level',
+          WebworkSetBlock(WebworkRichTextBlock.heading, level: level),
+        ),
       ('quote', 'Quote', const WebworkSetBlock(WebworkRichTextBlock.quote)),
     ];
     bool current(WebworkSetBlock choice) =>
@@ -246,39 +290,38 @@ class _ColorMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PopupMenuButton<String>(
-        key: Key('webwork-format-$id'),
-        tooltip: tooltip,
-        enabled: enabled,
-        padding: EdgeInsets.zero,
-        icon: Icon(icon, size: 18),
-        onSelected: (value) => onChosen(value == _none ? null : value),
-        itemBuilder: (context) => [
-          PopupMenuItem(
-            key: Key('webwork-format-$id-none'),
-            value: _none,
-            child: const Text('None'),
-          ),
-          for (final entry in WebworkFormattingGroup.palette.entries)
-            PopupMenuItem(
-              key: Key('webwork-format-$id-${entry.key.toLowerCase()}'),
-              value: entry.value,
-              child: Row(
-                children: [
-                  Container(
-                    width: 14,
-                    height: 14,
-                    color: Color(
-                      0xFF000000 |
-                          int.parse(entry.value.substring(1), radix: 16),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(entry.key),
-                ],
+    key: Key('webwork-format-$id'),
+    tooltip: tooltip,
+    enabled: enabled,
+    padding: EdgeInsets.zero,
+    icon: Icon(icon, size: 18),
+    onSelected: (value) => onChosen(value == _none ? null : value),
+    itemBuilder: (context) => [
+      PopupMenuItem(
+        key: Key('webwork-format-$id-none'),
+        value: _none,
+        child: const Text('None'),
+      ),
+      for (final entry in WebworkFormattingGroup.palette.entries)
+        PopupMenuItem(
+          key: Key('webwork-format-$id-${entry.key.toLowerCase()}'),
+          value: entry.value,
+          child: Row(
+            children: [
+              Container(
+                width: 14,
+                height: 14,
+                color: Color(
+                  0xFF000000 | int.parse(entry.value.substring(1), radix: 16),
+                ),
               ),
-            ),
-        ],
-      );
+              const SizedBox(width: 8),
+              Text(entry.key),
+            ],
+          ),
+        ),
+    ],
+  );
 }
 
 class _LinkResult {
@@ -305,32 +348,32 @@ class _LinkDialogState extends State<_LinkDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        key: const Key('webwork-format-link-dialog'),
-        title: const Text('Link'),
-        content: TextField(
-          key: const Key('webwork-format-link-address'),
-          controller: _address,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Address'),
-          onSubmitted: (_) => _confirm(),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            key: const Key('webwork-format-link-remove'),
-            onPressed: () => Navigator.pop(context, const _LinkResult(null)),
-            child: const Text('Remove link'),
-          ),
-          FilledButton(
-            key: const Key('webwork-format-link-confirm'),
-            onPressed: _confirm,
-            child: const Text('Link'),
-          ),
-        ],
-      );
+    key: const Key('webwork-format-link-dialog'),
+    title: const Text('Link'),
+    content: TextField(
+      key: const Key('webwork-format-link-address'),
+      controller: _address,
+      autofocus: true,
+      decoration: const InputDecoration(labelText: 'Address'),
+      onSubmitted: (_) => _confirm(),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      TextButton(
+        key: const Key('webwork-format-link-remove'),
+        onPressed: () => Navigator.pop(context, const _LinkResult(null)),
+        child: const Text('Remove link'),
+      ),
+      FilledButton(
+        key: const Key('webwork-format-link-confirm'),
+        onPressed: _confirm,
+        child: const Text('Link'),
+      ),
+    ],
+  );
 
   void _confirm() {
     final address = _address.text.trim();
@@ -349,12 +392,9 @@ Future<void> showWebworkFormattingSheet(BuildContext context) {
       state: app,
       child: const SafeArea(
         child: Padding(
+          key: Key('webwork-format-sheet'),
           padding: EdgeInsets.all(8),
-          child: SingleChildScrollView(
-            key: Key('webwork-format-sheet'),
-            scrollDirection: Axis.horizontal,
-            child: WebworkFormattingGroup(),
-          ),
+          child: WebworkFormattingGroup(wrap: true),
         ),
       ),
     ),

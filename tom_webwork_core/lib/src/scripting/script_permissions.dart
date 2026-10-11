@@ -334,11 +334,23 @@ class WebworkScriptPermissionsResolution {
 String? webworkDocumentNarrowingSummary(
   ScriptProfile profile,
   List<String> withheld,
-) =>
-    withheld.isEmpty
-        ? null
-        : 'This document withholds ${withheld.join(', ')} for '
-            '${profile.name} scripts.';
+) {
+  if (withheld.isEmpty) return null;
+  // The words the Scripting settings use for each capability — a reader sees
+  // this sentence, so it names what they would recognise, never a field.
+  final words = [for (final name in withheld) _capabilityWords[name] ?? name];
+  final list = words.length == 1
+      ? words.single
+      : '${words.sublist(0, words.length - 1).join(', ')} and ${words.last}';
+  return 'This document withholds $list for ${profile.name} scripts.';
+}
+
+const _capabilityWords = {
+  'dcliBridges': 'the shell and file commands (package:dcli)',
+  'agentsApi': 'the agent tools (package:webwork/agents.dart)',
+  'allowSave': 'saving the document',
+  'timeout': 'the longer time limit',
+};
 
 /// Resolves the permissions for one run (D32 §4.3.2).
 ///

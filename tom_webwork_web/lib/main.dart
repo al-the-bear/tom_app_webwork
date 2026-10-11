@@ -327,6 +327,8 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: _app.preferences,
         builder: (context, _) => MaterialApp(
+          // The debug ribbon sits on the icon bar's last buttons.
+          debugShowCheckedModeBanner: false,
           title: 'Webwork',
           theme: webworkLightTheme(),
           darkTheme: webworkDarkTheme(),

@@ -790,7 +790,11 @@ void main() {
         // The per-document indicator lives in the status line on desktop and
         // is icon-only on the phone strip; either way it is the same widget
         // with the same key, and tapping it is the whole point.
-        final indicator = find.byKey(const Key('webwork-sync-indicator'));
+        // Desktop shows the document's own indicator (one document open, so no
+        // rollup); the phone strip, with no tab open, shows the workspace one.
+        final indicator = find.byWidgetPredicate((w) =>
+            w.key == Key('webwork-sync-indicator-$longLocator') ||
+            w.key == const Key('webwork-sync-indicator'));
         expect(indicator, findsWidgets);
         await tester.tap(indicator.first, warnIfMissed: false);
         await tester.pumpAndSettle();

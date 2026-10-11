@@ -1055,6 +1055,8 @@ class _WebworkAppState extends State<WebworkApp> {
   Widget _buildApp(BuildContext context, WebworkThemeMode themeMode) {
     return MaterialApp(
       title: 'Webwork',
+      // The debug ribbon sits on the icon bar's last buttons.
+      debugShowCheckedModeBanner: false,
       theme: webworkLightTheme(),
       darkTheme: webworkDarkTheme(),
       // D3 §1.2 roaming `preferences`. `system` is a real choice, not the

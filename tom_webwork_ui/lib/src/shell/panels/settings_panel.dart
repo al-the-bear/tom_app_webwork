@@ -936,6 +936,14 @@ class _BackoffFieldsState extends State<_BackoffFields> {
 /// Only open documents are listed: a direction is a per-locator override and a
 /// locator the user cannot currently see is one they cannot meaningfully judge.
 /// Overrides for closed documents survive untouched — [_apply] edits one key.
+/// The words the settings say for [direction] — never the enum's identifier.
+String _syncDirectionLabel(WebworkSyncDirection direction) =>
+    switch (direction) {
+      WebworkSyncDirection.twoWay => 'Both ways',
+      WebworkSyncDirection.pullOnly => 'Receive only',
+      WebworkSyncDirection.pushOnly => 'Send only',
+    };
+
 class _DirectionList extends StatelessWidget {
   final WebworkSyncSettings settings;
   final ValueChanged<WebworkSyncSettings> onChanged;
@@ -958,33 +966,45 @@ class _DirectionList extends StatelessWidget {
             style: Theme.of(context).textTheme.labelSmall,
           ),
         ),
+        // A column rather than a ListTile with a trailing dropdown: the side
+        // panel is narrow, and at a large text scale a trailing control takes
+        // the whole width and the tile cannot lay out.
         for (final locator in locators)
-          ListTile(
+          Padding(
             key: Key('webwork-settings-sync-direction-$locator'),
-            dense: true,
-            title: Text(locator, overflow: TextOverflow.ellipsis),
-            // D28 §10, said where each open document's sync is set. The
-            // handle's own format, which is what its save will write.
-            subtitle:
-                (app.workspace.handleFor(locator)?.format.isEncrypted ??
-                    !webworkIsPlaintextSyncTarget(locator))
-                ? null
-                : Text(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  locator,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                // D28 §10, said where each open document's sync is set. The
+                // handle's own format, which is what its save will write.
+                if (!(app.workspace.handleFor(locator)?.format.isEncrypted ??
+                    !webworkIsPlaintextSyncTarget(locator)))
+                  Text(
                     webworkPlaintextSyncStatement,
                     key: Key('webwork-settings-sync-plaintext-$locator'),
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
-            trailing: DropdownButton<WebworkSyncDirection>(
-              value: settings.directionFor(locator),
-              items: [
-                for (final direction in WebworkSyncDirection.values)
-                  DropdownMenuItem(
-                    value: direction,
-                    child: Text(direction.name),
-                  ),
+                DropdownButton<WebworkSyncDirection>(
+                  isExpanded: true,
+                  value: settings.directionFor(locator),
+                  items: [
+                    for (final direction in WebworkSyncDirection.values)
+                      DropdownMenuItem(
+                        value: direction,
+                        child: Text(_syncDirectionLabel(direction)),
+                      ),
+                  ],
+                  onChanged: (direction) => direction == null
+                      ? null
+                      : onChanged(settings.withDirection(locator, direction)),
+                ),
               ],
-              onChanged: (direction) => direction == null
-                  ? null
-                  : onChanged(settings.withDirection(locator, direction)),
             ),
           ),
       ],

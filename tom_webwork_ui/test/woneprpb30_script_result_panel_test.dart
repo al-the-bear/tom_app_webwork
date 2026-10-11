@@ -87,7 +87,7 @@ void main() {
         result: resultOf(narrowed: true, value: 7),
       );
 
-      expect(find.textContaining('withholds dcliBridges'), findsOneWidget);
+      expect(find.textContaining('withholds the shell and file commands'), findsOneWidget);
       // The sentence names the profile too, because a document narrows per
       // profile: "withholds dcliBridges" without "for full scripts" would be
       // true of a document that only narrowed agent runs.
@@ -149,7 +149,7 @@ void main() {
 
       expect(find.textContaining('Failed'), findsOneWidget);
       expect(find.textContaining('Undefined name "sh"'), findsOneWidget);
-      expect(find.textContaining('withholds dcliBridges'), findsOneWidget);
+      expect(find.textContaining('withholds the shell and file commands'), findsOneWidget);
       expect(find.text('No changes were applied.'), findsOneWidget);
     });
   });

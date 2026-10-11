@@ -290,7 +290,12 @@ class WebworkAiTransportSelector {
   static String _messageFor(Map<String, String> failures) {
     const lead = 'AI features are unavailable';
     if (failures.isEmpty) return '$lead: no AI server could be reached.';
-    if (failures.length == 1) return '$lead: ${failures.values.single}.';
+    if (failures.length == 1) {
+      // A reason is usually a sentence already; one full stop, not two.
+      final reason = failures.values.single;
+      final stop = RegExp(r'[.!?]$').hasMatch(reason) ? '' : '.';
+      return '$lead: $reason$stop';
+    }
     final lines =
         failures.entries.map((e) => '• ${e.key}: ${e.value}').join('\n');
     return '$lead:\n$lines';

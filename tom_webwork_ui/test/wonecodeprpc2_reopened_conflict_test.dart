@@ -178,7 +178,7 @@ void main() {
     final locator = await raceAndLeaveUnresolved(tester, state);
     await reopen(tester, state, locator);
 
-    await tester.tap(find.byKey(const Key('webwork-sync-indicator')));
+    await tester.tap(find.byKey(Key('webwork-sync-indicator-$locator')));
     await tester.pumpAndSettle();
 
     expect(find.byType(WebworkMergeView), findsOneWidget);
@@ -204,7 +204,7 @@ void main() {
     final locator = await raceAndLeaveUnresolved(tester, state);
     await reopen(tester, state, locator);
 
-    await tester.tap(find.byKey(const Key('webwork-sync-indicator')));
+    await tester.tap(find.byKey(Key('webwork-sync-indicator-$locator')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('webwork-merge-take-superseded')));
     await tester.pumpAndSettle();
@@ -252,7 +252,7 @@ void main() {
     final live = state.workspace.documents[locator]!;
     final before = live.conflictFor(idIntro)!;
 
-    await tester.tap(find.byKey(const Key('webwork-sync-indicator')));
+    await tester.tap(find.byKey(Key('webwork-sync-indicator-$locator')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('webwork-merge-take-superseded')));
     await tester.pumpAndSettle();

@@ -93,7 +93,11 @@ class WebworkStatusLine extends StatelessWidget {
                 flex: 3,
                 child: WebworkSyncIndicator(location: location),
               ),
-          const Flexible(flex: 3, child: WebworkSyncIndicator()),
+          // The rollup only when it can say more than the document's own
+          // indicator: with one document open the two are the same words
+          // twice.
+          if (tab == null || ws.documents.length > 1)
+            const Flexible(flex: 3, child: WebworkSyncIndicator()),
           if (tab == null || open == null)
             Flexible(flex: 4, child: _Text('No active section', style: style))
           else ...[
@@ -135,7 +139,8 @@ class WebworkStatusLine extends StatelessWidget {
             ),
           // D13 §8: why AI is unavailable, on screen rather than behind a
           // hover over a greyed-out button; absent while it is available.
-          Flexible(child: WebworkAiIndicator(controller: app.ai)),
+          // Room to read: its label is the reason itself.
+          Flexible(flex: 3, child: WebworkAiIndicator(controller: app.ai)),
           // D10 §5 / D3 §6: the pending auto-clear of a copied protected
           // value, counting down; absent while nothing is on the clipboard.
           Flexible(

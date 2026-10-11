@@ -178,8 +178,8 @@ class WebworkSyncPresentation {
     List<WebworkOfflineLocation> offlineLocations = const [],
   }) {
     final since = lastSyncedAt == null
-        ? 'never synced'
-        : 'last synced ${_stamp(lastSyncedAt)}';
+        ? 'Never synced'
+        : 'Last synced ${_stamp(lastSyncedAt)}';
     final pending = pendingCount == 1
         ? '1 pending change'
         : '$pendingCount pending changes';

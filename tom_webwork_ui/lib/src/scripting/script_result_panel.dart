@@ -109,6 +109,9 @@ class WebworkScriptResultPanel extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
+        // As tall as what it holds: a panel offered the rest of a pane is
+        // not a panel that should fill it.
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _header(context, running: running, presentation: presentation),
