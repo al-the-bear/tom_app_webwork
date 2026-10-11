@@ -148,7 +148,8 @@ void main() {
       },
     );
 
-    testWidgets('the row menu sets the statuses the checkbox cannot [0803]', (
+    testWidgets('the details editor sets the statuses the checkbox cannot '
+        '[0803]', (
       tester,
     ) async {
       final section = owned(todoSection());
@@ -156,7 +157,13 @@ void main() {
 
       await tester.tap(find.byIcon(Icons.more_horiz).first);
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('webwork-todo-details')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('webwork-todo-details-status')));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('in-progress').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('webwork-todo-details-save')));
       await tester.pumpAndSettle();
 
       expect(itemsOf(section).first.status, WebworkTodoStatus.inProgress);

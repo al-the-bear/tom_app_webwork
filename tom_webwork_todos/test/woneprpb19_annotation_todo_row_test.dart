@@ -74,13 +74,20 @@ void main() {
         reason: 'the store, not the row, decides when the edit lands');
   });
 
-  testWidgets('the row menu reports a priority change', (tester) async {
+  testWidgets('a priority changed in the details editor is reported',
+      (tester) async {
     final todo = WebworkTodo(id: 'a', title: 'Check the merge');
 
     final reported = await pumpRow(tester, todo, act: (tester) async {
       await tester.tap(find.byIcon(Icons.more_horiz));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('webwork-todo-details')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('webwork-todo-details-priority')));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('critical').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('webwork-todo-details-save')));
       await tester.pumpAndSettle();
     });
 

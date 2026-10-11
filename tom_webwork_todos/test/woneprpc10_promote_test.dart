@@ -286,13 +286,14 @@ void main() {
         focusNode: focus,
         onToggleDone: () {},
         onCommitTitle: (_) {},
+        onDetails: () {},
       )));
 
       await t.tap(find.byIcon(Icons.more_horiz));
       await t.pumpAndSettle();
 
       expect(find.byKey(const Key('webwork-todo-promote')), findsNothing);
-      expect(find.text('Set due date…'), findsOneWidget,
+      expect(find.text('Details…'), findsOneWidget,
           reason: 'the rest of the menu is unchanged — the entry is omitted, '
               'not the menu');
     });

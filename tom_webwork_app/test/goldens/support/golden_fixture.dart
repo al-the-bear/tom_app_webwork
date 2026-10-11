@@ -169,6 +169,10 @@ WebworkDocument goldenDocument() {
             'status': 'in-progress',
             'priority': 'high',
             'due': '2026-03-20',
+            'estimate': 'PT4H',
+            'tags': ['finance'],
+            'description': 'Hosting, domains and the launch event.',
+            'dependencies': ['t3'],
           },
           {'id': 't2', 'title': 'Book the venue', 'status': 'not-started'},
           {

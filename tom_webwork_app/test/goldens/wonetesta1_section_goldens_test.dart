@@ -139,4 +139,40 @@ void main() {
       matchesGoldenFile('macos/todo_row_menu.png'),
     );
   });
+
+  for (final (name, size) in [
+    ('todo_details', goldenDesktopSize),
+    ('todo_details_phone', goldenPhoneSize),
+  ]) {
+    goldenTestWidgets(
+        'WONETESTA4-G/$name: the todo details editor [1011]', name,
+        (tester) async {
+      await pumpGoldenShell(
+        tester,
+        document: goldenDocument(),
+        locator: goldenLocator,
+        sectionId: idTodo,
+        size: size,
+      );
+      await tester.tap(find.byTooltip('Todo options').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Details…'));
+      await tester.pumpAndSettle();
+      expect(find.text('Todo details'), findsOneWidget);
+      expect(find.text('Hosting, domains and the launch event.'),
+          findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.text('Waiting on legal'),
+        ),
+        findsOneWidget,
+        reason: 'the dependency is shown by its title',
+      );
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('macos/$name.png'),
+      );
+    });
+  }
 }

@@ -131,8 +131,8 @@ Future<void> openColumnMenu(WidgetTester tester, int column) async {
 
 void main() {
   group('(1) decision-needed in the checklist', () {
-    testWidgets('WONEQR46-1g: the row menu offers it, and the row badges it '
-        '[1004]', (tester) async {
+    testWidgets('WONEQR46-1g: the details editor offers it, and the row '
+        'badges it [1004]', (tester) async {
       final section = todoSection();
       final document = documentWith([section]);
       final history = WebworkUndoStack(document);
@@ -141,8 +141,14 @@ void main() {
 
       await tester.tap(find.byIcon(Icons.more_horiz).first);
       await tester.pumpAndSettle();
-      expect(find.text('decision-needed'), findsOneWidget);
-      await tester.tap(find.text('decision-needed'));
+      await tester.tap(find.byKey(const Key('webwork-todo-details')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('webwork-todo-details-status')));
+      await tester.pumpAndSettle();
+      expect(find.text('decision-needed'), findsWidgets);
+      await tester.tap(find.text('decision-needed').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('webwork-todo-details-save')));
       await tester.pumpAndSettle();
 
       expect(todoCodec.listFromSection(section).items.first.status,
