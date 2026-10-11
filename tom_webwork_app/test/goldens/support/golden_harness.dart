@@ -269,19 +269,6 @@ Future<void> expectShot(
 /// baseline of a defect would make the defect the expected output. The todo
 /// that fixes it removes the entry, regenerates the shot and reviews it.
 const Map<String, String> knownRedCases = {
-  'text_tab': 'wonetesta2: the D6 editor draws its text with '
-      "appflowy_editor's own TextStyle (no font family, colour black) instead "
-      "of the theme's, so it is not the app's font and is black on any "
-      'background',
-  'text_tab_dark': 'wonetesta2: the D6 editor draws black text on the dark '
-      "theme's background — the user's 2026-10-11 report (\"text sections "
-      'render nothing")',
-  'text_phone': 'wonetesta2: the D6 editor ignores the theme (see text_tab)',
-  'text_ai_written_tab': 'wonetesta2: the answer is in the editor but drawn '
-      'in the editor\'s own black text style (see text_tab)',
-  'spreadsheet_tab_dark': 'wonetesta2: the grid keeps PlutoGrid\'s light '
-      "configuration while its cells take the dark theme's light text colour "
-      "— light grey on white, the user's 2026-10-11 report",
   'container_tab': 'wonetestb1: a container in a tab shows the fallback '
       '"(empty section)" although it has children',
   'container_tab_dark': 'wonetestb1: as container_tab',

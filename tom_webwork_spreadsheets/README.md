@@ -18,6 +18,11 @@ The **Flutter half of Webwork's spreadsheet content type**, and only that half
   height, `WebworkSheetGrid.embeddedHeight(rows, sheet:)` — the rows at
   their §6 heights — capped at
   `maxEmbeddedHeight` above which it scrolls on its own (D6 §1).
+- **The grid draws in the app's theme** (D7 §5.1, wonetesta2) —
+  `webworkSheetGridStyle` builds PlutoGrid's style from the colour scheme, so
+  surfaces, borders and cell text follow both brightnesses. PlutoGrid's own
+  style is light whatever the theme, and under the dark theme the cells
+  inherited the theme's light text colour on white.
 - **Formula bar** (D7 §5.1, `WebworkFormulaBar`) — above the grid wherever it
   is the section's editor (editable, with a bounded height: a tab; never in an
   embed). It shows the active cell's address and **raw form** — a literal, the

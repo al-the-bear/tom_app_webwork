@@ -8,6 +8,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'formula_bar.dart';
+import 'grid_style.dart';
 import 'sheet_clipboard.dart';
 
 /// Renders one Webwork spreadsheet cell.
@@ -888,6 +889,10 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
       columns: columns,
       rows: plutoRows,
       configuration: PlutoGridConfiguration(
+        // Surfaces and text from the theme (wonetesta2): PlutoGrid's own
+        // style is light whatever the app's theme, and the renderers inherit
+        // the theme's text colour — light on white in the dark theme.
+        style: webworkSheetGridStyle(Theme.of(context)),
         shortcut: PlutoGridShortcut(actions: _shortcuts()),
       ),
       onLoaded: (event) {

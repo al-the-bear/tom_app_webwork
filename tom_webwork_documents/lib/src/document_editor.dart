@@ -9,6 +9,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'blocks_codec.dart';
 import 'code_block.dart';
+import 'editor_style.dart';
 import 'editor_state.dart';
 import 'embed_block.dart';
 import 'page_break_block.dart';
@@ -396,7 +397,11 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
         key: ValueKey(widget.data.section.id),
         editorState: _editorState,
         editable: !widget.data.readOnly,
-        editorStyle: EditorStyle.desktop(
+        // Every colour and the font come from the theme (wonetesta2): the
+        // package's own default is black text, invisible on a dark surface.
+        editorStyle: webworkEditorStyle(
+          Theme.of(context),
+          // The page margin follows the width (see the comment above).
           padding: EdgeInsets.symmetric(
             horizontal: webworkEditorMargin(constraints.maxWidth),
           ),

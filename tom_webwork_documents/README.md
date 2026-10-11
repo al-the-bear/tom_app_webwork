@@ -58,6 +58,11 @@ from Webwork's own persistence (strategy §2.3 C1):
   `appflowy_editor_fork.yaml` is unchanged
   (`test/woneqrb12_one_undo_history_test.dart`).
 
+- **The editor draws in the app's theme** (D6 §4, wonetesta2) — body text in
+  the theme's body font and `onSurface`, links, inline code, caret and selection
+  from the colour scheme, through `webworkEditorStyle`. appflowy_editor's own
+  default is black text, which on the dark theme made a body with content look
+  empty and untypeable.
 - **`WebworkTextSectionBody`** — the same blocks drawn as widgets, which is
   what a section embedded **inside a host** gets. It draws what core's one
   walk of the body hands over, so it covers every block of the D6 §2.2 set
