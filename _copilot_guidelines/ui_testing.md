@@ -86,9 +86,11 @@ so a failing case still leaves evidence. That picture is never committed.
 
 ## UI flows
 
-`test/ui_flows/wonetesta6_ui_flows_test.dart` holds seven flows over documents
-and `test/ui_flows/wonetesta14_workspace_flows_test.dart` four over the
-Workspace browser and its file editors. A browser flow writes its fixture
+`test/ui_flows/wonetesta6_ui_flows_test.dart` holds seven flows over documents,
+`test/ui_flows/wonetesta14_workspace_flows_test.dart` four over the
+Workspace browser and its file editors, and
+`test/ui_flows/wonetesta22_trail_quest_flows_test.dart` three over the AI
+trail, the quest view and todo transfer. A browser flow writes its fixture
 folder into the flow's own data directory and registers it through the
 browser, since a headless run cannot drive the native folder picker; work that
 reads files one after another (the add dialog's id scan, a relocation, the
@@ -104,7 +106,7 @@ focus.
 | Name | What it does |
 | --- | --- |
 | `UiFlow(name)` | one flow: a temporary data directory, a `docs` folder, a fake AI transport whose `answers` you queue |
-| `flow.boot(tester, size:)` | boots the real root and returns its `WebworkAppState`; boot again after `flow.quit` for a relaunch |
+| `flow.boot(tester, size:, transport:, trailDirectory:)` | boots the real root and returns its `WebworkAppState`; boot again after `flow.quit` for a relaunch. `transport` replaces the scripted one, `trailDirectory` is where the root writes its AI trail files |
 | `flow.shot(tester, step)` | settles, then writes `<nn>_<step>.png` into `testlog/ui_flows/<name>/` |
 | `flow.real(tester, () async => …)` | runs real IO or isolate work (`runAsync`) and rethrows its error, so an expected refusal can be caught |
 | `settle`, `waitFor`, `tapOn` | settle with a bound; wait for a condition while real time passes; scroll into view and tap |
@@ -121,6 +123,17 @@ await settle(tester);
 expect(items().map((t) => t.title), contains('Book the venue'));
 await flow.shot(tester, 'todo_added');
 ```
+
+**Watching an AI run.** A flow that looks at the trail between two events
+gives the root a transport that releases events when the test says so
+(`_ReplayTransport` in the wonetesta22 flows). Replay a recorded run rather
+than invent one: `tom_webwork_ai/tool/write_trail_replay.dart` turns an Agent
+SDK recording into the trail events the transports make of it. Whatever the
+recording cannot supply on demand — a failing tool, a retry — is composed
+beside it and named as composed. The trail list builds only the rows on
+screen, so count entries through `app.aiTrail.entries`, and scroll back to the
+bottom after scrolling up, since the view stops following while it is scrolled
+up.
 
 **When a synthetic gesture does not arrive.** Some gestures never reach their
 target in a test: a second context-menu long-press, an Alt shortcut. Start the

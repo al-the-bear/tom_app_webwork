@@ -7,8 +7,7 @@
 
 ### 🧠 thinking
 
-Let me 
-look first.
+Let me look first.
 
 ### 💬 assistant
 

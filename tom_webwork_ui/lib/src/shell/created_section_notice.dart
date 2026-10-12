@@ -42,6 +42,10 @@ void showWebworkCreatedSectionNotice(
   messenger.showSnackBar(SnackBar(
     key: const Key('webwork-created-section-notice'),
     content: Text(message),
+    // A notice with an action would otherwise stay until it is pressed,
+    // covering the status line — which forces the action on the user after
+    // all. It times out like every other notice.
+    persist: false,
     action: locator == null
         ? null
         : SnackBarAction(

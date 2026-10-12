@@ -17,6 +17,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../../shell/after_build.dart';
+
 /// Where a session's trail file is written, as the panel header says it
 /// (§12.6, §12.7). Supplied by the root, which owns the trail files.
 class WebworkAiTrailFileStatus {
@@ -285,14 +287,29 @@ class WebworkAiTrailController extends ChangeNotifier {
     _changed();
   }
 
+  /// Whether a notification is waiting for the frame being built to end.
+  bool _notifyPending = false;
+
+  bool _disposed = false;
+
+  /// A record can arrive while the tree is locked — closing the §5 dialog
+  /// cancels its run from the dialog's `dispose`, and the cancellation is
+  /// recorded at once — so the panel is told after that frame, once however
+  /// many records arrived in it.
   void _changed() {
     final selected = _selected;
     if (selected != null && !sessions.contains(selected)) _selected = null;
-    notifyListeners();
+    if (_notifyPending) return;
+    _notifyPending = true;
+    webworkRunAfterBuild(() {
+      _notifyPending = false;
+      if (!_disposed) notifyListeners();
+    });
   }
 
   @override
   void dispose() {
+    _disposed = true;
     // Not awaited (woneprpd20): a cancel takes effect when it is called.
     unawaited(_records?.cancel());
     unawaited(_changes?.cancel());

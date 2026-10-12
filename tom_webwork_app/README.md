@@ -400,7 +400,7 @@ regenerate and review them is in `test/goldens/README.md`.
 
 ## UI flows with a screenshot per step
 
-`test/ui_flows/` drives the real `WebworkApp` through eleven user flows. Seven
+`test/ui_flows/` drives the real `WebworkApp` through fourteen user flows. Seven
 are about documents — a bundle document with every authorable type edited,
 saved and reopened after a relaunch; an encrypted document with a key and a
 password section; the rendered, source and split view of every type; the AI
@@ -411,12 +411,21 @@ the flow's own data directory — a root and its three presets; a todo file
 worked from the tree (a second file as a fresh tab, add, tick, answer a
 decision, delete, archive, the aggregate); Markdown, `.env` and YAML edited and
 saved, with `.env` values hidden throughout; and files changed outside the app
-while open, a save, a relaunch and the reopened tabs. Every step asserts, and every step
+while open, a save, a relaunch and the reopened tabs. Three are about the AI
+trail, the quest view and todo transfer, over a stand-in transport that replays
+a recorded Agent SDK run (`test/fixtures/trail_runs/`, written from the
+recording by `tom_webwork_ai/tool/write_trail_replay.dart`) one event at a
+time — a summarize run filling the trail, an agent run and a second summarize
+run at once in two session tabs, one cancelled by closing its dialog, the panel
+resized, closed and reopened; the quest view opened from the Workspace tree
+over a quest folder the app writes its own trail files into, its sub-tabs and
+sessions switched; and todos copied, dragged and cut between a todo section and
+a todo file side by side, the file saved valid. Every step asserts, and every step
 writes a picture to `testlog/ui_flows/<flow>/<nn>_<step>.png` (gitignored),
 which is what a reviewer looks at.
 
 ```
-tool/run_ui_flows.sh                 # all eleven
+tool/run_ui_flows.sh                 # all fourteen
 tool/run_ui_flows.sh WONETESTA6-2    # one flow, by its id
 ```
 

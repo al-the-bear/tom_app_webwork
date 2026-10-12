@@ -209,6 +209,10 @@ class _WebworkShellState extends State<WebworkShell> {
         SnackBar(
           key: const Key('webwork-ai-notice'),
           content: Text(message),
+          // Times out although it carries Install: the status line's AI
+          // indicator offers Install for as long as the server is missing,
+          // and a notice that stays covers that line.
+          persist: false,
           // woneqr26: the one shut gate the app can open itself — the AI
           // server is not installed — offers that action beside the sentence.
           // The dialog it opens says what Install downloads before anything

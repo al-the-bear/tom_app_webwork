@@ -54,8 +54,9 @@ function at(minute) { now = new RealDate(2026, 9, 12, 14, minute, 0).getTime(); 
 // Run 1: every block kind.
 at(30);
 w.beginPrompt({ transport: 'hosted-cli', config: 'agent', userText: 'Rename the plan section.\nKeep its children.' });
-w.appendThinking('Let me ');
-w.appendThinking('look first.');
+// The session hands the writer whole lines: the deltas 'Let me ' and
+// 'look first.' arrive as one call when the thinking block ends.
+w.appendThinking('Let me look first.');
 w.appendAssistantText('Reading the section.');
 w.beginToolCall('webwork_get_section', { sectionId: '7f3c9e21', depth: 1 }, 'c1');
 w.appendToolResult('# Plan\nThree beds.', 18);

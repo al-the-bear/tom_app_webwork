@@ -173,4 +173,31 @@ void main() {
     expect(webworkLiveTrailFileName('chat'), 'live-trail.chat.md');
     expect(webworkLiveTrailFileName('a/b c'), 'live-trail.a_b_c.md');
   });
+
+  test('WONETESTA22-F6: streamed thinking and text are written a line at a '
+      'time, so a word split across deltas stays whole; a line is written as '
+      'soon as it ends [1012]', () {
+    var seq = 0;
+    WebworkAiTrailRecord r(WebworkAiTrailEvent e) => WebworkAiTrailRecord(
+        sessionId: 's', runId: 'a', seq: ++seq,
+        at: DateTime(2026, 10, 12, 15).toUtc(), event: e);
+    final session = WebworkLiveTrailSession()
+      ..apply(r(const WebworkAiRunStarted(
+          task: WebworkAiTask.summarize, transportId: 't')))
+      ..apply(r(const WebworkAiUserPrompt(instruction: 'Sum up.')));
+    expect(session.apply(r(const WebworkAiThinkingDelta('I am checking num'))),
+        isFalse, reason: 'half a line is held back');
+    expect(session.apply(r(const WebworkAiThinkingDelta('bers above 380.\nThen'))),
+        isTrue, reason: 'a finished line is written at once');
+    expect(session.text, endsWith('I am checking numbers above 380.\n'));
+    session
+      ..apply(r(const WebworkAiThinkingDelta(' I sum.')))
+      ..apply(r(const WebworkAiTextDelta('The ans')))
+      ..apply(r(const WebworkAiTextDelta('wer.')))
+      ..apply(r(const WebworkAiRunEnded(WebworkAiRunOutcome.completed)));
+    final text = session.text;
+    expect(text, contains('above 380.\nThen I sum.\n'));
+    expect(text, contains('### 💬 assistant\n\nThe answer.\n'));
+    expect(text, isNot(contains('num\nbers')));
+  });
 }

@@ -8,13 +8,17 @@
 /// one heading while the same kind keeps arriving, a tool call is a JSON block
 /// and its result a `<details>` block, and every write leaves the file ending
 /// in a newline — which is why streamed deltas land on lines of their own in
-/// the extension's files and in these. The fixture under
+/// the extension's files. The fixture under
 /// `test/fixtures/live_trail/` is what the extension's own writer produced for
 /// the same calls, and the test holds the two byte for byte.
 ///
 /// [WebworkLiveTrailSession] maps a session's trail records (§12.2) onto those
 /// operations and holds the two bounds the extension does not have: the
-/// file's size and a run that alone exceeds it.
+/// file's size and a run that alone exceeds it. It hands the writer streamed
+/// thinking and text **a line at a time**: the writer ends every write with a
+/// newline, so a delta written as it came would cut words in two wherever the
+/// model's stream did ("num" / "bers"), and Markdown renders those breaks as
+/// spaces.
 library;
 
 import 'dart:convert';
@@ -297,6 +301,12 @@ class WebworkLiveTrailSession {
   bool _clipped = false;
   String? _error;
 
+  /// Streamed thinking or text whose line has not ended yet.
+  final StringBuffer _pending = StringBuffer();
+
+  /// Whether [_pending] is thinking rather than assistant text.
+  bool _pendingThinking = false;
+
   WebworkLiveTrailSession({String existing = '', this.maxBytes = 1 << 20})
       : _text = WebworkLiveTrailText(existing);
 
@@ -306,7 +316,11 @@ class WebworkLiveTrailSession {
   /// Applies [record]. Answers whether the text changed.
   bool apply(WebworkAiTrailRecord record) {
     final before = _text.text;
-    switch (record.event) {
+    final event = record.event;
+    if (event is! WebworkAiThinkingDelta && event is! WebworkAiTextDelta) {
+      _flushPending();
+    }
+    switch (event) {
       case final WebworkAiRunStarted started:
         _started = started;
         _startedAt = record.at;
@@ -316,9 +330,9 @@ class WebworkLiveTrailSession {
       case WebworkAiUserPrompt(:final instruction):
         _open(instruction);
       case WebworkAiThinkingDelta(:final text):
-        _output(() => _text.appendThinking(text));
+        _stream(text, thinking: true);
       case WebworkAiTextDelta(:final text):
-        _output(() => _text.appendAssistantText(text));
+        _stream(text, thinking: false);
       case WebworkAiToolCall(:final name, :final arguments, :final callId):
         _output(() => _text.beginToolCall(name, arguments, callId));
       case WebworkAiToolResult(:final text, :final fullLength):
@@ -358,6 +372,34 @@ class WebworkLiveTrailSession {
     _bound();
     return _text.text != before;
   }
+
+  /// Adds a streamed delta, writing every line it completes.
+  void _stream(String text, {required bool thinking}) {
+    if (text.isEmpty) return;
+    if (_pendingThinking != thinking) _flushPending();
+    _pendingThinking = thinking;
+    _pending.write(text);
+    final held = _pending.toString();
+    final end = held.lastIndexOf('\n');
+    if (end < 0) return;
+    _pending
+      ..clear()
+      ..write(held.substring(end + 1));
+    _writeStreamed(held.substring(0, end + 1), thinking: thinking);
+  }
+
+  /// Writes what is held of a line, at the end of its block.
+  void _flushPending() {
+    if (_pending.isEmpty) return;
+    final held = _pending.toString();
+    _pending.clear();
+    _writeStreamed(held, thinking: _pendingThinking);
+  }
+
+  void _writeStreamed(String text, {required bool thinking}) => _output(
+      () => thinking
+          ? _text.appendThinking(text)
+          : _text.appendAssistantText(text));
 
   /// Opens the run's block, once.
   void _open(String instruction) {

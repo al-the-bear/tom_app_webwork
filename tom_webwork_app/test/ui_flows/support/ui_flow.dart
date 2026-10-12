@@ -54,9 +54,14 @@ class UiFlow {
   final FakeAiTransport ai = FakeAiTransport();
 
   /// Boots the real desktop root at [size] and returns its app state.
+  ///
+  /// [transport] replaces the scripted [ai]; [trailDirectory] is where the
+  /// root writes the §12.6 trail files (by default under its data directory).
   Future<WebworkAppState> boot(
     WidgetTester tester, {
     Size size = const Size(1440, 900),
+    WebworkAiTransport? transport,
+    String? trailDirectory,
   }) async {
     if (_step == 0 && _dir.existsSync()) _dir.deleteSync(recursive: true);
     _dir.createSync(recursive: true);
@@ -73,7 +78,8 @@ class UiFlow {
         aiSessions: WebworkAiSessionManager(
           hosting: WebworkAiSessionHosting.inProcess,
         ),
-        aiTransports: (_) => [ai],
+        aiTransports: (_) => [transport ?? ai],
+        trailDirectory: trailDirectory,
       ),
     ));
     await settle(tester);
