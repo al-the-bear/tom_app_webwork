@@ -39,6 +39,7 @@ export 'src/todo_file/todo_file_controller.dart';
 export 'src/todo_file/todo_file_editor.dart';
 export 'src/todo_file/todo_ids.dart';
 export 'src/todo_file/todo_relocation.dart';
+export 'src/todo_file/todo_transfer_file.dart';
 export 'src/todo_file/todo_validation.dart';
 export 'src/todo_file/yaml_emit.dart';
 export 'src/workspace_browser.dart';

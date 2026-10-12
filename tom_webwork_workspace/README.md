@@ -94,6 +94,15 @@ details editor — the same widgets a todo section uses.
   a board with a column per status — `tom_webwork_todos`'s board, drawn over
   the file — and *All files*, every todo file under the root with filters by
   status, priority, tag, quest, kind of file, blocked and decision-needed.
+- **Moving and copying** (D36 §10). Todos move and copy to and from C3
+  sections and boards by drag and by the clipboard, with the gestures of
+  `tom_webwork_todos`. Into a file every todo gets a new date-code id
+  (`webworkTodosIntoFile`), on a move as well: the base is offered in the
+  confirmation, a later todo of the same paste takes the next base of the
+  series, and a todo with no description gets its title as one, the schema
+  requiring it. `webworkReceiveTodosIntoFile` is the one receive, shared by
+  the list and the file's board. Inserting and removing several todos is one
+  history entry each (`insertMany`, `removeMany`).
 
 ## Markdown files (D36 §8)
 

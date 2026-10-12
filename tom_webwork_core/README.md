@@ -86,6 +86,25 @@ workspace script `_bin/check_todo_model.py` checks in both directions;
 `webworkApplyDecisionRule` is the schema's rule that an open decision means
 `decision-needed`.
 
+Todos move and copy between a C3 section, a C4 board and a todo file as a
+`WebworkTodoTransfer` (D36 §10). A transfer holds:
+
+- the todos, whole, since the field sets are one;
+- where they came from (`WebworkTodoTransferSource`);
+- whether the transfer is a move;
+- for a move, the links (`webworkTodoTransferLinks`) and board pins
+  (`webworkTodoTransferPins`) it leaves pointing across;
+- for a drag, how to take the todos out of the source once the target is
+  written.
+
+`webworkTodosIntoSection` is a section's id rule: a move keeps an id that is
+free, and a copy or a collision gets a fresh one. Every landed todo carries a
+reference back (`webworkTodoTransferReference`). The plain-text clipboard
+flavour is `webworkTodoTransferText`, a YAML list in the workspace schema, and
+`webworkParseTodoTransferText` reads one back (a todo file's `todos:` too).
+`webworkInsertTodosIntoSection` and `webworkRemoveTodosFromSection` are one
+write each, so a move is one undo entry on each side.
+
 The two cross-cutting **indexes** are here for the same reason — a type's
 model, codec and index live in core while only its Flutter-bearing editor lives
 in the type package. `WebworkTodoIndex` aggregates C3 section items and

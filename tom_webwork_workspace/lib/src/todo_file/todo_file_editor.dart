@@ -24,6 +24,7 @@ import 'todo_file_board.dart';
 import 'todo_file_controller.dart';
 import 'todo_ids.dart';
 import 'todo_relocation.dart';
+import 'todo_transfer_file.dart';
 
 /// The three views of a todo file (D36 §7.5).
 enum WebworkTodoFileView { list, board, aggregate, source }
@@ -47,6 +48,10 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
   WebworkTodoFileController? _controller;
   WebworkTodoFileView _view = WebworkTodoFileView.list;
   String? _selected;
+
+  /// D36 §10: whether rows show their selection control, and which are in it.
+  bool _selecting = false;
+  final Set<String> _selection = {};
 
   // The list's filters (D8 §4).
   WebworkTodoStatus? _status;
@@ -313,9 +318,14 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
       for (final e in file.entries)
         if (e.todo == null || _matches(e.todo!)) e,
     ];
+    // A wrap rather than a row: in a pane half a window wide the filters and
+    // the transfer bar do not fit one line.
     final filters = Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-      child: Row(
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 4,
         children: [
           SizedBox(
             width: 220,
@@ -330,7 +340,6 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
               onChanged: (_) => setState(() {}),
             ),
           ),
-          const SizedBox(width: 8),
           DropdownButton<WebworkTodoStatus?>(
             key: const Key('webwork-todo-file-status-filter'),
             value: _status,
@@ -342,23 +351,46 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
             ],
             onChanged: (v) => setState(() => _status = v),
           ),
-          const SizedBox(width: 8),
           FilterChip(
             label: const Text('Hide done'),
             selected: _hideDone,
             onSelected: (v) => setState(() => _hideDone = v),
           ),
-          const Spacer(),
           Text('${entries.length} of ${file.entries.length}',
               style: Theme.of(context).textTheme.labelSmall),
+          WebworkTodoTransferBar(
+            selecting: _selecting,
+            selectedCount: _selection.length,
+            onToggleSelecting: () => setState(() {
+              _selecting = !_selecting;
+              if (!_selecting) _selection.clear();
+            }),
+            onCut: _selection.isEmpty || !controller.editable
+                ? null
+                : () => unawaited(_cut(controller, _idsFor(file, null))),
+            onCopy: _selection.isEmpty
+                ? null
+                : () => unawaited(_copy(controller, _idsFor(file, null))),
+            onPaste: controller.editable
+                ? () => unawaited(_paste(context, controller))
+                : null,
+          ),
         ],
       ),
     );
+    Widget droppable(Widget child) => !controller.editable
+        ? child
+        : WebworkTodoDropZone(
+            key: const Key('webwork-todo-file-drop'),
+            onDrop: (t, copy) => _onDrop(context, controller, t, copy),
+            child: child,
+          );
     if (file.entries.isEmpty) {
       return Column(children: [
         filters,
-        const Expanded(
-          child: Center(child: Text('No todos in this file yet.')),
+        Expanded(
+          child: droppable(
+              const Center(child: Text('No todos in this file yet.'))),
         ),
       ]);
     }
@@ -368,7 +400,7 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
       children: [
         filters,
         Expanded(
-          child: ReorderableListView.builder(
+          child: droppable(ReorderableListView.builder(
             key: const Key('webwork-todo-file-list'),
             buildDefaultDragHandles: false,
             itemCount: entries.length,
@@ -379,7 +411,7 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
             itemBuilder: (context, i) =>
                 _row(context, controller, file, entries[i],
                     reorderable ? i : null),
-          ),
+          )),
         ),
       ],
     );
@@ -433,6 +465,28 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
             ? () => unawaited(_relocate(context, controller, entry,
                 WebworkTodoRelocationKind.delete))
             : null,
+        selected: _selecting ? _selection.contains(entry.id) : null,
+        onSelectedChanged: (on) => setState(() {
+          if (on) {
+            _selection.add(entry.id);
+          } else {
+            _selection.remove(entry.id);
+          }
+        }),
+        onCut: editable
+            ? () => unawaited(_cut(controller, _idsFor(file, entry.id)))
+            : null,
+        onCopy: () => unawaited(_copy(controller, _idsFor(file, entry.id))),
+        dragHandle: editable
+            ? WebworkTodoDragHandle(
+                key: Key('webwork-todo-file-drag-${entry.id}'),
+                transfer: () =>
+                    _moveOf(controller, file, _idsFor(file, entry.id), drag: true),
+                label: _idsFor(file, entry.id).length == 1
+                    ? todo.title
+                    : '${_idsFor(file, entry.id).length} todos',
+              )
+            : null,
       );
     }
     return Container(
@@ -470,6 +524,110 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
         ],
       ),
     );
+  }
+
+  // ── moving and copying (D36 §10) ────────────────────────────────────────
+
+  WebworkTodoTransferSource _source(WebworkTodoFileController controller) =>
+      WebworkTodoTransferSource(
+        kind: WebworkTodoTransferSourceKind.file,
+        label: widget.tab.path,
+        filePath: widget.host.absolutePath(widget.tab),
+      );
+
+  /// The ids a gesture on [id] acts on: the selection when the todo is in
+  /// it, the todo alone otherwise; the selection with no todo named.
+  List<String> _idsFor(WebworkTodoFile file, String? id) {
+    if (id == null || _selection.contains(id)) {
+      return [for (final t in file.todos) if (_selection.contains(t.id)) t.id];
+    }
+    return [id];
+  }
+
+  WebworkTodoTransfer _moveOf(
+    WebworkTodoFileController controller,
+    WebworkTodoFile file,
+    List<String> ids, {
+    bool drag = false,
+  }) {
+    final moved = [for (final t in file.todos) if (ids.contains(t.id)) t];
+    final idSet = ids.toSet();
+    return WebworkTodoTransfer(todos: moved, source: _source(controller))
+        .asMove(
+      links: webworkTodoTransferLinks(moved: moved, remaining: file.todos),
+      removeFromSource: drag
+          ? () {
+              if (!mounted) return;
+              controller.removeMany(idSet,
+                  idSet.length == 1 ? 'Move todo out' : 'Move ${idSet.length} todos out');
+              setState(() => _selection.removeAll(idSet));
+            }
+          : null,
+    );
+  }
+
+  Future<void> _copy(
+      WebworkTodoFileController controller, List<String> ids) async {
+    final file = controller.file;
+    if (file == null || ids.isEmpty) return;
+    await WebworkTodoClipboard.instance.put(WebworkTodoTransfer(
+      todos: [for (final t in file.todos) if (ids.contains(t.id)) t],
+      source: _source(controller),
+    ));
+  }
+
+  Future<void> _cut(
+      WebworkTodoFileController controller, List<String> ids) async {
+    final file = controller.file;
+    if (file == null || ids.isEmpty || !controller.editable) return;
+    await WebworkTodoClipboard.instance.put(_moveOf(controller, file, ids));
+    if (!mounted) return;
+    controller.removeMany(
+        ids.toSet(), ids.length == 1 ? 'Cut `${ids.single}`' : 'Cut ${ids.length} todos');
+    setState(() => _selection.removeAll(ids));
+  }
+
+  Future<void> _paste(
+      BuildContext context, WebworkTodoFileController controller) async {
+    final transfer = await WebworkTodoClipboard.instance.read();
+    if (!context.mounted) return;
+    if (transfer == null) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(content: Text('The clipboard holds no todos.')));
+      return;
+    }
+    if (await _receive(context, controller, transfer)) {
+      WebworkTodoClipboard.instance.pasted();
+    }
+  }
+
+  void _onDrop(BuildContext context, WebworkTodoFileController controller,
+      WebworkTodoTransfer transfer, bool copy) {
+    // Within one file a plain drag is a reorder, which the list's own handle
+    // does; only a copy lands here.
+    // From this file's own board, too: the todo is already here.
+    if (transfer.source.filePath == widget.host.absolutePath(widget.tab) &&
+        !copy) {
+      return;
+    }
+    unawaited(
+        _receive(context, controller, copy ? transfer.asCopy() : transfer));
+  }
+
+  /// Puts [transfer]'s todos into this file after the selected todo, once
+  /// the user confirmed the base id: one history entry here, and for a
+  /// dragged move one at the source. Answers whether it landed.
+  Future<bool> _receive(BuildContext context,
+      WebworkTodoFileController controller, WebworkTodoTransfer transfer) async {
+    final todos = await webworkReceiveTodosIntoFile(
+        context, controller, transfer,
+        after: _selected);
+    if (todos == null || !mounted) return false;
+    setState(() {
+      _selected = todos.last.id;
+      _clearFilters();
+    });
+    return true;
   }
 
   Future<void> _details(

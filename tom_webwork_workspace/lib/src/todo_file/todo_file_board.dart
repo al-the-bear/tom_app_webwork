@@ -19,6 +19,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'todo_file.dart';
 import 'todo_file_controller.dart';
+import 'todo_transfer_file.dart';
 
 const String _rootId = '00000000-0000-4000-8000-0000000d3601';
 const String _todosId = '00000000-0000-4000-8000-0000000d3602';
@@ -167,6 +168,17 @@ class _TodoFileBoardState extends State<WebworkTodoFileBoard> {
       section: document.sections[_boardId]!,
       scope: app.renderScopeFor(document),
       readOnly: !widget.controller.editable,
+      // D36 §10: todos dropped or pasted here land in the file, by its id
+      // rule, rather than in the in-memory list the board is drawn over.
+      transferSource: (_) => WebworkTodoTransferSource(
+        kind: WebworkTodoTransferSourceKind.file,
+        label: widget.controller.session.path,
+        filePath: widget.controller.absolutePath,
+      ),
+      onReceiveTodos: (transfer) async =>
+          await webworkReceiveTodosIntoFile(
+              context, widget.controller, transfer) !=
+          null,
     );
   }
 }

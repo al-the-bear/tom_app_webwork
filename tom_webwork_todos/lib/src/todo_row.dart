@@ -36,7 +36,26 @@ class WebworkTodoRow extends StatelessWidget {
     this.onPromote,
     this.onArchive,
     this.onDelete,
+    this.selected,
+    this.onSelectedChanged,
+    this.dragHandle,
+    this.onCut,
+    this.onCopy,
   });
+
+  /// D36 §10: whether the row is in its list's selection, shown while the
+  /// list is selecting; null outside selection mode.
+  final bool? selected;
+  final ValueChanged<bool>? onSelectedChanged;
+
+  /// D36 §10: the handle that drags the row (or the selection) to another
+  /// list or file; null where nothing may be dragged out.
+  final Widget? dragHandle;
+
+  /// D36 §10: Cut and Copy of this row's todo (or the selection), offered
+  /// where the host has a clipboard to put it on.
+  final VoidCallback? onCut;
+  final VoidCallback? onCopy;
 
   /// Position within the enclosing reorderable list, or null when there is
   /// none.
@@ -104,6 +123,19 @@ class WebworkTodoRow extends StatelessWidget {
         builder: (context, constraints) => Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
+            if (selected case final isSelected?)
+              IconButton(
+                key: Key('todo-select-${item.id}'),
+                tooltip: isSelected ? 'Deselect' : 'Select',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                  size: 18,
+                ),
+                onPressed: onSelectedChanged == null
+                    ? null
+                    : () => onSelectedChanged!(!isSelected),
+              ),
             Checkbox(
               // Keyed per item so the control is addressable rather than found
               // by type. The D11 §8.1 panel's own suites stub this row and key
@@ -167,7 +199,10 @@ class WebworkTodoRow extends StatelessWidget {
                 onPromote: onPromote,
                 onArchive: onArchive,
                 onDelete: onDelete,
+                onCut: onCut,
+                onCopy: onCopy,
               ),
+            if (!readOnly && dragHandle != null) dragHandle!,
             if (!readOnly && index != null)
               ReorderableDragStartListener(
                 index: index!,
@@ -199,12 +234,31 @@ class WebworkTodoRowMenu extends StatelessWidget {
     this.onPromote,
     this.onArchive,
     this.onDelete,
+    this.onCut,
+    this.onCopy,
   });
 
   final VoidCallback? onDetails;
   final VoidCallback? onPromote;
   final VoidCallback? onArchive;
   final VoidCallback? onDelete;
+  final VoidCallback? onCut;
+  final VoidCallback? onCopy;
+
+  PopupMenuItem<void> _item(
+          String key, VoidCallback onTap, IconData icon, String label) =>
+      PopupMenuItem<void>(
+        key: Key(key),
+        onTap: onTap,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16),
+            const SizedBox(width: 8),
+            Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) => PopupMenuButton<void>(
@@ -241,6 +295,11 @@ class WebworkTodoRowMenu extends StatelessWidget {
             ],
           ),
         ),
+      if (onCut != null || onCopy != null) const PopupMenuDivider(),
+      if (onCut != null)
+        _item('webwork-todo-row-cut', onCut!, Icons.content_cut, 'Cut'),
+      if (onCopy != null)
+        _item('webwork-todo-row-copy', onCopy!, Icons.content_copy, 'Copy'),
       if (onArchive != null || onDelete != null) const PopupMenuDivider(),
       if (onArchive != null)
         PopupMenuItem<void>(

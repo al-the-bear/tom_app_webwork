@@ -144,6 +144,43 @@ class WebworkTodoFileController extends ChangeNotifier {
     session.edit(file.withInserted(created), 'Add `${todo.id}`');
   }
 
+  /// Inserts [todos] after the todo [after] (the end when null or absent),
+  /// as one history entry labelled [label] — a paste or a drop (D36 §10).
+  /// Their ids must be new to the file.
+  void insertMany(List<WebworkTodo> todos, String label, {String? after}) {
+    var file = _file!;
+    for (final todo in todos) {
+      if (file.entryFor(todo.id) != null) {
+        throw StateError('The id "${todo.id}" is already in this file.');
+      }
+    }
+    var at = after == null ? null : file.entryFor(after)?.index;
+    var text = file.text;
+    for (final todo in todos) {
+      text = file.withInserted(todo, at: at == null ? null : at + 1);
+      file = WebworkTodoFile.parse(text);
+      if (at != null) at++;
+    }
+    session.edit(text, label);
+  }
+
+  /// Removes the todos [ids] as one history entry labelled [label] — a cut,
+  /// or a move's source side (D36 §10.4).
+  void removeMany(Set<String> ids, String label) {
+    var file = _file!;
+    final indices = [
+      for (final e in file.entries)
+        if (ids.contains(e.id)) e.index,
+    ]..sort((a, b) => b.compareTo(a));
+    if (indices.isEmpty) return;
+    var text = file.text;
+    for (final i in indices) {
+      text = file.withoutTodo(i);
+      file = WebworkTodoFile.parse(text);
+    }
+    session.edit(text, label);
+  }
+
   /// Moves todo [from] to position [to].
   void move(int from, int to) {
     final file = _file!;

@@ -11,18 +11,55 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:uuid/uuid.dart';
 
 import 'board_column_dialogs.dart';
 import 'promote_flow.dart';
 import 'todo_badges.dart';
 import 'todo_details.dart';
+import 'todo_transfer_ui.dart';
 
-/// What a drag carries: the card, plus the column it came from.
-class _CardDrag {
+/// What a drag carries: the card, plus the column it came from and the
+/// board it belongs to.
+///
+/// A **transfer** as well (D36 §10): an item card stored in a C3 section's
+/// body carries that todo, so dropping it on a section or a todo file moves
+/// or copies it. A section card and an anchored todo carry none — the first
+/// is not a todo, the second lives in the folder's collaboration store — and
+/// every list refuses a transfer with nothing in it.
+class _CardDrag extends WebworkTodoTransfer {
+  _CardDrag(
+    this.card,
+    this.fromColumn, {
+    this.owner,
+    WebworkTodoTransferSource? source,
+    super.links,
+    super.pins,
+    super.removeFromSource,
+  }) : super(
+          todos: _transferable(card) ? [card.item!] : const [],
+          source: source ??
+              (card.section == null
+                  ? const WebworkTodoTransferSource(
+                      kind: WebworkTodoTransferSourceKind.board,
+                      label: 'a board')
+                  : WebworkTodoTransferSource.section(card.section!,
+                      board: true)),
+          isMove: true,
+        );
+
   final WebworkBoardCard card;
   final int fromColumn;
 
-  const _CardDrag(this.card, this.fromColumn);
+  /// The board the drag started on; a board's own targets take only its
+  /// own cards.
+  final Object? owner;
+
+  static bool _transferable(WebworkBoardCard card) =>
+      card.kind == WebworkCardKind.item &&
+      card.source == WebworkIndexSource.section &&
+      card.item != null &&
+      card.section != null;
 }
 
 /// The kanban board editor.
@@ -52,7 +89,22 @@ class WebworkBoardView extends StatefulWidget {
     this.newSectionId,
     this.onActionFocus,
     this.onContextMenu,
+    this.onReceiveTodos,
+    this.transferSource,
   });
+
+  /// D36 §10: how a dragged or copied card names where its todo came from;
+  /// null names the card's C3 section. The todo-file board names its file,
+  /// so a card dropped back on the same file's list is recognised as
+  /// already there.
+  final WebworkTodoTransferSource Function(WebworkSection section)?
+      transferSource;
+
+  /// D36 §10: where todos dropped or pasted on the board go, for a host whose
+  /// todos are not C3 sections of [document] — the todo-file board, whose
+  /// todos land in its file by the file's id rule. Null puts them in a C3
+  /// section of [document] the user picks. Answers whether they landed.
+  final Future<bool> Function(WebworkTodoTransfer transfer)? onReceiveTodos;
 
   final WebworkDocument document;
 
@@ -168,6 +220,109 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
     if (undo == null) return;
     if (notify) widget.onChanged?.call();
     setState(() {});
+  }
+
+  // ── moving and copying todos (D36 §10) ─────────────────────────────────
+
+  /// A drag of [card] from [column]: the board's own card drag, and for a
+  /// body item a move of its todo as well.
+  _CardDrag _dragOf(WebworkBoardCard card, int column) {
+    final section = card.section;
+    final item = card.item;
+    if (!_CardDrag._transferable(card) || section == null || item == null) {
+      return _CardDrag(card, column, owner: this);
+    }
+    const codec = WebworkTodoCodec();
+    final items = codec.listFromSection(section).items;
+    return _CardDrag(
+      card,
+      column,
+      owner: this,
+      source: widget.transferSource?.call(section),
+      links: webworkTodoTransferLinks(
+          moved: items.where((t) => t.id == item.id), remaining: items),
+      pins: webworkTodoTransferPins(widget.document, section.id, {item.id}),
+      removeFromSource: () => _removeItem(section, item.id),
+    );
+  }
+
+  void _removeItem(WebworkSection section, String itemId) {
+    if (!mounted) return;
+    webworkRemoveTodosFromSection(section, {itemId}, label: 'Move todo out');
+    widget.onChanged?.call();
+    setState(() {});
+  }
+
+  bool _owns(_CardDrag drag) => identical(drag.owner, this);
+
+  /// The C3 sections of this board's document, the places a todo dropped
+  /// or pasted on the board can go.
+  List<(String, String)> get _todoSections => [
+        for (final s in widget.document.sections.values)
+          if (s.type == WebworkSectionType.todo) (s.id, s.headline),
+      ];
+
+  Future<void> _copyCard(WebworkBoardCard card, int column, {required bool cut}) async {
+    if (!_CardDrag._transferable(card)) return;
+    final drag = _dragOf(card, column);
+    await WebworkTodoClipboard.instance.put(
+        cut ? drag.asMove(links: drag.links, pins: drag.pins) : drag.asCopy());
+    if (cut && mounted) _removeItem(card.section!, card.item!.id);
+  }
+
+  Future<void> _paste() async {
+    final transfer = await WebworkTodoClipboard.instance.read();
+    if (!mounted) return;
+    if (transfer == null) {
+      _refuse('The clipboard holds no todos.');
+      return;
+    }
+    if (await _receive(transfer)) WebworkTodoClipboard.instance.pasted();
+  }
+
+  /// Puts [transfer]'s todos into a C3 section of this board's document the
+  /// user picks in the confirmation (D36 §10.1: a board shows todos, it does
+  /// not hold them).
+  Future<bool> _receive(WebworkTodoTransfer transfer) async {
+    if (widget.onReceiveTodos case final receive?) {
+      final landed = await receive(transfer);
+      if (landed && mounted) setState(() {});
+      return landed;
+    }
+    final sections = _todoSections;
+    if (sections.isEmpty) {
+      _refuse('This document has no todo list to put the todos in. Add a todo '
+          'section first.');
+      return false;
+    }
+    List<WebworkTodo> landed(String? sectionId) {
+      final section = widget.document.sections[sectionId ?? sections.first.$1]!;
+      const codec = WebworkTodoCodec();
+      return webworkTodosIntoSection(
+        transfer,
+        existingIds: {for (final t in codec.listFromSection(section).items) t.id},
+        newId: () => const Uuid().v4(),
+      );
+    }
+
+    final choice = await showWebworkTodoTransferDialog(
+      context,
+      transfer: transfer,
+      move: transfer.isMove,
+      target: 'a list of this board',
+      ids: (_, sectionId) => [for (final t in landed(sectionId)) t.id],
+      sections: sections,
+    );
+    if (choice == null || !mounted) return false;
+    final section = widget.document.sections[choice.sectionId ?? sections.first.$1]!;
+    final todos = landed(section.id);
+    webworkInsertTodosIntoSection(section, todos,
+        label: '${transfer.isMove ? 'Move' : 'Copy'} '
+            '${todos.length == 1 ? 'todo' : '${todos.length} todos'} in');
+    transfer.removeFromSource?.call();
+    widget.onChanged?.call();
+    setState(() {});
+    return true;
   }
 
   // ── §7.1 drag ───────────────────────────────────────────────────────────
@@ -708,10 +863,26 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
             value: action.id,
             child: Text(action.label),
           ),
+        // D36 §10: a body item's todo goes on the todo clipboard.
+        if (_CardDrag._transferable(card)) ...[
+          const PopupMenuItem(
+            key: Key('webwork-card-cut'),
+            value: 'cut',
+            child: Text('Cut todo'),
+          ),
+          const PopupMenuItem(
+            key: Key('webwork-card-copy'),
+            value: 'copy',
+            child: Text('Copy todo'),
+          ),
+        ],
       ],
     );
-    if (chosen == webworkBoardMoveCardId && mounted) {
+    if (!mounted) return;
+    if (chosen == webworkBoardMoveCardId) {
       await _moveCardPrompt(card, column);
+    } else if (chosen == 'cut' || chosen == 'copy') {
+      await _copyCard(card, column, cut: chosen == 'cut');
     }
   }
 
@@ -738,7 +909,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
       ),
     );
     if (target == null || !mounted) return;
-    _drop(_CardDrag(card, column), target, null);
+    _drop(_dragOf(card, column), target, null);
   }
 
   // ── §7.2 overlay editor ─────────────────────────────────────────────────
@@ -858,19 +1029,37 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
           if (!widget.readOnly)
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-              child: Row(
+              // A wrap: at a phone's width with large text the two do not
+              // fit one line (woneqrc7).
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   TextButton.icon(
                     onPressed: _addColumn,
                     icon: const Icon(Icons.add),
                     label: const Text('Add column'),
                   ),
+                  IconButton(
+                    key: const Key('webwork-board-paste'),
+                    tooltip: 'Paste todos into a list of this board',
+                    icon: const Icon(Icons.content_paste, size: 18),
+                    onPressed: () => unawaited(_paste()),
+                  ),
                 ],
               ),
             ),
           _fill(
             bounded: constraints.hasBoundedHeight,
-            child: _columns(projection),
+            child: widget.readOnly
+                ? _columns(projection)
+                : WebworkTodoDropZone(
+                    key: Key('webwork-board-drop-${widget.section.id}'),
+                    // A card of this board moves within it, column to column.
+                    accepts: (t) => t is! _CardDrag || !_owns(t),
+                    onDrop: (t, copy) =>
+                        unawaited(_receive(copy ? t.asCopy() : t)),
+                    child: _columns(projection),
+                  ),
           ),
         ],
       ),
@@ -891,6 +1080,8 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
               projection: projection.columns[index],
               readOnly: widget.readOnly,
               onDropCard: (drag, at) => _drop(drag, index, at),
+              dragOf: (card) => _dragOf(card, index),
+              owns: _owns,
               onMoveColumn: (from) => _moveColumn(from, index),
               onRename: () => _renameColumn(index),
               onDelete: () => _deleteColumn(index),
@@ -954,8 +1145,16 @@ class _BoardColumnView extends StatelessWidget {
     required this.onPinSection,
     required this.onSort,
     required this.onOpenCard,
+    required this.dragOf,
+    required this.owns,
     this.onCardMenu,
   });
+
+  /// The drag a card of this column starts.
+  final _CardDrag Function(WebworkBoardCard card) dragOf;
+
+  /// Whether a card drag belongs to this board.
+  final bool Function(_CardDrag drag) owns;
 
   final int index;
   final WebworkBoardColumnProjection projection;
@@ -993,6 +1192,7 @@ class _BoardColumnView extends StatelessWidget {
           _header(context, column, cards.length),
           Expanded(
             child: DragTarget<_CardDrag>(
+              onWillAcceptWithDetails: (details) => owns(details.data),
               onAcceptWithDetails: (details) =>
                   onDropCard(details.data, null),
               builder: (context, candidate, _) => Container(
@@ -1009,6 +1209,8 @@ class _BoardColumnView extends StatelessWidget {
                     card: cards[i],
                     columnIndex: index,
                     draggable: !readOnly,
+                    drag: () => dragOf(cards[i]),
+                    owns: owns,
                     onTap: () => onOpenCard(cards[i]),
                     onMenu: switch (onCardMenu) {
                       final menu? => (at) => menu(cards[i], at),
@@ -1139,8 +1341,13 @@ class _CardTile extends StatelessWidget {
     required this.draggable,
     required this.onTap,
     required this.onDropBefore,
+    required this.drag,
+    required this.owns,
     this.onMenu,
   });
+
+  final _CardDrag Function() drag;
+  final bool Function(_CardDrag drag) owns;
 
   final WebworkBoardCard card;
   final int columnIndex;
@@ -1157,7 +1364,7 @@ class _CardTile extends StatelessWidget {
     if (!draggable) return body;
 
     final draggableCard = Draggable<_CardDrag>(
-      data: _CardDrag(card, columnIndex),
+      data: drag(),
       feedback: Material(
         elevation: 6,
         child: SizedBox(width: 260, child: body),
@@ -1169,6 +1376,7 @@ class _CardTile extends StatelessWidget {
     final onDrop = onDropBefore;
     if (onDrop == null) return draggableCard;
     return DragTarget<_CardDrag>(
+      onWillAcceptWithDetails: (details) => owns(details.data),
       onAcceptWithDetails: (details) => onDrop(details.data),
       builder: (context, candidate, _) => Container(
         decoration: BoxDecoration(

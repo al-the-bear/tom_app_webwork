@@ -12,6 +12,7 @@ import 'promote_flow.dart';
 import 'todo_details.dart';
 import 'todo_references.dart';
 import 'todo_row.dart';
+import 'todo_transfer_ui.dart';
 
 /// One row per item: checkbox, title field, badges, drag handle.
 ///
@@ -89,6 +90,10 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
   /// The id last reported to the shell, so a rebuild that re-focuses the same
   /// row does not report it twice.
   String? _reported;
+
+  /// D36 §10: whether rows show their selection control, and which are in it.
+  bool _selecting = false;
+  final Set<String> _selection = {};
 
   @override
   void dispose() {
@@ -356,6 +361,110 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
         list.items.insert(to < 0 ? list.items.length : to, item);
       });
 
+  // ── moving and copying (D36 §10) ────────────────────────────────────────
+
+  WebworkTodoTransferSource get _source =>
+      WebworkTodoTransferSource.section(widget.section);
+
+  /// The ids a gesture on [item] acts on: the selection when the item is in
+  /// it, the item alone otherwise.
+  List<String> _idsFor(WebworkTodo? item) {
+    final items = _list.items;
+    if (item == null || (_selection.contains(item.id) && _selection.isNotEmpty)) {
+      return [for (final t in items) if (_selection.contains(t.id)) t.id];
+    }
+    return [item.id];
+  }
+
+  /// [ids] as a move out of this section, with what it would leave behind.
+  WebworkTodoTransfer _moveOf(List<String> ids, {bool drag = false}) {
+    final items = _list.items;
+    final moved = [for (final t in items) if (ids.contains(t.id)) t];
+    final document = widget.section.document;
+    final idSet = ids.toSet();
+    return WebworkTodoTransfer(todos: moved, source: _source).asMove(
+      links: webworkTodoTransferLinks(moved: moved, remaining: items),
+      pins: document == null
+          ? const []
+          : webworkTodoTransferPins(document, widget.section.id, idSet),
+      removeFromSource: drag ? () => _removeMoved(idSet) : null,
+    );
+  }
+
+  void _removeMoved(Set<String> ids) {
+    if (!mounted) return;
+    webworkRemoveTodosFromSection(widget.section, ids,
+        label: ids.length == 1 ? 'Move todo out' : 'Move ${ids.length} todos out');
+    _selection.removeAll(ids);
+    widget.onChanged?.call();
+    setState(() {});
+  }
+
+  Future<void> _copy(List<String> ids) async {
+    if (ids.isEmpty) return;
+    final items = _list.items;
+    await WebworkTodoClipboard.instance.put(WebworkTodoTransfer(
+      todos: [for (final t in items) if (ids.contains(t.id)) t],
+      source: _source,
+    ));
+  }
+
+  Future<void> _cut(List<String> ids) async {
+    if (ids.isEmpty || widget.readOnly) return;
+    await WebworkTodoClipboard.instance.put(_moveOf(ids));
+    if (!mounted) return;
+    _mutate(ids.length == 1 ? 'Cut todo' : 'Cut ${ids.length} todos',
+        (list) => list.items.removeWhere((t) => ids.contains(t.id)));
+    _selection.removeAll(ids);
+  }
+
+  Future<void> _paste() async {
+    final transfer = await WebworkTodoClipboard.instance.read();
+    if (!mounted) return;
+    if (transfer == null) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(content: Text('The clipboard holds no todos.')));
+      return;
+    }
+    if (await _receive(transfer, after: _reported)) {
+      WebworkTodoClipboard.instance.pasted();
+    }
+  }
+
+  /// Puts [transfer]'s todos into this section after [after], once the user
+  /// confirmed: one history entry here, and for a dragged move one in the
+  /// source as well. Answers whether it landed.
+  Future<bool> _receive(WebworkTodoTransfer transfer, {String? after}) async {
+    final existing = {for (final t in _list.items) t.id};
+    final landed = webworkTodosIntoSection(transfer,
+        existingIds: existing, newId: () => const Uuid().v4());
+    final choice = await showWebworkTodoTransferDialog(
+      context,
+      transfer: transfer,
+      move: transfer.isMove,
+      target: _source.label,
+      ids: (_, _) => [for (final t in landed) t.id],
+    );
+    if (choice == null || !mounted) return false;
+    final n = landed.length;
+    webworkInsertTodosIntoSection(widget.section, landed,
+        after: after,
+        label: '${transfer.isMove ? 'Move' : 'Copy'} '
+            '${n == 1 ? 'todo' : '$n todos'} in');
+    transfer.removeFromSource?.call();
+    widget.onChanged?.call();
+    setState(() {});
+    return true;
+  }
+
+  void _onDrop(WebworkTodoTransfer transfer, bool copy) {
+    // Within one list — or from a board card of this list — a plain drag is
+    // not a move: the todo is already here. Only a copy lands.
+    if (transfer.source.sectionId == widget.section.id && !copy) return;
+    unawaited(_receive(copy ? transfer.asCopy() : transfer,
+        after: _reported));
+  }
+
   // ── build ───────────────────────────────────────────────────────────────
 
   @override
@@ -419,10 +528,34 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
                 ? null
                 : () => setState(() => _doneCollapsed = !_doneCollapsed),
             onAdd: widget.readOnly ? null : _appendItem,
+            transfer: widget.readOnly
+                ? null
+                : WebworkTodoTransferBar(
+                    selecting: _selecting,
+                    selectedCount: _selection.length,
+                    onToggleSelecting: () => setState(() {
+                      _selecting = !_selecting;
+                      if (!_selecting) _selection.clear();
+                    }),
+                    onCut: _selection.isEmpty
+                        ? null
+                        : () => unawaited(_cut(_idsFor(null))),
+                    onCopy: _selection.isEmpty
+                        ? null
+                        : () => unawaited(_copy(_idsFor(null))),
+                    onPaste: () => unawaited(_paste()),
+                  ),
           ),
           _fill(
             bounded: constraints.hasBoundedHeight,
-            child: _rows(visible, shrinkWrap: !constraints.hasBoundedHeight),
+            child: widget.readOnly
+                ? _rows(visible, shrinkWrap: !constraints.hasBoundedHeight)
+                : WebworkTodoDropZone(
+                    key: Key('webwork-todo-drop-${widget.section.id}'),
+                    onDrop: _onDrop,
+                    child: _rows(visible,
+                        shrinkWrap: !constraints.hasBoundedHeight),
+                  ),
           ),
         ],
       ),
@@ -467,6 +600,25 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
             onDetails: widget.readOnly ? null : () => _editDetails(item),
             onPromote: widget.readOnly ? null : () => _promote(item),
             onDelete: widget.readOnly ? null : () => _delete(item),
+            selected: _selecting ? _selection.contains(item.id) : null,
+            onSelectedChanged: (on) => setState(() {
+              if (on) {
+                _selection.add(item.id);
+              } else {
+                _selection.remove(item.id);
+              }
+            }),
+            onCut: widget.readOnly ? null : () => unawaited(_cut(_idsFor(item))),
+            onCopy: () => unawaited(_copy(_idsFor(item))),
+            dragHandle: widget.readOnly
+                ? null
+                : WebworkTodoDragHandle(
+                    key: Key('webwork-todo-drag-${item.id}'),
+                    transfer: () => _moveOf(_idsFor(item), drag: true),
+                    label: _idsFor(item).length == 1
+                        ? (item.title.isEmpty ? 'Todo' : item.title)
+                        : '${_idsFor(item).length} todos',
+                  ),
           );
           return KeyedSubtree(
             key: ValueKey(item.id),
@@ -506,7 +658,11 @@ class _Header extends StatelessWidget {
     required this.collapsed,
     required this.onToggleCollapse,
     required this.onAdd,
+    this.transfer,
   });
+
+  /// D36 §10: select, cut, copy, paste.
+  final Widget? transfer;
 
   final int total;
   final int doneCount;
@@ -517,34 +673,42 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-    child: Row(
-      children: [
-        // Flexible and ellipsized: the two buttons are the fixed part of this
-        // row, and at a phone's width with text at double scale they leave
-        // the count less than its natural width (woneqrc7).
-        Flexible(
-          child: Text(
+    // A wrap rather than a row: the count, the transfer bar and the two
+    // buttons do not fit one line on a phone, and less so with large text
+    // (woneqrc7). At the full width, so `spaceBetween` puts the controls at
+    // the right edge; the column would lay it out at its own width.
+    child: SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 2,
+        children: [
+          Text(
             '$doneCount of $total done',
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.bodySmall,
           ),
-        ),
-        const Spacer(),
-        if (onToggleCollapse != null)
-          TextButton.icon(
-            onPressed: onToggleCollapse,
-            icon: Icon(collapsed ? Icons.expand_more : Icons.expand_less),
-            label: Text(collapsed ? 'Show done' : 'Hide done'),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ?transfer,
+              if (onToggleCollapse != null)
+                TextButton.icon(
+                  onPressed: onToggleCollapse,
+                  icon: Icon(collapsed ? Icons.expand_more : Icons.expand_less),
+                  label: Text(collapsed ? 'Show done' : 'Hide done'),
+                ),
+              if (onAdd != null)
+                IconButton(
+                  onPressed: onAdd,
+                  icon: const Icon(Icons.add),
+                  tooltip: 'Add todo',
+                ),
+            ],
           ),
-        if (onAdd != null)
-          IconButton(
-            onPressed: onAdd,
-            icon: const Icon(Icons.add),
-            tooltip: 'Add todo',
-          ),
-      ],
+        ],
+      ),
     ),
   );
 }

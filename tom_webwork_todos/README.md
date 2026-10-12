@@ -181,6 +181,34 @@ is scoped to exactly what needs a widget tree.
   attempted, why it failed and what it left behind: a move that could not be
   made, and a move made here that could not be delivered.
 
+## Moving and copying todos (D36 §10)
+
+`todo_transfer_ui.dart` holds the gestures the checklist, the board and the
+D36 todo-file editor share, over core's `WebworkTodoTransfer`.
+
+- **Drag.** Each row has a drag handle (`WebworkTodoDragHandle`). A board's
+  item card drags as its todo too. A list is a drop target
+  (`WebworkTodoDropZone`); Option on macOS, or Control elsewhere, makes the
+  drop a copy (`webworkTodoDropIsCopy`). A plain drag within one list is the
+  reorder handle's business, not a move.
+- **The clipboard** (`WebworkTodoClipboard`) puts the todos on the system
+  clipboard as schema-shaped YAML and keeps the full transfer for as long as
+  the clipboard holds that text. Other text pastes when it parses as todos.
+  A cut removes at once; its first paste is a move and later ones are copies.
+- **Selection.** `WebworkTodoTransferBar` toggles a selection mode in which
+  rows show a selection control. It also offers Cut, Copy and Paste. The row
+  menu offers Cut and Copy of the row, or of the selection when the row is in
+  it.
+- **The confirmation** (`showWebworkTodoTransferDialog`) shows each todo's
+  id → new id. Into a file it asks for the base id; on a board it asks which
+  list the todos go into. It names the links and board pins a move leaves
+  pointing across, and says a move is one undo step on each side.
+- **The board** offers Cut and Copy on an item card's menu and a Paste
+  button. Todos dropped or pasted on it go into a C3 list of its document,
+  or to `onReceiveTodos` where its host stores them elsewhere — the
+  todo-file board, which also names its file as its cards' source
+  (`transferSource`). Its own cards keep moving only within it.
+
 ## Entry point
 
 `package:tom_webwork_todos/tom_webwork_todos.dart` — the only one. It pulls in
