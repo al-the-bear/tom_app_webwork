@@ -126,9 +126,12 @@ class WebworkTextSourceState extends State<WebworkTextSource> {
   }
 
   /// Selects [start]..[end] and scrolls its first line into view — a YAML
-  /// tree node selecting its source (D36 §9.3).
+  /// tree node selecting its source (D36 §9.3). The source takes focus, since
+  /// an unfocused field does not draw its selection: a node that selected its
+  /// text invisibly would look as though the click did nothing.
   void selectRange(int start, int end) {
     final length = _text.text.length;
+    _focus.requestFocus();
     _text.selection = TextSelection(
       baseOffset: math.min(start, length),
       extentOffset: math.min(end, length),

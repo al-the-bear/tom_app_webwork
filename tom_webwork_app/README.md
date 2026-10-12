@@ -394,17 +394,23 @@ regenerate and review them is in `test/goldens/README.md`.
 
 ## UI flows with a screenshot per step
 
-`test/ui_flows/` drives the real `WebworkApp` through seven user flows — a
-bundle document with every authorable type edited, saved and reopened after a
-relaunch; an encrypted document with a key and a password section; the
-rendered, source and split view of every type; the AI action writing into a
-text section and a todo; inserting a reference and extracting a selection;
-undo and redo; panes and the phone layout. Every step asserts, and every step
+`test/ui_flows/` drives the real `WebworkApp` through eleven user flows. Seven
+are about documents — a bundle document with every authorable type edited,
+saved and reopened after a relaunch; an encrypted document with a key and a
+password section; the rendered, source and split view of every type; the AI
+action writing into a text section and a todo; inserting a reference and
+extracting a selection; undo and redo; panes and the phone layout. Four are
+about the Workspace browser, over a quest-shaped fixture folder written into
+the flow's own data directory — a root and its three presets; a todo file
+worked from the tree (a second file as a fresh tab, add, tick, answer a
+decision, delete, archive, the aggregate); Markdown, `.env` and YAML edited and
+saved, with `.env` values hidden throughout; and files changed outside the app
+while open, a save, a relaunch and the reopened tabs. Every step asserts, and every step
 writes a picture to `testlog/ui_flows/<flow>/<nn>_<step>.png` (gitignored),
 which is what a reviewer looks at.
 
 ```
-tool/run_ui_flows.sh                 # all seven
+tool/run_ui_flows.sh                 # all eleven
 tool/run_ui_flows.sh WONETESTA6-2    # one flow, by its id
 ```
 

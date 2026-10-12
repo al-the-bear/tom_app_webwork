@@ -86,7 +86,13 @@ so a failing case still leaves evidence. That picture is never committed.
 
 ## UI flows
 
-`test/ui_flows/wonetesta6_ui_flows_test.dart` holds seven flows.
+`test/ui_flows/wonetesta6_ui_flows_test.dart` holds seven flows over documents
+and `test/ui_flows/wonetesta14_workspace_flows_test.dart` four over the
+Workspace browser and its file editors. A browser flow writes its fixture
+folder into the flow's own data directory and registers it through the
+browser, since a headless run cannot drive the native folder picker; work that
+reads files one after another (the add dialog's id scan, a relocation, the
+aggregate) is waited for with `waitFor`, not a fixed number of frames.
 `test/ui_flows/support/ui_flow.dart` is the harness. The flows are widget tests
 that pump the real `WebworkApp`, not `integration_test`s: a desktop
 integration test draws only while its window is in front. A run started from a

@@ -361,6 +361,8 @@ void main() {
       final field = tester.widget<TextField>(find.byKey(const Key('webwork-text-source')));
       final sel = field.controller!.selection;
       expect(yamlText.substring(sel.start, sel.end), 'garden');
+      expect(field.focusNode!.hasFocus, isTrue,
+          reason: 'the selection is drawn only in a focused field');
       await tester.tap(find.descendant(
           of: find.byKey(const Key('webwork-yaml-node-/paths')),
           matching: find.byIcon(Icons.expand_more)));
