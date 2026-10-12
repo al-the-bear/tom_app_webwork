@@ -6,6 +6,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import '../actions/action_focus.dart';
 import '../actions/context_menu_seam.dart';
 import '../ai/ai_controller.dart';
+import '../ai/trail/trail_controller.dart';
 import '../collaboration/annotation_controller.dart';
 import '../collaboration/annotation_editors.dart';
 import '../content/content_view_registry.dart';
@@ -89,6 +90,14 @@ class WebworkAppState extends ChangeNotifier {
   /// disables — whereas a nullable controller would push a null check into
   /// every call site on the way to the same answer.
   final WebworkAiController ai;
+
+  /// The D13 §12.5 trail panel: the live trails of the AI sessions, and the
+  /// panel's open state, height and tabs.
+  ///
+  /// Non-null for [ai]'s reason, and without trails by default — which is the
+  /// D4 §2.2 "a root with no AI transport has no panel": the panel, its
+  /// splitter and its status-line chip are all absent then.
+  final WebworkAiTrailController aiTrail;
 
   /// The D32/D33 §5 scripting surface: the §1.2 gate every run affordance reads,
   /// the one place a script is asked to run, and the device-local run state the
@@ -504,6 +513,7 @@ class WebworkAppState extends ChangeNotifier {
     WebworkTreeBuilder? treeBuilder,
     WebworkSyncController? sync,
     WebworkAiController? ai,
+    WebworkAiTrailController? aiTrail,
     WebworkScriptController? scripts,
     WebworkAuditLog? audit,
     WebworkClipboardPort clipboardPort = const WebworkFlutterClipboardPort(),
@@ -517,6 +527,7 @@ class WebworkAppState extends ChangeNotifier {
         treeBuilder = treeBuilder ?? const WebworkTreeBuilder(),
         sync = sync ?? WebworkSyncController.unsynced(),
         ai = ai ?? WebworkAiController(),
+        aiTrail = aiTrail ?? WebworkAiTrailController(),
         scripts = scripts ?? WebworkScriptController(),
         preferences = preferences ?? WebworkPreferencesController(),
         device = device ?? WebworkDeviceSettingsController() {
@@ -1101,6 +1112,7 @@ class WebworkAppState extends ChangeNotifier {
     ai.removeListener(_onSyncChanged);
     ai.removeListener(_onAgentToolSettings);
     scripts.removeListener(_onSyncChanged);
+    aiTrail.dispose();
     richText.removeListener(notifyListeners);
     richText.dispose();
     explorer.dispose();

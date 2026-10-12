@@ -130,6 +130,19 @@ class WebworkDeviceSettings {
   @visibleForTesting
   static const overlayClusterArrangements = {'column', 'row'};
 
+  /// D13 §12.5: the AI trail panel's `{open, height}` on this device.
+  ///
+  /// Device-scoped for [sidePanelWidthKey]'s reason — a height is a fact about
+  /// a screen — and one of the [layoutKeys], since the panel is part of the
+  /// arrangement a layout reset puts back.
+  @visibleForTesting
+  static const aiTrailPanelKey = 'aiTrailPanel';
+
+  /// D13 §12.5: whether a starting AI run opens the trail panel on this
+  /// device. Absent means yes.
+  @visibleForTesting
+  static const aiTrailAutoOpenKey = 'aiTrailAutoOpen';
+
   /// The keys D4 §5's "Reset pane layout" clears: everything the shell writes
   /// as it is arranged, and nothing else on the file.
   @visibleForTesting
@@ -138,6 +151,7 @@ class WebworkDeviceSettings {
     workspaceLayoutKey,
     overlayClusterCornerKey,
     overlayClusterArrangementKey,
+    aiTrailPanelKey,
   };
 
   /// D36 §2.1: the folders registered as Workspace roots on this device, a
@@ -355,6 +369,34 @@ class WebworkDeviceSettings {
         'not an arrangement: $arrangement');
     this[overlayClusterArrangementKey] = arrangement;
   }
+
+  /// D13 §12.5: whether the trail panel was left open, or null when this
+  /// device states nothing.
+  bool? get aiTrailPanelOpen {
+    final value = _values[aiTrailPanelKey];
+    return value is Map && value['open'] is bool ? value['open'] as bool : null;
+  }
+
+  /// D13 §12.5: the trail panel's height, or null when this device states
+  /// none. A value that is not a positive number states nothing.
+  double? get aiTrailPanelHeight {
+    final value = _values[aiTrailPanelKey];
+    final height = value is Map ? value['height'] : null;
+    return height is num && height > 0 ? height.toDouble() : null;
+  }
+
+  /// Records the trail panel's state as one mapping.
+  void setAiTrailPanel({required bool open, required double height}) =>
+      this[aiTrailPanelKey] = {'open': open, 'height': height};
+
+  /// D13 §12.5: whether a starting run opens the panel, or null when this
+  /// device states nothing (and the default, yes, applies).
+  bool? get aiTrailAutoOpen {
+    final value = _values[aiTrailAutoOpenKey];
+    return value is bool ? value : null;
+  }
+
+  set aiTrailAutoOpen(bool? open) => this[aiTrailAutoOpenKey] = open;
 
   /// D4 §5: this device's theme, or null when it states none and the roaming
   /// theme applies. A value that names no mode states nothing.

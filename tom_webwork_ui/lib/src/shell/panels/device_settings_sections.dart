@@ -169,13 +169,14 @@ class _AppearanceSectionState extends State<WebworkAppearanceSettingsSection> {
   }
 }
 
-/// D4 §5 "Layout": the reset that puts the panes, the side panel and the phone
-/// overlay cluster back where a first start puts them.
+/// D4 §5 "Layout": the reset that puts the panes, the side panel, the AI trail
+/// panel and the phone overlay cluster back where a first start puts them.
 ///
 /// Through `WebworkLayoutPersistence.reset`, which resets the live
-/// arrangement and removes the four layout keys from the device file —
+/// arrangement and removes the five layout keys from the device file —
 /// `workspaceLayout`, `sidePanelWidth`, `overlayClusterCorner`,
-/// `overlayClusterArrangement` — so the next start agrees. Nothing is closed.
+/// `overlayClusterArrangement`, `aiTrailPanel` — so the next start agrees.
+/// Nothing is closed.
 class WebworkLayoutSettingsSection extends StatefulWidget {
   const WebworkLayoutSettingsSection({super.key});
 
@@ -190,6 +191,7 @@ class _LayoutSectionState extends State<WebworkLayoutSettingsSection> {
 
   Future<void> _reset(WebworkAppState app) async {
     final keeps = app.layoutPersistence.clear != null;
+    app.aiTrail.resetLayout();
     final cleared = await app.layoutPersistence.reset();
     if (!mounted) return;
     setState(() => _outcome = !keeps
@@ -212,9 +214,9 @@ class _LayoutSectionState extends State<WebworkLayoutSettingsSection> {
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
           child: Text(
-            'Puts the panes back into one, the side panel back to its width '
-            'and the phone buttons back in the lower right. Open documents '
-            'stay open.',
+            'Puts the panes back into one, the side panel back to its width, '
+            'closes the AI trail panel at its default height and puts the '
+            'phone buttons back in the lower right. Open documents stay open.',
             style: theme.textTheme.bodySmall,
           ),
         ),
@@ -241,6 +243,64 @@ class _LayoutSectionState extends State<WebworkLayoutSettingsSection> {
           ),
         const Divider(height: 16),
       ],
+    );
+  }
+}
+
+/// D13 §12.5 "AI trail": whether a starting run opens the trail panel on this
+/// device (`aiTrailAutoOpen`). Absent on a root with no AI transport, where
+/// there is no panel to open.
+class WebworkAiTrailSettingsSection extends StatefulWidget {
+  const WebworkAiTrailSettingsSection({super.key});
+
+  @override
+  State<WebworkAiTrailSettingsSection> createState() =>
+      _AiTrailSectionState();
+}
+
+class _AiTrailSectionState extends State<WebworkAiTrailSettingsSection> {
+  bool? _persisted;
+
+  @override
+  Widget build(BuildContext context) {
+    final trail = WebworkAppState.of(context).aiTrail;
+    if (!trail.isAvailable) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return ListenableBuilder(
+      listenable: trail,
+      builder: (context, _) => Column(
+        key: const Key('webwork-settings-ai-trail'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const WebworkSettingsHeading('AI trail'),
+          SwitchListTile(
+            key: const Key('webwork-settings-ai-trail-auto-open'),
+            dense: true,
+            title: const Text('Open the trail when an AI run starts'),
+            subtitle: const Text(
+              'The trail shows each run as it happens: its thinking, tool '
+              'calls and results, and the answer.',
+            ),
+            value: trail.autoOpen,
+            onChanged: (value) async {
+              final landed = await trail.applyAutoOpen(value);
+              if (mounted) setState(() => _persisted = landed);
+            },
+          ),
+          if (_persisted == false)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: Text(
+                'Applied, but not saved: the device settings file could not '
+                'be written, so the next start uses the old choice.',
+                key: const Key('webwork-settings-ai-trail-unsaved'),
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: theme.colorScheme.tertiary),
+              ),
+            ),
+          const Divider(height: 16),
+        ],
+      ),
     );
   }
 }

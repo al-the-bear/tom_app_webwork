@@ -338,6 +338,7 @@ WebworkAppState buildState({
   WebworkDiagnosticsLog? diagnosticsLog,
   bool settingsFull = false,
   WebworkAiController? ai,
+  WebworkAiTrailController? aiTrail,
 }) {
   final provider = WebworkKeyProvider();
   final keyStore = WebworkInMemoryKeyStore();
@@ -397,6 +398,7 @@ WebworkAppState buildState({
             journal: WebworkMemoryCommitJournal(),
           ),
     ai: ai,
+    aiTrail: aiTrail,
   );
 }
 
@@ -1883,6 +1885,36 @@ void main() {
           changes: [for (var n = 0; n < 10; n++) tallHeadline(n)],
         ),
         reaches: () => find.byKey(const Key('webwork-dirty-save')),
+      );
+
+      dialog(
+        'WONEQRC7-39',
+        'showWebworkAiTrailSheet, a long instruction, tool and result',
+        (context, app) => showWebworkAiTrailSheet(context, app.aiTrail),
+        state: () {
+          final trails = WebworkAiTrails();
+          const run = 'r';
+          trails
+            ..record('chat', const WebworkAiRunStarted(
+                task: WebworkAiTask.agent, transportId: 'hosted-cli'),
+                runId: run)
+            ..record('chat', WebworkAiUserPrompt(
+                instruction: [for (var n = 0; n < 12; n++) tallHeadline(n)]
+                    .join(' ')), runId: run)
+            ..record('chat', WebworkAiToolCall(
+                callId: 'c',
+                name: 'webwork_update_section_with_a_very_long_tool_name',
+                arguments: {'headline': tallHeadline(3), 'sectionId': longLocator}),
+                runId: run)
+            ..record('chat', WebworkAiToolResult(
+                callId: 'c', isError: true, text: longLocator * 4,
+                fullLength: longLocator.length * 4), runId: run)
+            // Ended: a running run's spinner never lets the sweep settle.
+            ..record('chat', const WebworkAiRunEnded(
+                WebworkAiRunOutcome.failed, toolCalls: 1), runId: run);
+          return buildState(aiTrail: WebworkAiTrailController(trails: trails));
+        },
+        reaches: () => find.byKey(const Key('webwork-ai-trail-sheet')),
       );
     },
   );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../ai/trail/trail_view.dart';
 import '../controller/workspace_controller.dart';
 import 'app_state.dart';
 import 'editor_pane.dart';
@@ -45,7 +46,7 @@ class WebworkDesktopShell extends StatelessWidget {
                   ),
                   const _SidePanelSeparator(),
                 ],
-                const Expanded(child: _EditingArea()),
+                const Expanded(child: _EditingAreaWithTrail()),
               ],
             ),
           ),
@@ -146,6 +147,34 @@ class _SidePanelSeparator extends StatelessWidget {
       key: const Key('webwork-side-panel-separator'),
       onDrag: (dx) =>
           app.workspace.setSidePanelWidth(app.workspace.sidePanelWidth + dx),
+    );
+  }
+}
+
+/// The editing area with the D13 §12.5 trail panel docked below it, across
+/// every pane (D4 §2.2). The panel is absent on a root with no AI transport,
+/// and closed until opened — by its status-line chip, or by a run starting.
+class _EditingAreaWithTrail extends StatelessWidget {
+  const _EditingAreaWithTrail();
+
+  @override
+  Widget build(BuildContext context) {
+    final trail = WebworkAppState.of(context).aiTrail;
+    if (!trail.isAvailable) return const _EditingArea();
+    return ListenableBuilder(
+      listenable: trail,
+      builder: (context, _) => LayoutBuilder(
+        builder: (context, constraints) => Column(
+          children: [
+            const Expanded(child: _EditingArea()),
+            if (trail.isOpen)
+              WebworkAiTrailPanel(
+                controller: trail,
+                available: constraints.maxHeight,
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

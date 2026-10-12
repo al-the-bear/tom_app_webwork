@@ -106,6 +106,9 @@ void main() {
     expect(find.text('/tmp/x/logs/webwork.log'), findsOneWidget);
     expect(find.byKey(const Key('webwork-diagnostics-failure')), findsNothing);
 
+    await tester.ensureVisible(
+        find.byKey(const Key('webwork-diagnostics-reveal')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('webwork-diagnostics-reveal')));
     await tester.pumpAndSettle();
     expect(log.reveals, 1);

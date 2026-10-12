@@ -133,7 +133,7 @@ original authors published.
 | `image` | <https://pub.dev/packages/image>, Brendan Duncan | MIT | `tom_webwork_documents` — not used directly; held below 4.11 because 4.11.0 does not build against the `archive` the editor's `pdf` dependency allows (report R-3 in the quest's pull-requests file) |
 | `json_schema` | <https://pub.dev/packages/json_schema>, Workiva Inc. | BSL-1.0 | `tom_webwork_workspace` — a todo file is validated against the schema it names (D36 §7.3) |
 | `http` | <https://pub.dev/packages/http>, the Dart project authors | BSD-3-Clause | `tom_webwork_testkit`, which is test support and is not shipped |
-| `markdown` | <https://pub.dev/packages/markdown>, the Dart project authors | BSD-3-Clause | `tom_webwork_workspace` — the AST a Markdown file's rendered view is drawn from (D36 §8.1) |
+| `markdown` | <https://pub.dev/packages/markdown>, the Dart project authors | BSD-3-Clause | `tom_webwork_workspace` — the AST a Markdown file's rendered view is drawn from (D36 §8.1); `tom_webwork_ui` — the AI trail's answer text (D13 §12.5) |
 | `meta` | <https://pub.dev/packages/meta>, the Dart project authors | BSD-3-Clause | `tom_webwork_core` |
 | `path` | <https://pub.dev/packages/path>, the Dart project authors | BSD-3-Clause | `tom_webwork_core`, `tom_webwork_workspace`, `tom_webwork_testkit`; `tom_webwork_build`, which is CI tooling and is not shipped |
 | `path_provider` | <https://pub.dev/packages/path_provider>, the Flutter Authors | BSD-3-Clause | `tom_webwork_app` |

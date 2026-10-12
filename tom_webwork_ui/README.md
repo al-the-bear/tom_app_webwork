@@ -976,6 +976,39 @@ holds over either surface. Diagnostics appear in a strip that says they are
 advisory. Nothing on the run path reads them, because they are computed from
 the section's own source and are wrong for any name a spliced section supplies.
 
+## The AI trail (D13 §12.5)
+
+`WebworkAiTrailController`, on `WebworkAppState.aiTrail`, holds the panel's
+state and reads the AI sessions' consolidated trails (`WebworkAiTrails`, core),
+which the composition root hands in. A root with no AI transport hands in none,
+and then the panel, its splitter, its status-line chip and its row in Settings
+are all absent.
+
+- **Where it is.** On the desktop, `WebworkAiTrailPanel` is docked below the
+  editing area across every pane, under a splitter. On the phone the trail is a
+  bottom sheet (`showWebworkAiTrailSheet`). `WebworkAiTrailChip` in the status
+  line counts the running sessions and opens either.
+- **What it keeps.** Its open state and height are the device key
+  `aiTrailPanel`, written once a splitter drag ends and cleared by *Reset pane
+  layout*. Whether a starting run opens it is `aiTrailAutoOpen`, set under This
+  device. The root binds both writers; `adopt` takes what was read without
+  writing it back.
+- **What it shows.** An All tab and one tab per session, running ones marked.
+  Closing a tab clears that session's trail in memory and touches no file. The
+  entries are core's fold (`webworkAiTrailEntries`):
+  - a run header with the instruction;
+  - thinking, collapsed and dimmed;
+  - the answer as Markdown (`WebworkTrailMarkdown`, over `package:markdown`);
+  - each tool call as a card with its arguments, status and result;
+  - notices, and a run summary of model, duration, tokens and cost.
+
+  The panel also has a filter by entry kind, *Copy* and *Copy all*, and
+  auto-scroll that stops while the reader has scrolled up.
+- **The header** names where a session's trail file is written, from the
+  `WebworkAiTrailFileStatus` the root returns through `trailFileFor`. Without
+  one it says the trail is kept in memory. For a memory-only session it offers
+  the switch that keeps the trail on disk, after a warning naming the file.
+
 ## Agent runs (D35 §7.4)
 
 The AI menu's **Ask the agent…** appears only when the provider reports
@@ -1538,6 +1571,8 @@ so a separator drag is one write; a change that leaves the layout as written
 writes nothing. A refused write is not taken as written, so the next flush tries
 again. The desktop root maps it to the device file's `sidePanelWidth`,
 `overlayClusterCorner`, `overlayClusterArrangement` and `workspaceLayout` keys.
+The AI trail panel keeps its own key, `aiTrailPanel`, written by its controller
+rather than this writer; *Reset pane layout* clears it with these four.
 
 `restoreWebworkWorkspace` re-opens the remembered documents **through the
 lifecycle** and lays out their tabs, then arms the writer. **It never prompts**:

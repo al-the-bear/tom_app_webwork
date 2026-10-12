@@ -44,6 +44,9 @@ export 'src/ai/ai_controller.dart';
 export 'src/ai/ai_indicator.dart';
 export 'src/ai/ai_install_dialog.dart';
 export 'src/ai/ai_actions.dart';
+export 'src/ai/trail/trail_controller.dart';
+export 'src/ai/trail/trail_markdown.dart';
+export 'src/ai/trail/trail_view.dart';
 
 // Collaboration (D11): the folder-scoped annotation store registry, its status
 // surface, the read-only activity panel, and the §8 per-section annotation

@@ -593,6 +593,11 @@ class _WebworkAppState extends State<WebworkApp> {
       // `tom_webwork_ai`, which the shell may not name (S26) — mapping it down
       // to the sentence the user is shown is this root's job, and it is the
       // only place that can do it.
+      // D13 §12.5: the trail panel shows the sessions' trails. A root that
+      // configured no AI transport has no panel (D4 §2.2), so no trails.
+      aiTrail: WebworkAiTrailController(
+        trails: _aiTransports.candidates.isEmpty ? null : _aiSessions.trails,
+      ),
       ai: WebworkAiController(
         provider: _aiProvider(_aiTransports),
         notices: _aiNotices.stream,
@@ -747,6 +752,7 @@ class _WebworkAppState extends State<WebworkApp> {
     _settings = settings;
     _adoptSettings(settings);
     _bindDeviceTheme(settings.device);
+    _bindAiTrail(settings.device);
     await _bindWorkspace(settings.device);
     await _restoreLayout(settings.device);
     await _openOnLaunch();
@@ -874,6 +880,37 @@ class _WebworkAppState extends State<WebworkApp> {
       };
   }
 
+  /// D13 §12.5: the trail panel's open state and height (`aiTrailPanel`) and
+  /// whether a run opens it (`aiTrailAutoOpen`) are **device** settings —
+  /// adopted from the file, written through its one writer queue.
+  void _bindAiTrail(WebworkDeviceSettings? device) {
+    if (device == null) return;
+    Future<bool> save(String message) async {
+      try {
+        await device.save(message: message);
+        return true;
+      } on WebworkStorageException {
+        return false;
+      }
+    }
+
+    _app.aiTrail
+      ..adopt(
+        open: device.aiTrailPanelOpen,
+        height: device.aiTrailPanelHeight,
+        autoOpen: device.aiTrailAutoOpen,
+      )
+      ..persistPanel = (open, height) {
+        device.setAiTrailPanel(open: open, height: height);
+        return save('Record the Webwork AI trail panel');
+      }
+      ..persistAutoOpen = (autoOpen) {
+        // The default states nothing, so "on" removes the key.
+        device.aiTrailAutoOpen = autoOpen ? null : false;
+        return save('Set whether an AI run opens the Webwork trail');
+      };
+  }
+
   /// D36 §13: the Workspace browser's roots, filters and presets live in
   /// **device** settings — adopted from the file without writing it, then
   /// written through the file's one writer queue as they change.
@@ -930,7 +967,7 @@ class _WebworkAppState extends State<WebworkApp> {
         return false;
       }
     };
-    // D4 §5's "Reset pane layout": the four layout keys go, so the next start
+    // D4 §5's "Reset pane layout": the five layout keys go, so the next start
     // lays the shell out from its defaults as this one now is.
     _app.layoutPersistence.clear = () async {
       device.clearLayout();

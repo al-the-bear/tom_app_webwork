@@ -1,0 +1,259 @@
+/// D13 §12.5: the AI trail panel's state — which session is shown, what the
+/// filter hides, whether the panel is open and how tall it is.
+///
+/// The trails themselves are the session manager's (`WebworkAiTrails`, core),
+/// which the composition root hands in: the shell may not name
+/// `tom_webwork_ai` (S26). A root with no AI transport hands in none, and then
+/// there is no panel at all (D4 §2.2, amended) — [isAvailable] is false.
+///
+/// The panel's open state and height are device state (`aiTrailPanel`), and
+/// whether a starting run opens it is `aiTrailAutoOpen`. As with the other
+/// device keys, the root binds the writers; [adopt] takes what was read
+/// without writing it back.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+
+/// Where a session's trail file is written, as the panel header says it
+/// (§12.6, §12.7). Supplied by the root, which owns the trail files.
+class WebworkAiTrailFileStatus {
+  /// The trail file — written, or for a memory-only session the one that
+  /// would be written once persistence is turned on.
+  final String path;
+
+  /// Whether the session's trail is kept in memory only (§12.7 rule 2).
+  final bool memoryOnly;
+
+  /// Why: the §12.6 rule that chose the directory ("set in settings", …), or
+  /// for a memory-only session, why it is kept in memory.
+  final String reason;
+
+  /// Turns persistence on for a memory-only session (§12.7 rule 2), after the
+  /// view has warned and the user confirmed. Null where it cannot be offered.
+  final Future<void> Function()? keepOnDisk;
+
+  const WebworkAiTrailFileStatus({
+    required this.path,
+    required this.reason,
+    this.memoryOnly = false,
+    this.keepOnDisk,
+  });
+}
+
+/// The trail panel's state.
+class WebworkAiTrailController extends ChangeNotifier {
+  /// The default height of the panel, in logical pixels.
+  @visibleForTesting
+  static const double defaultHeight = 260;
+
+  /// The smallest height the splitter allows.
+  static const double minHeight = 96;
+
+  WebworkAiTrailController({this.trails}) {
+    final source = trails;
+    if (source != null) {
+      _records = source.records.listen(_onRecord);
+      _changes = source.changes.listen((_) => _changed());
+    }
+  }
+
+  /// The trails shown, or null on a root with no AI transport.
+  final WebworkAiTrails? trails;
+
+  StreamSubscription<WebworkAiTrailRecord>? _records;
+  StreamSubscription<String>? _changes;
+
+  /// Whether this build has a trail panel at all.
+  bool get isAvailable => trails != null;
+
+  /// Writes `aiTrailPanel`, answering whether it landed. Null for a build that
+  /// keeps no device settings.
+  Future<bool> Function(bool open, double height)? persistPanel;
+
+  /// Writes `aiTrailAutoOpen`, answering whether it landed.
+  Future<bool> Function(bool autoOpen)? persistAutoOpen;
+
+  /// Where a session's trail file is written (§12.6). Null until a root binds
+  /// it; the header then says the trail is kept in memory.
+  WebworkAiTrailFileStatus? Function(String sessionId)? trailFileFor;
+
+  bool _open = false;
+  double _height = defaultHeight;
+  bool _autoOpen = true;
+  String? _selected;
+  final Set<WebworkAiTrailEntryKind> _hidden = {};
+
+  /// Whether the panel is open.
+  bool get isOpen => _open;
+
+  /// The panel's height.
+  double get height => _height;
+
+  /// Whether a starting run opens the panel.
+  bool get autoOpen => _autoOpen;
+
+  /// The selected session, or null for the **All** tab.
+  String? get selected => _selected;
+
+  /// The sessions with a record in memory, one tab each.
+  List<String> get sessions => trails?.sessions ?? const [];
+
+  /// Whether [sessionId] has a run in progress.
+  bool isRunning(String sessionId) => trails?.isRunning(sessionId) ?? false;
+
+  /// How many sessions have a run in progress — the phone chip's count.
+  int get runningCount => sessions.where(isRunning).length;
+
+  final Set<String> _expanded = {};
+
+  /// Whether the collapsible part of the entry [key] is open — a thinking
+  /// block, or a long tool result. Kept here rather than in a widget, since
+  /// the panel and the phone sheet show the same trail.
+  bool isExpanded(String key) => _expanded.contains(key);
+
+  /// Opens or closes the collapsible part of the entry [key].
+  void toggleExpanded(String key) {
+    if (!_expanded.remove(key)) _expanded.add(key);
+    notifyListeners();
+  }
+
+  /// The entry kinds the filter hides.
+  Set<WebworkAiTrailEntryKind> get hidden => Set.unmodifiable(_hidden);
+
+  /// Takes the stored device state, without writing it back.
+  void adopt({bool? open, double? height, bool? autoOpen}) {
+    _open = open ?? _open;
+    _height = height == null ? _height : _clamp(height);
+    _autoOpen = autoOpen ?? _autoOpen;
+    notifyListeners();
+  }
+
+  static double _clamp(double height) =>
+      height < minHeight ? minHeight : height;
+
+  /// Opens or closes the panel, and writes the choice.
+  Future<bool> setOpen(bool open) {
+    if (_open == open) return Future.value(true);
+    _open = open;
+    notifyListeners();
+    return _writePanel();
+  }
+
+  /// Opens the panel when closed, closes it when open.
+  Future<bool> toggle() => setOpen(!_open);
+
+  /// Sets the height during a splitter drag. Not written until
+  /// [commitHeight], so a drag is one write rather than one per frame.
+  void dragHeight(double height) {
+    final next = _clamp(height);
+    if (next == _height) return;
+    _height = next;
+    notifyListeners();
+  }
+
+  /// Writes the height a drag left.
+  Future<bool> commitHeight() => _writePanel();
+
+  Future<bool> _writePanel() async {
+    final write = persistPanel;
+    return write == null ? false : await write(_open, _height);
+  }
+
+  /// Sets whether a starting run opens the panel, and writes it.
+  Future<bool> applyAutoOpen(bool autoOpen) async {
+    _autoOpen = autoOpen;
+    notifyListeners();
+    final write = persistAutoOpen;
+    return write == null ? false : await write(autoOpen);
+  }
+
+  /// D4 §5's layout reset: the panel back to closed at its default height.
+  /// The device keys are cleared by the reset itself.
+  void resetLayout() {
+    _open = false;
+    _height = defaultHeight;
+    notifyListeners();
+  }
+
+  /// Shows [sessionId]'s tab, or the **All** tab for null.
+  void select(String? sessionId) {
+    if (_selected == sessionId) return;
+    _selected = sessionId;
+    notifyListeners();
+  }
+
+  /// Closes [sessionId]'s tab: drops its in-memory trail. Touches no file
+  /// (§12.5).
+  void closeSession(String sessionId) {
+    if (_selected == sessionId) _selected = null;
+    trails?.clear(sessionId);
+    notifyListeners();
+  }
+
+  /// Shows or hides [kind] in the trail.
+  void toggleKind(WebworkAiTrailEntryKind kind) {
+    if (!_hidden.remove(kind)) _hidden.add(kind);
+    notifyListeners();
+  }
+
+  /// The selected tab's entries, filtered.
+  List<WebworkAiTrailEntry> get entries {
+    final source = trails;
+    if (source == null) return const [];
+    final selected = _selected;
+    final records = selected == null
+        ? [for (final id in source.sessions) ...source.recordsOf(id)]
+        : source.recordsOf(selected);
+    if (selected == null) {
+      // Interleaved by time, then by session order for one instant.
+      records.sort((a, b) {
+        final byTime = a.at.compareTo(b.at);
+        return byTime != 0 ? byTime : a.seq.compareTo(b.seq);
+      });
+    }
+    return [
+      for (final entry in webworkAiTrailEntries(records))
+        if (!_hidden.contains(entry.kind)) entry,
+    ];
+  }
+
+  /// The shown trail as plain text, for *Copy all*.
+  String get plainText {
+    final all = _selected == null;
+    return [
+      for (final entry in entries)
+        all ? '[${entry.sessionId}] ${entry.plainText}' : entry.plainText,
+    ].join('\n\n');
+  }
+
+  /// What the header says about the selected session's trail file.
+  WebworkAiTrailFileStatus? get fileStatus {
+    final selected = _selected;
+    if (selected == null) return null;
+    return trailFileFor?.call(selected);
+  }
+
+  void _onRecord(WebworkAiTrailRecord record) {
+    if (record.event is WebworkAiRunStarted && _autoOpen && !_open) {
+      unawaited(setOpen(true));
+    }
+    _changed();
+  }
+
+  void _changed() {
+    final selected = _selected;
+    if (selected != null && !sessions.contains(selected)) _selected = null;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    // Not awaited (woneprpd20): a cancel takes effect when it is called.
+    unawaited(_records?.cancel());
+    unawaited(_changes?.cancel());
+    super.dispose();
+  }
+}

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../ai/ai_indicator.dart';
+import '../ai/trail/trail_view.dart';
 import '../collaboration/annotation_indicator.dart';
 import '../controller/workspace_controller.dart';
 import '../sync/sync_controller.dart';
@@ -141,6 +142,9 @@ class WebworkStatusLine extends StatelessWidget {
           // hover over a greyed-out button; absent while it is available.
           // Room to read: its label is the reason itself.
           Flexible(flex: 3, child: WebworkAiIndicator(controller: app.ai)),
+          // D13 §12.5: the AI trail — open or close the panel, and how many
+          // sessions are running. Absent on a root with no AI transport.
+          WebworkAiTrailChip(controller: app.aiTrail),
           // D10 §5 / D3 §6: the pending auto-clear of a copied protected
           // value, counting down; absent while nothing is on the clipboard.
           Flexible(

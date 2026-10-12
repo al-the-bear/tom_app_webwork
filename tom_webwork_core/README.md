@@ -707,6 +707,20 @@ newest twenty runs, with `records` and `changes` as synchronous broadcast
 streams for the trail view and the trail files. A provider exposes its
 trails as `trails`.
 
+**What a reader sees** (D13 §12.5). `webworkAiTrailEntries` folds records into
+entries:
+
+- a run header with the instruction and the context summary;
+- thinking and text blocks, each continued while the same kind keeps arriving
+  in one run;
+- a tool call with its result attached;
+- notice lines for retries, stalls, notices, errors and session events;
+- a run summary carrying the usage.
+
+It keeps runs apart across an interleaving, so a view of every session groups
+as a view of one does. Each entry has a `kind` for filtering and a `plainText`
+for copying. The trail view and the trail file use this one fold.
+
 This is also why the **sheet model and the formula engine live here** rather
 than in `tom_webwork_spreadsheets`: §7 requires a sheet to project computed
 values, not formulas, and the visitor runs headless in export backends, print

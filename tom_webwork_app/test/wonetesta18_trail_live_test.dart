@@ -1,0 +1,185 @@
+/// wonetesta18 — D13 §12.5 in the real desktop root: an AI action's thinking,
+/// tool calls and results appear in the trail panel **while the run is going**,
+/// two concurrent sessions show in two tabs, and the panel's state lands in
+/// the device file.
+///
+/// The transport is a stand-in that releases one event at a time, so the
+/// test can look at the panel between two of them — which is what "live"
+/// means. Its sessions run in-process, its state being the test's.
+@Timeout(Duration(minutes: 3))
+library;
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_webwork_app/main.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+
+import 'ui_flows/support/ui_flow.dart' show settle, waitFor;
+
+/// A transport whose every completion is a stream the test feeds.
+class _SteppedTransport implements WebworkAiTransport {
+  final List<StreamController<WebworkAiCompletionEvent>> runs = [];
+  bool _connected = false;
+
+  @override
+  WebworkAiTransport Function()? get sessionCopy => null;
+
+  @override
+  String get id => 'stepped';
+
+  @override
+  WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
+        canComplete: true,
+        canEmbed: false,
+        maxContextTokens: 100000,
+      );
+
+  @override
+  bool get isConnected => _connected;
+
+  @override
+  String? get unavailableReason => null;
+
+  @override
+  String? get selectionNotice => null;
+
+  @override
+  Future<bool> probe() async => true;
+
+  @override
+  Future<void> connect() async => _connected = true;
+
+  @override
+  Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest r) {
+    final run = StreamController<WebworkAiCompletionEvent>();
+    runs.add(run);
+    return run.stream;
+  }
+
+  @override
+  Future<void> close() async => _connected = false;
+}
+
+void main() {
+  testWidgets('WONETESTA18-L1: a run streams into the panel event by event; a '
+      'second session shows in a second tab; the panel state is written to '
+      'the device file [1012]', (tester) async {
+    final data = Directory(
+        '${Directory.current.path}/testlog/wonetesta18_trail_live_data');
+    if (data.existsSync()) data.deleteSync(recursive: true);
+    data.createSync(recursive: true);
+    addTearDown(() {
+      if (data.existsSync()) data.deleteSync(recursive: true);
+    });
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final transport = _SteppedTransport();
+    await tester.pumpWidget(WebworkApp(
+      dataDirectory: data.path,
+      auditLog: WebworkMemoryAuditLog(),
+      secrets: WebworkInMemorySecretStore(),
+      aiSessions: WebworkAiSessionManager(
+        hosting: WebworkAiSessionHosting.inProcess,
+      ),
+      aiTransports: (_) => [transport],
+    ));
+    final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));
+    await waitFor(tester, () => app.ai.isAvailable && app.aiTrail.isAvailable,
+        what: 'AI to be available');
+    expect(find.byKey(const Key('webwork-ai-trail-panel')), findsNothing);
+
+    // A §5 action, through the shell's own controller.
+    final summary = app.ai.start(const WebworkAiRequest(
+      task: WebworkAiTask.summarize,
+      prompt: 'Summarize the notes.',
+    ));
+    await waitFor(tester, () => transport.runs.length == 1,
+        what: 'the run to reach the transport');
+    final run = transport.runs.first;
+
+    // Opened by the run starting (auto-open is on by default).
+    expect(find.byKey(const Key('webwork-ai-trail-panel')), findsOneWidget);
+    expect(find.text('Summarize the notes.'), findsOneWidget);
+
+    run.add(const WebworkAiTrailed(
+        WebworkAiThinkingDelta('Looking at the notes first.')));
+    await settle(tester);
+    expect(find.text('Thinking'), findsOneWidget);
+    expect(find.text('Looking at the notes first.'), findsOneWidget);
+
+    run.add(const WebworkAiTrailed(WebworkAiToolCall(
+      callId: 'c1',
+      name: 'webwork_get_section',
+      arguments: {'sectionId': 'notes'},
+    )));
+    await settle(tester);
+    expect(find.text('webwork_get_section'), findsOneWidget);
+    expect(
+        tester
+            .widget<Text>(
+                find.byKey(const Key('webwork-ai-trail-tool-status-c1')))
+            .data,
+        'running');
+
+    run.add(const WebworkAiTrailed(WebworkAiToolResult(
+        callId: 'c1', isError: false, text: 'Three notes.', fullLength: 12)));
+    await settle(tester);
+    expect(
+        tester
+            .widget<Text>(
+                find.byKey(const Key('webwork-ai-trail-tool-status-c1')))
+            .data,
+        'done');
+    expect(find.text('Three notes.'), findsOneWidget);
+
+    // While the default session is running, the chat session starts too.
+    final chat = app.ai.provider.run(const WebworkAiRequest(
+      task: WebworkAiTask.agent,
+      prompt: 'Tidy the headlines.',
+    ));
+    var chatEnded = false;
+    unawaited(chat.toList().then((_) => chatEnded = true));
+    await waitFor(tester, () => transport.runs.length == 2,
+        what: 'the chat run to reach the transport');
+    expect(find.byKey(const Key('webwork-ai-trail-tab-default')),
+        findsOneWidget);
+    expect(find.byKey(const Key('webwork-ai-trail-tab-chat')), findsOneWidget);
+    expect(find.byKey(const Key('webwork-ai-trail-running-default')),
+        findsOneWidget);
+    expect(find.byKey(const Key('webwork-ai-trail-running-chat')),
+        findsOneWidget);
+    expect(app.aiTrail.runningCount, 2);
+
+    run.add(const WebworkAiTrailed(WebworkAiTextDelta('Three short notes.')));
+    unawaited(run.close());
+    transport.runs[1].add(const WebworkAiTrailed(WebworkAiTextDelta('Done.')));
+    unawaited(transport.runs[1].close());
+    var summaryEnded = false;
+    unawaited(summary.done.then((_) => summaryEnded = true));
+    await waitFor(tester, () => summaryEnded && chatEnded,
+        what: 'both runs to end');
+    await settle(tester);
+    expect(find.byKey(const Key('webwork-ai-trail-running-default')),
+        findsNothing);
+    expect(find.text('Three short notes.'), findsOneWidget);
+    expect(find.byKey(const Key('webwork-ai-trail-summary')), findsNWidgets(2));
+
+    // The panel's open state reached the device file.
+    await waitFor(
+      tester,
+      () {
+        final file = File('${data.path}/${WebworkDeviceSettings.fileName}');
+        return file.existsSync() &&
+            file.readAsStringSync().contains('aiTrailPanel');
+      },
+      what: 'the panel state to be written',
+    );
+  });
+}

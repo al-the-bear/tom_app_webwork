@@ -67,6 +67,7 @@ class WebworkSettingsPanel extends StatelessWidget {
     WebworkCacheSettingsSection(),
     WebworkDeviceLocationsSettingsSection(),
     WebworkLayoutSettingsSection(),
+    WebworkAiTrailSettingsSection(),
     WebworkDiagnosticsSettingsSection(),
     WebworkFormulaBackendSettingsSection(),
   ];

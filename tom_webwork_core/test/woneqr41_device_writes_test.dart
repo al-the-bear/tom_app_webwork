@@ -135,7 +135,7 @@ void main() {
   });
 
   test(
-      'WONEQR41-B4: the layout reset clears the four layout keys and nothing '
+      'WONEQR41-B4: the layout reset clears the five layout keys and nothing '
       'else [1003]', () async {
     final remote = MemoryRemote();
     final device =
@@ -146,6 +146,8 @@ void main() {
       ..workspaceLayout = {'documents': <Object?>[], 'panes': <Object?>[]}
       ..overlayClusterCorner = 'topLeft'
       ..overlayClusterArrangement = 'row'
+      ..setAiTrailPanel(open: true, height: 200)
+      ..aiTrailAutoOpen = false
       ..cacheQuotaBytes = 1 << 20
       ..appearanceThemeMode = WebworkThemeMode.light;
     await device.save();
@@ -158,8 +160,10 @@ void main() {
       WebworkDeviceSettings.workspaceLayoutKey,
       WebworkDeviceSettings.overlayClusterCornerKey,
       WebworkDeviceSettings.overlayClusterArrangementKey,
+      WebworkDeviceSettings.aiTrailPanelKey,
     });
     expect(await _onDisk(remote), {
+      WebworkDeviceSettings.aiTrailAutoOpenKey: false,
       WebworkDeviceSettings.cacheQuotaBytesKey: 1 << 20,
       WebworkDeviceSettings.appearanceThemeModeKey: 'light',
     });
