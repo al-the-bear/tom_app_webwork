@@ -39,19 +39,19 @@ Anything not obtainable stays absent and tracked.
 | ---- | ------ | ------------------- | -------------- |
 | `caldav_radicale.ics` | Generic CalDAV | A self-hosted Radicale 3.7.7, written through the `caldav` Python client with bodies serialized by `icalendar`, then read back with a collection `GET`. No third-party account. | Bare-**LF** line endings (a real server violating RFC 5545 §3.1); the two `VTIMEZONE` blocks the server hoisted above the events, one per distinct `TZID`; `TZID=` timed events; a floating (no-`Z`, no-`TZID`) event; `RRULE` + `EXDATE`; `VALARM`; an all-day span; a `VTODO` |
 | `google_holidays_public.ics` | Google Calendar | The public *Holidays in United States* feed (`.../public/basic.ics`), trimmed to 10 whole `VEVENT` blocks. The trim only drops components; it never re-serializes a line it keeps. | Google's own CRLF serialization: mid-word folding at octet 75, `\,` and `\n` escaping, `@google.com` UIDs, `X-WR-*`, `VALUE=DATE` all-day events, and the `CLASS`/`CREATED`/`LAST-MODIFIED`/`SEQUENCE` metadata Webwork drops |
-
 | `caldav_nextcloud_tasks.ics` | Generic CalDAV, a second server | A self-hosted Nextcloud 35.0.1 (`nextcloud:apache`, SQLite) in a container. Seven `VTODO`s written through the `caldav` Python client with bodies serialized by `icalendar`, then read back as one collection export (`GET …/calendars/<user>/<calendar>?export`). No third-party account. Committed byte-for-byte; the content is synthetic, so nothing was scrubbed. | **A server that re-serializes.** The stored objects were LF, folded at a word boundary and carried the writer's `PRODID`; the export is CRLF, folded mid-word at octet 75, under sabre/dav's own `PRODID`. `TZID=` on `DUE` with **no `VTIMEZONE`** to define it. All four `VTODO` statuses; `PRIORITY` 0, 1, 3, 5, 7 and 9; `DUE` as a date, as a UTC instant, with a `TZID`, and absent; `PERCENT-COMPLETE`; `COMPLETED`; `CATEGORIES`; a recurring task (`RRULE` + `DTSTART`) with a `VALARM` |
+| `apple_calendar_timezoned.ics` | Apple Calendar.app (macOS 15.7.7) | *File → Export → Export…* of one calendar of the user's Calendar.app, on 2026-10-11, trimmed and scrubbed with `tool/provider_ics/scrub_ics.py --fold 73`: 11 whole `VEVENT`s and the three `VTIMEZONE` blocks they reference, dropped and kept as Apple wrote them. Every `SUMMARY`/`DESCRIPTION`/`LOCATION` and `X-WR-CALNAME` is replaced, every `ATTENDEE`/`ORGANIZER` is an `example.com` person; those replaced lines are the only ones re-folded (the folded lines in the file are therefore ours, not Apple's). | **Apple's serialization**: CRLF; the `VCALENDAR` header and every component's properties in **alphabetical order** (as Radicale did); `VTIMEZONE` blocks before the events; `TZID=` times in three zones; a monthly (`BYDAY=1WE`) and two weekly series with `EXDATE`s; six `RECURRENCE-ID` overrides of three series; Apple's yearly rule `FREQ=YEARLY;UNTIL=<date>;BYMONTH=…;BYMONTHDAY=…`, which is outside the §4.1 subset; Apple's placeholder alarm (`ACTION:NONE`, `TRIGGER;VALUE=DATE-TIME:19760401…`); `X-WR-ALARMUID` and `ACKNOWLEDGED` inside `VALARM` |
+| `google_recurring.ics` | Google Calendar | Settings → *Import & export* → *Export* of a signed-in account, on 2026-10-11: the export's one-event calendar, whole, scrubbed with `scrub_ics.py`. | The `RRULE` the public feeds never carry: a yearly all-day series, `@google.com` UID, `CLASS:PRIVATE`, a `VALARM` with a relative `TRIGGER` |
+| `google_calendar_export.ics` | Google Calendar | The same export's main calendar (730 `VEVENT`s), trimmed to 4 whole ones and scrubbed with `scrub_ics.py`. | A timed event as a UTC `Z` value (no `TZID`, so nothing is reinterpreted); all-day events; a non-Google UID kept from an event imported into Google; `ORGANIZER`/`ATTENDEE` with Google's `X-NUM-GUESTS` parameter; `X-GOOGLE-CONFERENCE`; a `VALARM` |
 
 Together they exercise every construct in the codec's decode path except the
-Microsoft and Apple serializations.
+Microsoft serialization.
 
 ## Still outstanding
 
 | File | Source | Why it is not here |
 | ---- | ------ | ------------------ |
-| `google_recurring.ics` | Google Calendar | Google's **public** feeds are recurrence-expanded and all-day — re-measured 2026-09-18 and the result is not marginal: **five** public calendars (US, UK and German holidays, Week Numbers, and a general public calendar) × **both** `basic.ics` and `full.ics` = 1,427 `VEVENT`s carrying **zero** `RRULE` and **zero** timed `DTSTART`. Neither `?singleevents=false`, `?singleEvents=false`, `?expand=false`, `?futureevents=true` nor the legacy `www.google.com` host changes it. The `RRULE`-bearing export is Settings → *Import & export* → *Export*, which needs a signed-in account (`woneprpc1`). |
-| `graph_events.ics` | Microsoft 365 / Outlook | Graph `GET /me/events/{id}/$value`, or Outlook web → event → *Save to calendar*. `$value` returns Outlook's own MIME/iCalendar, so this one is a genuine provider serialization. Needs a tenant account (`woneprpc3`); none on this machine — no `az`, no `~/.azure`, nothing in the environment. |
-| `apple_calendar_timezoned.ics` | Apple Calendar.app | Calendar.app → *File → Export → Export…* on a calendar **not** in UTC. Blocked on a **TCC grant, not an account** — re-checked 2026-09-18: `~/Library/Calendars` still answers `Operation not permitted`, as does `~/Library/Group Containers/group.com.apple.calendar`, and automating the app would raise a consent dialog. What *is* already in place is everything else: Calendar.app is configured, carries a **`Local`** (“On My Mac”) account, and runs in `Europe/Madrid` — so a purely local calendar produces the TZID events this fixture is for, and **no Apple ID is needed**. Renamed from `icloud_timezoned.ics` accordingly: the exporter is Calendar.app either way, and naming a local export after iCloud would misstate the one thing this directory is for. |
+| `graph_events.ics` | Microsoft 365 / Outlook | Graph `GET /me/events/{id}/$value`, or Outlook web → event → *Save to calendar*. `$value` returns Outlook's own MIME/iCalendar, so this one is a genuine provider serialization. The user could not export the Outlook calendar (2026-10-13), so it is set aside for now (`woneprpc3`). |
 
 ### The two task fixtures are not outstanding — they are not obtainable
 
@@ -96,39 +96,14 @@ CalDAV server — Baïkal, Nextcloud, SOGo, DAViCal — serves real `VTODO` writ
 by someone else's code, which is the property that was actually wanted. That
 is `caldav_nextcloud_tasks.ics`, above.
 
-### What the absence of `apple_calendar_timezoned.ics` actually costs
+### What Google's signed-in export still does not answer
 
-`caldav_radicale.ics` already carries `TZID=` timed events, so the codec's
-TZID → `assumedUtc` path is exercised against a real server. What is missing is
-**Apple's serialization** of the same thing, and the axes on which it is
-expected to differ are specific rather than vague: Radicale/vobject reordered
-properties alphabetically, emitted bare LF, and hoisted one `VTIMEZONE` per
-`TZID` above the events. Apple is predicted to differ on all three — and the
-quest overview's "iCloud ships `VTIMEZONE` blocks nobody asked for" is exactly
-the kind of prediction this corpus exists to test rather than repeat.
-
-A **local** Calendar.app export tests that serialization fully, because the
-exporter is the same code whatever account the calendar belongs to. What it
-would *not* carry is anything iCloud's server adds on top — foreign UID forms,
-`X-APPLE-*` properties a synced calendar picks up. If an iCloud calendar is
-available, prefer it and say so in the row; if not, the local export is worth
-having and is honest about what it is.
-
-### What the absence of `google_recurring.ics` actually costs
-
-Worth stating precisely, because "we have no recurrence fixture" would be
-wrong. `caldav_radicale.ics` carries a **VEVENT-level** `RRULE` and `EXDATE`
-from a real server (checked: one of each in a `VCALENDAR/VEVENT`, alongside the
-six `RRULE`s that belong to the two `VTIMEZONE` blocks' `STANDARD`/`DAYLIGHT`
-rules). So the codec's recurrence decode path *is* exercised against a real
-export.
-
-What is missing is **Google's spelling** of it, and that is a narrower and more
-specific question: does Google put a `TZID` parameter on `EXDATE`? Does it write
-`VALUE=DATE-TIME`? One `EXDATE` line or several? Does a timed `DTSTART` come
-back as `Z`, or as a `TZID` with a `VTIMEZONE` to match? Every one of those is a
-thing a provider chooses, and none of them can be answered by a spec reading —
-which is the entire reason this directory exists.
+The account's export had one recurring event, yearly and all-day, and no
+weekly series, no `EXDATE` and no `RECURRENCE-ID` among its 730 events. So
+Google's spelling of an exception — a `TZID` on `EXDATE`, `VALUE=DATE-TIME`,
+one line or several — is still unmeasured; `caldav_radicale.ics` and
+`apple_calendar_timezoned.ics` carry the construct from other writers. A
+fixture is never edited to add it: an export of a calendar that has one is.
 
 ## Before committing a fixture
 
@@ -139,6 +114,13 @@ These are real calendar exports, so **scrub them**:
   customers or addresses,
 - keep the **structure** untouched — parameters, folding, property order and
   `VTIMEZONE` blocks are the entire point of the fixture.
+
+`tool/provider_ics/scrub_ics.py` does both for a real export: `--survey` lists
+the export's events by structure only (never a value), and `--keep` writes the
+chosen components, the `VTIMEZONE` blocks they use and the calendar header
+with every personal value replaced and nothing else re-serialized. It refuses
+to write a file that still holds an address outside a `UID` or `example.com`,
+or any word given to `--forbid`. Read the result before committing it.
 
 Leave `UID`s alone: preserving a foreign UID verbatim is one of the properties
 under test.

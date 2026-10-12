@@ -160,7 +160,12 @@ id is a v5 UUID of the series `UID` and the occurrence (fresh, and the same on
 a re-import). The report names it as `detachedOccurrence`. When the series is
 not in the file, the plan adds the `EXDATE` to the series the target calendar
 holds, and reports the override when no such series exists. The series is
-never replaced.
+never replaced. A `TZID=` or floating time taken as UTC is reported (`assumedUtc`) once per
+component — the `UID` with its `RECURRENCE-ID` — so an override, being an
+appointment of its own, reports its own. The real-provider fixtures under
+`test/fixtures/provider_ics/` (Radicale, Nextcloud, Google, Calendar.app) hold
+the codec to what services actually write; `tool/provider_ics/scrub_ics.py`
+turns a real export into one.
 
 **The recurrence subset is exact (D9 §4.1).** `WebworkRecurrenceRule.tryParse`
 accepts the six parts in the combinations §4.1 names and refuses everything

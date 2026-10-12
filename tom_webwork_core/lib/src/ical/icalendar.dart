@@ -517,7 +517,9 @@ class WebworkICalendarCodec {
     }
 
     final allDay = dtStart.isDate;
-    final start = _decodeInstant(dtStart, uid, report);
+    final occurrence = byName['RECURRENCE-ID']?.first.value.trim() ?? '';
+    final start =
+        _decodeInstant(dtStart, uid, report, occurrence: occurrence);
     if (start == null) {
       report.add(WebworkICalWarningKind.skippedComponent,
           'VEVENT $uid has an unreadable DTSTART "${dtStart.value}"',
@@ -541,7 +543,7 @@ class WebworkICalendarCodec {
       if (allDay && !dtEnd.isDate) {
         return skip('is all-day but has a timed DTEND "${dtEnd.value}"');
       }
-      final decoded = _decodeInstant(dtEnd, uid, report);
+      final decoded = _decodeInstant(dtEnd, uid, report, occurrence: occurrence);
       if (decoded != null) {
         // An all-day DTEND is exclusive on the wire; the model keeps the last
         // included day.
@@ -584,7 +586,7 @@ class WebworkICalendarCodec {
           return skip('is all-day but has a timed EXDATE "$value"');
         }
         final decoded =
-            _decodeInstant(exdate.withValue(value), uid, report);
+            _decodeInstant(exdate.withValue(value), uid, report, occurrence: occurrence);
         if (decoded != null) exceptions.add(decoded);
       }
     }
@@ -612,7 +614,7 @@ class WebworkICalendarCodec {
     var recurrenceIdIsDate = false;
     final rawRecurrenceId = byName['RECURRENCE-ID']?.first;
     if (rawRecurrenceId != null) {
-      recurrenceId = _decodeInstant(rawRecurrenceId, uid, report);
+      recurrenceId = _decodeInstant(rawRecurrenceId, uid, report, occurrence: occurrence);
       recurrenceIdIsDate = rawRecurrenceId.isDate;
       if (recurrenceId == null) {
         return skip('has an unreadable RECURRENCE-ID '
@@ -873,8 +875,14 @@ class WebworkICalendarCodec {
   /// **taken as UTC and always reported**. D9 §3.4 permits the
   /// reinterpretation (there is no timezone database in 1.0); §6.2 forbids
   /// doing it quietly, which is the defect this codec was rebuilt to remove.
+  ///
+  /// The report holds one entry per **component** ([occurrence] tells a
+  /// `RECURRENCE-ID` override from its series, which shares its `UID`), so
+  /// DTSTART and DTEND of one event warn once and an override, which becomes
+  /// an appointment of its own, warns for itself.
   DateTime? _decodeInstant(
-      _Property property, String? uid, _WarningReport report) {
+      _Property property, String? uid, _WarningReport report,
+      {String occurrence = ''}) {
     final value = property.value.trim();
     final date = _wireDate.firstMatch(value);
     if (date != null) {
@@ -893,7 +901,7 @@ class WebworkICalendarCodec {
             : '${property.name} "$value" is in TZID=$tzid; Webwork 1.0 has no '
                 'timezone database and took it as UTC',
         uid: uid,
-        dedupe: 'tz|$uid',
+        dedupe: 'tz|$uid|$occurrence',
       );
     }
     int g(int i) => int.parse(match.group(i)!);

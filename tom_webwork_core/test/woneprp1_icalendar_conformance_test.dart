@@ -1158,6 +1158,149 @@ void main() {
       });
     });
 
+    group('apple_calendar_timezoned.ics (Calendar.app, File → Export)', () {
+      late final String raw = read('apple_calendar_timezoned.ics');
+      late final WebworkICalImport r = _codec.decode(raw);
+      List<String> warnings(WebworkICalWarningKind kind) => [
+            for (final w in r.warnings)
+              if (w.kind == kind) w.message,
+          ];
+
+      test('WONEBLCKA2-A1: Apple-serialized CRLF, VTIMEZONE blocks first, one '
+          'per TZID the events use [1013]', () {
+        expect(raw, startsWith('BEGIN:VCALENDAR\r\nCALSCALE:GREGORIAN\r\n'
+            'PRODID:-//Apple Inc.//macOS'));
+        expect(raw.contains('\n') && !raw.contains(RegExp('[^\r]\n')), isTrue,
+            reason: 'every line ends CRLF');
+        expect('BEGIN:VTIMEZONE'.allMatches(raw), hasLength(3));
+        expect(raw.lastIndexOf('END:VTIMEZONE'),
+            lessThan(raw.indexOf('BEGIN:VEVENT')));
+        for (final tz in ['Europe/Berlin', 'Europe/Madrid', 'Africa/Lagos']) {
+          expect(raw, contains('TZID:$tz\r\n'));
+        }
+      });
+
+      test('WONEBLCKA2-A2: Calendar.app writes a component\'s properties in '
+          'alphabetical order, like Radicale [1013]', () {
+        final first = raw.substring(raw.indexOf('BEGIN:VEVENT'),
+            raw.indexOf('END:VEVENT'));
+        final names = [
+          for (final line in first.split('\r\n').skip(1))
+            if (line.isNotEmpty && !line.startsWith(' '))
+              line.split(RegExp('[;:]')).first,
+        ];
+        expect(names, [...names]..sort());
+      });
+
+      test('WONEBLCKA2-A3: every TZID-bearing component is reported as taken '
+          'as UTC — the overrides as well as their series [1013]', () {
+        // Eleven VEVENTs, all timed in a TZID except the all-day birthday:
+        // ten reinterpretations, ten entries (D9 §6.2: a per-event list).
+        expect(warnings(WebworkICalWarningKind.assumedUtc), hasLength(10));
+        for (final tz in ['Europe/Berlin', 'Europe/Madrid', 'Africa/Lagos']) {
+          expect(warnings(WebworkICalWarningKind.assumedUtc),
+              contains(contains('TZID=$tz')));
+        }
+      });
+
+      test('WONEBLCKA2-A4: each RECURRENCE-ID override is detached the §4.4 '
+          'way — its occurrence joins the series EXDATE [1013]', () {
+        expect(warnings(WebworkICalWarningKind.detachedOccurrence),
+            hasLength(6));
+        final monthly = r.events
+            .map((e) => e.appointment)
+            .firstWhere((a) => a.id == '6BD9EF6F-B083-4086-A1D7-80C0F6A4BD45');
+        expect(monthly.recurrence,
+            'FREQ=MONTHLY;UNTIL=20131204T225959Z;BYDAY=1WE');
+        // Two EXDATEs on the wire and two overrides detached from it.
+        expect(monthly.exceptions, hasLength(4));
+        expect(monthly.occurrencesOn(DateTime.utc(2012, 12, 5)), isEmpty);
+        expect(monthly.occurrencesOn(DateTime.utc(2013, 2, 6)), isNotEmpty);
+        expect(r.events, hasLength(11));
+      });
+
+      test('WONEBLCKA2-A5: the weekly series keeps its EXDATEs; a skipped '
+          'Thursday has no occurrence [1013]', () {
+        final weekly = r.events
+            .map((e) => e.appointment)
+            .firstWhere((a) => a.id == '2B9F207E-6C48-41E4-896E-818AA9B32857');
+        expect(weekly.recurrence, 'FREQ=WEEKLY;UNTIL=20121220T225959Z;BYDAY=TH');
+        expect(weekly.exceptions, hasLength(7)); // 5 EXDATE + 2 overrides
+        expect(weekly.occurrencesOn(DateTime.utc(2012, 2, 23)), isEmpty);
+        expect(weekly.occurrencesOn(DateTime.utc(2012, 3, 1)), isNotEmpty);
+      });
+
+      test('WONEBLCKA2-A6: Apple\'s yearly rule (UNTIL as a date, BYMONTH, '
+          'BYMONTHDAY) is kept verbatim and reported as outside the subset '
+          '[1013]', () {
+        final yearly = r.events
+            .map((e) => e.appointment)
+            .firstWhere((a) => a.id == '2AAD2C99-C678-4AB8-8617-695E89F7C8C3');
+        expect(yearly.allDay, isTrue);
+        expect(yearly.recurrence,
+            'FREQ=YEARLY;UNTIL=21000826;BYMONTH=8;BYMONTHDAY=26');
+        expect(warnings(WebworkICalWarningKind.unsupportedRecurrence),
+            contains(contains('BYMONTHDAY=26')));
+      });
+
+      test('WONEBLCKA2-A7: Apple\'s placeholder alarm (ACTION:NONE) and the '
+          'attendees are dropped with a report, once per name [1013]', () {
+        final dropped = warnings(WebworkICalWarningKind.droppedProperty);
+        for (final name in ['VALARM', 'ATTENDEE', 'ORGANIZER']) {
+          expect(dropped.where((m) => m.contains(' $name ')), hasLength(1));
+        }
+        expect(raw, contains('ACTION:NONE\r\nTRIGGER;VALUE=DATE-TIME:'));
+      });
+    });
+
+    group('google_recurring.ics (Google Calendar, Settings → Export)', () {
+      late final String raw = read('google_recurring.ics');
+
+      test('WONEBLCKA2-G1: the signed-in export carries an RRULE, which the '
+          'public feeds never do [1013]', () {
+        expect(raw, contains('PRODID:-//Google Inc//Google Calendar'));
+        expect(raw, contains('\r\nRRULE:FREQ=YEARLY\r\n'));
+        final a = _codec.decode(raw).events.single.appointment;
+        expect(a.recurrence, 'FREQ=YEARLY');
+        expect(a.allDay, isTrue);
+        expect(a.id, 'vfrbgmdme2plr7rbsoc3pghkk0@google.com');
+        expect(a.occurrencesOn(DateTime.utc(2027, 1, 18)), isNotEmpty);
+        expect(a.occurrencesOn(DateTime.utc(2027, 1, 19)), isEmpty);
+      });
+    });
+
+    group('google_calendar_export.ics (Google Calendar, Settings → Export)',
+        () {
+      late final String raw = read('google_calendar_export.ics');
+      late final WebworkICalImport r = _codec.decode(raw);
+
+      test('WONEBLCKA2-G2: timed events are UTC, so nothing is reinterpreted '
+          '[1013]', () {
+        expect(r.events.where((e) => !e.appointment.allDay), hasLength(2));
+        expect(
+            r.warnings.where((w) => w.kind == WebworkICalWarningKind.assumedUtc),
+            isEmpty);
+      });
+
+      test('WONEBLCKA2-G3: an event imported into Google keeps its own, '
+          'non-Google UID verbatim [1013]', () {
+        final ids = r.events.map((e) => e.appointment.id);
+        expect(ids, contains('397e96215509883b3b48816262ef1f11'));
+        expect(ids.where((id) => id.endsWith('@google.com')), hasLength(2));
+      });
+
+      test('WONEBLCKA2-G4: guests and the Meet link are dropped with a '
+          'report [1013]', () {
+        final dropped = [
+          for (final w in r.warnings)
+            if (w.kind == WebworkICalWarningKind.droppedProperty) w.message,
+        ];
+        for (final name in ['ATTENDEE', 'ORGANIZER', 'X-GOOGLE-CONFERENCE']) {
+          expect(dropped.where((m) => m.contains(' $name ')), hasLength(1));
+        }
+      });
+    });
+
     group('google_holidays_public.ics (Google Calendar public feed)', () {
       late final String raw = read('google_holidays_public.ics');
 
