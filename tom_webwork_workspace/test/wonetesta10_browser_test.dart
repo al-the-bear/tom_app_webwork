@@ -1,10 +1,12 @@
 /// wonetesta10 — D36 §2.1, §4: the browser over a fixture tree — roots,
 /// presets, the walk with its hidden counts, and what reaches the device file.
 // Moving to the trash runs the platform's helper (osascript, gio,
-// PowerShell); the longest wait this file states is ten seconds.
+// PowerShell); the longest wait this file states is two seconds. The
+// real-watch test states its own, longer bound.
 @Timeout(Duration(seconds: 60))
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -185,22 +187,117 @@ void main() {
     });
   });
 
-  test('WONETESTA10-W5: a file written outside the browser reaches the tree '
-      'through the watch [1011]', () async {
-    if (!FileSystemEntity.isWatchSupported) {
-      markTestSkipped('this platform does not watch');
-      return;
-    }
-    final browser = WebworkWorkspaceBrowser();
-    addTearDown(browser.dispose);
-    await browser.addRoot(root.path);
-    expect(browser.watching, isTrue);
-    File(p.join(root.path, 'fresh.md')).writeAsStringSync('new');
-    final deadline = DateTime.now().add(const Duration(seconds: 10));
-    while (!_visible(browser.model!, '').contains('fresh.md') &&
-        DateTime.now().isBefore(deadline)) {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    }
-    expect(_visible(browser.model!, ''), contains('fresh.md'));
+  group('WONETESTA10-W5 the watch', () {
+    test('WONETESTA10-W5a: a change the tree reports reaches the tree after '
+        'the debounce, in one rescan for a burst, with the hidden count '
+        'updated [1012]', () async {
+      final tree = _DrivenTree(root.path);
+      final browser = WebworkWorkspaceBrowser(treeFor: (_) => tree);
+      addTearDown(browser.dispose);
+      await browser.addRoot(root.path);
+      expect(browser.watching, isTrue);
+      final rootHidden = browser.model!.hiddenIn[''];
+      final scans = tree.rootListings;
+
+      File(p.join(root.path, 'fresh.md')).writeAsStringSync('new');
+      File(p.join(root.path, '.later')).writeAsStringSync('hidden');
+      // A burst: three events in one turn are one rescan.
+      tree
+        ..report('fresh.md')
+        ..report('.later')
+        ..report('fresh.md');
+      expect(tree.rootListings, scans, reason: 'nothing rescans before the '
+          'debounce ends');
+      await _nextScan(browser);
+      expect(tree.rootListings, scans + 1);
+      expect(_visible(browser.model!, ''), contains('fresh.md'));
+      expect(browser.model!.hiddenIn[''], rootHidden! + 1);
+      expect(browser.model!.hidden.map((h) => h.path), contains('.later'));
+    });
+
+    test('WONETESTA10-W5b: a watch that ends or fails stops watching, and '
+        'the browser still refreshes on request [1012]', () async {
+      final tree = _DrivenTree(root.path);
+      final browser = WebworkWorkspaceBrowser(treeFor: (_) => tree);
+      addTearDown(browser.dispose);
+      await browser.addRoot(root.path);
+      tree.fail();
+      await Future<void>.delayed(Duration.zero);
+      expect(browser.watching, isFalse);
+      File(p.join(root.path, 'fresh.md')).writeAsStringSync('new');
+      await browser.refresh();
+      expect(_visible(browser.model!, ''), contains('fresh.md'));
+    });
+
+    // The real platform watch over a real folder. It waits on the browser's
+    // own notification rather than a deadline, so a slow machine only makes
+    // it slower; the test's timeout is the bound. A write made before the
+    // platform's watch is established can be missed, so the file is written
+    // again each time a wait for the browser comes back without it.
+    test('WONETESTA10-W5c: a file written outside the browser reaches the '
+        'tree through the platform watch [1012]', () async {
+      if (!FileSystemEntity.isWatchSupported) {
+        markTestSkipped('this platform does not watch');
+        return;
+      }
+      final browser = WebworkWorkspaceBrowser();
+      addTearDown(browser.dispose);
+      await browser.addRoot(root.path);
+      expect(browser.watching, isTrue);
+      final fresh = File(p.join(root.path, 'fresh.md'));
+      var round = 0;
+      while (!_visible(browser.model!, '').contains('fresh.md')) {
+        fresh.writeAsStringSync('new ${round++}');
+        await _nextScan(browser, orAfter: const Duration(seconds: 2));
+      }
+      expect(_visible(browser.model!, ''), contains('fresh.md'));
+    }, timeout: const Timeout(Duration(minutes: 3)));
+  });
+}
+
+/// A local tree whose watch stream the test drives.
+class _DrivenTree extends WebworkLocalFileTree {
+  _DrivenTree(super.root);
+
+  final StreamController<WebworkFileChange> _changes =
+      StreamController<WebworkFileChange>();
+
+  /// How many times the root was listed — one per walk.
+  int rootListings = 0;
+
+  void report(String path) => _changes.add(WebworkFileChange(path));
+
+  void fail() => _changes.addError(const FileSystemException('gone'));
+
+  @override
+  Stream<WebworkFileChange>? watch() => _changes.stream;
+
+  @override
+  Future<List<WebworkFileEntry>> list(String dir) {
+    if (dir.isEmpty) rootListings++;
+    return super.list(dir);
+  }
+}
+
+/// Completes when [browser] next finishes a walk — or, with [orAfter], when
+/// that much time passed with none (the caller then acts again).
+Future<void> _nextScan(WebworkWorkspaceBrowser browser, {Duration? orAfter}) {
+  final done = Completer<void>();
+  var started = false;
+  void listener() {
+    if (browser.scanning) started = true;
+    if (started && !browser.scanning && !done.isCompleted) done.complete();
+  }
+
+  browser.addListener(listener);
+  Timer? timer;
+  if (orAfter != null) {
+    timer = Timer(orAfter, () {
+      if (!started && !done.isCompleted) done.complete();
+    });
+  }
+  return done.future.whenComplete(() {
+    timer?.cancel();
+    browser.removeListener(listener);
   });
 }
