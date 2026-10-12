@@ -18,7 +18,9 @@ in the editing area like a section is.
   temporary file beside the target and is renamed over it, and is refused with
   a `WebworkFileConflict` when the file on disk is no longer the revision the
   caller read (size and SHA-256). A symbolic link that leaves the root is shown
-  and never followed. Deleting moves to the platform's trash.
+  and never followed. Deleting moves to the platform's trash. `readSlice` reads
+  at most a given number of bytes from a file's start or end, cut at a whole
+  line — what the quest view reads a growing log with.
 - **Filters.** Ordered rules — include or exclude a glob, an extension set,
   hidden entries, gitignored entries, archived and deleted todo siblings — and
   the last rule that matches an entry decides. A hidden or gitignored folder
@@ -102,7 +104,11 @@ section has: *Rendered*, *Source* and *Split*.
   headings, lists and task lists, tables with their alignment, block quotes,
   fenced code with highlighting, links and images. Front matter is a muted
   block at the top and HTML comments (a `<!-- docspec: … -->` line) are muted
-  notes: shown, never dropped. A relative link opens its file in a tab,
+  notes: shown, never dropped. A `<details><summary>…</summary>` line is drawn
+  as its label and `</details>` as nothing, with the content between them
+  shown, so an AI trail's tool results read as results rather than as tags.
+  Every code block, table, comment and image carries its own key
+  (`webwork-markdown-<kind>-<n>`). A relative link opens its file in a tab,
   reveals a folder in the tree or, with `#anchor`, scrolls to the heading;
   a web address opens outside; images resolve against the file's folder.
 - **Source** is the editing surface: monospaced, with line numbers,
@@ -156,6 +162,43 @@ The shell names this package nowhere. It declares a host seam,
 one through `registerWebworkWorkspace`. The desktop root does; the browser
 root has no local folders to browse, and the Forge host has a file explorer of
 its own.
+
+## The quest view (D36 §11)
+
+*Open quest view* on a quest-shaped folder — one holding
+`overview.<folder name>.md` — opens `WebworkQuestView` in a view tab.
+`registerWebworkWorkspace` registers it under `webworkQuestViewId`. It is
+modeled on the VS Code extension's @WS Logs panel: the same sub-tabs in the
+same order, plus Todos.
+
+| Sub-tab | File, relative to the quest folder `<q>` |
+| --- | --- |
+| MD Trail, Trail | the session's `live-trail.<session>.md` |
+| Prompts, Answers | `history/<q>.<session>.prompts.md` / `.answers.md` |
+| Progress, Overview, Notes, Refresh, DocUpdate | `progress.<q>.md`, `overview.<q>.md`, `quest-notes.<q>.md`, `quest_refresh.<q>.md`, `quest_documentation_update.<q>.md` |
+| Deferred, Questions, Decisions | `deferred.<q>.md`, `questions.<q>.md`, `decisions.<q>.md` |
+| Current Prompt | `../../trail/anthropic/<q>/current_prompt.<chat\|queue>.<literal\|user\|system>.md` |
+| Todos | the D36 §7 aggregate over the folder's todo files |
+
+The mapping is pure (`webworkQuestLogFile`, `webworkQuestSessions`).
+
+- **Sessions.** The selector lists `chat`, `default`, every other session
+  with a live trail or a history file, and *(extension)*. The last is offered
+  when the extension's single-file shape is there: `live-trail.md` and
+  `history/<q>.anthropic.*`.
+- **Reading.** A sub-tab reads at most the newest 256 KiB from the end its
+  file grows at — the trail and the three journals from the end, the rest
+  from the start. It opens scrolled to that end, and the toolbar says when the
+  file is larger. Reads go through the file-tree port, the trail bucket's
+  through a tree over the bucket.
+- **Refreshing.** The view looks again every two seconds and on every
+  Workspace change, and reads a file again only when its size or modification
+  time moved.
+- **Missing files.** A missing file is a sentence, never a removed sub-tab.
+  A quest with no trail bucket says so on Current Prompt.
+- **Open file** opens the file in its own editor tab: under the Workspace
+  root when it lies there, and over the file's own folder when it does not
+  (the trail bucket).
 
 ## Entry point
 

@@ -144,6 +144,19 @@ abstract interface class WebworkFileTree {
   /// limits before a byte is read — or null when it does not exist.
   Future<WebworkFileEntry?> stat(String path);
 
+  /// At most [maxBytes] of [path] as text, from its end when [fromEnd] and
+  /// from its start otherwise — or null when it does not exist (D36 §11.2).
+  ///
+  /// A cut slice drops the partial line at the cut, so the first (or last)
+  /// line shown is whole; a slice with no line break at all is kept as it is.
+  /// Bytes that are not UTF-8 are replaced rather than refused: a log is read
+  /// to be looked at.
+  Future<String?> readSlice(
+    String path, {
+    required int maxBytes,
+    required bool fromEnd,
+  });
+
   /// Writes [bytes] to [path] **atomically**. With [expected], refuses with a
   /// [WebworkFileConflict] when the file is no longer that revision. Answers
   /// the revision written.
@@ -266,6 +279,29 @@ class WebworkLocalFileTree implements WebworkFileTree {
     final bytes = await file.readAsBytes();
     final modified = await file.lastModified();
     return WebworkFileContent(bytes, WebworkFileRevision.of(bytes, modified));
+  }
+
+  @override
+  Future<String?> readSlice(
+    String path, {
+    required int maxBytes,
+    required bool fromEnd,
+  }) async {
+    final file = File(_abs(path));
+    if (!file.existsSync()) return null;
+    final handle = await file.open();
+    try {
+      final size = await handle.length();
+      final cut = size > maxBytes;
+      final start = fromEnd && cut ? size - maxBytes : 0;
+      await handle.setPosition(start);
+      final bytes = await handle.read(cut ? maxBytes : size);
+      final text = utf8.decode(bytes, allowMalformed: true);
+      if (!cut) return text;
+      return fromEnd ? webworkTrimToLineStart(text) : webworkTrimToLineEnd(text);
+    } finally {
+      await handle.close();
+    }
   }
 
   @override
@@ -412,4 +448,17 @@ class WebworkLocalFileTree implements WebworkFileTree {
       return null;
     }
   }
+}
+
+/// [text] without its first, partial line — a tail slice's cut. Text with no
+/// line break is returned whole: there is nothing to snap to.
+String webworkTrimToLineStart(String text) {
+  final nl = text.indexOf('\n');
+  return nl < 0 ? text : text.substring(nl + 1);
+}
+
+/// [text] without its last, partial line — a head slice's cut.
+String webworkTrimToLineEnd(String text) {
+  final nl = text.lastIndexOf('\n');
+  return nl < 0 ? text : text.substring(0, nl + 1);
 }

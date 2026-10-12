@@ -175,8 +175,8 @@ void main() {
     await _boot(tester, path: _overview);
     expect(find.byKey(const Key('webwork-markdown-front-matter')),
         findsOneWidget);
-    expect(find.byKey(const Key('webwork-markdown-comment')), findsOneWidget);
-    expect(find.byKey(const Key('webwork-markdown-table')), findsOneWidget);
+    expect(find.byKey(const Key('webwork-markdown-comment-0')), findsOneWidget);
+    expect(find.byKey(const Key('webwork-markdown-table-0')), findsOneWidget);
     expect(find.byKey(const Key('webwork-markdown-readonly')), findsOneWidget);
     await _shot(tester, 'rendered');
   });
@@ -207,7 +207,7 @@ void main() {
   _case('WONETESTA12-G5', 'the quest document rendered in the dark theme',
       (tester) async {
     await _boot(tester, path: _overview, brightness: Brightness.dark);
-    expect(find.byKey(const Key('webwork-markdown-table')), findsOneWidget);
+    expect(find.byKey(const Key('webwork-markdown-table-0')), findsOneWidget);
     await _shot(tester, 'rendered_dark');
   });
 }

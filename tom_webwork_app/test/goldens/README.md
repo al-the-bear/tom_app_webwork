@@ -97,6 +97,23 @@ same on any machine. Its shots are `trail_*.png`, each in both themes.
 | `trail_session`, `_session_dark` | one session's tab: the memory header, its instruction and context summary, thinking open, a tool card with its result, the Markdown answer and the run summary |
 | `trail_phone`, `_phone_dark` | the phone: the trail as a bottom sheet opened from the status chip |
 
+`wonetesta20_quest_view_goldens_test.dart` draws the D36 §11 quest view in the
+same root, over a synthetic quest folder and trail bucket written to
+`testlog/quest_goldens_root/ws/` and removed after each case. Its shots are
+`quest_*.png`. The harness carries no emoji font, so a trail's heading emoji
+(🚀 🧠 🔧 …) draws as a box in every shot; the app draws them with the
+platform's emoji font.
+
+| Shot | Shows |
+| --- | --- |
+| `quest_md_trail`, `_md_trail_dark` | MD Trail: the default session's live trail rendered, a tool result under its summary label |
+| `quest_trail`, `quest_prompts`, `quest_answers` | the chat session's trail source, prompts and answers |
+| `quest_progress`, `_overview`, `_notes`, `_refresh`, `_docUpdate`, `_deferred`, `_decisions` | each quest document in its sub-tab, as highlighted source |
+| `quest_currentPrompt` | Current Prompt: the chat literal prompt from the trail bucket |
+| `quest_questions_missing` | a missing file said, its sub-tab kept |
+| `quest_todos`, `_todos_dark` | Todos: the aggregate over the quest folder's todo files |
+| `quest_sessions` | the session selector open |
+
 ## The rules
 
 - **The marker is the verdict, the picture is the evidence.** Every case first

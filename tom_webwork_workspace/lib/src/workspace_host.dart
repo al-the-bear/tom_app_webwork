@@ -14,6 +14,7 @@ import 'file_tab_view.dart';
 import 'file_tree.dart';
 import 'env/env_file_editor.dart';
 import 'markdown/markdown_file_editor.dart';
+import 'quest/quest_view.dart';
 import 'text/file_session.dart';
 import 'text/schema_cache.dart';
 import 'text/text_file_editor.dart';
@@ -279,9 +280,10 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
   }
 }
 
-/// Gives [app] a Workspace area over [browser] (D36 §1.3) and the file editors
+/// Gives [app] a Workspace area over [browser] (D36 §1.3), the file editors
 /// this package carries — the todo-file editor (D36 §7), the Markdown editor
-/// (D36 §8), and the text, `.env` and YAML editors (D36 §9). What a composition
+/// (D36 §8), and the text, `.env` and YAML editors (D36 §9) — and the quest
+/// view (D36 §11). What a composition
 /// root that has a local file system calls. A root that does not call it — the
 /// browser root, the Forge host — has no Workspace area (D36 §12).
 WebworkLocalWorkspaceHost registerWebworkWorkspace(
@@ -320,5 +322,14 @@ WebworkLocalWorkspaceHost registerWebworkWorkspace(
       WebworkFileKind.text,
       (context, tab) => WebworkTextFileEditor(host: host, tab: tab),
     );
+  app.paneViews.register(WebworkPaneView(
+    id: webworkQuestViewId,
+    title: (tab) => 'Quest: ${p.basename(tab.path.isEmpty ? tab.root : tab.path)}',
+    build: (context, tab) => WebworkQuestView(
+      key: ValueKey('quest-view-${tab.root}/${tab.path}'),
+      host: host,
+      tab: tab,
+    ),
+  ));
   return host;
 }

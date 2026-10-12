@@ -161,9 +161,9 @@ void main() {
       expect(find.byKey(const Key('webwork-markdown-editor')), findsOneWidget);
       expect(find.byKey(const Key('webwork-markdown-front-matter')),
           findsOneWidget);
-      expect(find.byKey(const Key('webwork-markdown-comment')), findsOneWidget);
-      expect(find.byKey(const Key('webwork-markdown-table')), findsOneWidget);
-      expect(find.byKey(const Key('webwork-markdown-code')), findsOneWidget);
+      expect(find.byKey(const Key('webwork-markdown-comment-0')), findsOneWidget);
+      expect(find.byKey(const Key('webwork-markdown-table-0')), findsOneWidget);
+      expect(find.byKey(const Key('webwork-markdown-code-0')), findsOneWidget);
       expect(find.byType(WebworkMarkdownWysiwyg), findsNothing);
       expect(
         tester

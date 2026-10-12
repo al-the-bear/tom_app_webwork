@@ -24,6 +24,8 @@ export 'src/glob.dart';
 export 'src/markdown/markdown_file_editor.dart';
 export 'src/markdown/markdown_outline.dart';
 export 'src/markdown/markdown_render.dart';
+export 'src/quest/quest_files.dart';
+export 'src/quest/quest_view.dart';
 export 'src/text/file_session.dart';
 export 'src/text/schema_cache.dart';
 export 'src/text/text_codec.dart';

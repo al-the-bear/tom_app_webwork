@@ -125,6 +125,18 @@ class _Painter {
   final ThemeData theme;
   final ColorScheme scheme;
 
+  final Map<String, int> _counts = {};
+
+  /// A key for the next block of [kind]: `webwork-markdown-<kind>-<n>`,
+  /// numbered from 0 in the order the blocks appear. Numbered because a
+  /// document holds many code blocks, tables, comments and images, and
+  /// siblings may not share a key.
+  Key _key(String kind) {
+    final n = _counts[kind] ?? 0;
+    _counts[kind] = n + 1;
+    return Key('webwork-markdown-$kind-$n');
+  }
+
   TextStyle get _body => theme.textTheme.bodyLarge!
       .copyWith(color: scheme.onSurface, height: 1.45);
 
@@ -150,13 +162,42 @@ class _Painter {
 
   bool _isComment(String text) => text.trimLeft().startsWith('<!--');
 
+  static final RegExp _detailsOpen = RegExp(
+      r'^<details(?:\s[^>]*)?>\s*<summary>(.*?)</summary>\s*$',
+      dotAll: true);
+
+  /// `<details><summary>…</summary>` as the label it is — the AI trail writes
+  /// one above every tool result — rather than as the tags. The content stays
+  /// shown: this view is read-only, and a fold would hide what is being read.
+  Widget _summary(String label) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          key: _key('details'),
+          children: [
+            Icon(Icons.arrow_drop_down, size: 18, color: scheme.outline),
+            const SizedBox(width: 2),
+            Expanded(
+              child: Text(
+                label.trim(),
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(fontWeight: FontWeight.w600, color: scheme.outline),
+              ),
+            ),
+          ],
+        ),
+      );
+
   List<Widget> block(md.Node node, int depth) {
     if (node is md.Text) {
       final text = node.text.trim();
       if (text.isEmpty) return const [];
+      if (_detailsOpen.firstMatch(text) case final open?) {
+        return [_summary(open.group(1)!)];
+      }
+      if (text == '</details>') return const [];
       return [
         _isComment(text)
-            ? muted(text, key: const Key('webwork-markdown-comment'))
+            ? muted(text, key: _key('comment'))
             : muted(text, monospace: true),
       ];
     }
@@ -311,7 +352,7 @@ class _Painter {
     final language =
         codeNode?.attributes['class']?.replaceFirst('language-', '');
     return Container(
-      key: const Key('webwork-markdown-code'),
+      key: _key('code'),
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -399,7 +440,7 @@ class _Painter {
           _ => TextAlign.left,
         };
     return SingleChildScrollView(
-      key: const Key('webwork-markdown-table'),
+      key: _key('table'),
       scrollDirection: Axis.horizontal,
       child: Table(
         defaultColumnWidth: const IntrinsicColumnWidth(),
@@ -458,7 +499,7 @@ class _Painter {
         alignment: Alignment.centerLeft,
         child: Image.file(
           File(path),
-          key: const Key('webwork-markdown-image'),
+          key: _key('image'),
           errorBuilder: (_, _, _) => fallback(),
         ),
       ),

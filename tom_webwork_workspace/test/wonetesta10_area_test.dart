@@ -163,37 +163,29 @@ void main() {
   });
 
   testWidgets('WONETESTA10-A6: Open quest view is offered on a quest-shaped '
-      'folder only when a quest view is registered [1011]', (tester) async {
+      'folder and opens the quest view registered with the workspace [1011]',
+      (tester) async {
     final browser = WebworkWorkspaceBrowser();
     addTearDown(browser.dispose);
     final state = await _pump(tester, browser: browser);
     await _real(tester, () => browser.addRoot(root.path));
     state.workspace.setActivityArea(WebworkActivityArea.workspace);
     await tester.pump();
+    expect(state.paneViews.has(webworkQuestViewId), isTrue);
+
     final alpha = find.byKey(const Key('webwork-workspace-row-alpha'));
-
-    await tester.tap(alpha, buttons: kSecondaryButton);
-    await tester.pumpAndSettle();
-    expect(find.text('Open quest view'), findsNothing);
-    await tester.tapAt(const Offset(5, 5));
-    await tester.pumpAndSettle();
-
-    state.paneViews.register(WebworkPaneView(
-      id: webworkQuestViewId,
-      title: (tab) => 'Quest ${tab.path}',
-      build: (context, tab) => Text('quest view of ${tab.path}'),
-    ));
     await tester.tap(alpha, buttons: kSecondaryButton);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Open quest view'));
-    await tester.pumpAndSettle();
+    await _real(tester);
     expect(state.workspace.activeItem, isA<WebworkViewTab>());
-    expect(find.text('quest view of alpha'), findsOneWidget);
-    expect(find.text('Quest alpha'), findsOneWidget);
+    expect(find.byKey(const Key('webwork-quest-view')), findsOneWidget);
+    expect(find.text('Quest: alpha'), findsOneWidget);
 
     // The fixture's root holds no overview of its own name: not quest-shaped.
     expect(webworkIsQuestShaped(browser.tree!, ''), isFalse);
     expect(webworkIsQuestShaped(browser.tree!, 'beta'), isTrue);
+    expect(webworkIsQuestShaped(browser.tree!, 'alpha/history'), isFalse);
   });
 
   testWidgets('WONETESTA10-A7: the header names the preset and counts what '
