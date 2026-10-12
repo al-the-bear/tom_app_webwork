@@ -749,6 +749,10 @@ operations over a string, and `WebworkLiveTrailSession` maps a session's
 records onto them, so the D36 quest view and the extension's panels read the
 file with the parser they have. A test holds it to fixtures written by the
 extension's own writer; `tool/live_trail_fixture/generate.js` regenerates them.
+The writer ends every write with a newline, so the session hands it streamed
+thinking and answer text **a line at a time** — a line as soon as a delta ends
+it, the rest when the kind changes or the run ends — and a word the model's
+stream split stays whole.
 
 The file:
 

@@ -1003,7 +1003,11 @@ are all absent.
   - notices, and a run summary of model, duration, tokens and cost.
 
   The panel also has a filter by entry kind, *Copy* and *Copy all*, and
-  auto-scroll that stops while the reader has scrolled up.
+  auto-scroll that stops while the reader has scrolled up. A record can
+  arrive while a frame is being built — closing the §5 dialog cancels its run
+  from the dialog's `dispose` — so the controller tells the panel after that
+  frame, once (`webworkRunAfterBuild`), rather than marking widgets dirty in a
+  locked tree.
 - **The header** names where a session's trail file is written, from the
   `WebworkAiTrailFileStatus` the root returns through `trailFileFor`. Without
   one it says the trail is kept in memory. For a memory-only session it offers
@@ -1122,7 +1126,10 @@ again* is a row of the details sheet.
 **A section an action creates does not take the view** (D4 §6.1). The
 §5.5 summary insert, the iCalendar import, an extraction and a promotion all
 call `showWebworkCreatedSectionNotice`: the active tab stays put, and a notice
-names the new section with an *Open* action. The one exception is the
+names the new section with an *Open* action. The notice times out like any
+other (`persist: false`; a snack bar with an action would otherwise stay until
+pressed and cover the status line), and so does the AI notice offering
+*Install…*, which the AI indicator keeps offering. The one exception is the
 spec's — an extraction into a script opens its editor to be finished.
 
 **Document properties** (D4 §5.1). The Explorer's row menu offers *Document

@@ -312,6 +312,12 @@ same time, and a death, a hang or a cancel in one leaves the other running.
 `WebworkAiSessionHosting.inProcess` runs the same worker in the main isolate.
 It exists for test stand-ins whose state a copy cannot carry.
 
+**Replaying a recorded run.** `test/fixtures/sdk_messages/` holds real Agent
+SDK runs recorded through each transport. `tool/write_trail_replay.dart
+<recording> <out>` translates one with the transports' own translator into the
+trail events a run produces and writes them as JSON — what a UI test's
+stand-in transport replays (`tom_webwork_app/test/fixtures/trail_runs/`).
+
 ## Document tools (D35 §7.3)
 
 Both transports report `canUseTools: true` and carry tool calls the same way,
