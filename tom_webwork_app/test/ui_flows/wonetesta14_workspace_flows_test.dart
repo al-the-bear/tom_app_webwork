@@ -10,8 +10,10 @@
 /// a save, a relaunch and the reopened tabs.
 ///
 /// The root is registered through the browser rather than the native folder
-/// picker, which a headless run cannot drive; "the app is focused again" is
-/// the browser's refresh, which is what the root calls on that event. Every
+/// picker, which a headless run cannot drive. The browser's refresh stands in
+/// for what tells an open tab the disk changed — the watch event, or the
+/// refresh the Workspace area runs on resume when no watch is running — so the
+/// step does not depend on the watcher's timing. Every
 /// step asserts on the widget tree and the files on disk, so a flow is green
 /// or red by itself; the screenshots under `testlog/ui_flows/` are for
 /// looking at afterwards (`support/ui_flow.dart`). The `.env` steps keep
@@ -493,7 +495,7 @@ void main() {
     var app = await _bootWithRoot(tester, flow, root);
     final browser = _host(app).browser;
 
-    // A clean tab reloads when the app is focused again.
+    // A clean tab reloads when the browser learns the disk changed.
     await _openFromTree(tester, 'quests/garden/log.txt');
     expect(find.byKey(const Key('webwork-text-editor')), findsOneWidget);
     await flow.shot(tester, 'text_open');
