@@ -258,10 +258,12 @@ void main() {
   });
 
   group('WONETESTA11-V validation', () {
-    final validator = WebworkTodoFileValidator(read: (path) async {
-      final f = File(path);
-      return f.existsSync() ? f.readAsString() : null;
-    });
+    final validator = WebworkTodoFileValidator(
+      schemas: WebworkSchemaCache(read: (path) async {
+        final f = File(path);
+        return f.existsSync() ? f.readAsString() : null;
+      }),
+    );
 
     test('WONETESTA11-V1: the schema the file names is applied, and a '
         'violation lands on its todo [1011]', () async {

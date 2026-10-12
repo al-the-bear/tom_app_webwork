@@ -19,10 +19,11 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import '../file_tab_view.dart';
 import '../reveal.dart';
 import '../text/file_session.dart';
+import '../text/text_source.dart';
 import '../workspace_host.dart';
 import 'markdown_outline.dart';
 import 'markdown_render.dart';
-import 'markdown_source.dart';
+import 'markdown_highlight.dart';
 
 /// A Markdown file's editor, inside its file tab.
 class WebworkMarkdownFileEditor extends StatefulWidget {
@@ -40,7 +41,7 @@ class WebworkMarkdownFileEditor extends StatefulWidget {
 }
 
 class _MarkdownEditorState extends State<WebworkMarkdownFileEditor> {
-  final GlobalKey<WebworkMarkdownSourceState> _source = GlobalKey();
+  final GlobalKey<WebworkTextSourceState> _source = GlobalKey();
   final GlobalKey<WebworkMarkdownWysiwygState> _wysiwyg = GlobalKey();
   final ScrollController _rendered = ScrollController();
   final ScrollController _sourceScroll = ScrollController();
@@ -194,8 +195,9 @@ class _MarkdownEditorState extends State<WebworkMarkdownFileEditor> {
           controller: _rendered,
           headingKeys: _headingKeys,
         );
-    Widget source() => WebworkMarkdownSource(
+    Widget source() => WebworkTextSource(
           key: _source,
+          highlighter: webworkMarkdownHighlight,
           text: text,
           readOnly: readOnly,
           onChanged: _edit,

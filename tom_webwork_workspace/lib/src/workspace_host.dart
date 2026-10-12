@@ -12,12 +12,16 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'area/workspace_area.dart';
 import 'file_tab_view.dart';
 import 'file_tree.dart';
+import 'env/env_file_editor.dart';
 import 'markdown/markdown_file_editor.dart';
 import 'text/file_session.dart';
+import 'text/schema_cache.dart';
+import 'text/text_file_editor.dart';
 import 'todo_file/todo_file_editor.dart';
 import 'todo_file/todo_relocation.dart';
 import 'todo_file/todo_validation.dart';
 import 'workspace_browser.dart';
+import 'yaml/yaml_file_editor.dart';
 
 /// The [WebworkWorkspaceHost] over a local [browser].
 ///
@@ -35,7 +39,7 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
     WebworkSchemaReader? readSchema,
   })  : _treeFor = treeFor ?? WebworkLocalFileTree.new,
         clock = clock ?? DateTime.now,
-        validator = WebworkTodoFileValidator(read: readSchema ?? _readFile) {
+        schemas = WebworkSchemaCache(read: readSchema ?? _readFile) {
     app.workspace.addListener(_prune);
     browser.addListener(_onBrowser);
   }
@@ -49,8 +53,12 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
   /// The clock new ids and the archive stamps are read from.
   final DateTime Function() clock;
 
+  /// The schemas the files it opens name (D36 §7.3, §9.3).
+  final WebworkSchemaCache schemas;
+
   /// Validates every todo file the host opens (D36 §7.3).
-  final WebworkTodoFileValidator validator;
+  late final WebworkTodoFileValidator validator =
+      WebworkTodoFileValidator(schemas: schemas);
 
   late final WebworkTodoRelocator relocator =
       WebworkTodoRelocator(clock: clock);
@@ -272,8 +280,8 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
 }
 
 /// Gives [app] a Workspace area over [browser] (D36 §1.3) and the file editors
-/// this package carries — the todo-file editor (D36 §7) and the Markdown
-/// editor (D36 §8). What a composition
+/// this package carries — the todo-file editor (D36 §7), the Markdown editor
+/// (D36 §8), and the text, `.env` and YAML editors (D36 §9). What a composition
 /// root that has a local file system calls. A root that does not call it — the
 /// browser root, the Forge host — has no Workspace area (D36 §12).
 WebworkLocalWorkspaceHost registerWebworkWorkspace(
@@ -299,6 +307,18 @@ WebworkLocalWorkspaceHost registerWebworkWorkspace(
     ..register(
       WebworkFileKind.markdown,
       (context, tab) => WebworkMarkdownFileEditor(host: host, tab: tab),
+    )
+    ..register(
+      WebworkFileKind.yaml,
+      (context, tab) => WebworkYamlFileEditor(host: host, tab: tab),
+    )
+    ..register(
+      WebworkFileKind.env,
+      (context, tab) => WebworkEnvFileEditor(host: host, tab: tab),
+    )
+    ..register(
+      WebworkFileKind.text,
+      (context, tab) => WebworkTextFileEditor(host: host, tab: tab),
     );
   return host;
 }

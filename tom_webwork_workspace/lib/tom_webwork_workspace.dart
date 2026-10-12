@@ -16,15 +16,19 @@ export 'src/file_tab_view.dart'
         WebworkFileTabView,
         webworkLineDiff,
         webworkNoEditorSentence;
+export 'src/env/env_file.dart';
+export 'src/env/env_file_editor.dart';
 export 'src/file_tree.dart';
 export 'src/filter.dart';
 export 'src/glob.dart';
 export 'src/markdown/markdown_file_editor.dart';
 export 'src/markdown/markdown_outline.dart';
 export 'src/markdown/markdown_render.dart';
-export 'src/markdown/markdown_source.dart';
 export 'src/text/file_session.dart';
+export 'src/text/schema_cache.dart';
 export 'src/text/text_codec.dart';
+export 'src/text/text_file_editor.dart';
+export 'src/text/text_source.dart';
 export 'src/todo_file/decisions_journal.dart';
 export 'src/todo_file/todo_aggregate.dart';
 export 'src/todo_file/todo_file.dart';
@@ -36,5 +40,7 @@ export 'src/todo_file/todo_relocation.dart';
 export 'src/todo_file/todo_validation.dart';
 export 'src/todo_file/yaml_emit.dart';
 export 'src/workspace_browser.dart';
+export 'src/yaml/yaml_file_editor.dart';
+export 'src/yaml/yaml_highlight.dart';
 export 'src/workspace_host.dart';
 export 'src/workspace_settings.dart';

@@ -16,6 +16,7 @@ import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import '../file_tab_view.dart';
+import '../yaml/yaml_file_editor.dart';
 import '../workspace_host.dart';
 import 'todo_aggregate.dart';
 import 'todo_file.dart';
@@ -25,7 +26,7 @@ import 'todo_ids.dart';
 import 'todo_relocation.dart';
 
 /// The three views of a todo file (D36 §7.5).
-enum WebworkTodoFileView { list, board, aggregate }
+enum WebworkTodoFileView { list, board, aggregate, source }
 
 /// A todo file's editor, inside its file tab.
 class WebworkTodoFileEditor extends StatefulWidget {
@@ -182,9 +183,11 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _toolbar(context, controller),
-            if (_view != WebworkTodoFileView.aggregate)
+            if (_view == WebworkTodoFileView.list ||
+                _view == WebworkTodoFileView.board)
               _HeaderPanel(controller: controller),
-            _FileIssues(controller: controller),
+            if (_view != WebworkTodoFileView.source)
+              _FileIssues(controller: controller),
             const Divider(height: 1),
             Expanded(
               child: switch (_view) {
@@ -196,6 +199,10 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
                 WebworkTodoFileView.aggregate => WebworkTodoAggregateView(
                     host: widget.host,
                     root: widget.tab.root,
+                  ),
+                WebworkTodoFileView.source => WebworkYamlFileEditor(
+                    host: widget.host,
+                    tab: widget.tab,
                   ),
               },
             ),
@@ -234,11 +241,17 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
                 icon: Icon(Icons.folder_copy_outlined, size: 16),
                 label: Text('All files'),
               ),
+              ButtonSegment(
+                value: WebworkTodoFileView.source,
+                icon: Icon(Icons.code, size: 16),
+                label: Text('Source'),
+              ),
             ],
             selected: {_view},
             onSelectionChanged: (v) => setState(() => _view = v.first),
           ),
-          if (_view != WebworkTodoFileView.aggregate)
+          if (_view == WebworkTodoFileView.list ||
+              _view == WebworkTodoFileView.board)
             FilledButton.tonalIcon(
               key: const Key('webwork-todo-file-add'),
               onPressed: controller.editable
@@ -247,7 +260,7 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
               icon: const Icon(Icons.add, size: 16),
               label: const Text('Add todo'),
             ),
-          if (validation != null)
+          if (validation != null && _view != WebworkTodoFileView.source)
             Tooltip(
               message: validation.schemaPath == null
                   ? (validation.note ?? 'Checked against the todo model')

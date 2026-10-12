@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:yaml/yaml.dart';
 
+import '../text/schema_cache.dart';
 import 'yaml_emit.dart';
 
 /// The file-level keys of the workspace schema, in the order a new one is
@@ -152,11 +153,6 @@ class WebworkTodoFile {
   /// The `quest:` key, or null.
   String? get quest => header['quest']?.toString();
 
-  static final RegExp _schemaComment = RegExp(
-    r'^#\s*yaml-language-server:\s*\$schema=(\S+)',
-    multiLine: true,
-  );
-
   /// Parses [text]. Throws [WebworkTodoFileFormatException] when it is not a
   /// todo file at all.
   static WebworkTodoFile parse(String text) {
@@ -192,7 +188,7 @@ class WebworkTodoFile {
       newline: webworkNewlineOf(text),
       entries: entries,
       header: header,
-      schemaRef: _schemaComment.firstMatch(text)?.group(1),
+      schemaRef: webworkSchemaRefOf(text),
       root: node,
     );
   }

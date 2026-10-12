@@ -181,7 +181,7 @@ void main() {
       await tester.tap(find.byKey(const Key('webwork-markdown-edit-source')));
       await _real(tester);
       expect(_tab(state).viewMode, WebworkViewMode.source);
-      final field = find.byKey(const Key('webwork-markdown-source'));
+      final field = find.byKey(const Key('webwork-text-source'));
       final edited = questDoc.replaceFirst(
           'The beds and the', 'The raised beds and the');
       await tester.enterText(field, edited);
@@ -198,7 +198,7 @@ void main() {
       final (state, _) = await _open(tester, 'garden/overview.md');
       state.workspace.setViewMode(_tab(state), WebworkViewMode.split);
       await _real(tester);
-      expect(find.byKey(const Key('webwork-markdown-source')), findsOneWidget);
+      expect(find.byKey(const Key('webwork-text-source')), findsOneWidget);
       expect(find.byKey(const Key('webwork-markdown-rendered')), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('webwork-markdown-outline')));
@@ -206,21 +206,21 @@ void main() {
       await tester.tap(find.byKey(const Key('webwork-markdown-outline-2')));
       await tester.pumpAndSettle();
       final source = tester.widget<TextField>(
-          find.byKey(const Key('webwork-markdown-source')));
+          find.byKey(const Key('webwork-text-source')));
       final caret = source.controller!.selection.baseOffset;
       expect(questDoc.substring(caret).startsWith('## Watering'), isTrue);
 
       await tester.tap(find.byKey(const Key('webwork-markdown-find')));
       await tester.pumpAndSettle();
       await tester.enterText(
-          find.byKey(const Key('webwork-markdown-search')), 'bed');
+          find.byKey(const Key('webwork-text-search')), 'bed');
       await tester.pump();
-      await tester.tap(find.byKey(const Key('webwork-markdown-search-next')));
+      await tester.tap(find.byKey(const Key('webwork-text-search-next')));
       await tester.pump();
       expect(
         tester
             .widget<Text>(
-                find.byKey(const Key('webwork-markdown-search-count')))
+                find.byKey(const Key('webwork-text-search-count')))
             .data,
         '1 of 3',
       );

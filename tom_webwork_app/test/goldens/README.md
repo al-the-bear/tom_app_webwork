@@ -47,7 +47,7 @@ same real root, over a fixture folder written to
 | --- | --- |
 | `workspace_all_files`, `_text_files`, `_quest_folder` | the tree under each built-in preset, two folders open, with the hidden counts |
 | `workspace_hidden_list` | the list of hidden entries, each with the rule that hid it |
-| `workspace_file_tab` | a file of a kind with no editor yet (a shell script) opened from the tree, read-only with the sentence that says so |
+| `workspace_file_tab` | a plain text file (a shell script) opened from the tree, in the D36 §9.1 text editor with its encoding and line endings named |
 
 `wonetesta11_todo_file_goldens_test.dart` draws the D36 §7 todo-file editor in
 the same root, over a fixture folder written to
@@ -71,6 +71,20 @@ and removed after each case. Its shots are `markdown_*.png`:
 | `markdown_source` | the same document in source: line numbers and highlighting |
 | `markdown_split` | source and rendered side by side |
 | `markdown_wysiwyg` | a plain note that round-trips, edited in its rendered view |
+
+`wonetesta13_editors_goldens_test.dart` draws the D36 §9 editors in the same
+root, over a fixture written to `testlog/editors_goldens_root/notes/` and
+removed after each case. Its shots are `editors_*.png`. The `.env` shots are
+taken with **Show values** off, as every open starts, and each case asserts
+that no value of the fixture is on screen before it compares pixels; no shot
+is ever taken with the switch on.
+
+| Shot | Shows |
+| --- | --- |
+| `editors_text` | a shell script in the text editor: line numbers, its encoding and line endings named |
+| `editors_env_table` | a `.env` file as its table — sections as headings, a commented-out entry told apart, an inline comment in its column, every value a three-dot link |
+| `editors_env_raw_masked` | the same file raw: values as `•••`, read-only while the switch is off |
+| `editors_yaml` | a YAML file as its tree beside its source, with the one schema finding at its line |
 
 ## The rules
 

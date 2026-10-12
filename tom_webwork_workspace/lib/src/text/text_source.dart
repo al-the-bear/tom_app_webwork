@@ -1,5 +1,7 @@
-/// D36 §8.1: a Markdown file's source — a monospaced editor with line
-/// numbers, Markdown highlighting and search in the file.
+/// D36 §8.1, §9.1: a file's source — a monospaced editor with line numbers,
+/// the file kind's highlighting and search in the file. The Markdown source,
+/// the plain-text editor, the `.env` raw view and the YAML source are all
+/// this editor.
 ///
 /// The editor holds no history of its own. Every change is reported, and the
 /// host writes it through the file's session as a grouped edit, so a burst of
@@ -17,9 +19,13 @@ import 'package:flutter/services.dart';
 const double _lineHeight = 1.45;
 const double _fontSize = 13;
 
-/// A Markdown source editor.
-class WebworkMarkdownSource extends StatefulWidget {
-  const WebworkMarkdownSource({
+/// Spans covering the whole of [text], styled for its kind of file.
+typedef WebworkSourceHighlighter =
+    List<InlineSpan> Function(String text, ColorScheme colors);
+
+/// A source editor.
+class WebworkTextSource extends StatefulWidget {
+  const WebworkTextSource({
     super.key,
     required this.text,
     required this.onChanged,
@@ -27,6 +33,7 @@ class WebworkMarkdownSource extends StatefulWidget {
     this.onUndo,
     this.onRedo,
     this.verticalController,
+    this.highlighter,
   });
 
   final String text;
@@ -38,14 +45,18 @@ class WebworkMarkdownSource extends StatefulWidget {
   /// The vertical scroll position, for a split view to follow.
   final ScrollController? verticalController;
 
+  /// The kind's highlighting; none for plain text (D36 §9.1).
+  final WebworkSourceHighlighter? highlighter;
+
   @override
-  State<WebworkMarkdownSource> createState() => WebworkMarkdownSourceState();
+  State<WebworkTextSource> createState() => WebworkTextSourceState();
 }
 
-/// The source editor's state: what the outline and the shell reach.
-class WebworkMarkdownSourceState extends State<WebworkMarkdownSource> {
-  late final _HighlightController _text =
-      _HighlightController(text: widget.text);
+/// The source editor's state: what an outline, a tree or the shell reach.
+class WebworkTextSourceState extends State<WebworkTextSource> {
+  late final _HighlightController _text = _HighlightController(
+    text: widget.text,
+  );
   final FocusNode _focus = FocusNode();
   late final ScrollController _vertical =
       widget.verticalController ?? ScrollController();
@@ -62,7 +73,7 @@ class WebworkMarkdownSourceState extends State<WebworkMarkdownSource> {
   }
 
   @override
-  void didUpdateWidget(WebworkMarkdownSource oldWidget) {
+  void didUpdateWidget(WebworkTextSource oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.text != _text.text) {
       final selection = _text.selection;
@@ -114,11 +125,25 @@ class WebworkMarkdownSourceState extends State<WebworkMarkdownSource> {
     _vertical.jumpTo(math.min(target, _vertical.position.maxScrollExtent));
   }
 
+  /// Selects [start]..[end] and scrolls its first line into view — a YAML
+  /// tree node selecting its source (D36 §9.3).
+  void selectRange(int start, int end) {
+    final length = _text.text.length;
+    _text.selection = TextSelection(
+      baseOffset: math.min(start, length),
+      extentOffset: math.min(end, length),
+    );
+    _scrollToLine(
+      '\n'.allMatches(_text.text.substring(0, math.min(start, length))).length,
+    );
+  }
+
   /// Opens the find bar (D36 §8.1).
   void openSearch() {
     setState(() => _searching = true);
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => _queryFocus.requestFocus());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _queryFocus.requestFocus(),
+    );
   }
 
   List<int> get _matches {
@@ -141,7 +166,9 @@ class WebworkMarkdownSourceState extends State<WebworkMarkdownSource> {
     setState(() => _match = (_match + by) % matches.length);
     final start = matches[_match];
     _text.selection = TextSelection(
-        baseOffset: start, extentOffset: start + _query.text.length);
+      baseOffset: start,
+      extentOffset: start + _query.text.length,
+    );
     _scrollToLine('\n'.allMatches(_text.text.substring(0, start)).length);
   }
 
@@ -184,14 +211,14 @@ class WebworkMarkdownSourceState extends State<WebworkMarkdownSource> {
     );
     _text
       ..scheme = scheme
+      ..highlighter = widget.highlighter
       ..query = _searching ? _query.text : '';
     final lines = _text.text.split('\n');
     final widest = lines.fold<int>(0, (m, l) => math.max(m, l.length));
     final charWidth = (TextPainter(
       text: TextSpan(text: 'M', style: style),
       textDirection: TextDirection.ltr,
-    )..layout())
-        .width;
+    )..layout()).width;
     final matches = _searching ? _matches : const <int>[];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -208,11 +235,13 @@ class WebworkMarkdownSourceState extends State<WebworkMarkdownSource> {
                   SizedBox(
                     width: 240,
                     child: TextField(
-                      key: const Key('webwork-markdown-search'),
+                      key: const Key('webwork-text-search'),
                       controller: _query,
                       focusNode: _queryFocus,
                       decoration: const InputDecoration(
-                          isDense: true, hintText: 'Find in file'),
+                        isDense: true,
+                        hintText: 'Find in file',
+                      ),
                       onChanged: (_) => setState(() => _match = -1),
                       onSubmitted: (_) => _step(1),
                     ),
@@ -222,9 +251,9 @@ class WebworkMarkdownSourceState extends State<WebworkMarkdownSource> {
                     _query.text.isEmpty
                         ? ''
                         : matches.isEmpty
-                            ? 'No matches'
-                            : '${_match < 0 ? 0 : _match + 1} of ${matches.length}',
-                    key: const Key('webwork-markdown-search-count'),
+                        ? 'No matches'
+                        : '${_match < 0 ? 0 : _match + 1} of ${matches.length}',
+                    key: const Key('webwork-text-search-count'),
                     style: theme.textTheme.labelSmall,
                   ),
                   IconButton(
@@ -233,7 +262,7 @@ class WebworkMarkdownSourceState extends State<WebworkMarkdownSource> {
                     icon: const Icon(Icons.keyboard_arrow_up, size: 18),
                   ),
                   IconButton(
-                    key: const Key('webwork-markdown-search-next'),
+                    key: const Key('webwork-text-search-next'),
                     tooltip: 'Next',
                     onPressed: () => _step(1),
                     icon: const Icon(Icons.keyboard_arrow_down, size: 18),
@@ -257,12 +286,13 @@ class WebworkMarkdownSourceState extends State<WebworkMarkdownSource> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
-                      key: const Key('webwork-markdown-gutter'),
+                      key: const Key('webwork-text-gutter'),
                       color: scheme.surfaceContainerLow,
                       padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
                       child: Text(
-                        [for (var i = 1; i <= lines.length; i++) '$i']
-                            .join('\n'),
+                        [
+                          for (var i = 1; i <= lines.length; i++) '$i',
+                        ].join('\n'),
                         textAlign: TextAlign.right,
                         strutStyle: strut,
                         style: style.copyWith(color: scheme.outline),
@@ -280,7 +310,7 @@ class WebworkMarkdownSourceState extends State<WebworkMarkdownSource> {
                           child: Focus(
                             onKeyEvent: _onKey,
                             child: TextField(
-                              key: const Key('webwork-markdown-source'),
+                              key: const Key('webwork-text-source'),
                               controller: _text,
                               focusNode: _focus,
                               readOnly: widget.readOnly,
@@ -310,18 +340,13 @@ class WebworkMarkdownSourceState extends State<WebworkMarkdownSource> {
   }
 }
 
-/// The source's highlighting: heading lines, list markers, fences and their
-/// code, HTML comments, inline code, emphasis and links — and the find bar's
-/// matches.
+/// The source's text: the highlighter's spans, and the find bar's matches.
 class _HighlightController extends TextEditingController {
   _HighlightController({super.text});
 
   ColorScheme? scheme;
+  WebworkSourceHighlighter? highlighter;
   String query = '';
-
-  static final RegExp _inline = RegExp(
-    r'(`[^`\n]+`)|(\*\*[^*\n]+\*\*|__[^_\n]+__)|(\*[^*\s][^*\n]*\*|_[^_\s][^_\n]*_)|(!?\[[^\]\n]*\]\([^)\n]*\))|(<!--.*?-->)',
-  );
 
   @override
   TextSpan buildTextSpan({
@@ -331,82 +356,20 @@ class _HighlightController extends TextEditingController {
   }) {
     final colors = scheme;
     if (colors == null ||
-        (withComposing && value.composing.isValid && !value.composing.isCollapsed)) {
+        (withComposing &&
+            value.composing.isValid &&
+            !value.composing.isCollapsed)) {
       return super.buildTextSpan(
-          context: context, style: style, withComposing: withComposing);
+        context: context,
+        style: style,
+        withComposing: withComposing,
+      );
     }
-    final spans = <InlineSpan>[];
-    final lines = text.split('\n');
-    var fenced = false;
-    var comment = false;
-    for (var i = 0; i < lines.length; i++) {
-      final line = lines[i];
-      final t = line.trimLeft();
-      final isFence = t.startsWith('```') || t.startsWith('~~~');
-      TextStyle? lineStyle;
-      if (isFence || fenced) {
-        lineStyle = TextStyle(color: colors.tertiary);
-      } else if (comment || t.startsWith('<!--')) {
-        lineStyle =
-            TextStyle(color: colors.outline, fontStyle: FontStyle.italic);
-      } else if (RegExp(r'^ {0,3}#{1,6}(\s|$)').hasMatch(line)) {
-        lineStyle =
-            TextStyle(color: colors.primary, fontWeight: FontWeight.w700);
-      } else if (t.startsWith('>')) {
-        lineStyle = TextStyle(color: colors.secondary);
-      }
-      final opensComment =
-          !fenced && t.contains('<!--') && !t.contains('-->');
-      final closesComment = comment && t.contains('-->');
-      if (isFence) fenced = !fenced;
-      if (lineStyle != null) {
-        spans.add(TextSpan(text: line, style: lineStyle));
-      } else {
-        spans.addAll(_inlineSpans(line, colors));
-      }
-      if (opensComment) comment = true;
-      if (closesComment) comment = false;
-      if (i < lines.length - 1) spans.add(const TextSpan(text: '\n'));
-    }
+    final spans =
+        highlighter?.call(text, colors) ?? <InlineSpan>[TextSpan(text: text)];
     final base = TextSpan(style: style, children: spans);
     if (query.isEmpty) return base;
     return _markMatches(base, style, colors);
-  }
-
-  List<InlineSpan> _inlineSpans(String line, ColorScheme colors) {
-    final out = <InlineSpan>[];
-    final marker = RegExp(r'^(\s*)([-*+]|\d+[.)])(\s+\[[ xX]\])?\s')
-        .firstMatch(line);
-    var rest = line;
-    if (marker != null) {
-      out.add(TextSpan(
-        text: marker.group(0),
-        style: TextStyle(color: colors.primary, fontWeight: FontWeight.w600),
-      ));
-      rest = line.substring(marker.end);
-    }
-    var at = 0;
-    for (final m in _inline.allMatches(rest)) {
-      if (m.start > at) out.add(TextSpan(text: rest.substring(at, m.start)));
-      final TextStyle s;
-      if (m.group(1) != null) {
-        s = TextStyle(
-            color: colors.tertiary,
-            backgroundColor: colors.surfaceContainerHighest);
-      } else if (m.group(2) != null) {
-        s = const TextStyle(fontWeight: FontWeight.w700);
-      } else if (m.group(3) != null) {
-        s = const TextStyle(fontStyle: FontStyle.italic);
-      } else if (m.group(4) != null) {
-        s = TextStyle(color: colors.primary);
-      } else {
-        s = TextStyle(color: colors.outline, fontStyle: FontStyle.italic);
-      }
-      out.add(TextSpan(text: m.group(0), style: s));
-      at = m.end;
-    }
-    if (at < rest.length) out.add(TextSpan(text: rest.substring(at)));
-    return out;
   }
 
   /// [span] with every case-insensitive occurrence of [query] backed in the
@@ -445,12 +408,14 @@ class _HighlightController extends TextEditingController {
         if (s > cut) {
           out.add(TextSpan(text: text.substring(cut, s), style: leaf.style));
         }
-        out.add(TextSpan(
-          text: text.substring(s, e),
-          style: (leaf.style ?? const TextStyle()).copyWith(
-            backgroundColor: colors.tertiaryContainer,
+        out.add(
+          TextSpan(
+            text: text.substring(s, e),
+            style: (leaf.style ?? const TextStyle()).copyWith(
+              backgroundColor: colors.tertiaryContainer,
+            ),
           ),
-        ));
+        );
         cut = e;
       }
       if (cut < text.length) {

@@ -38,7 +38,8 @@ in the editing area like a section is.
   the app is brought back to the front.
 - **`WebworkFileTabView`** — a file tab's body. Where this build registers an
   editor for the file's kind (`WebworkAppState.fileEditors`) that editor draws
-  it; otherwise the text is shown read-only under the sentence saying so. A
+  it — `registerWebworkWorkspace` registers one for every text kind — and
+  otherwise the text is shown read-only under the sentence saying so. A
   file larger than 2 MiB opens read-only, one larger than 50 MiB is not
   opened, and a binary file is refused with its reason.
 
@@ -115,6 +116,41 @@ section has: *Rendered*, *Source* and *Split*.
   would rewrite, with *Edit source* beside it — so opening a file never
   rewrites it and a save writes only the bytes that were typed.
 
+## Text, `.env` and YAML files (D36 §9)
+
+All three edit in `WebworkTextSource`, the one source editor this package has —
+monospaced, with line numbers, *Find in file*, and Undo and Redo reaching the
+file's history. The Markdown source view is the same editor with Markdown
+highlighting.
+
+- **Text.** Any other text file opens in `WebworkTextFileEditor`. Its header
+  names the encoding and the line endings the file has (*UTF-8 · CRLF*), and
+  both are written back as they were. A file over 2 MiB opens read-only with
+  the reason; a binary file is refused.
+- **`.env`.** A `.env` file opens in `WebworkEnvFileEditor` as a table — key,
+  value, inline comment — with comment lines that are not entries shown as
+  section headings and commented-out entries told apart by their checkbox.
+  An entry can be added, renamed, deleted, given a new value and toggled
+  between active and commented out; each change rewrites the one token or line
+  it concerns (`WebworkEnvFile`), so quoting, `export`, spacing and comments
+  stay as they were. A new value keeps its line's quotes, and is double-quoted
+  when it has no quotes and needs them.
+  **Show values** is one switch for every value and is off whenever the file
+  is opened. While it is off, a value is a three-dot link offering *Copy*
+  (through the protected clipboard, which clears it again), *Show* (that one
+  value) and *Edit…* (in a masked field); the *Raw* view shows the file with
+  every value as `•••` and is read-only. No value reaches a label, the file's
+  history, a notice or an error: a line that cannot be read is named by its
+  number.
+- **YAML.** A `*.yaml` file that is not a todo file opens in
+  `WebworkYamlFileEditor`: a collapsible tree of the document beside its
+  source. Edits are made in the source and the tree follows; selecting a node
+  selects its text. A parse error is shown at its line with the last good tree
+  greyed beneath it. The file is validated against the schema its
+  `# yaml-language-server: $schema=` comment names (`WebworkSchemaCache`,
+  shared with the todo editor), and each finding is listed at its line. A todo
+  file's *Source* view is this editor over the same file.
+
 The shell names this package nowhere. It declares a host seam,
 `WebworkWorkspaceHost`, and shows the Workspace area only when a root has set
 one through `registerWebworkWorkspace`. The desktop root does; the browser
@@ -169,6 +205,5 @@ License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
 Quest context: `_ai/quests/webwork/` (D36, the Workspace browser).
 
 Status: 0.1.0 — green under `flutter test` over synthetic fixture trees, with
-no network, credential or device needed. Todo and Markdown files have their
-editors; the text, `.env` and YAML editors are not yet registered, so those
-files open read-only.
+no network, credential or device needed. Every file kind has its
+editor: todo files, Markdown, `.env`, YAML and any other text.

@@ -100,8 +100,8 @@ void main() {
   });
 
   testWidgets('WONETESTA10-A3: the tree, a folder opened, a file opened as a '
-      'tab titled by its name and shown read-only with the §5.3 sentence '
-      '[1011]', (tester) async {
+      'tab titled by its name, in the editor its kind has [1011]',
+      (tester) async {
     final browser = WebworkWorkspaceBrowser();
     addTearDown(browser.dispose);
     final state = await _pump(tester, browser: browser);
@@ -123,8 +123,8 @@ void main() {
     expect(state.workspace.activeTab, isNull,
         reason: 'a file tab is not a section tab');
     expect(find.text('notes.txt'), findsWidgets);
-    expect(find.text(webworkNoEditorSentence), findsOneWidget);
-    expect(find.byKey(const Key('webwork-file-text')), findsOneWidget);
+    expect(find.byKey(const Key('webwork-text-editor')), findsOneWidget);
+    expect(find.text(webworkNoEditorSentence), findsNothing);
   });
 
   testWidgets('WONETESTA10-A4: a click on a shown file reveals its tab; a '

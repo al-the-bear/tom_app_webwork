@@ -179,14 +179,14 @@ void main() {
   _case('WONETESTA12-G2', 'the same document in source, with line numbers '
       'and highlighting', (tester) async {
     await _boot(tester, path: _overview, mode: WebworkViewMode.source);
-    expect(find.byKey(const Key('webwork-markdown-gutter')), findsOneWidget);
-    expect(find.byKey(const Key('webwork-markdown-source')), findsOneWidget);
+    expect(find.byKey(const Key('webwork-text-gutter')), findsOneWidget);
+    expect(find.byKey(const Key('webwork-text-source')), findsOneWidget);
     await _shot(tester, 'source');
   });
 
   _case('WONETESTA12-G3', 'the same document in split', (tester) async {
     await _boot(tester, path: _overview, mode: WebworkViewMode.split);
-    expect(find.byKey(const Key('webwork-markdown-source')), findsOneWidget);
+    expect(find.byKey(const Key('webwork-text-source')), findsOneWidget);
     expect(find.byKey(const Key('webwork-markdown-rendered')), findsOneWidget);
     await _shot(tester, 'split');
   });
