@@ -255,11 +255,15 @@ void main() {
         // The provider's bound, short on purpose: the silence here is
         // permanent, so waiting the production two minutes would only spend
         // them learning that.
-        boundedAiCompletionText(
+        webworkAiAnswerText(boundedAiRun(
           transport.complete(const WebworkAiCompletionRequest(prompt: 'ping')),
           stallGap: _liveStallGap,
           transportId: transport.id,
-        ).toList(),
+          prelude: [
+            WebworkAiRunStarted(
+                task: WebworkAiTask.generate, transportId: transport.id),
+          ],
+        )).toList(),
         throwsA(isA<WebworkAiTransportException>().having(
           (e) => e.kind,
           'kind',
@@ -291,11 +295,15 @@ void main() {
       addTearDown(transport.close);
 
       try {
-        await boundedAiCompletionText(
+        await webworkAiAnswerText(boundedAiRun(
           transport.complete(const WebworkAiCompletionRequest(prompt: 'ping')),
           stallGap: _liveStallGap,
           transportId: transport.id,
-        ).toList();
+          prelude: [
+            WebworkAiRunStarted(
+                task: WebworkAiTask.generate, transportId: transport.id),
+          ],
+        )).toList();
         fail('an invalid credential must not produce a successful completion');
       } on WebworkAiTransportException catch (e) {
         expect(e.kind, isNot(WebworkAiTransportErrorKind.unreachable));

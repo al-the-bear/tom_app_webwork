@@ -1,0 +1,1404 @@
+[
+  {
+    "type": "system",
+    "subtype": "session_state_changed",
+    "state": "running",
+    "uuid": "uuid-fixture",
+    "session_id": "session-fixture"
+  },
+  {
+    "type": "system",
+    "subtype": "init",
+    "session_id": "session-fixture",
+    "tools": [
+      "mcp__webwork__webwork_create_script_section",
+      "mcp__webwork__webwork_create_section",
+      "mcp__webwork__webwork_delete_section",
+      "mcp__webwork__webwork_find_sections",
+      "mcp__webwork__webwork_get_section",
+      "mcp__webwork__webwork_get_toc",
+      "mcp__webwork__webwork_list_documents",
+      "mcp__webwork__webwork_move_section",
+      "mcp__webwork__webwork_run_script",
+      "mcp__webwork__webwork_update_section"
+    ],
+    "mcp_servers": [
+      {
+        "name": "webwork",
+        "status": "connected",
+        "source": "sdk"
+      }
+    ],
+    "model": "claude-opus-5-5",
+    "permissionMode": "default",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "system",
+    "subtype": "status",
+    "status": "requesting",
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "message_start",
+      "message": {
+        "model": "claude-opus-5-5",
+        "id": "msg_011CfxSGTGibtUPP5tTdRErX",
+        "type": "message",
+        "role": "assistant",
+        "content": [],
+        "container": null,
+        "stop_reason": null,
+        "stop_sequence": null,
+        "stop_details": null,
+        "usage": {
+          "input_tokens": 2,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 28816,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_tokens": 8,
+          "service_tier": "standard",
+          "inference_geo": "global"
+        },
+        "input_transformations": [],
+        "diagnostics": null,
+        "context_management": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "ttft_ms": 707,
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_start",
+      "index": 0,
+      "content_block": {
+        "type": "thinking",
+        "thinking": "",
+        "signature": ""
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "rate_limit_event",
+    "rate_limit_info": {
+      "status": "allowed"
+    },
+    "uuid": "uuid-fixture",
+    "session_id": "session-fixture"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 1,
+    "estimated_tokens_delta": 1,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": "I",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 2,
+    "estimated_tokens_delta": 1,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": "'",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 4,
+    "estimated_tokens_delta": 2,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": "m chec",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 9,
+    "estimated_tokens_delta": 5,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": "king numbers above",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 10,
+    "estimated_tokens_delta": 1,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": " 380",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 15,
+    "estimated_tokens_delta": 5,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": " with digit sum 13",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 17,
+    "estimated_tokens_delta": 2,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": ": 382",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 18,
+    "estimated_tokens_delta": 1,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": " is",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 22,
+    "estimated_tokens_delta": 4,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": " even, 391 fact",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 27,
+    "estimated_tokens_delta": 5,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": "ors as 17×23, and",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 30,
+    "estimated_tokens_delta": 3,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": " 409 chec",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 36,
+    "estimated_tokens_delta": 6,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": "ks out as prime after",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 39,
+    "estimated_tokens_delta": 3,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": " testing div",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 42,
+    "estimated_tokens_delta": 3,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": "isibility up",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 44,
+    "estimated_tokens_delta": 2,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": " to its",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 48,
+    "estimated_tokens_delta": 4,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": " square root.",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 49,
+    "estimated_tokens_delta": 1,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": "\n\n",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 50,
+    "estimated_tokens_delta": 1,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": "The",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 52,
+    "estimated_tokens_delta": 2,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": " user's",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 59,
+    "estimated_tokens_delta": 7,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": " explicit instruction tak",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 66,
+    "estimated_tokens_delta": 7,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": "es precedence over general",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 68,
+    "estimated_tokens_delta": 2,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": " comm",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 71,
+    "estimated_tokens_delta": 3,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": "it guidel",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 77,
+    "estimated_tokens_delta": 6,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": "ines here, so I'll just",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 78,
+    "estimated_tokens_delta": 1,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": " pro",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 80,
+    "estimated_tokens_delta": 2,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": "ceed as",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 81,
+    "estimated_tokens_delta": 1,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": " as",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 82,
+    "estimated_tokens_delta": 1,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": "ked.",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 83,
+    "estimated_tokens_delta": 1,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "thinking_delta",
+        "thinking": "\n\n",
+        "estimated_tokens": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "system",
+    "subtype": "thinking_tokens",
+    "estimated_tokens": 260,
+    "estimated_tokens_delta": 177,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "signature_delta",
+        "signature": "CAQShggKEAgSGAI4AUIIdGhpbmtpbmcSDMxbKyIB/8g9DvcHRBoMuTsBr1WZOpImB63VIjBq3jUpx74PZ9jNJWjUm9oCN4ZADDjw8EQ4Vzf4a8UXtTWW0DZQbFw7TGsN6k7crRQqowcI0qocFIKFNo6ACVwPmPfzTFo7ZfdBGg0nPYCpTkJawxi1OSGWFM7WSOSLFGTumNwM2jxlqJDEPf44eIuzK/B9N4JF2J3VLHp+P0d54n0Hy4XeFFP6h91CRne7LQbBAoScZnSM8lR7EXGz1uDz02ZvXQTK/OhMSfRKKU8VKtJACAZO4uIx5CbhmJaot6NuWUInqxjW17ugcMRrNOutazbBIj/FhzBWi2vwkxy3ez9SrT1MdO6tyyEEtZQIQttgkJP1amLEOwLUKOH6jo1XIqGjUmeM1I/MeuhEsbN1AbGVc1BXs1RVfmbgM88WV9meh2jUbtGCYqb8V7LmIUMGiXAmQrlt0Vq0yS60sZUIfDdBLtcHFjijdv+Jo3z4hNsJ77EAZHAjd6lXUl0WPOCKzAhXbp2qCmNtxLV/vP82pZyk7CGWOiWCie0Sc5GcaSvrId8ismEqwCM4mLGp3mX69yZlXJ30ki1rb7UwVgb6j4uXRm/u4e0Hk7wpSpeOdBPN2aPiHsSLNIt/e6hjEYlFNRMMQVZjSSzT9AcURVemUYv49BncbYz+Z3xsk5GDnL0nMORJzmeLDzVnLlC35aYK75p7TyzJzGhbd6ziFvbQkhSZh3myHRvB8c5IdfYwyrac+PBCC3jCOU4EH02u8Uy3jWXVN32vCRP2iIi5Iom1SQg+5Hg3Sqq51QEKNyzIqazPYeqgYe3YRQ+cNQcFu3+48NUK+vpKJwOqzlzjoqxPVCJosrw1DPY2Sw6ENknRJbcTew9eV6xX67o8hp+RL/s0mlNlfnxuvVHSYP9E8PbzhSPj8UrS96fd4mWrO6IzD8Qj8TCXzonrfUqs/JoMpcXJH6FicYSghvViq+GTsoHP11Glch1PRsDmpQ9Qasr72RHqRFwaMpNz9e1mUFcdZl3bXWAfTbT6AyjSCF3qriubSRaZMl42iWk4it2rmvgBVTpTEMkhcoSnzmzpyG8XMvXGQI9ve/iP029df30tNlbBblnN31noCt6o03rwL/f39jKRWZZd7RRsK7mzrIMOuZWEGYOR/QJVL0q1OOPqcG8piP4pn3cYsR2GzF0o556EcfXX3AmOkbbpiiF4j0NkaRvOm2BRtoyCn6DPM8ZsPnwocLuL2a8Adqf/lO8Tx2MzCziHh964Pgjw+49EKkKHxH3/Cu678uFUMPge6chhjXYBBBOMvMgyTf/Ppfn7tF/AD5+BB13Q9AFq841CTwhAzpr6XhE5//PKGAE="
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "assistant",
+    "message": {
+      "model": "claude-opus-5-5",
+      "id": "msg_011CfxSGTGibtUPP5tTdRErX",
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "I'm checking numbers above 380 with digit sum 13: 382 is even, 391 factors as 17×23, and 409 checks out as prime after testing divisibility up to its square root.\n\nThe user's explicit instruction takes precedence over general commit guidelines here, so I'll just proceed as asked.\n\n",
+          "signature": "CAQShggKEAgSGAI4AUIIdGhpbmtpbmcSDMxbKyIB/8g9DvcHRBoMuTsBr1WZOpImB63VIjBq3jUpx74PZ9jNJWjUm9oCN4ZADDjw8EQ4Vzf4a8UXtTWW0DZQbFw7TGsN6k7crRQqowcI0qocFIKFNo6ACVwPmPfzTFo7ZfdBGg0nPYCpTkJawxi1OSGWFM7WSOSLFGTumNwM2jxlqJDEPf44eIuzK/B9N4JF2J3VLHp+P0d54n0Hy4XeFFP6h91CRne7LQbBAoScZnSM8lR7EXGz1uDz02ZvXQTK/OhMSfRKKU8VKtJACAZO4uIx5CbhmJaot6NuWUInqxjW17ugcMRrNOutazbBIj/FhzBWi2vwkxy3ez9SrT1MdO6tyyEEtZQIQttgkJP1amLEOwLUKOH6jo1XIqGjUmeM1I/MeuhEsbN1AbGVc1BXs1RVfmbgM88WV9meh2jUbtGCYqb8V7LmIUMGiXAmQrlt0Vq0yS60sZUIfDdBLtcHFjijdv+Jo3z4hNsJ77EAZHAjd6lXUl0WPOCKzAhXbp2qCmNtxLV/vP82pZyk7CGWOiWCie0Sc5GcaSvrId8ismEqwCM4mLGp3mX69yZlXJ30ki1rb7UwVgb6j4uXRm/u4e0Hk7wpSpeOdBPN2aPiHsSLNIt/e6hjEYlFNRMMQVZjSSzT9AcURVemUYv49BncbYz+Z3xsk5GDnL0nMORJzmeLDzVnLlC35aYK75p7TyzJzGhbd6ziFvbQkhSZh3myHRvB8c5IdfYwyrac+PBCC3jCOU4EH02u8Uy3jWXVN32vCRP2iIi5Iom1SQg+5Hg3Sqq51QEKNyzIqazPYeqgYe3YRQ+cNQcFu3+48NUK+vpKJwOqzlzjoqxPVCJosrw1DPY2Sw6ENknRJbcTew9eV6xX67o8hp+RL/s0mlNlfnxuvVHSYP9E8PbzhSPj8UrS96fd4mWrO6IzD8Qj8TCXzonrfUqs/JoMpcXJH6FicYSghvViq+GTsoHP11Glch1PRsDmpQ9Qasr72RHqRFwaMpNz9e1mUFcdZl3bXWAfTbT6AyjSCF3qriubSRaZMl42iWk4it2rmvgBVTpTEMkhcoSnzmzpyG8XMvXGQI9ve/iP029df30tNlbBblnN31noCt6o03rwL/f39jKRWZZd7RRsK7mzrIMOuZWEGYOR/QJVL0q1OOPqcG8piP4pn3cYsR2GzF0o556EcfXX3AmOkbbpiiF4j0NkaRvOm2BRtoyCn6DPM8ZsPnwocLuL2a8Adqf/lO8Tx2MzCziHh964Pgjw+49EKkKHxH3/Cu678uFUMPge6chhjXYBBBOMvMgyTf/Ppfn7tF/AD5+BB13Q9AFq841CTwhAzpr6XhE5//PKGAE="
+        }
+      ],
+      "container": null,
+      "stop_reason": null,
+      "stop_sequence": null,
+      "stop_details": null,
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 28816,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 8,
+        "service_tier": "standard",
+        "inference_geo": "global"
+      },
+      "input_transformations": [],
+      "diagnostics": null,
+      "context_management": null
+    },
+    "parent_tool_use_id": null,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture",
+    "timestamp": "2026-10-12T13:39:31.377Z",
+    "request_id": "req_011CfxSGSzbu64WYxyr78tqq"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_stop",
+      "index": 0
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_start",
+      "index": 1,
+      "content_block": {
+        "type": "tool_use",
+        "id": "toolu_01MHhs9JVRU9WRLQrfUeku72",
+        "name": "mcp__webwork__webwork_update_section",
+        "input": {},
+        "caller": {
+          "type": "direct"
+        }
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 1,
+      "delta": {
+        "type": "input_json_delta",
+        "partial_json": ""
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 1,
+      "delta": {
+        "type": "input_json_delta",
+        "partial_json": "{\"sectionId\": \"00000000-0000"
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 1,
+      "delta": {
+        "type": "input_json_delta",
+        "partial_json": "-4000-8000-0"
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 1,
+      "delta": {
+        "type": "input_json_delta",
+        "partial_json": "000000a1601"
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 1,
+      "delta": {
+        "type": "input_json_delta",
+        "partial_json": "\", \"headline\": \"409"
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 1,
+      "delta": {
+        "type": "input_json_delta",
+        "partial_json": "\"}"
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "assistant",
+    "message": {
+      "model": "claude-opus-5-5",
+      "id": "msg_011CfxSGTGibtUPP5tTdRErX",
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_01MHhs9JVRU9WRLQrfUeku72",
+          "name": "mcp__webwork__webwork_update_section",
+          "input": {
+            "sectionId": "00000000-0000-4000-8000-0000000a1601",
+            "headline": "409"
+          },
+          "caller": {
+            "type": "direct"
+          }
+        }
+      ],
+      "container": null,
+      "stop_reason": null,
+      "stop_sequence": null,
+      "stop_details": null,
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 28816,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 8,
+        "service_tier": "standard",
+        "inference_geo": "global"
+      },
+      "input_transformations": [],
+      "diagnostics": null,
+      "context_management": null
+    },
+    "parent_tool_use_id": null,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture",
+    "timestamp": "2026-10-12T13:39:31.379Z",
+    "request_id": "req_011CfxSGSzbu64WYxyr78tqq",
+    "wire_tool_inputs": {
+      "toolu_01MHhs9JVRU9WRLQrfUeku72": {
+        "sectionId": "00000000-0000-4000-8000-0000000a1601",
+        "headline": "409"
+      }
+    },
+    "tool_use_meta": [
+      {
+        "id": "toolu_01MHhs9JVRU9WRLQrfUeku72",
+        "display_name": "Webwork Update Section",
+        "server_display_name": "webwork"
+      }
+    ]
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_stop",
+      "index": 1
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "message_delta",
+      "delta": {
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "stop_details": null,
+        "container": null
+      },
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 28816,
+        "output_tokens": 323,
+        "output_tokens_details": {
+          "thinking_tokens": 220
+        },
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 323,
+            "cache_read_input_tokens": 28816,
+            "cache_creation_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message"
+          }
+        ]
+      },
+      "context_management": {
+        "applied_edits": []
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "message_stop"
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "user",
+    "message": {
+      "role": "user",
+      "content": [
+        {
+          "tool_use_id": "toolu_01MHhs9JVRU9WRLQrfUeku72",
+          "type": "tool_result",
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"id\":\"00000000-0000-4000-8000-0000000a1601\",\"type\":\"text\",\"headline\":\"409\",\"created\":\"2026-10-12T13:39:24.890483Z\",\"modified\":\"2026-10-12T13:39:31.409734Z\",\"content\":{\"format\":\"appflowy-doc/1\",\"blocks\":[]}}"
+            }
+          ]
+        }
+      ]
+    },
+    "parent_tool_use_id": null,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture",
+    "timestamp": "2026-10-12T13:39:31.420Z",
+    "tool_use_result": [
+      {
+        "type": "text",
+        "text": "{\"id\":\"00000000-0000-4000-8000-0000000a1601\",\"type\":\"text\",\"headline\":\"409\",\"created\":\"2026-10-12T13:39:24.890483Z\",\"modified\":\"2026-10-12T13:39:31.409734Z\",\"content\":{\"format\":\"appflowy-doc/1\",\"blocks\":[]}}"
+      }
+    ]
+  },
+  {
+    "type": "system",
+    "subtype": "status",
+    "status": "requesting",
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "message_start",
+      "message": {
+        "model": "claude-opus-5-5",
+        "id": "msg_011CfxSGrWTeEJP6AfxZrDsd",
+        "type": "message",
+        "role": "assistant",
+        "content": [],
+        "container": null,
+        "stop_reason": null,
+        "stop_sequence": null,
+        "stop_details": null,
+        "usage": {
+          "input_tokens": 2,
+          "cache_creation_input_tokens": 456,
+          "cache_read_input_tokens": 28816,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 456
+          },
+          "output_tokens": 5,
+          "service_tier": "standard",
+          "inference_geo": "global"
+        },
+        "input_transformations": [],
+        "diagnostics": null,
+        "context_management": null
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture",
+    "ttft_ms": 751,
+    "thinking_display": "summarized"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_start",
+      "index": 0,
+      "content_block": {
+        "type": "text",
+        "text": ""
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_delta",
+      "index": 0,
+      "delta": {
+        "type": "text_delta",
+        "text": "DONE"
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "assistant",
+    "message": {
+      "model": "claude-opus-5-5",
+      "id": "msg_011CfxSGrWTeEJP6AfxZrDsd",
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "DONE"
+        }
+      ],
+      "container": null,
+      "stop_reason": null,
+      "stop_sequence": null,
+      "stop_details": null,
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 456,
+        "cache_read_input_tokens": 28816,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 456
+        },
+        "output_tokens": 5,
+        "service_tier": "standard",
+        "inference_geo": "global"
+      },
+      "input_transformations": [],
+      "diagnostics": null,
+      "context_management": null
+    },
+    "parent_tool_use_id": null,
+    "session_id": "session-fixture",
+    "uuid": "uuid-fixture",
+    "timestamp": "2026-10-12T13:39:32.183Z",
+    "request_id": "req_011CfxSGrFq5ZB4yTMZXnoWZ"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "content_block_stop",
+      "index": 0
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "message_delta",
+      "delta": {
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "stop_details": null,
+        "container": null
+      },
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 456,
+        "cache_read_input_tokens": 28816,
+        "output_tokens": 5,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 5,
+            "cache_read_input_tokens": 28816,
+            "cache_creation_input_tokens": 456,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 456
+            },
+            "type": "message"
+          }
+        ]
+      },
+      "context_management": {
+        "applied_edits": []
+      }
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture"
+  },
+  {
+    "type": "stream_event",
+    "event": {
+      "type": "message_stop"
+    },
+    "session_id": "session-fixture",
+    "parent_tool_use_id": null,
+    "uuid": "uuid-fixture"
+  },
+  {
+    "duration_api_ms": 10545,
+    "stop_reason": "end_turn",
+    "session_id": "session-fixture",
+    "total_cost_usd": 0.0228894,
+    "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 456,
+      "cache_read_input_tokens": 57632,
+      "output_tokens": 328,
+      "output_tokens_details": {
+        "thinking_tokens": 220
+      },
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      },
+      "service_tier": "standard",
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 456,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "inference_geo": "global",
+      "iterations": [
+        {
+          "input_tokens": 2,
+          "output_tokens": 5,
+          "cache_read_input_tokens": 28816,
+          "cache_creation_input_tokens": 456,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 456
+          },
+          "type": "message"
+        }
+      ],
+      "speed": "standard",
+      "fallback_credit": null
+    },
+    "modelUsage": {
+      "claude-haiku-4-5-20251001": {
+        "inputTokens": 984,
+        "outputTokens": 31,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "webSearchRequests": 0,
+        "costUSD": 0.001139,
+        "contextWindow": 200000,
+        "maxOutputTokens": 32000,
+        "thinkingTokens": 0,
+        "canonicalModel": "claude-haiku-4-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      },
+      "claude-opus-5-5": {
+        "inputTokens": 4,
+        "outputTokens": 328,
+        "cacheReadInputTokens": 57632,
+        "cacheCreationInputTokens": 456,
+        "webSearchRequests": 0,
+        "costUSD": 0.021750400000000003,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 220,
+        "canonicalModel": "claude-opus-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "permission_denials": [],
+    "terminal_reason": "completed",
+    "fast_mode_state": "off",
+    "fast_mode_disabled_reason": "sdk_opt_in_required",
+    "subagent_stats": {
+      "spawned": 0,
+      "requested": {
+        "background": 0,
+        "foreground": 0,
+        "unset": 0
+      },
+      "started_in_background": 0,
+      "max_depth": 0,
+      "spawned_by_subagents": 0,
+      "completed": 0,
+      "failed": 0,
+      "killed": {
+        "parent": 0,
+        "user": 0,
+        "system": 0
+      },
+      "refused": {
+        "depth_limit": 0,
+        "concurrency_limit": 0,
+        "budget": 0
+      },
+      "by_type": {}
+    },
+    "is_error": false,
+    "num_turns": 2,
+    "subtype": "success",
+    "api_error_status": null,
+    "result": "DONE",
+    "ttft_ms": 5469,
+    "type": "result",
+    "duration_ms": 6286,
+    "uuid": "uuid-fixture",
+    "ttft_stream_ms": 738,
+    "time_to_request_ms": 31,
+    "first_content_frame_ms": 738,
+    "queued_turn_count": 0,
+    "result_index": 0
+  }
+]

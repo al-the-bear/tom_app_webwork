@@ -35,7 +35,7 @@ class _Transport implements WebworkAiTransport {
   @override
   Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) {
     completions++;
-    return Stream.value(const WebworkAiTextDelta('answer'));
+    return Stream.value(const WebworkAiTrailed(WebworkAiTextDelta('answer')));
   }
 
   @override

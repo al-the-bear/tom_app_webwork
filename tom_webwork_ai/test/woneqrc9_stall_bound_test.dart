@@ -161,7 +161,7 @@ void main() {
     final transport = _ScriptedTransport((onCancel) => _drip(
           [
             for (var i = 0; i < 5; i++) const WebworkAiLiveness('stream_event'),
-            const WebworkAiTextDelta('thought it through.'),
+            const WebworkAiTrailed(WebworkAiTextDelta('thought it through.')),
           ],
           const Duration(milliseconds: 100),
           onCancel,
@@ -182,7 +182,7 @@ void main() {
     // Ten deltas at 100 ms: a whole run of ~1 s under a 300 ms bound. A total
     // budget would cut it off; a gap bound never fires.
     final transport = _ScriptedTransport((onCancel) => _drip(
-          [for (var i = 0; i < 10; i++) WebworkAiTextDelta('$i ')],
+          [for (var i = 0; i < 10; i++) WebworkAiTrailed(WebworkAiTextDelta('$i '))],
           const Duration(milliseconds: 100),
           onCancel,
         ));
@@ -199,7 +199,7 @@ void main() {
       'and what it said is kept', () async {
     final transport = _ScriptedTransport((onCancel) {
       final controller = StreamController<WebworkAiCompletionEvent>();
-      controller.onListen = () => controller.add(const WebworkAiTextDelta('Hel'));
+      controller.onListen = () => controller.add(const WebworkAiTrailed(WebworkAiTextDelta('Hel')));
       controller.onCancel = onCancel;
       return controller.stream;
     });

@@ -23,6 +23,7 @@ import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_webwork_testkit/fake_ai_run.dart';
 
 const idRoot = '00000000-0000-4000-8000-000000000001';
 const idText = '00000000-0000-4000-8000-000000000002';
@@ -34,7 +35,7 @@ const privateLocator = '/docs/private.webwork';
 
 /// A provider whose completion is driven by the test: each request gets a
 /// fresh stream the test feeds, and cancelling it is recorded.
-class _StreamingProvider implements WebworkAiProvider {
+class _StreamingProvider extends WebworkAiProvider {
   _StreamingProvider({this.canEmbed = false});
 
   final bool canEmbed;
@@ -64,7 +65,10 @@ class _StreamingProvider implements WebworkAiProvider {
       );
 
   @override
-  Stream<String> complete(WebworkAiRequest request) {
+  Stream<WebworkAiTrailEvent> run(WebworkAiRequest request) =>
+      fakeAiRun(request, _answer(request));
+
+  Stream<String> _answer(WebworkAiRequest request) {
     requests.add(request);
     final failure = failWith;
     if (failure != null) return Stream.error(failure);

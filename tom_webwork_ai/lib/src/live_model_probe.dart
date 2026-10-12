@@ -94,8 +94,11 @@ Future<WebworkAiProbe> probeWebworkAiModel(
               prompt: 'Reply with the single word OK.',
             ),
           )
-          .where((event) => event is WebworkAiTextDelta)
-          .map((event) => (event as WebworkAiTextDelta).text)
+          .map((event) => switch (event) {
+                WebworkAiTrailed(event: WebworkAiTextDelta(:final text)) =>
+                  text,
+                _ => '',
+              })
           .where((text) => text.trim().isNotEmpty)
           .first
           .timeout(bound);

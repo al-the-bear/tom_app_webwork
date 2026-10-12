@@ -22,11 +22,11 @@
 /// would be exactly the downstream duplication the workspace rules forbid.
 ///
 /// **The channel holds no stall bound.** It translates the wire into
-/// [WebworkAiCompletionEvent]s — text as [WebworkAiTextDelta], every other
-/// sign of life (`system/init`, a partial message, a tool call, an announced
-/// retry) as [WebworkAiLiveness] — and the D13 §2.3 gap bound is applied by
-/// the provider over that stream, as it is over every transport's
-/// (`boundedAiCompletionText`). A bound here would bind the two transports
+/// [WebworkAiCompletionEvent]s — every D13 §12.3 event as [WebworkAiTrailed],
+/// every other sign of life (a partial message's bookkeeping, a progress
+/// event, a tool call being run) as [WebworkAiLiveness] — and the D13 §2.3 gap
+/// bound is applied by the provider over that stream, as it is over every
+/// transport's (`boundedAiRun`). A bound here would bind the two transports
 /// that happen to hold a channel and leave a third free; a bound there binds
 /// the seam. What stays here is what only the wire can know: that a
 /// `system/api_retry` carrying a 401 is a stated credential rejection, which
@@ -40,6 +40,7 @@ import 'package:tom_vscode_scripting_api/tom_vscode_scripting_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'ai_transport.dart';
+import 'sdk_trail_translator.dart';
 
 /// The in-process MCP server name the D35 tools are declared under; the model
 /// sees them as `mcp__webwork__<tool>`.
@@ -74,6 +75,17 @@ class CliServerAiChannel {
 
   CliServerAiChannel({required this.transportId, required this.client});
 
+  /// Sees every Agent SDK message every channel receives, before translation,
+  /// with the id of the transport it arrived on.
+  ///
+  /// For recording the D13 §12.3 fixtures from a live run through exactly the
+  /// production path (`wonetesta16_full_event_stream_live_test.dart`); null in
+  /// every other run. Static because the transports build their channels
+  /// themselves and a recording run must not need a second way to build one.
+  @visibleForTesting
+  static void Function(String transportId, Map<String, dynamic> raw)?
+      debugMessageTap;
+
   /// Whether the underlying socket is connected.
   bool get isConnected => client.isConnected;
 
@@ -98,25 +110,13 @@ class CliServerAiChannel {
     }
   }
 
-  /// Runs one completion, mapping `SDKMessage`s to [WebworkAiCompletionEvent]s.
-  ///
-  /// Only assistant `text` blocks become [WebworkAiTextDelta]s. `thinking`
-  /// blocks are deliberately dropped — they are model scratch space, not the
-  /// completion, and forwarding them would put text in the editor the user did
-  /// not ask for. Tool blocks are not emitted either: without
-  /// [WebworkAiCompletionRequest.tools] the query disables tools outright, and
-  /// with them a call is answered through the reverse request (see
-  /// [_toolOptions]), not shown as text. Text the model writes after a tool
-  /// call is separated from what it wrote before by a blank line, so the turns
-  /// of a run do not run together.
-  ///
-  /// Every other message is [WebworkAiLiveness]: `system/init`, the partial
-  /// messages `includePartialMessages` asks for, a tool call arriving and
-  /// being answered, an announced retry, the result. The provider's gap bound
-  /// counts each as evidence of life, so a model thinking for two minutes
-  /// before its first token is never mistaken on this wire for one that has
-  /// died — which is what makes that bound a liveness bound rather than a cap
-  /// on model latency.
+  /// Runs one completion, mapping `SDKMessage`s to [WebworkAiCompletionEvent]s
+  /// through an [SdkTrailTranslator] (D13 §12.3): the far end's start,
+  /// thinking and text as they stream, each tool call and its result, every
+  /// announced retry, and the result's usage and end. Everything else the far
+  /// end sends is [WebworkAiLiveness]; the provider's gap bound counts it as
+  /// evidence of life, so a model thinking for two minutes before its first
+  /// token is never mistaken for one that has died.
   ///
   /// **Why this is a controller and not an `async*`.** The seam promises that
   /// cancelling the subscription aborts the remote completion, and an `async*`
@@ -190,19 +190,23 @@ class CliServerAiChannel {
           // ignored: text is emitted from the assembled `SdkAssistantMessage`
           // alone, so nothing is delivered twice.
           includePartialMessages: true,
+          // The trail shows the model's thinking (D13 §12), so the query asks
+          // for it: adaptive, so the model decides how much a request needs,
+          // and summarized, so what reaches the trail is readable.
+          thinking: const ThinkingAdaptive(display: 'summarized'),
         ),
       );
 
-      // Whether text has been emitted, and whether a tool call has happened
-      // since — together they decide whether the next text starts a new
-      // paragraph.
-      var emittedText = false;
-      var toolCallSinceText = false;
+      // D13 §12.3: every message as its trail events, the text included.
+      final translator = SdkTrailTranslator();
 
       subscription = query.listen(
         (message) {
           if (controller.isClosed) return;
-          if (message is SdkSystemEvent && _isCredentialRejection(message.raw)) {
+          debugMessageTap?.call(transportId, message.raw);
+          if ((message is SdkSystemEvent && _isCredentialRejection(message.raw)) ||
+              (message is SdkAssistantMessage &&
+                  message.error == 'authentication_failed')) {
             abandon(
               WebworkAiTransportException(
                 WebworkAiTransportErrorKind.remote,
@@ -214,44 +218,15 @@ class CliServerAiChannel {
             );
             return;
           }
-          switch (message) {
-            case SdkAssistantMessage():
-              var emittedHere = false;
-              for (final block in message.content) {
-                if (block is ToolUseBlock) {
-                  toolCallSinceText = true;
-                } else if (block is TextBlock && block.text.isNotEmpty) {
-                  final separate = emittedText && toolCallSinceText;
-                  controller.add(WebworkAiTextDelta(
-                    separate ? '\n\n${block.text}' : block.text,
-                  ));
-                  emittedText = true;
-                  emittedHere = true;
-                  toolCallSinceText = false;
-                }
-              }
-              // A turn that only called tools, or only thought, is life.
-              if (!emittedHere) alive('assistant');
-            case SdkResultMessage(isError: true, :final result):
-              controller.addError(
-                WebworkAiTransportException(
-                  WebworkAiTransportErrorKind.remote,
-                  result ?? 'The AI server reported a failed run.',
-                  transportId: transportId,
-                ),
-              );
-            case SdkSystemMessage():
-              alive('system/${message.subtype ?? 'init'}');
-            case SdkSystemEvent():
-              alive('system/${message.subtype ?? 'event'}');
-            case SdkPartialAssistantMessage():
-              alive('stream_event');
-            case SdkUserMessage():
-              alive('user');
-            case SdkResultMessage():
-              alive('result');
-            case SdkUnknownMessage():
-              alive('unknown');
+          translator.translate(message).forEach(controller.add);
+          if (message case SdkResultMessage(isError: true, :final result)) {
+            controller.addError(
+              WebworkAiTransportException(
+                WebworkAiTransportErrorKind.remote,
+                result ?? 'The AI server reported a failed run.',
+                transportId: transportId,
+              ),
+            );
           }
         },
         onError: (Object error, StackTrace stack) {
@@ -340,6 +315,11 @@ class CliServerAiChannel {
   /// was *observed* to produce. Other non-recoverable classes the SDK may name
   /// are not guessed at; they still terminate, through the SDK's own error
   /// result.
+  ///
+  /// The pinned SDK can also state the rejection at once, as an assistant
+  /// message whose `error` is `authentication_failed` (measured 2026-10-12,
+  /// with an invalid key on the standalone server); the listener takes that
+  /// as the same answer.
   static bool _isCredentialRejection(Map<String, dynamic> raw) =>
       raw['subtype'] == 'api_retry' &&
       (raw['error_status'] == 401 || raw['error'] == 'authentication_failed');

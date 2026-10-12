@@ -33,7 +33,9 @@ import 'package:tom_webwork_core/tom_webwork_core.dart'
         WebworkAiRequest,
         WebworkAiTask,
         WebworkAiTransportErrorKind,
+        WebworkAiRunStarted,
         WebworkAiTransportException,
+        webworkAiAnswerText,
         webworkNodeAt;
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 
@@ -808,11 +810,15 @@ Future<AnthropicWebworkAiProvider> _providerOver(
 
 /// One completion over [transport], under the provider's bound at [gap].
 Stream<String> _bounded(WebworkAiTransport transport, Duration gap) =>
-    boundedAiCompletionText(
+    webworkAiAnswerText(boundedAiRun(
       transport.complete(const WebworkAiCompletionRequest(prompt: 'x')),
       stallGap: gap,
       transportId: transport.id,
-    );
+      prelude: [
+        WebworkAiRunStarted(
+            task: WebworkAiTask.generate, transportId: transport.id),
+      ],
+    ));
 
 /// Two fixture servers on ADJACENT ports, both reporting [workspaceName].
 ///

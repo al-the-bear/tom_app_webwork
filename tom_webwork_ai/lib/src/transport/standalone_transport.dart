@@ -151,7 +151,7 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
   ///
   /// Bounds a process that has not started. A process that has started and
   /// then gone quiet mid-completion is bounded by the provider's stall gap,
-  /// which applies to every transport alike (`boundedAiCompletionText`).
+  /// which applies to every transport alike (`boundedAiRun`).
   @visibleForTesting
   final Duration startupTimeout;
 

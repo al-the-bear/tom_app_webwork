@@ -215,9 +215,18 @@ Future<void> _openFromTree(WidgetTester tester, String path) async {
   await _realTime(tester);
 }
 
-Future<void> _save(WidgetTester tester) async {
+/// Saves the active file tab and waits until the write has landed — the tab
+/// no longer dirty — rather than for a fixed number of frames, which a run
+/// sharing the machine with other suites outlasts.
+Future<void> _save(WidgetTester tester, WebworkAppState app) async {
+  final tab = app.workspace.activeItem! as WebworkFileTab;
   await tapOn(tester, find.byKey(const Key('webwork-action-save')));
-  await _realTime(tester);
+  await waitFor(
+    tester,
+    () => !_host(app).isDirty(tab),
+    timeout: const Duration(seconds: 30),
+    what: 'the save of ${tab.path} to land',
+  );
 }
 
 Future<void> _rowMenu(WidgetTester tester, String id, String item) async {
@@ -375,7 +384,7 @@ void main() {
     await flow.shot(tester, 'details_saved');
 
     // Save before relocating, so the moves start from the file on disk.
-    await _save(tester);
+    await _save(tester, app);
     var text = _file(root, quest).readAsStringSync();
     expect(text, contains('title: Weed the paths'));
     expect(text, contains('decision: Left first.'));
@@ -398,7 +407,7 @@ void main() {
         timeout: const Duration(seconds: 20), what: 'gx5_ajka-order to leave the file');
     await flow.shot(tester, 'archived');
 
-    await _save(tester);
+    await _save(tester, app);
     text = _file(root, quest).readAsStringSync();
     expect(text, isNot(contains('gx4_ajka-fence')));
     expect(text, isNot(contains('gx5_ajka-order')));
@@ -446,7 +455,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('webwork-text-source')), edited);
     await _realTime(tester);
     await flow.shot(tester, 'markdown_split_edited');
-    await _save(tester);
+    await _save(tester, app);
     expect(_file(root, 'quests/garden/notes.md').readAsStringSync(), edited);
     await flow.shot(tester, 'markdown_saved');
 
@@ -472,7 +481,7 @@ void main() {
     await tapOn(tester, find.text('Raw'));
     _noEnvValueOnScreen(tester);
     await flow.shot(tester, 'env_raw_masked');
-    await _save(tester);
+    await _save(tester, app);
     expect(
         _file(root, 'quests/garden/service.env').readAsStringSync(),
         '# Garden service\n'
@@ -523,8 +532,13 @@ void main() {
     await _realTime(tester);
     _file(root, 'quests/garden/notes.md')
         .writeAsStringSync(_notes.replaceFirst('A plain note.', 'Theirs.'));
-    await _save(tester);
-    expect(find.byKey(const Key('webwork-file-external')), findsOneWidget);
+    await tapOn(tester, find.byKey(const Key('webwork-action-save')));
+    await waitFor(
+      tester,
+      () => tester.any(find.byKey(const Key('webwork-file-external'))),
+      timeout: const Duration(seconds: 30),
+      what: 'the save to find the change on disk',
+    );
     expect(_file(root, 'quests/garden/notes.md').readAsStringSync(),
         contains('Theirs.'), reason: 'the save wrote nothing over it');
     await flow.shot(tester, 'dirty_tab_asks');
@@ -532,7 +546,7 @@ void main() {
     expect(find.text('Keep your version?'), findsOneWidget);
     await flow.shot(tester, 'keep_mine_confirm');
     await tapOn(tester, find.byKey(const Key('webwork-file-confirm')));
-    await _save(tester);
+    await _save(tester, app);
     expect(_file(root, 'quests/garden/notes.md').readAsStringSync(), mine);
     await flow.shot(tester, 'kept_mine_and_saved');
 

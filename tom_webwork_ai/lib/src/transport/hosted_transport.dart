@@ -268,7 +268,7 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
   /// a generator: a wrapping `async*` would swallow cancellation exactly when
   /// the completion is still in flight, which is the only time cancelling is
   /// worth anything. No stall bound is applied here; the provider applies the
-  /// one bound every transport gets (`boundedAiCompletionText`).
+  /// one bound every transport gets (`boundedAiRun`).
   @override
   Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) {
     final channel = _channel;

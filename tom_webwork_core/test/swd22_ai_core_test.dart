@@ -7,6 +7,7 @@ library;
 
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_testkit/fake_ai_run.dart';
 
 const idRoot = '00000000-0000-4000-8000-000000000001';
 const idFocus = '00000000-0000-4000-8000-000000000002';
@@ -38,7 +39,7 @@ WebworkChild childOf(String id, {bool embedded = false}) =>
     WebworkChild(ref: WebworkRef(sectionId: id), embedded: embedded);
 
 /// A minimal fake provider for exercising the port contract.
-class FakeWebworkAiProvider implements WebworkAiProvider {
+class FakeWebworkAiProvider extends WebworkAiProvider {
   @override
   final bool isAvailable;
 
@@ -64,7 +65,10 @@ class FakeWebworkAiProvider implements WebworkAiProvider {
   });
 
   @override
-  Stream<String> complete(WebworkAiRequest request) async* {
+  Stream<WebworkAiTrailEvent> run(WebworkAiRequest request) =>
+      fakeAiRun(request, _answer(request));
+
+  Stream<String> _answer(WebworkAiRequest request) async* {
     received.add(request);
     yield 'ok';
   }

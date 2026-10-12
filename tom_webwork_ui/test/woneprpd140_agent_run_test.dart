@@ -11,6 +11,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_webwork_testkit/fake_ai_run.dart';
 
 import 'woneprpc108_script_controller_test.dart' show FakeScriptHost;
 
@@ -21,7 +22,7 @@ const locator = '/docs/handbook.webwork';
 
 /// A provider that uses the tool binding the way a model would: it makes the
 /// scripted calls through it, then answers.
-class _ToolProvider implements WebworkAiProvider {
+class _ToolProvider extends WebworkAiProvider {
   _ToolProvider({this.canUseTools = true});
 
   final bool canUseTools;
@@ -43,7 +44,10 @@ class _ToolProvider implements WebworkAiProvider {
   );
 
   @override
-  Stream<String> complete(WebworkAiRequest request) async* {
+  Stream<WebworkAiTrailEvent> run(WebworkAiRequest request) =>
+      fakeAiRun(request, _answer(request));
+
+  Stream<String> _answer(WebworkAiRequest request) async* {
     requests.add(request);
     final binding = request.toolBinding!;
     for (final (name, input) in calls) {

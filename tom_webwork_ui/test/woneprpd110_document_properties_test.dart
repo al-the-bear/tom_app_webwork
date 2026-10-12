@@ -14,12 +14,13 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_webwork_testkit/fake_ai_run.dart';
 
 const _locator = '/docs/handbook.webwork';
 const _idRoot = '11111111-1111-4111-8111-111111111111';
 const _idText = '22222222-2222-4222-8222-222222222222';
 
-class _Available implements WebworkAiProvider {
+class _Available extends WebworkAiProvider {
   @override
   bool get isAvailable => true;
   @override
@@ -32,7 +33,10 @@ class _Available implements WebworkAiProvider {
         maxContextTokens: 8000,
       );
   @override
-  Stream<String> complete(WebworkAiRequest request) => Stream.value('x');
+  Stream<WebworkAiTrailEvent> run(WebworkAiRequest request) =>
+      fakeAiRun(request, _answer(request));
+
+  Stream<String> _answer(WebworkAiRequest request) => Stream.value('x');
   @override
   Future<List<double>> embed(String text) async => const [];
 }

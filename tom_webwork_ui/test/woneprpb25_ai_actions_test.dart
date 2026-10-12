@@ -38,6 +38,7 @@ import 'package:tom_webwork_core/tom_webwork_io.dart';
 // lifecycle controller wants one whether or not this test opens a kdbx file.
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_webwork_testkit/fake_ai_run.dart';
 
 const idRoot = '00000000-0000-4000-8000-000000000001';
 const idText = '00000000-0000-4000-8000-000000000002';
@@ -48,7 +49,7 @@ const locator = '/docs/handbook.webwork';
 
 /// A provider that records what it was asked, so "never a failing call" can be
 /// asserted as "never a call".
-class _FakeProvider implements WebworkAiProvider {
+class _FakeProvider extends WebworkAiProvider {
   _FakeProvider({this.available = true});
 
   bool available;
@@ -84,8 +85,26 @@ class _FakeProvider implements WebworkAiProvider {
         maxContextTokens: 8000,
       );
 
+  /// A transport failure is reported as the port reports one, from that
+  /// transport; any other error is raised from the run itself — a provider
+  /// that breaks the port's contract, which the shell must still survive.
   @override
-  Stream<String> complete(WebworkAiRequest request) {
+  Stream<WebworkAiTrailEvent> run(WebworkAiRequest request) {
+    final failure = failWith;
+    if (failure != null && failure is! WebworkAiTransportException) {
+      requests.add(request);
+      return Stream.error(failure);
+    }
+    return fakeAiRun(
+      request,
+      _answer(request),
+      transportId: failure is WebworkAiTransportException
+          ? failure.transportId
+          : 'fake',
+    );
+  }
+
+  Stream<String> _answer(WebworkAiRequest request) {
     requests.add(request);
     if (!available) {
       throw UnsupportedError('complete() on an unavailable provider');

@@ -74,23 +74,41 @@ this package is only the Anthropic implementation of that port.
   That misattribution is what turned one slow start into two failures
   (`woneprpc25`).
 - **`CliServerAiChannel`** — the wire both transports hold, rather than a base
-  class they extend. It translates the Agent SDK's messages into the seam's
-  events: assistant text as `WebworkAiTextDelta`, every other sign of life —
-  `system/init`, a partial message, a tool call arriving or answered, an
-  announced retry — as `WebworkAiLiveness`. It holds no stall bound. What it
-  keeps is what only the wire can know: the pinned Agent SDK 0.3.286 announces
-  each retry as a `system/api_retry` event, and the channel treats one carrying
-  a 401 as the answer — a `remote` failure at once, with the query cancelled —
-  rather than sitting through ten retries; any other retry is liveness. The
-  query sets `includePartialMessages`, because without it a thinking model is
-  silent until its answer is complete and the provider's gap bound would be a
-  cap on model latency wearing a liveness bound's name.
-- **The stall bound** (`boundedAiCompletionText`, D13 §2.3) — applied by
-  `AnthropicWebworkAiProvider` over whatever stream a transport returns, so a
-  transport cannot escape it by not holding the channel. A completion that
-  hears nothing at all — no text, no liveness — for `defaultAiStallTimeout` is
-  abandoned as `WebworkAiTransportErrorKind.timeout` and its transport stream
-  cancelled, which aborts the remote query. The bound is a *gap*, not a total
+  class they extend. Every Agent SDK message a run receives goes through an
+  `SdkTrailTranslator`, which makes it the D13 §12.3 trail event it means:
+  `system/init` (the model and the tools offered), thinking and text as they
+  stream, each tool call with its arguments and the result that answers it, an
+  announced retry with its attempt, delay and cause, and the result's usage and
+  end. Text and thinking arrive twice — as partial-message deltas and again in
+  the turn's assembled message — and are emitted once, from the deltas, so the
+  trail is live; a turn that never streamed is emitted from its assembled
+  message. An assistant message the SDK writes to report a failure (an invalid
+  key reads "Invalid API key · …") is not text. Anything else is
+  `WebworkAiLiveness`; a message type §12.3 has no row for says so, and the
+  provider logs it once per run as `ai.transport.unmapped`, by its type alone.
+  The query asks for adaptive, summarized thinking, so the model decides how
+  much a request needs and what reaches the trail is readable. The channel
+  holds no stall bound. What it keeps is what only the wire can know: a
+  credential rejection — announced as a `system/api_retry` carrying a 401, or
+  stated at once as an `authentication_failed` assistant message — is a
+  `remote` failure at once, with the query cancelled. The query sets
+  `includePartialMessages`, because without it a thinking model is silent until
+  its answer is complete and the provider's gap bound would be a cap on model
+  latency wearing a liveness bound's name. A recording of a real run through
+  each transport is kept under `test/fixtures/sdk_messages/`, replayed by the
+  offline suite and re-recorded by the live one
+  (`WEBWORK_AI_RECORD=1 test/wonetesta16_full_event_stream_live_test.dart`).
+- **The run and its bound** (`boundedAiRun`, D13 §2.3, §12.3) — applied by
+  `AnthropicWebworkAiProvider.run` over whatever stream a transport returns,
+  so a transport cannot escape it by not holding the channel. The run opens
+  with the request's prelude (what it is, and its instruction with a summary
+  of its context — never the context text), carries every trail event the
+  transport delivers, and ends in exactly one `runEnded`; a failure is a
+  `WebworkAiRunError` in the trail rather than a stream error, and
+  `complete` — the answer text — is derived from the run. A run that hears
+  nothing at all — no event, no liveness — for `defaultAiStallTimeout` ends as
+  a stall, an error and a `timeout`, and its transport stream is cancelled,
+  which aborts the remote query. The bound is a *gap*, not a total
   budget — every event resets it, so a long completion is never cut off while
   a dead one is — and it exists because the far end can accept a query and then
   say nothing for longer than a caller should wait: with an invalid credential

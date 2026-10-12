@@ -83,6 +83,11 @@ enum FakeAiServerBehaviour {
   /// replies, then `done`. The client's answers land in
   /// [FakeAiServer.toolAnswers].
   callTools,
+
+  /// Send [FakeAiServer.recorded] — Agent SDK messages recorded from a live
+  /// run (D13 §12.3, `test/fixtures/sdk_messages/`) — one chunk each, then
+  /// end the stream.
+  replay,
 }
 
 class FakeAiServer {
@@ -105,6 +110,9 @@ class FakeAiServer {
   /// How many `stream_event` beats precede the answer under
   /// [FakeAiServerBehaviour.thinkAloudThenAnswer].
   final int thinkingBeats;
+
+  /// The messages [FakeAiServerBehaviour.replay] sends, in order.
+  final List<Map<String, dynamic>> recorded;
 
   /// Every byte received, in order.
   final BytesBuilder receivedBytes = BytesBuilder();
@@ -133,6 +141,7 @@ class FakeAiServer {
     required this.workspaceName,
     required this.dripInterval,
     required this.thinkingBeats,
+    this.recorded = const [],
   });
 
   int get port => _server.port;
@@ -148,6 +157,7 @@ class FakeAiServer {
     Duration dripInterval = const Duration(milliseconds: 200),
     int thinkingBeats = 5,
     int port = 0,
+    List<Map<String, dynamic>> recorded = const [],
   }) async {
     final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, port);
     final server = FakeAiServer._(
@@ -157,6 +167,7 @@ class FakeAiServer {
       workspaceName: workspaceName,
       dripInterval: dripInterval,
       thinkingBeats: thinkingBeats,
+      recorded: recorded,
     );
     socket.listen(server._handle);
     return server;
@@ -284,6 +295,11 @@ class FakeAiServer {
                 status: 529, error: 'server_error', beats: thinkingBeats));
           case FakeAiServerBehaviour.callTools:
             unawaited(_callTools(socket, streamId));
+          case FakeAiServerBehaviour.replay:
+            for (final message in recorded) {
+              _notify(socket, {'streamId': streamId, 'message': message});
+            }
+            _notify(socket, {'streamId': streamId, 'done': true});
         }
       case 'agentSdk.cancelVce':
         cancelled.add(params['streamId'] as String);

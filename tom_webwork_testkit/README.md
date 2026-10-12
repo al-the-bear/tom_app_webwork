@@ -19,6 +19,7 @@ importing it, and a test reaching into another package's `test/` tree.
 
 | Library | What it is |
 | --- | --- |
+| `fake_ai_run.dart` | `fakeAiRun`: the D13 §12.3 run of a fake AI provider, built from the text it answers — the prelude, the text deltas, a failure as the port reports one, the end — so every fake provider gives the shape the port promises. |
 | `fake_github_server.dart` | `FakeGitHubServer`: an in-memory GitHub, git data and issues. It hashes objects as git does, refuses to move a branch that moved, drops labels on a transfer, and can lag its issue index, because a fake that left those out would let a broken design pass. |
 | `memory_remote.dart` | `MemoryRemote` and `MemoryStorage`: a storage backend with a head, in memory, for the sync loop's suites. |
 | `github_live_config.dart` | `GitHubLiveConfig`: which environment variables name the credential of a live suite, what a wide classic token is refused for, and what a skipped suite says. One definition, so that a rule is not enforced in one package and absent in another. A live suite runs only on **two** variables — `GITHUB_TEST_TOKEN` (may reach the account) and `WEBWORK_LIVE` (should do so now), the second set by `tool/run_live_tests.dart` for its child — so a credentialed `dart test` skips every live suite at once. `GitHubCredentialClass` is the policy over `tom_github_api`'s own `GitHubCredential` (the token's class and scopes, read by the client), never a second reading of the headers. |

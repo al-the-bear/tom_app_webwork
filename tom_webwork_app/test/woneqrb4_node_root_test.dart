@@ -53,7 +53,7 @@ class _Built implements WebworkAiTransport {
 
   @override
   Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) =>
-      Stream.value(const WebworkAiTextDelta('ok'));
+      Stream.value(const WebworkAiTrailed(WebworkAiTextDelta('ok')));
 
   @override
   Future<void> close() async {

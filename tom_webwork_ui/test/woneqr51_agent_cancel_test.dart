@@ -15,6 +15,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_webwork_testkit/fake_ai_run.dart';
 
 const idRoot = '00000000-0000-4000-8000-0000000051c0';
 const idText = '00000000-0000-4000-8000-0000000051c1';
@@ -22,7 +23,7 @@ const locator = '/docs/handbook.webwork';
 
 /// A tool-using provider that renames the chapter through the binding and
 /// then goes quiet, as a model thinking about its next call does.
-class _StallingToolProvider implements WebworkAiProvider {
+class _StallingToolProvider extends WebworkAiProvider {
   int cancels = 0;
   int requests = 0;
 
@@ -41,7 +42,10 @@ class _StallingToolProvider implements WebworkAiProvider {
       );
 
   @override
-  Stream<String> complete(WebworkAiRequest request) {
+  Stream<WebworkAiTrailEvent> run(WebworkAiRequest request) =>
+      fakeAiRun(request, _answer(request));
+
+  Stream<String> _answer(WebworkAiRequest request) {
     requests++;
     final binding = request.toolBinding!;
     late final StreamController<String> controller;

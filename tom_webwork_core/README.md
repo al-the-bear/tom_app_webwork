@@ -680,6 +680,21 @@ assembles to no text with the focus excluded. `WebworkAiRequest.contextMetadata`
 carries that record to the provider, and `webworkAiElisionNote` is the one
 sentence a provider appends so the model knows what the context leaves out —
 by section id only, since an excluded section's headline is content too.
+The metadata also lists `includedSectionIds`, the sections whose pages the
+text carries.
+
+**A run is a trail** (D13 §12.2–§12.3). `WebworkAiProvider.run` streams what a
+request does as `WebworkAiTrailEvent`s — a closed sealed type of fifteen
+events (`runStarted`, `userPrompt`, `systemInit`, thinking and text deltas, a
+tool call and its result, a retry, the usage, a stall, a notice, an error,
+`runEnded`, and the two session events), each convertible to and from a map of
+primitives so it can cross from a session isolate. `complete` is not a second
+request path: it is `webworkAiAnswerText` over `run`, the text deltas joined,
+failing with a `WebworkAiTransportException` where the run reports an error.
+`webworkAiRunPrelude` is the two events every run opens with, and its
+`userPrompt` names the context by section id and length — never its text, which
+a trail file would otherwise keep in plaintext. `WebworkAiTrailRecord` is the
+envelope a session sends an event in (`sessionId`, `runId`, `seq`, UTC `at`).
 
 This is also why the **sheet model and the formula engine live here** rather
 than in `tom_webwork_spreadsheets`: §7 requires a sheet to project computed
@@ -2085,6 +2100,7 @@ map is **data**: nothing is interpolated into a sentence on the way in.
 | `ai.request.failed` | warn, error | the AI controller | A D13 request failed: `task`, `transport`, `kind`, `message` (the transport's own, safe to show), or `error` |
 | `ai.request.cancelled` | info | the AI controller | A D13 request was cancelled before it ended — its dialog was closed: `task` |
 | `ai.unavailable` | warn | the AI controller | The §8 gate closed: `reason` |
+| `ai.transport.unmapped` | debug | `AnthropicWebworkAiProvider` | A far end sent a message type D13 §12.3 does not map, logged once per run by its type alone: `transport`, `type` |
 | `ai.node.resolved` | info / warn | the desktop root | The Node search the standalone transport runs on finished (woneqrb4): `executable` and `version` (null when none at or above the floor was found — then warn), `setting` (`ai.nodePath`, when set), `path` (the entries searched), `looked` (every place and its outcome), `report` (the gate's sentence fragment) |
 | `settings.container.locked`, `settings.container.unreadable` | warn | the desktop root | The D3 §1.4 settings container would not open: `locator`, `reason` |
 | `settings.container.newer-version` | warn | the desktop root | The settings container was written by a newer major layout and is refused (D3 §7.2): `locator`, `found`, `supported` |

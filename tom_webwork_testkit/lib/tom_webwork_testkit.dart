@@ -18,10 +18,11 @@
 /// * `pump_until.dart` — the wait a widget suite makes for a network-backed
 ///   action, framework-free; the `WidgetTester` binding is the suite's.
 ///
-/// This library exports all seven.
+/// This library exports all eight.
 library;
 
 export 'dart_cli.dart';
+export 'fake_ai_run.dart';
 export 'fake_github_server.dart';
 export 'github_live_config.dart';
 export 'memory_remote.dart';

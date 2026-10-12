@@ -10,13 +10,14 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_webwork_testkit/fake_ai_run.dart';
 
 const idRoot = '00000000-0000-4000-8000-0000000056d0';
 const idText = '00000000-0000-4000-8000-0000000056d1';
 const idTodo = '00000000-0000-4000-8000-0000000056d2';
 const locator = '/docs/handbook.webwork';
 
-class _ToolProvider implements WebworkAiProvider {
+class _ToolProvider extends WebworkAiProvider {
   List<(String, Map<String, Object?>)> calls = [];
   final List<WebworkAgentToolResult> answers = [];
 
@@ -35,7 +36,10 @@ class _ToolProvider implements WebworkAiProvider {
   );
 
   @override
-  Stream<String> complete(WebworkAiRequest request) async* {
+  Stream<WebworkAiTrailEvent> run(WebworkAiRequest request) =>
+      fakeAiRun(request, _answer(request));
+
+  Stream<String> _answer(WebworkAiRequest request) async* {
     final binding = request.toolBinding!;
     for (final (name, input) in calls) {
       answers.add(await binding.dispatch(name, input));

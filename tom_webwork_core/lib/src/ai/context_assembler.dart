@@ -31,6 +31,10 @@ class WebworkAiContextMetadata {
   /// Whether the assembler dropped material to fit `maxContextTokens`.
   final bool truncated;
 
+  /// The sections whose pages the text carries, in walk order — the focus
+  /// first. What D13 §12.2's `userPrompt` names in place of the text itself.
+  final List<String> includedSectionIds;
+
   /// The sections dropped to fit the budget, outermost first. A reference that
   /// did not resolve is a section here too, by the id the reference names.
   final List<String> elidedSectionIds;
@@ -43,6 +47,7 @@ class WebworkAiContextMetadata {
   const WebworkAiContextMetadata({
     required this.approxTokens,
     required this.truncated,
+    this.includedSectionIds = const [],
     required this.elidedSectionIds,
     this.excludedSectionIds = const [],
   });
@@ -210,6 +215,8 @@ class WebworkAiContextAssembler {
       metadata: WebworkAiContextMetadata(
         approxTokens: _tokens(text),
         truncated: elided.isNotEmpty,
+        includedSectionIds:
+            List.unmodifiable([for (final page in kept) page.sectionId]),
         elidedSectionIds: List.unmodifiable(elided),
         excludedSectionIds: rendering.excludedSectionIds,
       ),

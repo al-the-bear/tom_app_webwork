@@ -27,7 +27,7 @@ import 'transport/ai_transport.dart';
 import 'transport_selector.dart';
 
 /// Anthropic, reached indirectly through whichever transport was selected.
-class AnthropicWebworkAiProvider implements WebworkAiProvider {
+class AnthropicWebworkAiProvider extends WebworkAiProvider {
   /// Owns the availability verdict and the active transport.
   final WebworkAiTransportSelector selector;
 
@@ -68,7 +68,12 @@ class AnthropicWebworkAiProvider implements WebworkAiProvider {
     this.model,
     this.agentToolsEnabled,
     this.stallGap = defaultAiStallTimeout,
+    this.diagnostics = const WebworkNullDiagnostics(),
   });
+
+  /// Where a run reports, at `debug`, a far-end message type D13 §12.3 does
+  /// not map (`ai.transport.unmapped`) — by its type alone, once per run.
+  final WebworkDiagnostics diagnostics;
 
   /// The §8 gate, delegated to the selector. Free to read; see
   /// [WebworkAiTransportSelector].
@@ -97,13 +102,13 @@ class AnthropicWebworkAiProvider implements WebworkAiProvider {
     );
   }
 
-  /// The transport's event stream, bounded by [stallGap] and reduced to its
-  /// text, with one error side-effect. The bound is a controller rather than
-  /// a wrapping generator, so a caller's cancel still aborts the remote
+  /// The run (D13 §12.3): the prelude, then the transport's events bounded by
+  /// [stallGap] (see [boundedAiRun]). The bound is a controller rather than a
+  /// wrapping generator, so a caller's cancel still aborts the remote
   /// completion while nothing is arriving — the only time cancelling is worth
-  /// anything.
+  /// anything. [complete] is derived from this.
   @override
-  Stream<String> complete(WebworkAiRequest request) {
+  Stream<WebworkAiTrailEvent> run(WebworkAiRequest request) {
     // D35 §7.3: a provider that reports no tool use never sees a tool
     // declaration. Reaching here with one is a caller that skipped the
     // capability check, and sending the prompt without the tools would run an
@@ -134,21 +139,25 @@ class AnthropicWebworkAiProvider implements WebworkAiProvider {
       tools: binding == null ? null : WebworkAiToolSet.fromBinding(binding),
     );
 
-    return boundedAiCompletionText(
+    return boundedAiRun(
       transport.complete(completion),
       stallGap: stallGap,
       transportId: transport.id,
-    ).handleError((Object error) {
+      prelude: webworkAiRunPrelude(request, transportId: transport.id),
       // The backend is gone, not merely unhappy: close the gate and report
       // once, so the editor hides the affordance instead of failing again on
-      // the next attempt. The error still propagates — `handleError` without a
-      // matching test rethrows, and this one only observes.
-      selector.markLost(error as WebworkAiTransportException);
-      throw error;
-    },
-        test: (error) =>
-            error is WebworkAiTransportException &&
-            error.kind == WebworkAiTransportErrorKind.unreachable);
+      // the next attempt.
+      onFailure: (failure) {
+        if (failure.kind == WebworkAiTransportErrorKind.unreachable) {
+          selector.markLost(failure);
+        }
+      },
+      onUnmapped: (type) => diagnostics.log(WebworkDiagnosticEvent(
+        operation: 'ai.transport.unmapped',
+        level: WebworkDiagnosticLevel.debug,
+        fields: {'transport': transport.id, 'type': type},
+      )),
+    );
   }
 
   /// Anthropic exposes no embeddings API, so this provider never supports

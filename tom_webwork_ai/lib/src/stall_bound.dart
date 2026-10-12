@@ -62,9 +62,15 @@ import 'transport/ai_transport.dart';
 /// wearing the name of a liveness bound.
 const defaultAiStallTimeout = Duration(seconds: 120);
 
-/// [events] as the text of the completion, abandoned as
-/// [WebworkAiTransportErrorKind.timeout] when nothing at all arrives for
-/// [stallGap].
+/// [events] as the run's trail (D13 §12.3): [prelude] first, then every
+/// [WebworkAiTrailed] event in order, ending in exactly one
+/// [WebworkAiRunEnded] — the far end's, `completed` when the stream ends
+/// without one, `failed` after a [WebworkAiRunError] when it fails, and
+/// `timeout` after a [WebworkAiStall] when nothing at all arrives for
+/// [stallGap]. The stream itself never errors: a failure is part of the
+/// trail. [onFailure] observes a transport failure (the provider closes the
+/// §8 gate on `unreachable`); [onUnmapped] is told, once per run, of each
+/// message type D13 §12.3 does not map.
 ///
 /// **Why a bound exists at all.** The far end can accept a query and then
 /// stay silent far longer than any caller should wait. That is not
@@ -96,37 +102,55 @@ const defaultAiStallTimeout = Duration(seconds: 120);
 /// precisely when an `async*` generator is suspended at an `await` it cannot
 /// be resumed from. The abort on a stall is **not awaited**: a cancel that
 /// itself hung would reinstate exactly the hang this bound exists to end.
-Stream<String> boundedAiCompletionText(
+Stream<WebworkAiTrailEvent> boundedAiRun(
   Stream<WebworkAiCompletionEvent> events, {
   required Duration stallGap,
   required String transportId,
+  List<WebworkAiTrailEvent> prelude = const [],
+  void Function(WebworkAiTransportException failure)? onFailure,
+  void Function(String messageType)? onUnmapped,
 }) {
-  final controller = StreamController<String>();
+  final controller = StreamController<WebworkAiTrailEvent>();
   StreamSubscription<WebworkAiCompletionEvent>? subscription;
   Timer? stall;
+  final clock = Stopwatch();
+  final unmapped = <String>{};
+  var toolCalls = 0;
 
   void stopClock() {
     stall?.cancel();
     stall = null;
   }
 
-  /// Ends the completion because nothing has arrived for [stallGap], and
-  /// aborts the remote query by cancelling the transport's stream. Reported
-  /// first, cancelled second: the caller already has its answer.
-  void abandonAsStalled() {
+  /// Ends the run with [events] and aborts the remote query by cancelling the
+  /// transport's stream. Reported first, cancelled second: the caller already
+  /// has its answer, and a cancel that itself hung would reinstate the hang.
+  void end(List<WebworkAiTrailEvent> events) {
     stopClock();
     if (controller.isClosed) return;
+    events.forEach(controller.add);
+    unawaited(controller.close());
     final sub = subscription;
     subscription = null;
-    controller.addError(WebworkAiTransportException(
-      WebworkAiTransportErrorKind.timeout,
-      'The AI server accepted the request and then sent nothing for '
-      '${_describe(stallGap)}.',
-      transportId: transportId,
-    ));
-    unawaited(controller.close());
     if (sub != null) unawaited(sub.cancel());
   }
+
+  WebworkAiRunEnded ended(WebworkAiRunOutcome outcome) => WebworkAiRunEnded(
+        outcome,
+        toolCalls: toolCalls,
+        duration: clock.elapsed,
+      );
+
+  /// Ends the run because nothing has arrived for [stallGap].
+  void abandonAsStalled() => end([
+        WebworkAiStall(stallGap),
+        WebworkAiRunError(
+          WebworkAiTransportErrorKind.timeout,
+          'The AI server accepted the request and then sent nothing for '
+          '${_describe(stallGap)}.',
+        ),
+        ended(WebworkAiRunOutcome.timeout),
+      ]);
 
   /// Restarts the silence clock. Called for **every** event, not only text.
   void noteLiveness() {
@@ -135,21 +159,44 @@ Stream<String> boundedAiCompletionText(
   }
 
   controller.onListen = () {
+    clock.start();
+    prelude.forEach(controller.add);
     subscription = events.listen(
       (event) {
         if (controller.isClosed) return;
         noteLiveness();
-        if (event is WebworkAiTextDelta) controller.add(event.text);
+        switch (event) {
+          case WebworkAiTrailed(:final event):
+            if (event is WebworkAiToolCall) toolCalls++;
+            if (event is WebworkAiRunEnded) {
+              // The far end's own end, with its turn count; nothing follows.
+              end([event]);
+              return;
+            }
+            controller.add(event);
+          case WebworkAiLiveness(:final unmappedType?):
+            if (unmapped.add(unmappedType)) onUnmapped?.call(unmappedType);
+          case WebworkAiLiveness():
+            break;
+        }
       },
       onError: (Object error, StackTrace stack) {
         if (controller.isClosed) return;
-        noteLiveness();
-        controller.addError(error, stack);
+        final failure = error is WebworkAiTransportException
+            ? error
+            : WebworkAiTransportException(
+                WebworkAiTransportErrorKind.protocol,
+                'The AI transport failed (${error.runtimeType}).',
+                transportId: transportId,
+                cause: error,
+              );
+        onFailure?.call(failure);
+        end([
+          WebworkAiRunError(failure.kind, failure.message),
+          ended(WebworkAiRunOutcome.failed),
+        ]);
       },
-      onDone: () {
-        stopClock();
-        if (!controller.isClosed) unawaited(controller.close());
-      },
+      onDone: () => end([ended(WebworkAiRunOutcome.completed)]),
     );
     // Armed only once the transport's stream is being listened to, so the
     // clock measures the far end's silence rather than our own setup.

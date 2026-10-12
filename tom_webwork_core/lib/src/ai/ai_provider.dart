@@ -10,6 +10,7 @@ library;
 import '../agents/agent_binding.dart';
 import 'ai_error.dart';
 import 'context_assembler.dart';
+import 'trail_event.dart';
 
 /// The kind of assistance requested, driving prompt framing and which
 /// integration point invoked the provider (spec_ai_integration §5).
@@ -129,6 +130,8 @@ class WebworkAiRequest {
 /// backend satisfies; the assembler, editor actions, and semantic search
 /// depend on this, never on a concrete client.
 abstract class WebworkAiProvider {
+  const WebworkAiProvider();
+
   /// The single gate for every AI feature (spec_ai_integration §8). When
   /// false the UI hides/disables AI affordances rather than erroring, and
   /// semantic search degrades to lexical search.
@@ -151,15 +154,25 @@ abstract class WebworkAiProvider {
   /// What this provider can do; consumers read it before offering a feature.
   WebworkAiCapabilities get capabilities;
 
-  /// Streams the completion for [request] token-by-token so the editor can
-  /// render progressively. Implementations that lack completion support
+  /// Runs [request] and streams what the run does (D13 §12.3): from
+  /// [WebworkAiRunStarted] to [WebworkAiRunEnded] inclusive — the prompt, the
+  /// far end's start, thinking, text, tool calls and their results, retries,
+  /// usage, and how it ended. Implementations that lack completion support
   /// (`capabilities.canComplete == false`) throw [UnsupportedError].
   ///
-  /// A request that fails once started fails the stream with a
-  /// [WebworkAiTransportException], and with nothing else: its `message` is
-  /// what a §5 surface shows, so an implementation that let some other error
-  /// escape would put a raw `toString()` in front of the user.
-  Stream<String> complete(WebworkAiRequest request);
+  /// A run that fails once started says so **in the stream** — a
+  /// [WebworkAiRunError] and then [WebworkAiRunEnded] — and the stream does
+  /// not error: a trail records a failure as it records everything else.
+  /// Cancelling the subscription cancels the run.
+  Stream<WebworkAiTrailEvent> run(WebworkAiRequest request);
+
+  /// The answer to [request], streamed as it arrives — [run] reduced to its
+  /// text ([webworkAiAnswerText]). Not a second request path (§12.3).
+  ///
+  /// A failed run fails the stream with a [WebworkAiTransportException] and
+  /// nothing else: its `message` is what a §5 surface shows.
+  Stream<String> complete(WebworkAiRequest request) =>
+      webworkAiAnswerText(run(request));
 
   /// Returns an embedding vector for [text], used by semantic search.
   /// Implementations that lack embedding support (`capabilities.canEmbed ==
@@ -203,6 +216,10 @@ class WebworkUnavailableAiProvider implements WebworkAiProvider {
 
   @override
   WebworkAiCapabilities get capabilities => WebworkAiCapabilities.none;
+
+  @override
+  Stream<WebworkAiTrailEvent> run(WebworkAiRequest request) =>
+      throw UnsupportedError('No AI provider is configured.');
 
   @override
   Stream<String> complete(WebworkAiRequest request) =>

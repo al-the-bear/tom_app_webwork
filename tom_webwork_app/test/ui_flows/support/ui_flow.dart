@@ -263,7 +263,7 @@ class FakeAiTransport implements WebworkAiTransport {
   ) {
     received.add(request);
     final answer = answers.isEmpty ? 'An answer.' : answers.removeAt(0);
-    return Stream.value(WebworkAiTextDelta(answer));
+    return Stream.value(WebworkAiTrailed(WebworkAiTextDelta(answer)));
   }
 
   @override

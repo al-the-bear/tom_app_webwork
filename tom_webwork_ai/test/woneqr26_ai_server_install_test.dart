@@ -35,6 +35,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart'
     show
         WebworkAiCapabilities,
         WebworkAiTransportErrorKind,
+        WebworkAiTextDelta,
         WebworkAiTransportException,
         WebworkNodeResolution,
         webworkNodeAt;
@@ -244,7 +245,7 @@ class _InstallableTransport implements WebworkAiInstallableTransport {
 
   @override
   Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) =>
-      Stream.value(const WebworkAiTextDelta('ok'));
+      Stream.value(const WebworkAiTrailed(WebworkAiTextDelta('ok')));
 
   @override
   Future<void> close() async => _connected = false;

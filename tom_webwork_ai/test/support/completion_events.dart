@@ -5,7 +5,11 @@
 library;
 
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 Stream<String> textOf(Stream<WebworkAiCompletionEvent> events) => events
-    .where((event) => event is WebworkAiTextDelta)
-    .map((event) => (event as WebworkAiTextDelta).text);
+    .map((event) => switch (event) {
+          WebworkAiTrailed(event: WebworkAiTextDelta(:final text)) => text,
+          _ => '',
+        })
+    .where((text) => text.isNotEmpty);

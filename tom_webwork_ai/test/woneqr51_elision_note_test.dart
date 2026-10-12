@@ -46,7 +46,7 @@ class _RecordingTransport implements WebworkAiTransport {
   @override
   Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) {
     received.add(request);
-    return Stream.value(const WebworkAiTextDelta('ok'));
+    return Stream.value(const WebworkAiTrailed(WebworkAiTextDelta('ok')));
   }
 
   @override

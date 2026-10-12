@@ -23,11 +23,12 @@
 ///
 /// **Liveness is reported by the transport and bounded above it.** The stream
 /// carries [WebworkAiCompletionEvent]s rather than bare text: a
-/// [WebworkAiTextDelta] for every piece of the answer, and a
-/// [WebworkAiLiveness] whenever the far end shows it is alive without
-/// producing text. The transport holds **no** stall bound of its own — the
+/// [WebworkAiTrailed] for everything the run does that its trail records
+/// (D13 §12.3 — thinking, text, tool calls and results, retries, usage), and
+/// a [WebworkAiLiveness] whenever the far end shows it is alive without
+/// saying anything the trail records. The transport holds **no** stall bound of its own — the
 /// D13 §2.3 gap bound is applied by the provider over whatever stream any
-/// transport returns (`boundedAiCompletionText`), so a third implementation
+/// transport returns (`boundedAiRun`), so a third implementation
 /// that never touches the CLI-server wire is bounded exactly as the two that
 /// do. What an implementation owes the bound is evidence: a transport that
 /// emits nothing for the gap is abandoned as
@@ -133,40 +134,43 @@ final class WebworkAiToolSet {
       );
 }
 
-/// One thing a running completion says: a piece of its answer, or the fact
+/// One thing a running completion says: an event of its trail, or the fact
 /// that it is still alive.
 ///
-/// Sealed, because the provider's stall bound must be able to count every
-/// kind as evidence of life and forward exactly one of them as text; a third
-/// kind added later is a decision about that bound, not a detail.
+/// Sealed, because the provider's stall bound counts every kind as evidence
+/// of life and forwards exactly one of them: a third kind is a decision about
+/// that bound, not a detail.
 sealed class WebworkAiCompletionEvent {
   const WebworkAiCompletionEvent();
 }
 
-/// A piece of the completion's text, in order.
-final class WebworkAiTextDelta extends WebworkAiCompletionEvent {
-  /// The text. Never empty: an empty delta would be liveness wearing a
-  /// delta's name, and [WebworkAiLiveness] exists to say that honestly.
-  final String text;
+/// Something the run did, for its trail (D13 §12.3): the far end's start,
+/// thinking, text, a tool call or its result, a retry, the usage, the end.
+final class WebworkAiTrailed extends WebworkAiCompletionEvent {
+  final WebworkAiTrailEvent event;
 
-  const WebworkAiTextDelta(this.text);
+  const WebworkAiTrailed(this.event);
 
   @override
-  String toString() => 'WebworkAiTextDelta(${text.length} chars)';
+  String toString() => 'WebworkAiTrailed(${event.kind})';
 }
 
-/// The far end showed it is alive without producing text: a session started,
-/// a partial message arrived while the model thinks, a tool call came in or
-/// was answered, a retry was announced.
+/// The far end showed it is alive and said nothing the trail records: a
+/// partial message's bookkeeping (`message_start`, a block opening or
+/// closing), a progress event, a tool call being run.
 ///
-/// Counted by the provider's gap bound and otherwise dropped — nothing a
-/// caller reads as the answer comes from one of these, so nothing is delivered
-/// twice. [source] names the evidence, for a diagnostic.
+/// Counted by the provider's gap bound and otherwise dropped. [source] names
+/// the evidence. [unmappedType] is set when the far end sent a message kind
+/// D13 §12.3 has no row for — the provider logs it once per run by type, so a
+/// new SDK message is noticed rather than silently absorbed.
 final class WebworkAiLiveness extends WebworkAiCompletionEvent {
-  /// What the far end did — `system/init`, `stream_event`, `tool call`, …
+  /// What the far end did — `stream_event`, `tool call`, …
   final String source;
 
-  const WebworkAiLiveness(this.source);
+  /// The message type of a message §12.3 does not map, or null.
+  final String? unmappedType;
+
+  const WebworkAiLiveness(this.source, {this.unmappedType});
 
   @override
   String toString() => 'WebworkAiLiveness($source)';
@@ -225,9 +229,12 @@ abstract class WebworkAiTransport {
   /// [WebworkAiTransportErrorKind.unreachable] when no server can be reached.
   Future<void> connect();
 
-  /// Streams a completion. The stream emits [WebworkAiTextDelta]s in order,
-  /// [WebworkAiLiveness] whenever the far end is alive but silent, and closes
-  /// on completion; it emits a [WebworkAiTransportException] as its error.
+  /// Streams a completion. The stream emits a [WebworkAiTrailed] for every
+  /// D13 §12.3 event in order — text in [WebworkAiTextDelta]s — and a
+  /// [WebworkAiLiveness] whenever the far end is alive and says nothing the
+  /// trail records. It closes on completion, after [WebworkAiRunEnded] when the
+  /// far end reported its end, and emits a [WebworkAiTransportException] as its
+  /// error.
   ///
   /// Cancelling the subscription aborts the remote completion. The transport
   /// applies no stall bound — the provider does, over this stream, for every

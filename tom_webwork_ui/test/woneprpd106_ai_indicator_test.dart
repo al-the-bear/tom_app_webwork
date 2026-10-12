@@ -14,8 +14,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_webwork_testkit/fake_ai_run.dart';
 
-class _Provider implements WebworkAiProvider {
+class _Provider extends WebworkAiProvider {
   _Provider({required this.available, this.reason});
   bool available;
   String? reason;
@@ -35,7 +36,10 @@ class _Provider implements WebworkAiProvider {
   );
 
   @override
-  Stream<String> complete(WebworkAiRequest request) => Stream.value('unused');
+  Stream<WebworkAiTrailEvent> run(WebworkAiRequest request) =>
+      fakeAiRun(request, _answer(request));
+
+  Stream<String> _answer(WebworkAiRequest request) => Stream.value('unused');
 
   @override
   Future<List<double>> embed(String text) async => const [];
