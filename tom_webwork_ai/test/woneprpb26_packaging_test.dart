@@ -37,6 +37,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart'
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 
 import 'support/node_runtime.dart';
+import 'support/sessions.dart';
 
 /// Set where the end-to-end payload group must **run** rather than skip.
 ///
@@ -209,7 +210,7 @@ void main() {
       // The provider is the thing the editor asks, so assert the gate where
       // the editor reads it and not only where the selector holds it.
       expect(
-        AnthropicWebworkAiProvider(selector: selector).isAvailable,
+        AnthropicWebworkAiProvider(sessions: testSessions(inProcess: true), selector: selector).isAvailable,
         isFalse,
       );
     });

@@ -601,6 +601,8 @@ class WebworkAiController extends ChangeNotifier {
   /// and §8 reserves unavailability for the gate.
   String describeFailure(Object error) => switch (error) {
     WebworkAiTransportException(:final message) => message,
+    // D13 §12.1: refused, never queued — the sentence names the session.
+    WebworkAiSessionBusyException(:final message) => message,
     _ =>
       'The AI request failed. The details were written to the '
           'diagnostics log.',
@@ -611,6 +613,11 @@ class WebworkAiController extends ChangeNotifier {
     // same §4 rule-3 contract that makes it safe to show; an unexpected
     // error's text is not, so only its type is recorded.
     diagnostics.log(switch (error) {
+      WebworkAiSessionBusyException(:final sessionId) => WebworkDiagnosticEvent(
+        operation: 'ai.request.refused',
+        level: WebworkDiagnosticLevel.info,
+        fields: {'task': request.task.name, 'session': sessionId},
+      ),
       WebworkAiTransportException(
         :final kind,
         :final transportId,

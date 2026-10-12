@@ -20,9 +20,14 @@ import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'support/fake_ai_server.dart';
+import 'support/sessions.dart';
 
 /// A transport that is never reachable, and counts how often it was asked.
 class _DeadTransport implements WebworkAiTransport {
+  /// Lives only where it was made: its state is the test's.
+  @override
+  WebworkAiTransport Function()? get sessionCopy => null;
+
   @override
   final String id;
 
@@ -93,6 +98,10 @@ class _FlakyTransport extends _DeadTransport {
 /// only be shown to be CLEARED if it was set first, and a second failure can
 /// only be shown to refresh it if its sentence differs from the first.
 class _SwitchableTransport implements WebworkAiTransport {
+  /// Lives only where it was made: its state is the test's.
+  @override
+  WebworkAiTransport Function()? get sessionCopy => null;
+
   @override
   String get id => 'switchable';
 
@@ -137,6 +146,10 @@ class _SwitchableTransport implements WebworkAiTransport {
 
 /// A transport that works and has something to tell the user (woneprpc83).
 class _TalkativeTransport implements WebworkAiTransport {
+  /// Lives only where it was made: its state is the test's.
+  @override
+  WebworkAiTransport Function()? get sessionCopy => null;
+
   @override
   String get id => 'talkative';
 
@@ -172,6 +185,10 @@ class _TalkativeTransport implements WebworkAiTransport {
 
 /// A live transport that is unreachable *after* it was selected.
 class _DropsMidUseTransport implements WebworkAiTransport {
+  /// Lives only where it was made: its state is the test's.
+  @override
+  WebworkAiTransport Function()? get sessionCopy => null;
+
   @override
   String get id => 'drops-mid-use';
   @override
@@ -219,7 +236,7 @@ void main() {
       await selector.initialize();
       addTearDown(selector.dispose);
 
-      final provider = AnthropicWebworkAiProvider(selector: selector);
+      final provider = AnthropicWebworkAiProvider(sessions: testSessions(inProcess: true), selector: selector);
       expect(provider.isAvailable, isFalse);
       expect(provider.capabilities.canComplete, isFalse);
       expect(provider.capabilities.canEmbed, isFalse);
@@ -232,7 +249,7 @@ void main() {
       await selector.initialize();
       addTearDown(selector.dispose);
 
-      final provider = AnthropicWebworkAiProvider(selector: selector);
+      final provider = AnthropicWebworkAiProvider(sessions: testSessions(inProcess: true), selector: selector);
       expect(
         () => provider.complete(const WebworkAiRequest(
           task: WebworkAiTask.generate,
@@ -369,7 +386,7 @@ void main() {
       expect(selector.isAvailable, isTrue);
       expect(notices, isEmpty);
 
-      final provider = AnthropicWebworkAiProvider(selector: selector);
+      final provider = AnthropicWebworkAiProvider(sessions: testSessions(inProcess: true), selector: selector);
       await expectLater(
         provider
             .complete(const WebworkAiRequest(
@@ -631,7 +648,7 @@ void main() {
       expect(notices, isEmpty);
 
       // And the whole thing still works end to end.
-      final provider = AnthropicWebworkAiProvider(selector: selector);
+      final provider = AnthropicWebworkAiProvider(sessions: testSessions(inProcess: true), selector: selector);
       final deltas = await provider
           .complete(const WebworkAiRequest(
               task: WebworkAiTask.generate, prompt: 'hello'))

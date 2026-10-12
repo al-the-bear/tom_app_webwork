@@ -225,6 +225,15 @@ abstract class WebworkAiTransport {
   /// second — but it must not be phrased or delivered as one.
   String? get selectionNotice => null;
 
+  /// A function that builds, in another isolate, an unconnected transport
+  /// reaching the same far end as this one — what a D13 §12.4 session isolate
+  /// runs on. It captures only values that can be sent to another isolate.
+  ///
+  /// Null for a transport that can only run where it was made (a suite's
+  /// in-memory stand-in), or one that has not yet found its far end; such a
+  /// transport serves sessions hosted in the main isolate only.
+  WebworkAiTransport Function()? get sessionCopy => null;
+
   /// Establishes the connection. Throws [WebworkAiTransportException] with
   /// [WebworkAiTransportErrorKind.unreachable] when no server can be reached.
   Future<void> connect();

@@ -75,6 +75,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'support/completion_events.dart';
 import 'support/fake_ai_server.dart';
 import 'support/node_runtime.dart';
+import 'support/sessions.dart';
 
 const _liveVar = 'WEBWORK_AI_LIVE';
 const _liveHostedVar = 'WEBWORK_AI_LIVE_HOSTED';
@@ -129,7 +130,7 @@ Future<void> _expectRealCompletion(WebworkAiTransport transport) async {
   expect(selector.isAvailable, isTrue,
       reason: 'the live transport did not become available');
 
-  final provider = AnthropicWebworkAiProvider(selector: selector);
+  final provider = AnthropicWebworkAiProvider(sessions: testSessions(), selector: selector);
   expect(provider.capabilities.canComplete, isTrue);
 
   final deltas = await provider

@@ -12,9 +12,14 @@ import 'dart:async';
 import 'package:test/test.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'support/sessions.dart';
 
 /// A transport that answers at once and keeps every request it was handed.
 class _RecordingTransport implements WebworkAiTransport {
+  /// Lives only where it was made: its state is the test's.
+  @override
+  WebworkAiTransport Function()? get sessionCopy => null;
+
   final List<WebworkAiCompletionRequest> received = [];
   bool _connected = false;
 
@@ -60,7 +65,7 @@ Future<({AnthropicWebworkAiProvider provider, _RecordingTransport transport})>
   addTearDown(selector.dispose);
   await selector.initialize();
   return (
-    provider: AnthropicWebworkAiProvider(selector: selector),
+    provider: AnthropicWebworkAiProvider(sessions: testSessions(inProcess: true), selector: selector),
     transport: transport,
   );
 }

@@ -262,7 +262,36 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
     final channel = _channelFactory?.call(host, port) ?? _buildChannel(port);
     await channel.connect();
     _channel = channel;
+    _port = port;
   }
+
+  /// The port the last [connect] reached, kept after a [close]: a session
+  /// copy connects to the window this transport chose, not to whichever
+  /// answers first when the copy scans.
+  int? _port;
+
+  /// D13 §12.4: the same CLI server, on the port this transport resolved —
+  /// the server takes any number of clients, so a session's connection is its
+  /// own socket to it.
+  @override
+  WebworkAiTransport Function()? get sessionCopy {
+    final port = _port;
+    if (port == null) return null;
+    return _copyAt(host, port, workspaceName);
+  }
+
+  /// Built here, from values alone, so the closure captures nothing else.
+  static WebworkAiTransport Function() _copyAt(
+    String host,
+    int port,
+    String? workspaceName,
+  ) =>
+      () => HostedCliServerAiTransport(
+            host: host,
+            workspaceName: workspaceName,
+            minPort: port,
+            maxPort: port,
+          );
 
   /// Returns the channel's stream **directly**, rather than re-yielding it from
   /// a generator: a wrapping `async*` would swallow cancellation exactly when

@@ -185,6 +185,12 @@ class WebworkAiTransportSelector {
       }
       try {
         await candidate.connect();
+        // The connection proved the candidate; it is not the one runs use.
+        // Every run is served from a session (D13 §12.4), which holds a
+        // connection of its own, so this one is released rather than left
+        // open — for the standalone transport that is a Node child nothing
+        // would ever send a query to.
+        await candidate.close();
         _active = candidate;
         _reportedUnavailable = false;
         _unavailableReason = null;

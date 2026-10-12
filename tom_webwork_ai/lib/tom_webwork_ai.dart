@@ -10,7 +10,9 @@
 ///   ),
 /// ]);
 /// await selector.initialize();                    // never throws
-/// final provider = AnthropicWebworkAiProvider(selector: selector);
+/// final sessions = WebworkAiSessionManager(); // one isolate per session
+/// final provider =
+///     AnthropicWebworkAiProvider(selector: selector, sessions: sessions);
 ///
 /// if (provider.isAvailable) {
 ///   final context = WebworkAiContextAssembler().assemble(document, sectionId);
@@ -32,6 +34,7 @@ library;
 
 export 'src/anthropic_provider.dart';
 export 'src/server_payload.dart';
+export 'src/sessions/session_manager.dart';
 export 'src/stall_bound.dart';
 export 'src/transport/ai_transport.dart';
 export 'src/transport/cli_server_channel.dart';

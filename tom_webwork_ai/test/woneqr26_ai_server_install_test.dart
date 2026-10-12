@@ -42,6 +42,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart'
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 
 import 'support/stand_in.dart';
+import 'support/sessions.dart';
 
 final String _sep = Platform.pathSeparator;
 
@@ -206,6 +207,10 @@ const _node = WebworkNodeResolution.explicit('node');
 
 /// A transport whose install the test controls, for the selector's half.
 class _InstallableTransport implements WebworkAiInstallableTransport {
+  /// Lives only where it was made: its state is the test's.
+  @override
+  WebworkAiTransport Function()? get sessionCopy => null;
+
   bool installed = false;
   int installs = 0;
   Completer<void>? hold;
@@ -422,7 +427,7 @@ void main() {
       expect(selector.needsInstall, isTrue);
       expect(notices.single.message, contains(webworkAiInstallExplanationUrl));
       expect(
-        AnthropicWebworkAiProvider(selector: selector).unavailableReason,
+        AnthropicWebworkAiProvider(sessions: testSessions(inProcess: true), selector: selector).unavailableReason,
         contains(webworkAiInstallExplanationUrl),
       );
     });

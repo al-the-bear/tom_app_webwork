@@ -90,6 +90,10 @@ Future<WebworkAppState> _boot(
       dataDirectory: _data.path,
       auditLog: WebworkMemoryAuditLog(),
       secrets: WebworkInMemorySecretStore(),
+      // The stand-in transport's state is the test's, so its sessions run here.
+      aiSessions: WebworkAiSessionManager(
+        hosting: WebworkAiSessionHosting.inProcess,
+      ),
       aiTransports: (_) => ai ?? [FakeAiTransport()],
     ),
   ));

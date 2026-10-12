@@ -44,6 +44,7 @@ import 'support/fake_ai_server.dart';
 import 'support/spawn_timings.dart';
 import 'support/stand_in.dart';
 import 'support/path_ai_server.dart' show pathReportPrefix;
+import 'support/sessions.dart';
 
 /// Builds a transport bound to an already-running fixture, plus a name.
 typedef TransportUnderTest = ({
@@ -805,7 +806,7 @@ Future<AnthropicWebworkAiProvider> _providerOver(
   expect(selector.isAvailable, isTrue,
       reason: 'the fixture transport must be reachable for this test to mean '
           'anything');
-  return AnthropicWebworkAiProvider(selector: selector, stallGap: stallGap);
+  return AnthropicWebworkAiProvider(sessions: testSessions(), selector: selector, stallGap: stallGap);
 }
 
 /// One completion over [transport], under the provider's bound at [gap].

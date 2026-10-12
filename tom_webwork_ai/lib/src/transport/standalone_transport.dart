@@ -382,6 +382,33 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
     return true;
   }
 
+  /// D13 §12.4: a transport that starts **its own** server, on the Node this
+  /// one resolved and the script it runs. The server takes one client — the
+  /// security boundary its header states — so a session cannot share this
+  /// transport's child; it starts one, owned by the session's isolate and
+  /// gone with it. The installer and the stderr listener stay here: installing
+  /// is the main isolate's act, and the listener is the main isolate's object.
+  @override
+  WebworkAiTransport Function()? get sessionCopy {
+    final executable = _node?.executable;
+    if (executable == null) return null;
+    return _copyOn(executable, serverScript, apiKey, startupTimeout);
+  }
+
+  /// Built here, from values alone, so the closure captures nothing else.
+  static WebworkAiTransport Function() _copyOn(
+    String executable,
+    String serverScript,
+    String? apiKey,
+    Duration startupTimeout,
+  ) =>
+      () => StandaloneNodeAiTransport(
+            node: () async => WebworkNodeResolution.explicit(executable),
+            serverScript: serverScript,
+            apiKey: apiKey,
+            startupTimeout: startupTimeout,
+          );
+
   @override
   Future<void> connect() async {
     if (isConnected) return;

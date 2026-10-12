@@ -66,6 +66,11 @@ final _sites = <String, _Site>{
       ),
   'standalone_transport.dart|\'The standalone AI transport is not connected.':
       const _Site.exempt('the same ordering error, on the standalone side'),
+  'session_manager.dart|message,': const _Site.exempt(
+    're-raises, for the §8 gate in the main isolate, the failure a session '
+    'isolate\'s transport already reported — its message is that '
+    'transport\'s own, classified at the transport\'s site (D13 §12.4)',
+  ),
   'standalone_transport.dart|_closing ?': const _Site.exempt(
     'two exits: a close the user asked for mid-start (no '
     'fault to fix), and the child crashing before it was ready — whose '

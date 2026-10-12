@@ -66,10 +66,12 @@ Future<AnthropicWebworkAiProvider> _provider(
   await selector.initialize();
   addTearDown(selector.dispose);
   expect(selector.isAvailable, isTrue);
+  final sessions = WebworkAiSessionManager(diagnostics: diagnostics);
+  addTearDown(sessions.dispose);
   return AnthropicWebworkAiProvider(
     selector: selector,
     stallGap: stallGap,
-    diagnostics: diagnostics,
+    sessions: sessions,
   );
 }
 

@@ -13,10 +13,15 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'support/sessions.dart';
 
 /// Stands in for a real transport: its capabilities are the real one's, and it
 /// records what it was handed instead of putting it on a wire.
 class _Recording implements WebworkAiTransport {
+  /// Lives only where it was made: its state is the test's.
+  @override
+  WebworkAiTransport Function()? get sessionCopy => null;
+
   _Recording(this.id, this.capabilities);
 
   @override
@@ -92,7 +97,7 @@ void main() {
       addTearDown(selector.dispose);
 
       var enabled = false;
-      final provider = AnthropicWebworkAiProvider(
+      final provider = AnthropicWebworkAiProvider(sessions: testSessions(inProcess: true), 
         selector: selector,
         agentToolsEnabled: () => enabled,
       );
@@ -145,7 +150,7 @@ void main() {
     ]);
     await selector.initialize();
     addTearDown(selector.dispose);
-    final provider = AnthropicWebworkAiProvider(selector: selector);
+    final provider = AnthropicWebworkAiProvider(sessions: testSessions(inProcess: true), selector: selector);
     expect(provider.capabilities.canUseTools, isTrue);
   });
 }

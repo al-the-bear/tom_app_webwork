@@ -283,6 +283,35 @@ zone after the test body, or in effect a far end that stops reading — would
 hold the close for ever, and the standalone transport kills its child only
 after the channel closes. Past the bound the socket finishes on its own.
 
+## Sessions (D13 §12.4)
+
+`AnthropicWebworkAiProvider` runs every request in a session, and every
+session in an isolate of its own, through a `WebworkAiSessionManager` the
+composition root builds once and disposes when it unmounts — before the
+transport selector. The isolate holds the transport's connection, the request
+loop and the liveness bound, and is kept between runs; two sessions run at the
+same time, and a death, a hang or a cancel in one leaves the other running.
+
+- **What crosses.** A transport cannot be sent to an isolate, so each answers
+  `sessionCopy`: a function over primitives that builds a copy of it there.
+  The hosted copy reuses the port the selector found. The standalone copy
+  starts its own Node child, because the server accepts one client. Having
+  chosen, the selector closes the connection it verified with.
+- **One run per session.** A second run in a busy session throws
+  `WebworkAiSessionBusyException` at once. The session is free again when its
+  run's `runEnded` arrives.
+- **Cancel.** The caller's stream ends with `runEnded(cancelled)` at once. A
+  session that has not acknowledged within `cancelGrace` (2 s) is killed, and
+  the next run spawns a new one.
+- **Tool calls run here.** A D35 call made in a session comes back to the
+  main isolate and is executed through the request's binding, against the
+  document the main isolate owns.
+- **Logs.** `ai.run.started`, `ai.run.ended` and `ai.session.failed`, none
+  carrying text.
+
+`WebworkAiSessionHosting.inProcess` runs the same worker in the main isolate.
+It exists for test stand-ins whose state a copy cannot carry.
+
 ## Document tools (D35 §7.3)
 
 Both transports report `canUseTools: true` and carry tool calls the same way,
@@ -372,21 +401,27 @@ Future<void> main() async {
     ), // our own Node process
   ]);
   await selector.initialize(); // never throws
-  final provider = AnthropicWebworkAiProvider(selector: selector);
+  // Every run is served from a session in its own isolate (D13 §12.4).
+  final sessions = WebworkAiSessionManager();
+  final provider = AnthropicWebworkAiProvider(
+    selector: selector,
+    sessions: sessions,
+  );
 
-  if (!provider.isAvailable) {
+  if (provider.isAvailable) {
+    await for (final delta in provider.complete(WebworkAiRequest(
+      task: WebworkAiTask.summarize,
+      prompt: 'Summarize this section.',
+      context: context.text,
+    ))) {
+      stdout.write(delta);
+    }
+  } else {
     // The ordinary offline case: the app stays fully usable, gated off.
     print('AI unavailable');
-    return;
   }
-
-  await for (final delta in provider.complete(WebworkAiRequest(
-    task: WebworkAiTask.summarize,
-    prompt: 'Summarize this section.',
-    context: context.text,
-  ))) {
-    stdout.write(delta);
-  }
+  await sessions.dispose();
+  await selector.dispose();
 }
 ```
 

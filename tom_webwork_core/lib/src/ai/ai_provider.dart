@@ -9,6 +9,7 @@ library;
 
 import '../agents/agent_binding.dart';
 import 'ai_error.dart';
+import 'ai_sessions.dart';
 import 'context_assembler.dart';
 import 'trail_event.dart';
 
@@ -154,6 +155,10 @@ abstract class WebworkAiProvider {
   /// What this provider can do; consumers read it before offering a feature.
   WebworkAiCapabilities get capabilities;
 
+  /// The trails of this provider's sessions (D13 §12.4), or null for a
+  /// provider that runs no sessions.
+  WebworkAiTrails? get trails => null;
+
   /// Runs [request] and streams what the run does (D13 §12.3): from
   /// [WebworkAiRunStarted] to [WebworkAiRunEnded] inclusive — the prompt, the
   /// far end's start, thinking, text, tool calls and their results, retries,
@@ -196,7 +201,7 @@ abstract class WebworkAiProvider {
 /// backend nobody asked for.
 const webworkAiNotConfiguredReason = 'AI is not configured in this build.';
 
-class WebworkUnavailableAiProvider implements WebworkAiProvider {
+class WebworkUnavailableAiProvider extends WebworkAiProvider {
   /// [unavailableReason] defaults to the one true thing this provider can say
   /// about itself: no AI was wired at all.
   ///

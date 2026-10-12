@@ -162,6 +162,16 @@ class WebworkApp extends StatefulWidget {
   /// unawaited hydration rather than as a failing expectation.
   final String dataDirectory;
 
+  /// The D13 §12.4 AI sessions, or null for the production ones — every
+  /// session in an isolate of its own.
+  ///
+  /// A parameter for the reason [scriptHost] is: a session owns an isolate,
+  /// and a suite that drives the AI through a stand-in transport whose state it
+  /// reads hands in sessions hosted in the main isolate
+  /// ([WebworkAiSessionHosting.inProcess]). The root disposes whichever it
+  /// runs.
+  final WebworkAiSessionManager? aiSessions;
+
   /// The D32 host, or null for the production one.
   ///
   /// A parameter for the reason [aiTransports] is — a host owns a worker
@@ -221,6 +231,7 @@ class WebworkApp extends StatefulWidget {
     this.aiTransports,
     this.secrets,
     this.scriptHost,
+    this.aiSessions,
     this.scriptEditor,
     this.formulaBackend,
     this.openOnLaunch = const [],
@@ -284,6 +295,11 @@ class _WebworkAppState extends State<WebworkApp> {
   /// nothing else can, because nothing else knows whether anybody still holds
   /// it.
   late final WebworkD4rtScriptHost _scriptHost;
+
+  /// The AI sessions every provider this root builds runs on — one set for
+  /// the root's lifetime, so a selector rebuilt by a settings change does not
+  /// strand the isolates of the sessions it replaced.
+  late final WebworkAiSessionManager _aiSessions;
   late final WebworkAppState _app;
 
   /// D36: the Workspace browser — roots, filters and the tree.
@@ -470,6 +486,10 @@ class _WebworkAppState extends State<WebworkApp> {
     // read after the first frame. [_onAiSettings] rebuilds the selector when
     // the pin it holds arrives, and again whenever the user changes it.
     _aiTransports = _selectorFor(WebworkAiSettings.defaults);
+    // D13 §12.4: a session's isolate is spawned by its first run, so building
+    // the manager costs nothing until then.
+    _aiSessions = widget.aiSessions ??
+        WebworkAiSessionManager(diagnostics: _diagnostics);
     // The D32 host. Built eagerly and cheaply: the worker isolate is spawned on
     // the first run, not here, so a session that never runs a script pays
     // nothing — while `isAvailable` is true from the first frame, which is what
@@ -1027,6 +1047,7 @@ class _WebworkAppState extends State<WebworkApp> {
   AnthropicWebworkAiProvider _aiProvider(WebworkAiTransportSelector selector) =>
       AnthropicWebworkAiProvider(
         selector: selector,
+        sessions: _aiSessions,
         agentToolsEnabled: () => _app.ai.agentToolSettings.enabled,
       );
 
@@ -1065,6 +1086,9 @@ class _WebworkAppState extends State<WebworkApp> {
     final forward = _aiNoticeForward;
     if (forward != null) unawaited(forward.cancel());
     unawaited(_aiQueue.then((_) async {
+      // The sessions first: each holds a connection to what the selector
+      // started, and a standalone session holds a Node child of its own.
+      await _aiSessions.dispose();
       await selector.dispose();
       await _aiNotices.close();
     }));

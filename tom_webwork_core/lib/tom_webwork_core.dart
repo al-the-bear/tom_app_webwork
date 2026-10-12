@@ -42,6 +42,7 @@ export 'src/agents/agent_tool.dart';
 export 'src/agents/agent_tool_set.dart';
 export 'src/ai/ai_error.dart';
 export 'src/ai/ai_provider.dart';
+export 'src/ai/ai_sessions.dart';
 export 'src/ai/context_assembler.dart';
 export 'src/ai/generated_text.dart';
 export 'src/ai/node_discovery.dart';

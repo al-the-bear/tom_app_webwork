@@ -22,6 +22,7 @@ library;
 
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import 'sessions/session_manager.dart';
 import 'stall_bound.dart';
 import 'transport/ai_transport.dart';
 import 'transport_selector.dart';
@@ -68,12 +69,16 @@ class AnthropicWebworkAiProvider extends WebworkAiProvider {
     this.model,
     this.agentToolsEnabled,
     this.stallGap = defaultAiStallTimeout,
-    this.diagnostics = const WebworkNullDiagnostics(),
+    required this.sessions,
   });
 
-  /// Where a run reports, at `debug`, a far-end message type D13 §12.3 does
-  /// not map (`ai.transport.unmapped`) — by its type alone, once per run.
-  final WebworkDiagnostics diagnostics;
+  /// The sessions every run is served from (D13 §12.4): the agent run in
+  /// `chat`, the §5 actions in `default`, each in its own isolate.
+  final WebworkAiSessionManager sessions;
+
+  /// The sessions' consolidated trails, for the trail view.
+  @override
+  WebworkAiTrails get trails => sessions.trails;
 
   /// The §8 gate, delegated to the selector. Free to read; see
   /// [WebworkAiTransportSelector].
@@ -102,11 +107,11 @@ class AnthropicWebworkAiProvider extends WebworkAiProvider {
     );
   }
 
-  /// The run (D13 §12.3): the prelude, then the transport's events bounded by
-  /// [stallGap] (see [boundedAiRun]). The bound is a controller rather than a
-  /// wrapping generator, so a caller's cancel still aborts the remote
-  /// completion while nothing is arriving — the only time cancelling is worth
-  /// anything. [complete] is derived from this.
+  /// The run (D13 §12.3, §12.4): served from the request's session, where the
+  /// transport's events are bounded by [stallGap] (see [boundedAiRun]) and
+  /// streamed back here. Throws [WebworkAiSessionBusyException] when that
+  /// session already has a run. Cancelling the stream cancels the run.
+  /// [complete] is derived from this.
   @override
   Stream<WebworkAiTrailEvent> run(WebworkAiRequest request) {
     // D35 §7.3: a provider that reports no tool use never sees a tool
@@ -139,11 +144,13 @@ class AnthropicWebworkAiProvider extends WebworkAiProvider {
       tools: binding == null ? null : WebworkAiToolSet.fromBinding(binding),
     );
 
-    return boundedAiRun(
-      transport.complete(completion),
-      stallGap: stallGap,
-      transportId: transport.id,
+    // D13 §12.1/§12.4: in the request's session, which refuses when busy.
+    return sessions.run(
+      sessionId: webworkAiSessionFor(request.task),
+      transport: transport,
+      request: completion,
       prelude: webworkAiRunPrelude(request, transportId: transport.id),
+      stallGap: stallGap,
       // The backend is gone, not merely unhappy: close the gate and report
       // once, so the editor hides the affordance instead of failing again on
       // the next attempt.
@@ -152,11 +159,6 @@ class AnthropicWebworkAiProvider extends WebworkAiProvider {
           selector.markLost(failure);
         }
       },
-      onUnmapped: (type) => diagnostics.log(WebworkDiagnosticEvent(
-        operation: 'ai.transport.unmapped',
-        level: WebworkDiagnosticLevel.debug,
-        fields: {'transport': transport.id, 'type': type},
-      )),
     );
   }
 

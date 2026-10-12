@@ -28,6 +28,7 @@ import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'support/node_runtime.dart';
+import 'support/sessions.dart';
 
 const _liveVar = 'WEBWORK_AI_LIVE';
 const _liveHostedVar = 'WEBWORK_AI_LIVE_HOSTED';
@@ -89,7 +90,7 @@ Future<void> _expectToolRun(WebworkAiTransport transport) async {
   addTearDown(selector.dispose);
   expect(selector.isAvailable, isTrue,
       reason: 'the live transport did not become available');
-  final provider = AnthropicWebworkAiProvider(selector: selector);
+  final provider = AnthropicWebworkAiProvider(sessions: testSessions(), selector: selector);
   expect(provider.capabilities.canUseTools, isTrue);
 
   final document = _document();

@@ -696,6 +696,17 @@ failing with a `WebworkAiTransportException` where the run reports an error.
 a trail file would otherwise keep in plaintext. `WebworkAiTrailRecord` is the
 envelope a session sends an event in (`sessionId`, `runId`, `seq`, UTC `at`).
 
+**Sessions** (D13 §12.1, §12.4). A request runs in a session:
+`webworkAiSessionFor` puts the agent run in `chat` and every other task in
+`default`, and a session runs one request at a time — a second is refused
+with `WebworkAiSessionBusyException`, whose `message` is the sentence the user
+is shown, and is never queued. The session itself runs in an isolate that
+`tom_webwork_ai` manages; what the main isolate keeps is `WebworkAiTrails`,
+the records of every session in one place, each session bounded to its
+newest twenty runs, with `records` and `changes` as synchronous broadcast
+streams for the trail view and the trail files. A provider exposes its
+trails as `trails`.
+
 This is also why the **sheet model and the formula engine live here** rather
 than in `tom_webwork_spreadsheets`: §7 requires a sheet to project computed
 values, not formulas, and the visitor runs headless in export backends, print
@@ -2099,8 +2110,11 @@ map is **data**: nothing is interpolated into a sentence on the way in.
 | `script.editor.unavailable` | warn | both roots | D33 §3's editor was not supplied: `reason` |
 | `ai.request.failed` | warn, error | the AI controller | A D13 request failed: `task`, `transport`, `kind`, `message` (the transport's own, safe to show), or `error` |
 | `ai.request.cancelled` | info | the AI controller | A D13 request was cancelled before it ended — its dialog was closed: `task` |
+| `ai.request.refused` | info | the AI controller | A D13 request was refused because its session already had a run (§12.1): `task`, `session` |
+| `ai.run.started`, `ai.run.ended` | info | the AI session manager | A run's lifecycle in its session (§12.7 rule 4), never its text: `session`, `run`, and `task` and `transport` at the start, `outcome`, `toolCalls` and `durationMs` at the end |
+| `ai.session.failed` | warn | the AI session manager | A session's isolate stopped or failed without being asked to (§12.4): `session`, `reason` |
 | `ai.unavailable` | warn | the AI controller | The §8 gate closed: `reason` |
-| `ai.transport.unmapped` | debug | `AnthropicWebworkAiProvider` | A far end sent a message type D13 §12.3 does not map, logged once per run by its type alone: `transport`, `type` |
+| `ai.transport.unmapped` | debug | the AI session manager | A far end sent a message type D13 §12.3 does not map, logged once per run by its type alone: `transport`, `type` |
 | `ai.node.resolved` | info / warn | the desktop root | The Node search the standalone transport runs on finished (woneqrb4): `executable` and `version` (null when none at or above the floor was found — then warn), `setting` (`ai.nodePath`, when set), `path` (the entries searched), `looked` (every place and its outcome), `report` (the gate's sentence fragment) |
 | `settings.container.locked`, `settings.container.unreadable` | warn | the desktop root | The D3 §1.4 settings container would not open: `locator`, `reason` |
 | `settings.container.newer-version` | warn | the desktop root | The settings container was written by a newer major layout and is refused (D3 §7.2): `locator`, `found`, `supported` |

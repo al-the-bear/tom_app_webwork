@@ -22,6 +22,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'support/fake_ai_server.dart';
 import 'support/spawn_timings.dart';
 import 'support/stand_in.dart';
+import 'support/sessions.dart';
 
 const _idRoot = '00000000-0000-4000-8000-0000000027a0';
 const _idText = '00000000-0000-4000-8000-0000000027a1';
@@ -64,7 +65,7 @@ Future<AnthropicWebworkAiProvider> _provider(FakeAiServer server) async {
   ]);
   await selector.initialize();
   addTearDown(selector.dispose);
-  return AnthropicWebworkAiProvider(selector: selector);
+  return AnthropicWebworkAiProvider(sessions: testSessions(), selector: selector);
 }
 
 /// The `options` the query carried on the wire.

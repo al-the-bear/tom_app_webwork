@@ -20,6 +20,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
+import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 
 import '../ui_flows/support/ui_flow.dart' show FakeAiTransport, settle;
 import 'support/golden_harness.dart';
@@ -145,6 +146,10 @@ Future<WebworkAppState> _boot(
       dataDirectory: _data.path,
       auditLog: WebworkMemoryAuditLog(),
       secrets: WebworkInMemorySecretStore(),
+      // The stand-in transport's state is the test's, so its sessions run here.
+      aiSessions: WebworkAiSessionManager(
+        hosting: WebworkAiSessionHosting.inProcess,
+      ),
       aiTransports: (_) => [FakeAiTransport()],
     ),
   ));

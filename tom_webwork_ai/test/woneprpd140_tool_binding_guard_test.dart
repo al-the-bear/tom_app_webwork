@@ -9,8 +9,13 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'support/sessions.dart';
 
 class _Transport implements WebworkAiTransport {
+  /// Lives only where it was made: its state is the test's.
+  @override
+  WebworkAiTransport Function()? get sessionCopy => null;
+
   int completions = 0;
 
   @override
@@ -50,7 +55,7 @@ void main() {
       final selector = WebworkAiTransportSelector([transport]);
       await selector.initialize();
       addTearDown(selector.dispose);
-      final provider = AnthropicWebworkAiProvider(selector: selector);
+      final provider = AnthropicWebworkAiProvider(sessions: testSessions(inProcess: true), selector: selector);
       expect(provider.capabilities.canUseTools, isFalse);
 
       final document = WebworkDocument.of(rootId: 'root', sections: [

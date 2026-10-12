@@ -20,6 +20,10 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 /// Stands in for a transport: records the settings it was built for.
 class _Built implements WebworkAiTransport {
+  /// Lives only where it was made: its state is the test's.
+  @override
+  WebworkAiTransport Function()? get sessionCopy => null;
+
   _Built(this.settings);
 
   final WebworkAiSettings settings;

@@ -69,6 +69,10 @@ class UiFlow {
         dataDirectory: data.path,
         auditLog: WebworkMemoryAuditLog(),
         secrets: WebworkInMemorySecretStore(),
+        // The stand-in transport's state is the test's, so its sessions run here.
+        aiSessions: WebworkAiSessionManager(
+          hosting: WebworkAiSessionHosting.inProcess,
+        ),
         aiTransports: (_) => [ai],
       ),
     ));
@@ -228,6 +232,10 @@ Future<String> newSection(
 
 /// A scripted AI transport: answers each completion with the next answer.
 class FakeAiTransport implements WebworkAiTransport {
+  /// Lives only where it was made: its state is the test's.
+  @override
+  WebworkAiTransport Function()? get sessionCopy => null;
+
   final List<String> answers = [];
   final List<WebworkAiCompletionRequest> received = [];
   bool _connected = false;

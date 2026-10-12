@@ -21,6 +21,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'support/completion_events.dart';
 import 'support/fake_ai_server.dart';
+import 'support/sessions.dart';
 
 /// A zone like `testWidgets`' fake-async one: microtasks scheduled in it run
 /// only while it is pumped, and never again once the "test" is over.
@@ -131,7 +132,7 @@ void main() {
     ]);
     await selector.initialize();
     expect(selector.isAvailable, isTrue);
-    final provider = AnthropicWebworkAiProvider(selector: selector);
+    final provider = AnthropicWebworkAiProvider(sessions: testSessions(inProcess: true), selector: selector);
     final zone = _PumpedZone();
     final done = Completer<String>();
     zone.zone.run(() {

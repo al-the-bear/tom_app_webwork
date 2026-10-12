@@ -22,6 +22,10 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// for, whether it was probed, and whether it was closed. Never touches a
 /// socket.
 class _PinnedTransport implements WebworkAiTransport {
+  /// Lives only where it was made: its state is the test's.
+  @override
+  WebworkAiTransport Function()? get sessionCopy => null;
+
   _PinnedTransport(this.workspaceName);
 
   final String? workspaceName;

@@ -179,15 +179,12 @@ const unreferencedExportAllowlist = <AllowedUnreferencedExport>[
   AllowedUnreferencedExport('tom_webwork_core', 'webworkRenderPresentation',
       'D22 (D5 §8.1, "built in wave 1"): the presentation rendering of the '
       'slide list; the surface that shows it is wave 2'),
-  AllowedUnreferencedExport('tom_webwork_core', 'WebworkAiTrailRecord',
-      'D13 §12.2: the envelope a session isolate sends its events in; its '
-      'producer is the session manager, wonetesta17'),
-  AllowedUnreferencedExport('tom_webwork_core', 'WebworkAiTrailRecord.seq',
-      'D13 §12.2: the per-session order of a record; read by the session '
-      'manager and the trail view, wonetesta17 and wonetesta18'),
   AllowedUnreferencedExport('tom_webwork_core', 'WebworkAiStall.silence',
       'D13 §12.2: the silence a stalled run ended after; shown by the trail '
       'view and written by the trail file, wonetesta18 and wonetesta19'),
+  AllowedUnreferencedExport('tom_webwork_core', 'WebworkAiTrails.recordsOf',
+      'D13 §12.4: one session\'s consolidated trail, the trail view\'s read; '
+      'the panel that reads it is wonetesta18'),
   AllowedUnreferencedExport('tom_webwork_core',
       'WebworkDocumentStore.objectCeilingFor',
       'D21 §3.4/§4.3: the per-document ceiling an asset ingest is handed; the '

@@ -56,19 +56,25 @@ Future<void> main() async {
     ), // our own Node process
   ]);
   await selector.initialize(); // never throws
-  final provider = AnthropicWebworkAiProvider(selector: selector);
+  // Every run is served from a session in its own isolate (D13 §12.4).
+  final sessions = WebworkAiSessionManager();
+  final provider = AnthropicWebworkAiProvider(
+    selector: selector,
+    sessions: sessions,
+  );
 
-  if (!provider.isAvailable) {
+  if (provider.isAvailable) {
+    await for (final delta in provider.complete(WebworkAiRequest(
+      task: WebworkAiTask.summarize,
+      prompt: 'Summarize this section.',
+      context: context.text,
+    ))) {
+      stdout.write(delta);
+    }
+  } else {
     // The ordinary offline case: the app stays fully usable, gated off.
     print('AI unavailable');
-    return;
   }
-
-  await for (final delta in provider.complete(WebworkAiRequest(
-    task: WebworkAiTask.summarize,
-    prompt: 'Summarize this section.',
-    context: context.text,
-  ))) {
-    stdout.write(delta);
-  }
+  await sessions.dispose();
+  await selector.dispose();
 }

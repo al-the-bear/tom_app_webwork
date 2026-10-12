@@ -202,6 +202,7 @@ void main() {
     // that looks exactly like a dead backend and is not one.
     late WebworkAiTransportSelector selector;
     late WebworkAiProvider provider;
+    late WebworkAiSessionManager sessions;
 
     /// Why the join cannot be exercised here, or null when a model answers.
     ///
@@ -226,7 +227,11 @@ void main() {
       }
       selector = WebworkAiTransportSelector(_transports());
       await selector.initialize();
-      provider = AnthropicWebworkAiProvider(selector: selector);
+      sessions = WebworkAiSessionManager();
+      provider = AnthropicWebworkAiProvider(
+        selector: selector,
+        sessions: sessions,
+      );
     });
 
     WebworkAiController controller() {
@@ -351,6 +356,7 @@ void main() {
     // could not finish closing — which is why this used to be left unawaited.
     // The channel's close is bounded now, so disposing returns within seconds.
     tearDownAll(() async {
+      await sessions.dispose();
       await selector.dispose();
     });
 

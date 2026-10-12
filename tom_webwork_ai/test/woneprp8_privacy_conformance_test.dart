@@ -44,6 +44,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'support/fake_ai_server.dart';
 import 'support/spawn_timings.dart';
 import 'support/stand_in.dart';
+import 'support/sessions.dart';
 
 const _idFocus = '00000000-0000-4000-8000-000000000010';
 const _idNote = '00000000-0000-4000-8000-000000000011';
@@ -130,7 +131,7 @@ Future<AnthropicWebworkAiProvider> _providerOver(
   expect(selector.isAvailable, isTrue,
       reason: 'the fixture transport must be reachable for this test to mean '
           'anything');
-  return AnthropicWebworkAiProvider(selector: selector);
+  return AnthropicWebworkAiProvider(sessions: testSessions(inProcess: true), selector: selector);
 }
 
 void main() {

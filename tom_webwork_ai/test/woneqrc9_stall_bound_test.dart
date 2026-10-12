@@ -16,10 +16,15 @@ import 'dart:async';
 import 'package:test/test.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'support/sessions.dart';
 
 /// A transport with no wire behind it: [complete] returns whatever stream the
 /// test scripted, and records whether that stream was cancelled.
 class _ScriptedTransport implements WebworkAiTransport {
+  /// Lives only where it was made: its state is the test's.
+  @override
+  WebworkAiTransport Function()? get sessionCopy => null;
+
   _ScriptedTransport(this.script);
 
   /// Builds the completion's stream; called once per [complete].
@@ -109,8 +114,8 @@ Future<AnthropicWebworkAiProvider> _providerOver(
   await selector.initialize();
   expect(selector.isAvailable, isTrue);
   return stallGap == null
-      ? AnthropicWebworkAiProvider(selector: selector)
-      : AnthropicWebworkAiProvider(selector: selector, stallGap: stallGap);
+      ? AnthropicWebworkAiProvider(sessions: testSessions(inProcess: true), selector: selector)
+      : AnthropicWebworkAiProvider(sessions: testSessions(inProcess: true), selector: selector, stallGap: stallGap);
 }
 
 const _request = WebworkAiRequest(task: WebworkAiTask.generate, prompt: 'x');
