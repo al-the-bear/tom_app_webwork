@@ -138,6 +138,12 @@ class WebworkDeviceSettings {
   @visibleForTesting
   static const aiTrailPanelKey = 'aiTrailPanel';
 
+  /// D13 §12.6: the directory the AI sessions' trail files are written to on
+  /// this device. Absent means the command line, the working directory or the
+  /// app's data directory decides, in that order.
+  @visibleForTesting
+  static const aiTrailDirectoryKey = 'aiTrailDirectory';
+
   /// D13 §12.5: whether a starting AI run opens the trail panel on this
   /// device. Absent means yes.
   @visibleForTesting
@@ -388,6 +394,15 @@ class WebworkDeviceSettings {
   /// Records the trail panel's state as one mapping.
   void setAiTrailPanel({required bool open, required double height}) =>
       this[aiTrailPanelKey] = {'open': open, 'height': height};
+
+  /// D13 §12.6: the trail directory this device states, or null.
+  String? get aiTrailDirectory {
+    final value = _values[aiTrailDirectoryKey];
+    return value is String && value.isNotEmpty ? value : null;
+  }
+
+  set aiTrailDirectory(String? path) =>
+      this[aiTrailDirectoryKey] = (path == null || path.isEmpty) ? null : path;
 
   /// D13 §12.5: whether a starting run opens the panel, or null when this
   /// device states nothing (and the default, yes, applies).

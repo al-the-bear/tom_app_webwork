@@ -21,6 +21,9 @@ dependencies:
   # device-settings file — only its *handle* goes there. BSD-3, so
   # GPL-compatible.
   flutter_secure_storage: ^10.0.0
+  # Joining and normalizing the D13 §12.6 trail directory, on every desktop
+  # platform's separators.
+  path: ^1.9.0
   # The settings container, its bootstrap and its `keys` / `tokens` groups —
   # the last two behind the `tom_webwork_kdbx.dart` entry point, which is why
   # neither the shell nor the browser root may depend on this package.

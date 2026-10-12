@@ -50,4 +50,22 @@ void main() {
     expect(device.aiTrailPanelOpen, isNull);
     expect(device.aiTrailPanelHeight, isNull);
   });
+
+  test('WONETESTA19-D3: the trail directory round-trips and is not a layout '
+      'key; an empty value removes it [1012]', () async {
+    final remote = MemoryRemote();
+    final device =
+        WebworkDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+    await device.load();
+    device.aiTrailDirectory = '/q/webwork';
+    await device.save();
+    final reread =
+        WebworkDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+    await reread.load();
+    expect(reread[WebworkDeviceSettings.aiTrailDirectoryKey], '/q/webwork');
+    reread.clearLayout();
+    expect(reread.aiTrailDirectory, '/q/webwork');
+    reread.aiTrailDirectory = '';
+    expect(reread.keys, isEmpty);
+  });
 }

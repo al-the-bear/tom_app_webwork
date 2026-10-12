@@ -26,6 +26,9 @@ import 'support/golden_harness.dart';
 final Directory _data =
     Directory('${Directory.current.path}/testlog/trail_goldens_data');
 
+/// The trail files' directory, relative to the package and gitignored.
+const String _trails = 'testlog/trail_goldens_trails';
+
 final GlobalKey _boundary = GlobalKey();
 
 /// Records one finished run of every entry kind in [session].
@@ -127,6 +130,8 @@ Future<WebworkAppState> _boot(
   _data.createSync(recursive: true);
   addTearDown(() {
     if (_data.existsSync()) _data.deleteSync(recursive: true);
+    final trails = Directory(_trails);
+    if (trails.existsSync()) trails.deleteSync(recursive: true);
   });
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -149,6 +154,8 @@ Future<WebworkAppState> _boot(
         trails: trails,
       ),
       aiTransports: (_) => [FakeAiTransport()],
+      // Relative, so the header's file name reads the same on any machine.
+      trailDirectory: _trails,
     ),
   ));
   final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));

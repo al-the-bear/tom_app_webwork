@@ -62,6 +62,10 @@ Future<void> main(List<String> arguments) async {
     // command line, and handed down as values.
     openOnLaunch: webworkLaunchLocators(arguments),
     sessionTokens: webworkSessionTokens(Platform.environment),
+    // D13 §12.6: the trail directory may come from the command line, or be
+    // the directory the app was opened from.
+    trailDirectory: webworkLaunchTrailDirectory(arguments),
+    workingDirectory: Directory.current.path,
   ));
 }
 
@@ -236,7 +240,18 @@ class WebworkApp extends StatefulWidget {
     this.formulaBackend,
     this.openOnLaunch = const [],
     this.sessionTokens = const [],
+    this.trailDirectory,
+    this.workingDirectory,
   });
+
+  /// D13 §12.6: the trail directory `--trail-dir` named, or null.
+  final String? trailDirectory;
+
+  /// The directory the app was opened from, for §12.6's third rule — [main]
+  /// passes the process's. Null skips that rule, so a widget test that does
+  /// not pass one writes its trails under [dataDirectory], never into the
+  /// package it runs in.
+  final String? workingDirectory;
 
   @override
   State<WebworkApp> createState() => _WebworkAppState();
@@ -300,6 +315,10 @@ class _WebworkAppState extends State<WebworkApp> {
   /// the root's lifetime, so a selector rebuilt by a settings change does not
   /// strand the isolates of the sessions it replaced.
   late final WebworkAiSessionManager _aiSessions;
+
+  /// D13 §12.6: where the trail files go, and their writer.
+  late WebworkAiTrailDirectory _trailDirectory;
+  late final WebworkAiTrailFileWriter _trailWriter;
   late final WebworkAppState _app;
 
   /// D36: the Workspace browser — roots, filters and the tree.
@@ -490,6 +509,17 @@ class _WebworkAppState extends State<WebworkApp> {
     // the manager costs nothing until then.
     _aiSessions = widget.aiSessions ??
         WebworkAiSessionManager(diagnostics: _diagnostics);
+    // D13 §12.6: the main isolate writes each session's trail file. Resolved
+    // now from what is known before the first frame, and again once the
+    // device file is hydrated, should it name a directory.
+    _trailDirectory = _resolveTrailDirectory(widget.device?.aiTrailDirectory);
+    _trailWriter = WebworkAiTrailFileWriter(
+      trails: _aiSessions.trails,
+      medium: WebworkDirectoryBundleMedium(Directory(_trailDirectory.path)),
+      directory: _trailDirectory.path,
+      reason: _trailDirectory.rule.reason,
+      diagnostics: _diagnostics,
+    );
     // The D32 host. Built eagerly and cheaply: the worker isolate is spawned on
     // the first run, not here, so a session that never runs a script pays
     // nothing — while `isAvailable` is true from the first frame, which is what
@@ -884,6 +914,7 @@ class _WebworkAppState extends State<WebworkApp> {
   /// whether a run opens it (`aiTrailAutoOpen`) are **device** settings —
   /// adopted from the file, written through its one writer queue.
   void _bindAiTrail(WebworkDeviceSettings? device) {
+    _bindTrailFiles(device);
     if (device == null) return;
     Future<bool> save(String message) async {
       try {
@@ -909,6 +940,72 @@ class _WebworkAppState extends State<WebworkApp> {
         device.aiTrailAutoOpen = autoOpen ? null : false;
         return save('Set whether an AI run opens the Webwork trail');
       };
+  }
+
+  /// D13 §12.6: the trail directory for the device setting [setting].
+  WebworkAiTrailDirectory _resolveTrailDirectory(String? setting) =>
+      webworkResolveAiTrailDirectory(
+        setting: setting,
+        commandLine: widget.trailDirectory,
+        workingDirectory: widget.workingDirectory,
+        dataDirectory: widget.dataDirectory,
+      );
+
+  /// Points the writer at [directory] and tells the panel and Settings.
+  Future<void> _useTrailDirectory(
+    WebworkAiTrailDirectory directory,
+    String? setting,
+  ) async {
+    if (directory.path != _trailDirectory.path ||
+        directory.rule != _trailDirectory.rule) {
+      _trailDirectory = directory;
+      await _trailWriter.retarget(
+        medium: WebworkDirectoryBundleMedium(Directory(directory.path)),
+        directory: directory.path,
+        reason: directory.rule.reason,
+      );
+    }
+    _app.aiTrail.showDirectory(WebworkAiTrailDirectoryInfo(
+      path: directory.path,
+      reason: directory.rule.reason,
+      setting: setting,
+    ));
+  }
+
+  /// D13 §12.6 / §12.7: the header's trail file per session, the memory-only
+  /// switch, and the Settings row that moves the directory.
+  void _bindTrailFiles(WebworkDeviceSettings? device) {
+    final trail = _app.aiTrail;
+    if (!trail.isAvailable) return;
+    trail
+      ..trailFileFor = (session) {
+        final memoryOnly = _trailWriter.isMemoryOnly(session);
+        return WebworkAiTrailFileStatus(
+          path: _trailWriter.fileFor(session),
+          memoryOnly: memoryOnly,
+          reason: memoryOnly
+              ? "this session's latest run drew on an encrypted document."
+              : _trailWriter.reason,
+          keepOnDisk:
+              memoryOnly ? () => _trailWriter.keepOnDisk(session) : null,
+        );
+      }
+      ..applyDirectory = (path) async {
+        var saved = false;
+        if (device != null) {
+          device.aiTrailDirectory = path;
+          try {
+            await device.save(message: 'Set the Webwork AI trail directory');
+            saved = true;
+          } on WebworkStorageException {
+            saved = false;
+          }
+        }
+        await _useTrailDirectory(_resolveTrailDirectory(path), path);
+        return saved;
+      };
+    final setting = device?.aiTrailDirectory;
+    unawaited(_useTrailDirectory(_resolveTrailDirectory(setting), setting));
   }
 
   /// D36 §13: the Workspace browser's roots, filters and presets live in
@@ -1125,6 +1222,8 @@ class _WebworkAppState extends State<WebworkApp> {
     unawaited(_aiQueue.then((_) async {
       // The sessions first: each holds a connection to what the selector
       // started, and a standalone session holds a Node child of its own.
+      // The trail writer before them: it flushes what the runs left.
+      await _trailWriter.dispose();
       await _aiSessions.dispose();
       await selector.dispose();
       await _aiNotices.close();

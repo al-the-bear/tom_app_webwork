@@ -74,6 +74,13 @@ implementation.
   package outside `tom_webwork_core` that names `tom_github_api`: the issue
   store owns its client. The seam audit's D11-5 names this package beside the
   composition roots for exactly these three functions.
+- **`webworkResolveAiTrailDirectory`** — the D13 §12.6 trail directory, by
+  the first rule that applies: the device's `aiTrailDirectory`, `--trail-dir`,
+  a writable working directory that is not the root, then
+  `<app data>/trails/`. It answers the rule beside the path, in the words the
+  trail view's header shows, and takes the working directory as a parameter.
+  A host that is not a launched app passes none, so its trails never land in
+  the folder it runs in.
 - **`webworkDesktopStorageTiers`** and **`WebworkDeviceCache`** — the D3 §5
   wave-1 storage tiers both desktop hosts register: the local filesystem and
   GitHub, the latter over the D3 §3 device cache (`<data>/cache/`, in memory

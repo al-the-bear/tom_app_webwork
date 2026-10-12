@@ -40,6 +40,26 @@ List<String> webworkLaunchLocators(List<String> arguments) {
   return locators.toList();
 }
 
+/// The option that names the D13 §12.6 trail directory: `--trail-dir <path>`
+/// or `--trail-dir=<path>`.
+const webworkTrailDirOption = '--trail-dir';
+
+/// The trail directory `--trail-dir` names in [arguments], or null. The last
+/// one given wins, as a later option overrides an earlier one on any command
+/// line.
+String? webworkLaunchTrailDirectory(List<String> arguments) {
+  String? directory;
+  for (var i = 0; i < arguments.length; i++) {
+    final argument = arguments[i];
+    if (argument == webworkTrailDirOption) {
+      if (i + 1 < arguments.length) directory = arguments[++i];
+    } else if (argument.startsWith('$webworkTrailDirOption=')) {
+      directory = argument.substring(webworkTrailDirOption.length + 1);
+    }
+  }
+  return directory == null || directory.isEmpty ? null : directory;
+}
+
 /// The credentials [environment] carries for this session: a GitHub token
 /// under [webworkGitHubSessionTokenEnvVar], when set and non-empty.
 ///

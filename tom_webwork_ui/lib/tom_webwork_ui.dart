@@ -44,6 +44,7 @@ export 'src/ai/ai_controller.dart';
 export 'src/ai/ai_indicator.dart';
 export 'src/ai/ai_install_dialog.dart';
 export 'src/ai/ai_actions.dart';
+export 'src/ai/encrypted_runs.dart';
 export 'src/ai/trail/trail_controller.dart';
 export 'src/ai/trail/trail_markdown.dart';
 export 'src/ai/trail/trail_view.dart';

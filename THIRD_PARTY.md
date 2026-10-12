@@ -135,7 +135,7 @@ original authors published.
 | `http` | <https://pub.dev/packages/http>, the Dart project authors | BSD-3-Clause | `tom_webwork_testkit`, which is test support and is not shipped |
 | `markdown` | <https://pub.dev/packages/markdown>, the Dart project authors | BSD-3-Clause | `tom_webwork_workspace` — the AST a Markdown file's rendered view is drawn from (D36 §8.1); `tom_webwork_ui` — the AI trail's answer text (D13 §12.5) |
 | `meta` | <https://pub.dev/packages/meta>, the Dart project authors | BSD-3-Clause | `tom_webwork_core` |
-| `path` | <https://pub.dev/packages/path>, the Dart project authors | BSD-3-Clause | `tom_webwork_core`, `tom_webwork_workspace`, `tom_webwork_testkit`; `tom_webwork_build`, which is CI tooling and is not shipped |
+| `path` | <https://pub.dev/packages/path>, the Dart project authors | BSD-3-Clause | `tom_webwork_core`, `tom_webwork_workspace`, `tom_webwork_desktop`, `tom_webwork_testkit`; `tom_webwork_build`, which is CI tooling and is not shipped |
 | `path_provider` | <https://pub.dev/packages/path_provider>, the Flutter Authors | BSD-3-Clause | `tom_webwork_app` |
 | `provider` | <https://pub.dev/packages/provider>, Remi Rousselet | MIT | `tom_webwork_documents` — how the editor package's own block components reach the `EditorState`; the two components written here (`code`, `webwork_page_break`) do the same |
 | `pointycastle` | <https://pub.dev/packages/pointycastle>, The Legion of the Bouncy Castle Inc. | MIT | `tom_webwork_core` |

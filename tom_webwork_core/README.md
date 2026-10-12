@@ -721,6 +721,29 @@ It keeps runs apart across an interleaving, so a view of every session groups
 as a view of one does. Each entry has a `kind` for filtering and a `plainText`
 for copying. The trail view and the trail file use this one fold.
 
+**The trail files** (D13 §12.6, §12.7). `WebworkAiTrailFileWriter` follows
+the trails and keeps one `live-trail.<session>.md` per session
+(`webworkLiveTrailFileName`) in a trail directory, through a
+`WebworkBundleMedium`, whose writes are atomic. The format is the VS Code
+extension's live-trail format. `WebworkLiveTrailText` restates that writer's
+operations over a string, and `WebworkLiveTrailSession` maps a session's
+records onto them, so the D36 quest view and the extension's panels read the
+file with the parser they have. A test holds it to fixtures written by the
+extension's own writer; `tool/live_trail_fixture/generate.js` regenerates them.
+
+The file:
+
+- keeps the newest five runs and at most 1 MiB, older runs dropped whole; a
+  run that alone outgrows the bound keeps its start, says so in a notice and
+  is still closed;
+- is written at most once per 250 ms while a run streams, and at once when it
+  ends;
+- is continued from what was found on disk.
+
+A failed write is logged once per episode and never reaches the run. A run
+whose request says `drawsOnEncryptedDocument` reaches no file unless
+`keepOnDisk` was called for its session. That choice is never stored.
+
 This is also why the **sheet model and the formula engine live here** rather
 than in `tom_webwork_spreadsheets`: §7 requires a sheet to project computed
 values, not formulas, and the visitor runs headless in export backends, print
@@ -2127,6 +2150,7 @@ map is **data**: nothing is interpolated into a sentence on the way in.
 | `ai.request.refused` | info | the AI controller | A D13 request was refused because its session already had a run (§12.1): `task`, `session` |
 | `ai.run.started`, `ai.run.ended` | info | the AI session manager | A run's lifecycle in its session (§12.7 rule 4), never its text: `session`, `run`, and `task` and `transport` at the start, `outcome`, `toolCalls` and `durationMs` at the end |
 | `ai.session.failed` | warn | the AI session manager | A session's isolate stopped or failed without being asked to (§12.4): `session`, `reason` |
+| `ai.trail.write_failed` | warn | `WebworkAiTrailFileWriter` | A session's trail file could not be written (D13 §12.6), once per episode — the trail carries on in memory: `path`, `error` (its type) |
 | `ai.unavailable` | warn | the AI controller | The §8 gate closed: `reason` |
 | `ai.transport.unmapped` | debug | the AI session manager | A far end sent a message type D13 §12.3 does not map, logged once per run by its type alone: `transport`, `type` |
 | `ai.node.resolved` | info / warn | the desktop root | The Node search the standalone transport runs on finished (woneqrb4): `executable` and `version` (null when none at or above the floor was found — then warn), `setting` (`ai.nodePath`, when set), `path` (the entries searched), `looked` (every place and its outcome), `report` (the gate's sentence fragment) |

@@ -89,6 +89,7 @@ sealed class WebworkAiTrailEvent {
           contextLength: count('contextLength') ?? 0,
           elidedCount: count('elidedCount') ?? 0,
           excludedCount: count('excludedCount') ?? 0,
+          drawsOnEncryptedDocument: map['drawsOnEncryptedDocument'] == true,
         ),
       'systemInit' => WebworkAiSystemInit(
           model: map['model'] as String?,
@@ -201,12 +202,17 @@ final class WebworkAiUserPrompt extends WebworkAiTrailEvent {
   final int elidedCount;
   final int excludedCount;
 
+  /// Whether the run draws on an encrypted document, so its trail is kept in
+  /// memory only (§12.7 rule 2).
+  final bool drawsOnEncryptedDocument;
+
   const WebworkAiUserPrompt({
     required this.instruction,
     this.contextSectionIds = const [],
     this.contextLength = 0,
     this.elidedCount = 0,
     this.excludedCount = 0,
+    this.drawsOnEncryptedDocument = false,
   });
 
   /// The prompt of [request]: its instruction and its context's summary.
@@ -218,6 +224,7 @@ final class WebworkAiUserPrompt extends WebworkAiTrailEvent {
       contextLength: request.context.length,
       elidedCount: metadata.elidedSectionIds.length,
       excludedCount: metadata.excludedSectionIds.length,
+      drawsOnEncryptedDocument: request.drawsOnEncryptedDocument,
     );
   }
 
@@ -231,6 +238,7 @@ final class WebworkAiUserPrompt extends WebworkAiTrailEvent {
         'contextLength': contextLength,
         'elidedCount': elidedCount,
         'excludedCount': excludedCount,
+        if (drawsOnEncryptedDocument) 'drawsOnEncryptedDocument': true,
       };
 }
 

@@ -34,3 +34,4 @@ export 'src/protected_clipboard.dart';
 export 'src/rich_clipboard.dart';
 export 'src/secret_store.dart';
 export 'src/storage_tiers.dart';
+export 'src/trail_directory.dart';

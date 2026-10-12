@@ -46,6 +46,8 @@ export 'src/ai/ai_sessions.dart';
 export 'src/ai/context_assembler.dart';
 export 'src/ai/generated_text.dart';
 export 'src/ai/node_discovery.dart';
+export 'src/ai/live_trail.dart';
+export 'src/ai/live_trail_writer.dart';
 export 'src/ai/trail_entries.dart';
 export 'src/ai/trail_event.dart';
 export 'src/categories/category_resolver.dart';

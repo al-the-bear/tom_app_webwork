@@ -1008,6 +1008,14 @@ are all absent.
   `WebworkAiTrailFileStatus` the root returns through `trailFileFor`. Without
   one it says the trail is kept in memory. For a memory-only session it offers
   the switch that keeps the trail on disk, after a warning naming the file.
+- **Encrypted runs.** `webworkDrawsOnEncryptedDocument` decides, at both
+  request sites, whether a request draws on a `.webwork.kdbx` document: the
+  focus document, a section of the context, or — for an agent run, whose tools
+  reach every open document — any open one. The request carries the answer as
+  `drawsOnEncryptedDocument`, and the trail writer keeps such a run in memory.
+- **Where the files go** is shown under This device → AI trail
+  (`WebworkAiTrailController.directory`), which also moves them
+  (`applyDirectory`, bound by the root).
 
 ## Agent runs (D35 §7.4)
 

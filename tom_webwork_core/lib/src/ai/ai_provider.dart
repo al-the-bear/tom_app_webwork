@@ -117,6 +117,15 @@ class WebworkAiRequest {
   /// sees one. Per request, so an invocation's scope and consent end with it.
   final WebworkAgentToolBinding? toolBinding;
 
+  /// Whether this request draws on an encrypted (`.webwork.kdbx`) document —
+  /// its focus, its context or its tool scope (D13 §12.7 rule 2).
+  ///
+  /// Such a run's trail is kept in memory and written to no file unless the
+  /// user turns persistence on for its session. The caller that assembled the
+  /// request is the one that knows which documents it drew on, so it says so
+  /// here; the flag travels into the trail on the run's `userPrompt`.
+  final bool drawsOnEncryptedDocument;
+
   const WebworkAiRequest({
     required this.task,
     required this.prompt,
@@ -124,6 +133,7 @@ class WebworkAiRequest {
     this.contextMetadata = WebworkAiContextMetadata.none,
     this.parameters = const {},
     this.toolBinding,
+    this.drawsOnEncryptedDocument = false,
   });
 }
 

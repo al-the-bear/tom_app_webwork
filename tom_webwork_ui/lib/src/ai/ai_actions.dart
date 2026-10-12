@@ -10,6 +10,7 @@ import '../shell/app_state.dart';
 import '../shell/created_section_notice.dart';
 import 'agent_run_dialog.dart';
 import 'ai_controller.dart';
+import 'encrypted_runs.dart';
 
 /// The D13 §5 integration points wave 1 ships.
 ///
@@ -385,6 +386,11 @@ class _AiActionDialogState extends State<_AiActionDialog> {
       prompt: prompt,
       context: assembled.text,
       contextMetadata: assembled.metadata,
+      drawsOnEncryptedDocument: webworkDrawsOnEncryptedDocument(
+        app,
+        locator: widget.locator,
+        metadata: assembled.metadata,
+      ),
     );
   }
 

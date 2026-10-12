@@ -9,6 +9,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../../ai/trail/trail_controller.dart';
 import '../app_state.dart';
 import '../device_settings_controller.dart';
 import 'settings_scope.dart';
@@ -260,6 +261,27 @@ class WebworkAiTrailSettingsSection extends StatefulWidget {
 
 class _AiTrailSectionState extends State<WebworkAiTrailSettingsSection> {
   bool? _persisted;
+  bool? _directoryPersisted;
+  final TextEditingController _directory = TextEditingController();
+  bool _seeded = false;
+
+  @override
+  void dispose() {
+    _directory.dispose();
+    super.dispose();
+  }
+
+  Future<void> _applyDirectory(
+    WebworkAiTrailController trail,
+    String? path,
+  ) async {
+    final apply = trail.applyDirectory;
+    if (apply == null) return;
+    final landed =
+        await apply(path == null || path.trim().isEmpty ? null : path.trim());
+    if (!mounted) return;
+    setState(() => _directoryPersisted = landed);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -268,39 +290,116 @@ class _AiTrailSectionState extends State<WebworkAiTrailSettingsSection> {
     final theme = Theme.of(context);
     return ListenableBuilder(
       listenable: trail,
-      builder: (context, _) => Column(
-        key: const Key('webwork-settings-ai-trail'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const WebworkSettingsHeading('AI trail'),
-          SwitchListTile(
-            key: const Key('webwork-settings-ai-trail-auto-open'),
-            dense: true,
-            title: const Text('Open the trail when an AI run starts'),
-            subtitle: const Text(
-              'The trail shows each run as it happens: its thinking, tool '
-              'calls and results, and the answer.',
-            ),
-            value: trail.autoOpen,
-            onChanged: (value) async {
-              final landed = await trail.applyAutoOpen(value);
-              if (mounted) setState(() => _persisted = landed);
-            },
-          ),
-          if (_persisted == false)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-              child: Text(
-                'Applied, but not saved: the device settings file could not '
-                'be written, so the next start uses the old choice.',
-                key: const Key('webwork-settings-ai-trail-unsaved'),
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: theme.colorScheme.tertiary),
+      builder: (context, _) {
+        final directory = trail.directory;
+        if (!_seeded && directory != null) {
+          _seeded = true;
+          _directory.text = directory.setting ?? '';
+        }
+        return Column(
+          key: const Key('webwork-settings-ai-trail'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const WebworkSettingsHeading('AI trail'),
+            SwitchListTile(
+              key: const Key('webwork-settings-ai-trail-auto-open'),
+              dense: true,
+              title: const Text('Open the trail when an AI run starts'),
+              subtitle: const Text(
+                'The trail shows each run as it happens: its thinking, tool '
+                'calls and results, and the answer.',
               ),
+              value: trail.autoOpen,
+              onChanged: (value) async {
+                final landed = await trail.applyAutoOpen(value);
+                if (mounted) setState(() => _persisted = landed);
+              },
             ),
-          const Divider(height: 16),
-        ],
-      ),
+            if (_persisted == false)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                child: Text(
+                  'Applied, but not saved: the device settings file could not '
+                  'be written, so the next start uses the old choice.',
+                  key: const Key('webwork-settings-ai-trail-unsaved'),
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: theme.colorScheme.tertiary),
+                ),
+              ),
+            if (directory != null) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Text(
+                  'Each session keeps a rolling live-trail.<session>.md — the '
+                  'newest five runs — in:',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+                child: SelectableText(
+                  '${directory.path} (${directory.reason})',
+                  key: const Key('webwork-settings-ai-trail-directory'),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+              if (trail.applyDirectory != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: TextField(
+                    key: const Key('webwork-settings-ai-trail-directory-field'),
+                    controller: _directory,
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      labelText: 'Trail directory on this device',
+                      hintText: 'Empty: the folder the app was opened from',
+                    ),
+                    onSubmitted: (value) => _applyDirectory(trail, value),
+                  ),
+                ),
+              if (trail.applyDirectory != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+                  child: Wrap(
+                    spacing: 8,
+                    children: [
+                      TextButton(
+                        key: const Key(
+                            'webwork-settings-ai-trail-directory-apply'),
+                        onPressed: () =>
+                            _applyDirectory(trail, _directory.text),
+                        child: const Text('Use this directory'),
+                      ),
+                      if (directory.setting != null)
+                        TextButton(
+                          key: const Key(
+                              'webwork-settings-ai-trail-directory-default'),
+                          onPressed: () async {
+                            _directory.clear();
+                            await _applyDirectory(trail, null);
+                          },
+                          child: const Text('Use the default'),
+                        ),
+                    ],
+                  ),
+                ),
+              if (_directoryPersisted == false)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  child: Text(
+                    'Applied, but not saved: the next start uses the old '
+                    'directory.',
+                    key: const Key(
+                        'webwork-settings-ai-trail-directory-unsaved'),
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: theme.colorScheme.tertiary),
+                  ),
+                ),
+            ],
+            const Divider(height: 16),
+          ],
+        );
+      },
     );
   }
 }

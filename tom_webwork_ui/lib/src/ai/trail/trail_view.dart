@@ -344,7 +344,8 @@ class _Header extends StatelessWidget {
         content: Text(
           "This session's runs drew on an encrypted document. Its trail — "
           'your instructions, the answers and tool results — will be written '
-          'in plain text to $path until the app exits.',
+          'in plain text to $path: this run and the session\'s later runs, '
+          'until the app exits.',
         ),
         actions: [
           TextButton(
@@ -359,7 +360,7 @@ class _Header extends StatelessWidget {
         ],
       ),
     );
-    if (ok == true) await keep();
+    if (ok == true) await controller.keepOnDisk(keep);
   }
 }
 

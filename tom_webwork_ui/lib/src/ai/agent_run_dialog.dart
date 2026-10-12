@@ -17,6 +17,7 @@ import '../shell/app_state.dart';
 import 'agent_grant_dialog.dart';
 import 'ai_actions.dart';
 import 'ai_controller.dart';
+import 'encrypted_runs.dart';
 
 /// The binding for one agent request over the documents [app] has open.
 ///
@@ -152,6 +153,12 @@ class _AgentRunDialogState extends State<_AgentRunDialog> {
           context: assembled.text,
           contextMetadata: assembled.metadata,
           toolBinding: binding,
+          drawsOnEncryptedDocument: webworkDrawsOnEncryptedDocument(
+            app,
+            locator: widget.locator,
+            metadata: assembled.metadata,
+            toolScope: true,
+          ),
         );
 
     final outcome = await WebworkAgentRun.execute(

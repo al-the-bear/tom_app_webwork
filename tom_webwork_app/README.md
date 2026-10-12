@@ -296,6 +296,12 @@ A launch can name documents and carry a session credential
   `open <app> --env WEBWORK_GITHUB_TOKEN=… --args --open
   github:owner/repo@branch/doc.webwork`. The log records `token.session`
   with the host, never the value.
+- **`--trail-dir <path>`** names the directory the AI sessions' trail files
+  (`live-trail.<session>.md`, D13 §12.6) are written to, unless this device's
+  setting names one. Without either, the files go to the directory the app was
+  opened from when it is not `/` and is writable, else to `<app data>/trails/`.
+  The root builds the trail writer over the session manager's trails and binds
+  the panel's header and the Settings row to it.
 
 **This app is the desktop composition root**, and only that. `macos/`, `linux/`
 and `windows/` are configured and build; there is deliberately **no `web/`

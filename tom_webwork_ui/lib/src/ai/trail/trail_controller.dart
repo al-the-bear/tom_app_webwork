@@ -43,6 +43,26 @@ class WebworkAiTrailFileStatus {
   });
 }
 
+/// Where the trail files go on this device (§12.6), as the Settings row says
+/// it.
+class WebworkAiTrailDirectoryInfo {
+  /// The directory the files are written to.
+  final String path;
+
+  /// The §12.6 rule that chose it ("set in settings", …).
+  final String reason;
+
+  /// The directory this device's setting names, or null when it names none
+  /// and a later rule decides.
+  final String? setting;
+
+  const WebworkAiTrailDirectoryInfo({
+    required this.path,
+    required this.reason,
+    this.setting,
+  });
+}
+
 /// The trail panel's state.
 class WebworkAiTrailController extends ChangeNotifier {
   /// The default height of the panel, in logical pixels.
@@ -227,6 +247,28 @@ class WebworkAiTrailController extends ChangeNotifier {
       for (final entry in entries)
         all ? '[${entry.sessionId}] ${entry.plainText}' : entry.plainText,
     ].join('\n\n');
+  }
+
+  /// Turns persistence on for a memory-only session through [keep], then
+  /// redraws the header, which now names the file the trail is written to.
+  Future<void> keepOnDisk(Future<void> Function() keep) async {
+    await keep();
+    notifyListeners();
+  }
+
+  /// Where the trail files go, or null on a build that writes none.
+  WebworkAiTrailDirectoryInfo? get directory => _directory;
+  WebworkAiTrailDirectoryInfo? _directory;
+
+  /// Sets the device's trail directory (null hands the choice back to the
+  /// later rules), answering whether the setting was written. Bound by a root
+  /// that writes trail files.
+  Future<bool> Function(String? path)? applyDirectory;
+
+  /// Shows where the trail files now go.
+  void showDirectory(WebworkAiTrailDirectoryInfo directory) {
+    _directory = directory;
+    notifyListeners();
   }
 
   /// What the header says about the selected session's trail file.
