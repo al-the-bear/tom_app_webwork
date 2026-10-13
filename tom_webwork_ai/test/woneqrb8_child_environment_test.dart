@@ -4,7 +4,9 @@
 /// session GitHub token a desktop root may have been launched with does not
 /// reach the AI server — a tool-running process — and the woneqrb4 `PATH`
 /// prepend still behaves as it did when it was a method over
-/// `Platform.environment`.
+/// `Platform.environment`. A key the app was given is the only credential the
+/// child can use (wonetestb14): no inherited Anthropic or Claude Code variable,
+/// and a configuration directory of its own.
 // TEST-DEADLINE: nothing here spawns — the map is asserted, not run — but
 // the seam audit counts the helper.
 @Timeout(Duration(seconds: 30))
@@ -32,7 +34,7 @@ void main() {
           webworkGitHubSessionTokenEnvVar: 'ghp_session',
         },
         nodeExecutable: node,
-        apiKey: 'sk-ant-key',
+        credential: (apiKey: 'sk-ant-key', configDirectory: '/data/c1'),
       );
       expect(child, isNot(contains(webworkGitHubSessionTokenEnvVar)));
       expect(child.values, isNot(contains('ghp_session')));
@@ -84,10 +86,57 @@ void main() {
         webworkStandaloneChildEnvironment(
           parent: parent,
           nodeExecutable: node,
-          apiKey: 'from-app',
+          credential: (apiKey: 'from-app', configDirectory: '/data/c1'),
         )['ANTHROPIC_API_KEY'],
         'from-app',
       );
+    });
+
+    test('WONETESTB14-1: a given key is the only credential — no inherited '
+        'Anthropic or Claude Code variable, and a configuration directory of '
+        'its own [1013]', () {
+      final child = webworkStandaloneChildEnvironment(
+        parent: {
+          'HOME': '/Users/ada',
+          'PATH': '/usr/bin',
+          'ANTHROPIC_API_KEY': 'from-shell',
+          'ANTHROPIC_AUTH_TOKEN': 'token',
+          'ANTHROPIC_BASE_URL': 'https://proxy.example',
+          'anthropic_model': 'lower-case on Windows',
+          'CLAUDE_CODE_OAUTH_TOKEN': 'oauth',
+          'CLAUDE_CODE_ENTRYPOINT': 'cli',
+          'CLAUDE_CONFIG_DIR': '/Users/ada/.claude',
+          'CLAUDE_SECURESTORAGE_CONFIG_DIR': '/Users/ada/.claude',
+          'CLAUDECODE': '1',
+          'NOT_CLAUDE': 'kept',
+        },
+        nodeExecutable: node,
+        credential: (apiKey: 'sk-ant-explicit', configDirectory: '/data/c1'),
+      );
+      expect(
+        child.keys.where((k) =>
+            k.toUpperCase().startsWith('ANTHROPIC_') ||
+            k.toUpperCase().startsWith('CLAUDE')),
+        unorderedEquals(['ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR']),
+      );
+      expect(child['ANTHROPIC_API_KEY'], 'sk-ant-explicit');
+      expect(child['CLAUDE_CONFIG_DIR'], '/data/c1');
+      expect(child['NOT_CLAUDE'], 'kept');
+      expect(child['HOME'], '/Users/ada');
+    });
+
+    test('WONETESTB14-2: with no key the parent\'s login and variables are '
+        'kept as they are [1013]', () {
+      final parent = {
+        'ANTHROPIC_API_KEY': 'from-shell',
+        'CLAUDE_CODE_OAUTH_TOKEN': 'oauth',
+        'CLAUDE_CONFIG_DIR': '/Users/ada/.claude',
+      };
+      final child =
+          webworkStandaloneChildEnvironment(parent: parent, nodeExecutable: node);
+      for (final entry in parent.entries) {
+        expect(child[entry.key], entry.value, reason: entry.key);
+      }
     });
   });
 }

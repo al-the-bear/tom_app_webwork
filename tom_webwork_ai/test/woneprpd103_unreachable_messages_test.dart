@@ -51,6 +51,10 @@ final _sites = <String, _Site>{
       ),
   'standalone_transport.dart|\'Could not start the standalone AI server: "\$nodeExecutable" is not':
       const _Site.remedy(['is not ', 'Install Node.js', 'point the setting']),
+  'standalone_transport.dart|\'Could not start the standalone AI server: no private configuration \'':
+      // wonetestb14: the per-child configuration directory an explicit key
+      // needs could not be made; the remedy is a writable data directory.
+      const _Site.remedy(['directory can be written']),
   'hosted_transport.dart|_noServerMessage': const _Site.remedy(
     ['No VS Code CLI server', 'reports the', 'workspace'],
     via: ['String get _noServerMessage'],

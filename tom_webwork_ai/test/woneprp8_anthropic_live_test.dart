@@ -168,7 +168,10 @@ void main() {
         () async {
       // An invalid key: the server starts, the transport connects, and the
       // pinned Agent SDK retries the 401 silently — the exact shape of the
-      // 2026-09-22 run that waited out the stall bound.
+      // 2026-09-22 run that waited out the stall bound. On a machine logged
+      // in to Claude Code this is also the wonetestb14 check: the explicit
+      // key is the only credential the child has, so the login cannot answer
+      // in its place.
       const bound = Duration(seconds: 10);
       final probe = await probeWebworkAiModel(
         StandaloneNodeAiTransport(

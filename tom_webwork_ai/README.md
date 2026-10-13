@@ -461,6 +461,16 @@ because each needs something different present:
   authenticates from the ambient Claude Code login and reports
   `apiKeySource: "none"`. Export one only to use a different credential.
 
+**A key handed to the standalone transport is the only credential its server
+can use.** `apiKey` given, the child starts without any of the app's
+`ANTHROPIC_*` or `CLAUDE*` variables and with `CLAUDE_CONFIG_DIR` pointing at
+an empty directory of its own — made per child under the
+constructor's `credentialIsolationRoot` (`<data>/ai/isolated-config/` for a
+transport built with `forApp`) and removed when the transport closes. The Claude Code CLI keeps its login under its configuration
+directory, so a machine's login cannot answer in place of the key: an invalid
+key is reported as "no model" rather than silently replaced. With no key the
+child inherits the app's environment, and the ambient login answers.
+
 ## Deadlines in tests that spawn a child
 
 A test that starts a server child is bounded twice: by the transport's

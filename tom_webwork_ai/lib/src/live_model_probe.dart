@@ -63,7 +63,8 @@ class WebworkAiProbe {
 const _credentialHint =
     'the hosted transport uses the Anthropic credential of the VS Code '
     'extension running the CLI server; the standalone one uses '
-    'ANTHROPIC_API_KEY, or the ambient Claude Code login when no key is set';
+    'the key it is given and nothing else, or, with none, ANTHROPIC_API_KEY '
+    'or the ambient Claude Code login';
 
 /// Runs one tiny completion through [transport] and closes it.
 ///

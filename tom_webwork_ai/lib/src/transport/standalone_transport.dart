@@ -142,10 +142,24 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
 
   /// The Anthropic credential, handed to the child in its environment.
   ///
-  /// Null means "the child inherits whatever is already in the environment",
-  /// which is how a developer machine with `ANTHROPIC_API_KEY` exported
-  /// already works. Webwork never reads the value back out of the child.
+  /// Given, it is the **only** credential the child can use: the child starts
+  /// with a configuration directory of its own and none of the parent's
+  /// Anthropic or Claude Code variables, so neither an ambient Claude Code
+  /// login nor an inherited key answers in its place
+  /// ([webworkStandaloneChildEnvironment]). Null means "the child inherits
+  /// whatever is already in the environment", which is how a developer machine
+  /// with `ANTHROPIC_API_KEY` exported, or logged in to Claude Code, already
+  /// works. Webwork never reads the value back out of the child.
   final String? apiKey;
+
+  /// Where the empty configuration directory a child started with [apiKey]
+  /// is created: one directory per started child, removed when it is closed.
+  /// Null means the system's temporary directory.
+  final String? _credentialIsolationRoot;
+
+  /// The configuration directory the running child was started with, when it
+  /// was started with [apiKey].
+  Directory? _isolatedConfigDir;
 
   /// How long to wait for the child's ready line before giving up.
   ///
@@ -205,10 +219,12 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
     String? serverScript,
     this.installer,
     this.apiKey,
+    String? credentialIsolationRoot,
     this.startupTimeout = const Duration(seconds: 20),
     this.onStderr,
     CliServerAiChannel Function(int port)? channelFactory,
   })  : _resolveNode = node,
+        _credentialIsolationRoot = credentialIsolationRoot,
         serverScript = serverScript ??
             installer?.serverScript ??
             resolveDefaultServerScript(),
@@ -234,11 +250,13 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
         node: node,
         serverScript: override,
         apiKey: apiKey,
+        credentialIsolationRoot: credentialIsolationRootFor(appDataDirectory),
         onStderr: onStderr,
       );
     }
     return StandaloneNodeAiTransport(
       node: node,
+      credentialIsolationRoot: credentialIsolationRootFor(appDataDirectory),
       installer: WebworkAiServerInstaller(
         sourceDir: resolveWebworkAiServerSourceFor(
           executableDir: File(Platform.resolvedExecutable).parent.path,
@@ -249,6 +267,13 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
       onStderr: onStderr,
     );
   }
+
+  /// Where an app keeps the configuration directories of children started
+  /// with an explicit key: beside the installed server, in its data directory.
+  @visibleForTesting
+  static String credentialIsolationRootFor(String appDataDirectory) =>
+      '$appDataDirectory${Platform.pathSeparator}ai'
+      '${Platform.pathSeparator}isolated-config';
 
   @override
   String get id => 'standalone-node';
@@ -392,7 +417,13 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
   WebworkAiTransport Function()? get sessionCopy {
     final executable = _node?.executable;
     if (executable == null) return null;
-    return _copyOn(executable, serverScript, apiKey, startupTimeout);
+    return _copyOn(
+      executable,
+      serverScript,
+      apiKey,
+      _credentialIsolationRoot,
+      startupTimeout,
+    );
   }
 
   /// Built here, from values alone, so the closure captures nothing else.
@@ -400,12 +431,14 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
     String executable,
     String serverScript,
     String? apiKey,
+    String? credentialIsolationRoot,
     Duration startupTimeout,
   ) =>
       () => StandaloneNodeAiTransport(
             node: () async => WebworkNodeResolution.explicit(executable),
             serverScript: serverScript,
             apiKey: apiKey,
+            credentialIsolationRoot: credentialIsolationRoot,
             startupTimeout: startupTimeout,
           );
 
@@ -452,6 +485,22 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
     }
 
     final nodeExecutable = resolution.executable!;
+    final key = apiKey;
+    final Directory? isolatedConfigDir;
+    try {
+      isolatedConfigDir = key == null ? null : _createIsolatedConfigDir();
+    } on FileSystemException catch (e) {
+      throw WebworkAiTransportException(
+        WebworkAiTransportErrorKind.unreachable,
+        'Could not start the standalone AI server: no private configuration '
+        'directory could be made for the AI key '
+        '(${e.osError?.message ?? e.message}). Check that the app\'s data '
+        'directory can be written to.',
+        transportId: id,
+        cause: e,
+      );
+    }
+    _isolatedConfigDir = isolatedConfigDir;
     final Process process;
     try {
       process = await Process.start(
@@ -466,12 +515,15 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
         environment: webworkStandaloneChildEnvironment(
           parent: Platform.environment,
           nodeExecutable: nodeExecutable,
-          apiKey: apiKey,
+          credential: key == null
+              ? null
+              : (apiKey: key, configDirectory: isolatedConfigDir!.path),
         ),
         includeParentEnvironment: false,
         runInShell: false,
       );
     } on ProcessException catch (e) {
+      _removeIsolatedConfigDir();
       throw WebworkAiTransportException(
         WebworkAiTransportErrorKind.unreachable,
         'Could not start the standalone AI server: "$nodeExecutable" is not '
@@ -556,6 +608,37 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
           return -1;
         },
       );
+    }
+    _removeIsolatedConfigDir();
+  }
+
+  /// A new, empty directory for one child's Claude Code configuration.
+  ///
+  /// Empty is the point: the Claude Code CLI the Agent SDK runs keeps its
+  /// login under its configuration directory — and on macOS names the
+  /// keychain item after that directory — so a child pointed at a directory
+  /// nobody has logged in from finds no login, and the key it was handed is
+  /// the only credential left. Fresh per child, so one child's state never
+  /// becomes another's.
+  Directory _createIsolatedConfigDir() {
+    final root = Directory(
+      _credentialIsolationRoot ?? Directory.systemTemp.path,
+    )..createSync(recursive: true);
+    return root.createTempSync('claude-config-');
+  }
+
+  /// Removes the running child's configuration directory: what the CLI wrote
+  /// there (its session record of the conversation) is not kept.
+  void _removeIsolatedConfigDir() {
+    final dir = _isolatedConfigDir;
+    _isolatedConfigDir = null;
+    if (dir == null) return;
+    try {
+      dir.deleteSync(recursive: true);
+    } on FileSystemException {
+      // Already gone, or held open on Windows by a child that has not quite
+      // exited; a leftover directory holds no credential, only a transcript
+      // the next start does not read.
     }
   }
 
@@ -834,9 +917,23 @@ List<String> _walkUpFor(Directory start, String scriptName, String sep) {
 
 /// The environment the standalone server child is started with: [parent] —
 /// the app's own — with [nodeExecutable]'s directory at the front of `PATH`,
-/// the Anthropic credential set when [apiKey] is given (inherited from
-/// [parent] otherwise), and **without** the session tokens a desktop root may
-/// have been launched with ([webworkGitHubSessionTokenEnvVar]).
+/// and **without** the session tokens a desktop root may have been launched
+/// with ([webworkGitHubSessionTokenEnvVar]).
+///
+/// **The credential.** With no [credential] the child keeps the parent's
+/// Anthropic and Claude Code variables, and the Agent SDK uses whatever it
+/// finds: an exported `ANTHROPIC_API_KEY`, or the machine's Claude Code login.
+/// With a [credential] the key it carries is the **only** one the child can
+/// use. Every inherited variable whose name starts with `ANTHROPIC_` or
+/// `CLAUDE` is dropped — another key, an auth token, a base URL, an OAuth
+/// token, a configuration directory, the markers of a parent Claude Code
+/// session — and `CLAUDE_CONFIG_DIR` names the credential's own empty
+/// directory. That last part is what removes the ambient login: the Claude
+/// Code CLI keeps its login under its configuration directory and on macOS
+/// names its keychain item after it, so a directory nobody logged in from
+/// holds none. Without it the SDK answered with the machine's login while
+/// the user believed their key was in use — billed to and identified as
+/// someone else, and with a wrong key never reported as wrong.
 ///
 /// **Why the token is scrubbed.** A GitHub token the user handed the app for
 /// one session is the app's to use, not the AI server's to inherit: the
@@ -863,20 +960,31 @@ List<String> _walkUpFor(Directory start, String scriptName, String sep) {
 /// `PATH`, so the grandchild would find the same one anyway. (A discovered
 /// Node is always an absolute path; only a vouched-for one can be bare.)
 ///
+/// Variable names are compared case-insensitively, as Windows compares them.
+///
 /// A top-level function over a plain map rather than a method over
 /// `Platform.environment`, so what the child is handed can be asserted
 /// without spawning one.
 Map<String, String> webworkStandaloneChildEnvironment({
   required Map<String, String> parent,
   required String nodeExecutable,
-  String? apiKey,
+  ({String apiKey, String configDirectory})? credential,
 }) {
+  bool claudeOrAnthropic(String name) {
+    final upper = name.toUpperCase();
+    return upper.startsWith('ANTHROPIC_') || upper.startsWith('CLAUDE');
+  }
+
   final environment = <String, String>{
     for (final entry in parent.entries)
-      if (entry.key != webworkGitHubSessionTokenEnvVar)
+      if (entry.key != webworkGitHubSessionTokenEnvVar &&
+          !(credential != null && claudeOrAnthropic(entry.key)))
         entry.key: entry.value,
   };
-  if (apiKey != null) environment['ANTHROPIC_API_KEY'] = apiKey;
+  if (credential != null) {
+    environment['ANTHROPIC_API_KEY'] = credential.apiKey;
+    environment['CLAUDE_CONFIG_DIR'] = credential.configDirectory;
+  }
   if (nodeExecutable.contains(Platform.pathSeparator)) {
     final nodeDir = File(nodeExecutable).parent.path;
     final separator = Platform.isWindows ? ';' : ':';
