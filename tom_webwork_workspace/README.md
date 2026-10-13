@@ -18,7 +18,10 @@ in the editing area like a section is.
   temporary file beside the target and is renamed over it, and is refused with
   a `WebworkFileConflict` when the file on disk is no longer the revision the
   caller read (size and SHA-256). A symbolic link that leaves the root is shown
-  and never followed. Deleting moves to the platform's trash. `readSlice` reads
+  and never followed. Deleting moves to the platform's trash: Finder's on
+  macOS; on Linux `gio trash` or `trash-put`, and with neither installed the
+  home trash of the freedesktop.org Trash specification, written directly;
+  on Windows the Recycle Bin, through the shell's `SHFileOperationW`. `readSlice` reads
   at most a given number of bytes from a file's start or end, cut at a whole
   line — what the quest view reads a growing log with.
 - **Filters.** Ordered rules — include or exclude a glob, an extension set,
@@ -37,7 +40,30 @@ in the editing area like a section is.
   files and session todo files are told apart by colour, and archived and
   deleted siblings are dimmed and badged.
 - **Watching.** The tree refreshes when the folder changes on disk, and when
-  the app is brought back to the front.
+  the app is brought back to the front. On macOS and Windows the platform's
+  own recursive watch is used. On Linux `Directory.watch` is not recursive, so
+  every folder the walk enters is watched on its own, a folder that appears
+  is watched as it appears, and a folder the walk skips (`.git`, a gitignored
+  build folder) is not watched at all.
+
+## Checking it on Linux and Windows
+
+`tool/platform_check/run.sh` runs the parts that differ per platform without
+any machine but the one it is started on, in Docker:
+
+- **linux** — Flutter in a Linux container: this package's suite; the
+  plain-Dart check `tool/platform_check/check.dart` (atomic writes, the
+  watch one folder down and in a folder made later, the trash); and the
+  desktop app itself under Xvfb
+  (`tom_webwork_app/integration_test/wonetestb15_workspace_platform_test.dart`),
+  the GTK folder picker answered with `xdotool`, a file deleted from the tree
+  found in the trash, a file written outside the app reaching the tree, and
+  each preset.
+- **windows** — the same plain-Dart check on the Windows Dart VM under Wine:
+  atomic writes and the Recycle Bin call. Wine reports no file-system events
+  to Dart at all, so the watch is printed as not measured there.
+
+It is started by hand and writes its logs to `testlog/platform_check/`.
 - **`WebworkFileTabView`** — a file tab's body. Where this build registers an
   editor for the file's kind (`WebworkAppState.fileEditors`) that editor draws
   it — `registerWebworkWorkspace` registers one for every text kind — and

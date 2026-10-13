@@ -58,11 +58,16 @@ class WebworkTreeModel {
   /// True when the walk stopped at [WebworkWorkspaceBrowser.maxEntries].
   final bool truncated;
 
+  /// Folders the walk did not enter, because the filter hides them whole —
+  /// and so the folders whose changes the tree never shows (D36 §3.4).
+  final Set<String> skipped;
+
   const WebworkTreeModel({
     required this.children,
     required this.hiddenIn,
     required this.hidden,
     this.truncated = false,
+    this.skipped = const {},
   });
 
   int get hiddenTotal => hidden.length;
@@ -346,7 +351,15 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
     notifyListeners();
     final tree = _tree;
     if (tree == null) return;
-    final changes = tree.exists('') ? tree.watch() : null;
+    // Walked first, so the watch knows which folders the walk does not
+    // enter: on Linux each watched folder is a watch of its own.
+    await _rescan();
+    if (_tree != tree) return;
+    final changes = tree.exists('')
+        ? tree.watch(
+            descend: (dir) => !(_model?.skipped.contains(dir) ?? false),
+          )
+        : null;
     if (changes != null) {
       _watching = true;
       _watch = changes.listen(
@@ -365,8 +378,8 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
           notifyListeners();
         },
       );
+      notifyListeners();
     }
-    await _rescan();
   }
 
   Future<void> _rescan() async {
@@ -422,6 +435,7 @@ Future<WebworkTreeModel> webworkScanTree(
   final children = <String, List<WebworkFileTreeNode>>{};
   final hiddenIn = <String, int>{};
   final hidden = <WebworkHiddenEntry>[];
+  final skipped = <String>{};
   var seen = 0;
   var truncated = false;
 
@@ -469,6 +483,8 @@ Future<WebworkTreeModel> webworkScanTree(
         if (!filter.hidesSubtree(subject, verdict)) {
           final inner = await walk(entry.path, scoped);
           shown = shown || inner;
+        } else {
+          skipped.add(entry.path);
         }
       }
       if (shown) {
@@ -495,5 +511,6 @@ Future<WebworkTreeModel> webworkScanTree(
     hiddenIn: hiddenIn,
     hidden: hidden,
     truncated: truncated,
+    skipped: skipped,
   );
 }

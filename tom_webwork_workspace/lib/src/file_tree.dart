@@ -14,6 +14,10 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import 'platform/directory_watches.dart';
+import 'platform/windows_recycle_bin.dart';
+import 'platform/xdg_trash.dart';
+
 /// What an entry of a directory is.
 enum WebworkFileEntryKind { file, directory, link }
 
@@ -185,12 +189,26 @@ abstract interface class WebworkFileTree {
 
   /// Changes under the root, or null when the platform refuses to watch
   /// (D36 §3.4: the area then refreshes on focus).
-  Stream<WebworkFileChange>? watch();
+  ///
+  /// [descend] is asked, with a folder's path, whether changes inside it are
+  /// wanted; the browser answers from its last walk, so a folder the walk
+  /// does not enter need not be watched. An implementation may watch more
+  /// than it is asked to — a native recursive watch costs the same either
+  /// way — but never less.
+  Stream<WebworkFileChange>? watch({bool Function(String path)? descend});
 }
 
 /// The [WebworkFileTree] over a local folder.
 class WebworkLocalFileTree implements WebworkFileTree {
-  WebworkLocalFileTree(String root) : root = p.normalize(p.absolute(root));
+  /// [watchEachDirectory] chooses how [watch] is recursive: one watch per
+  /// directory ([WebworkDirectoryWatches]) or the platform's own recursive
+  /// watch. It is true on Linux, where `Directory.watch` is not recursive,
+  /// and false elsewhere; a test sets it to run the Linux way on any host.
+  WebworkLocalFileTree(String root, {bool? watchEachDirectory})
+      : root = p.normalize(p.absolute(root)),
+        _watchEachDirectory = watchEachDirectory ?? Platform.isLinux;
+
+  final bool _watchEachDirectory;
 
   @override
   final String root;
@@ -211,8 +229,9 @@ class WebworkLocalFileTree implements WebworkFileTree {
   String _abs(String path) =>
       path.isEmpty ? root : p.join(root, p.joinAll(path.split('/')));
 
-  String _rel(String absolute) =>
-      p.split(p.relative(absolute, from: root)).join('/');
+  String _rel(String absolute) => absolute == root
+      ? ''
+      : p.split(p.relative(absolute, from: root)).join('/');
 
   @override
   Future<List<WebworkFileEntry>> list(String dir) async {
@@ -392,6 +411,7 @@ class WebworkLocalFileTree implements WebworkFileTree {
       return result.exitCode == 0;
     }
     if (Platform.isLinux) {
+      // The desktop's own tools first: they know each mount's trash.
       for (final command in const [
         ['gio', 'trash'],
         ['trash-put'],
@@ -404,22 +424,10 @@ class WebworkLocalFileTree implements WebworkFileTree {
           continue;
         }
       }
-      return false;
+      // Neither installed: the home trash, as the specification writes it.
+      return webworkXdgTrash(absolute);
     }
-    if (Platform.isWindows) {
-      final kind = FileSystemEntity.isDirectorySync(absolute)
-          ? 'DeleteDirectory'
-          : 'DeleteFile';
-      final result = await Process.run('powershell', [
-        '-NoProfile',
-        '-Command',
-        'Add-Type -AssemblyName Microsoft.VisualBasic; '
-            '[Microsoft.VisualBasic.FileIO.FileSystem]::$kind('
-            "'${absolute.replaceAll("'", "''")}', 'OnlyErrorDialogs', "
-            "'SendToRecycleBin')",
-      ]);
-      return result.exitCode == 0;
-    }
+    if (Platform.isWindows) return webworkWindowsRecycle(absolute);
     return false;
   }
 
@@ -438,8 +446,13 @@ class WebworkLocalFileTree implements WebworkFileTree {
       FileSystemEntity.typeSync(_abs(path)) != FileSystemEntityType.notFound;
 
   @override
-  Stream<WebworkFileChange>? watch() {
+  Stream<WebworkFileChange>? watch({bool Function(String path)? descend}) {
     if (!FileSystemEntity.isWatchSupported) return null;
+    if (_watchEachDirectory) {
+      return WebworkDirectoryWatches(root, descend: descend ?? (_) => true)
+          .stream
+          .map((absolute) => WebworkFileChange(_rel(absolute)));
+    }
     try {
       return Directory(root)
           .watch(recursive: true)

@@ -13,6 +13,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # D36 §2.2: deleting to the Windows Recycle Bin is a shell API call.
+  ffi: ^2.1.0
   path: ^1.9.0
   tom_webwork_core:
     path: ../tom_webwork_core

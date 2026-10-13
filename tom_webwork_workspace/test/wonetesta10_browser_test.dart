@@ -1,7 +1,8 @@
 /// wonetesta10 — D36 §2.1, §4: the browser over a fixture tree — roots,
 /// presets, the walk with its hidden counts, and what reaches the device file.
-// Moving to the trash runs the platform's helper (osascript, gio,
-// PowerShell); the longest wait this file states is two seconds. The
+// Moving to the trash runs the platform's helper (osascript, gio or
+// trash-put; a shell call on Windows); the longest wait this file states is
+// two seconds. The
 // real-watch test states its own, longer bound.
 @Timeout(Duration(seconds: 60))
 library;
@@ -270,7 +271,8 @@ class _DrivenTree extends WebworkLocalFileTree {
   void fail() => _changes.addError(const FileSystemException('gone'));
 
   @override
-  Stream<WebworkFileChange>? watch() => _changes.stream;
+  Stream<WebworkFileChange>? watch({bool Function(String path)? descend}) =>
+      _changes.stream;
 
   @override
   Future<List<WebworkFileEntry>> list(String dir) {
