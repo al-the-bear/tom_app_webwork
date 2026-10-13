@@ -207,9 +207,12 @@ class WebworkSheetShift {
     // §1.1: a column's key is its position's letters, so the list is rebuilt
     // positionally and re-lettered; a width travels with its column.
     final widths = <double?>[for (final c in columns) c.width];
+    // Past the declared columns there is nothing to shift: an insert there
+    // declares nothing (the codec declares a column when a cell lands in it).
     if (insert) {
-      final index = at > widths.length ? widths.length : at;
-      widths.insertAll(index, List<double?>.filled(count, null));
+      if (at < widths.length) {
+        widths.insertAll(at, List<double?>.filled(count, null));
+      }
     } else if (at < widths.length) {
       final end = at + count > widths.length ? widths.length : at + count;
       widths.removeRange(at, end);

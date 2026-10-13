@@ -130,24 +130,8 @@ void main() {
     // Spreadsheet: a value and a formula typed into the formula bar.
     await _openTab(tester, app, locator, ids[WebworkSectionType.spreadsheet]!);
     await flow.shot(tester, 'sheet_new');
-    // A new sheet has no columns and no rows, so there is no cell to click
-    // (found by this flow, wonetestb7). Until it starts with a grid, the flow
-    // gives it two columns and two cells through the document API, then edits
-    // them as a user does.
-    app.workspace.documents[locator]!.updateContent(
-      ids[WebworkSectionType.spreadsheet]!,
-      {
-        'columns': [
-          {'key': 'A'},
-          {'key': 'B'},
-        ],
-        'cells': {
-          'A1': {'value': 0},
-          'A2': {'value': 0},
-        },
-      },
-    );
-    await settle(tester);
+    // A new sheet starts with a grid (D7 §5.1), so the cells are typed into
+    // straight away.
     for (final (column, row, raw) in [('A', '1', '40'), ('A', '2', '=A1+2')]) {
       // A cell is chosen by clicking it: column A's header gives the x, the
       // row's number the y.

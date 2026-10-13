@@ -274,7 +274,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(shell.cell('B2'), {'formula': "='$_other#$_idOtherSheet'!A1*A1"});
-    expect(find.text('10'), findsOneWidget,
+    // In a cell — row 10's number is a "10" too, now that the grid shows 30
+    // rows (D7 §5.1).
+    expect(
+        find.descendant(
+            of: find.byType(WebworkSheetCellView), matching: find.text('10')),
+        findsOneWidget,
         reason: 'Rates!A1 (5) from the other document times A1 (2)');
     expect(
       tester

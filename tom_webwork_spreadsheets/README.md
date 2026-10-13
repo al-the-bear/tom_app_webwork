@@ -18,6 +18,13 @@ The **Flutter half of Webwork's spreadsheet content type**, and only that half
   height, `WebworkSheetGrid.embeddedHeight(rows, sheet:)` — the rows at
   their §6 heights — capped at
   `maxEmbeddedHeight` above which it scrolls on its own (D6 §1).
+- **A grid to type into** (D7 §5.1) — an editable grid shows every declared
+  column and every column a cell uses, at least A–J, plus one empty column,
+  and the rows the cells use, at least 1–30, plus one empty row — so a new,
+  empty sheet has cells to click. The extra columns and rows are not written:
+  a cell written into an undeclared column declares it through the codec,
+  which emits `columns` through the widest cell. A read-only grid shows only
+  what the body has. `rowCount` fixes the row count instead.
 - **The grid draws in the app's theme** (D7 §5.1, wonetesta2) —
   `webworkSheetGridStyle` builds PlutoGrid's style from the colour scheme, so
   surfaces, borders and cell text follow both brightnesses. PlutoGrid's own

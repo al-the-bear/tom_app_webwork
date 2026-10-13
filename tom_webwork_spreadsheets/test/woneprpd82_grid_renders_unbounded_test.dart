@@ -45,8 +45,15 @@ void main() {
     tester,
   ) async {
     final section = sheet(3);
+    // Where nothing bounds the grid it is an embed, and an embed is a view
+    // (D6 §3.3): read-only, so it shows the rows the sheet has rather than
+    // the editor's empty rows to type into (D7 §5.1).
     await tester.pumpWidget(
-      unbounded(WebworkSheetGrid(section: section, scope: scope(section))),
+      unbounded(WebworkSheetGrid(
+        section: section,
+        scope: scope(section),
+        readOnly: true,
+      )),
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

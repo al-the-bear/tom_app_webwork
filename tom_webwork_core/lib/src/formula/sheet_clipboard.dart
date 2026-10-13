@@ -414,7 +414,9 @@ bool webworkSetSheetRowHeight(
 
 /// Writes [width] as column [column]'s (0-based) `columns.width` in [host] —
 /// what resizing the column sets. Returns whether the body changed. One undo
-/// entry.
+/// entry. A column past the declared ones is declared, with those before it,
+/// since the editor shows and resizes columns no cell has reached yet
+/// (D7 §5.1).
 bool webworkSetSheetColumnWidth(
   WebworkSection host,
   int column,
@@ -423,8 +425,11 @@ bool webworkSetSheetColumnWidth(
 }) {
   const codec = WebworkSheetCodec();
   final sheet = codec.sheetFromSection(host);
-  if (column < 0 || column >= sheet.columns.length) {
-    throw RangeError.index(column, sheet.columns, 'column');
+  if (column < 0) throw RangeError.value(column, 'column');
+  for (var c = sheet.columns.length; c <= column; c++) {
+    sheet.columns.add(
+      WebworkSheetColumn(key: CellAddress.lettersFromColumnIndex(c)),
+    );
   }
   final key = sheet.columns[column].key;
   sheet.columns[column] = WebworkSheetColumn(key: key, width: width);
@@ -536,22 +541,15 @@ bool _write(
     newSlots.add(ref);
   }
 
-  var widest = sheet.columns.length - 1;
+  // A paste past the last column brings the columns it lands in with it —
+  // the codec declares every column a cell sits in.
   for (final entry in writes.entries) {
     final cell = entry.value;
     if (cell == null) {
       sheet.cells.remove(entry.key);
     } else {
       sheet.cells[entry.key] = cell;
-      if (entry.key.column > widest) widest = entry.key.column;
     }
-  }
-  // A paste past the last column brings the columns it lands in with it: a
-  // cell in a column the body does not declare is a cell no grid draws.
-  for (var c = sheet.columns.length; c <= widest; c++) {
-    sheet.columns.add(
-      WebworkSheetColumn(key: CellAddress.lettersFromColumnIndex(c)),
-    );
   }
 
   var changed = false;

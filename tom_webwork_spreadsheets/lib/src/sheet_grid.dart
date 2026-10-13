@@ -148,8 +148,38 @@ class WebworkSheetGrid extends StatefulWidget {
   /// Resolves `$ref`s for section-in-cell rendering.
   final WebworkRenderScope scope;
 
-  /// Number of grid rows; defaults to the sheet's highest populated row.
+  /// Number of grid rows; null to size the grid from the sheet
+  /// ([shownRows]).
   final int? rowCount;
+
+  /// The columns an editable grid shows at least — A to J (D7 §5.1).
+  static const int _minimumColumns = 10;
+
+  /// The rows an editable grid shows at least (D7 §5.1).
+  static const int _minimumRows = 30;
+
+  /// The columns the grid draws for [sheet] (D7 §5.1): every declared
+  /// column and every column a cell sits in; an editable grid also at least
+  /// [_minimumColumns] and always one empty column past the content, so there
+  /// is somewhere to type. None of the extra columns is written to the body
+  /// until a cell lands in it.
+  static int shownColumns(WebworkSheet sheet, {required bool editable}) {
+    var used = sheet.columns.length;
+    for (final address in sheet.cells.keys) {
+      if (address.column + 1 > used) used = address.column + 1;
+    }
+    if (!editable) return used;
+    return used + 1 > _minimumColumns ? used + 1 : _minimumColumns;
+  }
+
+  /// The rows the grid draws for [sheet] (D7 §5.1): through the last row a
+  /// cell uses; an editable grid also at least [_minimumRows] and always one
+  /// empty row below the content.
+  static int shownRows(WebworkSheet sheet, {required bool editable}) {
+    final used = sheet.maxRow;
+    if (!editable) return used;
+    return used + 1 > _minimumRows ? used + 1 : _minimumRows;
+  }
 
   /// Called after every cell edit that actually changed the body.
   final VoidCallback? onChanged;
@@ -770,9 +800,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     for (final column in manager.refColumns) {
       if (column.field == _rowHeaderField) continue;
       final index = CellAddress.columnIndexFromLetters(column.field);
-      if (index >= _sheet.columns.length) continue;
-      final stored =
-          _sheet.columns[index].width ?? PlutoGridSettings.columnWidth;
+      final stored = _widthOf(column.field);
       if ((column.width - stored).abs() >= 0.5) {
         resized.add((index, column.width.roundToDouble()));
       }
@@ -794,6 +822,15 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     return true;
   }
 
+  /// The width column [key] is drawn at: its declared width, or the grid's
+  /// default for a column without one or not declared yet.
+  double _widthOf(String key) {
+    final index = CellAddress.columnIndexFromLetters(key);
+    final declared =
+        index < _sheet.columns.length ? _sheet.columns[index].width : null;
+    return declared ?? PlutoGridSettings.columnWidth;
+  }
+
   // -------------------------------------------------------------------------
   // Build
 
@@ -809,8 +846,15 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
         ),
       );
     }
-    final rows = widget.rowCount ?? _sheet.maxRow;
     final editable = !widget.readOnly;
+    final rows =
+        widget.rowCount ?? WebworkSheetGrid.shownRows(_sheet, editable: editable);
+    final keys = [
+      for (var c = 0;
+          c < WebworkSheetGrid.shownColumns(_sheet, editable: editable);
+          c++)
+        CellAddress.lettersFromColumnIndex(c),
+    ];
     // The §5.3 column `key` *is* the address letter(s) ("A", "B", "AA"), and
     // D7 §1.1 has the codec refuse a key that is not its position's letters,
     // so deriving the address from the key and from the position agree.
@@ -839,11 +883,11 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
           onResized: editable ? _setRowHeight : null,
         ),
       ),
-      for (final column in _sheet.columns)
+      for (final key in keys)
         PlutoColumn(
-          title: column.key,
-          field: column.key,
-          width: column.width ?? PlutoGridSettings.columnWidth,
+          title: key,
+          field: key,
+          width: _widthOf(key),
           type: PlutoColumnType.text(),
           enableEditingMode: editable,
           // §5.2: a section cell takes no typing — PlutoGrid will not enter
@@ -851,7 +895,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
           checkReadOnly: _isSectionCell,
           renderer: (rendererContext) {
             final address = CellAddress(
-              CellAddress.columnIndexFromLetters(column.key),
+              CellAddress.columnIndexFromLetters(key),
               rendererContext.rowIdx + 1,
             );
             return WebworkSheetCellView(
@@ -870,13 +914,10 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
           height: _rowHeightOverride(r),
           cells: {
             _rowHeaderField: PlutoCell(value: '$r'),
-            for (final column in _sheet.columns)
-              column.key: PlutoCell(
+            for (final key in keys)
+              key: PlutoCell(
                 value: _plutoValueOf(
-                  CellAddress(
-                    CellAddress.columnIndexFromLetters(column.key),
-                    r,
-                  ),
+                  CellAddress(CellAddress.columnIndexFromLetters(key), r),
                 ),
               ),
           },

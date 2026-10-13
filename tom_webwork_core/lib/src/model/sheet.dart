@@ -253,8 +253,20 @@ class WebworkSheetCodec {
     }
   }
 
+  /// Emits [sheet] as a §7.2 `content` map.
+  ///
+  /// `columns` covers every cell: a column a cell sits in but [sheet] does
+  /// not declare is emitted bare (`{key}`), with the ones before it, because a
+  /// cell in a column the body does not declare is one no grid draws and no
+  /// projection prints (D7 §1.1). The editor shows columns past the declared
+  /// ones to type into (§5.1), so this is what a first entry in one of them
+  /// writes. Columns past the widest cell are never added.
   Map<String, Object?> contentFromSheet(WebworkSheet sheet) {
     final sortedAddresses = sheet.cells.keys.toList()..sort();
+    var widest = sheet.columns.length - 1;
+    for (final address in sheet.cells.keys) {
+      if (address.column > widest) widest = address.column;
+    }
     return {
       'columns': [
         for (final column in sheet.columns)
@@ -262,6 +274,8 @@ class WebworkSheetCodec {
             'key': column.key,
             if (column.width != null) 'width': column.width,
           },
+        for (var c = sheet.columns.length; c <= widest; c++)
+          {'key': CellAddress.lettersFromColumnIndex(c)},
       ],
       // Sorted numerically (§1.1), and omitted when empty so a sheet with no
       // overrides keeps the body it always had.
