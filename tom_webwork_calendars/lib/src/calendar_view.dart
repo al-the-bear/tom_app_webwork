@@ -7,6 +7,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import 'appointment_editor.dart';
+import 'calendar_theme.dart';
 import 'event_key.dart';
 
 /// The Webwork calendar: a [TableCalendar] over the aggregated event index
@@ -541,7 +542,10 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
               lastDay: _lastDay,
               focusedDay: _focusedDay,
               calendarFormat: _calendarFormat,
-              headerStyle: const HeaderStyle(formatButtonVisible: false),
+              // Every colour from the scheme (wonetestb4).
+              headerStyle: webworkCalendarHeaderStyle(Theme.of(context)),
+              calendarStyle: webworkCalendarStyle(Theme.of(context)),
+              daysOfWeekStyle: webworkDaysOfWeekStyle(Theme.of(context)),
               selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
               eventLoader: _eventsOnSquare,
               onDaySelected: _onDaySelected,
@@ -754,6 +758,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
       Icons.repeat,
       key: ValueKey('grid-custom-recurrence-${event.key.value}'),
       size: 10,
+      color: Theme.of(context).colorScheme.primary,
       semanticLabel: 'Custom recurrence',
     );
   }

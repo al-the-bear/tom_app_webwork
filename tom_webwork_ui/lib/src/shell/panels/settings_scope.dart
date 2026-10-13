@@ -98,7 +98,7 @@ class WebworkSettingsHeading extends StatelessWidget {
                       icon: scope == WebworkSettingsScope.synced
                           ? Icons.sync
                           : Icons.computer_outlined,
-                      color: theme.colorScheme.outline,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],

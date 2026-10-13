@@ -505,7 +505,7 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
                   style: Theme.of(context)
                       .textTheme
                       .labelSmall
-                      ?.copyWith(color: scheme.outline),
+                      ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ),
             ],

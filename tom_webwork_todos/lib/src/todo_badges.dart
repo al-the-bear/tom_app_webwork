@@ -8,6 +8,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 /// Priority, due, estimate and tag badges for one todo item. Renders nothing
 /// when the item has none of them.
@@ -129,18 +130,23 @@ class _Badge extends StatelessWidget {
   final IconData? icon;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    // The hue names the facet; its lightness is moved until the text reads on
+    // the chip, in either theme (wonetestb4).
+    final chip =
+        webworkTintedChip(color, Theme.of(context).colorScheme.surface);
+    return Container(
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
     decoration: BoxDecoration(
-      color: color.withValues(alpha: 0.12),
+      color: chip.background,
       borderRadius: BorderRadius.circular(4),
-      border: Border.all(color: color.withValues(alpha: 0.4)),
+      border: Border.all(color: chip.border),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (icon != null) ...[
-          Icon(icon, size: 11, color: color),
+          Icon(icon, size: 11, color: chip.foreground),
           const SizedBox(width: 3),
         ],
         // Flexible, because a `Wrap` wraps *between* badges, never
@@ -152,10 +158,11 @@ class _Badge extends StatelessWidget {
             maxLines: 1,
             softWrap: false,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11, color: color),
+            style: TextStyle(fontSize: 11, color: chip.foreground),
           ),
         ),
       ],
     ),
   );
+  }
 }

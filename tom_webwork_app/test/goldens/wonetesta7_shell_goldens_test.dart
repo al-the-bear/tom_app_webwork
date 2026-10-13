@@ -117,10 +117,7 @@ BuildContext _context(WidgetTester tester) =>
 Future<void> _shot(WidgetTester tester, String name) async {
   await settle(tester);
   expect(tester.takeException(), isNull);
-  await expectLater(
-    find.byKey(_boundary),
-    matchesGoldenFile('macos/shell_$name.png'),
-  );
+  await expectGolden(tester, find.byKey(_boundary), 'macos/shell_$name.png');
 }
 
 /// Raises [dialog] without waiting for its answer, and lets it open.
@@ -778,8 +775,7 @@ void main() {
       await _scriptPanel(tester, WebworkScriptRunState.running,
           output: _transcript);
       expect(find.textContaining('sections: 14', findRichText: true), findsWidgets);
-      await expectLater(find.byKey(_boundary),
-          matchesGoldenFile('macos/shell_script_running.png'));
+      await expectGolden(tester, find.byKey(_boundary), 'macos/shell_script_running.png');
     });
 
     _case('WONETESTA7-R2', 'succeeded, with output and a result',

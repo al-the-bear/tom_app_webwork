@@ -433,7 +433,7 @@ class _Entry extends StatelessWidget {
             tooltip: 'Copy',
             visualDensity: VisualDensity.compact,
             iconSize: 14,
-            icon: Icon(Icons.copy, color: theme.colorScheme.outline),
+            icon: Icon(Icons.copy, color: theme.colorScheme.onSurfaceVariant),
             onPressed: () => _copy(context, entry.plainText, 'Copied.'),
           ),
         ],
@@ -724,7 +724,7 @@ class _Summary extends StatelessWidget {
     final theme = Theme.of(context);
     final failed = entry.outcome == WebworkAiRunOutcome.failed ||
         entry.outcome == WebworkAiRunOutcome.timeout;
-    final color = failed ? theme.colorScheme.error : theme.colorScheme.outline;
+    final color = failed ? theme.colorScheme.error : theme.colorScheme.onSurfaceVariant;
     return Row(
       children: [
         Icon(

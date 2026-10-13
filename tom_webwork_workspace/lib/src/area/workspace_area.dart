@@ -461,9 +461,9 @@ class _Row extends StatelessWidget {
                 ?.isDirty(WebworkFileTab(root: root, path: node.path)) ??
             false;
     final text = Theme.of(context).textTheme.bodyMedium?.copyWith(
-          color: style.dimmed
-              ? scheme.onSurface.withValues(alpha: 0.5)
-              : style.color,
+          // Dimmed is said by the strike-through and the secondary colour,
+          // not by transparency, which put the name below AA (wonetestb4).
+          color: style.dimmed ? scheme.onSurfaceVariant : style.color,
           decoration: style.dimmed ? TextDecoration.lineThrough : null,
         );
     return Listener(
@@ -534,13 +534,13 @@ class _Row extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.visibility_off_outlined,
-                            size: 12, color: scheme.outline),
+                            size: 12, color: scheme.onSurfaceVariant),
                         const SizedBox(width: 2),
                         Text('$hiddenInside',
                             style: Theme.of(context)
                                 .textTheme
                                 .labelSmall
-                                ?.copyWith(color: scheme.outline)),
+                                ?.copyWith(color: scheme.onSurfaceVariant)),
                       ],
                     ),
                   ),

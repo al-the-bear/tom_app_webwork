@@ -415,6 +415,11 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
         commandShortcutEvents: _commands,
         blockComponentBuilders: {
           ...standardBlockComponentBuilderMap,
+          // The todo checkbox and quote bar in the theme's colours.
+          ...webworkThemedBlockBuilders(
+            Theme.of(context),
+            textScaleFactor: MediaQuery.textScalerOf(context).scale(1),
+          ),
           // The two D6 §2.2 blocks the editor package does not draw. Without
           // them a stored one is the package's generic placeholder, and the
           // formatting group has nothing to make.

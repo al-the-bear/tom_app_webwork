@@ -1441,7 +1441,7 @@ class _CardTile extends StatelessWidget {
               WebworkCardKind.placeholder => [
                   Row(
                     children: [
-                      const Icon(Icons.link_off, size: 14, color: Colors.grey),
+                      Icon(Icons.link_off, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(

@@ -316,7 +316,7 @@ class _EnvRow extends StatelessWidget {
     final mono = TextStyle(
       fontFamily: 'monospace',
       fontSize: 13,
-      color: active ? theme.colorScheme.onSurface : theme.colorScheme.outline,
+      color: active ? theme.colorScheme.onSurface : theme.colorScheme.onSurfaceVariant,
       fontStyle: active ? null : FontStyle.italic,
     );
     return Padding(
@@ -406,7 +406,7 @@ class _EnvRow extends StatelessWidget {
                     key: Key('webwork-env-comment-${line.key}'),
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.outline,
+                      color: theme.colorScheme.onSurfaceVariant,
                       fontStyle: FontStyle.italic,
                     ),
                   ),

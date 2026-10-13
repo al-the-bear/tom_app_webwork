@@ -135,10 +135,7 @@ Future<WebworkAppState> _boot(
 Future<void> _shot(WidgetTester tester, String name) async {
   await settle(tester);
   expect(tester.takeException(), isNull);
-  await expectLater(
-    find.byKey(_boundary),
-    matchesGoldenFile('macos/editors_$name.png'),
-  );
+  await expectGolden(tester, find.byKey(_boundary), 'macos/editors_$name.png');
 }
 
 void _case(
@@ -180,7 +177,10 @@ void _noSecretOnScreen(WidgetTester tester) {
 }
 
 void main() {
-  setUpAll(loadGoldenFonts);
+  setUpAll(() async {
+    await loadGoldenFonts();
+    useTestlogComparator('test/goldens/wonetesta13_editors_goldens_test.dart');
+  });
 
   _case('WONETESTA13-G1', 'a shell script in the text editor: line numbers, '
       'its encoding and line endings named', (tester) async {

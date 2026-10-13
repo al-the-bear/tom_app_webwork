@@ -133,10 +133,7 @@ Future<(WebworkAppState, WebworkWorkspaceBrowser)> _boot(
 Future<void> _shot(WidgetTester tester, String name) async {
   await settle(tester);
   expect(tester.takeException(), isNull);
-  await expectLater(
-    find.byKey(_boundary),
-    matchesGoldenFile('macos/workspace_$name.png'),
-  );
+  await expectGolden(tester, find.byKey(_boundary), 'macos/workspace_$name.png');
 }
 
 bool _row(String path) =>
@@ -160,7 +157,10 @@ void _case(
     );
 
 void main() {
-  setUpAll(loadGoldenFonts);
+  setUpAll(() async {
+    await loadGoldenFonts();
+    useTestlogComparator('test/goldens/wonetesta10_workspace_goldens_test.dart');
+  });
 
   _case('WONETESTA10-G1', 'All files: everything but hidden and gitignored '
       'entries, the todo siblings shown and badged', (tester) async {

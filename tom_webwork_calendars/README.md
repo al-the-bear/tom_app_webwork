@@ -80,6 +80,10 @@ appointment model (D9, strategy §2.3 C5):
   below that, and where nothing bounds it, it takes its natural height and
   scrolls — a D5 §5 merge pane bounds a body far shorter than a month grid —
   and its format controls wrap rather than run off a narrow pane.
+  The grid's header, weekday row, day numbers, today, the selection and the
+  markers take their colours from the theme's colour scheme rather than
+  `table_calendar`'s fixed light-theme palette, so the grid reads in both
+  themes.
 - **iCalendar (RFC 5545)** export/import lives in `tom_webwork_core`
   (`WebworkICalendarCodec`), because the codec is needed with no Flutter in
   scope; `WebworkEventIndex.toICalEvents` (also core) bridges to it with the

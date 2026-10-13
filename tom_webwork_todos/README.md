@@ -133,7 +133,9 @@ is scoped to exactly what needs a widget tree.
   wrap inside it — a `Wrap` placed in a `Row` is given no width and never
   wrapped, so a row with a due date, an estimate and three tags ran 450 px
   past a pane — and a single badge wider than its line ellipsizes rather
-  than overflowing (woneqrc7).
+  than overflowing (woneqrc7). Each badge keeps its hue and is drawn by
+  `webworkTintedChip` over the theme's surface, so its text reaches WCAG AA in
+  both themes.
 
 - **Promote to section (D8 §3.4)** — the todo-flavoured entrance to the D5 §2
   extraction machinery, and its first caller: `webworkExtractToEmbedded` had existed

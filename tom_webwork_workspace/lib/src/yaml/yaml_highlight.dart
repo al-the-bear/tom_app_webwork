@@ -18,7 +18,7 @@ List<InlineSpan> webworkYamlHighlight(String text, ColorScheme colors) {
     fontWeight: FontWeight.w600,
   );
   final commentStyle = TextStyle(
-    color: colors.outline,
+    color: colors.onSurfaceVariant,
     fontStyle: FontStyle.italic,
   );
   final markerStyle = TextStyle(color: colors.secondary);

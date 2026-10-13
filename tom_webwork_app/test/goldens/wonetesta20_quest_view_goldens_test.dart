@@ -181,10 +181,7 @@ Future<void> _tab(WidgetTester tester, WebworkQuestLogTab tab) async {
 Future<void> _shot(WidgetTester tester, String name) async {
   await settle(tester);
   expect(tester.takeException(), isNull);
-  await expectLater(
-    find.byKey(_boundary),
-    matchesGoldenFile('macos/quest_$name.png'),
-  );
+  await expectGolden(tester, find.byKey(_boundary), 'macos/quest_$name.png');
 }
 
 String _shown(WidgetTester tester) {
@@ -227,7 +224,10 @@ const Map<WebworkQuestLogTab, String> _markers = {
 };
 
 void main() {
-  setUpAll(loadGoldenFonts);
+  setUpAll(() async {
+    await loadGoldenFonts();
+    useTestlogComparator('test/goldens/wonetesta20_quest_view_goldens_test.dart');
+  });
 
   for (final brightness in Brightness.values) {
     final dark = brightness == Brightness.dark;

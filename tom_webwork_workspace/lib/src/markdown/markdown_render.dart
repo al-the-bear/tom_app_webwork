@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:highlight/highlight.dart' as hl;
 import 'package:markdown/markdown.dart' as md;
 import 'package:path/path.dart' as p;
+import 'package:tom_webwork_ui/tom_webwork_ui.dart' show webworkReadableOn;
 
 import 'markdown_outline.dart';
 
@@ -156,7 +157,7 @@ class _Painter {
         child: Text(
           text,
           style: (monospace ? _mono : theme.textTheme.bodySmall!)
-              .copyWith(color: scheme.outline),
+              .copyWith(color: scheme.onSurfaceVariant),
         ),
       );
 
@@ -174,13 +175,13 @@ class _Painter {
         child: Row(
           key: _key('details'),
           children: [
-            Icon(Icons.arrow_drop_down, size: 18, color: scheme.outline),
+            Icon(Icons.arrow_drop_down, size: 18, color: scheme.onSurfaceVariant),
             const SizedBox(width: 2),
             Expanded(
               child: Text(
                 label.trim(),
                 style: theme.textTheme.bodyMedium
-                    ?.copyWith(fontWeight: FontWeight.w600, color: scheme.outline),
+                    ?.copyWith(fontWeight: FontWeight.w600, color: scheme.onSurfaceVariant),
               ),
             ),
           ],
@@ -284,7 +285,7 @@ class _Painter {
         marker = Icon(
           checked ? Icons.check_box : Icons.check_box_outline_blank,
           size: 18,
-          color: checked ? scheme.primary : scheme.outline,
+          color: checked ? scheme.primary : scheme.onSurfaceVariant,
         );
         children = children.sublist(1);
       } else {
@@ -397,19 +398,26 @@ class _Painter {
     return spans(result.nodes, null);
   }
 
+  /// The code-block palette: the usual syntax hues, each moved in lightness
+  /// until it reads at AA on the block's background (wonetestb4) — the
+  /// light-theme orange and olive were under 4.5:1 on
+  /// `surfaceContainerHighest`.
   Map<String, Color> _palette() {
     final dark = theme.brightness == Brightness.dark;
+    final background = scheme.surfaceContainerHighest;
+    Color hue(int onDark, int onLight) =>
+        webworkReadableOn(Color(dark ? onDark : onLight), background);
     return {
-      'keyword': dark ? const Color(0xFFC792EA) : const Color(0xFF7B1FA2),
-      'built_in': dark ? const Color(0xFF82AAFF) : const Color(0xFF1565C0),
-      'type': dark ? const Color(0xFF82AAFF) : const Color(0xFF1565C0),
-      'string': dark ? const Color(0xFFC3E88D) : const Color(0xFF2E7D32),
-      'number': dark ? const Color(0xFFF78C6C) : const Color(0xFFBF360C),
-      'literal': dark ? const Color(0xFFF78C6C) : const Color(0xFFBF360C),
-      'comment': scheme.outline,
-      'title': dark ? const Color(0xFFFFCB6B) : const Color(0xFF8D6E00),
-      'attr': dark ? const Color(0xFFFFCB6B) : const Color(0xFF8D6E00),
-      'meta': scheme.outline,
+      'keyword': hue(0xFFC792EA, 0xFF7B1FA2),
+      'built_in': hue(0xFF82AAFF, 0xFF1565C0),
+      'type': hue(0xFF82AAFF, 0xFF1565C0),
+      'string': hue(0xFFC3E88D, 0xFF2E7D32),
+      'number': hue(0xFFF78C6C, 0xFFBF360C),
+      'literal': hue(0xFFF78C6C, 0xFFBF360C),
+      'comment': scheme.onSurfaceVariant,
+      'title': hue(0xFFFFCB6B, 0xFF8D6E00),
+      'attr': hue(0xFFFFCB6B, 0xFF8D6E00),
+      'meta': scheme.onSurfaceVariant,
     };
   }
 
@@ -522,7 +530,7 @@ class _Painter {
           TextSpan(
             text: text,
             style: base.copyWith(
-              color: scheme.outline,
+              color: scheme.onSurfaceVariant,
               fontStyle: FontStyle.italic,
               fontSize: (base.fontSize ?? 14) * 0.85,
             ),

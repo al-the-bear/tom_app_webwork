@@ -970,6 +970,19 @@ reads and writes through `WebworkCacheController`, whose `persist`, `clear` and
 and the device file are the root's. It is absent when `WebworkAppState.cache`
 is null, which is a build that keeps no cache on disk.
 
+## Readable colours in both themes (D4 §1.2)
+
+Every body draws its colours from the theme's colour scheme. Secondary text is
+`onSurfaceVariant`, never `outline`, which the scheme intends for borders and
+which reads below 4.5:1 as text. A colour that carries meaning the scheme has
+no role for — a priority's orange, a syntax hue — goes through
+`webworkReadableOn(colour, background)`, which keeps the hue and moves only
+its lightness until it reaches WCAG AA (4.5:1, or a `ratio` of 3 for icons and
+large text). `webworkTintedChip(hue, surface)` gives a badge its tinted
+background, a readable foreground and a border from one hue;
+`webworkContrastRatio` is the WCAG ratio both use. The desktop root's golden
+harness checks every shot against the same rule.
+
 ## The script editor seam (D33 §3)
 
 A `script` section's body mounts the analyzer-backed editor a composition root

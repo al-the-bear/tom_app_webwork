@@ -45,3 +45,101 @@ EditorStyle webworkEditorStyle(
     ),
   );
 }
+
+/// The two standard blocks that paint a colour of their own, redrawn in the
+/// theme's (wonetestb4).
+///
+/// appflowy_editor draws a checked `todo_list` item in `Colors.grey.shade400`
+/// (1.7:1 on white), its checkbox as a fixed cyan SVG, and the `quote` bar in
+/// `#00BCF0` — in both themes. Here the checkbox and the bar are the scheme's
+/// primary and checked text is struck through in `onSurfaceVariant`, which the
+/// theme keeps at AA contrast on every surface it draws on.
+///
+/// [textScaleFactor] is the editor's, so the checkbox and the bar grow with
+/// the text beside them.
+Map<String, BlockComponentBuilder> webworkThemedBlockBuilders(
+  ThemeData theme, {
+  required double textScaleFactor,
+}) {
+  final scheme = theme.colorScheme;
+  final standardTodo = standardBlockComponentBuilderMap[TodoListBlockKeys.type]
+      as TodoListBlockComponentBuilder;
+  final standardQuote = standardBlockComponentBuilderMap[QuoteBlockKeys.type]!;
+  return {
+    TodoListBlockKeys.type: TodoListBlockComponentBuilder(
+      configuration: standardTodo.configuration,
+      toggleChildrenTriggers: standardTodo.toggleChildrenTriggers,
+      textStyleBuilder: (checked) => checked
+          ? TextStyle(
+              decoration: TextDecoration.lineThrough,
+              decorationColor: scheme.onSurfaceVariant,
+              color: scheme.onSurfaceVariant,
+            )
+          : const TextStyle(),
+      iconBuilder: (context, node, onCheck) => _WebworkTodoCheckbox(
+        checked: node.attributes[TodoListBlockKeys.checked] == true,
+        onCheck: onCheck,
+        colour: scheme.primary,
+        scale: textScaleFactor,
+      ),
+    ),
+    QuoteBlockKeys.type: QuoteBlockComponentBuilder(
+      configuration: standardQuote.configuration,
+      iconBuilder: (context, node) => _WebworkQuoteBar(colour: scheme.primary, scale: textScaleFactor),
+    ),
+  };
+}
+
+class _WebworkTodoCheckbox extends StatelessWidget {
+  const _WebworkTodoCheckbox({
+    required this.checked,
+    required this.onCheck,
+    required this.colour,
+    required this.scale,
+  });
+
+  final bool checked;
+  final VoidCallback onCheck;
+  final Color colour;
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        key: const Key('webwork-todo-block-checkbox'),
+        behavior: HitTestBehavior.opaque,
+        onTap: onCheck,
+        child: Container(
+          constraints:
+              const BoxConstraints(minWidth: 26, minHeight: 22) * scale,
+          padding: const EdgeInsets.only(right: 4),
+          child: Icon(
+            checked ? Icons.check_box : Icons.check_box_outline_blank,
+            size: 20 * scale,
+            color: colour,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WebworkQuoteBar extends StatelessWidget {
+  const _WebworkQuoteBar({required this.colour, required this.scale});
+
+  final Color colour;
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('webwork-quote-bar'),
+      alignment: Alignment.center,
+      constraints: const BoxConstraints(minWidth: 26, minHeight: 22) * scale,
+      padding: const EdgeInsets.only(right: 4),
+      child: Container(width: 4 * scale, color: colour),
+    );
+  }
+}

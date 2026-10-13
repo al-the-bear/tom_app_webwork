@@ -183,10 +183,7 @@ void _twoSessions(WebworkAppState app) {
 Future<void> _shot(WidgetTester tester, String name) async {
   await settle(tester);
   expect(tester.takeException(), isNull);
-  await expectLater(
-    find.byKey(_boundary),
-    matchesGoldenFile('macos/trail_$name.png'),
-  );
+  await expectGolden(tester, find.byKey(_boundary), 'macos/trail_$name.png');
 }
 
 void _case(
@@ -207,7 +204,10 @@ void _case(
     );
 
 void main() {
-  setUpAll(loadGoldenFonts);
+  setUpAll(() async {
+    await loadGoldenFonts();
+    useTestlogComparator('test/goldens/wonetesta18_trail_goldens_test.dart');
+  });
 
   for (final brightness in Brightness.values) {
     final dark = brightness == Brightness.dark;

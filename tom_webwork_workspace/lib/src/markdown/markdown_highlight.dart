@@ -19,7 +19,7 @@ List<InlineSpan> webworkMarkdownHighlight(String text, ColorScheme colors) {
     if (isFence || fenced) {
       lineStyle = TextStyle(color: colors.tertiary);
     } else if (comment || t.startsWith('<!--')) {
-      lineStyle = TextStyle(color: colors.outline, fontStyle: FontStyle.italic);
+      lineStyle = TextStyle(color: colors.onSurfaceVariant, fontStyle: FontStyle.italic);
     } else if (RegExp(r'^ {0,3}#{1,6}(\s|$)').hasMatch(line)) {
       lineStyle = TextStyle(color: colors.primary, fontWeight: FontWeight.w700);
     } else if (t.startsWith('>')) {
@@ -75,7 +75,7 @@ List<InlineSpan> _inlineSpans(String line, ColorScheme colors) {
     } else if (m.group(4) != null) {
       s = TextStyle(color: colors.primary);
     } else {
-      s = TextStyle(color: colors.outline, fontStyle: FontStyle.italic);
+      s = TextStyle(color: colors.onSurfaceVariant, fontStyle: FontStyle.italic);
     }
     out.add(TextSpan(text: m.group(0), style: s));
     at = m.end;

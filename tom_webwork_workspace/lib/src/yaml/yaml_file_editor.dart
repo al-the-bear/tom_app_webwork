@@ -371,7 +371,7 @@ class _YamlEditorState extends State<WebworkYamlFileEditor> {
                     isBranch ? preview : preview.replaceAll('\n', '⏎'),
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: isBranch ? theme.colorScheme.outline : null,
+                      color: isBranch ? theme.colorScheme.onSurfaceVariant : null,
                     ),
                   ),
                 ),
@@ -379,7 +379,7 @@ class _YamlEditorState extends State<WebworkYamlFileEditor> {
                 Text(
                   type,
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.outline,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],

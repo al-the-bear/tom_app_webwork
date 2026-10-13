@@ -713,7 +713,7 @@ class _Gutter extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final numbers = style?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+      color: theme.colorScheme.onSurfaceVariant,
     );
     return Container(
       width: 16.0 + 8.0 * '$lineCount'.length,

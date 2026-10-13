@@ -170,10 +170,7 @@ Future<WebworkAppState> _boot(
 Future<void> _shot(WidgetTester tester, String name) async {
   await settle(tester);
   expect(tester.takeException(), isNull);
-  await expectLater(
-    find.byKey(_boundary),
-    matchesGoldenFile('macos/todo_file_$name.png'),
-  );
+  await expectGolden(tester, find.byKey(_boundary), 'macos/todo_file_$name.png');
 }
 
 Finder _row(String id) =>
@@ -197,7 +194,10 @@ void _case(
     );
 
 void main() {
-  setUpAll(loadGoldenFonts);
+  setUpAll(() async {
+    await loadGoldenFonts();
+    useTestlogComparator('test/goldens/wonetesta11_todo_file_goldens_test.dart');
+  });
 
   _case('WONETESTA11-G1', 'the list: the header, the validity and every '
       'todo as the D8 row', (tester) async {

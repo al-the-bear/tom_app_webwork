@@ -88,8 +88,16 @@ class WebworkTextSectionBody extends StatelessWidget {
           ? Container(
               key: const Key('webwork-block-quote'),
               padding: const EdgeInsets.only(left: 8),
-              decoration: const BoxDecoration(
-                border: Border(left: BorderSide(width: 3)),
+              // The quote bar is the scheme's primary, as in the editor
+              // (wonetestb4): a bare BorderSide is black, invisible on the
+              // dark surface.
+              decoration: BoxDecoration(
+                border: Border(
+                  left: BorderSide(
+                    width: 3,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
               ),
               child: _text(block.runs),
             )
@@ -237,17 +245,31 @@ class _TodoBlockRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(
           checked ? Icons.check_box : Icons.check_box_outline_blank,
           size: 18,
+          color: scheme.primary,
         ),
         const SizedBox(width: 4),
         // Flexible so narrow host contexts (a spreadsheet cell, a board card)
-        // truncate instead of overflowing the row.
-        Flexible(child: Text(text, overflow: TextOverflow.ellipsis)),
+        // truncate instead of overflowing the row. A checked item is struck
+        // through in the secondary text colour, as in the editor.
+        Flexible(
+          child: Text(
+            text,
+            overflow: TextOverflow.ellipsis,
+            style: checked
+                ? TextStyle(
+                    decoration: TextDecoration.lineThrough,
+                    color: scheme.onSurfaceVariant,
+                  )
+                : null,
+          ),
+        ),
       ],
     );
   }

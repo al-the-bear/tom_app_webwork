@@ -125,6 +125,18 @@ platform's emoji font.
   `knownRedCases` (`support/golden_harness.dart`) with the todo that fixes it,
   and is reported as skipped with that sentence. The todo removes its entry,
   regenerates the shot and reviews it.
+- **Every shot is readable.** `expectGolden` (`support/golden_harness.dart`)
+  runs the contrast check (`support/contrast_check.dart`) on the shot's
+  widget before comparing it: every visible text run must reach WCAG 2.2 AA
+  against the surface painted behind it — 4.5:1, or 3:1 for large text
+  (24 px, or 18.67 px bold) and for icons. Disabled controls and text that is
+  offstage, transparent or outside the window are exempt, as WCAG exempts
+  them. The background is the nearest `ColoredBox`, coloured `DecoratedBox`
+  or non-transparent `Material` above the run, composited with any
+  translucent layers between, so a finding names the colour pair and the
+  nearest Webwork widget to change. A golden alone does not notice light grey
+  on white; this does. Under `--update-goldens` the shot is written first and
+  the check runs after, so a failing case still leaves its picture.
 - **Baselines are macOS only.** Font rasterisation differs per platform. The
   calendar shots also show device-local times and are only compared where the
   fixture day (2026-03-18) is at UTC+01:00, as in Europe/Berlin.

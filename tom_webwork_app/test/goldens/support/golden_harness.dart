@@ -30,6 +30,10 @@ import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 
+import 'contrast_check.dart';
+
+export 'contrast_check.dart';
+
 /// Why a golden case does not run here, or null where it does.
 final String? goldenSkipReason = Platform.isMacOS
     ? null
@@ -243,9 +247,10 @@ Future<void> expectShot(
   required String reason,
   required String goldenName,
 }) async {
-  Future<void> shot() => expectLater(
+  Future<void> shot() => expectGolden(
+        tester,
         find.byType(WebworkShell),
-        matchesGoldenFile('macos/$goldenName.png'),
+        'macos/$goldenName.png',
       );
   // Scoped to the editor area: the Explorer and the TOC name every section,
   // so an unscoped search for a headline-like marker passes on the tree while
@@ -307,4 +312,25 @@ void goldenTestWidgets(
     }
     await body(tester);
   });
+}
+
+/// Compares [finder] with the golden at [path] — after the contrast check
+/// (`expectReadable`, wonetestb4), so every golden case also asserts that
+/// what it shows can be read. Every shot goes through here.
+///
+/// Under `--update-goldens` the picture is written first, so a case that
+/// fails the check still leaves its evidence behind; that picture is not a
+/// baseline to commit.
+Future<void> expectGolden(WidgetTester tester, Finder finder, String path) async {
+  // A file that forgot the comparator writes its failures beside the test,
+  // where they get committed; say so instead of comparing.
+  expect(goldenFileComparator, isA<TestlogGoldenComparator>(),
+      reason: 'call useTestlogComparator in the file\'s setUpAll');
+  if (autoUpdateGoldenFiles) {
+    await expectLater(finder, matchesGoldenFile(path));
+    expectReadable(tester, finder, shot: path);
+    return;
+  }
+  expectReadable(tester, finder, shot: path);
+  await expectLater(finder, matchesGoldenFile(path));
 }

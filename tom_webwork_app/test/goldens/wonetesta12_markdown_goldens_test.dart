@@ -141,10 +141,7 @@ Future<WebworkAppState> _boot(
 Future<void> _shot(WidgetTester tester, String name) async {
   await settle(tester);
   expect(tester.takeException(), isNull);
-  await expectLater(
-    find.byKey(_boundary),
-    matchesGoldenFile('macos/markdown_$name.png'),
-  );
+  await expectGolden(tester, find.byKey(_boundary), 'macos/markdown_$name.png');
 }
 
 void _case(
@@ -167,7 +164,10 @@ void _case(
 const _overview = 'garden/overview.garden.md';
 
 void main() {
-  setUpAll(loadGoldenFonts);
+  setUpAll(() async {
+    await loadGoldenFonts();
+    useTestlogComparator('test/goldens/wonetesta12_markdown_goldens_test.dart');
+  });
 
   _case('WONETESTA12-G1', 'a quest document rendered: front matter, the '
       'docspec comment, the table, the code; read-only with its reason',

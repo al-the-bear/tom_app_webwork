@@ -67,6 +67,10 @@ from Webwork's own persistence (strategy §2.3 C1):
   from the colour scheme, through `webworkEditorStyle`. appflowy_editor's own
   default is black text, which on the dark theme made a body with content look
   empty and untypeable.
+  The editor replaces the two standard blocks that paint a
+  colour of their own: a todo item's checkbox and a quote's bar are the
+  scheme's `primary`, and a checked item's text is struck through in
+  `onSurfaceVariant` — the read-only body draws them the same way.
 - **`WebworkTextSectionBody`** — the same blocks drawn as widgets, which is
   what a section embedded **inside a host** gets. It draws what core's one
   walk of the body hands over, so it covers every block of the D6 §2.2 set

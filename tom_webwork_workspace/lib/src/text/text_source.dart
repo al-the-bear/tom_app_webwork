@@ -298,7 +298,7 @@ class WebworkTextSourceState extends State<WebworkTextSource> {
                         ].join('\n'),
                         textAlign: TextAlign.right,
                         strutStyle: strut,
-                        style: style.copyWith(color: scheme.outline),
+                        style: style.copyWith(color: scheme.onSurfaceVariant),
                       ),
                     ),
                     Expanded(
