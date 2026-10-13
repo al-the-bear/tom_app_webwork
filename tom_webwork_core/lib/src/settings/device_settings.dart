@@ -182,6 +182,13 @@ class WebworkDeviceSettings {
   @visibleForTesting
   static const workspacePresetsKey = 'workspacePresets';
 
+  /// D36 §7.5: per todo file, by its absolute path, the board the user made
+  /// over it — the kanban section body `{columns: [...]}`. A todo file has no
+  /// place for a board of its own, so the board is kept beside it, on the
+  /// device that shows it.
+  @visibleForTesting
+  static const workspaceBoardsKey = 'workspaceBoards';
+
   /// D4 §5 "Appearance": this device's theme, shadowing the roaming
   /// `preferences.themeMode` (D3 §1.2) while it is stated.
   ///
@@ -345,6 +352,16 @@ class WebworkDeviceSettings {
   set workspacePresets(List<Object?>? presets) =>
       this[workspacePresetsKey] =
           (presets == null || presets.isEmpty) ? null : presets;
+
+  /// D36 §7.5: the todo-file boards as stored, or null.
+  Map<String, Object?>? get workspaceBoards {
+    final value = _values[workspaceBoardsKey];
+    return value is Map ? value.cast<String, Object?>() : null;
+  }
+
+  set workspaceBoards(Map<String, Object?>? boards) =>
+      this[workspaceBoardsKey] =
+          (boards == null || boards.isEmpty) ? null : boards;
 
   /// D4 §3.2: the overlay cluster's corner, or null when this device states
   /// none and the default (lower right) applies. A value that names no corner

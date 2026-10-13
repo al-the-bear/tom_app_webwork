@@ -11,6 +11,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -25,7 +26,7 @@ const String _rootId = '00000000-0000-4000-8000-0000000d3601';
 const String _todosId = '00000000-0000-4000-8000-0000000d3602';
 const String _boardId = '00000000-0000-4000-8000-0000000d3603';
 
-/// The board's columns: one per D8 status, in the order work moves.
+/// The default board's columns: one per D8 status, in the order work moves.
 const List<(String, String)> webworkTodoFileBoardColumns = [
   ('To do', 'not-started'),
   ('In progress', 'in-progress'),
@@ -35,11 +36,40 @@ const List<(String, String)> webworkTodoFileBoardColumns = [
   ('Cancelled', 'cancelled'),
 ];
 
+/// A deep copy of a board body, so the in-memory document and the settings
+/// that keep the board never share a map.
+Map<String, Object?>? _copy(Map<String, Object?>? board) => board == null
+    ? null
+    : (jsonDecode(jsonEncode(board)) as Map).cast<String, Object?>();
+
+/// The board a todo file shows until the user changes its columns.
+Map<String, Object?> webworkTodoFileDefaultBoard() => {
+      'columns': [
+        for (final (name, status) in webworkTodoFileBoardColumns)
+          {
+            'name': name,
+            'match': {'status': status},
+          },
+      ],
+    };
+
 /// The board over [controller]'s file.
+///
+/// A todo file has no place for a board, so the columns the user makes are
+/// kept beside it (D36 §7.5): [board] is the stored kanban body to draw — null
+/// for the default column per status — and [onBoardChanged] is told the body
+/// after every change to the columns.
 class WebworkTodoFileBoard extends StatefulWidget {
-  const WebworkTodoFileBoard({super.key, required this.controller});
+  const WebworkTodoFileBoard({
+    super.key,
+    required this.controller,
+    this.board,
+    this.onBoardChanged,
+  });
 
   final WebworkTodoFileController controller;
+  final Map<String, Object?>? board;
+  final void Function(Map<String, Object?> board)? onBoardChanged;
 
   @override
   State<WebworkTodoFileBoard> createState() => _TodoFileBoardState();
@@ -98,15 +128,7 @@ class _TodoFileBoardState extends State<WebworkTodoFileBoard> {
       id: _boardId,
       headline: 'Board',
       type: WebworkSectionType.kanban,
-      content: {
-        'columns': [
-          for (final (name, status) in webworkTodoFileBoardColumns)
-            {
-              'name': name,
-              'match': {'status': status},
-            },
-        ],
-      },
+      content: _copy(widget.board) ?? webworkTodoFileDefaultBoard(),
     ));
     // In the tree, as a section of a document would be: the board's index
     // walks from the root.
@@ -117,11 +139,19 @@ class _TodoFileBoardState extends State<WebworkTodoFileBoard> {
     _changes = document.changes.listen(_onBoardChange);
   }
 
-  /// A write the board made: carried to the file as one text edit.
+  /// A write the board made: a change to the columns is kept beside the
+  /// file, a change to the todos is carried to it as one text edit.
   void _onBoardChange(WebworkChangeEvent event) {
     final document = _document;
     final file = widget.controller.file;
     if (document == null || file == null) return;
+    if (event.sectionId == _boardId) {
+      final board = document.sections[_boardId];
+      if (board != null) {
+        widget.onBoardChanged?.call(_copy(board.content)!);
+      }
+      return;
+    }
     final section = document.sections[_todosId];
     if (section == null) return;
     final items = const WebworkTodoCodec().listFromSection(section).items;

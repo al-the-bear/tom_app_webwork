@@ -82,6 +82,7 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
   })  : _roots = [...settings.roots],
         _filters = {...settings.filters},
         _presets = [...settings.presets],
+        _boards = {...settings.boards},
         _treeFor = treeFor ?? WebworkLocalFileTree.new {
     final last = settings.lastRoot;
     _currentPath = _roots.any((r) => r.path == last)
@@ -171,7 +172,52 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
         lastRoot: _currentPath,
         filters: _filters,
         presets: _presets,
+        boards: _boards,
       );
+
+  // --- Todo-file boards (D36 §7.5) -----------------------------------------
+
+  final Map<String, Map<String, Object?>> _boards;
+
+  /// The board the user made over the todo file at [absolutePath], or null
+  /// when they made none and the file's board is the default one.
+  Map<String, Object?>? boardFor(String absolutePath) =>
+      _boards[p.normalize(absolutePath)];
+
+  /// Keeps [board] — a kanban section body — as the board of the todo file
+  /// at [absolutePath], or forgets it when null. The file is not touched: a
+  /// todo file has no place for a board.
+  Future<void> setBoard(
+    String absolutePath,
+    Map<String, Object?>? board,
+  ) async {
+    final key = p.normalize(absolutePath);
+    if (board == null) {
+      if (_boards.remove(key) == null) return;
+    } else {
+      _boards[key] = board;
+    }
+    await _persist();
+  }
+
+  /// Carries the boards of [from] — a file, or a folder and everything in
+  /// it — to [to], after the file or folder was renamed or moved.
+  Future<void> moveBoards(String from, String to) async {
+    final source = p.normalize(from);
+    final target = p.normalize(to);
+    final moved = {
+      for (final key in _boards.keys)
+        if (key == source || p.isWithin(source, key))
+          key: key == source
+              ? target
+              : p.join(target, p.relative(key, from: source)),
+    };
+    if (moved.isEmpty) return;
+    for (final e in moved.entries) {
+      _boards[e.value] = _boards.remove(e.key)!;
+    }
+    await _persist();
+  }
 
   // --- Roots ---------------------------------------------------------------
 
@@ -238,6 +284,9 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
     _presets
       ..clear()
       ..addAll(settings.presets);
+    _boards
+      ..clear()
+      ..addAll(settings.boards);
     final last = settings.lastRoot;
     await _show(_roots.any((r) => r.path == last)
         ? last

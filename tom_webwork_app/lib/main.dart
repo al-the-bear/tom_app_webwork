@@ -1008,9 +1008,10 @@ class _WebworkAppState extends State<WebworkApp> {
     unawaited(_useTrailDirectory(_resolveTrailDirectory(setting), setting));
   }
 
-  /// D36 §13: the Workspace browser's roots, filters and presets live in
-  /// **device** settings — adopted from the file without writing it, then
-  /// written through the file's one writer queue as they change.
+  /// D36 §13: the Workspace browser's roots, filters, presets and todo-file
+  /// boards live in **device** settings — adopted from the file without
+  /// writing it, then written through the file's one writer queue as they
+  /// change.
   Future<void> _bindWorkspace(WebworkDeviceSettings? device) async {
     if (device == null) {
       await _workspaceBrowser.start();
@@ -1021,7 +1022,8 @@ class _WebworkAppState extends State<WebworkApp> {
         ..workspaceRoots = settings.encodeRoots()
         ..workspaceLastRoot = settings.lastRoot
         ..workspaceFilters = settings.encodeFilters()
-        ..workspacePresets = settings.encodePresets();
+        ..workspacePresets = settings.encodePresets()
+        ..workspaceBoards = settings.encodeBoards();
       try {
         await device.save(message: 'Record the Webwork workspace roots');
         return true;
@@ -1034,6 +1036,7 @@ class _WebworkAppState extends State<WebworkApp> {
       lastRoot: device.workspaceLastRoot,
       filters: device.workspaceFilters,
       presets: device.workspacePresets,
+      boards: device.workspaceBoards,
     ));
   }
 

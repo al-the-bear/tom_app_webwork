@@ -87,6 +87,7 @@ void main() {
       final changes = <String>[];
       final sub = watches.stream.listen(changes.add);
       addTearDown(sub.cancel);
+      await watches.started;
       final probe = File(p.join(root.path, 'src', 'lib', 'probe.txt'));
       await _seen(changes, probe.path, () => probe.writeAsStringSync('x'));
       // root, src, src/lib — not .git, not .git/objects.

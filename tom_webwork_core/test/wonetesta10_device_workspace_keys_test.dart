@@ -1,4 +1,4 @@
-/// wonetesta10 — D36 §13: the Workspace browser's four device keys, written
+/// wonetesta10 — D36 §13: the Workspace browser's device keys, written
 /// under their names, read back from the device file, and cleared by an
 /// empty value rather than stored empty.
 library;
@@ -59,5 +59,31 @@ void main() {
       ..workspacePresets = const [];
     expect(device.keys, isEmpty);
     expect(device.workspaceRoots, isNull);
+  });
+
+  test('WONETESTB16-D3: a todo file\'s board round-trips under '
+      'workspaceBoards, and an empty map removes the key [1013]', () async {
+    final remote = MemoryRemote();
+    final device =
+        WebworkDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+    await device.load();
+    device.workspaceBoards = {
+      '/n/todos.x.todo.yaml': {
+        'columns': [
+          {'name': 'Mine', 'match': {'status': 'blocked'}},
+        ],
+      },
+    };
+    await device.save();
+
+    final reread =
+        WebworkDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+    await reread.load();
+    expect(reread.keys, contains(WebworkDeviceSettings.workspaceBoardsKey));
+    final board = reread.workspaceBoards!['/n/todos.x.todo.yaml']! as Map;
+    expect(((board['columns'] as List).single as Map)['name'], 'Mine');
+
+    reread.workspaceBoards = const {};
+    expect(reread.keys, isNot(contains(WebworkDeviceSettings.workspaceBoardsKey)));
   });
 }

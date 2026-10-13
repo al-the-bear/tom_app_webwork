@@ -11,7 +11,7 @@ in the editing area like a section is.
 ## What is here
 
 - **Registered roots.** A root is a folder the user chose with the native
-  picker, kept in the device settings (`workspace.roots`), named and switched
+  picker, kept in the device settings (`workspaceRoots`), named and switched
   from the area's header. The last root is reopened on launch.
 - **`WebworkFileTree`** — the port every read and write goes through.
   `WebworkLocalFileTree` is the local implementation: a write goes to a
@@ -30,8 +30,8 @@ in the editing area like a section is.
   hides everything inside it. Every hidden entry is counted in the area's
   header, and the list of them is one click away, so nothing vanishes silently.
 - **Presets.** Three built in — *All files*, *Text files* and *Tom quest
-  folder* — and any number the user saves (`workspace.presets`). A root
-  remembers its preset and any unsaved edit of it (`workspace.filters`).
+  folder* — and any number the user saves (`workspacePresets`). A root
+  remembers its preset and any unsaved edit of it (`workspaceFilters`).
 - **File kinds.** A Webwork document (`.webwork`, `.webwork.zip`,
   `.webwork.kdbx`) opens through the shell's document lifecycle. Every other
   file opens in a file tab, whose kind — todo file, Markdown, `.env`, YAML,
@@ -122,9 +122,16 @@ details editor — the same widgets a todo section uses.
   entry in the file's history; undoing it puts all three files back, and
   refuses when one of them changed since.
 - **Views.** The list (filters, drag to reorder, the header's file-level keys),
-  a board with a column per status — `tom_webwork_todos`'s board, drawn over
-  the file — and *All files*, every todo file under the root with filters by
+  a board — `tom_webwork_todos`'s board, drawn over the file, with a column per
+  status until the user changes its columns — and *All files*, every todo file under the root with filters by
   status, priority, tag, quest, kind of file, blocked and decision-needed.
+- **A file's board is kept beside the file.** A todo file has no place for a
+  board, so the columns the user adds, renames, removes, converts, sorts or
+  pins are kept in the device settings (`workspaceBoards`, by the file's
+  absolute path) and read back when the board is built — after an edit of the
+  file, a reopened tab and a restart alike. The file is never touched by a
+  column. Renaming the file, or a folder above it, in the tree takes its board
+  along (`WebworkWorkspaceBrowser.moveBoards`).
 - **Moving and copying** (D36 §10). Todos move and copy to and from C3
   sections and boards by drag and by the clipboard, with the gestures of
   `tom_webwork_todos`. Into a file every todo gets a new date-code id

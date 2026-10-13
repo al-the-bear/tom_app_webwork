@@ -633,8 +633,13 @@ class _Row extends StatelessWidget {
         }
         final parent = p.posix.dirname(node.path);
         await _guard(context, () async {
-          await tree.rename(
-              node.path, parent == '.' ? name : '$parent/$name');
+          final target = parent == '.' ? name : '$parent/$name';
+          await tree.rename(node.path, target);
+          // A todo file's board lives beside it, by path (D36 §7.5).
+          await browser.moveBoards(
+            p.join(tree.root, node.path),
+            p.join(tree.root, target),
+          );
           await browser.refresh();
         });
       case 'delete':

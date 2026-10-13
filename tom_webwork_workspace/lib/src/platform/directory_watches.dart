@@ -39,9 +39,17 @@ class WebworkDirectoryWatches {
   bool _stopped = false;
 
   late final StreamController<String> _out = StreamController<String>(
-    onListen: () => unawaited(_watchTree(root)),
+    onListen: () => unawaited(_watchTree(root).whenComplete(() {
+      if (!_started.isCompleted) _started.complete();
+    })),
     onCancel: _stop,
   );
+
+  final Completer<void> _started = Completer<void>();
+
+  /// Completes once the directories present when the stream was listened to
+  /// are all watched — before that, a change in one of them may be missed.
+  Future<void> get started => _started.future;
 
   /// The absolute path of each change, once a listener is attached.
   Stream<String> get stream => _out.stream;

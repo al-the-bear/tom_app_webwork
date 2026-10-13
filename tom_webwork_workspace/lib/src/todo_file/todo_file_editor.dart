@@ -200,6 +200,9 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
                 WebworkTodoFileView.list => _list(context, controller, file),
                 WebworkTodoFileView.board => WebworkTodoFileBoard(
                     controller: controller,
+                    board: widget.host.browser.boardFor(controller.absolutePath),
+                    onBoardChanged: (board) => unawaited(widget.host.browser
+                        .setBoard(controller.absolutePath, board)),
                     key: const Key('webwork-todo-file-board'),
                   ),
                 WebworkTodoFileView.aggregate => WebworkTodoAggregateView(

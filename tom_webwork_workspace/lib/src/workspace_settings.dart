@@ -72,19 +72,25 @@ class WebworkWorkspaceSettings {
   final Map<String, WebworkRootFilterState> filters;
   final List<WebworkFilterPreset> presets;
 
+  /// D36 §7.5: per todo file, by absolute path, the board the user made over
+  /// it — a kanban section body, `{columns: [...]}`, stored as it is.
+  final Map<String, Map<String, Object?>> boards;
+
   const WebworkWorkspaceSettings({
     this.roots = const [],
     this.lastRoot,
     this.filters = const {},
     this.presets = const [],
+    this.boards = const {},
   });
 
-  /// Read from the four device keys' stored values.
+  /// Read from the device keys' stored values.
   factory WebworkWorkspaceSettings.decode({
     List<Object?>? roots,
     String? lastRoot,
     Map<String, Object?>? filters,
     List<Object?>? presets,
+    Map<String, Object?>? boards,
   }) =>
       WebworkWorkspaceSettings(
         roots: [
@@ -100,6 +106,10 @@ class WebworkWorkspaceSettings {
           for (final r in presets ?? const [])
             ?WebworkFilterPreset.decode(r),
         ],
+        boards: {
+          for (final e in (boards ?? const {}).entries)
+            if (e.value is Map) e.key: (e.value as Map).cast<String, Object?>(),
+        },
       );
 
   List<Object?> encodeRoots() => [for (final r in roots) r.encode()];
@@ -109,6 +119,8 @@ class WebworkWorkspaceSettings {
       };
 
   List<Object?> encodePresets() => [for (final p in presets) p.encode()];
+
+  Map<String, Object?> encodeBoards() => {...boards};
 }
 
 /// Where a root keeps the workspace settings — the desktop root binds it to
