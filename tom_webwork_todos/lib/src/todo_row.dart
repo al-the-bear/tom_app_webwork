@@ -114,108 +114,132 @@ class WebworkTodoRow extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      // The row's width is read so the badges can be capped at a share of it:
-      // a `Wrap` placed in a `Row` as a non-flex child is given no width
-      // limit, so it never wrapped — a row with a due date, an estimate and
-      // three tags ran 450 px past a desktop pane's edge (woneqrc7). Half the
-      // row is the cap: the title keeps at least as much as the facets.
+      // The row's width decides where the badges go. On a narrow row (a phone,
+      // a 260 px annotation panel) they take a line of their own under the
+      // title, full width, so the title keeps the row; a title squeezed beside
+      // them read 'Draft the bud…' at 390 lp (wonetestb11). On a wide row they
+      // sit beside the title, capped at half of it: a `Wrap` placed in a `Row`
+      // as a non-flex child is given no width limit, so it never wrapped — a
+      // row with a due date, an estimate and three tags ran 450 px past a
+      // desktop pane's edge (woneqrc7).
       child: LayoutBuilder(
-        builder: (context, constraints) => Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            if (selected case final isSelected?)
-              IconButton(
-                key: Key('todo-select-${item.id}'),
-                tooltip: isSelected ? 'Deselect' : 'Select',
-                visualDensity: VisualDensity.compact,
-                icon: Icon(
-                  isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                  size: 18,
+        builder: (context, constraints) {
+          final narrow = constraints.maxWidth < _stackedBadgesBelow;
+          final line = Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              if (selected case final isSelected?)
+                IconButton(
+                  key: Key('todo-select-${item.id}'),
+                  tooltip: isSelected ? 'Deselect' : 'Select',
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                    size: 18,
+                  ),
+                  onPressed: onSelectedChanged == null
+                      ? null
+                      : () => onSelectedChanged!(!isSelected),
                 ),
-                onPressed: onSelectedChanged == null
-                    ? null
-                    : () => onSelectedChanged!(!isSelected),
+              Checkbox(
+                // Keyed per item so the control is addressable rather than found
+                // by type. The D11 §8.1 panel's own suites stub this row and key
+                // it exactly this way; an unkeyed production checkbox meant the
+                // stub and the real row could not be driven by the same finder,
+                // which is how the join between them went untested.
+                key: Key('todo-done-${item.id}'),
+                value: item.isDone,
+                // The checkbox is the `not-started` ↔ `completed` control only
+                // (§4); the other three statuses come from the row menu, so a
+                // blocked item's box is unchecked and stays that way when clicked
+                // into `completed`.
+                onChanged: readOnly ? null : (_) => onToggleDone(),
               ),
-            Checkbox(
-              // Keyed per item so the control is addressable rather than found
-              // by type. The D11 §8.1 panel's own suites stub this row and key
-              // it exactly this way; an unkeyed production checkbox meant the
-              // stub and the real row could not be driven by the same finder,
-              // which is how the join between them went untested.
-              key: Key('todo-done-${item.id}'),
-              value: item.isDone,
-              // The checkbox is the `not-started` ↔ `completed` control only
-              // (§4); the other three statuses come from the row menu, so a
-              // blocked item's box is unchecked and stays that way when clicked
-              // into `completed`.
-              onChanged: readOnly ? null : (_) => onToggleDone(),
-            ),
-            Expanded(
-              child: readOnly
-                  ? title
-                  : TextField(
-                      controller: controller,
-                      focusNode: focusNode,
-                      decoration: const InputDecoration(
-                        isDense: true,
-                        border: InputBorder.none,
-                        hintText: 'Todo',
+              Expanded(
+                child: readOnly
+                    ? title
+                    : TextField(
+                        controller: controller,
+                        focusNode: focusNode,
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          border: InputBorder.none,
+                          hintText: 'Todo',
+                        ),
+                        style: item.isDone
+                            ? const TextStyle(
+                                decoration: TextDecoration.lineThrough,
+                              )
+                            : null,
+                        // No rich-text toolbar binds to a title (§2.1) — it is a
+                        // plain single-line string, and this is the whole editor
+                        // for it.
+                        // Exactly two commit paths, and they are disjoint: Enter
+                        // commits (and, in a list, inserts below), losing focus
+                        // commits in place. There is deliberately no
+                        // `onEditingComplete` — it fires *in addition to*
+                        // `onSubmitted` on a done action, so one keypress would run
+                        // two writes and yield two inverses for a single user
+                        // action.
+                        onSubmitted: (_) =>
+                            (onSubmitted ??
+                            () => onCommitTitle(controller.text))(),
+                        onTapOutside: (_) {
+                          focusNode.unfocus();
+                          onCommitTitle(controller.text);
+                        },
                       ),
-                      style: item.isDone
-                          ? const TextStyle(
-                              decoration: TextDecoration.lineThrough,
-                            )
-                          : null,
-                      // No rich-text toolbar binds to a title (§2.1) — it is a
-                      // plain single-line string, and this is the whole editor
-                      // for it.
-                      // Exactly two commit paths, and they are disjoint: Enter
-                      // commits (and, in a list, inserts below), losing focus
-                      // commits in place. There is deliberately no
-                      // `onEditingComplete` — it fires *in addition to*
-                      // `onSubmitted` on a done action, so one keypress would run
-                      // two writes and yield two inverses for a single user
-                      // action.
-                      onSubmitted: (_) =>
-                          (onSubmitted ??
-                          () => onCommitTitle(controller.text))(),
-                      onTapOutside: (_) {
-                        focusNode.unfocus();
-                        onCommitTitle(controller.text);
-                      },
-                    ),
-            ),
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: constraints.maxWidth.isFinite
-                    ? constraints.maxWidth * _badgeShare
-                    : double.infinity,
               ),
-              child: WebworkTodoBadges(item: item),
-            ),
-            if (!readOnly)
-              WebworkTodoRowMenu(
-                onDetails: onDetails,
-                onPromote: onPromote,
-                onArchive: onArchive,
-                onDelete: onDelete,
-                onCut: onCut,
-                onCopy: onCopy,
-              ),
-            if (!readOnly && dragHandle != null) dragHandle!,
-            if (!readOnly && index != null)
-              ReorderableDragStartListener(
-                index: index!,
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4),
-                  child: Icon(Icons.drag_handle, size: 18),
+              if (!narrow)
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: constraints.maxWidth.isFinite
+                        ? constraints.maxWidth * _badgeShare
+                        : double.infinity,
+                  ),
+                  child: WebworkTodoBadges(item: item),
                 ),
+              if (!readOnly)
+                WebworkTodoRowMenu(
+                  onDetails: onDetails,
+                  onPromote: onPromote,
+                  onArchive: onArchive,
+                  onDelete: onDelete,
+                  onCut: onCut,
+                  onCopy: onCopy,
+                ),
+              if (!readOnly && dragHandle != null) dragHandle!,
+              if (!readOnly && index != null)
+                ReorderableDragStartListener(
+                  index: index!,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 4),
+                    child: Icon(Icons.drag_handle, size: 18),
+                  ),
+                ),
+            ],
+          );
+          if (!narrow || !WebworkTodoBadges.hasAny(item)) return line;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              line,
+              Padding(
+                key: Key('webwork-todo-badges-below-${item.id}'),
+                // Under the title, past the checkbox.
+                padding: const EdgeInsets.only(left: 48, bottom: 4),
+                child: WebworkTodoBadges(item: item),
               ),
-          ],
-        ),
+            ],
+          );
+        },
       ),
     );
   }
+
+  /// Below this width the badges go on a line under the title.
+  static const double _stackedBadgesBelow = 520;
 
   /// The most of the row's width the badges may take; they wrap inside it.
   static const double _badgeShare = 0.5;

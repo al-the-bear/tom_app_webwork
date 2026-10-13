@@ -99,6 +99,29 @@ void main() {
   });
 
   goldenTestWidgets(
+      'WONETESTB11-P: the todo section in the phone shell, its badges under '
+      'each title [1013]', 'todo_phone', (tester) async {
+    await pumpGoldenShell(
+      tester,
+      document: goldenDocument(),
+      locator: goldenLocator,
+      sectionId: idTodo,
+      size: goldenPhoneSize,
+    );
+    expect(tester.takeException(), isNull);
+    // D8 §4 on a phone (wonetestb11): badges take a line of their own, so a
+    // title is never cut to make room for them.
+    expect(find.byKey(const Key('webwork-todo-badges-below-t1')),
+        findsOneWidget);
+    await expectShot(
+      tester,
+      marker: goldenMarker(WebworkSectionType.todo),
+      reason: 'the todo body must show its content on a phone',
+      goldenName: 'todo_phone',
+    );
+  });
+
+  goldenTestWidgets(
       'WONETESTA1-AI: text the AI action writes into an open tab is shown '
       'without reopening [1011]', 'text_ai_written_tab', (tester) async {
     final state = await pumpGoldenShell(

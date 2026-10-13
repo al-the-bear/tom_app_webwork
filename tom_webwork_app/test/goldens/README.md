@@ -10,6 +10,7 @@ a baseline in `macos/`. Four contexts per type where they apply:
 | `<type>_tab_dark.png` | the same in the dark theme |
 | `<type>_embedded.png` | the section embedded in a text host's section frame (depth 1) |
 | `text_phone.png` | the text section in the phone shell, 390×844 |
+| `todo_phone.png` | the todo section in the phone shell — each row's badges on a line under its title |
 | `text_ai_written_tab.png` | a text section the AI generate action writes into while its tab is open |
 
 The fixture (`support/golden_fixture.dart`) holds one non-empty section of

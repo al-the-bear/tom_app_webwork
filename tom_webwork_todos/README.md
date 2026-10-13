@@ -146,7 +146,9 @@ is scoped to exactly what needs a widget tree.
   wrap inside it — a `Wrap` placed in a `Row` is given no width and never
   wrapped, so a row with a due date, an estimate and three tags ran 450 px
   past a pane — and a single badge wider than its line ellipsizes rather
-  than overflowing (woneqrc7). Each badge keeps its hue and is drawn by
+  than overflowing (woneqrc7). A row narrower than
+  520 lp — a phone, the annotation panel — puts its badges on a line of their own under the title instead, so
+  the title keeps the row. Each badge keeps its hue and is drawn by
   `webworkTintedChip` over the theme's surface, so its text reaches WCAG AA in
   both themes.
 

@@ -42,9 +42,18 @@ class WebworkTodoBadges extends StatelessWidget {
         WebworkTodoPriority.critical => Colors.red,
       };
 
+  /// Whether [item] wears any badge — what a row asks before giving the
+  /// badges a line of their own.
+  static bool hasAny(WebworkTodo item) => _badgesOf(item).isNotEmpty;
+
   @override
   Widget build(BuildContext context) {
-    final badges = <Widget>[
+    final badges = _badgesOf(item);
+    if (badges.isEmpty) return const SizedBox.shrink();
+    return Wrap(spacing: 4, runSpacing: 2, children: badges);
+  }
+
+  static List<Widget> _badgesOf(WebworkTodo item) => <Widget>[
       if (_badgesStatus(item.status))
         _Badge(text: item.status.wire, color: Colors.purple),
       if (item.priority != null)
@@ -117,9 +126,6 @@ class WebworkTodoBadges extends StatelessWidget {
           ),
         ),
     ];
-    if (badges.isEmpty) return const SizedBox.shrink();
-    return Wrap(spacing: 4, runSpacing: 2, children: badges);
-  }
 }
 
 class _Badge extends StatelessWidget {
