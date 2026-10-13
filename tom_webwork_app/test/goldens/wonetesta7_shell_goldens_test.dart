@@ -39,6 +39,7 @@ import 'package:tom_webwork_views/tom_webwork_views.dart';
 import '../ui_flows/support/ui_flow.dart' show FakeAiTransport, settle;
 import 'support/golden_fixture.dart';
 import 'support/golden_harness.dart';
+import 'support/text_fit_check.dart';
 
 /// The real root's data directory: fixed, so paths in a shot do not change.
 final Directory _data =
@@ -448,6 +449,15 @@ void main() {
       await _boot(tester);
       await _area(tester, WebworkActivityArea.boards);
       expect(find.textContaining('Launch board'), findsWidgets);
+      // Every filter's label on one line, whole (wonetestb13).
+      for (final key in [
+        'webwork-boards-status',
+        'webwork-boards-priority',
+        'webwork-boards-due',
+        'webwork-boards-category',
+      ]) {
+        expectTextWhole(tester, find.byKey(Key(key)));
+      }
       await _shot(tester, 'boards');
     });
 
@@ -455,6 +465,13 @@ void main() {
         (tester) async {
       await _boot(tester);
       await _area(tester, WebworkActivityArea.collaboration);
+      // The title names the section and is whole beside its actions; what a
+      // new annotation anchors on is a line of its own (wonetestb13).
+      expectTextWhole(
+          tester, find.byKey(const Key('webwork-annotation-title')));
+      expectTextWhole(
+          tester, find.byKey(const Key('webwork-annotation-anchor')),
+          maxLines: 3);
       await _shot(tester, 'collaboration');
     });
 

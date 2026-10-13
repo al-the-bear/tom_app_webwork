@@ -185,6 +185,19 @@ Future<WebworkAppState> openBoth(
   return built.app;
 }
 
+/// Scrolls the lazy Boards list until [key] is built: the filters take their
+/// height first, and how much depends on the font.
+Future<void> _scrollTo(WidgetTester t, String key) => t.scrollUntilVisible(
+      find.byKey(Key(key)),
+      48,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const Key('webwork-boards-list')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+
 void main() {
   testWidgets('WONEPRPC9-9: the Boards area is reachable and renders a list',
       (t) async {
@@ -323,6 +336,7 @@ void main() {
     );
     await t.pumpAndSettle();
 
+    await _scrollTo(t, 'webwork-boards-todo-anchored-1');
     expect(find.byKey(const Key('webwork-boards-todo-anchored-1')),
         findsOneWidget);
 
@@ -366,20 +380,11 @@ void main() {
       'open document, and a row opens its section', (t) async {
     final app = await openBoth(t);
 
+    await _scrollTo(t, 'webwork-boards-event-standup');
     expect(find.byKey(const Key('webwork-boards-event-standup')), findsOneWidget,
         reason: 'document A\'s calendar section');
-    // The list is lazy and the filter rows take their height first (four
-    // facets since woneqr46), so the last event is scrolled to, not assumed.
-    await t.scrollUntilVisible(
-      find.byKey(const Key('webwork-boards-event-retro')),
-      48,
-      scrollable: find
-          .descendant(
-            of: find.byKey(const Key('webwork-boards-list')),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
+    // The list is lazy, so the last event is scrolled to, not assumed.
+    await _scrollTo(t, 'webwork-boards-event-retro');
     expect(find.byKey(const Key('webwork-boards-event-retro')), findsOneWidget,
         reason: 'and document B\'s — D9 §5 gives the workspace view the full '
             'index, which the section editor deliberately does not have');

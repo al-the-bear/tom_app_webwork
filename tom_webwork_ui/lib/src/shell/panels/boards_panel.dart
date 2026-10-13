@@ -66,6 +66,43 @@ class _WebworkBoardsPanelState extends State<WebworkBoardsPanel> {
     return found.toList()..sort();
   }
 
+  /// A filter's choice: one line, ellipsized only when it cannot fit.
+  static Text _line(String text) =>
+      Text(text, maxLines: 1, overflow: TextOverflow.ellipsis);
+
+  /// One facet filter: "any" plus every value, each choice on one line.
+  Widget _filter<T extends Object>({
+    required Key key,
+    required T? value,
+    required String any,
+    required List<T> values,
+    required String Function(T) label,
+    required ValueChanged<T?> onChanged,
+  }) {
+    // As wide as its widest choice, and never wider than the panel: at a
+    // large text scale a choice may not fit even on a line of its own, and
+    // is then ellipsized rather than overflowing.
+    return LayoutBuilder(
+      builder: (context, constraints) => ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+        child: IntrinsicWidth(
+          child: DropdownButton<T?>(
+            key: key,
+            isExpanded: true,
+            value: value,
+            hint: _line(any),
+            items: [
+              DropdownMenuItem(value: null, child: _line(any)),
+              for (final v in values)
+                DropdownMenuItem(value: v, child: _line(label(v))),
+            ],
+            onChanged: onChanged,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = WebworkAppState.of(context);
@@ -125,58 +162,41 @@ class _WebworkBoardsPanelState extends State<WebworkBoardsPanel> {
         // matching it — effective categories, hierarchy expansion — stays the
         // grammar's, through `todosMatching`, so the panel holds no second
         // copy of the D2 §3 rules.
+        //
+        // The three facets wrap: each control is as wide as its longest
+        // choice, so a label is never broken across two lines, and a control
+        // that does not fit beside the others moves to the next line. The
+        // category gets the full width below, since a category path can be
+        // long.
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Row(
+          child: Wrap(
+            key: const Key('webwork-boards-filters'),
+            spacing: 12,
             children: [
-              Expanded(
-                child: DropdownButton<WebworkTodoStatus?>(
-                  key: const Key('webwork-boards-status'),
-                  isExpanded: true,
-                  value: _status,
-                  hint: const Text('Any status'),
-                  items: [
-                    const DropdownMenuItem(
-                        value: null, child: Text('Any status')),
-                    for (final status in WebworkTodoStatus.values)
-                      DropdownMenuItem(
-                          value: status, child: Text(status.wire)),
-                  ],
-                  onChanged: (value) => setState(() => _status = value),
-                ),
+              _filter<WebworkTodoStatus>(
+                key: const Key('webwork-boards-status'),
+                value: _status,
+                any: 'Any status',
+                values: WebworkTodoStatus.values,
+                label: (status) => status.wire,
+                onChanged: (value) => setState(() => _status = value),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: DropdownButton<WebworkTodoPriority?>(
-                  key: const Key('webwork-boards-priority'),
-                  isExpanded: true,
-                  value: _priority,
-                  hint: const Text('Any priority'),
-                  items: [
-                    const DropdownMenuItem(
-                        value: null, child: Text('Any priority')),
-                    for (final priority in WebworkTodoPriority.values)
-                      DropdownMenuItem(
-                          value: priority, child: Text(priority.wire)),
-                  ],
-                  onChanged: (value) => setState(() => _priority = value),
-                ),
+              _filter<WebworkTodoPriority>(
+                key: const Key('webwork-boards-priority'),
+                value: _priority,
+                any: 'Any priority',
+                values: WebworkTodoPriority.values,
+                label: (priority) => priority.wire,
+                onChanged: (value) => setState(() => _priority = value),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: DropdownButton<WebworkDueKeyword?>(
-                  key: const Key('webwork-boards-due'),
-                  isExpanded: true,
-                  value: _due,
-                  hint: const Text('Any due'),
-                  items: [
-                    const DropdownMenuItem(value: null, child: Text('Any due')),
-                    for (final keyword in WebworkDueKeyword.values)
-                      DropdownMenuItem(
-                          value: keyword, child: Text(keyword.wire)),
-                  ],
-                  onChanged: (value) => setState(() => _due = value),
-                ),
+              _filter<WebworkDueKeyword>(
+                key: const Key('webwork-boards-due'),
+                value: _due,
+                any: 'Any due',
+                values: WebworkDueKeyword.values,
+                label: (keyword) => keyword.wire,
+                onChanged: (value) => setState(() => _due = value),
               ),
             ],
           ),
@@ -187,11 +207,13 @@ class _WebworkBoardsPanelState extends State<WebworkBoardsPanel> {
             key: const Key('webwork-boards-category'),
             isExpanded: true,
             value: _category,
-            hint: const Text('Any category'),
+            hint: _line('Any category'),
             items: [
-              const DropdownMenuItem(value: null, child: Text('Any category')),
+              DropdownMenuItem(value: null, child: _line('Any category')),
+              // A category path is the user's and may be longer than the
+              // panel: it is ellipsized on its one line, never broken.
               for (final category in categories)
-                DropdownMenuItem(value: category, child: Text(category)),
+                DropdownMenuItem(value: category, child: _line(category)),
             ],
             onChanged: (value) => setState(() => _category = value),
           ),

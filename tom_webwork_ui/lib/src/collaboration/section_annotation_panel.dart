@@ -462,11 +462,63 @@ class _WebworkSectionAnnotationPanelState
   ) {
     final editors = app.annotationEditors;
     final blockId = _anchorBlockId;
+    final headline = _section?.headline.trim() ?? '';
+    // The title says which section the panel is about and the line under it
+    // what a new annotation attaches to. They are kept apart so that the
+    // actions beside the title cut neither: at the side panel's width the
+    // anchor sentence does not fit beside three buttons.
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 8, 4, 0),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  headline.isEmpty ? 'Untitled section' : headline,
+                  key: const Key('webwork-annotation-title'),
+                  style: theme.textTheme.titleSmall,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              IconButton(
+                key: const Key('webwork-annotation-add-comment'),
+                tooltip: 'Add a comment',
+                iconSize: 18,
+                icon: const Icon(Icons.add_comment_outlined),
+                onPressed: widget.readOnly
+                    ? null
+                    : () => setState(() {
+                        _body.clear();
+                        _draft = const _Draft(_DraftKind.comment);
+                      }),
+              ),
+              IconButton(
+                key: const Key('webwork-annotation-add-todo'),
+                tooltip: 'Add a todo',
+                iconSize: 18,
+                icon: const Icon(Icons.add_task),
+                // Disabled with no editor registered: a todo created here
+                // would be one nothing in this build can edit.
+                onPressed: widget.readOnly || editors.todoBuilder == null
+                    ? null
+                    : () => _addTodo(store),
+              ),
+              IconButton(
+                key: const Key('webwork-annotation-add-appointment'),
+                tooltip: 'Add an appointment',
+                iconSize: 18,
+                icon: const Icon(Icons.event_outlined),
+                onPressed: widget.readOnly || editors.appointmentEditor == null
+                    ? null
+                    : () => _addAppointment(store, editors.appointmentEditor!),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
             child: Text(
               // What a new annotation will attach to, said before the draft
               // opens: the cases where an editor deliberately declines to
@@ -477,41 +529,9 @@ class _WebworkSectionAnnotationPanelState
               _anchorSentence(blockId),
               key: const Key('webwork-annotation-anchor'),
               style: theme.textTheme.labelSmall,
-              maxLines: 1,
+              maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),
-          ),
-          IconButton(
-            key: const Key('webwork-annotation-add-comment'),
-            tooltip: 'Add a comment',
-            iconSize: 18,
-            icon: const Icon(Icons.add_comment_outlined),
-            onPressed: widget.readOnly
-                ? null
-                : () => setState(() {
-                    _body.clear();
-                    _draft = const _Draft(_DraftKind.comment);
-                  }),
-          ),
-          IconButton(
-            key: const Key('webwork-annotation-add-todo'),
-            tooltip: 'Add a todo',
-            iconSize: 18,
-            icon: const Icon(Icons.add_task),
-            // Disabled with no editor registered: a todo created here would be
-            // one nothing in this build can edit.
-            onPressed: widget.readOnly || editors.todoBuilder == null
-                ? null
-                : () => _addTodo(store),
-          ),
-          IconButton(
-            key: const Key('webwork-annotation-add-appointment'),
-            tooltip: 'Add an appointment',
-            iconSize: 18,
-            icon: const Icon(Icons.event_outlined),
-            onPressed: widget.readOnly || editors.appointmentEditor == null
-                ? null
-                : () => _addAppointment(store, editors.appointmentEditor!),
           ),
         ],
       ),

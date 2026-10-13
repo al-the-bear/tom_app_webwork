@@ -139,6 +139,13 @@ platform's emoji font.
   nearest Webwork widget to change. A golden alone does not notice light grey
   on white; this does. Under `--update-goldens` the shot is written first and
   the check runs after, so a failing case still leaves its picture.
+- **A label that must fit is measured here.** `expectTextWhole`
+  (`support/text_fit_check.dart`) asserts that every paragraph under a widget
+  is drawn whole — not ellipsized, not clipped, on no more lines than it may
+  take. It runs in the golden cases rather than in a package's unit tests
+  because those draw with the box test font, whose glyphs are squares one
+  font size wide; here the real fonts are loaded. The Boards filters and the
+  annotation panel's title and anchor line are held this way.
 - **Baselines are macOS only.** Font rasterisation differs per platform.
 - **Time is fixed, not the machine's.** The shell state is built with
   `goldenClock` (`WebworkAppState.clock`): stopped at 09:00Z on the fixture day

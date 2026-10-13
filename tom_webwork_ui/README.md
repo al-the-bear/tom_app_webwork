@@ -388,7 +388,10 @@ more than one document at once:
   source probe follow the same rule.
 - **Annotation panel (D11 §8.1)** — `WebworkSectionAnnotationPanel`, the surface
   the three annotation kinds are authored from, and the **only** one a comment
-  can be written from at all. An appointment's time is said as it is
+  can be written from at all. It is titled by the section's headline with
+  the add-comment, add-todo and add-appointment buttons beside it, and says
+  what a new annotation anchors on in a line of its own beneath them, so
+  neither is cut in a side panel. An appointment's time is said as it is
   everywhere (D9 §3.5): in UTC, on the device, and where it was created; one
   made from the panel records the device's offset as its `createdIn`. It lives here rather than in a content package
   because it dispatches over any section type; the D8 §4 todo control and the
@@ -504,6 +507,11 @@ more than one document at once:
   is the one it lands in. A calendar *section's* editor is deliberately narrower
   (its own body plus the sidecar); the wide index is this panel's. An anchored todo names the section it annotates
   rather than a todo section, because that is what tapping it opens.
+
+  The status, priority and due filters each take the width of their longest
+  choice and wrap onto the next line when they do not fit beside one another,
+  so no label breaks across two lines; the category filter takes the full
+  width below them.
 
   The category filter offers every effective category of a listed todo's
   section together with its ancestors, and hands the choice to the grammar
