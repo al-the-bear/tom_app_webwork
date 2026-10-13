@@ -132,11 +132,18 @@ class WebworkICalImport {
   /// against the series the target section already holds.
   final List<WebworkICalDetachedOccurrence> detachedOccurrences;
 
+  /// Whether Webwork wrote the file — its `PRODID` is
+  /// [WebworkICalendarCodec.prodId]. Such a file states every field Webwork
+  /// keeps, so an import takes its todos as they are; a todo from another
+  /// calendar is one the import creates (D8 §2.1).
+  final bool writtenByWebwork;
+
   const WebworkICalImport({
     this.events = const [],
     this.todos = const [],
     this.warnings = const [],
     this.detachedOccurrences = const [],
+    this.writtenByWebwork = false,
   });
 }
 
@@ -318,6 +325,7 @@ class WebworkICalendarCodec {
     // A top-level component Webwork does not model, being skipped whole.
     // `VTIMEZONE` nests `STANDARD`/`DAYLIGHT`, so this is a depth, not a flag.
     final skipping = <String>[];
+    var writtenByWebwork = false;
 
     for (final line in lines) {
       final upper = line.toUpperCase();
@@ -354,6 +362,10 @@ class WebworkICalendarCodec {
         continue;
       }
       if (component == null) {
+        if (upper.startsWith('PRODID:')) {
+          writtenByWebwork = line.substring('PRODID:'.length).trim() == prodId;
+          continue;
+        }
         // Top level. `VCALENDAR`'s own properties carry nothing Webwork
         // models, but a whole component beside the events — the `VTIMEZONE`
         // blocks a CalDAV server hoists into a collection export, a
@@ -384,6 +396,7 @@ class WebworkICalendarCodec {
       todos: todos,
       warnings: report.warnings,
       detachedOccurrences: detached,
+      writtenByWebwork: writtenByWebwork,
     );
   }
 

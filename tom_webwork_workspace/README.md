@@ -83,6 +83,11 @@ details editor — the same widgets a todo section uses.
 - **Validation.** Against the schema the file's `yaml-language-server` comment
   names, resolved next to the file; problems show on the row they belong to,
   and a save is refused while the file is invalid unless the user insists.
+- **Who and when.** A todo added here is created today by the D3 §1.2
+  identity's author id, unless it says otherwise (a pasted or moved todo); a
+  todo ticked or completed in the details editor records `completed_date` and
+  `completed_by`, and reopening clears both. With no identity set, `author`
+  and `completed_by` are left out.
 - **Ids.** `<base>_<date code>-<slug>`, the date code being the workspace id
   tool's, with the warning when the base is already used under another code.
 - **Archive and delete** move a todo to the `-archived` or `-deleted` sibling,

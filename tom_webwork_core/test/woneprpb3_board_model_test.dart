@@ -896,7 +896,7 @@ void main() {
         today: today,
       );
       expect(plan.changes(item), isTrue);
-      plan.applyTo(item);
+      plan.applyTo(item, on: today);
       expect(item.status, WebworkTodoStatus.inProgress);
       expect(item.priority, isNull, reason: 'untouched facets stay untouched');
     });
@@ -910,7 +910,7 @@ void main() {
         today: today,
       );
       expect(
-        () => plan.applyTo(WebworkTodo(id: idItemA, title: 'A')),
+        () => plan.applyTo(WebworkTodo(id: idItemA, title: 'A'), on: today),
         throwsA(isA<StateError>()),
       );
     });

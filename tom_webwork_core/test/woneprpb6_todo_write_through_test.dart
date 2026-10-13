@@ -105,6 +105,8 @@ WebworkAnnotatedTodo storedAnnotation(
         WebworkAnnotationStore store, String sectionId, String id) =>
     store.annotationsFor(sectionId).todos.firstWhere((t) => t.id == id);
 
+final DateTime _today = DateTime.utc(2026, 10, 13);
+
 void main() {
   // ── Route 1: a C3 section item (D8 §3.3) ────────────────────────────────
 
@@ -115,7 +117,7 @@ void main() {
       final section = todoSection();
       final index = WebworkTodoIndex.build(sections: [section]);
 
-      final edit = (await index.setStatus(idItemA, WebworkTodoStatus.completed))!;
+      final edit = (await index.setStatus(idItemA, WebworkTodoStatus.completed, on: _today))!;
 
       expect(storedItem(section, idItemA).status, WebworkTodoStatus.completed,
           reason: 'the write landed in the body, not merely in the index');
@@ -183,7 +185,7 @@ void main() {
       final otherBefore = storedItem(section, idItemB).toMap();
       final index = WebworkTodoIndex.build(sections: [section]);
 
-      await index.setStatus(idItemA, WebworkTodoStatus.cancelled);
+      await index.setStatus(idItemA, WebworkTodoStatus.cancelled, on: _today);
 
       expect(storedItem(section, idItemB).toMap(), otherBefore);
     });
@@ -204,7 +206,7 @@ void main() {
         clock: () => tWrite,
       );
 
-      final edit = (await index.setStatus(idAnchored, WebworkTodoStatus.completed))!;
+      final edit = (await index.setStatus(idAnchored, WebworkTodoStatus.completed, on: _today))!;
 
       expect(edit.source, WebworkIndexSource.collaboration);
       expect(edit.sectionId, idIntro);
@@ -230,7 +232,7 @@ void main() {
         clock: () => tWrite,
       );
 
-      await index.setStatus(idAnchored, WebworkTodoStatus.blocked);
+      await index.setStatus(idAnchored, WebworkTodoStatus.blocked, on: _today);
 
       final envelope = storedAnnotation(store, idIntro, idAnchored).envelope;
       expect(envelope.updated, tWrite);
@@ -250,7 +252,7 @@ void main() {
       final index =
           WebworkTodoIndex.build(annotations: store, clock: () => tWrite);
 
-      await index.setStatus(idAnchored, WebworkTodoStatus.cancelled);
+      await index.setStatus(idAnchored, WebworkTodoStatus.cancelled, on: _today);
 
       final envelope = storedAnnotation(store, idIntro, idAnchored).envelope;
       expect(envelope.author, 'alexis');
@@ -270,7 +272,7 @@ void main() {
       );
 
       final edit =
-          (await index.setStatus(idAnchored, WebworkTodoStatus.blocked))!;
+          (await index.setStatus(idAnchored, WebworkTodoStatus.blocked, on: _today))!;
       expect(storedAnnotation(store, idIntro, idAnchored).envelope.mergeStamp,
           tWrite);
 
@@ -294,7 +296,7 @@ void main() {
       final index =
           WebworkTodoIndex.build(annotations: store, clock: () => tWrite);
 
-      await index.setStatus(idAnchored, WebworkTodoStatus.completed);
+      await index.setStatus(idAnchored, WebworkTodoStatus.completed, on: _today);
       await Future<void>.delayed(Duration.zero);
 
       expect(seen, [
@@ -317,7 +319,7 @@ void main() {
       final index =
           WebworkTodoIndex.build(annotations: store, clock: () => tWrite);
 
-      await index.setStatus(idAnchored, WebworkTodoStatus.completed);
+      await index.setStatus(idAnchored, WebworkTodoStatus.completed, on: _today);
 
       // `annotationsFor` freezes the lists, not the items in them, so a
       // write that mutated the payload would have destroyed the very value the
@@ -336,7 +338,7 @@ void main() {
       final section = todoSection();
       final index = WebworkTodoIndex.build(sections: [section]);
 
-      await index.setStatus(idItemA, WebworkTodoStatus.completed);
+      await index.setStatus(idItemA, WebworkTodoStatus.completed, on: _today);
 
       expect(index.byId(idItemA)!.payload.status, WebworkTodoStatus.blocked,
           reason: 'the snapshot that performed the write is not patched');
@@ -355,7 +357,7 @@ void main() {
         clock: () => tWrite,
       );
 
-      await index.setStatus(idAnchored, WebworkTodoStatus.completed);
+      await index.setStatus(idAnchored, WebworkTodoStatus.completed, on: _today);
       expect(index.byId(idAnchored)!.payload.status, WebworkTodoStatus.inProgress);
 
       final rebuilt = index.rebuild();
@@ -386,8 +388,8 @@ void main() {
         clock: () => tWrite,
       );
 
-      final a = await index.setStatus(idItemA, WebworkTodoStatus.completed);
-      final b = await index.setStatus(idAnchored, WebworkTodoStatus.completed);
+      final a = await index.setStatus(idItemA, WebworkTodoStatus.completed, on: _today);
+      final b = await index.setStatus(idAnchored, WebworkTodoStatus.completed, on: _today);
 
       expect(a, isA<WebworkSectionTodoEdit>());
       expect(b, isA<WebworkCollaborationTodoEdit>());
@@ -407,7 +409,7 @@ void main() {
     test('WONEPRPB6-15: an unknown todo id is a StateError [0803]', () {
       final index = WebworkTodoIndex.build(sections: [todoSection()]);
       expect(
-        () => index.setStatus('nope', WebworkTodoStatus.completed),
+        () => index.setStatus('nope', WebworkTodoStatus.completed, on: _today),
         throwsA(isA<StateError>()
             .having((e) => e.message, 'message', contains('nope'))),
       );
@@ -443,7 +445,7 @@ void main() {
       codec.storeListInSection(section, list);
 
       await expectLater(
-        index.setStatus(idItemA, WebworkTodoStatus.completed),
+        index.setStatus(idItemA, WebworkTodoStatus.completed, on: _today),
         throwsA(isA<StateError>()
             .having((e) => e.message, 'message', contains('no longer'))),
       );
@@ -459,7 +461,7 @@ void main() {
       await store.removeTodo(idIntro, idAnchored);
 
       await expectLater(
-        index.setStatus(idAnchored, WebworkTodoStatus.completed),
+        index.setStatus(idAnchored, WebworkTodoStatus.completed, on: _today),
         throwsA(isA<StateError>()
             .having((e) => e.message, 'message', contains('no longer'))),
       );

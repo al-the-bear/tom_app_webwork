@@ -144,6 +144,8 @@ void registerWebworkContentViews(WebworkAppState app) {
         onChanged: data.onChanged,
         // The D8 §7.2 overlay's item card: the checklist opens on that row.
         focusItemId: data.focusBlockId,
+        // Who adds and completes rows here (D3 §1.2 identity, D8 §2.1).
+        author: WebworkIdentity.attributionOf(data.author),
       ),
     )
     ..register(

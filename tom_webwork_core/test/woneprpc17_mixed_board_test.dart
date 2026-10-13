@@ -127,6 +127,8 @@ WebworkBoardProjection _project(
       today: DateTime.utc(2026, 9, 18),
     );
 
+final DateTime _today = DateTime.utc(2026, 10, 13);
+
 void main() {
   group('woneprpc17 both origins are cards, and they say which they are', () {
     test('WONEPRPC17-1: a condition column mixes body items and anchored '
@@ -253,9 +255,9 @@ void main() {
       // a null here would mean the write-through silently did nothing — which
       // is exactly what the nullable return exists to make visible.
       final bodyEdit =
-          (await index.setStatus('body-1', WebworkTodoStatus.completed))!;
+          (await index.setStatus('body-1', WebworkTodoStatus.completed, on: _today))!;
       final anchoredEdit =
-          (await index.setStatus('anch-1', WebworkTodoStatus.completed))!;
+          (await index.setStatus('anch-1', WebworkTodoStatus.completed, on: _today))!;
 
       expect(bodyEdit.source, WebworkIndexSource.section);
       expect(bodyEdit.contentEdit, isNotNull,

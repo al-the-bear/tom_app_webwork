@@ -68,9 +68,13 @@ class _WebworkAnnotationTodoRowState extends State<WebworkAnnotationTodoRow> {
       readOnly: widget.data.readOnly,
       controller: _title,
       focusNode: _focus,
-      onToggleDone: () => _report((d) => d.status = todo.isDone
-          ? WebworkTodoStatus.notStarted
-          : WebworkTodoStatus.completed),
+      onToggleDone: () => _report((d) => d.changeStatus(
+            todo.isDone
+                ? WebworkTodoStatus.notStarted
+                : WebworkTodoStatus.completed,
+            on: DateTime.now(),
+            by: widget.data.author,
+          )),
       onCommitTitle: (text) {
         final trimmed = text.trim();
         // Unlike a checklist row, an emptied annotated todo is *not* removed:
@@ -91,6 +95,7 @@ class _WebworkAnnotationTodoRowState extends State<WebworkAnnotationTodoRow> {
                 candidates: webworkTodoCandidates(
                   widget.data.section?.document,
                 ),
+                author: widget.data.author,
               );
               if (edited == null) return;
               _report((d) => webworkCopyTodoDetails(edited, d));

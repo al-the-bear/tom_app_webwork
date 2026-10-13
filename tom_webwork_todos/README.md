@@ -25,7 +25,14 @@ is scoped to exactly what needs a widget tree.
   author and dates shown read-only — and writes it as one edit through the
   host's own write path. Saving applies the decision rule (an open decision
   makes the todo decision-needed, answering the last moves it back to
-  not-started, in the same undo entry) and stamps `updated`. The row menu is
+  not-started, in the same undo entry) and stamps `updated`. **Who** is
+  recorded too: the checklist, the details editor, the board and the
+  annotation row are each given the author id of the D3 §1.2 identity
+  (`author`, null when none is set). A row added or inserted here is created
+  today by that author, and a todo moved to `completed` — by the checkbox, the
+  details editor or a board drop — records `completed_date` and
+  `completed_by`; reopening clears both. Each in the same undo entry as its
+  edit. The row menu is
   otherwise only *Promote* and *Delete* — and *Archive*, where the host has an
   archive to move a todo to (a `*.todo.yaml` file, D36 §7.4; `onArchive` is
   null in every D8 host). The details editor is exported as

@@ -84,7 +84,13 @@ schema (D8 §2.2, wonetesta5): beside the nine shared fields it has `scope`
 and the dates. Its field set is closed and equal to the schema's, which the
 workspace script `_bin/check_todo_model.py` checks in both directions;
 `webworkApplyDecisionRule` is the schema's rule that an open decision means
-`decision-needed`.
+`decision-needed`. `recordCreation(on:, author:)` stamps `created` and `author`
+on a new todo, and `changeStatus(next, on:, by:)` moves it to another status
+while keeping the completion facts true — entering `completed` records
+`completed_date` and `completed_by`, leaving it clears both, `updated` is
+stamped. Every editing surface uses the two, with the author id from
+`WebworkIdentity.attributionOf`, which reads the `unknown` sentinel as no
+author.
 
 Todos move and copy between a C3 section, a C4 board and a todo file as a
 `WebworkTodoTransfer` (D36 §10). A transfer holds:

@@ -79,6 +79,8 @@ final class _Store extends WebworkAnnotationStoreBase {
   Future<void> retireSource() async {}
 }
 
+final DateTime _today = DateTime.utc(2026, 10, 13);
+
 void main() {
   group('woneprpc68 an undo agrees with the offline queue', () {
     test('C68-01: undoing an offline delete leaves store and journal saying '
@@ -297,6 +299,7 @@ void main() {
       final edit = await index.setStatus(
         anchoredTodo().id,
         WebworkTodoStatus.completed,
+        on: _today,
       );
       final collaboration = edit as WebworkCollaborationTodoEdit;
 
@@ -322,6 +325,7 @@ void main() {
       final edit = await index.setStatus(
         anchoredTodo().id,
         WebworkTodoStatus.completed,
+        on: _today,
       );
       expect(
         store.annotationsFor(idSection).todos.single.todo.status,
@@ -352,6 +356,7 @@ void main() {
         final edit = await index.setStatus(
           anchoredTodo().id,
           WebworkTodoStatus.completed,
+        on: _today,
         );
         expect(
           store.annotationsFor(idSection).todos.single.envelope.editedAt,
@@ -380,6 +385,7 @@ void main() {
         final edit = await index.setStatus(
           anchoredTodo().id,
           WebworkTodoStatus.notStarted,
+        on: _today,
         );
         expect(edit, isNull);
         expect(

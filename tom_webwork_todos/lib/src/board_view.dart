@@ -543,8 +543,17 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
           // *pinned* into a manual column and dropped onto its own condition
           // column is asking to be un-pinned even though its facets do not
           // move.
-          final edit =
-              await index.apply(card.itemId!, plan.applyTo, label: label);
+          // A drop into a `status: completed` column completes the todo as
+          // the board's author (D8 §2.1); one that leaves it reopens it.
+          final edit = await index.apply(
+            card.itemId!,
+            (draft) => plan.applyTo(
+              draft,
+              on: DateTime.now(),
+              by: WebworkIdentity.attributionOf(widget.author),
+            ),
+            label: label,
+          );
           if (edit is WebworkCollaborationTodoEdit) {
             stored = edit.annotationEdit;
             if (history is WebworkUndoStack) history.recordAnnotation(stored!);
@@ -662,6 +671,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
             where: widget.document.sections[e.sectionId]?.headline ?? '',
           ),
       ],
+      author: WebworkIdentity.attributionOf(widget.author),
     );
     if (edited == null || !mounted) return;
     try {

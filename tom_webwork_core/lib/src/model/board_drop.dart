@@ -41,13 +41,14 @@ class WebworkBoardDropPlan {
       (status != null && status != item.status) ||
       (priority != null && priority != item.priority);
 
-  /// Applies the plan to [item]. Callers pair this with the un-pin in a single
-  /// undo group (§7.1).
-  void applyTo(WebworkTodo item) {
+  /// Applies the plan to [item] on [on], completing it as [by] when the plan
+  /// moves it to `completed` (D8 §2.1, [WebworkTodo.changeStatus]). Callers
+  /// pair this with the un-pin in a single undo group (§7.1).
+  void applyTo(WebworkTodo item, {required DateTime on, String? by}) {
     if (!accepted) {
       throw StateError('Cannot apply a refused drop plan: $reason');
     }
-    if (status != null) item.status = status!;
+    if (status != null) item.changeStatus(status!, on: on, by: by);
     if (priority != null) item.priority = priority;
   }
 }

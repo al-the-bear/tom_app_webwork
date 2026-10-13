@@ -131,15 +131,24 @@ class _ReferenceFields {
 /// [candidates] are the todos a dependency may name; [todo] itself is never
 /// offered. A dependency naming a todo that is not among them is kept and
 /// shown as missing rather than dropped.
+///
+/// [author] is the identity the edit is made as (`WebworkIdentity.
+/// attributionOf`): a status moved to `completed` here records it as
+/// `completed_by`, null when no identity is set (D8 §2.1).
 Future<WebworkTodo?> showWebworkTodoDetails(
   BuildContext context, {
   required WebworkTodo todo,
   required List<WebworkTodoCandidate> candidates,
+  String? author,
 }) =>
     showDialog<WebworkTodo>(
       context: context,
       builder: (context) {
-        final editor = _TodoDetailsEditor(todo: todo, candidates: candidates);
+        final editor = _TodoDetailsEditor(
+          todo: todo,
+          candidates: candidates,
+          author: author,
+        );
         // A phone gets the whole screen: a form this long in a centred dialog
         // leaves a strip of fields between two margins.
         return MediaQuery.sizeOf(context).width < 600
@@ -155,10 +164,15 @@ Future<WebworkTodo?> showWebworkTodoDetails(
     );
 
 class _TodoDetailsEditor extends StatefulWidget {
-  const _TodoDetailsEditor({required this.todo, required this.candidates});
+  const _TodoDetailsEditor({
+    required this.todo,
+    required this.candidates,
+    required this.author,
+  });
 
   final WebworkTodo todo;
   final List<WebworkTodoCandidate> candidates;
+  final String? author;
 
   @override
   State<_TodoDetailsEditor> createState() => _TodoDetailsEditorState();
@@ -288,7 +302,6 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
       path: _text(_scopePath),
       files: _lines(_scopeFiles.text),
     );
-    final wasCompleted = widget.todo.status == WebworkTodoStatus.completed;
     _draft
       ..title = _title.text.trim()
       ..description =
@@ -305,13 +318,15 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
     // makes the todo decision-needed, answering the last one moves it back to
     // not-started — so the answer and the status are one undo entry.
     webworkApplyDecisionRule(_draft, previous: widget.todo);
+    // The status the form ended on, applied as one change from the stored
+    // one, so completing records the date and the completer and reopening
+    // clears them — the same rule as the checkbox (D8 §2.1).
     final today = DateTime.now();
-    _draft.updated = today;
-    if (!wasCompleted &&
-        _draft.status == WebworkTodoStatus.completed &&
-        _draft.completedDate == null) {
-      _draft.completedDate = today;
-    }
+    final next = _draft.status;
+    _draft
+      ..status = widget.todo.status
+      ..changeStatus(next, on: today, by: widget.author)
+      ..updated = today;
     Navigator.of(context).pop(_draft);
   }
 

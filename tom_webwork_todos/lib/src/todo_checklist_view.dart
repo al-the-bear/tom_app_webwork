@@ -30,6 +30,7 @@ class WebworkTodoChecklist extends StatefulWidget {
     this.newSectionId,
     this.onBlockSelected,
     this.focusItemId,
+    this.author,
   });
 
   final WebworkSection section;
@@ -42,6 +43,12 @@ class WebworkTodoChecklist extends StatefulWidget {
   /// that names no item of this list — the item was promoted away while the
   /// board was open — marks nothing.
   final String? focusItemId;
+
+  /// Who this editor's edits are made as (D3 §1.2 identity, through
+  /// `WebworkIdentity.attributionOf`), or null when no identity is set. A row
+  /// added here records it as `author`, and a row completed here records it
+  /// as `completed_by` (D8 §2.1).
+  final String? author;
 
   /// D5 §5 renders base/ours/theirs through this same builder. Read-only means
   /// no checkbox, no editable title, no reorder handle — not a greyed-out copy
@@ -199,10 +206,16 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
 
   void _toggleDone(WebworkTodo item) => _mutate(
     item.isDone ? 'Reopen todo' : 'Complete todo',
-    (list) => list.byId(item.id)!.status = item.isDone
-        ? WebworkTodoStatus.notStarted
-        : WebworkTodoStatus.completed,
+    (list) => list.byId(item.id)!.changeStatus(
+      item.isDone ? WebworkTodoStatus.notStarted : WebworkTodoStatus.completed,
+      on: DateTime.now(),
+      by: widget.author,
+    ),
   );
+
+  /// A new, empty row: created today by this editor's author (D8 §2.1).
+  WebworkTodo _newItem(String id) => WebworkTodo(id: id, title: '')
+    ..recordCreation(on: DateTime.now(), author: widget.author);
 
   /// Opens the details editor (D8 §4) for [item] and writes what it returns
   /// as one edit — one undo entry however many fields changed.
@@ -211,6 +224,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
       context,
       todo: item,
       candidates: webworkTodoCandidates(widget.section.document),
+      author: widget.author,
     );
     if (edited == null || !mounted) return;
     _mutate('Edit todo details', (list) {
@@ -322,13 +336,13 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
         final at = list.items.indexOf(current);
         list.items
           ..removeAt(at)
-          ..insert(at, WebworkTodo(id: newId, title: ''));
+          ..insert(at, _newItem(newId));
         return;
       }
       current.title = typed;
       list.items.insert(
         list.items.indexOf(current) + 1,
-        WebworkTodo(id: newId, title: ''),
+        _newItem(newId),
       );
     });
     _pendingFocusId = newId;
@@ -338,7 +352,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
     final newId = const Uuid().v4();
     _mutate(
       'Add todo',
-      (list) => list.items.add(WebworkTodo(id: newId, title: '')),
+      (list) => list.items.add(_newItem(newId)),
     );
     _pendingFocusId = newId;
   }

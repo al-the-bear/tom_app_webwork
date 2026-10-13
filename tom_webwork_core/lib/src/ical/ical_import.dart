@@ -27,6 +27,7 @@ import '../model/section.dart';
 import '../model/todo.dart';
 import '../model/todo_list.dart';
 import '../model/undo.dart';
+import '../settings/identity.dart';
 import 'icalendar.dart';
 
 /// Where an import puts the `VTODO`s it decoded (woneprpc6).
@@ -476,10 +477,26 @@ class WebworkICalImportPlan {
   /// are written, so the entry the user sees is labelled *the import* whatever
   /// it turned out to contain. An empty group records nothing
   /// ([WebworkDocument.endGroup]), so a no-op import still leaves no entry.
+  ///
+  /// A todo the import **adds** from a file another calendar wrote — one no
+  /// section already holds — is recorded as created on [now] (today when null)
+  /// by [author], unless the file says who and when (D8 §2.1,
+  /// [WebworkTodo.recordCreation]); a null [author] leaves `author` absent. A
+  /// file Webwork wrote ([WebworkICalImport.writtenByWebwork]) is taken as it
+  /// is, so an export imported again comes back equal. A todo that replaces a
+  /// stored one keeps the stored `created` and `author` where the file has
+  /// none, so importing the same file twice changes nothing.
   WebworkMutation? applyTo(
     WebworkSection target, {
     WebworkICalTodoDestination destination = const WebworkICalTodoDeclined(),
+    DateTime? now,
+    String? author,
   }) {
+    final stamp = _Stamp(
+      now ?? DateTime.now().toUtc(),
+      author,
+      foreign: !import.writtenByWebwork,
+    );
     if (target.id != targetId) {
       throw ArgumentError(
           'plan was computed for section $targetId, not ${target.id}');
@@ -500,8 +517,8 @@ class WebworkICalImportPlan {
     WebworkMutationGroup? group;
     try {
       _writeAppointments(target);
-      _writeElsewhere(document);
-      _writeTodos(document, target, destination);
+      _writeElsewhere(document, stamp);
+      _writeTodos(document, target, destination, stamp);
     } finally {
       group = document.endGroup();
     }
@@ -528,7 +545,12 @@ class WebworkICalImportPlan {
     required WebworkUndoStack history,
   }) async {
     final edits = await history.group('Import calendar', () async {
-      applyTo(target, destination: destination);
+      applyTo(
+        target,
+        destination: destination,
+        now: now,
+        author: WebworkIdentity.attributionOf(author),
+      );
       if (annotations == null) return const <WebworkAnnotationEdit>[];
       final edits =
           await _applyAnnotations(annotations, author: author, now: now);
@@ -593,13 +615,18 @@ class WebworkICalImportPlan {
               annotations,
               section,
               WebworkAnnotatedTodo(
-                todo: entry.todo,
+                todo: _Stamp(
+                  now,
+                  WebworkIdentity.attributionOf(author),
+                  foreign: !import.writtenByWebwork,
+                ).created(entry.todo),
                 envelope:
                     WebworkAnnotationEnvelope(created: now, author: author),
               ),
               label: label)
           : await WebworkTodoAnnotationEdit.update(
-              annotations, section, held.withTodo(entry.todo),
+              annotations, section,
+              held.withTodo(_Stamp.replacing(held.todo, entry.todo)),
               label: label, editedAt: now, editor: author);
       if (edit != null) edits.add(edit);
     }
@@ -608,7 +635,7 @@ class WebworkICalImportPlan {
 
   /// Merges the components anchored on other sections into those sections'
   /// bodies, by the rule the target's own merge uses.
-  void _writeElsewhere(WebworkDocument document) {
+  void _writeElsewhere(WebworkDocument document, _Stamp stamp) {
     const calendars = WebworkCalendarCodec();
     for (final entry in _appointmentsElsewhere.entries) {
       final section = document.sections[entry.key]!;
@@ -631,8 +658,11 @@ class WebworkICalImportPlan {
         section,
         WebworkTodoList(items: [
           for (final stored in todos.listFromSection(section).items)
-            incoming.remove(stored.id) ?? stored,
-          ...incoming.values,
+            switch (incoming.remove(stored.id)) {
+              final replacement? => _Stamp.replacing(stored, replacement),
+              null => stored,
+            },
+          for (final added in incoming.values) stamp.created(added),
         ]),
         label: 'Import calendar',
       );
@@ -671,6 +701,7 @@ class WebworkICalImportPlan {
     WebworkDocument document,
     WebworkSection target,
     WebworkICalTodoDestination destination,
+    _Stamp stamp,
   ) {
     if (unplacedTodos.isEmpty) return;
     final section = switch (destination) {
@@ -693,8 +724,11 @@ class WebworkICalImportPlan {
     final incoming = {for (final t in unplacedTodos) t.todo.id: t.todo};
     final merged = <WebworkTodo>[
       for (final stored in codec.listFromSection(section).items)
-        incoming.remove(stored.id) ?? stored,
-      ...incoming.values,
+        switch (incoming.remove(stored.id)) {
+          final replacement? => _Stamp.replacing(stored, replacement),
+          null => stored,
+        },
+      for (final added in incoming.values) stamp.created(added),
     ];
 
     codec.storeListInSection(
@@ -721,3 +755,32 @@ class WebworkICalImportPlan {
 
 /// Where an anchor sends a component.
 enum _Route { body, annotation }
+
+/// When, and by whom, the todos an import adds were made.
+class _Stamp {
+  const _Stamp(this.on, this.author, {required this.foreign});
+
+  final DateTime on;
+  final String? author;
+
+  /// Whether the file came from another calendar; a Webwork file is taken as
+  /// it is.
+  final bool foreign;
+
+  /// [todo] as added: from a foreign file, recorded as created, keeping what
+  /// the file says.
+  WebworkTodo created(WebworkTodo todo) => foreign
+      ? (todo.copy()
+        ..recordCreation(
+            on: todo.created ?? on, author: todo.author ?? author))
+      : todo;
+
+  /// [incoming] replacing [stored]: the stored creation facts survive where
+  /// the file states none.
+  static WebworkTodo replacing(WebworkTodo stored, WebworkTodo incoming) {
+    if (incoming.created != null && incoming.author != null) return incoming;
+    return incoming.copy()
+      ..created = incoming.created ?? stored.created
+      ..author = incoming.author ?? stored.author;
+  }
+}

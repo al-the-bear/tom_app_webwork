@@ -47,6 +47,15 @@ class WebworkIdentity {
 
   bool get isUnknown => this == unknown;
 
+  /// The author id to record on content a user makes, or null when [authorId]
+  /// is the [unknownAuthorId] sentinel.
+  ///
+  /// D11 annotations require an author and carry the sentinel; a todo's
+  /// `author` and `completed_by` are optional workspace fields (D8 §2.1),
+  /// where `unknown` would be a placeholder written into a shared file.
+  static String? attributionOf(String authorId) =>
+      authorId == unknownAuthorId ? null : authorId;
+
   WebworkIdentity copyWith({String? displayName, String? authorId}) =>
       WebworkIdentity(
         displayName: displayName ?? this.displayName,

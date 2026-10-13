@@ -173,6 +173,38 @@ class WebworkTodo {
   DateTime? get deleted => _deleted;
   set deleted(DateTime? value) => _deleted = _canonicalDue(value);
 
+  /// Records that this todo was written on [on] by [author] (D8 §2.1).
+  ///
+  /// The one place a new todo gets its `created` date and its `author`, so
+  /// every surface that makes one — a checklist row, the annotation panel,
+  /// the todo-file editor, an import — writes the same two fields the same
+  /// way. A null [author] (no identity is set) leaves `author` absent rather
+  /// than writing a placeholder into a shared file.
+  void recordCreation({required DateTime on, String? author}) {
+    created = on;
+    if (author != null) this.author = author;
+  }
+
+  /// Moves this todo to [next] on [on], keeping the completion facts true
+  /// (D8 §2.1): entering `completed` records `completed_date` and
+  /// `completed_by` ([by], left absent when null); leaving `completed` clears
+  /// both, since a reopened todo was not completed. `updated` is stamped.
+  /// Moving to the status it already has changes nothing.
+  void changeStatus(WebworkTodoStatus next,
+      {required DateTime on, String? by}) {
+    if (next == status) return;
+    final wasCompleted = status == WebworkTodoStatus.completed;
+    status = next;
+    updated = on;
+    if (next == WebworkTodoStatus.completed) {
+      completedDate = on;
+      completedBy = by;
+    } else if (wasCompleted) {
+      completedDate = null;
+      completedBy = null;
+    }
+  }
+
   /// True for the **done group** (D8 §2.2): `completed` and `cancelled`.
   bool get isDone =>
       status == WebworkTodoStatus.completed ||

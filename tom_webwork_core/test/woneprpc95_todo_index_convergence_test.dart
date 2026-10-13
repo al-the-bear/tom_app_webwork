@@ -67,6 +67,8 @@ void follow(WebworkTodoIndex index, WebworkDocument document) {
   document.changes.listen((event) => index.applyEvent(event, document));
 }
 
+final DateTime _today = DateTime.utc(2026, 10, 13);
+
 void main() {
   group('WONEPRPC95 the todo index converges from the stream', () {
     test('WONEPRPC95-1: a body edit converges with no rebuild() [0922]',
@@ -189,7 +191,7 @@ void main() {
       final index = indexOf(document);
       follow(index, document);
 
-      await index.setStatus('$idTodos-item-0', WebworkTodoStatus.completed);
+      await index.setStatus('$idTodos-item-0', WebworkTodoStatus.completed, on: _today);
       await pumpEventQueue();
 
       expect(index.byId('$idTodos-item-0')!.payload.status,

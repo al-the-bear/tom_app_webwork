@@ -48,11 +48,17 @@ class WebworkAnnotationTodoContext {
   /// dependency may name.
   final WebworkSection? section;
 
+  /// Who the edit is made as (`WebworkIdentity.attributionOf` of the panel's
+  /// author), or null when no identity is set: completing the todo records it
+  /// as `completed_by` (D8 §2.1).
+  final String? author;
+
   const WebworkAnnotationTodoContext({
     required this.todo,
     required this.readOnly,
     required this.onChanged,
     this.section,
+    this.author,
   });
 }
 

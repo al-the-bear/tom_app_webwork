@@ -69,6 +69,12 @@ class WebworkAppState extends ChangeNotifier {
   late final WebworkSheetEngines sheetEngines =
       WebworkSheetEngines(resolver: resolver);
 
+  /// The D3 §1.2 identity's author id — who what this user writes is
+  /// attributed to — or [WebworkIdentity.unknownAuthorId] when no identity
+  /// is set or no annotation controller is bound.
+  String get authorId =>
+      annotations?.author ?? WebworkIdentity.unknownAuthorId;
+
   /// What "now" is and whose days the calendar surfaces read (D9 §3.2,
   /// §3.5): the calendar body opens on [WebworkClock.today], and the
   /// calendar, the appointment editor and the annotation panel's appointment

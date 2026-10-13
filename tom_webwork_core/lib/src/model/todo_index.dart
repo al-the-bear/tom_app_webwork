@@ -485,9 +485,16 @@ class WebworkTodoIndex with WebworkIndexQuery<WebworkTodo> {
     };
   }
 
-  /// Sets [todoId]'s status, wherever it is stored.
-  Future<WebworkTodoEdit?> setStatus(String todoId, WebworkTodoStatus status) =>
-      apply(todoId, (draft) => draft.status = status, label: 'Set status');
+  /// Sets [todoId]'s status on [on], wherever it is stored, completing it as
+  /// [by] when the status is `completed` ([WebworkTodo.changeStatus]).
+  Future<WebworkTodoEdit?> setStatus(
+    String todoId,
+    WebworkTodoStatus status, {
+    required DateTime on,
+    String? by,
+  }) =>
+      apply(todoId, (draft) => draft.changeStatus(status, on: on, by: by),
+          label: 'Set status');
 
   WebworkIndexEntry<WebworkTodo> _requireEntry(String todoId) {
     final entry = byId(todoId);

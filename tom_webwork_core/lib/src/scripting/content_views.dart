@@ -604,16 +604,21 @@ class WebworkTodoContentView extends WebworkContentView {
         'Section ${section.id} already has a todo item with id "$id".',
       );
     }
+    // Created today, and completed today when it is added as completed — the
+    // same facts a checklist row records (D8 §2.1). A script has no identity,
+    // so `author` and `completed_by` stay absent.
+    final today = DateTime.now();
     final item = WebworkTodo(
       id: id,
       title: title,
       description: description,
-      status: WebworkTodoStatus.fromWire(status),
       priority: priority == null ? null : WebworkTodoPriority.fromWire(priority),
       due: due,
       estimate: estimate,
       tags: tags,
-    );
+    )
+      ..recordCreation(on: today)
+      ..changeStatus(WebworkTodoStatus.fromWire(status), on: today);
     list.items.insert(index ?? list.items.length, item);
     _store(list);
     return item;
@@ -651,7 +656,9 @@ class WebworkTodoContentView extends WebworkContentView {
     }
     if (title != null) item.title = title;
     if (description != null) item.description = description;
-    if (status != null) item.status = WebworkTodoStatus.fromWire(status);
+    if (status != null) {
+      item.changeStatus(WebworkTodoStatus.fromWire(status), on: DateTime.now());
+    }
     if (priority != null) item.priority = WebworkTodoPriority.fromWire(priority);
     if (due != null) item.due = due;
     if (estimate != null) item.estimate = estimate;

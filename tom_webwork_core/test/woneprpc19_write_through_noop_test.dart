@@ -90,6 +90,8 @@ Future<_MemoryStore> _storeWithAnchored() async {
   return store;
 }
 
+final DateTime _today = DateTime.utc(2026, 10, 13);
+
 void main() {
   group('woneprpc19 the section route', () {
     test('WONEPRPC19-1: a real write goes through the §2.3 API — inverse, '
@@ -103,7 +105,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 2));
 
       final edit = await WebworkTodoIndex.build(sections: [section])
-          .setStatus('body-1', WebworkTodoStatus.completed);
+          .setStatus('body-1', WebworkTodoStatus.completed, on: _today);
 
       expect(edit, isNotNull);
       expect(edit!.contentEdit, isNotNull);
@@ -126,7 +128,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 2));
 
       final edit = await WebworkTodoIndex.build(sections: [section])
-          .setStatus('body-1', WebworkTodoStatus.notStarted);
+          .setStatus('body-1', WebworkTodoStatus.notStarted, on: _today);
 
       expect(edit, isNull,
           reason: 'the API answers "nothing changed" with null, and the '
@@ -146,10 +148,10 @@ void main() {
       addTearDown(stack.dispose);
       final index = WebworkTodoIndex.build(sections: [section]);
 
-      await index.setStatus('body-1', WebworkTodoStatus.notStarted);
+      await index.setStatus('body-1', WebworkTodoStatus.notStarted, on: _today);
       expect(stack.undoCount, 0, reason: 'a no-op is not history');
 
-      await index.setStatus('body-1', WebworkTodoStatus.completed);
+      await index.setStatus('body-1', WebworkTodoStatus.completed, on: _today);
       expect(stack.undoCount, 1);
 
       // Undone through the D2 stack, not through the returned edit — the
@@ -171,7 +173,7 @@ void main() {
         clock: () => DateTime.utc(2026, 9, 18, 12),
       );
 
-      final edit = await index.setStatus('anch-1', WebworkTodoStatus.completed);
+      final edit = await index.setStatus('anch-1', WebworkTodoStatus.completed, on: _today);
 
       expect(edit, isNotNull);
       expect(store.annotationsFor(_idSection).todos.single.envelope.updated,
@@ -189,7 +191,7 @@ void main() {
       );
 
       final edit =
-          await index.setStatus('anch-1', WebworkTodoStatus.notStarted);
+          await index.setStatus('anch-1', WebworkTodoStatus.notStarted, on: _today);
 
       expect(edit, isNull);
       // The one that matters. §7.2 reconciles on `updated`, so bumping it for a
@@ -211,7 +213,7 @@ void main() {
         sections: [_todoSection()],
         annotations: store,
         author: 'alexis',
-      ))).setStatus('anch-1', WebworkTodoStatus.notStarted);
+      ))).setStatus('anch-1', WebworkTodoStatus.notStarted, on: _today);
 
       await store.flush();
       await Future<void>.delayed(Duration.zero);

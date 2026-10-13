@@ -123,7 +123,12 @@ Future<void> runWebworkICalendarImport(
     // A host with no history bound to this document. Nothing the plan routed
     // to the store can be written reversibly, and the plan was computed with
     // a store only when a controller exists — which binds a history too.
-    plan.applyTo(section, destination: destination);
+    plan.applyTo(
+      section,
+      destination: destination,
+      now: DateTime.now().toUtc(),
+      author: WebworkIdentity.attributionOf(app.authorId),
+    );
     _report(context, app, plan, destination);
     return;
   }
@@ -131,7 +136,7 @@ Future<void> runWebworkICalendarImport(
     section,
     destination: destination,
     annotations: annotations,
-    author: app.annotations?.author ?? '',
+    author: app.authorId,
     now: DateTime.now().toUtc(),
     history: history,
   );

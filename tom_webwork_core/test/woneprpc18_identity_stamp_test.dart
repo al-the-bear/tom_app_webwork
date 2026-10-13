@@ -75,13 +75,15 @@ WebworkTodoIndex _index(
 WebworkAnnotationEnvelope _envelopeOf(_MemoryStore store) =>
     store.annotationsFor(_idSection).todos.single.envelope;
 
+final DateTime _today = DateTime.utc(2026, 10, 13);
+
 void main() {
   group('woneprpc18 the write-through stamps who wrote it', () {
     test('WONEPRPC18-1: an edit carries the index\'s author as its editor, '
         'and the annotation keeps its own author [0918]', () async {
       final store = await _storeWith('someone-else');
       await _index(store, author: 'alexis')
-          .setStatus('anch-1', WebworkTodoStatus.completed);
+          .setStatus('anch-1', WebworkTodoStatus.completed, on: _today);
 
       final envelope = _envelopeOf(store);
       expect(envelope.editedBy, 'alexis');
@@ -96,7 +98,7 @@ void main() {
     test('WONEPRPC18-2: with no author the edit is unattributed, never '
         'credited to somebody else [0918]', () async {
       final store = await _storeWith('someone-else');
-      await _index(store).setStatus('anch-1', WebworkTodoStatus.completed);
+      await _index(store).setStatus('anch-1', WebworkTodoStatus.completed, on: _today);
 
       // An unattributed index clears `editedBy` rather than leaving a previous
       // editor's name on an edit they did not make. The shell still supplies
@@ -114,7 +116,7 @@ void main() {
       // caller has to pass.
       final store = await _storeWith('someone-else');
       final edit = (await _index(store, author: 'alexis')
-          .setStatus('body-1', WebworkTodoStatus.completed))!;
+          .setStatus('body-1', WebworkTodoStatus.completed, on: _today))!;
 
       expect(edit.source, WebworkIndexSource.section);
       expect(edit.contentEdit, isNotNull);
@@ -128,7 +130,7 @@ void main() {
         'an empty string [0918]', () async {
       final store = await _storeWith('someone-else');
       await _index(store, author: WebworkIdentity.unknownAuthorId)
-          .setStatus('anch-1', WebworkTodoStatus.completed);
+          .setStatus('anch-1', WebworkTodoStatus.completed, on: _today);
 
       // D11 §1.2 makes `author` REQUIRED, so "nobody said" needs a spelling.
       // One spelling: an empty string beside a sentinel would give a §7.2

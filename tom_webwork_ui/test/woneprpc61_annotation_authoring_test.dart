@@ -381,6 +381,11 @@ void main() {
           .todos
           .firstWhere((t) => t.todo.title.isEmpty);
       expect(mine.envelope.author, identity.authorId);
+      // The todo itself records who wrote it and when (D8 §2.1), as the
+      // envelope does.
+      final now = DateTime.now();
+      expect(mine.todo.author, identity.authorId);
+      expect(mine.todo.created, DateTime.utc(now.year, now.month, now.day));
 
       await tester.enterText(
           find.byKey(const Key(

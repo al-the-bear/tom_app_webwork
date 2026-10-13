@@ -77,6 +77,7 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
         validator: widget.host.validator,
         relocator: widget.host.relocator,
         clock: widget.host.clock,
+        author: () => WebworkIdentity.attributionOf(widget.host.app.authorId),
       );
       session.beforeSave = _beforeSave;
     }
@@ -648,6 +649,7 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
               where: controller.fileName,
             ),
       ],
+      author: controller.author(),
     );
     if (edited == null || !mounted) return;
     final current = controller.file?.entryFor(entry.id);

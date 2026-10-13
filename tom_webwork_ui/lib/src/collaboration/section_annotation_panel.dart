@@ -810,7 +810,12 @@ class _WebworkSectionAnnotationPanelState
       store,
       widget.sectionId,
       WebworkAnnotatedTodo(
-        todo: WebworkTodo(id: _uuid.v4(), title: ''),
+        // Created today by the panel's author (D8 §2.1), as the envelope is.
+        todo: WebworkTodo(id: _uuid.v4(), title: '')
+          ..recordCreation(
+            on: _now,
+            author: WebworkIdentity.attributionOf(_author),
+          ),
         envelope: WebworkAnnotationEnvelope(
           created: _now,
           author: _author,
@@ -864,6 +869,7 @@ class _WebworkSectionAnnotationPanelState
                         todo: annotated.todo,
                         readOnly: widget.readOnly,
                         section: _section,
+                        author: WebworkIdentity.attributionOf(_author),
                         onChanged: (edited) => _write(
                           store,
                           () => WebworkTodoAnnotationEdit.update(

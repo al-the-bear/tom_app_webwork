@@ -28,7 +28,9 @@ class WebworkTodoFileController extends ChangeNotifier {
     required this.validator,
     required this.relocator,
     DateTime Function()? clock,
-  }) : clock = clock ?? DateTime.now {
+    String? Function()? author,
+  })  : clock = clock ?? DateTime.now,
+        author = author ?? _noAuthor {
     session.addListener(_onSession);
     _onSession();
   }
@@ -40,6 +42,14 @@ class WebworkTodoFileController extends ChangeNotifier {
   final WebworkTodoFileValidator validator;
   final WebworkTodoRelocator relocator;
   final DateTime Function() clock;
+
+  /// Who edits made here are made as — the D3 §1.2 identity's author id, or
+  /// null when none is set. Read per edit, so a changed identity applies to
+  /// the next one. A todo added here records it as `author`, one completed
+  /// here as `completed_by` (D8 §2.1).
+  final String? Function() author;
+
+  static String? _noAuthor() => null;
 
   String? _parsedText;
   WebworkTodoFile? _file;
@@ -113,18 +123,17 @@ class WebworkTodoFileController extends ChangeNotifier {
   }
 
   /// Checks or unchecks todo [index] (D8 §4: `not-started` ↔ `completed`).
-  /// Completing records the date; reopening clears it.
+  /// Completing records the date and [author] as the completer; reopening
+  /// clears both.
   void toggleDone(int index) {
-    final todo = _file!.entries[index].todo!.copy();
-    if (todo.isDone) {
-      todo
-        ..status = WebworkTodoStatus.notStarted
-        ..completedDate = null;
-    } else {
-      todo
-        ..status = WebworkTodoStatus.completed
-        ..completedDate = today;
-    }
+    final todo = _file!.entries[index].todo!.copy()
+      ..changeStatus(
+        _file!.entries[index].todo!.isDone
+            ? WebworkTodoStatus.notStarted
+            : WebworkTodoStatus.completed,
+        on: today,
+        by: author(),
+      );
     write(index, todo, 'Set status of `${todo.id}` to ${todo.status.wire}');
   }
 
@@ -140,7 +149,13 @@ class WebworkTodoFileController extends ChangeNotifier {
     if (file.entryFor(todo.id) != null) {
       throw StateError('The id "${todo.id}" is already in this file.');
     }
-    final created = todo.copy()..created = todo.created ?? today;
+    // Created today by [author] unless the todo says otherwise — a pasted or
+    // moved todo keeps the facts it came with.
+    final created = todo.copy()
+      ..recordCreation(
+        on: todo.created ?? today,
+        author: todo.author ?? author(),
+      );
     session.edit(file.withInserted(created), 'Add `${todo.id}`');
   }
 
