@@ -84,6 +84,36 @@ class WebworkTimeFrame {
   }
 }
 
+/// What "now" is and whose days it is read in — the one place an editor
+/// asks either question.
+///
+/// A calendar opens on today and draws its grid, its day list and its "when"
+/// lines in the reader's days. Both depend on the machine: [system] answers
+/// with the device's clock and zone, which is what the app runs on. A test
+/// passes [WebworkClock.fixed], so what it draws does not depend on the day
+/// or the zone it runs in.
+class WebworkClock {
+  const WebworkClock({required this.now, required this.frame});
+
+  /// A clock stopped at [instant], reading days at [offset] from UTC.
+  WebworkClock.fixed(DateTime instant, {Duration offset = Duration.zero})
+      : now = (() => instant),
+        frame = WebworkTimeFrame.fixed(offset);
+
+  /// The device's clock and zone.
+  static const WebworkClock system =
+      WebworkClock(now: DateTime.now, frame: WebworkTimeFrame.device);
+
+  /// The current instant.
+  final DateTime Function() now;
+
+  /// The frame a day is read in.
+  final WebworkTimeFrame frame;
+
+  /// Today's date in [frame], timezone-free (UTC midnight).
+  DateTime today() => frame.dateOf(now());
+}
+
 /// Whether the recurrence editor can present [rrule] as a set of controls.
 ///
 /// D9 §4.3 is "degrade, never delete": a rule outside the §4.1 subset stays on

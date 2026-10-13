@@ -983,6 +983,16 @@ background, a readable foreground and a border from one hue;
 `webworkContrastRatio` is the WCAG ratio both use. The desktop root's golden
 harness checks every shot against the same rule.
 
+Both themes (`webworkLightTheme`, `webworkDarkTheme`) name the symbol faces
+text falls back to — Apple Symbols, Noto Sans Symbols 2, Segoe UI Symbol — so
+the glyphs the body font lacks (the Explorer's `⧉` `↗` `↻` badges, the
+editor's `●` `◯` `□` bullets) come from a symbol face wherever one exists.
+
+`WebworkAppState.clock` is the one "now" and the one frame a day is read in
+for the calendar surfaces: the calendar body, the appointment editor and the
+annotation panel's appointment rows. It is `WebworkClock.system` — the
+device's clock and zone — unless a host or a test supplies another.
+
 ## The script editor seam (D33 §3)
 
 A `script` section's body mounts the analyzer-backed editor a composition root

@@ -187,11 +187,14 @@ device frame, so a printout is the same on every machine.
 
 `WebworkEventIndex` answers the same question in two frames, and the split is
 D9 §3's: `eventsOn` partitions by **UTC** day, which is right for storage, and
-`eventsOnLocalDay` by the day a user is looking at (§3.2), which is what a
-calendar grid needs — an event at 23:00 in UTC+8 is stored on the previous UTC
-day. All-day events are exempt (§3.3) and are matched against their stored date
-in both. The §4.2 expander is untouched and stays UTC-only; the local query
-computes the UTC window the local day occupies and asks the expander about that.
+`eventsOnDayIn(date, frame)` by the day a user is looking at (§3.2), read in
+the frame given, which is what a calendar grid needs — an event at 23:00 in
+UTC+8 is stored on the previous UTC day. All-day events are exempt (§3.3) and
+are matched against their date in both. The §4.2 expander is untouched and
+stays UTC-only; the framed query computes the UTC window the day occupies in
+its frame and asks the expander about that. `WebworkClock` pairs a "now" with
+the frame an editor reads days in: `WebworkClock.system` is the device's clock
+and zone, and `WebworkClock.fixed` stops it at an instant and an offset.
 
 **How an appointment's time is said** is one function, `webworkDescribeTimes`
 (D9 §3.5): UTC always; the wall clock of the place it was created in,

@@ -133,7 +133,7 @@ void main() {
               annotations: await annotationStore(),
               section: section,
               scope: testScope(),
-              initialFocusedDay: day(2026, 7, 22),
+              clock: deviceClockOn(day(2026, 7, 22)),
               onBlockSelected: reports.add,
               readOnly: readOnly,
             ),
@@ -240,7 +240,7 @@ void main() {
               child: WebworkCalendarView(
                 section: calendarSection(),
                 scope: testScope(),
-                initialFocusedDay: day(2026, 7, 22),
+                clock: deviceClockOn(day(2026, 7, 22)),
               ),
             ),
           ),

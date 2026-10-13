@@ -35,3 +35,10 @@ String storedRule(String shown, DateTime start) =>
 /// The D9 §2.2 canonical form of a timed value.
 final RegExp canonicalTimestamp =
     RegExp(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$');
+
+/// A clock stopped at noon on [date] on this machine's wall clock, reading
+/// days in the device's frame — what the calendar opens on in these suites.
+WebworkClock deviceClockOn(DateTime date) => WebworkClock(
+      now: () => DateTime(date.year, date.month, date.day, 12),
+      frame: WebworkTimeFrame.device,
+    );

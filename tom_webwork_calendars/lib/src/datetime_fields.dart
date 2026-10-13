@@ -19,12 +19,15 @@
 /// user in UTC+8 who typed 17:00 stored 17:00Z and the event landed eight hours
 /// away.
 ///
-/// [WebworkDateField.local] is the exception §3.3 requires: an **all-day**
-/// value is timezone-free, and converting a date-only instant through local
-/// time moves it a day at either end of the world.
+/// Both are told the frame they show a value in ([WebworkTimeFrame]): the
+/// app passes its clock's, which is the device's zone. An **all-day** value is
+/// the exception §3.3 requires — it is timezone-free and is shown in
+/// [WebworkTimeFrame.utc], exactly as stored, because converting a date-only
+/// instant through an offset moves it a day at either end of the world.
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// Edits the **date** of [value], preserving its time of day.
 class WebworkDateField extends StatefulWidget {
@@ -33,8 +36,8 @@ class WebworkDateField extends StatefulWidget {
     required this.label,
     required this.value,
     required this.onChanged,
+    required this.frame,
     this.validator,
-    this.local = true,
   });
 
   final String label;
@@ -43,16 +46,16 @@ class WebworkDateField extends StatefulWidget {
   final DateTime value;
 
   /// Receives [value] moved to the typed/picked date, same wall clock —
-  /// **always in UTC**, whatever [local] is.
+  /// **always in UTC**, whatever [frame] is.
   final ValueChanged<DateTime> onChanged;
 
-  /// Whether [value] is a point in time to show in the device's zone (D9 §3.2)
-  /// or a **timezone-free date** to show exactly as stored (§3.3).
+  /// The frame [value] is shown in: the reader's for a point in time (D9
+  /// §3.2), [WebworkTimeFrame.utc] for a **timezone-free date** (§3.3).
   ///
-  /// All-day appointments pass false. A date-only instant is not a moment that
+  /// All-day values pass `utc`. A date-only instant is not a moment that
   /// happens somewhere — shifting it by an offset moves the day itself, which
   /// is the one conversion §3.3 exists to forbid.
-  final bool local;
+  final WebworkTimeFrame frame;
 
   /// Additional validation on the composed instant, run after the format check.
   final String? Function(DateTime?)? validator;
@@ -72,9 +75,8 @@ class _WebworkDateFieldState extends State<WebworkDateField> {
     _controller = TextEditingController(text: _text);
   }
 
-  /// [WebworkDateField.value] in the frame it is shown in.
-  DateTime get _shown =>
-      widget.local ? widget.value.toLocal() : widget.value.toUtc();
+  /// [WebworkDateField.value]'s wall clock in the frame it is shown in.
+  DateTime get _shown => widget.frame.wall(widget.value);
 
   String get _text {
     final v = _shown;
@@ -132,10 +134,7 @@ class _WebworkDateFieldState extends State<WebworkDateField> {
   /// the event by the offset on every date edit.
   DateTime _compose(int y, int m, int d) {
     final v = _shown;
-    if (!widget.local) {
-      return DateTime.utc(y, m, d, v.hour, v.minute, v.second);
-    }
-    return DateTime(y, m, d, v.hour, v.minute, v.second).toUtc();
+    return widget.frame.instant(y, m, d, v.hour, v.minute, v.second);
   }
 
   Future<void> _pick() async {
@@ -187,6 +186,7 @@ class WebworkTimeField extends StatefulWidget {
     required this.label,
     required this.value,
     required this.onChanged,
+    required this.frame,
     this.validator,
   });
 
@@ -195,6 +195,9 @@ class WebworkTimeField extends StatefulWidget {
 
   /// Receives [value] at the typed/picked time of day, **in UTC** (D9 §3.2).
   final ValueChanged<DateTime> onChanged;
+
+  /// The frame the time of day is read in — the reader's (D9 §3.2).
+  final WebworkTimeFrame frame;
   final String? Function(DateTime?)? validator;
 
   @override
@@ -212,10 +215,10 @@ class _WebworkTimeFieldState extends State<WebworkTimeField> {
     _controller = TextEditingController(text: _text);
   }
 
-  /// A time of day is always a point in time, so there is no `local` flag
-  /// here: an all-day appointment has no time field at all (§3.3), which is
-  /// why the exception lives on the date field alone.
-  DateTime get _shown => widget.value.toLocal();
+  /// A time of day is always a point in time: an all-day appointment has no
+  /// time field at all (§3.3), which is why the `utc` exception is the date
+  /// field's alone.
+  DateTime get _shown => widget.frame.wall(widget.value);
 
   String get _text {
     final v = _shown;
@@ -254,10 +257,10 @@ class _WebworkTimeFieldState extends State<WebworkTimeField> {
     return _compose(h, m, s);
   }
 
-  /// The shown local date at `h:m:s`, returned in **UTC**.
+  /// The shown date at `h:m:s` in the frame, returned in **UTC**.
   DateTime _compose(int h, int m, int s) {
     final v = _shown;
-    return DateTime(v.year, v.month, v.day, h, m, s).toUtc();
+    return widget.frame.instant(v.year, v.month, v.day, h, m, s);
   }
 
   Future<void> _pick() async {

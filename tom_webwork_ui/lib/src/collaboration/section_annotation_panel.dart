@@ -907,15 +907,18 @@ class _WebworkSectionAnnotationPanelState
     WebworkAnnotationStore store,
     WebworkAnnotationAppointmentEditor edit,
   ) async {
-    final now = _now;
+    // The app's clock: "now" and the frame it is created in are what the
+    // calendar surfaces read too (D9 §3.5).
+    final clock = _app.clock;
+    final now = clock.now().toUtc();
     final start = DateTime.utc(now.year, now.month, now.day, now.hour);
     final draft = WebworkAppointment(
       id: _uuid.v4(),
       title: '',
       start: start,
       end: start.add(const Duration(hours: 1)),
-      createdIn: WebworkAppointment.encodeOffset(
-          WebworkTimeFrame.device.offsetAt(start)),
+      createdIn:
+          WebworkAppointment.encodeOffset(clock.frame.offsetAt(start)),
     );
     final result = await edit(context, draft);
     if (result == null) return;
@@ -956,7 +959,7 @@ class _WebworkSectionAnnotationPanelState
             overflow: TextOverflow.ellipsis,
           ),
           subtitle: Text(
-            webworkDescribeTimes(appointment, local: WebworkTimeFrame.device),
+            webworkDescribeTimes(appointment, local: _app.clock.frame),
             style: theme.textTheme.labelSmall,
           ),
           onTap: widget.readOnly || edit == null

@@ -157,7 +157,7 @@ const unreferencedExportAllowlist = <AllowedUnreferencedExport>[
       'board and chart renderers that group by it are a later wave'),
   AllowedUnreferencedExport('tom_webwork_core', 'WebworkEventIndex.eventsOn',
       'D9 §4.2/§5 states the index\'s question as `eventsOn(day)` per UTC day; '
-      'the calendar view asks the local-day form, `eventsOnLocalDay`'),
+      'the calendar view asks the day in its clock\'s frame, `eventsOnDayIn`'),
   AllowedUnreferencedExport('tom_webwork_core', 'webworkIngestGroup',
       'D1 seam S18 / D17: the reusable ingest operation the mail, message and '
       'web anchors of later waves create sections through'),

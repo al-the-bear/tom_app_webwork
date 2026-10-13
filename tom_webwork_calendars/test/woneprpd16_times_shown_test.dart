@@ -38,7 +38,7 @@ Widget host(WebworkSection section) => MaterialApp(
           ),
           section: section,
           newAppointmentId: () => 'minted',
-          initialFocusedDay: day(2026, 7, 22),
+          clock: deviceClockOn(day(2026, 7, 22)),
         ),
       ),
     );
@@ -111,6 +111,7 @@ void main() {
         body: SingleChildScrollView(
           child: WebworkAppointmentEditor(
             initial: initial,
+            frame: WebworkTimeFrame.device,
             onSubmit: (value) => saved = value,
           ),
         ),

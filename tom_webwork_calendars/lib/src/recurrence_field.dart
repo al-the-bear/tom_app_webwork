@@ -30,7 +30,7 @@ class WebworkRecurrenceField extends StatefulWidget {
     required this.allDay,
     required this.onChanged,
     required this.seriesStart,
-    this.frame = WebworkTimeFrame.device,
+    required this.frame,
   });
 
   /// The current RRULE value, verbatim; `null` for "does not repeat".
@@ -434,7 +434,7 @@ class _WebworkRecurrenceFieldState extends State<WebworkRecurrenceField> {
               key: const ValueKey('recurrence-until'),
               label: 'Until',
               // A day, not a moment: shown exactly as held.
-              local: false,
+              frame: WebworkTimeFrame.utc,
               value: _until,
               onChanged: (value) => setState(() {
                 _until = value;

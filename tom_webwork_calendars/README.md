@@ -3,34 +3,39 @@
 Webwork's **calendar content type** — `table_calendar` over Webwork's own
 appointment model (D9, strategy §2.3 C5):
 
-- **The timezone boundary (D9 §3.2)** — `WebworkDateField` and
-  `WebworkTimeField` are where UTC storage becomes local display and back:
-  `toLocal()` for what is shown, `toUtc()` for what is emitted. They are the
-  **only** place it happens — the model, the codec and the §4.2 expander stay
-  UTC-only, which is what keeps a sync job and an agent deterministic. The
-  exception is §3.3: an all-day value is timezone-free, so `WebworkDateField`
-  takes `local: false` for it, because putting a date-only instant through an
-  offset moves the day itself. The grid follows: `WebworkCalendarView` holds
-  its focused and selected days as **local** dates and asks
-  `WebworkEventIndex.eventsOnLocalDay`, since a month cell asking the UTC
-  question paints a 23:00 event one square to the left. A square is a
+- **The timezone boundary (D9 §3.2)** — every surface reads "now" and the
+  reader's frame from one `WebworkClock`: `WebworkCalendarView.clock`, which
+  the content-view registration sets to the app state's clock — the device's
+  clock and zone (`WebworkClock.system`) unless a host or a test supplies
+  another. `WebworkDateField` and `WebworkTimeField` are where UTC storage
+  becomes the reader's display and back, through the `frame` they are given:
+  `frame.wall` for what is shown, `frame.instant` for what is emitted. They
+  are the **only** place it happens — the model, the codec and the §4.2
+  expander stay UTC-only, which is what keeps a sync job and an agent
+  deterministic. The exception is §3.3: an all-day value is timezone-free, so
+  `WebworkDateField` is given `WebworkTimeFrame.utc` for it, because putting a
+  date-only instant through an offset moves the day itself. The grid follows:
+  `WebworkCalendarView` opens on the clock's today, holds its focused and
+  selected days as dates in the clock's frame and asks
+  `WebworkEventIndex.eventsOnDayIn(date, frame)`, since a month cell asking
+  the UTC question paints a 23:00 event one square to the left. A square is a
   **date**: the grid names it by year, month and day, and those fields are
   taken as they are rather than read as a moment, which west of UTC would be
   the evening before.
 
-  Where the editor turns an instant into a day it passes
-  `WebworkTimeFrame.device` to the core transform — the all-day toggle, a
-  series replaced in the other form — so the day produced is the day its own
-  date field was showing. The repeat control does the same for the days a
-  rule names: a timed series is stored against its UTC start, so `BYDAY` is a
-  UTC weekday, and the control shows and takes the device's, converting by
-  the day the two differ at the series start. "Until" is a day, and a timed
-  series ends when that day ends on the device.
+  Where the editor turns an instant into a day it passes the clock's frame
+  to the core transform — the all-day toggle, a series replaced in the other
+  form — so the day produced is the day its own date field was showing. The
+  repeat control does the same for the days a rule names: a timed series is
+  stored against its UTC start, so `BYDAY` is a UTC weekday, and the control
+  shows and takes the reader's, converting by the day the two differ at the
+  series start. "Until" is a day, and a timed series ends when that day ends
+  in the frame.
 
   The day list and the editor say a time with
-  `webworkDescribeTimes(…, local: WebworkTimeFrame.device)`: in UTC, on the
-  device, and where the appointment was created when that is a third place.
-  An appointment made here records the device's offset as its `createdIn`.
+  `webworkDescribeTimes(…, local: clock.frame)`: in UTC, in the reader's
+  frame, and where the appointment was created when that is a third place.
+  An appointment made here records the frame's offset as its `createdIn`.
 
   **The suite asserts in the device's frame and says so.** A test that says
   "these events are on the 22nd" is speaking of the day a user reads, so its

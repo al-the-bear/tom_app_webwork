@@ -1,5 +1,5 @@
-/// woneprpc11 — `WebworkEventIndex.eventsOnLocalDay`, the D9 §3.2 display
-/// query.
+/// woneprpc11 — `WebworkEventIndex.eventsOnDayIn`, the D9 §3.2 display
+/// query, here in the device's frame (and, in WONEPRPC11-8, in fixed ones).
 ///
 /// `eventsOn` answers in **UTC** days, which is right for storage and wrong for
 /// a calendar grid: an event at 23:00 in UTC+8 is stored on the previous UTC
@@ -56,20 +56,20 @@ void main() {
       final index = indexOf([localAt('late', 23)]);
 
       expect(
-        index.eventsOnLocalDay(DateTime(2026, 7, 22)).map((e) => e.payload.id),
+        index.eventsOnDayIn(DateTime(2026, 7, 22), WebworkTimeFrame.device).map((e) => e.payload.id),
         ['late'],
         reason: 'D9 §3.2: the grid square the user reads is a local day',
       );
-      expect(index.eventsOnLocalDay(DateTime(2026, 7, 23)), isEmpty);
+      expect(index.eventsOnDayIn(DateTime(2026, 7, 23), WebworkTimeFrame.device), isEmpty);
     });
 
     test('WONEPRPC11-2: and an event at 00:30 local is NOT on the day before',
         () {
       final index = indexOf([localAt('early', 0, minutes: 30)]);
 
-      expect(index.eventsOnLocalDay(DateTime(2026, 7, 21)), isEmpty);
+      expect(index.eventsOnDayIn(DateTime(2026, 7, 21), WebworkTimeFrame.device), isEmpty);
       expect(
-        index.eventsOnLocalDay(DateTime(2026, 7, 22)).map((e) => e.payload.id),
+        index.eventsOnDayIn(DateTime(2026, 7, 22), WebworkTimeFrame.device).map((e) => e.payload.id),
         ['early'],
       );
     });
@@ -77,12 +77,12 @@ void main() {
     test('WONEPRPC11-3: the UTC and local answers differ, which is the point',
         () {
       // Two events an hour either side of local midnight. `eventsOn` sorts them
-      // by the UTC day, `eventsOnLocalDay` by the day they were typed on — and
+      // by the UTC day, `eventsOnDayIn` by the day they were typed on — and
       // in a shifted zone those are different partitions.
       final index = indexOf([localAt('before', 23), localAt('after', 0)]);
 
       final local22 =
-          index.eventsOnLocalDay(DateTime(2026, 7, 22)).map((e) => e.payload.id);
+          index.eventsOnDayIn(DateTime(2026, 7, 22), WebworkTimeFrame.device).map((e) => e.payload.id);
       expect(local22, ['after', 'before'],
           reason: 'both were typed on the 22nd, in local hours 00 and 23');
 
@@ -110,13 +110,13 @@ void main() {
       ]);
 
       expect(
-        index.eventsOnLocalDay(DateTime(2026, 7, 22)).map((e) => e.payload.id),
+        index.eventsOnDayIn(DateTime(2026, 7, 22), WebworkTimeFrame.device).map((e) => e.payload.id),
         ['holiday'],
       );
-      expect(index.eventsOnLocalDay(DateTime(2026, 7, 21)), isEmpty,
+      expect(index.eventsOnDayIn(DateTime(2026, 7, 21), WebworkTimeFrame.device), isEmpty,
           reason: 'an all-day event that moved a day at one end of the world '
               'is the defect §3.3 forbids');
-      expect(index.eventsOnLocalDay(DateTime(2026, 7, 23)), isEmpty);
+      expect(index.eventsOnDayIn(DateTime(2026, 7, 23), WebworkTimeFrame.device), isEmpty);
     });
 
     test('WONEPRPC11-5: a multi-day timed event covers every local day it '
@@ -135,11 +135,11 @@ void main() {
         DateTime(2026, 7, 23),
         DateTime(2026, 7, 24),
       ]) {
-        expect(index.eventsOnLocalDay(day), hasLength(1),
+        expect(index.eventsOnDayIn(day, WebworkTimeFrame.device), hasLength(1),
             reason: 'day ${day.day} is inside the span');
       }
-      expect(index.eventsOnLocalDay(DateTime(2026, 7, 21)), isEmpty);
-      expect(index.eventsOnLocalDay(DateTime(2026, 7, 25)), isEmpty);
+      expect(index.eventsOnDayIn(DateTime(2026, 7, 21), WebworkTimeFrame.device), isEmpty);
+      expect(index.eventsOnDayIn(DateTime(2026, 7, 25), WebworkTimeFrame.device), isEmpty);
     });
 
     test('WONEPRPC11-6: an event ending exactly at local midnight belongs to '
@@ -153,8 +153,8 @@ void main() {
         ),
       ]);
 
-      expect(index.eventsOnLocalDay(DateTime(2026, 7, 22)), hasLength(1));
-      expect(index.eventsOnLocalDay(DateTime(2026, 7, 23)), isEmpty,
+      expect(index.eventsOnDayIn(DateTime(2026, 7, 22), WebworkTimeFrame.device), hasLength(1));
+      expect(index.eventsOnDayIn(DateTime(2026, 7, 23), WebworkTimeFrame.device), isEmpty,
           reason: 'half-open on the right — otherwise every evening event '
               'appears twice');
     });
@@ -175,26 +175,32 @@ void main() {
         DateTime(2026, 7, 29),
         DateTime(2026, 8, 5),
       ]) {
-        expect(index.eventsOnLocalDay(day), hasLength(1),
+        expect(index.eventsOnDayIn(day, WebworkTimeFrame.device), hasLength(1),
             reason: 'the §4.2 expander is untouched and still UTC-only; this '
                 'asks it about the window the local day occupies');
       }
-      expect(index.eventsOnLocalDay(DateTime(2026, 8, 12)), isEmpty,
+      expect(index.eventsOnDayIn(DateTime(2026, 8, 12), WebworkTimeFrame.device), isEmpty,
           reason: 'COUNT=3 is still COUNT=3');
     });
 
-    test('WONEPRPC11-8: a UTC argument is read as the local day it falls on',
-        () {
-      final index = indexOf([localAt('noon', 12)]);
-
-      expect(
-        index
-            .eventsOnLocalDay(DateTime(2026, 7, 22, 12).toUtc())
-            .map((e) => e.payload.id),
-        ['noon'],
-        reason: 'the grid hands local dates, but a caller with an instant '
-            'should not have to convert it first',
-      );
+    test('WONEPRPC11-8: the day is read in the frame given, not the '
+        'machine\'s — a fixed frame answers the same anywhere', () {
+      // 15:30Z on 22 July is 23:30 on the 22nd at UTC+8 and 01:30 on the
+      // 23rd at UTC+10.
+      final index = indexOf([
+        WebworkAppointment(
+          id: 'late',
+          title: 'late',
+          start: DateTime.utc(2026, 7, 22, 15, 30),
+          end: DateTime.utc(2026, 7, 22, 16),
+        ),
+      ]);
+      const plus8 = WebworkTimeFrame.fixed(Duration(hours: 8));
+      const plus10 = WebworkTimeFrame.fixed(Duration(hours: 10));
+      expect(index.eventsOnDayIn(DateTime(2026, 7, 22), plus8), hasLength(1));
+      expect(index.eventsOnDayIn(DateTime(2026, 7, 23), plus8), isEmpty);
+      expect(index.eventsOnDayIn(DateTime(2026, 7, 22), plus10), isEmpty);
+      expect(index.eventsOnDayIn(DateTime(2026, 7, 23), plus10), hasLength(1));
     });
   });
 }

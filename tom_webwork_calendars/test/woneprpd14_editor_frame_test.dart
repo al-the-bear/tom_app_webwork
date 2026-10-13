@@ -24,6 +24,7 @@ Future<WebworkAppointment> edit(
       body: SingleChildScrollView(
         child: WebworkAppointmentEditor(
           initial: initial,
+          frame: WebworkTimeFrame.device,
           onSubmit: (value) => saved = value,
         ),
       ),

@@ -231,6 +231,8 @@ void registerWebworkContentViews(WebworkAppState app) {
         onChanged: data.onChanged,
         // D12 §3.3: the new appointment, performed by the calendar.
         onActionFocus: data.onActionFocus,
+        // Today and the reader's frame (D9 §3.2) come from the app's clock.
+        clock: app.clock,
       ),
     );
 
@@ -249,6 +251,7 @@ void registerWebworkContentViews(WebworkAppState app) {
       showWebworkAppointmentEditor(
         context,
         initial: initial,
+        frame: app.clock.frame,
         heading: 'Appointment',
       );
 }

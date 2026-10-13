@@ -137,23 +137,28 @@ platform's emoji font.
   nearest Webwork widget to change. A golden alone does not notice light grey
   on white; this does. Under `--update-goldens` the shot is written first and
   the check runs after, so a failing case still leaves its picture.
-- **Baselines are macOS only.** Font rasterisation differs per platform. The
-  calendar shots also show device-local times and are only compared where the
-  fixture day (2026-03-18) is at UTC+01:00, as in Europe/Berlin.
+- **Baselines are macOS only.** Font rasterisation differs per platform.
+- **Time is fixed, not the machine's.** The shell state is built with
+  `goldenClock` (`WebworkAppState.clock`): stopped at 09:00Z on the fixture day
+  (2026-03-18), reading days at UTC+01:00. The calendar opens on that clock's
+  today and writes every "local" time in its frame, so a calendar shot is the
+  same on any day and in any zone. Every golden goes through the bare
+  `registerWebworkContentViews` — the harness overrides no registration.
 - **Failures go to `testlog/goldens/`** (gitignored), never beside the test.
 
 ## Fonts
 
 The test engine draws glyphs from fonts the test loads, and as boxes
-otherwise. `loadGoldenFonts` loads Roboto and the Material icon font from the
-Flutter SDK running the test, and registers Roboto under the system and
-monospace family names the bodies use. Two consequences to know when reading
-a shot:
+otherwise, and it has no platform fallback. `loadGoldenFonts` loads Roboto and
+the Material icon font from the Flutter SDK running the test, registers Roboto
+under the system and monospace family names the bodies use, and registers
+macOS's `Apple Symbols` face, which both themes name first in their symbol
+fallback (`fontFamilyFallback`). So the Explorer's `⧉` `↗` `↻` badges and the
+editor's `●` `◯` `□` bullets are drawn from the face a Mac draws them with.
+Two consequences to know when reading a shot:
 
 - Code and formulas are drawn in Roboto, not a monospaced face.
-- A symbol Roboto lacks is drawn as a box — the Explorer's `⧉` badge for an
-  embedded child, for one. That is the harness, not the app: on a Mac the
-  system fonts supply it.
+- An emoji is drawn as a box: the harness loads no emoji face.
 
 ## Running and regenerating
 

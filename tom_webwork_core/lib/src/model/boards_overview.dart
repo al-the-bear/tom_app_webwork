@@ -158,7 +158,7 @@ class WebworkBoardsOverview {
   /// appointments, attributed like [todos].
   ///
   /// **Series, not occurrences.** A recurring appointment appears once; the
-  /// expansion is a calendar grid's business (`eventsOnLocalDay`), and a list
+  /// expansion is a calendar grid's business (`eventsOnDayIn`), and a list
   /// that expanded would be unbounded for a rule with no `COUNT`.
   final List<WebworkWorkspaceEvent> events;
 

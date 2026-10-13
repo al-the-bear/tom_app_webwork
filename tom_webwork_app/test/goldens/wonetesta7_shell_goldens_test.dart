@@ -34,6 +34,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_webwork_views/tom_webwork_views.dart';
 
 import '../ui_flows/support/ui_flow.dart' show FakeAiTransport, settle;
 import 'support/golden_fixture.dart';
@@ -256,6 +257,7 @@ Future<WebworkAppState> _composedShell(
       backends: const [WebworkLocalFileSystemStorage()],
     ),
     keys: keys,
+    clock: goldenClock,
     sync: WebworkSyncController(
       scheduler: WebworkSyncScheduler(),
       journal: WebworkMemoryCommitJournal(),
@@ -268,7 +270,7 @@ Future<WebworkAppState> _composedShell(
       ),
     ),
   );
-  registerGoldenContentViews(state);
+  registerWebworkContentViews(state);
   addTearDown(state.dispose);
   await tester.pumpWidget(RepaintBoundary(
     key: _boundary,

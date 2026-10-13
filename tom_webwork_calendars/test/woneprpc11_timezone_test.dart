@@ -21,6 +21,8 @@ import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
+import 'support/frame.dart';
+
 /// Whether this process can tell the two frames apart at all.
 final bool _shifted = DateTime.now().timeZoneOffset != Duration.zero;
 
@@ -36,7 +38,7 @@ Widget dateHost(DateTime value, {bool local = true}) => MaterialApp(
         body: WebworkDateField(
           label: 'Starts',
           value: value,
-          local: local,
+          frame: local ? WebworkTimeFrame.device : WebworkTimeFrame.utc,
           onChanged: (v) => emitted = v,
         ),
       ),
@@ -47,6 +49,7 @@ Widget timeHost(DateTime value) => MaterialApp(
         body: WebworkTimeField(
           label: 'Time',
           value: value,
+          frame: WebworkTimeFrame.device,
           onChanged: (v) => emitted = v,
         ),
       ),
@@ -145,7 +148,7 @@ void main() {
               key: ValueKey(focused),
               scope: testScope((ref) => ref.sectionId == section.id ? section : null),
               section: section,
-              initialFocusedDay: focused,
+              clock: deviceClockOn(focused),
             ),
           ),
         );

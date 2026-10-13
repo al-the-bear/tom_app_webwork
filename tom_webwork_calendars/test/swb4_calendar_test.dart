@@ -153,7 +153,7 @@ Widget host(WebworkSection section,
         readOnly: true,
         scope: testScope(resolve),
         onOpenSection: onOpenSection,
-        initialFocusedDay: focusedDay ?? day(2026, 7, 22),
+        clock: deviceClockOn(focusedDay ?? day(2026, 7, 22)),
       ),
     ),
   );
@@ -279,9 +279,9 @@ void main() {
       // 23rd; it must NOT be listed on the 22nd…
       expect(row('a2', a2Start), findsNothing);
       // …but occurs on every day it spans (23rd and 24th).
-      expect(index.eventsOnLocalDay(day(2026, 7, 23)).map((e) => e.payload.id),
+      expect(index.eventsOnDayIn(day(2026, 7, 23), WebworkTimeFrame.device).map((e) => e.payload.id),
           contains('a2'));
-      expect(index.eventsOnLocalDay(day(2026, 7, 24)).map((e) => e.payload.id),
+      expect(index.eventsOnDayIn(day(2026, 7, 24), WebworkTimeFrame.device).map((e) => e.payload.id),
           contains('a2'));
     });
 
@@ -298,7 +298,7 @@ void main() {
       expect(row('a1', a1Start), findsOneWidget);
       expect(row('c1', c1Start), findsOneWidget);
       final collabEvents = index
-          .eventsOnLocalDay(day(2026, 7, 22))
+          .eventsOnDayIn(day(2026, 7, 22), WebworkTimeFrame.device)
           .where((e) => e.source == WebworkIndexSource.collaboration);
       // The sidecar appointment is keyed by (anchored on) the todo section.
       expect(collabEvents.single.sectionId, idTodo);
@@ -351,16 +351,16 @@ void main() {
         (tester) async {
       final index = WebworkEventIndex.build(sections: [recurringSection()]);
       // Week 1: the series start itself.
-      expect(index.eventsOnLocalDay(day(2026, 7, 22)).single.payload.start,
+      expect(index.eventsOnDayIn(day(2026, 7, 22), WebworkTimeFrame.device).single.payload.start,
           at(2026, 7, 22, 9));
       // Week 3: the occurrence carries its own start/end, not the series'.
       final third =
-          index.eventsOnLocalDay(day(2026, 8, 5)).single.payload;
+          index.eventsOnDayIn(day(2026, 8, 5), WebworkTimeFrame.device).single.payload;
       expect(third.start, at(2026, 8, 5, 9));
       expect(third.end, at(2026, 8, 5, 10));
       expect(third.id, 'r1', reason: 'occurrences keep the series identity');
       // Week 2 is an EXDATE — the series does not occur at all.
-      expect(index.eventsOnLocalDay(day(2026, 7, 29)), isEmpty);
+      expect(index.eventsOnDayIn(day(2026, 7, 29), WebworkTimeFrame.device), isEmpty);
 
       // And the day list shows the occurrence, keyed by its own start.
       await tester.pumpWidget(host(recurringSection(), focusedDay: day(2026, 8, 5)));

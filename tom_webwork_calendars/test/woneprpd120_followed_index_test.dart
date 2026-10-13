@@ -15,6 +15,8 @@ import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
+import 'support/frame.dart';
+
 const idRoot = '00000000-0000-4000-8000-000000001201';
 const idCal = '00000000-0000-4000-8000-000000001202';
 const idOther = '00000000-0000-4000-8000-000000001203';
@@ -71,7 +73,7 @@ Widget _host(WebworkSection section, {WebworkAnnotationStore? store}) =>
             registry: WebworkContentViewRegistry(),
             resolver: (ref) => section.document!.resolveRef(ref),
           ),
-          initialFocusedDay: DateTime(2026, 7, 22),
+          clock: deviceClockOn(DateTime(2026, 7, 22)),
         ),
       ),
     );

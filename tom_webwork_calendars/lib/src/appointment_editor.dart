@@ -26,12 +26,17 @@ class WebworkAppointmentEditor extends StatefulWidget {
     required this.onSubmit,
     this.onCancel,
     this.heading,
+    required this.frame,
     this.showRecurrence = true,
     this.submitLabel = 'Save',
   });
 
   /// The appointment to edit. Never mutated — the draft is a copy.
   final WebworkAppointment initial;
+
+  /// The frame the reader's days and times are in (D9 §3.2) — the app's
+  /// clock's, which is the device's zone.
+  final WebworkTimeFrame frame;
 
   final ValueChanged<WebworkAppointment> onSubmit;
   final VoidCallback? onCancel;
@@ -81,7 +86,7 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
         _draft = WebworkAppointmentEditing.setAllDay(
           _draft,
           allDay,
-          frame: WebworkTimeFrame.device,
+          frame: widget.frame,
         );
       });
 
@@ -176,7 +181,7 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
               // The fields above are the device's clock. This is the same
               // moment as everyone else reads it (D9 §3.5).
               child: Text(
-                webworkDescribeTimes(_draft, local: WebworkTimeFrame.device),
+                webworkDescribeTimes(_draft, local: widget.frame),
                 key: const ValueKey('appointment-times'),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -202,12 +207,13 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
               //
               // And when the start crosses midnight in one frame and not the
               // other, because the days the rule names are shown in the
-              // device's frame and stored in UTC.
+              // reader's frame and stored in UTC.
               key: ValueKey('recurrence-${_draft.allDay}-'
-                  '${_draft.allDay ? 0 : WebworkTimeFrame.device.dayShift(_draft.start)}'),
+                  '${_draft.allDay ? 0 : widget.frame.dayShift(_draft.start)}'),
               value: _draft.recurrence,
               allDay: _draft.allDay,
               seriesStart: _draft.start,
+              frame: widget.frame,
               onChanged: (value) =>
                   setState(() => _draft.recurrence = value),
             ),
@@ -261,8 +267,8 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
                 validator: validator,
                 // §3.3: an all-day value is timezone-free, so it is shown
                 // exactly as stored. Everything else is a point in time and is
-                // shown in the device's zone (§3.2).
-                local: !_draft.allDay,
+                // shown in the reader's frame (§3.2).
+                frame: _draft.allDay ? WebworkTimeFrame.utc : widget.frame,
               ),
             ),
             if (!_draft.allDay) ...[
@@ -274,6 +280,7 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
                   label: 'Time',
                   value: value,
                   onChanged: onChanged,
+                  frame: widget.frame,
                   validator: validator,
                 ),
               ),
@@ -288,6 +295,7 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
 Future<WebworkAppointment?> showWebworkAppointmentEditor(
   BuildContext context, {
   required WebworkAppointment initial,
+  required WebworkTimeFrame frame,
   String? heading,
   bool showRecurrence = true,
   String submitLabel = 'Save',
@@ -302,6 +310,7 @@ Future<WebworkAppointment?> showWebworkAppointmentEditor(
           padding: const EdgeInsets.all(16),
           child: WebworkAppointmentEditor(
             initial: initial,
+            frame: frame,
             heading: heading,
             showRecurrence: showRecurrence,
             submitLabel: submitLabel,

@@ -2,6 +2,7 @@ import '../collaboration/annotation_store.dart';
 import '../ical/icalendar.dart';
 import '../query/index_contract.dart';
 import 'appointment.dart';
+import 'calendar_editing.dart';
 import 'change_event.dart';
 import 'document.dart';
 import 'section.dart';
@@ -287,27 +288,30 @@ class WebworkEventIndex with WebworkIndexQuery<WebworkAppointment> {
     return result;
   }
 
-  /// Events occurring on the **local** calendar day of [day] — the D9 §3.2
-  /// display form of [eventsOn].
+  /// Events occurring on the calendar day [date] **as read in [frame]** —
+  /// the D9 §3.2 display form of [eventsOn].
   ///
   /// `eventsOn` answers in UTC days, which is the right answer for storage and
   /// the wrong one for a calendar grid: an event at 23:00 in UTC+8 is stored on
   /// the previous UTC day, so a month cell that asked `eventsOn` would paint
   /// its marker one square to the left. This asks the same question about the
-  /// day the user is looking at.
+  /// day the user is looking at. Only [date]'s year, month and day are read; an
+  /// editor passes its clock's frame, which is the device's in the app.
   ///
   /// **All-day events are exempt (§3.3).** They are timezone-free, so they are
-  /// matched against the *stored* date of [day] rather than against a local
-  /// window — converting a date-only instant through an offset moves the day
-  /// itself, which is exactly what §3.3 forbids.
+  /// matched against the date itself rather than against a window in
+  /// [frame] — converting a date-only instant through an offset moves the day,
+  /// which is exactly what §3.3 forbids.
   ///
   /// The §4.2 expander is untouched and stays UTC-only: this computes the UTC
-  /// window the local day occupies and asks the expander about that.
-  List<WebworkIndexEntry<WebworkAppointment>> eventsOnLocalDay(DateTime day) {
-    final local = day.isUtc ? day.toLocal() : day;
-    final from = DateTime(local.year, local.month, local.day);
-    final to = from.add(const Duration(days: 1));
-    final utcDay = DateTime.utc(day.year, day.month, day.day);
+  /// window the day occupies in [frame] and asks the expander about that.
+  List<WebworkIndexEntry<WebworkAppointment>> eventsOnDayIn(
+    DateTime date,
+    WebworkTimeFrame frame,
+  ) {
+    final windowFrom = frame.instant(date.year, date.month, date.day);
+    final windowTo = frame.instant(date.year, date.month, date.day + 1);
+    final utcDay = DateTime.utc(date.year, date.month, date.day);
 
     final result = <WebworkIndexEntry<WebworkAppointment>>[];
     for (final e in entries) {
@@ -328,19 +332,17 @@ class WebworkEventIndex with WebworkIndexQuery<WebworkAppointment> {
       // `occurrencesOn` opens early: a long occurrence can start before the day
       // and still cover it.
       final starts = e.payload.occurrencesIn(
-        from.toUtc().subtract(e.payload.duration),
-        to.toUtc(),
+        windowFrom.subtract(e.payload.duration),
+        windowTo,
       );
       for (final start in starts) {
         final occurrence = e.payload.occurrenceAt(start);
         // Half-open interval overlap: `[start, end)` against `[from, to)`.
-        // An occurrence that ends exactly at local midnight belongs to the day
-        // it ran in, not to the next one — so the end must be strictly after
-        // the window opens. The second disjunct is for a **zero-duration**
+        // An occurrence that ends exactly at midnight belongs to the day it
+        // ran in, not to the next one — so the end must be strictly after the
+        // window opens. The second disjunct is for a **zero-duration**
         // appointment, whose end is its start: without it a 09:00–09:00 event
         // would fail its own day's test.
-        final windowFrom = from.toUtc();
-        final windowTo = to.toUtc();
         final covers =
             occurrence.start.isBefore(windowTo) &&
             (occurrence.end.isAfter(windowFrom) ||

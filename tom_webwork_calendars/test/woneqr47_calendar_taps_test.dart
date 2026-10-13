@@ -104,7 +104,7 @@ Widget host(
           section: section,
           readOnly: readOnly,
           newAppointmentId: pinIds ? () => mintedId : null,
-          initialFocusedDay: focusedDay ?? day(2026, 7, 22),
+          clock: deviceClockOn(focusedDay ?? day(2026, 7, 22)),
         ),
       ),
     );

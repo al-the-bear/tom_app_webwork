@@ -7,7 +7,10 @@
 /// to catch. [loadGoldenFonts] loads Roboto and the Material icon font from the
 /// Flutter SDK the test runs on, and registers Roboto under the monospace
 /// family names the bodies ask for too, so code and formulas are readable
-/// rather than missing.
+/// rather than missing, and the macOS symbol face the themes fall back to for
+/// the badges and bullets Roboto lacks. The shell state runs on
+/// [goldenClock], so nothing in a shot depends on the day or the zone, and
+/// every body is drawn through the bare registration.
 ///
 /// Goldens are compared on macOS only: font rasterisation differs per
 /// platform, and a baseline that passes on one host and fails on the next is a
@@ -23,7 +26,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -40,16 +42,16 @@ final String? goldenSkipReason = Platform.isMacOS
     : 'goldens are baselined on macOS only (font rasterisation differs per '
         'platform)';
 
-/// The day every calendar shot opens on.
+/// The clock every golden is drawn with: stopped on the fixture day, reading
+/// days at UTC+01:00 (Europe/Berlin in March).
 ///
-/// `WebworkCalendarView` opens on the device's today unless told otherwise,
-/// so a shot taken through the bare registration would change every day.
-/// See [registerGoldenContentViews].
-final DateTime goldenCalendarDay = DateTime(2026, 3, 18);
-
-/// The local offset the calendar baselines were taken at (Europe/Berlin in
-/// March).
-const Duration goldenCalendarOffset = Duration(hours: 1);
+/// The calendar opens on the app's [WebworkAppState.clock] and shows every
+/// time in its frame (D9 §3.5), so with the clock fixed a shot is the same
+/// whatever the day and the zone of the machine taking it.
+final WebworkClock goldenClock = WebworkClock.fixed(
+  DateTime.utc(2026, 3, 18, 9),
+  offset: const Duration(hours: 1),
+);
 
 /// The desktop window every tab shot is taken in.
 const Size goldenDesktopSize = Size(1280, 800);
@@ -122,7 +124,22 @@ Future<void> loadGoldenFonts() async {
     await _load(family, roboto);
   }
   await _load('MaterialIcons', const ['MaterialIcons-Regular.otf']);
+  // The themes' first symbol fallback (`webworkLightTheme`), for the glyphs
+  // Roboto lacks: the Explorer's ⧉ ↗ ↻ badges, the editor's ● ◯ □ bullets.
+  // The test engine has no platform fallback, so without it they draw as
+  // boxes. It is the macOS system face, read where macOS keeps it; goldens
+  // run on macOS only.
+  final symbols = File(_appleSymbols);
+  if (!symbols.existsSync()) {
+    throw StateError('the symbol face $_appleSymbols is missing; the goldens '
+        'draw the badges and bullets with it');
+  }
+  await (FontLoader('Apple Symbols')
+        ..addFont(Future.value(ByteData.sublistView(symbols.readAsBytesSync()))))
+      .load();
 }
+
+const String _appleSymbols = '/System/Library/Fonts/Apple Symbols.ttf';
 
 /// Sends a failed comparison's images to `testlog/goldens/` instead of a
 /// `failures/` folder beside the test.
@@ -159,27 +176,6 @@ void useTestlogComparator(String testFile) {
   );
 }
 
-/// The real content-view registration, with one deterministic override: the
-/// calendar opens on [goldenCalendarDay] instead of the device's today. Every
-/// other argument is the one `registerWebworkContentViews` passes.
-void registerGoldenContentViews(WebworkAppState app) {
-  registerWebworkContentViews(app);
-  app.registry.register(
-    WebworkSectionType.calendar,
-    (context, data) => WebworkCalendarView(
-      key: ValueKey(data.section.id),
-      onBlockSelected: data.onBlockSelected,
-      annotations: data.annotations,
-      scope: data.scope,
-      section: data.section,
-      readOnly: data.readOnly,
-      onChanged: data.onChanged,
-      onActionFocus: data.onActionFocus,
-      initialFocusedDay: goldenCalendarDay,
-    ),
-  );
-}
-
 /// The shell state every golden is drawn in.
 WebworkAppState buildGoldenState() {
   final keys = WebworkKeyController(
@@ -193,8 +189,9 @@ WebworkAppState buildGoldenState() {
       backends: const [WebworkLocalFileSystemStorage()],
     ),
     keys: keys,
+    clock: goldenClock,
   );
-  registerGoldenContentViews(state);
+  registerWebworkContentViews(state);
   return state;
 }
 
@@ -285,13 +282,6 @@ const Map<String, String> knownRedCases = {};
 String? goldenSkipFor(String goldenName) {
   final platform = goldenSkipReason;
   if (platform != null) return platform;
-  // A calendar shows each appointment in UTC and in the device's local time
-  // (D9 §3.5), so its picture holds the host's offset on the fixture day.
-  if (goldenName.startsWith('calendar') &&
-      goldenCalendarDay.timeZoneOffset != goldenCalendarOffset) {
-    return 'the calendar shots show device-local times and were baselined '
-        'at UTC+01:00 on ${goldenCalendarDay.toIso8601String()}';
-  }
   final red = knownRedCases[goldenName];
   return red == null ? null : 'KNOWN RED until $red';
 }

@@ -51,7 +51,7 @@ Widget host(WebworkSection section) => MaterialApp(
           scope: testScope((ref) => ref.sectionId == section.id ? section : null),
           section: section,
           newAppointmentId: () => mintedId,
-          initialFocusedDay: day(2026, 7, 22),
+          clock: deviceClockOn(day(2026, 7, 22)),
         ),
       ),
     );

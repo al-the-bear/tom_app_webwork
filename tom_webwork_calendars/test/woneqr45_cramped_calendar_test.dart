@@ -13,6 +13,8 @@ import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
+import 'support/frame.dart';
+
 const idCal = '45450000-0000-4000-8000-000000000001';
 
 WebworkSection calendarSection() => WebworkSection(
@@ -47,7 +49,7 @@ Future<void> pumpIn(WidgetTester tester, Size box) async {
               registry: WebworkContentViewRegistry(),
               resolver: (ref) => ref.sectionId == idCal ? section : null,
             ),
-            initialFocusedDay: DateTime(2026, 10, 5),
+            clock: deviceClockOn(DateTime(2026, 10, 5)),
             readOnly: true,
           ),
         ),

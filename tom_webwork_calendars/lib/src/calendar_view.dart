@@ -39,7 +39,7 @@ class WebworkCalendarView extends StatefulWidget {
     this.onChanged,
     this.newAppointmentId,
     this.onOpenSection,
-    this.initialFocusedDay,
+    this.clock = WebworkClock.system,
     this.onActionFocus,
   });
 
@@ -88,10 +88,11 @@ class WebworkCalendarView extends StatefulWidget {
   final void Function(WebworkSection section, WebworkIndexEntry<WebworkAppointment> event)?
   onOpenSection;
 
-  /// The day the grid opens on — a **date**: its year, month and day are
-  /// taken as they are, whatever zone the value is flagged with. Today when
-  /// null.
-  final DateTime? initialFocusedDay;
+  /// What "today" is and whose days the grid, the day list and the editor
+  /// read (D9 §3.2): the grid opens on [WebworkClock.today], and every
+  /// instant is shown in [WebworkClock.frame]. The app passes its own clock,
+  /// the device's; a test passes a fixed one.
+  final WebworkClock clock;
 
   /// Hands the D12 §3.3 action table the `webwork.calendar.addAppointment`
   /// this view performs — on the day it has selected — or withdraws it with
@@ -168,10 +169,11 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   void initState() {
     super.initState();
     // The grid's days are *calendar* days the user reads, so they are held as
-    // local dates (D9 §3.2). Stored instants stay UTC; only the grid's notion
-    // of "which square" is local, and `eventsOnLocalDay` is what bridges them.
-    final initial = widget.initialFocusedDay ?? DateTime.now();
-    _focusedDay = DateTime(initial.year, initial.month, initial.day);
+    // dates in the clock's frame (D9 §3.2). Stored instants stay UTC; only the
+    // grid's notion of "which square" is the reader's, and `eventsOnDayIn` is
+    // what bridges them.
+    final today = widget.clock.today();
+    _focusedDay = DateTime(today.year, today.month, today.day);
     _selectedDay = _focusedDay;
     _follow();
     _reportActionFocus();
@@ -218,7 +220,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   /// is the evening before, and every square would show its neighbour's
   /// events. So the fields are taken as the date they are.
   List<WebworkIndexEntry<WebworkAppointment>> _eventsOnSquare(DateTime day) =>
-      _index.eventsOnLocalDay(DateTime(day.year, day.month, day.day));
+      _index.eventsOnDayIn(day, widget.clock.frame);
 
   String _mintId() => widget.newAppointmentId?.call() ?? const Uuid().v4();
 
@@ -357,14 +359,15 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   Future<void> _createAppointment(DateTime day) async {
     final section = _createTarget();
     if (section == null) return;
-    // The tapped square is a local day, and the default hour is a local hour:
+    // The tapped square is the reader's day, and the default hour is theirs:
     // "tap an empty day" means 09:00 where the user is, not 09:00Z (§3.2).
-    final start = DateTime(
+    final frame = widget.clock.frame;
+    final start = frame.instant(
       day.year,
       day.month,
       day.day,
       WebworkAppointmentEditing.defaultStartHour,
-    ).toUtc();
+    );
     final draft = await showWebworkAppointmentEditor(
       context,
       initial: WebworkAppointment(
@@ -376,9 +379,9 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
         start: start,
         end: start.add(const Duration(hours: 1)),
         // Where it is being created is here, and now is when that is known.
-        createdIn: WebworkAppointment.encodeOffset(
-            WebworkTimeFrame.device.offsetAt(start)),
+        createdIn: WebworkAppointment.encodeOffset(frame.offsetAt(start)),
       ),
+      frame: frame,
       heading: 'New appointment',
       submitLabel: 'Create',
     );
@@ -423,6 +426,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
         final edited = await showWebworkAppointmentEditor(
           context,
           initial: event.payload,
+          frame: widget.clock.frame,
           heading: 'This occurrence',
           // A detached occurrence does not recur (§4.4), so offering a repeat
           // control would offer to split a second series out of an exception.
@@ -445,6 +449,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
         final edited = await showWebworkAppointmentEditor(
           context,
           initial: series,
+          frame: widget.clock.frame,
           heading: series.recurrence == null
               ? 'Appointment'
               : 'All occurrences',
@@ -457,7 +462,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
             current,
             appointmentId: id,
             edited: edited,
-            frame: WebworkTimeFrame.device,
+            frame: widget.clock.frame,
           ),
         );
     }
@@ -763,9 +768,9 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
     );
   }
 
-  /// The day-list "when" line (D9 §3.5): UTC, the device's clock, and the
+  /// The day-list "when" line (D9 §3.5): UTC, the reader's clock, and the
   /// clock of the place the appointment was created in when that is a third
   /// thing. An all-day appointment is a date and reads as one.
-  static String _when(WebworkAppointment a) =>
-      webworkDescribeTimes(a, local: WebworkTimeFrame.device);
+  String _when(WebworkAppointment a) =>
+      webworkDescribeTimes(a, local: widget.clock.frame);
 }
