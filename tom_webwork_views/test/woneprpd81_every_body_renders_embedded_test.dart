@@ -238,7 +238,12 @@ void main() {
         'text host renders without a layout assertion [0930]', (tester) async {
       await open(tester, type);
       expect(tester.takeException(), isNull);
-      expect(find.byType(WebworkSectionView), findsOneWidget);
+      // One frame for the embedded part; a container part also frames each
+      // of its children inside it (wonetestb1).
+      expect(find.byType(WebworkSectionView),
+          type == WebworkSectionType.container
+              ? findsNWidgets(2)
+              : findsOneWidget);
       expect(
         find.textContaining(fixture(type).marker),
         findsWidgets,

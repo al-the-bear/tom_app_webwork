@@ -291,15 +291,13 @@ Map<String, Object?> delta(String text) => {
           tabMarker: '4243',
           embedMarker: '4243',
         ),
-      // A container has no registered body: a tab and an embed both draw the
-      // registry's fallback, and neither draws the children. The marker is
-      // the fallback's own notice — the children's headlines are in the
-      // desktop Explorer, which is not the body under test and is absent on
-      // the phone.
+      // A container draws its children (wonetestb1): thirty long-titled
+      // text sections, each in its own frame. The marker is the first
+      // child's body text, which only the container body draws.
       WebworkSectionType.container => (
           content: {},
-          tabMarker: 'No editor registered for "container"',
-          embedMarker: 'No editor registered for "container"',
+          tabMarker: 'Child body 1.',
+          embedMarker: 'Child body 1.',
         ),
       WebworkSectionType.password => (
           content: {
@@ -531,6 +529,9 @@ void sweep(
   }
 }
 
+/// The frame drawing [id], found by its open-in-a-tab control.
+Finder frameOf(String id) => find.byKey(Key('webwork-embed-edit-$id'));
+
 void main() {
   // Total over the enum: `fixture` is an exhaustive switch, so a type added
   // to core is a case here before this file compiles again.
@@ -554,7 +555,9 @@ void main() {
       'a ${type.name} section lays out embedded in a text host',
       (tester, axis) async {
         await open(tester, axis, type, sectionId: idHost);
-        expect(find.byType(WebworkSectionView), findsOneWidget);
+        // The embedded part's own frame, once; a container part frames its
+        // children inside it as well (wonetestb1).
+        expect(frameOf(idPart), findsOneWidget);
         expect(
           find.textContaining(fixture(type).embedMarker, findRichText: true),
           findsWidgets,

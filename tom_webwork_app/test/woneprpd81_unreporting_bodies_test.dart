@@ -190,11 +190,14 @@ void main() {
     expect(state.blockSelection, isNull);
   });
 
-  testWidgets('D81-09: a container tab shows the fallback and anchors '
-      'nothing [0930]', (tester) async {
+  testWidgets('D81-09: a container tab shows its children\'s body and '
+      'anchors nothing [0930]', (tester) async {
     final state = await open(tester, idContainer);
-    expect(find.byType(WebworkFallbackSectionBody), findsOneWidget);
-    await tester.tap(find.byType(WebworkFallbackSectionBody));
+    // wonetestb1: the container's own body — its children are other
+    // sections, each anchored in its own tab.
+    expect(find.byType(WebworkContainerBody), findsOneWidget);
+    expect(find.byType(WebworkFallbackSectionBody), findsNothing);
+    await tester.tap(find.byType(WebworkContainerBody));
     await tester.pumpAndSettle();
     expect(state.blockSelection, isNull);
   });

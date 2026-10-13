@@ -25,8 +25,9 @@ place both can depend on.
   | `kanban` | `WebworkBoardView` | `tom_webwork_todos` |
   | `script` | `WebworkScriptSectionBody` | `tom_webwork_ui` — C9 has no Flutter package of its own |
   | `password` | `WebworkPasswordSectionBody`, read-only in wave 1, over the shell's protected clipboard | `tom_webwork_passwords` |
+  | `container` | `WebworkContainerBody` — each child through the §3.7 frame, embedded children first, then sub-sections; registered with `placesEmbeds: true` | `tom_webwork_ui` — the container belongs to no content package |
 
-  `container` keeps the shell's read-only fallback.
+  Only `dataset` (wave 2) still reaches the shell's read-only fallback.
 
   The `password` body is drawn in the section's own tab and in a merge pane;
   a password section inside a host is the frame's D10 §1 projection (headline
@@ -47,8 +48,9 @@ place both can depend on.
     nothing, each for a stated reason: the board has no unit of its own (a
     card is another section's todo, anchored there by D8 §5.4), the script
     body is one block scalar, the text body at depth ≥ 1 is an embed, the
-    password body has no unit (D10 §1: annotations are section-level), and
-    the fallback that draws `container` and `dataset` has no selection (the
+    password body has no unit (D10 §1: annotations are section-level), the
+    container body has none (its children are other sections, each anchored
+    in its own), and the fallback that draws `dataset` has no selection (the
     dataset's record *is* a unit; its wave-2 editor will offer it).
     `webworkSectionHasBlock` in core is exhaustive over the enum and is where
     each answer is decided.

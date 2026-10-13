@@ -133,9 +133,11 @@ void main() {
     expect(state.registry.hasBuilderFor(WebworkSectionType.calendar), isTrue);
     expect(state.registry.hasBuilderFor(WebworkSectionType.todo), isTrue);
     expect(state.registry.hasBuilderFor(WebworkSectionType.kanban), isTrue);
-    // C8 (woneqrc3): the D10 read-only body. `container` keeps the fallback.
+    // C8 (woneqrc3): the D10 read-only body.
     expect(state.registry.hasBuilderFor(WebworkSectionType.password), isTrue);
-    expect(state.registry.hasBuilderFor(WebworkSectionType.container), isFalse);
+    // wonetestb1: a container draws its children, and places its embeds.
+    expect(state.registry.hasBuilderFor(WebworkSectionType.container), isTrue);
+    expect(state.registry.placesEmbeds(WebworkSectionType.container), isTrue);
   });
 
   testWidgets('a text section renders the D6 editor', (tester) async {

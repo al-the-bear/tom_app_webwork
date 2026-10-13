@@ -293,6 +293,9 @@ class WebworkSectionBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final body = data.scope.registry.build(context, data);
+    // A body that places every embedded child itself (a container's) has
+    // none left over.
+    if (data.scope.registry.placesEmbeds(data.section.type)) return body;
     final slots = webworkUnplacedEmbeds(data.section)
       // D33 §6.3: a script's embedded slot is placed by its marker, and one
       // with no marker is the script body's to show — as the D5 §3.3

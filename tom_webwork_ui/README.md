@@ -97,9 +97,14 @@ more than one document at once:
   body does not place itself (core's `webworkUnplacedEmbeds`, the D5 §7
   visitor's rule). A text body places an embed at its `webwork-embed` block, a
   sheet in its section cell and a script at its D33 §6.3 `//` marker; a
-  checklist, calendar, container or board has no place for one, so its
-  embedded sections (a promoted todo item, an extracted range) are drawn below
-  it — D5 §1.1's "the host is visually unchanged". Each is a
+  checklist, calendar or board has no place for one, so its embedded sections
+  (a promoted todo item, an extracted range) are drawn below it — D5 §1.1's
+  "the host is visually unchanged". A body registered with `placesEmbeds:
+  true` draws them itself and gets no slot list: that is
+  **`WebworkContainerBody`**, whose children are its content — each through the
+  §3.7 frame one level deeper, embedded children first and then sub-sections
+  (the D5 §7 walk order print uses), each collapsible to its headline, and an
+  empty container saying so. Each is a
   `WebworkEmbedView` one level deeper, so the frame's rebasing, depth-8 and
   cycle guards and "open in a tab" control apply. A `source` view draws only the
   stored content. The script body itself replaces each marker line with the

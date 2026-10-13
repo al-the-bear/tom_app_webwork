@@ -274,13 +274,7 @@ Future<void> expectShot(
 /// A known-red case is skipped with that sentence rather than baselined — a
 /// baseline of a defect would make the defect the expected output. The todo
 /// that fixes it removes the entry, regenerates the shot and reviews it.
-const Map<String, String> knownRedCases = {
-  'container_tab': 'wonetestb1: a container in a tab shows the fallback '
-      '"(empty section)" although it has children',
-  'container_tab_dark': 'wonetestb1: as container_tab',
-  'container_embedded': 'wonetestb1: an embedded container shows the '
-      'fallback "(empty section)" although it has children',
-};
+const Map<String, String> knownRedCases = {};
 
 /// Why [goldenName] does not run: the platform rule, then [knownRedCases].
 String? goldenSkipFor(String goldenName) {

@@ -123,6 +123,17 @@ void registerWebworkContentViews(WebworkAppState app) {
 
   app.registry
     ..register(WebworkSectionType.text, documentBody)
+    // A container's children are its content (D4 §3.7): each through the
+    // §3.7 frame, embedded children first, then sub-sections — the D5 §7
+    // walk order print uses. The body places the embedded children itself.
+    ..register(
+      WebworkSectionType.container,
+      (context, data) => WebworkContainerBody(
+        key: ValueKey(data.section.id),
+        data: data,
+      ),
+      placesEmbeds: true,
+    )
     ..register(
       WebworkSectionType.todo,
       (context, data) => WebworkTodoChecklist(

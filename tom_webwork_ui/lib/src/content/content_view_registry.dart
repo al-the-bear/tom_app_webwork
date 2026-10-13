@@ -341,11 +341,30 @@ typedef WebworkContentViewBuilder = Widget Function(
 /// always functional, even before a content package is wired in.
 class WebworkContentViewRegistry {
   final Map<WebworkSectionType, WebworkContentViewBuilder> _builders = {};
+  final Set<WebworkSectionType> _placesEmbeds = {};
   WebworkContentViewBuilder? _fallback;
 
   /// Registers [builder] for [type], replacing any previous registration.
-  void register(WebworkSectionType type, WebworkContentViewBuilder builder) =>
-      _builders[type] = builder;
+  ///
+  /// [placesEmbeds] says the body draws the section's embedded child slots
+  /// itself — a container's body, whose children are its content — so
+  /// [WebworkSectionBody] draws no slot list below it. Every other body
+  /// places only the references it marks in its content (D5 §1.1).
+  void register(
+    WebworkSectionType type,
+    WebworkContentViewBuilder builder, {
+    bool placesEmbeds = false,
+  }) {
+    _builders[type] = builder;
+    if (placesEmbeds) {
+      _placesEmbeds.add(type);
+    } else {
+      _placesEmbeds.remove(type);
+    }
+  }
+
+  /// Whether the body registered for [type] draws its embedded child slots.
+  bool placesEmbeds(WebworkSectionType type) => _placesEmbeds.contains(type);
 
   /// Overrides the built-in read-only fallback used for unregistered types.
   set fallback(WebworkContentViewBuilder builder) => _fallback = builder;
