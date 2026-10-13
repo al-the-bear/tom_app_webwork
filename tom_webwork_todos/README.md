@@ -120,6 +120,10 @@ is scoped to exactly what needs a widget tree.
   pinned and opened; a condition-directed drop on it is refused, since its
   write belongs to its own document's history.
 
+  A board created with no content starts with *To do*, *In progress* and
+  *Done* condition columns (core's `webworkDefaultBoard`), so a new board
+  shows the document's todos at once.
+
   Column headers carry the reorder gesture and the §7.3 menu — rename, delete,
   per-column sort, the manual↔condition conversion with its warning, **Edit
   condition…** on a condition column (the §5.2 facets as chips, with the scope's

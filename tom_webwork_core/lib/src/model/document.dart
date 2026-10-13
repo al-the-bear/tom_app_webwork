@@ -9,6 +9,7 @@ import 'conflict.dart';
 import 'dataset.dart';
 import 'errors.dart';
 import 'mutation.dart';
+import 'new_section_content.dart';
 import 'password_exclusion.dart';
 import 'preferences.dart';
 import 'ref.dart';
@@ -665,7 +666,9 @@ class WebworkDocument {
   /// Creates a section, optionally inserting an internal child slot for it at
   /// `(parentId, index)` — §2.3 `createSection`.
   ///
-  /// Returns the new section. `created`/`modified` are now (UTC).
+  /// Returns the new section. `created`/`modified` are now (UTC). With no
+  /// [content] the section gets [webworkNewSectionContent] for its type — a
+  /// board its three status columns (D8 §6), every other type an empty body.
   ///
   /// **One group, whole or not at all.** The section and its slot are two
   /// steps; a parent that does not exist fails the second, and the group then
@@ -698,7 +701,7 @@ class WebworkDocument {
       headline: headline,
       type: type,
       categories: categories,
-      content: content,
+      content: content ?? webworkNewSectionContent(type),
     );
     runGroup(label, () {
       attachSection(section, label: label, origin: origin);

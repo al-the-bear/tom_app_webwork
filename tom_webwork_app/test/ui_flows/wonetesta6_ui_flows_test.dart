@@ -23,6 +23,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import '../goldens/support/golden_fixture.dart';
@@ -185,8 +186,22 @@ void main() {
     expect(items().any((t) => t.title == 'Drop me'), isFalse);
     await flow.shot(tester, 'todos_added_completed_deleted');
 
-    // Board: the board's default columns show the open todo.
+    // Board: a new board starts with the three status columns (D8 §6), so
+    // the document's todos are on it at once — the open one under To do, the
+    // completed one under Done.
     await _openTab(tester, app, locator, ids[WebworkSectionType.kanban]!);
+    Finder onBoard(Finder f) =>
+        find.descendant(of: find.byType(WebworkBoardView), matching: f);
+    for (final column in ['To do', 'In progress', 'Done']) {
+      expect(onBoard(find.text(column)), findsOneWidget);
+    }
+    expect(onBoard(find.text('Send invites')), findsOneWidget);
+    expect(onBoard(find.text('Book the venue')), findsOneWidget);
+    expect(
+      tester.getCenter(onBoard(find.text('Send invites'))).dx,
+      lessThan(tester.getCenter(onBoard(find.text('Book the venue'))).dx),
+      reason: 'To do is left of Done',
+    );
     await flow.shot(tester, 'board');
 
     // Calendar: a weekly appointment through the editor.

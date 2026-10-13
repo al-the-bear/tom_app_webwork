@@ -883,6 +883,12 @@ profile, before a command exists — the worker's replica and the owner's
 document never hold it. Core's own `WebworkDocument.createSection` is not
 refused: stores, the merge and the later editing flow create through it.
 
+**A section created with no content gets its type's starting body**
+(`webworkNewSectionContent`): a board its three status columns — *To do*,
+*In progress*, *Done* (`webworkDefaultBoard`, D8 §6) — so it shows the todos
+it reaches at once, and every other type an empty body. The columns are part
+of the create's one undo entry.
+
 **An operation is whole or not at all.** `createSection`, `deleteSection` and a
 cross-parent `moveChild` each run as one `runGroup`, so a step that throws — a
 parent that does not exist — rolls the others back and records nothing, and a
