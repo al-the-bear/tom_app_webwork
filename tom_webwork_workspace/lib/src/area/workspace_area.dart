@@ -328,9 +328,11 @@ class _Header extends StatelessWidget {
             title: 'Save as preset', label: 'Preset name');
         if (name == null) return;
         if (!await browser.saveAsPreset(name) && context.mounted) {
-          ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-            content: Text('"$name" is a built-in preset; choose another name.'),
-          ));
+          webworkShowNotice(
+            ScaffoldMessenger.maybeOf(context),
+            kind: 'workspace-preset',
+            message: '"$name" is a built-in preset; choose another name.',
+          );
         }
       case _ManagePresets():
         await showWebworkPresetManager(context, browser);
@@ -679,8 +681,10 @@ class _Row extends StatelessWidget {
       await action();
     } on Object catch (error) {
       if (!context.mounted) return;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text('That did not work: $error')),
+      webworkShowNotice(
+        ScaffoldMessenger.maybeOf(context),
+        kind: 'workspace-action',
+        message: 'That did not work: $error',
       );
     }
   }

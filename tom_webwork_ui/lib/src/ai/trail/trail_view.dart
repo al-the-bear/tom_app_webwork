@@ -15,6 +15,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'trail_controller.dart';
 import 'trail_markdown.dart';
+import '../../shell/notices.dart';
 
 /// How many characters of a tool result show before *Expand*.
 const int webworkTrailResultPreview = 600;
@@ -367,8 +368,11 @@ class _Header extends StatelessWidget {
 Future<void> _copy(BuildContext context, String text, String done) async {
   await Clipboard.setData(ClipboardData(text: text));
   if (!context.mounted) return;
-  ScaffoldMessenger.maybeOf(context)
-      ?.showSnackBar(SnackBar(content: Text(done)));
+  webworkShowNotice(
+    ScaffoldMessenger.maybeOf(context),
+    kind: 'trail-copied',
+    message: done,
+  );
 }
 
 /// One entry, with its session badge on the **All** tab and its *Copy*.

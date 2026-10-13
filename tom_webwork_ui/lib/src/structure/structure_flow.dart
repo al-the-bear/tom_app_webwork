@@ -20,6 +20,7 @@ import '../shell/app_state.dart';
 import '../shell/created_section_notice.dart';
 import 'section_picker.dart';
 import 'structure_dialogs.dart';
+import '../shell/notices.dart';
 
 const _uuid = Uuid();
 
@@ -245,14 +246,16 @@ Future<bool> runWebworkInline(BuildContext context) async {
             ),
     );
     if (!context.mounted) return true;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-      content: Text(switch ((choice.mode, result.partDeleted)) {
+    webworkShowNotice(
+      ScaffoldMessenger.maybeOf(context),
+      kind: 'structure',
+      message: switch ((choice.mode, result.partDeleted)) {
         (WebworkInlineMode.copy, _) =>
           'Inlined a copy. The section itself is unchanged.',
         (_, true) => 'Inlined, and the section was deleted.',
         (_, false) => 'Inlined. The section was kept.',
-      }),
-    ));
+      },
+    );
     return true;
   } on WebworkInlineRefused catch (refused) {
     if (!context.mounted) return false;

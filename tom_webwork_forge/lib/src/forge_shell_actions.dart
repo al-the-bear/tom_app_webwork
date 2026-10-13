@@ -84,12 +84,13 @@ class WebworkForgeShellActions
 
   @override
   Future<void> newDocument(BuildContext context) async {
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(
-      content: Text(
-        key: Key('webwork-forge-new-unavailable'),
-        'Create Webwork documents in the Webwork app, then open them here.',
-      ),
-    ));
+    webworkShowNotice(
+      ScaffoldMessenger.maybeOf(context),
+      kind: 'forge-unavailable',
+      textKey: const Key('webwork-forge-new-unavailable'),
+      message:
+          'Create Webwork documents in the Webwork app, then open them here.',
+    );
   }
 
   /// Says that Save as is the Webwork app's, as [newDocument] does for
@@ -102,13 +103,13 @@ class WebworkForgeShellActions
   /// through Forge's own save action.
   @override
   Future<void> saveDocumentAs(BuildContext context, {String? locator}) async {
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(
-      content: Text(
-        key: Key('webwork-forge-save-as-unavailable'),
-        'Convert Webwork documents with Save as in the Webwork app, then open '
-        'the copy here.',
-      ),
-    ));
+    webworkShowNotice(
+      ScaffoldMessenger.maybeOf(context),
+      kind: 'forge-unavailable',
+      textKey: const Key('webwork-forge-save-as-unavailable'),
+      message: 'Convert Webwork documents with Save as in the Webwork app, '
+          'then open the copy here.',
+    );
   }
 
   @override

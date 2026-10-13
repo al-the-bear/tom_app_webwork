@@ -65,12 +65,12 @@ Future<WebworkSection?> runWebworkPromoteTodoItems(
     if (!context.mounted) return null;
     // A refusal is a sentence, not a silent no-op: D5 §2 requires the reason to
     // be named, and the reason here names the items to fix.
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-      content: Text(
-        key: const Key('webwork-promote-refused'),
-        refusal.reason,
-      ),
-    ));
+    webworkShowNotice(
+      ScaffoldMessenger.maybeOf(context),
+      kind: 'promote-refused',
+      textKey: const Key('webwork-promote-refused'),
+      message: refusal.reason,
+    );
     return null;
   }
 }

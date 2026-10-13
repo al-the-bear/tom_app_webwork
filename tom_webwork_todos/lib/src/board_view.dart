@@ -722,8 +722,11 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
       );
 
   void _refuse(String reason) {
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    messenger?.showSnackBar(SnackBar(content: Text(reason)));
+    webworkShowNotice(
+      ScaffoldMessenger.maybeOf(context),
+      kind: 'board-refused',
+      message: reason,
+    );
   }
 
   // ── §7.3 column management ──────────────────────────────────────────────

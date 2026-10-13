@@ -72,9 +72,11 @@ class _EnvEditorState extends State<WebworkEnvFileEditor> {
     }
   }
 
-  void _say(String text) => ScaffoldMessenger.maybeOf(
-    context,
-  )?.showSnackBar(SnackBar(content: Text(text)));
+  void _say(String text) => webworkShowNotice(
+        ScaffoldMessenger.maybeOf(context),
+        kind: 'env-file',
+        message: text,
+      );
 
   Future<void> _copy(WebworkEnvLine line) async {
     final app = WebworkAppState.of(context);

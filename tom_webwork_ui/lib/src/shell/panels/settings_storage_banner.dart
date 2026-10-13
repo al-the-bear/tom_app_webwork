@@ -28,6 +28,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../notices.dart';
 
 /// Where the settings container stands this session.
 enum WebworkSettingsStorageState {
@@ -290,8 +291,10 @@ Future<void> _confirmStartFresh(
   try {
     await status.startFresh(keepBackup: keep);
   } on Object catch (error) {
-    messenger?.showSnackBar(
-      SnackBar(content: Text('Fresh settings could not be started: $error')),
+    webworkShowNotice(
+      messenger,
+      kind: 'settings-storage',
+      message: 'Fresh settings could not be started: $error',
     );
   }
 }
@@ -307,17 +310,19 @@ Future<void> _retry(
   try {
     final state = await status.retry();
     if (state == WebworkSettingsStorageState.keyUnavailable) {
-      messenger?.showSnackBar(
-        const SnackBar(
-          key: Key('webwork-settings-retry-key-still-unavailable'),
-          content: Text('The device\'s secret store still could not be '
-              'reached. Settings are not being saved.'),
-        ),
+      webworkShowNotice(
+        messenger,
+        kind: 'settings-storage',
+        key: const Key('webwork-settings-retry-key-still-unavailable'),
+        message: 'The device\'s secret store still could not be reached. '
+            'Settings are not being saved.',
       );
     }
   } on Object catch (error) {
-    messenger?.showSnackBar(
-      SnackBar(content: Text('The settings key could not be asked for: $error')),
+    webworkShowNotice(
+      messenger,
+      kind: 'settings-storage',
+      message: 'The settings key could not be asked for: $error',
     );
   }
 }

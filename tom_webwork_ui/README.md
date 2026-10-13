@@ -1156,11 +1156,18 @@ again* is a row of the details sheet.
 **A section an action creates does not take the view** (D4 §6.1). The
 §5.5 summary insert, the iCalendar import, an extraction and a promotion all
 call `showWebworkCreatedSectionNotice`: the active tab stays put, and a notice
-names the new section with an *Open* action. The notice times out like any
-other (`persist: false`; a snack bar with an action would otherwise stay until
-pressed and cover the status line), and so does the AI notice offering
-*Install…*, which the AI indicator keeps offering. The one exception is the
+names the new section with an *Open* action. The one exception is the
 spec's — an extraction into a script opens its editor to be finished.
+
+**Every notice goes through `webworkShowNotice`** (D4 §6.1) — the shell's and
+the content packages'; no `tom_webwork_*` library calls `showSnackBar` itself,
+which a test holds. A notice times out even when it offers an action (a snack
+bar with one would otherwise stay until pressed, covering the status line),
+after `webworkNoticeDuration` of its text unless the caller states one. It has
+a **kind**, and replaces an earlier notice of that kind whether on screen or
+waiting, so a burst of section creations shows the latest at once; notices of
+other kinds still follow one another. The AI notice offering *Install…* times
+out the same way while the AI indicator keeps offering it.
 
 **Document properties** (D4 §5.1). The Explorer's row menu offers *Document
 properties…* on every build: the D13 §4.2 AI opt-out, the D32 §4.3.2 scripting

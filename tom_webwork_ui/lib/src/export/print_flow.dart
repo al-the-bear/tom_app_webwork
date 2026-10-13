@@ -18,6 +18,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import '../shell/app_state.dart';
 import '../shell/host_io.dart';
 import 'reference_loading.dart';
+import '../shell/notices.dart';
 
 /// The human-readable label for a §8 cut, and the one definition of it.
 String webworkPrintScopeLabel(WebworkSerializeScope scope) => switch (scope) {
@@ -138,15 +139,15 @@ Future<void> runWebworkPrint(
       'Could not open ${references.unavailable.join(', ')}; '
           'content referenced from there was left out.',
   ];
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+  webworkShowNotice(
+    ScaffoldMessenger.of(context),
+    kind: 'export',
+    textKey: const Key('webwork-print-done'),
+    message: ['$produced sent to $where.', ...notes].join('\n'),
     duration: notes.isEmpty
         ? const Duration(seconds: 4)
         : const Duration(seconds: 8),
-    content: Text(
-      key: const Key('webwork-print-done'),
-      ['$produced sent to $where.', ...notes].join('\n'),
-    ),
-  ));
+  );
 }
 
 /// Asks for the §8 cut, the target and the chrome. Null when cancelled.

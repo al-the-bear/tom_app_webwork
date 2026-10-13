@@ -101,6 +101,11 @@ Future<T> _pumping<T>(WidgetTester tester, Future<T> Function() run) async {
   return result as T;
 }
 
+/// How long the notice on screen stays, plus its exit animation.
+Duration _noticeDuration(WidgetTester tester) =>
+    tester.widget<SnackBar>(find.byType(SnackBar)).duration +
+    const Duration(seconds: 1);
+
 void main() {
   late Directory dir;
   setUp(() => dir = Directory.systemTemp.createTempSync('woneqrb9-app-'));
@@ -122,8 +127,9 @@ void main() {
           WebworkSettingsStorageState.keyUnavailable);
       expect(_status(tester).canRetry, isTrue);
 
-      // Once per episode, not per rebuild.
-      await tester.pump(const Duration(seconds: 6));
+      // Once per episode, not per rebuild: gone after its own duration, which
+      // fits its text (webworkNoticeDuration).
+      await tester.pump(_noticeDuration(tester));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('webwork-app-notice')), findsNothing);
 
@@ -168,7 +174,7 @@ void main() {
           WebworkSettingsStorageState.keyUnavailable);
       // The launch's one notice, gone before the retries below, so that a
       // notice found afterwards would be theirs.
-      await tester.pump(const Duration(seconds: 6));
+      await tester.pump(_noticeDuration(tester));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('webwork-app-notice')), findsNothing);
 

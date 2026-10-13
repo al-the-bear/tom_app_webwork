@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:uuid/uuid.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'promote_flow.dart';
 import 'todo_details.dart';
@@ -436,8 +437,11 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
     final transfer = await WebworkTodoClipboard.instance.read();
     if (!mounted) return;
     if (transfer == null) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          const SnackBar(content: Text('The clipboard holds no todos.')));
+      webworkShowNotice(
+        ScaffoldMessenger.maybeOf(context),
+        kind: 'todo-clipboard',
+        message: 'The clipboard holds no todos.',
+      );
       return;
     }
     if (await _receive(transfer, after: _reported)) {

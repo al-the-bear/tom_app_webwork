@@ -14,6 +14,7 @@ import '../lifecycle/save_flow.dart';
 import 'app_state.dart';
 import 'desktop_shell.dart';
 import 'phone_shell.dart';
+import 'notices.dart';
 
 /// The root Webwork shell (spec_app_shell §1.1): picks the desktop/tablet or
 /// phone layout by the **shortest window side** against the 600-lp breakpoint,
@@ -134,10 +135,12 @@ class _WebworkShellState extends State<WebworkShell> {
       final messenger = ScaffoldMessenger.maybeOf(context);
       if (messenger == null) return;
       for (final notice in app.takeNotices()) {
-        messenger.showSnackBar(SnackBar(
+        webworkShowNotice(
+          messenger,
+          kind: 'app:${notice.operation}',
+          message: notice.message,
           key: const Key('webwork-app-notice'),
-          content: Text(notice.message),
-        ));
+        );
       }
     });
   }
@@ -181,10 +184,12 @@ class _WebworkShellState extends State<WebworkShell> {
       final messenger = ScaffoldMessenger.maybeOf(context);
       if (messenger == null) return;
       for (final notice in controller.takeNotices()) {
-        messenger.showSnackBar(SnackBar(
+        webworkShowNotice(
+          messenger,
+          kind: 'annotation:${notice.message}',
+          message: notice.message,
           key: const Key('webwork-annotation-notice'),
-          content: Text(notice.message),
-        ));
+        );
       }
     });
   }
@@ -205,14 +210,14 @@ class _WebworkShellState extends State<WebworkShell> {
     // still building.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || ai.pendingNotice != message) return;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
+      webworkShowNotice(
+          ScaffoldMessenger.maybeOf(context),
+          kind: 'ai',
+          message: message,
           key: const Key('webwork-ai-notice'),
-          content: Text(message),
           // Times out although it carries Install: the status line's AI
           // indicator offers Install for as long as the server is missing,
           // and a notice that stays covers that line.
-          persist: false,
           // woneqr26: the one shut gate the app can open itself — the AI
           // server is not installed — offers that action beside the sentence.
           // The dialog it opens says what Install downloads before anything
@@ -224,7 +229,6 @@ class _WebworkShellState extends State<WebworkShell> {
                   onPressed: () => showWebworkAiInstallDialog(context, ai),
                 )
               : null,
-        ),
       );
       ai.clearNotice();
     });
@@ -242,8 +246,11 @@ class _WebworkShellState extends State<WebworkShell> {
     if (scripts == null || message == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || scripts.pendingNotice != message) return;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(key: const Key('webwork-script-notice'), content: Text(message)),
+      webworkShowNotice(
+        ScaffoldMessenger.maybeOf(context),
+        kind: 'script',
+        message: message,
+        key: const Key('webwork-script-notice'),
       );
       scripts.clearNotice();
     });

@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'app_state.dart';
+import 'notices.dart';
 
 /// Shows the notice for [section], which an action has just created or
 /// written into.
@@ -36,16 +37,14 @@ void showWebworkCreatedSectionNotice(
   required WebworkSection section,
   required String message,
 }) {
-  final messenger = ScaffoldMessenger.maybeOf(context);
-  if (messenger == null) return;
   final locator = app == null ? null : _locatorOf(app, section);
-  messenger.showSnackBar(SnackBar(
+  // A notice of its own kind: a burst of creations shows the latest, and it
+  // times out although it offers Open (webworkShowNotice).
+  webworkShowNotice(
+    ScaffoldMessenger.maybeOf(context),
+    kind: 'created-section',
+    message: message,
     key: const Key('webwork-created-section-notice'),
-    content: Text(message),
-    // A notice with an action would otherwise stay until it is pressed,
-    // covering the status line — which forces the action on the user after
-    // all. It times out like every other notice.
-    persist: false,
     action: locator == null
         ? null
         : SnackBarAction(
@@ -54,7 +53,7 @@ void showWebworkCreatedSectionNotice(
             onPressed: () => app!.workspace
                 .openSection(locator: locator, sectionId: section.id),
           ),
-  ));
+  );
 }
 
 /// `"<headline>"`, or a description when the section has none.

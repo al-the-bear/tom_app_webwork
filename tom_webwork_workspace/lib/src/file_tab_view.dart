@@ -67,8 +67,11 @@ class _FileTabViewState extends State<WebworkFileTabView> {
   void _onSession() {
     final notice = widget.session.takeNotice();
     if (notice != null && mounted) {
-      ScaffoldMessenger.maybeOf(context)
-          ?.showSnackBar(SnackBar(content: Text(notice)));
+      webworkShowNotice(
+        ScaffoldMessenger.maybeOf(context),
+        kind: 'file-session',
+        message: notice,
+      );
     }
   }
 

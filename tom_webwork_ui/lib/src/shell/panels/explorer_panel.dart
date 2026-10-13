@@ -18,6 +18,7 @@ import '../dialogs.dart';
 import '../document_properties.dart';
 import '../shell_actions.dart';
 import 'toc_panel.dart';
+import '../notices.dart';
 
 /// The Explorer activity area (D4 §6.1, W2): the section tree of every open
 /// document as one root each, the TOC of the active document as a sub-panel,
@@ -429,10 +430,12 @@ class _TreeRowState extends State<_TreeRow> {
       resolver: app.resolver,
     );
     if (refusal == null) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+    webworkShowNotice(
+      ScaffoldMessenger.maybeOf(context),
+      kind: 'tree-move-refused',
       key: const Key('webwork-tree-move-refused'),
-      content: Text(refusal),
-    ));
+      message: refusal,
+    );
   }
 
   @override

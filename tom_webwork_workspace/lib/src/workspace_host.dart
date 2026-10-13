@@ -258,9 +258,11 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
     }
   }
 
-  void _say(BuildContext context, String message) =>
-      ScaffoldMessenger.maybeOf(context)
-          ?.showSnackBar(SnackBar(content: Text(message)));
+  void _say(BuildContext context, String message) => webworkShowNotice(
+        ScaffoldMessenger.maybeOf(context),
+        kind: 'workspace-history',
+        message: message,
+      );
 
   /// The absolute path of [tab]'s file.
   String absolutePath(WebworkFileTab tab) =>

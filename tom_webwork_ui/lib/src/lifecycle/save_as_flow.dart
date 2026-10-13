@@ -32,6 +32,7 @@ import '../shell/app_state.dart';
 import '../shell/dialogs.dart';
 import 'open_flow.dart';
 import 'save_flow.dart';
+import '../shell/notices.dart';
 
 /// The undo label of the converted document's own Save-as entry.
 const webworkSaveAsLabel = 'Save as';
@@ -211,15 +212,16 @@ Future<WebworkConversionResult?> runWebworkSaveAs(
   }
   if (followed.isNotEmpty && context.mounted) {
     final count = followed.length;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+    webworkShowNotice(
+      ScaffoldMessenger.maybeOf(context),
+      kind: 'save-as',
       key: const Key('webwork-save-as-followed'),
-      content: Text(
-        '${count == 1 ? 'One other open document refers' : '$count other '
-            'open documents refer'} to "${webworkDocumentNameOf(target)}" '
-        'now, and ${count == 1 ? 'is' : 'are'} unsaved. Undo in '
-        '${count == 1 ? 'it' : 'each'} reverts the change.',
-      ),
-    ));
+      message:
+          '${count == 1 ? 'One other open document refers' : '$count other '
+              'open documents refer'} to "${webworkDocumentNameOf(target)}" '
+          'now, and ${count == 1 ? 'is' : 'are'} unsaved. Undo in '
+          '${count == 1 ? 'it' : 'each'} reverts the change.',
+    );
   }
   return result;
 }

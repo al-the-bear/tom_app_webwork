@@ -593,8 +593,11 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
     final transfer = await WebworkTodoClipboard.instance.read();
     if (!context.mounted) return;
     if (transfer == null) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          const SnackBar(content: Text('The clipboard holds no todos.')));
+      webworkShowNotice(
+        ScaffoldMessenger.maybeOf(context),
+        kind: 'todo-clipboard',
+        message: 'The clipboard holds no todos.',
+      );
       return;
     }
     if (await _receive(context, controller, transfer)) {
@@ -698,11 +701,14 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
       final current = controller.file?.entryFor(entry.id);
       if (current == null) return;
       await controller.relocate(current.index, kind);
-      messenger?.showSnackBar(SnackBar(
-          content: Text('${kind == WebworkTodoRelocationKind.archive ? 'Archived' : 'Deleted'} '
-              '`${entry.id}` to $sibling.')));
+      webworkShowNotice(
+        messenger,
+        kind: 'todo-relocation',
+        message: '${kind == WebworkTodoRelocationKind.archive ? 'Archived' : 'Deleted'} '
+            '`${entry.id}` to $sibling.',
+      );
     } on Object catch (e) {
-      messenger?.showSnackBar(SnackBar(content: Text('$e')));
+      webworkShowNotice(messenger, kind: 'todo-relocation', message: '$e');
     }
   }
 

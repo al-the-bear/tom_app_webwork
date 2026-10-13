@@ -125,7 +125,7 @@ class _MarkdownEditorState extends State<WebworkMarkdownFileEditor> {
   Future<void> _followLink(String href) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     void say(String text) =>
-        messenger?.showSnackBar(SnackBar(content: Text(text)));
+        webworkShowNotice(messenger, kind: 'markdown-link', message: text);
     final uri = Uri.tryParse(href);
     if (uri == null || href.isEmpty) return;
     if (uri.hasScheme && uri.scheme != 'file') {
