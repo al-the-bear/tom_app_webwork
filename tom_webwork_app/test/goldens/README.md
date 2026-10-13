@@ -23,7 +23,8 @@ and indicator is bound as a user sees it. Its shots are `shell_*.png`:
 | Shots | What they are |
 | --- | --- |
 | `shell_explorer`, `_search`, `_categories`, `_boards`, `_collaboration` | the activity areas, a text section open |
-| `shell_settings_device`, `_user` | both settings tabs in a 1280×4400 window, every section visible |
+| `shell_settings_device`, `_user` | the settings page's two tabs in a 1280×4400 window, two columns, the contents in the side panel |
+| `shell_settings_phone_scale2` | the settings page full screen on a phone at text scale 2.0 |
 | `shell_status_*` | the status line: no document, modified, conflicts, offline with a pending commit, key required, AI unavailable |
 | `shell_iconbar_*` | the icon bar with a text body focused (formatting live) and with a sheet open (formatting off) |
 | `shell_dialog_*` | W10–W14 and W17, new section, the location picker, the token prompt, unsaved changes, pending on quit, document properties |

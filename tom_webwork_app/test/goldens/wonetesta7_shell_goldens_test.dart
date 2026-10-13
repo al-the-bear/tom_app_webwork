@@ -926,5 +926,16 @@ void main() {
       await _area(tester, WebworkActivityArea.settings);
       await _shot(tester, 'settings_user_scale2');
     });
+
+    // D4 §5 on a phone (wonetestb12): the drawer's Settings contents open
+    // the page full screen. Drawn tall, so every section is in the shot.
+    _case('WONETESTA7-X5', 'Settings on the phone, "My settings"',
+        (tester) async {
+      final app = await _boot(tester,
+          textScale: 2.0, size: const Size(390, 6000));
+      app.workspace.openSettings();
+      await _realSettle(tester);
+      await _shot(tester, 'settings_phone_scale2');
+    }, platform: TargetPlatform.iOS);
   });
 }

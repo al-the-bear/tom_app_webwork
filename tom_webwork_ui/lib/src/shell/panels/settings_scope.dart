@@ -11,6 +11,10 @@ library;
 import 'package:flutter/material.dart';
 
 /// The two D3 §1.1 scopes a setting can live in.
+/// How many lines a settings field's help text may take: enough that it is
+/// never cut, at any page width or text scale the shell allows.
+const int webworkSettingsHelpLines = 12;
+
 enum WebworkSettingsScope {
   /// `device.webwork.yaml` — this machine only, never synced.
   device,

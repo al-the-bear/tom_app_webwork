@@ -145,6 +145,7 @@ class _CacheFieldsState extends State<_CacheFields> {
               isDense: true,
               labelText: 'Limit (MiB)',
               helperText: 'The least recently used files are dropped first.',
+              helperMaxLines: webworkSettingsHelpLines,
               errorText: _problem,
             ),
             onSubmitted: (_) => _commitQuota(),

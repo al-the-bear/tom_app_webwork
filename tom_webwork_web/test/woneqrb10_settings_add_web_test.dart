@@ -21,6 +21,8 @@ void main() {
     expect(app.actions, isA<WebworkLocationPicker>());
 
     app.workspace.setActivityArea(WebworkActivityArea.settings);
+    // The Settings activity opens the page in the editing area (wonetestb12).
+    app.workspace.openSettings();
     await tester.pumpAndSettle();
     final add = find.byKey(const Key('webwork-settings-location-add'));
     await tester.ensureVisible(add);

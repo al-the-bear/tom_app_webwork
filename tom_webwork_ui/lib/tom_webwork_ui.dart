@@ -158,6 +158,7 @@ export 'src/shell/panels/categories_panel.dart';
 export 'src/shell/panels/collaboration_panel.dart';
 export 'src/shell/panels/explorer_panel.dart';
 export 'src/shell/panels/search_panel.dart';
+export 'src/shell/panels/settings_navigator.dart';
 export 'src/shell/panels/settings_panel.dart';
 export 'src/shell/panels/settings_storage_banner.dart';
 export 'src/shell/panels/settings_scope.dart';

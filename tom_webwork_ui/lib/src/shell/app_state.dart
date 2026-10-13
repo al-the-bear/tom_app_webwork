@@ -34,6 +34,7 @@ import 'protected_clipboard_port.dart';
 import 'shell_actions.dart';
 import '../content/sheet_shift_flow.dart';
 import '../structure/section_picker.dart';
+import 'panels/settings_navigator.dart';
 
 /// The composition root the shell widgets read from: the workspace state, the
 /// document lifecycle, the key flow, the content-view registry, and the derived
@@ -382,6 +383,10 @@ class WebworkAppState extends ChangeNotifier {
 
   /// D36 §11: the views a pane can show over a folder — the quest view first.
   final WebworkPaneViewRegistry paneViews = WebworkPaneViewRegistry();
+
+  /// The Settings page's tab and the section its table of contents asked
+  /// for (D4 §5).
+  final WebworkSettingsNavigator settingsNavigator = WebworkSettingsNavigator();
 
   /// The host that draws this state's context menus (D12 §3.3), or null when
   /// the Explorer and the bodies draw their own — the standalone app. Forge's
@@ -1115,6 +1120,7 @@ class WebworkAppState extends ChangeNotifier {
     _disposed = true;
     _workspaceHost?.changes.removeListener(notifyListeners);
     layoutPersistence.dispose();
+    settingsNavigator.dispose();
     // A protected value must not outlive the window that copied it.
     unawaited(protectedClipboard.clearNow());
     referenced.removeListener(notifyListeners);

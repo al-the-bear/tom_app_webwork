@@ -971,14 +971,22 @@ void main() {
         reaches: find.byKey(const Key('webwork-settings-collaboration')),
         at: '$size, my settings',
       );
-      await tester.tap(find.byKey(const Key('webwork-settings-tab-device')));
+      // Where both labels do not fit the tab bar scrolls (wonetestb12), so
+      // the device tab is brought into view first, as a reader would.
+      final deviceTab = find.byKey(const Key('webwork-settings-tab-device'));
+      await tester.ensureVisible(deviceTab);
+      await tester.pumpAndSettle();
+      await tester.tap(deviceTab);
       await tester.pumpAndSettle();
       expectNothingReported(tester, '$size, switching to this device');
+      // The device tab is short enough to fit in two columns on a wide page
+      // (D4 §5, wonetestb12), so it need not have a fold there.
       await driveToEnd(
         tester,
         find.byKey(const Key('webwork-settings-panel')),
         reaches: find.byKey(const Key('webwork-settings-diagnostics')),
         at: '$size, this device',
+        mayFit: true,
       );
     });
   });

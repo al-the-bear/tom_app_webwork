@@ -90,7 +90,14 @@ class _ActivityBar extends StatelessWidget {
                     app.workspace.activityArea == area &&
                     !app.workspace.sidePanelCollapsed,
                 icon: Icon(_icons[area]),
-                onPressed: () => app.workspace.setActivityArea(area),
+                onPressed: () {
+                  app.workspace.setActivityArea(area);
+                  // D4 §5: Settings is a page in the editing area; the side
+                  // panel shows its contents.
+                  if (area == WebworkActivityArea.settings) {
+                    app.workspace.openSettings();
+                  }
+                },
               ),
         ],
       ),
@@ -121,7 +128,7 @@ class _SidePanel extends StatelessWidget {
       case WebworkActivityArea.collaboration:
         return const WebworkCollaborationArea();
       case WebworkActivityArea.settings:
-        return const WebworkSettingsPanel();
+        return const WebworkSettingsContents();
     }
   }
 }

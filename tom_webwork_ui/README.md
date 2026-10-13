@@ -906,10 +906,26 @@ tidiness — the failure would otherwise arrive later as `unreachable`, which
 reads as "the editor is not running". Two windows on one workspace contribute
 **one** row, since a pin selects a workspace and cannot tell them apart.
 
-### Two tabs, one per scope (D4 §5 / W15)
+### A page in the editing area (D4 §5 / W15)
+
+Settings is a page, not a side panel. Choosing the Settings activity calls
+`WebworkWorkspaceController.openSettings`, which reveals the window's one
+**Settings tab** (`WebworkSettingsTab`, a pane tab like a section, file or view
+tab) or adds it to the active pane; the layout remembers it
+(`WebworkSettingsTabLayout`). The page lays its sections out in two columns
+from `WebworkSettingsPanel.twoColumnsFrom` (900 lp) and in one below, and a
+field's help text wraps rather than being cut. Its tab labels scroll sideways
+when they do not both fit.
+
+The side panel — and on the phone the drawer's Settings tab — shows the page's
+table of contents, `WebworkSettingsContents`: each tab and its sections.
+Choosing an entry opens the page and asks `WebworkAppState.settingsNavigator`
+(a `WebworkSettingsNavigator`) to switch to that tab and scroll to the
+section; on the phone it also closes the drawer, and the page fills the
+screen, since the phone body draws any pane tab through `webworkPaneTabBody`.
 
 `WebworkSettingsPanel` is two tabs, one per D3 §1.1 scope, each an open
-registry of sections (`deviceSections`, `userSections`):
+registry of sections:
 
 - **This device** — the file it edits (`WebworkAppState.device`, a
   `WebworkDeviceSettingsController`; a build with no device file says that

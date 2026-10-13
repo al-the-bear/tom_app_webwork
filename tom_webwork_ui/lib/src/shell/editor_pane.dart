@@ -4,6 +4,7 @@ import '../controller/workspace_controller.dart';
 import '../lifecycle/close_flow.dart';
 import '../navigation/explorer_edits.dart';
 import 'app_state.dart';
+import 'panels/settings_panel.dart';
 import 'section_editor.dart';
 
 /// A dragged-tab payload: which pane and tab index it came from (§2.2).
@@ -107,7 +108,7 @@ class WebworkEditorPane extends StatelessWidget {
                           final item => GestureDetector(
                               onTap: () =>
                                   app.workspace.setActivePane(paneIndex),
-                              child: _body(context, app, item),
+                              child: webworkPaneTabBody(context, app, item),
                             ),
                         },
                       ),
@@ -138,14 +139,18 @@ class WebworkEditorPane extends StatelessWidget {
 }
 
 /// The body of the tab in front: a section's editor, a file's editor (D36
-/// §5.3, through the registered Workspace host) or a registered view (§11).
-Widget _body(BuildContext context, WebworkAppState app, WebworkPaneTab item) =>
+/// §5.3, through the registered Workspace host), a registered view (§11) or
+/// the Settings page (D4 §5). The desktop pane and the phone draw a tab
+/// through this one switch.
+Widget webworkPaneTabBody(
+        BuildContext context, WebworkAppState app, WebworkPaneTab item) =>
     switch (item) {
       WebworkTab() => WebworkSectionEditor(tab: item),
       WebworkFileTab() => app.workspaceHost?.buildFileTab(context, item) ??
           const Center(child: Text('No Workspace browser in this build')),
       WebworkViewTab() => app.paneViews[item.viewId]?.build(context, item) ??
           const Center(child: Text('No such view in this build')),
+      WebworkSettingsTab() => const WebworkSettingsPanel(),
     };
 
 /// A pane's left or right edge as a drop zone (§2.2, W3): a tab or an
@@ -316,6 +321,7 @@ class _TabChip extends StatelessWidget {
           '${tab.root}/${tab.path}',
           false,
         ),
+      WebworkSettingsTab() => ('Settings', null, false),
     };
     final selected =
         pane.activeIndex == tabIndex &&

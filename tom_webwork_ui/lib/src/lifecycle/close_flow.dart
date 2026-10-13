@@ -111,7 +111,7 @@ Future<bool> runWebworkCloseTab(
       tab = item;
     case WebworkFileTab():
       return _closeFileTab(context, app, item);
-    case WebworkViewTab():
+    case WebworkViewTab() || WebworkSettingsTab():
       workspace.closeTab(paneIndex, tabIndex);
       return true;
   }

@@ -202,9 +202,17 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(_key('webwork-drawer-tab-settings'));
       await tester.pumpAndSettle();
+      // D4 §5: the drawer holds the Settings page's contents; choosing one
+      // opens the page full screen and closes the drawer.
+      expect(find.byType(WebworkSettingsContents), findsOneWidget);
+      await tester.tap(_key('webwork-settings-contents-identity'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Drawer), findsNothing);
       expect(find.byType(WebworkSettingsPanel), findsOneWidget);
 
       // Full screen leaves no scrim, so the drawer closes from its own button.
+      await tester.tap(_key('webwork-overlay-menu'));
+      await tester.pumpAndSettle();
       await tester.tap(_key('webwork-drawer-close'));
       await tester.pumpAndSettle();
       expect(find.byType(Drawer), findsNothing);

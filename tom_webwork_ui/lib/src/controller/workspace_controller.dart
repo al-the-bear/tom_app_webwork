@@ -123,6 +123,13 @@ class WebworkViewTab extends WebworkPaneTab {
       other.viewId == viewId && other.root == root && other.path == path;
 }
 
+/// The Settings page (D4 §5, W15) — the D3 §1.1 settings laid out as a page
+/// in the editing area rather than squeezed into the side panel. One per
+/// window: opening it again reveals the one already open.
+class WebworkSettingsTab extends WebworkPaneTab {
+  WebworkSettingsTab();
+}
+
 /// An open section tab: a section of an open document, with its own view
 /// mode. The same section MAY be open in two panes — each is a distinct tab
 /// instance (identity by reference) that views the one shared model (§2.2).
@@ -486,6 +493,28 @@ class WebworkWorkspaceController extends ChangeNotifier {
     return tab;
   }
 
+  /// Opens the Settings page (D4 §5) in [paneIndex] (the active pane by
+  /// default), or reveals it where it is already open — there is one per
+  /// window, wherever it was put.
+  WebworkSettingsTab openSettings({int? paneIndex}) {
+    for (var p = 0; p < _panes.length; p++) {
+      final at = _panes[p].tabs.indexWhere((t) => t is WebworkSettingsTab);
+      if (at == -1) continue;
+      _panes[p].activeIndex = at;
+      _activePaneIndex = p;
+      notifyListeners();
+      return _panes[p].tabs[at] as WebworkSettingsTab;
+    }
+    final target = paneIndex ?? _activePaneIndex;
+    final pane = _panes[target];
+    final tab = WebworkSettingsTab();
+    pane.tabs.add(tab);
+    pane.activeIndex = pane.tabs.length - 1;
+    _activePaneIndex = target;
+    notifyListeners();
+    return tab;
+  }
+
   /// Closes the tab at [tabIndex] of [paneIndex]; closing a pane's last tab
   /// removes the pane (unless it is the only pane).
   void closeTab(int paneIndex, int tabIndex) {
@@ -702,6 +731,7 @@ class WebworkWorkspaceController extends ChangeNotifier {
                         root: tab.root,
                         path: tab.path,
                       ),
+                    WebworkSettingsTab() => const WebworkSettingsTabLayout(),
                   },
               ],
             ),
@@ -801,6 +831,7 @@ class WebworkWorkspaceController extends ChangeNotifier {
             final WebworkViewTabLayout tab
                 when fileExists?.call(tab.root, tab.path) ?? false =>
               WebworkViewTab(viewId: tab.viewId, root: tab.root, path: tab.path),
+            WebworkSettingsTabLayout() => WebworkSettingsTab(),
             _ => null,
           };
           if (tab == null) continue;
@@ -835,6 +866,7 @@ class WebworkWorkspaceController extends ChangeNotifier {
           a.documentLocator == b.documentLocator && a.sectionId == b.sectionId,
         (final WebworkFileTab a, final WebworkFileTab b) => a.sameFile(b),
         (final WebworkViewTab a, final WebworkViewTab b) => a.sameView(b),
+        (WebworkSettingsTab(), WebworkSettingsTab()) => true,
         _ => false,
       };
 

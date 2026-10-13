@@ -85,6 +85,11 @@ class WebworkViewTabLayout extends WebworkTabLayout {
   });
 }
 
+/// A remembered Settings page (D4 §5).
+class WebworkSettingsTabLayout extends WebworkTabLayout {
+  const WebworkSettingsTabLayout();
+}
+
 class WebworkPaneLayout {
   final double weight;
   final int activeIndex;
@@ -153,6 +158,7 @@ class WebworkWorkspaceLayout {
                         'root': tab.root,
                         'folder': tab.path,
                       },
+                    WebworkSettingsTabLayout() => {'settings': true},
                   },
               ],
             },
@@ -193,6 +199,10 @@ class WebworkWorkspaceLayout {
                 .firstOrNull ??
             WebworkViewMode.rendered;
         final root = tab['root'];
+        if (tab['settings'] == true) {
+          tabs.add(const WebworkSettingsTabLayout());
+          continue;
+        }
         switch ((tab['document'], tab['section'], tab['file'], tab['viewId'],
             tab['folder'])) {
           case (final String document, final String section, _, _, _):

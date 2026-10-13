@@ -8,6 +8,7 @@ import '../sync/sync_presentation.dart';
 import '../controller/workspace_controller.dart';
 import '../merge/merge_view.dart';
 import 'app_state.dart';
+import 'editor_pane.dart';
 import 'icon_bar.dart';
 import 'overlay_cluster.dart';
 import 'panels/boards_panel.dart';
@@ -32,7 +33,7 @@ class WebworkPhoneShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = WebworkAppState.of(context);
-    final tab = app.workspace.activeTab;
+    final item = app.workspace.activeItem;
 
     return Scaffold(
       appBar: AppBar(
@@ -46,9 +47,9 @@ class WebworkPhoneShell extends StatelessWidget {
       body: Stack(
         children: [
           Positioned.fill(
-            child: tab == null
+            child: item == null
                 ? const Center(child: Text('Open or create a document.'))
-                : WebworkSectionEditor(tab: tab),
+                : webworkPaneTabBody(context, app, item),
           ),
           const Positioned.fill(child: WebworkOverlayCluster()),
         ],
@@ -110,7 +111,8 @@ class _PhoneDrawer extends StatelessWidget {
       id: 'settings',
       icon: Icons.settings_outlined,
       label: 'Settings',
-      body: WebworkSettingsPanel(),
+      // D4 §5: the page opens full screen; the drawer holds its contents.
+      body: WebworkSettingsContents(closesDrawer: true),
     ),
   ];
 

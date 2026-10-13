@@ -66,6 +66,8 @@ void main() {
         reason: 'so the Keys editors offer a key file');
 
     app.workspace.setActivityArea(WebworkActivityArea.settings);
+    // The Settings activity opens the page in the editing area (wonetestb12).
+    app.workspace.openSettings();
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('webwork-settings-location-add')),
         findsOneWidget);

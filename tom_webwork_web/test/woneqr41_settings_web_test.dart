@@ -22,6 +22,8 @@ void main() {
     expect(app.device.location, isNull);
 
     app.workspace.setActivityArea(WebworkActivityArea.settings);
+    // The Settings activity opens the page in the editing area (wonetestb12).
+    app.workspace.openSettings();
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('webwork-settings-tokens')), findsOneWidget);
     expect(find.byKey(const Key('webwork-settings-keys')), findsNothing);
