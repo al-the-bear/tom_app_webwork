@@ -6,6 +6,7 @@ import '../actions/context_menu_seam.dart';
 import 'history_commands.dart';
 import 'render_scope.dart';
 import 'rich_text_commands.dart';
+import '../shell/section_source_view.dart';
 
 /// The data a content-type body editor needs to render one open tab
 /// (spec_app_shell §1.2, Option C: one common section frame, pluggable bodies).
@@ -454,18 +455,19 @@ class WebworkUnsupportedTypeBody extends StatelessWidget {
 }
 
 /// The built-in read-only body used when no content package has registered an
-/// editor for a section's type. Renders the section's headline and a plain
-/// dump of its content map (never the raw fields of a password section).
+/// editor for a section's type. It says so, and shows the section's YAML
+/// fragment exactly as the per-tab Source view does
+/// (`webworkSectionSourceText`, the codec's own text), monospaced and
+/// read-only — never a Dart `Map.toString`, and never anything of a password
+/// section, which gets a notice instead (S9).
 ///
-/// **It reports no D2 §4.1 block selection**, because a dump has no units to
-/// select. In wave 1 this is what draws three types, and the statement differs
-/// per type: a `container` and a `password` have no anchorable unit at all
-/// (`webworkSectionHasBlock` is false for both — a container's units are its
-/// child sections, D10 §7 forbids a field anchor), so nothing is lost here; a
-/// `dataset` **does** have one, the record id, which the projection resolves
-/// and which no wave-1 body offers — its editor is D25, wave 2. Until then a
-/// dataset anchors at section level from this body, and that is a fact about
-/// the body and not about the type.
+/// **It reports no D2 §4.1 block selection**, because a fragment has no units
+/// to select. In wave 1 it draws `dataset`, whose editor is D25 (wave 2), and a
+/// `password` section in a build with no D10 body. A password has no
+/// anchorable unit at all (D10 §7 forbids a field anchor); a `dataset` **does**
+/// have one, the record id, which the projection resolves and which no wave-1
+/// body offers. Until then a dataset anchors at section level from this body,
+/// and that is a fact about the body and not about the type.
 class WebworkFallbackSectionBody extends StatelessWidget {
   final WebworkContentViewContext data;
 
@@ -510,20 +512,17 @@ class WebworkFallbackSectionBody extends StatelessWidget {
               'shown here.',
             )
           else
+            // The section's fragment as the per-tab Source view shows it —
+            // the same function, so the two cannot differ — never a
+            // `Map.toString`. Read-only: this is not an editor.
             SelectableText(
-              _preview(section),
+              webworkSectionSourceText(section),
+              key: const Key('webwork-fallback-source'),
               style:
                   theme.textTheme.bodyMedium?.copyWith(fontFamily: 'monospace'),
             ),
         ],
       ),
     );
-  }
-
-  static String _preview(WebworkSection section) {
-    if (section.content.isEmpty) return '(empty section)';
-    return section.content.entries
-        .map((e) => '${e.key}: ${e.value}')
-        .join('\n');
   }
 }

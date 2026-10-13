@@ -63,8 +63,10 @@ more than one document at once:
   `WebworkSectionType`; the shell owns the section frame (headline, breadcrumb,
   view-mode toggle, category chips, annotation counts) and the §1.3 source view,
   and never hard-depends on `appflowy_editor`, `pluto_grid`
-  or `table_calendar`. Unregistered types get a read-only fallback, so the
-  shell is functional before anything is wired in.
+  or `table_calendar`. Unregistered types get a read-only fallback
+  (`WebworkFallbackSectionBody`), so the shell is functional before anything is
+  wired in: it names the type and shows the section's YAML fragment, the same
+  text as the per-tab Source view, monospaced. In wave 1 it draws `dataset`.
 - **`WebworkSectionView` / `WebworkHeadline` / `WebworkRenderScope`** — the §3.7
   scope-aware **frame**, beside the registry above for the same reason: it draws
   *any* type, so it belongs to no single content-type package. It rebases

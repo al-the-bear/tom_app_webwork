@@ -10,6 +10,11 @@ library;
 
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+/// When every fixture section was created: fixed, so a body that shows the
+/// timestamp (the fallback's YAML fragment, a Source view) draws the same
+/// picture on every run. The calendar fixture's day.
+final DateTime goldenFixtureStamp = DateTime.utc(2026, 3, 18, 9);
+
 const goldenLocator = 'goldens.webwork';
 
 const idRoot = '901d0000-0000-4000-8000-000000000001';
@@ -121,12 +126,14 @@ List<Object?> _richBlocks() => [
 WebworkDocument goldenDocument() {
   final typed = <WebworkSection>[
     WebworkSection(
+      created: goldenFixtureStamp,
       id: idText,
       headline: 'Plan',
       type: WebworkSectionType.text,
       content: {'blocks': _richBlocks()},
     ),
     WebworkSection(
+      created: goldenFixtureStamp,
       id: idSheet,
       headline: 'Budget',
       type: WebworkSectionType.spreadsheet,
@@ -158,6 +165,7 @@ WebworkDocument goldenDocument() {
       ],
     ),
     WebworkSection(
+      created: goldenFixtureStamp,
       id: idTodo,
       headline: 'Launch tasks',
       type: WebworkSectionType.todo,
@@ -204,6 +212,7 @@ WebworkDocument goldenDocument() {
       },
     ),
     WebworkSection(
+      created: goldenFixtureStamp,
       id: idBoard,
       headline: 'Launch board',
       type: WebworkSectionType.kanban,
@@ -230,6 +239,7 @@ WebworkDocument goldenDocument() {
       },
     ),
     WebworkSection(
+      created: goldenFixtureStamp,
       id: idCalendar,
       headline: 'Team calendar',
       type: WebworkSectionType.calendar,
@@ -260,6 +270,7 @@ WebworkDocument goldenDocument() {
       },
     ),
     WebworkSection(
+      created: goldenFixtureStamp,
       id: idScript,
       headline: 'Report script',
       type: WebworkSectionType.script,
@@ -273,6 +284,7 @@ WebworkDocument goldenDocument() {
       },
     ),
     WebworkSection(
+      created: goldenFixtureStamp,
       id: idPassword,
       headline: 'Bank login',
       type: WebworkSectionType.password,
@@ -284,6 +296,7 @@ WebworkDocument goldenDocument() {
       },
     ),
     WebworkSection(
+      created: goldenFixtureStamp,
       id: idContainer,
       headline: 'Chapter',
       type: WebworkSectionType.container,
@@ -292,6 +305,7 @@ WebworkDocument goldenDocument() {
       ],
     ),
     WebworkSection(
+      created: goldenFixtureStamp,
       id: idDataset,
       headline: 'Clients',
       type: WebworkSectionType.dataset,
@@ -318,6 +332,7 @@ WebworkDocument goldenDocument() {
       },
     ),
     WebworkSection(
+      created: goldenFixtureStamp,
       id: idUnknown,
       headline: 'Diagram',
       type: WebworkSectionType.unknown,
@@ -330,6 +345,7 @@ WebworkDocument goldenDocument() {
   final hosts = [
     for (final type in WebworkSectionType.values)
       WebworkSection(
+        created: goldenFixtureStamp,
         id: goldenHostOf(type),
         headline: 'Host of ${type.name}',
         type: WebworkSectionType.text,
@@ -341,12 +357,14 @@ WebworkDocument goldenDocument() {
   ];
   final d = WebworkDocument.of(rootId: idRoot, sections: [
     WebworkSection(
+      created: goldenFixtureStamp,
       id: idRoot,
       headline: 'Golden fixture',
       type: WebworkSectionType.container,
     ),
     ...typed,
     WebworkSection(
+      created: goldenFixtureStamp,
       id: idOtherSheet,
       headline: 'Rates',
       type: WebworkSectionType.spreadsheet,
@@ -360,6 +378,7 @@ WebworkDocument goldenDocument() {
       },
     ),
     WebworkSection(
+      created: goldenFixtureStamp,
       id: idCellNote,
       headline: 'Cell note',
       type: WebworkSectionType.text,
@@ -370,6 +389,7 @@ WebworkDocument goldenDocument() {
       },
     ),
     WebworkSection(
+      created: goldenFixtureStamp,
       id: idChapterNote,
       headline: 'Chapter note',
       type: WebworkSectionType.text,
@@ -380,6 +400,7 @@ WebworkDocument goldenDocument() {
       },
     ),
     WebworkSection(
+      created: goldenFixtureStamp,
       id: idAiText,
       headline: 'Assistant notes',
       type: WebworkSectionType.text,
