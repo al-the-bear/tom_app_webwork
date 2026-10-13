@@ -130,8 +130,13 @@ void main() {
 
       await t.tap(find.byTooltip('Add todo'));
       await t.pump();
+      // The open row is written once it has a title (wonetestb9).
+      await t.enterText(find.byType(TextField).last, 'Added');
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pump();
 
       final added = itemsOf(section).last;
+      expect(added.title, 'Added');
       expect(added.author, 'alexis');
       expect(added.created, today);
     });
@@ -147,9 +152,13 @@ void main() {
       await t.pump();
       await t.testTextInput.receiveAction(TextInputAction.done);
       await t.pump();
+      await t.enterText(find.byType(TextField).at(1), 'Inserted');
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pump();
 
       final items = itemsOf(section);
       expect(items, hasLength(3));
+      expect(items[1].title, 'Inserted');
       final inserted = items[1];
       expect(inserted.id, isNot('i2'));
       expect(inserted.author, 'alexis');
@@ -165,6 +174,9 @@ void main() {
       await t.tap(find.byType(Checkbox).first);
       await t.pump();
       await t.tap(find.byTooltip('Add todo'));
+      await t.pump();
+      await t.enterText(find.byType(TextField).last, 'Added');
+      await t.testTextInput.receiveAction(TextInputAction.done);
       await t.pump();
 
       expect(itemOf(section, 'i1').completedBy, isNull);

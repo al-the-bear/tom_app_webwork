@@ -51,10 +51,14 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'Ship it now');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(_titles(section), ['Ship it now', '']);
+    // The open row Enter inserted is drawn, and never written (wonetestb9).
+    expect(_titles(section), ['Ship it now']);
+    expect(find.byType(TextField), findsNWidgets(2));
 
     await tester.tapAt(const Offset(700, 500));
     await tester.pump();
     expect(_titles(section), ['Ship it now']);
+    expect(find.byType(TextField), findsOneWidget,
+        reason: 'and it closes when focus leaves it untouched');
   });
 }

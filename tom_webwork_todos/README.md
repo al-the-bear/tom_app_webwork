@@ -38,8 +38,10 @@ is scoped to exactly what needs a widget tree.
   null in every D8 host). The details editor is exported as
   `showWebworkTodoDetails` so a host outside this package — the D36 todo-file
   editor — opens the same dialog rather than a second form. Rows and cards badge a description or
-  notes, dependencies, blockers and open decisions. **Enter** commits a row and inserts a fresh
-  one below it; an emptied row is removed. An item is **deleted** from the row
+  notes, dependencies, blockers and open decisions. **Enter** commits a row and opens a fresh
+  one below it; an emptied row is removed. The row *Add* or Enter opens is
+  not written until it has a title — leaving it empty closes it with no
+  write — so adding one todo is one undo entry. An item is **deleted** from the row
   menu's *Delete todo*, with Backspace in an emptied title, or with
   Cmd/Ctrl+Shift+Backspace — one undo entry each; an item another todo depends
   on or a board pins is deleted only after a confirmation that lists those

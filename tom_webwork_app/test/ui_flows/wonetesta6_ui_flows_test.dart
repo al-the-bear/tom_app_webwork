@@ -514,7 +514,7 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'Undo me');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await settle(tester);
-    // The empty row Enter inserted goes when focus leaves it.
+    // The empty row Enter opened closes when focus leaves it, writing nothing.
     await tester.tapAt(const Offset(1300, 800));
     await settle(tester);
     expect(itemCount(), start + 1);
@@ -528,20 +528,13 @@ void main() {
     await tapOn(tester, find.byKey(const Key('webwork-action-undo')));
     expect(document.sections[idText]!.headline, 'Plan');
     await flow.shot(tester, 'undo_headline');
-    // Adding one todo is three history entries today: the appended row, the
-    // title committed by Enter with the row Enter inserted, and the removal of
-    // that inserted row when it lost focus untouched. wonetestb9 makes it one;
-    // this records the count until then, so the change shows up here.
-    final counts = <int>[];
-    for (var i = 0; i < 3; i++) {
-      await tapOn(tester, find.byKey(const Key('webwork-action-undo')));
-      counts.add(itemCount());
-    }
-    expect(counts, [start + 2, start + 1, start]);
+    // Adding one todo is one history entry (D8 §4): the row Add opened was
+    // written once it had a title, and the row Enter opened after it was
+    // closed untouched without a write. One Undo removes the todo.
+    await tapOn(tester, find.byKey(const Key('webwork-action-undo')));
+    expect(itemCount(), start);
     await flow.shot(tester, 'undo_todo');
-    for (var i = 0; i < 3; i++) {
-      await tapOn(tester, find.byKey(const Key('webwork-action-redo')));
-    }
+    await tapOn(tester, find.byKey(const Key('webwork-action-redo')));
     expect(itemCount(), start + 1);
     await tapOn(tester, find.byKey(const Key('webwork-action-redo')));
     expect(document.sections[idText]!.headline, 'Plan renamed');

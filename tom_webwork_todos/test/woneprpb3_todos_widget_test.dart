@@ -169,9 +169,8 @@ void main() {
       expect(itemsOf(section).first.status, WebworkTodoStatus.inProgress);
     });
 
-    testWidgets('Enter commits the row and inserts a new item below [0803]', (
-      tester,
-    ) async {
+    testWidgets('Enter commits the row and opens a new row below, written '
+        'only when it gets a title [0803]', (tester) async {
       final section = owned(todoSection());
       await tester.pumpWidget(host(WebworkTodoChecklist(section: section)));
 
@@ -179,10 +178,19 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump();
 
+      expect(itemsOf(section).map((i) => i.title),
+          ['Write the plan', 'Ship it', 'Celebrate'],
+          reason: 'the open row is not in the body until it has a title');
+      expect(find.byType(TextField), findsNWidgets(4),
+          reason: 'but it is drawn, below the committed row');
+
+      await tester.enterText(find.byType(TextField).at(1), 'Book it');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+
       final items = itemsOf(section);
-      expect(items.length, 4);
-      expect(items[0].title, 'Write the plan');
-      expect(items[1].title, '');
+      expect(items.map((i) => i.title),
+          ['Write the plan', 'Book it', 'Ship it', 'Celebrate']);
       expect(items[1].status, WebworkTodoStatus.notStarted);
       // A fresh UUID, not a reused or derived one.
       expect(items[1].id, isNot(items[0].id));
@@ -199,10 +207,10 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump();
 
-      final items = itemsOf(section);
-      // The row went; the fresh row Enter promises took its place.
-      expect(items.length, 3);
-      expect(items.map((i) => i.title), ['', 'Ship it', 'Celebrate']);
+      // The row went; the open row Enter promises is drawn in its place and
+      // written by nothing yet.
+      expect(itemsOf(section).map((i) => i.title), ['Ship it', 'Celebrate']);
+      expect(find.byType(TextField), findsNWidgets(3));
     });
 
     testWidgets('the done group collapses without touching the body [0803]', (

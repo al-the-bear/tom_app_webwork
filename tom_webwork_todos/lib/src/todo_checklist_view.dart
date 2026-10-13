@@ -90,6 +90,20 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
   /// The row to focus once after an insert.
   String? _pendingFocusId;
 
+  /// The row *Add* or Enter opened and nobody has given a title yet (D8 §4).
+  ///
+  /// It is drawn and focused like any row but is not in the body: it is
+  /// written when it gets a title — one entry, "Add todo" — and dropped
+  /// without a write when it is left empty. Writing it on opening made adding
+  /// one todo three history entries (the empty row, the title with Enter's
+  /// next empty row, and that row's removal), so the first Undo brought back
+  /// an invisible blank row.
+  WebworkTodo? _draft;
+
+  /// The item [_draft] sits after; null for the top of the list. An item that
+  /// is no longer there puts it at the end.
+  String? _draftAfter;
+
   /// The row [WebworkTodoChecklist.focusItemId] names, so it can be scrolled
   /// to; and which id that was last done for, so it is done once.
   final GlobalKey _focusedRowKey = GlobalKey();
@@ -183,6 +197,10 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
       final shortcut = command && keyboard.isShiftPressed;
       final emptied = _controllers[id]?.text.isEmpty ?? false;
       if (!shortcut && !emptied) return KeyEventResult.ignored;
+      if (id == _draft?.id) {
+        _dropDraft(focusNeighbour: true);
+        return KeyEventResult.handled;
+      }
       final item = _list.byId(id);
       if (item == null) return KeyEventResult.ignored;
       unawaited(_delete(item, fromKeyboard: true));
@@ -205,14 +223,88 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
 
   // ── mutations ───────────────────────────────────────────────────────────
 
-  void _toggleDone(WebworkTodo item) => _mutate(
-    item.isDone ? 'Reopen todo' : 'Complete todo',
-    (list) => list.byId(item.id)!.changeStatus(
-      item.isDone ? WebworkTodoStatus.notStarted : WebworkTodoStatus.completed,
-      on: DateTime.now(),
-      by: widget.author,
-    ),
-  );
+  void _toggleDone(WebworkTodo item) {
+    if (_isDraft(item)) {
+      // Ticking the open row writes it, completed, as one entry — when it has
+      // a title; a row with none is not a todo yet.
+      final title = _controllers[item.id]!.text.trim();
+      if (title.isEmpty) return;
+      _writeDraft(
+        title,
+        (draft) => draft.changeStatus(
+          WebworkTodoStatus.completed,
+          on: DateTime.now(),
+          by: widget.author,
+        ),
+      );
+      return;
+    }
+    // The checkbox's tap is also a tap outside the title field, which runs
+    // first: an empty open row has just closed, and a typed one has just been
+    // written. [item] is the row as it was drawn, so the stored one decides.
+    final stored = _list.byId(item.id);
+    if (stored == null) return;
+    _mutate(
+      stored.isDone ? 'Reopen todo' : 'Complete todo',
+      (list) => list.byId(item.id)!.changeStatus(
+        stored.isDone
+            ? WebworkTodoStatus.notStarted
+            : WebworkTodoStatus.completed,
+        on: DateTime.now(),
+        by: widget.author,
+      ),
+    );
+  }
+
+  bool _isDraft(WebworkTodo item) => item.id == _draft?.id;
+
+  /// [list]'s items with the open row in its place.
+  List<WebworkTodo> _shown(WebworkTodoList list) {
+    final draft = _draft;
+    if (draft == null) return list.items;
+    return [...list.items]..insert(_draftIndex(list.items, _draftAfter), draft);
+  }
+
+  /// Where the open row goes in [items]: after [after], at the top for null,
+  /// at the end when [after] is gone.
+  static int _draftIndex(List<WebworkTodo> items, String? after) {
+    if (after == null) return 0;
+    final i = items.indexWhere((item) => item.id == after);
+    return i < 0 ? items.length : i + 1;
+  }
+
+  /// Opens a new, empty row after [after] (null for the top) and focuses it.
+  /// Nothing is written.
+  void _openDraft(String? after) {
+    final draft = _newItem(const Uuid().v4());
+    setState(() {
+      _draft = draft;
+      _draftAfter = after;
+    });
+    _pendingFocusId = draft.id;
+  }
+
+  /// Closes the open row without writing anything; with [focusNeighbour],
+  /// the row above it takes the cursor, as a deleted row's neighbour does.
+  void _dropDraft({bool focusNeighbour = false}) {
+    final after = _draftAfter;
+    setState(() => _draft = null);
+    if (focusNeighbour && after != null) _pendingFocusId = after;
+  }
+
+  /// Writes the open row with [title] in its place — one entry, "Add todo" —
+  /// after [also] has been applied to it, and returns its id.
+  String _writeDraft(String title, [void Function(WebworkTodo draft)? also]) {
+    final draft = _draft!..title = title;
+    also?.call(draft);
+    final after = _draftAfter;
+    _draft = null;
+    _mutate(
+      'Add todo',
+      (list) => list.items.insert(_draftIndex(list.items, after), draft),
+    );
+    return draft.id;
+  }
 
   /// A new, empty row: created today by this editor's author (D8 §2.1).
   WebworkTodo _newItem(String id) => WebworkTodo(id: id, title: '')
@@ -309,6 +401,16 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
 
   void _commitTitle(WebworkTodo item, String title) {
     final trimmed = title.trim();
+    if (_isDraft(item)) {
+      // The open row is written when it has a title and closed when it has
+      // none — either way one act, at most one entry.
+      if (trimmed.isEmpty) {
+        _dropDraft();
+      } else {
+        _writeDraft(trimmed);
+      }
+      return;
+    }
     // An emptied row is removed rather than kept as a blank item (§4) — a
     // checklist entry with no text is not a todo anybody can act on. Checked
     // before the unchanged test: a row inserted by Enter or Add is stored with
@@ -324,38 +426,40 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
     _mutate('Edit todo', (list) => list.byId(item.id)!.title = trimmed);
   }
 
-  /// Commits [item]'s title and inserts a fresh row below it (§4).
+  /// Commits [item]'s title and opens a fresh row below it (§4). The new
+  /// row is the open row, so Enter writes at most the title.
   void _commitAndInsertBelow(WebworkTodo item) {
     final typed = _controllers[item.id]!.text.trim();
-    final newId = const Uuid().v4();
-    _mutate('Add todo', (list) {
-      final current = list.byId(item.id);
-      if (current == null) return;
-      if (typed.isEmpty) {
-        // An empty committed row is removed — including when Enter is what
-        // commits it. The new row still appears, in the removed row's place.
-        final at = list.items.indexOf(current);
-        list.items
-          ..removeAt(at)
-          ..insert(at, _newItem(newId));
-        return;
-      }
-      current.title = typed;
-      list.items.insert(
-        list.items.indexOf(current) + 1,
-        _newItem(newId),
+    if (_isDraft(item)) {
+      // Enter on an empty open row leaves it where it is.
+      if (typed.isEmpty) return;
+      _openDraft(_writeDraft(typed));
+      return;
+    }
+    if (typed.isEmpty) {
+      // An emptied row is removed — including when Enter is what commits it —
+      // and the new row opens in its place.
+      final items = _list.items;
+      final at = items.indexWhere((i) => i.id == item.id);
+      final before = at > 0 ? items[at - 1].id : null;
+      _mutate(
+        'Remove todo',
+        (list) => list.items.removeWhere((i) => i.id == item.id),
       );
-    });
-    _pendingFocusId = newId;
+      _openDraft(before);
+      return;
+    }
+    if (typed != item.title) {
+      _mutate('Edit todo', (list) => list.byId(item.id)!.title = typed);
+    }
+    _openDraft(item.id);
   }
 
+  /// *Add*: an open row at the end of the list. Nothing is written until it
+  /// has a title.
   void _appendItem() {
-    final newId = const Uuid().v4();
-    _mutate(
-      'Add todo',
-      (list) => list.items.add(_newItem(newId)),
-    );
-    _pendingFocusId = newId;
+    final items = _list.items;
+    _openDraft(items.isEmpty ? null : items.last.id);
   }
 
   /// Moves [movedId] to sit immediately before [beforeId], or last when it is
@@ -488,10 +592,11 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
   @override
   Widget build(BuildContext context) {
     final list = _list;
-    _pruneControllers({for (final i in list.items) i.id});
+    final shown = _shown(list);
+    _pruneControllers({for (final i in shown) i.id});
 
     // Build controllers before the frame so a pending focus target exists.
-    for (final item in list.items) {
+    for (final item in shown) {
       _controllerFor(item);
     }
     final focusId = _pendingFocusId;
@@ -516,7 +621,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
     }
 
     final visible = [
-      for (final item in list.items)
+      for (final item in shown)
         if (!(_doneCollapsed && item.isDone)) item,
     ];
     final doneCount = list.done.length;
@@ -599,13 +704,37 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
         // that same shortened list.
         onReorderItem: (oldIndex, newIndex) {
           final rest = [...visible]..removeAt(oldIndex);
+          // The open row is not in the body, so the target is the first
+          // stored row from the drop position on.
+          final before = [
+            for (var i = newIndex; i < rest.length; i++)
+              if (!_isDraft(rest[i])) rest[i].id,
+          ];
           _reorderById(
             visible[oldIndex].id,
-            newIndex >= rest.length ? null : rest[newIndex].id,
+            before.isEmpty ? null : before.first,
           );
         },
         itemBuilder: (context, index) {
           final item = visible[index];
+          // The open row offers typing, its checkbox and nothing else: it is
+          // not in the body yet, so there is nothing to detail, promote,
+          // delete, select or move.
+          if (_isDraft(item)) {
+            return KeyedSubtree(
+              key: ValueKey(item.id),
+              child: WebworkTodoRow(
+                index: index,
+                item: item,
+                readOnly: widget.readOnly,
+                controller: _controllers[item.id]!,
+                focusNode: _focusNodes[item.id]!,
+                onToggleDone: () => _toggleDone(item),
+                onCommitTitle: (text) => _commitTitle(item, text),
+                onSubmitted: () => _commitAndInsertBelow(item),
+              ),
+            );
+          }
           final Widget row = WebworkTodoRow(
             index: index,
             item: item,

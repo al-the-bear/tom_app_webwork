@@ -141,14 +141,18 @@ void main() {
 
     await tester.tap(find.byTooltip('Add todo'));
     await tester.pumpAndSettle();
-    expect(titles(document), hasLength(4));
-    final added = stack.undoCount;
+    // The open row is drawn and not written (wonetestb9).
+    expect(titles(document), hasLength(3));
+    expect(find.byType(TextField), findsNWidgets(4));
+    final before = stack.undoCount;
 
     await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
     await tester.pumpAndSettle();
 
     expect(titles(document), ['Write the spec', 'Ship it', 'Celebrate']);
-    expect(stack.undoCount, added + 1);
+    expect(find.byType(TextField), findsNWidgets(3));
+    expect(stack.undoCount, before,
+        reason: 'closing a row that was never written writes nothing');
     final focused = FocusManager.instance.primaryFocus;
     final field = tester.widget<TextField>(
       find.widgetWithText(TextField, 'Celebrate'),
