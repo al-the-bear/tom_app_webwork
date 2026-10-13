@@ -119,10 +119,15 @@ class _WebworkEmbedBlockComponentWidgetState
       inheritedCategories: widget.categories,
     );
 
+    // The full width of the editor column, whatever the embedded body's own
+    // width: AppFlowy centres a block narrower than its column, so a frame
+    // whose body is narrow (a password's projection, an empty container)
+    // started mid-pane while a wide one started at the text column
+    // (wonetestb3). The frame's own column is start-aligned inside this.
     child = Padding(
       key: _embedKey,
       padding: padding,
-      child: child,
+      child: SizedBox(width: double.infinity, child: child),
     );
 
     if (widget.showActions && widget.actionBuilder != null) {

@@ -187,10 +187,14 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
 
   WebworkBoard get _board => _boardCodec.boardFromSection(widget.section);
 
+  /// The horizontal scroll of the column list, shared with its scrollbar.
+  final ScrollController _columnScroll = ScrollController();
+
   @override
   void dispose() {
     // A card focus names this board; it does not outlive it.
     widget.onActionFocus?.call(null);
+    _columnScroll.dispose();
     super.dispose();
   }
 
@@ -1070,7 +1074,18 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
       ? Expanded(child: child)
       : SizedBox(height: WebworkBoardView.embeddedHeight, child: child);
 
-  Widget _columns(WebworkBoardProjection projection) => ListView.builder(
+  // A read-only board — embedded in a host's frame, or a merge pane — is
+  // usually narrower than its columns, and nobody hovers a view to find out
+  // it scrolls: its scrollbar is always drawn (wonetestb3), as the grid's is.
+  Widget _columns(WebworkBoardProjection projection) => Scrollbar(
+        key: const Key('webwork-board-scrollbar'),
+        controller: _columnScroll,
+        thumbVisibility: widget.readOnly,
+        child: _columnList(projection),
+      );
+
+  Widget _columnList(WebworkBoardProjection projection) => ListView.builder(
+            controller: _columnScroll,
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.all(8),
             itemCount: projection.columns.length,

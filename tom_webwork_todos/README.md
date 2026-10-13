@@ -80,6 +80,9 @@ is scoped to exactly what needs a widget tree.
   in another section or in the D11 store, already anchored there by §5.4's
   `#<section>!<item>`, and a report from a tab can only name the tab's own
   section — so a comment about a card is written from the todo's own editor.
+  The column list scrolls sideways; a **read-only** board (an embed, a merge
+  pane) always draws that scrollbar, so a column cut off at the frame's edge
+  is discoverable.
 
   Dragging a card onto a **condition** column goes through
   `WebworkBoardDrop.plan` first: single-valued `status:`/`priority:` facets

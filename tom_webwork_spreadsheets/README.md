@@ -83,7 +83,11 @@ The **Flutter half of Webwork's spreadsheet content type**, and only that half
   `restructureSheet` where there is a shell (so other open documents and the
   annotation anchors follow, as one Undo) and to core's
   `webworkRestructureSheet` where there is not. A read-only grid offers only
-  what changes nothing.
+  what changes nothing, and **always draws its scrollbars** — an embed or a
+  merge pane is usually narrower than its columns, and nobody hovers a view to
+  find out it scrolls. The horizontal thumb depends on the PlutoGrid fork's
+  second commit (recorded in `pluto_grid_fork.yaml`), which paints it before
+  the first sideways scroll.
 - **Show as Dart** (D34 §3.4) — on a formula cell the same menu offers its
   lowered Dart expression in a copyable, read-only panel
   (`showWebworkFormulaAsDart`), on read-only grids too. It is diagnostic only:

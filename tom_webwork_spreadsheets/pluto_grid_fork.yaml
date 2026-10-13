@@ -1,11 +1,12 @@
 # The pluto_grid fork this package pins, and everything it carries.
 #
-# The fork exists for one thing: per-row heights (D7 §6 — a row's
-# `rows.height`, a section row's 4× default), which upstream 8.1.0 lacks (its
-# body is a list with one fixed item extent). The change is a generic grid
-# feature, carries nothing Webwork-specific, and is offered upstream as a
-# pull-request candidate (webwork PR-6); the fork goes away once a release
-# draws per-row heights.
+# The fork exists for per-row heights (D7 §6 — a row's `rows.height`, a
+# section row's 4× default), which upstream 8.1.0 lacks (its body is a list
+# with one fixed item extent). It also carries one fix: an always-shown
+# scrollbar paints its horizontal thumb before the first sideways scroll,
+# which an embedded grid needs (wonetestb3). Both are generic, carry nothing
+# Webwork-specific, and are offered upstream as pull-request candidates
+# (webwork PR-6, PR-7); the fork goes away once a release carries both.
 #
 # `test/woneqrb11_fork_conformance_test.dart` reads this file and checks the
 # pinned commit against it: the commits between `upstream.base` and the pin
@@ -26,3 +27,6 @@ commits:
   - sha: f2ac6043e17d9d498f5a6a3fead551755f52e3ab
     subject: "feat: per-row heights (PlutoRow.height, extent-aware scrolling, paging and selection)"
     why: per-row heights — the reason the fork exists (woneqrb11); offered upstream as PR-6
+  - sha: 17437d2dd5d44cb117d913c3a000e5426a546b58
+    subject: "fix: an always-shown scrollbar paints its horizontal thumb before the first sideways scroll"
+    why: an embedded (read-only) grid always shows its scrollbars, and its horizontal thumb never appeared until a sideways scroll (wonetestb3); offered upstream as PR-7

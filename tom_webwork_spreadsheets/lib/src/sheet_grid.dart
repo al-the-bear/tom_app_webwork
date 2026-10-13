@@ -894,6 +894,11 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
         // the theme's text colour — light on white in the dark theme.
         style: webworkSheetGridStyle(Theme.of(context)),
         shortcut: PlutoGridShortcut(actions: _shortcuts()),
+        // A read-only grid — embedded in a host's frame, or a D5 §5 merge
+        // pane — is narrower than its columns more often than not, and
+        // nobody hovers a view to find out it scrolls: its scrollbars are
+        // always drawn, so a clipped column is discoverable (wonetestb3).
+        scrollbar: PlutoGridScrollbarConfig(isAlwaysShown: widget.readOnly),
       ),
       onLoaded: (event) {
         _detachSelection();
