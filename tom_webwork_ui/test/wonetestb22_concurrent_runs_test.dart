@@ -285,4 +285,34 @@ void main() {
     expect(find.byKey(const Key('webwork-ai-trail-dock-default')),
         findsOneWidget);
   });
+
+  testWidgets('WONETESTB22-C6: on a phone, starting a run opens the trail '
+      'sheet with the run docked in it [1019]', (tester) async {
+    final h = _harness();
+    addTearDown(h.app.dispose);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: WebworkAppScope(
+        state: h.app,
+        child: const Scaffold(body: SafeArea(child: WebworkShell())),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await _menu(tester, 'webwork-ai-summarize');
+    expect(find.byKey(const Key('webwork-ai-trail-sheet')), findsOneWidget);
+    expect(find.byKey(const Key('webwork-ai-trail-dock-default')),
+        findsOneWidget);
+
+    // Closing the sheet leaves the run running.
+    h.provider.live[webworkAiDefaultSession]!.add('Partial');
+    await _frames(tester);
+    await tester.tapAt(const Offset(195, 40));
+    await _frames(tester);
+    expect(find.byKey(const Key('webwork-ai-trail-sheet')), findsNothing);
+    expect(h.provider.cancels, 0);
+    expect(h.app.aiTrail.isRunning(webworkAiDefaultSession), isTrue);
+  });
 }
