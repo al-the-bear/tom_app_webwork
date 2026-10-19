@@ -161,6 +161,16 @@ Every package of the Tom Forge repository is BSD-3-Clause, so the whole Forge
 path that `tom_webwork_forge` and the D33 script editor link is under a licence
 that is one-way compatible into Webwork's GPL/AGPL terms.
 
+## Fonts in test support
+
+`tom_webwork_testkit` carries one font file, **not shipped**: Google's
+monochrome Noto Emoji (`lib/fonts/NotoEmoji.ttf`, from
+<https://github.com/google/fonts/tree/main/ofl/notoemoji>, © 2013 Google LLC),
+under the **SIL Open Font License 1.1**, whose text is beside it in
+`lib/fonts/OFL.txt`. The golden harness of `tom_webwork_app` draws emoji with
+it. Nothing a product links names `tom_webwork_testkit`, so the font travels
+with the repository and never with the application.
+
 ## On the script editor's path
 
 The table above is the direct set. One package below it is listed as well,

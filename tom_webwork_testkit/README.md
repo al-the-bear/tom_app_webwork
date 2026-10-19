@@ -25,12 +25,13 @@ importing it, and a test reaching into another package's `test/` tree.
 | `github_live_config.dart` | `GitHubLiveConfig`: which environment variables name the credential of a live suite, what a wide classic token is refused for, and what a skipped suite says. One definition, so that a rule is not enforced in one package and absent in another. A live suite runs only on **two** variables — `GITHUB_TEST_TOKEN` (may reach the account) and `WEBWORK_LIVE` (should do so now), the second set by `tool/run_live_tests.dart` for its child — so a credentialed `dart test` skips every live suite at once. `GitHubCredentialClass` is the policy over `tom_github_api`'s own `GitHubCredential` (the token's class and scopes, read by the client), never a second reading of the headers. |
 | `dart_cli.dart` | `webworkDartCli`, `requireWebworkDartCli`: the Dart CLI a test may spawn, located rather than taken from the runner. Under `flutter test` the runner is `flutter_tester`, which either never exits or answers wrongly; a test gets something named `dart`, or a failure naming the runner. |
 | `script_editor_summaries.dart` | `staleWebworkScriptSummaries`: rebuilds a composition root's D33 §3.2 script-editor bundles with the bundler and answers the committed files that differ — the regeneration obligation both roots' suites hold, since this project runs no CI. |
+| `golden_fonts.dart` | `goldenEmojiFontFile`: Google's monochrome Noto Emoji (SIL Open Font License 1.1, `lib/fonts/OFL.txt` beside it), which the golden harness registers so an emoji is drawn rather than boxed. Resolved through the running package's `.dart_tool/package_config.json`, since the Flutter test runner cannot resolve a package URI. It has one user today, `tom_webwork_app`'s goldens, and is here by decision (wonetestb21) so that a font file of test support sits with the rest of it, never in a product package's tree. |
 | `workspace_roots.dart` | `findWebworkRepoRoot`, `findWorkspaceRoot`, `workspaceZtmp`: the repository and the workspace, found by landmark from any depth. |
 
 ## What is deliberately not here
 
 - **Anything one package uses.** A helper with one user stays in that
-  package's `test/support/`.
+  package's `test/support/` — except the golden emoji font, see above.
 - **Anything that names `package:test`.** A Flutter package tests with
   `flutter_test`, which pins its own version of the test API. What registers
   a test, such as core's `registerLiveSkip`, stays with the suite that calls

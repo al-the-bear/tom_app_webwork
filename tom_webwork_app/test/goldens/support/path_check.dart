@@ -17,18 +17,32 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// The absolute paths no shot may show: the home directory of the account
 /// running the test, and the package root the test runs in (which also covers
-/// a checkout outside any home directory).
+/// a checkout outside any home directory). [machinePathIn] also refuses a
+/// path written from `~`.
 List<String> machinePaths() => [
       if ((Platform.environment['HOME'] ?? '').length > 1)
         Platform.environment['HOME']!,
       Directory.current.absolute.path,
     ];
 
-/// The machine path [text] contains, or null.
+/// The home directory the harness gives the Workspace browser
+/// (`WebworkWorkspaceBrowser.home`): the package root. A root's path is shown
+/// shortened against the home (`~/…`), so with the user's home a shot would
+/// read `~/<this checkout>/…`; with this one every machine reads
+/// `~/testlog/…`, the package's own gitignored folder.
+String get goldenHome => Directory.current.absolute.path;
+
+/// The machine path [text] contains, or null: an entry of [machinePaths], or
+/// a path written relative to a home directory (`~/…`, as the Workspace
+/// footer shortens one), which names this account's tree just as surely —
+/// except `~/testlog/…`, the [goldenHome] stand-in.
 String? machinePathIn(String text, {List<String>? paths}) {
   for (final path in paths ?? machinePaths()) {
     if (text.contains(path)) return path;
   }
+  final home = RegExp(r'''(^|[\s(\["'])~[/\\](?!testlog[/\\])''')
+      .firstMatch(text);
+  if (home != null) return '~/';
   return null;
 }
 

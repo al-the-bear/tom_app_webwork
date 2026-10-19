@@ -7,10 +7,10 @@
 /// to catch. [loadGoldenFonts] loads Roboto and the Material icon font from the
 /// Flutter SDK the test runs on, and registers Roboto under the monospace
 /// family names the bodies ask for too, so code and formulas are readable
-/// rather than missing, and the macOS symbol face the themes fall back to for
-/// the badges and bullets Roboto lacks. The shell state runs on
-/// [goldenClock], so nothing in a shot depends on the day or the zone, and
-/// every body is drawn through the bare registration.
+/// rather than missing, the macOS symbol face the themes fall back to for
+/// the badges and bullets Roboto lacks, and an emoji face for the emoji.
+/// The shell state runs on [goldenClock], so nothing in a shot depends on the
+/// day or the zone, and every body is drawn through the bare registration.
 ///
 /// Goldens are compared on macOS only: font rasterisation differs per
 /// platform, and a baseline that passes on one host and fails on the next is a
@@ -29,6 +29,7 @@ import 'package:path/path.dart' as p;
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_webwork_testkit/golden_fonts.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 
@@ -138,6 +139,15 @@ Future<void> loadGoldenFonts() async {
   }
   await (FontLoader('Apple Symbols')
         ..addFont(Future.value(ByteData.sublistView(symbols.readAsBytesSync()))))
+      .load();
+  // The themes' emoji fallback, under the name macOS draws emoji with: the
+  // AI trail's headings (🚀 🧠 🔧 💬 📊 ✅ ⏹️ ⚠️) and any emoji a document
+  // holds. Google's monochrome Noto Emoji, bundled in the testkit, so every
+  // machine draws an emoji the same way — as an outline glyph standing in for
+  // the colour face, as Roboto stands in for the system text faces.
+  await (FontLoader('Apple Color Emoji')
+        ..addFont(Future.value(
+            ByteData.sublistView(goldenEmojiFontFile().readAsBytesSync()))))
       .load();
 }
 

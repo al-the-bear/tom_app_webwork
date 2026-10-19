@@ -3,7 +3,6 @@
 library;
 
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -719,9 +718,7 @@ class _Footer extends StatelessWidget {
                 Tooltip(
                   message: root.path,
                   child: Text(
-                    webworkShortPath(root.path,
-                        home: Platform.environment['HOME'] ??
-                            Platform.environment['USERPROFILE']),
+                    webworkShortPath(root.path, home: browser.home),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: style,

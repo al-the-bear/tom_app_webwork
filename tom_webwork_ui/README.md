@@ -1007,10 +1007,12 @@ background, a readable foreground and a border from one hue;
 `webworkContrastRatio` is the WCAG ratio both use. The desktop root's golden
 harness checks every shot against the same rule.
 
-Both themes (`webworkLightTheme`, `webworkDarkTheme`) name the symbol faces
-text falls back to — Apple Symbols, Noto Sans Symbols 2, Segoe UI Symbol — so
-the glyphs the body font lacks (the Explorer's `⧉` `↗` `↻` badges, the
-editor's `●` `◯` `□` bullets) come from a symbol face wherever one exists.
+Both themes (`webworkLightTheme`, `webworkDarkTheme`) name the faces text
+falls back to — the symbol faces Apple Symbols, Noto Sans Symbols 2, Segoe UI
+Symbol, then the emoji faces Apple Color Emoji, Noto Color Emoji, Segoe UI
+Emoji — so the glyphs the body font lacks (the Explorer's `⧉` `↗` `↻` badges,
+the editor's `●` `◯` `□` bullets, the AI trail's `🚀` `🧠` `🔧` headings) come
+from a symbol face, then an emoji face, wherever one exists.
 
 `WebworkAppState.clock` is the one "now" and the one frame a day is read in
 for the calendar surfaces: the calendar body, the appointment editor and the

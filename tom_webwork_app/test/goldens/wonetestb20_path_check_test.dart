@@ -32,6 +32,15 @@ void main() {
     expect(machinePathIn('$package/testlog/x.log'), isNotNull);
     expect(machinePathIn('testlog/shell_goldens_data/device.webwork.yaml'),
         isNull);
+    // wonetestb21: the Workspace footer's shortened form names the home too.
+    expect(machinePathIn('~/Desktop/…/quest_goldens_root/ws'), '~/');
+    expect(machinePathIn('Watching (~/x)'), '~/');
+    // A tilde that is not a home path is not one.
+    expect(machinePathIn('~1 escapes / in a JSON pointer'), isNull);
+    expect(machinePathIn('a~/b'), isNull);
+    // The harness's own stand-in: the package root as the home.
+    expect(machinePathIn('~/testlog/quest_goldens_root/ws'), isNull);
+    expect(goldenHome, package);
   });
 
   testWidgets('WONETESTB20-P2: a drawn absolute path fails the check '

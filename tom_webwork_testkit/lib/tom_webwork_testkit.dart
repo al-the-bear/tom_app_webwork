@@ -16,15 +16,17 @@
 /// * `script_editor_summaries.dart` — whether a root's committed script-editor
 ///   bundles are what the bundler builds now;
 /// * `pump_until.dart` — the wait a widget suite makes for a network-backed
-///   action, framework-free; the `WidgetTester` binding is the suite's.
+///   action, framework-free; the `WidgetTester` binding is the suite's;
+/// * `golden_fonts.dart` — the emoji font the golden harnesses draw with.
 ///
-/// This library exports all eight.
+/// This library exports all nine.
 library;
 
 export 'dart_cli.dart';
 export 'fake_ai_run.dart';
 export 'fake_github_server.dart';
 export 'github_live_config.dart';
+export 'golden_fonts.dart';
 export 'memory_remote.dart';
 export 'pump_until.dart';
 export 'script_editor_summaries.dart';

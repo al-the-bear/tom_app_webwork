@@ -44,7 +44,10 @@ in the editing area like a section is.
   own recursive watch is used. On Linux `Directory.watch` is not recursive, so
   every folder the walk enters is watched on its own, a folder that appears
   is watched as it appears, and a folder the walk skips (`.git`, a gitignored
-  build folder) is not watched at all.
+  build folder) is not watched at all. The footer says whether the tree is
+  watched and names the root, shortened against the user's home directory
+  (`~/…`); a host can name another home (`WebworkWorkspaceBrowser.home`), as
+  the golden harness does so its shots read the same on every machine.
 
 ## Checking it on Linux and Windows
 

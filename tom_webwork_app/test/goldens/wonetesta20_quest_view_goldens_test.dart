@@ -24,7 +24,8 @@ import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 import '../ui_flows/support/ui_flow.dart' show FakeAiTransport, settle;
 import 'support/golden_harness.dart';
 
-final String _testlog = '${Directory.current.path}/testlog';
+/// Relative to the package, so no shot names this machine (wonetestb20/b21).
+final String _testlog = 'testlog';
 final Directory _data = Directory('$_testlog/quest_goldens_data');
 final Directory _ws = Directory('$_testlog/quest_goldens_root/ws');
 
@@ -160,6 +161,8 @@ Future<void> _boot(
   await _real(tester);
   final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));
   final browser = (app.workspaceHost! as WebworkLocalWorkspaceHost).browser;
+  // The root's path is shown from the package root, the same everywhere.
+  browser.home = goldenHome;
   await _real(tester, () => browser.addRoot(_ws.path));
   browser
     ..toggle('quests')

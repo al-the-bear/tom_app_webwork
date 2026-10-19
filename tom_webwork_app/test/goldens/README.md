@@ -103,9 +103,9 @@ same on any machine. Its shots are `trail_*.png`, each in both themes.
 `wonetesta20_quest_view_goldens_test.dart` draws the D36 §11 quest view in the
 same root, over a synthetic quest folder and trail bucket written to
 `testlog/quest_goldens_root/ws/` and removed after each case. Its shots are
-`quest_*.png`. The harness carries no emoji font, so a trail's heading emoji
-(🚀 🧠 🔧 …) draws as a box in every shot; the app draws them with the
-platform's emoji font.
+`quest_*.png`. A trail's heading emoji (🚀 🧠 🔧 …) are drawn from the
+harness's emoji face (see *Fonts*): as outlines, where the app on a Mac draws
+them in colour.
 
 | Shot | Shows |
 | --- | --- |
@@ -155,7 +155,11 @@ platform's emoji font.
   account and checkout, so the real-root cases pass their data and trail
   directories relative to the package (`testlog/shell_goldens_data`,
   `testlog/trail_goldens_data`, `testlog/trail_goldens_trails`), and the
-  settings shots show those relative paths. `wonetestb20_path_check_test.dart`
+  settings shots show those relative paths. The Workspace footer shortens a
+  root's absolute path against a home directory (`~/…`); the harness gives the
+  browser the package root as its home (`goldenHome`), so the footer reads
+  `~/testlog/…` everywhere, and the check refuses any other `~/` path.
+  `wonetestb20_path_check_test.dart`
   tests the check itself and is not tagged `golden`, so it runs everywhere.
 - **Baselines are macOS only.** Font rasterisation differs per platform.
 - **Time is fixed, not the machine's.** The shell state is built with
@@ -175,10 +179,15 @@ under the system and monospace family names the bodies use, and registers
 macOS's `Apple Symbols` face, which both themes name first in their symbol
 fallback (`fontFamilyFallback`). So the Explorer's `⧉` `↗` `↻` badges and the
 editor's `●` `◯` `□` bullets are drawn from the face a Mac draws them with.
-Two consequences to know when reading a shot:
+The themes then name the platform emoji faces; the harness registers Google's
+monochrome Noto Emoji (SIL Open Font License 1.1), bundled in
+`tom_webwork_testkit/lib/fonts/`, under the macOS name `Apple Color Emoji`, so
+every machine draws an emoji the same way. `wonetestb21_emoji_font_test.dart`
+draws each emoji the AI trail writes and fails when one comes out as the
+missing-glyph box. Two consequences to know when reading a shot:
 
 - Code and formulas are drawn in Roboto, not a monospaced face.
-- An emoji is drawn as a box: the harness loads no emoji face.
+- An emoji is an outline glyph, not the colour picture a Mac shows.
 
 ## Running and regenerating
 

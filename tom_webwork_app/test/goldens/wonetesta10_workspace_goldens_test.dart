@@ -25,7 +25,8 @@ import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import '../ui_flows/support/ui_flow.dart' show FakeAiTransport, settle;
 import 'support/golden_harness.dart';
 
-final String _testlog = '${Directory.current.path}/testlog';
+/// Relative to the package, so no shot names this machine (wonetestb20/b21).
+final String _testlog = 'testlog';
 final Directory _data = Directory('$_testlog/workspace_goldens_data');
 
 /// The root the shots show. Its parent is fixed, so the header's path is.
@@ -116,6 +117,8 @@ Future<(WebworkAppState, WebworkWorkspaceBrowser)> _boot(
   await _real(tester);
   final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));
   final browser = (app.workspaceHost! as WebworkLocalWorkspaceHost).browser;
+  // The root's path is shown from the package root, the same everywhere.
+  browser.home = goldenHome;
   await _real(tester, () async {
     await browser.addRoot(_root.path);
     await browser.selectPreset(preset);

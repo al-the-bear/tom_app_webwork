@@ -4,6 +4,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
@@ -79,7 +80,11 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
     WebworkWorkspaceSettings settings = const WebworkWorkspaceSettings(),
     this.write,
     WebworkFileTree Function(String root)? treeFor,
-  })  : _roots = [...settings.roots],
+    String? home,
+  })  : home = home ??
+            Platform.environment['HOME'] ??
+            Platform.environment['USERPROFILE'],
+        _roots = [...settings.roots],
         _filters = {...settings.filters},
         _presets = [...settings.presets],
         _boards = {...settings.boards},
@@ -89,6 +94,12 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
         ? last
         : (_roots.isEmpty ? null : _roots.first.path);
   }
+
+  /// The home directory a root's path is shortened against when it is shown
+  /// (`~/…`, `webworkShortPath`): the user's, from the environment, unless a
+  /// host names another. The golden harness names the package root, so a shot
+  /// reads the same on every machine.
+  String? home;
 
   /// D36 §2.2 bounds the walk so a root pointed at a home folder cannot hang
   /// the browser; past it the tree says it stopped.
