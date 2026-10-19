@@ -39,7 +39,9 @@ is scoped to exactly what needs a widget tree.
   `showWebworkTodoDetails` so a host outside this package — the D36 todo-file
   editor — opens the same dialog rather than a second form. Rows and cards badge a description or
   notes, dependencies, blockers and open decisions. **Enter** commits a row and opens a fresh
-  one below it; an emptied row is removed. The row *Add* or Enter opens is
+  one below it; leaving the title any other way — a tap outside, Tab,
+  Shift+Tab, another control taking the focus — commits it in place, and one
+  stay in the field writes at most once; an emptied row is removed. The row *Add* or Enter opens is
   not written until it has a title — leaving it empty closes it with no
   write — so adding one todo is one undo entry. An item is **deleted** from the row
   menu's *Delete todo*, with Backspace in an emptied title, or with

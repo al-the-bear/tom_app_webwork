@@ -239,9 +239,9 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
       );
       return;
     }
-    // The checkbox's tap is also a tap outside the title field, which runs
-    // first: an empty open row has just closed, and a typed one has just been
-    // written. [item] is the row as it was drawn, so the stored one decides.
+    // The checkbox's tap takes the focus from the title field, whose commit
+    // runs first: an empty open row has just closed, and a typed one has just
+    // been written. [item] is the row as it was drawn, so the stored one decides.
     final stored = _list.byId(item.id);
     if (stored == null) return;
     _mutate(

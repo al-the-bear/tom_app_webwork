@@ -21,7 +21,13 @@ import 'todo_badges.dart';
 /// [index] is null wherever the row is not inside a `ReorderableListView`; a
 /// drag handle outside one throws, so the absence of an index is what makes
 /// this reusable rather than a flag that asks for the same thing.
-class WebworkTodoRow extends StatelessWidget {
+///
+/// The title is written however its field is left: Enter, a tap outside, Tab,
+/// Shift+Tab, or another control taking the focus. Every way of leaving but
+/// Enter ends in the field losing focus, so losing focus is the one commit
+/// path beside Enter, and each stay in the field writes at most once — Enter
+/// then the blur it causes is one write, and so is a tap outside.
+class WebworkTodoRow extends StatefulWidget {
   const WebworkTodoRow({
     super.key,
     this.index,
@@ -104,7 +110,70 @@ class WebworkTodoRow extends StatelessWidget {
   final VoidCallback? onArchive;
 
   @override
+  State<WebworkTodoRow> createState() => _WebworkTodoRowState();
+
+  /// Below this width the badges go on a line under the title.
+  static const double _stackedBadgesBelow = 520;
+
+  /// The most of the row's width the badges may take; they wrap inside it.
+  static const double _badgeShare = 0.5;
+}
+
+class _WebworkTodoRowState extends State<WebworkTodoRow> {
+  /// The text written during the current stay in the field, or null when
+  /// nothing has been written since it took the focus. A blur commits only
+  /// text that differs from it, so Enter followed by the blur Enter causes
+  /// writes once.
+  String? _committed;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.focusNode.addListener(_onFocusChange);
+  }
+
+  @override
+  void didUpdateWidget(WebworkTodoRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusNode != widget.focusNode) {
+      oldWidget.focusNode.removeListener(_onFocusChange);
+      widget.focusNode.addListener(_onFocusChange);
+      _committed = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.focusNode.removeListener(_onFocusChange);
+    super.dispose();
+  }
+
+  void _onFocusChange() {
+    if (widget.focusNode.hasFocus) {
+      _committed = null;
+      return;
+    }
+    if (widget.readOnly) return;
+    final text = widget.controller.text;
+    if (text == _committed) return;
+    _committed = text;
+    widget.onCommitTitle(text);
+  }
+
+  void _submit() {
+    _committed = widget.controller.text;
+    (widget.onSubmitted ?? () => widget.onCommitTitle(_committed!))();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final widget = this.widget;
+    final item = widget.item;
+    final readOnly = widget.readOnly;
+    final selected = widget.selected;
+    final onSelectedChanged = widget.onSelectedChanged;
+    final index = widget.index;
+    final dragHandle = widget.dragHandle;
     final title = Text(
       item.title,
       style: item.isDone
@@ -124,7 +193,8 @@ class WebworkTodoRow extends StatelessWidget {
       // desktop pane's edge (woneqrc7).
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final narrow = constraints.maxWidth < _stackedBadgesBelow;
+          final narrow =
+              constraints.maxWidth < WebworkTodoRow._stackedBadgesBelow;
           final line = Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -139,7 +209,7 @@ class WebworkTodoRow extends StatelessWidget {
                   ),
                   onPressed: onSelectedChanged == null
                       ? null
-                      : () => onSelectedChanged!(!isSelected),
+                      : () => onSelectedChanged(!isSelected),
                 ),
               Checkbox(
                 // Keyed per item so the control is addressable rather than found
@@ -153,14 +223,14 @@ class WebworkTodoRow extends StatelessWidget {
                 // (§4); the other three statuses come from the row menu, so a
                 // blocked item's box is unchecked and stays that way when clicked
                 // into `completed`.
-                onChanged: readOnly ? null : (_) => onToggleDone(),
+                onChanged: readOnly ? null : (_) => widget.onToggleDone(),
               ),
               Expanded(
                 child: readOnly
                     ? title
                     : TextField(
-                        controller: controller,
-                        focusNode: focusNode,
+                        controller: widget.controller,
+                        focusNode: widget.focusNode,
                         decoration: const InputDecoration(
                           isDense: true,
                           border: InputBorder.none,
@@ -174,44 +244,38 @@ class WebworkTodoRow extends StatelessWidget {
                         // No rich-text toolbar binds to a title (§2.1) — it is a
                         // plain single-line string, and this is the whole editor
                         // for it.
-                        // Exactly two commit paths, and they are disjoint: Enter
-                        // commits (and, in a list, inserts below), losing focus
-                        // commits in place. There is deliberately no
-                        // `onEditingComplete` — it fires *in addition to*
-                        // `onSubmitted` on a done action, so one keypress would run
-                        // two writes and yield two inverses for a single user
-                        // action.
-                        onSubmitted: (_) =>
-                            (onSubmitted ??
-                            () => onCommitTitle(controller.text))(),
-                        onTapOutside: (_) {
-                          focusNode.unfocus();
-                          onCommitTitle(controller.text);
-                        },
+                        // Exactly two commit paths, Enter and losing focus;
+                        // a tap outside only takes the focus away. There is
+                        // deliberately no `onEditingComplete` — it fires *in
+                        // addition to* `onSubmitted` on a done action, so one
+                        // keypress would run two writes and yield two
+                        // inverses for a single user action.
+                        onSubmitted: (_) => _submit(),
+                        onTapOutside: (_) => widget.focusNode.unfocus(),
                       ),
               ),
               if (!narrow)
                 ConstrainedBox(
                   constraints: BoxConstraints(
                     maxWidth: constraints.maxWidth.isFinite
-                        ? constraints.maxWidth * _badgeShare
+                        ? constraints.maxWidth * WebworkTodoRow._badgeShare
                         : double.infinity,
                   ),
                   child: WebworkTodoBadges(item: item),
                 ),
               if (!readOnly)
                 WebworkTodoRowMenu(
-                  onDetails: onDetails,
-                  onPromote: onPromote,
-                  onArchive: onArchive,
-                  onDelete: onDelete,
-                  onCut: onCut,
-                  onCopy: onCopy,
+                  onDetails: widget.onDetails,
+                  onPromote: widget.onPromote,
+                  onArchive: widget.onArchive,
+                  onDelete: widget.onDelete,
+                  onCut: widget.onCut,
+                  onCopy: widget.onCopy,
                 ),
-              if (!readOnly && dragHandle != null) dragHandle!,
+              if (!readOnly && dragHandle != null) dragHandle,
               if (!readOnly && index != null)
                 ReorderableDragStartListener(
-                  index: index!,
+                  index: index,
                   child: const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 4),
                     child: Icon(Icons.drag_handle, size: 18),
@@ -237,12 +301,6 @@ class WebworkTodoRow extends StatelessWidget {
       ),
     );
   }
-
-  /// Below this width the badges go on a line under the title.
-  static const double _stackedBadgesBelow = 520;
-
-  /// The most of the row's width the badges may take; they wrap inside it.
-  static const double _badgeShare = 0.5;
 }
 
 /// The row's menu: the details editor, promotion and deletion (§4).
