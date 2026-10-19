@@ -131,7 +131,6 @@ original authors published.
 | `file_selector` | <https://pub.dev/packages/file_selector>, the Flutter Authors | BSD-3-Clause | `tom_webwork_app` |
 | `flutter_secure_storage` | <https://pub.dev/packages/flutter_secure_storage>, German Saprykin | BSD-3-Clause | `tom_webwork_desktop`, which both desktop roots (`tom_webwork_app`, `tom_webwork_forge`) link |
 | `highlight` | <https://pub.dev/packages/highlight>, Rongjian Zhang | MIT | `tom_webwork_workspace` — fenced code in a Markdown file's rendered view (D36 §8.1) |
-| `image` | <https://pub.dev/packages/image>, Brendan Duncan | MIT | `tom_webwork_documents` — not used directly; held below 4.11 because 4.11.0 does not build against the `archive` the editor's `pdf` dependency allows (report R-3 in the quest's pull-requests file) |
 | `json_schema` | <https://pub.dev/packages/json_schema>, Workiva Inc. | BSL-1.0 | `tom_webwork_workspace` — a todo file is validated against the schema it names (D36 §7.3) |
 | `http` | <https://pub.dev/packages/http>, the Dart project authors | BSD-3-Clause | `tom_webwork_testkit`, which is test support and is not shipped |
 | `markdown` | <https://pub.dev/packages/markdown>, the Dart project authors | BSD-3-Clause | `tom_webwork_workspace` — the AST a Markdown file's rendered view is drawn from (D36 §8.1); `tom_webwork_ui` — the AI trail's answer text (D13 §12.5) |

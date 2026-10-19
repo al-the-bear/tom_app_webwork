@@ -38,7 +38,12 @@ class WebworkDirectoryWatches {
   final Map<String, StreamSubscription<FileSystemEvent>> _watches = {};
   bool _stopped = false;
 
-  late final StreamController<String> _out = StreamController<String>(
+  // Broadcast, as every controller in the shell's reach is (a single-
+  // subscription one does not close on a widget test's clock). The watches
+  // start with the first listener and stop for good with the last: one
+  // instance serves one watch.
+  late final StreamController<String> _out =
+      StreamController<String>.broadcast(
     onListen: () => unawaited(_watchTree(root).whenComplete(() {
       if (!_started.isCompleted) _started.complete();
     })),

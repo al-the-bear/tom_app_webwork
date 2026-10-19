@@ -61,15 +61,21 @@ void main() {
       final nested = File(p.join(root.path, 'a', 'b', 'f.txt'))
         ..writeAsStringSync('1');
       final changes = <String>[];
-      final tree = WebworkLocalFileTree(root.path, watchEachDirectory: true);
-      final sub = tree.watch()!.listen((c) => changes.add(c.path));
+      final watches = WebworkDirectoryWatches(root.path, descend: (_) => true);
+      final sub = watches.stream
+          .listen((path) => changes.add(p.relative(path, from: root.path)));
       addTearDown(sub.cancel);
+      // The watches start asynchronously; on a loaded machine a write made
+      // before they exist is never seen (wonetestb18).
+      await watches.started;
 
-      await _seen(changes, 'a/b/f.txt', () => nested.writeAsStringSync('2'));
+      await _seen(changes, p.join('a', 'b', 'f.txt'),
+          () => nested.writeAsStringSync('2'));
 
       Directory(p.join(root.path, 'later', 'deep')).createSync(recursive: true);
       final fresh = File(p.join(root.path, 'later', 'deep', 'g.txt'));
-      await _seen(changes, 'later/deep/g.txt', () => fresh.writeAsStringSync('x'));
+      await _seen(changes, p.join('later', 'deep', 'g.txt'),
+          () => fresh.writeAsStringSync('x'));
     });
 
     test('WONETESTB15-W2: a folder the walk does not enter is not watched, '

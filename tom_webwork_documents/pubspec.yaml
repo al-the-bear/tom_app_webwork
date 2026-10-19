@@ -22,13 +22,6 @@ dependencies:
       url: https://github.com/al-the-bear/tom_appflowy_editor.git
       ref: tom/6.2.0-flutter-3.44
   collection: ^1.19.0
-  # Not used here directly. `image` 4.11.0 declares `archive: ^4.0.9` but
-  # calls `ZLibDecoder.decodeLazy`, which `archive` 4.0.9 does not have, and
-  # the editor's `pdf` dependency holds `archive` below 4.1 — so a fresh
-  # resolve picks a pair that does not compile. Held below 4.11 until either
-  # `image` raises its floor or the graph admits `pdf` 3.13 (upstream report
-  # R-3 in the quest's pull-requests file).
-  image: ">=4.10.1 <4.11.0"
   flutter:
     sdk: flutter
   # The editor's own block components read the EditorState this way; the

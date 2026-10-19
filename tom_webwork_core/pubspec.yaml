@@ -31,8 +31,11 @@ dependencies:
   #      could be added and never removed. A section that returns after
   #      another client emptied the recycle bin must not stay recorded as
   #      deleted, or a client merging two copies deletes it again.
+  #   4. `xml: '>=4.4.0 <8.0.0'` — upstream caps `xml` below 7, which kept
+  #      every Webwork package off `pdf` 3.13 (it needs `xml` ^7.0.1) and so
+  #      off the `archive` and `image` releases that build together.
   #
-  # Return to pub.dev once all three are upstreamed.
+  # Return to pub.dev once all four are upstreamed.
   #
   # The fork has a working copy in this workspace: `tom_ai/xternal/tom_kdbx`,
   # a submodule of `tom_ai` beside the other forked upstreams, checked out
