@@ -183,9 +183,11 @@ class _ReplayTransport implements WebworkAiTransport {
   String get id => 'replay';
 
   @override
+  // Tools, so the agent run is offered from the AI menu (wonetestb22).
   WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
         canComplete: true,
         canEmbed: false,
+        canUseTools: true,
         maxContextTokens: 100000,
       );
 
@@ -376,8 +378,9 @@ void main() {
   setUpAll(loadGoldenFonts);
 
   testWidgets('WONETESTA22-F1: a summarize run fills the trail event by event; '
-      'two sessions run at once in two tabs; closing the dialog cancels one; '
-      'the panel is resized, closed and reopened [1012]', (tester) async {
+      'two sessions started from the UI run at once in two tabs; cancelling '
+      'one in its tab leaves the other running; the panel is resized, closed '
+      'and reopened [1019]', (tester) async {
     final flow = UiFlow('wonetesta22_trail');
     final ai = _ReplayTransport()..scripts.add(_richRun());
     final app = await flow.boot(tester, transport: ai);
@@ -386,7 +389,8 @@ void main() {
 
     final (garden, notes) = await _document(tester, app, flow, 'garden',
         rootId: '00000000-0000-4000-8000-000000a22001', title: 'Garden', headline: 'Garden notes');
-    final (kitchen, _) = await _document(tester, app, flow, 'kitchen',
+    final (kitchen, kitchenSection) = await _document(
+        tester, app, flow, 'kitchen',
         rootId: '00000000-0000-4000-8000-000000a22002', title: 'Kitchen', headline: 'Kitchen list');
     app.workspace.openSection(locator: garden, sectionId: notes);
     await settle(tester);
@@ -460,26 +464,31 @@ void main() {
     await tester.drag(_trailScroll, const Offset(0, -20000));
     await settle(tester);
 
-    // --- Two sessions at once, on two documents. -------------------------
-    // The agent run is started through the provider: the agent dialog and
-    // the §5 dialog are both modal, so with one open the other cannot be
-    // reached — see the todo's notes.
+    // --- Two sessions at once, on two documents, both from the UI. -------
+    // wonetestb22: a run is docked in its session's tab, so the shell stays
+    // usable while it works and the second run is started beside it.
     ai.scripts
       ..add(_recorded())
       ..add(_shortRun);
-    final kitchenDoc = app.workspace.documents[kitchen]!;
-    final agent = app.ai.provider.run(WebworkAiRequest(
-      task: WebworkAiTask.agent,
-      prompt: 'Find the prime and write it as the headline.',
-      context: '# ${kitchenDoc.root.headline}\n\nKitchen list',
-    ));
-    var agentEnded = false;
-    unawaited(agent.toList().then((_) => agentEnded = true));
+    app.workspace.openSection(locator: kitchen, sectionId: kitchenSection);
+    await settle(tester);
+    await _aiMenu(tester, 'webwork-ai-agent');
+    expect(app.aiTrail.selected, 'chat',
+        reason: 'the agent run is docked in its session\'s tab');
+    await tester.enterText(
+      find.byKey(const Key('webwork-agent-run-instruction')),
+      'Find the prime and write it as the headline.',
+    );
+    await flow.shot(tester, 'agent_asking');
+    await tapOn(tester, find.byKey(const Key('webwork-agent-run-start')));
     await waitFor(tester, () => ai.runs.length == 2,
         what: 'the agent run to reach the transport');
     final agentRun = ai.runs[1];
     agentRun.release(4);
 
+    // While the agent works, a second summarize on the other document.
+    app.workspace.openSection(locator: garden, sectionId: notes);
+    await settle(tester);
     await _aiMenu(tester, 'webwork-ai-summarize');
     await waitFor(tester, () => ai.runs.length == 3,
         what: 'the second summarize run to reach the transport');
@@ -493,7 +502,16 @@ void main() {
         findsOneWidget);
     await flow.shot(tester, 'two_sessions_running');
 
-    // Closing the dialog while its run streams cancels that run only.
+    // The All tab says where each run is, and opens its tab.
+    await tapOn(tester, find.byKey(const Key('webwork-ai-trail-tab-all')));
+    expect(find.byKey(const Key('webwork-ai-trail-run-default')),
+        findsOneWidget);
+    expect(find.byKey(const Key('webwork-ai-trail-run-chat')), findsOneWidget);
+    await flow.shot(tester, 'all_runs_overview');
+    await tapOn(tester, find.byKey(const Key('webwork-ai-trail-run-default')));
+    expect(app.aiTrail.selected, 'default');
+
+    // Cancelling the summarize in its tab stops that run only.
     await tapOn(tester, find.byKey(const Key('webwork-ai-cancel')));
     await waitFor(tester, () => second.cancelled,
         what: 'the summarize run to be cancelled');
@@ -503,21 +521,30 @@ void main() {
     expect(find.byKey(const Key('webwork-ai-trail-running-chat')),
         findsOneWidget);
     expect(agentRun.cancelled, isFalse);
-    await flow.shot(tester, 'summarize_cancelled');
-
-    await tapOn(tester, find.byKey(const Key('webwork-ai-trail-tab-default')));
     expect(app.aiTrail.selected, 'default');
     expect(_summaries(tester).last, startsWith('cancelled'));
-    await flow.shot(tester, 'tab_default');
+    await flow.shot(tester, 'summarize_cancelled');
 
     await tapOn(tester, find.byKey(const Key('webwork-ai-trail-tab-chat')));
     expect(app.aiTrail.selected, 'chat');
     agentRun.releaseAll();
-    await waitFor(tester, () => agentEnded, what: 'the agent run to end');
+    await waitFor(
+      tester,
+      () => find
+          .byKey(const Key('webwork-agent-run-accept'))
+          .evaluate()
+          .isNotEmpty,
+      what: 'the agent run to be previewed',
+    );
     expect(find.byKey(const Key('webwork-ai-trail-running-chat')),
         findsNothing);
+    expect(find.byKey(const Key('webwork-ai-trail-deciding-chat')),
+        findsOneWidget);
     expect(_summaries(tester).single, startsWith('completed'));
     await flow.shot(tester, 'tab_chat_completed');
+    await tapOn(tester, find.byKey(const Key('webwork-agent-run-accept')));
+    await tapOn(tester, find.byKey(const Key('webwork-agent-run-close')));
+    expect(find.byKey(const Key('webwork-agent-run')), findsNothing);
 
     await tapOn(tester, find.byKey(const Key('webwork-ai-trail-tab-all')));
     expect(app.aiTrail.selected, isNull);

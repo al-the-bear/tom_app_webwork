@@ -159,22 +159,25 @@ class _SidePanelSeparator extends StatelessWidget {
 }
 
 /// The editing area with the D13 §12.5 trail panel docked below it, across
-/// every pane (D4 §2.2). The panel is absent on a root with no AI transport,
-/// and closed until opened — by its status-line chip, or by a run starting.
+/// every pane (D4 §2.2). The panel is absent on a root with no AI transport
+/// and no docked run, and closed until opened — by its status-line chip, or by
+/// a run starting.
 class _EditingAreaWithTrail extends StatelessWidget {
   const _EditingAreaWithTrail();
 
   @override
   Widget build(BuildContext context) {
     final trail = WebworkAppState.of(context).aiTrail;
-    if (!trail.isAvailable) return const _EditingArea();
+    // One shape whether or not the panel shows, so the editing area keeps
+    // its state when a build with no trails gains the panel because a run
+    // started from the shell was docked (§12.5).
     return ListenableBuilder(
       listenable: trail,
       builder: (context, _) => LayoutBuilder(
         builder: (context, constraints) => Column(
           children: [
             const Expanded(child: _EditingArea()),
-            if (trail.isOpen)
+            if (trail.isAvailable && trail.isOpen)
               WebworkAiTrailPanel(
                 controller: trail,
                 available: constraints.maxHeight,

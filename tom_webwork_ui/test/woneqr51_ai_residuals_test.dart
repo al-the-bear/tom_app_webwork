@@ -25,6 +25,8 @@ import 'package:tom_webwork_testkit/workspace_roots.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_testkit/fake_ai_run.dart';
 
+import 'support/ai_run_host.dart';
+
 const idRoot = '00000000-0000-4000-8000-000000000001';
 const idText = '00000000-0000-4000-8000-000000000002';
 const idTodo = '00000000-0000-4000-8000-000000000003';
@@ -192,21 +194,9 @@ void _optOut(WebworkDocument document) => document.updatePreferences(
 Widget _host(WebworkAppState state) => MaterialApp(
       home: WebworkAppScope(
         state: state,
-        child: const Scaffold(body: SafeArea(child: _ActiveEditor())),
+        child: const Scaffold(body: SafeArea(child: AiRunHost())),
       ),
     );
-
-class _ActiveEditor extends StatelessWidget {
-  const _ActiveEditor();
-
-  @override
-  Widget build(BuildContext context) {
-    final app = WebworkAppState.of(context);
-    final tab = app.workspace.activeTab;
-    if (tab == null) return const SizedBox.shrink();
-    return WebworkSectionEditor(tab: tab);
-  }
-}
 
 Future<void> _start(
   WidgetTester tester,
@@ -285,14 +275,17 @@ void main() {
       expect(operations, isNot(contains('ai.request.failed')));
     });
 
-    testWidgets('WONEQR51-5c: dismissing the dialog by its barrier cancels it '
-        'too', (tester) async {
+    testWidgets('WONEQR51-5c: closing the run\'s session tab cancels it '
+        'too [1019]', (tester) async {
       final h = _harness();
       await _start(tester, h.app, idText, 'webwork-ai-summarize');
       h.provider.live!.add('partial');
       await tester.pump();
 
-      await tester.tapAt(const Offset(4, 4));
+      // wonetestb22: the run is docked in its session's trail tab, and closing
+      // the tab is the rejection the barrier used to be.
+      await tester.tap(
+          find.byKey(const Key('webwork-ai-trail-tab-close-default')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('webwork-ai-streaming')), findsNothing);
       expect(h.provider.cancels, 1);

@@ -18,6 +18,7 @@ import 'package:flutter/foundation.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../../shell/after_build.dart';
+import 'docked_run.dart';
 
 /// Where a session's trail file is written, as the panel header says it
 /// (§12.6, §12.7). Supplied by the root, which owns the trail files.
@@ -114,7 +115,7 @@ class WebworkAiTrailController extends ChangeNotifier {
   /// Removes the user's session [id] and its tab. Refused while it has a run.
   /// The files it wrote stay where they are.
   Future<void> removeSession(String id) async {
-    if (isRunning(id)) {
+    if (isBusy(id)) {
       throw const WebworkAiSessionException(
           'A session cannot be removed while it has a run.');
     }
@@ -132,8 +133,79 @@ class WebworkAiTrailController extends ChangeNotifier {
   StreamSubscription<WebworkAiTrailRecord>? _records;
   StreamSubscription<String>? _changes;
 
-  /// Whether this build has a trail panel at all.
-  bool get isAvailable => trails != null;
+  /// Whether this build has a trail panel: it has trails, or a run started
+  /// from the shell is docked in one (a build with a provider and no trail
+  /// manager still shows its runs somewhere).
+  bool get isAvailable => trails != null || _docked.isNotEmpty;
+
+  /// The runs started from the shell, by the session they run in (§12.1: one
+  /// at a time per session, any number of sessions at once).
+  final Map<String, WebworkDockedAiRun> _docked = {};
+
+  /// The run docked in [sessionId]'s tab, or null.
+  WebworkDockedAiRun? dockedRun(String sessionId) => _docked[sessionId];
+
+  /// Every docked run, in the order their sessions' tabs show.
+  List<WebworkDockedAiRun> get dockedRuns => [
+        for (final id in sessions) ?_docked[id],
+      ];
+
+  /// Whether [sessionId] cannot take another run now: a run is streaming in
+  /// it, or one docked there is still being set up or decided.
+  bool isBusy(String sessionId) =>
+      isRunning(sessionId) || (_docked[sessionId]?.isActive ?? false);
+
+  /// Docks [run] in its session's tab, shows that tab and opens the panel.
+  ///
+  /// Refused while the session is busy: §12.1 runs one run at a time per
+  /// session, and the refusal names the way out — another session. A run
+  /// that has ended in that tab is replaced.
+  void dock(WebworkDockedAiRun run) {
+    final id = run.sessionId;
+    if (isBusy(id)) {
+      throw WebworkAiSessionException(
+          'The session "${sessionName(id)}" already has a run. Wait for it, '
+          'or choose another session for this action from the session '
+          'menu.');
+    }
+    _release(id);
+    _docked[id] = run;
+    run.addListener(_changed);
+    select(id);
+    unawaited(setOpen(true));
+    _changed();
+  }
+
+  /// Moves [run], not yet started, to [sessionId] and shows that tab — the
+  /// agent run's session picker. Refused when that session is busy.
+  void moveDocked(WebworkDockedAiRun run, String sessionId) {
+    if (run.sessionId == sessionId) return;
+    if (isBusy(sessionId)) {
+      throw WebworkAiSessionException(
+          'The session "${sessionName(sessionId)}" already has a run.');
+    }
+    if (_docked[run.sessionId] == run) _docked.remove(run.sessionId);
+    _release(sessionId);
+    run.retarget(sessionId);
+    _docked[sessionId] = run;
+    select(sessionId);
+    _changed();
+  }
+
+  /// Discards the run docked in [sessionId], if any: a request still
+  /// streaming is cancelled and a proposal is rejected (§7).
+  void undock(String sessionId) {
+    _release(sessionId);
+    _changed();
+  }
+
+  void _release(String sessionId) {
+    final run = _docked.remove(sessionId);
+    if (run == null) return;
+    run.removeListener(_changed);
+    run.discard();
+    run.dispose();
+  }
 
   /// Writes `aiTrailPanel`, answering whether it landed. Null for a build that
   /// keeps no device settings.
@@ -164,19 +236,29 @@ class WebworkAiTrailController extends ChangeNotifier {
   /// The selected session, or null for the **All** tab.
   String? get selected => _selected;
 
-  /// One tab each: the sessions with a record in memory, then the sessions
-  /// the user created that have none yet.
+  /// One tab each: the sessions with a record in memory, then those with a
+  /// docked run and the sessions the user created that have neither yet.
   List<String> get sessions {
     final withRecords = trails?.sessions ?? const <String>[];
-    return [
-      ...withRecords,
-      for (final s in registry.sessions)
-        if (!s.isBuiltIn && !withRecords.contains(s.id)) s.id,
-    ];
+    final out = [...withRecords];
+    for (final id in _docked.keys) {
+      if (!out.contains(id)) out.add(id);
+    }
+    for (final s in registry.sessions) {
+      if (!s.isBuiltIn && !out.contains(s.id)) out.add(s.id);
+    }
+    return out;
   }
 
-  /// Whether [sessionId] has a run in progress.
-  bool isRunning(String sessionId) => trails?.isRunning(sessionId) ?? false;
+  /// Whether [sessionId] has a run in progress: one the trail records as
+  /// running, or a docked run asking the model.
+  bool isRunning(String sessionId) =>
+      (trails?.isRunning(sessionId) ?? false) ||
+      (_docked[sessionId]?.isWorking ?? false);
+
+  /// Whether [sessionId]'s docked run waits for the user's decision.
+  bool needsDecision(String sessionId) =>
+      _docked[sessionId]?.needsDecision ?? false;
 
   /// How many sessions have a run in progress — the phone chip's count.
   int get runningCount => sessions.where(isRunning).length;
@@ -259,10 +341,11 @@ class WebworkAiTrailController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Closes [sessionId]'s tab: drops its in-memory trail. Touches no file
-  /// (§12.5).
+  /// Closes [sessionId]'s tab: drops its in-memory trail and discards a run
+  /// docked there (§7: closing is the rejection). Touches no file (§12.5).
   void closeSession(String sessionId) {
     if (_selected == sessionId) _selected = null;
+    _release(sessionId);
     trails?.clear(sessionId);
     notifyListeners();
   }
@@ -366,6 +449,9 @@ class WebworkAiTrailController extends ChangeNotifier {
     unawaited(_records?.cancel());
     unawaited(_changes?.cancel());
     unawaited(_registryChanges?.cancel());
+    for (final id in [..._docked.keys]) {
+      _release(id);
+    }
     registry.dispose();
     super.dispose();
   }

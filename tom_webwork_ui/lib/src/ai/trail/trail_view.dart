@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../../shell/notices.dart';
+import 'docked_run.dart';
 import 'trail_controller.dart';
 import 'trail_markdown.dart';
 
@@ -94,6 +95,10 @@ class _TrailViewState extends State<WebworkAiTrailView> {
         builder: (context, _) {
           final c = widget.controller;
           final entries = c.entries;
+          final selected = c.selected;
+          final docked = selected == null ? null : c.dockedRun(selected);
+          final overview =
+              selected == null ? c.dockedRuns : const <WebworkDockedAiRun>[];
           _followToEnd();
           return Column(
             key: const Key('webwork-ai-trail'),
@@ -102,8 +107,41 @@ class _TrailViewState extends State<WebworkAiTrailView> {
               _Tabs(controller: c, onClose: widget.onClose),
               _Header(controller: c),
               const Divider(height: 1),
+              // The run started from the shell in this session: its preview
+              // and decision, above the trail it writes (§12.5, §7). Loose,
+              // so a short run leaves the trail its room and a long one
+              // scrolls within three fifths of the view.
+              if (docked != null) ...[
+                Flexible(
+                  flex: 3,
+                  child: Column(
+                    key: Key('webwork-ai-trail-dock-${docked.sessionId}'),
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Flexible(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+                          child: docked.buildView(context),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 0, 10, 4),
+                        child: docked.buildActions(context),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+              ] else if (overview.isNotEmpty) ...[
+                _RunsOverview(controller: c, runs: overview),
+                const Divider(height: 1),
+              ],
               Expanded(
-                child: entries.isEmpty
+                flex: 2,
+                child: entries.isEmpty && docked != null
+                    ? const SizedBox.shrink()
+                    : entries.isEmpty
                     ? Center(
                         child: Text(
                           c.sessions.isEmpty
@@ -167,6 +205,7 @@ class _Tabs extends StatelessWidget {
                       label: c.sessionName(id),
                       selected: c.selected == id,
                       running: c.isRunning(id),
+                      deciding: c.needsDecision(id),
                       onTap: () => c.select(id),
                       onClose: () => c.closeSession(id),
                       onMenu: (context) => _sessionMenu(context, c, id),
@@ -225,6 +264,9 @@ class _Tab extends StatelessWidget {
   final String label;
   final bool selected;
   final bool running;
+
+  /// Whether the session's docked run waits for the user's decision.
+  final bool deciding;
   final VoidCallback onTap;
   final VoidCallback? onClose;
   final void Function(BuildContext context)? onMenu;
@@ -236,6 +278,7 @@ class _Tab extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.running = false,
+    this.deciding = false,
     this.onClose,
     this.onMenu,
   });
@@ -269,6 +312,18 @@ class _Tab extends StatelessWidget {
               ),
               const SizedBox(width: 6),
             ],
+            if (deciding) ...[
+              Tooltip(
+                message: 'Waits for your decision',
+                child: Icon(
+                  Icons.pending_actions,
+                  key: Key('webwork-ai-trail-deciding-$id'),
+                  size: 14,
+                  color: theme.colorScheme.tertiary,
+                ),
+              ),
+              const SizedBox(width: 4),
+            ],
             Text(label, style: theme.textTheme.labelMedium?.copyWith(color: color)),
             if (onMenu case final menu?)
               Builder(
@@ -297,6 +352,66 @@ class _Tab extends StatelessWidget {
               const SizedBox(width: 6),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The **All** tab's overview of the runs started from the shell: one line
+/// each, saying where it is; selecting one shows its session's tab.
+class _RunsOverview extends StatelessWidget {
+  final WebworkAiTrailController controller;
+  final List<WebworkDockedAiRun> runs;
+
+  const _RunsOverview({required this.controller, required this.runs});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Column(
+        key: const Key('webwork-ai-trail-runs'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final run in runs)
+            InkWell(
+              key: Key('webwork-ai-trail-run-${run.sessionId}'),
+              onTap: () => controller.select(run.sessionId),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                child: Row(
+                  children: [
+                    Icon(
+                      run.needsDecision
+                          ? Icons.pending_actions
+                          : run.isWorking
+                          ? Icons.hourglass_top
+                          : Icons.check,
+                      size: 14,
+                      color: run.needsDecision
+                          ? theme.colorScheme.tertiary
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(controller.sessionName(run.sessionId),
+                        style: theme.textTheme.labelMedium),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        run.statusLine,
+                        style: theme.textTheme.bodySmall,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

@@ -12,10 +12,15 @@ class WebworkAiSessionPicker extends StatelessWidget {
     super.key,
     required this.registry,
     required this.agent,
+    this.onChanged,
   });
 
   final WebworkAiSessionRegistry registry;
   final bool agent;
+
+  /// Called with the chosen session after the registry took it — the agent
+  /// run's docked view moves itself to that session's tab.
+  final void Function(String id)? onChanged;
 
   @override
   Widget build(BuildContext context) => StreamBuilder<void>(
@@ -46,13 +51,14 @@ class WebworkAiSessionPicker extends StatelessWidget {
             onChanged: (id) {
               if (id == null) return;
               agent ? registry.useForAgent(id) : registry.useForActions(id);
+              onChanged?.call(id);
             },
           );
         },
       );
 }
 
-/// The line a dialog shows to say which session its run is in.
+/// The line a run's view shows to say which session it is in.
 String webworkAiSessionLine(WebworkAiSessionRegistry registry, String id) {
   final session = registry.byId(id);
   final name = session?.name ?? id;

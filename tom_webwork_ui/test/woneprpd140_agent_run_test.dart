@@ -13,6 +13,8 @@ import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_testkit/fake_ai_run.dart';
 
+import 'support/ai_run_host.dart';
+
 import 'woneprpc108_script_controller_test.dart' show FakeScriptHost;
 
 const idRoot = '00000000-0000-4000-8000-0000000014c0';
@@ -100,24 +102,17 @@ _harness({bool canUseTools = true, WebworkScriptHost? host}) {
   return (app: app, provider: provider, document: document);
 }
 
-class _ActiveEditor extends StatelessWidget {
-  const _ActiveEditor();
-
-  @override
-  Widget build(BuildContext context) {
-    final app = WebworkAppState.of(context);
-    final tab = app.workspace.activeTab;
-    if (tab == null) return const SizedBox.shrink();
-    return WebworkSectionEditor(tab: tab);
-  }
-}
-
 Future<void> _mount(WidgetTester tester, WebworkAppState app) async {
+  // Tall enough that the run docked in the trail view (wonetestb22) shows
+  // whole, the script checkbox included, without scrolling.
+  tester.view.physicalSize = const Size(900, 1600);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
       home: WebworkAppScope(
         state: app,
-        child: const Scaffold(body: SafeArea(child: _ActiveEditor())),
+        child: const Scaffold(body: SafeArea(child: AiRunHost())),
       ),
     ),
   );
@@ -138,6 +133,10 @@ Future<void> _ask(
     instruction,
   );
   if (scripts) {
+    // The run is docked in the trail view, whose view scrolls.
+    await tester.ensureVisible(
+        find.byKey(const Key('webwork-agent-run-allow-scripts')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('webwork-agent-run-allow-scripts')));
     await tester.pumpAndSettle();
   }

@@ -40,13 +40,16 @@ export 'src/navigation/tree.dart';
 // `tom_webwork_ai`, which the shell may not name (S26) — the composition root
 // injects it.
 export 'src/ai/agent_grant_dialog.dart';
-export 'src/ai/agent_run_dialog.dart';
+export 'src/ai/agent_run.dart';
 export 'src/ai/audit_viewer.dart';
 export 'src/ai/ai_controller.dart';
 export 'src/ai/ai_indicator.dart';
 export 'src/ai/ai_install_dialog.dart';
 export 'src/ai/ai_actions.dart';
 export 'src/ai/encrypted_runs.dart';
+export 'src/ai/run_dock.dart';
+export 'src/ai/trail/docked_run.dart';
+export 'src/ai/trail/session_picker.dart';
 export 'src/ai/trail/trail_controller.dart';
 export 'src/ai/trail/trail_markdown.dart';
 export 'src/ai/trail/trail_view.dart';

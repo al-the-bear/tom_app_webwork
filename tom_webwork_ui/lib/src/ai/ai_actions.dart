@@ -8,9 +8,11 @@ import 'package:uuid/uuid.dart';
 import '../controller/workspace_controller.dart';
 import '../shell/app_state.dart';
 import '../shell/created_section_notice.dart';
-import 'agent_run_dialog.dart';
+import 'agent_run.dart';
 import 'ai_controller.dart';
 import 'encrypted_runs.dart';
+import 'run_dock.dart';
+import 'trail/docked_run.dart';
 import 'trail/session_picker.dart';
 
 /// The D13 §5 integration points wave 1 ships.
@@ -178,12 +180,12 @@ class WebworkAiActionButton extends StatelessWidget {
           ),
       ],
       onSelected: (action) => action == WebworkAiAction.agent
-          ? showWebworkAgentRun(
+          ? startWebworkAgentRun(
               context,
               locator: tab.documentLocator,
               sectionId: section.id,
             )
-          : showWebworkAiAction(
+          : startWebworkAiAction(
               context,
               locator: tab.documentLocator,
               sectionId: section.id,
@@ -242,103 +244,138 @@ List<String> webworkCategoryVocabulary(WebworkAppState app, String locator) {
   return names.toList()..sort();
 }
 
-/// Runs [action] over a section and previews the answer before anything is
-/// written (§7: nothing mutates until the user accepts).
+/// Starts [action] over a section in the session that runs AI actions, and
+/// docks it in that session's tab of the trail view (D13 §12.5), where its
+/// answer streams and is previewed before anything is written (§7).
 ///
-/// The app state is read **here** and re-provided inside the route, for the
-/// reason [showWebworkMergeView] documents: `showDialog` mounts its subtree
-/// under the root navigator's overlay, which sits *above* the
-/// [WebworkAppScope] the shell installs inside `MaterialApp.home`, so a lookup
-/// from inside the route finds nothing. Re-providing also keeps the dialog
-/// listening to the same state, which is what lets the preview reflect an edit
-/// that landed underneath it.
-Future<void> showWebworkAiAction(
+/// Nothing is modal: the shell stays usable, and a second run — an agent
+/// run, or an action in another session — can be started beside this one.
+/// Refused, with a notice, when the session already has a run (§12.1).
+void startWebworkAiAction(
   BuildContext context, {
   required String locator,
   required String sectionId,
   required WebworkAiAction action,
 }) {
-  final state = WebworkAppState.of(context);
-  return showDialog<void>(
-    context: context,
-    builder: (_) => WebworkAppScope(
-      state: state,
-      child: _AiActionDialog(
-        locator: locator,
-        sectionId: sectionId,
-        action: action,
-      ),
-    ),
+  final app = WebworkAppState.of(context);
+  final run = WebworkAiActionRun(
+    app: app,
+    locator: locator,
+    sectionId: sectionId,
+    action: action,
+    sessionId: app.aiTrail.registry.sessionFor(action.task),
   );
+  if (webworkDockAiRun(context, app, run)) run.start();
 }
 
-class _AiActionDialog extends StatefulWidget {
+/// Where a docked §5 run is.
+enum WebworkAiActionPhase {
+  /// Asking the model; the answer streams in.
+  working,
+
+  /// The answer is complete and waits for the user's decision.
+  deciding,
+
+  /// The answer was kept and written.
+  applied,
+
+  /// The request failed; nothing was written.
+  failed,
+}
+
+/// One §5 action run: D13 §7's [WebworkPreviewThenApply] over one request.
+///
+/// The completion is the proposal: it streams in as it arrives (§2.1), the
+/// user decides on the whole of it, and an accepted answer is written inside
+/// the run's group, so it is one undo entry. Discarding is the rejection, and
+/// it cancels a request still in flight.
+class WebworkAiActionRun extends WebworkDockedAiRun {
+  WebworkAiActionRun({
+    required this.app,
+    required this.locator,
+    required this.sectionId,
+    required this.action,
+    required super.sessionId,
+  }) : _targetItemId = null;
+
+  final WebworkAppState app;
   final String locator;
   final String sectionId;
   final WebworkAiAction action;
 
-  const _AiActionDialog({
-    required this.locator,
-    required this.sectionId,
-    required this.action,
-  });
+  WebworkAiActionPhase _phase = WebworkAiActionPhase.working;
 
-  @override
-  State<_AiActionDialog> createState() => _AiActionDialogState();
-}
-
-/// One request through D13 §7's [WebworkPreviewThenApply] — the mechanism the
-/// agent run goes through too. The completion is the proposal: it streams
-/// into the dialog as it arrives (§2.1), the user decides on the whole of it,
-/// and an accepted answer is written inside the run's group, so it is one
-/// undo entry. Closing the dialog is the rejection, and it cancels a request
-/// still in flight.
-class _AiActionDialogState extends State<_AiActionDialog> {
-  WebworkAppState? _app;
+  /// Where the run is.
+  WebworkAiActionPhase get phase => _phase;
 
   /// The text received so far, while the completion streams.
-  String _streamed = '';
+  String streamed = '';
 
   /// The whole answer, once the completion has ended.
-  String? _answer;
+  String? answer;
 
   /// The sentence shown for a failed request — never the error itself.
-  String? _error;
+  String? error;
 
-  /// §5.2 only: which todo item the request is about.
   String? _targetItemId;
 
+  /// §5.2 only: which todo item the request is about.
+  String? get targetItemId => _targetItemId;
+
   /// §5.3 only: the suggested names the user has kept.
-  final Set<String> _acceptedCategories = {};
+  final Set<String> acceptedCategories = {};
 
-  /// The request in flight, cancelled when the dialog closes.
+  /// §5.5 only: the section an accepted summary was inserted as.
+  WebworkSection? created;
+
   WebworkAiCompletion? _completion;
-
-  /// The user's decision on the current proposal, while it is awaited.
   Completer<bool>? _decision;
+  Completer<void>? _settled;
 
-  /// Which run is current: a todo target change starts a new one, and an
-  /// older run that ends afterwards must not touch this dialog.
+  /// Which request is current: a todo target change starts a new one, and an
+  /// older one that ends afterwards must not touch this run.
   int _generation = 0;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_app != null) return;
-    _app = WebworkAppState.of(context);
+  String get title => action.label.replaceAll('…', '');
+
+  @override
+  bool get isActive =>
+      _phase == WebworkAiActionPhase.working ||
+      _phase == WebworkAiActionPhase.deciding;
+
+  @override
+  bool get isWorking => _phase == WebworkAiActionPhase.working;
+
+  @override
+  bool get needsDecision => _phase == WebworkAiActionPhase.deciding;
+
+  @override
+  String get statusLine => switch (_phase) {
+        WebworkAiActionPhase.working => '$title: the answer is arriving.',
+        WebworkAiActionPhase.deciding =>
+          '$title: the answer waits for your decision.',
+        WebworkAiActionPhase.applied => '$title: kept.',
+        WebworkAiActionPhase.failed => '$title: ${error ?? 'failed'}',
+      };
+
+  WebworkSection? get section =>
+      app.workspace.documents[locator]?.sections[sectionId];
+
+  WebworkTodoList? get todos {
+    final s = section;
+    if (s == null || s.type != WebworkSectionType.todo) return null;
+    return const WebworkTodoCodec().listFromSection(s);
+  }
+
+  /// Starts the request. Called once the run is docked.
+  void start() {
     _targetItemId = _defaultTarget();
     unawaited(_run());
   }
 
   @override
-  void dispose() {
-    // Closing is the rejection, and a request still streaming is cancelled:
-    // nobody is left to see its answer (§2.1).
-    _discardCurrent();
-    super.dispose();
-  }
-
-  void _discardCurrent() {
+  void discard() {
     final decision = _decision;
     _decision = null;
     if (decision != null && !decision.isCompleted) decision.complete(false);
@@ -347,72 +384,94 @@ class _AiActionDialogState extends State<_AiActionDialog> {
     completion?.cancel();
   }
 
-  WebworkSection? get _section =>
-      _app?.workspace.documents[widget.locator]?.sections[widget.sectionId];
-
-  WebworkTodoList? get _todos {
-    final section = _section;
-    if (section == null || section.type != WebworkSectionType.todo) return null;
-    return const WebworkTodoCodec().listFromSection(section);
-  }
-
   /// The item §5.2 defaults to: the first that is not finished, because "help
   /// complete this task" about a completed task is not a thing a user means.
   String? _defaultTarget() {
-    if (widget.action != WebworkAiAction.todoExecution) return null;
-    final items = _todos?.items ?? const <WebworkTodo>[];
+    if (action != WebworkAiAction.todoExecution) return null;
+    final items = todos?.items ?? const <WebworkTodo>[];
     if (items.isEmpty) return null;
     return items.firstWhere((t) => !t.isDone, orElse: () => items.first).id;
   }
 
-  WebworkAiRequest _request(
-    WebworkAppState app,
-    WebworkDocument document,
-    WebworkSection section,
-  ) {
+  /// §5.2: a new target is a new request — the current one is discarded,
+  /// cancelled if it is still streaming, before the next starts.
+  void retargetTodo(String? id) {
+    discard();
+    _targetItemId = id;
+    answer = null;
+    streamed = '';
+    error = null;
+    _phase = WebworkAiActionPhase.working;
+    notifyListeners();
+    unawaited(_run());
+  }
+
+  /// §5.3: keeps or drops one suggested category.
+  void toggleCategory(String name, bool keep) {
+    if (keep) {
+      acceptedCategories.add(name);
+    } else {
+      acceptedCategories.remove(name);
+    }
+    notifyListeners();
+  }
+
+  /// The user's answer to the proposal. Completes once a kept answer is
+  /// written, so a caller can say what was made.
+  Future<void> decide(bool keep) async {
+    final decision = _decision;
+    final settled = _settled;
+    _decision = null;
+    if (decision == null || decision.isCompleted) return;
+    decision.complete(keep);
+    await settled?.future;
+  }
+
+  WebworkAiRequest _request(WebworkDocument document, WebworkSection section) {
     final assembled = webworkAssembleAiContext(app, document, section.id);
-    var prompt = widget.action.prompt(section);
-    if (widget.action == WebworkAiAction.todoExecution) {
+    var prompt = action.prompt(section);
+    if (action == WebworkAiAction.todoExecution) {
       final target = _targetOf(_targetItemId);
       if (target != null) prompt = '$prompt\n\nTask: ${target.title}';
     }
-    if (widget.action == WebworkAiAction.categorize) {
-      final vocabulary = webworkCategoryVocabulary(app, widget.locator);
+    if (action == WebworkAiAction.categorize) {
+      final vocabulary = webworkCategoryVocabulary(app, locator);
       if (vocabulary.isNotEmpty) {
         prompt = '$prompt\n\nExisting categories: ${vocabulary.join(', ')}';
       }
     }
     return WebworkAiRequest(
-      task: widget.action.task,
+      task: action.task,
       prompt: prompt,
       context: assembled.text,
       contextMetadata: assembled.metadata,
       drawsOnEncryptedDocument: webworkDrawsOnEncryptedDocument(
         app,
-        locator: widget.locator,
+        locator: locator,
         metadata: assembled.metadata,
       ),
-      sessionId: app.aiTrail.registry.sessionFor(widget.action.task),
+      sessionId: sessionId,
     );
   }
 
   Future<void> _run() async {
-    final app = _app;
-    final section = _section;
-    final document = app?.workspace.documents[widget.locator];
-    if (app == null || section == null || document == null) return;
+    final section = this.section;
+    final document = app.workspace.documents[locator];
+    if (section == null || document == null) return;
     final generation = ++_generation;
-    bool current() => mounted && generation == _generation;
+    bool current() => !isDisposed && generation == _generation;
+    final settled = Completer<void>();
+    _settled = settled;
 
-    final request = _request(app, document, section);
+    final request = _request(document, section);
 
-    // The proposal's two callbacks, declared before the run is awaited: each
-    // one asks [current] — which checks `mounted` — before it touches state.
     Future<String> propose() {
       final completion = app.ai.start(
         request,
         onText: (text) {
-          if (current()) setState(() => _streamed = text);
+          if (!current()) return;
+          streamed = text;
+          notifyListeners();
         },
       );
       _completion = completion;
@@ -422,67 +481,50 @@ class _AiActionDialogState extends State<_AiActionDialog> {
     Future<bool> confirm(String answer) {
       if (!current()) return Future.value(false);
       final decision = Completer<bool>();
-      setState(() {
-        _completion = null;
-        _answer = answer;
-        _decision = decision;
-        if (widget.action == WebworkAiAction.categorize) {
-          _acceptedCategories
-            ..clear()
-            ..addAll(_parseCategories(answer));
-        }
-      });
+      _completion = null;
+      this.answer = answer;
+      _decision = decision;
+      _phase = WebworkAiActionPhase.deciding;
+      if (action == WebworkAiAction.categorize) {
+        acceptedCategories
+          ..clear()
+          ..addAll(webworkParseCategories(answer));
+      }
+      notifyListeners();
       return decision.future;
     }
 
     final outcome = await WebworkPreviewThenApply.run<String>(
       atomically: webworkAtomicOver([document]),
-      label: widget.action.undoLabel,
+      label: action.undoLabel,
       propose: propose,
       confirm: confirm,
       apply: _write,
     );
-    if (!mounted || generation != _generation) return;
+    if (!settled.isCompleted) settled.complete();
+    if (!current()) return;
     switch (outcome.status) {
       case WebworkProposalStatus.accepted:
-        _afterApply(app, section);
+        _phase = WebworkAiActionPhase.applied;
       case WebworkProposalStatus.rejected:
         return;
       case WebworkProposalStatus.failed:
-        final error = outcome.error;
-        if (error is WebworkAiRequestCancelled) return;
-        setState(() {
-          _completion = null;
-          _error = app.ai.describeFailure(error ?? 'failed');
-        });
+        final failure = outcome.error;
+        if (failure is WebworkAiRequestCancelled) return;
+        _completion = null;
+        error = app.ai.describeFailure(failure ?? 'failed');
+        _phase = WebworkAiActionPhase.failed;
     }
+    notifyListeners();
   }
 
   WebworkTodo? _targetOf(String? id) {
     if (id == null) return null;
-    for (final todo in _todos?.items ?? const <WebworkTodo>[]) {
+    for (final todo in todos?.items ?? const <WebworkTodo>[]) {
       if (todo.id == id) return todo;
     }
     return null;
   }
-
-  /// Splits a suggestion line into plain names.
-  ///
-  /// The `+`/`-` inheritance operators are stripped rather than rejected: §5.3
-  /// says suggestions never invent them, and a model that does anyway has
-  /// suggested a *name*, not an inheritance decision — that decision is the
-  /// user's to make where they place the category (D2 §3).
-  static List<String> _parseCategories(String answer) {
-    final out = <String>[];
-    for (final raw in answer.split(RegExp(r'[,\n]'))) {
-      final name = raw.trim().replaceFirst(RegExp(r'^[+-]'), '').trim();
-      if (name.isNotEmpty && !out.contains(name)) out.add(name);
-    }
-    return out;
-  }
-
-  /// §5.5 only: the section an accepted summary was inserted as.
-  WebworkSection? _created;
 
   /// Writes an accepted [answer]. Runs inside the proposal's group, so
   /// whatever it writes is the one undo entry §7 requires.
@@ -492,10 +534,10 @@ class _AiActionDialogState extends State<_AiActionDialog> {
   /// `WebworkUndoStack` — receives the group, and a second copy kept here would
   /// be the parallel undo bookkeeping seam S8-R exists to prevent.
   void _write(String answer) {
-    final section = _section;
-    final document = _app?.workspace.documents[widget.locator];
+    final section = this.section;
+    final document = app.workspace.documents[locator];
     if (section == null || document == null) return;
-    switch (widget.action) {
+    switch (action) {
       case WebworkAiAction.generate:
         webworkApplyGeneratedText(section, answer);
       case WebworkAiAction.todoExecution:
@@ -510,16 +552,16 @@ class _AiActionDialogState extends State<_AiActionDialog> {
               ? answer
               : '$existing\n$answer';
         }
-        codec.storeListInSection(section, list, label: widget.action.label);
+        codec.storeListInSection(section, list, label: action.label);
       case WebworkAiAction.categorize:
         webworkWriteCategories(section, [
           ...section.categories,
-          for (final name in _acceptedCategories)
+          for (final name in acceptedCategories)
             if (!section.categories.contains(name)) name,
-        ], label: widget.action.label);
+        ], label: action.label);
       case WebworkAiAction.summarize:
         _insertSummary(document, section, answer);
-      // An agent run is applied by its own dialog and never reaches this one.
+      // An agent run is its own run and never reaches this one.
       case WebworkAiAction.agent:
         return;
     }
@@ -535,12 +577,8 @@ class _AiActionDialogState extends State<_AiActionDialog> {
   ///
   /// The creation and the body it carries are written inside the proposal's
   /// group, so they reverse together: a half-undone insert would leave an
-  /// empty section behind.
-  ///
-  /// The body is written by [webworkApplyGeneratedText] rather than by building
-  /// blocks here, because that function already owns the one encoding of D6's
-  /// stored `appflowy-doc/1` shape — a second one here would be the first to
-  /// drift.
+  /// empty section behind. The body is written by [webworkApplyGeneratedText],
+  /// which owns the one encoding of D6's stored `appflowy-doc/1` shape.
   void _insertSummary(
     WebworkDocument document,
     WebworkSection section,
@@ -549,119 +587,79 @@ class _AiActionDialogState extends State<_AiActionDialog> {
     final slot = document.slotOf(section.id);
     if (slot == null) return;
     final headline = section.headline.trim();
-    final created = document.createSection(
+    final made = document.createSection(
       id: const Uuid().v4(),
       type: WebworkSectionType.text,
       headline: headline.isEmpty ? 'Summary' : 'Summary of $headline',
       parentId: slot.parentId,
       // After the section it describes, not before it.
       index: slot.index + 1,
-      label: widget.action.undoLabel,
+      label: action.undoLabel,
     );
-    webworkApplyGeneratedText(created, answer);
-    _created = created;
-  }
-
-  /// What the dialog does once an accepted answer is written: close, and for
-  /// §5.5 name the section it made.
-  ///
-  /// An accepted answer that changed nothing — the categories the section
-  /// already had, text that was already there — wrote nothing, records no undo
-  /// entry and leaves the document clean, all decided inside §2.3.
-  void _afterApply(WebworkAppState app, WebworkSection section) {
-    final created = _created;
-    if (created != null) {
-      // woneprpd107: the view stays where it is and a notice names what was
-      // made (D4 §6.1). Shown before the pop, while this context still reaches
-      // the page's messenger.
-      showWebworkCreatedSectionNotice(
-        context,
-        app,
-        section: created,
-        message:
-            'Created ${webworkQuotedHeadline(created)} after '
-            '${webworkQuotedHeadline(section)}.',
-      );
-    }
-    Navigator.of(context).pop();
-  }
-
-  /// The user's answer to the current proposal.
-  void _decide(bool keep) {
-    final decision = _decision;
-    _decision = null;
-    if (decision != null && !decision.isCompleted) decision.complete(keep);
+    webworkApplyGeneratedText(made, answer);
+    created = made;
   }
 
   /// The slot a §5.5 summary would be inserted beside, or null when there is
-  /// none.
-  ///
-  /// Null for the document root and for a section nothing references — neither
-  /// can be given a sibling — and that is what makes the button **absent**
-  /// rather than disabled. A control that can never act teaches nothing by
-  /// staying visible.
-  ({String parentId, int index})? get _summarySlot {
-    final section = _section;
-    final document = _app?.workspace.documents[widget.locator];
+  /// none — the document root, or a section nothing references. Neither can be
+  /// given a sibling, which is what makes the button **absent** rather than
+  /// disabled.
+  ({String parentId, int index})? get summarySlot {
+    final section = this.section;
+    final document = app.workspace.documents[locator];
     if (section == null || document == null) return null;
     return document.slotOf(section.id);
   }
 
   @override
-  Widget build(BuildContext context) {
-    final answer = _answer;
-    final deciding = _decision != null;
-    final canApply = widget.action.isApplicable && answer != null && deciding;
-    return AlertDialog(
-      // Scrolls as a whole where the window is shorter than the dialog —
-      // a phone at double text scale (woneqrc7). The answer keeps its own
-      // bounded scroll (`_bounded`), which is unaffected: it is bounded.
-      scrollable: true,
-      title: Text(widget.action.label),
-      content: SizedBox(
-        width: 480,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_app case final app?)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  webworkAiSessionLine(app.aiTrail.registry,
-                      app.aiTrail.registry.sessionFor(widget.action.task)),
-                  key: const Key('webwork-ai-session-line'),
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-            if (widget.action == WebworkAiAction.todoExecution) _targetPicker(),
-            if (_error case final error?)
-              Text(error, key: const Key('webwork-ai-error'))
-            else if (answer == null && _streamed.isEmpty)
-              const Center(child: CircularProgressIndicator())
-            else if (answer == null)
-              // §2.1: the completion as it arrives. Not acceptable yet — the
-              // decision is about the whole answer — so no Apply until the
-              // stream has ended; Close cancels it.
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const LinearProgressIndicator(),
-                  const SizedBox(height: 8),
-                  _bounded(
-                    Text(_streamed, key: const Key('webwork-ai-streaming')),
-                  ),
-                ],
-              )
-            else if (widget.action == WebworkAiAction.categorize)
-              _categoryChips(answer)
-            else
-              _bounded(Text(answer, key: const Key('webwork-ai-result'))),
-          ],
-        ),
-      ),
-      actions: [
+  Widget buildView(BuildContext context) => _AiActionRunView(run: this);
+
+  @override
+  Widget buildActions(BuildContext context) =>
+      _AiActionRunView(run: this, actions: true);
+}
+
+/// Splits a suggestion line into plain names.
+///
+/// The `+`/`-` inheritance operators are stripped rather than rejected: §5.3
+/// says suggestions never invent them, and a model that does anyway has
+/// suggested a *name*, not an inheritance decision — that decision is the
+/// user's to make where they place the category (D2 §3).
+List<String> webworkParseCategories(String answer) {
+  final out = <String>[];
+  for (final raw in answer.split(RegExp(r'[,\n]'))) {
+    final name = raw.trim().replaceFirst(RegExp(r'^[+-]'), '').trim();
+    if (name.isNotEmpty && !out.contains(name)) out.add(name);
+  }
+  return out;
+}
+
+/// A §5 run in its session's tab: the session, the streaming answer, then
+/// the proposal with Keep and Discard.
+class _AiActionRunView extends StatelessWidget {
+  final WebworkAiActionRun run;
+
+  /// The button row rather than the body.
+  final bool actions;
+
+  const _AiActionRunView({required this.run, this.actions = false});
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: run,
+        builder: (context, _) =>
+            actions ? _buttons(context) : _build(context),
+      );
+
+  Widget _buttons(BuildContext context) {
+    final answer = run.answer;
+    final deciding = run.phase == WebworkAiActionPhase.deciding;
+    final canApply = run.action.isApplicable && answer != null && deciding;
+    return Wrap(
+      alignment: WrapAlignment.end,
+      spacing: 8,
+      runSpacing: 4,
+      children: [
         if (answer != null)
           TextButton(
             key: const Key('webwork-ai-copy'),
@@ -670,87 +668,131 @@ class _AiActionDialogState extends State<_AiActionDialog> {
           ),
         TextButton(
           key: const Key('webwork-ai-cancel'),
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Close'),
+          onPressed: () => run.app.aiTrail.undock(run.sessionId),
+          child: Text(switch (run.phase) {
+            WebworkAiActionPhase.working => 'Cancel',
+            WebworkAiActionPhase.deciding => 'Discard',
+            _ => 'Close',
+          }),
         ),
-        // §5.5's own acceptance. Absent — not disabled — when the section has
-        // no sibling slot, because that is a permanent property of where the
-        // section sits rather than a condition that may clear.
-        if (widget.action == WebworkAiAction.summarize &&
+        // §5.5's own acceptance. Absent — not disabled — when the section
+        // has no sibling slot, a permanent property of where it sits.
+        if (run.action == WebworkAiAction.summarize &&
             answer != null &&
             deciding &&
-            _summarySlot != null)
+            run.summarySlot != null)
           FilledButton(
             key: const Key('webwork-ai-insert'),
-            onPressed: () => _decide(true),
+            onPressed: () => _keep(context),
             child: const Text('Insert as section'),
           ),
         if (canApply)
           FilledButton(
             key: const Key('webwork-ai-apply'),
-            onPressed: () => _decide(true),
+            onPressed: () => _keep(context),
             child: const Text('Apply'),
           ),
       ],
     );
   }
 
-  /// BOUNDED, and a real model is what showed why. A `SingleChildScrollView`
-  /// inside a `mainAxisSize: min` column has no height to scroll within, so it
-  /// takes its natural size and the dialog overflows — measured at 916 px past
-  /// the surface on a live answer.
-  static Widget _bounded(Widget child) => ConstrainedBox(
-    constraints: const BoxConstraints(maxHeight: 360),
-    child: SingleChildScrollView(child: child),
-  );
+  Widget _build(BuildContext context) {
+    final theme = Theme.of(context);
+    final answer = run.answer;
+    final registry = run.app.aiTrail.registry;
+    return Column(
+      key: const Key('webwork-ai-run'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(run.action.label, style: theme.textTheme.titleSmall),
+        Text(
+          webworkAiSessionLine(registry, run.sessionId),
+          key: const Key('webwork-ai-session-line'),
+          style: theme.textTheme.bodySmall,
+        ),
+        const SizedBox(height: 6),
+        if (run.action == WebworkAiAction.todoExecution) _targetPicker(),
+        if (run.error case final error?)
+          Text(error, key: const Key('webwork-ai-error'))
+        else if (run.phase == WebworkAiActionPhase.applied)
+          Text(
+            run.action == WebworkAiAction.summarize
+                ? 'Inserted as a section.'
+                : 'Kept. Undo reverses it as one step.',
+            key: const Key('webwork-ai-applied'),
+          )
+        else if (answer == null && run.streamed.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(8),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (answer == null)
+          // §2.1: the completion as it arrives. Not acceptable yet — the
+          // decision is about the whole answer — so no Apply until the stream
+          // has ended; Cancel stops it.
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const LinearProgressIndicator(),
+              const SizedBox(height: 8),
+              Text(run.streamed, key: const Key('webwork-ai-streaming')),
+            ],
+          )
+        else if (run.action == WebworkAiAction.categorize)
+          _categoryChips(answer)
+        else
+          Text(answer, key: const Key('webwork-ai-result')),
+      ],
+    );
+  }
+
+  /// Keeps the answer; for §5.5 names the section it made (D4 §6.1).
+  Future<void> _keep(BuildContext context) async {
+    await run.decide(true);
+    final created = run.created;
+    final section = run.section;
+    if (created == null || !context.mounted) return;
+    showWebworkCreatedSectionNotice(
+      context,
+      run.app,
+      section: created,
+      message: section == null
+          ? 'Created ${webworkQuotedHeadline(created)}.'
+          : 'Created ${webworkQuotedHeadline(created)} after '
+              '${webworkQuotedHeadline(section)}.',
+    );
+  }
 
   Widget _targetPicker() {
-    final items = _todos?.items ?? const <WebworkTodo>[];
+    final items = run.todos?.items ?? const <WebworkTodo>[];
     if (items.isEmpty) return const SizedBox.shrink();
     return DropdownButton<String>(
       key: const Key('webwork-ai-todo-target'),
       isExpanded: true,
-      value: _targetItemId,
+      value: run.targetItemId,
       items: [
         for (final todo in items)
           DropdownMenuItem(value: todo.id, child: Text(todo.title)),
       ],
-      onChanged: (id) {
-        // A new target is a new request: the current one is discarded —
-        // cancelled if it is still streaming — before the next starts.
-        _discardCurrent();
-        setState(() {
-          _targetItemId = id;
-          _answer = null;
-          _streamed = '';
-          _error = null;
-        });
-        unawaited(_run());
-      },
+      onChanged: run.retargetTodo,
     );
   }
 
-  /// The suggestions as toggles rather than a block of text.
-  ///
-  /// §5.3 returns candidates, not a decision — a list the user cannot edit
-  /// before accepting would make "suggestion" a euphemism.
+  /// The suggestions as toggles rather than a block of text: §5.3 returns
+  /// candidates, not a decision.
   Widget _categoryChips(String answer) => Wrap(
-    key: const Key('webwork-ai-result'),
-    spacing: 6,
-    children: [
-      for (final name in _parseCategories(answer))
-        FilterChip(
-          key: Key('webwork-ai-category-$name'),
-          label: Text(name),
-          selected: _acceptedCategories.contains(name),
-          onSelected: (on) => setState(() {
-            if (on) {
-              _acceptedCategories.add(name);
-            } else {
-              _acceptedCategories.remove(name);
-            }
-          }),
-        ),
-    ],
-  );
+        key: const Key('webwork-ai-result'),
+        spacing: 6,
+        children: [
+          for (final name in webworkParseCategories(answer))
+            FilterChip(
+              key: Key('webwork-ai-category-$name'),
+              label: Text(name),
+              selected: run.acceptedCategories.contains(name),
+              onSelected: (on) => run.toggleCategory(name, on),
+            ),
+        ],
+      );
 }

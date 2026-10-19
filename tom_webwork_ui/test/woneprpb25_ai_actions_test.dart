@@ -40,6 +40,8 @@ import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_testkit/fake_ai_run.dart';
 
+import 'support/ai_run_host.dart';
+
 const idRoot = '00000000-0000-4000-8000-000000000001';
 const idText = '00000000-0000-4000-8000-000000000002';
 const idPassword = '00000000-0000-4000-8000-000000000003';
@@ -202,7 +204,7 @@ WebworkDocument _doc() {
 Widget _host(WebworkAppState state) => MaterialApp(
       home: WebworkAppScope(
         state: state,
-        child: const Scaffold(body: SafeArea(child: _ActiveEditor())),
+        child: const Scaffold(body: SafeArea(child: AiRunHost())),
       ),
     );
 
@@ -215,18 +217,6 @@ Widget _shellHost(WebworkAppState state) => MaterialApp(
         child: const Scaffold(body: SafeArea(child: WebworkShell())),
       ),
     );
-
-class _ActiveEditor extends StatelessWidget {
-  const _ActiveEditor();
-
-  @override
-  Widget build(BuildContext context) {
-    final app = WebworkAppState.of(context);
-    final tab = app.workspace.activeTab;
-    if (tab == null) return const SizedBox.shrink();
-    return WebworkSectionEditor(tab: tab);
-  }
-}
 
 /// Hosts the settings panel, for the group's own controls.
 Widget _settingsHost(WebworkAppState app) => MaterialApp(

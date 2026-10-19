@@ -1448,26 +1448,78 @@ void main() {
         (context, _) => showWebworkAddCategoryDialog(context),
       );
 
-      dialog(
+      /// D13 §12.5: a run started from the shell is docked in its session's
+      /// tab of the trail view, not shown as a dialog — so it is swept there,
+      /// in a trail view taking half the window.
+      void docked(
+        String id,
+        String name,
+        void Function(BuildContext context) start,
+        String sessionId,
+      ) {
+        sweep(id, name, (tester, size) async {
+          final app = buildState();
+          addTearDown(app.dispose);
+          await tester.pumpWidget(MaterialApp(
+            builder: scaled,
+            home: WebworkAppScope(
+              state: app,
+              child: Scaffold(
+                body: Builder(
+                  builder: (context) => Column(
+                    children: [
+                      Expanded(
+                        child: Center(
+                          child: ElevatedButton(
+                            key: const Key('qr8-launch'),
+                            onPressed: () => start(context),
+                            child: const Text('open'),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: WebworkAiTrailView(controller: app.aiTrail),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ));
+          populate(app);
+          await tester.pump();
+          await tapLauncher(tester);
+          expect(
+            find.byKey(Key('webwork-ai-trail-dock-$sessionId')),
+            findsOneWidget,
+            reason: '$name drew nothing at $size',
+          );
+        });
+      }
+
+      docked(
         'WONEQRC7-6',
-        'showWebworkAgentRun',
-        (context, _) => showWebworkAgentRun(
+        'startWebworkAgentRun (docked)',
+        (context) => startWebworkAgentRun(
           context,
           locator: longLocator,
           sectionId: idLeaf,
         ),
+        webworkAiChatSession,
       );
 
       for (final action in WebworkAiAction.values) {
-        dialog(
+        if (action == WebworkAiAction.agent) continue;
+        docked(
           'WONEQRC7-7-${action.name}',
-          'showWebworkAiAction(${action.name})',
-          (context, _) => showWebworkAiAction(
+          'startWebworkAiAction(${action.name}) (docked)',
+          (context) => startWebworkAiAction(
             context,
             locator: longLocator,
             sectionId: idLeaf,
             action: action,
           ),
+          webworkAiDefaultSession,
         );
       }
 

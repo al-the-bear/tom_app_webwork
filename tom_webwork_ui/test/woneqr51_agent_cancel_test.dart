@@ -17,6 +17,8 @@ import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_testkit/fake_ai_run.dart';
 
+import 'support/ai_run_host.dart';
+
 const idRoot = '00000000-0000-4000-8000-0000000051c0';
 const idText = '00000000-0000-4000-8000-0000000051c1';
 const locator = '/docs/handbook.webwork';
@@ -108,18 +110,6 @@ class _StallingToolProvider extends WebworkAiProvider {
   return (app: app, provider: provider, document: document, log: log);
 }
 
-class _ActiveEditor extends StatelessWidget {
-  const _ActiveEditor();
-
-  @override
-  Widget build(BuildContext context) {
-    final app = WebworkAppState.of(context);
-    final tab = app.workspace.activeTab;
-    if (tab == null) return const SizedBox.shrink();
-    return WebworkSectionEditor(tab: tab);
-  }
-}
-
 /// Mounts, asks the agent, and leaves the run with the model still working
 /// and its write already in the document.
 Future<void> _startRun(
@@ -129,7 +119,7 @@ Future<void> _startRun(
   await tester.pumpWidget(MaterialApp(
     home: WebworkAppScope(
       state: app,
-      child: const Scaffold(body: SafeArea(child: _ActiveEditor())),
+      child: const Scaffold(body: SafeArea(child: AiRunHost())),
     ),
   ));
   await tester.pumpAndSettle();
@@ -171,14 +161,16 @@ void main() {
     expect(operations, isNot(contains('ai.request.failed')));
   });
 
-  testWidgets('WONEQR51-11b: dismissing the dialog mid-run cancels it too',
-      (tester) async {
+  testWidgets('WONEQR51-11b: closing the run\'s session tab mid-run cancels '
+      'it too [1019]', (tester) async {
     final h = _harness();
     addTearDown(h.app.dispose);
     await _startRun(tester, h.app);
     expect(h.document.sections[idText]!.headline, 'Renamed');
 
-    await tester.tapAt(const Offset(4, 4));
+    // wonetestb22: the run is docked in its session's trail tab; closing the
+    // tab is the rejection dismissing the dialog used to be.
+    await tester.tap(find.byKey(const Key('webwork-ai-trail-tab-close-chat')));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('webwork-agent-run')), findsNothing);

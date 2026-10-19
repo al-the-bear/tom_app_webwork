@@ -444,15 +444,20 @@ more than one document at once:
   never apply is **absent** — a password section drops the whole menu, a type
   that accepts no generated text drops the generate item, and §5.4 semantic
   search is not an enum member at all, so no later edit can flip on a point wave
-  1 does not ship. **The completion streams into the dialog** as it arrives
-  (`WebworkAiController.start`, D13 §2.1); Apply appears once it has ended,
-  because the decision is about the whole answer, and **closing the dialog —
-  Close or the barrier — cancels a request still in flight**, which is how a
+  1 does not ship. **A run is not a dialog.** `startWebworkAiAction` makes a
+  `WebworkAiActionRun` and docks it in its session's tab of the trail view
+  (`webworkDockAiRun`; D13 §12.5), opening the panel — or the sheet on a
+  phone — so the shell stays usable while it works and a run in another
+  session can be started beside it. **The completion streams into the tab** as
+  it arrives (`WebworkAiController.start`, D13 §2.1); Apply appears once it has
+  ended, because the decision is about the whole answer, and **Cancel, Discard
+  or closing the tab cancels a request still in flight**, which is how a
   transport aborts the remote completion (logged as `ai.request.cancelled`,
-  never as a failure). Each request is a proposal under core's
-  `WebworkPreviewThenApply`, the mechanism the agent run uses too: an accepted
-  answer is written inside the proposal's group, so it is one undo entry, and a
-  closed dialog is a rejected proposal that writes nothing. Every write goes
+  never as a failure). Closing the panel or switching tabs does not touch a
+  run. Each request is a proposal under core's `WebworkPreviewThenApply`, the
+  mechanism the agent run uses too: an accepted answer is written inside the
+  proposal's group, so it is one undo entry, and a discarded run is a rejected
+  proposal that writes nothing. Every write goes
   through the same D2 §2.3 mutation API the in-place editors use, so the
   document's own recorder holds the inverse: a private AI undo path would be
   exactly the second write path seam S8 forbids, and a sink handing the inverse
@@ -1049,8 +1054,16 @@ are all absent.
   layout*. Whether a starting run opens it is `aiTrailAutoOpen`, set under This
   device. The root binds both writers; `adopt` takes what was read without
   writing it back.
-- **What it shows.** An All tab and one tab per session, running ones marked.
-  Closing a tab clears that session's trail in memory and touches no file. The
+- **What it shows.** An All tab and one tab per session, running ones marked
+  and ones whose run waits for a decision marked differently. A run started
+  from the shell (`WebworkDockedAiRun`) is drawn in its session's tab above
+  the trail, its view scrolling and its buttons always in reach; the All tab
+  lists every such run with where it is, and selecting one opens its tab. A
+  session holds one run at a time: starting a second in a busy session is
+  refused with a notice naming the way out (`dock`), while runs in different
+  sessions proceed together. A build with no trail manager still gains the
+  panel once a run is docked. Closing a tab discards its run and clears that
+  session's trail in memory; it touches no file. The
   entries are core's fold (`webworkAiTrailEntries`):
   - a run header with the instruction;
   - thinking, collapsed and dimmed;
@@ -1060,10 +1073,10 @@ are all absent.
 
   The panel also has a filter by entry kind, *Copy* and *Copy all*, and
   auto-scroll that stops while the reader has scrolled up. A record can
-  arrive while a frame is being built — closing the §5 dialog cancels its run
-  from the dialog's `dispose` — so the controller tells the panel after that
-  frame, once (`webworkRunAfterBuild`), rather than marking widgets dirty in a
-  locked tree.
+  arrive while a frame is being built — closing a tab cancels its run while
+  the tab row rebuilds — so the controller tells the panel after that frame,
+  once (`webworkRunAfterBuild`), rather than marking widgets dirty in a locked
+  tree.
 - **The header** names where a session's trail file is written, from the
   `WebworkAiTrailFileStatus` the root returns through `trailFileFor`. Without
   one it says the trail is kept in memory. For a memory-only session it offers
@@ -1084,15 +1097,17 @@ are all absent.
   removes a session the user made. The sessions are core's
   `WebworkAiSessionRegistry` (`registry`), kept by the root in the device key
   `aiSessions`. Both request sites put the chosen session on the request
-  (`WebworkAiRequest.sessionId`); the agent dialog chooses it, and the
-  action dialog says which it is.
+  (`WebworkAiRequest.sessionId`); the agent run's picker chooses it — moving
+  the run to that session's tab — and an action run says which it is.
 
 ## Agent runs (D35 §7.4)
 
 The AI menu's **Ask the agent…** appears only when the provider reports
 `canUseTools` and `agentTools.enabled` is on (`WebworkAiController.canUseAgentTools`).
-It is absent otherwise, never a control that fails. It takes an
-instruction and, when the user ticks the script box, asks for the §5.2 grant.
+It is absent otherwise, never a control that fails. `startWebworkAgentRun`
+docks a `WebworkDockedAgentRun` in the agent's session tab, which takes an
+instruction there and, when the user ticks the script box, asks for the §5.2
+grant.
 It offers every open document to the agent (`webworkAgentBindingFor`), with
 the context's withholding resolver set to `WebworkAiController.agentContextResolver`
 — the D13 §4.2 resolver the prompt is assembled through, with
@@ -1103,12 +1118,12 @@ proposal under the same `WebworkPreviewThenApply` the §5 actions use, with the
 same `webworkAssembleAiContext` context. The user sees the changes in place and
 the list of tool calls, and chooses **Keep changes** (one undo entry per
 document written) or **Discard** (nothing kept). A run with a refused call is
-never offered for keeping; the dialog names the step. While the user decides,
-the dialog also shows the run's dry run (D31 §3.2): how many of the calls a
+never offered for keeping; the tab names the step. While the user decides,
+the tab also shows the run's dry run (D31 §3.2): how many of the calls a
 replay from where the agent started would refuse, and, under each such call,
 the refusal — a call that ran a script is marked as not checked. While the
 model works
-the dialog offers **Cancel**, and dismissing it is the same act: the provider
+the tab offers **Cancel**, and closing the tab is the same act: the provider
 request stops and the run's open groups roll back, as for a refused step,
 logged as `ai.request.cancelled` rather than as a failure. Both wave-1 transports
 report `canUseTools`, so the action is present on either.

@@ -12,6 +12,8 @@ import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_testkit/fake_ai_run.dart';
 
+import 'support/ai_run_host.dart';
+
 const idRoot = '00000000-0000-4000-8000-0000000056d0';
 const idText = '00000000-0000-4000-8000-0000000056d1';
 const idTodo = '00000000-0000-4000-8000-0000000056d2';
@@ -107,18 +109,6 @@ _harness({
   );
   app.workspace.openSection(locator: locator, sectionId: idText);
   return (app: app, provider: provider, document: document);
-}
-
-class _ActiveEditor extends StatelessWidget {
-  const _ActiveEditor();
-
-  @override
-  Widget build(BuildContext context) {
-    final app = WebworkAppState.of(context);
-    final tab = app.workspace.activeTab;
-    if (tab == null) return const SizedBox.shrink();
-    return WebworkSectionEditor(tab: tab);
-  }
 }
 
 void main() {
@@ -255,7 +245,7 @@ void main() {
         MaterialApp(
           home: WebworkAppScope(
             state: h.app,
-            child: const Scaffold(body: SafeArea(child: _ActiveEditor())),
+            child: const Scaffold(body: SafeArea(child: AiRunHost())),
           ),
         ),
       );
