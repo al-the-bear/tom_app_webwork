@@ -195,8 +195,11 @@ more than one document at once:
   the workspace tooltip names every offline location with its own count
   (`WebworkAggregateSyncStatus.offlineLocations`). The status line adds the
   active document's location when it holds more than one document and the
-  workspace spans another. The controller is always present and simply empty
-  for a local-only workspace, so no call site null-checks it.
+  workspace spans another. With unsynced work a document says "Unsynced
+  changes" or "N pending changes", and a rollup — workspace or location —
+  counts documents instead, "N documents unsynced", so the line never shows
+  the document's words twice. The controller is always present and simply
+  empty for a local-only workspace, so no call site null-checks it.
 - **A conflict with nothing to compare (D5 §5, D1 §9.6)** — a §8.4 record
   read back without its superseded state is listed after the conflicts that
   can be compared, and its row says "nothing to compare". The side that
