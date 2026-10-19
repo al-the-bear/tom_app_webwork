@@ -33,8 +33,9 @@ and indicator is bound as a user sees it. Its shots are `shell_*.png`:
 | `shell_phone_*` | W6–W9: the phone shell, details sheet, cluster after a long hold, switcher, drawer, formatting sheet |
 | `*_dark`, `*_scale2` | the dark theme and text scale 2.0 |
 
-The root's data directory is `testlog/shell_goldens_data/`, cleared on every
-boot, so paths in a shot are the same on every run on this machine. Desktop
+The root's data directory is `testlog/shell_goldens_data/`, given relative
+to the package and cleared on every boot, so paths in a shot are the same on
+every run, on every machine. Desktop
 cases are drawn as macOS and phone cases as iOS (`TargetPlatformVariant`),
 because the test binding's default is Android. Offline, pending and key-needed
 states need a remote the real root does not have, so they are drawn over a
@@ -146,6 +147,16 @@ platform's emoji font.
   because those draw with the box test font, whose glyphs are squares one
   font size wide; here the real fonts are loaded. The Boards filters and the
   annotation panel's title and anchor line are held this way.
+- **No shot names the machine taking it.** `expectGolden` also runs the
+  path check (`support/path_check.dart`): no paragraph and no text field
+  under the shot may contain the home directory of the account running the
+  test or the package's absolute root. A committed picture of
+  `/Users/<account>/…` records a user's path and fails for every other
+  account and checkout, so the real-root cases pass their data and trail
+  directories relative to the package (`testlog/shell_goldens_data`,
+  `testlog/trail_goldens_data`, `testlog/trail_goldens_trails`), and the
+  settings shots show those relative paths. `wonetestb20_path_check_test.dart`
+  tests the check itself and is not tagged `golden`, so it runs everywhere.
 - **Baselines are macOS only.** Font rasterisation differs per platform.
 - **Time is fixed, not the machine's.** The shell state is built with
   `goldenClock` (`WebworkAppState.clock`): stopped at 09:00Z on the fixture day

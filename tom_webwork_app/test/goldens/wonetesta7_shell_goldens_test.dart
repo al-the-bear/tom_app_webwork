@@ -8,9 +8,10 @@
 /// The shell is the REAL desktop root, `WebworkApp`, as the user starts it —
 /// every settings section, controller and indicator is bound the way the app
 /// binds it, so a shot shows what a user sees and not what a hand-composed
-/// test state happens to wire. Its data directory sits at a fixed path under
-/// `testlog/` and is cleared on every boot, so a path or a settings value in a
-/// picture is the same on every run. Three status states the real root cannot
+/// test state happens to wire. Its data directory is given relative to the
+/// package, under `testlog/`, and is cleared on every boot, so a path or a
+/// settings value in a picture is the same on every run, for every account
+/// and checkout (the harness's path check holds it). Three status states the real root cannot
 /// reach without a remote (offline, pending, key needed) are drawn over a
 /// composed shell whose sync backend refuses, as the D28 widget tests do.
 ///
@@ -41,9 +42,9 @@ import 'support/golden_fixture.dart';
 import 'support/golden_harness.dart';
 import 'support/text_fit_check.dart';
 
-/// The real root's data directory: fixed, so paths in a shot do not change.
-final Directory _data =
-    Directory('${Directory.current.path}/testlog/shell_goldens_data');
+/// The real root's data directory: relative to the package, so the paths a
+/// shot shows read the same on every machine (wonetestb20).
+final Directory _data = Directory('testlog/shell_goldens_data');
 
 final GlobalKey _boundary = GlobalKey();
 

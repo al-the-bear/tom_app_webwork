@@ -33,8 +33,10 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 
 import 'contrast_check.dart';
+import 'path_check.dart';
 
 export 'contrast_check.dart';
+export 'path_check.dart';
 
 /// Why a golden case does not run here, or null where it does.
 final String? goldenSkipReason = Platform.isMacOS
@@ -305,8 +307,10 @@ void goldenTestWidgets(
 }
 
 /// Compares [finder] with the golden at [path] — after the contrast check
-/// (`expectReadable`, wonetestb4), so every golden case also asserts that
-/// what it shows can be read. Every shot goes through here.
+/// (`expectReadable`, wonetestb4) and the path check (`expectNoMachinePaths`,
+/// wonetestb20), so every golden case also asserts that what it shows can be
+/// read and names no path of the machine taking it. Every shot goes through
+/// here.
 ///
 /// Under `--update-goldens` the picture is written first, so a case that
 /// fails the check still leaves its evidence behind; that picture is not a
@@ -319,8 +323,10 @@ Future<void> expectGolden(WidgetTester tester, Finder finder, String path) async
   if (autoUpdateGoldenFiles) {
     await expectLater(finder, matchesGoldenFile(path));
     expectReadable(tester, finder, shot: path);
+    expectNoMachinePaths(tester, finder, shot: path);
     return;
   }
   expectReadable(tester, finder, shot: path);
+  expectNoMachinePaths(tester, finder, shot: path);
   await expectLater(finder, matchesGoldenFile(path));
 }

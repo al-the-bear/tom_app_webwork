@@ -23,8 +23,9 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import '../ui_flows/support/ui_flow.dart' show FakeAiTransport, settle, waitFor;
 import 'support/golden_harness.dart';
 
-final Directory _data =
-    Directory('${Directory.current.path}/testlog/trail_goldens_data');
+/// The real root's data directory, relative to the package so no shot
+/// names this machine (wonetestb20).
+final Directory _data = Directory('testlog/trail_goldens_data');
 
 /// The trail files' directory, relative to the package and gitignored.
 const String _trails = 'testlog/trail_goldens_trails';
