@@ -44,7 +44,13 @@ in the editing area like a section is.
   own recursive watch is used. On Linux `Directory.watch` is not recursive, so
   every folder the walk enters is watched on its own, a folder that appears
   is watched as it appears, and a folder the walk skips (`.git`, a gitignored
-  build folder) is not watched at all. The footer says whether the tree is
+  build folder) is not watched at all. The watch is not trusted alone: on
+  macOS a watch can deliver nothing for its whole life while the machine is
+  busy, and any watch misses what happens just before it starts. So the
+  browser also stats the folders the walk entered, a batch every four seconds
+  (the browser's `verifyEvery`), and walks again when one's
+  modification time changed — the tree converges within seconds either way.
+  The footer says whether the tree is
   watched and names the root, shortened against the user's home directory
   (`~/…`); a host can name another home (`WebworkWorkspaceBrowser.home`), as
   the golden harness does so its shots read the same on every machine.

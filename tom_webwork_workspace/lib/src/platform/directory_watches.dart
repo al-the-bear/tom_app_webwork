@@ -30,10 +30,22 @@ import 'package:path/path.dart' as p;
 /// directory below it that fails — it went away, or it cannot be read — is
 /// dropped and the rest keep running.
 class WebworkDirectoryWatches {
-  WebworkDirectoryWatches(this.root, {required this.descend});
+  WebworkDirectoryWatches(
+    this.root, {
+    required this.descend,
+    Stream<FileSystemEvent> Function(String directory)? watchDirectory,
+  }) : _watchDirectory = watchDirectory ?? _platformWatch;
 
   final String root;
   final bool Function(String relativeDirectory) descend;
+
+  /// One directory's non-recursive watch: the platform's, unless a test
+  /// drives the events itself — the platform's delivery is not something a
+  /// test of this class's bookkeeping can wait on (wonetestc1).
+  final Stream<FileSystemEvent> Function(String directory) _watchDirectory;
+
+  static Stream<FileSystemEvent> _platformWatch(String directory) =>
+      Directory(directory).watch();
 
   final Map<String, StreamSubscription<FileSystemEvent>> _watches = {};
   bool _stopped = false;
@@ -71,7 +83,7 @@ class WebworkDirectoryWatches {
     if (directory != root && !descend(_relative(directory))) return;
     final StreamSubscription<FileSystemEvent> watch;
     try {
-      watch = Directory(directory).watch().listen(
+      watch = _watchDirectory(directory).listen(
             (event) => _onEvent(event),
             onError: (Object error, StackTrace stack) =>
                 _failed(directory, error, stack),

@@ -63,12 +63,19 @@ class WebworkTreeModel {
   /// and so the folders whose changes the tree never shows (D36 §3.4).
   final Set<String> skipped;
 
+  /// Every folder the walk entered (`''` is the root), with its modification
+  /// time as the walk saw it. Adding, removing or renaming an entry changes
+  /// its folder's time, so a changed time is a tree to walk again: what the
+  /// browser checks when the platform's watch says nothing.
+  final Map<String, DateTime> directories;
+
   const WebworkTreeModel({
     required this.children,
     required this.hiddenIn,
     required this.hidden,
     this.truncated = false,
     this.skipped = const {},
+    this.directories = const {},
   });
 
   int get hiddenTotal => hidden.length;
@@ -81,7 +88,9 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
     this.write,
     WebworkFileTree Function(String root)? treeFor,
     String? home,
-  })  : home = home ??
+    Duration? verifyEvery = const Duration(seconds: 4),
+  })  : _verifyEvery = verifyEvery,
+        home = home ??
             Platform.environment['HOME'] ??
             Platform.environment['USERPROFILE'],
         _roots = [...settings.roots],
@@ -108,6 +117,26 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
   /// How long watch events are gathered before one rescan.
   static const _watchDebounce = Duration(milliseconds: 300);
 
+  /// How often the folders the walk entered are checked for a change the
+  /// watch did not report; null checks never.
+  ///
+  /// The platform's watch is advisory (D36 §3.4) and, measured, not reliable
+  /// enough to be the only signal. On macOS a watch can deliver nothing for
+  /// its whole life — no event, no error, no end — while the machine is busy
+  /// (wonetestc1: one or two of three full workspace suite runs met one),
+  /// because Dart's runtime does not report an FSEvents stream that never
+  /// delivers; and anywhere, a change made between the walk and the watch's
+  /// start is not reported. So the browser compares each entered folder's
+  /// modification time with the walk's, a batch per tick, and walks again
+  /// when one changed or went away. A stat per folder every few seconds is
+  /// cheap beside a walk, and it costs nothing when the watch works: a
+  /// rescan it already caused leaves no difference to find.
+  final Duration? _verifyEvery;
+
+  /// How many folders one check stats; a large tree is checked over several
+  /// ticks, in turn.
+  static const _verifyBatch = 256;
+
   /// Where the settings are kept; null keeps them in memory only. A root sets
   /// it once the device file is open, which is after the browser exists.
   WebworkWorkspaceSettingsWriter? write;
@@ -127,6 +156,9 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
   StreamSubscription<WebworkFileChange>? _watch;
   bool _watching = false;
   Timer? _debounce;
+  Timer? _verify;
+  int _verifyCursor = 0;
+  bool _verifying = false;
   bool? _lastWriteLanded;
   final Map<String, Set<String>> _expanded = {};
 
@@ -405,6 +437,8 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
     _watch = null;
     _watching = false;
     _debounce?.cancel();
+    _verify?.cancel();
+    _verify = null;
     _tree = path == null ? null : _treeFor(path);
     _model = null;
     _scanError = null;
@@ -440,6 +474,39 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
       );
       notifyListeners();
     }
+    final every = _verifyEvery;
+    if (every != null) {
+      _verifyCursor = 0;
+      _verify = Timer.periodic(every, (_) => unawaited(_verifyTick(tree)));
+    }
+  }
+
+  /// One check of the folders the last walk entered (see [_verifyEvery]).
+  Future<void> _verifyTick(WebworkFileTree tree) async {
+    final model = _model;
+    if (_disposed || _verifying || _scanning || model == null ||
+        _tree != tree) {
+      return;
+    }
+    final folders = model.directories.entries.toList();
+    if (folders.isEmpty) return;
+    _verifying = true;
+    try {
+      for (var i = 0; i < _verifyBatch && i < folders.length; i++) {
+        final folder = folders[(_verifyCursor + i) % folders.length];
+        final now = await tree.stat(folder.key);
+        if (_disposed || _tree != tree || _model != model) return;
+        if (now == null || now.modified != folder.value) {
+          await _rescan();
+          return;
+        }
+      }
+      _verifyCursor = (_verifyCursor + _verifyBatch) % folders.length;
+    } on Object {
+      // An unreadable folder is the next walk's to report.
+    } finally {
+      _verifying = false;
+    }
   }
 
   Future<void> _rescan() async {
@@ -474,9 +541,20 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _disposed = false;
+
+  /// A walk started by the folder check or the watch can end after the
+  /// browser is gone (a tab closed, a test torn down); its answer is dropped.
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
   @override
   void dispose() {
+    _disposed = true;
     _debounce?.cancel();
+    _verify?.cancel();
     unawaited(_watch?.cancel());
     super.dispose();
   }
@@ -496,8 +574,11 @@ Future<WebworkTreeModel> webworkScanTree(
   final hiddenIn = <String, int>{};
   final hidden = <WebworkHiddenEntry>[];
   final skipped = <String>{};
+  final directories = <String, DateTime>{};
   var seen = 0;
   var truncated = false;
+  final rootEntry = await tree.stat('');
+  if (rootEntry != null) directories[''] = rootEntry.modified;
 
   Future<bool> walk(String dir, List<WebworkGitignore> ignores) async {
     final entries = await tree.list(dir);
@@ -541,6 +622,7 @@ Future<WebworkTreeModel> webworkScanTree(
       var shown = verdict.shown;
       if (isDir && kind == null && entry.expandable) {
         if (!filter.hidesSubtree(subject, verdict)) {
+          directories[entry.path] = entry.modified;
           final inner = await walk(entry.path, scoped);
           shown = shown || inner;
         } else {
@@ -572,5 +654,6 @@ Future<WebworkTreeModel> webworkScanTree(
     hidden: hidden,
     truncated: truncated,
     skipped: skipped,
+    directories: directories,
   );
 }

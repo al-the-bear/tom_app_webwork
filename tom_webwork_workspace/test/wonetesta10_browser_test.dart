@@ -236,7 +236,8 @@ void main() {
     // platform's watch is established can be missed, so the file is written
     // again each time a wait for the browser comes back without it.
     test('WONETESTA10-W5c: a file written outside the browser reaches the '
-        'tree through the platform watch [1012]', () async {
+        'tree — through the platform watch, or the folder check when the '
+        'watch says nothing (wonetestc1) [1019]', () async {
       if (!FileSystemEntity.isWatchSupported) {
         markTestSkipped('this platform does not watch');
         return;
@@ -252,7 +253,7 @@ void main() {
         await _nextScan(browser, orAfter: const Duration(seconds: 2));
       }
       expect(_visible(browser.model!, ''), contains('fresh.md'));
-    }, timeout: const Timeout(Duration(minutes: 3)));
+    }, timeout: const Timeout(Duration(seconds: 30)));
   });
 }
 

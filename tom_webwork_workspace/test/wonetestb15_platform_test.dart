@@ -5,6 +5,7 @@
 ///      Linux, where `Directory.watch(recursive: true)` is not recursive —
 ///      sees an edit below the root, a file in a folder created after the
 ///      watch began, and nothing inside a folder the walk does not enter.
+///      Run on Linux only (wonetestc1).
 ///  (2) The home trash of the freedesktop.org Trash specification, the
 ///      Linux fallback when neither `gio` nor `trash-put` is installed.
 ///  (3) The walk names the folders it does not enter, which is what the
@@ -43,6 +44,21 @@ Future<void> _seen(
   }
 }
 
+/// Why the platform's per-directory watch is not run here, or null where it
+/// is (wonetestc1). The browser uses it on Linux only; macOS and Windows use
+/// the platform's recursive watch. On macOS a watch can also deliver nothing
+/// for its whole life while the machine is busy — measured in one or two of
+/// three full workspace suite runs — so a test there would measure the
+/// platform's delivery, not this class. Its bookkeeping is held on every host
+/// by WONETESTC1-F1..F3 over driven watches, and the tree's convergence
+/// without the watch by WONETESTC1-B2.
+final String? _platformWatchSkip = !FileSystemEntity.isWatchSupported
+    ? 'this platform does not watch'
+    : !Platform.isLinux
+        ? 'the per-directory watch is the Linux watch; its run against the '
+            'platform is measured on Linux (tool/platform_check/run.sh)'
+        : null;
+
 void main() {
   late Directory root;
   setUp(() => root = Directory.systemTemp.createTempSync('wonetestb15-'));
@@ -53,8 +69,8 @@ void main() {
   group('WONETESTB15-W watching one directory at a time', () {
     test('WONETESTB15-W1: an edit below the root and a file in a folder made '
         'later are both reported [1013]', () async {
-      if (!FileSystemEntity.isWatchSupported) {
-        markTestSkipped('this platform does not watch');
+      if (_platformWatchSkip case final why?) {
+        markTestSkipped(why);
         return;
       }
       Directory(p.join(root.path, 'a', 'b')).createSync(recursive: true);
@@ -80,8 +96,8 @@ void main() {
 
     test('WONETESTB15-W2: a folder the walk does not enter is not watched, '
         'and a deleted folder\'s watches end [1013]', () async {
-      if (!FileSystemEntity.isWatchSupported) {
-        markTestSkipped('this platform does not watch');
+      if (_platformWatchSkip case final why?) {
+        markTestSkipped(why);
         return;
       }
       Directory(p.join(root.path, '.git', 'objects')).createSync(recursive: true);
