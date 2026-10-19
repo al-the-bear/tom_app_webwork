@@ -740,6 +740,19 @@ newest twenty runs, with `records` and `changes` as synchronous broadcast
 streams for the trail view and the trail files. A provider exposes its
 trails as `trails`.
 
+**Sessions the user makes** (D13 §12.8). `WebworkAiSessionRegistry` holds
+the two built-ins and the user's sessions (`WebworkAiSessionInfo`: id, name,
+kind, and for a quest session its quest folder), which session the §5
+actions and the agent run in (`sessionFor`), and the stored form for the
+device key `aiSessions` (`encode`, `adopt`, `persist`). `webworkAiSessionIdFor`
+makes an id from a name by the §12.1 rule and never gives `default`, `chat`
+or `anthropic`. A request names its session in `WebworkAiRequest.sessionId`;
+null runs it in its task's built-in session. A quest session writes through
+the medium `WebworkAiTrailFileWriter.questTargetFor` returns for it: its
+`live-trail.<session>.md` in the quest folder, and per finished run a prompt
+and an answer entry in `history/<q>.<session>.prompts.md` / `.answers.md`, in
+the VS Code extension's format (`webworkSummaryTrailPrepend`).
+
 **What a reader sees** (D13 §12.5). `webworkAiTrailEntries` folds records into
 entries:
 

@@ -74,13 +74,57 @@ class WebworkAiTrailController extends ChangeNotifier {
   /// The smallest height the splitter allows.
   static const double minHeight = 96;
 
-  WebworkAiTrailController({this.trails}) {
+  WebworkAiTrailController({this.trails, WebworkAiSessionRegistry? registry})
+      : registry = registry ?? WebworkAiSessionRegistry() {
     final source = trails;
     if (source != null) {
       _records = source.records.listen(_onRecord);
       _changes = source.changes.listen((_) => _changed());
     }
+    _registryChanges = this.registry.changes.listen((_) => _changed());
   }
+
+  /// The sessions: the two built-ins and those the user created (§12.1,
+  /// §12.8), and which one an AI gesture runs in.
+  final WebworkAiSessionRegistry registry;
+
+  StreamSubscription<void>? _registryChanges;
+
+  /// The quest folders a quest session can be bound to (§12.8): every
+  /// quest-shaped folder under a registered Workspace root. Bound by a root
+  /// that has a Workspace area; null where there is none, and then only
+  /// internal sessions can be created.
+  Future<List<String>> Function()? questFolders;
+
+  /// Creates a session named [name] — a quest session when [questFolder] is
+  /// given — and shows its tab.
+  Future<WebworkAiSessionInfo> createSession(
+    String name, {
+    String? questFolder,
+  }) async {
+    final session = await registry.create(name, questFolder: questFolder);
+    select(session.id);
+    return session;
+  }
+
+  /// Gives the user's session [id] the label [name].
+  Future<void> renameSession(String id, String name) =>
+      registry.rename(id, name);
+
+  /// Removes the user's session [id] and its tab. Refused while it has a run.
+  /// The files it wrote stay where they are.
+  Future<void> removeSession(String id) async {
+    if (isRunning(id)) {
+      throw const WebworkAiSessionException(
+          'A session cannot be removed while it has a run.');
+    }
+    await registry.remove(id);
+    closeSession(id);
+  }
+
+  /// The label of session [id]: its name, or the id for a session the
+  /// registry does not know.
+  String sessionName(String id) => registry.byId(id)?.name ?? id;
 
   /// The trails shown, or null on a root with no AI transport.
   final WebworkAiTrails? trails;
@@ -120,8 +164,16 @@ class WebworkAiTrailController extends ChangeNotifier {
   /// The selected session, or null for the **All** tab.
   String? get selected => _selected;
 
-  /// The sessions with a record in memory, one tab each.
-  List<String> get sessions => trails?.sessions ?? const [];
+  /// One tab each: the sessions with a record in memory, then the sessions
+  /// the user created that have none yet.
+  List<String> get sessions {
+    final withRecords = trails?.sessions ?? const <String>[];
+    return [
+      ...withRecords,
+      for (final s in registry.sessions)
+        if (!s.isBuiltIn && !withRecords.contains(s.id)) s.id,
+    ];
+  }
 
   /// Whether [sessionId] has a run in progress.
   bool isRunning(String sessionId) => trails?.isRunning(sessionId) ?? false;
@@ -313,6 +365,8 @@ class WebworkAiTrailController extends ChangeNotifier {
     // Not awaited (woneprpd20): a cancel takes effect when it is called.
     unawaited(_records?.cancel());
     unawaited(_changes?.cancel());
+    unawaited(_registryChanges?.cancel());
+    registry.dispose();
     super.dispose();
   }
 }

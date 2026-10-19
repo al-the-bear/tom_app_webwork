@@ -18,6 +18,7 @@ import 'agent_grant_dialog.dart';
 import 'ai_actions.dart';
 import 'ai_controller.dart';
 import 'encrypted_runs.dart';
+import 'trail/session_picker.dart';
 
 /// The binding for one agent request over the documents [app] has open.
 ///
@@ -159,6 +160,7 @@ class _AgentRunDialogState extends State<_AgentRunDialog> {
             metadata: assembled.metadata,
             toolScope: true,
           ),
+          sessionId: app.aiTrail.registry.agentSession,
         );
 
     final outcome = await WebworkAgentRun.execute(
@@ -331,6 +333,8 @@ class _AgentRunDialogState extends State<_AgentRunDialog> {
                 labelText: 'What should the agent do?',
               ),
             ),
+            // D13 §12.8: the session the run is traced in.
+            WebworkAiSessionPicker(registry: app.aiTrail.registry, agent: true),
             if (app.scripts.isAvailable)
               CheckboxListTile(
                 key: const Key('webwork-agent-run-allow-scripts'),

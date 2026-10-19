@@ -915,6 +915,7 @@ class _WebworkAppState extends State<WebworkApp> {
   /// adopted from the file, written through its one writer queue.
   void _bindAiTrail(WebworkDeviceSettings? device) {
     _bindTrailFiles(device);
+    _bindAiSessions(device);
     if (device == null) return;
     Future<bool> save(String message) async {
       try {
@@ -939,6 +940,40 @@ class _WebworkAppState extends State<WebworkApp> {
         // The default states nothing, so "on" removes the key.
         device.aiTrailAutoOpen = autoOpen ? null : false;
         return save('Set whether an AI run opens the Webwork trail');
+      };
+  }
+
+  /// D13 §12.8: the sessions the user created are **device** settings
+  /// (`aiSessions`), because a quest session names a folder on this machine.
+  /// A quest session's trail and history go into its quest folder, and the
+  /// quest folders offered are those under the registered Workspace roots.
+  void _bindAiSessions(WebworkDeviceSettings? device) {
+    final trail = _app.aiTrail;
+    if (!trail.isAvailable) return;
+    final registry = trail.registry;
+    final media = <String, WebworkBundleMedium>{};
+    _trailWriter.questTargetFor = (session) {
+      final folder = registry.byId(session)?.questFolder;
+      if (folder == null) return null;
+      return WebworkAiQuestTarget(
+        folder: folder,
+        medium: media.putIfAbsent(
+            folder, () => WebworkDirectoryBundleMedium(Directory(folder))),
+      );
+    };
+    trail.questFolders = () => webworkQuestFoldersUnder(
+        [for (final root in _workspaceBrowser.settings.roots) root.path]);
+    if (device == null) return;
+    registry
+      ..adopt(device.aiSessions)
+      ..persist = (sessions) async {
+        device.aiSessions = sessions;
+        try {
+          await device.save(message: 'Record the Webwork AI sessions');
+          return true;
+        } on WebworkStorageException {
+          return false;
+        }
       };
   }
 
@@ -985,7 +1020,9 @@ class _WebworkAppState extends State<WebworkApp> {
           memoryOnly: memoryOnly,
           reason: memoryOnly
               ? "this session's latest run drew on an encrypted document."
-              : _trailWriter.reason,
+              : trail.registry.byId(session)?.questFolder != null
+                  ? "the session's quest folder"
+                  : _trailWriter.reason,
           keepOnDisk:
               memoryOnly ? () => _trailWriter.keepOnDisk(session) : null,
         );

@@ -201,6 +201,18 @@ void main() {
     },
   );
 
+  testWidgets('WONETESTB19-G1: the agent runs in the session chosen for it '
+      '(D13 §12.8) [1019]', (tester) async {
+    final h = _harness();
+    addTearDown(h.app.dispose);
+    await h.app.aiTrail.registry.create('Planning');
+    h.app.aiTrail.registry.useForAgent('planning');
+    h.provider.calls = [];
+    await _mount(tester, h.app);
+    await _ask(tester, 'Look around');
+    expect(h.provider.requests.single.sessionId, 'planning');
+  });
+
   testWidgets('WONEPRPD140-U3: discarding is the compound rollback', (
     tester,
   ) async {

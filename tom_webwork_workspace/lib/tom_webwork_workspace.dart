@@ -9,7 +9,7 @@ library;
 export 'src/area/filter_editor.dart'
     show showWebworkFilterEditor, showWebworkPresetManager;
 export 'src/area/workspace_area.dart'
-    show WebworkWorkspaceArea, webworkIsQuestShaped, webworkQuestViewId;
+    show WebworkWorkspaceArea, webworkQuestViewId;
 export 'src/file_tab_view.dart'
     show
         WebworkFileSessionScope,

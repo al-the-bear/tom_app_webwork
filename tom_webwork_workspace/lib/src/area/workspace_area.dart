@@ -11,7 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-import '../file_tree.dart';
+import '../quest/quest_files.dart';
 import '../reveal.dart';
 import '../workspace_browser.dart';
 import 'filter_editor.dart';
@@ -20,14 +20,6 @@ import 'kind_style.dart';
 /// The id the D36 §11 quest view registers under; the folder menu offers it
 /// only when a view of that id is registered.
 const String webworkQuestViewId = 'quest';
-
-/// Whether the folder [path] holds `overview.<its own name>.md` — the D36
-/// §11.1 test for a quest-shaped folder.
-bool webworkIsQuestShaped(WebworkFileTree tree, String path) {
-  final name = path.isEmpty ? p.basename(tree.root) : path.split('/').last;
-  final overview = 'overview.$name.md';
-  return tree.exists(path.isEmpty ? overview : '$path/$overview');
-}
 
 /// The Workspace area's side panel.
 class WebworkWorkspaceArea extends StatefulWidget {

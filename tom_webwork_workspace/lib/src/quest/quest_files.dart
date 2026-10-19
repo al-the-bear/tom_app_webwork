@@ -11,6 +11,8 @@ library;
 
 import 'package:path/path.dart' as p;
 
+import '../file_tree.dart';
+
 /// How a sub-tab presents its file.
 enum WebworkQuestLogPresentation {
   /// Through the Markdown renderer.
@@ -224,4 +226,67 @@ List<String> webworkQuestSessions(
     ...(found.difference(webworkQuestBuiltInSessions.toSet()).toList()..sort()),
     if (extension) webworkQuestExtensionSession,
   ];
+}
+
+/// Folders a walk for quest folders never enters: version control, package
+/// and build output, and a quest's own history.
+const Set<String> _notQuestHomes = {
+  'node_modules',
+  'build',
+  'history',
+  'trail',
+};
+
+/// The quest folders (§11.1: a folder holding `overview.<folder>.md`) under
+/// each of [roots], as absolute paths — what a D13 §12.8 quest session is
+/// bound to. A bounded walk through the file-tree port: at most [maxDepth]
+/// folders deep and [maxFolders] folders in all, never into a hidden folder
+/// or one of `node_modules`, `build`, `history`, `trail`, and not below a
+/// quest folder once found.
+Future<List<String>> webworkQuestFoldersUnder(
+  Iterable<String> roots, {
+  WebworkFileTree Function(String root) treeFor = WebworkLocalFileTree.new,
+  int maxDepth = 4,
+  int maxFolders = 5000,
+}) async {
+  final found = <String>{};
+  var seen = 0;
+  for (final root in roots) {
+    final tree = treeFor(root);
+    if (!tree.exists('')) continue;
+    final queue = <(String, int)>[('', 0)];
+    while (queue.isNotEmpty && seen < maxFolders) {
+      final (dir, depth) = queue.removeAt(0);
+      seen++;
+      if (dir.isNotEmpty && webworkIsQuestShaped(tree, dir)) {
+        found.add(p.normalize(p.join(tree.root, dir)));
+        continue;
+      }
+      if (depth >= maxDepth) continue;
+      final List<WebworkFileEntry> entries;
+      try {
+        entries = await tree.list(dir);
+      } on Object {
+        continue;
+      }
+      for (final entry in entries) {
+        if (!entry.isDirectory || entry.kind == WebworkFileEntryKind.link) {
+          continue;
+        }
+        if (entry.name.startsWith('.') || _notQuestHomes.contains(entry.name)) {
+          continue;
+        }
+        queue.add((entry.path, depth + 1));
+      }
+    }
+  }
+  return found.toList()..sort();
+}
+
+/// Whether the folder [path] of [tree] is quest-shaped: it holds
+/// `overview.<its name>.md` (§11.1).
+bool webworkIsQuestShaped(WebworkFileTree tree, String path) {
+  final name = path.isEmpty ? p.basename(tree.root) : path.split('/').last;
+  final overview = 'overview.$name.md';
+  return tree.exists(path.isEmpty ? overview : '$path/$overview');
 }

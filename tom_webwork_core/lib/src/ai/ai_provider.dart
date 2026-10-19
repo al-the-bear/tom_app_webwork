@@ -126,6 +126,11 @@ class WebworkAiRequest {
   /// here; the flag travels into the trail on the run's `userPrompt`.
   final bool drawsOnEncryptedDocument;
 
+  /// The session the run happens in (D13 §12.1, §12.8): a built-in one or one
+  /// the user created. Null runs it in the built-in session of its [task]
+  /// ([webworkAiSessionFor]).
+  final String? sessionId;
+
   const WebworkAiRequest({
     required this.task,
     required this.prompt,
@@ -134,6 +139,7 @@ class WebworkAiRequest {
     this.parameters = const {},
     this.toolBinding,
     this.drawsOnEncryptedDocument = false,
+    this.sessionId,
   });
 }
 

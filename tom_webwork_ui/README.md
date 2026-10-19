@@ -1074,6 +1074,16 @@ are all absent.
 - **Where the files go** is shown under This device → AI trail
   (`WebworkAiTrailController.directory`), which also moves them
   (`applyDirectory`, bound by the root).
+- **Sessions of the user's own** (D13 §12.8). *New session* in the tab row
+  creates one beside `default` and `chat`: an internal session, or a quest
+  session bound to a folder chosen from `questFolders` — the quest folders
+  under the Workspace roots, bound by a root that has a Workspace area. Each
+  tab's menu says whether AI actions and the agent run there, and renames or
+  removes a session the user made. The sessions are core's
+  `WebworkAiSessionRegistry` (`registry`), kept by the root in the device key
+  `aiSessions`. Both request sites put the chosen session on the request
+  (`WebworkAiRequest.sessionId`); the agent dialog chooses it, and the
+  action dialog says which it is.
 
 ## Agent runs (D35 §7.4)
 

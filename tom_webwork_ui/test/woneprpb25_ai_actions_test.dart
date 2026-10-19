@@ -556,6 +556,35 @@ void main() {
     });
   });
 
+  group('wonetestb19 the session an action runs in (D13 §12.8)', () {
+    testWidgets('WONETESTB19-A1: an action runs in the session chosen for '
+        'actions, and the dialog names it [1019]', (tester) async {
+      final h = _harness();
+      final registry = h.app.aiTrail.registry;
+      await registry.create('Research');
+      registry.useForActions('research');
+      await _open(tester, h.app, idText);
+      await _openMenu(tester);
+      await tester.tap(find.byKey(const Key('webwork-ai-summarize')));
+      await tester.pumpAndSettle();
+
+      expect(h.provider.requests.single.sessionId, 'research');
+      expect(
+          tester.widget<Text>(find.byKey(const Key('webwork-ai-session-line'))).data,
+          'Runs in the Research session.');
+    });
+
+    testWidgets('WONETESTB19-A2: with nothing chosen an action runs in '
+        'default [1019]', (tester) async {
+      final h = _harness();
+      await _open(tester, h.app, idText);
+      await _openMenu(tester);
+      await tester.tap(find.byKey(const Key('webwork-ai-summarize')));
+      await tester.pumpAndSettle();
+      expect(h.provider.requests.single.sessionId, 'default');
+    });
+  });
+
   group('woneprpc87 the D13 §4.2 switch — a decision, not a report', () {
     testWidgets(
         'WONEPRPC87-1: a document that opts out disables every §5 affordance '

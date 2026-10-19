@@ -11,6 +11,7 @@ import '../shell/created_section_notice.dart';
 import 'agent_run_dialog.dart';
 import 'ai_controller.dart';
 import 'encrypted_runs.dart';
+import 'trail/session_picker.dart';
 
 /// The D13 §5 integration points wave 1 ships.
 ///
@@ -391,6 +392,7 @@ class _AiActionDialogState extends State<_AiActionDialog> {
         locator: widget.locator,
         metadata: assembled.metadata,
       ),
+      sessionId: app.aiTrail.registry.sessionFor(widget.action.task),
     );
   }
 
@@ -622,6 +624,16 @@ class _AiActionDialogState extends State<_AiActionDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (_app case final app?)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  webworkAiSessionLine(app.aiTrail.registry,
+                      app.aiTrail.registry.sessionFor(widget.action.task)),
+                  key: const Key('webwork-ai-session-line'),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
             if (widget.action == WebworkAiAction.todoExecution) _targetPicker(),
             if (_error case final error?)
               Text(error, key: const Key('webwork-ai-error'))

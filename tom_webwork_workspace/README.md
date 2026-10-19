@@ -246,6 +246,13 @@ The mapping is pure (`webworkQuestLogFile`, `webworkQuestSessions`).
 - **Open file** opens the file in its own editor tab: under the Workspace
   root when it lies there, and over the file's own folder when it does not
   (the trail bucket).
+- **Quest sessions** (D13 §12.8). `webworkQuestFoldersUnder` finds the
+  quest-shaped folders (`webworkIsQuestShaped`) under the registered roots —
+  four folders deep, never into a hidden folder, `node_modules`, `build`,
+  `history` or `trail`, nor below a quest folder — and those are what a quest
+  AI session is bound to. Such a session writes its `live-trail.<session>.md`
+  and its `history/<q>.<session>.prompts.md` / `.answers.md` into the quest
+  folder, so the session selector lists it by those names.
 
 ## Entry point
 

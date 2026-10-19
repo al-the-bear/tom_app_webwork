@@ -149,6 +149,12 @@ class WebworkDeviceSettings {
   @visibleForTesting
   static const aiTrailAutoOpenKey = 'aiTrailAutoOpen';
 
+  /// D13 §12.8: the AI sessions the user created on this device, a list of
+  /// `{id, name, kind, folder?}` (`WebworkAiSessionRegistry.encode`). Device
+  /// scoped because a quest session names a folder on this machine.
+  @visibleForTesting
+  static const aiSessionsKey = 'aiSessions';
+
   /// The keys D4 §5's "Reset pane layout" clears: everything the shell writes
   /// as it is arranged, and nothing else on the file.
   @visibleForTesting
@@ -429,6 +435,15 @@ class WebworkDeviceSettings {
   }
 
   set aiTrailAutoOpen(bool? open) => this[aiTrailAutoOpenKey] = open;
+
+  /// D13 §12.8: the user-created AI sessions as stored, or null.
+  List<Object?>? get aiSessions {
+    final value = _values[aiSessionsKey];
+    return value is List ? value.cast<Object?>() : null;
+  }
+
+  set aiSessions(List<Object?>? sessions) => this[aiSessionsKey] =
+      (sessions == null || sessions.isEmpty) ? null : sessions;
 
   /// D4 §5: this device's theme, or null when it states none and the roaming
   /// theme applies. A value that names no mode states nothing.

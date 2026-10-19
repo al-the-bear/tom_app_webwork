@@ -146,7 +146,7 @@ class AnthropicWebworkAiProvider extends WebworkAiProvider {
 
     // D13 §12.1/§12.4: in the request's session, which refuses when busy.
     return sessions.run(
-      sessionId: webworkAiSessionFor(request.task),
+      sessionId: request.sessionId ?? webworkAiSessionFor(request.task),
       transport: transport,
       request: completion,
       prelude: webworkAiRunPrelude(request, transportId: transport.id),

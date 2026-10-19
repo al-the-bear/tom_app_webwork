@@ -20,6 +20,14 @@
 ///
 /// Closing a session's tab clears its in-memory trail and touches no file:
 /// the writer keeps its own copy of each file's text.
+///
+/// **A quest session** (§12.8) writes into its quest folder instead, through
+/// the medium [questTargetFor] gives for it: `live-trail.<session>.md` there,
+/// and per finished run one entry in each of `history/<q>.<session>.prompts.md`
+/// and `.answers.md`, in the VS Code extension's format
+/// (`webworkSummaryTrailPrepend`). The prompt entry is the user's instruction
+/// and the answer entry the model's text — never the context (§12.7 rule 1) —
+/// and a run kept in memory reaches neither file.
 library;
 
 import 'dart:async';
@@ -31,7 +39,17 @@ import '../diagnostics/diagnostics.dart';
 import '../store/bundle_medium.dart';
 import 'ai_sessions.dart';
 import 'live_trail.dart';
+import 'summary_trail.dart';
 import 'trail_event.dart';
+
+/// Where a quest session writes (§12.8): its quest folder, as an absolute
+/// path, and a medium rooted at it.
+class WebworkAiQuestTarget {
+  final String folder;
+  final WebworkBundleMedium medium;
+
+  const WebworkAiQuestTarget({required this.folder, required this.medium});
+}
 
 /// Writes the sessions' trail files.
 class WebworkAiTrailFileWriter {
@@ -80,9 +98,19 @@ class WebworkAiTrailFileWriter {
   /// Which §12.6 rule chose [directory], in the words the view shows.
   String get reason => _reason;
 
+  /// The quest folder a session writes into, or null for a session that
+  /// writes into the trail directory. Bound by the root, which knows the
+  /// sessions; asked each time a file is first opened.
+  WebworkAiQuestTarget? Function(String sessionId)? questTargetFor;
+
   /// The path of [sessionId]'s trail file.
-  String fileFor(String sessionId) =>
-      p.join(_directory, webworkLiveTrailFileName(sessionId));
+  String fileFor(String sessionId) => p.join(
+        questTargetFor?.call(sessionId)?.folder ?? _directory,
+        webworkLiveTrailFileName(sessionId),
+      );
+
+  WebworkBundleMedium _mediumFor(String sessionId) =>
+      questTargetFor?.call(sessionId)?.medium ?? _medium;
 
   /// Whether [sessionId]'s latest run draws on an encrypted document and is
   /// therefore kept in memory only.
@@ -113,10 +141,14 @@ class WebworkAiTrailFileWriter {
     final runId = _memoryOnlyRun.remove(sessionId);
     if (runId == null) return;
     final file = _fileOf(sessionId);
+    var ended = false;
     for (final record in trails.recordsOf(sessionId)) {
-      if (record.runId == runId) file.apply(record);
+      if (record.runId != runId) continue;
+      file.apply(record);
+      if (record.event is WebworkAiRunEnded) ended = true;
     }
     await _write(sessionId);
+    if (ended) await _writeHistory(sessionId, runId);
   }
 
   void _onRecord(WebworkAiTrailRecord record) {
@@ -152,6 +184,7 @@ class WebworkAiTrailFileWriter {
     if (!file.apply(record)) return;
     if (record.event is WebworkAiRunEnded) {
       unawaited(_write(session));
+      if (runId != null) unawaited(_writeHistory(session, runId));
     } else {
       _timer ??= Timer(coalesce, () {
         _timer = null;
@@ -163,12 +196,101 @@ class WebworkAiTrailFileWriter {
   _SessionFile _fileOf(String sessionId) => _files.putIfAbsent(
         sessionId,
         () => _SessionFile(
-          _medium.readString(webworkLiveTrailFileName(sessionId)),
+          _mediumFor(sessionId)
+              .readString(webworkLiveTrailFileName(sessionId)),
           maxBytes,
         ),
       );
 
-  /// Writes every file with changes now.
+  final Map<String, Future<void>> _historyQueues = {};
+
+  /// Adds run [runId]'s prompt and answer to a quest session's history pair
+  /// (§12.8). Nothing for an internal session.
+  Future<void> _writeHistory(String sessionId, String runId) {
+    final target = questTargetFor?.call(sessionId);
+    if (target == null) return Future.value();
+    final records = [
+      for (final r in trails.recordsOf(sessionId))
+        if (r.runId == runId) r,
+    ];
+    final prompt = records
+        .map((r) => r.event)
+        .whereType<WebworkAiUserPrompt>()
+        .firstOrNull;
+    if (prompt == null) return Future.value();
+    final at = records.first.at;
+    final answer = StringBuffer();
+    String? failure;
+    WebworkAiRunOutcome? outcome;
+    for (final record in records) {
+      switch (record.event) {
+        case WebworkAiTextDelta(:final text):
+          answer.write(text);
+        case WebworkAiRunError(:final message):
+          failure = message;
+        case WebworkAiRunEnded(outcome: final o):
+          outcome = o;
+        default:
+          break;
+      }
+    }
+    final ending = switch (outcome) {
+      WebworkAiRunOutcome.completed || null => null,
+      WebworkAiRunOutcome.cancelled => 'The run was cancelled.',
+      WebworkAiRunOutcome.timeout => 'The run stopped: the model went silent.',
+      WebworkAiRunOutcome.failed => failure ?? 'The run failed.',
+    };
+    final body = [
+      if (answer.toString().trim().isNotEmpty) answer.toString().trim(),
+      ?ending,
+    ].join('\n\n');
+    final quest = p.basename(target.folder);
+    final medium = target.medium;
+    String nameOf(WebworkSummaryTrailKind kind) => p.posix.join(
+        'history', webworkSummaryTrailFileName(quest, sessionId, kind));
+    final previous = _historyQueues[sessionId] ?? Future.value();
+    return _historyQueues[sessionId] = previous.then((_) async {
+      try {
+        for (final (kind, text) in [
+          (WebworkSummaryTrailKind.prompt, prompt.instruction),
+          (WebworkSummaryTrailKind.answer, body),
+        ]) {
+          final name = nameOf(kind);
+          String existing;
+          try {
+            existing = await medium.readString(name);
+          } on Object {
+            existing = '';
+          }
+          await medium.writeString(
+            name,
+            webworkSummaryTrailPrepend(
+              existing,
+              kind: kind,
+              requestId: runId,
+              at: at,
+              body: text,
+            ),
+          );
+        }
+        _failing.remove('$sessionId/history');
+      } on Object catch (error) {
+        if (_failing.add('$sessionId/history')) {
+          diagnostics.log(WebworkDiagnosticEvent(
+            operation: 'ai.trail.write_failed',
+            level: WebworkDiagnosticLevel.warn,
+            fields: {
+              'path': p.join(target.folder, 'history'),
+              'error': error.runtimeType.toString(),
+            },
+          ));
+        }
+      }
+    });
+  }
+
+  /// Writes every file with changes now, and waits for the history entries
+  /// of runs that have ended.
   Future<void> flush() async {
     _timer?.cancel();
     _timer = null;
@@ -176,13 +298,14 @@ class WebworkAiTrailFileWriter {
       for (final entry in _files.entries)
         if (entry.value.dirty) _write(entry.key),
     ]);
+    await Future.wait(_historyQueues.values);
   }
 
   /// Writes [sessionId]'s file, after any write of it still in flight.
   Future<void> _write(String sessionId) {
     final file = _files[sessionId];
     if (file == null) return Future.value();
-    final medium = _medium;
+    final medium = _mediumFor(sessionId);
     final path = fileFor(sessionId);
     return file.queue = file.queue.then((_) async {
       final text = await file.text;

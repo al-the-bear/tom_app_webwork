@@ -13,9 +13,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
+import '../../shell/notices.dart';
 import 'trail_controller.dart';
 import 'trail_markdown.dart';
-import '../../shell/notices.dart';
 
 /// How many characters of a tool result show before *Expand*.
 const int webworkTrailResultPreview = 600;
@@ -163,15 +163,23 @@ class _Tabs extends StatelessWidget {
                   for (final id in c.sessions)
                     _Tab(
                       key: Key('webwork-ai-trail-tab-$id'),
-                      label: id,
+                      id: id,
+                      label: c.sessionName(id),
                       selected: c.selected == id,
                       running: c.isRunning(id),
                       onTap: () => c.select(id),
                       onClose: () => c.closeSession(id),
+                      onMenu: (context) => _sessionMenu(context, c, id),
                     ),
                 ],
               ),
             ),
+          ),
+          IconButton(
+            key: const Key('webwork-ai-trail-new-session'),
+            tooltip: 'New session',
+            icon: const Icon(Icons.add, size: 18),
+            onPressed: () => _newSession(context, c),
           ),
           PopupMenuButton<WebworkAiTrailEntryKind>(
             key: const Key('webwork-ai-trail-filter'),
@@ -213,19 +221,23 @@ class _Tabs extends StatelessWidget {
 }
 
 class _Tab extends StatelessWidget {
+  final String id;
   final String label;
   final bool selected;
   final bool running;
   final VoidCallback onTap;
   final VoidCallback? onClose;
+  final void Function(BuildContext context)? onMenu;
 
   const _Tab({
     super.key,
+    this.id = '',
     required this.label,
     required this.selected,
     required this.onTap,
     this.running = false,
     this.onClose,
+    this.onMenu,
   });
 
   @override
@@ -250,7 +262,7 @@ class _Tab extends StatelessWidget {
           children: [
             if (running) ...[
               SizedBox(
-                key: Key('webwork-ai-trail-running-$label'),
+                key: Key('webwork-ai-trail-running-${id.isEmpty ? label : id}'),
                 width: 10,
                 height: 10,
                 child: CircularProgressIndicator(strokeWidth: 1.5, color: color),
@@ -258,9 +270,20 @@ class _Tab extends StatelessWidget {
               const SizedBox(width: 6),
             ],
             Text(label, style: theme.textTheme.labelMedium?.copyWith(color: color)),
+            if (onMenu case final menu?)
+              Builder(
+                builder: (context) => InkWell(
+                  key: Key('webwork-ai-trail-tab-menu-$id'),
+                  onTap: () => menu(context),
+                  child: Tooltip(
+                    message: 'Session',
+                    child: Icon(Icons.arrow_drop_down, size: 16, color: color),
+                  ),
+                ),
+              ),
             if (onClose != null)
               InkWell(
-                key: Key('webwork-ai-trail-tab-close-$label'),
+                key: Key('webwork-ai-trail-tab-close-${id.isEmpty ? label : id}'),
                 onTap: onClose,
                 child: Tooltip(
                   message: 'Close this tab and clear its trail in memory',
@@ -917,6 +940,266 @@ class WebworkAiTrailChip extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+
+/// A session tab's menu (D13 §12.8): which gestures run in it, and for a
+/// session the user created, rename and remove.
+Future<void> _sessionMenu(
+  BuildContext context,
+  WebworkAiTrailController c,
+  String id,
+) async {
+  final session = c.registry.byId(id);
+  if (session == null) return;
+  final box = context.findRenderObject()! as RenderBox;
+  final at = box.localToGlobal(Offset(0, box.size.height));
+  final choice = await showMenu<String>(
+    context: context,
+    position: RelativeRect.fromLTRB(at.dx, at.dy, at.dx, at.dy),
+    items: [
+      CheckedPopupMenuItem(
+        key: const Key('webwork-ai-trail-session-actions'),
+        value: 'actions',
+        checked: c.registry.actionSession == id,
+        child: const Text('Run AI actions here'),
+      ),
+      CheckedPopupMenuItem(
+        key: const Key('webwork-ai-trail-session-agent'),
+        value: 'agent',
+        checked: c.registry.agentSession == id,
+        child: const Text('Run the agent here'),
+      ),
+      if (!session.isBuiltIn) ...[
+        const PopupMenuDivider(),
+        const PopupMenuItem(
+          key: Key('webwork-ai-trail-session-rename'),
+          value: 'rename',
+          child: Text('Rename…'),
+        ),
+        const PopupMenuItem(
+          key: Key('webwork-ai-trail-session-remove'),
+          value: 'remove',
+          child: Text('Remove session'),
+        ),
+      ],
+    ],
+  );
+  if (choice == null || !context.mounted) return;
+  switch (choice) {
+    case 'actions':
+      c.registry.useForActions(id);
+    case 'agent':
+      c.registry.useForAgent(id);
+    case 'rename':
+      final name = await showDialog<String>(
+        context: context,
+        builder: (context) => _NameDialog(
+          title: 'Rename session',
+          initial: session.name,
+          action: 'Rename',
+        ),
+      );
+      if (name != null) await c.renameSession(id, name);
+    case 'remove':
+      try {
+        await c.removeSession(id);
+      } on WebworkAiSessionException catch (e) {
+        if (context.mounted) {
+          webworkShowNotice(ScaffoldMessenger.maybeOf(context),
+              kind: 'ai-session', message: e.message);
+        }
+      }
+  }
+}
+
+/// Creates a session (D13 §12.8): an internal one, or one bound to a quest
+/// folder of a registered Workspace root.
+Future<void> _newSession(
+  BuildContext context,
+  WebworkAiTrailController c,
+) async {
+  final folders = await c.questFolders?.call() ?? const <String>[];
+  if (!context.mounted) return;
+  final result = await showDialog<(String, String?)>(
+    context: context,
+    builder: (context) => _NewSessionDialog(
+      questFolders: folders,
+      questAvailable: c.questFolders != null,
+    ),
+  );
+  if (result == null || !context.mounted) return;
+  try {
+    await c.createSession(result.$1, questFolder: result.$2);
+  } on WebworkAiSessionException catch (e) {
+    if (context.mounted) {
+      webworkShowNotice(ScaffoldMessenger.maybeOf(context),
+          kind: 'ai-session', message: e.message);
+    }
+  }
+}
+
+class _NameDialog extends StatefulWidget {
+  const _NameDialog({
+    required this.title,
+    required this.action,
+    this.initial = '',
+  });
+
+  final String title;
+  final String action;
+  final String initial;
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  late final TextEditingController _name =
+      TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(widget.title),
+        content: TextField(
+          key: const Key('webwork-ai-session-name'),
+          controller: _name,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Name'),
+          onSubmitted: (v) => Navigator.of(context).pop(v),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('webwork-ai-session-ok'),
+            onPressed: () => Navigator.of(context).pop(_name.text),
+            child: Text(widget.action),
+          ),
+        ],
+      );
+}
+
+class _NewSessionDialog extends StatefulWidget {
+  const _NewSessionDialog({
+    required this.questFolders,
+    required this.questAvailable,
+  });
+
+  final List<String> questFolders;
+  final bool questAvailable;
+
+  @override
+  State<_NewSessionDialog> createState() => _NewSessionDialogState();
+}
+
+class _NewSessionDialogState extends State<_NewSessionDialog> {
+  final TextEditingController _name = TextEditingController();
+  bool _quest = false;
+  String? _folder;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodySmall;
+    final canCreate = _name.text.trim().isNotEmpty && (!_quest || _folder != null);
+    return AlertDialog(
+      key: const Key('webwork-ai-new-session'),
+      title: const Text('New AI session'),
+      content: SizedBox(
+        width: 460,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              key: const Key('webwork-ai-session-name'),
+              controller: _name,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Name'),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 8),
+            RadioGroup<bool>(
+              groupValue: _quest,
+              onChanged: (v) => setState(() => _quest = v ?? false),
+              child: Column(
+                children: [
+                  const RadioListTile<bool>(
+                    key: Key('webwork-ai-session-kind-internal'),
+                    contentPadding: EdgeInsets.zero,
+                    value: false,
+                    title: Text('Internal'),
+                    subtitle: Text('Its trail goes to the trail directory.'),
+                  ),
+                  RadioListTile<bool>(
+                    key: const Key('webwork-ai-session-kind-quest'),
+                    contentPadding: EdgeInsets.zero,
+                    value: true,
+                    enabled: widget.questAvailable,
+                    title: const Text('Quest'),
+                    subtitle: const Text(
+                        'Its trail and its prompts and answers go into a '
+                        'quest folder.'),
+                  ),
+                ],
+              ),
+            ),
+            if (_quest)
+              widget.questFolders.isEmpty
+                  ? Text(
+                      'No quest folder was found under the Workspace roots. A '
+                      'quest folder holds overview.<folder>.md.',
+                      key: const Key('webwork-ai-session-no-quests'),
+                      style: style,
+                    )
+                  : DropdownButton<String>(
+                      key: const Key('webwork-ai-session-quest-folder'),
+                      isExpanded: true,
+                      hint: const Text('Quest folder'),
+                      value: _folder,
+                      items: [
+                        for (final folder in widget.questFolders)
+                          DropdownMenuItem(
+                            value: folder,
+                            child: Text(folder,
+                                maxLines: 1, overflow: TextOverflow.ellipsis),
+                          ),
+                      ],
+                      onChanged: (v) => setState(() => _folder = v),
+                    ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const Key('webwork-ai-session-create'),
+          onPressed: canCreate
+              ? () => Navigator.of(context)
+                  .pop((_name.text, _quest ? _folder : null))
+              : null,
+          child: const Text('Create'),
+        ),
+      ],
     );
   }
 }
