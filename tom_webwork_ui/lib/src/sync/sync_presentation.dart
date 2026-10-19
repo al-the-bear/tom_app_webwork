@@ -104,6 +104,7 @@ class WebworkSyncPresentation {
     commitProgress: aggregate.commitProgress,
     uploadingCount: aggregate.uploadingDocuments,
     offlineLocations: aggregate.offlineLocations,
+    unsyncedDocuments: aggregate.dirtyDocuments,
   );
 
   /// The presentation for one storage location (D3 §4): the same reduction
@@ -128,6 +129,7 @@ class WebworkSyncPresentation {
           '(${count == 1 ? '1 document' : '$count documents'})',
       commitProgress: aggregate.commitProgress,
       uploadingCount: aggregate.uploadingDocuments,
+      unsyncedDocuments: aggregate.dirtyDocuments,
     );
   }
 
@@ -176,6 +178,7 @@ class WebworkSyncPresentation {
     WebworkCommitProgress? commitProgress,
     int uploadingCount = 0,
     List<WebworkOfflineLocation> offlineLocations = const [],
+    int? unsyncedDocuments,
   }) {
     final since = lastSyncedAt == null
         ? 'Never synced'
@@ -301,6 +304,23 @@ class WebworkSyncPresentation {
     }
 
     if (state == WebworkSyncState.dirty) {
+      // A rollup ([unsyncedDocuments] given) counts documents, not changes:
+      // the status line shows it beside the active document's own indicator,
+      // and the document's "Unsynced changes" or "N pending changes" repeated
+      // there word for word would say nothing the reader did not already see.
+      if (unsyncedDocuments != null) {
+        final documents = unsyncedDocuments == 1
+            ? '1 document'
+            : '$unsyncedDocuments documents';
+        final queued = pendingCount > 0 ? ' $pending in all.' : '';
+        return WebworkSyncPresentation(
+          icon: Icons.cloud_upload_outlined,
+          label: '$documents unsynced',
+          tooltip: '$scope: $documents with changes waiting for the next '
+              'cycle.$queued $since.',
+          tone: WebworkSyncTone.idle,
+        );
+      }
       return WebworkSyncPresentation(
         icon: Icons.cloud_upload_outlined,
         label: pendingCount > 0 ? pending : 'Unsynced changes',
