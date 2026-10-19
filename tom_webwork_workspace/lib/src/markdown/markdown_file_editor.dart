@@ -222,6 +222,8 @@ class _MarkdownEditorState extends State<WebworkMarkdownFileEditor> {
               onChanged: (next) => _session.edit(
                   next, 'Edit ${widget.tab.name}',
                   group: 'wysiwyg'),
+              // Cmd/Ctrl-click follows a link as the reader's click does.
+              onOpenLink: (href) => unawaited(_followLink(href)),
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -70,7 +70,8 @@ and removed after each case. Its shots are `markdown_*.png`:
 
 | Shot | Shows |
 | --- | --- |
-| `markdown_rendered`, `_rendered_dark` | a quest document rendered — front matter, the docspec comment, a table, code, a task list — read-only with the construct that would change, in both themes |
+| `markdown_rendered`, `_rendered_dark` | a quest document in its editable rendered view — front matter and the docspec comment as "kept as written" blocks, a table, code — in both themes |
+| `markdown_rendered_readonly` | the same document with CRLF line endings, the one thing the round trip refuses: the read-only reader, with its reason and *Edit source* |
 | `markdown_source` | the same document in source: line numbers and highlighting |
 | `markdown_split` | source and rendered side by side |
 | `markdown_wysiwyg` | a plain note that round-trips, edited in its rendered view |

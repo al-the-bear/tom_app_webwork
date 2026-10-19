@@ -31,6 +31,11 @@ final String webworkCodeBlockNodeType = WebworkBlockType.code.wire;
 /// The D6 §2.2 attribute. `''` is "none".
 const String webworkCodeBlockLanguageKey = 'language';
 
+/// Code-node attribute on a document made from a Markdown file (D36 §8.2):
+/// the block is source the editor shows but does not edit — front matter, an
+/// HTML comment, Markdown the editor cannot draw — and its value says which.
+const String webworkMarkdownVerbatimKey = 'markdown_verbatim';
+
 /// The languages the block's menu offers. `''` is "none"; it is listed so a
 /// block can be taken back to plain.
 const List<String> webworkCodeBlockLanguages = [
@@ -158,6 +163,58 @@ class _WebworkCodeBlockComponentWidgetState
     );
     final theme = Theme.of(context);
     final language = webworkCodeBlockLanguageOf(node);
+    final verbatim = node.attributes[webworkMarkdownVerbatimKey];
+
+    // Source a Markdown file carries that the editor shows but does not edit
+    // (D36 §8.2): drawn as text the caret passes over but does not stop in.
+    if (verbatim is String) {
+      return Container(
+        key: blockComponentKey,
+        padding: padding,
+        child: Container(
+          key: const Key('webwork-markdown-verbatim'),
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerHighest
+                .withValues(alpha: .5),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${verbatim[0].toUpperCase()}${verbatim.substring(1)} — '
+                'kept as written',
+                style: theme.textTheme.labelSmall
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 4),
+              // appflowy's rich text, so the caret can pass through the
+              // block — the editor's arrow keys measure every block they
+              // cross — while the editable view never leaves it here
+              // (WebworkMarkdownWysiwyg keeps the selection out).
+              AppFlowyRichText(
+                key: forwardKey,
+                delegate: this,
+                node: widget.node,
+                editorState: editorState,
+                textSpanDecorator: (textSpan) => textSpan.updateTextStyle(
+                  textStyleWithTextSpan(textSpan: textSpan).copyWith(
+                    fontFamily: 'monospace',
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                cursorColor: editorState.editorStyle.cursorColor,
+                selectionColor: editorState.editorStyle.selectionColor,
+                cursorWidth: editorState.editorStyle.cursorWidth,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     Widget child = Container(
       width: double.infinity,

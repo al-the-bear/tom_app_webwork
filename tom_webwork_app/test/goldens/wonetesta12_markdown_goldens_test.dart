@@ -1,7 +1,9 @@
 /// wonetesta12 — golden shots of the D36 §8 Markdown editor in the real
-/// desktop root: a quest document rendered (read-only, with its reason),
-/// in source and in split, a plain note in its editable rendered view, and
-/// the rendered view in the dark theme.
+/// desktop root: a quest document in its editable rendered view (front
+/// matter and the docspec comment kept as written, wonetestb17), in source
+/// and in split, a plain note edited in place, the rendered view in the dark
+/// theme, and a file the round trip still refuses — Windows line endings —
+/// in the read-only reader with its reason.
 ///
 /// The root folder is a fixture written at a fixed path under `testlog/` and
 /// removed when each case ends. Every case asserts what it shows before it
@@ -32,8 +34,7 @@ final Directory _root = Directory('$_testlog/markdown_goldens_root/notes');
 
 final GlobalKey _boundary = GlobalKey();
 
-const Map<String, String> _files = {
-  'garden/overview.garden.md': '''---
+const String _overviewText = '''---
 title: Garden overview
 ---
 <!-- docspec: quest-overview/1.0 -->
@@ -60,7 +61,15 @@ void water(Bed bed) => bed.soak(minutes: 20);
 - [ ] Water twice a week
 
 > Mornings, before nine.
-''',
+''';
+
+/// The quest document with Windows line endings — what the D36 §8.2 gate
+/// still refuses, so it opens in the reader.
+final String _windowsText = _overviewText.replaceAll('\n', '\r\n');
+
+final Map<String, String> _files = {
+  'garden/overview.garden.md': _overviewText,
+  'garden/windows.md': _windowsText,
   'garden/notes.md': '''# Notes
 
 A plain note that survives the round trip, so it is edited where it is read.
@@ -172,15 +181,13 @@ void main() {
     useTestlogComparator('test/goldens/wonetesta12_markdown_goldens_test.dart');
   });
 
-  _case('WONETESTA12-G1', 'a quest document rendered: front matter, the '
-      'docspec comment, the table, the code; read-only with its reason',
-      (tester) async {
+  _case('WONETESTA12-G1', 'a quest document in its editable rendered view: '
+      'front matter and the docspec comment kept as written, the table, the '
+      'code [1019]', (tester) async {
     await _boot(tester, path: _overview);
-    expect(find.byKey(const Key('webwork-markdown-front-matter')),
-        findsOneWidget);
-    expect(find.byKey(const Key('webwork-markdown-comment-0')), findsOneWidget);
-    expect(find.byKey(const Key('webwork-markdown-table-0')), findsOneWidget);
-    expect(find.byKey(const Key('webwork-markdown-readonly')), findsOneWidget);
+    expect(find.byType(WebworkMarkdownWysiwyg), findsOneWidget);
+    expect(find.byKey(const Key('webwork-markdown-readonly')), findsNothing);
+    expect(find.byKey(const Key('webwork-markdown-verbatim')), findsNWidgets(2));
     await _shot(tester, 'rendered');
   });
 
@@ -210,7 +217,20 @@ void main() {
   _case('WONETESTA12-G5', 'the quest document rendered in the dark theme',
       (tester) async {
     await _boot(tester, path: _overview, brightness: Brightness.dark);
-    expect(find.byKey(const Key('webwork-markdown-table-0')), findsOneWidget);
+    expect(find.byType(WebworkMarkdownWysiwyg), findsOneWidget);
+    expect(find.byKey(const Key('webwork-markdown-verbatim')), findsNWidgets(2));
     await _shot(tester, 'rendered_dark');
+  });
+
+  _case('WONETESTA12-G6', 'a file the round trip refuses — Windows line '
+      'endings — in the read-only reader with its reason [1019]',
+      (tester) async {
+    await _boot(tester, path: 'garden/windows.md');
+    expect(find.byKey(const Key('webwork-markdown-front-matter')),
+        findsOneWidget);
+    expect(find.byKey(const Key('webwork-markdown-table-0')), findsOneWidget);
+    expect(find.byKey(const Key('webwork-markdown-readonly')), findsOneWidget);
+    expect(find.textContaining('Windows line endings'), findsOneWidget);
+    await _shot(tester, 'rendered_readonly');
   });
 }

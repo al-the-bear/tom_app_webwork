@@ -126,14 +126,24 @@ from Webwork's own persistence (strategy §2.3 C1):
   `webworkMarkdownRoundTrip` runs a Markdown file through the editor's
   document and the D6 block body and back, and reports whether the result is
   the file byte for byte; when it is not, `webworkFirstMarkdownChange` names
-  the first construct that would change (front matter, an HTML comment, a
-  table, a fenced code block, a reference-style link, a hard line break, a
-  list marked with `*`, CRLF line endings, …) and its line. The writer keeps
-  the common hand-written style — a blank line between blocks, none between
-  the items of one list, `-` bullets, ordered items numbered from one — so a
-  plain note round-trips. `WebworkMarkdownWysiwyg` is the editor the D36
-  Markdown tab mounts for such a file: the same `appflowy_editor`, over the
-  file's Markdown, reporting every edit as the file's new text.
+  the first construct that would change and its line. The codec cuts a file
+  into top-level blocks — front matter, an HTML comment, a fenced code block,
+  a table, a run of prose — and keeps each block's source on its first node
+  (`markdown_source`): an unedited block is written back as it was, an edited
+  one in its source's style (fence and language, table alignment and padding,
+  emphasis marker). Front matter, comments and Markdown the editor cannot
+  draw become **verbatim** `code` nodes (`webworkMarkdownVerbatimKey`), shown
+  "kept as written" and never edited in place. Layout attributes the editor
+  writes for itself (a table's sizes) do not count as an edit, so opening a
+  file writes nothing. Only CRLF line endings are still refused; measured over
+  the workspace's 693 quest documents, every one round-trips (3.2 % did
+  before). `WebworkMarkdownWysiwyg` is the editor the D36 Markdown tab mounts
+  for such a file: the same `appflowy_editor` with the D6 section editor's
+  themed style and blocks, over the file's Markdown, reporting every edit as
+  the file's new text. It keeps the caret out of verbatim blocks, and follows
+  a link with Cmd/Ctrl-click through `onOpenLink`. `test/
+  wonetestb17_markdown_census_test.dart` measures a folder's share when
+  `WEBWORK_MARKDOWN_CENSUS` names it.
 - **The selection menu** — `WebworkDocumentEditor.menuItemsFor` is the list
   the editor shows when `/` is typed. It makes blocks of the D6 §2.2 set and
   no other: the editor package's image entry is left out, because the block

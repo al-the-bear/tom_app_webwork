@@ -167,10 +167,13 @@ section has: *Rendered*, *Source* and *Split*.
 - **Split** shows both, the rendered side following the source's scroll.
 - **The outline** of the headings is in all three and jumps to a heading.
 - **Editing in the rendered view** is offered only when the file survives the
-  round trip through the D6 block model byte for byte. Otherwise the rendered
-  view is read-only and says which construct, on which line, editing there
-  would rewrite, with *Edit source* beside it — so opening a file never
-  rewrites it and a save writes only the bytes that were typed.
+  round trip through the D6 block model byte for byte — which every file
+  does except one with CRLF line endings, because unedited blocks are written
+  back as they were read. Front matter and comments show as "kept as written"
+  blocks; a link is followed with Cmd/Ctrl-click, as a click follows it in the
+  reader. A CRLF file's rendered view is read-only and says why, with *Edit
+  source* beside it — so opening a file never rewrites it and a save writes
+  only the bytes that were typed.
 
 ## Text, `.env` and YAML files (D36 §9)
 
