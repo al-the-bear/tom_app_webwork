@@ -123,8 +123,11 @@ class WebworkClock {
 class WebworkRecurrenceEditing {
   const WebworkRecurrenceEditing._();
 
-  static bool isInterpretable(String? rrule) =>
-      rrule == null || WebworkRecurrenceRule.tryParse(rrule) != null;
+  /// [start] is the series' start: a yearly rule restating its date is
+  /// interpretable (§4.1, wonetestb24), and only the start can say so.
+  static bool isInterpretable(String? rrule, {DateTime? start}) =>
+      rrule == null ||
+      WebworkRecurrenceRule.tryParse(rrule, start: start) != null;
 
   /// [rule] with every day it names moved by [days] (-1, 0 or 1).
   ///

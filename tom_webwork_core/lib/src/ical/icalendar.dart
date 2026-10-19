@@ -583,7 +583,7 @@ class WebworkICalendarCodec {
 
     final recurrence = byName['RRULE']?.first.value;
     if (recurrence != null &&
-        WebworkRecurrenceRule.tryParse(recurrence) == null) {
+        WebworkRecurrenceRule.tryParse(recurrence, start: start) == null) {
       report.add(
           WebworkICalWarningKind.unsupportedRecurrence,
           'RRULE "$recurrence" is outside the supported subset; it is kept '

@@ -174,10 +174,15 @@ the codec to what services actually write; `tool/provider_ics/scrub_ics.py`
 turns a real export into one.
 
 **The recurrence subset is exact (D9 §4.1).** `WebworkRecurrenceRule.tryParse`
-accepts the six parts in the combinations §4.1 names and refuses everything
+accepts the parts in the combinations §4.1 names and refuses everything
 else — a repeated part, `COUNT` with `UNTIL`, a timed `UNTIL` without `Z`,
 `BYDAY`/`BYMONTHDAY` on `DAILY` or `YEARLY`, `BYMONTHDAY` on `WEEKLY`, and on
-`MONTHLY` anything but one ordinal weekday or one day of the month. A refused
+`MONTHLY` anything but one ordinal weekday or one day of the month. One
+`BYMONTH` exception: Calendar.app's yearly rule, `FREQ=YEARLY;BYMONTH=<m>;
+BYMONTHDAY=<d>`, is accepted when the month and day are the start's — the
+caller passes the start (`tryParse(rule, start:)`), and the rule parses to
+plain `FREQ=YEARLY`, so an Apple birthday recurs every year. The appointment
+re-reads its rule when its start moves. A refused
 rule is kept verbatim and the series shows its base occurrence (§4.3), which is
 what the editor's custom-recurrence badge announces.
 

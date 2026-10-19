@@ -107,7 +107,8 @@ class _WebworkRecurrenceFieldState extends State<WebworkRecurrenceField> {
 
     final stored = widget.value == null
         ? null
-        : WebworkRecurrenceRule.tryParse(widget.value!);
+        : WebworkRecurrenceRule.tryParse(widget.value!,
+            start: widget.seriesStart);
     final rule = stored == null
         ? null
         : WebworkRecurrenceEditing.shiftDays(stored, _shift);
@@ -198,7 +199,8 @@ class _WebworkRecurrenceFieldState extends State<WebworkRecurrenceField> {
 
   @override
   Widget build(BuildContext context) {
-    if (!WebworkRecurrenceEditing.isInterpretable(widget.value)) {
+    if (!WebworkRecurrenceEditing.isInterpretable(widget.value,
+        start: widget.seriesStart)) {
       return _customBadge(context);
     }
     return Column(

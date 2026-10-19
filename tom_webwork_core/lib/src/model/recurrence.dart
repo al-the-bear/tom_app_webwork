@@ -3,7 +3,8 @@
 /// Webwork stores an RRULE **verbatim** on the appointment (D9 §4.3:
 /// "degrade, never delete") and interprets it only if it falls inside the
 /// supported subset — `FREQ`, `INTERVAL`, `COUNT`, `UNTIL`, `BYDAY`,
-/// `BYMONTHDAY`. Anything else parses to `null`, which makes the series
+/// `BYMONTHDAY`, and on `YEARLY` a `BYMONTH` + `BYMONTHDAY` pair that restates
+/// the start's date. Anything else parses to `null`, which makes the series
 /// render as its base occurrence while the rule survives an export→import
 /// round-trip untouched.
 ///
@@ -87,19 +88,26 @@ class WebworkRecurrenceRule {
   /// * a part named twice (`FREQ=DAILY;FREQ=WEEKLY`);
   /// * `COUNT` together with `UNTIL` (§4.1: mutually exclusive);
   /// * a timed `UNTIL` without the `Z` (§4.1: UTC, or a date for all-day);
-  /// * `BYDAY` or `BYMONTHDAY` on `DAILY` or `YEARLY`;
+  /// * `BYDAY` or `BYMONTHDAY` on `DAILY` or `YEARLY` — except, on `YEARLY`,
+  ///   exactly one `BYMONTH` with exactly one `BYMONTHDAY` that name
+  ///   [start]'s month and day (in UTC, the frame the start is stored in).
+  ///   That is Calendar.app's form of every yearly event, and it means
+  ///   exactly plain `FREQ=YEARLY`, which is what it parses to. Without
+  ///   [start] such a rule cannot be confirmed and is refused;
+  /// * `BYMONTH` anywhere else;
   /// * `BYMONTHDAY` on `WEEKLY`, and an ordinal weekday on `WEEKLY`;
   /// * on `MONTHLY`: more than one `BYDAY` or `BYMONTHDAY` value, both parts
   ///   together, or a plain (ordinal-less) weekday.
   ///
   /// A refusal is not a loss: callers keep the verbatim string (§4.3).
-  static WebworkRecurrenceRule? tryParse(String rrule) {
+  static WebworkRecurrenceRule? tryParse(String rrule, {DateTime? start}) {
     WebworkRecurrenceFreq? freq;
     var interval = 1;
     int? count;
     DateTime? until;
     final byDay = <WebworkByDay>[];
     final byMonthDay = <int>[];
+    final byMonth = <int>[];
     final named = <String>{};
 
     for (final part in rrule.split(';')) {
@@ -138,13 +146,36 @@ class WebworkRecurrenceRule {
             if (n == null || n == 0 || n < -31 || n > 31) return null;
             byMonthDay.add(n);
           }
+        case 'BYMONTH':
+          for (final entry in value.split(',')) {
+            final n = int.tryParse(entry);
+            if (n == null || n < 1 || n > 12) return null;
+            byMonth.add(n);
+          }
         default:
-          // BYSETPOS, BYMONTH, WKST, BYWEEKNO, … — outside the subset.
+          // BYSETPOS, WKST, BYWEEKNO, … — outside the subset.
           return null;
       }
     }
     if (freq == null) return null;
     if (count != null && until != null) return null;
+    if (byMonth.isNotEmpty) {
+      // D9 §4.1 (wonetestb24): a yearly rule whose month and day restate the
+      // start's date is plain `FREQ=YEARLY` and parses to it. Any other use of
+      // BYMONTH — another month, several, without a day, or on another
+      // frequency — expands to dates the subset does not express.
+      final day = start?.toUtc();
+      if (freq != WebworkRecurrenceFreq.yearly ||
+          day == null ||
+          byMonth.length != 1 ||
+          byMonthDay.length != 1 ||
+          byDay.isNotEmpty ||
+          byMonth.single != day.month ||
+          byMonthDay.single != day.day) {
+        return null;
+      }
+      byMonthDay.clear();
+    }
     switch (freq) {
       case WebworkRecurrenceFreq.daily:
       case WebworkRecurrenceFreq.yearly:

@@ -1231,16 +1231,35 @@ void main() {
       });
 
       test('WONEBLCKA2-A6: Apple\'s yearly rule (UNTIL as a date, BYMONTH, '
-          'BYMONTHDAY) is kept verbatim and reported as outside the subset '
-          '[1013]', () {
+          'BYMONTHDAY restating the start) recurs every year, is kept '
+          'verbatim and raises no warning [1019]', () {
         final yearly = r.events
             .map((e) => e.appointment)
             .firstWhere((a) => a.id == '2AAD2C99-C678-4AB8-8617-695E89F7C8C3');
         expect(yearly.allDay, isTrue);
         expect(yearly.recurrence,
-            'FREQ=YEARLY;UNTIL=21000826;BYMONTH=8;BYMONTHDAY=26');
+            'FREQ=YEARLY;UNTIL=21000826;BYMONTH=8;BYMONTHDAY=26',
+            reason: 'the rule is kept as Calendar.app wrote it (D9 §4.3)');
+        // wonetestb24: the month and day restate DTSTART, so the rule is
+        // plain FREQ=YEARLY and the birthday appears every year, not once.
+        expect(yearly.recurrenceRule, isNotNull);
+        expect(yearly.recurrenceRule!.freq, WebworkRecurrenceFreq.yearly);
+        final first = yearly.start;
+        for (final years in [1, 5, 40]) {
+          expect(
+            yearly.occurrencesOn(
+                DateTime.utc(first.year + years, first.month, first.day)),
+            isNotEmpty,
+            reason: '${first.year + years}',
+          );
+        }
+        expect(
+          yearly.occurrencesOn(
+              DateTime.utc(first.year + 1, first.month, first.day + 1)),
+          isEmpty,
+        );
         expect(warnings(WebworkICalWarningKind.unsupportedRecurrence),
-            contains(contains('BYMONTHDAY=26')));
+            isNot(contains(contains('BYMONTHDAY=26'))));
       });
 
       test('WONEBLCKA2-A7: Apple\'s placeholder alarm (ACTION:NONE) and the '

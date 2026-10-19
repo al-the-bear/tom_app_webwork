@@ -66,8 +66,10 @@ class WebworkAppointment {
         _start = _canonical(start, allDay),
         _end = _canonical(end, allDay),
         _recurrence = recurrence,
-        _recurrenceRule =
-            recurrence == null ? null : WebworkRecurrenceRule.tryParse(recurrence),
+        _recurrenceRule = recurrence == null
+            ? null
+            : WebworkRecurrenceRule.tryParse(recurrence,
+                start: _canonical(start, allDay)),
         _exceptions = const [] {
     _requireForm(start, 'start');
     _requireForm(end, 'end');
@@ -120,6 +122,7 @@ class WebworkAppointment {
   set start(DateTime value) {
     _requireForm(value, 'start');
     _start = _canonical(value, _allDay);
+    _reparseRecurrence();
   }
 
   /// End of the base occurrence; when [allDay], the **last included day**.
@@ -135,8 +138,17 @@ class WebworkAppointment {
 
   set recurrence(String? value) {
     _recurrence = value;
-    _recurrenceRule =
-        value == null ? null : WebworkRecurrenceRule.tryParse(value);
+    _reparseRecurrence();
+  }
+
+  /// Parses [recurrence] against the current start: whether a rule is inside
+  /// the §4.1 subset can depend on the start's date (a yearly rule restating
+  /// it, wonetestb24), so a new start or a new rule re-reads it.
+  void _reparseRecurrence() {
+    final value = _recurrence;
+    _recurrenceRule = value == null
+        ? null
+        : WebworkRecurrenceRule.tryParse(value, start: _start);
   }
 
   /// The parsed [recurrence], or `null` when it is outside the §4.1 subset.
