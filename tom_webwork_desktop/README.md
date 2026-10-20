@@ -4,7 +4,7 @@ Webwork's **desktop host capabilities** — what both desktop hosts owe the user
 and answer the same way. There are two such hosts: the standalone application
 (`tom_webwork_app`) and the Tom Forge adapter (`tom_webwork_forge`). Both run
 on a desktop operating system, both keep settings for the person at that
-machine, and both print and copy. Before this package the answers lived in the
+machine, and both copy through the same runner channel. Before this package the answers lived in the
 standalone root, so the Forge host had none: a remembered key was forgotten on
 restart, a settings edit was "applied, but not saved", and print, copy with
 formatting and iCalendar export were unreachable. Now both hosts bind one
@@ -122,44 +122,18 @@ implementation.
   launch minted the key into `login.keychain-db` (service
   `flutter_secure_storage_service`) and recorded its handle, the second read it
   back without rewriting it, and the log held no settings or keychain error.
-- **`WebworkDesktopClipboardPort`** — the D3 §6 protected-copy binding for
-  core's `WebworkProtectedClipboard`, which clears a copied password, token or
-  key after `clipboardClearSeconds` (30 s by default) and only while the
-  clipboard still holds it:
-
-  | Platform | Placed | Concealed | Cleared when |
-  | --- | --- | --- | --- |
-  | macOS | the runner, `placeConcealed` on `tom_webwork_app/clipboard` | yes — `org.nspasteboard.ConcealedType` + `TransientType`, which clipboard managers do not record | `NSPasteboard.changeCount` is unchanged (`clearIfUnchanged`) |
-  | Windows | Flutter's clipboard | no — the clipboard-history exclusion formats are not set; Win+V history may keep it | the text still matches |
-  | Linux | Flutter's clipboard | no — there is no cross-desktop flag; a clipboard manager may record it | the text still matches |
-  | a runner without the channel (Tom Forge) | Flutter's clipboard | no | the text still matches |
-
-  The D10 password field's copy (woneqr16, not built yet) is its first
-  consumer; both desktop hosts bind it (WONEQR36-B20…B22).
-- **`printWebworkHtml`** — the D5 §8 print path, a `WebworkPrintHtml`: the
-  self-contained HTML goes to a scratch file and the OS opener hands it to the
-  default browser, whose print dialog prints and saves a PDF. One rendering,
-  laid out by the platform; a Dart-side PDF writer would be a second layout
-  engine. The scratch file is not deleted — the opener returns long before the
-  browser has read it.
-- **`placeWebworkClipboard`** — the D5 §7 two-flavor clipboard, a
-  `WebworkPlaceOnClipboard`. A clipboard is last-writer-wins, so both flavors
-  go over in **one act**:
-
-  | Platform | Who places them | How |
-  | --- | --- | --- |
-  | macOS | `osascript` | one statement, `set the clipboard to {string:…, «class HTML»:«data HTML…»}`, from a script file rather than `-e` (a hex-encoded chapter exceeds `ARG_MAX`) |
-  | Linux | the application's runner | the `tom_webwork_app/clipboard` method channel; `tom_webwork_app`'s GTK runner takes the ownership and offers `text/html` and the plain-text targets |
-  | Windows | the application's runner | the same channel; `tom_webwork_app`'s Win32 runner sets `CF_UNICODETEXT` and `HTML Format` in one open |
-
-  The native halves are the standalone application's runners; this is the
-  Dart half. What can be *wrong* is built here as pure functions over two
-  strings and tested without a clipboard — the AppleScript program, the
-  Windows line endings, and the CF_HTML payload, whose descriptor states four
-  byte offsets into itself, written ten digits wide so its own length does not
-  depend on them. A runner that refuses, raises or is not there — a host whose
-  runner carries no clipboard code — leaves the plain flavor and answers
-  `plainTextOnly`; it never claims both.
+- **The clipboard, bound to the runners' channel** — `webworkClipboardChannel`
+  (`tom_webwork_app/clipboard`), `webworkRichClipboard` (D5 §7 copy with
+  formatting, a `TomRichClipboard`) and `webworkDesktopClipboardPort` (the
+  D3 §6 protected-copy binding, a `TomDesktopClipboardPort`). The
+  implementations — and the print path, `tomPrintHtmlWithPlatform` — are
+  `tom_reusable_ui`'s (`package:tom_reusable_ui/desktop.dart`); its README
+  says per platform what each does and which native halves a host provides.
+  This application's halves are `tom_webwork_app`'s runners: the GTK and
+  Win32 `place` and the macOS `placeConcealed` / `clearIfUnchanged`. Both
+  desktop hosts bind these values; a runner that does not answer the channel
+  (Tom Forge) gets the portable fallbacks (WONEPRPD23-16 holds the channel
+  name and method in all three runners).
 
 ## What is deliberately not here
 
@@ -174,8 +148,8 @@ implementation.
   argument: resolving the platform app-support path is a platform channel, and
   where a host keeps device state is that host's decision.
 - **Nothing a browser can link.** The container reaches `package:kdbx` behind
-  `tom_webwork_core`'s `tom_webwork_kdbx.dart` entry point, and the print and
-  clipboard paths use `dart:io`. The browser root and the shell do not depend
+  `tom_webwork_core`'s `tom_webwork_kdbx.dart` entry point, and the clipboard
+  binding uses `tom_reusable_ui`'s `dart:io` entry point. The browser root and the shell do not depend
   on this package.
 
 ## Entry point
@@ -188,6 +162,7 @@ in Flutter, the shell, `flutter_secure_storage` and the KDBX side of
 
 ```dart
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_reusable_ui/desktop.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -227,14 +202,15 @@ Future<WebworkAppSettings> bindDesktopSettings(
   return settings;
 }
 
-/// The host's two output capabilities, as the shell's flows take them.
+/// The host's two output capabilities, as the shell's flows take them: the
+/// clipboard bound to the runners' channel, and tom_reusable_ui's print path.
 Future<void> copyAndPrint(String html, String text) async {
-  // Both D5 §7 flavors in one act; the answer says what the platform took.
-  final placed = await placeWebworkClipboard(html: html, text: text);
-  print(placed); // WebworkClipboardPlacement.both on macOS, Linux and Windows
+  // Both D5 §7 flavours in one act; the answer says what the platform took.
+  final placed = await webworkRichClipboard.place(html: html, text: text);
+  print(placed); // TomClipboardPlacement.both on macOS, Linux and Windows
 
   // The §8 rendering, handed to the platform's own print pipeline.
-  print(await printWebworkHtml('Handbook', html));
+  print(await tomPrintHtmlWithPlatform('Handbook', html));
 }
 ```
 
@@ -247,7 +223,7 @@ License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
 `kdbx` / `appflowy_editor` license as the product license).
 
 Quest context: `_ai/quests/webwork/` (D3 §1 for the settings container, D5 §7
-and §8 for the clipboard and print, D12 §5 for why the Forge host binds the
+for the clipboard, D12 §5 for why the Forge host binds the
 same container).
 
 Status: 0.1.0 — bound by both desktop hosts, the collaboration builders and

@@ -7,6 +7,8 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_basics/utilities.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_passwords/tom_webwork_passwords.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -30,8 +32,8 @@ void main() {
   // The shell's protected clipboard: every copy the body makes goes through
   // it, so the D3 §6 auto-clear applies. The roots bind the port; the Flutter
   // one compares text over `Clipboard`.
-  final clipboard = WebworkProtectedClipboard(
-    port: const WebworkFlutterClipboardPort(),
+  final clipboard = TomProtectedClipboard(
+    port: const TomFlutterClipboardPort(),
   );
 
   runApp(MaterialApp(

@@ -1,9 +1,8 @@
-/// The browser half of `browser_output.dart`'s conditional import.
+/// The browser half of `browser_print.dart`'s conditional import.
 library;
 
 import 'dart:async';
 import 'dart:js_interop';
-import 'dart:js_interop_unsafe';
 
 import 'package:web/web.dart' as web;
 
@@ -37,33 +36,4 @@ Future<String?> printHtmlInBrowserImpl(String jobTitle, String html) async {
   web.document.body!.append(frame);
   await done.future;
   return 'your browser‘s print dialog';
-}
-
-/// One `ClipboardItem` carrying both MIME types — the API takes them together,
-/// so there is no ordering in which one erases the other.
-Future<bool> placeBothFlavorsInBrowserImpl({
-  required String html,
-  required String text,
-}) async {
-  try {
-    final flavors = JSObject()
-      ..setProperty(
-        'text/html'.toJS,
-        web.Blob([html.toJS].toJS, web.BlobPropertyBag(type: 'text/html')),
-      )
-      ..setProperty(
-        'text/plain'.toJS,
-        web.Blob([text.toJS].toJS, web.BlobPropertyBag(type: 'text/plain')),
-      );
-    await web.window.navigator.clipboard
-        .write([web.ClipboardItem(flavors)].toJS)
-        .toDart;
-    return true;
-  } on Object {
-    // A refused permission, an insecure origin, or an engine without the async
-    // clipboard API. All three are "this browser would not take it", which is
-    // what the caller reports; none of them is a reason to lose the plain
-    // flavor the flow places separately.
-    return false;
-  }
 }

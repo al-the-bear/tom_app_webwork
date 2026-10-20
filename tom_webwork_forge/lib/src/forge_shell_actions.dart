@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
+import 'package:tom_reusable_ui/desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -31,9 +32,9 @@ abstract interface class WebworkForgeLocations
 ///   test);
 /// - **a file a flow reads** — the shell's open dialog and the same file
 ///   system;
-/// - **a printer** — the desktop print path ([printWebworkHtml]);
+/// - **a printer** — the desktop print path ([tomPrintHtmlWithPlatform]);
 /// - **the clipboard** — the desktop two-flavor channel
-///   ([placeWebworkClipboard]). Forge's own `ForgeClipboard` carries text
+///   ([webworkRichClipboard.place]). Forge's own `ForgeClipboard` carries text
 ///   only, and §7 forbids the shortcut of placing just the plain flavor.
 ///
 /// Opening and creating documents are **Forge's**: one editor tab per
@@ -55,10 +56,10 @@ class WebworkForgeShellActions
     required this.files,
     this.openDocumentCommand,
     this.locations,
-    WebworkPrintHtml? printHtml,
-    WebworkPlaceOnClipboard? placeOnClipboard,
-  })  : printHtml = printHtml ?? printWebworkHtml,
-        placeOnClipboard = placeOnClipboard ?? placeWebworkClipboard;
+    TomPrintHtml? printHtml,
+    TomPlaceOnClipboard? placeOnClipboard,
+  })  : printHtml = printHtml ?? tomPrintHtmlWithPlatform,
+        placeOnClipboard = placeOnClipboard ?? webworkRichClipboard.place;
 
   /// The shell's dialog surface — where a save or open location is chosen.
   final ForgeDialogManager dialogs;
@@ -76,11 +77,11 @@ class WebworkForgeShellActions
 
   /// The print capability; the desktop print path unless a test says
   /// otherwise.
-  final WebworkPrintHtml printHtml;
+  final TomPrintHtml printHtml;
 
   /// The clipboard capability; the desktop two-flavor channel unless a test
   /// says otherwise.
-  final WebworkPlaceOnClipboard placeOnClipboard;
+  final TomPlaceOnClipboard placeOnClipboard;
 
   @override
   Future<void> newDocument(BuildContext context) async {

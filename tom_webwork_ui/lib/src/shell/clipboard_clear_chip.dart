@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_basics/utilities.dart';
 
 /// The D10 §5 countdown chip: "a countdown chip in the status line shows the
 /// pending auto-clear" of a copied protected value (D3 §6).
 ///
-/// Driven by [WebworkProtectedClipboard.states], so it is the service's fact
+/// Driven by [TomProtectedClipboard.states], so it is the service's fact
 /// — armed, with the delay the copy was armed with — and not a second timer
 /// that could disagree with the one that clears. The chip counts the seconds
 /// down itself, from the delay the state carries, one tick per second: it
@@ -17,7 +17,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 class WebworkClipboardClearChip extends StatefulWidget {
   const WebworkClipboardClearChip({super.key, required this.clipboard});
 
-  final WebworkProtectedClipboard clipboard;
+  final TomProtectedClipboard clipboard;
 
   @override
   State<WebworkClipboardClearChip> createState() =>
@@ -25,7 +25,7 @@ class WebworkClipboardClearChip extends StatefulWidget {
 }
 
 class _WebworkClipboardClearChipState extends State<WebworkClipboardClearChip> {
-  StreamSubscription<WebworkProtectedClipboardState>? _subscription;
+  StreamSubscription<TomProtectedClipboardState>? _subscription;
   Timer? _ticker;
   int _remaining = 0;
 
@@ -43,13 +43,13 @@ class _WebworkClipboardClearChipState extends State<WebworkClipboardClearChip> {
     }
   }
 
-  void _follow(WebworkProtectedClipboard clipboard) {
+  void _follow(TomProtectedClipboard clipboard) {
     unawaited(_subscription?.cancel());
     _subscription = clipboard.states.listen(_apply);
     _apply(clipboard.state);
   }
 
-  void _apply(WebworkProtectedClipboardState state) {
+  void _apply(TomProtectedClipboardState state) {
     _ticker?.cancel();
     _ticker = null;
     if (!state.armed) {

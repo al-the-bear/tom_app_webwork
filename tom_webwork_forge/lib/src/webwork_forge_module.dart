@@ -12,6 +12,7 @@ import 'package:tom_forge_core/tom_forge_core.dart'
         ForgeContextMenuContribution,
         ForgeDiagnosticCollection;
 import 'package:tom_forge_ui/tom_forge_ui.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -186,7 +187,7 @@ WebworkAppState webworkForgeDefaultApp(WebworkForgeHosting hosting) {
     workspace: WebworkWorkspaceController(),
     // D3 §6: the desktop clipboard binding — concealed where this host's
     // runner answers the channel, the portable text comparison where not.
-    clipboardPort: const WebworkDesktopClipboardPort(),
+    clipboardPort: webworkDesktopClipboardPort,
     lifecycle: WebworkLifecycleController(
       keys: hosting.keys,
       backends: hosting.backends,
@@ -376,8 +377,8 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     this.dataDirectory,
     WebworkForgeStorageTiers? storageTiers,
     WebworkForgeAnnotationStores? annotationStores,
-    WebworkPrintHtml? printHtml,
-    WebworkPlaceOnClipboard? placeOnClipboard,
+    TomPrintHtml? printHtml,
+    TomPlaceOnClipboard? placeOnClipboard,
   })  : _createApp = createApp ?? webworkForgeDefaultApp,
         _keyStore = keyStore ?? WebworkInMemoryKeyStore(),
         _openSettings = openSettings,
@@ -454,8 +455,8 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
 
   /// The host capabilities the print and copy flows reach; the desktop print
   /// path and clipboard channel unless a test says otherwise.
-  final WebworkPrintHtml? _printHtml;
-  final WebworkPlaceOnClipboard? _placeOnClipboard;
+  final TomPrintHtml? _printHtml;
+  final TomPlaceOnClipboard? _placeOnClipboard;
 
   /// The §5 container, once opened and read; null before that, and for a
   /// module given no [openSettings].

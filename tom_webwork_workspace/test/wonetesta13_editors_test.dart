@@ -28,17 +28,17 @@ late Directory _root;
 File _file(String path) => File(p.join(_root.path, path));
 
 /// A clipboard that records what it was given.
-class _Clipboard implements WebworkClipboardPort {
+class _Clipboard implements TomClipboardPort {
   final List<String> placed = [];
 
   @override
-  Future<WebworkClipboardReceipt?> placeConcealed(String text) async {
+  Future<TomClipboardReceipt?> placeConcealed(String text) async {
     placed.add(text);
-    return WebworkClipboardReceipt(text);
+    return TomClipboardReceipt(text);
   }
 
   @override
-  Future<bool> clearIfHolding(WebworkClipboardReceipt receipt) async => true;
+  Future<bool> clearIfHolding(TomClipboardReceipt receipt) async => true;
 }
 
 const String envText = '''# Database
@@ -81,7 +81,7 @@ Future<void> _real(WidgetTester tester, [Future<void> Function()? work]) async {
 Future<(WebworkAppState, WebworkLocalWorkspaceHost)> _open(
   WidgetTester tester,
   String path, {
-  WebworkClipboardPort? clipboard,
+  TomClipboardPort? clipboard,
 }) async {
   tester.view.physicalSize = const Size(1400, 900);
   tester.view.devicePixelRatio = 1;

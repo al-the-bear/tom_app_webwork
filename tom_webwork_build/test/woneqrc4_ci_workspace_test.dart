@@ -31,6 +31,11 @@ void main() {
       writeFile(root, 'tom_webwork_a/build/test/x_test.dart', '');
       // Not a tom_webwork_* package, and a directory with no pubspec.
       writeFile(root, 'other/pubspec.yaml', _dartPubspec);
+      // A reusable package, and a reusable directory with no pubspec.
+      writeFile(root, 'reusable/tom_kit/pubspec.yaml', _dartPubspec);
+      Directory(p.join(root.path, 'reusable', 'notes')).createSync(
+        recursive: true,
+      );
       Directory(p.join(root.path, 'tom_webwork_empty')).createSync();
     });
 
@@ -41,12 +46,14 @@ void main() {
       expect(ws.repoRoot, root.absolute.path);
       final found = ws.discoverPackages();
       expect(found.map((x) => x.name), [
+        'reusable/tom_kit',
         'tom_webwork_a',
         'tom_webwork_b',
         'tom_webwork_b/example',
       ]);
-      expect(found.map((x) => x.isFlutter), [false, true, true]);
+      expect(found.map((x) => x.isFlutter), [false, false, true, true]);
       expect(found.last.logName, 'tom_webwork_b.example');
+      expect(found.first.logName, 'reusable.tom_kit');
     });
 
     test('WONEQRC4-2: outside a repository it says so', () {
@@ -93,6 +100,7 @@ void main() {
           'tom_webwork_core',
           'tom_webwork_build',
           'tom_webwork_forge/example',
+          'reusable/tom_reusable_ui',
         ]),
       );
       expect(names.length, greaterThanOrEqualTo(17));

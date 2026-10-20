@@ -980,11 +980,11 @@ encrypted form). The encrypted container keeps each bucket's newest
 `webworkHistoryDepth` versions, recycled buckets included.
 
 `tool/check_package_seams.dart` is the command that runs the audit; it reports
-**twenty-eight** boundaries. They are one list, `seamAudits` in
+**twenty-nine** boundaries. They are one list, `seamAudits` in
 `tool/package_seams.dart`, which the command and `auditAllSeams` both iterate,
 and `test/woneqr58_conformance_audits_test.dart` reads that list from the
 source and fails on any audit no test calls — so an audit cannot again run only
-when somebody runs the command. **UTIL-HOME** keeps the shared utilities in one place: what Webwork takes from `package:tom_basics/utilities.dart` — the cancellation token, the SHA-256 helpers, the slug, the text codec, glob and gitignore matching, the YAML emitters — is declared in no `tom_webwork_*` library, bare or with the `Webwork` prefix, and the names are read from `tom_basics` itself, so a utility added there is covered the day it lands. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
+when somebody runs the command. **UTIL-HOME** keeps the shared utilities in one place: what Webwork takes from `package:tom_basics/utilities.dart` — the cancellation token, the SHA-256 helpers, the slug, the text codec, glob and gitignore matching, the YAML emitters — is declared in no `tom_webwork_*` library, bare or with the `Webwork` prefix, and the names are read from `tom_basics` itself, so a utility added there is covered the day it lands. **REUSABLE** keeps the packages under `reusable/` movable: each names no `tom_webwork_*` package and neither `kdbx` nor `appflowy_editor`, imports nothing outside itself, carries a BSD 3-Clause `LICENSE`, and its default entry point reaches neither `dart:io` nor `package:web`. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
 §3 collaboration store, whose nine mutators return `Future<void>` and so leave a
 direct caller with no way back — a human-authored annotation write goes through
 `WebworkAnnotationEdit`, the §8.1 annotation panel and the D8 §3.3 todo
@@ -1101,7 +1101,7 @@ README's packages table to the package directories
 (`_copilot_guidelines/readme_claims.md`).
 
 ```bash
-dart run tool/check_package_seams.dart           # the twenty-eight boundaries
+dart run tool/check_package_seams.dart           # the twenty-nine boundaries
 dart run tool/check_unreferenced_exports.dart    # every export has a consumer
 ```
 
@@ -1910,20 +1910,19 @@ lives inside the settings container and arrives late. Nothing stored *at* the
 location is touched. The confirmation is the shell's
 `runWebworkForgetLocation` (WONEQR36-B6…B13).
 
-## The protected clipboard (D3 §6)
+## The clipboard auto-clear delay (D3 §6)
 
-`WebworkProtectedClipboard` is how a protected value — a password, a token, a
-key — reaches the clipboard. It places the value through a
-`WebworkClipboardPort` (marked concealed where the binding can), arms one
-timer, and clears **only while the clipboard still holds what it placed**: what
-the user copied since survives. A second protected copy supersedes the first.
-The delay is asked at copy time; roots bind it to the roaming `preferences`
-key `clipboardClearSeconds` (`WebworkRoamingPreferences.clipboardClearAfter`,
-default 30 s, at least 1). The bindings are `tom_webwork_ui`'s
-`WebworkFlutterClipboardPort` and `tom_webwork_desktop`'s
-`WebworkDesktopClipboardPort`. The D10 password field's copy (woneqr16) is its
-first consumer; today no other surface copies a protected value
-(WONEQR36-B14…B18).
+The service that copies a protected value — a password, a token, a key — and
+clears it again is `tom_basics`' `TomProtectedClipboard`
+(`package:tom_basics/utilities.dart`): it places the value through a port
+(marked concealed where the binding can), arms one timer, and clears **only
+while the clipboard still holds what it placed**. Core owns the delay: the
+roaming `preferences` key `clipboardClearSeconds`
+(`WebworkRoamingPreferences.clipboardClearAfter`, default 30 s, at least 1),
+which the shell asks at every copy. The port's bindings are `tom_reusable_ui`'s
+`TomFlutterClipboardPort` and `TomDesktopClipboardPort`. The D10 password
+field's copy is the first consumer; today no other surface copies a protected
+value (WONEQR36-B18).
 
 ## Sync units and container codecs (D28 §9, D11 §2)
 

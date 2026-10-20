@@ -10,6 +10,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -19,17 +20,17 @@ const idRoot = 'c3c00000-0000-4000-8000-000000000001';
 const idLogin = 'c3c00000-0000-4000-8000-000000000002';
 const secret = 'hunter2-correct-horse-c3c';
 
-class FakeClipboard implements WebworkClipboardPort {
+class FakeClipboard implements TomClipboardPort {
   String? text;
 
   @override
-  Future<WebworkClipboardReceipt?> placeConcealed(String value) async {
+  Future<TomClipboardReceipt?> placeConcealed(String value) async {
     text = value;
-    return WebworkClipboardReceipt(value);
+    return TomClipboardReceipt(value);
   }
 
   @override
-  Future<bool> clearIfHolding(WebworkClipboardReceipt receipt) async {
+  Future<bool> clearIfHolding(TomClipboardReceipt receipt) async {
     if (text != receipt.text) return false;
     text = null;
     return true;

@@ -29,7 +29,7 @@
 /// **A cross-package claim says whose it is.** A README legitimately names a
 /// neighbour's type — core's README explaining which binding of its port the
 /// shell supplies. Such a name is accepted when the paragraph it stands in
-/// names that package (`tom_webwork_ui`'s `WebworkFlutterClipboardPort`), and
+/// names that package (`tom_webwork_desktop`'s `WebworkAppSettings`), and
 /// it is then checked against **that** package's code, so a rename on either
 /// side is caught. A name that exists only in a package the paragraph neither
 /// is, depends on, nor names is a finding (ELSEWHERE), because the reader has

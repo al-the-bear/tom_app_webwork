@@ -4,9 +4,11 @@ The **standalone Webwork application** — the `tom_webwork_ui` shell (D4) hoste
 over the local-filesystem storage backend (D3 §2). This package is a
 composition root and almost nothing else: a handful of files that pick the
 concrete implementations the shell's seams ask for. What it shares with the
-other desktop host — the settings container, the secret store, the print path
-and the Dart half of the clipboard — comes from
-[`tom_webwork_desktop`](../tom_webwork_desktop/), and this root binds it.
+other desktop host — the settings container, the secret store and the
+clipboard bound to its runners' channel — comes from
+[`tom_webwork_desktop`](../tom_webwork_desktop/); the print path and the
+clipboard's Dart half are [`tom_reusable_ui`](../reusable/tom_reusable_ui/)'s.
+This root binds them.
 
 - **`main.dart`** — assembles `WebworkAppState` from a
   `WebworkWorkspaceController`, a `WebworkLifecycleController`, a
@@ -123,9 +125,11 @@ and the Dart half of the clipboard — comes from
   fallback until their editors land.
 - **The desktop host capabilities** — `WebworkAppSettings` (the D3 §1.1/§1.2
   settings container and its §1.4 bootstrap, in the platform app-support
-  directory), `WebworkAppTokenSource`, `WebworkPlatformSecretStore`, the print
-  path and the clipboard's Dart half are `tom_webwork_desktop`'s, shared with
-  the Forge adapter, and documented there. This root decides only **where**:
+  directory), `WebworkAppTokenSource`, `WebworkPlatformSecretStore` and the
+  clipboard binding (`webworkRichClipboard`, `webworkDesktopClipboardPort`)
+  are `tom_webwork_desktop`'s, shared with the Forge adapter, and documented
+  there; the implementations behind them and the print path are
+  `tom_reusable_ui`'s. This root decides only **where**:
   it resolves the data directory before the first frame, opens the container
   over it after the first frame, and hands each D3 §1.2 group to the object
   that runs on it. Its runners are the native half of the clipboard
@@ -134,7 +138,7 @@ and the Dart half of the clipboard — comes from
   `macos/Runner/MainFlutterWindow.swift` for the D3 §6 protected copy —
   `placeConcealed` / `clearIfUnchanged`, the value marked
   `org.nspasteboard.ConcealedType`), answering on
-  `tom_webwork_app/clipboard`. The root binds `WebworkDesktopClipboardPort`, so
+  `tom_webwork_app/clipboard`. The root binds `webworkDesktopClipboardPort`, so
   a copied password, token or key is cleared after the `preferences` group's
   `clipboardClearSeconds`.
 
@@ -485,10 +489,11 @@ flutter test integration_test -d macos
 
 ## Printing and the clipboard (D5 §7/§8)
 
-Both are host capabilities the shell borrows, and both live in
-`tom_webwork_desktop`, which documents the mechanisms: the print path writes
-the §8 HTML to a scratch file and hands it to the OS opener, and the clipboard
-places both §7 flavors in one act. What is this package's own is the native
+Both are host capabilities the shell borrows, and both are implemented in
+`tom_reusable_ui` (`package:tom_reusable_ui/desktop.dart`), which documents the
+mechanisms: the print path writes the §8 HTML to a scratch file and hands it to
+the OS opener, and the clipboard places both §7 flavors in one act.
+`tom_webwork_desktop` binds the clipboard to this application's channel. What is this package's own is the native
 half of the clipboard on Linux and Windows — the runners answer the
 `tom_webwork_app/clipboard` channel — and `tool/clipboard_check/run.sh`, which
 exercises those runners inside containers so it never touches the clipboard of

@@ -19,6 +19,9 @@ dependencies:
   # in an io build, its rolling file sink.
   tom_basics:
     path: ../../tom_ai/basics/tom_basics
+  # The clipboard placement and print shapes, and the Flutter clipboard binding.
+  tom_reusable_ui:
+    path: ../reusable/tom_reusable_ui
   flutter:
     sdk: flutter
   # Pure Dart, web-linkable, and already `tom_webwork_core`'s own generator.

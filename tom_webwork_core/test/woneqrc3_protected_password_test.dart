@@ -1,6 +1,7 @@
 /// woneqrc3 — the password section's secret is a protected value in memory
-/// (D10 §2.3), foreign KDBX fields survive a save (D10 §2.2), and the
-/// protected clipboard reports its state for the D10 §5 countdown chip.
+/// (D10 §2.3), and foreign KDBX fields survive a save (D10 §2.2). The
+/// clipboard state behind the D10 §5 countdown chip is `tom_basics`'
+/// `TomProtectedClipboardState`, held by that package's suite.
 ///
 /// Until this todo the KDBX store decrypted the entry's `Password` into a
 /// plain `String` under `content['password']`, which every `'$content'`, every
@@ -11,7 +12,6 @@
 /// secret, and prove the store still round-trips it.
 library;
 
-import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -73,60 +73,6 @@ final store = WebworkKdbxStore();
 
 KdbxEntry entryOf(KdbxFile file, String id) => file.body.rootGroup.entries
     .firstWhere((e) => webworkCanonicalFromKdbxUuid(e.uuid) == id);
-
-/// A clock the test advances by hand (the shape `woneqr36` uses).
-class _FakeClock {
-  Duration now = Duration.zero;
-  final _timers = <_FakeTimer>[];
-
-  Timer create(Duration delay, void Function() callback) {
-    final timer = _FakeTimer(now + delay, callback);
-    _timers.add(timer);
-    return timer;
-  }
-
-  Future<void> advance(Duration by) async {
-    now += by;
-    for (final timer in List.of(_timers)) {
-      if (timer.isActive && timer.due <= now) timer.fire();
-    }
-    await Future<void>.delayed(Duration.zero);
-  }
-}
-
-class _FakeTimer implements Timer {
-  final Duration due;
-  final void Function() _callback;
-  bool _active = true;
-  _FakeTimer(this.due, this._callback);
-  void fire() {
-    _active = false;
-    _callback();
-  }
-
-  @override
-  void cancel() => _active = false;
-  @override
-  bool get isActive => _active;
-  @override
-  int get tick => 0;
-}
-
-class _FakePort implements WebworkClipboardPort {
-  String? text;
-  @override
-  Future<WebworkClipboardReceipt?> placeConcealed(String value) async {
-    text = value;
-    return WebworkClipboardReceipt(value);
-  }
-
-  @override
-  Future<bool> clearIfHolding(WebworkClipboardReceipt receipt) async {
-    if (text != receipt.text) return false;
-    text = null;
-    return true;
-  }
-}
 
 void main() {
   group('WONEQRC3-1 WebworkProtectedValue', () {
@@ -377,51 +323,6 @@ void main() {
       expect(entry.history.length, historyBefore,
           reason: 'the password entry was not rewritten');
       expect(store.read(reopened).sections[idNote]!.content['text'], 'edited');
-    });
-  });
-
-  group('WONEQRC3-5 the protected clipboard reports its state', () {
-    late _FakePort port;
-    late _FakeClock clock;
-    late WebworkProtectedClipboard service;
-    late List<WebworkProtectedClipboardState> seen;
-
-    setUp(() {
-      port = _FakePort();
-      clock = _FakeClock();
-      service = WebworkProtectedClipboard(
-        port: port,
-        clearAfter: () => const Duration(seconds: 30),
-        timer: clock.create,
-      );
-      seen = [];
-      service.states.listen(seen.add);
-    });
-
-    test('WONEQRC3-5a: a copy arms with its delay; the expiry clears [1006]',
-        () async {
-      expect(service.state.armed, isFalse);
-      await service.copy(secret);
-      expect(service.state.armed, isTrue);
-      expect(service.state.clearAfter, const Duration(seconds: 30));
-      expect(seen.last.armed, isTrue);
-      expect('${seen.last}', isNot(contains(secret)));
-      await clock.advance(const Duration(seconds: 30));
-      expect(service.state.armed, isFalse);
-      expect(seen.last.armed, isFalse);
-      expect(port.text, isNull);
-    });
-
-    test('WONEQRC3-5b: a second copy supersedes — cleared then armed again '
-        '— and clearNow and dispose both end in cleared [1006]', () async {
-      await service.copy('one');
-      await service.copy('two');
-      expect(seen.map((s) => s.armed).toList(), [true, false, true]);
-      await service.clearNow();
-      expect(service.state.armed, isFalse);
-      await service.copy('three');
-      service.dispose();
-      expect(service.state.armed, isFalse);
     });
   });
 }

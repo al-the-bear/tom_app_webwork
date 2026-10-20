@@ -94,7 +94,8 @@ Found, never listed: every `tom_webwork_*` directory that holds a
 `pubspec.yaml`, plus a package nested one level inside one of them when it has
 its own `test/` directory — `tom_webwork_forge/example` — because the parent's
 suite does not reach it. A nested package without a suite
-(`tom_webwork_scripts/script_api`) is analysed as part of its parent. This
+(`tom_webwork_scripts/script_api`) is analysed as part of its parent. Every
+package under `reusable/` is one too (`reusable/tom_reusable_ui`). This
 package is one of the packages: its own analysis and suite run in `:analyze`
 and `:test` like any other.
 

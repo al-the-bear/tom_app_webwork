@@ -1,0 +1,29 @@
+name: tom_reusable_ui
+description: >-
+  Reusable Flutter UI and host capabilities for Tom applications: the
+  two-flavour (HTML + plain text) clipboard, the protected-value clipboard
+  binding, and printing a self-contained HTML document through the platform's
+  own print dialog — on desktop and in the browser. License: BSD-3-Clause.
+publish_to: none
+version: 0.1.0
+repository: https://github.com/al-the-bear/tom_app_webwork
+
+environment:
+  sdk: ^3.10.8
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # The protected-clipboard port this package binds (TomClipboardPort).
+  tom_basics:
+    path: ../../../tom_ai/basics/tom_basics
+  # The browser halves of printing and the clipboard (web.dart only).
+  web: ^1.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

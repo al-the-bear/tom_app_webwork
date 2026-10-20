@@ -33,6 +33,9 @@ dependencies:
     path: ../tom_webwork_core
   tom_webwork_ui:
     path: ../tom_webwork_ui
+  # The desktop print path this root hands the shell.
+  tom_reusable_ui:
+    path: ../reusable/tom_reusable_ui
   # The desktop host capabilities this root shares with the Forge adapter: the
   # D3 §1.4 settings bootstrap and `WebworkAppSettings`, the platform secret
   # store, the D5 §8 print path and the Dart half of the D5 §7 clipboard

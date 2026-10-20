@@ -20,7 +20,7 @@ block must be code that package can reach:
   and by usage rather than declaration: a name the code uses exists.
 - **A neighbour's name says whose it is.** A name that lives in a package this
   one does not depend on is accepted when the same paragraph names that
-  package — "`tom_webwork_ui`'s `WebworkFlutterClipboardPort`" — and is then
+  package — "`tom_webwork_desktop`'s `WebworkAppSettings`" — and is then
   checked against that package. Without the package name the finding is
   ELSEWHERE, with the package it was found in.
 - **A private name is not a claim a reader can use.** A name the code has only

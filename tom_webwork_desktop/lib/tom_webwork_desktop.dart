@@ -2,9 +2,11 @@
 ///
 /// The standalone application (`tom_webwork_app`) and the Tom Forge adapter
 /// (`tom_webwork_forge`) run on the same machine class and owe the user the
-/// same things: settings and remembered keys that outlive the process, a print
-/// path, and a clipboard that carries both D5 §7 flavors. Those answers live
-/// here once, so the two hosts bind one implementation rather than two copies.
+/// same things: settings and remembered keys that outlive the process, and a
+/// clipboard bound to the runners' channel. Those answers live here once, so
+/// the two hosts bind one implementation rather than two copies. The print
+/// path and the clipboard implementations themselves are `tom_reusable_ui`'s
+/// (`package:tom_reusable_ui/desktop.dart`).
 ///
 /// The D11 collaboration stores are built here as well — the store factory,
 /// the §4.2 container converter and the D28 §9 sync-unit factory — because
@@ -28,10 +30,8 @@ library;
 
 export 'src/annotation_stores.dart';
 export 'src/app_settings.dart';
-export 'src/desktop_print.dart';
+export 'src/clipboard_channel.dart';
 export 'src/device_cache.dart';
-export 'src/protected_clipboard.dart';
-export 'src/rich_clipboard.dart';
 export 'src/secret_store.dart';
 export 'src/storage_tiers.dart';
 export 'src/trail_directory.dart';

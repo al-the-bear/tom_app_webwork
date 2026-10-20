@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:tom_reusable_ui/desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -277,7 +278,7 @@ class WebworkLocalFileActions
     await runWebworkPrint(
       context,
       sectionId: sectionId,
-      printHtml: printWebworkHtml,
+      printHtml: tomPrintHtmlWithPlatform,
       saveFile: _writeHtmlFile,
     );
   }
@@ -290,7 +291,7 @@ class WebworkLocalFileActions
     await runWebworkCopyWithFormatting(
       context,
       sectionId: sectionId,
-      placeOnClipboard: placeWebworkClipboard,
+      placeOnClipboard: webworkRichClipboard.place,
     );
   }
 

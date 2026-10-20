@@ -154,7 +154,6 @@ export 'src/shell/overlay_cluster.dart';
 export 'src/shell/document_switcher.dart';
 export 'src/shell/dialogs.dart';
 export 'src/shell/forget_location.dart';
-export 'src/shell/protected_clipboard_port.dart';
 export 'src/shell/layout_persistence.dart';
 export 'src/shell/panels/boards_panel.dart';
 export 'src/shell/panels/categories_panel.dart';

@@ -52,7 +52,6 @@ export 'src/ai/summary_trail.dart';
 export 'src/ai/trail_entries.dart';
 export 'src/ai/trail_event.dart';
 export 'src/categories/category_resolver.dart';
-export 'src/clipboard/protected_clipboard.dart';
 export 'src/collaboration/annotation_journal.dart';
 export 'src/collaboration/annotation_edit.dart';
 export 'src/collaboration/annotation_merge.dart';

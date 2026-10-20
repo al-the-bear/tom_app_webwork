@@ -1,141 +1,26 @@
-/// woneqr36 items 5 and 8 — the desktop bindings.
+/// woneqr36 item 8 — the desktop secret store.
 ///
-/// Item 5 — D3 §6: `WebworkDesktopClipboardPort` marks a protected copy
-/// concealed through the macOS runner and clears it by the pasteboard's change
-/// count; without the runner, and on Linux and Windows, it falls back to the
-/// portable text comparison over Flutter's clipboard.
-///
-/// Item 8 — D3 §1.3/§1.4: `WebworkPlatformSecretStore` against
-/// flutter_secure_storage's method channel, answered by the test.
-///
-/// No real clipboard and no real keychain is touched: both channels are
-/// answered here.
+/// D3 §1.3/§1.4: `WebworkPlatformSecretStore` against flutter_secure_storage's
+/// method channel, answered by the test, so no real keychain is touched.
+/// (Item 5's desktop clipboard binding is `tom_reusable_ui`'s
+/// `TomDesktopClipboardPort`, held by that package's suite, WONEQR36-B20…B22.)
 library;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 
 const _secureChannel =
     MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
-
-/// The system clipboard as `SystemChannels.platform` sees it.
-class _PlatformClipboard {
-  String? text;
-  final calls = <String>[];
-
-  Future<Object?> handle(MethodCall call) async {
-    calls.add(call.method);
-    switch (call.method) {
-      case 'Clipboard.setData':
-        text = (call.arguments as Map)['text'] as String?;
-        return null;
-      case 'Clipboard.getData':
-        return text == null ? null : {'text': text};
-    }
-    return null;
-  }
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
-  late _PlatformClipboard platform;
-  setUp(() {
-    platform = _PlatformClipboard();
-    messenger.setMockMethodCallHandler(
-        SystemChannels.platform, platform.handle);
-  });
-  tearDown(() {
-    messenger.setMockMethodCallHandler(SystemChannels.platform, null);
-    messenger.setMockMethodCallHandler(webworkClipboardChannel, null);
-    messenger.setMockMethodCallHandler(_secureChannel, null);
-  });
-
-  group('WONEQR36 desktop clipboard', () {
-    test(
-        'WONEQR36-B20: on macOS the runner places the value concealed and the '
-        'clear is by change count — a later copy of the same text survives '
-        '[1002]', () async {
-      var changeCount = 41;
-      final runner = <MethodCall>[];
-      messenger.setMockMethodCallHandler(webworkClipboardChannel,
-          (call) async {
-        runner.add(call);
-        switch (call.method) {
-          case 'placeConcealed':
-            return ++changeCount;
-          case 'clearIfUnchanged':
-            final count = (call.arguments as Map)['changeCount'];
-            if (count != changeCount) return false;
-            changeCount++;
-            return true;
-        }
-        return null;
-      });
-      const port = WebworkDesktopClipboardPort(platform: 'macos');
-
-      final receipt = await port.placeConcealed('hunter2');
-      expect(receipt?.generation, 42);
-      expect(runner.single.arguments, {'text': 'hunter2'});
-      expect(platform.calls, isEmpty,
-          reason: 'the runner placed it; Flutter\'s clipboard was not used');
-      expect(await port.clearIfHolding(receipt!), isTrue);
-      expect(runner.last.arguments, {'changeCount': 42});
-
-      // The same text placed again by somebody else is a new change count.
-      final second = await port.placeConcealed('hunter2');
-      changeCount++; // the user copied over it
-      expect(await port.clearIfHolding(second!), isFalse);
-    });
-
-    test(
-        'WONEQR36-B21: a macOS host whose runner does not answer, and a Linux '
-        'or Windows host, get the portable text comparison [1002]', () async {
-      for (final os in ['macos', 'linux', 'windows']) {
-        platform.text = null;
-        const port = WebworkDesktopClipboardPort(platform: 'macos');
-        final chosen =
-            os == 'macos' ? port : WebworkDesktopClipboardPort(platform: os);
-        final receipt = await chosen.placeConcealed('token-$os');
-        expect(receipt?.generation, isNull, reason: os);
-        expect(platform.text, 'token-$os');
-
-        platform.text = 'mine';
-        expect(await chosen.clearIfHolding(receipt!), isFalse, reason: os);
-        expect(platform.text, 'mine');
-
-        platform.text = 'token-$os';
-        expect(await chosen.clearIfHolding(receipt), isTrue, reason: os);
-        expect(platform.text, isEmpty);
-      }
-    });
-
-    testWidgets(
-        'WONEQR36-B22: the service over the desktop port clears after the '
-        'preference delay, on the test binding\'s fake clock [1002]',
-        (tester) async {
-      // The binding's fake clock drives the real Timer the service arms by
-      // default.
-      final clip = WebworkProtectedClipboard(
-        port: const WebworkDesktopClipboardPort(platform: 'linux'),
-        clearAfter: () => const WebworkRoamingPreferences(
-          clipboardClearSeconds: 12,
-        ).clipboardClearAfter,
-      );
-      await clip.copy('secret');
-      expect(platform.text, 'secret');
-      await tester.pump(const Duration(seconds: 11));
-      expect(platform.text, 'secret');
-      await tester.pump(const Duration(seconds: 1));
-      expect(platform.text, isEmpty);
-    });
-  });
+  tearDown(() => messenger.setMockMethodCallHandler(_secureChannel, null));
 
   group('WONEQR36 platform secret store', () {
     test(

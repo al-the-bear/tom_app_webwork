@@ -13,6 +13,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../shell/app_state.dart';
@@ -37,7 +38,7 @@ String webworkPrintScopeLabel(WebworkSerializeScope scope) => switch (scope) {
 Future<void> runWebworkPrint(
   BuildContext context, {
   String? sectionId,
-  WebworkPrintHtml? printHtml,
+  TomPrintHtml? printHtml,
   WebworkSaveFile? saveFile,
 }) async {
   // Read before the first await, for the reason every flow here documents: a

@@ -20,7 +20,7 @@ visitor and the scripting DOM read them and cannot depend on Flutter (D2
   closed tab, a closed document — and when the section it draws is replaced.
 
   **Copy buttons** on UserName, Password and URL go through the shell's
-  `WebworkProtectedClipboard` (D3 §6), so the auto-clear applies
+  `TomProtectedClipboard` (D3 §6), so the auto-clear applies
   (`clipboardClearSeconds`, 30 s by default) and the status line's countdown
   chip shows it. A body given no clipboard has no copy buttons, rather than
   buttons that copy plainly.
@@ -75,6 +75,8 @@ protected clipboard:
 
 ```dart
 import 'package:flutter/material.dart';
+import 'package:tom_basics/utilities.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_passwords/tom_webwork_passwords.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -98,8 +100,8 @@ void main() {
   // The shell's protected clipboard: every copy the body makes goes through
   // it, so the D3 §6 auto-clear applies. The roots bind the port; the Flutter
   // one compares text over `Clipboard`.
-  final clipboard = WebworkProtectedClipboard(
-    port: const WebworkFlutterClipboardPort(),
+  final clipboard = TomProtectedClipboard(
+    port: const TomFlutterClipboardPort(),
   );
 
   runApp(MaterialApp(

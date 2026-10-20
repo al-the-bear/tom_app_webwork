@@ -27,7 +27,7 @@ const List<String> webworkCiStages = [
 
 /// One-line descriptions, shared by `--help` and the README.
 const Map<String, String> webworkCiStageDescriptions = {
-  'analyze': 'pub get + analyze (infos fatal) in every tom_webwork_* package',
+  'analyze': 'pub get + analyze (infos fatal) in every package',
   'test': 'every package suite, strictly serial, one full log per package',
   'seams':
       'check_package_seams (incl. the Webwork -> Forge licence '

@@ -142,11 +142,12 @@ original authors published.
 | `table_calendar` | <https://pub.dev/packages/table_calendar>, Aleksander Woźniak | Apache-2.0 | `tom_webwork_calendars` |
 | `url_launcher` | <https://pub.dev/packages/url_launcher>, the Flutter Authors | BSD-3-Clause | `tom_webwork_passwords` — the D10 §5 open-in-browser affordance on a password section's URL field |
 | `uuid` | <https://pub.dev/packages/uuid>, Yulian Kuncheff | MIT | `tom_webwork_core`, `_ui`, `_app`, `_todos`, `_calendars`, `_scripts` |
-| `web` | <https://pub.dev/packages/web>, the Dart project authors | BSD-3-Clause | `tom_webwork_web` |
+| `web` | <https://pub.dev/packages/web>, the Dart project authors | BSD-3-Clause | `tom_webwork_web`; `tom_reusable_ui` — the browser print dialog and clipboard |
 | `yaml` | <https://pub.dev/packages/yaml>, the Dart project authors and Kirill Simonov | MIT | `tom_webwork_core`, `_documents`, `_spreadsheets`, `_workspace`; `tom_webwork_build`, which is CI tooling and is not shipped |
 | `tom_build_base` | <https://pub.dev/packages/tom_build_base>, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_build`, which is CI tooling and is not shipped — the workspace's command-line framework |
 | `tom_d4rt_dcli` | <https://github.com/al-the-bear/tom_d4rt>, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_scripts` |
-| `tom_basics` | <https://pub.dev/packages/tom_basics>, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_ai`, `_app`, `_desktop`, `_forge`, `_scripts`, `_ui`, `_web` — the structured diagnostics port and its file sink |
+| `tom_basics` | <https://pub.dev/packages/tom_basics>, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_ai`, `_app`, `_calendars`, `_desktop`, `_forge`, `_passwords`, `_scripts`, `_spreadsheets`, `_ui`, `_web`, `_workspace`; `tom_reusable_ui` — the structured diagnostics port and its file sink, and the small utilities (cancellation, hashing, YAML, globs, the protected clipboard) |
+| `tom_reusable_ui` | this repository, `reusable/tom_reusable_ui`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_ui`, `_app`, `_desktop`, `_forge`, `_web` — the two-flavour clipboard, the protected-clipboard bindings and the print path |
 | `tom_github_api` | Tom workspace, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_app`, `_web` |
 | `tom_vscode_scripting_api` | Tom workspace, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_ai` |
 | `tom_forge_core` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `tom_webwork_forge` |
@@ -154,7 +155,7 @@ original authors published.
 | `tom_editors_shared` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_forge` |
 | `tom_dart_editor` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_views`, `tom_webwork_app`, `tom_webwork_web` |
 
-The last six rows are by Webwork's own author. They are listed because they
+The rows from `tom_build_base` on are by Webwork's own author. They are listed because they
 are separate works with their own terms: Webwork depends on them and they
 never depend on Webwork, so Webwork's licence does not extend to them.
 Every package of the Tom Forge repository is BSD-3-Clause, so the whole Forge

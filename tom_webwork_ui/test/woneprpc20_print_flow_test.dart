@@ -18,6 +18,7 @@ library;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -40,7 +41,7 @@ class _PrintActions implements WebworkShellActions {
   String? savedHtml;
   String? clipboardHtml;
   String? clipboardText;
-  WebworkClipboardPlacement placement = WebworkClipboardPlacement.both;
+  TomClipboardPlacement placement = TomClipboardPlacement.both;
   int clipboardCalls = 0;
 
   _PrintActions({this.canPrint = true, this.canWrite = true});
@@ -361,7 +362,7 @@ void main() {
         'WONEPRPC20-20: a host that could only place plain text says so [0918]',
         (tester) async {
       final built = await openShell(tester);
-      built.actions.placement = WebworkClipboardPlacement.plainTextOnly;
+      built.actions.placement = TomClipboardPlacement.plainTextOnly;
       await tester.tap(find.byKey(const Key('webwork-action-copy-formatted')));
       await tester.pumpAndSettle();
 

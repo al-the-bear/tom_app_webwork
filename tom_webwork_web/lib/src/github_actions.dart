@@ -13,10 +13,10 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_reusable_ui/web.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-import 'browser_output.dart';
 import 'download.dart';
 
 /// The formats a browser build can actually read and write.
@@ -260,7 +260,7 @@ class WebworkGitHubActions
     await runWebworkPrint(
       context,
       sectionId: sectionId,
-      printHtml: printHtmlInBrowser,
+      printHtml: tomPrintHtmlInBrowser,
       saveFile: (fileName, html) async => downloadTextFile(
         fileName: fileName,
         content: html,
@@ -277,10 +277,7 @@ class WebworkGitHubActions
     await runWebworkCopyWithFormatting(
       context,
       sectionId: sectionId,
-      placeOnClipboard: ({required String html, required String text}) async =>
-          await placeBothFlavorsInBrowser(html: html, text: text)
-              ? WebworkClipboardPlacement.both
-              : WebworkClipboardPlacement.failed,
+      placeOnClipboard: tomPlaceOnBrowserClipboard,
     );
   }
 

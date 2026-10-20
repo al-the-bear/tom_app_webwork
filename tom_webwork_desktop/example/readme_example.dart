@@ -9,6 +9,7 @@ library;
 // ignore_for_file: avoid_print
 
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_reusable_ui/desktop.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -48,12 +49,13 @@ Future<WebworkAppSettings> bindDesktopSettings(
   return settings;
 }
 
-/// The host's two output capabilities, as the shell's flows take them.
+/// The host's two output capabilities, as the shell's flows take them: the
+/// clipboard bound to the runners' channel, and tom_reusable_ui's print path.
 Future<void> copyAndPrint(String html, String text) async {
-  // Both D5 §7 flavors in one act; the answer says what the platform took.
-  final placed = await placeWebworkClipboard(html: html, text: text);
-  print(placed); // WebworkClipboardPlacement.both on macOS, Linux and Windows
+  // Both D5 §7 flavours in one act; the answer says what the platform took.
+  final placed = await webworkRichClipboard.place(html: html, text: text);
+  print(placed); // TomClipboardPlacement.both on macOS, Linux and Windows
 
   // The §8 rendering, handed to the platform's own print pipeline.
-  print(await printWebworkHtml('Handbook', html));
+  print(await tomPrintHtmlWithPlatform('Handbook', html));
 }

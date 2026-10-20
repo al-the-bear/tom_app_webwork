@@ -577,14 +577,15 @@ more than one document at once:
   location is touched (WONEQR36-B25, -B26).
 
 - **The protected clipboard (D3 §6)** — `WebworkAppState.protectedClipboard`,
-  core's `WebworkProtectedClipboard` bound to the `preferences` group's
+  `tom_basics`' `TomProtectedClipboard` bound to the `preferences` group's
   `clipboardClearSeconds` (30 s by default). It is the only way a protected
   value — a password, a token, a key — reaches the clipboard; it clears the
   value after the delay, only while the clipboard still holds it, and once more
   when the app state is disposed. The root binds the port
-  (`clipboardPort:`): the default `WebworkFlutterClipboardPort` places plain
-  text and recognises its value by comparing text; the desktop roots bind
-  `tom_webwork_desktop`'s concealed one. The D10 password body's copy
+  (`clipboardPort:`): the default, `tom_reusable_ui`'s
+  `TomFlutterClipboardPort`, places plain text and recognises its value by
+  comparing text; the desktop roots bind `tom_webwork_desktop`'s
+  `webworkDesktopClipboardPort`, the concealed one. The D10 password body's copy
   buttons (`tom_webwork_passwords`, woneqrc3) are its consumers; no shell
   surface copies a protected value any other way (WONEQR36-B27). The service
   reports its state (`states`, `state`), and the status line's

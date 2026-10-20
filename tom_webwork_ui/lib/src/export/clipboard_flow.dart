@@ -12,10 +12,10 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../shell/app_state.dart';
-import '../shell/host_io.dart';
 import 'reference_loading.dart';
 import '../shell/notices.dart';
 
@@ -27,7 +27,7 @@ Future<void> runWebworkCopyWithFormatting(
   BuildContext context, {
   String? sectionId,
   WebworkSerializeScope scope = WebworkSerializeScope.subtree,
-  WebworkPlaceOnClipboard? placeOnClipboard,
+  TomPlaceOnClipboard? placeOnClipboard,
 }) async {
   final app = WebworkAppState.of(context);
   final tab = app.workspace.activeTab;
@@ -79,12 +79,12 @@ Future<void> runWebworkCopyWithFormatting(
   _report(
     context,
     switch (placement) {
-      WebworkClipboardPlacement.both => 'Copied with formatting.',
+      TomClipboardPlacement.both => 'Copied with formatting.',
       // Named, not hidden: a paste that arrives unformatted is otherwise
       // indistinguishable from the feature being broken.
-      WebworkClipboardPlacement.plainTextOnly =>
+      TomClipboardPlacement.plainTextOnly =>
         'Copied as plain text — this platform offers no rich-text clipboard.',
-      WebworkClipboardPlacement.failed => 'Could not copy to the clipboard.',
+      TomClipboardPlacement.failed => 'Could not copy to the clipboard.',
     },
     warnings: [
       ...rendering.warnings,

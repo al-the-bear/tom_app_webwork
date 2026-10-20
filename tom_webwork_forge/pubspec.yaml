@@ -34,6 +34,9 @@ dependencies:
   # app renders, and drives the same WebworkAppState.
   tom_webwork_ui:
     path: ../tom_webwork_ui
+  # The desktop print path and the place/print shapes the hosted actions take.
+  tom_reusable_ui:
+    path: ../reusable/tom_reusable_ui
   tom_webwork_core:
     path: ../tom_webwork_core
   # D12 §5: the desktop host capabilities the standalone root binds too — the

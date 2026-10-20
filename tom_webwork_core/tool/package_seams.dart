@@ -4966,6 +4966,115 @@ List<SeamViolation> auditSharedUtilityHome(
 }
 
 // ---------------------------------------------------------------------------
+// Seam — reusable UI can leave the repository unchanged (REUSABLE)
+// ---------------------------------------------------------------------------
+
+/// Where the reusable packages live, relative to the `app_webwork` root.
+const reusableTree = 'reusable';
+
+/// Packages a reusable package may not name: the product's own, and the two
+/// copyleft dependencies whose licence it would inherit.
+const reusableBannedPrefixes = <String>['tom_webwork_'];
+const reusableBannedPackages = <String>{'kdbx', 'appflowy_editor'};
+
+bool _bannedForReusable(String package) =>
+    reusableBannedPackages.contains(package) ||
+    reusableBannedPrefixes.any(package.startsWith);
+
+/// REUSABLE: every package under `reusable/` can move to a repository of its
+/// own without an edit (wave-1 reusable components, decision 3 of the
+/// extraction).
+///
+/// Four facts make that true, and each is checked: its pubspec names no
+/// `tom_webwork_*` package and neither `kdbx` nor `appflowy_editor` (GPL and
+/// AGPL — a BSD package that depended on either would not be BSD); no file in
+/// it imports one; no relative import leaves the package directory; and it
+/// carries a BSD 3-Clause `LICENSE`. A fifth keeps it usable by every
+/// platform: the default entry point (`lib/<name>.dart`) reaches neither
+/// `dart:io` nor `package:web` — platform halves have entry points of their
+/// own.
+List<SeamViolation> auditReusablePackages(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  final packages = packagesIn(p.join(webworkRoot, reusableTree));
+  if (packages.isEmpty) {
+    return [
+      SeamViolation(
+        'REUSABLE',
+        'no package under $reusableTree/ — the walk found nothing, so it '
+            'proved nothing.',
+      ),
+    ];
+  }
+  for (final pubspec in packages) {
+    final where = '$reusableTree/${p.basename(pubspec.directory)}';
+    for (final name in pubspec.dependencies) {
+      if (_bannedForReusable(name)) {
+        violations.add(SeamViolation(
+          'REUSABLE',
+          '$where/pubspec.yaml depends on $name; a reusable package names no '
+              'Webwork package and no copyleft dependency.',
+        ));
+      }
+    }
+    final license = File(p.join(pubspec.directory, 'LICENSE'));
+    if (!license.existsSync() ||
+        !license.readAsStringSync().startsWith('BSD 3-Clause License')) {
+      violations.add(SeamViolation(
+        'REUSABLE',
+        '$where carries no BSD 3-Clause LICENSE.',
+      ));
+    }
+    for (final tree in ['lib', 'test', 'example']) {
+      final dir = Directory(p.join(pubspec.directory, tree));
+      if (!dir.existsSync()) continue;
+      for (final file in dir.listSync(recursive: true).whereType<File>()) {
+        if (!file.path.endsWith('.dart')) continue;
+        final relative = p.relative(file.path, from: pubspec.directory);
+        for (final uri in directiveUris(file.readAsStringSync())) {
+          if (uri.startsWith('package:') && _bannedForReusable(packageOf(uri))) {
+            violations.add(SeamViolation(
+              'REUSABLE',
+              '$where/$relative imports $uri.',
+            ));
+          } else if (!uri.contains(':')) {
+            final target = p.normalize(p.join(p.dirname(file.path), uri));
+            if (!p.isWithin(pubspec.directory, target)) {
+              violations.add(SeamViolation(
+                'REUSABLE',
+                '$where/$relative imports $uri, which is outside the package.',
+              ));
+            }
+          }
+        }
+      }
+    }
+    final entry = p.join(pubspec.directory, 'lib', '${pubspec.name}.dart');
+    if (!File(entry).existsSync()) {
+      violations.add(SeamViolation(
+        'REUSABLE',
+        '$where has no default entry point lib/${pubspec.name}.dart.',
+      ));
+      continue;
+    }
+    for (final uri in externalImportsOf(entry)) {
+      if (uri == 'dart:io' || _packageOfUri(uri) == 'web') {
+        violations.add(SeamViolation(
+          'REUSABLE',
+          '$where/lib/${pubspec.name}.dart reaches $uri; the default entry '
+              'point is for every platform, and a platform half has an entry '
+              'point of its own.',
+        ));
+      }
+    }
+  }
+  return violations;
+}
+
+/// [packageOf] for a `package:` URI, null for anything else.
+String? _packageOfUri(String uri) =>
+    uri.startsWith('package:') ? packageOf(uri) : null;
+
+// ---------------------------------------------------------------------------
 // Driver
 // ---------------------------------------------------------------------------
 
@@ -5097,6 +5206,10 @@ final List<SeamAudit> seamAudits = [
   (
     label: 'UTIL-HOME a shared utility is declared once, in tom_basics',
     run: (w, ws) => auditSharedUtilityHome(w, ws),
+  ),
+  (
+    label: 'REUSABLE reusable UI names no Webwork package and links anywhere',
+    run: (w, _) => auditReusablePackages(w),
   ),
 ];
 

@@ -29,6 +29,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
+import 'package:tom_reusable_ui/desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
@@ -226,9 +227,11 @@ void main() {
       test(
           'WONEQR50-4e1: Linux — html as UTF-8 bytes, text as it is, both in '
           'one act [1004]', () async {
-        final placed = await placeWebworkClipboard(
-            html: '<p>Grüße</p>', text: 'Grüße\nzwei', platform: 'linux');
-        expect(placed, WebworkClipboardPlacement.both);
+        final placed = await const TomRichClipboard(
+          channel: webworkClipboardChannel,
+          platform: 'linux',
+        ).place(html: '<p>Grüße</p>', text: 'Grüße\nzwei');
+        expect(placed, TomClipboardPlacement.both);
         final args = runner.single.arguments as Map;
         expect(runner.single.method, 'place');
         expect(utf8.decode(args['html'] as Uint8List), '<p>Grüße</p>');
@@ -238,11 +241,11 @@ void main() {
       test(
           'WONEQR50-4e2: Windows — html as a CF_HTML payload, text with CRLF '
           '[1004]', () async {
-        final placed = await placeWebworkClipboard(
-            html: '<html><body><p>x</p></body></html>',
-            text: 'a\nb',
-            platform: 'windows');
-        expect(placed, WebworkClipboardPlacement.both);
+        final placed = await const TomRichClipboard(
+          channel: webworkClipboardChannel,
+          platform: 'windows',
+        ).place(html: '<html><body><p>x</p></body></html>', text: 'a\nb');
+        expect(placed, TomClipboardPlacement.both);
         final args = runner.single.arguments as Map;
         expect(latin1.decode((args['html'] as Uint8List).sublist(0, 12)),
             'Version:0.9\r');

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:url_launcher/url_launcher.dart' as launcher;
@@ -30,7 +31,7 @@ Future<bool> webworkOpenUrlExternally(Uri url) =>
 ///   default, §5), when the body is disposed — a closed tab, a closed
 ///   document — and when the section it draws is replaced.
 /// - **Copy any other way.** Every copy, UserName and URL included, goes
-///   through the shell's [WebworkProtectedClipboard], so the D3 §6 auto-clear
+///   through the shell's [TomProtectedClipboard], so the D3 §6 auto-clear
 ///   applies and the status line's chip shows it. Without a [clipboard] there
 ///   are no copy buttons at all, not buttons that copy plainly.
 /// - **Show a foreign value.** A field another application wrote is listed by
@@ -52,7 +53,7 @@ class WebworkPasswordSectionBody extends StatefulWidget {
 
   /// The shell's protected clipboard. Null leaves the body with no copy
   /// buttons.
-  final WebworkProtectedClipboard? clipboard;
+  final TomProtectedClipboard? clipboard;
 
   /// Opens the URL field's value. Null leaves the body with no open button.
   final WebworkUrlOpener? openUrl;

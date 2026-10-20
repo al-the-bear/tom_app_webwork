@@ -559,7 +559,7 @@ class _WebworkAppState extends State<WebworkApp> {
       sync: sync,
       // D3 §6: a copied protected value is marked concealed where the
       // platform has a flag for it, and cleared after the configured delay.
-      clipboardPort: const WebworkDesktopClipboardPort(),
+      clipboardPort: webworkDesktopClipboardPort,
       // D3 §7.1: the Settings area reports where the log is and offers to
       // reveal it. A fact plus one command, which is why it is its own small
       // port rather than three more members on `WebworkShellActions`.

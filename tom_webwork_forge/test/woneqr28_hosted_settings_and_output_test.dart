@@ -19,6 +19,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -291,7 +292,7 @@ void main() {
         },
         placeOnClipboard: ({required html, required text}) async {
           copied.add((html, text));
-          return WebworkClipboardPlacement.both;
+          return TomClipboardPlacement.both;
         },
       );
       final shell = (await tester.runAsync(() async => _host(module)))!;

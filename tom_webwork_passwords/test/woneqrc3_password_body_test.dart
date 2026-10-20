@@ -7,6 +7,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_passwords/tom_webwork_passwords.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -16,19 +17,19 @@ const idOther = 'c3b00000-0000-4000-8000-000000000002';
 const secret = 'hunter2-correct-horse-c3b';
 const otherSecret = 'another-secret-c3b';
 
-class FakeClipboard implements WebworkClipboardPort {
+class FakeClipboard implements TomClipboardPort {
   String? text;
   final placed = <String>[];
 
   @override
-  Future<WebworkClipboardReceipt?> placeConcealed(String value) async {
+  Future<TomClipboardReceipt?> placeConcealed(String value) async {
     placed.add(value);
     text = value;
-    return WebworkClipboardReceipt(value);
+    return TomClipboardReceipt(value);
   }
 
   @override
-  Future<bool> clearIfHolding(WebworkClipboardReceipt receipt) async {
+  Future<bool> clearIfHolding(TomClipboardReceipt receipt) async {
     if (text != receipt.text) return false;
     text = null;
     return true;
@@ -58,7 +59,7 @@ WebworkSection login({
 
 Widget host(
   WebworkSection section, {
-  WebworkProtectedClipboard? clipboard,
+  TomProtectedClipboard? clipboard,
   WebworkUrlOpener? openUrl,
   Duration revealFor = const Duration(seconds: 30),
 }) {
@@ -176,7 +177,7 @@ void main() {
       'through the protected clipboard and clear themselves [1006]',
       (tester) async {
     final port = FakeClipboard();
-    final clipboard = WebworkProtectedClipboard(
+    final clipboard = TomProtectedClipboard(
       port: port,
       clearAfter: () => const Duration(seconds: 30),
     );

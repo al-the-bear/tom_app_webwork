@@ -35,6 +35,9 @@ dependencies:
     path: ../tom_webwork_core
   tom_webwork_ui:
     path: ../tom_webwork_ui
+  # The browser's print dialog and two-flavour clipboard (web.dart).
+  tom_reusable_ui:
+    path: ../reusable/tom_reusable_ui
   # The content editors, through the one registration both roots call.
   tom_webwork_views:
     path: ../tom_webwork_views

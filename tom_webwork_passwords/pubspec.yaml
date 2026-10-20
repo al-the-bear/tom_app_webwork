@@ -21,12 +21,18 @@ dependencies:
   # Core and the shell, and no other content package (arc §5).
   tom_webwork_ui:
     path: ../tom_webwork_ui
+  # The protected clipboard (TomProtectedClipboard) the copy buttons go through.
+  tom_basics:
+    path: ../../tom_ai/basics/tom_basics
   # The D10 §5 open-in-browser affordance on the URL field. The one plugin
   # this package names; it links for the browser root as well as the desktop
   # ones.
   url_launcher: ^6.3.0
 
 dev_dependencies:
+  # The Flutter clipboard binding the example and tests wire in.
+  tom_reusable_ui:
+    path: ../reusable/tom_reusable_ui
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0

@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_basics/utilities.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../actions/action_focus.dart';
@@ -31,7 +33,6 @@ import 'device_settings_controller.dart';
 import 'layout_persistence.dart';
 import 'preferences_controller.dart';
 import 'panels/settings_storage_banner.dart';
-import 'protected_clipboard_port.dart';
 import 'shell_actions.dart';
 import '../content/sheet_shift_flow.dart';
 import '../structure/section_picker.dart';
@@ -146,12 +147,12 @@ class WebworkAppState extends ChangeNotifier {
   /// value concealed where the platform can; the default compares text over
   /// Flutter's `Clipboard`. The password field's copy (D10) consumes it; no
   /// surface copies a protected value any other way.
-  late final WebworkProtectedClipboard protectedClipboard =
-      WebworkProtectedClipboard(
+  late final TomProtectedClipboard protectedClipboard =
+      TomProtectedClipboard(
     port: _clipboardPort,
     clearAfter: () => preferences.preferences.clipboardClearAfter,
   );
-  final WebworkClipboardPort _clipboardPort;
+  final TomClipboardPort _clipboardPort;
 
   /// The D2 §3.3 **root context** every open document resolves against: the
   /// `preferences` group's default categories, as the set they mean.
@@ -536,7 +537,7 @@ class WebworkAppState extends ChangeNotifier {
     WebworkAiTrailController? aiTrail,
     WebworkScriptController? scripts,
     WebworkAuditLog? audit,
-    WebworkClipboardPort clipboardPort = const WebworkFlutterClipboardPort(),
+    TomClipboardPort clipboardPort = const TomFlutterClipboardPort(),
   })  : audit = audit ?? WebworkMemoryAuditLog(),
         tokens = tokens ?? signIn,
         _clipboardPort = clipboardPort,
