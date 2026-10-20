@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -18,7 +19,7 @@ const idRoot = '00000000-0000-4000-8000-000000000001';
 const idPass = '00000000-0000-4000-8000-000000000009';
 
 WebworkLifecycleController controller({Credentials? defaultKey}) {
-  final provider = WebworkKeyProvider();
+  final provider = TomKdbxKeyProvider();
   if (defaultKey != null) provider.defaultKey = defaultKey;
   final keys = WebworkKeyController(
     provider: provider,

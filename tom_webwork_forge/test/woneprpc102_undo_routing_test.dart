@@ -24,11 +24,11 @@ import 'package:tom_editors_shared/tom_editors_shared.dart';
 // Prefixed: `tom_editors_shared` declares an `UndoEntry` of its own, and the
 // one that matters here is the host manager's.
 import 'package:tom_forge_core/tom_forge_undo.dart' as forge;
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 // A non-default core entry point, which seam S26 permits here because
 // `tom_webwork_forge` is a composition root: a Forge-hosted Webwork resolves
 // P8 keys exactly as the standalone one does.
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -37,7 +37,7 @@ const _idText = '00000000-0000-4000-8000-000000000002';
 
 WebworkAppState _buildApp() {
   final keys = WebworkKeyController(
-    provider: WebworkKeyProvider(),
+    provider: TomKdbxKeyProvider(),
     store: TomInMemoryKeyStore(),
   );
   return WebworkAppState(

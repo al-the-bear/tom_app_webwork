@@ -9,6 +9,7 @@ import 'dart:typed_data';
 
 import 'package:test/test.dart';
 import 'package:tom_crypto/protected_value.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -420,13 +421,15 @@ void main() {
         'and an empty list admits no iframe [1005]', () async {
       final credentials = Credentials(ProtectedValue.fromString('pw'));
       final store =
-          WebworkKdbxSettingsStore(KdbxFormat().create(credentials, 's'))
+          TomKdbxSettingsStore(KdbxFormat().create(credentials, 's'),
+            namespace: webworkSettingsNamespace)
             ..markAsSettings();
       expect(store.publishingSettings, WebworkPublishingSettings.defaults);
       store.publishingSettings =
           const WebworkPublishingSettings(embedHosts: []);
-      final reopened = WebworkKdbxSettingsStore(await KdbxFormat()
-          .read(Uint8List.fromList(await store.saveBytes()), credentials));
+      final reopened = TomKdbxSettingsStore(await KdbxFormat()
+          .read(Uint8List.fromList(await store.saveBytes()), credentials),
+            namespace: webworkSettingsNamespace);
       final hosts = reopened.publishingSettings.embedHosts;
       expect(hosts, isEmpty);
       expect(

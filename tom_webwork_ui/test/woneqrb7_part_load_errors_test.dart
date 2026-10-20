@@ -24,6 +24,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -71,7 +72,7 @@ int lineOfTab(String text) =>
 
 class _Device {
   final remote = MemoryRemote();
-  final provider = WebworkKeyProvider()
+  final provider = TomKdbxKeyProvider()
     ..registerKeyFor(kdbxLoc, const TomKeyMaterial(passphrase: passphrase));
   final log = TomInMemoryDiagnostics();
   final kdbxStore = WebworkKdbxStore();
@@ -106,7 +107,7 @@ class _Device {
         Credentials(ProtectedValue.fromString(passphrase)),
       );
       final entry = file.body.rootGroup.entries.singleWhere(
-          (e) => webworkCanonicalFromKdbxUuid(e.uuid) == sectionId);
+          (e) => tomCanonicalFromKdbxUuid(e.uuid) == sectionId);
       final handBroken = entry
           .getString(WebworkKdbxStore.keyContent)!
           .getText()!

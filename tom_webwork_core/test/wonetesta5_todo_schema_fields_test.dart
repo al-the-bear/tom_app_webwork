@@ -10,6 +10,7 @@ library;
 
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 

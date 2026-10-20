@@ -159,6 +159,7 @@ export 'src/settings/device_settings.dart';
 export 'src/settings/publishing_settings.dart';
 export 'src/settings/roaming_preferences.dart';
 export 'src/settings/scripting_settings.dart';
+export 'src/settings/settings_names.dart';
 export 'src/storage/document_codec.dart';
 export 'src/storage/document_format.dart';
 export 'src/storage/document_store.dart';

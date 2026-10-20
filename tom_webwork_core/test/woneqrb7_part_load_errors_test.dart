@@ -15,6 +15,7 @@ import 'dart:convert';
 
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -76,7 +77,7 @@ int breakBundlePart(TomMemoryBundleMedium medium, String file) {
 }
 
 KdbxEntry entryOf(KdbxFile file, String id) => file.body.rootGroup.entries
-    .singleWhere((e) => webworkCanonicalFromKdbxUuid(e.uuid) == id);
+    .singleWhere((e) => tomCanonicalFromKdbxUuid(e.uuid) == id);
 
 /// Hand-breaks the entry [id] of [file]; returns the line of the tab.
 int breakKdbxEntry(KdbxFile file, String id) {

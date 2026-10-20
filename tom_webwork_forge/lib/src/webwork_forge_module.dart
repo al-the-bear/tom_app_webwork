@@ -15,6 +15,7 @@ import 'package:tom_forge_core/tom_forge_core.dart'
         ForgeContextMenuContribution,
         ForgeDiagnosticCollection;
 import 'package:tom_forge_ui/tom_forge_ui.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -35,7 +36,7 @@ import 'forge_webwork_editor.dart';
 /// registry it opens — and the module's diagnostics sink, so a container that
 /// cannot be opened is a problem in Forge's Problems panel.
 typedef WebworkForgeSettingsOpener = Future<WebworkAppSettings> Function(
-  WebworkKeyProvider keys,
+  TomKdbxKeyProvider keys,
   TomDiagnostics diagnostics,
 );
 
@@ -83,7 +84,7 @@ class WebworkForgeHosting {
   /// module's own sessions register both wave-1 tiers (D3 §5); a tool
   /// writing a local file needs the one.
   factory WebworkForgeHosting.fresh() {
-    final provider = WebworkKeyProvider();
+    final provider = TomKdbxKeyProvider();
     const backends = <TomStorage>[TomLocalFileSystemStorage()];
     final documents = WebworkDocumentStore(
       backends: backends,
@@ -110,7 +111,7 @@ class WebworkForgeHosting {
   final WebworkKeyController keys;
 
   /// The KDBX binding [keys] resolves through, which the KDBX codec needs.
-  final WebworkKeyProvider keyProvider;
+  final TomKdbxKeyProvider keyProvider;
   final TomDiagnostics diagnostics;
 
   /// The storage backends this host resolves locators through — the set
@@ -397,7 +398,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   final WebworkAppState Function(WebworkForgeHosting hosting) _createApp;
 
   final TomKeyStore _keyStore;
-  final WebworkKeyProvider _keyProvider = WebworkKeyProvider();
+  final TomKdbxKeyProvider _keyProvider = TomKdbxKeyProvider();
 
   final WebworkForgeSettingsOpener? _openSettings;
 
@@ -490,7 +491,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   /// The registry collaboration containers open through (D11 §2.3): P8
   /// gives them a default key of their own, and [keys] copies the document
   /// default across when none is configured.
-  final WebworkKeyProvider _collaborationKeys = WebworkKeyProvider();
+  final TomKdbxKeyProvider _collaborationKeys = TomKdbxKeyProvider();
 
   /// The P8 keys, shared by every document this module opens and held by
   /// Webwork's own key store: a key entered in the prompt goes here and
@@ -1572,7 +1573,7 @@ class WebworkForgeCollaboration {
   });
 
   /// The registry collaboration containers open through (D11 §2.3).
-  final WebworkKeyProvider keys;
+  final TomKdbxKeyProvider keys;
 
   /// The D3 §1.2 `tokens` group, for the GitHub Issues backend.
   final TomTokenSource tokens;

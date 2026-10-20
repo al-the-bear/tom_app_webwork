@@ -18,6 +18,7 @@ import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -142,12 +143,12 @@ void main() {
 
   WebworkKdbxAnnotationStore store({
     Credentials? defaultKey,
-    WebworkKeyProvider? keys,
+    TomKdbxKeyProvider? keys,
   }) =>
       WebworkKdbxAnnotationStore(
         storage: storage,
         scope: scope(),
-        keys: keys ?? WebworkKeyProvider(defaultKey: defaultKey ?? key('c')),
+        keys: keys ?? TomKdbxKeyProvider(defaultKey: defaultKey ?? key('c')),
       );
 
   String path(String name) => '$folder/$name';
@@ -388,11 +389,11 @@ void main() {
       final entries = file.body.rootGroup.entries.toList();
       expect(entries, hasLength(2));
       expect(
-        entries.map((e) => webworkCanonicalFromKdbxUuid(e.uuid)).toSet(),
+        entries.map((e) => tomCanonicalFromKdbxUuid(e.uuid)).toSet(),
         {idIntro, idTasks},
       );
       for (final entry in entries) {
-        final sectionId = webworkCanonicalFromKdbxUuid(entry.uuid);
+        final sectionId = tomCanonicalFromKdbxUuid(entry.uuid);
         expect(entry.getString(KdbxKeyCommon.TITLE)?.getText(), sectionId,
             reason: 'a bucket has no headline; the UUID is what identifies it '
                 'in a KDBX browser');
@@ -429,7 +430,7 @@ void main() {
       final foreign = KdbxEntry.create(file, file.body.rootGroup)
         ..setString(KdbxKeyCommon.TITLE, PlainValue('a password'));
       file.body.rootGroup.addEntry(foreign);
-      final foreignUuid = webworkCanonicalFromKdbxUuid(foreign.uuid);
+      final foreignUuid = tomCanonicalFromKdbxUuid(foreign.uuid);
       await storage.commit(
         writer.locator,
         TomChangeset.singleFile(await file.save()),
@@ -497,7 +498,7 @@ void main() {
       );
       final byId = {
         for (final e in file.body.rootGroup.entries)
-          webworkCanonicalFromKdbxUuid(e.uuid): e,
+          tomCanonicalFromKdbxUuid(e.uuid): e,
       };
       expect(byId[idIntro]!.history, hasLength(1),
           reason: 'the bucket changed once, so it has one prior version');
@@ -534,7 +535,7 @@ void main() {
 
       // The prompt's answer is a per-file override — which is the whole point
       // of P8: the collaboration file may use a key no other file uses.
-      final keys = WebworkKeyProvider(defaultKey: key('not-the-key'));
+      final keys = TomKdbxKeyProvider(defaultKey: key('not-the-key'));
       keys.setKeyFor(wrong.locator, key('the-real-key'));
       final prompted = store(keys: keys);
       await prompted.load();
@@ -549,7 +550,7 @@ void main() {
       final none = WebworkKdbxAnnotationStore(
         storage: storage,
         scope: scope(),
-        keys: WebworkKeyProvider(),
+        keys: TomKdbxKeyProvider(),
       );
       await none.load();
       await none.addComment(idIntro, comment());
@@ -623,7 +624,7 @@ void main() {
       final racer = WebworkKdbxAnnotationStore(
         storage: racing,
         scope: scope(),
-        keys: WebworkKeyProvider(defaultKey: key('c')),
+        keys: TomKdbxKeyProvider(defaultKey: key('c')),
       );
       await racer.load();
       await racer.addComment(idIntro, comment(body: 'Seed.'));
@@ -665,7 +666,7 @@ void main() {
       final racer = WebworkKdbxAnnotationStore(
         storage: racing,
         scope: scope(),
-        keys: WebworkKeyProvider(defaultKey: key('c')),
+        keys: TomKdbxKeyProvider(defaultKey: key('c')),
       );
       await racer.load();
       await racer.addComment(idIntro, comment());
@@ -697,7 +698,7 @@ void main() {
           storage: storage,
           scope: scope(),
           target: target,
-          keys: WebworkKeyProvider(defaultKey: credentials ?? key('c')),
+          keys: TomKdbxKeyProvider(defaultKey: credentials ?? key('c')),
         );
 
     test(
@@ -745,7 +746,7 @@ void main() {
         key('c'),
       );
       final entry = file.body.rootGroup.entries
-          .singleWhere((e) => webworkCanonicalFromKdbxUuid(e.uuid) == idIntro);
+          .singleWhere((e) => tomCanonicalFromKdbxUuid(e.uuid) == idIntro);
       expect(entry.history, hasLength(1));
       expect(bucketOf(entry.history.single).comments.single.body, 'v1.');
       expect(bucketOf(entry).comments, hasLength(2));
@@ -820,7 +821,7 @@ void main() {
           storage: storage,
           scope: scope(),
           target: WebworkCollaborationForm.kdbx,
-          keys: WebworkKeyProvider(),
+          keys: TomKdbxKeyProvider(),
         ),
         throwsA(isA<TomKeyRequiredException>()),
       );
@@ -898,7 +899,7 @@ void main() {
 
 /// The section ids of [entries], in iteration order.
 Iterable<String> sectionIdsOf(Iterable<KdbxEntry> entries) =>
-    entries.map((e) => webworkCanonicalFromKdbxUuid(e.uuid));
+    entries.map((e) => tomCanonicalFromKdbxUuid(e.uuid));
 
 /// The bucket an entry carries — read through the same codec the store uses,
 /// so a test cannot pass because it decoded the fragment more leniently than

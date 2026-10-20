@@ -26,6 +26,7 @@ import 'dart:convert';
 import 'package:kdbx/kdbx.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -165,7 +166,7 @@ void main() {
       final store = WebworkKdbxStore();
       final file = store.create(baseDocument(), key);
       final entry = file.body.rootGroup.entries.singleWhere(
-          (e) => webworkCanonicalFromKdbxUuid(e.uuid) == idDiagram);
+          (e) => tomCanonicalFromKdbxUuid(e.uuid) == idDiagram);
       entry
         ..setString(WebworkKdbxStore.keyType, PlainValue('diagram'))
         ..setString(WebworkKdbxStore.keyContent, PlainValue(diagramFragment));
@@ -181,13 +182,13 @@ void main() {
 
       doc.updateHeadline(idText, 'Notes, edited');
       final historyBefore = reopened.body.rootGroup.entries
-          .singleWhere((e) => webworkCanonicalFromKdbxUuid(e.uuid) == idDiagram)
+          .singleWhere((e) => tomCanonicalFromKdbxUuid(e.uuid) == idDiagram)
           .history
           .length;
       store.writeInto(doc, reopened);
       final saved = await store.load(await store.saveBytes(reopened), key);
       final written = saved.body.rootGroup.entries.singleWhere(
-          (e) => webworkCanonicalFromKdbxUuid(e.uuid) == idDiagram);
+          (e) => tomCanonicalFromKdbxUuid(e.uuid) == idDiagram);
       expect(written.getString(WebworkKdbxStore.keyContent)?.getText(),
           diagramFragment);
       expect(written.getString(WebworkKdbxStore.keyType)?.getText(), 'diagram');
@@ -201,7 +202,7 @@ void main() {
       final file = store.create(baseDocument(), key);
       // Document-scoped data under an unknown type: no `id`/`type` of its own.
       final reserved = KdbxEntry.create(file, file.body.rootGroup)
-        ..assignUuid(webworkKdbxUuidFromCanonical(
+        ..assignUuid(tomKdbxUuidFromCanonical(
             '00000000-0000-4000-8000-0000000000fe'));
       file.body.rootGroup.addEntry(reserved);
       reserved
@@ -210,7 +211,7 @@ void main() {
       // Section-shaped, but its id is not the entry's: not this entry's
       // section either.
       final mismatched = KdbxEntry.create(file, file.body.rootGroup)
-        ..assignUuid(webworkKdbxUuidFromCanonical(
+        ..assignUuid(tomKdbxUuidFromCanonical(
             '00000000-0000-4000-8000-0000000000ff'));
       file.body.rootGroup.addEntry(mismatched);
       mismatched

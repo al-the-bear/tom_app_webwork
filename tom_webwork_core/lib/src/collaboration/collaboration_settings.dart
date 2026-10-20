@@ -2,7 +2,7 @@
 /// annotations use (D11 §5), and which container **form** its collaboration file
 /// takes when one is first created (D11 §4.2).
 ///
-/// A **consumer** of `WebworkKdbxSettingsStore`, not an extension of it (seam
+/// A **consumer** of `TomKdbxSettingsStore`, not an extension of it (seam
 /// S23) — and, like `WebworkSyncSettings`, plain Dart with no `kdbx` import, so
 /// a plaintext-only build reads the same settings from the same fragment.
 ///

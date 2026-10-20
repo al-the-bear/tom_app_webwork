@@ -23,10 +23,10 @@ import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 /// A secret store that has forgotten everything — a keychain wiped by an OS
@@ -52,12 +52,12 @@ void main() {
   tearDown(() => dir.deleteSync(recursive: true));
 
   String containerPath() =>
-      '${dir.path}/${WebworkSettingsContainer.fileName}';
+      '${dir.path}/$webworkSettingsFileName';
 
   /// Writes a real container with a real setting in it, then returns its bytes.
   Future<List<int>> seedContainer(TomInMemorySecretStore secrets) async {
     final settings = await WebworkAppSettings.local(
-      keys: WebworkKeyProvider(),
+      keys: TomKdbxKeyProvider(),
       secrets: secrets,
       directory: dir.path,
     );
@@ -82,7 +82,7 @@ void main() {
       // existing file no longer opens.
       final log = TomInMemoryDiagnostics();
       final settings = await WebworkAppSettings.local(
-        keys: WebworkKeyProvider(),
+        keys: TomKdbxKeyProvider(),
         secrets: WipedSecretStore(),
         directory: dir.path,
         diagnostics: log,
@@ -113,7 +113,7 @@ void main() {
       await seedContainer(secrets);
 
       final settings = await WebworkAppSettings.local(
-        keys: WebworkKeyProvider(),
+        keys: TomKdbxKeyProvider(),
         secrets: WipedSecretStore(),
         directory: dir.path,
         diagnostics: TomInMemoryDiagnostics(),
@@ -137,14 +137,15 @@ void main() {
       // setting has reverted — and the operation is what tells them apart in
       // the log.
       final locator = '${dir.path}/nope/'
-          '${WebworkSettingsContainer.fileName}';
+          '$webworkSettingsFileName';
       final settings = WebworkAppSettings(
-        WebworkSettingsContainer(
+        TomKdbxSettingsContainer(
           locator: locator,
           storage: const _RefusingStorage(),
-          keys: WebworkKeyProvider()
+          keys: TomKdbxKeyProvider()
             ..setKeyFor(
                 locator, Credentials(ProtectedValue.fromString('x'))),
+                  namespace: webworkSettingsNamespace,
         ),
         device: TomDeviceSettings(
           locator: '${dir.path}/${WebworkDeviceKeys.fileName}',
@@ -167,7 +168,7 @@ void main() {
 
       final log = TomInMemoryDiagnostics();
       final settings = await WebworkAppSettings.local(
-        keys: WebworkKeyProvider(),
+        keys: TomKdbxKeyProvider(),
         secrets: WipedSecretStore(),
         directory: dir.path,
         diagnostics: log,
@@ -253,7 +254,7 @@ void main() {
       // and a queue with only a listener path would reintroduce it the day a
       // second composition root reports something during its own build.
       final keys = WebworkKeyController(
-        provider: WebworkKeyProvider(),
+        provider: TomKdbxKeyProvider(),
         store: TomInMemoryKeyStore(),
       );
       final app = WebworkAppState(

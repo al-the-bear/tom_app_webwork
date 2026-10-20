@@ -19,6 +19,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -90,7 +91,7 @@ final class _Store extends WebworkAnnotationStoreBase {
 
 WebworkCollaborationSyncUnitFactory factory() => webworkCollaborationSyncUnits(
       documents: WebworkDocumentStore(backends: [_PrefixStorage(folder)]),
-      keys: WebworkKeyProvider(
+      keys: TomKdbxKeyProvider(
         defaultKey: Credentials(ProtectedValue.fromString('woneprpc65')),
       ),
     );

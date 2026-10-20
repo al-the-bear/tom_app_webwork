@@ -31,6 +31,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_core_storage/io.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -104,7 +105,7 @@ void main() {
   const storage = TomLocalFileSystemStorage();
 
   final key = Credentials(ProtectedValue.fromString('woneprpc64'));
-  WebworkKeyProvider keys() => WebworkKeyProvider(defaultKey: key);
+  TomKdbxKeyProvider keys() => TomKdbxKeyProvider(defaultKey: key);
 
   setUp(() {
     folder = Directory(p.join(
@@ -318,7 +319,7 @@ void main() {
       final wrong = WebworkKdbxAnnotationStore(
         scope: scope,
         storage: storage,
-        keys: WebworkKeyProvider(
+        keys: TomKdbxKeyProvider(
             defaultKey: Credentials(ProtectedValue.fromString('not it'))),
       );
       // An empty bucket would be indexed as "this section has no annotations",

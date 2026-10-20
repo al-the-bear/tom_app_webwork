@@ -19,6 +19,7 @@ import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_crypto/protected_value.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -71,7 +72,7 @@ class _Rig {
 
 Future<MemoryRemote> _vault() async {
   final remote = MemoryRemote();
-  final provider = WebworkKeyProvider();
+  final provider = TomKdbxKeyProvider();
   final keys = WebworkKeyController(
     provider: provider,
     store: TomInMemoryKeyStore(),
@@ -93,7 +94,7 @@ Future<MemoryRemote> _vault() async {
 _Rig _device(MemoryRemote remote) {
   final log = TomInMemoryDiagnostics();
   final storage = MemoryStorage(remote);
-  final provider = WebworkKeyProvider();
+  final provider = TomKdbxKeyProvider();
   final keys = WebworkKeyController(
     provider: provider,
     store: TomInMemoryKeyStore(),

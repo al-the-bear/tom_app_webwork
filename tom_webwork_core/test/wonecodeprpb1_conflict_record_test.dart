@@ -12,6 +12,7 @@ library;
 
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'support/section_fixtures.dart';
@@ -241,7 +242,7 @@ void main() async {
       expect(reloaded.dirty, isFalse);
 
       final entry = reopened.body.rootGroup.entries.singleWhere(
-          (KdbxEntry e) => webworkCanonicalFromKdbxUuid(e.uuid) == idIntro);
+          (KdbxEntry e) => tomCanonicalFromKdbxUuid(e.uuid) == idIntro);
       expect(entry.history, isNotEmpty);
       expect(int.parse(record.loser!), lessThan(entry.history.length));
     });
@@ -257,7 +258,7 @@ void main() async {
       kdbxStore.writeInto(result.merged, file,
           extraHistory: result.losersForHistory);
       final entry = file.body.rootGroup.entries.singleWhere(
-          (KdbxEntry e) => webworkCanonicalFromKdbxUuid(e.uuid) == idIntro);
+          (KdbxEntry e) => tomCanonicalFromKdbxUuid(e.uuid) == idIntro);
       final historyLength = entry.history.length;
       final index = result.merged.conflictFor(idIntro)!.loser;
 
@@ -280,7 +281,7 @@ void main() async {
 
       final doc = kdbxStore.read(file);
       final entry = file.body.rootGroup.entries.singleWhere(
-          (KdbxEntry e) => webworkCanonicalFromKdbxUuid(e.uuid) == idIntro);
+          (KdbxEntry e) => tomCanonicalFromKdbxUuid(e.uuid) == idIntro);
       final historyLength = entry.history.length;
       final retainedIndex = int.parse(doc.conflictFor(idIntro)!.loser!);
 

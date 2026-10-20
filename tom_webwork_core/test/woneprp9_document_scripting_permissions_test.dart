@@ -19,6 +19,7 @@ import 'package:kdbx/kdbx.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -103,7 +104,7 @@ void main() async {
 
       final entry = file.body.rootGroup.entries.firstWhere(
         (e) =>
-            webworkCanonicalFromKdbxUuid(e.uuid) ==
+            tomCanonicalFromKdbxUuid(e.uuid) ==
             WebworkKdbxStore.preferencesEntryUuid,
       );
       expect(
@@ -130,7 +131,7 @@ void main() async {
       final store = WebworkKdbxStore();
       final file = store.create(sampleDoc(), credentials);
       expect(
-        file.body.rootGroup.entries.map((e) => webworkCanonicalFromKdbxUuid(e.uuid)),
+        file.body.rootGroup.entries.map((e) => tomCanonicalFromKdbxUuid(e.uuid)),
         isNot(contains(WebworkKdbxStore.preferencesEntryUuid)),
       );
     });
@@ -148,7 +149,7 @@ void main() async {
       final file = WebworkKdbxStore().create(doc, credentials);
       final entryValue = file.body.rootGroup.entries
           .firstWhere((e) =>
-              webworkCanonicalFromKdbxUuid(e.uuid) ==
+              tomCanonicalFromKdbxUuid(e.uuid) ==
               WebworkKdbxStore.preferencesEntryUuid)
           .getString(KdbxKey('webwork.content'))!
           .getText();
@@ -205,7 +206,7 @@ void main() async {
         ('00000000-0000-4000-8000-0000000000ff', 'futureThing'),
       ]) {
         final entry = KdbxEntry.create(file, file.body.rootGroup)
-          ..assignUuid(webworkKdbxUuidFromCanonical(uuid));
+          ..assignUuid(tomKdbxUuidFromCanonical(uuid));
         file.body.rootGroup.addEntry(entry);
         entry.setString(KdbxKey('webwork.type'), PlainValue(type));
         entry.setString(KdbxKey('webwork.content'), PlainValue('opaque: $type'));
@@ -228,7 +229,7 @@ void main() async {
 
       final survivors = {
         for (final e in reopened.body.rootGroup.entries)
-          webworkCanonicalFromKdbxUuid(e.uuid):
+          tomCanonicalFromKdbxUuid(e.uuid):
               e.getString(KdbxKey('webwork.content'))?.getText(),
       };
       expect(survivors['00000000-0000-4000-8000-0000000000fe'],
@@ -243,7 +244,8 @@ void main() async {
     KdbxFile newSettings() => KdbxFormat().create(credentials, 'settings');
 
     test('W9-8: the scripting group is a caller, not an engine case', () {
-      final settings = WebworkKdbxSettingsStore(newSettings())..markAsSettings();
+      final settings = TomKdbxSettingsStore(newSettings(),
+        namespace: webworkSettingsNamespace)..markAsSettings();
       expect(settings.isSettingsContainer, isTrue);
 
       final set = ScriptingPermissionSet.fromMap({
@@ -263,14 +265,16 @@ void main() async {
       // The openness claim, exercised: a group with no code anywhere in the
       // package reads and writes through the same two methods. If the registry
       // were closed, this would need an engine edit — that is the finding.
-      final settings = WebworkKdbxSettingsStore(newSettings());
+      final settings = TomKdbxSettingsStore(newSettings(),
+        namespace: webworkSettingsNamespace);
       settings.writeFragment('some-future-group', 'a: 1\n');
       expect(settings.readFragment('some-future-group'), 'a: 1\n');
       expect(settings.groupNames, contains('some-future-group'));
     });
 
     test('W9-10: a blank fragment removes the entry', () {
-      final settings = WebworkKdbxSettingsStore(newSettings());
+      final settings = TomKdbxSettingsStore(newSettings(),
+        namespace: webworkSettingsNamespace);
       settings.writeFragment('scripting', 'full:\n  allowSave: false\n');
       expect(settings.entries('scripting'), hasLength(1));
       settings.writeFragment('scripting', null);
@@ -279,8 +283,9 @@ void main() async {
 
     test('W9-11: tokens still work, now as a consumer of the registry',
         () async {
-      final settings = WebworkKdbxSettingsStore(newSettings());
-      final tokens = WebworkKdbxTokenStore(settings)
+      final settings = TomKdbxSettingsStore(newSettings(),
+        namespace: webworkSettingsNamespace);
+      final tokens = TomKdbxTokenStore(settings)
         ..put(const TomToken(
           host: 'github.com',
           secret: 'ghp_x',
@@ -665,7 +670,7 @@ void main() async {
       final file = store.create(sampleDoc(), credentials);
       final entry = KdbxEntry.create(file, file.body.rootGroup)
         ..assignUuid(
-            webworkKdbxUuidFromCanonical(WebworkKdbxStore.preferencesEntryUuid));
+            tomKdbxUuidFromCanonical(WebworkKdbxStore.preferencesEntryUuid));
       file.body.rootGroup.addEntry(entry);
       entry.setString(KdbxKey('webwork.type'), PlainValue('preferences'));
       entry.setString(

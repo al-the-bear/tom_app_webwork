@@ -18,6 +18,7 @@ import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:tom_basics/utilities.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -262,7 +263,7 @@ void main() {
         backends: [storage],
         codecs: [
           const WebworkBundleDocumentCodec(),
-          WebworkKdbxDocumentCodec(keys: WebworkKeyProvider(defaultKey: key)),
+          WebworkKdbxDocumentCodec(keys: TomKdbxKeyProvider(defaultKey: key)),
         ],
       );
       final (doc, asset) = imageDoc();
@@ -396,7 +397,7 @@ void main() {
       final store = WebworkDocumentStore(
         backends: [MemoryStorage(MemoryRemote())],
         codecs: [
-          WebworkKdbxDocumentCodec(keys: WebworkKeyProvider(defaultKey: key)),
+          WebworkKdbxDocumentCodec(keys: TomKdbxKeyProvider(defaultKey: key)),
         ],
       );
       final (doc, asset) = imageDoc();

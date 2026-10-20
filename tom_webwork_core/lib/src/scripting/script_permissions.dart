@@ -240,7 +240,7 @@ class WebworkScriptPermissionsNarrowing {
 ///
 /// Both are one line, and that is the point of seam S23: the D3 §1.2
 /// `scripting` settings group needed no change to
-/// `WebworkKdbxSettingsStore` — it is a caller of the generic
+/// `TomKdbxSettingsStore` — it is a caller of the generic
 /// `readFragment`/`writeFragment` pair, exactly like `preferences` and
 /// `conversion-service`. The document side is likewise a caller of the generic
 /// D1 §5.7 preference registry.

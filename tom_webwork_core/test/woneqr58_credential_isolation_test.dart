@@ -29,8 +29,8 @@ import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 import '../tool/package_seams.dart'
     show packagesIn, resolveWebworkRoot, stripDartComments;
@@ -66,8 +66,8 @@ final secretAccessors = <String, RegExp>{
   'loadDefaultKey': RegExp(r'\bloadDefaultKey\s*\('),
   'loadCollaborationDefaultKey': RegExp(r'\bloadCollaborationDefaultKey\s*\('),
   'loadOverrides': RegExp(r'\bloadOverrides\s*\('),
-  'WebworkKdbxTokenStore': RegExp(r'\bWebworkKdbxTokenStore\b'),
-  'WebworkKdbxKeyStore': RegExp(r'\bWebworkKdbxKeyStore\b'),
+  'TomKdbxTokenStore': RegExp(r'\bTomKdbxTokenStore\b'),
+  'TomKdbxKeyStore': RegExp(r'\bTomKdbxKeyStore\b'),
   'TomSecretStore': RegExp(r'\bTomSecretStore\b'),
   'KdbxKeyCommon.PASSWORD': RegExp(r'\bKdbxKeyCommon\.PASSWORD\b'),
   'ProtectedValue': RegExp(r'\bProtectedValue\b'),
@@ -79,16 +79,17 @@ void main() {
 
   /// A settings container holding a sentinel secret in every credential
   /// group, and an ordinary location that points at the token's host.
-  Future<WebworkKdbxSettingsStore> populated() async {
-    final settings = WebworkKdbxSettingsStore.create(KdbxFormat(), credentials);
-    WebworkKdbxTokenStore(settings).put(
+  Future<TomKdbxSettingsStore> populated() async {
+    final settings = TomKdbxSettingsStore.create(KdbxFormat(), credentials,
+      namespace: webworkSettingsNamespace);
+    TomKdbxTokenStore(settings).put(
       const TomToken(
         host: 'github.com',
         secret: sentinel,
         account: 'al-the-bear',
       ),
     );
-    final keys = WebworkKdbxKeyStore(settings);
+    final keys = TomKdbxKeyStore(settings);
     await keys.saveDefaultKey(const TomKeyMaterial(passphrase: sentinel));
     await keys.saveCollaborationDefaultKey(
       const TomKeyMaterial(passphrase: sentinel),
@@ -97,7 +98,7 @@ void main() {
       'github:al-the-bear/handbook',
       const TomKeyMaterial(passphrase: sentinel),
     );
-    WebworkKdbxLocationStore(settings).put(
+    TomKdbxLocationStore(settings).put(
       const TomStorageLocation(
         displayName: 'Handbook',
         locator: 'github:al-the-bear/handbook',
@@ -114,13 +115,13 @@ void main() {
         final settings = await populated();
         // The secret is there to be found: the test is not vacuous.
         expect(
-          (await WebworkKdbxTokenStore(
+          (await TomKdbxTokenStore(
             settings,
           ).tokenFor('github.com'))!.secret,
           sentinel,
         );
 
-        final listings = WebworkKdbxTokenStore(settings).listings;
+        final listings = TomKdbxTokenStore(settings).listings;
         expect(listings, hasLength(1));
         final shown = [
           for (final listing in listings) ...[
@@ -128,8 +129,8 @@ void main() {
             listing.host,
             '${listing.account}',
           ],
-          ...WebworkKdbxKeyStore(settings).overriddenLocators,
-          for (final location in WebworkKdbxLocationStore(settings).locations)
+          ...TomKdbxKeyStore(settings).overriddenLocators,
+          for (final location in TomKdbxLocationStore(settings).locations)
             '${location.displayName} ${location.locator} $location',
           for (final group in settings.groupNames) ...[
             group,
@@ -188,8 +189,8 @@ void main() {
           'beside a populated settings container carries no secret', () async {
         await populated();
         const credentialGroups = [
-          WebworkKdbxTokenStore.groupName,
-          WebworkKdbxKeyStore.groupName,
+          TomKdbxTokenStore.groupName,
+          TomKdbxKeyStore.groupName,
           TomStorageLocation.groupName,
         ];
         expect(
@@ -292,18 +293,23 @@ void main() {
         'WONEQR58-3g: anti-vacuity — every accessor is still named somewhere '
         'in the product, so none of the patterns has gone stale',
         () async {
-          // The key material and the secret-store port are tom_core_settings';
-          // its sources count as the product's, found where it resolves.
-          final settingsLib = File.fromUri((await Isolate.resolvePackageUri(
-            Uri.parse('package:tom_core_settings/tom_core_settings.dart'),
-          ))!)
-              .parent;
+          // The key material and the secret-store port are tom_core_settings',
+          // the KDBX stores tom_kdbx_store's; their sources count as the
+          // product's, found where each resolves.
+          final sharedLibs = [
+            for (final barrel in const [
+              'package:tom_core_settings/tom_core_settings.dart',
+              'package:tom_kdbx_store/tom_kdbx_store.dart',
+            ])
+              File.fromUri(
+                (await Isolate.resolvePackageUri(Uri.parse(barrel)))!,
+              ).parent,
+          ];
           final everywhere = [
-            for (final file in settingsLib
-                .listSync(recursive: true)
-                .whereType<File>())
-              if (file.path.endsWith('.dart'))
-                stripDartComments(file.readAsStringSync()),
+            for (final lib in sharedLibs)
+              for (final file in lib.listSync(recursive: true).whereType<File>())
+                if (file.path.endsWith('.dart'))
+                  stripDartComments(file.readAsStringSync()),
             for (final pubspec in packagesIn(webworkRoot))
               if (pubspec.name.startsWith('tom_webwork_') &&
                   Directory(p.join(pubspec.directory, 'lib')).existsSync())

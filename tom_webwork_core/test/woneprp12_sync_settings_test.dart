@@ -7,7 +7,7 @@
 /// `relayAccount` a wave-1 build preserves rather than strips. The second is
 /// that the group reaches the settings container as a **caller** of the generic
 /// `readFragment`/`writeFragment` pair (seam S23) — so the binding is one
-/// extension and `WebworkKdbxSettingsStore` never learns the name `sync`.
+/// extension and `TomKdbxSettingsStore` never learns the name `sync`.
 ///
 /// The second claim is the one worth a test, because it is the one a future
 /// change can quietly break: it is always easier to add a `syncSettings` field
@@ -17,6 +17,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -25,8 +26,9 @@ const locatorB = 'file:/Users/x/library/journal.webwork';
 
 void main() {
   final credentials = Credentials(ProtectedValue.fromString('pw'));
-  WebworkKdbxSettingsStore newSettings() =>
-      WebworkKdbxSettingsStore(KdbxFormat().create(credentials, 'settings'))
+  TomKdbxSettingsStore newSettings() =>
+      TomKdbxSettingsStore(KdbxFormat().create(credentials, 'settings'),
+        namespace: webworkSettingsNamespace)
         ..markAsSettings();
 
   // ───────────────────────────────────────────────────────────────────────
@@ -229,8 +231,9 @@ void main() {
         relayAccount: 'relay-3',
       );
       final bytes = await store.saveBytes();
-      final reopened = WebworkKdbxSettingsStore(
+      final reopened = TomKdbxSettingsStore(
         await KdbxFormat().read(Uint8List.fromList(bytes), credentials),
+          namespace: webworkSettingsNamespace,
       );
       expect(reopened.syncSettings.targets, ['github:acme/notes']);
       expect(reopened.syncSettings.relayAccount, 'relay-3');

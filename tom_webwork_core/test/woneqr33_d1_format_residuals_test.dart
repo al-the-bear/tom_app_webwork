@@ -28,6 +28,7 @@ import 'package:tom_basics/utilities.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_crypto/protected_value.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -608,7 +609,7 @@ void main() {
       expect(WebworkKdbxStore.assetsEntryUuid,
           '00000000-0000-4000-8000-000000000021');
       final entry = file.body.rootGroup.entries.singleWhere((e) =>
-          e.uuid == webworkKdbxUuidFromCanonical('00000000-0000-4000-8000-000000000021'));
+          e.uuid == tomKdbxUuidFromCanonical('00000000-0000-4000-8000-000000000021'));
       expect(entry.getString(WebworkKdbxStore.keyType)?.getText(), 'assets');
       expect(entry.getBinary(KdbxKey(asset.id)), isNotNull);
     });
@@ -632,7 +633,7 @@ void main() {
       ));
       final file = await sealed(store, doc);
       final entry = file.body.rootGroup.entries
-          .singleWhere((e) => e.uuid == webworkKdbxUuidFromCanonical(idPw));
+          .singleWhere((e) => e.uuid == tomKdbxUuidFromCanonical(idPw));
       expect(entry.getString(KdbxKey('Notes'))?.getText(),
           'Recovery codes are in the safe.\nRotate yearly.');
       expect(entry.getString(WebworkKdbxStore.keyContent), isNull);
@@ -795,7 +796,7 @@ webwork:
       final store = plain(migrations: migrations);
       final file = await sealed(store, twoSectionDoc());
       final entry = file.body.rootGroup.entries
-          .singleWhere((e) => e.uuid == webworkKdbxUuidFromCanonical(idB));
+          .singleWhere((e) => e.uuid == tomKdbxUuidFromCanonical(idB));
       entry.setString(WebworkKdbxStore.keyContent, PlainValue(legacyText(idB)));
       file.body.meta.customData[WebworkKdbxStore.keyFormatVersion] = '0.9';
       final reopened = await store.load(await store.saveBytes(file), key);
@@ -812,7 +813,7 @@ webwork:
       expect(reopened.body.meta.customData[WebworkKdbxStore.keyFormatVersion],
           '1.0');
       final live = reopened.body.rootGroup.entries
-          .singleWhere((e) => e.uuid == webworkKdbxUuidFromCanonical(idB));
+          .singleWhere((e) => e.uuid == tomKdbxUuidFromCanonical(idB));
       expect(live.getString(WebworkKdbxStore.keyContent)!.getText(),
           isNot(contains('paragraphs')));
       expect(

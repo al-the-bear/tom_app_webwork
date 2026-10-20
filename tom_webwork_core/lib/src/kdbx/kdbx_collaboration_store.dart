@@ -31,8 +31,7 @@ import '../collaboration/collaboration_container.dart';
 import '../model/annotation.dart';
 import '../model/collaboration.dart';
 import '../store/bundle_store.dart';
-import 'key_provider.dart';
-import 'uuid_convert.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 
 /// `WebworkAnnotationStore` over the folder's encrypted collaboration file.
 ///
@@ -81,7 +80,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
   /// gives the collaboration file its own default key. A single provider with a
   /// second default plus a flag telling `open` which to use would make every
   /// call site restate which kind of file it is holding.
-  final WebworkKeyProvider keys;
+  final TomKdbxKeyProvider keys;
 
   final KdbxFormat format;
 
@@ -269,7 +268,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
   /// a collaboration file would present its entries as annotation buckets and
   /// then overwrite them on the first write.
   static Future<KdbxFile> openContainer({
-    required WebworkKeyProvider keys,
+    required TomKdbxKeyProvider keys,
     required KdbxFormat format,
     required String locator,
     required Uint8List bytes,
@@ -286,7 +285,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
 
   /// An empty collaboration container, stamped so [openContainer] recognises it.
   static KdbxFile createContainer({
-    required WebworkKeyProvider keys,
+    required TomKdbxKeyProvider keys,
     required KdbxFormat format,
     required String locator,
   }) {
@@ -313,7 +312,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
     final sections = <String, WebworkSectionAnnotations>{};
     for (final entry in file.body.rootGroup.entries) {
       if (!isBucketEntry(entry)) continue;
-      final sectionId = webworkCanonicalFromKdbxUuid(entry.uuid);
+      final sectionId = tomCanonicalFromKdbxUuid(entry.uuid);
       final bucket =
           _codec.decodeBucket(entry.getString(keyContent)?.getText() ?? '');
       if (bucket.isEmpty) continue;
@@ -336,7 +335,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
     final group = file.body.rootGroup;
     final existing = <String, KdbxEntry>{
       for (final entry in group.entries)
-        if (isBucketEntry(entry)) webworkCanonicalFromKdbxUuid(entry.uuid): entry,
+        if (isBucketEntry(entry)) tomCanonicalFromKdbxUuid(entry.uuid): entry,
     };
 
     // Sorted so a freshly created container lists its entries in the same order
@@ -347,7 +346,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
       var entry = existing.remove(sectionId);
       if (entry == null) {
         entry = KdbxEntry.create(file, group)
-          ..assignUuid(webworkKdbxUuidFromCanonical(sectionId));
+          ..assignUuid(tomKdbxUuidFromCanonical(sectionId));
         group.addEntry(entry);
       }
       writeBucket(entry, sectionId, bucket);
@@ -424,7 +423,7 @@ Future<WebworkCollaborationForm> webworkConvertCollaborationContainer({
   required TomStorage storage,
   required WebworkAnnotationScope scope,
   required WebworkCollaborationForm target,
-  required WebworkKeyProvider keys,
+  required TomKdbxKeyProvider keys,
   KdbxFormat? format,
 }) async {
   final kdbxFormat = format ?? KdbxFormat();
@@ -532,7 +531,7 @@ String _join(String folder, String path) {
 Future<void> _convertYamlToKdbx({
   required TomStorage storage,
   required WebworkAnnotationScope scope,
-  required WebworkKeyProvider keys,
+  required TomKdbxKeyProvider keys,
   required KdbxFormat format,
   required String sourceLocator,
   required String targetLocator,
@@ -576,14 +575,14 @@ Future<void> _convertYamlToKdbx({
     final bucket = current.sections[sectionId]!;
     if (bucket.isEmpty) continue;
     final entry = KdbxEntry.create(file, group)
-      ..assignUuid(webworkKdbxUuidFromCanonical(sectionId));
+      ..assignUuid(tomKdbxUuidFromCanonical(sectionId));
     group.addEntry(entry);
     // A section whose history exists but which is gone from the current file
     // gets no entry — the same rule the document store applies, and the reason
     // is the same: there is nothing live to hang the history off.
     for (final past in snapshots[sectionId] ?? const []) {
       final historyEntry = KdbxEntry.create(file, group, isHistoryEntry: true)
-        ..assignUuid(webworkKdbxUuidFromCanonical(sectionId));
+        ..assignUuid(tomKdbxUuidFromCanonical(sectionId));
       WebworkKdbxAnnotationStore.writeBucket(historyEntry, sectionId, past);
       entry.history.add(historyEntry);
     }
@@ -600,7 +599,7 @@ Future<void> _convertYamlToKdbx({
 
 Future<void> _convertKdbxToYaml({
   required TomStorage storage,
-  required WebworkKeyProvider keys,
+  required TomKdbxKeyProvider keys,
   required KdbxFormat format,
   required String sourceLocator,
   required String targetLocator,
@@ -622,7 +621,7 @@ Future<void> _convertKdbxToYaml({
   final stamps = <DateTime>{};
   for (final entry in file.body.rootGroup.entries) {
     if (!WebworkKdbxAnnotationStore.isBucketEntry(entry)) continue;
-    final sectionId = webworkCanonicalFromKdbxUuid(entry.uuid);
+    final sectionId = tomCanonicalFromKdbxUuid(entry.uuid);
     for (final past in entry.history) {
       if (!WebworkKdbxAnnotationStore.isBucketEntry(past)) continue;
       final at = past.times.lastModificationTime.get();

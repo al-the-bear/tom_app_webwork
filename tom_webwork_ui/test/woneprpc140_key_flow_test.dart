@@ -21,8 +21,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-// The key controller is built over the kdbx-side `WebworkKeyProvider`.
+// The key controller is built over the kdbx-side `TomKdbxKeyProvider`.
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -49,7 +50,7 @@ WebworkDocument _doc() {
 ({WebworkKeyController keys, WebworkLifecycleController lifecycle}) _wiring(
   MemoryRemote remote,
 ) {
-  final provider = WebworkKeyProvider();
+  final provider = TomKdbxKeyProvider();
   final keys = WebworkKeyController(
     provider: provider,
     store: TomInMemoryKeyStore(),

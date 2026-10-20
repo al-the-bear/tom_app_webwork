@@ -16,6 +16,7 @@ import 'dart:convert';
 import 'package:test/test.dart';
 import 'package:tom_basics/utilities.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -128,7 +129,7 @@ final List<Fixture> fixtures = [
 ];
 
 KdbxEntry entryOf(KdbxFile file, String id) => file.body.rootGroup.entries
-    .singleWhere((e) => webworkCanonicalFromKdbxUuid(e.uuid) == id);
+    .singleWhere((e) => tomCanonicalFromKdbxUuid(e.uuid) == id);
 
 String fragmentIn(KdbxFile file, String id) =>
     entryOf(file, id).getString(WebworkKdbxStore.keyContent)!.getText()!;

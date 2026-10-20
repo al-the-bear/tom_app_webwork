@@ -914,7 +914,7 @@ class WebworkSyncController extends ChangeNotifier {
       ];
 
   /// Releases [locator]'s loop once the W11 prompt has registered its key with
-  /// the `WebworkKeyProvider`, and cycles immediately.
+  /// the `TomKdbxKeyProvider`, and cycles immediately.
   ///
   /// The controller does not take the key: it never sees one. D28 §9 keeps key
   /// material out of everything that talks to a remote, and the only thing the

@@ -408,7 +408,7 @@ class WebworkSyncEngine {
   /// Clears the key block and cycles immediately.
   ///
   /// The exit from [needsKey], called once the shell's W11 prompt has
-  /// registered the file's key with the `WebworkKeyProvider`. It syncs rather
+  /// registered the file's key with the `TomKdbxKeyProvider`. It syncs rather
   /// than merely unblocking because the user just answered a question the loop
   /// asked, and making them wait a poll interval for the answer to take effect
   /// would read as the prompt having done nothing.

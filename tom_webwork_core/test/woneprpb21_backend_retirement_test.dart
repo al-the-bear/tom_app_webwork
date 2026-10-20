@@ -30,6 +30,7 @@ import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -216,7 +217,7 @@ void main() {
         WebworkKdbxAnnotationStore(
           storage: storage,
           scope: WebworkAnnotationScope(folder),
-          keys: WebworkKeyProvider(defaultKey: key('c')),
+          keys: TomKdbxKeyProvider(defaultKey: key('c')),
           clock: clock,
         );
 
@@ -322,7 +323,7 @@ void main() {
         storage: storage,
         scope: WebworkAnnotationScope(folder),
         target: WebworkCollaborationForm.kdbx,
-        keys: WebworkKeyProvider(defaultKey: key('c')),
+        keys: TomKdbxKeyProvider(defaultKey: key('c')),
       );
       expect(form, WebworkCollaborationForm.kdbx);
 

@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_crypto/protected_value.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'support/section_fixtures.dart';
@@ -198,7 +199,7 @@ void main() async {
       final file = kdbxStore.create(sampleDoc(), creds);
       final byId = {
         for (final e in file.body.rootGroup.entries)
-          webworkCanonicalFromKdbxUuid(e.uuid): e,
+          tomCanonicalFromKdbxUuid(e.uuid): e,
       };
       expect(byId.keys.toSet(), {idRoot, idIntro, idTasks});
       expect(byId[idIntro]!.label, 'Introduction');
@@ -330,7 +331,7 @@ void main() async {
       kdbxStore.writeInto(edited, reopened);
 
       final entry = reopened.body.rootGroup.entries.singleWhere(
-          (KdbxEntry e) => webworkCanonicalFromKdbxUuid(e.uuid) == idIntro);
+          (KdbxEntry e) => tomCanonicalFromKdbxUuid(e.uuid) == idIntro);
       expect(entry.history, isNotEmpty);
       expect(
         reopened.body.meta.customData[WebworkKdbxStore.keyVersion],
@@ -534,7 +535,7 @@ void main() async {
     });
   });
 
-  group('swb1 assertion 10 - WebworkKeyProvider (P8)', () {
+  group('swb1 assertion 10 - TomKdbxKeyProvider (P8)', () {
     test('SWB1-15: default key opens matching files; a mismatching file '
         'demands and then honours a per-file override [0720]', () async {
       final kdbxStore = WebworkKdbxStore();
@@ -546,7 +547,7 @@ void main() async {
       final bytesB =
           await kdbxStore.saveBytes(kdbxStore.create(sampleDoc(), specialKey));
 
-      final provider = WebworkKeyProvider(defaultKey: defaultKey);
+      final provider = TomKdbxKeyProvider(defaultKey: defaultKey);
       final format = kdbxStore.format;
 
       // Default key opens file A.
@@ -565,7 +566,7 @@ void main() async {
       expect(kdbxStore.read(fileB).rootId, idRoot);
 
       // No key at all -> exception.
-      final emptyProvider = WebworkKeyProvider();
+      final emptyProvider = TomKdbxKeyProvider();
       await expectLater(
         emptyProvider.open(format, 'c.webwork.kdbx', bytesA),
         throwsA(isA<TomKeyRequiredException>()),

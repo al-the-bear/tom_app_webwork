@@ -13,8 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_editors_shared/tom_editors_shared.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -51,7 +51,7 @@ WebworkDocument _doc() => WebworkDocument.of(rootId: _idRoot, sections: [
 /// A hosted editor over an in-memory remote that already holds the document.
 Future<({WebworkAppState app, ForgeWebworkEditor editor})> _hosted() async {
   final keys = WebworkKeyController(
-    provider: WebworkKeyProvider(),
+    provider: TomKdbxKeyProvider(),
     store: TomInMemoryKeyStore(),
   );
   final lifecycle = WebworkLifecycleController(

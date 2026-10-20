@@ -26,8 +26,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const locator = 'memory:c67.webwork';
@@ -105,7 +105,7 @@ class _ReportingBodyState extends State<_ReportingBody> {
 
 WebworkAppState _harness({String? reportDuringBuild}) {
   final keys = WebworkKeyController(
-    provider: WebworkKeyProvider(),
+    provider: TomKdbxKeyProvider(),
     store: TomInMemoryKeyStore(),
   );
   final app = WebworkAppState(

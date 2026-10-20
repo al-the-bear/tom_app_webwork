@@ -24,9 +24,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_reusable_ui/desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -93,7 +93,7 @@ void main() {
 
   Future<WebworkAppSettings> open() async {
     final settings = await WebworkAppSettings.local(
-      keys: WebworkKeyProvider(),
+      keys: TomKdbxKeyProvider(),
       secrets: const TomPlatformSecretStore(
         keyPrefix: webworkSecretKeyPrefix,
         storage: FlutterSecureStorage(),
@@ -128,7 +128,7 @@ void main() {
     expect(events, hasLength(1));
     expect(events.single.level, TomDiagnosticLevel.warn);
     expect(events.single.fields, {
-      'locator': '${dir.path}/${WebworkSettingsContainer.fileName}',
+      'locator': '${dir.path}/$webworkSettingsFileName',
       'step': 'read',
       'error': 'PlatformException',
       'code': _deniedCode,
@@ -156,7 +156,7 @@ void main() {
     // write without a key — and the container is not created.
     expect(await settings.persistSync(WebworkSyncSettings.defaults), isFalse);
     expect(
-      File('${dir.path}/${WebworkSettingsContainer.fileName}').existsSync(),
+      File('${dir.path}/$webworkSettingsFileName').existsSync(),
       isFalse,
     );
   });
@@ -231,7 +231,7 @@ void main() {
     // "remembered for this session" — the shape woneqrb1 gave early keys.
     expect(settings.keyStore, isNull);
     final controller = WebworkKeyController(
-      provider: WebworkKeyProvider(),
+      provider: TomKdbxKeyProvider(),
       store: TomInMemoryKeyStore(),
     );
     const material = TomKeyMaterial(passphrase: 'correct horse');

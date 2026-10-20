@@ -13,7 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_documents/tom_webwork_documents.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
@@ -76,7 +76,7 @@ Future<(WebworkAppState, WebworkLocalWorkspaceHost)> _open(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final keys = WebworkKeyController(
-    provider: WebworkKeyProvider(),
+    provider: TomKdbxKeyProvider(),
     store: TomInMemoryKeyStore(),
   );
   final state = WebworkAppState(

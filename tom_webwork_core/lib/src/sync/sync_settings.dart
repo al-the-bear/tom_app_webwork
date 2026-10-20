@@ -1,7 +1,7 @@
 /// The D3 §1.2 `sync` settings group: what the background loop is allowed to
 /// do, how often, and to which documents.
 ///
-/// This is a **consumer** of `WebworkKdbxSettingsStore`, not an extension of
+/// This is a **consumer** of `TomKdbxSettingsStore`, not an extension of
 /// it (seam S23). The store is handed a group name and a fragment and knows
 /// nothing else; everything that makes `sync` mean something lives here. That
 /// is why this file is plain Dart with no `kdbx` import — the settings a

@@ -8,6 +8,7 @@ import 'package:tom_basics/tom_basics.dart' show TomDiagnosticsLogOutput, TomLog
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -268,8 +269,8 @@ class _WebworkAppState extends State<WebworkApp> {
   /// The KDBX binding of the two P8 registries. Held here, not read back off
   /// the controller: the shell's key surface is typed on the `kdbx`-free port,
   /// and the codecs and stores below need the binding itself.
-  late final WebworkKeyProvider _documentKeys;
-  late final WebworkKeyProvider _collaborationKeys;
+  late final TomKdbxKeyProvider _documentKeys;
+  late final TomKdbxKeyProvider _collaborationKeys;
   late final WebworkAppTokenSource _tokens;
   /// The storage backends this build offers, resolved by locator — both
   /// wave-1 tiers, built by the desktop builder both desktop hosts call.
@@ -358,7 +359,7 @@ class _WebworkAppState extends State<WebworkApp> {
       WebworkSettingsStorageStatus(
     state: WebworkSettingsStorageState.keyPending,
     location:
-        '${widget.dataDirectory}/${WebworkSettingsContainer.fileName}',
+        '${widget.dataDirectory}/$webworkSettingsFileName',
     onStartFresh: _startFreshSettings,
     onRetry: _retrySettings,
   );
@@ -412,8 +413,8 @@ class _WebworkAppState extends State<WebworkApp> {
     // lives *inside* `settings.webwork.kdbx`, whose own key comes from the
     // platform secret store, so the container is read first and the keys it
     // holds arrive after the first frame.
-    _documentKeys = WebworkKeyProvider();
-    _collaborationKeys = WebworkKeyProvider();
+    _documentKeys = TomKdbxKeyProvider();
+    _collaborationKeys = TomKdbxKeyProvider();
     _keys = WebworkKeyController(
       provider: _documentKeys,
       collaborationProvider: _collaborationKeys,

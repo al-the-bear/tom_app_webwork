@@ -6,8 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
@@ -18,7 +18,7 @@ const idTodo = 'b6200000-0000-4000-8000-000000000002';
 Future<WebworkTodoChecklist> checklistFor(
     WidgetTester tester, String author) async {
   final keys = WebworkKeyController(
-    provider: WebworkKeyProvider(),
+    provider: TomKdbxKeyProvider(),
     store: TomInMemoryKeyStore(),
   );
   final state = WebworkAppState(

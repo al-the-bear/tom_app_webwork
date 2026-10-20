@@ -12,10 +12,10 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -103,7 +103,7 @@ void main() {
 
   Future<void> seedPin(TomSecretStore secrets, String pin) async {
     final seed = await WebworkAppSettings.local(
-      keys: WebworkKeyProvider(),
+      keys: TomKdbxKeyProvider(),
       secrets: secrets,
       directory: dir.path,
     );

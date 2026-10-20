@@ -33,6 +33,7 @@ import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -45,7 +46,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// pair, never a change to the loading logic — the same open-registry shape
 /// seam S23 asks of the store itself.
 class WebworkAppSettings implements TomLocationRegistry {
-  final WebworkSettingsContainer container;
+  final TomKdbxSettingsContainer container;
 
   /// The D3 §1.1 **device** half of the pair, or null when this build has none.
   ///
@@ -113,13 +114,13 @@ class WebworkAppSettings implements TomLocationRegistry {
   /// so a secret store that failed can be asked again ([retryBootstrap]).
   /// Null for a settings object built over a container whose key the caller
   /// registered itself.
-  final WebworkSettingsBootstrap? _bootstrap;
+  final TomKdbxSettingsBootstrap? _bootstrap;
 
   WebworkAppSettings(
     this.container, {
     this.device,
     this.diagnostics = const TomNullDiagnostics(),
-    WebworkSettingsBootstrap? bootstrap,
+    TomKdbxSettingsBootstrap? bootstrap,
   }) : _bootstrap = bootstrap;
 
   /// Builds the container over the local filesystem in the app-support
@@ -153,7 +154,7 @@ class WebworkAppSettings implements TomLocationRegistry {
   /// failures still propagate: a directory that cannot be read is the host's
   /// problem, not the keychain's.
   static Future<WebworkAppSettings> local({
-    required WebworkKeyProvider keys,
+    required TomKdbxKeyProvider keys,
     required TomSecretStore secrets,
     required String directory,
     TomDeviceSettings? device,
@@ -164,20 +165,26 @@ class WebworkAppSettings implements TomLocationRegistry {
       locator: '$directory/${WebworkDeviceKeys.fileName}',
       storage: storage,
     );
-    final locator = '$directory/${WebworkSettingsContainer.fileName}';
-    final bootstrap = WebworkSettingsBootstrap(
+    final locator = '$directory/$webworkSettingsFileName';
+    final bootstrap = TomKdbxSettingsBootstrap(
       device: device,
       secrets: secrets,
       keys: keys,
       storage: storage,
       locator: locator,
+      namespace: webworkSettingsNamespace,
     );
     // The container is built here rather than taken from `ensure`, so the
     // object every caller holds outlives a bootstrap that failed and is the
     // same one a retry opens: the bootstrap's effect is the key it registers
     // on [keys], and the container reads that provider at load time.
     final settings = WebworkAppSettings(
-      WebworkSettingsContainer(locator: locator, storage: storage, keys: keys),
+      TomKdbxSettingsContainer(
+        locator: locator,
+        storage: storage,
+        keys: keys,
+        namespace: webworkSettingsNamespace,
+      ),
       device: device,
       diagnostics: diagnostics,
       bootstrap: bootstrap,
@@ -273,7 +280,7 @@ class WebworkAppSettings implements TomLocationRegistry {
     return store == null
         ? null
         : _CommittingKeyStore(
-            WebworkKdbxKeyStore(store, keyFiles: container.storage),
+            TomKdbxKeyStore(store, keyFiles: container.storage),
             (message) => _persist(message, (_) {}),
           );
   }
@@ -292,7 +299,7 @@ class WebworkAppSettings implements TomLocationRegistry {
   /// confirmed "start fresh"), keeping the old file beside it as a backup when
   /// [keepBackup] is set; answers the backup's locator or null.
   ///
-  /// The container's [WebworkSettingsContainer.discardUnopenable] re-proves
+  /// The container's [TomKdbxSettingsContainer.discardUnopenable] re-proves
   /// that the file does not open before it touches it. Every group is already
   /// at its defaults — a locked container never hydrated any — so nothing here
   /// needs resetting; the fresh container simply makes the next write land.
@@ -331,7 +338,7 @@ class WebworkAppSettings implements TomLocationRegistry {
   /// raise the same "no key" condition and then mislabel it `keyPending`.
   Future<void> hydrate() async {
     if (storageState == WebworkSettingsStorageState.keyUnavailable) return;
-    final WebworkKdbxSettingsStore store;
+    final TomKdbxSettingsStore store;
     try {
       // No `container.hasKey` guard: `load` raises the same
       // [TomKeyRequiredException] when no key is configured, so a guard
@@ -362,7 +369,7 @@ class WebworkAppSettings implements TomLocationRegistry {
             'defaults. Your documents are unaffected: they have their own keys.',
       ));
       return;
-    } on WebworkSettingsVersionException catch (error) {
+    } on TomKdbxSettingsVersionException catch (error) {
       // D3 §7.2: a newer major layout is refused with both versions named.
       // Unreadable rather than locked — the key is fine, the format is not
       // this build's — and fail-closed like every unreadable state, so the
@@ -598,7 +605,7 @@ class WebworkAppSettings implements TomLocationRegistry {
   Future<List<TomTokenListing>> tokenListings() async {
     try {
       final store = container.store ?? await container.load();
-      return WebworkKdbxTokenStore(store).listings;
+      return TomKdbxTokenStore(store).listings;
     } on TomKeyRequiredException {
       return const [];
     } on TomStorageException {
@@ -623,7 +630,7 @@ class WebworkAppSettings implements TomLocationRegistry {
   /// container the previous one left.
   Future<bool> _persist(
     String message,
-    void Function(WebworkKdbxSettingsStore store) write,
+    void Function(TomKdbxSettingsStore store) write,
   ) {
     final result = _writes.then((_) => _persistNow(message, write));
     _writes = result.then((_) {}, onError: (Object _) {});
@@ -635,7 +642,7 @@ class WebworkAppSettings implements TomLocationRegistry {
 
   Future<bool> _persistNow(
     String message,
-    void Function(WebworkKdbxSettingsStore store) write,
+    void Function(TomKdbxSettingsStore store) write,
   ) async {
     try {
       // No `container.hasKey` guard, for the reason [hydrate] has none: `load`
@@ -676,7 +683,7 @@ class WebworkAppSettings implements TomLocationRegistry {
       // authentication rather than once per launch, and the caller's own
       // exception is the better-placed report.
       final store = container.store ?? await container.load();
-      return await WebworkKdbxTokenStore(store).tokenFor(host);
+      return await TomKdbxTokenStore(store).tokenFor(host);
     } on TomKeyRequiredException {
       return null;
     } on TomStorageException {

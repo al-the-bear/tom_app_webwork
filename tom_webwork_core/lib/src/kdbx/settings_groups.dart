@@ -1,7 +1,7 @@
 /// Where D3 §1.2 settings groups **bind** to the settings container.
 ///
 /// One member (or get/set pair) per group, each of them two lines over
-/// [WebworkKdbxSettingsStore.readFragment] / `writeFragment`, or a two-line
+/// [TomKdbxSettingsStore.readFragment] / `writeFragment`, or a two-line
 /// hand-off to the group's own consumer class. That shape is the seam-S23 claim
 /// made structural: adding a group is adding a member here (or a consumer of
 /// your own elsewhere), never an edit to the store — which is why the store
@@ -29,31 +29,27 @@ import 'package:tom_core_settings/tom_core_settings.dart';
 import '../settings/publishing_settings.dart';
 import '../settings/roaming_preferences.dart';
 import '../sync/sync_settings.dart';
-import 'kdbx_identity_store.dart';
-import 'kdbx_key_store.dart';
-import 'kdbx_location_store.dart';
-import 'kdbx_settings_store.dart';
-import 'kdbx_token_store.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 
-extension WebworkSettingsGroups on WebworkKdbxSettingsStore {
+extension WebworkSettingsGroups on TomKdbxSettingsStore {
   /// The D3 §1.2 `tokens` group (§1.3 secrets).
-  WebworkKdbxTokenStore get tokenStore => WebworkKdbxTokenStore(this);
+  TomKdbxTokenStore get tokenStore => TomKdbxTokenStore(this);
 
   /// The D3 §1.2 `keys` group — P8's default keys and per-file overrides.
   ///
   /// Built without a key-file backend, so material naming a key file comes back
   /// unresolved. A caller that wants the bytes constructs
-  /// [WebworkKdbxKeyStore] with its own storage.
-  WebworkKdbxKeyStore get keyStore => WebworkKdbxKeyStore(this);
+  /// [TomKdbxKeyStore] with its own storage.
+  TomKdbxKeyStore get keyStore => TomKdbxKeyStore(this);
 
   /// The D3 §1.2 `locations` group — the registered storage locations.
-  WebworkKdbxLocationStore get locationStore => WebworkKdbxLocationStore(this);
+  TomKdbxLocationStore get locationStore => TomKdbxLocationStore(this);
 
   /// The D3 §1.2 `identity` group — who authored content is attributed to.
-  TomIdentity get identity => WebworkKdbxIdentityStore(this).read();
+  TomIdentity get identity => TomKdbxIdentityStore(this).read();
 
   set identity(TomIdentity value) =>
-      WebworkKdbxIdentityStore(this).write(value);
+      TomKdbxIdentityStore(this).write(value);
 
   /// The D3 §1.2 `ai` group (D13 §9) — which AI backend this machine uses.
   WebworkAiSettings get aiSettings => WebworkAiSettings.decode(

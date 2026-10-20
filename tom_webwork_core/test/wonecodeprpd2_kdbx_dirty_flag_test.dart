@@ -29,7 +29,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 
 Credentials get _creds => Credentials(ProtectedValue.fromString('pw'));
 

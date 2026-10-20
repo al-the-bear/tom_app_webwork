@@ -26,6 +26,7 @@ import 'package:test/test.dart';
 import 'package:tom_basics/utilities.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_crypto/protected_value.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:yaml/yaml.dart' as yaml;
@@ -731,7 +732,7 @@ void main() {
             entry.getString(WebworkKdbxStore.keyContent)?.getText();
         // A password entry carries no fragment at all (P7, §7.6) — its
         // absence is the format rule, not a gap in the fixture.
-        final id = webworkCanonicalFromKdbxUuid(entry.uuid);
+        final id = tomCanonicalFromKdbxUuid(entry.uuid);
         if (doc.sections[id]!.type == WebworkSectionType.password) {
           expect(fragment, isNull);
           continue;

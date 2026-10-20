@@ -20,20 +20,19 @@ library;
 
 import 'dart:typed_data';
 
-import 'package:kdbx/kdbx.dart';
 
 import '../collaboration/collaboration_container.dart';
 import '../collaboration/container_codec.dart';
 import '../model/collaboration.dart';
 import 'kdbx_collaboration_store.dart';
-import 'key_provider.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 
 /// The encrypted form (D11 §2.2) as a [WebworkCollaborationContainerCodec].
 final class WebworkKdbxCollaborationContainerCodec
     implements WebworkCollaborationContainerCodec {
   /// The collaboration keys (§2.3, P8) — the separate provider, for the reason
   /// [WebworkKdbxAnnotationStore.keys] is separate.
-  final WebworkKeyProvider keys;
+  final TomKdbxKeyProvider keys;
 
   final KdbxFormat format;
 
@@ -56,7 +55,7 @@ final class WebworkKdbxCollaborationContainerCodec
   /// its own from the codec's form: a codec pointed at the wrong file reports a
   /// decrypt failure about a file the user believes is fine.
   factory WebworkKdbxCollaborationContainerCodec.forFolder({
-    required WebworkKeyProvider keys,
+    required TomKdbxKeyProvider keys,
     required String folder,
     KdbxFormat? format,
   }) =>

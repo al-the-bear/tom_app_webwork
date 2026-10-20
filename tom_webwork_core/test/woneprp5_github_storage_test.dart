@@ -31,6 +31,7 @@ import 'package:test/test.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -138,7 +139,7 @@ WebworkDocument edited(
     codecs: [
       const WebworkBundleDocumentCodec(),
       WebworkKdbxDocumentCodec(
-        keys: WebworkKeyProvider(
+        keys: TomKdbxKeyProvider(
           defaultKey: Credentials(ProtectedValue.fromString('test-key')),
         ),
       ),

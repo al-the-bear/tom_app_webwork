@@ -18,9 +18,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/io.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 const _folder = 'github:al-the-bear/docs';
 
@@ -30,22 +30,22 @@ void main() {
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('woneprpb21_pin');
-    locator = '${dir.path}/${WebworkSettingsContainer.fileName}';
+    locator = '${dir.path}/$webworkSettingsFileName';
   });
 
   tearDown(() async {
     if (dir.existsSync()) await dir.delete(recursive: true);
   });
 
-  WebworkAppSettings settingsWith(WebworkKeyProvider keys) => WebworkAppSettings(
-        WebworkSettingsContainer(
+  WebworkAppSettings settingsWith(TomKdbxKeyProvider keys) => WebworkAppSettings(
+        TomKdbxSettingsContainer(
           locator: locator,
           storage: const TomLocalFileSystemStorage(),
-          keys: keys,
+          keys: keys, namespace: webworkSettingsNamespace,
         ),
       );
 
-  WebworkKeyProvider keyed() => WebworkKeyProvider(
+  TomKdbxKeyProvider keyed() => TomKdbxKeyProvider(
         defaultKey: Credentials(ProtectedValue.fromString('open sesame')),
       );
 
@@ -156,7 +156,7 @@ void main() {
     // exists the pin genuinely cannot be stored. The migration is still live —
     // refusing it would strand the folder — so the in-memory value moves and
     // the *return* is what the panel turns into "will not survive a restart".
-    final settings = settingsWith(WebworkKeyProvider());
+    final settings = settingsWith(TomKdbxKeyProvider());
     final next = WebworkCollaborationSettings()
         .withBackend(_folder, WebworkAnnotationBackend.sidecar);
 

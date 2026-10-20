@@ -18,7 +18,7 @@
 /// Like `WebworkSyncController.persistSettings`, the store *construction* is a
 /// callback rather than something this class does itself. The three backends
 /// take three unrelated transports (a `TomBundleMedium`, a `TomStorage` plus a
-/// `WebworkKeyProvider`, a `GitHubApiClient`), and two of them sit behind
+/// `TomKdbxKeyProvider`, a `GitHubApiClient`), and two of them sit behind
 /// non-default `tom_webwork_core` entry points (seam S26). A shell that
 /// constructed them would drag `kdbx` and an HTTP stack into every build,
 /// including the web one that cannot link them — so which backends exist stays

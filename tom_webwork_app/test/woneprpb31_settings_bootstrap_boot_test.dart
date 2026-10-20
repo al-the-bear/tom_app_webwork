@@ -13,11 +13,11 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 // `TomLocalFileSystemStorage` sits behind the io entry point (seam S26).
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 void main() {
@@ -51,7 +51,7 @@ void main() {
         File('${dir.path}/${WebworkDeviceKeys.fileName}').existsSync(),
         isTrue);
     expect(
-        File('${dir.path}/${WebworkSettingsContainer.fileName}').existsSync(),
+        File('${dir.path}/$webworkSettingsFileName').existsSync(),
         isFalse);
 
     // And the minted key is in the platform store, not in the plaintext file.
@@ -74,7 +74,7 @@ void main() {
 
     // First launch: mint, then write something into a group.
     final first = await WebworkAppSettings.local(
-      keys: WebworkKeyProvider(),
+      keys: TomKdbxKeyProvider(),
       secrets: secrets,
       directory: dir.path,
     );
@@ -94,7 +94,7 @@ void main() {
     // The identity survived, which is only possible if the second run opened
     // the same container with the same key.
     final second = await WebworkAppSettings.local(
-      keys: WebworkKeyProvider(),
+      keys: TomKdbxKeyProvider(),
       secrets: secrets,
       directory: dir.path,
     );
@@ -106,7 +106,7 @@ void main() {
       (tester) async {
     final secrets = TomInMemorySecretStore();
     final settings = await WebworkAppSettings.local(
-      keys: WebworkKeyProvider(),
+      keys: TomKdbxKeyProvider(),
       secrets: secrets,
       directory: dir.path,
     );
@@ -131,7 +131,7 @@ void main() {
       'controller, not just the settings object', (tester) async {
     final secrets = TomInMemorySecretStore();
     final first = await WebworkAppSettings.local(
-      keys: WebworkKeyProvider(),
+      keys: TomKdbxKeyProvider(),
       secrets: secrets,
       directory: dir.path,
     );

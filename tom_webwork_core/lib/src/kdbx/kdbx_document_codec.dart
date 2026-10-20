@@ -1,13 +1,12 @@
 import 'dart:typed_data';
 
-import 'package:kdbx/kdbx.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 
 import '../model/document.dart';
 import '../model/section.dart';
 import '../storage/document_codec.dart';
 import '../storage/document_format.dart';
-import 'key_provider.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'kdbx_store.dart';
 
 /// KDBX codec: the encrypted single-file serialization over any
@@ -23,7 +22,7 @@ import 'kdbx_store.dart';
 /// path never imports `package:kdbx` (GPL-3.0).
 class WebworkKdbxDocumentCodec extends WebworkDocumentCodec {
   final WebworkKdbxStore store;
-  final WebworkKeyProvider keys;
+  final TomKdbxKeyProvider keys;
 
   WebworkKdbxDocumentCodec({required this.keys, WebworkKdbxStore? store})
       : store = store ?? WebworkKdbxStore();

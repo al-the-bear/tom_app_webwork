@@ -17,6 +17,7 @@ import 'dart:typed_data';
 
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -84,7 +85,7 @@ Future<bool> _opensWith(MemoryRemote remote, Credentials key) async {
 
 void main() {
   late MemoryRemote remote;
-  late WebworkKeyProvider keys;
+  late TomKdbxKeyProvider keys;
   late WebworkDocumentStore store;
   late WebworkOpenDocument open;
   late WebworkSyncEngine engine;
@@ -94,7 +95,7 @@ void main() {
 
   setUp(() async {
     remote = MemoryRemote();
-    keys = WebworkKeyProvider(defaultKey: oldKey);
+    keys = TomKdbxKeyProvider(defaultKey: oldKey);
     store = WebworkDocumentStore(
       backends: [MemoryStorage(remote)],
       codecs: [

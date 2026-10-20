@@ -26,6 +26,7 @@ library;
 
 import 'package:kdbx/kdbx.dart';
 import 'package:test/test.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -77,7 +78,7 @@ Future<KdbxFile> sealed(WebworkKdbxStore store, WebworkDocument doc) async =>
 List<KdbxEntry> entriesFor(KdbxFile file, String sectionId) => file
     .body.rootGroup
     .getAllEntries()
-    .where((e) => webworkCanonicalFromKdbxUuid(e.uuid) == sectionId)
+    .where((e) => tomCanonicalFromKdbxUuid(e.uuid) == sectionId)
     .toList();
 
 String? bodyOf(KdbxEntry entry) {
@@ -147,7 +148,7 @@ void main() {
       final group = file.body.rootGroup;
       final folder = file.createGroup(parent: group, name: 'Filed');
       file.move(entriesFor(file, idAt(0)).single, folder);
-      expect(group.entries.map((e) => webworkCanonicalFromKdbxUuid(e.uuid)),
+      expect(group.entries.map((e) => tomCanonicalFromKdbxUuid(e.uuid)),
           isNot(contains(idAt(0))));
 
       store.writeInto(docWith([0], body: 'restored'), file);
@@ -246,7 +247,7 @@ void main() {
       purge(file, idAt(0));
       purge(file, idAt(1));
       file = await store.load(await store.saveBytes(file), testKey);
-      expect(file.isDeleted(webworkKdbxUuidFromCanonical(idAt(0))), isTrue);
+      expect(file.isDeleted(tomKdbxUuidFromCanonical(idAt(0))), isTrue);
 
       // `DeletedObjects` is how a KDBX client settles a deletion against an
       // edit when it merges two copies: an object last modified before its
@@ -258,9 +259,9 @@ void main() {
       file = await store.load(await store.saveBytes(file), testKey);
 
       expect(entriesFor(file, idAt(0)), hasLength(1));
-      expect(file.isDeleted(webworkKdbxUuidFromCanonical(idAt(0))), isFalse);
+      expect(file.isDeleted(tomKdbxUuidFromCanonical(idAt(0))), isFalse);
       expect(
-        file.isDeleted(webworkKdbxUuidFromCanonical(idAt(1))),
+        file.isDeleted(tomKdbxUuidFromCanonical(idAt(1))),
         isTrue,
         reason: 'a section that did not return stays recorded as deleted',
       );
@@ -269,7 +270,7 @@ void main() {
     test(
         'WONEPRPC60-07b: a collaboration bucket that returns is not left '
         'recorded as deleted either [0930]', () async {
-      final keys = WebworkKeyProvider(defaultKey: testKey);
+      final keys = TomKdbxKeyProvider(defaultKey: testKey);
       final format = KdbxFormat();
       final file = WebworkKdbxAnnotationStore.createContainer(
         keys: keys,
@@ -292,11 +293,11 @@ void main() {
       WebworkKdbxAnnotationStore.writeCollaboration(
           file, WebworkCollaboration());
       purge(file, idAt(0));
-      expect(file.isDeleted(webworkKdbxUuidFromCanonical(idAt(0))), isTrue);
+      expect(file.isDeleted(tomKdbxUuidFromCanonical(idAt(0))), isTrue);
 
       WebworkKdbxAnnotationStore.writeCollaboration(file, holding('again'));
 
-      expect(file.isDeleted(webworkKdbxUuidFromCanonical(idAt(0))), isFalse);
+      expect(file.isDeleted(tomKdbxUuidFromCanonical(idAt(0))), isFalse);
     });
 
     test(

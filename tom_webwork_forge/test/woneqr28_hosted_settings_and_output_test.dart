@@ -23,7 +23,6 @@ import 'package:tom_core_storage/io.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -172,7 +171,7 @@ void main() {
 
       // The container is Webwork's own file, beside its device file.
       expect(
-        File('${device.path}/${WebworkSettingsContainer.fileName}')
+        File('${device.path}/$webworkSettingsFileName')
             .existsSync(),
         isTrue,
       );

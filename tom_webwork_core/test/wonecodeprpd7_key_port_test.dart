@@ -1,6 +1,6 @@
 /// wonecodeprpd7 — the shell's P8 key surface is typed on a `kdbx`-free port.
 ///
-/// `WebworkKeyController` used to hold a `WebworkKeyProvider`, a class that
+/// `WebworkKeyController` used to hold a `TomKdbxKeyProvider`, a class that
 /// keeps `kdbx`'s `Credentials` and is exported only from
 /// `tom_webwork_kdbx.dart`. So every build of the shell linked `package:kdbx`,
 /// including the browser build, which links it cleanly and cannot run a line
@@ -20,7 +20,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 
 import '../tool/package_seams.dart';
 
@@ -31,7 +31,7 @@ void main() {
   group('WONECODEPRPD7 the port, under both bindings', () {
     final bindings = <String, TomKeyRegistry Function()>{
       'memory': TomMemoryKeyRegistry.new,
-      'kdbx': WebworkKeyProvider.new,
+      'kdbx': TomKdbxKeyProvider.new,
     };
 
     for (final MapEntry(key: name, value: create) in bindings.entries) {
@@ -88,11 +88,11 @@ void main() {
           .create(material.toCredentials(), 'probe')
           .save();
 
-      final TomKeyRegistry port = WebworkKeyProvider();
+      final TomKeyRegistry port = TomKdbxKeyProvider();
       port.registerKeyFor(locator, material);
 
       final opened =
-          await (port as WebworkKeyProvider).open(KdbxFormat(), locator, bytes);
+          await (port as TomKdbxKeyProvider).open(KdbxFormat(), locator, bytes);
       expect(opened.body.meta.databaseName.get(), 'probe');
     });
   });

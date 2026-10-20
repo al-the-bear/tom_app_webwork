@@ -30,6 +30,7 @@ import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -329,8 +330,8 @@ void main() {
 
         // A holds the key as its default; B as a per-file override — the two
         // routes a key reaches a codec by.
-        final aKeys = WebworkKeyProvider()..registerDefault(material);
-        final bKeys = WebworkKeyProvider();
+        final aKeys = TomKdbxKeyProvider()..registerDefault(material);
+        final bKeys = TomKdbxKeyProvider();
         final a = _GitHubDevice(server, token, aKeys);
         final b = _GitHubDevice(server, token, bKeys);
         final kdbx = 'github:$_slug/vault.webwork.kdbx';
@@ -685,7 +686,7 @@ class _GitHubDevice {
   factory _GitHubDevice(
     FakeGitHubServer server,
     String token,
-    WebworkKeyProvider keys,
+    TomKdbxKeyProvider keys,
   ) {
     final http = CountingHttpClient(server.client);
     final storage = TomGitHubStorage.withClient(

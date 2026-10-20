@@ -5,7 +5,7 @@
 /// standalone `tom_webwork_app` and the Forge module in `tom_webwork_forge`
 /// — for the reason seam S26 exists: the three take three unrelated
 /// transports — a `TomBundleMedium`, a `TomStorage` plus a
-/// `WebworkKeyProvider`, a `GitHubApiClient` — and two of them sit behind
+/// `TomKdbxKeyProvider`, a `GitHubApiClient` — and two of them sit behind
 /// non-default `tom_webwork_core` entry points. A shell that built them would
 /// drag `kdbx` and an HTTP stack into every build, including the web one that
 /// cannot link either. So `WebworkAnnotationController` takes a callback and
@@ -30,6 +30,7 @@ import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -59,7 +60,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// handles is refused rather than served by whichever one happened to be
 /// passed.
 WebworkAnnotationStoreFactory webworkAnnotationStores({
-  required WebworkKeyProvider keys,
+  required TomKdbxKeyProvider keys,
   required TomTokenSource tokens,
   required TomBundleMedium journalMedium,
   required List<TomStorage> storageBackends,
@@ -198,7 +199,7 @@ Future<WebworkAnnotationStore> _issueStore({
 /// holds both, explicitly, and no adapter hides which is in play.
 Future<WebworkAnnotationStoreResult> _sidecarStore({
   required WebworkAnnotationScope scope,
-  required WebworkKeyProvider keys,
+  required TomKdbxKeyProvider keys,
   required TomStorage storage,
   required WebworkCollaborationForm? configured,
   required TomBundleMedium journalMedium,
@@ -273,7 +274,7 @@ Future<WebworkAnnotationStoreResult> _sidecarStore({
 /// conversion sees the folder the store saw. It is passed rather than defaulted
 /// alongside for the same reason: a test drives both through one fake.
 WebworkCollaborationConverter webworkCollaborationConverter({
-  required WebworkKeyProvider keys,
+  required TomKdbxKeyProvider keys,
   TomStorage storage = const TomLocalFileSystemStorage(),
 }) =>
     (scope, target) => webworkConvertCollaborationContainer(
@@ -303,7 +304,7 @@ WebworkCollaborationConverter webworkCollaborationConverter({
 /// would fail on its first cycle rather than at composition.
 WebworkCollaborationSyncUnitFactory webworkCollaborationSyncUnits({
   required WebworkDocumentStore documents,
-  required WebworkKeyProvider keys,
+  required TomKdbxKeyProvider keys,
 }) =>
     (scope, store, form) {
       // Only a store that carries the dirty set and the change stream can be a

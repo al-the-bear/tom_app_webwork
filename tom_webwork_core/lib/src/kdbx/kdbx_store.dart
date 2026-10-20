@@ -2,7 +2,7 @@ import 'package:tom_basics/utilities.dart';
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
-import 'package:kdbx/kdbx.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/asset.dart';
@@ -18,7 +18,6 @@ import '../model/ref.dart';
 import '../model/section.dart';
 import '../store/bundle_store.dart' show webworkHistoryDepth;
 import '../yaml/section_codec.dart';
-import 'uuid_convert.dart';
 
 /// KDBX container serializer (`mydoc.webwork.kdbx`, AuthPass on-disk format).
 ///
@@ -142,7 +141,7 @@ class WebworkKdbxStore {
     if (decoded['type'] != typeName || id is! String) return false;
     try {
       return webworkCanonicalSectionId(id) ==
-          webworkCanonicalFromKdbxUuid(entry.uuid);
+          tomCanonicalFromKdbxUuid(entry.uuid);
     } on FormatException {
       return false;
     }
@@ -225,12 +224,13 @@ class WebworkKdbxStore {
       ..version = newVersion
       ..formatVersion = WebworkDocument.currentFormatVersion;
 
-    final group = file.body.rootGroup;
+    final records = TomKdbxRecordStore(file);
+    final group = records.group;
     final existing = <String, KdbxEntry>{};
     KdbxEntry? preferencesEntry;
     KdbxEntry? assetsEntry;
     for (final entry in group.entries) {
-      final entryId = webworkCanonicalFromKdbxUuid(entry.uuid);
+      final entryId = tomCanonicalFromKdbxUuid(entry.uuid);
       if (isNonSectionEntry(entry)) {
         // The reserved entries this build owns; every other non-section entry
         // is left exactly where it is, and so survives the stale sweep below.
@@ -241,43 +241,16 @@ class WebworkKdbxStore {
       existing[entryId] = entry;
     }
 
-    // Entries of this file that are **not** live sections — recycled by an
-    // earlier write, or moved out of the root group — indexed by UUID.
-    //
-    // Built at the first miss rather than up front, because the ordinary save
-    // has no misses at all and would otherwise pay for a full recursive walk of
-    // the container to learn that. Built *once* rather than per miss, because
-    // the per-miss walk it replaces made a save that restores m sections cost
-    // O(m × entries): measured on a container with 3000 recycled entries,
-    // restoring 300 of them took 46 ms and restoring 1000 took 128 ms, against
-    // a 20 ms floor for the write itself.
-    Map<String, KdbxEntry>? recyclable;
-
     final live = <String, KdbxEntry>{};
     for (final section in doc.sections.values) {
-      var entry = existing.remove(section.id);
-      if (entry == null) {
-        // A section can come *back*: §8.3 rule 3 makes an edit beat a deletion,
-        // so a device that deleted a section and then merged the other side's
-        // edit must find the entry it recycled. Minting a fresh one instead
-        // would leave two entries sharing a UUID — a malformed file, visible to
-        // every other reader of the format — and would sever the section's
-        // history at the deletion.
-        recyclable ??= _indexRecyclable(group);
-        entry = _restoreFromRecycleBin(file, group, recyclable, section.id);
-      }
-      if (entry == null) {
-        entry = KdbxEntry.create(file, group)
-          ..assignUuid(webworkKdbxUuidFromCanonical(section.id));
-        group.addEntry(entry);
-      }
+      // A section can come *back*: §8.3 rule 3 makes an edit beat a deletion,
+      // so a device that deleted a section and then merged the other side's
+      // edit must find the entry it recycled — which the record store restores
+      // rather than minting a second entry with the same UUID.
+      final entry =
+          existing.remove(section.id) ?? records.restoreOrCreate(section.id);
       _writeSection(section, entry, fragment: fragments[section.id]);
-      // A live entry is not a deleted one. Another client may have emptied
-      // the recycle bin, which records the UUID as permanently deleted, and a
-      // client merging two copies removes an entry older than that record.
-      // One rule for every entry written: a restored entry never has a
-      // record, so it costs a lookup that finds nothing.
-      file.clearDeletion(entry.uuid);
+      records.markLive(entry);
       live[section.id] = entry;
     }
 
@@ -288,15 +261,15 @@ class WebworkKdbxStore {
     for (final retained in extraHistory.entries) {
       final entry = live[retained.key];
       if (entry == null) continue;
-      entry.history.add(_historySnapshot(retained.value, file, group,
+      entry.history.add(_historySnapshot(retained.value, records,
           fragment: fragments['history:${retained.key}']));
       retainedIndexes[retained.key] = entry.history.length - 1;
     }
 
     _writeConflicts(
-        doc, file, group, live, retainedIndexes, warnings ?? <String>[]);
-    _writePreferences(doc, file, group, preferencesEntry);
-    _writeAssets(doc, file, group, assetsEntry);
+        doc, records, live, retainedIndexes, warnings ?? <String>[]);
+    _writePreferences(doc, records, preferencesEntry);
+    _writeAssets(doc, records, assetsEntry);
 
     // A part the document could not load (D33 §2.5) is not a deleted
     // section: its entry stays, unread and unwritten.
@@ -307,7 +280,7 @@ class WebworkKdbxStore {
     // Sections no longer in the document → recycle bin. Non-section entries
     // never entered [existing], so they cannot be swept.
     for (final stale in existing.values) {
-      file.deleteEntry(stale);
+      records.delete(stale);
     }
 
     // Pruned last, and the order is load-bearing twice over. After
@@ -318,7 +291,7 @@ class WebworkKdbxStore {
     // element: a prune that ran first would leave a just-deleted section at
     // the bound plus one, which is the bound meaning two things depending on
     // what the save happened to do.
-    _pruneHistory(doc, file, live, historyDepth);
+    _pruneHistory(doc, records, live, historyDepth);
     doc.markClean();
   }
 
@@ -335,7 +308,7 @@ class WebworkKdbxStore {
   ) {
     final stored = <String, String?>{
       for (final entry in file.body.rootGroup.entries)
-        webworkCanonicalFromKdbxUuid(entry.uuid):
+        tomCanonicalFromKdbxUuid(entry.uuid):
             entry.getString(keyContent)?.getText(),
     };
     final fragments = <String, String>{};
@@ -364,57 +337,6 @@ class WebworkKdbxStore {
         location: locator,
       );
 
-  /// Every entry under [group] that is **not** a live section, keyed by
-  /// canonical UUID — the recycle bin above all, but any subgroup counts.
-  ///
-  /// A Webwork section is an entry **of the root group**: that is what [read]
-  /// walks, and an entry anywhere else is not a section however it got there.
-  /// That one rule is the whole membership test, so it is applied here once
-  /// instead of on every lookup.
-  ///
-  /// First match wins on a repeated UUID. Two entries sharing one is a
-  /// malformed file that nothing this package can write, so the rule is not a
-  /// judgement about which copy is better — it is there so the choice is stated
-  /// rather than left to iteration order.
-  static Map<String, KdbxEntry> _indexRecyclable(KdbxGroup group) {
-    final index = <String, KdbxEntry>{};
-    for (final entry in group.getAllEntries()) {
-      if (entry.parent == group) continue; // already a live section
-      index.putIfAbsent(webworkCanonicalFromKdbxUuid(entry.uuid), () => entry);
-    }
-    return index;
-  }
-
-  /// The entry for [sectionId] in [recyclable], brought back to [group].
-  ///
-  /// It is moved, the same way `deleteEntry` put it where it is. The
-  /// alternative, creating a second entry with the same UUID, produces a file
-  /// that is malformed for every reader of the format, not merely for this one,
-  /// and drops the section's history at the point it was removed.
-  ///
-  /// Returns null when this file holds no such entry — which covers two
-  /// situations that need no telling apart, because the answer to both is to
-  /// mint a fresh entry. The UUID may be genuinely new to the file; or the
-  /// recycled entry may be **gone**, a `.webwork.kdbx` being an interoperable
-  /// container and AuthPass, KeePass or TomPass being free to empty the recycle
-  /// bin between two of our saves. In the second case the section's history
-  /// really was destroyed by that client, and starting a new one is the only
-  /// thing left to do — see the WONEPRPC60 group.
-  ///
-  /// That purge also records the UUID in `DeletedObjects`. The write clears
-  /// the record for every entry it writes, minted or restored.
-  KdbxEntry? _restoreFromRecycleBin(
-    KdbxFile file,
-    KdbxGroup group,
-    Map<String, KdbxEntry> recyclable,
-    String sectionId,
-  ) {
-    final entry = recyclable.remove(sectionId);
-    if (entry == null) return null;
-    file.move(entry, group);
-    return entry;
-  }
-
   /// Brings [doc]'s §8.4 records up to date against this file, and writes them
   /// to [keyConflicts].
   ///
@@ -431,13 +353,12 @@ class WebworkKdbxStore {
   /// three and re-pushes.
   void _writeConflicts(
     WebworkDocument doc,
-    KdbxFile file,
-    KdbxGroup group,
+    TomKdbxRecordStore records,
     Map<String, KdbxEntry> live,
     Map<String, int> retainedIndexes,
     List<String> warnings,
   ) {
-    final records = <Map<String, Object?>>[];
+    final conflictRecords = <Map<String, Object?>>[];
     for (final record in doc.conflicts) {
       final entry = live[record.sectionId];
       // No entry, no history to name — the same reason the bundle skips a
@@ -456,16 +377,16 @@ class WebworkKdbxStore {
           warnings.add(_unwritableConflict(record.sectionId));
           continue;
         }
-        entry.history.add(_historySnapshot(retained, file, group));
+        entry.history.add(_historySnapshot(retained, records));
         index = entry.history.length - 1;
       }
       record.loser = index.toString();
-      records.add({'section': record.sectionId, 'loser': index});
+      conflictRecords.add({'section': record.sectionId, 'loser': index});
     }
 
-    final meta = file.body.meta.customData;
-    if (records.isNotEmpty) {
-      meta[keyConflicts] = tomEmitCanonicalFragment(records);
+    final meta = records.meta;
+    if (conflictRecords.isNotEmpty) {
+      meta[keyConflicts] = tomEmitCanonicalFragment(conflictRecords);
       return;
     }
     // Nothing unresolved: the key **goes away**, rather than staying behind
@@ -496,7 +417,7 @@ class WebworkKdbxStore {
   /// by breaking the pointer trades a size guarantee for a correctness one.
   void _pruneHistory(
     WebworkDocument doc,
-    KdbxFile file,
+    TomKdbxRecordStore records,
     Map<String, KdbxEntry> live,
     int depth,
   ) {
@@ -512,9 +433,9 @@ class WebworkKdbxStore {
     // pruned to the bound with nothing protected, which is correct rather than
     // a shortcut.
     final byId = <String, KdbxEntry>{};
-    for (final entry in file.body.rootGroup.getAllEntries()) {
+    for (final entry in records.allEntries()) {
       if (entry.getString(keyType) == null) continue;
-      final id = webworkCanonicalFromKdbxUuid(entry.uuid);
+      final id = tomCanonicalFromKdbxUuid(entry.uuid);
       // The asset entry's history is where retired assets live (§6.6), and,
       // like the bundle's `.history/.assets/`, it is append-only: pruning it
       // would orphan an image a retained section snapshot still names.
@@ -529,54 +450,38 @@ class WebworkKdbxStore {
       final entry = section.value;
       final record =
           live.containsKey(section.key) ? doc.conflictFor(section.key) : null;
-      final protectedIndex = int.tryParse(record?.loser ?? '');
-      final total = entry.history.length;
-      if (total <= depth) continue;
-
-      final keep = <int>{
-        for (var i = total - depth; i < total; i++) i,
-        if (protectedIndex != null &&
-            protectedIndex >= 0 &&
-            protectedIndex < total)
-          protectedIndex,
-      };
-      final kept = keep.toList()..sort();
-      if (kept.length == total) continue;
-
-      final snapshots = [for (final i in kept) entry.history[i]];
-      entry.history
-        ..clear()
-        ..addAll(snapshots);
-      if (protectedIndex != null) {
-        final moved = kept.indexOf(protectedIndex);
-        if (moved >= 0) record!.loser = moved.toString();
-      }
+      final moved = records.pruneHistory(
+        entry,
+        depth,
+        protectedIndex: int.tryParse(record?.loser ?? ''),
+      );
+      if (moved != null) record!.loser = moved.toString();
     }
 
     // Written last so the key reflects the re-pointed indices rather than the
     // ones `_writeConflicts` emitted a moment ago.
-    _restampConflicts(doc, file, live);
+    _restampConflicts(doc, records, live);
   }
 
   /// Re-emits `webwork.conflicts` from the records as they now stand.
   void _restampConflicts(
     WebworkDocument doc,
-    KdbxFile file,
+    TomKdbxRecordStore records,
     Map<String, KdbxEntry> live,
   ) {
-    final records = <Map<String, Object?>>[];
+    final conflictRecords = <Map<String, Object?>>[];
     for (final record in doc.conflicts) {
       if (!live.containsKey(record.sectionId)) continue;
       final index = int.tryParse(record.loser ?? '');
       if (index == null) continue;
-      records.add({'section': record.sectionId, 'loser': index});
+      conflictRecords.add({'section': record.sectionId, 'loser': index});
     }
-    final meta = file.body.meta.customData;
-    if (records.isEmpty) {
+    final meta = records.meta;
+    if (conflictRecords.isEmpty) {
       meta.remove(keyConflicts);
       return;
     }
-    meta[keyConflicts] = tomEmitCanonicalFragment(records);
+    meta[keyConflicts] = tomEmitCanonicalFragment(conflictRecords);
   }
 
   /// What a save says when a §8.4 record cannot be written.
@@ -605,20 +510,17 @@ class WebworkKdbxStore {
   /// key, so the two modes agree on "states nothing" as well as on content.
   void _writePreferences(
     WebworkDocument doc,
-    KdbxFile file,
-    KdbxGroup group,
+    TomKdbxRecordStore records,
     KdbxEntry? existing,
   ) {
     final fragment = doc.preferences.encode();
     if (fragment.isEmpty) {
-      if (existing != null) file.deleteEntry(existing);
+      if (existing != null) records.delete(existing);
       return;
     }
     var entry = existing;
     if (entry == null) {
-      entry = KdbxEntry.create(file, group)
-        ..assignUuid(webworkKdbxUuidFromCanonical(preferencesEntryUuid));
-      group.addEntry(entry);
+      entry = records.createWithId(preferencesEntryUuid);
     } else if (entry.getString(keyContent)?.getText() == fragment) {
       return; // Untouched — no spurious history snapshot.
     }
@@ -641,8 +543,7 @@ class WebworkKdbxStore {
   /// KDBX library is.
   void _writeAssets(
     WebworkDocument doc,
-    KdbxFile file,
-    KdbxGroup group,
+    TomKdbxRecordStore records,
     KdbxEntry? existing,
   ) {
     final live = webworkReferencedAssetIds(doc.sections.values);
@@ -675,13 +576,7 @@ class WebworkKdbxStore {
       return;
     }
 
-    var entry = existing;
-    if (entry == null) {
-      entry = KdbxEntry.create(file, group)
-        ..assignUuid(webworkKdbxUuidFromCanonical(assetsEntryUuid));
-      group.addEntry(entry);
-    }
-    final target = entry;
+    final target = existing ?? records.createWithId(assetsEntryUuid);
     target.modify(() {
       target.setString(KdbxKeyCommon.TITLE, PlainValue(_assetsEntryTitle));
       target.setString(keyType, PlainValue(assetsEntryType));
@@ -721,18 +616,14 @@ class WebworkKdbxStore {
     return meta is Map ? meta.cast<String, Object?>() : null;
   }
 
-  /// A detached history-only entry holding [section].
-  ///
-  /// It is never added to [group] — only to a live entry's `history`, which is
-  /// where KDBX serializes it.
+  /// A detached history-only entry holding [section], for a live entry's
+  /// `history`.
   KdbxEntry _historySnapshot(
     WebworkSection section,
-    KdbxFile file,
-    KdbxGroup group, {
+    TomKdbxRecordStore records, {
     String? fragment,
   }) {
-    final entry = KdbxEntry.create(file, group, isHistoryEntry: true)
-      ..assignUuid(webworkKdbxUuidFromCanonical(section.id));
+    final entry = records.historySnapshot(section.id);
     _writeSection(section, entry, fragment: fragment);
     return entry;
   }
@@ -873,7 +764,7 @@ class WebworkKdbxStore {
     final sectionEntries = <String, KdbxEntry>{};
     for (final entry in file.body.rootGroup.entries) {
       if (isNonSectionEntry(entry)) {
-        final entryId = webworkCanonicalFromKdbxUuid(entry.uuid);
+        final entryId = tomCanonicalFromKdbxUuid(entry.uuid);
         if (entryId == preferencesEntryUuid) {
           doc.adoptPreferences(WebworkPreferences.decode(
             entry.getString(keyContent)?.getText() ?? '',
@@ -893,7 +784,7 @@ class WebworkKdbxStore {
         // document loads, and [writeInto] leaves the entry where it is. The
         // root entry is the exception: with no root there is nothing to open,
         // so the load is refused naming the container, the entry and the line.
-        final id = webworkCanonicalFromKdbxUuid(entry.uuid);
+        final id = tomCanonicalFromKdbxUuid(entry.uuid);
         final error = WebworkPartLoadError(
           container: locator,
           part: id,
@@ -1028,7 +919,7 @@ class WebworkKdbxStore {
     WebworkMigrationPlan? plan,
     String? locator,
   ) {
-    final id = webworkCanonicalFromKdbxUuid(entry.uuid);
+    final id = tomCanonicalFromKdbxUuid(entry.uuid);
     try {
       return _readSectionOf(entry, id, plan);
     } on WebworkFormatException catch (e) {

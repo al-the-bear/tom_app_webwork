@@ -12,10 +12,10 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 Directory _scratch() {
@@ -60,12 +60,12 @@ void main() {
     (tester) async {
       final dir = _scratch();
       addTearDown(() => dir.deleteSync(recursive: true));
-      final container = '${dir.path}/${WebworkSettingsContainer.fileName}';
+      final container = '${dir.path}/$webworkSettingsFileName';
 
       // A real container with a real setting in it, under the first keychain.
       await tester.runAsync(() async {
         final seeded = await WebworkAppSettings.local(
-          keys: WebworkKeyProvider(),
+          keys: TomKdbxKeyProvider(),
           secrets: TomInMemorySecretStore(),
           directory: dir.path,
         );

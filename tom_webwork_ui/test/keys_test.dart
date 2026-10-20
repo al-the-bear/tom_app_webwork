@@ -6,7 +6,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const locator = '/docs/secret.webwork.kdbx';
@@ -81,7 +81,7 @@ void main() {
       await store.saveOverride(
           locator, const TomKeyMaterial(passphrase: 'file'));
 
-      final provider = WebworkKeyProvider();
+      final provider = TomKdbxKeyProvider();
       final controller =
           WebworkKeyController(provider: provider, store: store);
       await controller.hydrate();
@@ -92,7 +92,7 @@ void main() {
 
     test('registerOverride with remember persists to the store', () async {
       final store = TomInMemoryKeyStore();
-      final provider = WebworkKeyProvider();
+      final provider = TomKdbxKeyProvider();
       final controller =
           WebworkKeyController(provider: provider, store: store);
 
@@ -106,7 +106,7 @@ void main() {
 
     test('registerOverride without remember stays session-only', () async {
       final store = TomInMemoryKeyStore();
-      final provider = WebworkKeyProvider();
+      final provider = TomKdbxKeyProvider();
       final controller =
           WebworkKeyController(provider: provider, store: store);
 
@@ -121,7 +121,7 @@ void main() {
     test('forgetOverride clears the override in memory and in the store',
         () async {
       final store = TomInMemoryKeyStore();
-      final provider = WebworkKeyProvider();
+      final provider = TomKdbxKeyProvider();
       final controller =
           WebworkKeyController(provider: provider, store: store);
       await controller.registerOverride(
@@ -141,7 +141,7 @@ void main() {
       final store = TomInMemoryKeyStore();
       await store.saveDefaultKey(const TomKeyMaterial(passphrase: 'root'));
 
-      final documents = WebworkKeyProvider();
+      final documents = TomKdbxKeyProvider();
       final controller =
           WebworkKeyController(provider: documents, store: store);
       await controller.hydrate();
@@ -152,7 +152,7 @@ void main() {
       // holds the same key — compared by what the key *is*, since each
       // registry derives its own credentials from the material.
       final collaboration =
-          controller.collaborationProvider as WebworkKeyProvider;
+          controller.collaborationProvider as TomKdbxKeyProvider;
       expect(collaboration, isNot(same(documents)));
       expect(collaboration.defaultKey!.getHash(),
           documents.defaultKey!.getHash());
@@ -164,8 +164,8 @@ void main() {
       await store.saveCollaborationDefaultKey(
           const TomKeyMaterial(passphrase: 'shared'));
 
-      final documents = WebworkKeyProvider();
-      final collaboration = WebworkKeyProvider();
+      final documents = TomKdbxKeyProvider();
+      final collaboration = TomKdbxKeyProvider();
       final controller = WebworkKeyController(
         provider: documents,
         collaborationProvider: collaboration,
@@ -186,7 +186,7 @@ void main() {
       await store.saveOverride(
           locator, const TomKeyMaterial(keyFileLocator: '/keys/doc.key'));
 
-      final provider = WebworkKeyProvider();
+      final provider = TomKdbxKeyProvider();
       final controller =
           WebworkKeyController(provider: provider, store: store);
       await controller.hydrate();
@@ -197,7 +197,7 @@ void main() {
     test('registerOverride registers in both scopes', () async {
       final store = TomInMemoryKeyStore();
       final controller = WebworkKeyController(
-          provider: WebworkKeyProvider(), store: store);
+          provider: TomKdbxKeyProvider(), store: store);
 
       await controller.registerOverride(
           locator, const TomKeyMaterial(passphrase: 'file'));

@@ -17,6 +17,7 @@ library;
 
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -113,7 +114,7 @@ Future<({Set<String> bodies, List<WebworkSyncConflict> conflicts})> _diverge(
 void main() {
   late MemoryRemote remote;
   late MemoryStorage storage;
-  late WebworkKeyProvider keys;
+  late TomKdbxKeyProvider keys;
   late WebworkKdbxCollaborationContainerCodec codec;
   late InMemoryAnnotationStore annotations;
   late WebworkCollaborationSyncUnit unit;
@@ -153,7 +154,7 @@ void main() {
   setUp(() async {
     remote = MemoryRemote();
     storage = MemoryStorage(remote);
-    keys = WebworkKeyProvider(defaultKey: _key());
+    keys = TomKdbxKeyProvider(defaultKey: _key());
     codec = WebworkKdbxCollaborationContainerCodec.forFolder(
       keys: keys,
       folder: _folder,
@@ -392,7 +393,7 @@ void main() {
     test('WONEPRPC15-8: creating one without a key is refused, not guessed '
         '[0918]', () async {
       final keyless = WebworkKdbxCollaborationContainerCodec.forFolder(
-        keys: WebworkKeyProvider(),
+        keys: TomKdbxKeyProvider(),
         folder: _folder,
       );
       await expectLater(
@@ -457,7 +458,7 @@ void main() {
       );
       final encrypted = await _diverge(
         WebworkKdbxCollaborationContainerCodec.forFolder(
-          keys: WebworkKeyProvider(defaultKey: _key()),
+          keys: TomKdbxKeyProvider(defaultKey: _key()),
           folder: _folder,
         ),
       );

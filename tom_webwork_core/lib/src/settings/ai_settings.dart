@@ -1,6 +1,6 @@
 /// The D3 §1.2 `ai` settings group: which AI backend a machine should use.
 ///
-/// A **consumer** of `WebworkKdbxSettingsStore`, not an extension of it (seam
+/// A **consumer** of `TomKdbxSettingsStore`, not an extension of it (seam
 /// S23) — plain Dart with no `kdbx` import, so a plaintext-only build reads the
 /// same settings from the same fragment without linking the KDBX seam.
 ///

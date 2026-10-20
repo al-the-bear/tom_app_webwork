@@ -76,7 +76,7 @@ This root binds them.
   both desktop hosts share rather than once in each root. It is out of the
   shell for the reason seam S26 exists: the backends take three unrelated
   transports (a `TomBundleMedium`; a `TomStorage` plus a
-  `WebworkKeyProvider`; a `GitHubApiClient`), and two of them sit behind
+  `TomKdbxKeyProvider`; a `GitHubApiClient`), and two of them sit behind
   non-default `tom_webwork_core` entry points — a shell that built them would
   drag `kdbx` and an HTTP stack into every build, including the web one that
   cannot link either. It never *chooses* a backend
@@ -529,10 +529,11 @@ import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 // The KDBX binding: this root opens encrypted documents, so it links the
-// codec, the stores and `WebworkKeyProvider` from behind this entry point
-// (S26). The shell itself names none of them.
+// document codec and stores from behind this entry point and the key provider
+// from `tom_kdbx_store` (S26). The shell itself names none of them.
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 // The settings container, the token source over it, the D3 §5 storage tiers
 // and the D11 store factory: desktop host capabilities this root shares with
@@ -561,8 +562,8 @@ WebworkAppState buildDesktopRoot() {
   //    documents and collaboration sidecars have independent defaults — and
   //    held by name, because the controller is typed on the `kdbx`-free port
   //    while the codec and the stores below need the binding itself.
-  final documentKeys = WebworkKeyProvider();
-  final collaborationKeys = WebworkKeyProvider();
+  final documentKeys = TomKdbxKeyProvider();
+  final collaborationKeys = TomKdbxKeyProvider();
   final keys = WebworkKeyController(
     provider: documentKeys,
     collaborationProvider: collaborationKeys,

@@ -32,7 +32,6 @@ import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_reusable_ui/desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
 import 'package:tom_webwork_forge_example/webwork_forge_example.dart';
@@ -131,7 +130,7 @@ void main() {
         );
       });
       expect(
-        File('${settings.path}/${WebworkSettingsContainer.fileName}')
+        File('${settings.path}/$webworkSettingsFileName')
             .existsSync(),
         isTrue,
         reason: 'the container is in the directory the application named',

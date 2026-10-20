@@ -24,6 +24,7 @@ import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_crypto/protected_value.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -121,7 +122,7 @@ Map<String, String> fragmentsOf(MemoryRemote remote, String locator) => {
 class Harness {
   final remote = MemoryRemote();
   late final storage = MemoryStorage(remote);
-  final keys = WebworkKeyProvider();
+  final keys = TomKdbxKeyProvider();
   late final store = WebworkDocumentStore(
     backends: [storage],
     codecs: [
@@ -308,7 +309,7 @@ void main() {
 
       h.keys.registerKeyFor(kdbx, const TomKeyMaterial(passphrase: 'own'));
       await h.convert(open, kdbx);
-      final other = WebworkKeyProvider()
+      final other = TomKdbxKeyProvider()
         ..registerKeyFor(kdbx, const TomKeyMaterial(passphrase: 'own'));
       final reader = WebworkDocumentStore(
         backends: [h.storage],

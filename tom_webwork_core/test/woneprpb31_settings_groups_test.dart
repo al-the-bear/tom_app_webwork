@@ -1,266 +1,36 @@
-/// woneprpb31 — the remaining D3 §1.2 settings groups, and the §1.4 bootstrap.
+/// woneprpb31 — Webwork's D3 §1.2 settings groups over `tom_kdbx_store`'s
+/// settings container.
 ///
-/// The point of this suite is **not** that four more groups work. It is that
-/// adding them cost the store nothing. `scripting` was added by the same pass
-/// that wrote `WebworkKdbxSettingsStore`, which is the weakest possible
-/// evidence that seam S23's registry is open; four groups of three different
-/// shapes — per-host entries, per-scope protected values, one-entry YAML
-/// fragments — written afterwards is the real test. Group G is therefore the
-/// load-bearing one: it reads the store's own source and asserts it still names
-/// no group.
+/// The point of this suite is **not** that the groups work. It is that adding
+/// them cost the store nothing: the store is `tom_kdbx_store`'s and knows no
+/// Webwork group, so group G reads its source and asserts it still names none.
+/// The store's own groups (`keys`, `identity`, `locations`) and its bootstrap
+/// are held by that package's suite (KDBX-GROUPS-*, KDBX-BOOT-*).
 library;
 
-import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
-import 'package:kdbx/kdbx.dart' as kdbx;
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 import '../tool/package_seams.dart' show stripDartComments;
-import 'package:tom_webwork_testkit/memory_remote.dart';
 
 void main() {
   final credentials = Credentials(ProtectedValue.fromString('settings-pw'));
 
-  WebworkKdbxSettingsStore newSettings() =>
-      WebworkKdbxSettingsStore.create(KdbxFormat(), credentials);
-
-  // ───────────────────────────────────────────────────────────────────────
-  group('A the `keys` group — P8 lives here', () {
-    test('B31-1: the two default scopes round-trip through the store',
-        () async {
-      final settings = newSettings();
-      final keys = WebworkKdbxKeyStore(settings);
-
-      await keys.saveDefaultKey(
-        const TomKeyMaterial(passphrase: 'doc-default'),
+  TomKdbxSettingsStore newSettings() =>
+      TomKdbxSettingsStore.create(
+        KdbxFormat(),
+        credentials,
+        namespace: webworkSettingsNamespace,
       );
-      await keys.saveCollaborationDefaultKey(
-        const TomKeyMaterial(passphrase: 'collab-default'),
-      );
-
-      expect((await keys.loadDefaultKey())!.passphrase, 'doc-default');
-      expect(
-        (await keys.loadCollaborationDefaultKey())!.passphrase,
-        'collab-default',
-      );
-      // §1.2: Title = scope. Two scopes, two entries, one group.
-      expect(settings.entries(WebworkKdbxKeyStore.groupName), hasLength(2));
-      expect(settings.groupNames, contains(WebworkKdbxKeyStore.groupName));
-    });
-
-    test('B31-2: a per-file override is keyed by the locator, not the Title',
-        () async {
-      final settings = newSettings();
-      final keys = WebworkKdbxKeyStore(settings);
-      const locator = 'mem:/repo/handbook.webwork.kdbx';
-
-      await keys.saveOverride(
-        locator,
-        const TomKeyMaterial(passphrase: 'per-file'),
-      );
-
-      // The entry the user sees in a password manager carries a readable
-      // Title — but the lookup must not depend on it, so renaming it in
-      // TomPass may not break the override.
-      final entry = settings
-          .entries(WebworkKdbxKeyStore.groupName)
-          .singleWhere((e) => e.getString(kdbx.KdbxKeyCommon.URL) != null);
-      entry.setString(kdbx.KdbxKeyCommon.TITLE, PlainValue('renamed by hand'));
-
-      final overrides = await keys.loadOverrides();
-      expect(overrides.keys, [locator]);
-      expect(overrides[locator]!.passphrase, 'per-file');
-
-      await keys.removeOverride(locator);
-      expect(await keys.loadOverrides(), isEmpty);
-    });
-
-    test('B31-3: the passphrase is protected, the key-file locator is not',
-        () async {
-      final settings = newSettings();
-      final keys = WebworkKdbxKeyStore(settings);
-      await keys.saveDefaultKey(const TomKeyMaterial(
-        passphrase: 'secret',
-        keyFileLocator: 'mem:/repo/keyfile.bin',
-      ));
-
-      final entry = settings.requireEntryByTitle(
-        WebworkKdbxKeyStore.groupName,
-        WebworkKdbxKeyStore.documentsDefaultScope,
-      );
-      // D3 §1.3: the secret is a ProtectedValue. The *path* to a key file is
-      // not the secret — the bytes are, and the bytes are never stored.
-      expect(entry.getString(kdbx.KdbxKeyCommon.PASSWORD), isA<ProtectedValue>());
-      expect(
-        entry.getString(WebworkKdbxKeyStore.keyFileField),
-        isA<PlainValue>(),
-      );
-      expect(
-        (await keys.loadDefaultKey())!.keyFileLocator,
-        'mem:/repo/keyfile.bin',
-      );
-    });
-
-    test('B31-4: a null default key forgets the scope', () async {
-      final keys = WebworkKdbxKeyStore(newSettings());
-      await keys.saveDefaultKey(const TomKeyMaterial(passphrase: 'x'));
-      await keys.saveDefaultKey(null);
-      expect(await keys.loadDefaultKey(), isNull);
-    });
-
-    test('B31-5: material that states only a key-file locator is not resolvable',
-        () async {
-      final keys = WebworkKdbxKeyStore(newSettings());
-      await keys.saveOverride(
-        'mem:/a.webwork.kdbx',
-        const TomKeyMaterial(keyFileLocator: 'mem:/k.bin'),
-      );
-      final material = (await keys.loadOverrides())['mem:/a.webwork.kdbx']!;
-      // Not empty — it states something — but not enough to build credentials
-      // from without reading the key file. The distinction is what lets the key
-      // controller skip it instead of throwing at start-up.
-      expect(material.isEmpty, isFalse);
-      expect(material.isResolvable, isFalse);
-      expect(material.toCredentials, throwsA(isA<StateError>()));
-    });
-
-    test('B31-6: with a storage backend the key-file locator resolves to bytes',
-        () async {
-      final remote = MemoryRemote();
-      final storage = MemoryStorage(remote);
-      remote.apply(
-        'mem:/keys/master.bin',
-        TomChangeset.singleFile(Uint8List.fromList([1, 2, 3, 4])),
-        'seed',
-      );
-
-      final settings = newSettings();
-      await WebworkKdbxKeyStore(settings).saveOverride(
-        'mem:/a.webwork.kdbx',
-        const TomKeyMaterial(keyFileLocator: 'mem:/keys/master.bin'),
-      );
-
-      final resolving = WebworkKdbxKeyStore(settings, keyFiles: storage);
-      final material = (await resolving.loadOverrides())['mem:/a.webwork.kdbx']!;
-      expect(material.keyFileBytes, [1, 2, 3, 4]);
-      expect(material.isResolvable, isTrue);
-    });
-
-    test('B31-7: an unreadable key file degrades, it does not throw', () async {
-      final storage = MemoryStorage(MemoryRemote());
-      final settings = newSettings();
-      await WebworkKdbxKeyStore(settings).saveOverride(
-        'mem:/a.webwork.kdbx',
-        const TomKeyMaterial(keyFileLocator: 'mem:/gone.bin'),
-      );
-      final resolving = WebworkKdbxKeyStore(settings, keyFiles: storage);
-      final material = (await resolving.loadOverrides())['mem:/a.webwork.kdbx']!;
-      expect(material.keyFileBytes, isNull);
-      expect(material.isResolvable, isFalse);
-    });
-  });
-
-  // ───────────────────────────────────────────────────────────────────────
-  group('B the `identity` group — who an annotation is by', () {
-    test('B31-8: display name and author id round-trip', () {
-      final settings = newSettings();
-      settings.identity = const TomIdentity(
-        displayName: 'Alexis Kyaw',
-        authorId: 'alexis',
-      );
-      expect(settings.identity.displayName, 'Alexis Kyaw');
-      expect(settings.identity.authorId, 'alexis');
-      expect(settings.entries(TomIdentity.groupName), hasLength(1));
-    });
-
-    test('B31-9: an absent group is the unknown identity, not an error', () {
-      expect(newSettings().identity, TomIdentity.unknown);
-      expect(TomIdentity.unknown.authorId, 'unknown');
-    });
-
-    test('B31-10: writing the unknown identity removes the entry', () {
-      final settings = newSettings();
-      settings.identity = const TomIdentity(
-        displayName: 'A',
-        authorId: 'a',
-      );
-      settings.identity = TomIdentity.unknown;
-      expect(settings.entries(TomIdentity.groupName), isEmpty);
-    });
-
-    test('B31-11: a second entry does not make the group unreadable', () {
-      // Same leniency `readFragment` applies: a container written by a build
-      // with a different idea of the group still yields a value. Settings are
-      // advisory, and an unreadable settings file is worse than a
-      // conservatively-read one.
-      final settings = newSettings();
-      settings.identity = const TomIdentity(
-        displayName: 'First',
-        authorId: 'first',
-      );
-      settings
-          .requireEntryByTitle(TomIdentity.groupName, 'Second')
-          .setString(kdbx.KdbxKeyCommon.USER_NAME, PlainValue('second'));
-      expect(settings.identity.authorId, 'first');
-    });
-  });
-
-  // ───────────────────────────────────────────────────────────────────────
-  group('C the `locations` group — the known-repositories registry', () {
-    test('B31-12: locations round-trip and are keyed by locator', () {
-      final settings = newSettings();
-      final locations = WebworkKdbxLocationStore(settings)
-        ..put(const TomStorageLocation(
-          displayName: 'Handbook',
-          locator: 'github:al-the-bear/handbook',
-        ))
-        ..put(const TomStorageLocation(
-          displayName: 'Local notes',
-          locator: 'file:/Users/a/notes',
-        ));
-
-      expect(locations.locations, hasLength(2));
-      expect(
-        locations.locations
-            .singleWhere((l) => l.locator == 'github:al-the-bear/handbook')
-            .displayName,
-        'Handbook',
-      );
-
-      // Two locations may share a display name; the locator is the identity.
-      locations.put(const TomStorageLocation(
-        displayName: 'Handbook',
-        locator: 'file:/Users/a/notes',
-      ));
-      expect(locations.locations, hasLength(2));
-      expect(
-        locations.locations
-            .singleWhere((l) => l.locator == 'file:/Users/a/notes')
-            .displayName,
-        'Handbook',
-      );
-
-      locations.remove('file:/Users/a/notes');
-      expect(locations.locations, hasLength(1));
-    });
-
-    test('B31-13: a location holds no secret', () {
-      final settings = newSettings();
-      WebworkKdbxLocationStore(settings).put(const TomStorageLocation(
-        displayName: 'Handbook',
-        locator: 'github:al-the-bear/handbook',
-      ));
-      final entry = settings.entries(TomStorageLocation.groupName).single;
-      expect(entry.getString(kdbx.KdbxKeyCommon.PASSWORD), isNull);
-    });
-  });
 
   // ───────────────────────────────────────────────────────────────────────
   group('D the roaming `preferences` group', () {
@@ -317,16 +87,16 @@ void main() {
     test('B31-18: they coexist and survive a save/reopen cycle', () async {
       final settings = newSettings();
 
-      WebworkKdbxTokenStore(settings).put(const TomToken(
+      TomKdbxTokenStore(settings).put(const TomToken(
         host: 'github.com',
         secret: 'ghp_x',
         account: 'al-the-bear',
       ));
-      await WebworkKdbxKeyStore(settings)
+      await TomKdbxKeyStore(settings)
           .saveDefaultKey(const TomKeyMaterial(passphrase: 'doc-default'));
       settings.identity =
           const TomIdentity(displayName: 'Alexis', authorId: 'alexis');
-      WebworkKdbxLocationStore(settings).put(const TomStorageLocation(
+      TomKdbxLocationStore(settings).put(const TomStorageLocation(
         displayName: 'Handbook',
         locator: 'github:al-the-bear/handbook',
       ));
@@ -338,16 +108,17 @@ void main() {
       });
 
       final bytes = Uint8List.fromList(await settings.saveBytes());
-      final reopened = WebworkKdbxSettingsStore(
+      final reopened = TomKdbxSettingsStore(
         await KdbxFormat().read(bytes, credentials),
+        namespace: webworkSettingsNamespace,
       );
 
       expect(reopened.isSettingsContainer, isTrue);
       expect(
         reopened.groupNames,
         containsAll([
-          WebworkKdbxTokenStore.groupName,
-          WebworkKdbxKeyStore.groupName,
+          TomKdbxTokenStore.groupName,
+          TomKdbxKeyStore.groupName,
           TomIdentity.groupName,
           TomStorageLocation.groupName,
           WebworkRoamingPreferences.groupName,
@@ -355,15 +126,15 @@ void main() {
         ]),
       );
       expect(
-        (await WebworkKdbxTokenStore(reopened).tokenFor('github.com'))!.secret,
+        (await TomKdbxTokenStore(reopened).tokenFor('github.com'))!.secret,
         'ghp_x',
       );
       expect(
-        (await WebworkKdbxKeyStore(reopened).loadDefaultKey())!.passphrase,
+        (await TomKdbxKeyStore(reopened).loadDefaultKey())!.passphrase,
         'doc-default',
       );
       expect(reopened.identity.authorId, 'alexis');
-      expect(WebworkKdbxLocationStore(reopened).locations.single.displayName,
+      expect(TomKdbxLocationStore(reopened).locations.single.displayName,
           'Handbook');
       expect(reopened.roamingPreferences.themeMode, WebworkThemeMode.dark);
       expect(
@@ -379,8 +150,8 @@ void main() {
       // gives the group meaning — never on the store, which is the claim.
       expect(
         {
-          WebworkKdbxTokenStore.groupName,
-          WebworkKdbxKeyStore.groupName,
+          TomKdbxTokenStore.groupName,
+          TomKdbxKeyStore.groupName,
           TomIdentity.groupName,
           TomStorageLocation.groupName,
           WebworkRoamingPreferences.groupName,
@@ -403,158 +174,23 @@ void main() {
   });
 
   // ───────────────────────────────────────────────────────────────────────
-  group('F the §1.4 bootstrap', () {
-    late MemoryRemote remote;
-    late MemoryStorage storage;
-    const deviceLocator = 'mem:/support/device.webwork.yaml';
-    const settingsLocator = 'mem:/support/settings.webwork.kdbx';
-
-    setUp(() {
-      remote = MemoryRemote();
-      storage = MemoryStorage(remote);
-    });
-
-    WebworkSettingsBootstrap bootstrapWith(
-      TomSecretStore secrets,
-      WebworkKeyProvider keys,
-    ) =>
-        WebworkSettingsBootstrap(
-          device: TomDeviceSettings(
-            locator: deviceLocator,
-            storage: storage,
-          ),
-          secrets: secrets,
-          keys: keys,
-          storage: storage,
-          locator: settingsLocator,
-        );
-
-    test('B31-20: first run mints a key, records the handle, and opens',
-        () async {
-      final secrets = TomInMemorySecretStore();
-      final keys = WebworkKeyProvider();
-      final container = await bootstrapWith(secrets, keys).ensure();
-
-      expect(container.hasKey, isTrue);
-      final store = await container.load();
-      expect(store.isSettingsContainer, isTrue);
-
-      // The one per-device secret is in the secret store; only its handle is
-      // in device settings (§1.4). Device settings hold no secret (§1.3).
-      final device = TomDeviceSettings(
-        locator: deviceLocator,
-        storage: storage,
-      );
-      await device.load();
-      final handle = device.settingsKeyHandle;
-      expect(handle, isNotNull);
-      final minted = await secrets.read(handle!);
-      expect(minted, isNotNull);
-      expect(
-        utf8.decode(remote.snapshot(deviceLocator).values.single),
-        isNot(contains(minted!)),
-      );
-    });
-
-    test('B31-21: a minted key is not guessable', () async {
-      final a = await bootstrapWith(
-        TomInMemorySecretStore(),
-        WebworkKeyProvider(),
-      ).ensure();
-      final secondRemote = MemoryRemote();
-      storage = MemoryStorage(secondRemote);
-      final b = await bootstrapWith(
-        TomInMemorySecretStore(),
-        WebworkKeyProvider(),
-      ).ensure();
-      expect(a.locator, b.locator);
-
-      final secrets = TomInMemorySecretStore();
-      await bootstrapWith(secrets, WebworkKeyProvider()).ensure();
-      final device = TomDeviceSettings(
-        locator: deviceLocator,
-        storage: storage,
-      );
-      await device.load();
-      final minted = (await secrets.read(device.settingsKeyHandle!))!;
-      expect(minted.length, greaterThanOrEqualTo(32));
-    });
-
-    test('B31-22: a second run reuses the stored key and reads back the file',
-        () async {
-      final secrets = TomInMemorySecretStore();
-
-      final first = await bootstrapWith(secrets, WebworkKeyProvider()).ensure();
-      final store = await first.load();
-      store.identity =
-          const TomIdentity(displayName: 'Alexis', authorId: 'alexis');
-      await first.save(message: 'first run');
-
-      final second =
-          await bootstrapWith(secrets, WebworkKeyProvider()).ensure();
-      expect((await second.load()).identity.authorId, 'alexis');
-      expect(remote.commits, hasLength(2)); // device settings + the container
-    });
-
-    test('B31-23: a lost secret does not silently replace the settings file',
-        () async {
-      final secrets = TomInMemorySecretStore();
-      final first = await bootstrapWith(secrets, WebworkKeyProvider()).ensure();
-      await first.load();
-      await first.save();
-
-      // The keychain was wiped; the handle in device settings still points at
-      // nothing. The bootstrap mints again — and the *existing* container then
-      // refuses to open, which is the honest outcome. An empty container
-      // written over the user's settings would not be.
-      await secrets.clear();
-      final second =
-          await bootstrapWith(secrets, WebworkKeyProvider()).ensure();
-      await expectLater(
-        second.load(),
-        throwsA(isA<TomKeyRequiredException>()),
-      );
-      await expectLater(second.save(), completion(isNull));
-    });
-
-    test('B31-24: device settings preserve keys this build does not know', () async {
-      final device = TomDeviceSettings(
-        locator: deviceLocator,
-        storage: storage,
-      );
-      await device.load();
-      device['paneLayout'] = {'left': 240};
-      device['someFutureKey'] = 'kept';
-      await device.save();
-
-      final reread = TomDeviceSettings(
-        locator: deviceLocator,
-        storage: storage,
-      );
-      await reread.load();
-      expect(reread['someFutureKey'], 'kept');
-      expect((reread['paneLayout'] as Map)['left'], 240);
-    });
-  });
-
-  // ───────────────────────────────────────────────────────────────────────
   group('G the seam-S23 finding — the store still knows no group', () {
     late String source;
 
-    setUpAll(() {
-      final file = File(p.join(
-        Directory.current.path,
-        'lib',
-        'src',
-        'kdbx',
-        'kdbx_settings_store.dart',
-      ));
+    setUpAll(() async {
+      // The store is tom_kdbx_store's; its source is found where the package
+      // resolves.
+      final barrel = File.fromUri((await Isolate.resolvePackageUri(
+        Uri.parse('package:tom_kdbx_store/tom_kdbx_store.dart'),
+      ))!);
+      final file = File(p.join(barrel.parent.path, 'src', 'settings_store.dart'));
       expect(file.existsSync(), isTrue,
           reason: 'the settings store moved — this check must follow it');
       source = stripDartComments(file.readAsStringSync());
     });
 
-    test('B31-25: no §1.2 group name appears in the store source', () {
+    test('B31-25: no Webwork §1.2 group name appears in the store source '
+        '(tom_kdbx_store holds its own groups to the same rule)', () {
       // Comments are stripped first, so the class doc may still *explain* the
       // registry — it is code that may not name a group.
       for (final group in const [
@@ -572,29 +208,6 @@ void main() {
             reason: 'the store names the "$group" group — the registry closed');
         expect(source, isNot(contains('"$group"')),
             reason: 'the store names the "$group" group — the registry closed');
-      }
-    });
-
-    test('B31-26: no group enum and no per-group switch', () {
-      expect(source, isNot(matches(RegExp(r'\benum\b'))));
-      expect(source, isNot(matches(RegExp(r'\bswitch\b'))));
-    });
-
-    test('B31-27: the store offers exactly the generic accessors', () {
-      // Anti-vacuity for the two checks above: they would both pass on an
-      // empty file. This asserts the generic surface the groups are built from
-      // is still there to be built on.
-      for (final member in const [
-        'groupNames',
-        'group(',
-        'entries(',
-        'entryByTitle(',
-        'requireEntryByTitle(',
-        'removeEntryByTitle(',
-        'readFragment(',
-        'writeFragment(',
-      ]) {
-        expect(source, contains(member));
       }
     });
   });

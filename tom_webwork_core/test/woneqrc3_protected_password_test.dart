@@ -19,6 +19,7 @@ import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_basics/utilities.dart';
 import 'package:tom_crypto/protected_value.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -73,7 +74,7 @@ final creds = Credentials(ProtectedValue.fromString('c3-key'));
 final store = WebworkKdbxStore();
 
 KdbxEntry entryOf(KdbxFile file, String id) => file.body.rootGroup.entries
-    .firstWhere((e) => webworkCanonicalFromKdbxUuid(e.uuid) == id);
+    .firstWhere((e) => tomCanonicalFromKdbxUuid(e.uuid) == id);
 
 void main() {
   group('WONEQRC3-2 WebworkPasswordFields', () {

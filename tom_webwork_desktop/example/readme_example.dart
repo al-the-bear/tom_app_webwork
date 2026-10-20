@@ -8,7 +8,7 @@ library;
 
 // ignore_for_file: avoid_print
 
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_reusable_ui/desktop.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -20,7 +20,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// app-support directory, or the one the Forge host hands its module.
 Future<WebworkAppSettings> bindDesktopSettings(
   WebworkAppState app,
-  WebworkKeyProvider documentKeys,
+  TomKdbxKeyProvider documentKeys,
   String directory,
 ) async {
   // The D3 §1.4 bootstrap mints the container's key into the platform keychain

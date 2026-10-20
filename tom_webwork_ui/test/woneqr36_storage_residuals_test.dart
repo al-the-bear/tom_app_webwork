@@ -16,8 +16,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const idMain = 'a3600000-0000-4000-8000-0000000000a1';
@@ -112,7 +112,7 @@ WebworkContentViewRegistry registry() => WebworkContentViewRegistry()
 
 WebworkAppState shell(MapStore store, {bool prefetch = true}) {
   final keys = WebworkKeyController(
-    provider: WebworkKeyProvider(),
+    provider: TomKdbxKeyProvider(),
     store: TomInMemoryKeyStore(),
   );
   final state = WebworkAppState(
@@ -186,7 +186,7 @@ const repoB1 = 'mem:/repoB/three.webwork';
 
 WebworkAppState syncingShell() {
   final keys = WebworkKeyController(
-    provider: WebworkKeyProvider(),
+    provider: TomKdbxKeyProvider(),
     store: TomInMemoryKeyStore(),
   );
   final state = WebworkAppState(

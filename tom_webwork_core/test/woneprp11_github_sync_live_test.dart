@@ -64,6 +64,7 @@ import 'package:test/test.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -233,7 +234,7 @@ class Device {
   /// something *this* machine holds. Two devices sharing a provider would share
   /// every override, and "the other device has the key and this one does not"
   /// — the state constraint 7 is about — could not be expressed.
-  final WebworkKeyProvider? keys;
+  final TomKdbxKeyProvider? keys;
 
   /// Every request this device's backend made, with its full body.
   ///
@@ -244,7 +245,7 @@ class Device {
 
   Device._(this.github, this.storage, this.store, this.keys, this.http);
 
-  factory Device(String token, {WebworkKeyProvider? keys}) {
+  factory Device(String token, {TomKdbxKeyProvider? keys}) {
     final http = CountingHttpClient();
     final github = TomGitHubStorage.withClient(
       GitHubApiClient(token: token, httpClient: http.shared),
@@ -324,7 +325,7 @@ void main() {
 
   final devices = <Device>[];
 
-  Device device({WebworkKeyProvider? keys}) {
+  Device device({TomKdbxKeyProvider? keys}) {
     final made = Device(token, keys: keys);
     devices.add(made);
     return made;
@@ -848,8 +849,8 @@ void main() {
     Credentials credentials(String passphrase) =>
         Credentials(ProtectedValue.fromString(passphrase));
 
-    WebworkKeyProvider provider(String passphrase) =>
-        WebworkKeyProvider(defaultKey: credentials(passphrase));
+    TomKdbxKeyProvider provider(String passphrase) =>
+        TomKdbxKeyProvider(defaultKey: credentials(passphrase));
 
     test('WONEPRPB42-L1: a real .webwork.kdbx whose key this device does not '
         'hold stops its cycle before merge — and only its cycle [0906]',

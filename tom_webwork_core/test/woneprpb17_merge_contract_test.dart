@@ -17,6 +17,7 @@ import 'dart:typed_data';
 
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -77,7 +78,7 @@ WebworkDocumentStore storeOver(MemoryStorage storage) => WebworkDocumentStore(
       codecs: [
         const WebworkBundleDocumentCodec(),
         WebworkKdbxDocumentCodec(
-          keys: WebworkKeyProvider(defaultKey: testKey),
+          keys: TomKdbxKeyProvider(defaultKey: testKey),
         ),
       ],
     );
@@ -418,7 +419,7 @@ void main() async {
       kdbxStore.writeInto(classified.merged, file);
       expect(kdbxStore.read(file).sections.containsKey(idTasks), isFalse);
       final binned = file.recycleBin?.entries
-              .where((e) => webworkCanonicalFromKdbxUuid(e.uuid) == idTasks)
+              .where((e) => tomCanonicalFromKdbxUuid(e.uuid) == idTasks)
               .toList() ??
           const <KdbxEntry>[];
       expect(binned, hasLength(1));
@@ -443,7 +444,7 @@ void main() async {
 
       final withUuid = file.body.rootGroup
           .getAllEntries()
-          .where((e) => webworkCanonicalFromKdbxUuid(e.uuid) == idTasks)
+          .where((e) => tomCanonicalFromKdbxUuid(e.uuid) == idTasks)
           .toList();
       expect(
         withUuid,
@@ -482,7 +483,7 @@ String _withoutComments(String source) => source
 /// The live (non-recycled) entry for [sectionId].
 KdbxEntry liveEntry(KdbxFile file, String sectionId) =>
     file.body.rootGroup.entries.firstWhere(
-      (e) => webworkCanonicalFromKdbxUuid(e.uuid) == sectionId,
+      (e) => tomCanonicalFromKdbxUuid(e.uuid) == sectionId,
     );
 
 String? kdbxSectionText(KdbxEntry entry) {

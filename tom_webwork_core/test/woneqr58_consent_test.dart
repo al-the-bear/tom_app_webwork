@@ -23,6 +23,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -63,9 +64,10 @@ void main() {
 
     test('WONEQR58-6d: the settings container hands the refusal on — a '
         'fragment written behind the decoder is not read as a grant', () async {
-      final settings = WebworkKdbxSettingsStore.create(
+      final settings = TomKdbxSettingsStore.create(
         KdbxFormat(),
         Credentials(ProtectedValue.fromString('settings-pw')),
+        namespace: webworkSettingsNamespace,
       );
       settings.writeFragment(
         WebworkAgentToolSettings.groupName,

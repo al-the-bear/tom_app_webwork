@@ -33,9 +33,9 @@ import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_github_api/tom_github_api.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
 import 'package:tom_github_api/testing.dart';
@@ -102,7 +102,7 @@ WebworkAnnotationController _standaloneAnnotations() =>
     WebworkAnnotationController(
       settings: WebworkCollaborationSettings(),
       createStore: webworkAnnotationStores(
-        keys: WebworkKeyProvider(),
+        keys: TomKdbxKeyProvider(),
         tokens: TomInMemoryTokenSource(const []),
         journalMedium: TomMemoryBundleMedium(),
         storageBackends: const [TomLocalFileSystemStorage()],
@@ -262,7 +262,7 @@ void main() {
       await tester.runAsync(() async {
         final annotations = _standaloneAnnotations();
         final keys = WebworkKeyController(
-          provider: WebworkKeyProvider(),
+          provider: TomKdbxKeyProvider(),
           store: TomInMemoryKeyStore(),
         );
         final standalone = WebworkAppState(

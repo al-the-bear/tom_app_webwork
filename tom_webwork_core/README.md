@@ -12,7 +12,7 @@ document format ("second brain") — with **dual serialization** over one model:
   entry per section (entry UUID = section UUID), native entry history plus a
   recycle-bin move for a removed section, encryption at rest, native password
   sections (KDBX-only; stripped with a listed warning when exporting to a
-  plaintext bundle), and per-file keys via `WebworkKeyProvider`.
+  plaintext bundle), and per-file keys via `TomKdbxKeyProvider`.
 
 **Merging is one contract, not one per format.** `webworkMergeDocuments` (D1 §8.3) is
 the only document merge: both serializations read into the shared model,
@@ -2241,7 +2241,7 @@ The two D3 §1.1 scopes both live here. **Device settings** are a plain
 `device.webwork.yaml` written through the same `TomStorage` port everything
 else uses — never synced, never encrypted, and holding no secret. **User
 settings** are `settings.webwork.kdbx`, a storage location like any document,
-reached through `WebworkSettingsContainer` + `WebworkKdbxSettingsStore`.
+reached through `TomKdbxSettingsContainer` + `TomKdbxSettingsStore`.
 
 **The two scopes hold disjoint keys.** Every key belongs to exactly one scope —
 whether it describes the machine or the person — so there is no layered
@@ -2265,7 +2265,7 @@ stall the queue. Hold **one object per file** — the queue is on the object.
 `test/woneqr41_device_writes_test.dart`.
 
 A held credential is listed as a `TomTokenListing` (host and account, no
-secret): `TomInMemoryTokenSource.listings`, `WebworkKdbxTokenStore.listings`.
+secret): `TomInMemoryTokenSource.listings`, `TomKdbxTokenStore.listings`.
 
 **A credential never reaches a surface (S15).** The `tokens`, `keys` and
 `locations` groups hand a secret out only through `tokenFor`, `.secret`, the key
@@ -2294,10 +2294,10 @@ than a restatement:
 
 | Group | Shape | Binding |
 | --- | --- | --- |
-| `tokens` | per-host entries, keyed by Title | `WebworkKdbxTokenStore` |
-| `keys` | per-scope protected values + per-file entries keyed by URL | `WebworkKdbxKeyStore` |
-| `identity` | one entry, mapped onto `Title` / `UserName` | `WebworkKdbxIdentityStore` |
-| `locations` | per-location entries, keyed by URL | `WebworkKdbxLocationStore`, behind `TomLocationRegistry` |
+| `tokens` | per-host entries, keyed by Title | `TomKdbxTokenStore` |
+| `keys` | per-scope protected values + per-file entries keyed by URL | `TomKdbxKeyStore` |
+| `identity` | one entry, mapped onto `Title` / `UserName` | `TomKdbxIdentityStore` |
+| `locations` | per-location entries, keyed by URL | `TomKdbxLocationStore`, behind `TomLocationRegistry` |
 | `preferences` | one-entry `webwork.content` YAML fragment (`themeMode`, `defaultCategories`, `tocGenerators`, `clipboardClearSeconds`) | `WebworkRoamingPreferences` |
 | `scripting` / `collaboration` / `sync` / `ai` / `publishing` | one-entry `webwork.content` YAML fragments | the D32 / D11 / D28 / D13 / D29 settings types |
 
@@ -2336,7 +2336,7 @@ that holds all the other keys. Exactly one secret per device: 32 minted random
 bytes in the platform secret store (`TomSecretStore`), with only its
 *handle* in the plaintext device file. Minting, storing and recording are
 `tom_core_settings`' `TomSettingsKeyBootstrap`, which knows no container
-format; `WebworkSettingsBootstrap` adds the KDBX half — the key registered with
+format; `TomKdbxSettingsBootstrap` adds the KDBX half — the key registered with
 the key provider and the container returned. The key is **minted, not chosen** — a
 first-launch passphrase prompt for a file the user has not heard of teaches them
 to type one without reading — and losing it loses only the settings, because
@@ -2353,7 +2353,7 @@ before any UI exists, and a sync loop opens a container with no prompt
 available. It is in the **default** entry point and names no `kdbx` type: keys
 are stated as material, and turning material into `Credentials` is an extension
 behind `tom_webwork_kdbx.dart`. `TomKeyRegistry` is what the shell's key
-controller drives; `WebworkKeyProvider` is its KDBX binding, which opens
+controller drives; `TomKdbxKeyProvider` is its KDBX binding, which opens
 containers, and `TomMemoryKeyRegistry` the binding for a build with no KDBX
 codec, which holds keys and opens nothing. Which one a build has is a
 composition-root decision, so a root that cannot run `package:kdbx` — the
@@ -2822,7 +2822,7 @@ library may reach and whose `io.dart`, `web.dart` and `cipher.dart` it may not:
 | Library | Pulls in | For |
 | --- | --- | --- |
 | `package:tom_webwork_core/tom_webwork_core.dart` | nothing beyond `yaml` / `archive` / `crypto` (pure Dart: the one SHA-256) | the model, the bundle store, search/TOC/merge — the plaintext path, **`kdbx`-free, network-free and `dart:io`-free** |
-| `package:tom_webwork_core/tom_webwork_kdbx.dart` | `kdbx` (GPL-3.0) | the KDBX container: `WebworkKdbxStore`, `WebworkKeyProvider` (the KDBX binding of the key port), the settings store |
+| `package:tom_webwork_core/tom_webwork_kdbx.dart` | `kdbx` (GPL-3.0) | the KDBX container: `WebworkKdbxStore`, `TomKdbxKeyProvider` (the KDBX binding of the key port), the settings store |
 | `package:tom_webwork_core/tom_webwork_github.dart` | `tom_github_api` + an HTTP stack | issue-thread annotations (D11 §6); GitHub-backed storage is `tom_core_storage`'s `github.dart` |
 | `package:tom_webwork_core/tom_webwork_io.dart` | `dart:io` | the local filesystem over `tom_core_storage`'s `io.dart`: the directory save/load pair, the directory ↔ ZIP repackaging pair (`webworkZipFromDirectory`, `webworkDirectoryFromZip`) — and the machine as the Node search sees it, `WebworkProcessNodeHost` / `webworkNodeResolverFor` (woneqrb4) |
 

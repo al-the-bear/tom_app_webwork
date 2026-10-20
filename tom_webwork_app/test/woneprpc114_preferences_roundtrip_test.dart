@@ -17,10 +17,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 void main() {
@@ -66,7 +66,7 @@ void main() {
     // A relaunch, read through a fresh settings object over the same directory
     // and the same keychain.
     final relaunched = await WebworkAppSettings.local(
-      keys: WebworkKeyProvider(),
+      keys: TomKdbxKeyProvider(),
       secrets: secrets,
       directory: dir.path,
     );
@@ -79,7 +79,7 @@ void main() {
       'writing it back [0923]', (tester) async {
     final secrets = TomInMemorySecretStore();
     final seed = await WebworkAppSettings.local(
-      keys: WebworkKeyProvider(),
+      keys: TomKdbxKeyProvider(),
       secrets: secrets,
       directory: dir.path,
     );
@@ -89,7 +89,7 @@ void main() {
       isTrue,
     );
     final container =
-        File('${dir.path}/${WebworkSettingsContainer.fileName}');
+        File('${dir.path}/$webworkSettingsFileName');
     final before = container.readAsBytesSync();
 
     final app = await launch(tester, secrets);

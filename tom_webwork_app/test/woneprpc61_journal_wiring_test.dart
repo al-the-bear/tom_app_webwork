@@ -18,15 +18,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 const _handbook = WebworkAnnotationScope('github:acme/docs/handbook');
 const _manual = WebworkAnnotationScope('github:acme/docs/manual');
 
-WebworkKeyProvider _keys() => WebworkKeyProvider();
+TomKdbxKeyProvider _keys() => TomKdbxKeyProvider();
 
 Future<WebworkGitHubIssueAnnotationStore> _issueStore(
   TomBundleMedium medium,

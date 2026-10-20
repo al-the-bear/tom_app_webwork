@@ -23,6 +23,7 @@ import 'dart:io';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -183,7 +184,7 @@ void main() {
         open: () async => WebworkKdbxAnnotationStore(
           storage: const TomLocalFileSystemStorage(),
           scope: WebworkAnnotationScope(folder.path),
-          keys: WebworkKeyProvider(defaultKey: key('c')),
+          keys: TomKdbxKeyProvider(defaultKey: key('c')),
         ),
         conflictsOf: (store) => store.conflicts,
       );
@@ -390,7 +391,7 @@ void main() {
       WebworkKdbxAnnotationStore open() => WebworkKdbxAnnotationStore(
             storage: const TomLocalFileSystemStorage(),
             scope: WebworkAnnotationScope(folder.path),
-            keys: WebworkKeyProvider(defaultKey: key('c')),
+            keys: TomKdbxKeyProvider(defaultKey: key('c')),
           );
       final writer = open();
       await writer.load();

@@ -7,8 +7,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/io.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -22,22 +22,22 @@ void main() {
     dir = Directory('${workspaceZtmp().path}/woneqrc9_desktop');
     if (dir.existsSync()) dir.deleteSync(recursive: true);
     dir.createSync(recursive: true);
-    locator = '${dir.path}/${WebworkSettingsContainer.fileName}';
+    locator = '${dir.path}/$webworkSettingsFileName';
   });
 
   tearDown(() {
     if (dir.existsSync()) dir.deleteSync(recursive: true);
   });
 
-  WebworkKeyProvider keyed() => WebworkKeyProvider(
+  TomKdbxKeyProvider keyed() => TomKdbxKeyProvider(
         defaultKey: Credentials(ProtectedValue.fromString('open sesame')),
       );
 
-  WebworkSettingsContainer container(WebworkKeyProvider keys) =>
-      WebworkSettingsContainer(
+  TomKdbxSettingsContainer container(TomKdbxKeyProvider keys) =>
+      TomKdbxSettingsContainer(
         locator: locator,
         storage: const TomLocalFileSystemStorage(),
-        keys: keys,
+        keys: keys, namespace: webworkSettingsNamespace,
       );
 
   test(

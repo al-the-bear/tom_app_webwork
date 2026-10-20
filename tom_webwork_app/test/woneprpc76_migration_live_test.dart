@@ -45,6 +45,7 @@ import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -154,7 +155,7 @@ void main() {
       createStore: webworkAnnotationStores(
         // A default key, so the §4.2 encrypted sidecar — the only form a
         // remote folder can hold (woneprpc76) — can actually be opened.
-        keys: WebworkKeyProvider(
+        keys: TomKdbxKeyProvider(
           defaultKey: Credentials(ProtectedValue.fromString('woneprpc76')),
         ),
         tokens: TomInMemoryTokenSource([

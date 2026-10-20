@@ -124,8 +124,18 @@ const fullToolSetSymbol = 'webworkAgentTools';
 const scriptToolSetSymbol = 'webworkScriptAgentTools';
 
 /// The GPL/AGPL dependencies that must stay on the Webwork side of the licence
-/// boundary (D12 §8 check CI-3).
-const copyleftPackages = <String>{'kdbx', 'appflowy_editor'};
+/// boundary (D12 §8 check CI-3): the two upstream ones, and `tom_kdbx_store`,
+/// the GPL-3 package over `kdbx` the extraction created.
+const copyleftPackages = <String>{'kdbx', 'appflowy_editor', 'tom_kdbx_store'};
+
+/// The workspace folders whose packages are BSD-3 shared homes (wave-1
+/// reusable components C.1): none of them may depend on, or import, a copyleft
+/// package or a Webwork one.
+const sharedBsdTrees = <String>[
+  'tom_ai/basics',
+  'tom_ai/core',
+  'tom_ai/devops',
+];
 
 /// The adapter symbols that may only exist inside `tom_webwork_forge`
 /// (D12 §8 check CI-2).
@@ -1003,6 +1013,59 @@ List<SeamViolation> auditLicenceDirection(String workspaceRoot) {
     }
   }
   violations.addAll(_auditAdapterPlacement(workspaceRoot));
+  violations.addAll(auditSharedBsdPackages(workspaceRoot));
+  return violations;
+}
+
+/// The licence direction for the shared BSD-3 packages under [sharedBsdTrees]:
+/// no pubspec there names a copyleft package or a `tom_webwork_*` one, and no
+/// library under a package's `lib/` imports one. `tom_kdbx_store` is GPL-3
+/// because it imports `kdbx`; a BSD package that used it would be GPL-3 too.
+///
+/// It fails when it finds no package to check, for the reason the Forge half
+/// does: a silent pass on a missing checkout is how a licence guard stops
+/// guarding.
+List<SeamViolation> auditSharedBsdPackages(String workspaceRoot) {
+  bool banned(String name) =>
+      copyleftPackages.contains(name) || name.startsWith('tom_webwork_');
+  final violations = <SeamViolation>[];
+  var checked = 0;
+  for (final tree in sharedBsdTrees) {
+    final root = p.join(workspaceRoot, tree);
+    if (!Directory(root).existsSync()) continue;
+    for (final pubspec in packagesIn(root)) {
+      checked++;
+      for (final dependency in pubspec.dependencies) {
+        if (!banned(dependency)) continue;
+        violations.add(
+          SeamViolation(
+            'D12-BSD',
+            '$tree: ${pubspec.name} declares $dependency, which is GPL/AGPL; '
+                'a shared BSD-3 package never depends on it.',
+          ),
+        );
+      }
+      final imports = packageImportsUnder(p.join(pubspec.directory, 'lib'));
+      for (final imported in imports.keys.where(banned)) {
+        violations.add(
+          SeamViolation(
+            'D12-BSD',
+            '$tree: ${pubspec.name}/lib imports package:$imported in '
+                '${imports[imported]!.toSet().map(p.basename).join(', ')}.',
+          ),
+        );
+      }
+    }
+  }
+  if (checked == 0) {
+    violations.add(
+      SeamViolation(
+        'D12-BSD',
+        'no shared BSD package found under ${sharedBsdTrees.join(', ')} — the '
+            'walk found nothing, so it proved nothing.',
+      ),
+    );
+  }
   return violations;
 }
 
@@ -4870,6 +4933,7 @@ const sharedComponentHomes = <String>[
   'tom_ai/core/tom_core_storage/lib/src',
   'tom_ai/core/tom_core_settings/lib/src',
   'tom_ai/basics/tom_crypto/lib/src',
+  'tom_ai/xternal/tom_kdbx_store/lib/src',
 ];
 
 final _tomDeclaration = RegExp(
@@ -4993,7 +5057,11 @@ const reusableTree = 'reusable';
 /// Packages a reusable package may not name: the product's own, and the two
 /// copyleft dependencies whose licence it would inherit.
 const reusableBannedPrefixes = <String>['tom_webwork_'];
-const reusableBannedPackages = <String>{'kdbx', 'appflowy_editor'};
+const reusableBannedPackages = <String>{
+  'kdbx',
+  'appflowy_editor',
+  'tom_kdbx_store',
+};
 
 bool _bannedForReusable(String package) =>
     reusableBannedPackages.contains(package) ||

@@ -20,6 +20,7 @@ import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -138,7 +139,7 @@ class _KeyBlockedStorage extends TomStorage {
   /// Consulted rather than a private flag: the W11 dialog registers the key
   /// with *this* provider, so asking it is what ties the test's notion of
   /// "unlocked" to the thing the user actually did.
-  final WebworkKeyProvider keys;
+  final TomKdbxKeyProvider keys;
 
   _KeyBlockedStorage(this.keys);
 
@@ -190,7 +191,7 @@ WebworkAppState buildState({
 }) {
   // Held by name: the controller is typed on the kdbx-free port, and the
   // storage double and the codec below need the KDBX binding itself.
-  final provider = WebworkKeyProvider();
+  final provider = TomKdbxKeyProvider();
   final keys = WebworkKeyController(
     provider: provider,
     store: TomInMemoryKeyStore(),

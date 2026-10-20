@@ -24,8 +24,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 void main() {
   late Directory dir;
@@ -35,7 +35,7 @@ void main() {
 
   Future<WebworkAppSettings> open(TomInMemorySecretStore secrets) =>
       WebworkAppSettings.local(
-        keys: WebworkKeyProvider(),
+        keys: TomKdbxKeyProvider(),
         secrets: secrets,
         directory: dir.path,
       );

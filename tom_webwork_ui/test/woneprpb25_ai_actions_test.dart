@@ -36,10 +36,10 @@ import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_crypto/protected_value.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-// The key controller is built over the kdbx-side `WebworkKeyProvider`; the
+// The key controller is built over the kdbx-side `TomKdbxKeyProvider`; the
 // lifecycle controller wants one whether or not this test opens a kdbx file.
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_testkit/fake_ai_run.dart';
 
@@ -179,7 +179,7 @@ WebworkDocument _doc() {
 }) {
   final provider = _FakeProvider(available: available);
   final keys = WebworkKeyController(
-    provider: WebworkKeyProvider(),
+    provider: TomKdbxKeyProvider(),
     store: TomInMemoryKeyStore(),
   );
   final app = WebworkAppState(

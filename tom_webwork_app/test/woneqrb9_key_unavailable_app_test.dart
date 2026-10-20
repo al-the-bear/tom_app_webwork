@@ -20,9 +20,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -217,7 +217,7 @@ void main() {
       // it back.
       final overrides = await tester.runAsync(() async {
         final again = await WebworkAppSettings.local(
-          keys: WebworkKeyProvider(),
+          keys: TomKdbxKeyProvider(),
           secrets: secrets,
           directory: dir.path,
         );

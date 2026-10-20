@@ -16,6 +16,7 @@ import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
@@ -67,7 +68,7 @@ void main() {
   late Directory dir;
   late String folder;
   late _FailingStorage storage;
-  late WebworkKeyProvider keys;
+  late TomKdbxKeyProvider keys;
   const codec = WebworkCollaborationCodec();
 
   WebworkAnnotationScope scope() => WebworkAnnotationScope(folder);
@@ -79,7 +80,7 @@ void main() {
       ..createSync(recursive: true);
     folder = dir.createTempSync('folder-').path;
     storage = _FailingStorage();
-    keys = WebworkKeyProvider()
+    keys = TomKdbxKeyProvider()
       ..setKeyFor(
         WebworkCollaborationForm.kdbx.locatorIn(folder),
         Credentials(ProtectedValue.fromString('pw')),

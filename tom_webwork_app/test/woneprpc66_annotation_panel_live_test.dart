@@ -51,10 +51,10 @@ import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
@@ -147,8 +147,8 @@ void main() {
   /// The shell, wired the way the desktop root wires it.
   WebworkAppState appState({WebworkAnnotationStoreFactory? stores}) {
     final keys = WebworkKeyController(
-      provider: WebworkKeyProvider(),
-      collaborationProvider: WebworkKeyProvider(),
+      provider: TomKdbxKeyProvider(),
+      collaborationProvider: TomKdbxKeyProvider(),
       store: TomInMemoryKeyStore(),
     );
     final controller = WebworkAnnotationController(
@@ -158,7 +158,7 @@ void main() {
       identity: identity,
       createStore: stores ??
           webworkAnnotationStores(
-            keys: WebworkKeyProvider(),
+            keys: TomKdbxKeyProvider(),
             tokens: TomInMemoryTokenSource([
               TomToken(
                   host: TomGitHubStorage.host, secret: config.token),

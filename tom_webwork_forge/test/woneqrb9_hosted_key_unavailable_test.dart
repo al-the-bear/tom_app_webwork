@@ -21,7 +21,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -127,7 +126,7 @@ void main() {
         secrets: secrets,
       ),
       settingsLocation:
-          '${device.path}/${WebworkSettingsContainer.fileName}',
+          '${device.path}/$webworkSettingsFileName',
     );
     final shell = _host(module);
     addTearDown(module.deactivate);

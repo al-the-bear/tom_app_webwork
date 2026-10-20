@@ -1,7 +1,7 @@
 /// The D3 §1.2 `publishing` settings group (D29): which hosts a `web_embed`
 /// iframe may show.
 ///
-/// A **consumer** of `WebworkKdbxSettingsStore`, not an extension of it (seam
+/// A **consumer** of `TomKdbxSettingsStore`, not an extension of it (seam
 /// S23) — plain Dart with no `kdbx` import, bound in `settings_groups.dart`
 /// like every other group.
 ///
