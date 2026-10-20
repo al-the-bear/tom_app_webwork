@@ -12,7 +12,7 @@ import 'package:http/http.dart' as http;
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
-import 'package:tom_webwork_testkit/fake_github_server.dart';
+import 'package:tom_github_api/testing.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const slug = 'acme/handbook';

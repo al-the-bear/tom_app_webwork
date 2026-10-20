@@ -2124,6 +2124,10 @@ List<SeamViolation> auditClosedBlockSet(String webworkRoot) {
 /// The package that holds the test support more than one package uses.
 const String testkitPackage = 'tom_webwork_testkit';
 
+/// The in-memory GitHub, a test double that lives beside the client it stands
+/// in for rather than in [testkitPackage].
+const String githubTestingLibrary = 'package:tom_github_api/testing.dart';
+
 /// A test helper two packages need is in [testkitPackage], and nothing a
 /// product links depends on that package.
 ///
@@ -2136,7 +2140,8 @@ const String testkitPackage = 'tom_webwork_testkit';
 ///    **another** package's `test/`;
 ///  * no pubspec lists [testkitPackage] under `dependencies:`. It is a dev
 ///    dependency, of whichever package's suite uses it;
-///  * no file under a `lib/` imports it.
+///  * no file under a `lib/` imports it, or [githubTestingLibrary] — a test
+///    double in shipped code is a fake answering where GitHub should.
 List<SeamViolation> auditTestSupportSharing(String webworkRoot) {
   final violations = <SeamViolation>[];
   final directive = RegExp(
@@ -2190,13 +2195,22 @@ List<SeamViolation> auditTestSupportSharing(String webworkRoot) {
     for (final file in lib.listSync(recursive: true).whereType<File>()) {
       if (!file.path.endsWith('.dart')) continue;
       final source = stripDartComments(file.readAsStringSync());
-      if (!source.contains('package:$testkitPackage/')) continue;
-      violations.add(SeamViolation(
-        'TEST-SHARE',
-        '${p.relative(file.path, from: webworkRoot)} imports '
-            '$testkitPackage. Nothing a product links depends on test '
-            'support.',
-      ));
+      if (source.contains('package:$testkitPackage/')) {
+        violations.add(SeamViolation(
+          'TEST-SHARE',
+          '${p.relative(file.path, from: webworkRoot)} imports '
+              '$testkitPackage. Nothing a product links depends on test '
+              'support.',
+        ));
+      }
+      if (source.contains(githubTestingLibrary)) {
+        violations.add(SeamViolation(
+          'TEST-SHARE',
+          '${p.relative(file.path, from: webworkRoot)} imports '
+              '$githubTestingLibrary, the in-memory GitHub. Nothing a '
+              'product links depends on a test double.',
+        ));
+      }
     }
   }
 

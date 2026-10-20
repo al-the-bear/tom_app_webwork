@@ -5,19 +5,14 @@
 /// stops doing so.
 library;
 
-import 'package:http/http.dart' as http;
-import 'package:tom_webwork_testkit/fake_github_server.dart';
+import 'package:tom_webwork_testkit/memory_remote.dart';
 
 Future<void> main() async {
-  // A repository that exists, on a server that is not there.
-  final server = FakeGitHubServer()..repo('acme/handbook');
+  // A remote with nothing committed yet, and the storage backend over it.
+  final remote = MemoryRemote();
+  final storage = MemoryStorage(remote);
 
-  // The client a store or a storage backend is handed in place of a real one.
-  final http.Client client = server.client;
-  final response = await client.get(
-    Uri.parse('${FakeGitHubServer.baseUrl}/repos/acme/handbook/issues'),
-  );
-
-  print('${response.statusCode} ${response.body}');
-  print(server.repo('acme/handbook').issues.length);
+  // Neither has a head until something is committed.
+  print(remote.headOf('mem:/library/handbook.webwork'));
+  print(await storage.headOf('mem:/library/handbook.webwork'));
 }

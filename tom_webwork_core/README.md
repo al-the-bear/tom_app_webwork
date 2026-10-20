@@ -2811,8 +2811,10 @@ Five libraries, split by what they force a consumer to link:
 **Sharing a test helper between packages.** A package's `test/` directory
 cannot be imported from another package, so a helper two packages' suites need
 is in `tom_webwork_testkit`, which this package and the others name as a dev
-dependency. The fake GitHub server, the in-memory remote, the live-credential
-contract and the workspace-root walk are there. A helper one package uses
+dependency. The in-memory remote, the live-credential contract and the
+workspace-root walk are there. The in-memory GitHub is not: it is
+`package:tom_github_api/testing.dart`, beside the client it stands in for, and
+TEST-SHARE also fails anything shipped that imports it. A helper one package uses
 stays in that package's `test/support/`. The seam audit fails a test that
 reaches into another package's test tree, and anything shipped that depends
 on the testkit (TEST-SHARE).

@@ -86,7 +86,8 @@ in-memory source the GitHub backend reads — and the backend re-reads it on
 every request, so a sign-out stops the next request rather than waiting for a
 401. Nothing about the token reaches `localStorage`, `sessionStorage` or
 IndexedDB; the browser suite's `test/browser/sign_in_test.dart` signs in on
-Chrome, opens a document from the testkit's fake GitHub server through the
+Chrome, opens a document from the in-memory GitHub of
+`package:tom_github_api/testing.dart` through the
 root's `gitHubClient` factory, and checks every store the browser has. An
 OAuth device flow needs a client id and a server, and is wave 3 (D15 §2).
 

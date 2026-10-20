@@ -314,6 +314,28 @@ void main() {
     });
 
     test(
+        'WONECMPS2-1: a lib importing the in-memory GitHub fires; a test '
+        'importing it does not [1020]', () {
+      final tree = fixture({
+        'tom_webwork_testkit/pubspec.yaml': pubspec('tom_webwork_testkit'),
+        'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
+        'tom_webwork_core/test/store_test.dart':
+            "import 'package:tom_github_api/testing.dart';\n",
+        'tom_webwork_core/lib/src/store.dart':
+            "import 'package:tom_github_api/testing.dart';\n",
+        // A comment may name it.
+        'tom_webwork_core/lib/src/note.dart':
+            "// tested with package:tom_github_api/testing.dart\n",
+      });
+      final violations = auditTestSupportSharing(tree);
+      expect(violations, hasLength(1),
+          reason: violations.map((v) => v.message).join('\n'));
+      expect(violations.single.message,
+          contains('tom_webwork_core/lib/src/store.dart'));
+      expect(violations.single.message, contains('test double'));
+    });
+
+    test(
         'WONEPRPD77-3: with no testkit, or no tests, the check fails [0930]',
         () {
       final noKit = fixture({

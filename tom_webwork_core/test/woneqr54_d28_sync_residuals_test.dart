@@ -31,7 +31,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
-import 'package:tom_webwork_testkit/fake_github_server.dart';
+import 'package:tom_github_api/testing.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
 import 'support/github_live.dart' show CountingHttpClient, GitHubRequestRecord;
 import 'support/section_fixtures.dart';

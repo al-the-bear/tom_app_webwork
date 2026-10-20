@@ -14,7 +14,7 @@ import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
-import 'package:tom_webwork_testkit/tom_webwork_testkit.dart';
+import 'package:tom_github_api/testing.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 
 const idRoot = 'd8600000-0000-4000-8000-000000000001';

@@ -124,7 +124,7 @@ original authors published.
 | `analyzer` | <https://pub.dev/packages/analyzer>, the Dart project authors | BSD-3-Clause | `tom_webwork_scripts`, `tom_webwork_views`, `tom_webwork_app`, `tom_webwork_web` |
 | `archive` | <https://pub.dev/packages/archive>, Brendan Duncan | MIT | `tom_webwork_core` |
 | `collection` | <https://pub.dev/packages/collection>, the Dart project authors | BSD-3-Clause | `tom_webwork_documents` |
-| `crypto` | <https://pub.dev/packages/crypto>, the Dart project authors | BSD-3-Clause | `tom_webwork_scripts`; `tom_webwork_testkit`, which is test support and is not shipped |
+| `crypto` | <https://pub.dev/packages/crypto>, the Dart project authors | BSD-3-Clause | `tom_webwork_scripts` |
 | `cupertino_icons` | <https://pub.dev/packages/cupertino_icons>, Vladimir Kharlampidi and the Flutter Authors | MIT | `tom_webwork_app`, `tom_webwork_web` |
 | `ffi` | <https://pub.dev/packages/ffi>, the Dart project authors | BSD-3-Clause | `tom_webwork_workspace` — the Windows Recycle Bin call (D36 §2.2) |
 | `file_picker` | <https://pub.dev/packages/file_picker>, Miguel Ruivo | MIT | `tom_webwork_forge` |
@@ -132,7 +132,6 @@ original authors published.
 | `flutter_secure_storage` | <https://pub.dev/packages/flutter_secure_storage>, German Saprykin | BSD-3-Clause | `tom_webwork_desktop`, which both desktop roots (`tom_webwork_app`, `tom_webwork_forge`) link |
 | `highlight` | <https://pub.dev/packages/highlight>, Rongjian Zhang | MIT | `tom_webwork_workspace` — fenced code in a Markdown file's rendered view (D36 §8.1) |
 | `json_schema` | <https://pub.dev/packages/json_schema>, Workiva Inc. | BSL-1.0 | `tom_webwork_workspace` — a todo file is validated against the schema it names (D36 §7.3) |
-| `http` | <https://pub.dev/packages/http>, the Dart project authors | BSD-3-Clause | `tom_webwork_testkit`, which is test support and is not shipped |
 | `markdown` | <https://pub.dev/packages/markdown>, the Dart project authors | BSD-3-Clause | `tom_webwork_workspace` — the AST a Markdown file's rendered view is drawn from (D36 §8.1); `tom_webwork_ui` — the AI trail's answer text (D13 §12.5) |
 | `meta` | <https://pub.dev/packages/meta>, the Dart project authors | BSD-3-Clause | `tom_webwork_core` |
 | `path` | <https://pub.dev/packages/path>, the Dart project authors | BSD-3-Clause | `tom_webwork_core`, `tom_webwork_workspace`, `tom_webwork_desktop`, `tom_webwork_testkit`; `tom_webwork_build`, which is CI tooling and is not shipped |

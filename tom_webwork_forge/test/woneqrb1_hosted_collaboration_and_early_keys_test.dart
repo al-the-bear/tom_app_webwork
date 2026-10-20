@@ -36,7 +36,7 @@ import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
-import 'package:tom_webwork_testkit/fake_github_server.dart';
+import 'package:tom_github_api/testing.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 

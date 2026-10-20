@@ -25,7 +25,7 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 
-import 'package:tom_webwork_testkit/fake_github_server.dart';
+import 'package:tom_github_api/testing.dart';
 import 'woneprp6_github_issue_store_test.dart' as h;
 
 int searchesIn(FakeGitHubServer server, [int from = 0]) => server.requestLog

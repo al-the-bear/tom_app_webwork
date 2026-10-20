@@ -460,7 +460,7 @@ claim is that a user can get to it.
 
 The **annotation panel over the Issues store** is driven here with no
 network (`test/woneprpd74_annotation_panel_issues_test.dart`), over
-`FakeGitHubServer` from `tom_webwork_testkit`. The shell may not
+`FakeGitHubServer` from `package:tom_github_api/testing.dart`. The shell may not
 name the GitHub entry point, so this root is where the panel and that store
 meet in a test that runs by default; `woneprpc66` is the same walk against a
 real repository, behind a credential.

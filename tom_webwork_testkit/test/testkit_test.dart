@@ -8,15 +8,6 @@ import 'package:test/test.dart';
 import 'package:tom_webwork_testkit/tom_webwork_testkit.dart';
 
 void main() {
-  test('TESTKIT-1: the fake server answers for a repository it holds', () async {
-    final server = FakeGitHubServer()..repo('acme/handbook');
-    final response = await server.client.get(
-      Uri.parse('${FakeGitHubServer.baseUrl}/repos/acme/handbook/issues'),
-    );
-    expect(response.statusCode, 200);
-    expect(server.repo('acme/handbook').issues, isEmpty);
-  });
-
   test('TESTKIT-2: the repository root is found from this package', () {
     final root = findWebworkRepoRoot();
     expect(

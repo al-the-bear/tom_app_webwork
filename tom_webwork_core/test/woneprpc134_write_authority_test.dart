@@ -16,7 +16,7 @@ import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 
-import 'package:tom_webwork_testkit/fake_github_server.dart';
+import 'package:tom_github_api/testing.dart';
 import 'woneprp5_github_storage_test.dart' as p5;
 
 const one = 'github:al-the-bear/docs/first.webwork';

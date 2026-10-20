@@ -6,7 +6,6 @@
 ///
 /// Each helper is a library of its own, and a suite imports the one it uses:
 ///
-/// * `fake_github_server.dart` — an in-memory GitHub, git data and issues;
 /// * `memory_remote.dart` — an in-memory storage backend with a head;
 /// * `github_live_config.dart` — which credential a live suite reads, and
 ///   what it refuses one for;
@@ -19,12 +18,12 @@
 ///   action, framework-free; the `WidgetTester` binding is the suite's;
 /// * `golden_fonts.dart` — the emoji font the golden harnesses draw with.
 ///
-/// This library exports all nine.
+/// This library exports all eight. The in-memory GitHub is not here: it is
+/// `package:tom_github_api/testing.dart`, beside the client it stands in for.
 library;
 
 export 'dart_cli.dart';
 export 'fake_ai_run.dart';
-export 'fake_github_server.dart';
 export 'github_live_config.dart';
 export 'golden_fonts.dart';
 export 'memory_remote.dart';
