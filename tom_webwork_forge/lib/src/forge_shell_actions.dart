@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_reusable_ui/desktop.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -118,7 +118,7 @@ class WebworkForgeShellActions
       openDocumentCommand?.call();
 
   @override
-  List<WebworkStorageLocation> get registeredLocations =>
+  List<TomStorageLocation> get registeredLocations =>
       locations?.registeredLocations ?? const [];
 
   @override
@@ -130,11 +130,11 @@ class WebworkForgeShellActions
       await locations?.forgetLocation(context, locator) ?? false;
 
   @override
-  Future<bool> registerLocation(WebworkStorageLocation location) async =>
+  Future<bool> registerLocation(TomStorageLocation location) async =>
       await locations?.registerLocation(location) ?? false;
 
   @override
-  Future<WebworkStorageLocation?> pickLocation(BuildContext context) async =>
+  Future<TomStorageLocation?> pickLocation(BuildContext context) async =>
       locations?.pickLocation(context);
 
   @override

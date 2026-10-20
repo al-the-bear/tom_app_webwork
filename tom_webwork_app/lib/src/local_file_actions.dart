@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_reusable_ui/desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
@@ -88,7 +89,7 @@ class WebworkLocalFileActions
   /// part of a **lifecycle command** — `WebworkShellActions`' membership rule
   /// is "everything here reaches a file the shell cannot reach on its own",
   /// and the settings container is exactly that.
-  WebworkLocationRegistry? locations;
+  TomLocationRegistry? locations;
 
   /// Builds D3 §6's "Forget this repo/location" over [locations] and whatever
   /// else the root holds at that moment — the `keys` group, the session's key
@@ -97,7 +98,7 @@ class WebworkLocalFileActions
   /// A factory rather than a value because the key store is late-bound: it
   /// lives inside the settings container. Null forgets the `locations` entry
   /// and nothing else, which is everything a build holding no other trace has.
-  final WebworkLocationForgetting Function(WebworkLocationRegistry locations)?
+  final TomLocationForgetting Function(TomLocationRegistry locations)?
       forgetting;
 
   /// The platform file dialogs; a test passes its own.
@@ -161,7 +162,7 @@ class WebworkLocalFileActions
   /// D4 §6.1 — the Explorer's LOCATIONS rows: the `locations` group, empty
   /// until the settings container has been read.
   @override
-  List<WebworkStorageLocation> get registeredLocations =>
+  List<TomStorageLocation> get registeredLocations =>
       locations?.locations ?? const [];
 
   /// D4 §6.1 — a LOCATIONS row: the open flow with the place already chosen,
@@ -202,7 +203,7 @@ class WebworkLocalFileActions
   /// the tier's own way of naming a place: the platform's directory dialog,
   /// or the GitHub place dialog.
   @override
-  Future<WebworkStorageLocation?> pickLocation(BuildContext context) async {
+  Future<TomStorageLocation?> pickLocation(BuildContext context) async {
     final pick = await showWebworkLocationPicker(
       context,
       locations: const [],
@@ -229,16 +230,16 @@ class WebworkLocalFileActions
   /// settings container has been read there is nothing to write to, and
   /// "not saved" is the truthful answer.
   @override
-  Future<bool> registerLocation(WebworkStorageLocation location) async {
+  Future<bool> registerLocation(TomStorageLocation location) async {
     final registry = locations;
     if (registry == null) return false;
     return registry.register(location);
   }
 
   /// A folder as a location, named by its own name — what the user calls it.
-  static WebworkStorageLocation _folderLocation(String folder) {
+  static TomStorageLocation _folderLocation(String folder) {
     final name = folder.split(Platform.pathSeparator).last;
-    return WebworkStorageLocation(
+    return TomStorageLocation(
       displayName: name.isEmpty ? folder : name,
       locator: folder,
     );
@@ -305,7 +306,7 @@ class WebworkLocalFileActions
     return runWebworkForgetLocation(
       context,
       forgetting: forgetting?.call(registry) ??
-          WebworkLocationForgetting(locations: registry),
+          TomLocationForgetting(locations: registry),
       location: locator,
       displayName: _displayNameOf(registry, locator),
     );
@@ -331,7 +332,7 @@ class WebworkLocalFileActions
       );
 
   static String? _displayNameOf(
-    WebworkLocationRegistry registry,
+    TomLocationRegistry registry,
     String locator,
   ) {
     for (final location in registry.locations) {

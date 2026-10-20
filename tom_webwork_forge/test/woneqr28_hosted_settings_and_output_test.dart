@@ -18,6 +18,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
@@ -103,7 +104,7 @@ void main() {
     final hosting = WebworkForgeHosting.fresh();
     await hosting.keys.registerOverride(
       kdbx,
-      const WebworkKeyMaterial(passphrase: _passphrase),
+      const TomKeyMaterial(passphrase: _passphrase),
     );
     final app = webworkForgeDefaultApp(hosting);
     for (final locator in [bundle, kdbx]) {
@@ -122,7 +123,7 @@ void main() {
     test('WONEQR28-1: a remembered key and every settings group survive a '
         'restart, in Webwork\'s container [1002]', () async {
       final device = Directory('${dir.path}/device-1')..createSync();
-      final secrets = WebworkInMemorySecretStore();
+      final secrets = TomInMemorySecretStore();
       WebworkForgeModule module() => WebworkForgeModule(
             openSettings: webworkForgeDeviceSettings(
               directory: device.path,
@@ -138,7 +139,7 @@ void main() {
       // What the key prompt does with "remember" ticked.
       await first.keys.registerOverride(
         kdbx,
-        const WebworkKeyMaterial(passphrase: _passphrase),
+        const TomKeyMaterial(passphrase: _passphrase),
       );
       final app = (await first.openDocument(bundle))!.app;
 
@@ -203,7 +204,7 @@ void main() {
     test('WONEQR28-2: identity and collaboration written from a hosted '
         'annotation controller land in the same container [1002]', () async {
       final device = Directory('${dir.path}/device-2')..createSync();
-      final secrets = WebworkInMemorySecretStore();
+      final secrets = TomInMemorySecretStore();
       final opener = webworkForgeDeviceSettings(
         directory: device.path,
         secrets: secrets,
@@ -232,7 +233,7 @@ void main() {
       _host(first);
       await first.settingsLoaded;
       final annotations = (await first.openDocument(bundle))!.app.annotations!;
-      const ada = WebworkIdentity(displayName: 'Ada L', authorId: 'ada');
+      const ada = TomIdentity(displayName: 'Ada L', authorId: 'ada');
       expect(await annotations.applyIdentity(ada), isTrue);
       expect(
         await annotations.applySettings(

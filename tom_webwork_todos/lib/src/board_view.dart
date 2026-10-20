@@ -9,6 +9,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:uuid/uuid.dart';
@@ -82,7 +83,7 @@ class WebworkBoardView extends StatefulWidget {
     required this.scope,
     this.annotations,
     this.todoIndex,
-    this.author = WebworkIdentity.unknownAuthorId,
+    this.author = TomIdentity.unknownAuthorId,
     this.readOnly = false,
     this.today,
     this.onChanged,
@@ -550,7 +551,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
             (draft) => plan.applyTo(
               draft,
               on: DateTime.now(),
-              by: WebworkIdentity.attributionOf(widget.author),
+              by: TomIdentity.attributionOf(widget.author),
             ),
             label: label,
           );
@@ -671,7 +672,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
             where: widget.document.sections[e.sectionId]?.headline ?? '',
           ),
       ],
-      author: WebworkIdentity.attributionOf(widget.author),
+      author: TomIdentity.attributionOf(widget.author),
     );
     if (edited == null || !mounted) return;
     try {

@@ -22,6 +22,7 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:tom_basics/utilities.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 
@@ -448,7 +449,7 @@ int main() {
         headline: 'Bank',
         type: WebworkSectionType.password,
         created: t0,
-        content: {'username': 'alexis', 'password': WebworkProtectedValue.of('hunter2')},
+        content: {'username': 'alexis', 'password': TomProtectedValue.of('hunter2')},
       ));
 
       final result = await runScript(doc, '''
@@ -468,7 +469,7 @@ String main() {
       expect(result.value, 'Bank|password|0');
       // And the owner's copy is untouched by the round trip.
       expect(doc.sections[idPassword]!.content['password'],
-          WebworkProtectedValue.of('hunter2'));
+          TomProtectedValue.of('hunter2'));
     });
   });
 }

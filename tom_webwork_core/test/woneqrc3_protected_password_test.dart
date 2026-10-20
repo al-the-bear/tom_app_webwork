@@ -6,8 +6,8 @@
 /// Until this todo the KDBX store decrypted the entry's `Password` into a
 /// plain `String` under `content['password']`, which every `'$content'`, every
 /// `jsonEncode`, every diagnostics field and the merge view's comparison could
-/// read. Now the model holds a [WebworkProtectedValue]: the plaintext leaves it
-/// through [WebworkProtectedValue.reveal] alone, equality is by digest, and
+/// read. Now the model holds a [TomProtectedValue]: the plaintext leaves it
+/// through [TomProtectedValue.reveal] alone, equality is by digest, and
 /// `toString()` is the mask. The tests below say what can no longer carry the
 /// secret, and prove the store still round-trips it.
 library;
@@ -18,6 +18,7 @@ import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_basics/utilities.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -38,7 +39,7 @@ WebworkSection login({Object? password}) => WebworkSection(
       modified: t0,
       content: {
         'username': 'ada',
-        'password': password ?? WebworkProtectedValue.of(secret),
+        'password': password ?? TomProtectedValue.of(secret),
         'url': 'https://bank.example',
         'notes': 'line one\nline two',
       },
@@ -75,40 +76,6 @@ KdbxEntry entryOf(KdbxFile file, String id) => file.body.rootGroup.entries
     .firstWhere((e) => webworkCanonicalFromKdbxUuid(e.uuid) == id);
 
 void main() {
-  group('WONEQRC3-1 WebworkProtectedValue', () {
-    test('WONEQRC3-1a: reveal() is the one way to the plaintext, and gives it '
-        'back exactly [1006]', () {
-      final value = WebworkProtectedValue.of(secret);
-      expect(value.reveal(), secret);
-      expect(value.length, utf8.encode(secret).length);
-      expect(value.isEmpty, isFalse);
-      expect(WebworkProtectedValue.of('').isEmpty, isTrue);
-      expect(WebworkProtectedValue.of('').reveal(), '');
-      // Non-ASCII survives the byte masking.
-      expect(WebworkProtectedValue.of('pässwörd ☃').reveal(), 'pässwörd ☃');
-    });
-
-    test('WONEQRC3-1b: toString() is the mask, never the secret [1006]', () {
-      final value = WebworkProtectedValue.of(secret);
-      expect('$value', isNot(contains(secret)));
-      expect('$value', contains(webworkPasswordMask));
-    });
-
-    test('WONEQRC3-1c: equality and digest — the same secret in two values '
-        'is equal, by SHA-256 of the text, with no plaintext compared [1006]',
-        () {
-      final a = WebworkProtectedValue.of(secret);
-      final b = WebworkProtectedValue.of(secret);
-      final c = WebworkProtectedValue.of('$secret!');
-      expect(a, equals(b));
-      expect(a.hashCode, b.hashCode);
-      expect(a, isNot(equals(c)));
-      expect(a.digest, tomSha256OfText(secret),
-          reason: "core's one hash, so a merge and a KDBX change check agree");
-      expect(a.digest, hasLength(64));
-    });
-  });
-
   group('WONEQRC3-2 WebworkPasswordFields', () {
     test('WONEQRC3-2a: the typed view reads the D10 §2.1 fields and reveals '
         'through revealPassword() only [1006]', () {
@@ -116,7 +83,7 @@ void main() {
       expect(fields.username, 'ada');
       expect(fields.url, 'https://bank.example');
       expect(fields.notes, 'line one\nline two');
-      expect(fields.password, WebworkProtectedValue.of(secret));
+      expect(fields.password, TomProtectedValue.of(secret));
       expect(fields.revealPassword(), secret);
       expect(fields.foreignFields, isEmpty);
       expect(fields.attachmentCount, 0);
@@ -183,7 +150,7 @@ void main() {
       });
       expect('${document.sections[idLogin]!.content}', isNot(contains(secret)));
       expect('${document.sections[idLogin]!.content}',
-          contains(webworkPasswordMask));
+          contains(TomProtectedValue.mask));
       expect(events, isNotEmpty);
       for (final event in events) {
         expect('$event', isNot(contains(secret)));
@@ -212,7 +179,7 @@ void main() {
 
   group('WONEQRC3-4 the KDBX store', () {
     test('WONEQRC3-4a: the entry\'s Password is a kdbx ProtectedValue on '
-        'write and a WebworkProtectedValue on read [1006]', () async {
+        'write and a TomProtectedValue on read [1006]', () async {
       final file = store.create(doc(), creds);
       final entry = entryOf(file, idLogin);
       expect(entry.getString(KdbxKeyCommon.PASSWORD), isA<ProtectedValue>());
@@ -221,8 +188,8 @@ void main() {
 
       final loaded = store.read(await store.load(await store.saveBytes(file), creds));
       final back = loaded.sections[idLogin]!;
-      expect(back.content['password'], isA<WebworkProtectedValue>());
-      expect(back.content['password'], WebworkProtectedValue.of(secret));
+      expect(back.content['password'], isA<TomProtectedValue>());
+      expect(back.content['password'], TomProtectedValue.of(secret));
       expect(WebworkPasswordFields.of(back).revealPassword(), secret);
       expect(back.content['username'], 'ada');
       expect(back.content['url'], 'https://bank.example');
@@ -254,7 +221,7 @@ void main() {
       // And one that changed it does — through the typed path.
       document.updateContent(idLogin, {
         ...document.sections[idLogin]!.content,
-        'password': WebworkProtectedValue.of('$secret-rotated'),
+        'password': TomProtectedValue.of('$secret-rotated'),
       });
       store.writeInto(document, file);
       expect(entryOf(file, idLogin).history.length, before + 1);

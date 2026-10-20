@@ -132,7 +132,7 @@ class _ReferenceFields {
 /// offered. A dependency naming a todo that is not among them is kept and
 /// shown as missing rather than dropped.
 ///
-/// [author] is the identity the edit is made as (`WebworkIdentity.
+/// [author] is the identity the edit is made as (`TomIdentity.
 /// attributionOf`): a status moved to `completed` here records it as
 /// `completed_by`, null when no identity is set (D8 §2.1).
 Future<WebworkTodo?> showWebworkTodoDetails(

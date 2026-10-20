@@ -6,6 +6,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/fake_ai_run.dart';
 
@@ -163,7 +164,7 @@ void main() {
           type: WebworkSectionType.password,
           content: {
             'username': 'admin',
-            'password': WebworkProtectedValue.of('hunter2'),
+            'password': TomProtectedValue.of('hunter2'),
             'url': 'https://example.com',
           },
         ));
@@ -197,7 +198,7 @@ void main() {
           id: idPassword,
           headline: 'My login',
           type: WebworkSectionType.password,
-          content: {'password': WebworkProtectedValue.of('hunter2')},
+          content: {'password': TomProtectedValue.of('hunter2')},
         ));
       // The backstop rejects the leak in every build (WONEQR51-8).
       expect(() => leaky.assemble(d, idPassword),
@@ -211,7 +212,7 @@ void main() {
           id: idPassword,
           headline: 'My login',
           type: WebworkSectionType.password,
-          content: {'username': 'admin', 'password': WebworkProtectedValue.of('hunter2')},
+          content: {'username': 'admin', 'password': TomProtectedValue.of('hunter2')},
         ));
       expect(WebworkAiContextAssembler().assemble(d, idPassword).text,
           '# My login');

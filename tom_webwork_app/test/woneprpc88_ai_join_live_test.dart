@@ -53,6 +53,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_ai/live_probe.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
@@ -151,7 +152,7 @@ WebworkDocument _doc() {
 WebworkAppState _buildState(WebworkAiController ai) {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   final state = WebworkAppState(
     workspace: WebworkWorkspaceController(),

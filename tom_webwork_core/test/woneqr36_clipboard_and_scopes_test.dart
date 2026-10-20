@@ -11,9 +11,11 @@
 library;
 
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 void main() {
@@ -41,21 +43,30 @@ void main() {
 
   test(
       'WONEQR36-B19: D3 §1.1 — no key appears in both the device scope and '
-      'the user scope (group names and fragment keys) [1002]', () {
+      'the user scope (group names and fragment keys) [1002]', () async {
     final src = Directory(p.join('lib', 'src'));
+    // The device file and the identity and location groups are
+    // tom_core_settings'; its sources are found where the package resolves.
+    final settingsLib = File.fromUri((await Isolate.resolvePackageUri(
+      Uri.parse('package:tom_core_settings/tom_core_settings.dart'),
+    ))!)
+        .parent;
+    final settingsSrc = Directory(p.join(settingsLib.path, 'src'));
     final constant = RegExp(r"static const (\w+) =\s*'([A-Za-z][\w.-]*)';");
 
     final device = <String>{
-      for (final match in constant.allMatches(
-          File(p.join(src.path, 'settings', 'device_settings.dart'))
-              .readAsStringSync()))
-        if (match.group(1)!.endsWith('Key')) match.group(2)!,
+      for (final file in [
+        File(p.join(src.path, 'settings', 'device_settings.dart')),
+        File(p.join(settingsSrc.path, 'device_settings.dart')),
+      ])
+        for (final match in constant.allMatches(file.readAsStringSync()))
+          if (match.group(1)!.endsWith('Key')) match.group(2)!,
     };
     expect(device, containsAll([
-      WebworkDeviceSettings.settingsKeyHandleKey,
-      WebworkDeviceSettings.diagnosticsLogPathKey,
-      WebworkDeviceSettings.cacheQuotaBytesKey,
-      WebworkDeviceSettings.formulaBackendKey,
+      TomDeviceSettings.settingsKeyHandleKey,
+      TomDeviceSettings.diagnosticsLogPathKey,
+      TomDeviceSettings.cacheQuotaBytesKey,
+      WebworkDeviceKeys.formulaBackendKey,
     ]));
 
     // Every file that names a D3 §1.2 group contributes its group name and
@@ -63,7 +74,10 @@ void main() {
     // fragment can hold, which only makes the check stricter.
     final user = <String>{};
     final groupFiles = <String>[];
-    for (final file in src.listSync(recursive: true).whereType<File>()) {
+    for (final file in [
+      ...src.listSync(recursive: true).whereType<File>(),
+      ...settingsSrc.listSync(recursive: true).whereType<File>(),
+    ]) {
       if (!file.path.endsWith('.dart')) continue;
       final source = file.readAsStringSync();
       if (!source.contains('static const groupName')) continue;
@@ -76,7 +90,7 @@ void main() {
     expect(user, containsAll([
       WebworkRoamingPreferences.groupName,
       WebworkSyncSettings.groupName,
-      WebworkStorageLocation.groupName,
+      TomStorageLocation.groupName,
       'clipboardClearSeconds',
     ]));
 

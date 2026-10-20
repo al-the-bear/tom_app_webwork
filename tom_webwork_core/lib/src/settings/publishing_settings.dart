@@ -17,7 +17,6 @@ import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/errors.dart';
 import '../model/web_embed.dart';
-import '../yaml/section_codec.dart';
 
 class WebworkPublishingSettings {
   static const groupName = 'publishing';
@@ -51,7 +50,7 @@ class WebworkPublishingSettings {
     String? location,
   }) {
     if (fragment == null || fragment.trim().isEmpty) return defaults;
-    final decoded = webworkToPlain(yaml.loadYaml(fragment));
+    final decoded = tomYamlToPlain(yaml.loadYaml(fragment));
     if (decoded == null) return defaults;
     if (decoded is! Map) {
       throw WebworkFormatException(

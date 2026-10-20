@@ -16,18 +16,18 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-const handbook = WebworkStorageLocation(
+const handbook = TomStorageLocation(
     displayName: 'Handbook', locator: 'github:acme/handbook');
 const notes =
-    WebworkStorageLocation(displayName: '', locator: '/Users/ada/notes');
+    TomStorageLocation(displayName: '', locator: '/Users/ada/notes');
 
 /// Opens the picker from a button and records what it answered.
 Future<void> pump(
   WidgetTester tester, {
-  required List<WebworkStorageLocation> locations,
+  required List<TomStorageLocation> locations,
   required void Function(WebworkLocationPick?) onResult,
   Future<bool> Function(BuildContext, String)? onForget,
   List<WebworkStorageTier> tiers = const [

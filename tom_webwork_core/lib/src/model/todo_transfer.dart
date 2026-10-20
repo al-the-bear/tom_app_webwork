@@ -15,7 +15,6 @@ library;
 import 'package:tom_basics/utilities.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
-import '../yaml/section_codec.dart';
 import 'board.dart';
 import 'document.dart';
 import 'section.dart';
@@ -312,7 +311,7 @@ String webworkTodoTransferText(Iterable<WebworkTodo> todos) =>
 List<WebworkTodo>? webworkParseTodoTransferText(String text) {
   Object? parsed;
   try {
-    parsed = webworkToPlain(yaml.loadYaml(text));
+    parsed = tomYamlToPlain(yaml.loadYaml(text));
   } on Object {
     return null;
   }

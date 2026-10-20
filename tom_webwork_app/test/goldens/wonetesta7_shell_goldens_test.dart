@@ -29,6 +29,7 @@ import 'dart:typed_data';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
@@ -93,7 +94,7 @@ Future<WebworkAppState> _boot(
     child: WebworkApp(
       dataDirectory: _data.path,
       auditLog: WebworkMemoryAuditLog(),
-      secrets: WebworkInMemorySecretStore(),
+      secrets: TomInMemorySecretStore(),
       // The stand-in transport's state is the test's, so its sessions run here.
       aiSessions: WebworkAiSessionManager(
         hosting: WebworkAiSessionHosting.inProcess,
@@ -251,7 +252,7 @@ Future<WebworkAppState> _composedShell(
   final provider = WebworkKeyProvider();
   final keys = WebworkKeyController(
     provider: provider,
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   final state = WebworkAppState(
     workspace: WebworkWorkspaceController(),
@@ -708,11 +709,11 @@ void main() {
       await _raise(tester, showWebworkLocationPicker(
         _context(tester),
         locations: const [
-          WebworkStorageLocation(
+          TomStorageLocation(
             displayName: 'webwork',
             locator: '/Users/me/Documents/webwork',
           ),
-          WebworkStorageLocation(
+          TomStorageLocation(
             displayName: 'notes',
             locator: 'github:me/notes@main',
           ),

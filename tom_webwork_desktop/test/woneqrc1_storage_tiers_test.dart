@@ -13,11 +13,11 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_github_api/testing.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
@@ -33,7 +33,7 @@ void main() {
       'under <data>/cache [1006]', () async {
     final tiers = webworkDesktopStorageTiers(
       tokens: TomInMemoryTokenSource(const []),
-      secrets: WebworkInMemorySecretStore(),
+      secrets: TomInMemorySecretStore(),
       dataDirectory: data.path,
     );
     expect(tiers.backends, hasLength(2));
@@ -63,7 +63,7 @@ void main() {
     final server = FakeGitHubServer()..repo('acme/handbook');
     final tiers = webworkDesktopStorageTiers(
       tokens: TomInMemoryTokenSource(const []),
-      secrets: WebworkInMemorySecretStore(),
+      secrets: TomInMemorySecretStore(),
       gitHubClient: GitHubApiClient(
         token: 'test-token',
         httpClient: server.client,

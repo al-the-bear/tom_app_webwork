@@ -1287,7 +1287,7 @@ class _PasswordMergeTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // D10 §2.3 / §5: the secret is compared by digest — the typed view holds
-    // a `WebworkProtectedValue`, and two of them are equal when their SHA-256
+    // a `TomProtectedValue`, and two of them are equal when their SHA-256
     // digests are. No plaintext is read here, so none can be drawn.
     final fields = WebworkPasswordFields.of(section);
     final ours = fields.password?.digest;

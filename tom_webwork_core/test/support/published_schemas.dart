@@ -20,6 +20,7 @@ import 'dart:io';
 import 'package:json_schema/json_schema.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
@@ -75,7 +76,7 @@ void expectMatchesSchema(
   String yamlText, {
   required String what,
 }) {
-  final instance = jsonDecode(jsonEncode(webworkToPlain(yaml.loadYaml(yamlText))));
+  final instance = jsonDecode(jsonEncode(tomYamlToPlain(yaml.loadYaml(yamlText))));
   final result = schema.validate(instance);
   if (result.isValid) return;
   // A per-type body failure arrives as one pathless `allOf` violation; the
@@ -193,7 +194,7 @@ const datasetIntrinsics = <String>{
 /// originally did — there is nothing else to put it in yet. Its home is
 /// `WebworkDatasetIndex`, which is also the only thing that can complete it.
 void expectDatasetNamesResolve(String yamlText, {required String what}) {
-  final fragment = webworkToPlain(yaml.loadYaml(yamlText)) as Map<String, Object?>;
+  final fragment = tomYamlToPlain(yaml.loadYaml(yamlText)) as Map<String, Object?>;
   if (fragment['type'] != 'dataset') return;
   final content = fragment['content'] as Map<String, Object?>? ?? const {};
 
@@ -273,7 +274,7 @@ void expectDatasetNamesResolve(String yamlText, {required String what}) {
 /// write time and produces a file that validates, loads, and quietly serves a
 /// stale computed value forever after the inputs change.
 void expectNoComputedValuesPersisted(String yamlText, {required String what}) {
-  final fragment = webworkToPlain(yaml.loadYaml(yamlText)) as Map<String, Object?>;
+  final fragment = tomYamlToPlain(yaml.loadYaml(yamlText)) as Map<String, Object?>;
   if (fragment['type'] != 'dataset') return;
   final content = fragment['content'] as Map<String, Object?>? ?? const {};
 

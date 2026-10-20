@@ -11,6 +11,7 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:tom_basics/utilities.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 import 'package:tom_webwork_testkit/dart_cli.dart';
@@ -86,7 +87,7 @@ WebworkDocument fixture() => WebworkDocument.of(rootId: idRoot, sections: [
         headline: 'Bank',
         type: WebworkSectionType.password,
         created: t0.add(const Duration(hours: 5)),
-        content: {'username': 'alexis', 'password': WebworkProtectedValue.of('hunter2')},
+        content: {'username': 'alexis', 'password': TomProtectedValue.of('hunter2')},
       ),
       WebworkSection(
         id: idProse,

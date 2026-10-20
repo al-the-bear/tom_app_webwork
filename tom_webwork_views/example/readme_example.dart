@@ -7,14 +7,14 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 
 void main() {
   final keys = WebworkKeyController(
-    provider: WebworkMemoryKeyRegistry(),
-    store: WebworkInMemoryKeyStore(),
+    provider: TomMemoryKeyRegistry(),
+    store: TomInMemoryKeyStore(),
   );
   final app = WebworkAppState(
     workspace: WebworkWorkspaceController(),

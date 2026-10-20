@@ -16,6 +16,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_forge_core/tom_forge_core.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -46,7 +47,7 @@ void main() {
     final provider = WebworkKeyProvider();
     final keys = WebworkKeyController(
       provider: provider,
-      store: WebworkInMemoryKeyStore(),
+      store: TomInMemoryKeyStore(),
     );
     final lifecycle = WebworkLifecycleController(
       keys: keys,
@@ -61,7 +62,7 @@ void main() {
     kdbx = '${dir.path}/doc.webwork.kdbx';
     await keys.registerOverride(
       kdbx,
-      const WebworkKeyMaterial(passphrase: 'correct horse'),
+      const TomKeyMaterial(passphrase: 'correct horse'),
     );
     for (final locator in [bundle, zip, kdbx]) {
       await lifecycle.save(

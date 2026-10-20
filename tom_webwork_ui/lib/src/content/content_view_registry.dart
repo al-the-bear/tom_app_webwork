@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../actions/action_focus.dart';
@@ -125,7 +126,7 @@ class WebworkContentViewContext {
   /// view that has the store and not the author writes an unattributed one —
   /// which §7.2 merges on and a three-way merge view cannot read.
   ///
-  /// Defaults to [WebworkIdentity.unknownAuthorId] rather than being nullable:
+  /// Defaults to [TomIdentity.unknownAuthorId] rather than being nullable:
   /// D11 §1.2 makes `author` REQUIRED, so there is no "no author" to express,
   /// and a sentinel that travels is better than two spellings of absence for a
   /// merge to disagree about.
@@ -239,7 +240,7 @@ class WebworkContentViewContext {
     this.readOnly = false,
     this.onChanged,
     this.annotations,
-    this.author = WebworkIdentity.unknownAuthorId,
+    this.author = TomIdentity.unknownAuthorId,
     this.onBlockSelected = _discardBlockSelection,
     this.onRichTextBody = _discardRichTextBody,
     this.history,

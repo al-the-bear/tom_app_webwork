@@ -5,7 +5,7 @@
 /// keychain, needs a `keychain-access-groups` entitlement, and Xcode refuses
 /// that entitlement on an ad-hoc signed build ("has entitlements that require
 /// signing with a development certificate"). So the entitlements declare no
-/// access group, and `WebworkPlatformSecretStore` asks for the login keychain
+/// access group, and `TomPlatformSecretStore` asks for the login keychain
 /// (`usesDataProtectionKeychain: false`, tested in tom_webwork_desktop,
 /// WONEQR36-B23). The App Sandbox is declared **off** in both files
 /// (woneqrb4): the standalone AI transport runs the user's Node from `~/.nvm`

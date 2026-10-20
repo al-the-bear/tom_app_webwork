@@ -14,7 +14,6 @@ import 'package:yaml/yaml.dart' as yaml;
 import '../model/errors.dart';
 import '../model/preferences.dart';
 import '../scripting/script_permissions.dart';
-import '../yaml/section_codec.dart';
 
 /// A per-profile narrowing map — the payload of **both** the D3 §1.2
 /// `scripting` settings group and the D1 §5.7 `preferences.scripting` group.
@@ -187,7 +186,7 @@ class ScriptingPermissionSet {
   /// Parses a `webwork.content` fragment (the D3 §1.2 settings-group value).
   factory ScriptingPermissionSet.decode(String? fragment, {String? location}) {
     if (fragment == null || fragment.trim().isEmpty) return empty;
-    final decoded = webworkToPlain(yaml.loadYaml(fragment));
+    final decoded = tomYamlToPlain(yaml.loadYaml(fragment));
     if (decoded == null) return empty;
     if (decoded is! Map) {
       throw WebworkFormatException(

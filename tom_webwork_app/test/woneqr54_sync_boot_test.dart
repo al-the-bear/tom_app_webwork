@@ -14,6 +14,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_app/main.dart';
@@ -71,7 +72,7 @@ Map<String, String> _tree(Directory root) {
 }
 
 Future<WebworkAppSettings> _settings(
-        Directory dir, WebworkSecretStore secrets) =>
+        Directory dir, TomSecretStore secrets) =>
     WebworkAppSettings.local(
       keys: WebworkKeyProvider(),
       secrets: secrets,
@@ -79,7 +80,7 @@ Future<WebworkAppSettings> _settings(
     );
 
 Future<WebworkAppState> _boot(
-    WidgetTester tester, Directory dir, WebworkSecretStore secrets) async {
+    WidgetTester tester, Directory dir, TomSecretStore secrets) async {
   await tester.pumpWidget(WebworkApp(
     auditLog: WebworkMemoryAuditLog(),
     aiTransports: (_) => const [],
@@ -98,7 +99,7 @@ void main() {
 
   testWidgets('WONEQR54-7: the stored sync group reaches the controller and the '
       'scheduler at boot [1005]', (tester) async {
-    final secrets = WebworkInMemorySecretStore();
+    final secrets = TomInMemorySecretStore();
     final stored = WebworkSyncSettings(
       enabled: false,
       pollInterval: const Duration(seconds: 900),
@@ -132,7 +133,7 @@ void main() {
   testWidgets('WONEQR54-3: with sync.enabled false a local document opens and '
       'saves exactly as without sync, and nothing runs afterwards [1005]',
       (tester) async {
-    final secrets = WebworkInMemorySecretStore();
+    final secrets = TomInMemorySecretStore();
     expect(
       await (await _settings(dir, secrets))
           .persistSync(WebworkSyncSettings(enabled: false)),

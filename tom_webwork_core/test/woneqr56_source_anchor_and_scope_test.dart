@@ -23,7 +23,9 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -75,7 +77,7 @@ WebworkDocument sampleDoc() => WebworkDocument.of(
           id: idVault,
           headline: 'Router login',
           type: WebworkSectionType.password,
-          content: {'username': 'admin', 'password': WebworkProtectedValue.of('hunter2')},
+          content: {'username': 'admin', 'password': TomProtectedValue.of('hunter2')},
         ),
         WebworkSection(
           id: idScript,
@@ -216,7 +218,7 @@ void main() {
             .replaceFirst('template: true\n', 'template: true\nsource: "$bad"\n');
         expect(() => codec.decode(fragment),
             throwsA(isA<WebworkFormatException>()), reason: bad);
-        final instance = webworkToPlain(codec.decodeMap(fragment));
+        final instance = tomYamlToPlain(codec.decodeMap(fragment));
         expect(sectionSchema.validate(instance).isValid, isFalse, reason: bad);
       }
       final number = codec
@@ -238,7 +240,7 @@ void main() {
       expect(codec.decode(written).source, isNull);
       expect(
         sectionSchema
-            .validate(webworkToPlain(codec.decodeMap(written)))
+            .validate(tomYamlToPlain(codec.decodeMap(written)))
             .isValid,
         isFalse,
       );

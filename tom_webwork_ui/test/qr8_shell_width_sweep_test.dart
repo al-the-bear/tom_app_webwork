@@ -51,6 +51,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -298,9 +299,9 @@ class _StoppedLog implements WebworkDiagnosticsLog {
 /// The location browser D4 §5's Locations sections list: two long places.
 class _LocatingActions extends _NoopActions implements WebworkLocationBrowser {
   @override
-  List<WebworkStorageLocation> get registeredLocations => const [
-    WebworkStorageLocation(displayName: longHeadline, locator: longLocator),
-    WebworkStorageLocation(displayName: '', locator: otherLocator),
+  List<TomStorageLocation> get registeredLocations => const [
+    TomStorageLocation(displayName: longHeadline, locator: longLocator),
+    TomStorageLocation(displayName: '', locator: otherLocator),
   ];
 
   @override
@@ -311,7 +312,7 @@ class _LocatingActions extends _NoopActions implements WebworkLocationBrowser {
       false;
 
   @override
-  Future<bool> registerLocation(WebworkStorageLocation location) async => false;
+  Future<bool> registerLocation(TomStorageLocation location) async => false;
 }
 
 /// A token keeper holding a token for a long host and account.
@@ -343,22 +344,22 @@ WebworkAppState buildState({
   WebworkAiTrailController? aiTrail,
 }) {
   final provider = WebworkKeyProvider();
-  final keyStore = WebworkInMemoryKeyStore();
+  final keyStore = TomInMemoryKeyStore();
   final keys = WebworkKeyController(provider: provider, store: keyStore);
   if (settingsFull) {
     // The Keys section at its tallest: both defaults and a long override.
     unawaited(
-      keyStore.saveDefaultKey(const WebworkKeyMaterial(passphrase: 'a')),
+      keyStore.saveDefaultKey(const TomKeyMaterial(passphrase: 'a')),
     );
     unawaited(
       keyStore.saveCollaborationDefaultKey(
-        const WebworkKeyMaterial(passphrase: 'b'),
+        const TomKeyMaterial(passphrase: 'b'),
       ),
     );
     unawaited(
       keyStore.saveOverride(
         '$longLocator.webwork.kdbx',
-        const WebworkKeyMaterial(passphrase: 'c'),
+        const TomKeyMaterial(passphrase: 'c'),
       ),
     );
   }
@@ -697,7 +698,7 @@ Future<WebworkAnnotationController> annotatedFolder(String locator) async {
   }
   final controller = WebworkAnnotationController(
     settings: WebworkCollaborationSettings(),
-    identity: WebworkIdentity(authorId: 'sweep', displayName: 'Sweep'),
+    identity: TomIdentity(authorId: 'sweep', displayName: 'Sweep'),
     createStore: (scope, backend, form) => WebworkAnnotationStoreResult(store),
   );
   await controller.retain(locator);
@@ -1639,7 +1640,7 @@ void main() {
         'showWebworkForgetLocationDialog with pending commits and overrides',
         (context, _) => showWebworkForgetLocationDialog(
           context,
-          traces: WebworkLocationTraces(
+          traces: TomLocationTraces(
             location: longLocator,
             unpushed: [
               for (var n = 0; n < 3; n++)
@@ -1810,12 +1811,12 @@ void main() {
         (context, _) => showWebworkLocationPicker(
           context,
           locations: const [
-            WebworkStorageLocation(
+            TomStorageLocation(
               displayName: longHeadline,
               locator: longLocator,
             ),
-            WebworkStorageLocation(displayName: '', locator: otherLocator),
-            WebworkStorageLocation(
+            TomStorageLocation(displayName: '', locator: otherLocator),
+            TomStorageLocation(
               displayName: 'Local',
               locator:
                   '/Users/a-reviewer-with-a-long-account-name/Documents/'

@@ -27,6 +27,7 @@ import 'package:test/test.dart';
 import 'package:tom_basics/utilities.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -624,7 +625,7 @@ void main() {
         modified: t0,
         content: {
           'username': 'al',
-          'password': WebworkProtectedValue.of('s3cret'),
+          'password': TomProtectedValue.of('s3cret'),
           'url': 'https://github.com',
           'notes': 'Recovery codes are in the safe.\nRotate yearly.',
         },
@@ -639,7 +640,7 @@ void main() {
       final back = store.read(file);
       expect(back.sections[idPw]!.content, {
         'username': 'al',
-        'password': WebworkProtectedValue.of('s3cret'),
+        'password': TomProtectedValue.of('s3cret'),
         'url': 'https://github.com',
         'notes': 'Recovery codes are in the safe.\nRotate yearly.',
       });
@@ -651,7 +652,7 @@ void main() {
         type: WebworkSectionType.password,
         created: t0,
         modified: t0,
-        content: {'username': 'al', 'password': WebworkProtectedValue.of('s3cret')},
+        content: {'username': 'al', 'password': TomProtectedValue.of('s3cret')},
       ));
       store.writeInto(back, file);
       expect(entry.getString(KdbxKey('Notes')), isNull);

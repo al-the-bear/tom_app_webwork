@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_app/src/local_file_actions.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -54,7 +55,7 @@ void main() {
       key: UniqueKey(),
       auditLog: WebworkMemoryAuditLog(),
       aiTransports: (_) => const [],
-      secrets: WebworkInMemorySecretStore(),
+      secrets: TomInMemorySecretStore(),
       dataDirectory: dir.path,
     ));
     await tester.pumpAndSettle();
@@ -82,7 +83,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // The place picker: the tier sheet, then the platform directory dialog.
-    final registry = WebworkInMemoryLocationRegistry();
+    final registry = TomInMemoryLocationRegistry();
     final actions = WebworkLocalFileActions(
       app,
       pickers: const _Pickers(),
@@ -100,11 +101,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       await picked,
-      const WebworkStorageLocation(
+      const TomStorageLocation(
           displayName: 'Notes', locator: '/Users/me/Documents/Notes'),
     );
     expect(
-      await actions.registerLocation(const WebworkStorageLocation(
+      await actions.registerLocation(const TomStorageLocation(
           displayName: 'My notes', locator: '/Users/me/Documents/Notes')),
       isFalse,
       reason: 'an in-session registry says so',

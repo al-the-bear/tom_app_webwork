@@ -15,6 +15,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const idRoot = 'c2000000-0000-4a5b-8c6d-000000000001';
@@ -219,7 +220,7 @@ void main() {
             id: idPassword,
             headline: 'Mail account',
             type: WebworkSectionType.password,
-            content: {'username': 'alexis', 'password': WebworkProtectedValue.of('hunter2')},
+            content: {'username': 'alexis', 'password': TomProtectedValue.of('hunter2')},
           ),
         ]);
 

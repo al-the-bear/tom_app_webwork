@@ -6,8 +6,8 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
 
@@ -16,14 +16,14 @@ const locator = 'mem:/device/settings.webwork.kdbx';
 Future<({MemoryRemote remote, WebworkKeyProvider keys})> _written() async {
   final remote = MemoryRemote();
   final keys = WebworkKeyProvider()
-    ..registerKeyFor(locator, const WebworkKeyMaterial(passphrase: 'old'));
+    ..registerKeyFor(locator, const TomKeyMaterial(passphrase: 'old'));
   final container = WebworkSettingsContainer(
     locator: locator,
     storage: MemoryStorage(remote),
     keys: keys,
   );
   final store = await container.load();
-  store.identity = const WebworkIdentity(
+  store.identity = const TomIdentity(
     authorId: 'alexis',
     displayName: 'Alexis',
   );
@@ -36,7 +36,7 @@ WebworkSettingsContainer _reopened(MemoryRemote remote, String passphrase) =>
       locator: locator,
       storage: MemoryStorage(remote),
       keys: WebworkKeyProvider()
-        ..registerKeyFor(locator, WebworkKeyMaterial(passphrase: passphrase)),
+        ..registerKeyFor(locator, TomKeyMaterial(passphrase: passphrase)),
     );
 
 void main() {
@@ -57,14 +57,14 @@ void main() {
 
     // The new container opens with the new key and states nothing.
     final fresh = _reopened(written.remote, 'minted-after-a-wipe');
-    expect((await fresh.load()).identity, WebworkIdentity.unknown);
+    expect((await fresh.load()).identity, TomIdentity.unknown);
 
     // The backup is the old file: the old key still opens it.
     final old = WebworkSettingsContainer(
       locator: backup!,
       storage: MemoryStorage(written.remote),
       keys: WebworkKeyProvider()
-        ..registerKeyFor(backup, const WebworkKeyMaterial(passphrase: 'old')),
+        ..registerKeyFor(backup, const TomKeyMaterial(passphrase: 'old')),
     );
     expect((await old.load()).identity.authorId, 'alexis');
   });

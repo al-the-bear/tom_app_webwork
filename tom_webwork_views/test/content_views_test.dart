@@ -10,6 +10,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
@@ -30,7 +31,7 @@ const idBoard = '00000000-0000-4000-8000-000000000006';
 WebworkAppState buildState() {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   final state = WebworkAppState(
     workspace: WebworkWorkspaceController(),

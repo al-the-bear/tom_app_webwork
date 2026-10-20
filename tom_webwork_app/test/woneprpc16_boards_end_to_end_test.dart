@@ -18,6 +18,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -123,7 +124,7 @@ final class _MemoryStore extends WebworkAnnotationStoreBase {
 WebworkAppState _buildState({bool annotations = false}) {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   final app = WebworkAppState(
     workspace: WebworkWorkspaceController(),
@@ -136,7 +137,7 @@ WebworkAppState _buildState({bool annotations = false}) {
         ? null
         : WebworkAnnotationController(
             settings: WebworkCollaborationSettings(),
-            identity: const WebworkIdentity(
+            identity: const TomIdentity(
               displayName: 'Alexis K',
               authorId: 'alexis',
             ),

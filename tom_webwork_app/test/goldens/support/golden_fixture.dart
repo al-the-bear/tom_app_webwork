@@ -8,6 +8,7 @@
 /// diff image.
 library;
 
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// When every fixture section was created: fixed, so a body that shows the
@@ -290,7 +291,7 @@ WebworkDocument goldenDocument() {
       type: WebworkSectionType.password,
       content: {
         'username': 'ada@bank.example',
-        'password': WebworkProtectedValue.of('golden-secret'),
+        'password': TomProtectedValue.of('golden-secret'),
         'url': 'https://bank.example',
         'notes': 'Rotate every quarter.',
       },

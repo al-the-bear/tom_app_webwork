@@ -25,6 +25,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 // The documents here are plaintext bundles, but the shell's key controller is
@@ -58,7 +59,7 @@ WebworkDocument seed() {
 WebworkAppState buildState() {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   return WebworkAppState(
     workspace: WebworkWorkspaceController(),

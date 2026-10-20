@@ -27,7 +27,7 @@ Future<WebworkAppSettings> bindDesktopSettings(
   // on first launch; only its handle goes in the plaintext device file.
   final settings = await WebworkAppSettings.local(
     keys: documentKeys,
-    secrets: const WebworkPlatformSecretStore(),
+    secrets: webworkPlatformSecretStore,
     directory: directory,
   );
   await settings.hydrate();

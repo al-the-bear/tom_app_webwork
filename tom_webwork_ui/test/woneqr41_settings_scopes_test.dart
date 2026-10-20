@@ -13,6 +13,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -28,12 +29,12 @@ const _secret = 'ghp_very_secret_value';
 class _Host implements WebworkShellActions, WebworkLocationBrowser {
   _Host(this.registry, this.keyStore);
 
-  final WebworkInMemoryLocationRegistry registry;
-  final WebworkKeyStore keyStore;
+  final TomInMemoryLocationRegistry registry;
+  final TomKeyStore keyStore;
   final List<String> forgotten = [];
 
   @override
-  List<WebworkStorageLocation> get registeredLocations => registry.locations;
+  List<TomStorageLocation> get registeredLocations => registry.locations;
 
   @override
   Future<void> openFrom(BuildContext context, String locator) async {}
@@ -42,7 +43,7 @@ class _Host implements WebworkShellActions, WebworkLocationBrowser {
   Future<bool> forgetLocation(BuildContext context, String locator) async {
     final done = await runWebworkForgetLocation(
       context,
-      forgetting: WebworkLocationForgetting(
+      forgetting: TomLocationForgetting(
         locations: registry,
         keyStore: keyStore,
       ),
@@ -53,7 +54,7 @@ class _Host implements WebworkShellActions, WebworkLocationBrowser {
   }
 
   @override
-  Future<bool> registerLocation(WebworkStorageLocation location) =>
+  Future<bool> registerLocation(TomStorageLocation location) =>
       registry.register(location);
 
   @override
@@ -108,11 +109,11 @@ class _Rig {
     bool withLocations = true,
   }) {
     keys = WebworkKeyController(provider: provider, store: keyStore);
-    final registry = WebworkInMemoryLocationRegistry();
+    final registry = TomInMemoryLocationRegistry();
     unawaited(registry.register(
-        const WebworkStorageLocation(displayName: 'Team', locator: _team)));
+        const TomStorageLocation(displayName: 'Team', locator: _team)));
     unawaited(registry.register(
-        const WebworkStorageLocation(displayName: 'Home', locator: _home)));
+        const TomStorageLocation(displayName: 'Home', locator: _home)));
     host = _Host(registry, keyStore);
     state = WebworkAppState(
       workspace: WebworkWorkspaceController(),
@@ -140,7 +141,7 @@ class _Rig {
   }
 
   final provider = WebworkKeyProvider();
-  final keyStore = WebworkInMemoryKeyStore();
+  final keyStore = TomInMemoryKeyStore();
   late final WebworkKeyController keys;
   late final _Host host;
   final keeper = _Keeper();
@@ -293,7 +294,7 @@ void main() {
     expect(workspace.panes, hasLength(2));
 
     // The real device file, holding all four keys and one that is not layout.
-    final device = WebworkDeviceSettings(
+    final device = TomDeviceSettings(
       locator: 'mem:/device.webwork.yaml',
       storage: MemoryStorage(MemoryRemote()),
     );
@@ -332,12 +333,12 @@ void main() {
     expect(workspace.overlayCorner, WebworkOverlayCorner.bottomRight);
     expect(workspace.overlayArrangement, WebworkOverlayArrangement.column);
 
-    final reread = WebworkDeviceSettings(
+    final reread = TomDeviceSettings(
       locator: device.locator,
       storage: device.storage,
     );
     await reread.load();
-    for (final key in WebworkDeviceSettings.layoutKeys) {
+    for (final key in WebworkDeviceKeys.layoutKeys) {
       expect(reread[key], isNull, reason: key);
     }
     expect(reread.cacheQuotaBytes, 1 << 20);
@@ -450,7 +451,7 @@ void main() {
       'and never shows a value [1003]', (tester) async {
     final rig = _Rig();
     await rig.keyStore.saveOverride(
-        '$_home/plan.webwork.kdbx', const WebworkKeyMaterial(passphrase: 'p'));
+        '$_home/plan.webwork.kdbx', const TomKeyMaterial(passphrase: 'p'));
     await _pump(tester, rig);
     expect(find.byKey(const Key('webwork-settings-key-documents')),
         findsOneWidget);

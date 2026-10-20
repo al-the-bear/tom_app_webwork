@@ -29,11 +29,10 @@ import 'package:kdbx/kdbx.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 
 import 'kdbx_settings_store.dart';
-import '../keys/key_material.dart';
-import '../keys/key_store.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 
-/// [WebworkKeyStore] over the settings container's `keys` group.
-class WebworkKdbxKeyStore implements WebworkKeyStore {
+/// [TomKeyStore] over the settings container's `keys` group.
+class WebworkKdbxKeyStore implements TomKeyStore {
   /// The D3 §1.2 group name. Named here rather than in the store (seam S23).
   static const groupName = 'keys';
 
@@ -69,25 +68,25 @@ class WebworkKdbxKeyStore implements WebworkKeyStore {
   // ── Default scopes (looked up by Title) ─────────────────────────────────
 
   @override
-  Future<WebworkKeyMaterial?> loadDefaultKey() =>
+  Future<TomKeyMaterial?> loadDefaultKey() =>
       _readScope(documentsDefaultScope);
 
   @override
-  Future<void> saveDefaultKey(WebworkKeyMaterial? material) async =>
+  Future<void> saveDefaultKey(TomKeyMaterial? material) async =>
       _writeScope(documentsDefaultScope, material);
 
   @override
-  Future<WebworkKeyMaterial?> loadCollaborationDefaultKey() =>
+  Future<TomKeyMaterial?> loadCollaborationDefaultKey() =>
       _readScope(_collaborationDefaultScope);
 
   @override
-  Future<void> saveCollaborationDefaultKey(WebworkKeyMaterial? material) async =>
+  Future<void> saveCollaborationDefaultKey(TomKeyMaterial? material) async =>
       _writeScope(_collaborationDefaultScope, material);
 
-  Future<WebworkKeyMaterial?> _readScope(String scope) =>
+  Future<TomKeyMaterial?> _readScope(String scope) =>
       _readMaterial(settings.entryByTitle(groupName, scope));
 
-  void _writeScope(String scope, WebworkKeyMaterial? material) {
+  void _writeScope(String scope, TomKeyMaterial? material) {
     // A null (or contentless) key forgets the scope, so "no default key" has
     // one representation rather than two — an absent entry and a blank one
     // would otherwise both mean it.
@@ -104,8 +103,8 @@ class WebworkKdbxKeyStore implements WebworkKeyStore {
   // ── Per-file overrides (looked up by URL) ───────────────────────────────
 
   @override
-  Future<Map<String, WebworkKeyMaterial>> loadOverrides() async {
-    final overrides = <String, WebworkKeyMaterial>{};
+  Future<Map<String, TomKeyMaterial>> loadOverrides() async {
+    final overrides = <String, TomKeyMaterial>{};
     for (final entry in settings.entries(groupName)) {
       final locator = entry.getString(KdbxKeyCommon.URL)?.getText();
       if (locator == null || locator.isEmpty) continue;
@@ -118,7 +117,7 @@ class WebworkKdbxKeyStore implements WebworkKeyStore {
   @override
   Future<void> saveOverride(
     String locator,
-    WebworkKeyMaterial material,
+    TomKeyMaterial material,
   ) async {
     final entry = _entryForLocator(locator) ?? _createEntry();
     entry.setString(KdbxKeyCommon.URL, PlainValue(locator));
@@ -162,7 +161,7 @@ class WebworkKdbxKeyStore implements WebworkKeyStore {
 
   // ── Field mapping ───────────────────────────────────────────────────────
 
-  void _writeMaterial(KdbxEntry entry, WebworkKeyMaterial material) {
+  void _writeMaterial(KdbxEntry entry, TomKeyMaterial material) {
     final passphrase = material.passphrase;
     entry.setString(
       KdbxKeyCommon.PASSWORD,
@@ -177,11 +176,11 @@ class WebworkKdbxKeyStore implements WebworkKeyStore {
     );
   }
 
-  Future<WebworkKeyMaterial?> _readMaterial(KdbxEntry? entry) async {
+  Future<TomKeyMaterial?> _readMaterial(KdbxEntry? entry) async {
     if (entry == null) return null;
     final passphrase = entry.getString(KdbxKeyCommon.PASSWORD)?.getText();
     final keyFileLocator = entry.getString(keyFileField)?.getText();
-    return WebworkKeyMaterial(
+    return TomKeyMaterial(
       passphrase:
           passphrase == null || passphrase.isEmpty ? null : passphrase,
       keyFileLocator:

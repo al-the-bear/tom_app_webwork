@@ -10,6 +10,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -269,14 +270,14 @@ void main() {
     final remote = MemoryRemote();
     const locator = 'mem:/device/device.webwork.yaml';
     final device =
-        WebworkDeviceSettings(locator: locator, storage: MemoryStorage(remote));
+        TomDeviceSettings(locator: locator, storage: MemoryStorage(remote));
     await device.load();
     device.aiSessions = [
       {'id': 'notes', 'name': 'Notes', 'kind': 'internal'},
     ];
     await device.save();
     final reread =
-        WebworkDeviceSettings(locator: locator, storage: MemoryStorage(remote));
+        TomDeviceSettings(locator: locator, storage: MemoryStorage(remote));
     await reread.load();
     expect(reread.aiSessions!.single, {
       'id': 'notes',
@@ -284,6 +285,6 @@ void main() {
       'kind': 'internal',
     });
     reread.aiSessions = const [];
-    expect(reread.keys, isNot(contains(WebworkDeviceSettings.aiSessionsKey)));
+    expect(reread.keys, isNot(contains(WebworkDeviceKeys.aiSessionsKey)));
   });
 }

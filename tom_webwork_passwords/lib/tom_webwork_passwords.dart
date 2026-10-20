@@ -2,7 +2,7 @@
 /// in wave 1.
 ///
 /// The model half is deliberately absent from this package. The secret's type,
-/// [WebworkProtectedValue], the typed field view, [WebworkPasswordFields], the
+/// [TomProtectedValue], the typed field view, [WebworkPasswordFields], the
 /// S9 exclusion predicate and the KDBX mapping all live in `tom_webwork_core`,
 /// because the store, the search index, the serialize visitor and the DOM read
 /// them and cannot depend on Flutter (D2 §1.2). This package is scoped to

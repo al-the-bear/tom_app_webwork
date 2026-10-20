@@ -46,6 +46,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
@@ -69,7 +70,7 @@ final _t0 = DateTime.utc(2026, 9, 21, 9);
 const idRoot = 'c6600000-0000-4000-8000-000000000001';
 const idText = 'c6600000-0000-4000-8000-000000000002';
 
-final identity = WebworkIdentity(
+final identity = TomIdentity(
   authorId: 'woneprpc66',
   displayName: 'Live panel test',
 );
@@ -148,7 +149,7 @@ void main() {
     final keys = WebworkKeyController(
       provider: WebworkKeyProvider(),
       collaborationProvider: WebworkKeyProvider(),
-      store: WebworkInMemoryKeyStore(),
+      store: TomInMemoryKeyStore(),
     );
     final controller = WebworkAnnotationController(
       settings: WebworkCollaborationSettings(

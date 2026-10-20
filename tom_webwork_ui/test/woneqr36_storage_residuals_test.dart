@@ -13,6 +13,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -112,7 +113,7 @@ WebworkContentViewRegistry registry() => WebworkContentViewRegistry()
 WebworkAppState shell(MapStore store, {bool prefetch = true}) {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   final state = WebworkAppState(
     workspace: WebworkWorkspaceController(),
@@ -186,7 +187,7 @@ const repoB1 = 'mem:/repoB/three.webwork';
 WebworkAppState syncingShell() {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   final state = WebworkAppState(
     workspace: WebworkWorkspaceController(),

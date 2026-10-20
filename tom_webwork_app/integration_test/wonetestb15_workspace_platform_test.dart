@@ -32,6 +32,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -89,7 +90,7 @@ void main() {
     await tester.pumpWidget(WebworkApp(
       dataDirectory: p.join(scratch.path, 'data'),
       auditLog: WebworkMemoryAuditLog(),
-      secrets: WebworkInMemorySecretStore(),
+      secrets: TomInMemorySecretStore(),
       aiTransports: (_) => const [],
     ));
     await tester.pumpAndSettle();

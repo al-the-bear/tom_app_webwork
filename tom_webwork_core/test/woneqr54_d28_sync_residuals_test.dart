@@ -26,6 +26,7 @@ import 'dart:typed_data';
 import 'package:fake_async/fake_async.dart';
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
@@ -313,7 +314,7 @@ void main() {
     const secretText = 'woneqr54-encrypted-plaintext-91af';
     const bundleText = 'woneqr54-bundle-plaintext-3d07';
 
-    final material = WebworkKeyMaterial(
+    final material = TomKeyMaterial(
       passphrase: passphrase,
       keyFileBytes: Uint8List.fromList(utf8.encode(keyFileText)),
       keyFileLocator: keyFileLocator,

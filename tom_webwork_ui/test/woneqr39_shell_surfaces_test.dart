@@ -16,6 +16,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/utilities.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -71,7 +72,7 @@ WebworkDocument _document() => WebworkDocument.of(
 WebworkAppState _state({WebworkAnnotationController? annotations}) {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   return WebworkAppState(
     workspace: WebworkWorkspaceController(),
@@ -241,7 +242,7 @@ void main() {
         );
         final annotations = WebworkAnnotationController(
           settings: WebworkCollaborationSettings(),
-          identity: WebworkIdentity(authorId: 'a', displayName: 'A'),
+          identity: TomIdentity(authorId: 'a', displayName: 'A'),
           createStore: (scope, backend, form) =>
               WebworkAnnotationStoreResult(store),
         );
@@ -567,7 +568,7 @@ void main() {
 
       state.keys.provider.registerKeyFor(
         _kdbx,
-        const WebworkKeyMaterial(passphrase: 'per-file'),
+        const TomKeyMaterial(passphrase: 'per-file'),
       );
       // A key registers without a notification of its own; the popover is
       // built from the line's next paint, which any shell change brings.

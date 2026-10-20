@@ -23,6 +23,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_reusable_ui/desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
@@ -92,7 +94,8 @@ void main() {
   Future<WebworkAppSettings> open() async {
     final settings = await WebworkAppSettings.local(
       keys: WebworkKeyProvider(),
-      secrets: const WebworkPlatformSecretStore(
+      secrets: const TomPlatformSecretStore(
+        keyPrefix: webworkSecretKeyPrefix,
         storage: FlutterSecureStorage(),
       ),
       directory: dir.path,
@@ -204,10 +207,10 @@ void main() {
     // The one secret a device holds is now in the keychain under the handle
     // the device file records, and a write lands.
     expect(keychain.entries.keys.single,
-        startsWith(WebworkPlatformSecretStore.keyPrefix));
+        startsWith(webworkSecretKeyPrefix));
     expect(
       await settings.persistIdentity(
-          const WebworkIdentity(displayName: 'Ada L', authorId: 'ada')),
+          const TomIdentity(displayName: 'Ada L', authorId: 'ada')),
       isTrue,
     );
     // A second launch over the recovered keychain reads it back: the retry
@@ -229,9 +232,9 @@ void main() {
     expect(settings.keyStore, isNull);
     final controller = WebworkKeyController(
       provider: WebworkKeyProvider(),
-      store: WebworkInMemoryKeyStore(),
+      store: TomInMemoryKeyStore(),
     );
-    const material = WebworkKeyMaterial(passphrase: 'correct horse');
+    const material = TomKeyMaterial(passphrase: 'correct horse');
     await controller.registerOverride('/docs/vault.webwork.kdbx', material);
 
     keychain.readFails = false;

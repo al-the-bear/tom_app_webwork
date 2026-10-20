@@ -17,6 +17,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
@@ -329,7 +330,7 @@ void main() {
     // still records an editor a merge can read — and does **not** silently
     // credit the edit to whoever touched the todo last. The author stays.
     final envelope = store.annotationsFor(_idTodos).todos.single.envelope;
-    expect(envelope.editedBy, WebworkIdentity.unknownAuthorId);
+    expect(envelope.editedBy, TomIdentity.unknownAuthorId);
     expect(envelope.author, 'tester');
   });
 }

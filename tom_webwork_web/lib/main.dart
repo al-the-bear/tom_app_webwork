@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_core_storage/web.dart';
@@ -10,7 +11,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 // No `tom_webwork_kdbx.dart`. `package:kdbx` links under dart2js and then
 // throws on the first container it touches, so this root registers no KDBX
 // codec — and since the shell's P8 surface is typed on the `kdbx`-free
-// `WebworkKeyRegistry` port, it does not link the library either. The import
+// `TomKeyRegistry` port, it does not link the library either. The import
 // closure of this file is asserted not to reach it
 // (`test/wonecodeprpd7_kdbx_free_root_test.dart`).
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -173,8 +174,8 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     _keys = WebworkKeyController(
       // Holds what the W11 prompt collects and opens nothing: there is no
       // KDBX codec in this build for a key to be used by.
-      provider: WebworkMemoryKeyRegistry(),
-      store: WebworkInMemoryKeyStore(),
+      provider: TomMemoryKeyRegistry(),
+      store: TomInMemoryKeyStore(),
     );
     _tokens = widget.tokens ?? TomInMemoryTokenSource();
     // D3 §5: the session's sign-in. The keeper beneath it holds the token in
@@ -293,7 +294,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     );
     _app.actions = WebworkGitHubActions(
       _app,
-      forgetting: (locations) => WebworkLocationForgetting(
+      forgetting: (locations) => TomLocationForgetting(
         locations: locations,
         keyStore: _keys.store,
         keyRegistries: [_keys.provider, _keys.collaborationProvider],

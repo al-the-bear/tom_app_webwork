@@ -4,6 +4,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
 
@@ -14,7 +15,7 @@ void main() {
       'through the device file under their keys [1011]', () async {
     final remote = MemoryRemote();
     final device =
-        WebworkDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+        TomDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
     await device.load();
     device
       ..workspaceRoots = [
@@ -30,13 +31,13 @@ void main() {
     await device.save();
 
     final reread =
-        WebworkDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+        TomDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
     await reread.load();
     expect(reread.keys, containsAll([
-      WebworkDeviceSettings.workspaceRootsKey,
-      WebworkDeviceSettings.workspaceLastRootKey,
-      WebworkDeviceSettings.workspaceFiltersKey,
-      WebworkDeviceSettings.workspacePresetsKey,
+      WebworkDeviceKeys.workspaceRootsKey,
+      WebworkDeviceKeys.workspaceLastRootKey,
+      WebworkDeviceKeys.workspaceFiltersKey,
+      WebworkDeviceKeys.workspacePresetsKey,
     ]));
     expect(reread.workspaceRoots!.single, {'name': 'notes', 'path': '/n'});
     expect(reread.workspaceLastRoot, '/n');
@@ -45,7 +46,7 @@ void main() {
   });
 
   test('WONETESTA10-D2: an empty value removes the key [1011]', () async {
-    final device = WebworkDeviceSettings(
+    final device = TomDeviceSettings(
         locator: _locator, storage: MemoryStorage(MemoryRemote()));
     await device.load();
     device
@@ -65,7 +66,7 @@ void main() {
       'workspaceBoards, and an empty map removes the key [1013]', () async {
     final remote = MemoryRemote();
     final device =
-        WebworkDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+        TomDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
     await device.load();
     device.workspaceBoards = {
       '/n/todos.x.todo.yaml': {
@@ -77,13 +78,13 @@ void main() {
     await device.save();
 
     final reread =
-        WebworkDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+        TomDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
     await reread.load();
-    expect(reread.keys, contains(WebworkDeviceSettings.workspaceBoardsKey));
+    expect(reread.keys, contains(WebworkDeviceKeys.workspaceBoardsKey));
     final board = reread.workspaceBoards!['/n/todos.x.todo.yaml']! as Map;
     expect(((board['columns'] as List).single as Map)['name'], 'Mine');
 
     reread.workspaceBoards = const {};
-    expect(reread.keys, isNot(contains(WebworkDeviceSettings.workspaceBoardsKey)));
+    expect(reread.keys, isNot(contains(WebworkDeviceKeys.workspaceBoardsKey)));
   });
 }

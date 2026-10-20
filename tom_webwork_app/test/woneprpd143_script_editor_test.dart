@@ -12,6 +12,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_dart_editor/tom_dart_editor.dart';
 import 'package:tom_webwork_app/main.dart';
@@ -92,7 +93,7 @@ void main() {
       ))!;
       final keys = WebworkKeyController(
         provider: WebworkKeyProvider(),
-        store: WebworkInMemoryKeyStore(),
+        store: TomInMemoryKeyStore(),
       );
       final host = _RecordingHost();
       final app = WebworkAppState(
@@ -200,7 +201,7 @@ void main() {
         WebworkApp(
           auditLog: WebworkMemoryAuditLog(),
           aiTransports: (_) => const [],
-          secrets: WebworkInMemorySecretStore(),
+          secrets: TomInMemorySecretStore(),
           dataDirectory: dir.path,
           scriptEditor: (editor: null, unavailableReason: 'no summaries here'),
         ),

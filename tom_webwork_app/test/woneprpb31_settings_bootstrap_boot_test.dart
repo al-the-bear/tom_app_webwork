@@ -11,6 +11,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
@@ -27,7 +28,7 @@ void main() {
 
   testWidgets('B31-28: a first launch mints a key and records only its handle',
       (tester) async {
-    final secrets = WebworkInMemorySecretStore();
+    final secrets = TomInMemorySecretStore();
 
     await tester.pumpWidget(WebworkApp(
       auditLog: WebworkMemoryAuditLog(),
@@ -47,29 +48,29 @@ void main() {
     // bootstrap that created an empty container on every fresh install would
     // also be the bootstrap that overwrites a real one whose key was lost.
     expect(
-        File('${dir.path}/${WebworkDeviceSettings.fileName}').existsSync(),
+        File('${dir.path}/${WebworkDeviceKeys.fileName}').existsSync(),
         isTrue);
     expect(
         File('${dir.path}/${WebworkSettingsContainer.fileName}').existsSync(),
         isFalse);
 
     // And the minted key is in the platform store, not in the plaintext file.
-    final device = WebworkDeviceSettings(
-        locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
+    final device = TomDeviceSettings(
+        locator: '${dir.path}/${WebworkDeviceKeys.fileName}',
         storage: const TomLocalFileSystemStorage());
     await device.load();
     final handle = device.settingsKeyHandle;
     expect(handle, isNotNull);
     expect(await secrets.read(handle!), isNotNull);
     expect(
-        File('${dir.path}/${WebworkDeviceSettings.fileName}')
+        File('${dir.path}/${WebworkDeviceKeys.fileName}')
             .readAsStringSync(),
         isNot(contains((await secrets.read(handle))!)));
   });
 
   testWidgets('B31-29: a second launch reuses the key rather than replacing '
       'the file', (tester) async {
-    final secrets = WebworkInMemorySecretStore();
+    final secrets = TomInMemorySecretStore();
 
     // First launch: mint, then write something into a group.
     final first = await WebworkAppSettings.local(
@@ -78,7 +79,7 @@ void main() {
       directory: dir.path,
     );
     expect(await first.persistIdentity(
-        const WebworkIdentity(displayName: 'Ada', authorId: 'ada')),
+        const TomIdentity(displayName: 'Ada', authorId: 'ada')),
         isTrue);
 
     // Second launch, through the widget this time.
@@ -103,7 +104,7 @@ void main() {
 
   testWidgets('B31-30: the key store binds only after the container is open',
       (tester) async {
-    final secrets = WebworkInMemorySecretStore();
+    final secrets = TomInMemorySecretStore();
     final settings = await WebworkAppSettings.local(
       keys: WebworkKeyProvider(),
       secrets: secrets,
@@ -121,14 +122,14 @@ void main() {
 
     // And it is a real round-trip, not merely a non-null object.
     await store!.saveOverride(
-        '/docs/x.webwork.kdbx', const WebworkKeyMaterial(passphrase: 'file'));
+        '/docs/x.webwork.kdbx', const TomKeyMaterial(passphrase: 'file'));
     expect((await store.loadOverrides())['/docs/x.webwork.kdbx']!.passphrase,
         'file');
   });
 
   testWidgets('WONEPRPC18-17: the persisted identity reaches the annotation '
       'controller, not just the settings object', (tester) async {
-    final secrets = WebworkInMemorySecretStore();
+    final secrets = TomInMemorySecretStore();
     final first = await WebworkAppSettings.local(
       keys: WebworkKeyProvider(),
       secrets: secrets,
@@ -136,7 +137,7 @@ void main() {
     );
     expect(
       await first.persistIdentity(
-          const WebworkIdentity(displayName: 'Ada L', authorId: 'ada')),
+          const TomIdentity(displayName: 'Ada L', authorId: 'ada')),
       isTrue,
     );
 

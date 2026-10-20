@@ -30,6 +30,7 @@ library;
 
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -43,7 +44,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// (`WebworkSettingsGroups`). Adding a group here is adding a getter/setter
 /// pair, never a change to the loading logic — the same open-registry shape
 /// seam S23 asks of the store itself.
-class WebworkAppSettings implements WebworkLocationRegistry {
+class WebworkAppSettings implements TomLocationRegistry {
   final WebworkSettingsContainer container;
 
   /// The D3 §1.1 **device** half of the pair, or null when this build has none.
@@ -52,7 +53,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   /// lives in it: §7.1 puts the diagnostics log's location in device settings,
   /// and the root reconciles that after the container is open. Loaded by the
   /// bootstrap, so a reader here needs no second read.
-  final WebworkDeviceSettings? device;
+  final TomDeviceSettings? device;
 
   /// The last value read from (or written to) the container.
   ///
@@ -72,7 +73,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   WebworkCollaborationSettings collaboration = WebworkCollaborationSettings();
 
   /// The D3 §1.2 `identity` group — who authored content is attributed to.
-  WebworkIdentity identity = WebworkIdentity.unknown;
+  TomIdentity identity = TomIdentity.unknown;
 
   /// The D3 §1.2 roaming `preferences` group — the choices that follow the user
   /// between devices (theme, default categories).
@@ -102,7 +103,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   /// time a picker is raised, and re-reading a KDBX container to list a handful
   /// of display names would put a file read in front of a dialog.
   @override
-  List<WebworkStorageLocation> locations = const [];
+  List<TomStorageLocation> locations = const [];
 
   /// Where a malformed group is reported. A group this build cannot parse is a
   /// fact worth logging and never a reason to fail a launch.
@@ -153,14 +154,14 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   /// problem, not the keychain's.
   static Future<WebworkAppSettings> local({
     required WebworkKeyProvider keys,
-    required WebworkSecretStore secrets,
+    required TomSecretStore secrets,
     required String directory,
-    WebworkDeviceSettings? device,
+    TomDeviceSettings? device,
     TomStorage storage = const TomLocalFileSystemStorage(),
     TomDiagnostics diagnostics = const TomNullDiagnostics(),
   }) async {
-    device ??= WebworkDeviceSettings(
-      locator: '$directory/${WebworkDeviceSettings.fileName}',
+    device ??= TomDeviceSettings(
+      locator: '$directory/${WebworkDeviceKeys.fileName}',
       storage: storage,
     );
     final locator = '$directory/${WebworkSettingsContainer.fileName}';
@@ -187,7 +188,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
 
   /// Runs the §1.4 bootstrap; answers whether the key is registered.
   ///
-  /// A [WebworkSecretStoreException] — the store could not be asked — is the
+  /// A [TomSecretStoreException] — the store could not be asked — is the
   /// one failure absorbed: the state becomes [keyUnavailable], the event is
   /// logged on **every** attempt (each is a line a support reader may need),
   /// and the notice is queued **once per episode** — when the state *enters*
@@ -210,7 +211,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
         storageState = WebworkSettingsStorageState.keyPending;
       }
       return true;
-    } on WebworkSecretStoreException catch (error) {
+    } on TomSecretStoreException catch (error) {
       final cause = error.cause;
       final notice = TomDiagnosticNotice(
         operation: 'settings.key.unavailable',
@@ -267,7 +268,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   /// group's write to carry it would be forgotten by any session that changed
   /// nothing else. The commit fails closed like every other write here
   /// ([_persist]): a container this device cannot open is never replaced.
-  WebworkKeyStore? get keyStore {
+  TomKeyStore? get keyStore {
     final store = container.store;
     return store == null
         ? null
@@ -397,7 +398,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
     collaboration = _group('collaboration', () => store.collaborationSettings,
         WebworkCollaborationSettings());
     identity =
-        _group('identity', () => store.identity, WebworkIdentity.unknown);
+        _group('identity', () => store.identity, TomIdentity.unknown);
     preferences = _group('preferences', () => store.roamingPreferences,
         WebworkRoamingPreferences.defaults);
     ai = _group('ai', () => store.aiSettings, WebworkAiSettings.defaults);
@@ -406,7 +407,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
     scripting = _group('scripting', () => store.scriptingSettings,
         ScriptingPermissionSet.empty);
     locations = _group('locations', () => store.locationStore.locations,
-        const <WebworkStorageLocation>[]);
+        const <TomStorageLocation>[]);
   }
 
   /// Findings this settings layer made that a person should be told about
@@ -505,7 +506,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   /// here follows: a location the user just opened is offered for the rest of
   /// the session whether or not there was anywhere to remember it.
   @override
-  Future<bool> register(WebworkStorageLocation location) async {
+  Future<bool> register(TomStorageLocation location) async {
     locations = [
       for (final held in locations)
         if (held.locator != location.locator) held,
@@ -564,7 +565,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   }
 
   /// Writes the D3 §1.2 `identity` group.
-  Future<bool> persistIdentity(WebworkIdentity value) async {
+  Future<bool> persistIdentity(TomIdentity value) async {
     identity = value;
     return _persist('Update identity', (store) => store.identity = value);
   }
@@ -764,37 +765,37 @@ class WebworkAppTokenSource extends TomTokenSource
 /// then committed, so the key a prompt was told to remember is on disk when the
 /// prompt returns. The commit's answer is not surfaced: the key is registered
 /// for the session either way, and a refused write is logged by the container.
-class _CommittingKeyStore implements WebworkKeyStore {
+class _CommittingKeyStore implements TomKeyStore {
   _CommittingKeyStore(this._inner, this._commit);
 
-  final WebworkKeyStore _inner;
+  final TomKeyStore _inner;
   final Future<bool> Function(String message) _commit;
 
   @override
-  Future<WebworkKeyMaterial?> loadDefaultKey() => _inner.loadDefaultKey();
+  Future<TomKeyMaterial?> loadDefaultKey() => _inner.loadDefaultKey();
 
   @override
-  Future<WebworkKeyMaterial?> loadCollaborationDefaultKey() =>
+  Future<TomKeyMaterial?> loadCollaborationDefaultKey() =>
       _inner.loadCollaborationDefaultKey();
 
   @override
-  Future<Map<String, WebworkKeyMaterial>> loadOverrides() =>
+  Future<Map<String, TomKeyMaterial>> loadOverrides() =>
       _inner.loadOverrides();
 
   @override
-  Future<void> saveDefaultKey(WebworkKeyMaterial? material) async {
+  Future<void> saveDefaultKey(TomKeyMaterial? material) async {
     await _inner.saveDefaultKey(material);
     await _commit('Update the default document key');
   }
 
   @override
-  Future<void> saveCollaborationDefaultKey(WebworkKeyMaterial? material) async {
+  Future<void> saveCollaborationDefaultKey(TomKeyMaterial? material) async {
     await _inner.saveCollaborationDefaultKey(material);
     await _commit('Update the default collaboration key');
   }
 
   @override
-  Future<void> saveOverride(String locator, WebworkKeyMaterial material) async {
+  Future<void> saveOverride(String locator, TomKeyMaterial material) async {
     await _inner.saveOverride(locator, material);
     await _commit('Remember the key for a document');
   }

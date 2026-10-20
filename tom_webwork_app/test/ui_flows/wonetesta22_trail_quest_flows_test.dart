@@ -578,10 +578,10 @@ void main() {
       tester,
       () {
         final file =
-            File('${flow.data.path}/${WebworkDeviceSettings.fileName}');
+            File('${flow.data.path}/${WebworkDeviceKeys.fileName}');
         if (!file.existsSync()) return false;
         final panel = (yaml.loadYaml(file.readAsStringSync()) as Map?)?[
-            WebworkDeviceSettings.aiTrailPanelKey] as Map?;
+            WebworkDeviceKeys.aiTrailPanelKey] as Map?;
         return panel?['open'] == true && panel?['height'] == resized;
       },
       what: 'the panel state to be written',

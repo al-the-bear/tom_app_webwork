@@ -714,7 +714,7 @@ class WebworkBundleStore {
     if (!await medium.exists(manifestFileName)) return null;
     final Object? raw;
     try {
-      raw = webworkToPlain(yaml.loadYaml(await medium.readString(manifestFileName)));
+      raw = tomYamlToPlain(yaml.loadYaml(await medium.readString(manifestFileName)));
     } on yaml.YamlException catch (e) {
       throw WebworkFormatException(
         '$manifestFileName is not well-formed YAML: ${e.message}',

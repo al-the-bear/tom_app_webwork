@@ -25,7 +25,7 @@ import '../collaboration/collaboration_settings.dart';
 import '../settings/scripting_settings.dart';
 import '../settings/agent_tool_settings.dart';
 import '../settings/ai_settings.dart';
-import '../settings/identity.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import '../settings/publishing_settings.dart';
 import '../settings/roaming_preferences.dart';
 import '../sync/sync_settings.dart';
@@ -50,9 +50,9 @@ extension WebworkSettingsGroups on WebworkKdbxSettingsStore {
   WebworkKdbxLocationStore get locationStore => WebworkKdbxLocationStore(this);
 
   /// The D3 §1.2 `identity` group — who authored content is attributed to.
-  WebworkIdentity get identity => WebworkKdbxIdentityStore(this).read();
+  TomIdentity get identity => WebworkKdbxIdentityStore(this).read();
 
-  set identity(WebworkIdentity value) =>
+  set identity(TomIdentity value) =>
       WebworkKdbxIdentityStore(this).write(value);
 
   /// The D3 §1.2 `ai` group (D13 §9) — which AI backend this machine uses.

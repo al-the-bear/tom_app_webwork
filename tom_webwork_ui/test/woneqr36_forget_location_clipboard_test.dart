@@ -15,22 +15,23 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-const notes = WebworkStorageLocation(
+const notes = TomStorageLocation(
     displayName: 'Notes', locator: 'github:acme/notes@main/docs');
 const doc = 'github:acme/notes@main/docs/a.webwork';
 
 class _Fixture {
-  final locations = WebworkInMemoryLocationRegistry();
+  final locations = TomInMemoryLocationRegistry();
   final journal = TomMemoryCommitJournal();
-  final keys = WebworkInMemoryKeyStore();
-  final registry = WebworkMemoryKeyRegistry();
+  final keys = TomInMemoryKeyStore();
+  final registry = TomMemoryKeyRegistry();
   late final cache = TomStorageCache(medium: TomMemoryBundleMedium());
 
-  WebworkLocationForgetting get forgetting => WebworkLocationForgetting(
+  TomLocationForgetting get forgetting => TomLocationForgetting(
         locations: locations,
         keyStore: keys,
         keyRegistries: [registry],
@@ -40,7 +41,7 @@ class _Fixture {
 
   Future<void> seed({bool unpushed = false}) async {
     await locations.register(notes);
-    await keys.saveOverride(doc, const WebworkKeyMaterial(passphrase: 'k'));
+    await keys.saveOverride(doc, const TomKeyMaterial(passphrase: 'k'));
     await cache.writeBlob('sha', Uint8List.fromList(utf8.encode('x')),
         owner: doc);
     if (unpushed) {
@@ -160,8 +161,8 @@ void main() {
         'preference delay, and keeps what the user copied since [1002]',
         (tester) async {
       final keys = WebworkKeyController(
-        provider: WebworkMemoryKeyRegistry(),
-        store: WebworkInMemoryKeyStore(),
+        provider: TomMemoryKeyRegistry(),
+        store: TomInMemoryKeyStore(),
       );
       final app = WebworkAppState(
         workspace: WebworkWorkspaceController(),

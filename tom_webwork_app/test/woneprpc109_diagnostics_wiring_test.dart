@@ -29,6 +29,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/widgets.dart';
 import 'package:tom_basics/diagnostics_io.dart';
 import 'package:tom_basics/tom_basics.dart' show tomLog;
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_app/src/diagnostics_log.dart';
@@ -142,7 +143,7 @@ void main() {
     await tester.pumpWidget(WebworkApp(
       auditLog: WebworkMemoryAuditLog(),
       aiTransports: (_) => const [],
-      secrets: WebworkInMemorySecretStore(),
+      secrets: TomInMemorySecretStore(),
       dataDirectory: dir.path,
     ));
     await tester.pumpAndSettle();
@@ -154,8 +155,8 @@ void main() {
     // still find the log.
     expect(_logPath(tester), log);
 
-    final device = WebworkDeviceSettings(
-      locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
+    final device = TomDeviceSettings(
+      locator: '${dir.path}/${WebworkDeviceKeys.fileName}',
       storage: const TomLocalFileSystemStorage(),
     );
     await tester.runAsync(device.load);
@@ -172,7 +173,7 @@ void main() {
     await tester.pumpWidget(WebworkApp(
       auditLog: WebworkMemoryAuditLog(),
       aiTransports: (_) => const [],
-      secrets: WebworkInMemorySecretStore(),
+      secrets: TomInMemorySecretStore(),
       dataDirectory: dir.path,
     ));
     await tester.pumpAndSettle();
@@ -202,8 +203,8 @@ void main() {
     addTearDown(() => dir.deleteSync(recursive: true));
     final chosen = '${dir.path}/elsewhere/mine.log';
 
-    final seed = WebworkDeviceSettings(
-      locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
+    final seed = TomDeviceSettings(
+      locator: '${dir.path}/${WebworkDeviceKeys.fileName}',
       storage: const TomLocalFileSystemStorage(),
     );
     await seed.load();
@@ -213,7 +214,7 @@ void main() {
     await tester.pumpWidget(WebworkApp(
       auditLog: WebworkMemoryAuditLog(),
       aiTransports: (_) => const [],
-      secrets: WebworkInMemorySecretStore(),
+      secrets: TomInMemorySecretStore(),
       dataDirectory: dir.path,
     ));
     await tester.pumpAndSettle();
@@ -231,8 +232,8 @@ void main() {
     addTearDown(() => dir.deleteSync(recursive: true));
     final chosen = '${dir.path}/elsewhere/mine.log';
 
-    final device = WebworkDeviceSettings(
-      locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
+    final device = TomDeviceSettings(
+      locator: '${dir.path}/${WebworkDeviceKeys.fileName}',
       storage: const TomLocalFileSystemStorage(),
     );
     await device.load();
@@ -241,8 +242,8 @@ void main() {
 
     // Re-read the way the root does, and check the value survives a round trip
     // through the §3.4-deterministic YAML the file is.
-    final reread = WebworkDeviceSettings(
-      locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
+    final reread = TomDeviceSettings(
+      locator: '${dir.path}/${WebworkDeviceKeys.fileName}',
       storage: const TomLocalFileSystemStorage(),
     );
     await reread.load();

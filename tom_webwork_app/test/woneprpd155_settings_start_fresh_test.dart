@@ -11,6 +11,7 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -34,7 +35,7 @@ Directory _scratch() {
 Future<void> _boot(
   WidgetTester tester,
   Directory dir,
-  WebworkSecretStore secrets,
+  TomSecretStore secrets,
 ) async {
   await tester.pumpWidget(
     WebworkApp(
@@ -65,12 +66,12 @@ void main() {
       await tester.runAsync(() async {
         final seeded = await WebworkAppSettings.local(
           keys: WebworkKeyProvider(),
-          secrets: WebworkInMemorySecretStore(),
+          secrets: TomInMemorySecretStore(),
           directory: dir.path,
         );
         expect(
           await seeded.persistIdentity(
-            const WebworkIdentity(displayName: 'Ada L', authorId: 'ada'),
+            const TomIdentity(displayName: 'Ada L', authorId: 'ada'),
           ),
           isTrue,
         );
@@ -79,7 +80,7 @@ void main() {
 
       // The keychain is gone: this launch's store is empty, so the bootstrap
       // mints a new secret under the old handle and the file refuses it.
-      final afterWipe = WebworkInMemorySecretStore();
+      final afterWipe = TomInMemorySecretStore();
       await _boot(tester, dir, afterWipe);
       expect(_status(tester).state, WebworkSettingsStorageState.locked);
       expect(_status(tester).canStartFresh, isTrue);
@@ -109,7 +110,7 @@ void main() {
     (tester) async {
       final dir = _scratch();
       addTearDown(() => dir.deleteSync(recursive: true));
-      await _boot(tester, dir, WebworkInMemorySecretStore());
+      await _boot(tester, dir, TomInMemorySecretStore());
       expect(_status(tester).state, WebworkSettingsStorageState.writable);
       expect(_status(tester).canStartFresh, isFalse);
     },

@@ -31,10 +31,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_app/src/local_file_actions.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -123,11 +123,11 @@ Future<_Rig> _rig(
   WidgetTester tester,
   _GitHubMap github,
   _Pickers pickers,
-  WebworkLocationRegistry locations,
+  TomLocationRegistry locations,
 ) async {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   final app = WebworkAppState(
     workspace: WebworkWorkspaceController(),
@@ -226,7 +226,7 @@ void main() {
       addTearDown(() => dir.deleteSync(recursive: true));
       final github = _GitHubMap();
       final pickers = _Pickers();
-      final locations = WebworkInMemoryLocationRegistry();
+      final locations = TomInMemoryLocationRegistry();
       const remote = 'github:acme/notes/plan.webwork.zip';
       // The desktop's default format is a folder bundle, made in a directory.
       final local = '${dir.path}/Journal.webwork';

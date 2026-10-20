@@ -9,6 +9,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -46,7 +47,7 @@ Future<String?> showWebworkGitHubLocatorDialog(
 /// [webworkGitHubPlaceLocation] behind it, and one refusal of its own: text
 /// ending in a document extension names a document, which is the one thing
 /// a location is not — the folder it sits in is.
-Future<WebworkStorageLocation?> showWebworkGitHubPlaceDialog(
+Future<TomStorageLocation?> showWebworkGitHubPlaceDialog(
   BuildContext context, {
   required String title,
   String? note,
@@ -90,7 +91,7 @@ bool _namesDocument(String value) {
 ///
 /// A branch is accepted and dropped, as it is for a document's folder: the
 /// group names places, and the branch is the storage backend's business.
-WebworkStorageLocation? webworkGitHubPlaceLocation(String place) {
+TomStorageLocation? webworkGitHubPlaceLocation(String place) {
   var text = place.trim();
   if (!text.startsWith(TomGitHubLocator.scheme)) return null;
   text = text.substring(TomGitHubLocator.scheme.length);
@@ -108,7 +109,7 @@ WebworkStorageLocation? webworkGitHubPlaceLocation(String place) {
   }
   final folder = segments.sublist(2).join('/');
   final repository = '$owner/$repo';
-  return WebworkStorageLocation(
+  return TomStorageLocation(
     displayName: folder.isEmpty ? repository : '$repository/$folder',
     locator: 'github:$repository${folder.isEmpty ? '' : '/$folder'}',
   );
@@ -118,7 +119,7 @@ WebworkStorageLocation? webworkGitHubPlaceLocation(String place) {
 /// its repository, or the repository itself for a document at its root. Null
 /// for a locator that does not parse — the group is a convenience, and the
 /// command already succeeded or failed on its own terms.
-WebworkStorageLocation? webworkGitHubFolderLocation(String locator) {
+TomStorageLocation? webworkGitHubFolderLocation(String locator) {
   final TomGitHubLocator parsed;
   try {
     parsed = TomGitHubLocator.parse(locator);
@@ -130,7 +131,7 @@ WebworkStorageLocation? webworkGitHubFolderLocation(String locator) {
       ? ''
       : segments.sublist(0, segments.length - 1).join('/');
   final repo = '${parsed.owner}/${parsed.repo}';
-  return WebworkStorageLocation(
+  return TomStorageLocation(
     displayName: folder.isEmpty ? repo : '$repo/$folder',
     locator: 'github:$repo${folder.isEmpty ? '' : '/$folder'}',
   );

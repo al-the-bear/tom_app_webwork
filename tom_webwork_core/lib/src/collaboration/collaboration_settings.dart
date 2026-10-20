@@ -22,7 +22,6 @@ import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/errors.dart';
-import '../yaml/section_codec.dart';
 import 'backend_selection.dart';
 import 'collaboration_container.dart';
 
@@ -124,7 +123,7 @@ class WebworkCollaborationSettings {
     String? location,
   }) {
     if (fragment == null || fragment.trim().isEmpty) return defaults;
-    final decoded = webworkToPlain(yaml.loadYaml(fragment));
+    final decoded = tomYamlToPlain(yaml.loadYaml(fragment));
     if (decoded == null) return defaults;
     if (decoded is! Map) {
       throw WebworkFormatException(

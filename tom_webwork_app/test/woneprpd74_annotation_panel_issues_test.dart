@@ -14,6 +14,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -30,7 +31,7 @@ const idText = 'd7400000-0000-4000-8000-000000000002';
 
 final t0 = DateTime.utc(2026, 9, 30, 9);
 
-final identity = WebworkIdentity(
+final identity = TomIdentity(
   authorId: 'woneprpd74',
   displayName: 'Panel over the fake',
 );
@@ -88,7 +89,7 @@ WebworkGitHubIssueAnnotationStore storeOn(FakeGitHubServer server) =>
 WebworkAppState appOver(WebworkAnnotationStore store) {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   final app = WebworkAppState(
     workspace: WebworkWorkspaceController(),

@@ -14,6 +14,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:uuid/uuid.dart';
 
@@ -127,7 +128,7 @@ Future<void> runWebworkICalendarImport(
       section,
       destination: destination,
       now: DateTime.now().toUtc(),
-      author: WebworkIdentity.attributionOf(app.authorId),
+      author: TomIdentity.attributionOf(app.authorId),
     );
     _report(context, app, plan, destination);
     return;

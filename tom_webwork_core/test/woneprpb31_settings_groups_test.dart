@@ -17,6 +17,7 @@ import 'dart:typed_data';
 import 'package:kdbx/kdbx.dart' as kdbx;
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -38,10 +39,10 @@ void main() {
       final keys = WebworkKdbxKeyStore(settings);
 
       await keys.saveDefaultKey(
-        const WebworkKeyMaterial(passphrase: 'doc-default'),
+        const TomKeyMaterial(passphrase: 'doc-default'),
       );
       await keys.saveCollaborationDefaultKey(
-        const WebworkKeyMaterial(passphrase: 'collab-default'),
+        const TomKeyMaterial(passphrase: 'collab-default'),
       );
 
       expect((await keys.loadDefaultKey())!.passphrase, 'doc-default');
@@ -62,7 +63,7 @@ void main() {
 
       await keys.saveOverride(
         locator,
-        const WebworkKeyMaterial(passphrase: 'per-file'),
+        const TomKeyMaterial(passphrase: 'per-file'),
       );
 
       // The entry the user sees in a password manager carries a readable
@@ -85,7 +86,7 @@ void main() {
         () async {
       final settings = newSettings();
       final keys = WebworkKdbxKeyStore(settings);
-      await keys.saveDefaultKey(const WebworkKeyMaterial(
+      await keys.saveDefaultKey(const TomKeyMaterial(
         passphrase: 'secret',
         keyFileLocator: 'mem:/repo/keyfile.bin',
       ));
@@ -109,7 +110,7 @@ void main() {
 
     test('B31-4: a null default key forgets the scope', () async {
       final keys = WebworkKdbxKeyStore(newSettings());
-      await keys.saveDefaultKey(const WebworkKeyMaterial(passphrase: 'x'));
+      await keys.saveDefaultKey(const TomKeyMaterial(passphrase: 'x'));
       await keys.saveDefaultKey(null);
       expect(await keys.loadDefaultKey(), isNull);
     });
@@ -119,7 +120,7 @@ void main() {
       final keys = WebworkKdbxKeyStore(newSettings());
       await keys.saveOverride(
         'mem:/a.webwork.kdbx',
-        const WebworkKeyMaterial(keyFileLocator: 'mem:/k.bin'),
+        const TomKeyMaterial(keyFileLocator: 'mem:/k.bin'),
       );
       final material = (await keys.loadOverrides())['mem:/a.webwork.kdbx']!;
       // Not empty — it states something — but not enough to build credentials
@@ -143,7 +144,7 @@ void main() {
       final settings = newSettings();
       await WebworkKdbxKeyStore(settings).saveOverride(
         'mem:/a.webwork.kdbx',
-        const WebworkKeyMaterial(keyFileLocator: 'mem:/keys/master.bin'),
+        const TomKeyMaterial(keyFileLocator: 'mem:/keys/master.bin'),
       );
 
       final resolving = WebworkKdbxKeyStore(settings, keyFiles: storage);
@@ -157,7 +158,7 @@ void main() {
       final settings = newSettings();
       await WebworkKdbxKeyStore(settings).saveOverride(
         'mem:/a.webwork.kdbx',
-        const WebworkKeyMaterial(keyFileLocator: 'mem:/gone.bin'),
+        const TomKeyMaterial(keyFileLocator: 'mem:/gone.bin'),
       );
       final resolving = WebworkKdbxKeyStore(settings, keyFiles: storage);
       final material = (await resolving.loadOverrides())['mem:/a.webwork.kdbx']!;
@@ -170,28 +171,28 @@ void main() {
   group('B the `identity` group — who an annotation is by', () {
     test('B31-8: display name and author id round-trip', () {
       final settings = newSettings();
-      settings.identity = const WebworkIdentity(
+      settings.identity = const TomIdentity(
         displayName: 'Alexis Kyaw',
         authorId: 'alexis',
       );
       expect(settings.identity.displayName, 'Alexis Kyaw');
       expect(settings.identity.authorId, 'alexis');
-      expect(settings.entries(WebworkIdentity.groupName), hasLength(1));
+      expect(settings.entries(TomIdentity.groupName), hasLength(1));
     });
 
     test('B31-9: an absent group is the unknown identity, not an error', () {
-      expect(newSettings().identity, WebworkIdentity.unknown);
-      expect(WebworkIdentity.unknown.authorId, 'unknown');
+      expect(newSettings().identity, TomIdentity.unknown);
+      expect(TomIdentity.unknown.authorId, 'unknown');
     });
 
     test('B31-10: writing the unknown identity removes the entry', () {
       final settings = newSettings();
-      settings.identity = const WebworkIdentity(
+      settings.identity = const TomIdentity(
         displayName: 'A',
         authorId: 'a',
       );
-      settings.identity = WebworkIdentity.unknown;
-      expect(settings.entries(WebworkIdentity.groupName), isEmpty);
+      settings.identity = TomIdentity.unknown;
+      expect(settings.entries(TomIdentity.groupName), isEmpty);
     });
 
     test('B31-11: a second entry does not make the group unreadable', () {
@@ -200,12 +201,12 @@ void main() {
       // advisory, and an unreadable settings file is worse than a
       // conservatively-read one.
       final settings = newSettings();
-      settings.identity = const WebworkIdentity(
+      settings.identity = const TomIdentity(
         displayName: 'First',
         authorId: 'first',
       );
       settings
-          .requireEntryByTitle(WebworkIdentity.groupName, 'Second')
+          .requireEntryByTitle(TomIdentity.groupName, 'Second')
           .setString(kdbx.KdbxKeyCommon.USER_NAME, PlainValue('second'));
       expect(settings.identity.authorId, 'first');
     });
@@ -216,11 +217,11 @@ void main() {
     test('B31-12: locations round-trip and are keyed by locator', () {
       final settings = newSettings();
       final locations = WebworkKdbxLocationStore(settings)
-        ..put(const WebworkStorageLocation(
+        ..put(const TomStorageLocation(
           displayName: 'Handbook',
           locator: 'github:al-the-bear/handbook',
         ))
-        ..put(const WebworkStorageLocation(
+        ..put(const TomStorageLocation(
           displayName: 'Local notes',
           locator: 'file:/Users/a/notes',
         ));
@@ -234,7 +235,7 @@ void main() {
       );
 
       // Two locations may share a display name; the locator is the identity.
-      locations.put(const WebworkStorageLocation(
+      locations.put(const TomStorageLocation(
         displayName: 'Handbook',
         locator: 'file:/Users/a/notes',
       ));
@@ -252,11 +253,11 @@ void main() {
 
     test('B31-13: a location holds no secret', () {
       final settings = newSettings();
-      WebworkKdbxLocationStore(settings).put(const WebworkStorageLocation(
+      WebworkKdbxLocationStore(settings).put(const TomStorageLocation(
         displayName: 'Handbook',
         locator: 'github:al-the-bear/handbook',
       ));
-      final entry = settings.entries(WebworkStorageLocation.groupName).single;
+      final entry = settings.entries(TomStorageLocation.groupName).single;
       expect(entry.getString(kdbx.KdbxKeyCommon.PASSWORD), isNull);
     });
   });
@@ -322,10 +323,10 @@ void main() {
         account: 'al-the-bear',
       ));
       await WebworkKdbxKeyStore(settings)
-          .saveDefaultKey(const WebworkKeyMaterial(passphrase: 'doc-default'));
+          .saveDefaultKey(const TomKeyMaterial(passphrase: 'doc-default'));
       settings.identity =
-          const WebworkIdentity(displayName: 'Alexis', authorId: 'alexis');
-      WebworkKdbxLocationStore(settings).put(const WebworkStorageLocation(
+          const TomIdentity(displayName: 'Alexis', authorId: 'alexis');
+      WebworkKdbxLocationStore(settings).put(const TomStorageLocation(
         displayName: 'Handbook',
         locator: 'github:al-the-bear/handbook',
       ));
@@ -347,8 +348,8 @@ void main() {
         containsAll([
           WebworkKdbxTokenStore.groupName,
           WebworkKdbxKeyStore.groupName,
-          WebworkIdentity.groupName,
-          WebworkStorageLocation.groupName,
+          TomIdentity.groupName,
+          TomStorageLocation.groupName,
           WebworkRoamingPreferences.groupName,
           ScriptingPermissionSet.groupName,
         ]),
@@ -380,8 +381,8 @@ void main() {
         {
           WebworkKdbxTokenStore.groupName,
           WebworkKdbxKeyStore.groupName,
-          WebworkIdentity.groupName,
-          WebworkStorageLocation.groupName,
+          TomIdentity.groupName,
+          TomStorageLocation.groupName,
           WebworkRoamingPreferences.groupName,
           ScriptingPermissionSet.groupName,
           WebworkCollaborationSettings.groupName,
@@ -414,11 +415,11 @@ void main() {
     });
 
     WebworkSettingsBootstrap bootstrapWith(
-      WebworkSecretStore secrets,
+      TomSecretStore secrets,
       WebworkKeyProvider keys,
     ) =>
         WebworkSettingsBootstrap(
-          device: WebworkDeviceSettings(
+          device: TomDeviceSettings(
             locator: deviceLocator,
             storage: storage,
           ),
@@ -430,7 +431,7 @@ void main() {
 
     test('B31-20: first run mints a key, records the handle, and opens',
         () async {
-      final secrets = WebworkInMemorySecretStore();
+      final secrets = TomInMemorySecretStore();
       final keys = WebworkKeyProvider();
       final container = await bootstrapWith(secrets, keys).ensure();
 
@@ -440,7 +441,7 @@ void main() {
 
       // The one per-device secret is in the secret store; only its handle is
       // in device settings (§1.4). Device settings hold no secret (§1.3).
-      final device = WebworkDeviceSettings(
+      final device = TomDeviceSettings(
         locator: deviceLocator,
         storage: storage,
       );
@@ -457,20 +458,20 @@ void main() {
 
     test('B31-21: a minted key is not guessable', () async {
       final a = await bootstrapWith(
-        WebworkInMemorySecretStore(),
+        TomInMemorySecretStore(),
         WebworkKeyProvider(),
       ).ensure();
       final secondRemote = MemoryRemote();
       storage = MemoryStorage(secondRemote);
       final b = await bootstrapWith(
-        WebworkInMemorySecretStore(),
+        TomInMemorySecretStore(),
         WebworkKeyProvider(),
       ).ensure();
       expect(a.locator, b.locator);
 
-      final secrets = WebworkInMemorySecretStore();
+      final secrets = TomInMemorySecretStore();
       await bootstrapWith(secrets, WebworkKeyProvider()).ensure();
-      final device = WebworkDeviceSettings(
+      final device = TomDeviceSettings(
         locator: deviceLocator,
         storage: storage,
       );
@@ -481,12 +482,12 @@ void main() {
 
     test('B31-22: a second run reuses the stored key and reads back the file',
         () async {
-      final secrets = WebworkInMemorySecretStore();
+      final secrets = TomInMemorySecretStore();
 
       final first = await bootstrapWith(secrets, WebworkKeyProvider()).ensure();
       final store = await first.load();
       store.identity =
-          const WebworkIdentity(displayName: 'Alexis', authorId: 'alexis');
+          const TomIdentity(displayName: 'Alexis', authorId: 'alexis');
       await first.save(message: 'first run');
 
       final second =
@@ -497,7 +498,7 @@ void main() {
 
     test('B31-23: a lost secret does not silently replace the settings file',
         () async {
-      final secrets = WebworkInMemorySecretStore();
+      final secrets = TomInMemorySecretStore();
       final first = await bootstrapWith(secrets, WebworkKeyProvider()).ensure();
       await first.load();
       await first.save();
@@ -517,7 +518,7 @@ void main() {
     });
 
     test('B31-24: device settings preserve keys this build does not know', () async {
-      final device = WebworkDeviceSettings(
+      final device = TomDeviceSettings(
         locator: deviceLocator,
         storage: storage,
       );
@@ -526,7 +527,7 @@ void main() {
       device['someFutureKey'] = 'kept';
       await device.save();
 
-      final reread = WebworkDeviceSettings(
+      final reread = TomDeviceSettings(
         locator: deviceLocator,
         storage: storage,
       );

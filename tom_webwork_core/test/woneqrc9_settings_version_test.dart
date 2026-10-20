@@ -8,7 +8,7 @@
 library;
 
 import 'package:test/test.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
 
@@ -20,7 +20,7 @@ WebworkSettingsContainer _container(MemoryRemote remote) =>
       locator: _locator,
       storage: MemoryStorage(remote),
       keys: WebworkKeyProvider()
-        ..registerKeyFor(_locator, const WebworkKeyMaterial(passphrase: 'k')),
+        ..registerKeyFor(_locator, const TomKeyMaterial(passphrase: 'k')),
     );
 
 /// A saved container whose marker says [version] (null: no marker at all).
@@ -29,7 +29,7 @@ Future<MemoryRemote> _writtenAs(String? version) async {
   final container = _container(remote);
   final store = await container.load();
   store.identity =
-      const WebworkIdentity(authorId: 'alexis', displayName: 'Alexis');
+      const TomIdentity(authorId: 'alexis', displayName: 'Alexis');
   final customData = store.file.body.meta.customData;
   if (version == null) {
     customData.remove(_versionKey);

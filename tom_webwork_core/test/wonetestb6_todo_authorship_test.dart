@@ -6,6 +6,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const _idRoot = 'b6000000-0000-4000-8000-000000000001';
@@ -121,9 +122,9 @@ void main() {
   });
 
   test('WONETESTB6-M7: the identity sentinel is no author [1013]', () {
-    expect(WebworkIdentity.attributionOf(WebworkIdentity.unknownAuthorId),
+    expect(TomIdentity.attributionOf(TomIdentity.unknownAuthorId),
         isNull);
-    expect(WebworkIdentity.attributionOf('alexis'), 'alexis');
+    expect(TomIdentity.attributionOf('alexis'), 'alexis');
   });
 
   test('WONETESTB6-M8: a drop into a completed column completes the todo as '

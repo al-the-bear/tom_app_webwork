@@ -10,13 +10,13 @@ library;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 
 import '../shell/app_state.dart';
 
 /// What a key prompt or a key step collected (spec_app_shell §4.2, W11).
 class WebworkKeyRequest {
-  final WebworkKeyMaterial material;
+  final TomKeyMaterial material;
 
   /// The "remember for this file" checkbox — persist the override (P8).
   final bool remember;
@@ -108,7 +108,7 @@ class WebworkKeyStepController extends ChangeNotifier {
       passphrase.text.isEmpty || passphrase.text == repeat;
 
   /// The key typed and chosen, whether or not it is complete.
-  WebworkKeyMaterial get material => WebworkKeyMaterial(
+  TomKeyMaterial get material => TomKeyMaterial(
     passphrase: passphrase.text.isEmpty ? null : passphrase.text,
     keyFileBytes: _keyFile?.bytes,
     keyFileLocator: _keyFile?.locator,

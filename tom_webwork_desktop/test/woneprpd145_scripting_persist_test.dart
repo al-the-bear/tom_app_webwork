@@ -5,6 +5,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -15,7 +16,7 @@ void main() {
   tearDown(() => dir.deleteSync(recursive: true));
 
   testWidgets('WONEPRPD145-A1: the ceiling survives a restart', (tester) async {
-    final secrets = WebworkInMemorySecretStore();
+    final secrets = TomInMemorySecretStore();
     final ceiling = ScriptingPermissionSet.empty
         .withProfile(
           ScriptProfile.full,

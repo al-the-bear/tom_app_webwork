@@ -15,6 +15,10 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
+  # Settings and secrets: the key port, the secret-store port, device settings,
+  # identity and storage locations.
+  tom_core_settings:
+    path: ../../tom_ai/core/tom_core_settings
   # The storage port, media, cache and offline journal.
   tom_core_storage:
     path: ../../tom_ai/core/tom_core_storage
@@ -39,6 +43,9 @@ dependencies:
     path: ../tom_webwork_core
 
 dev_dependencies:
+  # The protected value a password is held in.
+  tom_crypto:
+    path: ../../tom_ai/basics/tom_crypto
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0

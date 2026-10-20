@@ -1,3 +1,4 @@
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
@@ -19,7 +20,7 @@ FormulaEvaluationBackend webworkFormulaBackendFor(String? id) =>
 /// edits. The file is the root's one object for it: the choice is recorded
 /// through the same writer queue as every other device key.
 WebworkDesktopFormulaBackendChoice selectWebworkFormulaBackend(
-  WebworkDeviceSettings device,
+  TomDeviceSettings device,
 ) {
   final backend = webworkFormulaBackendFor(device.formulaBackend);
   webworkUseFormulaBackend(backend);
@@ -31,7 +32,7 @@ class WebworkDesktopFormulaBackendChoice
     implements WebworkFormulaBackendChoice {
   WebworkDesktopFormulaBackendChoice(this._device, {required this.active});
 
-  final WebworkDeviceSettings _device;
+  final TomDeviceSettings _device;
 
   @override
   final String active;

@@ -21,7 +21,9 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -59,7 +61,7 @@ WebworkDocument handbook({bool withPassword = false, String? external}) =>
           id: idPw,
           headline: 'Server root',
           type: WebworkSectionType.password,
-          content: {'username': 'root', 'password': WebworkProtectedValue.of('hunter2')},
+          content: {'username': 'root', 'password': TomProtectedValue.of('hunter2')},
         ),
     ]);
 
@@ -119,7 +121,7 @@ class _Actions implements WebworkShellActions {
 class _Device {
   final remote = MemoryRemote();
   final provider = WebworkKeyProvider();
-  final keyStore = WebworkInMemoryKeyStore();
+  final keyStore = TomInMemoryKeyStore();
   late final keys = WebworkKeyController(provider: provider, store: keyStore);
   late final app = WebworkAppState(
     workspace: WebworkWorkspaceController(),
@@ -389,7 +391,7 @@ void main() {
       wide(tester);
       final d = _Device();
       await d.keys
-          .registerOverride(kdbxLoc, const WebworkKeyMaterial(passphrase: 'v'));
+          .registerOverride(kdbxLoc, const TomKeyMaterial(passphrase: 'v'));
       await d.open(kdbxLoc, handbook(withPassword: true));
       final actions = _Actions((_) => dirLoc);
       d.app.actions = actions;
@@ -456,7 +458,7 @@ void main() {
       expect((await d.keyStore.loadOverrides()).keys, contains(kdbxLoc));
       final reader = WebworkKeyProvider()
         ..registerKeyFor(
-            kdbxLoc, const WebworkKeyMaterial(passphrase: 'its own'));
+            kdbxLoc, const TomKeyMaterial(passphrase: 'its own'));
       final reopened = await tester.runAsync(() => WebworkDocumentStore(
             backends: [MemoryStorage(d.remote)],
             codecs: [WebworkKdbxDocumentCodec(keys: reader)],

@@ -26,6 +26,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
@@ -109,8 +110,8 @@ void main() {
     );
     addTearDown(signIn.dispose);
     final keys = WebworkKeyController(
-      provider: WebworkMemoryKeyRegistry(),
-      store: WebworkInMemoryKeyStore(),
+      provider: TomMemoryKeyRegistry(),
+      store: TomInMemoryKeyStore(),
     );
     final github = TomGitHubStorage(
       tokens: tokens,

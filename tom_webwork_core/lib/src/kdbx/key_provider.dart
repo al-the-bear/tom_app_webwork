@@ -3,8 +3,7 @@ import 'dart:typed_data';
 import 'package:kdbx/kdbx.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 
-import '../keys/key_material.dart';
-import '../keys/key_registry.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'key_credentials.dart';
 
 /// Per-file KDBX key management (P8).
@@ -14,10 +13,10 @@ import 'key_credentials.dart';
 /// specific file, the app prompts for that file's key and registers it here
 /// as a per-file override.
 ///
-/// The KDBX binding of [WebworkKeyRegistry]: the shell registers key
+/// The KDBX binding of [TomKeyRegistry]: the shell registers key
 /// *material* through the port, and this turns it into the credentials the
 /// codecs and stores behind `tom_webwork_kdbx.dart` open containers with.
-class WebworkKeyProvider implements WebworkKeyRegistry {
+class WebworkKeyProvider implements TomKeyRegistry {
   Credentials? defaultKey;
   final Map<String, Credentials> _overrides = {};
 
@@ -27,11 +26,11 @@ class WebworkKeyProvider implements WebworkKeyRegistry {
   bool get hasDefault => defaultKey != null;
 
   @override
-  void registerDefault(WebworkKeyMaterial? material) =>
+  void registerDefault(TomKeyMaterial? material) =>
       defaultKey = material?.toCredentials();
 
   @override
-  void registerKeyFor(String locator, WebworkKeyMaterial material) =>
+  void registerKeyFor(String locator, TomKeyMaterial material) =>
       setKeyFor(locator, material.toCredentials());
 
   @override

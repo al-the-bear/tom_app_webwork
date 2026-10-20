@@ -14,7 +14,6 @@ import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/errors.dart';
-import '../yaml/section_codec.dart';
 
 /// Which half of the cycle the loop initiates for a document (D3 §1.2,
 /// "per-document `direction` (normally two-way)").
@@ -236,7 +235,7 @@ class WebworkSyncSettings {
   /// defaults" are the same situation and must not diverge.
   factory WebworkSyncSettings.decode(String? fragment, {String? location}) {
     if (fragment == null || fragment.trim().isEmpty) return defaults;
-    final decoded = webworkToPlain(yaml.loadYaml(fragment));
+    final decoded = tomYamlToPlain(yaml.loadYaml(fragment));
     if (decoded == null) return defaults;
     if (decoded is! Map) {
       throw WebworkFormatException(

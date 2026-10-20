@@ -1,4 +1,5 @@
 import 'package:appflowy_editor/appflowy_editor.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// Converts between the `appflowy_editor` in-memory [Document] and the
@@ -27,7 +28,7 @@ class WebworkBlocksCodec {
     _stampIds(document.root.children, blocks);
     return <String, Object?>{
       'format': webworkDocFormat,
-      'blocks': webworkNormalizeTextBlocks(webworkToPlain(blocks) as List),
+      'blocks': webworkNormalizeTextBlocks(tomYamlToPlain(blocks) as List),
     };
   }
 
@@ -91,7 +92,7 @@ class WebworkBlocksCodec {
         '(expected $webworkDocFormat)',
       );
     }
-    final blocks = (webworkToPlain(content['blocks']) as List?) ?? const [];
+    final blocks = (tomYamlToPlain(content['blocks']) as List?) ?? const [];
     final document = Document.fromJson({
       'document': {'type': 'page', 'children': blocks},
     });

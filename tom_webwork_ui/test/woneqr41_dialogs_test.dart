@@ -27,6 +27,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/utilities.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -60,13 +62,13 @@ WebworkDocument handbook({bool withPasswords = false}) => WebworkDocument.of(
         id: idPwA,
         headline: 'GitHub token',
         type: WebworkSectionType.password,
-        content: {'password': WebworkProtectedValue.of('ghp')},
+        content: {'password': TomProtectedValue.of('ghp')},
       ),
       WebworkSection(
         id: idPwB,
         headline: 'Server root',
         type: WebworkSectionType.password,
-        content: {'password': WebworkProtectedValue.of('hunter2')},
+        content: {'password': TomProtectedValue.of('hunter2')},
       ),
     ],
   ],
@@ -131,7 +133,7 @@ class _Actions implements WebworkShellActions, WebworkKeyFilePicker {
 class _Device {
   final MemoryRemote remote;
   final provider = WebworkKeyProvider();
-  final keyStore = WebworkInMemoryKeyStore();
+  final keyStore = TomInMemoryKeyStore();
   late final keys = WebworkKeyController(provider: provider, store: keyStore);
   late final app = WebworkAppState(
     workspace: WebworkWorkspaceController(),
@@ -154,7 +156,7 @@ class _Device {
   /// written opens with exactly that key.
   Future<WebworkOpenDocument> openWith(
     String locator,
-    WebworkKeyMaterial material,
+    TomKeyMaterial material,
   ) => WebworkDocumentStore(
     backends: [MemoryStorage(remote)],
     codecs: [
@@ -331,7 +333,7 @@ void main() {
         final reopened = await tester.runAsync(
           () => d.openWith(
             kdbxLoc,
-            const WebworkKeyMaterial(passphrase: 'its own'),
+            const TomKeyMaterial(passphrase: 'its own'),
           ),
         );
         expect(reopened!.document.rootId, idRoot);
@@ -345,7 +347,7 @@ void main() {
         wide(tester);
         final d = _Device();
         await d.keys.setDefaultKey(
-          const WebworkKeyMaterial(passphrase: 'dflt'),
+          const TomKeyMaterial(passphrase: 'dflt'),
         );
         d.app.actions = _Actions((_) => kdbxLoc);
         await tester.pumpWidget(host(d.app));
@@ -367,7 +369,7 @@ void main() {
         expect(await d.keyStore.loadOverrides(), isEmpty);
         final reopened = await tester.runAsync(
           () =>
-              d.openWith(kdbxLoc, const WebworkKeyMaterial(passphrase: 'dflt')),
+              d.openWith(kdbxLoc, const TomKeyMaterial(passphrase: 'dflt')),
         );
         expect(reopened, isNotNull);
       },
@@ -411,7 +413,7 @@ void main() {
         final reopened = await tester.runAsync(
           () => d.openWith(
             kdbxLoc,
-            WebworkKeyMaterial(keyFileBytes: keyFileBytes),
+            TomKeyMaterial(keyFileBytes: keyFileBytes),
           ),
         );
         expect(reopened, isNotNull);
@@ -448,7 +450,7 @@ void main() {
 
   group('WONEQR41-A2 the W11 key prompt on the open path', () {
     /// A vault at [kdbxLoc] written under [material] by another device.
-    Future<MemoryRemote> vault(WebworkKeyMaterial material) async {
+    Future<MemoryRemote> vault(TomKeyMaterial material) async {
       final writer = _Device();
       await writer.keys.registerOverride(kdbxLoc, material, remember: false);
       await writer.app.lifecycle.create(kdbxLoc, handbook());
@@ -461,7 +463,7 @@ void main() {
       (tester) async {
         wide(tester);
         final remote = await tester.runAsync(
-          () => vault(const WebworkKeyMaterial(passphrase: 'right')),
+          () => vault(const TomKeyMaterial(passphrase: 'right')),
         );
         final d = _Device(remote: remote);
         await tester.pumpWidget(host(d.app));
@@ -508,7 +510,7 @@ void main() {
       (tester) async {
         wide(tester);
         final remote = await tester.runAsync(
-          () => vault(WebworkKeyMaterial(keyFileBytes: keyFileBytes)),
+          () => vault(TomKeyMaterial(keyFileBytes: keyFileBytes)),
         );
         final d = _Device(remote: remote);
         final actions = _Actions((_) => null)
@@ -552,7 +554,7 @@ void main() {
     ) async {
       wide(tester);
       final remote = await tester.runAsync(
-        () => vault(const WebworkKeyMaterial(passphrase: 'right')),
+        () => vault(const TomKeyMaterial(passphrase: 'right')),
       );
       final d = _Device(remote: remote);
       d.app.actions = _Actions((_) => null)
@@ -587,7 +589,7 @@ void main() {
         final d = _Device();
         await d.keys.registerOverride(
           kdbxLoc,
-          const WebworkKeyMaterial(passphrase: 'v'),
+          const TomKeyMaterial(passphrase: 'v'),
         );
         await tester.runAsync(() async {
           await d.app.lifecycle.create(kdbxLoc, handbook(withPasswords: true));

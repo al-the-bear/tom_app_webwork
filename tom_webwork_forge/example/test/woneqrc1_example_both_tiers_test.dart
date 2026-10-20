@@ -15,9 +15,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_forge_example/webwork_forge_example.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
@@ -44,7 +44,7 @@ void main() {
       workspace: workspace,
       settingsDirectory: settings.path,
       navigatorKey: GlobalKey<NavigatorState>(),
-      secrets: WebworkInMemorySecretStore(),
+      secrets: TomInMemorySecretStore(),
     );
     await host.webwork.settingsLoaded;
     try {

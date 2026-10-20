@@ -10,6 +10,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_editors_shared/tom_editors_shared.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -51,7 +52,7 @@ WebworkDocument _doc() => WebworkDocument.of(rootId: _idRoot, sections: [
 Future<({WebworkAppState app, ForgeWebworkEditor editor})> _hosted() async {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   final lifecycle = WebworkLifecycleController(
     keys: keys,

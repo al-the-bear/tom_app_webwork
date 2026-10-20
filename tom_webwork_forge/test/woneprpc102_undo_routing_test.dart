@@ -19,6 +19,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_editors_shared/tom_editors_shared.dart';
 // Prefixed: `tom_editors_shared` declares an `UndoEntry` of its own, and the
 // one that matters here is the host manager's.
@@ -37,7 +38,7 @@ const _idText = '00000000-0000-4000-8000-000000000002';
 WebworkAppState _buildApp() {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   return WebworkAppState(
     workspace: WebworkWorkspaceController(),

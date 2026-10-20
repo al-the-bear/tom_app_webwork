@@ -13,7 +13,7 @@ import '../model/format_migration.dart';
 import '../model/format_version.dart';
 import '../model/password_fields.dart';
 import '../model/preferences.dart';
-import '../model/protected_value.dart';
+import 'package:tom_crypto/protected_value.dart';
 import '../model/ref.dart';
 import '../model/section.dart';
 import '../store/bundle_store.dart' show webworkHistoryDepth;
@@ -133,7 +133,7 @@ class WebworkKdbxStore {
     if (fragment == null || fragment.trim().isEmpty) return false;
     final Object? decoded;
     try {
-      decoded = webworkToPlain(yaml.loadYaml(fragment));
+      decoded = tomYamlToPlain(yaml.loadYaml(fragment));
     } on Object {
       return false;
     }
@@ -715,7 +715,7 @@ class WebworkKdbxStore {
   Map<String, Object?>? _storedMetadata(KdbxEntry? entry, String id) {
     final fragment = entry?.getString(keyContent)?.getText();
     if (fragment == null || fragment.trim().isEmpty) return null;
-    final map = webworkToPlain(yaml.loadYaml(fragment));
+    final map = tomYamlToPlain(yaml.loadYaml(fragment));
     if (map is! Map) return null;
     final meta = map[id];
     return meta is Map ? meta.cast<String, Object?>() : null;
@@ -927,7 +927,7 @@ class WebworkKdbxStore {
     final fragment = entry.getString(keyContent)?.getText() ?? '';
     final map = fragment.trim().isEmpty
         ? const <String, Object?>{}
-        : (webworkToPlain(yaml.loadYaml(fragment)) as Map).cast<String, Object?>();
+        : (tomYamlToPlain(yaml.loadYaml(fragment)) as Map).cast<String, Object?>();
     for (final item in map.entries) {
       final binary = entry.getBinary(KdbxKey(item.key));
       if (binary == null) continue;
@@ -992,7 +992,7 @@ class WebworkKdbxStore {
     String? locator,
   ) {
     if (fragment == null || fragment.trim().isEmpty) return const [];
-    final decoded = webworkToPlain(yaml.loadYaml(fragment));
+    final decoded = tomYamlToPlain(yaml.loadYaml(fragment));
     if (decoded is! List) {
       throw WebworkFormatException(
         '$keyConflicts must be a list, found ${decoded.runtimeType} — not a '
@@ -1078,7 +1078,7 @@ class WebworkKdbxStore {
   }
 
   /// The D10 §2.1 fields of a password [entry]: the secret wrapped in a
-  /// [WebworkProtectedValue] the moment it is read, so no `String` of it is
+  /// [TomProtectedValue] the moment it is read, so no `String` of it is
   /// held by the model; every other string field listed by **name** with its
   /// protected flag, and the attachments counted (D10 §2.2) — the values stay
   /// on the entry, preserved and never read.
@@ -1088,7 +1088,7 @@ class WebworkKdbxStore {
       username: entry.getString(KdbxKeyCommon.USER_NAME)?.getText(),
       password: secret == null
           ? null
-          : WebworkProtectedValue.of(secret.getText() ?? ''),
+          : TomProtectedValue.of(secret.getText() ?? ''),
       url: entry.getString(KdbxKeyCommon.URL)?.getText(),
       notes: entry.getString(keyNotes)?.getText(),
       foreignFields: [

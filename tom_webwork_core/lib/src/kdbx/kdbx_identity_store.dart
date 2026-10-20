@@ -13,7 +13,7 @@ library;
 
 import 'package:kdbx/kdbx.dart';
 
-import '../settings/identity.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'kdbx_settings_store.dart';
 
 /// Reads and writes the `identity` group of a settings container.
@@ -26,7 +26,7 @@ class WebworkKdbxIdentityStore {
   WebworkKdbxIdentityStore.forFile(KdbxFile file)
       : settings = WebworkKdbxSettingsStore(file);
 
-  /// The stated identity, or [WebworkIdentity.unknown] when the group states
+  /// The stated identity, or [TomIdentity.unknown] when the group states
   /// nothing.
   ///
   /// Reads *the first* entry rather than requiring the only one, exactly as
@@ -34,26 +34,26 @@ class WebworkKdbxIdentityStore {
   /// of the group still yields a value. Settings are advisory, and an identity
   /// that cannot be read at all would stamp every annotation `unknown` — the
   /// worse of the two failures.
-  WebworkIdentity read() {
-    final entries = settings.entries(WebworkIdentity.groupName);
-    if (entries.isEmpty) return WebworkIdentity.unknown;
+  TomIdentity read() {
+    final entries = settings.entries(TomIdentity.groupName);
+    if (entries.isEmpty) return TomIdentity.unknown;
     final entry = entries.first;
     final authorId = entry.getString(KdbxKeyCommon.USER_NAME)?.getText();
-    return WebworkIdentity(
+    return TomIdentity(
       displayName: entry.getString(KdbxKeyCommon.TITLE)?.getText() ?? '',
       authorId: authorId == null || authorId.isEmpty
-          ? WebworkIdentity.unknownAuthorId
+          ? TomIdentity.unknownAuthorId
           : authorId,
     );
   }
 
   /// Replaces the stated identity.
   ///
-  /// Writing [WebworkIdentity.unknown] **removes** the entry, so "the user has
+  /// Writing [TomIdentity.unknown] **removes** the entry, so "the user has
   /// not said who they are" has one on-disk representation rather than two —
   /// the same rule `writeFragment` applies to a blank fragment.
-  void write(WebworkIdentity identity) {
-    final group = settings.group(WebworkIdentity.groupName);
+  void write(TomIdentity identity) {
+    final group = settings.group(TomIdentity.groupName);
     final existing = group.entries.isEmpty ? null : group.entries.first;
     if (identity.isUnknown) {
       if (existing != null) settings.file.deleteEntry(existing);

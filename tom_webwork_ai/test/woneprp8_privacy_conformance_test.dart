@@ -38,6 +38,7 @@ library;
 
 
 import 'package:test/test.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -91,7 +92,7 @@ WebworkDocument _documentWithASecret() => WebworkDocument.of(rootId: _idFocus, s
     type: WebworkSectionType.password,
     content: {
       'username': _secretUser,
-      'password': WebworkProtectedValue.of(_secretPassword),
+      'password': TomProtectedValue.of(_secretPassword),
       'url': _secretUrl,
       'notes': _secretNotes,
     },

@@ -16,10 +16,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/cipher.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 /// Owns the cache, its policy and the controller the settings panel edits.
@@ -40,11 +40,11 @@ class WebworkDeviceCache {
 
   final TomStorageCache cache;
   final WebworkCacheController controller;
-  final WebworkSecretStore secrets;
+  final TomSecretStore secrets;
   final TomDiagnostics diagnostics;
 
   final Completer<TomCachePolicy> _initial;
-  WebworkDeviceSettings? _device;
+  TomDeviceSettings? _device;
 
   WebworkDeviceCache._(
     this.cache,
@@ -57,7 +57,7 @@ class WebworkDeviceCache {
   /// The cache under [dataDirectory] — `<dataDirectory>/cache/` on disk.
   factory WebworkDeviceCache({
     required String dataDirectory,
-    required WebworkSecretStore secrets,
+    required TomSecretStore secrets,
     TomDiagnostics diagnostics = const TomNullDiagnostics(),
   }) =>
       WebworkDeviceCache._over(
@@ -74,7 +74,7 @@ class WebworkDeviceCache {
   /// document this session is served from memory, and the next launch fetches
   /// it again.
   factory WebworkDeviceCache.inMemory({
-    required WebworkSecretStore secrets,
+    required TomSecretStore secrets,
     TomDiagnostics diagnostics = const TomNullDiagnostics(),
   }) =>
       WebworkDeviceCache._over(
@@ -87,7 +87,7 @@ class WebworkDeviceCache {
   factory WebworkDeviceCache._over(
     TomBundleMedium medium, {
     required String? location,
-    required WebworkSecretStore secrets,
+    required TomSecretStore secrets,
     required TomDiagnostics diagnostics,
   }) {
     final initial = Completer<TomCachePolicy>();
@@ -116,7 +116,7 @@ class WebworkDeviceCache {
   /// Always completes the policy, because everything the cache does waits on
   /// it: a launch whose settings failed to load must still be able to read a
   /// document.
-  Future<void> adopt(WebworkDeviceSettings? device) async {
+  Future<void> adopt(TomDeviceSettings? device) async {
     _device = device;
     final settings = TomCacheSettings(
       quotaBytes:

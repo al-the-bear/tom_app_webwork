@@ -10,6 +10,8 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -60,7 +62,7 @@ WebworkSection login(String id, String headline) => WebworkSection(
       type: WebworkSectionType.password,
       content: {
         'username': secretUser,
-        'password': WebworkProtectedValue.of(secretPassword),
+        'password': TomProtectedValue.of(secretPassword),
         'url': secretUrl,
         'notes': secretNotes,
       },
@@ -114,7 +116,7 @@ WebworkContentViewRegistry registry() => WebworkContentViewRegistry()
 WebworkAppState shell() {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   final state = WebworkAppState(
     workspace: WebworkWorkspaceController(),
@@ -267,7 +269,7 @@ void main() {
       // The target's content stays where it is.
       expect(notes.sections.containsKey(idLogin), isFalse);
       expect(vault.sections[idLogin]!.content['password'],
-          WebworkProtectedValue.of(secretPassword));
+          TomProtectedValue.of(secretPassword));
 
       await tester.pumpWidget(frame(state, notes, idChapter));
       await tester.pumpAndSettle();

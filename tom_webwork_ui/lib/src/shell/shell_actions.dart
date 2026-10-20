@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:tom_basics/diagnostics.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 
 /// The host-IO commands the shell chrome (icon bar, phone overlay cluster,
 /// hamburger drawer) invokes. The standalone app host implements them with real
@@ -100,7 +100,7 @@ abstract class WebworkShellActions {
 abstract interface class WebworkLocationBrowser {
   /// The registered locations, in the group's order. Read on every build of
   /// the Explorer, so a location registered by an open shows at once.
-  List<WebworkStorageLocation> get registeredLocations;
+  List<TomStorageLocation> get registeredLocations;
 
   /// Opens a document from [locator], a registered location: the host's own
   /// way of picking inside it, then `runWebworkOpen`.
@@ -120,12 +120,12 @@ abstract interface class WebworkLocationBrowser {
   /// whose display name was edited (D4 §5, W15's ✎).
   ///
   /// Answers whether it was **persisted**, on the registry's own terms
-  /// (`WebworkLocationRegistry.register`): the location is registered for the
+  /// (`TomLocationRegistry.register`): the location is registered for the
   /// session either way, and only the caller with somewhere to say "not
   /// saved" says it. Here rather than on the registry because the registry
   /// is the host's — on the desktop it exists only once the settings
   /// container is open — and this is the one write the shell makes to it.
-  Future<bool> registerLocation(WebworkStorageLocation location);
+  Future<bool> registerLocation(TomStorageLocation location);
 }
 
 /// A host that can put up its place picker for the Settings area's Add
@@ -142,7 +142,7 @@ abstract interface class WebworkLocationPicker {
   /// host would give it (the folder's own name, `owner/repo[/folder]` for a
   /// repository), which the Settings area lets the user change before
   /// registering. Null when the user chose none.
-  Future<WebworkStorageLocation?> pickLocation(BuildContext context);
+  Future<TomStorageLocation?> pickLocation(BuildContext context);
 }
 
 /// A host that can put up the platform's file dialog for an executable: the

@@ -16,6 +16,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -30,7 +31,7 @@ void main() {
 
   Future<WebworkAppState> launch(
     WidgetTester tester,
-    WebworkSecretStore secrets,
+    TomSecretStore secrets,
   ) async {
     await tester.pumpWidget(WebworkApp(
       auditLog: WebworkMemoryAuditLog(),
@@ -44,7 +45,7 @@ void main() {
 
   testWidgets('WONEPRPC114-R1: an edit made in the panel survives a relaunch '
       '[0923]', (tester) async {
-    final secrets = WebworkInMemorySecretStore();
+    final secrets = TomInMemorySecretStore();
 
     final app = await launch(tester, secrets);
     expect(app.preferences.preferences.themeMode, WebworkThemeMode.system,
@@ -76,7 +77,7 @@ void main() {
 
   testWidgets('WONEPRPC114-R2: and the relaunched app adopts it without '
       'writing it back [0923]', (tester) async {
-    final secrets = WebworkInMemorySecretStore();
+    final secrets = TomInMemorySecretStore();
     final seed = await WebworkAppSettings.local(
       keys: WebworkKeyProvider(),
       secrets: secrets,
@@ -107,7 +108,7 @@ void main() {
     // The join the section suite cannot see. Before this the root held its own
     // field, so a panel that changed the controller would have been correct
     // and the screen would not have moved.
-    final app = await launch(tester, WebworkInMemorySecretStore());
+    final app = await launch(tester, TomInMemorySecretStore());
     expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
         ThemeMode.system);
 

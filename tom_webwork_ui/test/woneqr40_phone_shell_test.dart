@@ -15,6 +15,7 @@ library;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -117,7 +118,7 @@ class _Actions implements WebworkShellActions {
 WebworkAppState _state({WebworkShellActions? actions, int pending = 0}) {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   return WebworkAppState(
     workspace: WebworkWorkspaceController(),
@@ -387,10 +388,10 @@ void main() {
 
       // The composition root writes the enum names to the two device keys and
       // reads them back through `named`; a value naming nothing states nothing.
-      expect(WebworkDeviceSettings.overlayClusterCorners, {
+      expect(WebworkDeviceKeys.overlayClusterCorners, {
         for (final c in WebworkOverlayCorner.values) c.name,
       });
-      expect(WebworkDeviceSettings.overlayClusterArrangements, {
+      expect(WebworkDeviceKeys.overlayClusterArrangements, {
         for (final a in WebworkOverlayArrangement.values) a.name,
       });
       expect(WebworkOverlayCorner.named('middle'), isNull);

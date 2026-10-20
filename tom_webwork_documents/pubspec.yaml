@@ -12,6 +12,9 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
+  # Reading YAML back as plain values (tomYamlToPlain).
+  tom_basics:
+    path: ../../tom_ai/basics/tom_basics
   # Published 6.2.0 + compatibility commits only (D6 §8), maintained in our
   # fork per the opensource-quest pattern; everything the fork carries is
   # listed in appflowy_editor_fork.yaml, which a test holds the pin to.
@@ -34,6 +37,10 @@ dependencies:
   yaml: ^3.1.0
 
 dev_dependencies:
+  # Settings and secrets: the key port, the secret-store port, device settings,
+  # identity and storage locations.
+  tom_core_settings:
+    path: ../../tom_ai/core/tom_core_settings
   # The storage port, media, cache and offline journal.
   tom_core_storage:
     path: ../../tom_ai/core/tom_core_storage

@@ -8,6 +8,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_basics/utilities.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_passwords/tom_webwork_passwords.dart';
@@ -22,7 +23,7 @@ void main() {
     type: WebworkSectionType.password,
     content: {
       'username': 'ada',
-      'password': WebworkProtectedValue.of('correct horse battery staple'),
+      'password': TomProtectedValue.of('correct horse battery staple'),
       'url': 'https://bank.example',
       'notes': 'Second factor on the phone.',
     },

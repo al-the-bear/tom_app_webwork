@@ -46,7 +46,7 @@ class WebworkTodoChecklist extends StatefulWidget {
   final String? focusItemId;
 
   /// Who this editor's edits are made as (D3 §1.2 identity, through
-  /// `WebworkIdentity.attributionOf`), or null when no identity is set. A row
+  /// `TomIdentity.attributionOf`), or null when no identity is set. A row
   /// added here records it as `author`, and a row completed here records it
   /// as `completed_by` (D8 §2.1).
   final String? author;

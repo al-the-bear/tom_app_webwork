@@ -10,16 +10,16 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-const _early = WebworkKeyMaterial(passphrase: 'typed before the container');
-const _onFile = WebworkKeyMaterial(passphrase: 'already in the container');
-const _other = WebworkKeyMaterial(passphrase: 'somebody else\'s file');
+const _early = TomKeyMaterial(passphrase: 'typed before the container');
+const _onFile = TomKeyMaterial(passphrase: 'already in the container');
+const _other = TomKeyMaterial(passphrase: 'somebody else\'s file');
 
 WebworkKeyController _controller() => WebworkKeyController(
-      provider: WebworkMemoryKeyRegistry(),
-      store: WebworkInMemoryKeyStore(),
+      provider: TomMemoryKeyRegistry(),
+      store: TomInMemoryKeyStore(),
     );
 
 void main() {
@@ -31,7 +31,7 @@ void main() {
     await keys.setDefaultKey(_onFile);
     await keys.setCollaborationDefaultKey(_other);
 
-    final container = WebworkInMemoryKeyStore();
+    final container = TomInMemoryKeyStore();
     await keys.adoptStore(container);
 
     expect(keys.store, same(container));
@@ -53,7 +53,7 @@ void main() {
     final keys = _controller();
     await keys.registerOverride('/docs/vault.webwork.kdbx', _early);
 
-    final container = WebworkInMemoryKeyStore();
+    final container = TomInMemoryKeyStore();
     await container.saveOverride('/docs/vault.webwork.kdbx', _onFile);
     await container.saveOverride('/docs/other.webwork.kdbx', _other);
     await container.saveDefaultKey(_onFile);
@@ -83,23 +83,23 @@ void main() {
   });
 }
 
-class _CountingKeyStore extends WebworkInMemoryKeyStore {
+class _CountingKeyStore extends TomInMemoryKeyStore {
   int writes = 0;
 
   @override
-  Future<void> saveDefaultKey(WebworkKeyMaterial? material) {
+  Future<void> saveDefaultKey(TomKeyMaterial? material) {
     writes++;
     return super.saveDefaultKey(material);
   }
 
   @override
-  Future<void> saveCollaborationDefaultKey(WebworkKeyMaterial? material) {
+  Future<void> saveCollaborationDefaultKey(TomKeyMaterial? material) {
     writes++;
     return super.saveCollaborationDefaultKey(material);
   }
 
   @override
-  Future<void> saveOverride(String locator, WebworkKeyMaterial material) {
+  Future<void> saveOverride(String locator, TomKeyMaterial material) {
     writes++;
     return super.saveOverride(locator, material);
   }

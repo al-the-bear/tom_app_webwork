@@ -8,6 +8,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/utilities.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_passwords/tom_webwork_passwords.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -49,7 +50,7 @@ WebworkSection login({
       type: WebworkSectionType.password,
       content: WebworkPasswordFields(
         username: 'ada',
-        password: WebworkProtectedValue.of(password),
+        password: TomProtectedValue.of(password),
         url: url,
         notes: 'line one\nline two',
         foreignFields: foreign,
@@ -103,7 +104,7 @@ void main() {
     expect(find.text('ada'), findsOneWidget);
     expect(find.text('https://bank.example/login'), findsOneWidget);
     expect(find.text('line one\nline two'), findsOneWidget);
-    expect(find.text(webworkPasswordMask), findsOneWidget);
+    expect(find.text(TomProtectedValue.mask), findsOneWidget);
     expect(allText(tester), isNot(contains(secret)));
     expect(find.byType(TextField), findsNothing,
         reason: 'read-only in wave 1: no field is editable');
@@ -134,7 +135,7 @@ void main() {
     expect(find.text(secret), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
     expect(find.text(secret), findsNothing);
-    expect(find.text(webworkPasswordMask), findsOneWidget);
+    expect(find.text(TomProtectedValue.mask), findsOneWidget);
     expect(find.byKey(const Key('webwork-password-reveal-countdown')),
         findsNothing);
     expect(allText(tester), isNot(contains(secret)));
@@ -158,7 +159,7 @@ void main() {
     await tester.pump();
     expect(find.text(secret), findsNothing);
     expect(find.text(otherSecret), findsNothing);
-    expect(find.text(webworkPasswordMask), findsOneWidget);
+    expect(find.text(TomProtectedValue.mask), findsOneWidget);
   });
 
   testWidgets('WONEQRC3-B4: disposing the body while revealed leaves no '
@@ -246,7 +247,7 @@ void main() {
     expect(find.text('TOTP Seed'), findsOneWidget);
     expect(find.text('Custom'), findsOneWidget);
     // The password's mask and the protected foreign field's: two masks.
-    expect(find.text(webworkPasswordMask), findsNWidgets(2));
+    expect(find.text(TomProtectedValue.mask), findsNWidgets(2));
     expect(find.byKey(const Key('webwork-password-foreign-otp')), findsOneWidget);
     expect(
       tester

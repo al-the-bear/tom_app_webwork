@@ -28,6 +28,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
@@ -136,7 +137,7 @@ void main() {
     final hosting = WebworkForgeHosting.fresh();
     await hosting.keys.registerOverride(
       kdbx,
-      const WebworkKeyMaterial(passphrase: _passphrase),
+      const TomKeyMaterial(passphrase: _passphrase),
     );
     final app = webworkForgeDefaultApp(hosting);
     for (final locator in [bundle, kdbx]) {
@@ -262,7 +263,7 @@ void main() {
         final annotations = _standaloneAnnotations();
         final keys = WebworkKeyController(
           provider: WebworkKeyProvider(),
-          store: WebworkInMemoryKeyStore(),
+          store: TomInMemoryKeyStore(),
         );
         final standalone = WebworkAppState(
           workspace: WebworkWorkspaceController(),
@@ -340,7 +341,7 @@ void main() {
         'is in the keys group, and opens the document after a restart [1005]',
         () async {
       final device = Directory('${dir.path}/device-3')..createSync();
-      final secrets = WebworkInMemorySecretStore();
+      final secrets = TomInMemorySecretStore();
       final opener = webworkForgeDeviceSettings(
         directory: device.path,
         secrets: secrets,
@@ -360,7 +361,7 @@ void main() {
       expect(first.settings, isNull, reason: 'the container is not open yet');
       await first.keys.registerOverride(
         kdbx,
-        const WebworkKeyMaterial(passphrase: _passphrase),
+        const TomKeyMaterial(passphrase: _passphrase),
         remember: true,
       );
       gate.complete();
@@ -436,7 +437,7 @@ void main() {
     Future<WebworkAnnotationStore> open(WebworkForgeModule m) async {
       final annotations = m.annotations!;
       annotations
-        ..identity = const WebworkIdentity(
+        ..identity = const TomIdentity(
           displayName: 'Fake',
           authorId: 'fake-user',
         )

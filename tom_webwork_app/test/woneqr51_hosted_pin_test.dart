@@ -11,6 +11,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -82,7 +83,7 @@ void main() {
   /// it builds, in order.
   Future<({WebworkAppState app, List<_PinnedTransport> built})> launch(
     WidgetTester tester,
-    WebworkSecretStore secrets,
+    TomSecretStore secrets,
   ) async {
     final built = <_PinnedTransport>[];
     await tester.pumpWidget(WebworkApp(
@@ -100,7 +101,7 @@ void main() {
     return (app: app, built: built);
   }
 
-  Future<void> seedPin(WebworkSecretStore secrets, String pin) async {
+  Future<void> seedPin(TomSecretStore secrets, String pin) async {
     final seed = await WebworkAppSettings.local(
       keys: WebworkKeyProvider(),
       secrets: secrets,
@@ -114,7 +115,7 @@ void main() {
 
   testWidgets('WONEQR51-1a: a pin stored in the settings container reaches '
       'the transport once the settings load', (tester) async {
-    final secrets = WebworkInMemorySecretStore();
+    final secrets = TomInMemorySecretStore();
     await tester.runAsync(() => seedPin(secrets, 'webwork'));
 
     final run = await launch(tester, secrets);
@@ -139,7 +140,7 @@ void main() {
 
   testWidgets('WONEQR51-1b: changing the pin rebuilds the selector over the '
       'new workspace; a change that is not the pin does not', (tester) async {
-    final run = await launch(tester, WebworkInMemorySecretStore());
+    final run = await launch(tester, TomInMemorySecretStore());
     expect([for (final t in run.built) t.workspaceName], [null],
         reason: 'nothing stored: no rebuild at load');
 

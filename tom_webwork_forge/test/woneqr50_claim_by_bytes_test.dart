@@ -25,6 +25,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_forge_core/tom_forge_core.dart' show FileHandlingResult;
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -101,7 +102,7 @@ void main() {
     final hosting = WebworkForgeHosting.fresh();
     await hosting.keys.registerOverride(
       kdbx,
-      const WebworkKeyMaterial(passphrase: _passphrase),
+      const TomKeyMaterial(passphrase: _passphrase),
     );
     final app = webworkForgeDefaultApp(hosting);
     for (final locator in [bundle, zip, kdbx]) {
@@ -153,7 +154,7 @@ void main() {
       addTearDown(h.module.deactivate);
       await h.module.keys.registerOverride(
         kdbx,
-        const WebworkKeyMaterial(passphrase: _passphrase),
+        const TomKeyMaterial(passphrase: _passphrase),
         remember: false,
       );
       expect(h.module.openUri(Uri.directory(bundle)), isTrue);
@@ -232,7 +233,7 @@ void main() {
       addTearDown(h.module.deactivate);
       await h.module.keys.registerOverride(
         keePass,
-        const WebworkKeyMaterial(passphrase: _passphrase),
+        const TomKeyMaterial(passphrase: _passphrase),
         remember: false,
       );
       expect(h.module.openUri(Uri.file(keePass)), isTrue,

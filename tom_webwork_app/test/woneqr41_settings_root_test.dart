@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_app/main.dart';
@@ -27,8 +28,8 @@ Directory _scratch() {
       .createTempSync('app-');
 }
 
-WebworkDeviceSettings _device(Directory dir) => WebworkDeviceSettings(
-      locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
+TomDeviceSettings _device(Directory dir) => TomDeviceSettings(
+      locator: '${dir.path}/${WebworkDeviceKeys.fileName}',
       storage: const TomLocalFileSystemStorage(),
     );
 
@@ -38,7 +39,7 @@ Future<void> _boot(WidgetTester tester, Directory dir) async {
       key: UniqueKey(),
       auditLog: WebworkMemoryAuditLog(),
       aiTransports: (_) => const [],
-      secrets: WebworkInMemorySecretStore(),
+      secrets: TomInMemorySecretStore(),
       dataDirectory: dir.path,
     ),
   );
@@ -58,7 +59,7 @@ void main() {
     await _boot(tester, dir);
     final app = _app(tester);
 
-    expect(app.device.location, '${dir.path}/${WebworkDeviceSettings.fileName}');
+    expect(app.device.location, '${dir.path}/${WebworkDeviceKeys.fileName}');
     expect(app.device.persistThemeOverride, isNotNull);
 
     final landed = await tester.runAsync(
@@ -102,7 +103,7 @@ void main() {
 
     final device = _device(dir);
     await tester.runAsync(device.load);
-    for (final key in WebworkDeviceSettings.layoutKeys) {
+    for (final key in WebworkDeviceKeys.layoutKeys) {
       expect(device[key], isNull, reason: key);
     }
     expect(device.cacheQuotaBytes, 3 << 20);

@@ -27,6 +27,7 @@ library;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -145,7 +146,7 @@ class _Device {
   final MemoryRemote remote;
   late final provider = WebworkKeyProvider();
   late final keys =
-      WebworkKeyController(provider: provider, store: WebworkInMemoryKeyStore());
+      WebworkKeyController(provider: provider, store: TomInMemoryKeyStore());
   late final app = WebworkAppState(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
@@ -168,13 +169,13 @@ class _Device {
 }
 
 class _Host implements WebworkShellActions, WebworkLocationBrowser {
-  final List<WebworkStorageLocation> locations = [
-    const WebworkStorageLocation(displayName: 'Team', locator: 'mem:/w/a'),
-    const WebworkStorageLocation(displayName: 'Old', locator: 'mem:/w/old'),
+  final List<TomStorageLocation> locations = [
+    const TomStorageLocation(displayName: 'Team', locator: 'mem:/w/a'),
+    const TomStorageLocation(displayName: 'Old', locator: 'mem:/w/old'),
   ];
 
   @override
-  List<WebworkStorageLocation> get registeredLocations =>
+  List<TomStorageLocation> get registeredLocations =>
       List.of(locations);
 
   @override
@@ -188,7 +189,7 @@ class _Host implements WebworkShellActions, WebworkLocationBrowser {
   }
 
   @override
-  Future<bool> registerLocation(WebworkStorageLocation location) async {
+  Future<bool> registerLocation(TomStorageLocation location) async {
     locations
       ..removeWhere((l) => l.locator == location.locator)
       ..add(location);
@@ -585,10 +586,10 @@ void main() {
       final remote = MemoryRemote();
       final first = _Device(remote);
       addTearDown(first.app.dispose);
-      late WebworkDeviceSettings device;
+      late TomDeviceSettings device;
       await tester.runAsync(() async {
         await first.keys.registerOverride(
-            locK, const WebworkKeyMaterial(passphrase: passphrase));
+            locK, const TomKeyMaterial(passphrase: passphrase));
         for (final (locator, document) in [
           (locA, handbook()),
           (locB, notes()),
@@ -598,7 +599,7 @@ void main() {
           await first.app.lifecycle.save(open);
           first.app.workspace.openDocument(open);
         }
-        device = WebworkDeviceSettings(
+        device = TomDeviceSettings(
             locator: deviceFile, storage: MemoryStorage(remote));
         await device.load();
       });
@@ -657,7 +658,7 @@ void main() {
       final weights = [for (final p in workspace.panes) p.weight];
 
       // The file holds it.
-      final stored = WebworkDeviceSettings(
+      final stored = TomDeviceSettings(
           locator: deviceFile, storage: MemoryStorage(remote));
       await tester.runAsync(stored.load);
       expect(stored.sidePanelWidth, 300);

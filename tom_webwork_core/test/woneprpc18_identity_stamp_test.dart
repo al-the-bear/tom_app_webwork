@@ -14,6 +14,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const _idSection = '11111111-1111-4111-8111-111111111111';
@@ -129,21 +130,21 @@ void main() {
     test('WONEPRPC18-4: an unconfigured identity stamps `unknown` rather than '
         'an empty string [0918]', () async {
       final store = await _storeWith('someone-else');
-      await _index(store, author: WebworkIdentity.unknownAuthorId)
+      await _index(store, author: TomIdentity.unknownAuthorId)
           .setStatus('anch-1', WebworkTodoStatus.completed, on: _today);
 
       // D11 §1.2 makes `author` REQUIRED, so "nobody said" needs a spelling.
       // One spelling: an empty string beside a sentinel would give a §7.2
       // merge two ways to say the same thing.
       expect(_envelopeOf(store).editedBy, 'unknown');
-      expect(WebworkIdentity.unknown.authorId, 'unknown');
-      expect(WebworkIdentity.unknown.isUnknown, isTrue);
+      expect(TomIdentity.unknown.authorId, 'unknown');
+      expect(TomIdentity.unknown.isUnknown, isTrue);
     });
 
     test('WONEPRPC18-5: the id and the display name are separate, and only the '
         'id travels [0918]', () {
       const before =
-          WebworkIdentity(displayName: 'Alexis K', authorId: 'alexis');
+          TomIdentity(displayName: 'Alexis K', authorId: 'alexis');
       final renamed = before.copyWith(displayName: 'A. Kyaw');
 
       // The whole reason the group has two fields: a rename must not orphan

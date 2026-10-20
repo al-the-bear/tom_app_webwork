@@ -15,7 +15,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -42,7 +44,7 @@ WebworkSection _password(String id, String headline, String secret) =>
       modified: _t0,
       content: {
         'username': 'ada@$headline',
-        'password': WebworkProtectedValue.of(secret),
+        'password': TomProtectedValue.of(secret),
         'url': 'https://$headline.example',
       },
     );
@@ -108,7 +110,7 @@ Future<WebworkAppState> _boot(WidgetTester tester, Directory dir) async {
   await tester.pumpWidget(WebworkApp(
     auditLog: WebworkMemoryAuditLog(),
     aiTransports: (_) => const [],
-    secrets: WebworkInMemorySecretStore(),
+    secrets: TomInMemorySecretStore(),
     dataDirectory: dir.path,
   ));
   await tester.pumpAndSettle();
@@ -126,7 +128,7 @@ Future<WebworkOpenDocument> _open(
 ) async {
   await app.keys.registerOverride(
     locator,
-    const WebworkKeyMaterial(passphrase: _passphrase),
+    const TomKeyMaterial(passphrase: _passphrase),
     remember: false,
   );
   final opened = (await tester.runAsync(() => app.lifecycle.open(locator)))!;
@@ -159,8 +161,8 @@ void main() {
 
     // What the store handed the model: the secret is protected on arrival.
     final bank = opened.document.sections[_idBank]!;
-    expect(bank.content['password'], isA<WebworkProtectedValue>());
-    expect(bank.content['password'], WebworkProtectedValue.of(_secretBank));
+    expect(bank.content['password'], isA<TomProtectedValue>());
+    expect(bank.content['password'], TomProtectedValue.of(_secretBank));
     expect(opened.document.sections[_idNote]!.content['text'],
         'plain content beside a password');
 
@@ -170,7 +172,7 @@ void main() {
     expect(find.byType(WebworkFallbackSectionBody), findsNothing);
     expect(find.text('ada@bank'), findsOneWidget);
     expect(find.text('https://bank.example'), findsOneWidget);
-    expect(find.text(webworkPasswordMask), findsOneWidget);
+    expect(find.text(TomProtectedValue.mask), findsOneWidget);
     expect(_allText(tester), isNot(contains(_secretBank)));
 
     // The reveal proves the body is over the store's value, not a stub.
@@ -235,7 +237,7 @@ void main() {
     final app = await _boot(tester, dir);
     await app.keys.registerOverride(
       locator,
-      const WebworkKeyMaterial(passphrase: _passphrase),
+      const TomKeyMaterial(passphrase: _passphrase),
       remember: false,
     );
 

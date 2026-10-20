@@ -21,6 +21,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -117,7 +118,7 @@ Widget _stubTodoRow(BuildContext context, WebworkAnnotationTodoContext data) {
   final store = _MemoryStore(WebworkAnnotationScope.forDocument(locator));
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   final controller = WebworkAnnotationController(
     settings: WebworkCollaborationSettings(),
@@ -596,7 +597,7 @@ void main() {
     testWidgets('with no store configured the panel says so', (tester) async {
       final keys = WebworkKeyController(
         provider: WebworkKeyProvider(),
-        store: WebworkInMemoryKeyStore(),
+        store: TomInMemoryKeyStore(),
       );
       final app = WebworkAppState(
         workspace: WebworkWorkspaceController(),

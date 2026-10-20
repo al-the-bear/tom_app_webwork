@@ -12,6 +12,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -77,7 +78,7 @@ WebworkAppState buildState() {
   final provider = WebworkKeyProvider();
   final keys = WebworkKeyController(
     provider: provider,
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   return WebworkAppState(
     workspace: WebworkWorkspaceController(),
@@ -343,11 +344,11 @@ void main() {
         final provider = WebworkKeyProvider();
         final keys = WebworkKeyController(
           provider: provider,
-          store: WebworkInMemoryKeyStore(),
+          store: TomInMemoryKeyStore(),
         );
         await keys.registerOverride(
           vaultLocator,
-          const WebworkKeyMaterial(passphrase: passphrase),
+          const TomKeyMaterial(passphrase: passphrase),
         );
         final writer = WebworkLifecycleController(
           keys: keys,

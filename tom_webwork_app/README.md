@@ -125,7 +125,7 @@ This root binds them.
   fallback until their editors land.
 - **The desktop host capabilities** — `WebworkAppSettings` (the D3 §1.1/§1.2
   settings container and its §1.4 bootstrap, in the platform app-support
-  directory), `WebworkAppTokenSource`, `WebworkPlatformSecretStore` and the
+  directory), `WebworkAppTokenSource`, `webworkPlatformSecretStore` and the
   clipboard binding (`webworkRichClipboard`, `webworkDesktopClipboardPort`)
   are `tom_webwork_desktop`'s, shared with the Forge adapter, and documented
   there; the implementations behind them and the print path are
@@ -526,6 +526,7 @@ A different root (web, Forge) changes these lines and nothing below them.
 ```dart
 import 'package:flutter/material.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -565,7 +566,7 @@ WebworkAppState buildDesktopRoot() {
   final keys = WebworkKeyController(
     provider: documentKeys,
     collaborationProvider: collaborationKeys,
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
 
   // 2. Which storage backends exist. This is a desktop root, so both wave-1
@@ -579,7 +580,7 @@ WebworkAppState buildDesktopRoot() {
   // resolve through is what the store factory is given (woneprpc76).
   final storageBackends = webworkDesktopStorageTiers(
     tokens: tokens,
-    secrets: const WebworkPlatformSecretStore(),
+    secrets: webworkPlatformSecretStore,
     dataDirectory: dataDirectory,
   ).backends;
   final lifecycle = WebworkLifecycleController(

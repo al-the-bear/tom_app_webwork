@@ -16,6 +16,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -114,7 +115,7 @@ Future<WebworkAppState> _boot(
     child: WebworkApp(
       dataDirectory: _data.path,
       auditLog: WebworkMemoryAuditLog(),
-      secrets: WebworkInMemorySecretStore(),
+      secrets: TomInMemorySecretStore(),
       // The stand-in transport's state is the test's, so its sessions run here.
       aiSessions: WebworkAiSessionManager(
         hosting: WebworkAiSessionHosting.inProcess,

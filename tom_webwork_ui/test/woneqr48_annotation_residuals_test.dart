@@ -22,6 +22,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -75,7 +76,7 @@ WebworkDocument _doc() => WebworkDocument.of(rootId: idRoot, sections: [
   final store = _MemoryStore(WebworkAnnotationScope.forDocument(locator));
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   final app = WebworkAppState(
     workspace: WebworkWorkspaceController(),
@@ -88,7 +89,7 @@ WebworkDocument _doc() => WebworkDocument.of(rootId: idRoot, sections: [
       settings: WebworkCollaborationSettings(),
       createStore: (scope, backend, form) =>
           WebworkAnnotationStoreResult(store),
-      identity: const WebworkIdentity(displayName: 'Bea', authorId: 'bea'),
+      identity: const TomIdentity(displayName: 'Bea', authorId: 'bea'),
     ),
   );
   app.workspace
@@ -703,7 +704,7 @@ void main() {
       'documents, and of no other folder [1004]', () {
     final keys = WebworkKeyController(
       provider: WebworkKeyProvider(),
-      store: WebworkInMemoryKeyStore(),
+      store: TomInMemoryKeyStore(),
     );
     final app = WebworkAppState(
       workspace: WebworkWorkspaceController(),

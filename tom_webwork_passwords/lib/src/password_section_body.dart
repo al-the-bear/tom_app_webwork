@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:tom_basics/utilities.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:url_launcher/url_launcher.dart' as launcher;
@@ -153,7 +154,7 @@ class _WebworkPasswordSectionBodyState
                   : _revealed
                       // One of the two places the secret is read (§2.3).
                       ? fields.revealPassword()!
-                      : webworkPasswordMask,
+                      : TomProtectedValue.mask,
               monospace: _revealed,
               trailing: [
                 if (_revealed)
@@ -226,7 +227,7 @@ class _WebworkPasswordSectionBodyState
                   valueKey: Key('webwork-password-foreign-${foreign.name}'),
                   // §2.2: by name. A protected value is masked; a plain one
                   // is withheld too — its value was never read.
-                  value: foreign.protected ? webworkPasswordMask : '',
+                  value: foreign.protected ? TomProtectedValue.mask : '',
                   subdued: true,
                 ),
             ],

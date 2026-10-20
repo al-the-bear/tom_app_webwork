@@ -14,6 +14,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -84,7 +85,7 @@ void main() {
     await tester.pumpWidget(WebworkApp(
       dataDirectory: data.path,
       auditLog: WebworkMemoryAuditLog(),
-      secrets: WebworkInMemorySecretStore(),
+      secrets: TomInMemorySecretStore(),
       aiSessions: WebworkAiSessionManager(
         hosting: WebworkAiSessionHosting.inProcess,
       ),
@@ -175,7 +176,7 @@ void main() {
     await waitFor(
       tester,
       () {
-        final file = File('${data.path}/${WebworkDeviceSettings.fileName}');
+        final file = File('${data.path}/${WebworkDeviceKeys.fileName}');
         return file.existsSync() &&
             file.readAsStringSync().contains('aiTrailPanel');
       },

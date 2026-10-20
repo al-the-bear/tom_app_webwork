@@ -23,8 +23,8 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 void main() {
@@ -33,7 +33,7 @@ void main() {
   setUp(() => dir = Directory.systemTemp.createTempSync('webwork-loc-'));
   tearDown(() => dir.deleteSync(recursive: true));
 
-  Future<WebworkAppSettings> open(WebworkInMemorySecretStore secrets) =>
+  Future<WebworkAppSettings> open(TomInMemorySecretStore secrets) =>
       WebworkAppSettings.local(
         keys: WebworkKeyProvider(),
         secrets: secrets,
@@ -44,12 +44,12 @@ void main() {
   group('L1 a registered location survives a relaunch', () {
     test('WONEPRPC115-L1: registering writes the group; hydrate reads it back '
         '[0923]', () async {
-      final secrets = WebworkInMemorySecretStore();
+      final secrets = TomInMemorySecretStore();
       final settings = await open(secrets);
 
       expect(settings.locations, isEmpty, reason: 'nothing on a first run');
       expect(
-        await settings.register(const WebworkStorageLocation(
+        await settings.register(const TomStorageLocation(
             displayName: 'Handbook', locator: 'github:acme/handbook')),
         isTrue,
       );
@@ -68,12 +68,12 @@ void main() {
       // A user with a `notes` repository and a `notes` folder is not making a
       // mistake. Keying on the display name would silently merge them, and the
       // one that lost would be whichever was registered first.
-      final secrets = WebworkInMemorySecretStore();
+      final secrets = TomInMemorySecretStore();
       final settings = await open(secrets);
 
-      await settings.register(const WebworkStorageLocation(
+      await settings.register(const TomStorageLocation(
           displayName: 'notes', locator: 'github:acme/notes'));
-      await settings.register(const WebworkStorageLocation(
+      await settings.register(const TomStorageLocation(
           displayName: 'notes', locator: '/Users/ada/notes'));
 
       final relaunched = await open(secrets);
@@ -86,12 +86,12 @@ void main() {
 
     test('WONEPRPC115-L3: re-registering the same URL replaces, never '
         'duplicates [0923]', () async {
-      final secrets = WebworkInMemorySecretStore();
+      final secrets = TomInMemorySecretStore();
       final settings = await open(secrets);
 
-      await settings.register(const WebworkStorageLocation(
+      await settings.register(const TomStorageLocation(
           displayName: 'old', locator: 'github:acme/handbook'));
-      await settings.register(const WebworkStorageLocation(
+      await settings.register(const TomStorageLocation(
           displayName: 'new', locator: 'github:acme/handbook'));
 
       expect(settings.locations, hasLength(1));
@@ -107,14 +107,14 @@ void main() {
       // The credential for a location is a `tokens` entry keyed by host.
       // Copying it here would give a secret a second home for §1.3 to defend,
       // and a second home is where the copies diverge after a revocation.
-      final secrets = WebworkInMemorySecretStore();
+      final secrets = TomInMemorySecretStore();
       final settings = await open(secrets);
-      await settings.register(const WebworkStorageLocation(
+      await settings.register(const TomStorageLocation(
           displayName: 'Handbook', locator: 'github:acme/handbook'));
 
       final relaunched = await open(secrets);
       final store = await relaunched.container.load();
-      final entries = store.entries(WebworkStorageLocation.groupName).toList();
+      final entries = store.entries(TomStorageLocation.groupName).toList();
       expect(entries, hasLength(1));
       expect(entries.single.getString(KdbxKeyCommon.PASSWORD)?.getText(),
           anyOf(isNull, isEmpty));
@@ -127,14 +127,14 @@ void main() {
       // Somebody with a password manager can add an entry to this group by
       // hand. A malformed one should cost them a missing row, not an error
       // dialog on a launch that is otherwise fine.
-      final secrets = WebworkInMemorySecretStore();
+      final secrets = TomInMemorySecretStore();
       final settings = await open(secrets);
-      await settings.register(const WebworkStorageLocation(
+      await settings.register(const TomStorageLocation(
           displayName: 'Handbook', locator: 'github:acme/handbook'));
 
       // Reach past the store and make the hand-edit.
       final store = await settings.container.load();
-      final group = store.group(WebworkStorageLocation.groupName);
+      final group = store.group(TomStorageLocation.groupName);
       final orphan = KdbxEntry.create(store.file, group);
       group.addEntry(orphan);
       orphan.setString(KdbxKeyCommon.TITLE, PlainValue('typed by hand'));
@@ -151,14 +151,14 @@ void main() {
   group('L3 forgetting is not deleting', () {
     test('WONEPRPC115-L6: forgetting a location leaves what is stored at it '
         '[0923]', () async {
-      final secrets = WebworkInMemorySecretStore();
+      final secrets = TomInMemorySecretStore();
       final settings = await open(secrets);
 
       // Something really stored *at* the location.
       final folder = Directory('${dir.path}/handbook')..createSync();
       File('${folder.path}/webwork.yaml').writeAsStringSync('webwork: {}\n');
 
-      await settings.register(WebworkStorageLocation(
+      await settings.register(TomStorageLocation(
           displayName: 'Handbook', locator: folder.path));
       expect(await settings.forget(folder.path), isTrue);
 
@@ -174,7 +174,7 @@ void main() {
 
     test('WONEPRPC115-L7: forgetting one nobody registered is not an error '
         '[0923]', () async {
-      final settings = await open(WebworkInMemorySecretStore());
+      final settings = await open(TomInMemorySecretStore());
       expect(await settings.forget('github:acme/nowhere'), isTrue);
       expect(settings.locations, isEmpty);
     });
@@ -188,17 +188,17 @@ void main() {
       // The browser root (D3 §5). "Registered for this session" is the
       // truthful answer; a registry that returned true would be claiming
       // something the platform cannot do.
-      final registry = WebworkInMemoryLocationRegistry();
+      final registry = TomInMemoryLocationRegistry();
 
       expect(
-        await registry.register(const WebworkStorageLocation(
+        await registry.register(const TomStorageLocation(
             displayName: 'Handbook', locator: 'github:acme/handbook')),
         isFalse,
       );
       expect(registry.locations.single.locator, 'github:acme/handbook');
 
       // Still keyed by locator, and still replacing rather than duplicating.
-      await registry.register(const WebworkStorageLocation(
+      await registry.register(const TomStorageLocation(
           displayName: 'renamed', locator: 'github:acme/handbook'));
       expect(registry.locations, hasLength(1));
       expect(registry.locations.single.displayName, 'renamed');

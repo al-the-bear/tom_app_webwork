@@ -9,6 +9,7 @@ import 'dart:typed_data';
 
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'support/section_fixtures.dart';
@@ -73,7 +74,7 @@ WebworkDocument sampleDoc({bool withPassword = false}) {
       created: t0,
       content: {
         'username': 'al-the-bear',
-        'password': WebworkProtectedValue.of('s3cret!'),
+        'password': TomProtectedValue.of('s3cret!'),
         'url': 'https://github.com/login',
       },
     ));
@@ -168,7 +169,7 @@ void main() async {
       expect(login.type, WebworkSectionType.password);
       expect(login.headline, 'GitHub Login');
       expect(login.content['username'], 'al-the-bear');
-      expect(login.content['password'], WebworkProtectedValue.of('s3cret!'));
+      expect(login.content['password'], TomProtectedValue.of('s3cret!'));
       expect(login.content['url'], 'https://github.com/login');
     });
   });

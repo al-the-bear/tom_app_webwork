@@ -2,7 +2,7 @@
 ///
 /// A password section's `content` is the plain map every section has (D2 §1),
 /// so it can hold a `String` under `password` as easily as a
-/// [WebworkProtectedValue] — and a `String` there is the defect this file
+/// [TomProtectedValue] — and a `String` there is the defect this file
 /// refuses: the secret would be `toString()`-able into every log line. The
 /// typed view is where the shape is held: it is what the KDBX store reads
 /// before writing an entry, what the D10 body reads before drawing one, and
@@ -12,7 +12,7 @@ library;
 
 import 'package:meta/meta.dart';
 
-import 'protected_value.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'section.dart';
 
 /// A KDBX string field or attachment on a password entry that Webwork did not
@@ -74,7 +74,7 @@ final class WebworkPasswordFields {
   final String? username;
 
   /// The secret — behind [revealPassword], never as text.
-  final WebworkProtectedValue? password;
+  final TomProtectedValue? password;
   final String? url;
 
   /// Plain multi-line text (D10 §2.1), never rich text.
@@ -97,17 +97,17 @@ final class WebworkPasswordFields {
   factory WebworkPasswordFields.of(WebworkSection section) {
     final content = section.content;
     final secret = content[keyPassword];
-    if (secret != null && secret is! WebworkProtectedValue) {
+    if (secret != null && secret is! TomProtectedValue) {
       throw StateError(
         'password section ${section.id} holds its secret as '
         '${secret.runtimeType}; a password section carries a '
-        'WebworkProtectedValue under "$keyPassword" (D10 §2.3)',
+        'TomProtectedValue under "$keyPassword" (D10 §2.3)',
       );
     }
     final foreign = content[keyForeignFields];
     return WebworkPasswordFields(
       username: content[keyUsername]?.toString(),
-      password: secret as WebworkProtectedValue?,
+      password: secret as TomProtectedValue?,
       url: content[keyUrl]?.toString(),
       notes: content[keyNotes]?.toString(),
       foreignFields: [

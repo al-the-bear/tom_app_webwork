@@ -28,6 +28,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -504,9 +505,9 @@ class _IdentityFieldsState extends State<_IdentityFields> {
   Future<void> _commit() async {
     final id = _id.text.trim();
     final landed = await widget.controller.applyIdentity(
-      WebworkIdentity(
+      TomIdentity(
         displayName: _name.text.trim(),
-        authorId: id.isEmpty ? WebworkIdentity.unknownAuthorId : id,
+        authorId: id.isEmpty ? TomIdentity.unknownAuthorId : id,
       ),
     );
     if (mounted) setState(() => _persisted = landed);

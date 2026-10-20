@@ -8,8 +8,8 @@
 /// consumer can choose not to link it, and the shell's own types took that
 /// choice away.
 ///
-/// The port is [WebworkKeyRegistry], stated in [WebworkKeyMaterial]; the KDBX
-/// provider is one binding of it and [WebworkMemoryKeyRegistry] the other.
+/// The port is [TomKeyRegistry], stated in [TomKeyMaterial]; the KDBX
+/// provider is one binding of it and [TomMemoryKeyRegistry] the other.
 /// Three groups: the two bindings behave alike through the port, the KDBX one
 /// still opens containers, and — the claim the change exists for — neither the
 /// browser root nor the shell reaches `package:kdbx` any more.
@@ -19,18 +19,18 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 import '../tool/package_seams.dart';
 
 const locator = 'mem:/vault/handbook.webwork.kdbx';
-const material = WebworkKeyMaterial(passphrase: 'correct horse');
+const material = TomKeyMaterial(passphrase: 'correct horse');
 
 void main() {
   group('WONECODEPRPD7 the port, under both bindings', () {
-    final bindings = <String, WebworkKeyRegistry Function()>{
-      'memory': WebworkMemoryKeyRegistry.new,
+    final bindings = <String, TomKeyRegistry Function()>{
+      'memory': TomMemoryKeyRegistry.new,
       'kdbx': WebworkKeyProvider.new,
     };
 
@@ -63,7 +63,7 @@ void main() {
 
       test('3-$name: unresolvable material is refused, in one sentence '
           '[0929]', () {
-        const unread = WebworkKeyMaterial(keyFileLocator: '/keys/a.key');
+        const unread = TomKeyMaterial(keyFileLocator: '/keys/a.key');
         final registry = create();
         expect(
           () => registry.registerKeyFor(locator, unread),
@@ -71,7 +71,7 @@ void main() {
               contains('has not been read'))),
         );
         expect(
-          () => registry.registerDefault(const WebworkKeyMaterial()),
+          () => registry.registerDefault(const TomKeyMaterial()),
           throwsA(isA<StateError>().having((e) => e.message, 'message',
               contains('needs a passphrase'))),
         );
@@ -88,7 +88,7 @@ void main() {
           .create(material.toCredentials(), 'probe')
           .save();
 
-      final WebworkKeyRegistry port = WebworkKeyProvider();
+      final TomKeyRegistry port = WebworkKeyProvider();
       port.registerKeyFor(locator, material);
 
       final opened =

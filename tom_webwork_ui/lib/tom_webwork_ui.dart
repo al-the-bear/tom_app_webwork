@@ -100,8 +100,8 @@ export 'src/scripting/script_source_editor.dart';
 export 'src/scripting/script_result_presentation.dart';
 export 'src/scripting/script_result_panel.dart';
 
-// Keys (P8). The port — `WebworkKeyMaterial`, `WebworkKeyStore`,
-// `WebworkKeyRegistry` — lives in `tom_webwork_core`'s default entry point,
+// Keys (P8). The port — `TomKeyMaterial`, `TomKeyStore`,
+// `TomKeyRegistry` — lives in `tom_webwork_core`'s default entry point,
 // because the D3 §1.2 `keys` group is read by things with no widget tree. The
 // shell keeps the *flow* (hydrate, prompt, remember) and names no `kdbx` type;
 // the KDBX binding is a composition root's to choose.

@@ -15,6 +15,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
@@ -24,7 +25,7 @@ void main() {
   setUp(() => dir = Directory.systemTemp.createTempSync('webwork-writes-'));
   tearDown(() => dir.deleteSync(recursive: true));
 
-  Future<WebworkAppSettings> open(WebworkSecretStore secrets) async {
+  Future<WebworkAppSettings> open(TomSecretStore secrets) async {
     final settings = await WebworkAppSettings.local(
       keys: WebworkKeyProvider(),
       secrets: secrets,
@@ -36,12 +37,12 @@ void main() {
 
   testWidgets('WONEQR28-D1: a remembered key is on disk when the write '
       'returns, with no other group written [1002]', (tester) async {
-    final secrets = WebworkInMemorySecretStore();
+    final secrets = TomInMemorySecretStore();
     await tester.runAsync(() async {
       final first = await open(secrets);
       await first.keyStore!.saveOverride(
         '/docs/vault.webwork.kdbx',
-        const WebworkKeyMaterial(passphrase: 'kept'),
+        const TomKeyMaterial(passphrase: 'kept'),
       );
 
       final second = await open(secrets);
@@ -56,16 +57,16 @@ void main() {
 
   testWidgets('WONEQR28-D2: writes issued together all land [1002]',
       (tester) async {
-    final secrets = WebworkInMemorySecretStore();
+    final secrets = TomInMemorySecretStore();
     await tester.runAsync(() async {
       final first = await open(secrets);
       const theme =
           WebworkRoamingPreferences(themeMode: WebworkThemeMode.dark);
-      const ada = WebworkIdentity(displayName: 'Ada L', authorId: 'ada');
+      const ada = TomIdentity(displayName: 'Ada L', authorId: 'ada');
       final results = await Future.wait([
         first.persistPreferences(theme),
         first.persistIdentity(ada),
-        first.register(const WebworkStorageLocation(
+        first.register(const TomStorageLocation(
           displayName: 'docs',
           locator: '/docs',
         )),

@@ -624,6 +624,10 @@ const entryPointRules = <EntryPointRule>[
       'package:tom_core_storage/web.dart',
       'package:tom_core_storage/cipher.dart',
       'package:tom_core_storage/github.dart',
+      // The protected value is tom_crypto's own entry point; the barrel
+      // brings the JWT and RSA libraries, which the default barrel has no use
+      // for.
+      'package:tom_crypto/tom_crypto.dart',
     },
   ),
   EntryPointRule(
@@ -4857,11 +4861,15 @@ const sharedUtilitiesHome = 'tom_ai/basics/tom_basics/lib/src/utilities';
 
 /// Every folder holding a shared component Webwork once declared itself, the
 /// first being [sharedUtilitiesHome]: the storage port, media, cache and
-/// journal of `tom_core_storage` (wave-1 reusable components B.1) follow the
-/// same rule.
+/// journal of `tom_core_storage` (wave-1 reusable components B.1), and the
+/// key port, secret store, device settings, identity and locations of
+/// `tom_core_settings` with the protected value of `tom_crypto` (B.3) follow
+/// the same rule.
 const sharedComponentHomes = <String>[
   sharedUtilitiesHome,
   'tom_ai/core/tom_core_storage/lib/src',
+  'tom_ai/core/tom_core_settings/lib/src',
+  'tom_ai/basics/tom_crypto/lib/src',
 ];
 
 final _tomDeclaration = RegExp(

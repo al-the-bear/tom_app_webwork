@@ -7,6 +7,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -21,7 +22,7 @@ WebworkLifecycleController controller({Credentials? defaultKey}) {
   if (defaultKey != null) provider.defaultKey = defaultKey;
   final keys = WebworkKeyController(
     provider: provider,
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   // The codecs a desktop root registers. The shell registers none of its own,
   // so a controller built without them serves plaintext bundles only.
@@ -169,8 +170,8 @@ void main() {
     test('with no KDBX codec an encrypted locator is refused by name',
         () async {
       final keys = WebworkKeyController(
-        provider: WebworkMemoryKeyRegistry(),
-        store: WebworkInMemoryKeyStore(),
+        provider: TomMemoryKeyRegistry(),
+        store: TomInMemoryKeyStore(),
       );
       final bundleOnly = WebworkLifecycleController(
         keys: keys,

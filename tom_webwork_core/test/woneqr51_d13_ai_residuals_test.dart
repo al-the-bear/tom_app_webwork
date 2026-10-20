@@ -15,6 +15,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
 
@@ -250,7 +251,7 @@ void main() {
         id: idRoot,
         headline: 'My login',
         type: WebworkSectionType.password,
-        content: {'password': WebworkProtectedValue.of('hunter2')},
+        content: {'password': TomProtectedValue.of('hunter2')},
       ));
 
     final leaky = WebworkAiContextAssembler(
@@ -303,7 +304,7 @@ void main() {
           id: idOffChapter,
           headline: 'Router login',
           type: WebworkSectionType.password,
-          content: {'username': 'admin-x9', 'password': WebworkProtectedValue.of('hunter2-x9')},
+          content: {'username': 'admin-x9', 'password': TomProtectedValue.of('hunter2-x9')},
         ));
       return (
         main: main,

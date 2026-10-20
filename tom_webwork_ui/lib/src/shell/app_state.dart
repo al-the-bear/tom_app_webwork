@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_basics/utilities.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -73,10 +74,10 @@ class WebworkAppState extends ChangeNotifier {
       WebworkSheetEngines(resolver: resolver);
 
   /// The D3 §1.2 identity's author id — who what this user writes is
-  /// attributed to — or [WebworkIdentity.unknownAuthorId] when no identity
+  /// attributed to — or [TomIdentity.unknownAuthorId] when no identity
   /// is set or no annotation controller is bound.
   String get authorId =>
-      annotations?.author ?? WebworkIdentity.unknownAuthorId;
+      annotations?.author ?? TomIdentity.unknownAuthorId;
 
   /// What "now" is and whose days the calendar surfaces read (D9 §3.2,
   /// §3.5): the calendar body opens on [WebworkClock.today], and the

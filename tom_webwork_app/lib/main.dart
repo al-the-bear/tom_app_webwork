@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:tom_basics/diagnostics_io.dart';
 import 'package:tom_basics/tom_basics.dart' show TomDiagnosticsLogOutput, TomLogOutput, tomLog;
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -47,8 +48,8 @@ Future<void> main(List<String> arguments) async {
   // D3 §1.1: the device file, read once here and handed to everything that
   // writes it — one object per file, because its writes are queued on the
   // object and two objects would refuse each other's.
-  final device = WebworkDeviceSettings(
-    locator: '${data.path}/${WebworkDeviceSettings.fileName}',
+  final device = TomDeviceSettings(
+    locator: '${data.path}/${WebworkDeviceKeys.fileName}',
     storage: const TomLocalFileSystemStorage(),
   );
   await device.load();
@@ -155,7 +156,7 @@ class WebworkApp extends StatefulWidget {
   /// A parameter for the same reason [aiTransports] is: reaching the real
   /// keychain is IO a widget test cannot control, and a boot test that wrote to
   /// the developer's Keychain would be asserting a property of the machine.
-  final WebworkSecretStore? secrets;
+  final TomSecretStore? secrets;
 
   /// The device-local directory this installation owns: the D3 §1.1 settings
   /// pair and the D3 §4 commit journal both live under it.
@@ -216,7 +217,7 @@ class WebworkApp extends StatefulWidget {
   /// [dataDirectory] at hydration. Passed when something before the first
   /// frame already holds it — the formula backend choice writes the same file
   /// — because the file's writes are queued on one object (D4 §5).
-  final WebworkDeviceSettings? device;
+  final TomDeviceSettings? device;
 
   /// Documents to open once the start has restored the remembered workspace
   /// — `--open <locator>` on the command line (woneqrb8,
@@ -416,7 +417,7 @@ class _WebworkAppState extends State<WebworkApp> {
     _keys = WebworkKeyController(
       provider: _documentKeys,
       collaborationProvider: _collaborationKeys,
-      store: WebworkInMemoryKeyStore(),
+      store: TomInMemoryKeyStore(),
     );
     // Credentials come from the settings container, which is hydrated after the
     // first frame — so the source is indirect. Every consumer resolves a token
@@ -467,7 +468,7 @@ class _WebworkAppState extends State<WebworkApp> {
     // directory. A local file is already where a cached copy of it would be.
     _storage = webworkDesktopStorageTiers(
       tokens: _tokens,
-      secrets: widget.secrets ?? const WebworkPlatformSecretStore(),
+      secrets: widget.secrets ?? webworkPlatformSecretStore,
       dataDirectory: widget.dataDirectory,
       diagnostics: _diagnostics,
     );
@@ -575,7 +576,7 @@ class _WebworkAppState extends State<WebworkApp> {
       // D4 §5 "This device": the file it edits, and the device theme — bound
       // to the file at hydration, once it has been read.
       device: WebworkDeviceSettingsController(
-        location: '${widget.dataDirectory}/${WebworkDeviceSettings.fileName}',
+        location: '${widget.dataDirectory}/${WebworkDeviceKeys.fileName}',
       ),
       diagnostics: _diagnostics,
       cache: _cache.controller,
@@ -702,7 +703,7 @@ class _WebworkAppState extends State<WebworkApp> {
     // replaced once the settings container opens.
     _app.actions = WebworkLocalFileActions(
       _app,
-      forgetting: (locations) => WebworkLocationForgetting(
+      forgetting: (locations) => TomLocationForgetting(
         locations: locations,
         keyStore: _keys.store,
         keyRegistries: [_keys.provider, _keys.collaborationProvider],
@@ -754,11 +755,11 @@ class _WebworkAppState extends State<WebworkApp> {
   /// is the one the spec's key hierarchy dictates, not a preference.
   Future<void> _hydrate() async {
     final WebworkAppSettings settings;
-    WebworkDeviceSettings? device;
+    TomDeviceSettings? device;
     try {
       settings = await WebworkAppSettings.local(
         keys: _documentKeys,
-        secrets: widget.secrets ?? const WebworkPlatformSecretStore(),
+        secrets: widget.secrets ?? webworkPlatformSecretStore,
         directory: widget.dataDirectory,
         device: widget.device,
         diagnostics: _diagnostics,
@@ -906,7 +907,7 @@ class _WebworkAppState extends State<WebworkApp> {
   /// D4 §5 "Appearance": this device's theme, the one device key that
   /// shadows a user setting (`preferences.themeMode`). Adopted from the file,
   /// and written back through the file's one writer queue.
-  void _bindDeviceTheme(WebworkDeviceSettings? device) {
+  void _bindDeviceTheme(TomDeviceSettings? device) {
     if (device == null) return;
     _app.device
       ..adoptThemeOverride(device.appearanceThemeMode)
@@ -924,7 +925,7 @@ class _WebworkAppState extends State<WebworkApp> {
   /// D13 §12.5: the trail panel's open state and height (`aiTrailPanel`) and
   /// whether a run opens it (`aiTrailAutoOpen`) are **device** settings —
   /// adopted from the file, written through its one writer queue.
-  void _bindAiTrail(WebworkDeviceSettings? device) {
+  void _bindAiTrail(TomDeviceSettings? device) {
     _bindTrailFiles(device);
     _bindAiSessions(device);
     if (device == null) return;
@@ -958,7 +959,7 @@ class _WebworkAppState extends State<WebworkApp> {
   /// (`aiSessions`), because a quest session names a folder on this machine.
   /// A quest session's trail and history go into its quest folder, and the
   /// quest folders offered are those under the registered Workspace roots.
-  void _bindAiSessions(WebworkDeviceSettings? device) {
+  void _bindAiSessions(TomDeviceSettings? device) {
     final trail = _app.aiTrail;
     if (!trail.isAvailable) return;
     final registry = trail.registry;
@@ -1020,7 +1021,7 @@ class _WebworkAppState extends State<WebworkApp> {
 
   /// D13 §12.6 / §12.7: the header's trail file per session, the memory-only
   /// switch, and the Settings row that moves the directory.
-  void _bindTrailFiles(WebworkDeviceSettings? device) {
+  void _bindTrailFiles(TomDeviceSettings? device) {
     final trail = _app.aiTrail;
     if (!trail.isAvailable) return;
     trail
@@ -1060,7 +1061,7 @@ class _WebworkAppState extends State<WebworkApp> {
   /// boards live in **device** settings — adopted from the file without
   /// writing it, then written through the file's one writer queue as they
   /// change.
-  Future<void> _bindWorkspace(WebworkDeviceSettings? device) async {
+  Future<void> _bindWorkspace(TomDeviceSettings? device) async {
     if (device == null) {
       await _workspaceBrowser.start();
       return;
@@ -1095,7 +1096,7 @@ class _WebworkAppState extends State<WebworkApp> {
   /// After the `keys` group is hydrated, on purpose: the restore opens each
   /// remembered document through the lifecycle without prompting, so a KDBX
   /// document comes back exactly when a key this device remembers opens it.
-  Future<void> _restoreLayout(WebworkDeviceSettings? device) async {
+  Future<void> _restoreLayout(TomDeviceSettings? device) async {
     if (device == null) {
       await restoreWebworkWorkspace(_app, null);
       return;

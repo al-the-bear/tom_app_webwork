@@ -7,6 +7,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
 
@@ -18,7 +19,7 @@ void main() {
       '[1001]', () async {
     final remote = MemoryRemote();
     final device =
-        WebworkDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+        TomDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
     await device.load();
     expect(device.sidePanelWidth, isNull);
     expect(device.workspaceLayout, isNull);
@@ -41,7 +42,7 @@ void main() {
     await device.save();
 
     final reread =
-        WebworkDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+        TomDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
     await reread.load();
     expect(reread.sidePanelWidth, 312.5);
     expect(reread.workspaceLayout, {
@@ -59,11 +60,11 @@ void main() {
     });
 
     // A value of the wrong shape states nothing rather than failing the file.
-    reread[WebworkDeviceSettings.sidePanelWidthKey] = 'wide';
-    reread[WebworkDeviceSettings.workspaceLayoutKey] = ['not', 'a', 'map'];
+    reread[WebworkDeviceKeys.sidePanelWidthKey] = 'wide';
+    reread[WebworkDeviceKeys.workspaceLayoutKey] = ['not', 'a', 'map'];
     expect(reread.sidePanelWidth, isNull);
     expect(reread.workspaceLayout, isNull);
-    reread[WebworkDeviceSettings.sidePanelWidthKey] = -4;
+    reread[WebworkDeviceKeys.sidePanelWidthKey] = -4;
     expect(reread.sidePanelWidth, isNull);
 
     reread

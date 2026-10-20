@@ -20,8 +20,10 @@ library;
 import 'package:appflowy_editor/appflowy_editor.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
@@ -315,7 +317,7 @@ void main() {
           type: WebworkSectionType.password,
           content: {
             'username': 'ada@bank.example',
-            'password': WebworkProtectedValue.of('flow-secret-9'),
+            'password': TomProtectedValue.of('flow-secret-9'),
             'url': 'https://bank.example',
           },
         ),
@@ -334,7 +336,7 @@ void main() {
     expect(refusal, isA<TomKeyRequiredException>());
     await flow.real(tester, () => app.keys.registerOverride(
           locator,
-          const WebworkKeyMaterial(passphrase: passphrase),
+          const TomKeyMaterial(passphrase: passphrase),
           remember: false,
         ));
     var opened = await flow.real(tester, () => app.lifecycle.open(locator));
@@ -365,7 +367,7 @@ void main() {
     app = await flow.boot(tester);
     await flow.real(tester, () => app.keys.registerOverride(
           locator,
-          const WebworkKeyMaterial(passphrase: passphrase),
+          const TomKeyMaterial(passphrase: passphrase),
           remember: false,
         ));
     opened = await flow.real(tester, () => app.lifecycle.open(locator));

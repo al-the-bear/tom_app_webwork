@@ -17,6 +17,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -40,15 +41,15 @@ final class _Store extends WebworkAnnotationStoreBase {
 
 /// The app state, with the identities each test needs and a record of what the
 /// host was asked to persist.
-({WebworkAppState app, List<WebworkIdentity> written}) _state({
-  WebworkIdentity identity = WebworkIdentity.unknown,
+({WebworkAppState app, List<TomIdentity> written}) _state({
+  TomIdentity identity = TomIdentity.unknown,
   bool persistSucceeds = true,
   bool withAnnotations = true,
 }) {
-  final written = <WebworkIdentity>[];
+  final written = <TomIdentity>[];
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   final app = WebworkAppState(
     workspace: WebworkWorkspaceController(),
@@ -95,7 +96,7 @@ void main() {
   testWidgets('WONEPRPC18-10: the group is in the panel, showing what is set',
       (tester) async {
     final built = _state(
-      identity: const WebworkIdentity(displayName: 'Alexis K', authorId: 'alexis'),
+      identity: const TomIdentity(displayName: 'Alexis K', authorId: 'alexis'),
     );
     addTearDown(built.app.dispose);
     await tester.pumpWidget(_host(built.app));
@@ -170,8 +171,8 @@ void main() {
     // D11 §1.2 makes `author` REQUIRED, and the group's own default is a
     // sentinel. An empty string beside it would give a §7.2 merge two
     // spellings of one fact to disagree about.
-    expect(built.written.single.authorId, WebworkIdentity.unknownAuthorId);
-    expect(built.app.annotations!.author, WebworkIdentity.unknownAuthorId);
+    expect(built.written.single.authorId, TomIdentity.unknownAuthorId);
+    expect(built.app.annotations!.author, TomIdentity.unknownAuthorId);
   });
 
   testWidgets('WONEPRPC18-14: a refused write is applied and SAID, not '

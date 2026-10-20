@@ -6,6 +6,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_app/src/formula_backend.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -25,9 +26,9 @@ Directory _scratch() {
 }
 
 /// The device file under [dir], read — what `main` hands the choice.
-Future<WebworkDeviceSettings> _device(Directory dir) async {
-  final device = WebworkDeviceSettings(
-    locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
+Future<TomDeviceSettings> _device(Directory dir) async {
+  final device = TomDeviceSettings(
+    locator: '${dir.path}/${WebworkDeviceKeys.fileName}',
     storage: const TomLocalFileSystemStorage(),
   );
   await device.load();
@@ -62,12 +63,12 @@ void main() {
 
     // Back to the default is recorded as nothing.
     expect(await second.select('native'), isTrue);
-    final device = WebworkDeviceSettings(
-      locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
+    final device = TomDeviceSettings(
+      locator: '${dir.path}/${WebworkDeviceKeys.fileName}',
       storage: const TomLocalFileSystemStorage(),
     );
     await device.load();
-    expect(device[WebworkDeviceSettings.formulaBackendKey], isNull);
+    expect(device[WebworkDeviceKeys.formulaBackendKey], isNull);
   });
 
   test(

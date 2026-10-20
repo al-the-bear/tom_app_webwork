@@ -11,6 +11,7 @@ import 'dart:typed_data';
 
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const idHome = 'b0000000-0000-4000-8000-000000000001';
@@ -129,7 +130,7 @@ WebworkDocument fixture() {
     idLogin,
     WebworkSectionType.password,
     'Login',
-    content: {'username': 'u', 'password': WebworkProtectedValue.of('p')},
+    content: {'username': 'u', 'password': TomProtectedValue.of('p')},
   );
   add(idTarget, WebworkSectionType.container, 'Meetings');
   doc.markClean();

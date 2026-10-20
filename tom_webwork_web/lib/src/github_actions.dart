@@ -13,6 +13,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_reusable_ui/web.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -51,21 +52,21 @@ class WebworkGitHubActions
   /// cannot do. Opening a second document from the same repository in one
   /// sitting is the case it serves, and it is the same decision already made
   /// for P8 keys here.
-  final WebworkLocationRegistry locations;
+  final TomLocationRegistry locations;
 
   /// Builds D3 §6's "Forget this repo/location" over [locations] and the
   /// traces this root keeps — the session's key registry, the session cache,
   /// the journal. Null forgets the `locations` entry and nothing else.
-  final WebworkLocationForgetting Function(WebworkLocationRegistry locations)?
+  final TomLocationForgetting Function(TomLocationRegistry locations)?
       forgetting;
 
   WebworkGitHubActions(
     this.app, {
     String Function()? newId,
-    WebworkLocationRegistry? locations,
+    TomLocationRegistry? locations,
     this.forgetting,
   })  : newId = newId ?? _timeOrderedId,
-        locations = locations ?? WebworkInMemoryLocationRegistry();
+        locations = locations ?? TomInMemoryLocationRegistry();
 
   @override
   Future<void> newDocument(BuildContext context) => runWebworkCreate(
@@ -129,7 +130,7 @@ class WebworkGitHubActions
 
   /// D4 §6.1 — the Explorer's LOCATIONS rows: this session's repositories.
   @override
-  List<WebworkStorageLocation> get registeredLocations => locations.locations;
+  List<TomStorageLocation> get registeredLocations => locations.locations;
 
   /// D4 §6.1 — a LOCATIONS row: the locator dialog, already inside the
   /// repository the row names.
@@ -149,7 +150,7 @@ class WebworkGitHubActions
       runWebworkForgetLocation(
         context,
         forgetting: forgetting?.call(locations) ??
-            WebworkLocationForgetting(locations: locations),
+            TomLocationForgetting(locations: locations),
         location: locator,
         displayName: [
           for (final location in locations.locations)
@@ -204,7 +205,7 @@ class WebworkGitHubActions
   /// through the GitHub place dialog. One tier here, so there is no sheet in
   /// front of it (D3 §5).
   @override
-  Future<WebworkStorageLocation?> pickLocation(BuildContext context) =>
+  Future<TomStorageLocation?> pickLocation(BuildContext context) =>
       showWebworkGitHubPlaceDialog(
         context,
         title: 'Add a GitHub repository',
@@ -214,7 +215,7 @@ class WebworkGitHubActions
   /// D4 §5 — a location the Settings area added or renamed, kept for the
   /// session like every other entry here.
   @override
-  Future<bool> registerLocation(WebworkStorageLocation location) =>
+  Future<bool> registerLocation(TomStorageLocation location) =>
       locations.register(location);
 
   /// Registers the repository folder [locator] sits in.

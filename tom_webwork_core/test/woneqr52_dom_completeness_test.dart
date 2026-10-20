@@ -9,6 +9,7 @@ library;
 import 'dart:async';
 
 import 'package:test/test.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const idRoot = '00000000-0000-4000-8000-000000005201';
@@ -75,7 +76,7 @@ WebworkDocument fixture() => WebworkDocument.of(rootId: idRoot, sections: [
         headline: 'Bank',
         type: WebworkSectionType.password,
         created: t0.add(const Duration(hours: 5)),
-        content: {'username': 'alexis', 'password': WebworkProtectedValue.of('hunter2')},
+        content: {'username': 'alexis', 'password': TomProtectedValue.of('hunter2')},
       ),
       WebworkSection(
         id: idProse,
@@ -248,7 +249,7 @@ void main() {
       expect(view.fieldNames, {'username', 'password'});
       // The model is untouched: the withholding is the surface's.
       expect(document.sections[idPassword]!.content['password'],
-          WebworkProtectedValue.of('hunter2'));
+          TomProtectedValue.of('hunter2'));
     });
 
     test('WONEQR52-3b: through every route an unscoped DOM offers — the list, '

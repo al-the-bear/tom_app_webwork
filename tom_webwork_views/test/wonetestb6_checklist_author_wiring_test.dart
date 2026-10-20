@@ -4,6 +4,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -18,7 +19,7 @@ Future<WebworkTodoChecklist> checklistFor(
     WidgetTester tester, String author) async {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   final state = WebworkAppState(
     workspace: WebworkWorkspaceController(),
@@ -69,7 +70,7 @@ void main() {
   testWidgets('WONETESTB6-V2: with no identity set the checklist has no '
       'author [1013]', (tester) async {
     expect(
-      (await checklistFor(tester, WebworkIdentity.unknownAuthorId)).author,
+      (await checklistFor(tester, TomIdentity.unknownAuthorId)).author,
       isNull,
     );
   });

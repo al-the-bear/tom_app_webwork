@@ -19,6 +19,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 // The key controller is built over the kdbx-side `WebworkKeyProvider`.
@@ -51,7 +52,7 @@ WebworkDocument _doc() {
   final provider = WebworkKeyProvider();
   final keys = WebworkKeyController(
     provider: provider,
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   return (
     keys: keys,
@@ -74,7 +75,7 @@ Future<({MemoryRemote remote, WebworkOpenDocument open})> _existingVault() async
   final wiring = _wiring(remote);
   await wiring.keys.registerOverride(
     locator,
-    const WebworkKeyMaterial(passphrase: right),
+    const TomKeyMaterial(passphrase: right),
   );
   final open = WebworkOpenDocument(locator: locator, document: _doc());
   await wiring.lifecycle.save(open);

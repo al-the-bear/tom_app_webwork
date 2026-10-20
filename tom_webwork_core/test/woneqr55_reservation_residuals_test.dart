@@ -18,6 +18,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
@@ -91,7 +92,7 @@ WebworkSection datasetSection(Map<String, Object?> content) => WebworkSection(
 
 /// The decoded `content` of [section]'s fragment, keys in emitted order.
 Map<String, Object?> emittedContent(WebworkSection section) =>
-    (webworkToPlain(yaml.loadYaml(codec.encode(section)))
+    (tomYamlToPlain(yaml.loadYaml(codec.encode(section)))
         as Map<String, Object?>)['content']! as Map<String, Object?>;
 
 /// Root (text) → dataset, a text page with a slide marker, a password.

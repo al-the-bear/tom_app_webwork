@@ -19,7 +19,6 @@ import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/errors.dart';
 import '../toc/toc.dart';
-import '../yaml/section_codec.dart';
 
 /// Which theme the shell renders in.
 ///
@@ -173,7 +172,7 @@ class WebworkRoamingPreferences {
     String? location,
   }) {
     if (fragment == null || fragment.trim().isEmpty) return defaults;
-    final decoded = webworkToPlain(yaml.loadYaml(fragment));
+    final decoded = tomYamlToPlain(yaml.loadYaml(fragment));
     if (decoded == null) return defaults;
     if (decoded is! Map) {
       throw WebworkFormatException(

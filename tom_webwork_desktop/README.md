@@ -51,7 +51,7 @@ implementation.
   and falls back to its own defaults when it cannot be parsed, so one malformed
   fragment does not reset the others. Each has a `persist…` write half, which
   is what a host binds to the shell's settings callbacks. The class is also the
-  `locations` registry (`WebworkLocationRegistry`). Tokens are **not** cached:
+  `locations` registry (`TomLocationRegistry`). Tokens are **not** cached:
   `tokenFor(host)` re-reads the container, because a stale credential is a
   session that keeps using one the user just revoked.
 
@@ -102,14 +102,16 @@ implementation.
   `WebworkTokenKeeper`: it lists the hosts held (session and container, no
   secret), stores, and revokes in both places (`WebworkAppSettings.revokeToken`,
   `tokenListings`).
-- `WebworkAppSettings.local` takes the host's `WebworkDeviceSettings` when it
+- `WebworkAppSettings.local` takes the host's `TomDeviceSettings` (`tom_core_settings`) when it
   already holds one: the device file's writes are queued on the object, so a
   process keeps one object per file.
-- **`WebworkPlatformSecretStore`** — the D3 §1.4 secret store over
-  `flutter_secure_storage` (BSD-3, so GPL-compatible). The one secret a device
-  holds is the settings container's master key, under
-  `webwork.settingsKey.<handle>`. Tested against the plugin's method channel
-  (WONEQR36-B23, -B24): a miss is `null`, and a keychain failure surfaces as
+- **`webworkPlatformSecretStore`** — the D3 §1.4 secret store both desktop
+  hosts bind: `tom_reusable_ui`'s `TomPlatformSecretStore` over
+  `flutter_secure_storage`, under Webwork's keychain namespace
+  `webworkSecretKeyPrefix`. The one secret a device holds is the settings
+  container's master key, under `webwork.settingsKey.<handle>`. The store is
+  tested against the plugin's method channel in `tom_reusable_ui`
+  (SECRET-STORE-1, -2): a miss is `null`, and a keychain failure surfaces as
   the `PlatformException` rather than as a miss — which the bootstrap above
   turns into `keyUnavailable` (WONEQRB9-5..8). **On macOS it asks for the
   login keychain** (`MacOsOptions(usesDataProtectionKeychain: false)`). The
@@ -180,7 +182,7 @@ Future<WebworkAppSettings> bindDesktopSettings(
   // on first launch; only its handle goes in the plaintext device file.
   final settings = await WebworkAppSettings.local(
     keys: documentKeys,
-    secrets: const WebworkPlatformSecretStore(),
+    secrets: webworkPlatformSecretStore,
     directory: directory,
   );
   await settings.hydrate();

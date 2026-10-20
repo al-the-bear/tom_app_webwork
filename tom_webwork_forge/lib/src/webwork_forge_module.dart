@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_forge_core/tom_forge_core.dart'
@@ -47,7 +48,7 @@ typedef WebworkForgeSettingsOpener = Future<WebworkAppSettings> Function(
 /// Forge's configuration, module storage or secret store.
 WebworkForgeSettingsOpener webworkForgeDeviceSettings({
   required String directory,
-  WebworkSecretStore secrets = const WebworkPlatformSecretStore(),
+  TomSecretStore secrets = webworkPlatformSecretStore,
 }) =>
     (keys, diagnostics) => WebworkAppSettings.local(
           keys: keys,
@@ -94,7 +95,7 @@ class WebworkForgeHosting {
     return WebworkForgeHosting(
       keys: WebworkKeyController(
         provider: provider,
-        store: WebworkInMemoryKeyStore(),
+        store: TomInMemoryKeyStore(),
       ),
       keyProvider: provider,
       diagnostics: const TomNullDiagnostics(),
@@ -165,7 +166,7 @@ class WebworkForgeHosting {
 
   /// The D3 §1.2 `identity` write, for a state that carries an annotation
   /// controller — pass it as `persistIdentity`.
-  Future<bool> persistIdentity(WebworkIdentity value) async =>
+  Future<bool> persistIdentity(TomIdentity value) async =>
       await settings()?.persistIdentity(value) ?? false;
 }
 
@@ -371,7 +372,7 @@ String webworkForgeDeclinedMessage(String locator) {
 class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   WebworkForgeModule({
     this.navigatorKey,
-    WebworkKeyStore? keyStore,
+    TomKeyStore? keyStore,
     WebworkAppState Function(WebworkForgeHosting hosting)? createApp,
     WebworkForgeSettingsOpener? openSettings,
     this.settingsLocation,
@@ -381,7 +382,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     TomPrintHtml? printHtml,
     TomPlaceOnClipboard? placeOnClipboard,
   })  : _createApp = createApp ?? webworkForgeDefaultApp,
-        _keyStore = keyStore ?? WebworkInMemoryKeyStore(),
+        _keyStore = keyStore ?? TomInMemoryKeyStore(),
         _openSettings = openSettings,
         _storageTiers = storageTiers ?? webworkForgeStorageTiers,
         _annotationStores = annotationStores ?? webworkForgeAnnotationStores,
@@ -395,7 +396,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
 
   final WebworkAppState Function(WebworkForgeHosting hosting) _createApp;
 
-  final WebworkKeyStore _keyStore;
+  final TomKeyStore _keyStore;
   final WebworkKeyProvider _keyProvider = WebworkKeyProvider();
 
   final WebworkForgeSettingsOpener? _openSettings;
@@ -603,7 +604,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     final loaded = _settingsLoaded;
     try {
       final WebworkAppSettings settings;
-      WebworkDeviceSettings? device;
+      TomDeviceSettings? device;
       try {
         try {
           settings = await open(_keyProvider, _diagnostics);
@@ -804,7 +805,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     if (slash <= 0) return;
     final folder = trimmed.substring(0, slash);
     final name = folder.substring(folder.lastIndexOf('/') + 1);
-    await settings.register(WebworkStorageLocation(
+    await settings.register(TomStorageLocation(
       displayName: name.isEmpty ? folder : name,
       locator: folder,
     ));
@@ -1222,7 +1223,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   /// D4 §6.1 — the Explorer's LOCATIONS rows: the container's `locations`
   /// group, empty until it has been read.
   @override
-  List<WebworkStorageLocation> get registeredLocations =>
+  List<TomStorageLocation> get registeredLocations =>
       _settings?.locations ?? const [];
 
   /// D4 §6.1 — a LOCATIONS row: the tier's own step, started at the place.
@@ -1235,7 +1236,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   /// D4 §5 — the Settings area's Add: "a folder or a repository?", then the
   /// platform's directory dialog or the GitHub place dialog.
   @override
-  Future<WebworkStorageLocation?> pickLocation(BuildContext context) async {
+  Future<TomStorageLocation?> pickLocation(BuildContext context) async {
     final pick = await showWebworkLocationPicker(
       context,
       locations: const [],
@@ -1255,7 +1256,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
         );
         if (folder == null) return null;
         final name = folder.substring(folder.lastIndexOf('/') + 1);
-        return WebworkStorageLocation(
+        return TomStorageLocation(
           displayName: name.isEmpty ? folder : name,
           locator: folder,
         );
@@ -1265,7 +1266,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   /// D4 §5 — a location the Settings area added or renamed; "not saved"
   /// before the container has been read.
   @override
-  Future<bool> registerLocation(WebworkStorageLocation location) async =>
+  Future<bool> registerLocation(TomStorageLocation location) async =>
       await _settings?.register(location) ?? false;
 
   /// D3 §6 "Forget this repo/location": asks, then scrubs every trace this
@@ -1283,7 +1284,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     }
     return runWebworkForgetLocation(
       context,
-      forgetting: WebworkLocationForgetting(
+      forgetting: TomLocationForgetting(
         locations: settings,
         keyStore: keys.store,
         keyRegistries: [_keyProvider, _collaborationKeys],
@@ -1552,7 +1553,7 @@ WebworkDesktopStorageTiers webworkForgeStorageTiers(
 ) =>
     webworkDesktopStorageTiers(
       tokens: storage.tokens,
-      secrets: const WebworkPlatformSecretStore(),
+      secrets: webworkPlatformSecretStore,
       dataDirectory: storage.dataDirectory,
       diagnostics: storage.diagnostics,
     );

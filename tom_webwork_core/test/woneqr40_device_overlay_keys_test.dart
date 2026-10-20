@@ -6,6 +6,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
 
@@ -17,7 +18,7 @@ void main() {
       'that names no corner or arrangement [1003]', () async {
     final remote = MemoryRemote();
     final device =
-        WebworkDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+        TomDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
     await device.load();
     expect(device.overlayClusterCorner, isNull);
     expect(device.overlayClusterArrangement, isNull);
@@ -28,13 +29,13 @@ void main() {
     await device.save();
 
     final reread =
-        WebworkDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+        TomDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
     await reread.load();
     expect(reread.overlayClusterCorner, 'topLeft');
     expect(reread.overlayClusterArrangement, 'row');
 
-    reread[WebworkDeviceSettings.overlayClusterCornerKey] = 'middle';
-    reread[WebworkDeviceSettings.overlayClusterArrangementKey] = 3;
+    reread[WebworkDeviceKeys.overlayClusterCornerKey] = 'middle';
+    reread[WebworkDeviceKeys.overlayClusterArrangementKey] = 3;
     expect(reread.overlayClusterCorner, isNull);
     expect(reread.overlayClusterArrangement, isNull);
 

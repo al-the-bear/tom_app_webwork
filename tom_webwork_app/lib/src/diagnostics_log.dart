@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:tom_basics/diagnostics_io.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 /// The desktop root's D3 §7.1 log, as the shell sees it.
@@ -18,7 +18,7 @@ class WebworkDesktopDiagnosticsLog implements WebworkDiagnosticsLog {
 
   /// This device's settings file, once the root has read it. Until then a
   /// level can be applied and not recorded, which is what [setLevel] answers.
-  WebworkDeviceSettings? device;
+  TomDeviceSettings? device;
 
   @override
   TomDiagnosticLevel get level => _sink.minimumLevel;

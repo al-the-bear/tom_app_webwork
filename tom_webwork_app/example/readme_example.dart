@@ -15,6 +15,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -54,7 +55,7 @@ WebworkAppState buildDesktopRoot() {
   final keys = WebworkKeyController(
     provider: documentKeys,
     collaborationProvider: collaborationKeys,
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
 
   // 2. Which storage backends exist. This is a desktop root, so both wave-1
@@ -68,7 +69,7 @@ WebworkAppState buildDesktopRoot() {
   // resolve through is what the store factory is given (woneprpc76).
   final storageBackends = webworkDesktopStorageTiers(
     tokens: tokens,
-    secrets: const WebworkPlatformSecretStore(),
+    secrets: webworkPlatformSecretStore,
     dataDirectory: dataDirectory,
   ).backends;
   final lifecycle = WebworkLifecycleController(

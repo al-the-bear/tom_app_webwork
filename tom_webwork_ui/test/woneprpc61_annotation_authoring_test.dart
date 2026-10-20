@@ -24,6 +24,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -34,7 +35,7 @@ const idRoot = 'c6100000-0000-4000-8000-000000000001';
 const idText = 'c6100000-0000-4000-8000-000000000002';
 const locator = '/docs/handbook.webwork';
 
-final identity = WebworkIdentity(
+final identity = TomIdentity(
   authorId: 'gh-login-alexis',
   displayName: 'Alexis K',
 );
@@ -108,7 +109,7 @@ Widget _stubTodoRow(BuildContext context, WebworkAnnotationTodoContext data) =>
     _harness(WebworkAnnotationStore store) {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   final controller = WebworkAnnotationController(
     settings: WebworkCollaborationSettings(),

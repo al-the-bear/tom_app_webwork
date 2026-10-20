@@ -12,6 +12,9 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
+  # The protected value a password is held in.
+  tom_crypto:
+    path: ../../tom_ai/basics/tom_crypto
   flutter:
     sdk: flutter
   tom_webwork_core:

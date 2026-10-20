@@ -19,6 +19,7 @@
 library;
 
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
@@ -68,7 +69,7 @@ class WebworkDesktopStorageTiers {
 /// given.
 WebworkDesktopStorageTiers webworkDesktopStorageTiers({
   required TomTokenSource tokens,
-  required WebworkSecretStore secrets,
+  required TomSecretStore secrets,
   String? dataDirectory,
   TomDiagnostics diagnostics = const TomNullDiagnostics(),
   GitHubApiClient? gitHubClient,

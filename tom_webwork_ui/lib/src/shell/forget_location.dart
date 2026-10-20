@@ -1,7 +1,7 @@
 /// D3 §6 "Forget this repo/location" — the confirmed action.
 ///
 /// Raised from the `locations` picker and, once it exists, from the settings
-/// Locations section. The work is `WebworkLocationForgetting` in core; this is
+/// Locations section. The work is `TomLocationForgetting` in core; this is
 /// the question in front of it. It asks **every** time, because forgetting
 /// also removes the document keys this device remembered for the location and
 /// those are not recoverable from anywhere but the user — and it asks louder
@@ -10,7 +10,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 
 /// Surveys [location], asks, and forgets it when the user agrees.
 ///
@@ -18,7 +18,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 /// picker removes a row only on true.
 Future<bool> runWebworkForgetLocation(
   BuildContext context, {
-  required WebworkLocationForgetting forgetting,
+  required TomLocationForgetting forgetting,
   required String location,
   String? displayName,
 }) async {
@@ -39,7 +39,7 @@ Future<bool> runWebworkForgetLocation(
 /// Cancel is the default action: Enter or a stray tap keeps the location.
 Future<bool> showWebworkForgetLocationDialog(
   BuildContext context, {
-  required WebworkLocationTraces traces,
+  required TomLocationTraces traces,
   String? displayName,
 }) async {
   final name = (displayName == null || displayName.isEmpty)

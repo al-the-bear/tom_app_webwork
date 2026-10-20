@@ -16,6 +16,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -35,10 +36,10 @@ final _keyFile = WebworkKeyFile(
 class _Host implements WebworkShellActions, WebworkLocationBrowser {
   _Host(this.registry);
 
-  final WebworkInMemoryLocationRegistry registry;
+  final TomInMemoryLocationRegistry registry;
 
   @override
-  List<WebworkStorageLocation> get registeredLocations => registry.locations;
+  List<TomStorageLocation> get registeredLocations => registry.locations;
 
   @override
   Future<void> openFrom(BuildContext context, String locator) async {}
@@ -48,7 +49,7 @@ class _Host implements WebworkShellActions, WebworkLocationBrowser {
       registry.forget(locator);
 
   @override
-  Future<bool> registerLocation(WebworkStorageLocation location) =>
+  Future<bool> registerLocation(TomStorageLocation location) =>
       registry.register(location);
 
   @override
@@ -73,13 +74,13 @@ class _PickingHost extends _Host
     implements WebworkLocationPicker, WebworkKeyFilePicker {
   _PickingHost(super.registry);
 
-  WebworkStorageLocation? place;
+  TomStorageLocation? place;
   int placePicks = 0;
   WebworkKeyFile? keyFile = _keyFile;
   int keyFilePicks = 0;
 
   @override
-  Future<WebworkStorageLocation?> pickLocation(BuildContext context) async {
+  Future<TomStorageLocation?> pickLocation(BuildContext context) async {
     placePicks++;
     return place;
   }
@@ -94,9 +95,9 @@ class _PickingHost extends _Host
 class _Rig {
   _Rig({bool picking = true}) {
     keys = WebworkKeyController(provider: provider, store: keyStore);
-    registry = WebworkInMemoryLocationRegistry();
+    registry = TomInMemoryLocationRegistry();
     unawaited(registry.register(
-        const WebworkStorageLocation(displayName: 'Team', locator: _team)));
+        const TomStorageLocation(displayName: 'Team', locator: _team)));
     host = picking ? _PickingHost(registry) : _Host(registry);
     state = WebworkAppState(
       workspace: WebworkWorkspaceController(),
@@ -115,9 +116,9 @@ class _Rig {
   }
 
   final provider = WebworkKeyProvider();
-  final keyStore = WebworkInMemoryKeyStore();
+  final keyStore = TomInMemoryKeyStore();
   late final WebworkKeyController keys;
-  late final WebworkInMemoryLocationRegistry registry;
+  late final TomInMemoryLocationRegistry registry;
   late final _Host host;
   late final WebworkAppState state;
   int notifications = 0;
@@ -172,7 +173,7 @@ void main() {
     expect(find.byKey(const Key('webwork-location-name-dialog')), findsNothing);
     expect(rig.registry.locations, hasLength(1));
 
-    host.place = const WebworkStorageLocation(
+    host.place = const TomStorageLocation(
         displayName: 'acme/notes', locator: 'github:acme/notes');
     await _tapVisible(
         tester, find.byKey(const Key('webwork-settings-location-add')));
@@ -190,9 +191,9 @@ void main() {
 
     expect(
       rig.registry.locations,
-      contains(const WebworkStorageLocation(
+      contains(const TomStorageLocation(
           displayName: 'Notes', locator: 'github:acme/notes')),
-      reason: 'THE POINT: registered through WebworkLocationRegistry',
+      reason: 'THE POINT: registered through TomLocationRegistry',
     );
     expect(
         find.byKey(const Key('webwork-settings-location-github:acme/notes')),
@@ -226,7 +227,7 @@ void main() {
     await _tap(tester, const Key('webwork-location-name-confirm'));
 
     expect(rig.registry.locations.single,
-        const WebworkStorageLocation(displayName: 'Team notes', locator: _team),
+        const TomStorageLocation(displayName: 'Team notes', locator: _team),
         reason: 'THE POINT: the name is written through the registry, keyed '
             'by locator');
     expect(find.text('Team notes'), findsOneWidget);
@@ -342,7 +343,7 @@ void main() {
       (tester) async {
     final rig = _Rig();
     await rig.keyStore.saveOverride(
-        _override, const WebworkKeyMaterial(passphrase: 'p'));
+        _override, const TomKeyMaterial(passphrase: 'p'));
     await rig.keys.hydrate();
     await _pump(tester, rig);
     expect(_text(tester,
@@ -375,12 +376,12 @@ void main() {
       'would register — branch dropped, named owner/repo[/folder] [1005]', () {
     expect(
       webworkGitHubPlaceLocation('github:acme/notes'),
-      const WebworkStorageLocation(
+      const TomStorageLocation(
           displayName: 'acme/notes', locator: 'github:acme/notes'),
     );
     expect(
       webworkGitHubPlaceLocation(' github:acme/notes@main/docs/2026/ '),
-      const WebworkStorageLocation(
+      const TomStorageLocation(
           displayName: 'acme/notes/docs/2026',
           locator: 'github:acme/notes/docs/2026'),
     );

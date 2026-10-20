@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_app/src/launch_arguments.dart';
@@ -93,7 +94,7 @@ void main() {
       await tester.pumpWidget(WebworkApp(
         auditLog: WebworkMemoryAuditLog(),
         aiTransports: (_) => const [],
-        secrets: WebworkInMemorySecretStore(),
+        secrets: TomInMemorySecretStore(),
         dataDirectory: dir.path,
         openOnLaunch: [locator],
       ));
@@ -110,8 +111,8 @@ void main() {
       // next start — without the argument — reopen it (D4 §2.2).
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
-      final device = WebworkDeviceSettings(
-        locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
+      final device = TomDeviceSettings(
+        locator: '${dir.path}/${WebworkDeviceKeys.fileName}',
         storage: const TomLocalFileSystemStorage(),
       );
       await device.load();
@@ -126,7 +127,7 @@ void main() {
       await tester.pumpWidget(WebworkApp(
         auditLog: WebworkMemoryAuditLog(),
         aiTransports: (_) => const [],
-        secrets: WebworkInMemorySecretStore(),
+        secrets: TomInMemorySecretStore(),
         dataDirectory: dir.path,
         openOnLaunch: [missing, good],
       ));

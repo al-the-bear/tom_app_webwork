@@ -16,6 +16,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/cipher.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
@@ -424,7 +425,7 @@ void main() {
     test(
         'WONEPRPD26-12: the device key is minted once into the secret store '
         'and found there afterwards — never in the cache [0929]', () async {
-      final secrets = WebworkInMemorySecretStore();
+      final secrets = TomInMemorySecretStore();
       final medium = TomMemoryBundleMedium();
       final first = await TomAesGcmCacheCipher.forDevice(secrets);
       final key = await secrets.read(TomAesGcmCacheCipher.keyHandle);
@@ -581,7 +582,7 @@ void main() {
         'WONEPRPD26-29: device settings state the two choices, and state '
         'nothing when they hold something else [0929]', () async {
       final storage = _MemoryFileStorage();
-      final device = WebworkDeviceSettings(
+      final device = TomDeviceSettings(
         locator: 'device.webwork.yaml',
         storage: storage,
       );
@@ -594,7 +595,7 @@ void main() {
         ..cacheEncryption = true;
       await device.save();
 
-      final reread = WebworkDeviceSettings(
+      final reread = TomDeviceSettings(
         locator: 'device.webwork.yaml',
         storage: storage,
       );
@@ -602,8 +603,8 @@ void main() {
       expect(reread.cacheQuotaBytes, 512 << 20);
       expect(reread.cacheEncryption, isTrue);
 
-      reread[WebworkDeviceSettings.cacheQuotaBytesKey] = -5;
-      reread[WebworkDeviceSettings.cacheEncryptionKey] = 'yes';
+      reread[TomDeviceSettings.cacheQuotaBytesKey] = -5;
+      reread[TomDeviceSettings.cacheEncryptionKey] = 'yes';
       expect(reread.cacheQuotaBytes, isNull);
       expect(reread.cacheEncryption, isNull);
     });

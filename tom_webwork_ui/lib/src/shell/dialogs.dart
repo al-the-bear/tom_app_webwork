@@ -11,6 +11,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../keys/key_fields.dart';
@@ -867,7 +868,7 @@ final class WebworkPickElsewhere extends WebworkLocationPick {
 /// is looked up before the sheet opens.
 Future<WebworkLocationPick?> showWebworkLocationPicker(
   BuildContext context, {
-  required List<WebworkStorageLocation> locations,
+  required List<TomStorageLocation> locations,
   required Future<bool> Function(BuildContext context, String locator) onForget,
   required List<WebworkStorageTier> tiers,
 }) {
@@ -887,7 +888,7 @@ Future<WebworkLocationPick?> showWebworkLocationPicker(
 }
 
 class _LocationPicker extends StatefulWidget {
-  final List<WebworkStorageLocation> locations;
+  final List<TomStorageLocation> locations;
   final Future<bool> Function(BuildContext context, String locator) onForget;
   final List<WebworkStorageTier> tiers;
 
@@ -902,7 +903,7 @@ class _LocationPicker extends StatefulWidget {
 }
 
 class _LocationPickerState extends State<_LocationPicker> {
-  late List<WebworkStorageLocation> _locations = widget.locations;
+  late List<TomStorageLocation> _locations = widget.locations;
 
   Future<void> _forget(String locator) async {
     // Dropped once the user has agreed and the scrub has run — not when a

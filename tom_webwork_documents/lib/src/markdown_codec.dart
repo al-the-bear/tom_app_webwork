@@ -27,6 +27,7 @@ library;
 import 'dart:convert';
 
 import 'package:appflowy_editor/appflowy_editor.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'blocks_codec.dart';
@@ -170,7 +171,7 @@ String _signature(List<Node> nodes) {
   }
 
   final json = [for (final node in nodes) content(node.toJson())];
-  return jsonEncode(webworkNormalizeTextBlocks(webworkToPlain(json)! as List));
+  return jsonEncode(webworkNormalizeTextBlocks(tomYamlToPlain(json)! as List));
 }
 
 // --- Cutting a file into blocks -------------------------------------------

@@ -16,8 +16,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_web/src/github_actions.dart';
@@ -92,7 +92,7 @@ class MemoryStorage extends TomStorage {
 WebworkAppState buildState(MemoryStorage storage) {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   return WebworkAppState(
     workspace: WebworkWorkspaceController(),
@@ -158,7 +158,7 @@ void main() {
     final storage = MemoryStorage();
     final state = buildState(storage);
     addTearDown(state.dispose);
-    final registry = WebworkInMemoryLocationRegistry();
+    final registry = TomInMemoryLocationRegistry();
     final actions = WebworkGitHubActions(
       state,
       newId: () => '00000000-0000-4000-8000-00000000c115',
@@ -208,7 +208,7 @@ void main() {
     final storage = MemoryStorage();
     final state = buildState(storage);
     addTearDown(state.dispose);
-    final registry = WebworkInMemoryLocationRegistry();
+    final registry = TomInMemoryLocationRegistry();
     final actions = WebworkGitHubActions(
       state,
       newId: () => '00000000-0000-4000-8000-00000000c116',
@@ -242,7 +242,7 @@ void main() {
     final storage = MemoryStorage()..refuse = 'acme/readonly';
     final state = buildState(storage);
     addTearDown(state.dispose);
-    final registry = WebworkInMemoryLocationRegistry();
+    final registry = TomInMemoryLocationRegistry();
     final actions = WebworkGitHubActions(
       state,
       newId: () => '00000000-0000-4000-8000-00000000c117',

@@ -10,6 +10,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -19,7 +20,7 @@ import 'package:tom_webwork_testkit/workspace_roots.dart';
 Uint8List bytesOf(String text) => Uint8List.fromList(utf8.encode(text));
 
 /// A keychain that is locked, absent or refusing.
-class BrokenSecretStore implements WebworkSecretStore {
+class BrokenSecretStore implements TomSecretStore {
   @override
   Future<String?> read(String handle) async =>
       throw const FileSystemException('keychain unavailable');
@@ -34,20 +35,20 @@ class BrokenSecretStore implements WebworkSecretStore {
 
 void main() {
   late Directory data;
-  late WebworkInMemorySecretStore secrets;
+  late TomInMemorySecretStore secrets;
 
   setUp(() {
     data = workspaceZtmp().createTempSync('woneprpd26-');
-    secrets = WebworkInMemorySecretStore();
+    secrets = TomInMemorySecretStore();
   });
   tearDown(() => data.deleteSync(recursive: true));
 
-  Future<WebworkDeviceSettings> device({
+  Future<TomDeviceSettings> device({
     int? quota,
     bool? encryption,
   }) async {
-    final settings = WebworkDeviceSettings(
-      locator: '${data.path}/${WebworkDeviceSettings.fileName}',
+    final settings = TomDeviceSettings(
+      locator: '${data.path}/${WebworkDeviceKeys.fileName}',
       storage: const TomLocalFileSystemStorage(),
     );
     await settings.load();

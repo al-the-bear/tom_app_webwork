@@ -9,6 +9,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
@@ -23,7 +24,7 @@ void main() {
   ({WebworkAppState app, ForgeWebworkEditor editor}) hosted() {
     final keys = WebworkKeyController(
       provider: WebworkKeyProvider(),
-      store: WebworkInMemoryKeyStore(),
+      store: TomInMemoryKeyStore(),
     );
     final app = WebworkAppState(
       workspace: WebworkWorkspaceController(),

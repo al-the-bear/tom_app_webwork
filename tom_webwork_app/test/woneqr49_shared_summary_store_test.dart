@@ -12,6 +12,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_dart_editor/tom_dart_editor.dart';
 import 'package:tom_webwork_app/generated/summary_scopes.g.dart';
@@ -74,7 +75,7 @@ void main() {
 
       final keys = WebworkKeyController(
         provider: WebworkKeyProvider(),
-        store: WebworkInMemoryKeyStore(),
+        store: TomInMemoryKeyStore(),
       );
       final app = WebworkAppState(
         workspace: WebworkWorkspaceController(),

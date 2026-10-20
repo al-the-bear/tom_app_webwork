@@ -27,6 +27,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
@@ -110,7 +111,7 @@ class _StalledScriptHost implements WebworkScriptHost {
 ({WebworkAppState app, WebworkD4rtScriptHost host}) _buildState() {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   // Built by name, which is the whole point: this is the layer that may.
   final host = WebworkD4rtScriptHost();
@@ -219,7 +220,7 @@ void main() {
 
     final keys = WebworkKeyController(
       provider: WebworkKeyProvider(),
-      store: WebworkInMemoryKeyStore(),
+      store: TomInMemoryKeyStore(),
     );
     final host = _StalledScriptHost();
     final app = WebworkAppState(
@@ -302,7 +303,7 @@ void main() {
 
     final keys = WebworkKeyController(
       provider: WebworkKeyProvider(),
-      store: WebworkInMemoryKeyStore(),
+      store: TomInMemoryKeyStore(),
     );
     final app = WebworkAppState(
       workspace: WebworkWorkspaceController(),
@@ -357,7 +358,7 @@ void _teardownTests() {
     await tester.pumpWidget(WebworkApp(
       auditLog: WebworkMemoryAuditLog(),
       aiTransports: (_) => const [],
-      secrets: WebworkInMemorySecretStore(),
+      secrets: TomInMemorySecretStore(),
       dataDirectory: dir.path,
       scriptHost: host,
     ));

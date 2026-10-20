@@ -4,7 +4,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 /// A host that draws its area and its file tabs as labels.
@@ -62,8 +62,8 @@ class _Never implements Listenable {
 
 WebworkAppState _state() {
   final keys = WebworkKeyController(
-    provider: WebworkMemoryKeyRegistry(),
-    store: WebworkInMemoryKeyStore(),
+    provider: TomMemoryKeyRegistry(),
+    store: TomInMemoryKeyStore(),
   );
   return WebworkAppState(
     workspace: WebworkWorkspaceController(),

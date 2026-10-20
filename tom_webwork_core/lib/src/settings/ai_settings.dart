@@ -27,7 +27,6 @@ import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/errors.dart';
 import '../model/preferences.dart';
-import '../yaml/section_codec.dart';
 import 'agent_tool_settings.dart';
 
 /// One VS Code CLI server that answered a discovery scan.
@@ -291,7 +290,7 @@ class WebworkAiSettings {
   /// defaults" are the same situation and must not diverge.
   factory WebworkAiSettings.decode(String? fragment, {String? location}) {
     if (fragment == null || fragment.trim().isEmpty) return defaults;
-    final decoded = webworkToPlain(yaml.loadYaml(fragment));
+    final decoded = tomYamlToPlain(yaml.loadYaml(fragment));
     if (decoded == null) return defaults;
     if (decoded is! Map) {
       throw WebworkFormatException(

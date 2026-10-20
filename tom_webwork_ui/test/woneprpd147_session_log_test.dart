@@ -16,7 +16,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -53,7 +55,7 @@ WebworkDocument _doc() => WebworkDocument.of(rootId: idRoot, sections: [
     type: WebworkSectionType.password,
     content: {
       'username': 'alexis',
-      'password': WebworkProtectedValue.of(secretMarker),
+      'password': TomProtectedValue.of(secretMarker),
     },
   ),
 ]);
@@ -72,11 +74,11 @@ Future<MemoryRemote> _vault() async {
   final provider = WebworkKeyProvider();
   final keys = WebworkKeyController(
     provider: provider,
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   await keys.registerOverride(
     locator,
-    const WebworkKeyMaterial(passphrase: passphrase),
+    const TomKeyMaterial(passphrase: passphrase),
   );
   final store = WebworkDocumentStore(
     backends: [MemoryStorage(remote)],
@@ -94,7 +96,7 @@ _Rig _device(MemoryRemote remote) {
   final provider = WebworkKeyProvider();
   final keys = WebworkKeyController(
     provider: provider,
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   final lifecycle = WebworkLifecycleController(
     keys: keys,

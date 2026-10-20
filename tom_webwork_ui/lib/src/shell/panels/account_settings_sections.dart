@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -502,13 +503,13 @@ class _KeyListState extends State<_KeyList> {
 /// The picker is the one the host behind [context] offers; the dialog's own
 /// route sits above the app scope, so it is found here and handed down with
 /// the context it was opened from.
-Future<WebworkKeyMaterial?> _showKeyDialog(
+Future<TomKeyMaterial?> _showKeyDialog(
   BuildContext context, {
   required String title,
   required String explanation,
 }) {
   final keyFiles = webworkKeyFilePickerOf(context);
-  return showDialog<WebworkKeyMaterial>(
+  return showDialog<TomKeyMaterial>(
     context: context,
     builder: (_) => _KeyDialog(
       title: title,

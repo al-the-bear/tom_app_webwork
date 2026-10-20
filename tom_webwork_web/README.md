@@ -145,7 +145,7 @@ claim a lie on this platform alone.
 
 `package:kdbx` is **not linked** by this build. `WebworkKeyController` — the
 shell's P8 surface, which every root builds — is typed on the `kdbx`-free
-`WebworkKeyRegistry` port, and this root gives it `WebworkMemoryKeyRegistry`,
+`TomKeyRegistry` port, and this root gives it `TomMemoryKeyRegistry`,
 which holds what the key prompt collects and opens nothing. No KDBX codec is
 registered, the actions refuse an encrypted locator in front of the dialog with
 the reason, and the store refuses it behind. That this root's import closure
@@ -255,6 +255,7 @@ the sync loop are the same objects; every line below differs.
 
 ```dart
 import 'package:flutter/material.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_core_storage/web.dart';
@@ -267,8 +268,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final tokens = TomInMemoryTokenSource(); // session only — no container
   final keys = WebworkKeyController(
-    provider: WebworkMemoryKeyRegistry(), // holds keys, opens nothing
-    store: WebworkInMemoryKeyStore(), // in-session, permanently
+    provider: TomMemoryKeyRegistry(), // holds keys, opens nothing
+    store: TomInMemoryKeyStore(), // in-session, permanently
   );
 
   final app = WebworkAppState(

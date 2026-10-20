@@ -10,6 +10,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const hostLoc = '/w/notes/host.webwork';
@@ -96,7 +97,7 @@ WebworkDocument library() => WebworkDocument.of(rootId: idLibRoot, sections: [
         type: WebworkSectionType.password,
         created: t0,
         modified: t0,
-        content: {'username': 'me', 'password': WebworkProtectedValue.of('hunter2')},
+        content: {'username': 'me', 'password': TomProtectedValue.of('hunter2')},
       ),
     ]);
 

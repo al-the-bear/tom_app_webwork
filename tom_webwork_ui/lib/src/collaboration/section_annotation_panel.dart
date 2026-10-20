@@ -30,6 +30,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:uuid/uuid.dart';
 
@@ -834,7 +835,7 @@ class _WebworkSectionAnnotationPanelState
         todo: WebworkTodo(id: _uuid.v4(), title: '')
           ..recordCreation(
             on: _now,
-            author: WebworkIdentity.attributionOf(_author),
+            author: TomIdentity.attributionOf(_author),
           ),
         envelope: WebworkAnnotationEnvelope(
           created: _now,
@@ -889,7 +890,7 @@ class _WebworkSectionAnnotationPanelState
                         todo: annotated.todo,
                         readOnly: widget.readOnly,
                         section: _section,
-                        author: WebworkIdentity.attributionOf(_author),
+                        author: TomIdentity.attributionOf(_author),
                         onChanged: (edited) => _write(
                           store,
                           () => WebworkTodoAnnotationEdit.update(

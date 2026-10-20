@@ -18,6 +18,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -45,7 +46,7 @@ WebworkDocument _doc() {
 }
 
 /// A keychain the user can lock and unlock between calls.
-class _LockableSecretStore implements WebworkSecretStore {
+class _LockableSecretStore implements TomSecretStore {
   bool locked = true;
   final entries = <String, String>{};
 

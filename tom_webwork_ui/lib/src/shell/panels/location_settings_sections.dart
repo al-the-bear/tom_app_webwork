@@ -24,7 +24,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 
 import '../app_state.dart';
 import '../shell_actions.dart';
@@ -155,7 +155,7 @@ class _LocationListState extends State<_LocationList> {
 
   Future<void> _rename(
     WebworkAppState app,
-    WebworkStorageLocation location,
+    TomStorageLocation location,
   ) async {
     final name = await showWebworkLocationNameDialog(
       context,
@@ -170,7 +170,7 @@ class _LocationListState extends State<_LocationList> {
 
   Future<void> _write(
     WebworkAppState app,
-    WebworkStorageLocation location,
+    TomStorageLocation location,
   ) async {
     final landed = await widget.browser.registerLocation(location);
     // The Explorer's LOCATIONS and the picker read the registry on build;

@@ -8,6 +8,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -70,7 +71,7 @@ WebworkDocument documentWith(
         id: idSecret,
         headline: 'Bank',
         type: WebworkSectionType.password,
-        content: {'username': 'u', 'password': WebworkProtectedValue.of('p')},
+        content: {'username': 'u', 'password': TomProtectedValue.of('p')},
       ),
     ]);
 

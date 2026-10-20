@@ -89,7 +89,7 @@ on a new todo, and `changeStatus(next, on:, by:)` moves it to another status
 while keeping the completion facts true — entering `completed` records
 `completed_date` and `completed_by`, leaving it clears both, `updated` is
 stamped. Every editing surface uses the two, with the author id from
-`WebworkIdentity.attributionOf`, which reads the `unknown` sentinel as no
+`TomIdentity.attributionOf`, which reads the `unknown` sentinel as no
 author.
 
 Todos move and copy between a C3 section, a C4 board and a todo file as a
@@ -1857,7 +1857,7 @@ encrypted bytes it is, under any policy. Everything else is plaintext unless the
 policy carries a `TomCacheCipher`, in which case blobs and `meta/` records
 are sealed. `TomAesGcmCacheCipher` (in `tom_core_storage`'s `cipher.dart`) is
 AES-256-GCM with a random nonce per file; `forDevice(secrets, handle:)` keeps
-its key in the secret store — a `WebworkSecretStore`, which implements the
+its key in the secret store — a `TomSecretStore`, which implements the
 two-member `TomCacheKeyStore` port — under the handle the desktop host names
 (`webwork.cache.key`), minting it on first use.
 `adopt(policy)` changes the policy while running, and turning sealing on or off
@@ -1874,7 +1874,7 @@ about GitHub, so `test/woneprpd26_storage_cache_live_test.dart` executes it
 against a real repository: the third launch over one cache opens the document
 on requests that are all answered `304`.
 
-The two device settings are `WebworkDeviceSettings.cacheQuotaBytes` and
+The two device settings are `TomDeviceSettings.cacheQuotaBytes` and
 `cacheEncryption`; both answer null when the device states nothing.
 
 **Who reaches a blob.** Every blob records the container locators it was read
@@ -1885,20 +1885,20 @@ from a forgotten location — see below.
 
 ## Forgetting a location (D3 §6)
 
-`WebworkLocationForgetting` removes a storage location and every trace this
+`TomLocationForgetting` (`tom_core_settings`) removes a storage location and every trace this
 device holds for it, keyed by the locators inside it (the path-boundary rule of
 `tomLocationCovers`; a `\` continues a Windows path):
 
 | Trace | Removed by |
 | --- | --- |
-| the `locations` entry | `WebworkLocationRegistry.forget` |
-| per-file key overrides — persisted and session-only | `WebworkKeyStore.removeOverride`, `WebworkKeyRegistry.removeKeyFor` (enumerated by `overriddenLocators`) |
+| the `locations` entry | `TomLocationRegistry.forget` |
+| per-file key overrides — persisted and session-only | `TomKeyStore.removeOverride`, `TomKeyRegistry.removeKeyFor` (enumerated by `overriddenLocators`) |
 | blobs reachable only from it | `TomStorageCache.scrubLocation` — a blob another location still owns stays; one with no recorded owner goes |
 | its `meta/` | the same, under `TomStorage.cacheMetaScope` (GitHub: `github/<owner>/<repo>`), kept while another registered location shares the scope |
 | its journal entries | `TomCommitJournal.scrubLocation` |
 
 ```dart
-final forgetting = WebworkLocationForgetting(
+final forgetting = TomLocationForgetting(
   locations: registry,
   keyStore: keyStore,
   keyRegistries: [documentKeys, collaborationKeys],
@@ -2143,7 +2143,7 @@ cannot tell a transient fault from a full disk, and retrying per line turns the
 second into a stall on every operation that logs. And its `path` is settable,
 because §7.1 puts the location in *device* settings and those are read after the
 first frame — so a root builds the sink at its own default and repoints it if
-the device states another. `WebworkDeviceSettings.diagnosticsLogPath` is that
+the device states another. `TomDeviceSettings.diagnosticsLogPath` is that
 key. `minimumLevel` is settable for the same reason and lives beside it as
 `diagnosticsLogLevel`: `info` unless the device states otherwise, so `debug` —
 excluded by default, since a debug line is written for somebody who is looking
@@ -2254,7 +2254,9 @@ roaming `preferences.themeMode` while it is stated. `layoutKeys` names the four
 keys the shell writes as it is arranged, and `clearLayout()` removes them (D4
 §5's layout reset).
 
-**The device file has one writer queue.** `WebworkDeviceSettings.save` is
+**The device file has one writer queue.** The file is `tom_core_settings`'
+`TomDeviceSettings`, with Webwork's own keys added by the `WebworkDeviceKeys`
+extension; `TomDeviceSettings.save` is
 serialized on the object, like the settings container's writer: each save
 commits the values as they are when its turn comes, over the head the previous
 save produced, so the layout, the cache, the log and the formula backend never
@@ -2267,7 +2269,7 @@ secret): `TomInMemoryTokenSource.listings`, `WebworkKdbxTokenStore.listings`.
 
 **A credential never reaches a surface (S15).** The `tokens`, `keys` and
 `locations` groups hand a secret out only through `tokenFor`, `.secret`, the key
-store's `load…` methods and `WebworkKeyMaterial`'s fields; a location carries no
+store's `load…` methods and `TomKeyMaterial`'s fields; a location carries no
 `Password` of its own. `test/woneqr58_credential_isolation_test.dart` puts a
 sentinel secret in all three groups and finds it in nothing a settings surface,
 a log line or a document is built from (listings, locators, locations, every
@@ -2295,7 +2297,7 @@ than a restatement:
 | `tokens` | per-host entries, keyed by Title | `WebworkKdbxTokenStore` |
 | `keys` | per-scope protected values + per-file entries keyed by URL | `WebworkKdbxKeyStore` |
 | `identity` | one entry, mapped onto `Title` / `UserName` | `WebworkKdbxIdentityStore` |
-| `locations` | per-location entries, keyed by URL | `WebworkKdbxLocationStore`, behind `WebworkLocationRegistry` |
+| `locations` | per-location entries, keyed by URL | `WebworkKdbxLocationStore`, behind `TomLocationRegistry` |
 | `preferences` | one-entry `webwork.content` YAML fragment (`themeMode`, `defaultCategories`, `tocGenerators`, `clipboardClearSeconds`) | `WebworkRoamingPreferences` |
 | `scripting` / `collaboration` / `sync` / `ai` / `publishing` | one-entry `webwork.content` YAML fragments | the D32 / D11 / D28 / D13 / D29 settings types |
 
@@ -2331,29 +2333,32 @@ already-generic surface, so adding all four groups cost **zero** edits to
 
 **The §1.4 bootstrap** answers how a device comes to hold a key for a container
 that holds all the other keys. Exactly one secret per device: 32 minted random
-bytes in the platform secret store (`WebworkSecretStore`), with only its
-*handle* in the plaintext device file. The key is **minted, not chosen** — a
+bytes in the platform secret store (`TomSecretStore`), with only its
+*handle* in the plaintext device file. Minting, storing and recording are
+`tom_core_settings`' `TomSettingsKeyBootstrap`, which knows no container
+format; `WebworkSettingsBootstrap` adds the KDBX half — the key registered with
+the key provider and the container returned. The key is **minted, not chosen** — a
 first-launch passphrase prompt for a file the user has not heard of teaches them
 to type one without reading — and losing it loses only the settings, because
 documents carry their own P8 keys. `ensure()` is idempotent and writes the
 device file only when the handle changed, so a wiped keychain re-mints the
 secret without orphaning a handle a restored keychain might have brought back.
 
-A secret store that cannot be *asked* — a locked or denied keychain, a missing entitlement, a channel that errored — is a different situation from a miss, which the bootstrap handles by minting. The bootstrap raises it as `WebworkSecretStoreException`, naming the call that failed (`WebworkSecretStoreStep.read` / `.write`) and carrying the store's own exception as `cause`, so a host can tell it from a container that would not open without this package naming any platform's exception type. The desktop hosts absorb it as a settings state (`keyUnavailable`) and log its type and code (WONEQRB9-1..4, woneqrb9).
+A secret store that cannot be *asked* — a locked or denied keychain, a missing entitlement, a channel that errored — is a different situation from a miss, which the bootstrap handles by minting. The bootstrap raises it as `TomSecretStoreException`, naming the call that failed (`TomSecretStoreStep.read` / `.write`) and carrying the store's own exception as `cause`, so a host can tell it from a container that would not open without this package naming any platform's exception type. The desktop hosts absorb it as a settings state (`keyUnavailable`) and log its type and code (`tom_core_settings`' SETTINGS-BOOT-4…6, and WONEQRB9-4 here).
 
-The **P8 key port** (`WebworkKeyMaterial`, `WebworkKeyStore`,
-`WebworkKeyRegistry`) lives here rather than in the shell for the same reason:
+The **P8 key port** (`TomKeyMaterial`, `TomKeyStore`,
+`TomKeyRegistry`) is `tom_core_settings`', outside the shell for the same reason:
 the `keys` group is read by things with no widget tree — the bootstrap runs
 before any UI exists, and a sync loop opens a container with no prompt
 available. It is in the **default** entry point and names no `kdbx` type: keys
 are stated as material, and turning material into `Credentials` is an extension
-behind `tom_webwork_kdbx.dart`. `WebworkKeyRegistry` is what the shell's key
+behind `tom_webwork_kdbx.dart`. `TomKeyRegistry` is what the shell's key
 controller drives; `WebworkKeyProvider` is its KDBX binding, which opens
-containers, and `WebworkMemoryKeyRegistry` the binding for a build with no KDBX
+containers, and `TomMemoryKeyRegistry` the binding for a build with no KDBX
 codec, which holds keys and opens nothing. Which one a build has is a
 composition-root decision, so a root that cannot run `package:kdbx` — the
 browser one — does not link it; `wonecodeprpd7_key_port_test.dart` walks that
-root's import closure across packages to keep it so. `WebworkKeyMaterial` keeps `isEmpty` and
+root's import closure across packages to keep it so. `TomKeyMaterial` keeps `isEmpty` and
 `isResolvable` apart because a `keys` entry stores a key file's *locator*, never
 its bytes (§1.3), so material read back from settings routinely names a file it
 has not opened; that is what lets a start-up skip such an entry rather than

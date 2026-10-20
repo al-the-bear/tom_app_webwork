@@ -12,6 +12,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_core_storage/web.dart';
@@ -24,8 +25,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final tokens = TomInMemoryTokenSource(); // session only — no container
   final keys = WebworkKeyController(
-    provider: WebworkMemoryKeyRegistry(), // holds keys, opens nothing
-    store: WebworkInMemoryKeyStore(), // in-session, permanently
+    provider: TomMemoryKeyRegistry(), // holds keys, opens nothing
+    store: TomInMemoryKeyStore(), // in-session, permanently
   );
 
   final app = WebworkAppState(

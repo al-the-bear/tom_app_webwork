@@ -1,18 +1,18 @@
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 
 /// Drives the P8 per-file key flow (spec_app_shell §4.2) on top of a core
-/// [WebworkKeyRegistry] and a [WebworkKeyStore].
+/// [TomKeyRegistry] and a [TomKeyStore].
 ///
 /// Responsibilities:
 /// * hydrate the registries from the persisted default keys + per-file
 ///   overrides (the D3 §1.2 `keys` group) once the settings container is open;
-/// * register user-supplied [WebworkKeyMaterial] (from the key-prompt dialog
+/// * register user-supplied [TomKeyMaterial] (from the key-prompt dialog
 ///   W11) as a per-file override, and optionally persist it ("remember for
 ///   this file");
 /// * expose the same flow for both documents and collaboration sidecars.
 ///
 /// **Typed on the port, not on a binding.** The registries are
-/// [WebworkKeyRegistry], stated in key material, so the shell names no `kdbx`
+/// [TomKeyRegistry], stated in key material, so the shell names no `kdbx`
 /// type. Which binding a build has — the KDBX provider that opens containers,
 /// or the in-memory one for a build with no KDBX codec — is decided by the
 /// composition root, like its storage backends and document codecs. That is
@@ -38,7 +38,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 /// replacement goes through [adoptStore], which carries a key remembered in
 /// the meantime across — a root that assigned [store] directly would lose it.
 class WebworkKeyController {
-  final WebworkKeyRegistry provider;
+  final TomKeyRegistry provider;
 
   /// The registry collaboration sidecars are opened through (D11).
   ///
@@ -46,22 +46,22 @@ class WebworkKeyController {
   /// separate collaboration key gets it — and [hydrate] copies the document
   /// default across when they have not. Defaults to a second scope of
   /// [provider]'s own binding.
-  final WebworkKeyRegistry collaborationProvider;
+  final TomKeyRegistry collaborationProvider;
 
   /// Where keys are persisted. Replaced once the settings container is open —
   /// through [adoptStore] only, which is why there is no setter.
-  WebworkKeyStore get store => _store;
-  WebworkKeyStore _store;
+  TomKeyStore get store => _store;
+  TomKeyStore _store;
 
   /// The document default as last registered, kept so the collaboration
   /// registry can follow it: the port states keys as material, and material is
   /// what a second registry has to be given.
-  WebworkKeyMaterial? _documentDefault;
+  TomKeyMaterial? _documentDefault;
 
   WebworkKeyController({
     required this.provider,
-    required WebworkKeyStore store,
-    WebworkKeyRegistry? collaborationProvider,
+    required TomKeyStore store,
+    TomKeyRegistry? collaborationProvider,
   })  : _store = store,
         collaborationProvider = collaborationProvider ?? provider.newScope();
 
@@ -115,7 +115,7 @@ class WebworkKeyController {
   /// hold is touched. Each carried key is written through [next]'s own write
   /// path, so a container-backed store commits it as it commits any other
   /// remembered key.
-  Future<void> adoptStore(WebworkKeyStore next) async {
+  Future<void> adoptStore(TomKeyStore next) async {
     final previous = store;
     if (!identical(previous, next)) {
       final documentDefault = await previous.loadDefaultKey();
@@ -138,7 +138,7 @@ class WebworkKeyController {
   /// default of its own, for collaboration files too). Persists it when
   /// [persist] is true.
   Future<void> setDefaultKey(
-    WebworkKeyMaterial material, {
+    TomKeyMaterial material, {
     bool persist = true,
   }) async {
     provider.registerDefault(material);
@@ -156,7 +156,7 @@ class WebworkKeyController {
   /// Sets the default key used for collaboration sidecars (D11), independently
   /// of the document default.
   Future<void> setCollaborationDefaultKey(
-    WebworkKeyMaterial material, {
+    TomKeyMaterial material, {
     bool persist = true,
   }) async {
     collaborationProvider.registerDefault(material);
@@ -168,7 +168,7 @@ class WebworkKeyController {
   /// file" checkbox), otherwise the override lives only for this session.
   Future<void> registerOverride(
     String locator,
-    WebworkKeyMaterial material, {
+    TomKeyMaterial material, {
     bool remember = true,
   }) async {
     provider.registerKeyFor(locator, material);
@@ -243,7 +243,7 @@ class WebworkKeyShape {
   const WebworkKeyShape({required this.hasPassphrase, this.keyFileLocator});
 
   /// The shape of [material], or null when it states nothing.
-  static WebworkKeyShape? of(WebworkKeyMaterial? material) {
+  static WebworkKeyShape? of(TomKeyMaterial? material) {
     if (material == null || material.isEmpty) return null;
     final passphrase = material.passphrase;
     final keyFile = material.keyFileLocator;

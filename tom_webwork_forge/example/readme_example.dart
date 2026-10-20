@@ -6,7 +6,7 @@
 /// compile.
 library;
 
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -17,8 +17,8 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// and which content views exist stays a composition-root decision.
 ForgeWebworkEditor hostWebworkInForge(String locator) {
   final keys = WebworkKeyController(
-    provider: WebworkMemoryKeyRegistry(),
-    store: WebworkInMemoryKeyStore(),
+    provider: TomMemoryKeyRegistry(),
+    store: TomInMemoryKeyStore(),
   );
   final app = WebworkAppState(
     workspace: WebworkWorkspaceController(),

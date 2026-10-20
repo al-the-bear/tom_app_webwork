@@ -9,6 +9,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -56,7 +57,7 @@ class Device {
       settings: WebworkCollaborationSettings(
         backends: {folder: WebworkAnnotationBackend.githubIssues},
       ),
-      identity: WebworkIdentity(authorId: 'fake-user', displayName: 'Fake'),
+      identity: TomIdentity(authorId: 'fake-user', displayName: 'Fake'),
       sync: sync,
       createStore: (scope, backend, form) => WebworkAnnotationStoreResult(
         WebworkGitHubIssueAnnotationStore(

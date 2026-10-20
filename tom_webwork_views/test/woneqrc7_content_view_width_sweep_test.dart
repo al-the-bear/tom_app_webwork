@@ -31,7 +31,9 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -305,7 +307,7 @@ Map<String, Object?> delta(String text) => {
                 'a-reviewer-with-a-long-account-name@'
                     'git.a-very-long-enterprise-hostname.example.com',
             WebworkPasswordFields.keyPassword:
-                WebworkProtectedValue.of('correct horse battery staple'),
+                TomProtectedValue.of('correct horse battery staple'),
             WebworkPasswordFields.keyUrl: unbreakable,
             WebworkPasswordFields.keyNotes:
                 '${longTitle(0)}\n${longTitle(1)}\n$unbreakable\n'
@@ -427,7 +429,7 @@ WebworkDocument doc(WebworkSectionType type) {
 WebworkAppState buildState() {
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   final state = WebworkAppState(
     workspace: WebworkWorkspaceController(),

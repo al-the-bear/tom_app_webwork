@@ -277,7 +277,7 @@ more than one document at once:
   are drained when it attaches; errors are not, because raising a modal out of
   `didChangeDependencies` would build a route while the tree that owns the
   navigator is still resolving.
-- **Identity (D3 §1.2)** — the controller holds the whole `WebworkIdentity`,
+- **Identity (D3 §1.2)** — the controller holds the whole `TomIdentity`,
   not just a name, and `author` is a getter that returns the **id**. D11 §1.2
   calls `author` a "free string — a display name, or the GitHub login", and the
   second half settles it: the Issues backend stamps `gh.user.login`, a stable
@@ -566,7 +566,7 @@ more than one document at once:
   Forgetting a row is D3 §6's **"Forget this repo/location"**, a confirmed
   action: the host's `onForget` runs `runWebworkForgetLocation`, which surveys
   what the device keeps for the location (core's
-  `WebworkLocationForgetting`), asks — Keep is the default — and scrubs the
+  `TomLocationForgetting`), asks — Keep is the default — and scrubs the
   `locations` entry, the remembered document keys inside it, its cache blobs
   and `meta/`, and its journal entries. While the offline journal holds
   changes for the location that never reached the remote, the dialog lists
@@ -842,10 +842,9 @@ more than one document at once:
   would be the one row §4.3.2 requires the eye to catch and the one the eye
   would learn to skip.
 - **Keys (P8)** — `WebworkKeyController`: the *flow* around a key (hydrate,
-  prompt, remember, forget), over a `WebworkKeyStore` the composition root
-  supplies. The **port itself is not here** — `WebworkKeyStore`,
-  `WebworkKeyMaterial` and `WebworkKeyRegistry` live in `tom_webwork_core`'s
-  default entry point, because the D3 §1.2 `keys` group is read by things with
+  prompt, remember, forget), over a `TomKeyStore` the composition root
+  supplies. The **port itself is not here** — `TomKeyStore`,
+  `TomKeyMaterial` and `TomKeyRegistry` live in `tom_core_settings`, because the D3 §1.2 `keys` group is read by things with
   no widget tree: the §1.4 bootstrap runs before any UI exists, and a sync loop
   opens a container with no prompt available. The shell keeps what genuinely
   needs a shell, and **names no `kdbx` type**: the controller is typed on the
@@ -1750,6 +1749,7 @@ Flutter and `tom_webwork_core`, and on nothing else.
 
 ```dart
 import 'package:flutter/material.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -1758,8 +1758,8 @@ void main() {
     // Which key registry a build has is a composition-root decision. This
     // one holds what the key prompt collects and opens nothing, so the
     // example links no `kdbx`.
-    provider: WebworkMemoryKeyRegistry(),
-    store: WebworkInMemoryKeyStore(),
+    provider: TomMemoryKeyRegistry(),
+    store: TomInMemoryKeyStore(),
   );
   final state = WebworkAppState(
     workspace: WebworkWorkspaceController(),

@@ -255,7 +255,7 @@ class WebworkSectionCodec {
       throw WebworkFormatException('fragment is not well-formed YAML: '
           '${e.message}');
     }
-    final plain = webworkToPlain(parsed);
+    final plain = tomYamlToPlain(parsed);
     if (plain is! Map<String, Object?>) {
       throw const WebworkFormatException('fragment is not a YAML mapping');
     }
@@ -671,23 +671,6 @@ Map<String, Object?> _orderedRow(
     for (final key in tomSortedRemainder(row.keys, ['id', ...names]))
       key: row[key],
   };
-}
-
-/// Converts `package:yaml` node types into plain Dart maps/lists/scalars.
-Object? webworkToPlain(Object? node) {
-  if (node is yaml.YamlMap) {
-    return <String, Object?>{
-      for (final e in node.entries) e.key.toString(): webworkToPlain(e.value),
-    };
-  }
-  if (node is yaml.YamlList) return [for (final e in node) webworkToPlain(e)];
-  if (node is Map) {
-    return <String, Object?>{
-      for (final e in node.entries) e.key.toString(): webworkToPlain(e.value),
-    };
-  }
-  if (node is List) return [for (final e in node) webworkToPlain(e)];
-  return node;
 }
 
 /// Deep structural equality over plain maps / lists / scalars.

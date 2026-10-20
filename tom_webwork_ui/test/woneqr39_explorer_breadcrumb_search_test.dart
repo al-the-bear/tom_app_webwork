@@ -28,6 +28,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -139,7 +141,7 @@ WebworkDocument notes() => WebworkDocument.of(rootId: b0, sections: [
         id: b2,
         headline: 'Pricing vault',
         type: WebworkSectionType.password,
-        content: {'username': 'root', 'password': WebworkProtectedValue.of('pricing-secret')},
+        content: {'username': 'root', 'password': TomProtectedValue.of('pricing-secret')},
       ),
     ]);
 
@@ -149,8 +151,8 @@ class _Host implements WebworkShellActions, WebworkLocationBrowser {
   final openedFrom = <String>[];
 
   @override
-  List<WebworkStorageLocation> get registeredLocations => const [
-        WebworkStorageLocation(displayName: 'Team folder', locator: 'mem:/w/a'),
+  List<TomStorageLocation> get registeredLocations => const [
+        TomStorageLocation(displayName: 'Team folder', locator: 'mem:/w/a'),
       ];
 
   @override
@@ -162,7 +164,7 @@ class _Host implements WebworkShellActions, WebworkLocationBrowser {
       false;
 
   @override
-  Future<bool> registerLocation(WebworkStorageLocation location) async =>
+  Future<bool> registerLocation(TomStorageLocation location) async =>
       false;
 
   @override
@@ -193,7 +195,7 @@ class _Device {
   final remote = MemoryRemote();
   final provider = WebworkKeyProvider();
   late final keys =
-      WebworkKeyController(provider: provider, store: WebworkInMemoryKeyStore());
+      WebworkKeyController(provider: provider, store: TomInMemoryKeyStore());
   late final app = WebworkAppState(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(

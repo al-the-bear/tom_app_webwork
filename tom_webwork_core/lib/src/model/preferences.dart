@@ -101,7 +101,7 @@ class WebworkPreferences {
   /// An empty or blank fragment is the empty mapping.
   factory WebworkPreferences.decode(String fragment, {String? location}) {
     if (fragment.trim().isEmpty) return empty;
-    final decoded = webworkToPlain(yaml.loadYaml(fragment));
+    final decoded = tomYamlToPlain(yaml.loadYaml(fragment));
     if (decoded == null) return empty;
     if (decoded is! Map) {
       throw WebworkFormatException(

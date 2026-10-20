@@ -8,6 +8,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const idRoot = '00000000-0000-4000-8000-000000000001';
@@ -74,7 +75,7 @@ WebworkDocument document({List<WebworkChild>? rootChildren}) {
     id: idSecret,
     headline: 'Bank login',
     type: WebworkSectionType.password,
-    content: {'username': 'admin', 'password': WebworkProtectedValue.of('hunter2')},
+    content: {'username': 'admin', 'password': TomProtectedValue.of('hunter2')},
   ));
   d.attachSection(WebworkSection(
     id: idText,

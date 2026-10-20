@@ -16,6 +16,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
@@ -38,7 +39,7 @@ WebworkSection _section(WebworkSectionType type, Map<String, Object?> content) =
 
 /// Encodes and reads back the `content` mapping as plain Dart, in emitted order.
 Map<String, Object?> _emitted(WebworkSection section) {
-  final map = webworkToPlain(yaml.loadYaml(codec.encode(section))) as Map<String, Object?>;
+  final map = tomYamlToPlain(yaml.loadYaml(codec.encode(section))) as Map<String, Object?>;
   return map['content'] as Map<String, Object?>;
 }
 

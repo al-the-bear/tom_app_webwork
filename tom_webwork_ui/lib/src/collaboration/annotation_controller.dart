@@ -30,6 +30,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -492,11 +493,11 @@ class WebworkAnnotationController extends ChangeNotifier {
   /// is not a preference about a *folder*: it is one fact about the person, and
   /// it roams between their devices. The default has to be truthful about
   /// knowing nothing rather than guess a plausible name, which is what
-  /// [WebworkIdentity.unknown] is for.
+  /// [TomIdentity.unknown] is for.
   ///
   /// The **whole** identity and not just the id, because the group has two
   /// fields and they are not interchangeable — see [author].
-  WebworkIdentity identity;
+  TomIdentity identity;
 
   /// The string stamped into an annotation envelope.
   ///
@@ -505,7 +506,7 @@ class WebworkAnnotationController extends ChangeNotifier {
   /// one that settles it: the GitHub backend stamps `gh.user.login`, a stable
   /// handle, so stamping a renameable display name locally would make the same
   /// person two different authors depending on which backend a folder used.
-  /// `WebworkIdentity` separates the two for exactly this reason — a rename
+  /// `TomIdentity` separates the two for exactly this reason — a rename
   /// must not orphan everything already written.
   String get author => identity.authorId;
 
@@ -537,7 +538,7 @@ class WebworkAnnotationController extends ChangeNotifier {
   /// forbids a plaintext settings copy, so before a P8 key exists there is
   /// nowhere to put one, and an identity that is live but will not survive a
   /// restart is a different promise from a saved one.
-  final Future<bool> Function(WebworkIdentity identity)? persistIdentity;
+  final Future<bool> Function(TomIdentity identity)? persistIdentity;
 
   /// Copies that have not yet been retired or abandoned, one per folder.
   final Map<WebworkAnnotationScope, WebworkBackendMigration> _migrations = {};
@@ -583,7 +584,7 @@ class WebworkAnnotationController extends ChangeNotifier {
     this.diagnostics = const TomNullDiagnostics(),
     this.persistSettings,
     this.persistIdentity,
-    this.identity = WebworkIdentity.unknown,
+    this.identity = TomIdentity.unknown,
   })  : _factory = createStore,
         _convert = convertContainer,
         _syncUnits = syncUnits;
@@ -891,7 +892,7 @@ class WebworkAnnotationController extends ChangeNotifier {
   /// who they are would be a worse answer than an unsaved preference. Nothing
   /// already written is restamped — a rename is not a rewrite of history, which
   /// is the whole reason the id and the display name are separate fields.
-  Future<bool> applyIdentity(WebworkIdentity next) async {
+  Future<bool> applyIdentity(TomIdentity next) async {
     identity = next;
     notifyListeners();
     final persist = persistIdentity;

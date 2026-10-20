@@ -9,6 +9,7 @@ library;
 export 'src/script_editor.dart';
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_documents/tom_webwork_documents.dart';
@@ -145,7 +146,7 @@ void registerWebworkContentViews(WebworkAppState app) {
         // The D8 §7.2 overlay's item card: the checklist opens on that row.
         focusItemId: data.focusBlockId,
         // Who adds and completes rows here (D3 §1.2 identity, D8 §2.1).
-        author: WebworkIdentity.attributionOf(data.author),
+        author: TomIdentity.attributionOf(data.author),
       ),
     )
     ..register(

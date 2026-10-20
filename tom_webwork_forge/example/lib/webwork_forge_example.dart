@@ -16,8 +16,8 @@ library;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
 
 /// One running Forge shell with Webwork in it, over [workspace].
@@ -40,7 +40,7 @@ class WebworkForgeExampleHost {
     required Directory workspace,
     required String settingsDirectory,
     required GlobalKey<NavigatorState> navigatorKey,
-    WebworkSecretStore? secrets,
+    TomSecretStore? secrets,
   }) {
     final shell = DefaultShellApi.withDefaultsAndFileSystem(
       fileSystem: RealFileSystem(rootDirectory: workspace),
@@ -171,7 +171,7 @@ class WebworkForgeExampleApp extends StatefulWidget {
   final List<String> open;
 
   /// The settings container's secret store; the platform keychain when null.
-  final WebworkSecretStore? secrets;
+  final TomSecretStore? secrets;
 
   /// Forge's preferences; the process-wide instance when null.
   final ForgePreferencesService? preferences;

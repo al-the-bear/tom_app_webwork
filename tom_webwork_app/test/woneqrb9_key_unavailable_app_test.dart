@@ -19,6 +19,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -26,7 +27,7 @@ import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 /// A keychain the user can lock and unlock between calls.
-class _LockableSecretStore implements WebworkSecretStore {
+class _LockableSecretStore implements TomSecretStore {
   bool locked = true;
   final entries = <String, String>{};
 
@@ -60,7 +61,7 @@ class _LockableSecretStore implements WebworkSecretStore {
 Future<void> _boot(
   WidgetTester tester,
   Directory dir,
-  WebworkSecretStore secrets,
+  TomSecretStore secrets,
 ) async {
   await tester.pumpWidget(
     WebworkApp(
@@ -181,7 +182,7 @@ void main() {
       // The prompt's "remember", while there is no `keys` group: held in the
       // controller's session store (the woneqrb1 shape).
       const vault = '/docs/vault.webwork.kdbx';
-      const material = WebworkKeyMaterial(passphrase: 'correct horse');
+      const material = TomKeyMaterial(passphrase: 'correct horse');
       await tester.runAsync(
           () => _app(tester).keys.registerOverride(vault, material));
 

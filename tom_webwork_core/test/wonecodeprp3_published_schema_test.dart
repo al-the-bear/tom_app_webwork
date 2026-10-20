@@ -23,7 +23,9 @@ library;
 import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_core_storage/io.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:yaml/yaml.dart' as yaml;
@@ -313,7 +315,7 @@ void main() {
       final fragment = codec.encode(section);
       expectSectionConforms(section);
 
-      final children = (webworkToPlain(yaml.loadYaml(fragment))
+      final children = (tomYamlToPlain(yaml.loadYaml(fragment))
           as Map<String, Object?>)['children'] as List;
       expect(children, hasLength(3));
       // §3.4 rule 1 fixes the within-entry order `$ref, embedded, alias`, and
@@ -344,7 +346,7 @@ void main() {
       );
       expectSectionConforms(section);
 
-      final map = webworkToPlain(yaml.loadYaml(codec.encode(section)))
+      final map = tomYamlToPlain(yaml.loadYaml(codec.encode(section)))
           as Map<String, Object?>;
       expect(
         (map['presentation'] as Map).keys.toList(),
@@ -376,7 +378,7 @@ void main() {
         template: true,
       );
       expectSectionConforms(marked);
-      final keys = (webworkToPlain(yaml.loadYaml(codec.encode(marked)))
+      final keys = (tomYamlToPlain(yaml.loadYaml(codec.encode(marked)))
               as Map<String, Object?>)
           .keys
           .toList();
@@ -398,7 +400,7 @@ void main() {
       final section = _section(
         idPassword,
         WebworkSectionType.password,
-        content: {'username': 'ada', 'password': WebworkProtectedValue.of('hunter2')},
+        content: {'username': 'ada', 'password': TomProtectedValue.of('hunter2')},
         presentation: const WebworkPresentation(slide: true),
         template: true,
       );
@@ -478,7 +480,7 @@ void main() {
       final manifest = File('${dir.path}/webwork.yaml').readAsStringSync();
       expectMatchesSchema(manifestSchema, manifest, what: 'Bundle manifest');
 
-      final body = (webworkToPlain(yaml.loadYaml(manifest))
+      final body = (tomYamlToPlain(yaml.loadYaml(manifest))
           as Map<String, Object?>)['webwork'] as Map<String, Object?>;
       expect(body['preferences'], isNotNull);
       expect(body['warnings'], isNotEmpty);
@@ -511,7 +513,7 @@ void main() {
       final manifest = File('${dir.path}/webwork.yaml').readAsStringSync();
       expectMatchesSchema(manifestSchema, manifest, what: 'Bundle manifest');
 
-      final body = (webworkToPlain(yaml.loadYaml(manifest))
+      final body = (tomYamlToPlain(yaml.loadYaml(manifest))
           as Map<String, Object?>)['webwork'] as Map<String, Object?>;
       final conflicts = (body['conflicts'] as List).cast<Map<String, Object?>>();
       expect(conflicts, hasLength(1));
@@ -530,7 +532,7 @@ void main() {
       // loop between the two schemas on one real save.
       final doc = documentOfEachType();
       await bundleStore.save(doc, TomDirectoryBundleMedium(dir));
-      final manifest = (webworkToPlain(yaml.loadYaml(
+      final manifest = (tomYamlToPlain(yaml.loadYaml(
         File('${dir.path}/webwork.yaml').readAsStringSync(),
       )) as Map<String, Object?>)['webwork'] as Map<String, Object?>;
       final files = (manifest['sections'] as Map).values.cast<String>();
@@ -805,7 +807,7 @@ void main() {
       });
 
       final fragment = codec.encode(polluted);
-      final row = ((webworkToPlain(yaml.loadYaml(fragment)) as Map<String, Object?>)
+      final row = ((tomYamlToPlain(yaml.loadYaml(fragment)) as Map<String, Object?>)
           ['content']! as Map<String, Object?>)['records'] as List;
       expect(
         (row.first as Map<String, Object?>).keys,
@@ -1025,7 +1027,7 @@ void main() {
           reason: 'the input must actually be out of order');
 
       final fragment = codec.encode(scrambled);
-      final emitted = (webworkToPlain(yaml.loadYaml(fragment))
+      final emitted = (tomYamlToPlain(yaml.loadYaml(fragment))
           as Map<String, Object?>)['content'] as Map<String, Object?>;
       expect(emitted.keys.toList(), ['schema', 'records', 'source', 'views']);
 

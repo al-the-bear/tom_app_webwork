@@ -21,7 +21,9 @@ library;
 import 'dart:convert';
 import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -95,7 +97,7 @@ WebworkDocument seed({bool withPassword = false, String? externalRef}) =>
           type: WebworkSectionType.password,
           created: t0,
           modified: t0,
-          content: {'username': 'root', 'password': WebworkProtectedValue.of('hunter2')},
+          content: {'username': 'root', 'password': TomProtectedValue.of('hunter2')},
         ),
     ]);
 
@@ -179,7 +181,7 @@ void main() {
       const dir = 'mem:/w/handbook.webwork';
       const kdbx = 'mem:/w/handbook.webwork.kdbx';
       const back = 'mem:/w/back/handbook.webwork';
-      h.keys.registerKeyFor(kdbx, const WebworkKeyMaterial(passphrase: 'k38'));
+      h.keys.registerKeyFor(kdbx, const TomKeyMaterial(passphrase: 'k38'));
       final open = await h.created(dir, seed());
       final fragments = fragmentsOf(h.remote, dir);
 
@@ -256,7 +258,7 @@ void main() {
       final h = Harness();
       const kdbx = 'mem:/w/vault.webwork.kdbx';
       const dir = 'mem:/w/vault.webwork';
-      h.keys.registerKeyFor(kdbx, const WebworkKeyMaterial(passphrase: 'k38'));
+      h.keys.registerKeyFor(kdbx, const TomKeyMaterial(passphrase: 'k38'));
       final open = await h.created(kdbx, seed(withPassword: true));
       final undo = WebworkUndoStack(open.document);
 
@@ -304,10 +306,10 @@ void main() {
       );
       expect(h.remote.exists(kdbx), isFalse);
 
-      h.keys.registerKeyFor(kdbx, const WebworkKeyMaterial(passphrase: 'own'));
+      h.keys.registerKeyFor(kdbx, const TomKeyMaterial(passphrase: 'own'));
       await h.convert(open, kdbx);
       final other = WebworkKeyProvider()
-        ..registerKeyFor(kdbx, const WebworkKeyMaterial(passphrase: 'own'));
+        ..registerKeyFor(kdbx, const TomKeyMaterial(passphrase: 'own'));
       final reader = WebworkDocumentStore(
         backends: [h.storage],
         codecs: [WebworkKdbxDocumentCodec(keys: other)],

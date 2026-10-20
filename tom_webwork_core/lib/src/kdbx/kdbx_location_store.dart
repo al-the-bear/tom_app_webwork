@@ -13,7 +13,7 @@ library;
 
 import 'package:kdbx/kdbx.dart';
 
-import '../settings/storage_location.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'kdbx_settings_store.dart';
 
 /// Reads and writes the `locations` group of a settings container.
@@ -31,18 +31,18 @@ class WebworkKdbxLocationStore {
   /// Entries with no locator are skipped rather than reported: this group is a
   /// convenience registry, and an entry a user created by hand in a password
   /// manager should cost them a missing row, not an error dialog.
-  List<WebworkStorageLocation> get locations => [
-        for (final entry in settings.entries(WebworkStorageLocation.groupName))
+  List<TomStorageLocation> get locations => [
+        for (final entry in settings.entries(TomStorageLocation.groupName))
           if (entry.getString(KdbxKeyCommon.URL)?.getText() case final locator?
               when locator.isNotEmpty)
-            WebworkStorageLocation(
+            TomStorageLocation(
               displayName: entry.getString(KdbxKeyCommon.TITLE)?.getText() ?? '',
               locator: locator,
             ),
       ];
 
   /// Registers [location], replacing whatever was held for its locator.
-  void put(WebworkStorageLocation location) {
+  void put(TomStorageLocation location) {
     final entry = _entryForLocator(location.locator) ?? _create();
     entry.setString(KdbxKeyCommon.URL, PlainValue(location.locator));
     entry.setString(KdbxKeyCommon.TITLE, PlainValue(location.displayName));
@@ -59,7 +59,7 @@ class WebworkKdbxLocationStore {
   }
 
   KdbxEntry? _entryForLocator(String locator) {
-    for (final entry in settings.entries(WebworkStorageLocation.groupName)) {
+    for (final entry in settings.entries(TomStorageLocation.groupName)) {
       if (entry.getString(KdbxKeyCommon.URL)?.getText() == locator) {
         return entry;
       }
@@ -68,7 +68,7 @@ class WebworkKdbxLocationStore {
   }
 
   KdbxEntry _create() {
-    final target = settings.group(WebworkStorageLocation.groupName);
+    final target = settings.group(TomStorageLocation.groupName);
     final entry = KdbxEntry.create(settings.file, target);
     target.addEntry(entry);
     return entry;

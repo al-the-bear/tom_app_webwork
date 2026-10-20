@@ -3,10 +3,11 @@
 Webwork's **password content type (C8)** — the Flutter half of D10, **read-only
 in wave 1**.
 
-The model half is not here, and that is the point. `WebworkProtectedValue`
-(the secret's type), `WebworkPasswordFields` (the typed §2.1 view of a
-section's content), the S9 exclusion predicate and the KDBX entry mapping all
-live in `tom_webwork_core`, because the store, the search index, the serialize
+The model half is not here, and that is the point. `TomProtectedValue`
+(the secret's type, `tom_crypto`'s), `WebworkPasswordFields` (the typed §2.1
+view of a section's content), the S9 exclusion predicate and the KDBX entry
+mapping all live outside Flutter — the type in `tom_crypto`, the rest in
+`tom_webwork_core` — because the store, the search index, the serialize
 visitor and the scripting DOM read them and cannot depend on Flutter (D2
 §1.2). This package is scoped to exactly what needs a widget tree.
 
@@ -70,12 +71,13 @@ the section's own tab and in a merge pane.
 ## Example
 
 The body reads one section — one the KDBX store produced, whose secret is a
-`WebworkProtectedValue` from the moment it was read — and the shell's
+`TomProtectedValue` from the moment it was read — and the shell's
 protected clipboard:
 
 ```dart
 import 'package:flutter/material.dart';
 import 'package:tom_basics/utilities.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_passwords/tom_webwork_passwords.dart';
@@ -90,7 +92,7 @@ void main() {
     type: WebworkSectionType.password,
     content: {
       'username': 'ada',
-      'password': WebworkProtectedValue.of('correct horse battery staple'),
+      'password': TomProtectedValue.of('correct horse battery staple'),
       'url': 'https://bank.example',
       'notes': 'Second factor on the phone.',
     },

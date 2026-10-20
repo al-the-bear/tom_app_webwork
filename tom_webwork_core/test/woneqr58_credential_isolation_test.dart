@@ -22,10 +22,12 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -59,14 +61,14 @@ const documentWriterTrees = <String, String>{
 final secretAccessors = <String, RegExp>{
   'TomToken.secret': RegExp(r'\.secret\b'),
   'tokenFor': RegExp(r'\btokenFor\s*\('),
-  'WebworkKeyMaterial.passphrase': RegExp(r'\.passphrase\b'),
-  'WebworkKeyMaterial.keyFileBytes': RegExp(r'\.keyFileBytes\b'),
+  'TomKeyMaterial.passphrase': RegExp(r'\.passphrase\b'),
+  'TomKeyMaterial.keyFileBytes': RegExp(r'\.keyFileBytes\b'),
   'loadDefaultKey': RegExp(r'\bloadDefaultKey\s*\('),
   'loadCollaborationDefaultKey': RegExp(r'\bloadCollaborationDefaultKey\s*\('),
   'loadOverrides': RegExp(r'\bloadOverrides\s*\('),
   'WebworkKdbxTokenStore': RegExp(r'\bWebworkKdbxTokenStore\b'),
   'WebworkKdbxKeyStore': RegExp(r'\bWebworkKdbxKeyStore\b'),
-  'WebworkSecretStore': RegExp(r'\bWebworkSecretStore\b'),
+  'TomSecretStore': RegExp(r'\bTomSecretStore\b'),
   'KdbxKeyCommon.PASSWORD': RegExp(r'\bKdbxKeyCommon\.PASSWORD\b'),
   'ProtectedValue': RegExp(r'\bProtectedValue\b'),
 };
@@ -87,16 +89,16 @@ void main() {
       ),
     );
     final keys = WebworkKdbxKeyStore(settings);
-    await keys.saveDefaultKey(const WebworkKeyMaterial(passphrase: sentinel));
+    await keys.saveDefaultKey(const TomKeyMaterial(passphrase: sentinel));
     await keys.saveCollaborationDefaultKey(
-      const WebworkKeyMaterial(passphrase: sentinel),
+      const TomKeyMaterial(passphrase: sentinel),
     );
     await keys.saveOverride(
       'github:al-the-bear/handbook',
-      const WebworkKeyMaterial(passphrase: sentinel),
+      const TomKeyMaterial(passphrase: sentinel),
     );
     WebworkKdbxLocationStore(settings).put(
-      const WebworkStorageLocation(
+      const TomStorageLocation(
         displayName: 'Handbook',
         locator: 'github:al-the-bear/handbook',
       ),
@@ -140,7 +142,7 @@ void main() {
         // A location carries no Password of its own: its credential is the
         // host's token, so the secret has one home (D3 §1.3).
         for (final entry in settings.entries(
-          WebworkStorageLocation.groupName,
+          TomStorageLocation.groupName,
         )) {
           expect(
             entry.getString(KdbxKeyCommon.PASSWORD)?.getText() ?? '',
@@ -174,7 +176,7 @@ void main() {
             ).toMap(),
           ),
           jsonEncode(tomFailureFields(token)),
-          WebworkKeyMaterial(passphrase: sentinel).toString(),
+          TomKeyMaterial(passphrase: sentinel).toString(),
         ];
         for (final line in logged) {
           expect(line, isNot(contains(sentinel)), reason: line);
@@ -188,7 +190,7 @@ void main() {
         const credentialGroups = [
           WebworkKdbxTokenStore.groupName,
           WebworkKdbxKeyStore.groupName,
-          WebworkStorageLocation.groupName,
+          TomStorageLocation.groupName,
         ];
         expect(
           WebworkPreferences.knownGroups.intersection(credentialGroups.toSet()),
@@ -289,8 +291,19 @@ void main() {
       test(
         'WONEQR58-3g: anti-vacuity — every accessor is still named somewhere '
         'in the product, so none of the patterns has gone stale',
-        () {
+        () async {
+          // The key material and the secret-store port are tom_core_settings';
+          // its sources count as the product's, found where it resolves.
+          final settingsLib = File.fromUri((await Isolate.resolvePackageUri(
+            Uri.parse('package:tom_core_settings/tom_core_settings.dart'),
+          ))!)
+              .parent;
           final everywhere = [
+            for (final file in settingsLib
+                .listSync(recursive: true)
+                .whereType<File>())
+              if (file.path.endsWith('.dart'))
+                stripDartComments(file.readAsStringSync()),
             for (final pubspec in packagesIn(webworkRoot))
               if (pubspec.name.startsWith('tom_webwork_') &&
                   Directory(p.join(pubspec.directory, 'lib')).existsSync())

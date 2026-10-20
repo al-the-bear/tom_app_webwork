@@ -16,7 +16,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
+import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -191,7 +193,7 @@ WebworkAppState buildState({
   final provider = WebworkKeyProvider();
   final keys = WebworkKeyController(
     provider: provider,
-    store: WebworkInMemoryKeyStore(),
+    store: TomInMemoryKeyStore(),
   );
   final documentStore = WebworkDocumentStore(
     backends: [keyBlocked ? _KeyBlockedStorage(provider) : _DeadStorage()],
@@ -726,13 +728,13 @@ void main() {
         id: idSecret,
         headline: 'Bank',
         type: WebworkSectionType.password,
-        content: {'username': 'ada', 'url': 'https://b', 'password': WebworkProtectedValue.of('red')},
+        content: {'username': 'ada', 'url': 'https://b', 'password': TomProtectedValue.of('red')},
       );
       final theirs = WebworkSection(
         id: idSecret,
         headline: 'Bank',
         type: WebworkSectionType.password,
-        content: {'username': 'ada', 'url': 'https://b', 'password': WebworkProtectedValue.of('blue')},
+        content: {'username': 'ada', 'url': 'https://b', 'password': TomProtectedValue.of('blue')},
       );
       await tester.pumpWidget(hostWidget(state, const WebworkMergeView()));
       flagConflicts(

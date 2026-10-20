@@ -25,6 +25,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
@@ -87,7 +88,7 @@ Future<FakeGitHubServer> _seeded() async {
 WebworkForgeStorageTiers _tiersOver(FakeGitHubServer server) =>
     (storage) => webworkDesktopStorageTiers(
           tokens: storage.tokens,
-          secrets: WebworkInMemorySecretStore(),
+          secrets: TomInMemorySecretStore(),
           dataDirectory: storage.dataDirectory,
           diagnostics: storage.diagnostics,
           gitHubClient: _client(server),
@@ -249,7 +250,7 @@ void main() {
         storageTiers: _tiersOver(server),
         openSettings: webworkForgeDeviceSettings(
           directory: device.path,
-          secrets: WebworkInMemorySecretStore(),
+          secrets: TomInMemorySecretStore(),
         ),
       );
       _host(module);

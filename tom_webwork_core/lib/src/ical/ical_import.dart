@@ -27,7 +27,7 @@ import '../model/section.dart';
 import '../model/todo.dart';
 import '../model/todo_list.dart';
 import '../model/undo.dart';
-import '../settings/identity.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'icalendar.dart';
 
 /// Where an import puts the `VTODO`s it decoded (woneprpc6).
@@ -549,7 +549,7 @@ class WebworkICalImportPlan {
         target,
         destination: destination,
         now: now,
-        author: WebworkIdentity.attributionOf(author),
+        author: TomIdentity.attributionOf(author),
       );
       if (annotations == null) return const <WebworkAnnotationEdit>[];
       final edits =
@@ -617,7 +617,7 @@ class WebworkICalImportPlan {
               WebworkAnnotatedTodo(
                 todo: _Stamp(
                   now,
-                  WebworkIdentity.attributionOf(author),
+                  TomIdentity.attributionOf(author),
                   foreign: !import.writtenByWebwork,
                 ).created(entry.todo),
                 envelope:

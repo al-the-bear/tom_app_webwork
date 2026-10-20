@@ -23,6 +23,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -73,7 +74,7 @@ class UiFlow {
       child: WebworkApp(
         dataDirectory: data.path,
         auditLog: WebworkMemoryAuditLog(),
-        secrets: WebworkInMemorySecretStore(),
+        secrets: TomInMemorySecretStore(),
         // The stand-in transport's state is the test's, so its sessions run here.
         aiSessions: WebworkAiSessionManager(
           hosting: WebworkAiSessionHosting.inProcess,

@@ -17,7 +17,6 @@ import '../model/errors.dart';
 import '../model/password_exclusion.dart';
 import '../model/preferences.dart';
 import '../model/section.dart';
-import '../yaml/section_codec.dart';
 
 /// `agentTools.defaultScope` (D35 §10): what an invocation may do when the
 /// user mints one without saying otherwise — the D31 §2.1 scope's
@@ -205,7 +204,7 @@ class WebworkAgentToolSettings {
 
   factory WebworkAgentToolSettings.decode(String? fragment, {String? location}) {
     if (fragment == null || fragment.trim().isEmpty) return defaults;
-    final decoded = webworkToPlain(yaml.loadYaml(fragment));
+    final decoded = tomYamlToPlain(yaml.loadYaml(fragment));
     if (decoded == null) return defaults;
     if (decoded is! Map) {
       throw WebworkFormatException(

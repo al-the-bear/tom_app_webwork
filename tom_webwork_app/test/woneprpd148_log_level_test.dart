@@ -13,6 +13,7 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -32,8 +33,8 @@ Directory _scratch() {
   )..createSync(recursive: true)).createTempSync('app-');
 }
 
-WebworkDeviceSettings _device(Directory dir) => WebworkDeviceSettings(
-  locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
+TomDeviceSettings _device(Directory dir) => TomDeviceSettings(
+  locator: '${dir.path}/${WebworkDeviceKeys.fileName}',
   storage: const TomLocalFileSystemStorage(),
 );
 
@@ -43,7 +44,7 @@ Future<void> _boot(WidgetTester tester, Directory dir) async {
       key: UniqueKey(),
       auditLog: WebworkMemoryAuditLog(),
       aiTransports: (_) => const [],
-      secrets: WebworkInMemorySecretStore(),
+      secrets: TomInMemorySecretStore(),
       dataDirectory: dir.path,
     ),
   );
@@ -95,7 +96,7 @@ void main() {
       final seed = _device(dir);
       await tester.runAsync(() async {
         await seed.load();
-        seed[WebworkDeviceSettings.diagnosticsLogLevelKey] = 'debug';
+        seed[TomDeviceSettings.diagnosticsLogLevelKey] = 'debug';
         await seed.save();
       });
 
