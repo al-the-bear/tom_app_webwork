@@ -17,6 +17,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const idIntro = '7f3c9e21-2222-4a5b-8c6d-000000000002';
@@ -89,7 +90,7 @@ WebworkAppointment appointment({String id = idAppointment}) =>
     );
 
 WebworkSidecarAnnotationStore sidecar(
-  WebworkMemoryBundleMedium medium, {
+  TomMemoryBundleMedium medium, {
   DateTime Function()? clock,
 }) =>
     WebworkSidecarAnnotationStore(
@@ -197,7 +198,7 @@ void main() async {
     test(
         'WONEPRP6-07: mutations are visible immediately and hit the file only '
         'on flush [0727]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final store = sidecar(medium);
       await store.addComment(idIntro, comment());
 
@@ -213,7 +214,7 @@ void main() async {
 
     test('WONEPRP6-08: every mutation emits one identity-only change [0727]',
         () async {
-      final store = sidecar(WebworkMemoryBundleMedium());
+      final store = sidecar(TomMemoryBundleMedium());
       final seen = <WebworkAnnotationChange>[];
       final sub = store.changes.listen(seen.add);
 
@@ -259,7 +260,7 @@ void main() async {
     test(
         'WONEPRP6-09: a duplicate add and an update of something absent are '
         'errors, not silent upserts [0727]', () async {
-      final store = sidecar(WebworkMemoryBundleMedium());
+      final store = sidecar(TomMemoryBundleMedium());
       await store.addComment(idIntro, comment());
       expect(() => store.addComment(idIntro, comment()),
           throwsA(isA<WebworkAnnotationStateError>()));
@@ -270,7 +271,7 @@ void main() async {
 
     test('WONEPRP6-10: the handed-out bucket cannot be mutated [0727]',
         () async {
-      final store = sidecar(WebworkMemoryBundleMedium());
+      final store = sidecar(TomMemoryBundleMedium());
       await store.addComment(idIntro, comment());
       expect(() => store.annotationsFor(idIntro).comments.add(comment()),
           throwsUnsupportedError);
@@ -280,7 +281,7 @@ void main() async {
     test(
         'WONEPRP6-11: a concurrent write to the same file merges per item '
         'instead of overwriting (D11 §7.2) [0727]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final ours = sidecar(medium);
       await ours.addComment(idIntro, comment());
       await ours.flush();
@@ -313,7 +314,7 @@ void main() async {
     test(
         'WONEPRP6-12: two hosts editing the same comment differently surface '
         'a conflict, resolved to the newer edit [0727]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final ours = sidecar(medium);
       await ours.addComment(idIntro, comment());
       await ours.flush();
@@ -340,7 +341,7 @@ void main() async {
 
     test('WONEPRP6-13: a replaced sidecar is snapshotted into .history [0727]',
         () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final store = sidecar(medium, clock: () => t0);
       await store.addComment(idIntro, comment());
       await store.flush();
@@ -422,13 +423,13 @@ void main() async {
     test(
         'WONEPRP6-18: migration copies every annotation and reports what it '
         'moved, leaving the source intact [0727]', () async {
-      final from = sidecar(WebworkMemoryBundleMedium());
+      final from = sidecar(TomMemoryBundleMedium());
       await from.addComment(idIntro, comment());
       await from.addTodo(idTasks, fullTodo());
       await from.addAppointment(idTasks, appointment());
       await from.flush();
 
-      final targetMedium = WebworkMemoryBundleMedium();
+      final targetMedium = TomMemoryBundleMedium();
       final to = sidecar(targetMedium);
 
       final report = await webworkMigrateAnnotations(
@@ -460,12 +461,12 @@ void main() async {
     test(
         'WONEPRP6-19: re-running an interrupted migration is safe — present '
         'items are skipped, not duplicated or overwritten [0727]', () async {
-      final from = sidecar(WebworkMemoryBundleMedium());
+      final from = sidecar(TomMemoryBundleMedium());
       await from.addComment(idIntro, comment());
       await from.addTodo(idTasks, fullTodo());
       await from.flush();
 
-      final to = sidecar(WebworkMemoryBundleMedium());
+      final to = sidecar(TomMemoryBundleMedium());
       await webworkMigrateAnnotations(
         from: from,
         fromBackend: WebworkAnnotationBackend.sidecar,
@@ -489,7 +490,7 @@ void main() async {
 
     test('WONEPRP6-20: migrating a backend onto itself is refused [0727]',
         () async {
-      final store = sidecar(WebworkMemoryBundleMedium());
+      final store = sidecar(TomMemoryBundleMedium());
       expect(
         () => webworkMigrateAnnotations(
           from: store,
@@ -575,7 +576,7 @@ void main() async {
     test(
         'WONEPRP6-23: the medium-backed journal survives a restart and the '
         'payload comes back as plain Dart, not a YAML view [0727]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final first = WebworkMediumAnnotationJournal(
         medium: medium,
         clock: () => t0,
@@ -610,7 +611,7 @@ void main() async {
 
     test('WONEPRP6-24: a drained journal leaves no file behind [0727]',
         () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final journal =
           WebworkMediumAnnotationJournal(medium: medium, clock: () => t0);
       final entry = await journal.append(

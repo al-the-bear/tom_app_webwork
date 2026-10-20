@@ -18,6 +18,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -34,7 +35,7 @@ const unreachable = WebworkAnnotationScope('nowhere:/elsewhere');
 /// has to model is which locators are addressable, and nothing else. Reads and
 /// commits throw: a test that reached them would be testing the unit, which
 /// `woneprp13` and `woneprpc15` already do.
-class _PrefixStorage extends WebworkStorage {
+class _PrefixStorage extends TomStorage {
   final String prefix;
 
   _PrefixStorage(this.prefix);
@@ -46,11 +47,11 @@ class _PrefixStorage extends WebworkStorage {
   Future<String?> headOf(String locator) => throw UnimplementedError();
 
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) =>
+  Future<List<TomStorageEntry>> list(String locator) =>
       throw UnimplementedError();
 
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) =>
+  Future<TomBundleMedium> readBundle(String locator) =>
       throw UnimplementedError();
 
   @override
@@ -59,10 +60,10 @@ class _PrefixStorage extends WebworkStorage {
   @override
   Future<String> commit(
     String locator,
-    WebworkChangeset changeset, {
+    TomChangeset changeset, {
     String? expectedHead,
     String? message,
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   }) =>
       throw UnimplementedError();
 
@@ -138,7 +139,7 @@ void main() {
     final store = _Store(unreachable);
     addTearDown(store.dispose);
 
-    // Not a failure: a store can exist over a `WebworkBundleMedium` the storage port
+    // Not a failure: a store can exist over a `TomBundleMedium` the storage port
     // knows nothing about, and a unit over a backend that cannot address the
     // container would fail on its first cycle rather than at composition.
     expect(

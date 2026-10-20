@@ -19,11 +19,9 @@ library;
 import 'dart:async';
 
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import '../model/conflict.dart';
 import '../storage/document_store.dart';
-import '../storage/commit_progress.dart';
-import '../storage/storage.dart';
-import 'commit_journal.dart';
 import 'sync_settings.dart';
 import 'sync_state.dart';
 import 'sync_unit.dart';
@@ -71,7 +69,7 @@ class WebworkSyncEngine {
   /// engine that silently substitutes a volatile queue for a durable one fails
   /// the single property the journal exists for, in the one configuration
   /// nobody wrote down.
-  final WebworkCommitJournal journal;
+  final TomCommitJournal journal;
 
   /// The effective poll cadence, already clamped to [minPollInterval].
   final Duration pollInterval;
@@ -98,7 +96,7 @@ class WebworkSyncEngine {
   WebworkSyncState _state = WebworkSyncState.clean;
   bool _offline = false;
   DateTime? _rateLimitedUntil;
-  WebworkRateLimitKind? _rateLimitKind;
+  TomRateLimitKind? _rateLimitKind;
   String? _keyRequired;
   String? _unqueued;
   DateTime? _lastSyncedAt;
@@ -171,14 +169,14 @@ class WebworkSyncEngine {
   /// reported figure behind would make a failed save read as one still
   /// running, and the D28 §8 indicator would show a bar over a document that
   /// has stopped.
-  WebworkCommitProgress? _commitProgress;
+  TomCommitProgress? _commitProgress;
 
   /// Publishes one progress report onto the status stream.
   ///
   /// A stream event per object rather than a poll, because the shell has no
   /// clock of its own and a bar that advanced on a timer would be inventing
   /// motion the transport did not make.
-  void _publishProgress(WebworkCommitProgress progress) {
+  void _publishProgress(TomCommitProgress progress) {
     _commitProgress = progress;
     _statuses.add(status);
   }
@@ -333,7 +331,7 @@ class WebworkSyncEngine {
   /// by each caller.
   ///
   /// Clears [status.offline]: the remote answered, in words.
-  void recordRateLimit(WebworkRateLimitException refusal) {
+  void recordRateLimit(TomRateLimitException refusal) {
     final resetAt = _waitFor(refusal);
     final kind = refusal.kind;
     // The kind is part of what changed: the same reset instant arriving as a
@@ -356,7 +354,7 @@ class WebworkSyncEngine {
   /// here would be indistinguishable from "not refused" and the document would
   /// read `Synced` while nothing syncs. The loop re-polls at its own interval
   /// when no wait is stated, so that is the honest instant to show.
-  DateTime _waitFor(WebworkRateLimitException refusal) =>
+  DateTime _waitFor(TomRateLimitException refusal) =>
       refusal.resetAt ?? _clock().add(pollInterval);
 
   /// The batch could not reach the remote at all.
@@ -494,7 +492,7 @@ class WebworkSyncEngine {
       }
       _verdict();
       _lastSyncedAt = _clock();
-    } on WebworkKeyRequiredException catch (error) {
+    } on TomKeyRequiredException catch (error) {
       // Caught **before** the generic storage case, and that ordering is the
       // whole D28 §9 requirement: the bytes arrived, the container did not
       // open, and merge needs plaintext sections — so the cycle stops here,
@@ -513,7 +511,7 @@ class WebworkSyncEngine {
       _verdict(error: error);
     } on WebworkCommitFailedException catch (error) {
       await _journal(error);
-    } on WebworkRateLimitException catch (error) {
+    } on TomRateLimitException catch (error) {
       // Reachable, healthy, and refusing us until a stated time. Not offline —
       // and deliberately not journaled either, because nothing was built: the
       // quota refusal happened on a request, and the working copy still holds
@@ -524,7 +522,7 @@ class WebworkSyncEngine {
         rateLimitKind: error.kind,
         error: error,
       );
-    } on WebworkStorageException catch (error) {
+    } on TomStorageException catch (error) {
       // A read failed — we never got as far as a changeset to journal.
       _verdict(offline: true, error: error);
     } catch (error) {
@@ -630,7 +628,7 @@ class WebworkSyncEngine {
           onProgress: _publishProgress,
         );
         committed = true;
-      } on WebworkCasConflictException {
+      } on TomCasConflictException {
         return committed;
       } finally {
         _commitProgress = null;
@@ -736,7 +734,7 @@ class WebworkSyncEngine {
   void _verdict({
     bool offline = false,
     DateTime? rateLimitedUntil,
-    WebworkRateLimitKind? rateLimitKind,
+    TomRateLimitKind? rateLimitKind,
     String? keyRequired,
     String? unqueued,
     Object? error,

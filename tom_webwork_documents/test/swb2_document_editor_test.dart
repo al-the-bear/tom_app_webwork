@@ -19,6 +19,7 @@ import 'dart:io';
 import 'package:appflowy_editor/appflowy_editor.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_documents/tom_webwork_documents.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -284,7 +285,7 @@ void main() {
         '[2026-07-20]', () async {
       final doc = sampleDoc();
       final store = WebworkBundleStore();
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await store.save(doc, medium);
       final loaded = await store.load(medium);
 

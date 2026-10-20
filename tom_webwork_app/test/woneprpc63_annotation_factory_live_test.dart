@@ -18,7 +18,7 @@
 ///    an anchored todo and a sidecar appointment through GitHub and back into a
 ///    second controller with its own client and empty cache.
 /// 2. **No ambient credential.** Run with `GITHUB_TEST_TOKEN` in the
-///    environment and an *empty* `WebworkTokenSource`, the factory must still
+///    environment and an *empty* `TomTokenSource`, the factory must still
 ///    refuse. The offline suite proves it refuses when nothing is configured;
 ///    this proves it does not reach past its token source to something that is.
 ///    Refusing is the whole of D11 §5 — a sidecar store here would write a
@@ -54,10 +54,11 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -93,8 +94,8 @@ void main() {
   /// A controller wired the way `tom_webwork_app` wires the real one: the
   /// §5 pin in the settings group, and the root's own factory underneath.
   WebworkAnnotationController controllerWith({
-    Iterable<WebworkToken> tokens = const [
-      WebworkToken(host: WebworkGitHubStorage.host, secret: ''),
+    Iterable<TomToken> tokens = const [
+      TomToken(host: WebworkGitHubStorage.host, secret: ''),
     ],
     WebworkAnnotationBackend backend = WebworkAnnotationBackend.githubIssues,
   }) {
@@ -102,17 +103,17 @@ void main() {
       settings: WebworkCollaborationSettings(backends: {folder: backend}),
       createStore: webworkAnnotationStores(
         keys: WebworkKeyProvider(),
-        tokens: WebworkInMemoryTokenSource(tokens),
-        journalMedium: WebworkMemoryBundleMedium(),
-        storageBackends: const [WebworkLocalFileSystemStorage()],
+        tokens: TomInMemoryTokenSource(tokens),
+        journalMedium: TomMemoryBundleMedium(),
+        storageBackends: const [TomLocalFileSystemStorage()],
       ),
     );
     controllers.add(controller);
     return controller;
   }
 
-  Iterable<WebworkToken> liveToken() => [
-        WebworkToken(host: WebworkGitHubStorage.host, secret: config.token),
+  Iterable<TomToken> liveToken() => [
+        TomToken(host: WebworkGitHubStorage.host, secret: config.token),
       ];
 
   tearDown(() async {
@@ -247,7 +248,7 @@ void main() {
     // first folder closed — and each half would still be correct on its own,
     // which is why only a test at this level can see it.
     final storage = WebworkGitHubStorage(
-      tokens: WebworkInMemoryTokenSource(liveToken()),
+      tokens: TomInMemoryTokenSource(liveToken()),
     );
     addTearDown(storage.close);
     // A path the scratch repository is guaranteed to have: `headOf` answers

@@ -18,6 +18,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -27,7 +28,7 @@ import 'woneprpb35_sync_status_test.dart' as b35;
 /// document's own indicator label.
 Future<String> labelFor(
   WidgetTester tester,
-  WebworkRateLimitKind kind, {
+  TomRateLimitKind kind, {
   DateTime? until,
 }) async {
   final storage = b35.ThrottledStorage()
@@ -54,7 +55,7 @@ void main() {
   group('woneprpc69 the line names the limit', () {
     testWidgets('C69-09: a throttle says it is retrying, and states no time '
         '[0921]', (tester) async {
-      final label = await labelFor(tester, WebworkRateLimitKind.throttle);
+      final label = await labelFor(tester, TomRateLimitKind.throttle);
 
       expect(label, 'Throttled — retrying');
       expect(
@@ -69,7 +70,7 @@ void main() {
 
     testWidgets('C69-10: a block states the time, marked as an estimate '
         '[0921]', (tester) async {
-      final label = await labelFor(tester, WebworkRateLimitKind.blocked);
+      final label = await labelFor(tester, TomRateLimitKind.blocked);
 
       expect(label, 'Blocked until ~14:20');
       expect(
@@ -87,7 +88,7 @@ void main() {
       // No regression: the one case the old single rendering was right about
       // keeps its wording, because the backend stated the instant and naming
       // it is the most useful thing the line can do.
-      final label = await labelFor(tester, WebworkRateLimitKind.quota);
+      final label = await labelFor(tester, TomRateLimitKind.quota);
 
       expect(label, b35.resetLabel);
     });
@@ -100,11 +101,11 @@ void main() {
       // two of the branches fails here rather than quietly returning the
       // product to one rendering.
       final labels = <String>[];
-      for (final kind in WebworkRateLimitKind.values) {
+      for (final kind in TomRateLimitKind.values) {
         labels.add(await labelFor(tester, kind));
       }
 
-      expect(labels.toSet(), hasLength(WebworkRateLimitKind.values.length));
+      expect(labels.toSet(), hasLength(TomRateLimitKind.values.length));
       expect(
         labels,
         hasLength(3),
@@ -127,7 +128,7 @@ void main() {
       // every document underneath it could.
       final storage = b35.ThrottledStorage()
         ..refuseUntil = b35.resetAt
-        ..refuseKind = WebworkRateLimitKind.blocked;
+        ..refuseKind = TomRateLimitKind.blocked;
       final state = b35.buildState(storage);
       addTearDown(state.dispose);
       await tester.pumpWidget(b35.host(state));
@@ -138,7 +139,7 @@ void main() {
       await state.sync.scheduler!.tick();
       await tester.pump();
 
-      expect(state.sync.aggregate.rateLimitKind, WebworkRateLimitKind.blocked);
+      expect(state.sync.aggregate.rateLimitKind, TomRateLimitKind.blocked);
       expect(
         tester
             .widget<Text>(

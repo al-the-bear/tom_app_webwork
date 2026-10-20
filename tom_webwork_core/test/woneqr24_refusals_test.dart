@@ -15,6 +15,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -55,8 +56,8 @@ WebworkDocument doc({String rootId = idRoot, String text = 'hello'}) =>
       );
 
 /// A bundle whose manifest declares [version].
-Future<WebworkMemoryBundleMedium> bundleStamped(String version) async {
-  final medium = WebworkMemoryBundleMedium();
+Future<TomMemoryBundleMedium> bundleStamped(String version) async {
+  final medium = TomMemoryBundleMedium();
   await const WebworkBundleStore().save(doc(), medium, now: t0);
   final manifest = await medium.readString(WebworkBundleStore.manifestFileName);
   final stamped = manifest.replaceFirst(
@@ -76,7 +77,7 @@ Future<KdbxFile> kdbxStamped(String version) async {
   return store.load(await store.saveBytes(file), key);
 }
 
-Future<String> manifestVersion(WebworkBundleMedium medium) async {
+Future<String> manifestVersion(TomBundleMedium medium) async {
   final manifest = await medium.readString(WebworkBundleStore.manifestFileName);
   return RegExp(r'formatVersion: (.*)').firstMatch(manifest)!.group(1)!;
 }
@@ -289,7 +290,7 @@ void main() {
       await store.save(open, now: t0);
       final engine = WebworkSyncEngine(
         unit: WebworkDocumentSyncUnit(store: store, open: open),
-        journal: WebworkMemoryCommitJournal(),
+        journal: TomMemoryCommitJournal(),
       );
       addTearDown(() async {
         await engine.dispose();
@@ -335,7 +336,7 @@ void main() {
             content: {'text': 'twin'},
           ),
         );
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
 
       await expectLater(
         const WebworkBundleStore().save(colliding, medium, locator: locator),
@@ -369,7 +370,7 @@ void main() {
             content: {'text': 'twin'},
           ),
         );
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await const WebworkBundleStore().save(distinct, medium);
       final back = await const WebworkBundleStore().load(medium);
       expect(back.sections[idTextTwin]!.content['text'], 'twin');

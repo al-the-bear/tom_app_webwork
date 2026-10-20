@@ -3,7 +3,7 @@
 /// It was extracted from `woneprp10_sync_engine_test.dart` when a second suite
 /// (woneprpb32) needed to run the same scenarios over a *different* journal
 /// implementation. That is the whole reason [Device] takes a
-/// [WebworkCommitJournal] rather than making one: the scenarios are about the
+/// [TomCommitJournal] rather than making one: the scenarios are about the
 /// engine, and which journal is underneath them is exactly the variable the
 /// durability suite varies.
 library;
@@ -11,6 +11,7 @@ library;
 import 'dart:collection';
 import 'dart:typed_data';
 
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -81,7 +82,7 @@ WebworkDocument seedDoc() => buildDoc([
 /// document both of them now hold. A clone is serialized, because the bundle
 /// writer stamps the snapshot path onto each §8.4 record it emits.
 Future<Map<String, Uint8List>> documentBytes(WebworkDocument doc) async {
-  final medium = WebworkMemoryBundleMedium();
+  final medium = TomMemoryBundleMedium();
   await const WebworkBundleStore().save(doc.clone(), medium, now: t0);
   return SplayTreeMap.of(medium.files);
 }
@@ -117,7 +118,7 @@ class Device {
   final MemoryStorage storage;
   final WebworkDocumentStore store;
   final WebworkOpenDocument open;
-  final WebworkCommitJournal journal;
+  final TomCommitJournal journal;
   final WebworkSyncEngine engine;
 
   Device._(this.storage, this.store, this.open, this.journal, this.engine);
@@ -127,11 +128,11 @@ class Device {
     WebworkOpenDocument open, {
     MemoryStorage? storage,
     WebworkDocumentStore? store,
-    WebworkCommitJournal? journal,
+    TomCommitJournal? journal,
   }) {
     final backend = storage ?? MemoryStorage(remote);
     final documentStore = store ?? WebworkDocumentStore(backends: [backend]);
-    final queue = journal ?? WebworkMemoryCommitJournal();
+    final queue = journal ?? TomMemoryCommitJournal();
     return Device._(
       backend,
       documentStore,
@@ -153,7 +154,7 @@ class Device {
   /// it claims.
   static Future<Device> restart(
     Device previous, {
-    required WebworkCommitJournal journal,
+    required TomCommitJournal journal,
   }) async {
     final store = WebworkDocumentStore(backends: [previous.storage]);
     return Device.over(
@@ -204,7 +205,7 @@ class Device {
 /// Creates the seed document at [locator] and returns the device that made it.
 Future<Device> seedRemote(
   MemoryRemote remote, {
-  WebworkCommitJournal? journal,
+  TomCommitJournal? journal,
 }) async {
   final storage = MemoryStorage(remote);
   final store = WebworkDocumentStore(backends: [storage]);
@@ -222,7 +223,7 @@ Future<Device> seedRemote(
 /// Opens the existing container as a second, independent device.
 Future<Device> joinRemote(
   MemoryRemote remote, {
-  WebworkCommitJournal? journal,
+  TomCommitJournal? journal,
 }) async {
   final storage = MemoryStorage(remote);
   final store = WebworkDocumentStore(backends: [storage]);
@@ -241,7 +242,7 @@ Future<Device> joinRemote(
 /// scenario rather than a lookalike of it.
 Future<(Device a, Device b)> divergedWithOfflineB(
   MemoryRemote remote, {
-  WebworkCommitJournal? journalB,
+  TomCommitJournal? journalB,
 }) async {
   final a = await seedRemote(remote);
   final b = await joinRemote(remote, journal: journalB);

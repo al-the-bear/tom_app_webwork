@@ -24,6 +24,7 @@ library;
 import 'dart:async';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'support/memory_annotation_store.dart';
@@ -56,7 +57,7 @@ void main() {
       folder: folder,
     );
     engine =
-        WebworkSyncEngine(unit: unit, journal: WebworkMemoryCommitJournal());
+        WebworkSyncEngine(unit: unit, journal: TomMemoryCommitJournal());
   });
 
   tearDown(() async {

@@ -38,6 +38,7 @@ library;
 
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -1359,7 +1360,7 @@ void main() {
         'same medium delivers what the old one journalled [0921]', () async {
       final server = serverWithRepos();
       final http = SwitchableClient(server.client);
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final scope = WebworkAnnotationScope('github:$slug/handbook');
       WebworkAnnotationJournal durable() => WebworkMediumAnnotationJournal(
         medium: medium,
@@ -1388,7 +1389,7 @@ void main() {
         'or the durability buys nothing [0921]', () async {
       final server = serverWithRepos();
       final http = SwitchableClient(server.client);
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final scope = WebworkAnnotationScope('github:$slug/handbook');
       WebworkAnnotationJournal durable() => WebworkMediumAnnotationJournal(
         medium: medium,

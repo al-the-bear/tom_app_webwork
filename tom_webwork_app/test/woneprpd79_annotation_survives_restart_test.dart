@@ -10,9 +10,10 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -29,25 +30,25 @@ final key = Credentials(ProtectedValue.fromString('collaboration'));
 
 /// One process of the desktop app, as far as annotations go.
 class Process {
-  Process(String folder, WebworkBundleMedium device, WebworkCollaborationForm form) {
+  Process(String folder, TomBundleMedium device, WebworkCollaborationForm form) {
     final keys = WebworkKeyProvider(defaultKey: key);
     scheduler = WebworkSyncScheduler();
     sync = WebworkSyncController(
       scheduler: scheduler,
-      journal: WebworkMemoryCommitJournal(),
+      journal: TomMemoryCommitJournal(),
     );
     annotations = WebworkAnnotationController(
       settings: WebworkCollaborationSettings(forms: {folder: form}),
       sync: sync,
       createStore: webworkAnnotationStores(
         keys: keys,
-        tokens: WebworkInMemoryTokenSource(const []),
+        tokens: TomInMemoryTokenSource(const []),
         journalMedium: device,
-        storageBackends: const [WebworkLocalFileSystemStorage()],
+        storageBackends: const [TomLocalFileSystemStorage()],
       ),
       syncUnits: webworkCollaborationSyncUnits(
         documents: WebworkDocumentStore(
-          backends: const [WebworkLocalFileSystemStorage()],
+          backends: const [TomLocalFileSystemStorage()],
           codecs: const [],
         ),
         keys: keys,
@@ -70,7 +71,7 @@ class Process {
 void main() {
   late Directory folder;
   late String locator;
-  late WebworkMemoryBundleMedium device;
+  late TomMemoryBundleMedium device;
 
   setUp(() {
     folder = Directory(p.join(
@@ -79,7 +80,7 @@ void main() {
     ))
       ..createSync(recursive: true);
     locator = p.join(folder.path, 'handbook.webwork');
-    device = WebworkMemoryBundleMedium();
+    device = TomMemoryBundleMedium();
   });
 
   tearDown(() {
@@ -125,7 +126,7 @@ void main() {
       await second.scheduler.tick();
 
       expect(file.existsSync(), isTrue);
-      final third = Process(folder.path, WebworkMemoryBundleMedium(), form);
+      final third = Process(folder.path, TomMemoryBundleMedium(), form);
       addTearDown(third.kill);
       await third.annotations.retain(locator);
       expect(

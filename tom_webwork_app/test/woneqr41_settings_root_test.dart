@@ -7,9 +7,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -28,7 +29,7 @@ Directory _scratch() {
 
 WebworkDeviceSettings _device(Directory dir) => WebworkDeviceSettings(
       locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
-      storage: const WebworkLocalFileSystemStorage(),
+      storage: const TomLocalFileSystemStorage(),
     );
 
 Future<void> _boot(WidgetTester tester, Directory dir) async {
@@ -120,10 +121,10 @@ void main() {
     keeper as WebworkAppTokenSource;
 
     final stored = await tester.runAsync(() => keeper.storeToken(
-        const WebworkToken(host: 'github.com', secret: 's3', account: 'me')));
+        const TomToken(host: 'github.com', secret: 's3', account: 'me')));
     expect(stored, isTrue);
     expect(await tester.runAsync(keeper.listTokens), const [
-      WebworkTokenListing(host: 'github.com', account: 'me'),
+      TomTokenListing(host: 'github.com', account: 'me'),
     ]);
 
     expect(await tester.runAsync(() => keeper.revokeToken('github.com')),

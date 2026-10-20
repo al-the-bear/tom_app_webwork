@@ -1,4 +1,4 @@
-/// An in-memory CAS remote, and per-device [WebworkStorage] views onto it.
+/// An in-memory CAS remote, and per-device [TomStorage] views onto it.
 ///
 /// The point of splitting these two is the two-device tests: convergence is a
 /// claim about **one** remote seen by **two** independently-failing clients, so
@@ -8,12 +8,12 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 
 /// The shared container store. Head-guarded exactly as D3 §2.3 requires.
 ///
 /// Files are held as **bytes**, not text, which is the same primitive a
-/// `WebworkBundleMedium` carries and for the same reason: a `.webwork.kdbx` is an
+/// `TomBundleMedium` carries and for the same reason: a `.webwork.kdbx` is an
 /// encrypted binary blob and a bundle may hold D21 assets, so a store that
 /// decoded on the way in would corrupt them before a test could open them.
 /// [textSnapshot] decodes on the way out for the callers asserting against a
@@ -32,7 +32,7 @@ class MemoryRemote {
   /// what changed" are two different claims, and only the second needs to see
   /// *inside* a commit. On the GitHub tier every entry here is a blob upload,
   /// so the length of a changeset is the request cost of a save.
-  final List<WebworkChangeset> changesets = [];
+  final List<TomChangeset> changesets = [];
 
   bool exists(String locator) => _files.containsKey(locator);
 
@@ -57,7 +57,7 @@ class MemoryRemote {
           entry.key: utf8.decode(entry.value),
       };
 
-  String apply(String locator, WebworkChangeset changeset, String? message) {
+  String apply(String locator, TomChangeset changeset, String? message) {
     final files = _files.putIfAbsent(locator, () => {});
     for (final entry in changeset.writes.entries) {
       files[entry.key] = entry.value;
@@ -79,7 +79,7 @@ class MemoryRemote {
 /// which is precisely the case that produces a journal entry (D3 §4), since the
 /// changeset can still be built. A full blackout ([readsFail]) is the weaker
 /// case where there is nothing to journal.
-class MemoryStorage extends WebworkStorage {
+class MemoryStorage extends TomStorage {
   final MemoryRemote remote;
 
   bool writesFail = false;
@@ -94,14 +94,14 @@ class MemoryStorage extends WebworkStorage {
   /// Quota by default because that is the shape this fixture was written for:
   /// a refusal carrying the backend's own stated reset. A case about the D28
   /// §8 rendering sets it to say which of the three it is driving.
-  WebworkRateLimitKind rateLimitKind = WebworkRateLimitKind.quota;
+  TomRateLimitKind rateLimitKind = TomRateLimitKind.quota;
 
   /// When set, the container's bytes arrive but do not open (D28 §9,
   /// constraint 7).
   ///
   /// Injected at the read rather than inside a codec because that is the shape
-  /// the cycle sees: `WebworkKeyRequiredException` is a
-  /// [WebworkStorageException] precisely so a loop that cannot name the KDBX
+  /// the cycle sees: `TomKeyRequiredException` is a
+  /// [TomStorageException] precisely so a loop that cannot name the KDBX
   /// side can still catch it, and a harness that raised it from somewhere the
   /// engine reaches only through a codec would be testing a narrower path than
   /// production has. Writes are unaffected: a locked container is one we cannot
@@ -149,30 +149,30 @@ class MemoryStorage extends WebworkStorage {
   bool handles(String locator) => locator.startsWith('mem:');
 
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) async {
+  Future<List<TomStorageEntry>> list(String locator) async {
     _guardRead(locator);
     return [
       for (final path in remote.snapshot(locator).keys)
-        WebworkStorageEntry(
+        TomStorageEntry(
           name: path.split('/').last,
           path: path,
-          kind: WebworkEntryKind.file,
+          kind: TomEntryKind.file,
         ),
     ];
   }
 
   /// The whole container, for the single-file kind.
   ///
-  /// A single-file container is stored under [WebworkChangeset.containerPath] —
-  /// the same key [WebworkChangeset.singleFile] writes — so the sidecar's
+  /// A single-file container is stored under [TomChangeset.containerPath] —
+  /// the same key [TomChangeset.singleFile] writes — so the sidecar's
   /// read and its commit address one thing, and a bundle locator asked for its
   /// bytes fails loudly rather than answering with one arbitrary member file.
   @override
   Future<Uint8List> readBytes(String locator) async {
     _guardRead(locator);
-    final bytes = remote.snapshot(locator)[WebworkChangeset.containerPath];
+    final bytes = remote.snapshot(locator)[TomChangeset.containerPath];
     if (bytes == null) {
-      throw WebworkStorageException(
+      throw TomStorageException(
         locator,
         'not a single-file container — it holds '
         '${remote.snapshot(locator).length} member files',
@@ -182,40 +182,40 @@ class MemoryStorage extends WebworkStorage {
   }
 
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) async {
+  Future<TomBundleMedium> readBundle(String locator) async {
     _guardRead(locator);
-    return WebworkMemoryBundleMedium(remote.snapshot(locator));
+    return TomMemoryBundleMedium(remote.snapshot(locator));
   }
 
   @override
   Future<String> commit(
     String locator,
-    WebworkChangeset changeset, {
+    TomChangeset changeset, {
     String? expectedHead,
     String? message,
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   }) async {
     final until = rateLimitedUntil;
     if (until != null) {
-      throw WebworkRateLimitException(
+      throw TomRateLimitException(
         locator,
         kind: rateLimitKind,
         resetAt: until,
       );
     }
     if (writesFail) {
-      throw WebworkUnreachableException(locator, 'device is offline');
+      throw TomUnreachableException(locator, 'device is offline');
     }
     final actual = remote.headOf(locator);
     if (actual != expectedHead) {
-      throw WebworkCasConflictException(
+      throw TomCasConflictException(
         locator,
         expectedHead: expectedHead,
         actualHead: actual,
       );
     }
     onCommit?.call();
-    if (changeset.isEmpty) return actual ?? WebworkStorage.emptyHead;
+    if (changeset.isEmpty) return actual ?? TomStorage.emptyHead;
     return remote.apply(locator, changeset, message);
   }
 
@@ -226,7 +226,7 @@ class MemoryStorage extends WebworkStorage {
   @override
   Future<void> delete(String locator) async {
     if (deleteFails.contains(locator)) {
-      throw WebworkStorageException(locator, 'could not remove $locator');
+      throw TomStorageException(locator, 'could not remove $locator');
     }
     remote.delete(locator);
   }
@@ -259,24 +259,24 @@ class MemoryStorage extends WebworkStorage {
   void _guardRead(String locator) {
     _guardRequest(locator);
     if (!remote.exists(locator)) {
-      throw WebworkContainerNotFoundException(locator);
+      throw TomContainerNotFoundException(locator);
     }
     // After existence, before content: the bytes are there, they just will not
     // open.
     final reason = keyRequiredReason;
-    if (reason != null) throw WebworkKeyRequiredException(locator, reason);
+    if (reason != null) throw TomKeyRequiredException(locator, reason);
   }
 
   void _guardRequest(String locator) {
     final until = rateLimitedUntil;
     if (until != null) {
-      throw WebworkRateLimitException(
+      throw TomRateLimitException(
         locator,
         kind: rateLimitKind,
         resetAt: until,
       );
     }
-    if (readsFail) throw WebworkUnreachableException(locator, 'device is offline');
+    if (readsFail) throw TomUnreachableException(locator, 'device is offline');
   }
 }
 

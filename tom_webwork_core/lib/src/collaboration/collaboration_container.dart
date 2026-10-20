@@ -9,8 +9,8 @@
 library;
 
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import '../model/annotation.dart';
-import '../storage/storage.dart';
 
 /// The canonical file names D11 §4.1 discovers, in precedence order.
 class WebworkCollaborationFiles {
@@ -146,10 +146,10 @@ class WebworkCollaborationDiscovery {
 /// Looks for the folder's collaboration file (D11 §4.1).
 ///
 /// Two head reads, not a directory listing: a head read is the one operation
-/// every [WebworkStorage] backend answers cheaply for a named path, and the
+/// every [TomStorage] backend answers cheaply for a named path, and the
 /// question here is exactly "does this path exist".
 Future<WebworkCollaborationDiscovery> webworkDiscoverCollaboration({
-  required WebworkStorage storage,
+  required TomStorage storage,
   required WebworkAnnotationScope scope,
 }) async {
   final present = <WebworkCollaborationForm>{};
@@ -179,7 +179,7 @@ Future<WebworkCollaborationDiscovery> webworkDiscoverCollaboration({
 /// made that warning uncomputable at every call site and unreachable from this
 /// one (`woneprpc13`).
 Future<WebworkCollaborationChoice> webworkCollaborationFormFor({
-  required WebworkStorage storage,
+  required TomStorage storage,
   required WebworkAnnotationScope scope,
   WebworkCollaborationForm? configured,
 }) async {
@@ -227,13 +227,13 @@ class WebworkCollaborationChoice {
 /// A folder that does not exist yet holds nothing — that is not an error, it is
 /// the first-annotation-in-a-new-folder case §4.2 is written for.
 Future<bool> webworkFolderHoldsKdbxDocument({
-  required WebworkStorage storage,
+  required TomStorage storage,
   required WebworkAnnotationScope scope,
 }) async {
-  final List<WebworkStorageEntry> entries;
+  final List<TomStorageEntry> entries;
   try {
     entries = await storage.list(scope.folder);
-  } on WebworkContainerNotFoundException {
+  } on TomContainerNotFoundException {
     return false;
   }
   return entries.any((entry) =>

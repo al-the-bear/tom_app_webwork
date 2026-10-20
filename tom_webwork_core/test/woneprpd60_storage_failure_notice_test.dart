@@ -4,6 +4,7 @@ library;
 
 import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const locator = 'github:owner/repo/notes.webwork';
@@ -20,45 +21,45 @@ TomDiagnosticNotice notice(Object error, {String? explained}) =>
 
 void main() {
   test('WONEPRPD60-1: nothing there is said plainly and is not retryable', () {
-    final n = notice(const WebworkContainerNotFoundException(locator));
+    final n = notice(const TomContainerNotFoundException(locator));
     expect(n.message, contains('There is no document at this location'));
     expect(n.operation, 'document.open.failed');
     expect(n.level, TomDiagnosticLevel.error);
     expect(n.fields, {
       'locator': locator,
       'step': 'open',
-      'error': 'WebworkContainerNotFoundException',
+      'error': 'TomContainerNotFoundException',
       'retryable': false,
     });
   });
 
   test('WONEPRPD60-2: a rate limit says how long, in minutes, and is', () {
-    final n = notice(WebworkRateLimitException(
+    final n = notice(TomRateLimitException(
       locator,
-      kind: WebworkRateLimitKind.values.first,
+      kind: TomRateLimitKind.values.first,
       resetAt: now.add(const Duration(minutes: 4, seconds: 10)),
     ));
     expect(n.message, contains('about 5 minutes'));
     expect(n.level, TomDiagnosticLevel.warn);
     expect(n.fields['retryable'], isTrue);
     expect(n.fields['retryAfterMs'], 250000);
-    expect(n.fields['kind'], WebworkRateLimitKind.values.first.name);
+    expect(n.fields['kind'], TomRateLimitKind.values.first.name);
   });
 
   test('WONEPRPD60-3: a rate limit with no stated wait does not invent one',
       () {
-    final n = notice(WebworkRateLimitException(
+    final n = notice(TomRateLimitException(
       locator,
-      kind: WebworkRateLimitKind.values.first,
+      kind: TomRateLimitKind.values.first,
     ));
     expect(n.message, contains('did not say for how long'));
     expect(n.fields.containsKey('retryAfterMs'), isFalse);
   });
 
   test('WONEPRPD60-4: a wait already over says so', () {
-    final n = notice(WebworkRateLimitException(
+    final n = notice(TomRateLimitException(
       locator,
-      kind: WebworkRateLimitKind.values.first,
+      kind: TomRateLimitKind.values.first,
       resetAt: now.subtract(const Duration(minutes: 1)),
     ));
     expect(n.message, contains('is over; try again'));
@@ -67,10 +68,10 @@ void main() {
   test(
       'WONEPRPD60-5: a Git LFS pointer keeps the storage layer\'s sentence, '
       'and the log carries the path and not the sentence', () {
-    final error = WebworkLfsObjectException(
+    final error = TomLfsObjectException(
       locator,
       path: 'assets/big.png',
-      pointer: WebworkLfsPointer(oid: 'sha256:abc', size: 123456),
+      pointer: TomLfsPointer(oid: 'sha256:abc', size: 123456),
       remedy: 'Fetch it with git lfs and store it as an ordinary file.',
     );
     final n = notice(error);
@@ -82,7 +83,7 @@ void main() {
   });
 
   test('WONEPRPD60-6: an unreachable backend is retryable', () {
-    final n = notice(const WebworkUnreachableException(locator, 'No answer'));
+    final n = notice(const TomUnreachableException(locator, 'No answer'));
     expect(n.message, 'No answer');
     expect(n.fields['retryable'], isTrue);
   });
@@ -105,12 +106,12 @@ void main() {
   test('WONEPRPD60-8: a host explanation replaces the sentence, not the log',
       () {
     final n = notice(
-      const WebworkTokenRequiredException('github.com'),
+      const TomTokenRequiredException('github.com'),
       explained: 'Use "Sign in" in the status line.',
     );
     expect(n.message, 'Use "Sign in" in the status line.');
-    expect(n.fields['error'], 'WebworkTokenRequiredException');
-    expect(notice(const WebworkTokenRequiredException('github.com')).message,
+    expect(n.fields['error'], 'TomTokenRequiredException');
+    expect(notice(const TomTokenRequiredException('github.com')).message,
         contains('github.com'));
   });
 
@@ -118,7 +119,7 @@ void main() {
     final n = webworkStorageFailureNotice(
       step: WebworkStorageStep.create,
       locator: locator,
-      error: const WebworkStorageException(locator, 'Already exists'),
+      error: const TomStorageException(locator, 'Already exists'),
     );
     expect(n.operation, 'document.create.failed');
     expect(n.message, 'Already exists');

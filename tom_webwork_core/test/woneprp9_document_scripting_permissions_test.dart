@@ -17,8 +17,9 @@ import 'dart:io';
 
 import 'package:kdbx/kdbx.dart';
 import 'package:test/test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 import '../tool/package_seams.dart';
@@ -67,7 +68,7 @@ void main() async {
     test('W9-1: the bundle manifest carries a preferences: block', () async {
       final dir = tempDir('bundle');
       addTearDown(() => dir.deleteSync(recursive: true));
-      await const WebworkBundleStore().save(docWithPreferences(), WebworkDirectoryBundleMedium(dir));
+      await const WebworkBundleStore().save(docWithPreferences(), TomDirectoryBundleMedium(dir));
 
       final manifest =
           File('${dir.path}/webwork.yaml').readAsStringSync();
@@ -75,7 +76,7 @@ void main() async {
       expect(manifest, contains('dcliBridges: false'));
 
       final reloaded =
-          await const WebworkBundleStore().load(WebworkDirectoryBundleMedium(dir));
+          await const WebworkBundleStore().load(TomDirectoryBundleMedium(dir));
       expect(reloaded.preferences['scripting'], {
         'full': {'dcliBridges': false},
       });
@@ -84,12 +85,12 @@ void main() async {
     test('W9-2: an empty mapping writes no preferences: key at all', () async {
       final dir = tempDir('bundle_empty');
       addTearDown(() => dir.deleteSync(recursive: true));
-      await const WebworkBundleStore().save(sampleDoc(), WebworkDirectoryBundleMedium(dir));
+      await const WebworkBundleStore().save(sampleDoc(), TomDirectoryBundleMedium(dir));
 
       final manifest = File('${dir.path}/webwork.yaml').readAsStringSync();
       expect(manifest, isNot(contains('preferences')));
       expect(
-        (await const WebworkBundleStore().load(WebworkDirectoryBundleMedium(dir)))
+        (await const WebworkBundleStore().load(TomDirectoryBundleMedium(dir)))
             .preferences
             .isEmpty,
         isTrue,
@@ -157,7 +158,7 @@ void main() async {
       // adds, is the same bytes. Same value, same order, same spelling.
       final dir = tempDir('symmetry');
       addTearDown(() => dir.deleteSync(recursive: true));
-      await const WebworkBundleStore().save(doc, WebworkDirectoryBundleMedium(dir));
+      await const WebworkBundleStore().save(doc, TomDirectoryBundleMedium(dir));
       final manifest = File('${dir.path}/webwork.yaml').readAsStringSync();
 
       final lines = manifest.split('\n');
@@ -177,9 +178,9 @@ void main() async {
 
       final dir = tempDir('cross');
       addTearDown(() => dir.deleteSync(recursive: true));
-      await const WebworkBundleStore().save(doc, WebworkDirectoryBundleMedium(dir));
+      await const WebworkBundleStore().save(doc, TomDirectoryBundleMedium(dir));
       final viaBundle =
-          await const WebworkBundleStore().load(WebworkDirectoryBundleMedium(dir));
+          await const WebworkBundleStore().load(TomDirectoryBundleMedium(dir));
 
       final store = WebworkKdbxStore();
       final viaKdbx = store.read(await store.load(
@@ -280,14 +281,14 @@ void main() async {
         () async {
       final settings = WebworkKdbxSettingsStore(newSettings());
       final tokens = WebworkKdbxTokenStore(settings)
-        ..put(const WebworkToken(
+        ..put(const TomToken(
           host: 'github.com',
           secret: 'ghp_x',
           account: 'al-the-bear',
         ));
       expect((await tokens.tokenFor('github.com'))!.secret, 'ghp_x');
       expect(tokens.listings, const [
-        WebworkTokenListing(host: 'github.com', account: 'al-the-bear'),
+        TomTokenListing(host: 'github.com', account: 'al-the-bear'),
       ]);
       expect(settings.groupNames, contains('tokens'));
       tokens.remove('github.com');
@@ -544,7 +545,7 @@ void main() async {
         () async {
       final dir = tempDir('unknown_group');
       addTearDown(() => dir.deleteSync(recursive: true));
-      await const WebworkBundleStore().save(sampleDoc(), WebworkDirectoryBundleMedium(dir));
+      await const WebworkBundleStore().save(sampleDoc(), TomDirectoryBundleMedium(dir));
 
       final manifest = File('${dir.path}/webwork.yaml');
       manifest.writeAsStringSync(
@@ -554,14 +555,14 @@ void main() async {
         '      a: 1\n',
       );
 
-      final doc = await const WebworkBundleStore().load(WebworkDirectoryBundleMedium(dir));
+      final doc = await const WebworkBundleStore().load(TomDirectoryBundleMedium(dir));
       expect(doc.preferences['some-future-group'], {'a': 1});
 
       final out = tempDir('unknown_group_out');
       addTearDown(() => out.deleteSync(recursive: true));
-      await const WebworkBundleStore().save(doc, WebworkDirectoryBundleMedium(out));
+      await const WebworkBundleStore().save(doc, TomDirectoryBundleMedium(out));
       expect(
-        (await const WebworkBundleStore().load(WebworkDirectoryBundleMedium(out)))
+        (await const WebworkBundleStore().load(TomDirectoryBundleMedium(out)))
             .preferences['some-future-group'],
         {'a': 1},
       );
@@ -642,7 +643,7 @@ void main() async {
     test('W9-29: rejected when a bundle carries it', () async {
       final dir = tempDir('excluded_bundle');
       addTearDown(() => dir.deleteSync(recursive: true));
-      await const WebworkBundleStore().save(sampleDoc(), WebworkDirectoryBundleMedium(dir));
+      await const WebworkBundleStore().save(sampleDoc(), TomDirectoryBundleMedium(dir));
 
       final manifest = File('${dir.path}/webwork.yaml');
       manifest.writeAsStringSync(
@@ -654,7 +655,7 @@ void main() async {
       );
 
       expect(
-        () => const WebworkBundleStore().load(WebworkDirectoryBundleMedium(dir)),
+        () => const WebworkBundleStore().load(TomDirectoryBundleMedium(dir)),
         rejects,
       );
     });

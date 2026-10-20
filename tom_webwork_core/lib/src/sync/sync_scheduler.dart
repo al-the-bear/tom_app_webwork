@@ -9,7 +9,7 @@
 /// loop exhausts a rate limit while doing no work at all.
 ///
 /// This scheduler is the fix, and it is deliberately thin: it owns the timer
-/// and the batched [WebworkStorage.headsOf] call, and then hands each engine
+/// and the batched [TomStorage.headsOf] call, and then hands each engine
 /// the head it already read. It contains **no merge, no commit and no state
 /// machine** — asked what a document's situation is, it forwards the question.
 library;
@@ -19,8 +19,7 @@ import 'dart:async';
 import 'package:meta/meta.dart';
 
 import 'package:tom_basics/diagnostics.dart';
-import '../storage/backoff_policy.dart';
-import '../storage/storage.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'sync_engine.dart';
 import 'sync_settings.dart';
 import 'sync_state.dart';
@@ -57,7 +56,7 @@ abstract interface class WebworkSyncRetry {
 
   /// The `sync` group's backoff, handed to the member as it is to every
   /// backend the loop drives.
-  void adoptBackoff(WebworkBackoffPolicy policy);
+  void adoptBackoff(TomBackoffPolicy policy);
 }
 
 /// Drives many [WebworkSyncEngine]s off one timer and one head check per tick.
@@ -97,7 +96,7 @@ class WebworkSyncScheduler {
   /// scheduler-wide field turned one backend's quota into a stall for every
   /// other backend's documents — a local folder, which cannot rate-limit
   /// anything, waiting fifteen minutes on a GitHub repository's quota.
-  final Map<WebworkStorage, WebworkSyncDeferral> _deferrals = {};
+  final Map<TomStorage, WebworkSyncDeferral> _deferrals = {};
   Object? _lastError;
 
   /// Where a refused batch read is recorded (D3 §7.1), and the sink the
@@ -190,7 +189,7 @@ class WebworkSyncScheduler {
   /// reads this so that its state matches what it would do.
   bool manualSyncAsks(String locator) {
     final deferral = deferralFor(locator);
-    return deferral == null || deferral.kind == WebworkRateLimitKind.throttle;
+    return deferral == null || deferral.kind == TomRateLimitKind.throttle;
   }
 
   /// Whether a workspace-wide manual sync would ask **any** backend now.
@@ -356,7 +355,7 @@ class WebworkSyncScheduler {
     return soonest;
   }
 
-  Set<WebworkStorage> _activeBackends() =>
+  Set<TomStorage> _activeBackends() =>
       {for (final engine in _engines.values) ?_backendOf(engine)};
 
   /// The backend [engine]'s unit is on, or null when no configured backend
@@ -368,10 +367,10 @@ class WebworkSyncScheduler {
   /// every unit inline, so one such document aborted the tick — and `add` —
   /// for every other document in the workspace. Its own cycle still meets the
   /// failure and reports it on its status, which is where it belongs.
-  WebworkStorage? _backendOf(WebworkSyncEngine engine) {
+  TomStorage? _backendOf(WebworkSyncEngine engine) {
     try {
       return engine.unit.storage;
-    } on WebworkStorageException {
+    } on TomStorageException {
       return null;
     }
   }
@@ -468,7 +467,7 @@ class WebworkSyncScheduler {
     // is asked of the unit rather than looked up in a document store, because
     // a collaboration sidecar (D28 §9) is a unit with a backend and no document
     // format for a store to resolve.
-    final byBackend = <WebworkStorage, List<String>>{};
+    final byBackend = <TomStorage, List<String>>{};
     for (final locator in locators) {
       final engine = _engines[locator];
       if (engine == null) continue;
@@ -481,7 +480,7 @@ class WebworkSyncScheduler {
       // ([manualSyncAsks]); the timer asks through no wait at all.
       final deferral = _deferrals[storage];
       if (deferral != null &&
-          (!manual || deferral.kind != WebworkRateLimitKind.throttle)) {
+          (!manual || deferral.kind != TomRateLimitKind.throttle)) {
         continue;
       }
       byBackend.putIfAbsent(storage, () => []).add(locator);
@@ -501,11 +500,11 @@ class WebworkSyncScheduler {
 
   Future<void> _batchAndCycle(
     List<String> locators,
-    Map<WebworkStorage, List<String>> byBackend, {
+    Map<TomStorage, List<String>> byBackend, {
     required bool manual,
   }) async {
     final heads = <String, String?>{};
-    final answered = <WebworkStorage>{};
+    final answered = <TomStorage>{};
 
     for (final group in byBackend.entries) {
       try {
@@ -522,7 +521,7 @@ class WebworkSyncScheduler {
         for (final locator in group.value) {
           _engines[locator]?.recordHeadsAnswered();
         }
-      } on WebworkRateLimitException catch (error) {
+      } on TomRateLimitException catch (error) {
         // Do not cycle this backend's documents at all: every one of them
         // would spend a request to be refused the same way.
         //
@@ -618,7 +617,7 @@ class WebworkSyncScheduler {
     }
   }
 
-  void _defer(WebworkStorage storage, DateTime? until, WebworkRateLimitKind? kind) {
+  void _defer(TomStorage storage, DateTime? until, TomRateLimitKind? kind) {
     if (until == null) return;
     final current = _deferrals[storage];
     if (current == null || until.isAfter(current.until)) {
@@ -627,7 +626,7 @@ class WebworkSyncScheduler {
       // pass would ask through nor a block.
       _deferrals[storage] = WebworkSyncDeferral(
         until: until,
-        kind: kind ?? WebworkRateLimitKind.quota,
+        kind: kind ?? TomRateLimitKind.quota,
       );
     }
   }
@@ -648,7 +647,7 @@ class WebworkSyncScheduler {
 /// it there — the kind decides whether a manual pass asks through it.
 class WebworkSyncDeferral {
   final DateTime until;
-  final WebworkRateLimitKind kind;
+  final TomRateLimitKind kind;
 
   const WebworkSyncDeferral({required this.until, required this.kind});
 

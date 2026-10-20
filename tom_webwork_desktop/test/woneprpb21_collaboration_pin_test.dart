@@ -17,9 +17,9 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 const _folder = 'github:al-the-bear/docs';
@@ -40,7 +40,7 @@ void main() {
   WebworkAppSettings settingsWith(WebworkKeyProvider keys) => WebworkAppSettings(
         WebworkSettingsContainer(
           locator: locator,
-          storage: const WebworkLocalFileSystemStorage(),
+          storage: const TomLocalFileSystemStorage(),
           keys: keys,
         ),
       );

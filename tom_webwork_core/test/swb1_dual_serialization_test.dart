@@ -8,6 +8,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'support/section_fixtures.dart';
@@ -127,7 +128,7 @@ void main() async {
 
       // (a) YAML bundle (ZIP flavour)
       final zip1 = await _zip(store, original.clone());
-      final fromBundle = await store.load(WebworkMemoryBundleMedium.fromZip(zip1));
+      final fromBundle = await store.load(TomMemoryBundleMedium.fromZip(zip1));
       expect(webworkDeepEquals(canonical(fromBundle), canonical(original)), isTrue);
 
       // (a) -> (b) KDBX
@@ -141,7 +142,7 @@ void main() async {
 
       // (b) -> (a) bundle again
       final zip2 = await _zip(store, fromKdbx.clone());
-      final backToBundle = await store.load(WebworkMemoryBundleMedium.fromZip(zip2));
+      final backToBundle = await store.load(TomMemoryBundleMedium.fromZip(zip2));
       expect(webworkDeepEquals(canonical(backToBundle), canonical(original)), isTrue);
 
       // UUIDs and refs unchanged, byte-identical ref strings.
@@ -176,7 +177,7 @@ void main() async {
     test(
         'SWB1-03: bundle files use <headline-slug>--<short-id> naming and '
         'the manifest indexes them by UUID [0720]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await store.save(sampleDoc(), medium);
       expect(await medium.exists('handbook--7f3c9e21.webwork.yaml'), isTrue);
       expect(await medium.exists('introduction--7f3c9e21.webwork.yaml'), isTrue);
@@ -245,7 +246,7 @@ void main() async {
           },
         ),
       );
-      final reloaded = await store.load(WebworkMemoryBundleMedium.fromZip(await _zip(store, doc)));
+      final reloaded = await store.load(TomMemoryBundleMedium.fromZip(await _zip(store, doc)));
       final host = reloaded.sections[idIntro]!;
       expect(host.children.single.ref.encode(), '#$extractedId');
       expect(host.children.single.embedded, isTrue);
@@ -265,7 +266,7 @@ void main() async {
       final fromKdbx = kdbxStore.read(await kdbxStore.load(bytes, creds));
       expect(fromKdbx.sections.containsKey(idLogin), isTrue);
 
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final result = await store.save(fromKdbx, medium);
       expect(result.warnings, hasLength(1));
       expect(result.warnings.single, contains(idLogin));
@@ -288,7 +289,7 @@ void main() async {
         'SWB1-08: editing a section snapshots the old file to '
         '.history/<uuid>/<timestamp> and bumps the manifest version [0720]',
         () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final doc = sampleDoc();
       final first = await store.save(doc, medium,
           now: DateTime.utc(2026, 7, 20, 13, 0, 0));
@@ -341,7 +342,7 @@ void main() async {
     test(
         'SWB1-10: divergent copies merge per section UUID; a same-section '
         'conflict is surfaced and both sides land in history [0720]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final base = sampleDoc();
       await store.save(base, medium, now: DateTime.utc(2026, 7, 20, 15, 0, 0));
 
@@ -554,7 +555,7 @@ void main() async {
       // File B rejects the default key -> prompt-for-key exception.
       await expectLater(
         provider.open(format, 'b.webwork.kdbx', bytesB),
-        throwsA(isA<WebworkKeyRequiredException>()),
+        throwsA(isA<TomKeyRequiredException>()),
       );
 
       // Per-file override opens file B.
@@ -566,7 +567,7 @@ void main() async {
       final emptyProvider = WebworkKeyProvider();
       await expectLater(
         emptyProvider.open(format, 'c.webwork.kdbx', bytesA),
-        throwsA(isA<WebworkKeyRequiredException>()),
+        throwsA(isA<TomKeyRequiredException>()),
       );
     });
   });
@@ -578,7 +579,7 @@ Future<Uint8List> _zip(
   WebworkDocument doc, {
   DateTime? now,
 }) async {
-  final medium = WebworkMemoryBundleMedium();
+  final medium = TomMemoryBundleMedium();
   await store.save(doc, medium, now: now);
   return medium.toZip();
 }

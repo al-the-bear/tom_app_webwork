@@ -1,6 +1,6 @@
 import 'package:kdbx/kdbx.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 
-import '../storage/token_source.dart';
 import 'kdbx_settings_store.dart';
 
 /// Remote credentials kept in the settings KDBX container (D3 §1.2, group
@@ -19,7 +19,7 @@ import 'kdbx_settings_store.dart';
 /// Structurally this class is **just a consumer** of
 /// [WebworkKdbxSettingsStore]: `tokens` is one row of the §1.2 registry and
 /// gets no privileged access to the container.
-class WebworkKdbxTokenStore extends WebworkTokenSource {
+class WebworkKdbxTokenStore extends TomTokenSource {
   /// The group tokens live in, created on first write.
   static const groupName = 'tokens';
 
@@ -32,11 +32,11 @@ class WebworkKdbxTokenStore extends WebworkTokenSource {
       : settings = WebworkKdbxSettingsStore(file);
 
   @override
-  Future<WebworkToken?> tokenFor(String host) async {
+  Future<TomToken?> tokenFor(String host) async {
     final entry = settings.entryByTitle(groupName, host);
     final secret = entry?.getString(KdbxKeyCommon.PASSWORD)?.getText();
     if (entry == null || secret == null || secret.isEmpty) return null;
-    return WebworkToken(
+    return TomToken(
       host: host,
       secret: secret,
       account: entry.getString(KdbxKeyCommon.USER_NAME)?.getText(),
@@ -48,7 +48,7 @@ class WebworkKdbxTokenStore extends WebworkTokenSource {
   /// The caller still has to save the container — this only mutates the
   /// in-memory file, so a token obtained during a failed sign-in flow can be
   /// discarded by simply not saving.
-  void put(WebworkToken token) {
+  void put(TomToken token) {
     final entry = settings.requireEntryByTitle(groupName, token.host);
     entry.setString(
       KdbxKeyCommon.USER_NAME,
@@ -65,11 +65,11 @@ class WebworkKdbxTokenStore extends WebworkTokenSource {
 
   /// The credentials held, by host and account. Secrets are never returned —
   /// this is for a settings screen that lists connected accounts.
-  List<WebworkTokenListing> get listings => [
+  List<TomTokenListing> get listings => [
         for (final entry in settings.entries(groupName))
           if (entry.getString(KdbxKeyCommon.TITLE)?.getText() case final host?
               when host.isNotEmpty)
-            WebworkTokenListing(
+            TomTokenListing(
               host: host,
               account: entry.getString(KdbxKeyCommon.USER_NAME)?.getText(),
             ),

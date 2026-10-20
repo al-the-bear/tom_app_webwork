@@ -33,6 +33,9 @@ dependencies:
     path: ../../tom_webwork_ui
 
 dev_dependencies:
+  # The storage port, media, cache and offline journal.
+  tom_core_storage:
+    path: ../../../tom_ai/core/tom_core_storage
   # The Flutter clipboard binding the example and tests wire in.
   tom_reusable_ui:
     path: ../../reusable/tom_reusable_ui

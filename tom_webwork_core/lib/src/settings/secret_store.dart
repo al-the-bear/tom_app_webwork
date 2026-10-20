@@ -15,6 +15,7 @@
 library;
 
 import 'package:meta/meta.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 
 /// Reads and writes device-local secrets by opaque handle.
 ///
@@ -22,14 +23,16 @@ import 'package:meta/meta.dart';
 /// identifier recorded in device settings so a later launch can find the value
 /// again (§1.4). It carries no information about what it unlocks, which is why
 /// writing it to a plaintext file is not a §1.3 violation.
-abstract interface class WebworkSecretStore {
+abstract interface class WebworkSecretStore implements TomCacheKeyStore {
   /// The secret stored under [handle], or null when nothing is.
   ///
   /// A miss is an ordinary answer, not an error: a keychain wiped by a user, a
   /// restored machine, and a first run are all the same situation here.
+  @override
   Future<String?> read(String handle);
 
   /// Stores [secret] under [handle], replacing any current value.
+  @override
   Future<void> write(String handle, String secret);
 
   /// Forgets the secret at [handle], if any.

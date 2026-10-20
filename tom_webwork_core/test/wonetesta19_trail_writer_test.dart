@@ -8,10 +8,11 @@ import 'dart:typed_data';
 
 import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// A memory medium that counts writes and can be made to refuse them.
-class _Medium extends WebworkMemoryBundleMedium {
+class _Medium extends TomMemoryBundleMedium {
   final Map<String, int> writes = {};
   bool refuse = false;
 

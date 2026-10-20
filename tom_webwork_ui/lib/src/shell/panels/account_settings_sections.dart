@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../../keys/key_controller.dart';
@@ -82,7 +83,7 @@ class _TokenList extends StatefulWidget {
 }
 
 class _TokenListState extends State<_TokenList> {
-  late Future<List<WebworkTokenListing>> _listings =
+  late Future<List<TomTokenListing>> _listings =
       widget.keeper.listTokens();
 
   /// Null until a write ran; false when the last one was not recorded.
@@ -138,7 +139,7 @@ class _TokenListState extends State<_TokenList> {
             style: theme.textTheme.bodySmall,
           ),
         ),
-        FutureBuilder<List<WebworkTokenListing>>(
+        FutureBuilder<List<TomTokenListing>>(
           future: _listings,
           builder: (context, snapshot) {
             final listings = snapshot.data;

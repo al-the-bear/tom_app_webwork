@@ -20,8 +20,9 @@ library;
 import 'package:appflowy_editor/appflowy_editor.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -276,7 +277,7 @@ void main() {
     const idNote = '00000000-0000-4000-8000-000000a60202';
     const idBank = '00000000-0000-4000-8000-000000a60203';
     final seed = WebworkDocumentStore(
-      backends: const [WebworkLocalFileSystemStorage()],
+      backends: const [TomLocalFileSystemStorage()],
       codecs: [WebworkKdbxDocumentCodec(keys: WebworkKeyProvider(defaultKey: creds))],
     );
     await flow.real(tester, () => seed.save(WebworkOpenDocument(
@@ -327,10 +328,10 @@ void main() {
     Object? refusal;
     try {
       await flow.real(tester, () => app.lifecycle.open(locator));
-    } on WebworkKeyRequiredException catch (e) {
+    } on TomKeyRequiredException catch (e) {
       refusal = e;
     }
-    expect(refusal, isA<WebworkKeyRequiredException>());
+    expect(refusal, isA<TomKeyRequiredException>());
     await flow.real(tester, () => app.keys.registerOverride(
           locator,
           const WebworkKeyMaterial(passphrase: passphrase),

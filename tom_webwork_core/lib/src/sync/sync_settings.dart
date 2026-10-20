@@ -10,10 +10,10 @@
 library;
 
 import 'package:tom_basics/utilities.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/errors.dart';
-import '../storage/backoff_policy.dart';
 import '../yaml/section_codec.dart';
 
 /// Which half of the cycle the loop initiates for a document (D3 §1.2,
@@ -119,8 +119,8 @@ class WebworkSyncSettings {
   /// Bound to settings rather than left as constants because the defaults
   /// were measured on one account, and the only other way to correct them for
   /// a different one would be a rebuild. The scheduler delivers it to every
-  /// backend it drives ([WebworkStorage.adoptBackoff]).
-  final WebworkBackoffPolicy backoff;
+  /// backend it drives ([TomStorage.adoptBackoff]).
+  final TomBackoffPolicy backoff;
 
   const WebworkSyncSettings._({
     required this.backoff,
@@ -138,7 +138,7 @@ class WebworkSyncSettings {
     Set<String> targets = const {},
     Map<String, WebworkSyncDirection> directions = const {},
     String? relayAccount,
-    WebworkBackoffPolicy backoff = WebworkBackoffPolicy.defaults,
+    TomBackoffPolicy backoff = TomBackoffPolicy.defaults,
   }) =>
       WebworkSyncSettings._(
         backoff: backoff,
@@ -191,7 +191,7 @@ class WebworkSyncSettings {
     Map<String, WebworkSyncDirection>? directions,
     String? relayAccount,
     bool clearRelayAccount = false,
-    WebworkBackoffPolicy? backoff,
+    TomBackoffPolicy? backoff,
   }) =>
       WebworkSyncSettings(
         backoff: backoff ?? this.backoff,
@@ -348,7 +348,7 @@ class WebworkSyncSettings {
       relay = value;
     }
 
-    var backoff = WebworkBackoffPolicy.defaults;
+    var backoff = TomBackoffPolicy.defaults;
     if (raw.containsKey(_keyBackoff)) {
       backoff = _decodeBackoff(raw[_keyBackoff], location: location);
     }
@@ -363,7 +363,7 @@ class WebworkSyncSettings {
     );
   }
 
-  static WebworkBackoffPolicy _decodeBackoff(
+  static TomBackoffPolicy _decodeBackoff(
     Object? value, {
     String? location,
   }) {
@@ -393,15 +393,15 @@ class WebworkSyncSettings {
       return v;
     }
 
-    final policy = WebworkBackoffPolicy(
+    final policy = TomBackoffPolicy(
       throttleFallback: Duration(
           seconds: whole(_keyThrottleFallback,
-              WebworkBackoffPolicy.defaultThrottleFallback.inSeconds)),
+              TomBackoffPolicy.defaultThrottleFallback.inSeconds)),
       blockFallback: Duration(
           seconds: whole(_keyBlockFallback,
-              WebworkBackoffPolicy.defaultBlockFallback.inSeconds)),
+              TomBackoffPolicy.defaultBlockFallback.inSeconds)),
       jitterPercent:
-          whole(_keyJitterPercent, WebworkBackoffPolicy.defaultJitterPercent),
+          whole(_keyJitterPercent, TomBackoffPolicy.defaultJitterPercent),
     );
     final problem = policy.problem;
     if (problem != null) {
@@ -431,13 +431,13 @@ class WebworkSyncSettings {
         if (!backoff.isDefault)
           _keyBackoff: {
             if (backoff.throttleFallback !=
-                WebworkBackoffPolicy.defaultThrottleFallback)
+                TomBackoffPolicy.defaultThrottleFallback)
               _keyThrottleFallback: backoff.throttleFallback.inSeconds,
             if (backoff.blockFallback !=
-                WebworkBackoffPolicy.defaultBlockFallback)
+                TomBackoffPolicy.defaultBlockFallback)
               _keyBlockFallback: backoff.blockFallback.inSeconds,
             if (backoff.jitterPercent !=
-                WebworkBackoffPolicy.defaultJitterPercent)
+                TomBackoffPolicy.defaultJitterPercent)
               _keyJitterPercent: backoff.jitterPercent,
           },
       };

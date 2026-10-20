@@ -23,6 +23,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -52,7 +53,7 @@ WebworkOpenDocument created(String locator) =>
 /// test and useless here: half of this property is that the pending state
 /// *clears* once the document has landed. An indicator permanently stuck on
 /// "pending" would pass the first assertion and be just as wrong.
-class MemoryStorage extends WebworkStorage {
+class MemoryStorage extends TomStorage {
   final Map<String, Map<String, Uint8List>> containers = {};
   final Map<String, String> heads = {};
   var commits = 0;
@@ -64,37 +65,37 @@ class MemoryStorage extends WebworkStorage {
       containers[locator] ??= <String, Uint8List>{};
 
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) async => [
+  Future<List<TomStorageEntry>> list(String locator) async => [
         for (final path in _filesOf(locator).keys)
-          WebworkStorageEntry(
+          TomStorageEntry(
               name: path.split('/').last,
               path: path,
-              kind: WebworkEntryKind.file),
+              kind: TomEntryKind.file),
       ];
 
   @override
   Future<Uint8List> readBytes(String locator) async {
     final files = containers[locator];
     if (files == null || files.isEmpty) {
-      throw WebworkContainerNotFoundException(locator);
+      throw TomContainerNotFoundException(locator);
     }
     return files.values.first;
   }
 
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) async {
+  Future<TomBundleMedium> readBundle(String locator) async {
     final files = containers[locator];
-    if (files == null) throw WebworkContainerNotFoundException(locator);
-    return WebworkMemoryBundleMedium({...files});
+    if (files == null) throw TomContainerNotFoundException(locator);
+    return TomMemoryBundleMedium({...files});
   }
 
   @override
   Future<String> commit(
     String locator,
-    WebworkChangeset changeset, {
+    TomChangeset changeset, {
     String? expectedHead,
     String? message,
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   }) async {
     final files = _filesOf(locator);
     files.addAll(changeset.writes);
@@ -117,11 +118,11 @@ class MemoryStorage extends WebworkStorage {
 
 WebworkSyncController newController(
   WebworkSyncScheduler scheduler,
-  WebworkStorage storage,
+  TomStorage storage,
 ) =>
     WebworkSyncController(
       scheduler: scheduler,
-      journal: WebworkMemoryCommitJournal(),
+      journal: TomMemoryCommitJournal(),
       documentStore: WebworkDocumentStore(backends: [storage]),
     );
 

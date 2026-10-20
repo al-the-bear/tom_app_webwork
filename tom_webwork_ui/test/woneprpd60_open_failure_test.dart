@@ -13,6 +13,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -22,23 +23,23 @@ const idRoot = 'd6000000-0000-4000-8000-000000000001';
 
 /// A backend that answers every read with whatever [next] produces, and
 /// counts how often it was asked.
-class _StubStorage extends WebworkStorage {
+class _StubStorage extends TomStorage {
   Object? Function()? refuse;
-  final WebworkMemoryBundleMedium medium = WebworkMemoryBundleMedium();
+  final TomMemoryBundleMedium medium = TomMemoryBundleMedium();
   int reads = 0;
 
   @override
   bool handles(String locator) => locator.startsWith('stub:');
 
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) async => const [];
+  Future<List<TomStorageEntry>> list(String locator) async => const [];
 
   @override
   Future<Uint8List> readBytes(String locator) async =>
-      throw WebworkContainerNotFoundException(locator);
+      throw TomContainerNotFoundException(locator);
 
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) async {
+  Future<TomBundleMedium> readBundle(String locator) async {
     reads++;
     final error = refuse?.call();
     if (error != null) throw error;
@@ -48,10 +49,10 @@ class _StubStorage extends WebworkStorage {
   @override
   Future<String> commit(
     String locator,
-    WebworkChangeset changeset, {
+    TomChangeset changeset, {
     String? expectedHead,
     String? message,
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   }) async {
     final error = refuse?.call();
     if (error != null) throw error;
@@ -146,7 +147,7 @@ void main() {
       'WONEPRPD60-W2: nothing at the locator — said, logged, no retry offered, '
       'no document and nothing registered [0930]', (tester) async {
     final r = await rig(tester);
-    r.storage.refuse = () => const WebworkContainerNotFoundException(locator);
+    r.storage.refuse = () => const TomContainerNotFoundException(locator);
     final remembered = <String>[];
     await open(tester, remembered: remembered);
 
@@ -158,7 +159,7 @@ void main() {
     expect(retry(), findsNothing);
     final event =
         r.log.events.singleWhere((e) => e.operation == 'document.open.failed');
-    expect(event.fields['error'], 'WebworkContainerNotFoundException');
+    expect(event.fields['error'], 'TomContainerNotFoundException');
     expect(event.fields['locator'], locator);
 
     await close(tester);
@@ -172,9 +173,9 @@ void main() {
       'offered; taken once the limit has passed, it opens [0930]',
       (tester) async {
     final r = await rig(tester);
-    r.storage.refuse = () => WebworkRateLimitException(
+    r.storage.refuse = () => TomRateLimitException(
           locator,
-          kind: WebworkRateLimitKind.values.first,
+          kind: TomRateLimitKind.values.first,
           resetAt: DateTime.now().add(const Duration(minutes: 3)),
         );
     await open(tester);
@@ -194,7 +195,7 @@ void main() {
       'again, and each refusal is logged [0930]', (tester) async {
     final r = await rig(tester);
     r.storage.refuse =
-        () => const WebworkUnreachableException(locator, 'No answer');
+        () => const TomUnreachableException(locator, 'No answer');
     await open(tester);
     await tester.tap(retry());
     await tester.pumpAndSettle();
@@ -212,10 +213,10 @@ void main() {
       'and no retry, because the same read meets the same pointer [0930]',
       (tester) async {
     final r = await rig(tester);
-    final error = WebworkLfsObjectException(
+    final error = TomLfsObjectException(
       locator,
       path: 'assets/big.png',
-      pointer: const WebworkLfsPointer(oid: 'sha256:abc', size: 4194304),
+      pointer: const TomLfsPointer(oid: 'sha256:abc', size: 4194304),
       remedy: 'Fetch it with git lfs and commit it as an ordinary file.',
     );
     r.storage.refuse = () => error;
@@ -291,19 +292,19 @@ void main() {
       'WONEPRPD60-W7: a host explanation is what is shown, and the log still '
       'names the failure [0930]', (tester) async {
     final r = await rig(tester);
-    r.storage.refuse = () => const WebworkTokenRequiredException('github.com');
+    r.storage.refuse = () => const TomTokenRequiredException('github.com');
     final context = tester.element(find.byType(WebworkShell));
     unawaited(runWebworkOpen(
       context,
       pickLocator: (_) async => locator,
-      explain: (error) => error is WebworkTokenRequiredException
+      explain: (error) => error is TomTokenRequiredException
           ? 'Sign in from the status line.'
           : null,
     ));
     await tester.pumpAndSettle();
 
     expect(why(tester), 'Sign in from the status line.');
-    expect(r.log.events.last.fields['error'], 'WebworkTokenRequiredException');
+    expect(r.log.events.last.fields['error'], 'TomTokenRequiredException');
     await close(tester);
   });
 
@@ -312,7 +313,7 @@ void main() {
       'registers nothing [0930]', (tester) async {
     final r = await rig(tester);
     r.storage.refuse =
-        () => const WebworkStorageException(locator, 'Read-only location');
+        () => const TomStorageException(locator, 'Read-only location');
     final remembered = <String>[];
     final context = tester.element(find.byType(WebworkShell));
     unawaited(runWebworkCreate(
@@ -345,7 +346,7 @@ void main() {
     r.state.workspace.documents[locator]!.updateHeadline(idRoot, 'Renamed');
     await tester.pump();
     r.storage.refuse =
-        () => const WebworkUnreachableException(locator, 'No answer');
+        () => const TomUnreachableException(locator, 'No answer');
 
     await tester.tap(find.byKey(const Key('webwork-action-save')));
     await tester.pumpAndSettle();

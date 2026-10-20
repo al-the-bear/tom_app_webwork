@@ -3,8 +3,8 @@ library;
 
 import 'dart:io';
 
+import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 
 /// Opens the audit stream under [dataDirectory]'s `audit/` folder.
 ///
@@ -14,5 +14,5 @@ import 'package:tom_webwork_core/tom_webwork_io.dart';
 Future<WebworkMediumAuditLog> openWebworkAuditLog(String dataDirectory) async {
   final directory = Directory('$dataDirectory/audit');
   await directory.create(recursive: true);
-  return WebworkMediumAuditLog.open(WebworkDirectoryBundleMedium(directory));
+  return WebworkMediumAuditLog.open(TomDirectoryBundleMedium(directory));
 }

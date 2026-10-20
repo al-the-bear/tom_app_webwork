@@ -13,8 +13,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -74,8 +75,8 @@ class _Host implements WebworkShellActions, WebworkLocationBrowser {
 
 /// A keeper over a session source, recording what it was asked.
 class _Keeper implements WebworkTokenKeeper {
-  final source = WebworkInMemoryTokenSource([
-    const WebworkToken(host: 'github.com', secret: _secret, account: 'me'),
+  final source = TomInMemoryTokenSource([
+    const TomToken(host: 'github.com', secret: _secret, account: 'me'),
   ]);
   final List<String> revoked = [];
 
@@ -83,10 +84,10 @@ class _Keeper implements WebworkTokenKeeper {
   bool get keepsBeyondSession => true;
 
   @override
-  Future<List<WebworkTokenListing>> listTokens() async => source.listings;
+  Future<List<TomTokenListing>> listTokens() async => source.listings;
 
   @override
-  Future<bool> storeToken(WebworkToken token) async {
+  Future<bool> storeToken(TomToken token) async {
     source.put(token);
     return true;
   }
@@ -117,7 +118,7 @@ class _Rig {
       workspace: WebworkWorkspaceController(),
       lifecycle: WebworkLifecycleController(
         keys: keys,
-        backends: const [WebworkLocalFileSystemStorage()],
+        backends: const [TomLocalFileSystemStorage()],
         codecs: [
           const WebworkBundleDocumentCodec(),
           if (encrypted) WebworkKdbxDocumentCodec(keys: provider),

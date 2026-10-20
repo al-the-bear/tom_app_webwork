@@ -26,6 +26,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -72,8 +73,8 @@ void main() async {
   final kdbxStore = WebworkKdbxStore();
 
   /// Saves [edits] successive versions of `idIntro` into a fresh bundle.
-  Future<WebworkMemoryBundleMedium> bundleWith(int edits, {int? depth}) async {
-    final medium = WebworkMemoryBundleMedium();
+  Future<TomMemoryBundleMedium> bundleWith(int edits, {int? depth}) async {
+    final medium = TomMemoryBundleMedium();
     var doc = sampleDoc();
     await store.save(doc, medium,
         now: t0, historyDepth: depth ?? webworkHistoryDepth);
@@ -87,7 +88,7 @@ void main() async {
     return medium;
   }
 
-  Future<List<String>> historyOf(WebworkMemoryBundleMedium medium) =>
+  Future<List<String>> historyOf(TomMemoryBundleMedium medium) =>
       store.historyFiles(medium, idIntro);
 
   group('WONEPRPC59 mode a keeps the newest N per section', () {
@@ -117,7 +118,7 @@ void main() async {
       // The rule that cannot bend. Pruning it would manufacture, in a routine
       // save, exactly the unreachable-loser state woneprpc58 had to teach the
       // merge view to render.
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await store.save(sampleDoc(), medium, now: t0);
       final merged = conflictingMerge(await store.load(medium));
       await store.save(merged.merged, medium,
@@ -269,7 +270,7 @@ void main() async {
     test(
         'C59-08: the protected snapshot is kept even when it falls below the '
         'bound [0921]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await store.save(sampleDoc(), medium, now: t0);
       final merged = conflictingMerge(await store.load(medium));
       await store.save(merged.merged, medium,

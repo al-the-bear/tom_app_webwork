@@ -15,6 +15,7 @@ library;
 import 'dart:async';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
 
@@ -23,7 +24,7 @@ import 'support/sync_devices.dart';
 
 WebworkSyncEngine _engineOver(Device device) => WebworkSyncEngine(
   unit: WebworkDocumentSyncUnit(store: device.store, open: device.open),
-  journal: WebworkMemoryCommitJournal(),
+  journal: TomMemoryCommitJournal(),
 );
 
 void main() {
@@ -166,7 +167,7 @@ void main() {
           storage: storage,
           folder: folder,
         ),
-        journal: WebworkMemoryCommitJournal(),
+        journal: TomMemoryCommitJournal(),
       );
     });
     tearDown(() => engine.dispose());

@@ -9,8 +9,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 
 void main() {
@@ -31,14 +32,14 @@ void main() {
     final trails = WebworkAiTrails();
     final writer = WebworkAiTrailFileWriter(
       trails: trails,
-      medium: WebworkMemoryBundleMedium(),
+      medium: TomMemoryBundleMedium(),
       directory: '/trails',
       reason: 'r',
       coalesce: const Duration(milliseconds: 10),
     )..questTargetFor = (session) => session == 'research'
         ? WebworkAiQuestTarget(
             folder: garden.path,
-            medium: WebworkDirectoryBundleMedium(garden),
+            medium: TomDirectoryBundleMedium(garden),
           )
         : null;
     trails

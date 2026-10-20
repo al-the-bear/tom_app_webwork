@@ -2,7 +2,7 @@
 ///
 /// It follows the consolidated trails ([WebworkAiTrails.records]) and keeps
 /// one `live-trail.<session>.md` per session in the trail directory, through a
-/// [WebworkBundleMedium] — whose writes are atomic by contract, a sibling temp
+/// [TomBundleMedium] — whose writes are atomic by contract, a sibling temp
 /// renamed over the file on disk — so a reader never sees half a file.
 ///
 /// - **Coalesced.** A file is written at most once per [coalesce] while a run
@@ -36,7 +36,7 @@ import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
 import 'package:tom_basics/diagnostics.dart';
-import '../store/bundle_medium.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'ai_sessions.dart';
 import 'live_trail.dart';
 import 'summary_trail.dart';
@@ -46,7 +46,7 @@ import 'trail_event.dart';
 /// path, and a medium rooted at it.
 class WebworkAiQuestTarget {
   final String folder;
-  final WebworkBundleMedium medium;
+  final TomBundleMedium medium;
 
   const WebworkAiQuestTarget({required this.folder, required this.medium});
 }
@@ -64,7 +64,7 @@ class WebworkAiTrailFileWriter {
   /// A file's size bound, in UTF-8 bytes.
   final int maxBytes;
 
-  WebworkBundleMedium _medium;
+  TomBundleMedium _medium;
   String _directory;
   String _reason;
 
@@ -80,7 +80,7 @@ class WebworkAiTrailFileWriter {
   /// which §12.6 rule chose it.
   WebworkAiTrailFileWriter({
     required this.trails,
-    required WebworkBundleMedium medium,
+    required TomBundleMedium medium,
     required String directory,
     required String reason,
     this.diagnostics = const TomNullDiagnostics(),
@@ -109,7 +109,7 @@ class WebworkAiTrailFileWriter {
         webworkLiveTrailFileName(sessionId),
       );
 
-  WebworkBundleMedium _mediumFor(String sessionId) =>
+  TomBundleMedium _mediumFor(String sessionId) =>
       questTargetFor?.call(sessionId)?.medium ?? _medium;
 
   /// Whether [sessionId]'s latest run draws on an encrypted document and is
@@ -121,7 +121,7 @@ class WebworkAiTrailFileWriter {
   /// Moves the trail files to [directory] for every write from now on. A
   /// file already in the new directory is continued.
   Future<void> retarget({
-    required WebworkBundleMedium medium,
+    required TomBundleMedium medium,
     required String directory,
     required String reason,
   }) async {

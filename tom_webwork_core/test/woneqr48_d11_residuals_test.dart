@@ -21,9 +21,10 @@ library;
 import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_github_api/testing.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
@@ -166,7 +167,7 @@ void main() {
 
   group('WONEQR48-2 an edit beats a concurrent delete (D11 §7.2)', () {
     test('WONEQR48-2a: the plaintext sidecar [1004]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await editBeatsDelete(
         open: () async => WebworkSidecarAnnotationStore(
           medium: medium,
@@ -180,7 +181,7 @@ void main() {
       final folder = Directory('${root.path}/notes')..createSync();
       await editBeatsDelete(
         open: () async => WebworkKdbxAnnotationStore(
-          storage: const WebworkLocalFileSystemStorage(),
+          storage: const TomLocalFileSystemStorage(),
           scope: WebworkAnnotationScope(folder.path),
           keys: WebworkKeyProvider(defaultKey: key('c')),
         ),
@@ -210,7 +211,7 @@ void main() {
         'WONEQR48-4a: each section the copy carried has its own counts per '
         'kind, and the totals are their sums [1004]', () async {
       final from = WebworkSidecarAnnotationStore(
-        medium: WebworkMemoryBundleMedium(),
+        medium: TomMemoryBundleMedium(),
         scope: const WebworkAnnotationScope('/folder'),
       );
       await from.addComment(idIntro, comment());
@@ -272,7 +273,7 @@ void main() {
 
     test('WONEQR48-5b: a sidecar holding one is refused, not half-read [1004]',
         () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await medium.writeString(
         WebworkCollaborationFiles.yaml,
         'collaboration:\n'
@@ -387,7 +388,7 @@ void main() {
     test('WONEQR48-6e: the KDBX container keeps it [1004]', () async {
       final folder = Directory('${root.path}/notes')..createSync();
       WebworkKdbxAnnotationStore open() => WebworkKdbxAnnotationStore(
-            storage: const WebworkLocalFileSystemStorage(),
+            storage: const TomLocalFileSystemStorage(),
             scope: WebworkAnnotationScope(folder.path),
             keys: WebworkKeyProvider(defaultKey: key('c')),
           );
@@ -450,7 +451,7 @@ void main() {
 
       final from = gh.storeOn(server);
       final to = WebworkSidecarAnnotationStore(
-        medium: WebworkMemoryBundleMedium(),
+        medium: TomMemoryBundleMedium(),
         scope: const WebworkAnnotationScope('/folder'),
       );
       final report = await webworkMigrateAnnotations(
@@ -514,7 +515,7 @@ void main() {
         'WONEQR24-M3: a sidecar source is scoped to its folder, so the rule '
         'does not apply to it [1004]', () async {
       final from = WebworkSidecarAnnotationStore(
-        medium: WebworkMemoryBundleMedium(),
+        medium: TomMemoryBundleMedium(),
         scope: const WebworkAnnotationScope('/folder'),
       );
       await from.addComment(idOther, comment());

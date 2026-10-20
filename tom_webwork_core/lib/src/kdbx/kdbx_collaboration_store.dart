@@ -23,21 +23,21 @@ import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 
 import '../collaboration/annotation_merge.dart';
 import '../collaboration/annotation_store.dart';
 import '../collaboration/collaboration_container.dart';
 import '../model/annotation.dart';
 import '../model/collaboration.dart';
-import '../storage/storage.dart';
 import '../store/bundle_store.dart';
 import 'key_provider.dart';
 import 'uuid_convert.dart';
 
 /// `WebworkAnnotationStore` over the folder's encrypted collaboration file.
 ///
-/// The transport is [WebworkStorage] rather than the sidecar's `WebworkBundleMedium`
-/// because a KDBX container is bytes, and `WebworkBundleMedium` carries strings. That
+/// The transport is [TomStorage] rather than the sidecar's `TomBundleMedium`
+/// because a KDBX container is bytes, and `TomBundleMedium` carries strings. That
 /// also gives this store compare-and-swap for free: a KDBX file's bytes change
 /// on every save even when its content does not, so "did somebody else write?"
 /// can only be answered by the container head, never by comparing bytes.
@@ -73,7 +73,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
 
   static const _codec = WebworkCollaborationCodec();
 
-  final WebworkStorage storage;
+  final TomStorage storage;
 
   /// The collaboration keys (§2.3, P8).
   ///
@@ -171,11 +171,11 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
       try {
         _head = await storage.commit(
           locator,
-          WebworkChangeset.singleFile(bytes),
+          TomChangeset.singleFile(bytes),
           expectedHead: opened.head,
           message: 'Update annotations in ${scope.folder}',
         );
-      } on WebworkCasConflictException {
+      } on TomCasConflictException {
         if (attempt >= maxCommitAttempts) rethrow;
         // Somebody committed between our read and our write. Re-reading is what
         // makes the next pass merge rather than overwrite.
@@ -208,7 +208,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
     final Uint8List bytes;
     try {
       bytes = await storage.readBytes(locator);
-    } on WebworkContainerNotFoundException {
+    } on TomContainerNotFoundException {
       return;
     }
 
@@ -223,7 +223,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
     }
     await storage.commit(
       _join(scope.folder, path),
-      WebworkChangeset.singleFile(bytes),
+      TomChangeset.singleFile(bytes),
       expectedHead: null,
       message: 'Snapshot the collaboration file before retiring it',
     );
@@ -241,7 +241,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
     final Uint8List bytes;
     try {
       bytes = await storage.readBytes(locator);
-    } on WebworkContainerNotFoundException {
+    } on TomContainerNotFoundException {
       return (file: null, head: null);
     }
     return (
@@ -292,7 +292,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
   }) {
     final credentials = keys.keyFor(locator);
     if (credentials == null) {
-      throw WebworkKeyRequiredException(
+      throw TomKeyRequiredException(
         locator,
         'no collaboration key is configured, so the encrypted collaboration '
         'file cannot be created',
@@ -421,7 +421,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
 /// and when neither does (there is nothing to convert, and creating an empty
 /// file in the target form is what §4.2's lazy creation already does).
 Future<WebworkCollaborationForm> webworkConvertCollaborationContainer({
-  required WebworkStorage storage,
+  required TomStorage storage,
   required WebworkAnnotationScope scope,
   required WebworkCollaborationForm target,
   required WebworkKeyProvider keys,
@@ -502,14 +502,14 @@ const _codec = WebworkCollaborationCodec();
 /// A prefix-only filter therefore turns "this folder was once encrypted" into a
 /// crash in the next conversion.
 Future<List<String>> _historyPaths(
-  WebworkStorage storage,
+  TomStorage storage,
   String folder,
 ) async {
   final prefix = '${WebworkCollaborationFiles.historyDir}/';
-  final List<WebworkStorageEntry> entries;
+  final List<TomStorageEntry> entries;
   try {
     entries = await storage.list(folder);
-  } on WebworkContainerNotFoundException {
+  } on TomContainerNotFoundException {
     return const [];
   }
   return entries
@@ -530,7 +530,7 @@ String _join(String folder, String path) {
 }
 
 Future<void> _convertYamlToKdbx({
-  required WebworkStorage storage,
+  required TomStorage storage,
   required WebworkAnnotationScope scope,
   required WebworkKeyProvider keys,
   required KdbxFormat format,
@@ -539,7 +539,7 @@ Future<void> _convertYamlToKdbx({
 }) async {
   final credentials = keys.keyFor(targetLocator);
   if (credentials == null) {
-    throw WebworkKeyRequiredException(
+    throw TomKeyRequiredException(
       targetLocator,
       'no collaboration key is configured, so the plaintext collaboration '
       'file cannot be converted to an encrypted one',
@@ -592,14 +592,14 @@ Future<void> _convertYamlToKdbx({
 
   await storage.commit(
     targetLocator,
-    WebworkChangeset.singleFile(await file.save()),
+    TomChangeset.singleFile(await file.save()),
     expectedHead: null,
     message: 'Convert collaboration file to the encrypted form',
   );
 }
 
 Future<void> _convertKdbxToYaml({
-  required WebworkStorage storage,
+  required TomStorage storage,
   required WebworkKeyProvider keys,
   required KdbxFormat format,
   required String sourceLocator,
@@ -660,7 +660,7 @@ Future<void> _convertKdbxToYaml({
   for (final write in writes.entries) {
     await storage.commit(
       _join(folder, write.key),
-      WebworkChangeset.singleFile(write.value),
+      TomChangeset.singleFile(write.value),
       expectedHead: null,
       message: 'Carry collaboration history across the conversion',
     );
@@ -668,7 +668,7 @@ Future<void> _convertKdbxToYaml({
 
   await storage.commit(
     targetLocator,
-    WebworkChangeset.singleFile(
+    TomChangeset.singleFile(
       Uint8List.fromList(utf8.encode(_codec.encode(current))),
     ),
     expectedHead: null,

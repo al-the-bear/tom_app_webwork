@@ -9,6 +9,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -45,11 +46,11 @@ WebworkComment comment(String id, String body) =>
 
 /// One process: a loop, and an annotation controller that is on it.
 class Device {
-  Device(FakeGitHubServer server, this.network, WebworkBundleMedium journals) {
+  Device(FakeGitHubServer server, this.network, TomBundleMedium journals) {
     scheduler = WebworkSyncScheduler();
     sync = WebworkSyncController(
       scheduler: scheduler,
-      journal: WebworkMemoryCommitJournal(),
+      journal: TomMemoryCommitJournal(),
     );
     annotations = WebworkAnnotationController(
       settings: WebworkCollaborationSettings(
@@ -104,7 +105,7 @@ void main() {
       'network returns, in one session [0930]', () async {
     final server = FakeGitHubServer()..repo(slug);
     final network = SwitchableClient(server.client);
-    final device = Device(server, network, WebworkMemoryBundleMedium());
+    final device = Device(server, network, TomMemoryBundleMedium());
     addTearDown(device.quit);
     await device.annotations.retain(locator);
     expect(device.scheduler.retries, hasLength(1));
@@ -132,7 +133,7 @@ void main() {
       'WONEPRPD75-A2: written offline, the application quit, opened again '
       'with the network back: delivered by the first tick [0930]', () async {
     final server = FakeGitHubServer()..repo(slug);
-    final journals = WebworkMemoryBundleMedium();
+    final journals = TomMemoryBundleMedium();
     final network = SwitchableClient(server.client);
 
     final before = Device(server, network, journals);
@@ -162,7 +163,7 @@ void main() {
       'closes [0930]', () async {
     final server = FakeGitHubServer()..repo(slug);
     final device =
-        Device(server, SwitchableClient(server.client), WebworkMemoryBundleMedium());
+        Device(server, SwitchableClient(server.client), TomMemoryBundleMedium());
     addTearDown(device.quit);
     await device.annotations.retain(locator);
     expect(device.scheduler.retries, hasLength(1));
@@ -179,7 +180,7 @@ void main() {
     // queue written in an earlier session waits for an open that succeeds.
     final server = FakeGitHubServer()..repo(slug);
     final network = SwitchableClient(server.client)..offline = true;
-    final device = Device(server, network, WebworkMemoryBundleMedium());
+    final device = Device(server, network, TomMemoryBundleMedium());
     addTearDown(device.quit);
 
     await device.annotations.retain(locator);

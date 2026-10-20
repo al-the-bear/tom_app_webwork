@@ -24,8 +24,9 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -118,7 +119,7 @@ Widget _stubTodoRow(BuildContext context, WebworkAnnotationTodoContext data) =>
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [WebworkLocalFileSystemStorage()],
+      backends: const [TomLocalFileSystemStorage()],
     ),
     keys: keys,
     annotations: controller,
@@ -420,7 +421,7 @@ void main() {
     testWidgets(
         'WONEPRPC61-09: a comment authored in the panel is in the plaintext '
         'sidecar a fresh store opens [0921]', (tester) async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final scope = WebworkAnnotationScope.forDocument(locator);
       final id = await authorOver(
           tester, WebworkSidecarAnnotationStore(scope: scope, medium: medium));

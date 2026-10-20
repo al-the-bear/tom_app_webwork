@@ -16,6 +16,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -58,13 +59,13 @@ Future<void> _foreignRekey(
   Credentials from,
   Credentials to,
 ) async {
-  final bytes = remote.snapshot(locator)[WebworkChangeset.containerPath]!;
+  final bytes = remote.snapshot(locator)[TomChangeset.containerPath]!;
   final file = await KdbxFormat().read(bytes, from);
   file.credentials = to;
   final rekeyed = await file.save();
   await MemoryStorage(remote).commit(
     locator,
-    WebworkChangeset.singleFile(rekeyed),
+    TomChangeset.singleFile(rekeyed),
     expectedHead: remote.headOf(locator),
     message: 'TomPass: change master key',
   );
@@ -72,7 +73,7 @@ Future<void> _foreignRekey(
 
 /// Whether [key] opens what the remote currently holds.
 Future<bool> _opensWith(MemoryRemote remote, Credentials key) async {
-  final bytes = remote.snapshot(locator)[WebworkChangeset.containerPath]!;
+  final bytes = remote.snapshot(locator)[TomChangeset.containerPath]!;
   try {
     await KdbxFormat().read(Uint8List.fromList(bytes), key);
     return true;
@@ -105,7 +106,7 @@ void main() {
     await store.save(open, now: t0);
     engine = WebworkSyncEngine(
       unit: WebworkDocumentSyncUnit(store: store, open: open),
-      journal: WebworkMemoryCommitJournal(),
+      journal: TomMemoryCommitJournal(),
     );
   });
 
@@ -124,7 +125,7 @@ void main() {
 
     final status = await engine.syncNow();
 
-    expect(status.lastError, isA<WebworkKeyRequiredException>());
+    expect(status.lastError, isA<TomKeyRequiredException>());
     expect(status.keyRequiredReason, 'the default key was rejected');
     expect(engine.needsKey, isTrue);
     expect(status.offline, isFalse, reason: 'the bytes arrived; the key failed');

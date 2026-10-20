@@ -26,6 +26,9 @@ dependencies:
   uuid: ^4.0.0
 
 dev_dependencies:
+  # The storage port, media, cache and offline journal.
+  tom_core_storage:
+    path: ../../tom_ai/core/tom_core_storage
   tom_basics:
     path: ../../tom_ai/basics/tom_basics
   flutter_test:

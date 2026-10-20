@@ -1,4 +1,4 @@
-/// D3 §3: the on-disk cache — `blobs/` and `meta/` over a `WebworkBundleMedium`, and
+/// D3 §3: the on-disk cache — `blobs/` and `meta/` over a `TomBundleMedium`, and
 /// the GitHub backend using them as a floor under what it remembers in memory.
 ///
 /// A "process" here is a backend, a cache object and an HTTP client built
@@ -16,11 +16,12 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/cipher.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
-import 'package:tom_webwork_core/tom_webwork_cipher.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 import 'package:tom_github_api/testing.dart';
@@ -83,20 +84,20 @@ class Process {
   final Network network;
   final WebworkGitHubStorage storage;
   final WebworkDocumentStore store;
-  final WebworkStorageCache? cache;
+  final TomStorageCache? cache;
 
   Process._(this.network, this.storage, this.store, this.cache);
 
   factory Process(
     FakeGitHubServer server, {
-    WebworkBundleMedium? medium,
-    WebworkCachePolicy policy = const WebworkCachePolicy(),
+    TomBundleMedium? medium,
+    TomCachePolicy policy = const TomCachePolicy(),
     bool offline = false,
   }) {
     final network = Network(server)..offline = offline;
     final cache = medium == null
         ? null
-        : WebworkStorageCache(medium: medium, policy: () async => policy);
+        : TomStorageCache(medium: medium, policy: () async => policy);
     final storage = WebworkGitHubStorage.withClient(
       GitHubApiClient(
         token: 'test-token',
@@ -144,7 +145,7 @@ void expectOnlyFreeQuestions(Process process, FakeGitHubServer server) {
 
 /// Every file the medium holds under [area].
 Future<Map<String, Uint8List>> filesUnder(
-  WebworkBundleMedium medium,
+  TomBundleMedium medium,
   String area,
 ) async =>
     {
@@ -153,14 +154,14 @@ Future<Map<String, Uint8List>> filesUnder(
     };
 
 /// A medium whose writes fail — a full disk, a revoked permission.
-class RefusingMedium extends WebworkMemoryBundleMedium {
+class RefusingMedium extends TomMemoryBundleMedium {
   @override
   Future<void> writeBytes(String path, Uint8List bytes) async =>
       throw const FileSystemException('No space left on device');
 }
 
 /// One file, in memory, with a head that moves when it is written.
-class _MemoryFileStorage extends WebworkStorage {
+class _MemoryFileStorage extends TomStorage {
   Uint8List? _bytes;
   int _revision = 0;
 
@@ -169,7 +170,7 @@ class _MemoryFileStorage extends WebworkStorage {
 
   @override
   Future<Uint8List> readBytes(String locator) async =>
-      _bytes ?? (throw WebworkContainerNotFoundException(locator));
+      _bytes ?? (throw TomContainerNotFoundException(locator));
 
   @override
   Future<String?> headOf(String locator) async =>
@@ -178,20 +179,20 @@ class _MemoryFileStorage extends WebworkStorage {
   @override
   Future<String> commit(
     String locator,
-    WebworkChangeset changeset, {
+    TomChangeset changeset, {
     String? expectedHead,
     String? message,
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   }) async {
-    _bytes = changeset.writes[WebworkChangeset.containerPath];
+    _bytes = changeset.writes[TomChangeset.containerPath];
     return 'r${++_revision}';
   }
 
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) async => const [];
+  Future<List<TomStorageEntry>> list(String locator) async => const [];
 
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) async =>
+  Future<TomBundleMedium> readBundle(String locator) async =>
       throw UnsupportedError('a single file');
 
   @override
@@ -218,7 +219,7 @@ void main() {
     test(
         'WONEPRPD26-01: a blob is read back by its address, and an address '
         'nobody stored is a miss [0929]', () async {
-      final cache = WebworkStorageCache(medium: WebworkMemoryBundleMedium());
+      final cache = TomStorageCache(medium: TomMemoryBundleMedium());
       await cache.writeBlob('aa11', bytesOf('section body'));
 
       expect(await cache.readBlob('aa11'), bytesOf('section body'));
@@ -228,13 +229,13 @@ void main() {
     test(
         'WONEPRPD26-02: what one cache object stored, another over the same '
         'medium reads [0929]', () async {
-      final medium = WebworkMemoryBundleMedium();
-      await WebworkStorageCache(medium: medium)
+      final medium = TomMemoryBundleMedium();
+      await TomStorageCache(medium: medium)
           .writeBlob('aa11', bytesOf('section body'));
-      await WebworkStorageCache(medium: medium)
+      await TomStorageCache(medium: medium)
           .writeMeta(['github', 'o', 'r', 'branches', 'main'], {'commit': 'c'});
 
-      final next = WebworkStorageCache(medium: medium);
+      final next = TomStorageCache(medium: medium);
       expect(await next.readBlob('aa11'), bytesOf('section body'));
       expect(
         await next.readMeta(['github', 'o', 'r', 'branches', 'main']),
@@ -246,20 +247,20 @@ void main() {
         'WONEPRPD26-03: eviction keeps blobs/ inside the quota, takes the '
         'least recently used first, and never touches meta/ or the journal '
         '[0929]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       // The journal shares the medium here on purpose: it is the strongest
       // form of the claim. A root gives the cache a medium of its own.
-      final journal = WebworkMediumCommitJournal(medium: medium);
+      final journal = TomMediumCommitJournal(medium: medium);
       await journal.append(
         locator: bundle,
-        changeset: WebworkChangeset(writes: {'webwork.yaml': bytesOf('m')}),
+        changeset: TomChangeset(writes: {'webwork.yaml': bytesOf('m')}),
         baseHead: 'h0',
         version: 1,
       );
       var now = t0;
-      final cache = WebworkStorageCache(
+      final cache = TomStorageCache(
         medium: medium,
-        policy: () async => const WebworkCachePolicy(quotaBytes: 3000),
+        policy: () async => const TomCachePolicy(quotaBytes: 3000),
         clock: () => now,
       );
       await cache.writeMeta(['github', 'o', 'r', 'branches', 'main'], {
@@ -291,16 +292,16 @@ void main() {
       expect(await journal.pending(), hasLength(1));
       final blobFiles = (await filesUnder(medium, 'blobs'))
           .keys
-          .where((path) => path != WebworkStorageCache.indexPath);
+          .where((path) => path != TomStorageCache.indexPath);
       expect(blobFiles, hasLength(3), reason: 'the evicted file is gone');
     });
 
     test(
         'WONEPRPD26-04: a blob larger than the whole quota is not stored, and '
         'evicts nothing on its way to not being stored [0929]', () async {
-      final cache = WebworkStorageCache(
-        medium: WebworkMemoryBundleMedium(),
-        policy: () async => const WebworkCachePolicy(quotaBytes: 1500),
+      final cache = TomStorageCache(
+        medium: TomMemoryBundleMedium(),
+        policy: () async => const TomCachePolicy(quotaBytes: 1500),
       );
       await cache.writeBlob('small', filled(1000, 1));
       await cache.writeBlob('huge', filled(2000, 2));
@@ -312,13 +313,13 @@ void main() {
     test(
         'WONEPRPD26-05: the order is rebuilt from a listing when the index is '
         'lost — the blobs are not [0929]', () async {
-      final medium = WebworkMemoryBundleMedium();
-      final first = WebworkStorageCache(medium: medium);
+      final medium = TomMemoryBundleMedium();
+      final first = TomStorageCache(medium: medium);
       await first.writeBlob('aa11', filled(400, 1));
       await first.writeBlob('bb22', filled(600, 2));
-      await medium.delete(WebworkStorageCache.indexPath);
+      await medium.delete(TomStorageCache.indexPath);
 
-      final next = WebworkStorageCache(medium: medium);
+      final next = TomStorageCache(medium: medium);
       expect(await next.heldBytes, 1000);
       expect(await next.readBlob('aa11'), filled(400, 1));
     });
@@ -326,8 +327,8 @@ void main() {
     test(
         'WONEPRPD26-06: a file deleted underneath the cache is a miss, not a '
         'failure [0929]', () async {
-      final medium = WebworkMemoryBundleMedium();
-      final cache = WebworkStorageCache(medium: medium);
+      final medium = TomMemoryBundleMedium();
+      final cache = TomStorageCache(medium: medium);
       await cache.writeBlob('aa11', bytesOf('body'));
       // The object is kept: its index still names the file.
       for (final path in (await filesUnder(medium, 'blobs')).keys) {
@@ -343,7 +344,7 @@ void main() {
         'the caller — and it is logged without the path [0929]', () async {
       final log = TomInMemoryDiagnostics();
       final cache =
-          WebworkStorageCache(medium: RefusingMedium(), diagnostics: log);
+          TomStorageCache(medium: RefusingMedium(), diagnostics: log);
 
       await cache.writeBlob('aa11', bytesOf('body'));
       await cache.writeMeta(['github', 'secret-project'], {'commit': 'c'});
@@ -359,8 +360,8 @@ void main() {
     });
 
     test('WONEPRPD26-08: clear() empties both areas [0929]', () async {
-      final medium = WebworkMemoryBundleMedium();
-      final cache = WebworkStorageCache(medium: medium);
+      final medium = TomMemoryBundleMedium();
+      final cache = TomStorageCache(medium: medium);
       await cache.writeBlob('aa11', bytesOf('body'));
       await cache.writeMeta(['github', 'o'], {'commit': 'c'});
 
@@ -374,7 +375,7 @@ void main() {
     test(
         'WONEPRPD26-09: a key segment is one path segment, so a branch named '
         'with a slash is not a directory [0929]', () async {
-      final cache = WebworkStorageCache(medium: WebworkMemoryBundleMedium());
+      final cache = TomStorageCache(medium: TomMemoryBundleMedium());
       await cache.writeMeta(['github', 'o', 'r', 'branches', 'a/b'], {'n': 1});
       await cache.writeMeta(['github', 'o', 'r', 'branches', 'a'], {'n': 2});
 
@@ -390,7 +391,7 @@ void main() {
   });
 
   group('woneprpd26 encryption posture (D3 §3.2)', () {
-    WebworkAesGcmCacheCipher cipherOf(int seed) => WebworkAesGcmCacheCipher(
+    TomAesGcmCacheCipher cipherOf(int seed) => TomAesGcmCacheCipher(
           filled(32, seed),
           random: Random(seed),
         );
@@ -424,22 +425,22 @@ void main() {
         'WONEPRPD26-12: the device key is minted once into the secret store '
         'and found there afterwards — never in the cache [0929]', () async {
       final secrets = WebworkInMemorySecretStore();
-      final medium = WebworkMemoryBundleMedium();
-      final first = await WebworkAesGcmCacheCipher.forDevice(secrets);
-      final key = await secrets.read(WebworkAesGcmCacheCipher.keyHandle);
+      final medium = TomMemoryBundleMedium();
+      final first = await TomAesGcmCacheCipher.forDevice(secrets);
+      final key = await secrets.read(TomAesGcmCacheCipher.keyHandle);
       expect(base64.decode(key!), hasLength(32));
 
-      final cache = WebworkStorageCache(
+      final cache = TomStorageCache(
         medium: medium,
-        policy: () async => WebworkCachePolicy(cipher: first),
+        policy: () async => TomCachePolicy(cipher: first),
       );
       await cache.writeBlob('aa11', bytesOf('Hello world.'));
 
-      final second = await WebworkAesGcmCacheCipher.forDevice(secrets);
-      expect(await secrets.read(WebworkAesGcmCacheCipher.keyHandle), key);
-      final next = WebworkStorageCache(
+      final second = await TomAesGcmCacheCipher.forDevice(secrets);
+      expect(await secrets.read(TomAesGcmCacheCipher.keyHandle), key);
+      final next = TomStorageCache(
         medium: medium,
-        policy: () async => WebworkCachePolicy(cipher: second),
+        policy: () async => TomCachePolicy(cipher: second),
       );
       expect(await next.readBlob('aa11'), bytesOf('Hello world.'));
 
@@ -452,10 +453,10 @@ void main() {
     test(
         'WONEPRPD26-13: with a cipher, no plaintext reaches the medium — in '
         'blobs/ or in meta/ [0929]', () async {
-      final medium = WebworkMemoryBundleMedium();
-      final cache = WebworkStorageCache(
+      final medium = TomMemoryBundleMedium();
+      final cache = TomStorageCache(
         medium: medium,
-        policy: () async => WebworkCachePolicy(cipher: cipherOf(1)),
+        policy: () async => TomCachePolicy(cipher: cipherOf(1)),
       );
       await cache.writeBlob('aa11', bytesOf('Hello world.'));
       await cache.writeMeta(['github', 'o'], {'path': 'quarterly-losses.yaml'});
@@ -466,7 +467,7 @@ void main() {
         {'path': 'quarterly-losses.yaml'},
       );
       for (final entry in medium.files.entries) {
-        if (entry.key == WebworkStorageCache.indexPath) continue;
+        if (entry.key == TomStorageCache.indexPath) continue;
         final text = latin1.decode(entry.value);
         expect(text, isNot(contains('Hello world.')), reason: entry.key);
         expect(text, isNot(contains('quarterly-losses')), reason: entry.key);
@@ -476,22 +477,22 @@ void main() {
     test(
         'WONEPRPD26-14: a cache sealed under a key the device no longer has '
         'is a cache of misses [0929]', () async {
-      final medium = WebworkMemoryBundleMedium();
-      await WebworkStorageCache(
+      final medium = TomMemoryBundleMedium();
+      await TomStorageCache(
         medium: medium,
-        policy: () async => WebworkCachePolicy(cipher: cipherOf(1)),
+        policy: () async => TomCachePolicy(cipher: cipherOf(1)),
       ).writeBlob('aa11', bytesOf('Hello world.'));
 
-      final rekeyed = WebworkStorageCache(
+      final rekeyed = TomStorageCache(
         medium: medium,
-        policy: () async => WebworkCachePolicy(cipher: cipherOf(2)),
+        policy: () async => TomCachePolicy(cipher: cipherOf(2)),
       );
       expect(await rekeyed.readBlob('aa11'), isNull);
       // And it is replaced rather than left in the way.
       await rekeyed.writeBlob('aa11', bytesOf('Hello world.'));
       expect(await rekeyed.readBlob('aa11'), bytesOf('Hello world.'));
 
-      final unsealed = WebworkStorageCache(medium: medium);
+      final unsealed = TomStorageCache(medium: medium);
       expect(await unsealed.readBlob('aa11'), isNull);
     });
 
@@ -505,18 +506,18 @@ void main() {
         final remote =
             server.bytesAt('al-the-bear/docs', 'notes/handbook.webwork.kdbx')!;
 
-        final medium = WebworkMemoryBundleMedium();
+        final medium = TomMemoryBundleMedium();
         final process = Process(
           server,
           medium: medium,
-          policy: WebworkCachePolicy(cipher: cipher),
+          policy: TomCachePolicy(cipher: cipher),
         );
         final opened = await process.store.open(container);
         expect(opened.document.sections[idIntro]!.content['text'],
             'Hello world.');
 
         final blobs = (await filesUnder(medium, 'blobs'))
-          ..remove(WebworkStorageCache.indexPath);
+          ..remove(TomStorageCache.indexPath);
         expect(blobs, hasLength(1));
         expect(blobs.values.single, remote, reason: 'byte-identical');
         final text = latin1.decode(blobs.values.single);
@@ -527,7 +528,7 @@ void main() {
   });
 
   group('woneprpd26 a setting changed while running (D3 §3.1, §3.2)', () {
-    WebworkAesGcmCacheCipher cipherOf(int seed) => WebworkAesGcmCacheCipher(
+    TomAesGcmCacheCipher cipherOf(int seed) => TomAesGcmCacheCipher(
           filled(32, seed),
           random: Random(seed),
         );
@@ -535,12 +536,12 @@ void main() {
     test(
         'WONEPRPD26-27: turning sealing on empties the cache, so no plaintext '
         'file outlives the setting that allowed it [0929]', () async {
-      final medium = WebworkMemoryBundleMedium();
-      final cache = WebworkStorageCache(medium: medium);
+      final medium = TomMemoryBundleMedium();
+      final cache = TomStorageCache(medium: medium);
       await cache.writeBlob('aa11', bytesOf('Hello world.'));
       await cache.writeMeta(['github', 'o'], {'path': 'quarterly-losses'});
 
-      await cache.adopt(WebworkCachePolicy(cipher: cipherOf(1)));
+      await cache.adopt(TomCachePolicy(cipher: cipherOf(1)));
 
       expect(await medium.listFiles(), isEmpty);
       await cache.writeBlob('aa11', bytesOf('Hello world.'));
@@ -551,7 +552,7 @@ void main() {
       }
 
       // And off again: what was sealed is not left behind unreadable.
-      await cache.adopt(const WebworkCachePolicy());
+      await cache.adopt(const TomCachePolicy());
       expect(await medium.listFiles(), isEmpty);
     });
 
@@ -559,8 +560,8 @@ void main() {
         'WONEPRPD26-28: a smaller quota evicts down to itself, and a change '
         'of quota alone keeps what fits [0929]', () async {
       var now = t0;
-      final cache = WebworkStorageCache(
-        medium: WebworkMemoryBundleMedium(),
+      final cache = TomStorageCache(
+        medium: TomMemoryBundleMedium(),
         clock: () => now,
       );
       for (final (index, address) in ['a', 'b', 'c'].indexed) {
@@ -568,7 +569,7 @@ void main() {
         await cache.writeBlob(address, filled(1000, index));
       }
 
-      await cache.adopt(const WebworkCachePolicy(quotaBytes: 2500));
+      await cache.adopt(const TomCachePolicy(quotaBytes: 2500));
 
       expect(await cache.heldBytes, 2000);
       expect(await cache.readBlob('a'), isNull);
@@ -615,7 +616,7 @@ void main() {
         'read [0929]', () async {
       final server = newServer();
       await Process(server).store.create(bundle, sampleDoc(), now: t0);
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
 
       final first = Process(server, medium: medium);
       final opened = await first.store.open(bundle);
@@ -638,7 +639,7 @@ void main() {
         'WONEPRPD26-17: write-through — what a save wrote, the next process '
         'reads without fetching a blob, a tree or a commit [0929]', () async {
       final server = newServer();
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final writer = Process(server, medium: medium);
       final saved = await writer.store.create(bundle, sampleDoc(), now: t0);
 
@@ -670,7 +671,7 @@ void main() {
         'all [0929]', () async {
       final server = newServer();
       await Process(server).store.create(bundle, sampleDoc(), now: t0);
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final online = await Process(server, medium: medium).store.open(bundle);
 
       server.requestLog.clear();
@@ -688,7 +689,7 @@ void main() {
         '[0929]', () async {
       final server = newServer();
       await Process(server).store.create(bundle, sampleDoc(), now: t0);
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await Process(server, medium: medium).store.open(bundleOnDefault);
 
       final offline = Process(server, medium: medium, offline: true);
@@ -703,15 +704,15 @@ void main() {
       final server = newServer();
       await Process(server).store.create(bundle, sampleDoc(), now: t0);
 
-      for (final medium in [null, WebworkMemoryBundleMedium()]) {
+      for (final medium in [null, TomMemoryBundleMedium()]) {
         final offline = Process(server, medium: medium, offline: true);
         await expectLater(
           offline.storage.headOf(bundle),
-          throwsA(isA<WebworkUnreachableException>()),
+          throwsA(isA<TomUnreachableException>()),
         );
         await expectLater(
           offline.storage.headOf(bundleOnDefault),
-          throwsA(isA<WebworkUnreachableException>()),
+          throwsA(isA<TomUnreachableException>()),
         );
       }
     });
@@ -721,7 +722,7 @@ void main() {
         'commit that can be journaled, and writes nothing [0929]', () async {
       final server = newServer();
       await Process(server).store.create(bundle, sampleDoc(), now: t0);
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await Process(server, medium: medium).store.open(bundle);
       final commits = server.commits.length;
 
@@ -744,7 +745,7 @@ void main() {
       final author = Process(server);
       var open = WebworkOpenDocument(locator: bundle, document: sampleDoc());
       await author.store.save(open, now: t0);
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final before = await Process(server, medium: medium).store.open(bundle);
 
       open = handleWith(open, sampleDoc(text: 'Revised elsewhere.'));
@@ -767,7 +768,7 @@ void main() {
         'WONEPRPD26-23: a deleted document is not served from disk afterwards '
         '[0929]', () async {
       final server = newServer();
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final process = Process(server, medium: medium);
       await process.store.create(bundle, sampleDoc(), now: t0);
       await process.storage.delete(bundle);
@@ -775,7 +776,7 @@ void main() {
       final offline = Process(server, medium: medium, offline: true);
       await expectLater(
         offline.storage.headOf(bundle),
-        throwsA(isA<WebworkUnreachableException>()),
+        throwsA(isA<TomUnreachableException>()),
       );
     });
 
@@ -788,18 +789,18 @@ void main() {
             'spec/v1\noid sha256:${'a' * 64}\nsize 12345\n',
       });
       const locator = 'github:al-the-bear/docs@main/notes/big.webwork';
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
 
       for (var launch = 0; launch < 2; launch++) {
         final process = Process(server, medium: medium);
         final bundle = await process.storage.readBundle(locator);
         await expectLater(
           bundle.readBytes('webwork.yaml'),
-          throwsA(isA<WebworkLfsObjectException>()),
+          throwsA(isA<TomLfsObjectException>()),
         );
       }
       final blobs = (await filesUnder(medium, 'blobs'))
-        ..remove(WebworkStorageCache.indexPath);
+        ..remove(TomStorageCache.indexPath);
       expect(blobs, isEmpty);
     });
   });
@@ -819,17 +820,17 @@ void main() {
 
       // The layout a desktop root builds: the journal in the data directory,
       // the cache in a directory of its own beneath it.
-      final journal = WebworkMediumCommitJournal(
-        medium: WebworkDirectoryBundleMedium(data),
+      final journal = TomMediumCommitJournal(
+        medium: TomDirectoryBundleMedium(data),
       );
       await journal.append(
         locator: bundle,
-        changeset: WebworkChangeset(writes: {'webwork.yaml': bytesOf('m')}),
+        changeset: TomChangeset(writes: {'webwork.yaml': bytesOf('m')}),
         baseHead: 'h0',
         version: 2,
       );
       final cacheDirectory = Directory('${data.path}/cache');
-      WebworkBundleMedium cacheMedium() => WebworkDirectoryBundleMedium(cacheDirectory);
+      TomBundleMedium cacheMedium() => TomDirectoryBundleMedium(cacheDirectory);
 
       final first = await Process(server, medium: cacheMedium())
           .store
@@ -858,7 +859,7 @@ void main() {
         'not there [0929]', () async {
       final server = newServer();
       await Process(server).store.create(bundle, sampleDoc(), now: t0);
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await Process(server, medium: medium).store.open(bundle);
       for (final path in (await filesUnder(medium, 'meta')).keys) {
         await medium.writeString(path, '{"commit": 7, "entries": "none"}');

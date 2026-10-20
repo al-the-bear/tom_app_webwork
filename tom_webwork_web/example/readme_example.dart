@@ -6,22 +6,23 @@
 /// compile.
 ///
 /// Analysed on the VM like every other example, which is the reason
-/// `openBrowserMedium` is reached through the conditional import in
-/// `src/session_storage.dart` rather than `package:web` directly: a library
+/// `tomOpenBrowserMedium` is reached through `tom_core_storage`'s `web.dart`,
+/// whose conditional import keeps `package:web` out of a VM build: a library
 /// that names `package:web` does not resolve off the browser at all.
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_core_storage/web.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_web/src/github_actions.dart';
-import 'package:tom_webwork_web/src/session_storage.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final tokens = WebworkInMemoryTokenSource(); // session only — no container
+  final tokens = TomInMemoryTokenSource(); // session only — no container
   final keys = WebworkKeyController(
     provider: WebworkMemoryKeyRegistry(), // holds keys, opens nothing
     store: WebworkInMemoryKeyStore(), // in-session, permanently
@@ -29,7 +30,7 @@ Future<void> main() async {
 
   final app = WebworkAppState(
     // D35 §6: the agent audit trail, in its own IndexedDB namespace.
-    audit: await WebworkMediumAuditLog.open(openBrowserMedium('webwork.audit')),
+    audit: await WebworkMediumAuditLog.open(tomOpenBrowserMedium('webwork.audit')),
     workspace: WebworkWorkspaceController(),
     keys: keys,
     lifecycle: WebworkLifecycleController(
@@ -42,8 +43,8 @@ Future<void> main() async {
     ),
     sync: WebworkSyncController(
       scheduler: WebworkSyncScheduler(),
-      journal: WebworkMediumCommitJournal(
-        medium: openBrowserMedium('webwork.journal'), // IndexedDB
+      journal: TomMediumCommitJournal(
+        medium: tomOpenBrowserMedium('webwork.journal'), // IndexedDB
       ),
       persistSettings: (_) async => false, // nothing to persist
     ),

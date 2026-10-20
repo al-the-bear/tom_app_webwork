@@ -7,7 +7,7 @@
 /// own slowness, and the accumulation was invisible because nothing counted
 /// reads.
 ///
-/// [WebworkBundleMedium] is asynchronous so that a member can be fetched when it is
+/// [TomBundleMedium] is asynchronous so that a member can be fetched when it is
 /// asked for. What that buys is asserted here as a *count*, because the
 /// property is not "the code looks lazy" but "the save does not touch the
 /// history tree". A counting medium is the only thing that can tell those two
@@ -18,21 +18,22 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'support/section_fixtures.dart';
 
-/// A [WebworkMemoryBundleMedium] that records every path it is asked to read.
+/// A [TomMemoryBundleMedium] that records every path it is asked to read.
 ///
 /// It records *requests*, not hits: a read of a path that is not there still
 /// counts, because the question the test asks is what the save reached for.
-class _CountingMedium extends WebworkMemoryBundleMedium {
+class _CountingMedium extends TomMemoryBundleMedium {
   final List<String> reads = [];
   final List<String> writes = [];
 
   _CountingMedium([super.files]);
 
-  /// The text-map constructor [WebworkMemoryBundleMedium.fromText] gives, kept here
+  /// The text-map constructor [TomMemoryBundleMedium.fromText] gives, kept here
   /// because a factory on the base class cannot produce the counting subtype.
   static _CountingMedium fromText(Map<String, String> files) =>
       _CountingMedium({

@@ -14,9 +14,9 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_spreadsheets/tom_webwork_spreadsheets.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
@@ -133,7 +133,7 @@ Future<({WebworkAppState app, WebworkDocument doc})> open(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [WebworkLocalFileSystemStorage()],
+      backends: const [TomLocalFileSystemStorage()],
     ),
     keys: keys,
   );

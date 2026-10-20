@@ -11,6 +11,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -55,7 +56,7 @@ WebworkAppointment _appointment(String id, String title) =>
 
 Future<WebworkAnnotationStore> _store() async {
   final store = WebworkSidecarAnnotationStore(
-    medium: WebworkMemoryBundleMedium(),
+    medium: TomMemoryBundleMedium(),
     scope: WebworkAnnotationScope('memory:woneprpd120'),
   );
   await store.load();

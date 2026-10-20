@@ -18,9 +18,10 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -68,7 +69,7 @@ void main() {
     // locator that actually exists rather than a string.
     final dir = Directory(p.join(folder.path, 'handbook.webwork'))
       ..createSync(recursive: true);
-    await WebworkBundleStore().save(document(), WebworkDirectoryBundleMedium(dir));
+    await WebworkBundleStore().save(document(), TomDirectoryBundleMedium(dir));
     locator = dir.path;
   });
 
@@ -91,9 +92,9 @@ void main() {
       ),
       createStore: webworkAnnotationStores(
         keys: WebworkKeyProvider(defaultKey: key),
-        tokens: WebworkInMemoryTokenSource(const []),
-        journalMedium: WebworkMemoryBundleMedium(),
-        storageBackends: const [WebworkLocalFileSystemStorage()],
+        tokens: TomInMemoryTokenSource(const []),
+        journalMedium: TomMemoryBundleMedium(),
+        storageBackends: const [TomLocalFileSystemStorage()],
       ),
     );
   }
@@ -140,7 +141,7 @@ void main() {
         reason: 'the folder holds a collaboration file; failing to open it '
             'would be reported as an error, not as an empty store');
     final sections =
-        await WebworkBundleStore().load(WebworkDirectoryBundleMedium(Directory(locator)));
+        await WebworkBundleStore().load(TomDirectoryBundleMedium(Directory(locator)));
     return (
       todos: WebworkTodoIndex.build(
           sections: sections.sections.values.toList(), annotations: store),

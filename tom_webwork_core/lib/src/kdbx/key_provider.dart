@@ -1,10 +1,10 @@
 import 'dart:typed_data';
 
 import 'package:kdbx/kdbx.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 
 import '../keys/key_material.dart';
 import '../keys/key_registry.dart';
-import '../storage/storage.dart';
 import 'key_credentials.dart';
 
 /// Per-file KDBX key management (P8).
@@ -62,7 +62,7 @@ class WebworkKeyProvider implements WebworkKeyRegistry {
   /// Opens the KDBX file at [locator] from [bytes].
   ///
   /// Tries the per-file override, then the default key. A missing or
-  /// rejected key surfaces as [WebworkKeyRequiredException] so the caller
+  /// rejected key surfaces as [TomKeyRequiredException] so the caller
   /// can prompt for the file-specific key.
   Future<KdbxFile> open(
     KdbxFormat format,
@@ -71,12 +71,12 @@ class WebworkKeyProvider implements WebworkKeyRegistry {
   ) async {
     final credentials = keyFor(locator);
     if (credentials == null) {
-      throw WebworkKeyRequiredException(locator, 'no key configured');
+      throw TomKeyRequiredException(locator, 'no key configured');
     }
     try {
       return await format.read(bytes, credentials);
     } on KdbxInvalidKeyException {
-      throw WebworkKeyRequiredException(
+      throw TomKeyRequiredException(
         locator,
         hasOverrideFor(locator)
             ? 'the per-file key was rejected'

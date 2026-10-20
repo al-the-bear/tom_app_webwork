@@ -9,8 +9,9 @@ library;
 import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'support/annotation_ids.dart';
 
@@ -28,7 +29,7 @@ WebworkComment comment(int n) => WebworkComment(
 
 void main() {
   group('WONEPRPD72 the plaintext sidecar (D11 §2.1)', () {
-    late WebworkMemoryBundleMedium medium;
+    late TomMemoryBundleMedium medium;
     late int tick;
 
     /// One session: a store loaded over the folder as it stands.
@@ -49,7 +50,7 @@ void main() {
         ]..sort();
 
     setUp(() {
-      medium = WebworkMemoryBundleMedium();
+      medium = TomMemoryBundleMedium();
       tick = 0;
     });
 
@@ -189,7 +190,7 @@ void main() {
   group('WONEPRPD72 the encrypted container (D11 §2.2)', () {
     late Directory root;
     late String folder;
-    const storage = WebworkLocalFileSystemStorage();
+    const storage = TomLocalFileSystemStorage();
     final format = KdbxFormat();
     final keys = WebworkKeyProvider(
       defaultKey: Credentials(ProtectedValue.fromString('c')),

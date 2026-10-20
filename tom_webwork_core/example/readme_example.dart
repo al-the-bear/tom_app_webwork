@@ -11,6 +11,7 @@ library;
 
 // ignore_for_file: avoid_print
 
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const idRoot = '00000000-0000-4000-8000-000000000001';
@@ -25,7 +26,7 @@ Future<void> main() async {
     );
 
   const store = WebworkBundleStore();
-  final medium = WebworkMemoryBundleMedium();
+  final medium = TomMemoryBundleMedium();
   await store.save(doc, medium);
 
   // One file per section, plus the root manifest. The filename carries the

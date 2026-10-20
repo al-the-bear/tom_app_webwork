@@ -71,6 +71,7 @@ import 'dart:convert';
 
 import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -207,8 +208,8 @@ void main() {
   setUp(() {
     decided = TomInMemoryDiagnostics();
     storage = WebworkGitHubStorage(
-      tokens: WebworkInMemoryTokenSource([
-        WebworkToken(host: WebworkGitHubStorage.host, secret: token),
+      tokens: TomInMemoryTokenSource([
+        TomToken(host: WebworkGitHubStorage.host, secret: token),
       ]),
       diagnostics: decided,
     );

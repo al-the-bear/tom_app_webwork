@@ -15,9 +15,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_passwords/tom_webwork_passwords.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -90,7 +90,7 @@ WebworkDocument _vault() => WebworkDocument.of(rootId: _idRoot, sections: [
 
 Future<void> _seed(String locator, WebworkDocument document) async {
   final store = WebworkDocumentStore(
-    backends: const [WebworkLocalFileSystemStorage()],
+    backends: const [TomLocalFileSystemStorage()],
     codecs: [
       WebworkKdbxDocumentCodec(keys: WebworkKeyProvider(defaultKey: _creds)),
     ],

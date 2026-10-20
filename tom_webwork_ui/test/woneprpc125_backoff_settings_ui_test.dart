@@ -7,6 +7,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -60,7 +61,7 @@ void main() {
     await tester.tap(find.byKey(_apply));
     await tester.pumpAndSettle();
 
-    const expected = WebworkBackoffPolicy(
+    const expected = TomBackoffPolicy(
       throttleFallback: Duration(seconds: 90),
       blockFallback: Duration(minutes: 40),
       jitterPercent: 50,
@@ -86,7 +87,7 @@ void main() {
     expect(find.byKey(_problem), findsOneWidget);
     expect(
         tester.widget<Text>(find.byKey(_problem)).data, contains('block'));
-    expect(state.sync.settings.backoff, WebworkBackoffPolicy.defaults);
+    expect(state.sync.settings.backoff, TomBackoffPolicy.defaults);
   });
 
   testWidgets('C125-UI-4: the measured defaults are one button away, and the '
@@ -94,14 +95,14 @@ void main() {
     final state = w12.buildState();
     addTearDown(state.dispose);
     state.sync.applySettings(state.sync.settings.copyWith(
-        backoff: const WebworkBackoffPolicy(jitterPercent: 5)));
+        backoff: const TomBackoffPolicy(jitterPercent: 5)));
     await _open(tester, state);
     expect(tester.widget<TextField>(find.byKey(_jitter)).controller!.text, '5');
 
     await tester.tap(find.byKey(_defaults));
     await tester.pumpAndSettle();
 
-    expect(state.sync.settings.backoff, WebworkBackoffPolicy.defaults);
+    expect(state.sync.settings.backoff, TomBackoffPolicy.defaults);
     expect(tester.widget<TextField>(find.byKey(_jitter)).controller!.text, '25',
         reason: 'the fields show what is in force, not the last thing typed');
     expect(

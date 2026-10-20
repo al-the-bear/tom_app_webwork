@@ -14,6 +14,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'annotation_controller.dart';
@@ -58,7 +59,7 @@ WebworkAnnotationIndicatorText webworkAnnotationIndicatorText({
   }
   final at = _clock(pause.until);
   return switch (pause.kind) {
-    WebworkRateLimitKind.throttle => (
+    TomRateLimitKind.throttle => (
       label: '$count waiting — retrying',
       tooltip:
           'GitHub is throttling our request rate. The annotation '
@@ -67,7 +68,7 @@ WebworkAnnotationIndicatorText webworkAnnotationIndicatorText({
       waiting: true,
       canRetry: true,
     ),
-    WebworkRateLimitKind.blocked => (
+    TomRateLimitKind.blocked => (
       label: '$count waiting until ~$at',
       tooltip:
           'GitHub has paused new comments and issues from this '
@@ -77,7 +78,7 @@ WebworkAnnotationIndicatorText webworkAnnotationIndicatorText({
       waiting: true,
       canRetry: false,
     ),
-    WebworkRateLimitKind.quota => (
+    TomRateLimitKind.quota => (
       label: '$count waiting until $at',
       tooltip:
           "GitHub's request quota is used up until $at. The "

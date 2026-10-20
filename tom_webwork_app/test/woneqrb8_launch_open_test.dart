@@ -11,10 +11,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_app/src/launch_arguments.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 
 void main() {
   group('woneqrb8 launch arguments', () {
@@ -62,7 +62,7 @@ void main() {
     Future<String> bundle(String name, String headline) async {
       final locator = '${dir.path}/$name.webwork';
       final store = WebworkDocumentStore(
-        backends: const [WebworkLocalFileSystemStorage()],
+        backends: const [TomLocalFileSystemStorage()],
       );
       await store.create(
         locator,
@@ -112,7 +112,7 @@ void main() {
       await tester.pumpAndSettle();
       final device = WebworkDeviceSettings(
         locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
-        storage: const WebworkLocalFileSystemStorage(),
+        storage: const TomLocalFileSystemStorage(),
       );
       await device.load();
       expect(device.workspaceLayout?['documents'], contains(locator));

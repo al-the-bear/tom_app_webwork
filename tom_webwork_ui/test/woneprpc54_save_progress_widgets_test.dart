@@ -23,6 +23,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -37,7 +38,7 @@ const locA = '/ws/a.webwork';
 /// on one.
 const nearCeilingBytes = 41820160;
 
-WebworkCommitProgress progress({
+TomCommitProgress progress({
   int done = 0,
   int total = 1000,
   int objectsDone = 0,
@@ -45,7 +46,7 @@ WebworkCommitProgress progress({
   String? path = 'assets/hero.png',
   int current = 1000,
 }) =>
-    WebworkCommitProgress(
+    TomCommitProgress(
       bytesCompleted: done,
       bytesTotal: total,
       objectsCompleted: objectsDone,
@@ -325,7 +326,7 @@ void main() {
           offline: false,
           lastSyncedAt: null,
           lastError: null,
-          commitProgress: const WebworkCommitProgress(
+          commitProgress: const TomCommitProgress(
             bytesCompleted: 1000,
             bytesTotal: 1000,
             objectsCompleted: 2,

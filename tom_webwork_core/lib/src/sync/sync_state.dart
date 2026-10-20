@@ -1,9 +1,8 @@
 /// The per-document sync state (D28 §3) and the status the shell renders.
 library;
 
+import 'package:tom_core_storage/tom_core_storage.dart';
 import '../model/conflict.dart';
-import '../storage/commit_progress.dart';
-import '../storage/storage.dart';
 
 /// One open document's position in the D28 §3 state machine.
 ///
@@ -76,7 +75,7 @@ class WebworkSyncStatus {
   /// `Retry-After` on either kind, at which point the duration says nothing
   /// about which it is, and the reading is wrong precisely when the backend
   /// was most explicit.
-  final WebworkRateLimitKind? rateLimitKind;
+  final TomRateLimitKind? rateLimitKind;
 
   /// Why the container did not open, or null when a key is not what is missing
   /// (D28 §9 "per-file KDBX keys", constraint 7).
@@ -114,7 +113,7 @@ class WebworkSyncStatus {
   /// changes neither — the unit is `syncing` either way. What it changes is
   /// what the shell can say about the wait, which is the whole of D28 §8's
   /// job.
-  final WebworkCommitProgress? commitProgress;
+  final TomCommitProgress? commitProgress;
 
   const WebworkSyncStatus({
     required this.locator,

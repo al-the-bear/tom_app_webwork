@@ -1,3 +1,4 @@
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -49,7 +50,7 @@ class WebworkDesktopFormulaBackendChoice
           id == NativeFormulaBackend.backendId ? null : id;
       await _device.save(message: 'Set the Webwork formula backend');
       return true;
-    } on WebworkStorageException {
+    } on TomStorageException {
       return false;
     }
   }

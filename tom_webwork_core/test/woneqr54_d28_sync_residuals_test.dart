@@ -26,6 +26,7 @@ import 'dart:typed_data';
 import 'package:fake_async/fake_async.dart';
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -231,7 +232,7 @@ void main() {
             clock: clock,
             settings: WebworkSyncSettings(
               pollInterval: poll,
-              backoff: const WebworkBackoffPolicy(
+              backoff: const TomBackoffPolicy(
                 throttleFallback: throttle,
                 blockFallback: Duration(minutes: 30),
                 jitterPercent: 0,
@@ -240,7 +241,7 @@ void main() {
           );
           final engine = WebworkSyncEngine(
             unit: WebworkDocumentSyncUnit(store: store, open: open),
-            journal: WebworkMemoryCommitJournal(),
+            journal: TomMemoryCommitJournal(),
             clock: clock,
           );
           scheduler.add(engine);
@@ -268,7 +269,7 @@ void main() {
           async.elapse(poll);
           expect(headReads(), 3, reason: 'the refused read');
           expect(scheduler.deferredUntil, clock().add(throttle));
-          expect(engine.status.rateLimitKind, WebworkRateLimitKind.throttle);
+          expect(engine.status.rateLimitKind, TomRateLimitKind.throttle);
 
           // Backed off: no read at the next pollInterval, nor until the wait
           // is over — then exactly at it.
@@ -658,10 +659,10 @@ class _OpaqueHeadStorage extends MemoryStorage {
   @override
   Future<String> commit(
     String locator,
-    WebworkChangeset changeset, {
+    TomChangeset changeset, {
     String? expectedHead,
     String? message,
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   }) async => _opaque(
     await super.commit(
       locator,
@@ -708,7 +709,7 @@ class _GitHubDevice {
 
   WebworkSyncEngine engineFor(WebworkOpenDocument open) => WebworkSyncEngine(
     unit: WebworkDocumentSyncUnit(store: store, open: open),
-    journal: WebworkMemoryCommitJournal(),
+    journal: TomMemoryCommitJournal(),
   );
 
   void close() => store.close();

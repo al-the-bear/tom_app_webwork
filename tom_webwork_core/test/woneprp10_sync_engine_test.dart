@@ -22,6 +22,7 @@ library;
 /// `support/sync_devices.dart` because woneprpb32 runs these same scenarios
 /// over the durable journal.
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -598,7 +599,7 @@ void main() {
 
     final engine = WebworkSyncEngine(
       unit: WebworkDocumentSyncUnit(store: device.store, open: device.open),
-      journal: WebworkMemoryCommitJournal(),
+      journal: TomMemoryCommitJournal(),
       pollInterval: const Duration(seconds: 5),
     );
     addTearDown(engine.dispose);

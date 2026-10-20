@@ -19,7 +19,7 @@
 /// back everything it read. A build that predates a key must not delete it —
 /// two Webwork versions on one machine is the ordinary case, not an exotic one.
 ///
-/// It reads and writes through [WebworkStorage] rather than `dart:io`, so it
+/// It reads and writes through [TomStorage] rather than `dart:io`, so it
 /// stays inside the default entry point's platform-neutral seam (S26): on the
 /// web the "device" scope is a browser-local store, and a class that named a
 /// file path could not express that.
@@ -30,10 +30,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import 'package:tom_basics/diagnostics.dart';
-import '../storage/storage.dart';
 import '../yaml/section_codec.dart';
 import 'roaming_preferences.dart';
 
@@ -207,7 +207,7 @@ class WebworkDeviceSettings {
   static const appearanceThemeModeKey = 'appearanceThemeMode';
 
   final String locator;
-  final WebworkStorage storage;
+  final TomStorage storage;
 
   final Map<String, Object?> _values = {};
   String? _head;
@@ -479,7 +479,7 @@ class WebworkDeviceSettings {
     try {
       bytes = await storage.readBytes(locator);
       _head = await storage.headOf(locator);
-    } on WebworkStorageException {
+    } on TomStorageException {
       _head = null;
       return;
     }
@@ -528,7 +528,7 @@ class WebworkDeviceSettings {
     final text = _values.isEmpty ? '{}\n' : tomEmitCanonicalFragment(_values);
     final head = await storage.commit(
       locator,
-      WebworkChangeset.singleFile(
+      TomChangeset.singleFile(
         Uint8List.fromList(utf8.encode(text)),
       ),
       expectedHead: _head,

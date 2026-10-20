@@ -14,9 +14,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -105,7 +106,7 @@ void main() {
       directions: const {
         'github:acme/docs/plan.webwork': WebworkSyncDirection.pullOnly,
       },
-      backoff: const WebworkBackoffPolicy(
+      backoff: const TomBackoffPolicy(
         throttleFallback: Duration(seconds: 90),
         blockFallback: Duration(minutes: 40),
         jitterPercent: 10,
@@ -145,7 +146,7 @@ void main() {
     // The same seed in two places, written the same way.
     await tester.runAsync(() async {
       final seeder = WebworkDocumentStore(
-          backends: const [WebworkLocalFileSystemStorage()]);
+          backends: const [TomLocalFileSystemStorage()]);
       for (final locator in [rootLocator, plainLocator]) {
         await seeder.save(
             WebworkOpenDocument(locator: locator, document: _seed()),
@@ -169,7 +170,7 @@ void main() {
 
     // Without sync: a bare store over the same backend, nothing else.
     final bare = WebworkDocumentStore(
-        backends: const [WebworkLocalFileSystemStorage()]);
+        backends: const [TomLocalFileSystemStorage()]);
     final reference = (await tester.runAsync(() => bare.open(plainLocator)))!;
     expect(
       const WebworkSectionCodec().toMap(opened.document.sections[_idIntro]!),

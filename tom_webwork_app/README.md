@@ -21,7 +21,7 @@ This root binds them.
   decision, not a shell one, and one builder with two callers is what keeps
   the two desktop hosts on one tier set. GitHub is registered
   even when no token is configured yet: the backend authenticates lazily and
-  raises `WebworkTokenRequiredException`, which is the accurate answer, whereas
+  raises `TomTokenRequiredException`, which is the accurate answer, whereas
   leaving it out would make a `github:` locator look like an unrecognised
   address. **Both tiers are reachable from the same two commands**:
   `WebworkLocalFileActions` opens and creates through the shell's location
@@ -75,7 +75,7 @@ This root binds them.
   the Forge module binds the same three, so the builder lives in the package
   both desktop hosts share rather than once in each root. It is out of the
   shell for the reason seam S26 exists: the backends take three unrelated
-  transports (a `WebworkBundleMedium`; a `WebworkStorage` plus a
+  transports (a `TomBundleMedium`; a `TomStorage` plus a
   `WebworkKeyProvider`; a `GitHubApiClient`), and two of them sit behind
   non-default `tom_webwork_core` entry points — a shell that built them would
   drag `kdbx` and an HTTP stack into every build, including the web one that
@@ -87,7 +87,7 @@ This root binds them.
   `WebworkAnnotationBackendUnavailable` rather than falling back to a sidecar —
   which would write a user's review comments to a file beside the document while
   they believed they were filing issues. The same holds for the form: the
-  plaintext sidecar reads through a synchronous `WebworkBundleMedium`, which
+  plaintext sidecar reads through a synchronous `TomBundleMedium`, which
   cannot reach a remote folder, so a `github:` folder defaults to the encrypted
   form and a plaintext form — configured, or a `collaboration.webwork.yaml`
   already in the repository — is refused (D11 §2.1, §4.2). What this root still
@@ -526,8 +526,9 @@ A different root (web, Forge) changes these lines and nothing below them.
 ```dart
 import 'package:flutter/material.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 // The KDBX binding: this root opens encrypted documents, so it links the
 // codec, the stores and `WebworkKeyProvider` from behind this entry point
 // (S26). The shell itself names none of them.
@@ -602,8 +603,8 @@ WebworkAppState buildDesktopRoot() {
       //     version of the D3 §4 journal that does anything; which medium backs
       //     it is a root decision like the backends above — a folder here,
       //     browser storage on a web root.
-      journal: WebworkMediumCommitJournal(
-        medium: WebworkDirectoryBundleMedium(Directory(dataDirectory)),
+      journal: TomMediumCommitJournal(
+        medium: TomDirectoryBundleMedium(Directory(dataDirectory)),
       ),
       // The same store save uses — two stores would reconcile different files.
       documentStore: lifecycle.store,
@@ -629,7 +630,7 @@ WebworkAppState buildDesktopRoot() {
         // written while GitHub is unreachable survives a restart, and §7.1.1
         // that one written while the sync loop owns a folder's container
         // does too; only a real medium delivers either.
-        journalMedium: WebworkDirectoryBundleMedium(Directory(dataDirectory)),
+        journalMedium: TomDirectoryBundleMedium(Directory(dataDirectory)),
         // Passed rather than defaulted: a single backend resolves nothing for
         // a remote folder, so the factory takes the whole set.
         storageBackends: storageBackends,

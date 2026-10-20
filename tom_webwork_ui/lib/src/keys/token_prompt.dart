@@ -3,8 +3,8 @@
 ///
 /// The P8 key flow's twin. A command that reaches a remote — opening a
 /// document on GitHub, creating one there, saving to it — meets
-/// [WebworkTokenRequiredException] when no token is held for the host and
-/// [WebworkTokenRejectedException] when the service refused the one held. Both
+/// [TomTokenRequiredException] when no token is held for the host and
+/// [TomTokenRejectedException] when the service refused the one held. Both
 /// have the same answer, which is to ask, keep the answer, and try again; a
 /// failure report would only tell the user that something they cannot fix
 /// from the report went wrong.
@@ -20,7 +20,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 
 import '../shell/app_state.dart';
 
@@ -37,11 +37,11 @@ Future<T?> withWebworkTokenFlow<T>(
     final bool rejected;
     try {
       return await action();
-    } on WebworkTokenRequiredException catch (e) {
+    } on TomTokenRequiredException catch (e) {
       if (keeper == null) rethrow;
       host = e.host;
       rejected = false;
-    } on WebworkTokenRejectedException catch (e) {
+    } on TomTokenRejectedException catch (e) {
       if (keeper == null) rethrow;
       host = e.host;
       rejected = true;
@@ -62,11 +62,11 @@ Future<T?> withWebworkTokenFlow<T>(
 /// [host] names the service the token is for; null asks for the host too —
 /// the Settings area's "Add a token". The field is empty whatever is held
 /// already: a replacement never shows the token it replaces (D4 §5).
-Future<WebworkToken?> showWebworkTokenDialog(
+Future<TomToken?> showWebworkTokenDialog(
   BuildContext context, {
   String? host,
   bool rejected = false,
-}) => showDialog<WebworkToken>(
+}) => showDialog<TomToken>(
   context: context,
   builder: (context) => _TokenPrompt(host: host, rejected: rejected),
 );
@@ -101,7 +101,7 @@ class _TokenPromptState extends State<_TokenPrompt> {
     final account = _account.text.trim();
     Navigator.pop(
       context,
-      WebworkToken(
+      TomToken(
         host: host,
         secret: secret,
         account: account.isEmpty ? null : account,

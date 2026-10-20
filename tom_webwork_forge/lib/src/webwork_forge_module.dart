@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_forge_core/tom_forge_core.dart'
     show
         EditorListChangeEvent,
@@ -14,7 +16,6 @@ import 'package:tom_forge_core/tom_forge_core.dart'
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -82,7 +83,7 @@ class WebworkForgeHosting {
   /// writing a local file needs the one.
   factory WebworkForgeHosting.fresh() {
     final provider = WebworkKeyProvider();
-    const backends = <WebworkStorage>[WebworkLocalFileSystemStorage()];
+    const backends = <TomStorage>[TomLocalFileSystemStorage()];
     final documents = WebworkDocumentStore(
       backends: backends,
       codecs: [
@@ -115,7 +116,7 @@ class WebworkForgeHosting {
   /// [documents] was built over: both wave-1 tiers for a module session
   /// (`webworkDesktopStorageTiers`), the local filesystem alone for a
   /// [WebworkForgeHosting.fresh] one.
-  final List<WebworkStorage> backends;
+  final List<TomStorage> backends;
 
   /// The one document store of the session: every hosted state's lifecycle
   /// opens and saves through it, the sync loop converges through it, and a
@@ -424,9 +425,9 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
 
   /// The journal medium over [dataDirectory] (or memory), shared by the D3 §4
   /// journal and every D11 queue of every session of this module.
-  late final WebworkBundleMedium _deviceMedium = switch (dataDirectory) {
-    final directory? => WebworkDirectoryBundleMedium(Directory(directory)),
-    null => WebworkMemoryBundleMedium(),
+  late final TomBundleMedium _deviceMedium = switch (dataDirectory) {
+    final directory? => TomDirectoryBundleMedium(Directory(directory)),
+    null => TomMemoryBundleMedium(),
   };
 
   /// The D3 §1.2 `tokens` group over the container, consulted lazily because
@@ -447,7 +448,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
 
   /// The storage backends every hosted state resolves locators through —
   /// both wave-1 tiers (D3 §5) — or null while the module is not active.
-  List<WebworkStorage>? get storageBackends => _session?.tiers.backends;
+  List<TomStorage>? get storageBackends => _session?.tiers.backends;
 
   /// The session's D3 §3 cache, which its GitHub tier reads through, or null
   /// while the module is not active.
@@ -724,7 +725,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     final scheduler = WebworkSyncScheduler(diagnostics: diagnostics);
     // The D3 §4 offline journal — durable, on the module's own directory,
     // and never inside a document bundle.
-    final journal = WebworkMediumCommitJournal(medium: _deviceMedium);
+    final journal = TomMediumCommitJournal(medium: _deviceMedium);
     final sync = WebworkSyncController(
       scheduler: scheduler,
       journal: journal,
@@ -953,7 +954,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
         // document is not kept: it would open nothing of Webwork's.
         if (prompted) await keys.forgetOverride(locator);
         rethrow;
-      } on WebworkKeyRequiredException catch (e) {
+      } on TomKeyRequiredException catch (e) {
         final context = navigatorKey?.currentContext;
         if (context == null || !context.mounted) rethrow;
         final request = await showWebworkKeyDialog(
@@ -968,13 +969,13 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
           request.material,
           remember: request.remember,
         );
-      } on WebworkTokenRequiredException catch (e) {
+      } on TomTokenRequiredException catch (e) {
         final context = navigatorKey?.currentContext;
         if (context == null || !context.mounted) rethrow;
         if (!await _promptToken(context, host: e.host, rejected: false)) {
           return null;
         }
-      } on WebworkTokenRejectedException catch (e) {
+      } on TomTokenRejectedException catch (e) {
         final context = navigatorKey?.currentContext;
         if (context == null || !context.mounted) rethrow;
         if (!await _promptToken(context, host: e.host, rejected: true)) {
@@ -1528,7 +1529,7 @@ class WebworkForgeStorage {
   });
 
   /// The D3 §1.2 `tokens` group, for the GitHub tier.
-  final WebworkTokenSource tokens;
+  final TomTokenSource tokens;
 
   /// Where the cache lives, or null for a cache kept in memory.
   final String? dataDirectory;
@@ -1573,13 +1574,13 @@ class WebworkForgeCollaboration {
   final WebworkKeyProvider keys;
 
   /// The D3 §1.2 `tokens` group, for the GitHub Issues backend.
-  final WebworkTokenSource tokens;
+  final TomTokenSource tokens;
 
   /// Where the §7.3 and §7.1.1 queues live: the module's data directory.
-  final WebworkBundleMedium journalMedium;
+  final TomBundleMedium journalMedium;
 
   /// The same set the documents resolve through (woneprpc76).
-  final List<WebworkStorage> storageBackends;
+  final List<TomStorage> storageBackends;
 
   final TomDiagnostics diagnostics;
 }
@@ -1620,7 +1621,7 @@ class _WebworkForgeSession {
   final WebworkDocumentStore documents;
 
   /// The D3 §4 commit journal, which a forget scrubs too.
-  final WebworkCommitJournal journal;
+  final TomCommitJournal journal;
   final WebworkSyncScheduler scheduler;
   final WebworkSyncController sync;
   final WebworkAnnotationController annotations;

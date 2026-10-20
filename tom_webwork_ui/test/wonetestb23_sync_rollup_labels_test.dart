@@ -7,8 +7,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -35,7 +36,7 @@ WebworkSyncStatus _status(
 
 /// A remote that answers every head read with the same head and refuses
 /// everything else, so an edited document stays dirty.
-class _QuietStorage extends WebworkStorage {
+class _QuietStorage extends TomStorage {
   @override
   bool handles(String locator) => locator.startsWith('mem:');
 
@@ -43,23 +44,23 @@ class _QuietStorage extends WebworkStorage {
   Future<String?> headOf(String locator) async => 'h0';
 
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) async =>
-      throw WebworkStorageException(locator, 'unreachable');
+  Future<List<TomStorageEntry>> list(String locator) async =>
+      throw TomStorageException(locator, 'unreachable');
 
   @override
   Future<Uint8List> readBytes(String locator) async =>
-      throw WebworkStorageException(locator, 'unreachable');
+      throw TomStorageException(locator, 'unreachable');
 
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) async =>
-      throw WebworkStorageException(locator, 'unreachable');
+  Future<TomBundleMedium> readBundle(String locator) async =>
+      throw TomStorageException(locator, 'unreachable');
 
   @override
-  Future<String> commit(String locator, WebworkChangeset changeset,
+  Future<String> commit(String locator, TomChangeset changeset,
           {String? expectedHead,
           String? message,
-          WebworkCommitProgressSink? onProgress}) async =>
-      throw WebworkStorageException(locator, 'unreachable');
+          TomCommitProgressSink? onProgress}) async =>
+      throw TomStorageException(locator, 'unreachable');
 
   @override
   Future<void> delete(String locator) async {}
@@ -89,12 +90,12 @@ WebworkAppState _state() {
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [WebworkLocalFileSystemStorage()],
+      backends: const [TomLocalFileSystemStorage()],
     ),
     keys: keys,
     sync: WebworkSyncController(
       scheduler: WebworkSyncScheduler(clock: () => now),
-      journal: WebworkMemoryCommitJournal(),
+      journal: TomMemoryCommitJournal(),
       documentStore: WebworkDocumentStore(backends: [_QuietStorage()]),
     ),
   );

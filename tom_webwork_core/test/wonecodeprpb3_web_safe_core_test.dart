@@ -15,7 +15,7 @@
 ///    catches codegen-level problems — most importantly integer literals above
 ///    2^53, which are a hard error under dart2js and a silent success on the
 ///    VM. It was exactly this that made the entry point unlinkable before (the
-///    FNV-1a offset basis in `WebworkLocalFileSystemStorage._digest`).
+///    FNV-1a offset basis in `TomLocalFileSystemStorage._digest`).
 /// 2. The static closure walk exists because `dart compile js` from the plain
 ///    Dart SDK **accepts `dart:io`** — the SDK ships a throwing stub for it.
 ///    Flutter's web build passes `--platform-binaries=…/flutter_web_sdk/kernel`,

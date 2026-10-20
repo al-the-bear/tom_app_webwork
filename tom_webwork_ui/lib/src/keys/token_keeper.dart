@@ -12,7 +12,7 @@
 /// [listTokens] cannot carry one.
 library;
 
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 
 abstract interface class WebworkTokenKeeper {
   /// Whether a token kept here outlives the session. False on a build with no
@@ -20,11 +20,11 @@ abstract interface class WebworkTokenKeeper {
   bool get keepsBeyondSession;
 
   /// The credentials held, by host and account.
-  Future<List<WebworkTokenListing>> listTokens();
+  Future<List<TomTokenListing>> listTokens();
 
   /// Keeps [token], replacing any held for its host, and answers whether it
   /// was recorded beyond this session. Usable at once either way.
-  Future<bool> storeToken(WebworkToken token);
+  Future<bool> storeToken(TomToken token);
 
   /// Forgets the credential for [host] — in the session and wherever it was
   /// recorded — and answers whether the removal was recorded.
@@ -37,7 +37,7 @@ abstract interface class WebworkTokenKeeper {
 /// Every write answers false, because nothing was recorded beyond the
 /// session; the token is usable at once all the same.
 class WebworkSessionTokenKeeper implements WebworkTokenKeeper {
-  final WebworkInMemoryTokenSource source;
+  final TomInMemoryTokenSource source;
 
   const WebworkSessionTokenKeeper(this.source);
 
@@ -45,11 +45,11 @@ class WebworkSessionTokenKeeper implements WebworkTokenKeeper {
   bool get keepsBeyondSession => false;
 
   @override
-  Future<List<WebworkTokenListing>> listTokens() async =>
+  Future<List<TomTokenListing>> listTokens() async =>
       source.listings..sort((a, b) => a.host.compareTo(b.host));
 
   @override
-  Future<bool> storeToken(WebworkToken token) async {
+  Future<bool> storeToken(TomToken token) async {
     source.put(token);
     return false;
   }

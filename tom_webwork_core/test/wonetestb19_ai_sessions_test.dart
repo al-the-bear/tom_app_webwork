@@ -10,6 +10,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
 
@@ -175,8 +176,8 @@ void main() {
     test('WONETESTB19-W1: a quest session writes into its quest folder, an '
         'internal one into the trail directory [1019]', () async {
       final trails = WebworkAiTrails();
-      final trailDir = WebworkMemoryBundleMedium();
-      final quest = WebworkMemoryBundleMedium();
+      final trailDir = TomMemoryBundleMedium();
+      final quest = TomMemoryBundleMedium();
       final writer = WebworkAiTrailFileWriter(
         trails: trails,
         medium: trailDir,
@@ -215,10 +216,10 @@ void main() {
     test('WONETESTB19-W2: a second run is prepended; a cancelled run says '
         'so [1019]', () async {
       final trails = WebworkAiTrails();
-      final quest = WebworkMemoryBundleMedium();
+      final quest = TomMemoryBundleMedium();
       final writer = WebworkAiTrailFileWriter(
         trails: trails,
-        medium: WebworkMemoryBundleMedium(),
+        medium: TomMemoryBundleMedium(),
         directory: '/trails',
         reason: 'r',
         coalesce: _short,
@@ -240,10 +241,10 @@ void main() {
     test('WONETESTB19-W3: a run drawing on an encrypted document reaches '
         'neither file until the session is kept on disk [1019]', () async {
       final trails = WebworkAiTrails();
-      final quest = WebworkMemoryBundleMedium();
+      final quest = TomMemoryBundleMedium();
       final writer = WebworkAiTrailFileWriter(
         trails: trails,
-        medium: WebworkMemoryBundleMedium(),
+        medium: TomMemoryBundleMedium(),
         directory: '/trails',
         reason: 'r',
         coalesce: _short,

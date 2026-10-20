@@ -24,10 +24,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 
 import 'package:tom_github_api/testing.dart';
 
@@ -45,7 +46,7 @@ Uint8List sized(int count) => Uint8List(count);
   return (server: server, storage: storage);
 }
 
-WebworkChangeset changesetOf(Map<String, int> sizes) => WebworkChangeset(
+TomChangeset changesetOf(Map<String, int> sizes) => TomChangeset(
       writes: {for (final e in sizes.entries) e.key: sized(e.value)},
       deletes: const {},
     );
@@ -57,7 +58,7 @@ void main() {
         '[0918]', () async {
       final h = gitHub();
       addTearDown(h.storage.close);
-      final seen = <WebworkCommitProgress>[];
+      final seen = <TomCommitProgress>[];
 
       await h.storage.commit(
         'github:al-the-bear/docs/mydoc.webwork',
@@ -84,7 +85,7 @@ void main() {
       // at a frozen indicator, so this drives a backend that yields between
       // objects and reads the reports from *inside* the gap.
       final storage = _YieldingStorage();
-      final seen = <WebworkCommitProgress>[];
+      final seen = <TomCommitProgress>[];
 
       // Subscribed before the commit starts: the report is emitted
       // synchronously with the first object, and a broadcast stream does not
@@ -117,7 +118,7 @@ void main() {
       // move for the whole upload. What separates "hung" from "sending 41.8
       // MB" is the name and the size, which is why they are on the class.
       final storage = _YieldingStorage();
-      final seen = <WebworkCommitProgress>[];
+      final seen = <TomCommitProgress>[];
 
       final reached = storage.reachedObject.first;
       final commit = storage.commit(
@@ -144,11 +145,11 @@ void main() {
         'mydoc.webwork/webwork.yaml': 'version: "1.0"',
         'mydoc.webwork/a.yaml': 'x',
       });
-      final seen = <WebworkCommitProgress>[];
+      final seen = <TomCommitProgress>[];
 
       await h.storage.commit(
         'github:al-the-bear/docs/mydoc.webwork',
-        WebworkChangeset(writes: const {}, deletes: const {'a.yaml'}),
+        TomChangeset(writes: const {}, deletes: const {'a.yaml'}),
         expectedHead: await h.storage
             .headOf('github:al-the-bear/docs/mydoc.webwork'),
         onProgress: seen.add,
@@ -163,7 +164,7 @@ void main() {
     test('C54-05: the fraction is clamped and total-zero is complete [0918]',
         () {
       expect(
-          const WebworkCommitProgress(
+          const TomCommitProgress(
             bytesCompleted: 0,
             bytesTotal: 0,
             objectsCompleted: 0,
@@ -171,7 +172,7 @@ void main() {
           ).fraction,
           1.0);
       expect(
-          const WebworkCommitProgress(
+          const TomCommitProgress(
             bytesCompleted: 5,
             bytesTotal: 10,
             objectsCompleted: 1,
@@ -198,9 +199,9 @@ void main() {
         'answer [0918]', () async {
       final dir = Directory.systemTemp.createTempSync('woneprpc54_local');
       addTearDown(() => dir.deleteSync(recursive: true));
-      final seen = <WebworkCommitProgress>[];
+      final seen = <TomCommitProgress>[];
 
-      await const WebworkLocalFileSystemStorage().commit(
+      await const TomLocalFileSystemStorage().commit(
         '${dir.path}/mydoc.webwork',
         changesetOf({'a.yaml': 10}),
         expectedHead: null,
@@ -230,7 +231,7 @@ void main() {
           modified: DateTime.utc(2026),
           content: {'text': 'hello'},
         ));
-      final seen = <WebworkCommitProgress>[];
+      final seen = <TomCommitProgress>[];
 
       await store.save(
         WebworkOpenDocument(locator: locator, document: doc),
@@ -257,7 +258,7 @@ void main() {
         offline: false,
         lastSyncedAt: null,
         lastError: null,
-        commitProgress: const WebworkCommitProgress(
+        commitProgress: const TomCommitProgress(
           bytesCompleted: 0,
           bytesTotal: 100,
           objectsCompleted: 0,
@@ -290,7 +291,7 @@ void main() {
 }
 
 /// A backend that stops between objects so a test can look at the gap.
-class _YieldingStorage extends WebworkStorage {
+class _YieldingStorage extends TomStorage {
   final _reached = StreamController<String>.broadcast();
   final _gate = Completer<void>();
 
@@ -313,13 +314,13 @@ class _YieldingStorage extends WebworkStorage {
   Future<String?> headOf(String locator) async => null;
 
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) async => const [];
+  Future<List<TomStorageEntry>> list(String locator) async => const [];
 
   @override
   Future<Uint8List> readBytes(String locator) async => Uint8List(0);
 
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) async => WebworkMemoryBundleMedium();
+  Future<TomBundleMedium> readBundle(String locator) async => TomMemoryBundleMedium();
 
   @override
   Future<void> delete(String locator) async {}
@@ -327,17 +328,17 @@ class _YieldingStorage extends WebworkStorage {
   @override
   Future<String> commit(
     String locator,
-    WebworkChangeset changeset, {
+    TomChangeset changeset, {
     String? expectedHead,
     String? message,
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   }) async {
     var bytesDone = 0;
     var objectsDone = 0;
     final total =
         changeset.writes.values.fold<int>(0, (sum, b) => sum + b.length);
     for (final write in changeset.writes.entries) {
-      onProgress?.call(WebworkCommitProgress(
+      onProgress?.call(TomCommitProgress(
         bytesCompleted: bytesDone,
         bytesTotal: total,
         objectsCompleted: objectsDone,
@@ -350,7 +351,7 @@ class _YieldingStorage extends WebworkStorage {
       bytesDone += write.value.length;
       objectsDone++;
     }
-    onProgress?.call(WebworkCommitProgress(
+    onProgress?.call(TomCommitProgress(
       bytesCompleted: bytesDone,
       bytesTotal: total,
       objectsCompleted: objectsDone,

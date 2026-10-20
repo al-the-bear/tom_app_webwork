@@ -6,6 +6,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const _root1 = '00000000-0000-4000-8000-000000420001';
@@ -321,7 +322,7 @@ void main() {
       expect(engine.valueOf(at('A1')), FormulaError.generic);
       expect(engine.valueOf(at('A2')), FormulaError.generic);
 
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await const WebworkBundleStore().save(doc, medium);
       final back = await const WebworkBundleStore().load(medium);
       final cells = back.sections[_sheetA]!.content['cells']! as Map;

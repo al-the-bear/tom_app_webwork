@@ -21,7 +21,7 @@
 /// answered `304` and cost no primary quota at all, and they create nothing.
 ///
 /// * **L1** earns the throttle through `WebworkGitHubStorage` itself and checks
-///   the refusal reaches the loop as `WebworkRateLimitException` with a reset
+///   the refusal reaches the loop as `TomRateLimitException` with a reset
 ///   instant, and that the scheduler's `deferredUntil` moves.
 /// * **L2** earns the block through the issues API, checks it is recognised as
 ///   `blocked` from its body text, and guards the finding above: if GitHub ever
@@ -54,7 +54,7 @@
 ///
 /// Seven of seven blocks, on three days, were over within two minutes for a
 /// client that stopped at the first refusal, which is why
-/// `WebworkBackoffPolicy.blockFallback` is five minutes: the D11 Issues store
+/// `TomBackoffPolicy.blockFallback` is five minutes: the D11 Issues store
 /// pauses for it (woneprpd161), and one that kept sending was earlier seen to
 /// hold a block for fifteen to twenty-four.
 ///
@@ -71,6 +71,7 @@ library;
 import 'dart:async';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -214,7 +215,7 @@ void main() {
         return cleared;
       } on GitHubSecondaryRateLimitException {
         wait = probeEvery;
-      } on WebworkRateLimitException {
+      } on TomRateLimitException {
         wait = probeEvery;
       }
       line('$what: probe $probes at '
@@ -244,7 +245,7 @@ void main() {
     );
     final engine = WebworkSyncEngine(
       unit: WebworkDocumentSyncUnit(store: store, open: open),
-      journal: WebworkMemoryCommitJournal(),
+      journal: TomMemoryCommitJournal(),
     );
     addTearDown(engine.dispose);
     final scheduler = WebworkSyncScheduler()..add(engine);
@@ -255,7 +256,7 @@ void main() {
 
     // Earn it: unpaced conditional head reads, stopping at the first refusal.
     var sent = 0;
-    WebworkRateLimitException? refusal;
+    TomRateLimitException? refusal;
     final started = DateTime.now().toUtc();
     Future<void> worker() async {
       while (refusal == null &&
@@ -264,7 +265,7 @@ void main() {
         sent++;
         try {
           await storage.headOf(open.locator);
-        } on WebworkRateLimitException catch (error) {
+        } on TomRateLimitException catch (error) {
           refusal ??= error;
         }
       }
@@ -284,7 +285,7 @@ void main() {
         '${earned.resetAt?.toIso8601String()}');
 
     try {
-      expect(earned.kind, isNot(WebworkRateLimitKind.quota),
+      expect(earned.kind, isNot(TomRateLimitKind.quota),
           reason: 'a 304 costs no primary quota, so this must be a secondary '
               'limit — a quota refusal here means the premise has changed');
       expect(earned.resetAt, isNotNull,
@@ -296,7 +297,7 @@ void main() {
       line('L1 engine after tick: offline=${status.offline}, '
           'rateLimitedUntil=${status.rateLimitedUntil?.toIso8601String()}, '
           'kind=${status.rateLimitKind?.name}');
-      expect(status.lastError, isA<WebworkRateLimitException>(),
+      expect(status.lastError, isA<TomRateLimitException>(),
           reason: 'the batched head read must be refused as a wait');
       expect(status.offline, isFalse,
           reason: 'the remote answered; it is refusing, not absent');

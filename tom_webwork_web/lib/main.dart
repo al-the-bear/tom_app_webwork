@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_core_storage/web.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -17,7 +19,6 @@ import 'generated/summary_scopes.g.dart';
 import 'src/annotation_stores.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'src/github_actions.dart';
-import 'src/session_storage.dart';
 import 'src/unload_guard.dart';
 
 Future<void> main() async {
@@ -26,7 +27,7 @@ Future<void> main() async {
   // a call made in the first frames must land in the persisted stream. A
   // namespace of its own, because opening the stream lists its medium.
   final audit =
-      await WebworkMediumAuditLog.open(openBrowserMedium('webwork.audit'));
+      await WebworkMediumAuditLog.open(tomOpenBrowserMedium('webwork.audit'));
   // D33 §3.3: this root's summary scope, registered once and proved to
   // analyse — in memory, which is the only way a browser can — before any
   // script section is offered the editor.
@@ -77,7 +78,7 @@ class WebworkWebApp extends StatefulWidget {
   /// or adds one in the Settings area — three ways into one dialog and one
   /// source. This is the whole of D3 §1.3's credential story on web: a token
   /// that lives as long as the tab does.
-  final WebworkInMemoryTokenSource? tokens;
+  final TomInMemoryTokenSource? tokens;
 
   /// Builds the GitHub backend's client from the session's secret. A test
   /// points it at the testkit's fake server; `main` passes none and the
@@ -90,7 +91,7 @@ class WebworkWebApp extends StatefulWidget {
   /// one: the journal has to exist before the first sync tick can fail a push,
   /// so it cannot be hydrated late, and a test cannot reach browser storage.
   /// `main` leaves it null and gets IndexedDB.
-  final WebworkBundleMedium? journalMedium;
+  final TomBundleMedium? journalMedium;
 
   /// The D35 §6 audit trail — IndexedDB in [main], and required for the
   /// reason the desktop root's is: the only default a widget could write is
@@ -122,7 +123,7 @@ const _sessionCacheBytes = 64 << 20;
 
 class _WebworkWebAppState extends State<WebworkWebApp> {
   late final WebworkKeyController _keys;
-  late final WebworkInMemoryTokenSource _tokens;
+  late final TomInMemoryTokenSource _tokens;
 
   /// The status line's sign-in over [_tokens], and the shell's token keeper:
   /// one object, so the item and the backend's credential cannot disagree.
@@ -147,15 +148,15 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       WebworkSettingsStorageStatus(
     state: WebworkSettingsStorageState.notPersisted,
   );
-  late final WebworkCommitJournal _journal;
+  late final TomCommitJournal _journal;
 
   /// The session's D3 §3 cache and the one backend that fills it.
-  late final WebworkStorageCache _cache;
+  late final TomStorageCache _cache;
   late final WebworkGitHubStorage _github;
 
   /// Browser-local storage — the D3 §4 commit journal and the D11 §7.3
   /// annotation queues both live in it.
-  late final WebworkBundleMedium _deviceMedium;
+  late final TomBundleMedium _deviceMedium;
   late final WebworkAppState _app;
 
   /// Removes the page's D4 §4.5 `beforeunload` guard (see `unload_guard.dart`).
@@ -175,7 +176,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       provider: WebworkMemoryKeyRegistry(),
       store: WebworkInMemoryKeyStore(),
     );
-    _tokens = widget.tokens ?? WebworkInMemoryTokenSource();
+    _tokens = widget.tokens ?? TomInMemoryTokenSource();
     // D3 §5: the session's sign-in. The keeper beneath it holds the token in
     // [_tokens] and nowhere else — every write answers "not recorded", which
     // is true — and the note is what the status line says beside the host.
@@ -197,9 +198,9 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     // nothing read is written to the browser's storage, and what the cache
     // buys here is that a section read once in a session is not fetched again
     // in it. Held in a field because D3 §6's forget scrubs it.
-    _cache = WebworkStorageCache(
-      medium: WebworkMemoryBundleMedium(),
-      policy: () async => const WebworkCachePolicy(
+    _cache = TomStorageCache(
+      medium: TomMemoryBundleMedium(),
+      policy: () async => const TomCachePolicy(
         quotaBytes: _sessionCacheBytes,
       ),
       diagnostics: _diagnostics,
@@ -224,9 +225,9 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     // anything: a tab closed with an undelivered commit must still have it on
     // the next visit. IndexedDB, whose quota is a share of the disk; a write
     // it still refuses is reported by the sync engine rather than dropped
-    // (woneprpd157) — see `session_storage_web.dart`.
-    _deviceMedium = widget.journalMedium ?? openBrowserMedium('webwork.journal');
-    _journal = WebworkMediumCommitJournal(medium: _deviceMedium);
+    // (woneprpd157) — see `tom_core_storage`'s browser medium.
+    _deviceMedium = widget.journalMedium ?? tomOpenBrowserMedium('webwork.journal');
+    _journal = TomMediumCommitJournal(medium: _deviceMedium);
     _app = WebworkAppState(
       audit: widget.auditLog,
       workspace: WebworkWorkspaceController(),
@@ -257,7 +258,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       // No `sync`/`syncUnits`, and the absence is measured rather than an
       // omission (D28 §9, woneprpc65). A collaboration *container* is a file in
       // a folder, and this root can build neither sidecar form: the plaintext
-      // one needs a `WebworkBundleMedium` over a folder, which off a filesystem there
+      // one needs a `TomBundleMedium` over a folder, which off a filesystem there
       // is nothing to make, and `package:kdbx` does not run under dart2js. So
       // every folder here is issue-backed, every `WebworkAnnotationStoreResult`
       // carries a null container, and a unit factory bound here would never be

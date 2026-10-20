@@ -13,6 +13,9 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
+  # The storage port, media, cache and offline journal.
+  tom_core_storage:
+    path: ../../tom_ai/core/tom_core_storage
   path: ^1.9.0
   # The in-memory remote implements the storage port. Core names this package
   # as a dev dependency, so the two name each other; nothing in core's `lib/`

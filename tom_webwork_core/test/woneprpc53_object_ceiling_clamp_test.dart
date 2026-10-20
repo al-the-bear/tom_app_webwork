@@ -1,6 +1,6 @@
 /// woneprpc53 — the ingest clamp is wired to `maxObjectBytes` (D21 §3.4/§4.3).
 ///
-/// `woneprpb15` landed `WebworkStorage.maxObjectBytes` and measured the number
+/// `woneprpb15` landed `TomStorage.maxObjectBytes` and measured the number
 /// behind it; D21 §3.4 states the rule — the effective per-asset ceiling is
 /// `min(configured, backend)`, enforced **at ingest** rather than at save,
 /// because a limit discovered at save time arrives after the paste was
@@ -26,16 +26,18 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 
 import 'package:tom_github_api/testing.dart';
 
 /// A backend that declares a small ceiling, so "refused here, accepted there"
 /// is a property of the backend rather than of a big fixture.
-class _TightStorage extends WebworkStorage {
+class _TightStorage extends TomStorage {
   @override
   final int? maxObjectBytes;
 
@@ -48,14 +50,14 @@ class _TightStorage extends WebworkStorage {
   Future<String?> headOf(String locator) async => null;
 
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) async => const [];
+  Future<List<TomStorageEntry>> list(String locator) async => const [];
 
   @override
   Future<Uint8List> readBytes(String locator) async => Uint8List(0);
 
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) async =>
-      WebworkMemoryBundleMedium();
+  Future<TomBundleMedium> readBundle(String locator) async =>
+      TomMemoryBundleMedium();
 
   @override
   Future<void> delete(String locator) async {}
@@ -63,12 +65,12 @@ class _TightStorage extends WebworkStorage {
   @override
   Future<String> commit(
     String locator,
-    WebworkChangeset changeset, {
+    TomChangeset changeset, {
     String? expectedHead,
     String? message,
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   }) async {
-    webworkGuardChangeset(locator, changeset, this);
+    tomGuardChangeset(locator, changeset, this);
     return 'h1';
   }
 }
@@ -79,19 +81,19 @@ void main() {
   group('WONEPRPC53 the effective ceiling is min(configured, backend)', () {
     test('C53-01: the configured ceiling binds when it is the lower [0918]',
         () {
-      const ceiling = WebworkObjectCeiling(
-        configured: webworkDefaultAssetCeilingBytes,
+      const ceiling = TomObjectCeiling(
+        configured: tomDefaultObjectCeilingBytes,
         backend: WebworkGitHubStorage.maxBlobBytes,
       );
-      expect(ceiling.effective, webworkDefaultAssetCeilingBytes);
-      expect(ceiling.boundBy, WebworkCeilingBound.configured);
+      expect(ceiling.effective, tomDefaultObjectCeilingBytes);
+      expect(ceiling.boundBy, TomCeilingBound.configured);
       expect(ceiling.configuredIsUnreachable, isFalse);
     });
 
     test('C53-02: the backend ceiling binds when it is the lower [0918]', () {
-      const ceiling = WebworkObjectCeiling(configured: 50000000, backend: 1000);
+      const ceiling = TomObjectCeiling(configured: 50000000, backend: 1000);
       expect(ceiling.effective, 1000);
-      expect(ceiling.boundBy, WebworkCeilingBound.backend);
+      expect(ceiling.boundBy, TomCeilingBound.backend);
       expect(ceiling.configuredIsUnreachable, isTrue,
           reason: 'raising the setting above what the backend takes is the '
               'case the clamp exists for');
@@ -100,9 +102,9 @@ void main() {
     test(
         'C53-03: a null backend means "no limit of its own", not '
         '"skip the check" [0918]', () {
-      const ceiling = WebworkObjectCeiling(configured: 1000, backend: null);
+      const ceiling = TomObjectCeiling(configured: 1000, backend: null);
       expect(ceiling.effective, 1000);
-      expect(ceiling.boundBy, WebworkCeilingBound.configured);
+      expect(ceiling.boundBy, TomCeilingBound.configured);
       expect(ceiling.admits(1001), isFalse,
           reason: 'the local filesystem declares null, and it is exactly where '
               'a user is most likely to paste something enormous');
@@ -110,16 +112,16 @@ void main() {
     });
 
     test('C53-04: both absent admits anything [0918]', () {
-      const ceiling = WebworkObjectCeiling();
+      const ceiling = TomObjectCeiling();
       expect(ceiling.effective, isNull);
-      expect(ceiling.boundBy, WebworkCeilingBound.none);
+      expect(ceiling.boundBy, TomCeilingBound.none);
       expect(ceiling.admits(1 << 30), isTrue);
     });
 
     test(
         'C53-05: the refusal names both numbers when the backend clamps a '
         'larger configured ceiling [0918]', () {
-      const ceiling = WebworkObjectCeiling(
+      const ceiling = TomObjectCeiling(
         configured: 50000000,
         backend: WebworkGitHubStorage.maxBlobBytes,
       );
@@ -139,8 +141,8 @@ void main() {
     test(
         'C53-06: when the configured ceiling binds, the message names it and '
         'invents no second number [0918]', () {
-      const ceiling = WebworkObjectCeiling(
-        configured: webworkDefaultAssetCeilingBytes,
+      const ceiling = TomObjectCeiling(
+        configured: tomDefaultObjectCeilingBytes,
         backend: WebworkGitHubStorage.maxBlobBytes,
       );
       final error = _refusal(
@@ -159,14 +161,14 @@ void main() {
         'C53-07: the same bytes are refused for one locator and accepted for '
         'another, in one store [0918]', () {
       final store = WebworkDocumentStore(
-        backends: [_TightStorage(1000), const WebworkLocalFileSystemStorage()],
+        backends: [_TightStorage(1000), const TomLocalFileSystemStorage()],
       );
 
       expect(
         () => store
             .objectCeilingFor('tight:doc.webwork')
             .enforce(2000, locator: 'tight:doc.webwork', what: 'This asset'),
-        throwsA(isA<WebworkObjectTooLargeException>()),
+        throwsA(isA<TomObjectTooLargeException>()),
       );
       expect(
         () => store
@@ -182,11 +184,11 @@ void main() {
         'C53-08: moving the document to a tighter backend tightens it [0918]',
         () {
       final store = WebworkDocumentStore(
-        backends: [_TightStorage(1000), const WebworkLocalFileSystemStorage()],
+        backends: [_TightStorage(1000), const TomLocalFileSystemStorage()],
       );
 
       expect(store.objectCeilingFor('/var/data/doc.webwork').effective,
-          webworkDefaultAssetCeilingBytes);
+          tomDefaultObjectCeilingBytes);
       expect(store.objectCeilingFor('tight:doc.webwork').effective, 1000,
           reason: 'resolved per locator, so two documents open side by side '
               'legitimately have different ceilings');
@@ -200,8 +202,8 @@ void main() {
       final store = WebworkDocumentStore(backends: [h.storage]);
 
       expect(store.objectCeilingFor('github:al-the-bear/docs/a.webwork')
-          .effective, webworkDefaultAssetCeilingBytes);
-      expect(webworkDefaultAssetCeilingBytes,
+          .effective, tomDefaultObjectCeilingBytes);
+      expect(tomDefaultObjectCeilingBytes,
           lessThan(WebworkGitHubStorage.maxBlobBytes),
           reason: 'D21 §3.4.1 says the 25 MB default stands because it sits '
               'below the backend ceiling — a claim that would otherwise go '
@@ -221,7 +223,7 @@ void main() {
       await expectLater(
         h.storage.commit(
           'github:al-the-bear/docs/mydoc.webwork',
-          WebworkChangeset(
+          TomChangeset(
             writes: {
               'webwork.yaml': Uint8List.fromList(utf8.encode('version: "1.0"')),
               'assets/huge.png':
@@ -231,7 +233,7 @@ void main() {
           ),
           expectedHead: null,
         ),
-        throwsA(isA<WebworkObjectTooLargeException>()
+        throwsA(isA<TomObjectTooLargeException>()
             .having((e) => e.what, 'what', 'assets/huge.png')),
       );
 
@@ -247,9 +249,9 @@ void main() {
       final dir = Directory.systemTemp.createTempSync('woneprpc53_local');
       addTearDown(() => dir.deleteSync(recursive: true));
 
-      final head = await const WebworkLocalFileSystemStorage().commit(
+      final head = await const TomLocalFileSystemStorage().commit(
         '${dir.path}/mydoc.webwork',
-        WebworkChangeset(
+        TomChangeset(
           writes: {
             'assets/huge.png': sized(WebworkGitHubStorage.maxBlobBytes + 1),
           },
@@ -274,23 +276,23 @@ void main() {
       final storage = _TightStorage(null);
       final head = await storage.commit(
         'tight:doc.webwork',
-        WebworkChangeset(
-          writes: {'assets/big.png': sized(webworkDefaultAssetCeilingBytes + 1)},
+        TomChangeset(
+          writes: {'assets/big.png': sized(tomDefaultObjectCeilingBytes + 1)},
           deletes: const {},
         ),
       );
       expect(head, 'h1');
     });
 
-    test('C53-13: it is a WebworkStorageException [0918]', () {
-      const ceiling = WebworkObjectCeiling(backend: 1);
+    test('C53-13: it is a TomStorageException [0918]', () {
+      const ceiling = TomObjectCeiling(backend: 1);
       expect(_refusal(() => ceiling.enforce(2, locator: 'x', what: 'y')),
-          isA<WebworkStorageException>());
+          isA<TomStorageException>());
     });
 
     test(
         'C53-14: every production backend guards its own commit [0918]', () {
-      // The doc comment on `webworkGuardChangeset` claims it is "called at the
+      // The doc comment on `tomGuardChangeset` claims it is "called at the
       // top of every backend's `commit`", and with two backends that is true
       // by convention. This is the cheapest thing that makes it true by
       // check — a source walk rather than a tenth entry in the package-seam
@@ -300,23 +302,34 @@ void main() {
       // abstract member every backend overrides, and a declaration has no
       // changeset to guard. Named by path rather than dodged by loosening the
       // match, so the exemption is visible.
-      final declaration = p.join('lib', 'src', 'storage', 'storage.dart');
+      // The port and its read-only view live in tom_core_storage, beside the
+      // local filesystem backend; the GitHub backend is still this package's.
+      // So the walk covers both trees.
+      final storageLib = p.join(
+        findWebworkRepoRoot().parent.path,
+        'tom_ai',
+        'core',
+        'tom_core_storage',
+        'lib',
+      );
+      final declaration = p.join(storageLib, 'src', 'storage.dart');
       // The second exemption, also by path: the read-only view a D4 §4.4
       // conversion serializes over. Its `commit` refuses outright; the
       // conversion commits through the real backend, which guards.
-      final readOnlyView =
-          p.join('lib', 'src', 'storage', 'seeded_storage.dart');
-      final lib = Directory('lib');
+      final readOnlyView = p.join(storageLib, 'src', 'seeded_storage.dart');
       final guarded = <String>[];
       final unguarded = <String>[];
-      for (final file in lib.listSync(recursive: true).whereType<File>()) {
+      for (final file in [
+        ...Directory('lib').listSync(recursive: true),
+        ...Directory(storageLib).listSync(recursive: true),
+      ].whereType<File>()) {
         if (!file.path.endsWith('.dart')) continue;
         if (p.equals(file.path, declaration)) continue;
         if (p.equals(file.path, readOnlyView)) continue;
         final source = file.readAsStringSync();
-        if (!source.contains('extends WebworkStorage')) continue;
+        if (!source.contains('extends TomStorage')) continue;
         if (!source.contains('Future<String> commit(')) continue;
-        (source.contains('webworkGuardChangeset(') ? guarded : unguarded)
+        (source.contains('tomGuardChangeset(') ? guarded : unguarded)
             .add(file.path);
       }
 
@@ -344,11 +357,11 @@ void main() {
   return (server: server, storage: storage);
 }
 
-WebworkObjectTooLargeException _refusal(void Function() action) {
+TomObjectTooLargeException _refusal(void Function() action) {
   try {
     action();
-  } on WebworkObjectTooLargeException catch (error) {
+  } on TomObjectTooLargeException catch (error) {
     return error;
   }
-  fail('expected a WebworkObjectTooLargeException');
+  fail('expected a TomObjectTooLargeException');
 }

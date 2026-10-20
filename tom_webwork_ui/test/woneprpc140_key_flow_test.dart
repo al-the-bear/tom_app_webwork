@@ -19,6 +19,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 // The key controller is built over the kdbx-side `WebworkKeyProvider`.
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -253,7 +254,7 @@ void main() {
     var attempts = 0;
     final result = await withWebworkKeyFlow<String>(captured, locator, () async {
       attempts++;
-      throw WebworkKeyRequiredException(locator, 'no key configured');
+      throw TomKeyRequiredException(locator, 'no key configured');
     });
     await tester.pumpAndSettle();
 

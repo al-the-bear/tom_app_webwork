@@ -13,6 +13,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -22,10 +23,10 @@ const _root = 'c5000000-0000-4000-8000-000000000002';
 const _note = 'Kept for this tab only; a reload signs you out.';
 
 /// A `github:` backend that wants a token.
-class _GatedStorage extends WebworkStorage {
+class _GatedStorage extends TomStorage {
   _GatedStorage(this.tokens, this.bytes);
 
-  final WebworkInMemoryTokenSource tokens;
+  final TomInMemoryTokenSource tokens;
   final Uint8List bytes;
 
   @override
@@ -33,7 +34,7 @@ class _GatedStorage extends WebworkStorage {
 
   Future<void> _authorise() async {
     if (await tokens.tokenFor('github.com') == null) {
-      throw const WebworkTokenRequiredException('github.com');
+      throw const TomTokenRequiredException('github.com');
     }
   }
 
@@ -50,24 +51,24 @@ class _GatedStorage extends WebworkStorage {
   }
 
   @override
-  Future<List<WebworkStorageEntry>> list(String l) async => const [];
+  Future<List<TomStorageEntry>> list(String l) async => const [];
   @override
-  Future<WebworkBundleMedium> readBundle(String l) =>
+  Future<TomBundleMedium> readBundle(String l) =>
       throw UnimplementedError('single-file only');
   @override
   Future<String> commit(
     String l,
-    WebworkChangeset c, {
+    TomChangeset c, {
     String? expectedHead,
     String? message,
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   }) async => 'h2';
   @override
   Future<void> delete(String l) async {}
 }
 
 Future<Uint8List> _zip() async {
-  final medium = WebworkMemoryBundleMedium();
+  final medium = TomMemoryBundleMedium();
   await const WebworkBundleStore().save(
     WebworkDocument.of(rootId: _root, sections: [
       WebworkSection(
@@ -83,20 +84,20 @@ Future<Uint8List> _zip() async {
 
 typedef _Rig = ({
   WebworkAppState state,
-  WebworkInMemoryTokenSource tokens,
+  TomInMemoryTokenSource tokens,
   WebworkSignIn? signIn,
 });
 
 Future<_Rig> _rig(
   WidgetTester tester, {
   bool bindSignIn = true,
-  WebworkToken? held,
+  TomToken? held,
   Size size = const Size(1400, 900),
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
-  final tokens = WebworkInMemoryTokenSource();
+  final tokens = TomInMemoryTokenSource();
   if (held != null) tokens.put(held);
   final bytes = (await tester.runAsync(_zip))!;
   final keys = WebworkKeyController(
@@ -175,7 +176,7 @@ void main() {
     await _answer(tester, 'ghp_pasted', account: 'octocat');
     expect(find.byKey(const Key('webwork-token-prompt')), findsNothing);
     expect(r.tokens.listings,
-        const [WebworkTokenListing(host: 'github.com', account: 'octocat')]);
+        const [TomTokenListing(host: 'github.com', account: 'octocat')]);
     expect(find.byKey(const Key('webwork-sign-in')), findsNothing);
     expect(find.byKey(const Key('webwork-signed-in')), findsOneWidget);
     expect(find.text('octocat@github.com'), findsOneWidget);
@@ -216,7 +217,7 @@ void main() {
     expect(r.state.workspace.documents.keys, [_locator]);
     expect(find.byKey(const Key('webwork-signed-in')), findsOneWidget);
     expect(find.text('github.com'), findsWidgets);
-    expect(r.signIn!.signedIn, const WebworkTokenListing(host: 'github.com'));
+    expect(r.signIn!.signedIn, const TomTokenListing(host: 'github.com'));
   });
 
   testWidgets(
@@ -224,7 +225,7 @@ void main() {
       'again and the backend asks again [1006]', (tester) async {
     final r = await _rig(
       tester,
-      held: const WebworkToken(host: 'github.com', secret: 'ghp_held'),
+      held: const TomToken(host: 'github.com', secret: 'ghp_held'),
     );
     await tester.pump();
     // A root that starts with a credential starts signed in.
@@ -237,7 +238,7 @@ void main() {
     expect(find.byKey(const Key('webwork-sign-in')), findsOneWidget);
     await expectLater(
       r.state.lifecycle.open(_locator),
-      throwsA(isA<WebworkTokenRequiredException>()),
+      throwsA(isA<TomTokenRequiredException>()),
     );
   });
 

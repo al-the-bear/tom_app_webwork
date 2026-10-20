@@ -11,8 +11,8 @@ library;
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 
 import 'package:tom_github_api/testing.dart';
@@ -42,10 +42,10 @@ void main() {
       ));
       addTearDown(storage.close);
 
-      final seen = <WebworkCommitProgress>[];
+      final seen = <TomCommitProgress>[];
       await storage.commit(
         locator,
-        WebworkChangeset(writes: {
+        TomChangeset(writes: {
           'one.bin': Uint8List(10),
           'two.bin': Uint8List(20),
           'three.bin': Uint8List(30),

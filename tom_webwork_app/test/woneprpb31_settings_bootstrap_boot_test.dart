@@ -11,11 +11,11 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-// `WebworkLocalFileSystemStorage` sits behind the io entry point (seam S26).
-import 'package:tom_webwork_core/tom_webwork_io.dart';
+// `TomLocalFileSystemStorage` sits behind the io entry point (seam S26).
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -56,7 +56,7 @@ void main() {
     // And the minted key is in the platform store, not in the plaintext file.
     final device = WebworkDeviceSettings(
         locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
-        storage: const WebworkLocalFileSystemStorage());
+        storage: const TomLocalFileSystemStorage());
     await device.load();
     final handle = device.settingsKeyHandle;
     expect(handle, isNotNull);

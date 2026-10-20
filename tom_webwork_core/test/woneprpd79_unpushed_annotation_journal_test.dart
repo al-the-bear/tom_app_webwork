@@ -14,14 +14,15 @@ library;
 import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'support/annotation_ids.dart';
 
 const idIntro = 'd7900000-0000-4a5b-8c6d-000000000002';
 const idTasks = 'd7900000-0000-4a5b-8c6d-000000000003';
-const storage = WebworkLocalFileSystemStorage();
+const storage = TomLocalFileSystemStorage();
 
 final t0 = DateTime.utc(2026, 9, 30, 9);
 
@@ -59,7 +60,7 @@ class Session {
 void main() {
   late Directory root;
   late String folder;
-  late WebworkMemoryBundleMedium device;
+  late TomMemoryBundleMedium device;
   final keys = WebworkKeyProvider(
     defaultKey: Credentials(ProtectedValue.fromString('c')),
   );
@@ -77,7 +78,7 @@ void main() {
   Future<Session> start(WebworkCollaborationForm form) async {
     final WebworkAnnotationStoreBase store = switch (form) {
       WebworkCollaborationForm.yaml => WebworkSidecarAnnotationStore(
-          medium: WebworkDirectoryBundleMedium(Directory(folder)),
+          medium: TomDirectoryBundleMedium(Directory(folder)),
           scope: scope(),
           pendingJournal: journal(),
         ),
@@ -113,7 +114,7 @@ void main() {
   ) async {
     final WebworkAnnotationStoreBase reader = switch (form) {
       WebworkCollaborationForm.yaml => WebworkSidecarAnnotationStore(
-          medium: WebworkDirectoryBundleMedium(Directory(folder)),
+          medium: TomDirectoryBundleMedium(Directory(folder)),
           scope: scope(),
         ),
       WebworkCollaborationForm.kdbx => WebworkKdbxAnnotationStore(
@@ -131,7 +132,7 @@ void main() {
   setUp(() {
     root = Directory.systemTemp.createTempSync('woneprpd79');
     folder = (Directory('${root.path}/notes')..createSync()).path;
-    device = WebworkMemoryBundleMedium();
+    device = TomMemoryBundleMedium();
   });
 
   tearDown(() {
@@ -209,7 +210,7 @@ void main() {
         // Another device writes to the folder while this one is not running.
         // Its queue is its own.
         final here = device;
-        device = WebworkMemoryBundleMedium();
+        device = TomMemoryBundleMedium();
         final other = await start(form);
         await other.cycle();
         await other.store
@@ -249,7 +250,7 @@ void main() {
           '[0930]', () async {
         final WebworkAnnotationStoreBase store = switch (form) {
           WebworkCollaborationForm.yaml => WebworkSidecarAnnotationStore(
-              medium: WebworkDirectoryBundleMedium(Directory(folder)),
+              medium: TomDirectoryBundleMedium(Directory(folder)),
               scope: scope(),
               pendingJournal: journal(),
             ),
@@ -280,7 +281,7 @@ void main() {
         // The next process has no sync loop.
         final WebworkAnnotationStoreBase alone = switch (form) {
           WebworkCollaborationForm.yaml => WebworkSidecarAnnotationStore(
-              medium: WebworkDirectoryBundleMedium(Directory(folder)),
+              medium: TomDirectoryBundleMedium(Directory(folder)),
               scope: scope(),
               pendingJournal: journal(),
             ),

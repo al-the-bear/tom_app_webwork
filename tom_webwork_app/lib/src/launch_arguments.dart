@@ -7,6 +7,7 @@
 /// launch. The parsing is here, pure, for the same reason.
 library;
 
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// The option that names a document to open once the start has restored
@@ -70,11 +71,11 @@ String? webworkLaunchTrailDirectory(List<String> arguments) {
 /// opened without the token prompt — `open the.app --env
 /// WEBWORK_GITHUB_TOKEN=… --args --open github:…` — on the same terms as the
 /// `ANTHROPIC_API_KEY` the standalone AI transport inherits.
-List<WebworkToken> webworkSessionTokens(Map<String, String> environment) {
+List<TomToken> webworkSessionTokens(Map<String, String> environment) {
   final github = environment[webworkGitHubSessionTokenEnvVar];
   return [
     if (github != null && github.isNotEmpty)
-      WebworkToken(host: webworkGitHubHost, secret: github),
+      TomToken(host: webworkGitHubHost, secret: github),
   ];
 }
 

@@ -17,8 +17,8 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -31,7 +31,7 @@ WebworkAppState buildState({WebworkPreferencesController? preferences}) {
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [WebworkLocalFileSystemStorage()],
+      backends: const [TomLocalFileSystemStorage()],
     ),
     keys: keys,
     preferences: preferences,
@@ -205,7 +205,7 @@ void main() {
       );
       final lifecycle = WebworkLifecycleController(
         keys: keys,
-        backends: const [WebworkLocalFileSystemStorage()],
+        backends: const [TomLocalFileSystemStorage()],
       );
 
       final document = lifecycle.newDocument(

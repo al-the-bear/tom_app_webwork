@@ -28,6 +28,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../../ai/ai_controller.dart';
@@ -1045,7 +1046,7 @@ class _BackoffFieldsState extends State<_BackoffFields> {
   late final _jitter = TextEditingController();
   String? _problem;
 
-  WebworkBackoffPolicy get _policy => widget.settings.backoff;
+  TomBackoffPolicy get _policy => widget.settings.backoff;
 
   @override
   void initState() {
@@ -1061,7 +1062,7 @@ class _BackoffFieldsState extends State<_BackoffFields> {
     if (old.settings.backoff != _policy) _show(_policy);
   }
 
-  void _show(WebworkBackoffPolicy policy) {
+  void _show(TomBackoffPolicy policy) {
     _throttle.text = policy.throttleFallback.inSeconds.toString();
     _block.text = policy.blockFallback.inMinutes.toString();
     _jitter.text = policy.jitterPercent.toString();
@@ -1083,7 +1084,7 @@ class _BackoffFieldsState extends State<_BackoffFields> {
       setState(() => _problem = 'Each value must be a whole number');
       return;
     }
-    final next = WebworkBackoffPolicy(
+    final next = TomBackoffPolicy(
       throttleFallback: Duration(seconds: throttle),
       blockFallback: Duration(minutes: block),
       jitterPercent: jitter,
@@ -1170,7 +1171,7 @@ class _BackoffFieldsState extends State<_BackoffFields> {
                       setState(() => _problem = null);
                       widget.onChanged(
                         widget.settings.copyWith(
-                          backoff: WebworkBackoffPolicy.defaults,
+                          backoff: TomBackoffPolicy.defaults,
                         ),
                       );
                     },

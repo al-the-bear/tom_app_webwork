@@ -4,18 +4,11 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 
 import 'package:tom_basics/diagnostics.dart';
-import '../store/bundle_medium.dart';
-import '../storage/backoff_policy.dart';
 import '../storage/document_format.dart';
-import '../storage/commit_progress.dart';
-import '../storage/lfs_pointer.dart';
-import '../storage/object_ceiling.dart';
-import '../storage/storage.dart';
-import '../storage/storage_cache.dart';
-import '../storage/token_source.dart';
 import '../sync/sync_settings.dart';
 import 'github_locator.dart';
 import 'github_rate_limits.dart';
@@ -33,8 +26,8 @@ import 'github_rate_limits.dart';
 /// a moved branch is the outer CAS; the object-sha check is the inner one that
 /// tells "somebody edited this document" from "somebody committed elsewhere in
 /// the repo".
-class WebworkGitHubStorage extends WebworkStorage {
-  /// The host [WebworkTokenSource] is asked for a credential under.
+class WebworkGitHubStorage extends TomStorage {
+  /// The host [TomTokenSource] is asked for a credential under.
   static const host = 'github.com';
 
   /// The largest blob the git-data API accepts, measured (woneprpb15) rather
@@ -60,7 +53,7 @@ class WebworkGitHubStorage extends WebworkStorage {
   @visibleForTesting
   static const maxBlobBytes = 41820160;
 
-  final WebworkTokenSource? _tokens;
+  final TomTokenSource? _tokens;
 
   /// Builds the authenticated client from a secret. The default reaches
   /// `api.github.com`; a test points it at the testkit's fake server, and a
@@ -267,12 +260,12 @@ class WebworkGitHubStorage extends WebworkStorage {
   /// How long to hold off after a rate limit GitHub stated no instant for.
   ///
   /// From the D3 §1.2 `sync` group, delivered by the scheduler through
-  /// [adoptBackoff]; [WebworkBackoffPolicy.defaults] until it is.
-  WebworkBackoffPolicy get backoff => _backoff;
-  WebworkBackoffPolicy _backoff = WebworkBackoffPolicy.defaults;
+  /// [adoptBackoff]; [TomBackoffPolicy.defaults] until it is.
+  TomBackoffPolicy get backoff => _backoff;
+  TomBackoffPolicy _backoff = TomBackoffPolicy.defaults;
 
   @override
-  void adoptBackoff(WebworkBackoffPolicy policy) => _backoff = policy;
+  void adoptBackoff(TomBackoffPolicy policy) => _backoff = policy;
 
   /// Samples the [backoff] jitter, in `[0, 1)`. Injectable for tests.
   double Function() jitterSource = _defaultJitter;
@@ -309,7 +302,7 @@ class WebworkGitHubStorage extends WebworkStorage {
   ///   which is D3 §4's offline read.
   /// * A **default branch** is asked for once per session as before, and read
   ///   from here only when that cannot be answered.
-  final WebworkStorageCache? cache;
+  final TomStorageCache? cache;
 
   /// Branches whose durable snapshot has been looked for this session.
   ///
@@ -322,7 +315,7 @@ class WebworkGitHubStorage extends WebworkStorage {
   /// them on every request — see [authenticate]). [clientFactory] builds the
   /// client from the secret; the default reaches `api.github.com`.
   WebworkGitHubStorage({
-    required WebworkTokenSource tokens,
+    required TomTokenSource tokens,
     GitHubApiClient Function(String secret)? clientFactory,
     DateTime Function()? clock,
     this.diagnostics = const TomNullDiagnostics(),
@@ -370,32 +363,32 @@ class WebworkGitHubStorage extends WebworkStorage {
   int? get maxObjectBytes => maxBlobBytes;
 
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) async {
+  Future<List<TomStorageEntry>> list(String locator) async {
     final loc = await _locate(locator);
     final snapshot = await _snapshot(loc);
     final format = WebworkDocumentFormat.fromLocator(locator);
 
     if (!format.isDirectory) {
       final entry = snapshot?.entryAt(loc.path);
-      if (entry == null) throw WebworkContainerNotFoundException(locator);
+      if (entry == null) throw TomContainerNotFoundException(locator);
       return [
-        WebworkStorageEntry(
+        TomStorageEntry(
           name: _basename(loc.path),
-          path: WebworkChangeset.containerPath,
-          kind: WebworkEntryKind.file,
+          path: TomChangeset.containerPath,
+          kind: TomEntryKind.file,
           revision: entry.sha,
         ),
       ];
     }
 
     final blobs = snapshot?.tree.blobsUnder(loc.path) ?? const {};
-    if (blobs.isEmpty) throw WebworkContainerNotFoundException(locator);
+    if (blobs.isEmpty) throw TomContainerNotFoundException(locator);
     final entries = [
       for (final blob in blobs.entries)
-        WebworkStorageEntry(
+        TomStorageEntry(
           name: _basename(blob.key),
           path: blob.key,
-          kind: WebworkEntryKind.file,
+          kind: TomEntryKind.file,
           revision: blob.value.sha,
         ),
     ]..sort((a, b) => a.path.compareTo(b.path));
@@ -407,7 +400,7 @@ class WebworkGitHubStorage extends WebworkStorage {
     final loc = await _locate(locator);
     final snapshot = await _snapshot(loc);
     final sha = snapshot?.entryAt(loc.path)?.sha;
-    if (sha == null) throw WebworkContainerNotFoundException(locator);
+    if (sha == null) throw TomContainerNotFoundException(locator);
     return _readBlob(loc, locator, loc.path, sha);
   }
 
@@ -441,7 +434,7 @@ class WebworkGitHubStorage extends WebworkStorage {
       'read $path',
       () => _api.git.getBlob(owner: loc.owner, repo: loc.repo, sha: sha),
     );
-    webworkRefuseLfsPointer(locator, path, bytes, remedy: _lfsRemedy);
+    tomRefuseLfsPointer(locator, path, bytes, remedy: _lfsRemedy);
     await cache?.writeBlob(
       sha,
       bytes,
@@ -504,15 +497,15 @@ class WebworkGitHubStorage extends WebworkStorage {
   ///
   /// Not detached any more, and it cannot be — a lazy medium is a live view by
   /// definition. The guarantee that nothing reaches the repository until
-  /// `commit` moved to `WebworkRecordingBundleMedium`, which buffers writes and is
+  /// `commit` moved to `TomRecordingBundleMedium`, which buffers writes and is
   /// what every save goes through.
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) async {
+  Future<TomBundleMedium> readBundle(String locator) async {
     final loc = await _locate(locator);
     final snapshot = await _snapshot(loc);
     final blobs = snapshot?.tree.blobsUnder(loc.path) ?? const {};
-    if (blobs.isEmpty) throw WebworkContainerNotFoundException(locator);
-    return WebworkReadOnlyBundleMedium(_LazyBlobMedium(
+    if (blobs.isEmpty) throw TomContainerNotFoundException(locator);
+    return TomReadOnlyBundleMedium(_LazyBlobMedium(
       storage: this,
       loc: loc,
       locator: locator,
@@ -525,12 +518,12 @@ class WebworkGitHubStorage extends WebworkStorage {
   @override
   Future<String> commit(
     String locator,
-    WebworkChangeset changeset, {
+    TomChangeset changeset, {
     String? expectedHead,
     String? message,
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   }) async {
-    webworkGuardChangeset(locator, changeset, this);
+    tomGuardChangeset(locator, changeset, this);
     final loc = await _locate(locator);
     // Force a refresh: a stale snapshot would let a lost race through.
     _snapshots.remove(loc.repoKey);
@@ -547,13 +540,13 @@ class WebworkGitHubStorage extends WebworkStorage {
 
     final actualHead = snapshot?.objectShaFor(loc.path);
     if (actualHead != expectedHead) {
-      throw WebworkCasConflictException(
+      throw TomCasConflictException(
         locator,
         expectedHead: expectedHead,
         actualHead: actualHead,
       );
     }
-    if (changeset.isEmpty) return actualHead ?? WebworkStorage.emptyHead;
+    if (changeset.isEmpty) return actualHead ?? TomStorage.emptyHead;
 
     // Reported before each object and once more after the last, so a reader
     // learns *what* is in flight and how large it is, not only how much has
@@ -573,10 +566,10 @@ class WebworkGitHubStorage extends WebworkStorage {
     // nothing (D3 §3.1).
     final written = <String, ({String path, Uint8List bytes})>{};
     for (final write in changeset.writes.entries) {
-      final path = write.key == WebworkChangeset.containerPath
+      final path = write.key == TomChangeset.containerPath
           ? loc.path
           : '${loc.path}/${write.key}';
-      onProgress?.call(WebworkCommitProgress(
+      onProgress?.call(TomCommitProgress(
         bytesCompleted: bytesDone,
         bytesTotal: bytesTotal,
         objectsCompleted: objectsDone,
@@ -598,7 +591,7 @@ class WebworkGitHubStorage extends WebworkStorage {
     // `currentPath` drops to null while the tree, commit and ref steps run.
     // That is not "done" — the ref has not moved — and a reader that renders
     // it as "finishing" is telling the truth.
-    onProgress?.call(WebworkCommitProgress(
+    onProgress?.call(TomCommitProgress(
       bytesCompleted: bytesDone,
       bytesTotal: bytesTotal,
       objectsCompleted: objectsDone,
@@ -646,7 +639,7 @@ class WebworkGitHubStorage extends WebworkStorage {
         // re-reads, merges and retries, exactly as for any other lost race.
         _snapshots.remove(loc.repoKey);
         final head = (await _snapshot(loc))?.objectShaFor(loc.path);
-        throw WebworkCasConflictException(
+        throw TomCasConflictException(
           locator,
           expectedHead: expectedHead,
           actualHead: head,
@@ -668,7 +661,7 @@ class WebworkGitHubStorage extends WebworkStorage {
         recursive: true,
       );
       if (full.truncated) {
-        throw WebworkStorageException(
+        throw TomStorageException(
           locator,
           'The repository tree is too large for a single listing; Webwork '
           'cannot resolve document paths in it',
@@ -696,7 +689,7 @@ class WebworkGitHubStorage extends WebworkStorage {
       }
       final head = landed.objectShaFor(loc.path);
       if (head == null) {
-        throw WebworkStorageException(
+        throw TomStorageException(
           locator,
           'The commit landed but left nothing at ${loc.path}',
         );
@@ -880,7 +873,7 @@ class WebworkGitHubStorage extends WebworkStorage {
     final token = await tokens.tokenFor(host);
     if (token == null) {
       _dropClient();
-      throw const WebworkTokenRequiredException(host);
+      throw const TomTokenRequiredException(host);
     }
     if (_client != null && _clientSecret == token.secret) return;
     _dropClient();
@@ -914,7 +907,7 @@ class WebworkGitHubStorage extends WebworkStorage {
         'read the default branch of ${parsed.repoSlug}',
         () => _api.getDefaultBranch(owner: parsed.owner, repo: parsed.repo),
       );
-    } on WebworkUnreachableException {
+    } on TomUnreachableException {
       // Asked first and read from disk only when nobody answers: a default
       // branch can be changed, and there is no conditional form of the
       // question that would let the stored answer be confirmed for free.
@@ -1119,7 +1112,7 @@ class WebworkGitHubStorage extends WebworkStorage {
         recursive: true,
       );
       if (tree.truncated) {
-        throw WebworkStorageException(
+        throw TomStorageException(
           locator,
           'The repository tree is too large for a single listing; Webwork '
           'cannot resolve document paths in it',
@@ -1262,7 +1255,7 @@ class WebworkGitHubStorage extends WebworkStorage {
       recursive: true,
     );
     if (tree.truncated) {
-      throw WebworkStorageException(
+      throw TomStorageException(
         loc.toString(),
         'The repository tree is too large for a single listing; Webwork '
         'cannot resolve document paths in it',
@@ -1287,13 +1280,13 @@ class WebworkGitHubStorage extends WebworkStorage {
   ) async {
     try {
       return await body();
-    } on WebworkStorageException {
+    } on TomStorageException {
       rethrow;
     } on GitHubAuthException catch (error) {
       // The client holds the refused token; dropping it is what lets a token
       // the user enters next take effect instead of being shadowed by this one.
       _dropClient();
-      throw WebworkTokenRejectedException(
+      throw TomTokenRejectedException(
         locator,
         host,
         'GitHub refused the credential on $operation',
@@ -1312,7 +1305,7 @@ class WebworkGitHubStorage extends WebworkStorage {
       // loop report a healthy-but-throttled remote as offline.
       throw _rateLimited(locator, error);
     } on GitHubException catch (error) {
-      throw WebworkStorageException(
+      throw TomStorageException(
         locator,
         'GitHub could not $operation',
         cause: error,
@@ -1320,7 +1313,7 @@ class WebworkGitHubStorage extends WebworkStorage {
     } on FormatException catch (error) {
       // An answer, and an unreadable one — which is not silence, so it is not
       // something a cached copy may stand in for.
-      throw WebworkStorageException(
+      throw TomStorageException(
         locator,
         'GitHub answered $operation with something that could not be read',
         cause: error,
@@ -1329,8 +1322,8 @@ class WebworkGitHubStorage extends WebworkStorage {
       // Not GitHub's answer but the absence of one: the transport failed
       // before a response existed. Named, because it is the one failure a
       // cached copy may stand in for, and because a raw socket error would
-      // pass every `on WebworkStorageException` between here and the shell.
-      throw WebworkUnreachableException(
+      // pass every `on TomStorageException` between here and the shell.
+      throw TomUnreachableException(
         locator,
         'GitHub could not be reached to $operation',
         cause: error,
@@ -1339,14 +1332,14 @@ class WebworkGitHubStorage extends WebworkStorage {
   }
 
   /// [error] as the wait it calls for ([webworkGitHubWaitOf]).
-  WebworkRateLimitException _rateLimited(String locator, GitHubException error) {
+  TomRateLimitException _rateLimited(String locator, GitHubException error) {
     final wait = webworkGitHubWaitOf(
       error,
       backoff: _backoff,
       now: _clock(),
       jitterSample: jitterSource(),
     )!;
-    return WebworkRateLimitException(
+    return TomRateLimitException(
       locator,
       kind: wait.kind,
       resetAt: wait.until,
@@ -1610,7 +1603,7 @@ class _TreeSnapshot {
   String? objectShaFor(String path) => entryAt(path)?.sha;
 }
 
-/// The [WebworkBundleMedium] `WebworkGitHubStorage.readBundle` hands back.
+/// The [TomBundleMedium] `WebworkGitHubStorage.readBundle` hands back.
 ///
 /// Reads are resolved against the tree listing the snapshot already carried —
 /// so `listFiles` and `exists` cost nothing — and a `getBlob` is issued only
@@ -1618,7 +1611,7 @@ class _TreeSnapshot {
 /// store reads a manifest once and a section file once, and a second fetch for
 /// the same bytes would be pure waste.
 ///
-class _LazyBlobMedium extends WebworkBundleMedium {
+class _LazyBlobMedium extends TomBundleMedium {
   final WebworkGitHubStorage storage;
   final WebworkGitHubLocator loc;
   final String locator;
@@ -1644,7 +1637,7 @@ class _LazyBlobMedium extends WebworkBundleMedium {
     if (cached != null) return cached;
     final sha = shas[path];
     if (sha == null) {
-      throw WebworkContainerNotFoundException('$locator/$path');
+      throw TomContainerNotFoundException('$locator/$path');
     }
     return _cache[path] = await storage.readBlobAt(loc, locator, path, sha);
   }
@@ -1652,7 +1645,7 @@ class _LazyBlobMedium extends WebworkBundleMedium {
   @override
   Future<List<String>> listFiles() async => shas.keys.toList()..sort();
 
-  // No write members: `readBundle` wraps this in a `WebworkReadOnlyBundleMedium`,
+  // No write members: `readBundle` wraps this in a `TomReadOnlyBundleMedium`,
   // so the refusal is stated once for both storage tiers rather than per
   // backend.
   @override

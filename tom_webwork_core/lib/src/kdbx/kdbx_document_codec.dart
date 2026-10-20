@@ -1,17 +1,17 @@
 import 'dart:typed_data';
 
 import 'package:kdbx/kdbx.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 
 import '../model/document.dart';
 import '../model/section.dart';
 import '../storage/document_codec.dart';
 import '../storage/document_format.dart';
-import '../storage/storage.dart';
 import 'key_provider.dart';
 import 'kdbx_store.dart';
 
 /// KDBX codec: the encrypted single-file serialization over any
-/// [WebworkStorage].
+/// [TomStorage].
 ///
 /// The container is re-opened and re-decrypted on **every** read and every
 /// serialization rather than kept as a cached [KdbxFile]. That costs a KDF
@@ -33,9 +33,9 @@ class WebworkKdbxDocumentCodec extends WebworkDocumentCodec {
       format == WebworkDocumentFormat.kdbx;
 
   @override
-  Future<WebworkDocument> read(WebworkStorage storage, String locator) async {
+  Future<WebworkDocument> read(TomStorage storage, String locator) async {
     final file = await _open(storage, locator);
-    if (file == null) throw WebworkContainerNotFoundException(locator);
+    if (file == null) throw TomContainerNotFoundException(locator);
     return store.read(file, locator: locator);
   }
 
@@ -53,7 +53,7 @@ class WebworkKdbxDocumentCodec extends WebworkDocumentCodec {
   /// `wonecodeprpd2_kdbx_dirty_flag_test.dart`.
   @override
   Future<WebworkSerializedChange> serialize(
-    WebworkStorage storage,
+    TomStorage storage,
     String locator,
     WebworkDocument document, {
     Map<String, WebworkSection> extraHistory = const {},
@@ -70,7 +70,7 @@ class WebworkKdbxDocumentCodec extends WebworkDocumentCodec {
     if (existing == null) {
       final credentials = keys.keyFor(locator);
       if (credentials == null) {
-        throw WebworkKeyRequiredException(
+        throw TomKeyRequiredException(
           locator,
           'no key configured for a new container',
         );
@@ -92,7 +92,7 @@ class WebworkKdbxDocumentCodec extends WebworkDocumentCodec {
       file = existing;
     }
     return WebworkSerializedChange(
-      changeset: WebworkChangeset.singleFile(await store.saveBytes(file)),
+      changeset: TomChangeset.singleFile(await store.saveBytes(file)),
       // Passwords are not stripped here — this is the one serialization that
       // may hold them (P7) — so the P7 half of the warning list is always
       // empty. The other half is not: a §8.4 record whose superseded state was
@@ -104,11 +104,11 @@ class WebworkKdbxDocumentCodec extends WebworkDocumentCodec {
   }
 
   /// The container as it currently stands, or null when it does not exist yet.
-  Future<KdbxFile?> _open(WebworkStorage storage, String locator) async {
+  Future<KdbxFile?> _open(TomStorage storage, String locator) async {
     final Uint8List bytes;
     try {
       bytes = await storage.readBytes(locator);
-    } on WebworkContainerNotFoundException {
+    } on TomContainerNotFoundException {
       return null;
     }
     return keys.open(store.format, locator, bytes);

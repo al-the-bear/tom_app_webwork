@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:tom_basics/diagnostics_io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -34,7 +35,7 @@ class WebworkDesktopDiagnosticsLog implements WebworkDiagnosticsLog {
     try {
       await settings.save(message: 'Set the Webwork diagnostics log level');
       return true;
-    } on WebworkStorageException {
+    } on TomStorageException {
       return false;
     }
   }

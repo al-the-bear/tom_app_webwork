@@ -7,7 +7,7 @@
 /// was answered `304`. A tick therefore spent `1 + N` ref reads for `N` moved
 /// documents.
 ///
-/// A pass ([WebworkStorage.withinPass]) is the explicit notion that removes
+/// A pass ([TomStorage.withinPass]) is the explicit notion that removes
 /// them: inside it, a snapshot the pass itself validated is served without
 /// asking again. What it must not do is reach the write path — a save drops
 /// the snapshot and re-reads the ref, pass or no pass, because that read is the
@@ -17,7 +17,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 
 import 'support/sync_workspace.dart';
 
@@ -93,12 +93,12 @@ void main() {
         editInPlace(mine, idTasks, 'A wrote against the old head',
             when: at(5));
         final before = w.server.requestLog.length;
-        final changeset = WebworkChangeset(
+        final changeset = TomChangeset(
           writes: {'probe.txt': Uint8List.fromList([1, 2, 3])},
         );
         await expectLater(
           w.a.storage.commit(locator, changeset, expectedHead: seen),
-          throwsA(isA<WebworkCasConflictException>()),
+          throwsA(isA<TomCasConflictException>()),
         );
         expect(w.refReadsSince(before), greaterThanOrEqualTo(1),
             reason: 'the save asked the branch rather than the pass');

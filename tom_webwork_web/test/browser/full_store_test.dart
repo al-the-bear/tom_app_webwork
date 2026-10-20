@@ -3,7 +3,7 @@
 /// The journal now lives in IndexedDB, whose quota is a share of the disk, so
 /// filling the origin for real is neither fast nor deterministic in a test
 /// profile. What this proves instead is the part that has to be right in the
-/// browser: the medium's own refusal — `BrowserStorageException`, raised as a
+/// browser: the medium's own refusal — `TomBrowserStorageException`, raised as a
 /// `QuotaExceededError` — reaches the sync engine, which keeps the work in the
 /// open document and says, in the browser's words, that it is not queued.
 @TestOn('browser')
@@ -12,19 +12,19 @@ library;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_core_storage/web.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
-import 'package:tom_webwork_web/src/session_storage.dart';
-import 'package:tom_webwork_web/src/session_storage_web.dart';
 
 const locator = 'mem:/notes/plan.webwork';
 const idRoot = 'd1570000-0000-4000-8000-000000000001';
 
 /// The real IndexedDB medium, refusing writes the way a full origin does.
-class _FullStore extends WebworkBundleMedium {
+class _FullStore extends TomBundleMedium {
   _FullStore(this.inner);
 
-  final WebworkBundleMedium inner;
+  final TomBundleMedium inner;
   bool full = true;
 
   @override
@@ -38,7 +38,7 @@ class _FullStore extends WebworkBundleMedium {
   @override
   Future<void> writeBytes(String path, Uint8List bytes) async {
     if (full) {
-      throw const BrowserStorageException(
+      throw const TomBrowserStorageException(
         'QuotaExceededError',
         'The quota has been exceeded.',
       );
@@ -67,7 +67,7 @@ void main() {
       );
       await store.save(open);
 
-      final medium = _FullStore(openBrowserMedium('webwork.test.full'));
+      final medium = _FullStore(tomOpenBrowserMedium('webwork.test.full'));
       addTearDown(() async {
         for (final path in await medium.inner.listFiles()) {
           await medium.inner.delete(path);
@@ -75,7 +75,7 @@ void main() {
       });
       final engine = WebworkSyncEngine(
         unit: WebworkDocumentSyncUnit(store: store, open: open),
-        journal: WebworkMediumCommitJournal(medium: medium),
+        journal: TomMediumCommitJournal(medium: medium),
       );
       addTearDown(engine.dispose);
 

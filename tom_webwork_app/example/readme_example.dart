@@ -15,8 +15,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 // The KDBX binding: this root opens encrypted documents, so it links the
 // codec, the stores and `WebworkKeyProvider` from behind this entry point
 // (S26). The shell itself names none of them.
@@ -91,8 +92,8 @@ WebworkAppState buildDesktopRoot() {
       //     version of the D3 §4 journal that does anything; which medium backs
       //     it is a root decision like the backends above — a folder here,
       //     browser storage on a web root.
-      journal: WebworkMediumCommitJournal(
-        medium: WebworkDirectoryBundleMedium(Directory(dataDirectory)),
+      journal: TomMediumCommitJournal(
+        medium: TomDirectoryBundleMedium(Directory(dataDirectory)),
       ),
       // The same store save uses — two stores would reconcile different files.
       documentStore: lifecycle.store,
@@ -118,7 +119,7 @@ WebworkAppState buildDesktopRoot() {
         // written while GitHub is unreachable survives a restart, and §7.1.1
         // that one written while the sync loop owns a folder's container
         // does too; only a real medium delivers either.
-        journalMedium: WebworkDirectoryBundleMedium(Directory(dataDirectory)),
+        journalMedium: TomDirectoryBundleMedium(Directory(dataDirectory)),
         // Passed rather than defaulted: a single backend resolves nothing for
         // a remote folder, so the factory takes the whole set.
         storageBackends: storageBackends,

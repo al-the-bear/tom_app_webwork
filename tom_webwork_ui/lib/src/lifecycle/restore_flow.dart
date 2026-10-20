@@ -2,6 +2,7 @@
 library;
 
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../controller/workspace_controller.dart';
@@ -35,10 +36,10 @@ Future<void> restoreWebworkWorkspace(
       try {
         opened.add(await app.lifecycle.open(locator));
         continue;
-      } on WebworkKeyRequiredException {
+      } on TomKeyRequiredException {
         why = 'It needs its key, and a start does not ask for one; open it to '
             'enter the key.';
-      } on WebworkTokenRequiredException {
+      } on TomTokenRequiredException {
         why = 'It needs an access token, and a start does not ask for one; '
             'open it to enter the token.';
       } on Exception catch (error) {

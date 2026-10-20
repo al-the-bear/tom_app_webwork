@@ -16,8 +16,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -86,33 +87,33 @@ WebworkMergeConflict conflict({
     );
 
 /// A backend that is reachable for nothing — enough to prove a cycle ran.
-class _DeadStorage extends WebworkStorage {
+class _DeadStorage extends TomStorage {
   @override
   bool handles(String locator) => locator.startsWith('mem:');
 
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) async =>
-      throw WebworkStorageException(locator, 'unreachable');
+  Future<List<TomStorageEntry>> list(String locator) async =>
+      throw TomStorageException(locator, 'unreachable');
 
   @override
   Future<Uint8List> readBytes(String locator) async =>
-      throw WebworkStorageException(locator, 'unreachable');
+      throw TomStorageException(locator, 'unreachable');
 
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) async =>
-      throw WebworkStorageException(locator, 'unreachable');
+  Future<TomBundleMedium> readBundle(String locator) async =>
+      throw TomStorageException(locator, 'unreachable');
 
   @override
-  Future<String> commit(String locator, WebworkChangeset changeset,
-          {String? expectedHead, String? message, WebworkCommitProgressSink? onProgress}) async =>
-      throw WebworkStorageException(locator, 'unreachable');
+  Future<String> commit(String locator, TomChangeset changeset,
+          {String? expectedHead, String? message, TomCommitProgressSink? onProgress}) async =>
+      throw TomStorageException(locator, 'unreachable');
 
   @override
   Future<void> delete(String locator) async {}
 
   @override
   Future<String?> headOf(String locator) async =>
-      throw WebworkStorageException(locator, 'unreachable');
+      throw TomStorageException(locator, 'unreachable');
 }
 
 /// A backend whose containers are encrypted and whose keys we do not have —
@@ -121,7 +122,7 @@ class _DeadStorage extends WebworkStorage {
 /// Injected where `WONEPRP13-6..10` inject it, at the storage read, so the
 /// exception travels the route the shell actually sees: the real
 /// [WebworkKdbxDocumentCodec] asking for the bytes, the engine catching
-/// [WebworkKeyRequiredException] ahead of every other transport verdict, and
+/// [TomKeyRequiredException] ahead of every other transport verdict, and
 /// the flag reaching the indicator. (Whether the *real* codec raises it from a
 /// *real* encrypted container is a different question, and woneprpb42's.)
 ///
@@ -131,7 +132,7 @@ class _DeadStorage extends WebworkStorage {
 /// released and an ordinary transport failure took its place" is the smallest
 /// post-unlock state that still proves the release — nothing else in the
 /// system clears `keyRequiredReason`.
-class _KeyBlockedStorage extends WebworkStorage {
+class _KeyBlockedStorage extends TomStorage {
   /// Consulted rather than a private flag: the W11 dialog registers the key
   /// with *this* provider, so asking it is what ties the test's notion of
   /// "unlocked" to the thing the user actually did.
@@ -149,23 +150,23 @@ class _KeyBlockedStorage extends WebworkStorage {
   Future<String?> headOf(String locator) async => 'h1';
 
   Object _refusal(String locator) => keys.hasOverrideFor(locator)
-      ? WebworkStorageException(locator, 'unreachable')
-      : WebworkKeyRequiredException(locator, keyReason);
+      ? TomStorageException(locator, 'unreachable')
+      : TomKeyRequiredException(locator, keyReason);
 
   @override
   Future<Uint8List> readBytes(String locator) async => throw _refusal(locator);
 
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) async =>
+  Future<TomBundleMedium> readBundle(String locator) async =>
       throw _refusal(locator);
 
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) async =>
+  Future<List<TomStorageEntry>> list(String locator) async =>
       throw _refusal(locator);
 
   @override
-  Future<String> commit(String locator, WebworkChangeset changeset,
-          {String? expectedHead, String? message, WebworkCommitProgressSink? onProgress}) async =>
+  Future<String> commit(String locator, TomChangeset changeset,
+          {String? expectedHead, String? message, TomCommitProgressSink? onProgress}) async =>
       throw _refusal(locator);
 
   @override
@@ -205,13 +206,13 @@ WebworkAppState buildState({
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [WebworkLocalFileSystemStorage()],
+      backends: const [TomLocalFileSystemStorage()],
     ),
     keys: keys,
     sync: syncing
         ? WebworkSyncController(
             scheduler: WebworkSyncScheduler(),
-            journal: WebworkMemoryCommitJournal(),
+            journal: TomMemoryCommitJournal(),
             // The store belongs to the controller, not the scheduler: the
             // scheduler drives collaboration sidecars too (D28 §9) and those
             // have no document store to be built from, so it asks each unit for
@@ -353,7 +354,7 @@ void main() {
       // `pending()` the aggregate the indicator reports.
       await state.sync.journal!.append(
         locator: locA,
-        changeset: WebworkChangeset(),
+        changeset: TomChangeset(),
         baseHead: null,
         version: 1,
       );

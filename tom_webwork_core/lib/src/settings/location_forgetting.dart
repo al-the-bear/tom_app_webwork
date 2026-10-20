@@ -9,9 +9,9 @@
 /// | Trace | Where | Removed by |
 /// | ----- | ----- | ---------- |
 /// | per-file key overrides | `keys` group and the session's key registries | [WebworkKeyStore.removeOverride], [WebworkKeyRegistry.removeKeyFor] |
-/// | blobs reachable only from it | the D3 §3 cache's `blobs/` | [WebworkStorageCache.scrubLocation] |
-/// | its `meta/` | the D3 §3 cache's `meta/` | the same, under the backend's [WebworkStorage.cacheMetaScope] |
-/// | its journal entries | the D3 §4 offline journal | [WebworkCommitJournal.scrubLocation] |
+/// | blobs reachable only from it | the D3 §3 cache's `blobs/` | [TomStorageCache.scrubLocation] |
+/// | its `meta/` | the D3 §3 cache's `meta/` | the same, under the backend's [TomStorage.cacheMetaScope] |
+/// | its journal entries | the D3 §4 offline journal | [TomCommitJournal.scrubLocation] |
 ///
 /// Journal entries are **unpushed work**, so the action is two steps: [survey]
 /// says what forgetting would remove — the caller asks for confirmation, and
@@ -22,12 +22,9 @@
 /// it goes.
 library;
 
+import 'package:tom_core_storage/tom_core_storage.dart';
 import '../keys/key_registry.dart';
 import '../keys/key_store.dart';
-import '../storage/storage.dart';
-import '../storage/storage_cache.dart';
-import '../sync/commit_journal.dart';
-import 'location_prefix.dart';
 import 'location_registry.dart';
 
 /// What forgetting a location would remove, gathered before anything is.
@@ -36,7 +33,7 @@ class WebworkLocationTraces {
 
   /// Journal entries for containers inside the location — unpushed work that
   /// forgetting discards.
-  final List<WebworkPendingCommit> unpushed;
+  final List<TomPendingCommit> unpushed;
 
   /// Locators inside the location with a per-file key override, persisted or
   /// session-only.
@@ -62,14 +59,14 @@ class WebworkForgottenLocation {
   final bool persisted;
   final int journalEntriesRemoved;
   final int keyOverridesRemoved;
-  final WebworkCacheScrub cache;
+  final TomCacheScrub cache;
 
   const WebworkForgottenLocation({
     required this.location,
     required this.persisted,
     this.journalEntriesRemoved = 0,
     this.keyOverridesRemoved = 0,
-    this.cache = const WebworkCacheScrub(),
+    this.cache = const TomCacheScrub(),
   });
 
   @override
@@ -93,11 +90,11 @@ class WebworkLocationForgetting {
   /// The session's key registries — documents and collaboration (P8) — which
   /// also hold overrides that were never persisted.
   final List<WebworkKeyRegistry> keyRegistries;
-  final WebworkStorageCache? cache;
-  final WebworkCommitJournal? journal;
+  final TomStorageCache? cache;
+  final TomCommitJournal? journal;
 
   /// The backends this build offers, asked for the location's `meta/` scope.
-  final List<WebworkStorage> backends;
+  final List<TomStorage> backends;
 
   const WebworkLocationForgetting({
     required this.locations,
@@ -112,8 +109,8 @@ class WebworkLocationForgetting {
   Future<WebworkLocationTraces> survey(String location) async {
     final unpushed = [
       for (final entry
-          in await journal?.pending() ?? const <WebworkPendingCommit>[])
-        if (webworkLocationCovers(location, entry.locator)) entry,
+          in await journal?.pending() ?? const <TomPendingCommit>[])
+        if (tomLocationCovers(location, entry.locator)) entry,
     ];
     return WebworkLocationTraces(
       location: location,
@@ -140,10 +137,10 @@ class WebworkLocationForgetting {
     }
     final dropped =
         await journal?.scrubLocation(location) ??
-        const <WebworkPendingCommit>[];
+        const <TomPendingCommit>[];
     final scrub =
         await cache?.scrubLocation(location, metaScope: metaScope) ??
-        const WebworkCacheScrub();
+        const TomCacheScrub();
     final persisted = await locations.forget(location);
     return WebworkForgottenLocation(
       location: location,
@@ -157,10 +154,10 @@ class WebworkLocationForgetting {
   Future<Set<String>> _overridesUnder(String location) async => {
     for (final locator
         in (await keyStore?.loadOverrides())?.keys ?? const <String>[])
-      if (webworkLocationCovers(location, locator)) locator,
+      if (tomLocationCovers(location, locator)) locator,
     for (final registry in keyRegistries)
       for (final locator in registry.overriddenLocators)
-        if (webworkLocationCovers(location, locator)) locator,
+        if (tomLocationCovers(location, locator)) locator,
   };
 
   /// The backend's `meta/` scope for [location], or null when it keeps none

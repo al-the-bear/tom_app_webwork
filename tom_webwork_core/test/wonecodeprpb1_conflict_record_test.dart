@@ -11,6 +11,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'support/section_fixtures.dart';
@@ -111,7 +112,7 @@ void main() async {
     test(
         'WONECODEPRPB1-03: a saved conflict lands in the manifest with a '
         '.history/ loser and reloads with its record intact [0802]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await store.save(sampleDoc(), medium, now: DateTime.utc(2026, 8, 2, 9, 5, 0));
 
       final result = conflictingMerge(await store.load(medium));
@@ -140,7 +141,7 @@ void main() async {
     test(
         'WONECODEPRPB1-04: the loser snapshot is written once — a re-save '
         'reuses the path it already named [0802]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await store.save(sampleDoc(), medium, now: DateTime.utc(2026, 8, 2, 9, 5, 0));
 
       final result = conflictingMerge(await store.load(medium));
@@ -162,7 +163,7 @@ void main() async {
     test(
         'WONECODEPRPB1-05: resolving a conflict removes the record and leaves '
         'the retained state in history [0802]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await store.save(sampleDoc(), medium, now: DateTime.utc(2026, 8, 2, 9, 5, 0));
 
       final result = conflictingMerge(await store.load(medium));
@@ -196,7 +197,7 @@ void main() async {
     test(
         'WONECODEPRPB1-06: a clean document emits no conflicts: key at all '
         '[0802]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await store.save(sampleDoc(), medium, now: DateTime.utc(2026, 8, 2, 9, 5, 0));
       expect(await medium.readString(WebworkBundleStore.manifestFileName),
           isNot(contains('conflicts')));
@@ -328,7 +329,7 @@ void main() async {
     test(
         'WONECODEPRPB1-11: a record converts between a .history/ path and an '
         'entry-history index in both directions [0802]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await store.save(sampleDoc(), medium, now: DateTime.utc(2026, 8, 2, 9, 5, 0));
       final result = conflictingMerge(await store.load(medium));
       await store.save(result.merged, medium,
@@ -348,7 +349,7 @@ void main() async {
       expect(kdbxRecord.retained!.content['text'], 'our intro edit');
 
       // (b) → (a): and back to a path.
-      final medium2 = WebworkMemoryBundleMedium();
+      final medium2 = TomMemoryBundleMedium();
       await store.save(inKdbx, medium2, now: DateTime.utc(2026, 8, 2, 10, 0, 0));
       final backInBundle = await store.load(medium2);
       final bundleRecord = backInBundle.conflictFor(idIntro)!;

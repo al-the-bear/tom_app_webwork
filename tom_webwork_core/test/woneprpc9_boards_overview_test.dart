@@ -9,6 +9,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const idRootA = 'a0000000-0000-4000-8000-00000000000a';
@@ -101,7 +102,7 @@ Future<WebworkAnnotationStore> folderStore({
   bool onAbsentSection = false,
 }) async {
   final store = WebworkSidecarAnnotationStore(
-    medium: WebworkMemoryBundleMedium(),
+    medium: TomMemoryBundleMedium(),
     scope: const WebworkAnnotationScope('/folder'),
   );
   await store.load();

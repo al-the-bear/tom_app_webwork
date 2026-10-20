@@ -13,10 +13,11 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_github_api/testing.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
@@ -31,12 +32,12 @@ void main() {
       'WONEQRC1-1: both wave-1 tiers, the GitHub one over the device cache '
       'under <data>/cache [1006]', () async {
     final tiers = webworkDesktopStorageTiers(
-      tokens: WebworkInMemoryTokenSource(const []),
+      tokens: TomInMemoryTokenSource(const []),
       secrets: WebworkInMemorySecretStore(),
       dataDirectory: data.path,
     );
     expect(tiers.backends, hasLength(2));
-    expect(tiers.backends[0], isA<WebworkLocalFileSystemStorage>(),
+    expect(tiers.backends[0], isA<TomLocalFileSystemStorage>(),
         reason: 'the local filesystem resolves first');
     final gitHub = tiers.backends[1];
     expect(gitHub, isA<WebworkGitHubStorage>());
@@ -53,7 +54,7 @@ void main() {
     // address.
     await expectLater(
       gitHub.headOf('github:acme/handbook/notes/doc.webwork.zip'),
-      throwsA(isA<WebworkTokenRequiredException>()),
+      throwsA(isA<TomTokenRequiredException>()),
     );
   });
 
@@ -61,7 +62,7 @@ void main() {
       'client handed in is the client the tier uses [1006]', () async {
     final server = FakeGitHubServer()..repo('acme/handbook');
     final tiers = webworkDesktopStorageTiers(
-      tokens: WebworkInMemoryTokenSource(const []),
+      tokens: TomInMemoryTokenSource(const []),
       secrets: WebworkInMemorySecretStore(),
       gitHubClient: GitHubApiClient(
         token: 'test-token',

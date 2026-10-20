@@ -8,7 +8,7 @@
 /// This is the pattern `web_build_test.dart` already established here, for the
 /// same reason it gave: an opt-in check in a repository with no working CI is a
 /// check that never runs. The cost is one Chrome compile per suite run, which
-/// is the price of the only place `IndexedDbBundleMedium` is ever
+/// is the price of the only place `TomIndexedDbBundleMedium` is ever
 /// executed.
 @Timeout(Duration(minutes: 10))
 library;
@@ -43,9 +43,10 @@ void main() {
     final skip = skipReason();
 
     test('WONEPRPC117-D1: test/browser passes on Chrome [0923]', () async {
-      // `--platform chrome` is what selects `session_storage_web.dart` over
-      // the stub. On the VM the same files would run against a
-      // `WebworkMemoryBundleMedium` and prove nothing about durability, which is why
+      // `--platform chrome` is what selects the browser halves (the download,
+      // the sign-in state, `tom_core_storage`'s IndexedDB medium) over the
+      // stubs. On the VM the same files would run against a
+      // `TomMemoryBundleMedium` and prove nothing about durability, which is why
       // they are `@TestOn('browser')` and why this driver exists.
       final result = await Process.run(
         flutter!,
@@ -58,7 +59,7 @@ void main() {
         0,
         reason: 'the browser-only suite failed. It is the only place the '
             'two browser halves are executed rather than compiled: '
-            '`IndexedDbBundleMedium`, on which the D3 §4 journal\'s '
+            '`TomIndexedDbBundleMedium`, on which the D3 §4 journal\'s '
             'durability rests, and the export\'s download.\n'
             'stdout:\n${result.stdout}\nstderr:\n${result.stderr}',
       );

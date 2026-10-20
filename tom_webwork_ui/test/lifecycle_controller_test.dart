@@ -7,8 +7,9 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -26,7 +27,7 @@ WebworkLifecycleController controller({Credentials? defaultKey}) {
   // so a controller built without them serves plaintext bundles only.
   return WebworkLifecycleController(
     keys: keys,
-    backends: const [WebworkLocalFileSystemStorage()],
+    backends: const [TomLocalFileSystemStorage()],
     codecs: [
       const WebworkBundleDocumentCodec(),
       WebworkKdbxDocumentCodec(keys: provider),
@@ -146,7 +147,7 @@ void main() {
       final c = controller(); // no default key
       expect(
         () => c.create(at('a.webwork.kdbx'), docWithPassword()),
-        throwsA(isA<WebworkKeyRequiredException>()),
+        throwsA(isA<TomKeyRequiredException>()),
       );
     });
 
@@ -159,7 +160,7 @@ void main() {
       final withoutKey = controller(); // fresh provider, no key
       expect(
         () => withoutKey.open(at('a.webwork.kdbx')),
-        throwsA(isA<WebworkKeyRequiredException>()),
+        throwsA(isA<TomKeyRequiredException>()),
       );
     });
   });
@@ -173,11 +174,11 @@ void main() {
       );
       final bundleOnly = WebworkLifecycleController(
         keys: keys,
-        backends: const [WebworkLocalFileSystemStorage()],
+        backends: const [TomLocalFileSystemStorage()],
       );
       await expectLater(
         bundleOnly.create(at('vault.webwork.kdbx'), docWithPassword()),
-        throwsA(isA<WebworkStorageException>().having(
+        throwsA(isA<TomStorageException>().having(
           (e) => '$e',
           'message',
           contains('No document codec handles .webwork.kdbx containers'),

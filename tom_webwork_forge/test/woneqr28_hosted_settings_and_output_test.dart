@@ -18,10 +18,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -217,7 +217,7 @@ void main() {
           workspace: WebworkWorkspaceController(),
           lifecycle: WebworkLifecycleController(
             keys: hosting.keys,
-            backends: const [WebworkLocalFileSystemStorage()],
+            backends: const [TomLocalFileSystemStorage()],
           ),
           keys: hosting.keys,
           annotations: WebworkAnnotationController(

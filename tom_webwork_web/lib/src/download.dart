@@ -5,7 +5,7 @@
 /// where it lands, afterwards, in their own chrome. So the D9 §6.2 export's
 /// host hook is satisfied here by triggering one.
 ///
-/// The conditional import is the pattern `session_storage.dart` documents: a
+/// The conditional import is the pattern `tom_core_storage`'s `web.dart` uses: a
 /// library that imports `package:web` does not compile on the VM, so a
 /// `flutter test` of this composition root would fail to load before asserting
 /// anything.

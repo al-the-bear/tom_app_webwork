@@ -18,7 +18,7 @@
 /// writers doing that at once each read the same file and the second write
 /// replaced the first, so one mutation was gone from the only record of it
 /// (measured, `woneprpd85`). So the journal is a **directory of one file per
-/// entry**: an append is one atomic write (the `WebworkBundleMedium` contract) and
+/// entry**: an append is one atomic write (the `TomBundleMedium` contract) and
 /// touches no other writer's file, `pending` lists the directory, `complete`
 /// deletes one file. The key is `<queuedAt µs>-<instance>-<counter>`, which
 /// sorts by time across writers on one device and by counter within one.
@@ -28,9 +28,9 @@ import 'package:tom_basics/utilities.dart';
 import 'dart:math';
 
 import 'package:meta/meta.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
-import '../store/bundle_medium.dart';
 import '../model/annotation.dart';
 
 /// One queued mutation.
@@ -240,7 +240,7 @@ final class WebworkMemoryAnnotationJournal implements WebworkAnnotationJournal {
 }
 
 /// Journal persisted as a **directory of one YAML file per entry** in a
-/// [WebworkBundleMedium].
+/// [TomBundleMedium].
 ///
 /// Over the medium rather than `dart:io` for the same reason the sidecar is:
 /// the journal must work over a real folder, an in-memory one, and a remote
@@ -256,7 +256,7 @@ final class WebworkMediumAnnotationJournal implements WebworkAnnotationJournal {
 
   static const formatVersion = '2';
 
-  final WebworkBundleMedium medium;
+  final TomBundleMedium medium;
 
   /// The directory in [medium] this queue lives under — [pathFor] when one
   /// medium serves more than one folder.

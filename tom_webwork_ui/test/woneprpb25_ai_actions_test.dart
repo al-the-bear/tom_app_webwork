@@ -33,8 +33,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 // The key controller is built over the kdbx-side `WebworkKeyProvider`; the
 // lifecycle controller wants one whether or not this test opens a kdbx file.
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -184,7 +184,7 @@ WebworkDocument _doc() {
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [WebworkLocalFileSystemStorage()],
+      backends: const [TomLocalFileSystemStorage()],
     ),
     keys: keys,
     ai: WebworkAiController(

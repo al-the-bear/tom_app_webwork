@@ -25,12 +25,13 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_editors_shared/tom_editors_shared.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
 import 'package:tom_github_api/testing.dart';
@@ -95,15 +96,15 @@ WebworkForgeStorageTiers _tiersOver(FakeGitHubServer server) =>
 /// A `github:` backend that refuses until [tokens] holds one for the host,
 /// then answers from [inner] — the production tier's refusal, over a server a
 /// test can reach.
-class _TokenGate extends WebworkStorage {
+class _TokenGate extends TomStorage {
   _TokenGate(this.tokens, this.inner);
 
-  final WebworkTokenSource tokens;
-  final WebworkStorage inner;
+  final TomTokenSource tokens;
+  final TomStorage inner;
 
   Future<void> _guard() async {
     if (await tokens.tokenFor(WebworkGitHubStorage.host) == null) {
-      throw const WebworkTokenRequiredException(WebworkGitHubStorage.host);
+      throw const TomTokenRequiredException(WebworkGitHubStorage.host);
     }
   }
 
@@ -111,7 +112,7 @@ class _TokenGate extends WebworkStorage {
   bool handles(String locator) => inner.handles(locator);
 
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) async {
+  Future<List<TomStorageEntry>> list(String locator) async {
     await _guard();
     return inner.list(locator);
   }
@@ -123,7 +124,7 @@ class _TokenGate extends WebworkStorage {
   }
 
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) async {
+  Future<TomBundleMedium> readBundle(String locator) async {
     await _guard();
     return inner.readBundle(locator);
   }
@@ -131,10 +132,10 @@ class _TokenGate extends WebworkStorage {
   @override
   Future<String> commit(
     String locator,
-    WebworkChangeset changeset, {
+    TomChangeset changeset, {
     String? expectedHead,
     String? message,
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   }) async {
     await _guard();
     return inner.commit(
@@ -210,7 +211,7 @@ void main() {
         '[1006]', () async {
       final device = Directory('${dir.path}/device-3')..createSync();
       final server = FakeGitHubServer()..repo(_slug);
-      List<WebworkStorage>? givenToFactory;
+      List<TomStorage>? givenToFactory;
       final module = WebworkForgeModule(
         dataDirectory: device.path,
         storageTiers: _tiersOver(server),
@@ -225,7 +226,7 @@ void main() {
       addTearDown(module.deactivate);
       final backends = module.storageBackends!;
       expect(backends, hasLength(2));
-      expect(backends[0], isA<WebworkLocalFileSystemStorage>());
+      expect(backends[0], isA<TomLocalFileSystemStorage>());
       expect(backends[1], isA<WebworkGitHubStorage>());
       expect(givenToFactory, same(backends),
           reason: 'one set for the documents and the sidecar (woneprpc76)');

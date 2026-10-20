@@ -16,6 +16,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -110,7 +111,7 @@ _Rig _device(MemoryRemote remote) {
     keys: keys,
     sync: WebworkSyncController(
       scheduler: WebworkSyncScheduler(diagnostics: log),
-      journal: WebworkMemoryCommitJournal(),
+      journal: TomMemoryCommitJournal(),
       documentStore: lifecycle.store,
     ),
     diagnostics: log,
@@ -214,7 +215,7 @@ void main() {
         ..rateLimitedUntil = DateTime.now().toUtc().add(
           const Duration(minutes: 9),
         )
-        ..rateLimitKind = WebworkRateLimitKind.throttle;
+        ..rateLimitKind = TomRateLimitKind.throttle;
       document.updateHeadline(idNote, 'Notes $contentMarker, refused');
       await tester.runAsync(() => r.app.sync.syncNow(locator: locator));
       final refused = r.log.events
@@ -239,7 +240,7 @@ void main() {
       expect(failed.fields['locator'], locator);
       // The backend could not be reached, which is the moment and not the
       // document: a warning, and "Try again" is offered.
-      expect(failed.fields['cause'], 'WebworkUnreachableException');
+      expect(failed.fields['cause'], 'TomUnreachableException');
       expect(failed.fields['retryable'], isTrue);
       expect(failed.level, TomDiagnosticLevel.warn);
       expect(

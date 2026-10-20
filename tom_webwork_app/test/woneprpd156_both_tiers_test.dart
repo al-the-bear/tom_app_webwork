@@ -31,14 +31,15 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_app/src/local_file_actions.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 /// A `github:` backend over a map, single-file containers only.
-class _GitHubMap extends WebworkStorage {
+class _GitHubMap extends TomStorage {
   final Map<String, Uint8List> objects = {};
   final Map<String, String> heads = {};
   var commits = 0;
@@ -46,20 +47,20 @@ class _GitHubMap extends WebworkStorage {
   @override
   bool handles(String locator) => locator.startsWith('github:');
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) async => const [];
+  Future<List<TomStorageEntry>> list(String locator) async => const [];
   @override
   Future<Uint8List> readBytes(String locator) async =>
-      objects[locator] ?? (throw WebworkContainerNotFoundException(locator));
+      objects[locator] ?? (throw TomContainerNotFoundException(locator));
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) =>
+  Future<TomBundleMedium> readBundle(String locator) =>
       throw UnimplementedError('single-file only');
   @override
   Future<String> commit(
     String locator,
-    WebworkChangeset changeset, {
+    TomChangeset changeset, {
     String? expectedHead,
     String? message,
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   }) async {
     for (final bytes in changeset.writes.values) {
       objects[locator] = bytes;
@@ -132,7 +133,7 @@ Future<_Rig> _rig(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: [const WebworkLocalFileSystemStorage(), github],
+      backends: [const TomLocalFileSystemStorage(), github],
     ),
     keys: keys,
   );

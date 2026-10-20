@@ -26,6 +26,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -100,7 +101,7 @@ void main() {
     // source, the sign-in as the keeper, the GitHub backend over the source
     // through the factory, the plaintext codec, the web actions.
     final recording = _Recording(server.client);
-    final tokens = WebworkInMemoryTokenSource();
+    final tokens = TomInMemoryTokenSource();
     final signIn = WebworkSignIn(
       host: WebworkGitHubStorage.host,
       keeper: WebworkSessionTokenKeeper(tokens),
@@ -115,7 +116,7 @@ void main() {
       tokens: tokens,
       clientFactory: (secret) => _client(recording, secret),
     );
-    final journal = WebworkMemoryBundleMedium();
+    final journal = TomMemoryBundleMedium();
     final app = WebworkAppState(
       workspace: WebworkWorkspaceController(),
       lifecycle: WebworkLifecycleController(
@@ -130,7 +131,7 @@ void main() {
       signIn: signIn,
       sync: WebworkSyncController(
         scheduler: WebworkSyncScheduler(),
-        journal: WebworkMediumCommitJournal(medium: journal),
+        journal: TomMediumCommitJournal(medium: journal),
         documentStore: WebworkDocumentStore(
           backends: [github],
           codecs: const [WebworkBundleDocumentCodec()],
@@ -186,7 +187,7 @@ void main() {
     );
 
     // In memory, and nowhere the browser keeps.
-    expect(tokens.listings, const [WebworkTokenListing(host: 'github.com')]);
+    expect(tokens.listings, const [TomTokenListing(host: 'github.com')]);
     expect(web.window.localStorage.length, 0);
     expect(web.window.sessionStorage.length, 0);
     for (final path in await journal.listFiles()) {

@@ -26,8 +26,9 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:tom_core_storage/tom_core_storage.dart';
+
 import '../scripting/dom_command.dart';
-import '../store/bundle_medium.dart';
 import 'agent_tool.dart';
 
 /// Which surface a call arrived on (D31 §4 `entry`). Wave 1 constructs
@@ -345,7 +346,7 @@ final class WebworkMemoryAuditLog extends WebworkAuditLog {
 }
 
 /// The audit stream of the device-local journal (D35 §6.1): its own
-/// [WebworkBundleMedium], one file per appended batch, filed under the UTC day it was
+/// [TomBundleMedium], one file per appended batch, filed under the UTC day it was
 /// written (`<yyyy-mm-dd>/<µs>-<instance>-<n>.json`).
 ///
 /// **One file per batch, never a rewrite** — the shape the annotation queue
@@ -358,7 +359,7 @@ final class WebworkMemoryAuditLog extends WebworkAuditLog {
 final class WebworkMediumAuditLog extends WebworkAuditLog {
   WebworkMediumAuditLog._(this.medium, {super.retention, super.clock});
 
-  final WebworkBundleMedium medium;
+  final TomBundleMedium medium;
 
   Future<void> _pending = Future.value();
   late final String _instance = (clock().microsecondsSinceEpoch % 0xfffff)
@@ -373,7 +374,7 @@ final class WebworkMediumAuditLog extends WebworkAuditLog {
   /// write, and refusing to start the agent surface over it would turn one
   /// lost batch into none being recorded at all.
   static Future<WebworkMediumAuditLog> open(
-    WebworkBundleMedium medium, {
+    TomBundleMedium medium, {
     Duration retention = WebworkAuditLog.defaultRetention,
     DateTime Function()? clock,
   }) async {

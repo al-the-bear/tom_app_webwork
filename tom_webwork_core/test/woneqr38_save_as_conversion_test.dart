@@ -21,6 +21,7 @@ library;
 import 'dart:convert';
 import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -101,10 +102,10 @@ WebworkDocument seed({bool withPassword = false, String? externalRef}) =>
 /// Every member of [locator]'s stored bundle as text.
 Map<String, String> filesOf(MemoryRemote remote, String locator) {
   final snapshot = remote.snapshot(locator);
-  final single = snapshot[WebworkChangeset.containerPath];
+  final single = snapshot[TomChangeset.containerPath];
   final files = single == null
       ? snapshot
-      : WebworkMemoryBundleMedium.fromZip(single).files;
+      : TomMemoryBundleMedium.fromZip(single).files;
   return {for (final e in files.entries) e.key: utf8.decode(e.value)};
 }
 
@@ -299,7 +300,7 @@ void main() {
 
       await expectLater(
         h.store.convert(open, kdbx),
-        throwsA(isA<WebworkKeyRequiredException>()),
+        throwsA(isA<TomKeyRequiredException>()),
       );
       expect(h.remote.exists(kdbx), isFalse);
 
@@ -419,16 +420,16 @@ void main() {
       final commits = h.remote.commits.length;
 
       await expectLater(h.store.convert(open, dir),
-          throwsA(isA<WebworkStorageException>()));
+          throwsA(isA<TomStorageException>()));
       await expectLater(
         h.store.convert(open, 'mem:/w/taken.webwork.zip'),
-        throwsA(isA<WebworkStorageException>().having(
+        throwsA(isA<TomStorageException>().having(
             (e) => e.message, 'message', contains('already stored'))),
       );
       final plainOnly = WebworkDocumentStore(backends: [h.storage]);
       await expectLater(
         plainOnly.convert(open, 'mem:/w/handbook.webwork.kdbx'),
-        throwsA(isA<WebworkStorageException>().having(
+        throwsA(isA<TomStorageException>().having(
             (e) => e.message, 'message', contains('No document codec'))),
       );
       expect(h.remote.commits.length, commits);

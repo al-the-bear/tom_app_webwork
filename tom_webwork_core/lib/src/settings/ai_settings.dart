@@ -22,13 +22,13 @@
 library;
 
 import 'package:tom_basics/utilities.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/errors.dart';
 import '../model/preferences.dart';
 import '../yaml/section_codec.dart';
 import 'agent_tool_settings.dart';
-import 'location_prefix.dart';
 
 /// One VS Code CLI server that answered a discovery scan.
 ///
@@ -185,7 +185,7 @@ class WebworkAiSettings {
   /// for documents in folders that location covers (woneprpd109).
   ///
   /// Keyed and resolved exactly as the `collaboration` group is — longest
-  /// location on a path boundary wins ([webworkLongestLocationPrefix]) — so a
+  /// location on a path boundary wins ([tomLongestLocationPrefix]) — so a
   /// rule on a repository covers every folder in it and a rule on a
   /// sub-folder overrides it. That reuse was the user's decision: consent and
   /// storage are different subjects, but "a setting about a place" is one
@@ -228,7 +228,7 @@ class WebworkAiSettings {
   /// The folder layer's answer for [folder]: allowed unless the longest
   /// covering rule says otherwise.
   bool enabledForFolder(String folder) =>
-      webworkLongestLocationPrefix(folderEnabled, folder) ?? true;
+      tomLongestLocationPrefix(folderEnabled, folder) ?? true;
 
   /// This settings object with [location]'s folder rule replaced; null
   /// removes it, so "no rule" has one stored representation.

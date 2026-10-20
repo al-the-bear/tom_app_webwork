@@ -6,6 +6,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 final class _Waiting implements WebworkSyncRetry {
@@ -23,10 +24,10 @@ final class _Waiting implements WebworkSyncRetry {
   @override
   DateTime? notBefore;
 
-  WebworkBackoffPolicy? adopted;
+  TomBackoffPolicy? adopted;
 
   @override
-  void adoptBackoff(WebworkBackoffPolicy policy) => adopted = policy;
+  void adoptBackoff(TomBackoffPolicy policy) => adopted = policy;
 
   @override
   Future<void> retry() async {

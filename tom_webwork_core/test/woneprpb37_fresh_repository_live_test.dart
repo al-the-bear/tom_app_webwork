@@ -106,6 +106,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -238,8 +239,8 @@ void main() {
   /// A backend and a store over their own client, closed with the test.
   ({WebworkGitHubStorage storage, WebworkDocumentStore store}) device() {
     final storage = WebworkGitHubStorage(
-      tokens: WebworkInMemoryTokenSource([
-        WebworkToken(host: WebworkGitHubStorage.host, secret: token),
+      tokens: TomInMemoryTokenSource([
+        TomToken(host: WebworkGitHubStorage.host, secret: token),
       ]),
     );
     final store = WebworkDocumentStore(

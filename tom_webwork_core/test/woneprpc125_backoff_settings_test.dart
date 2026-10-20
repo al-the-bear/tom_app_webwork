@@ -8,6 +8,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'package:tom_github_api/testing.dart';
@@ -16,15 +17,15 @@ import 'woneprpb36_secondary_backoff_test.dart' as b36;
 
 /// Records every policy a backend was handed, in order.
 class _RecordingBackend extends MemoryStorage {
-  final List<WebworkBackoffPolicy> adopted = [];
+  final List<TomBackoffPolicy> adopted = [];
 
   _RecordingBackend() : super(MemoryRemote());
 
   @override
-  void adoptBackoff(WebworkBackoffPolicy policy) => adopted.add(policy);
+  void adoptBackoff(TomBackoffPolicy policy) => adopted.add(policy);
 }
 
-WebworkSyncEngine _engineOn(WebworkStorage storage, String locator) {
+WebworkSyncEngine _engineOn(TomStorage storage, String locator) {
   final store = WebworkDocumentStore(
     backends: [storage],
     codecs: const [WebworkBundleDocumentCodec()],
@@ -34,11 +35,11 @@ WebworkSyncEngine _engineOn(WebworkStorage storage, String locator) {
       store: store,
       open: WebworkOpenDocument(locator: locator, document: b36.seedDoc()),
     ),
-    journal: WebworkMemoryCommitJournal(),
+    journal: TomMemoryCommitJournal(),
   );
 }
 
-const _tuned = WebworkBackoffPolicy(
+const _tuned = TomBackoffPolicy(
   throttleFallback: Duration(seconds: 90),
   blockFallback: Duration(minutes: 40),
   jitterPercent: 50,
@@ -63,7 +64,7 @@ void main() {
     test('C125-2: a tuned policy round-trips, writing only what differs '
         '[0928]', () {
       final only = WebworkSyncSettings(
-          backoff: const WebworkBackoffPolicy(
+          backoff: const TomBackoffPolicy(
               blockFallback: Duration(minutes: 40)));
       final fragment = only.encode();
       expect(fragment, contains('blockFallback: 2400'));
@@ -133,7 +134,7 @@ void main() {
               open: WebworkOpenDocument(
                   locator: locator, document: b36.seedDoc()),
             ),
-            journal: WebworkMemoryCommitJournal(),
+            journal: TomMemoryCommitJournal(),
           );
       final orphan = on('nowhere:/lost.webwork');
       final healthy = on('mem:/fine.webwork');
@@ -151,7 +152,7 @@ void main() {
 
       await scheduler.syncAll();
 
-      expect(orphan.status.lastError, isA<WebworkStorageException>(),
+      expect(orphan.status.lastError, isA<TomStorageException>(),
           reason: 'a manual sync cycles it, and its own cycle is where the '
               'user is told no backend handles it');
     });

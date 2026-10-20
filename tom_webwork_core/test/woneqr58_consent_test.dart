@@ -22,6 +22,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -116,10 +117,10 @@ void main() {
 
     test('WONEQR58-6f: a token is no proof of consent', () {
       const tokens = [
-        WebworkToken(host: 'github.com', secret: 'ghp_0123456789abcdef'),
-        WebworkToken(host: 'api.anthropic.com', secret: 'sk-ant-xyz'),
-        WebworkToken(host: 'mcp.example', secret: 'allowScriptExecution'),
-        WebworkToken(host: 'rest.example', secret: 'true'),
+        TomToken(host: 'github.com', secret: 'ghp_0123456789abcdef'),
+        TomToken(host: 'api.anthropic.com', secret: 'sk-ant-xyz'),
+        TomToken(host: 'mcp.example', secret: 'allowScriptExecution'),
+        TomToken(host: 'rest.example', secret: 'true'),
       ];
       for (final token in tokens) {
         expect(

@@ -26,6 +26,7 @@ import 'package:tom_basics/utilities.dart';
 import 'dart:math' as math;
 
 import 'package:meta/meta.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:uuid/uuid.dart';
 import 'package:yaml/yaml.dart' as yaml;
@@ -39,8 +40,6 @@ import '../model/appointment.dart';
 import '../model/collaboration.dart';
 import '../model/comment.dart';
 import '../model/ref.dart' show webworkIsUuid;
-import '../storage/backoff_policy.dart';
-import '../storage/storage.dart' show WebworkRateLimitKind;
 import 'github_rate_limits.dart';
 
 /// Raised when GitHub answers, but not in a way the backend can act on.
@@ -277,14 +276,14 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// import drawing throttles for no visible reason.
   final TomDiagnostics diagnostics;
 
-  WebworkBackoffPolicy _backoff = WebworkBackoffPolicy.defaults;
+  TomBackoffPolicy _backoff = TomBackoffPolicy.defaults;
 
   /// The D3 §1.2 `sync` group's backoff, which decides how long a pause lasts
   /// when GitHub stated no instant ([pause]).
-  WebworkBackoffPolicy get backoff => _backoff;
+  TomBackoffPolicy get backoff => _backoff;
 
   @override
-  void adoptBackoff(WebworkBackoffPolicy policy) => _backoff = policy;
+  void adoptBackoff(TomBackoffPolicy policy) => _backoff = policy;
 
   /// Samples the [backoff] jitter, in `[0, 1)`. Injectable for tests.
   double Function() jitterSource = _defaultJitter;
@@ -1743,7 +1742,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
     // it. The D28 §8 "Sync now" draws the same line (woneprpd86), so the two
     // indicators do not answer one refusal two ways.
     final waiting = pause;
-    if (waiting != null && waiting.kind != WebworkRateLimitKind.throttle) {
+    if (waiting != null && waiting.kind != TomRateLimitKind.throttle) {
       return;
     }
     _pause = null;

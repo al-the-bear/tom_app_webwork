@@ -1,7 +1,7 @@
 import 'package:meta/meta.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 
-import '../storage/storage.dart';
 
 /// The user-settings container `settings.webwork.kdbx` (D3 §1.2).
 ///
@@ -163,7 +163,7 @@ class WebworkKdbxSettingsStore {
 /// reads (D3 §7.2): refused rather than opened, so nothing this build writes
 /// can damage it. [found] and [supported] are the two versions the refusal
 /// names.
-class WebworkSettingsVersionException extends WebworkStorageException {
+class WebworkSettingsVersionException extends TomStorageException {
   /// The `webwork.settingsVersion` the container records.
   final String found;
 

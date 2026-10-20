@@ -13,6 +13,7 @@ import 'dart:convert';
 
 import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
 
@@ -51,7 +52,7 @@ Future<_Device> _device(
   }
   final engine = WebworkSyncEngine(
     unit: WebworkDocumentSyncUnit(store: store, open: open),
-    journal: WebworkMemoryCommitJournal(),
+    journal: TomMemoryCommitJournal(),
     diagnostics: log,
   );
   return _Device(storage, store, open, engine);
@@ -158,7 +159,7 @@ void main() {
       final until = DateTime.utc(2026, 10, 1, 12, 30);
       a.storage
         ..rateLimitedUntil = until
-        ..rateLimitKind = WebworkRateLimitKind.quota;
+        ..rateLimitKind = TomRateLimitKind.quota;
       a.edit(idIntro, 'MARKER');
       await a.engine.syncNow();
       final cycle = _last(log, 'sync.cycle');
@@ -223,7 +224,7 @@ void main() {
         ..rateLimitedUntil = DateTime.now().toUtc().add(
           const Duration(hours: 1),
         )
-        ..rateLimitKind = WebworkRateLimitKind.blocked;
+        ..rateLimitKind = TomRateLimitKind.blocked;
       await scheduler.syncAll();
       final refused = _last(log, 'sync.heads.refused');
       expect(refused.fields['locators'], [locator]);
@@ -254,7 +255,7 @@ void main() {
     WebworkCommitFailedException failed(Object cause) =>
         WebworkCommitFailedException(
           locator,
-          changeset: WebworkChangeset(writes: const {}),
+          changeset: TomChangeset(writes: const {}),
           baseHead: 'h1',
           version: 2,
           commitMessage: null,
@@ -266,10 +267,10 @@ void main() {
       final n = webworkStorageFailureNotice(
         step: WebworkStorageStep.save,
         locator: locator,
-        error: failed(const WebworkUnreachableException(locator, 'No answer')),
+        error: failed(const TomUnreachableException(locator, 'No answer')),
       );
       expect(n.fields['retryable'], isTrue);
-      expect(n.fields['cause'], 'WebworkUnreachableException');
+      expect(n.fields['cause'], 'TomUnreachableException');
       expect(n.level, TomDiagnosticLevel.warn);
       expect(n.message, 'No answer');
     });
@@ -287,7 +288,7 @@ void main() {
       final missing = webworkStorageFailureNotice(
         step: WebworkStorageStep.save,
         locator: locator,
-        error: failed(const WebworkContainerNotFoundException(locator)),
+        error: failed(const TomContainerNotFoundException(locator)),
       );
       expect(missing.fields['retryable'], isFalse);
       expect(missing.level, TomDiagnosticLevel.error);

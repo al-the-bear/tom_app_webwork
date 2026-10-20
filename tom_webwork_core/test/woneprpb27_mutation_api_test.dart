@@ -20,6 +20,7 @@ library;
 
 import 'dart:async';
 
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:test/test.dart';
 
@@ -231,7 +232,7 @@ void main() {
       ]);
       expect(built.dirty, isFalse);
 
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await const WebworkBundleStore().save(built, medium);
       final loaded = await const WebworkBundleStore().load(medium);
 

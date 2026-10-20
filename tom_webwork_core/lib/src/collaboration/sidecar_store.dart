@@ -3,9 +3,9 @@
 library;
 
 import 'package:meta/meta.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import '../model/annotation.dart';
 import '../model/collaboration.dart';
-import '../store/bundle_medium.dart';
 import '../store/bundle_store.dart';
 import 'annotation_merge.dart';
 import 'annotation_store.dart';
@@ -13,14 +13,14 @@ import 'collaboration_container.dart';
 
 /// `WebworkAnnotationStore` over the folder's plaintext collaboration file.
 ///
-/// The folder is reached through [WebworkBundleMedium] — the same keyed file
+/// The folder is reached through [TomBundleMedium] — the same keyed file
 /// abstraction the bundle store and the GitHub document storage already use —
 /// so a sidecar works unchanged over a real directory, an in-memory folder, or
 /// a remote one, and needs no filesystem knowledge of its own.
 final class WebworkSidecarAnnotationStore extends WebworkAnnotationStoreBase {
   static const _codec = WebworkCollaborationCodec();
 
-  final WebworkBundleMedium medium;
+  final TomBundleMedium medium;
 
   @override
   final WebworkAnnotationScope scope;

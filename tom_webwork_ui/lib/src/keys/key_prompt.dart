@@ -14,7 +14,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 
 import '../shell/app_state.dart';
 import '../shell/dialogs.dart';
@@ -46,7 +46,7 @@ Future<bool> promptWebworkKey(
 /// Runs [action], prompting for a key (W11) and retrying whenever the store
 /// reports that none of the configured keys opens [locator].
 ///
-/// Every KDBX read *and* write can raise [WebworkKeyRequiredException] — a new
+/// Every KDBX read *and* write can raise [TomKeyRequiredException] — a new
 /// encrypted document has no key until the user supplies one — so open, create
 /// and save share this one loop rather than each guessing when a prompt is due.
 Future<T?> withWebworkKeyFlow<T>(
@@ -57,7 +57,7 @@ Future<T?> withWebworkKeyFlow<T>(
   while (true) {
     try {
       return await action();
-    } on WebworkKeyRequiredException catch (e) {
+    } on TomKeyRequiredException catch (e) {
       if (!context.mounted) return null;
       final granted = await promptWebworkKey(
         context,

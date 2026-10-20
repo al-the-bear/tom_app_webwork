@@ -74,7 +74,7 @@ between modes without rewriting anything.
 The package also carries the cross-cutting services that must not depend on
 Flutter or on a content package: categories, search, TOC, the appointment /
 todo / collaboration models and their codecs, the iCalendar codec, the D3 §4
-commit journal, the D28 sync engine over the `WebworkStorage` CAS port, and the
+commit journal, the D28 sync engine over the `TomStorage` CAS port, and the
 settings container.
 
 The todo model, `WebworkTodo`, carries every field of the workspace todo
@@ -775,7 +775,7 @@ for copying. The trail view and the trail file use this one fold.
 **The trail files** (D13 §12.6, §12.7). `WebworkAiTrailFileWriter` follows
 the trails and keeps one `live-trail.<session>.md` per session
 (`webworkLiveTrailFileName`) in a trail directory, through a
-`WebworkBundleMedium`, whose writes are atomic. The format is the VS Code
+`TomBundleMedium`, whose writes are atomic. The format is the VS Code
 extension's live-trail format. `WebworkLiveTrailText` restates that writer's
 operations over a string, and `WebworkLiveTrailSession` maps a session's
 records onto them, so the D36 quest view and the extension's panels read the
@@ -840,7 +840,7 @@ twice — has a path per slot. The TOC gives each entry one
 resolves effective categories along one, refusing a hop that names no slot or
 does not start where the path is with an `ArgumentError`.
 
-`webworkLongestLocationPrefix` / `webworkLocationCovers` is the one rule by
+`tomLongestLocationPrefix` / `tomLocationCovers` is the one rule by
 which a setting keyed by storage location applies to a folder: the longest
 covering location wins, matched on a path boundary (a rule on `…/team` does not
 reach `…/teammates`). Both location-keyed groups use it — `collaboration`
@@ -1590,7 +1590,7 @@ A document's embedded graphics live in `WebworkDocument.assets`, a
 `WebworkAssetStore` of content-addressed `WebworkAsset`s: the id is the
 lowercase hex SHA-256 of the exact bytes (`tomSha256Hex`, the product's one
 hash), so identical bytes are one asset however many `webwork_image` blocks
-name it. `ingest` takes the document's `WebworkObjectCeiling` as a required
+name it. `ingest` takes the document's `TomObjectCeiling` as a required
 argument, because D21 §3.4 makes the per-asset ceiling a MUST **at ingest** —
 an image over it is refused before anything is stored.
 
@@ -1691,10 +1691,14 @@ style expressions, unterminated tags), each also checked for idempotence.
 
 ## The storage port (D3 §2)
 
-`WebworkStorage` is what a document is read from and committed to, and four of
-its properties are decisions rather than plumbing.
+`TomStorage` is what a document is read from and committed to. It, the media,
+the on-disk cache and the commit journal below are **`tom_core_storage`'s**
+(`tom_ai/core/tom_core_storage`, BSD-3), which this package builds on; what is
+Webwork's is the document format above them — the bundle store, the codecs,
+the document store — and the GitHub backend. Four of the port's properties are
+decisions rather than plumbing.
 
-**A `WebworkBundleMedium` carries bytes, and text is the convenience.** `readBytes` /
+**A `TomBundleMedium` carries bytes, and text is the convenience.** `readBytes` /
 `writeBytes` are what an implementation supplies; `readString` / `writeString`
 are utf8 over them, defined once on the base class so no medium can encode a
 section file differently from another. It was a keyed *text* medium until
@@ -1704,7 +1708,7 @@ format changed: a section YAML is still written and read through the string
 pair and is still utf8 on disk.
 
 **Every member is asynchronous, and that is what makes a save cheap.** A
-synchronous medium forced `WebworkStorage.readBundle` to pre-fetch the whole
+synchronous medium forced `TomStorage.readBundle` to pre-fetch the whole
 container before handing it over — it could not go to the network when asked,
 so everything had to be there already, `.history/` included. The cost of a save
 therefore grew with the document's entire edit history and never shrank: a
@@ -1715,7 +1719,7 @@ actually compares — proportional to the document, not to its past. The
 interface is the load-bearing part: the selectivity could have been pushed into
 `readBundle` (fetch the manifest, then only the blobs it names), but that
 teaches the storage layer the format's file layout, which is a seam otherwise
-kept clean. `readBundle` returns a `WebworkReadOnlyBundleMedium` on both tiers,
+kept clean. `readBundle` returns a `TomReadOnlyBundleMedium` on both tiers,
 because a lazily-read container is a view of a commit and writing through it
 would write behind the CAS.
 
@@ -1727,7 +1731,7 @@ ordinary blobs — and the diagnosis is unchanged, still naming the
 bundle-relative path identically across both transports.
 
 **A write is atomic, by contract.** A reader sees a file's previous contents or
-its new ones, never a prefix — stated on `WebworkBundleMedium` rather than offered as
+its new ones, never a prefix — stated on `TomBundleMedium` rather than offered as
 an opt-in `writeBytesAtomic`, because no caller wants a torn file and an opt-in
 safety primitive is one the next caller forgets. The sharp case is the D3 §4
 commit journal, which rewrites its whole file on every mutation and exists to
@@ -1741,29 +1745,29 @@ is invisible to `listFiles` and swept by the next write to the same path: one
 without the other is either a file that lives for ever or a stray entry read
 back as a section.
 
-**A local multi-file commit is atomic.** `WebworkLocalFileSystemStorage`
-stages every write as a `.webwork-tmp` sibling, then records one intent file,
-`.webwork-commit.json`, naming every rename and delete — written to a temp and
+**A local multi-file commit is atomic.** `TomLocalFileSystemStorage`
+(`tom_core_storage`'s `io.dart`) stages every write as a `.tom-tmp` sibling,
+then records one intent file, `.tom-commit.json`, naming every rename and delete — written to a temp and
 renamed, so it is whole or absent, and that rename is the commit point — and
 only then applies them and removes the intent. A crash before the intent leaves
 the container as it was; a crash after it is finished by the next access, reads
 included, so a reader sees the old container or the whole new one and never a
 mixture. `headOf`, `list` and `readBundle` never count a temp or the intent, so
 a crashed save does not move the head and turn the next save into a conflict;
-the next commit sweeps the temps. `WebworkLocalCommitProbe` is the seam a test
+the next commit sweeps the temps. `TomLocalCommitProbe` is the seam a test
 fails a commit through (WONEQR36-B1…B5).
 
 **A Git-LFS pointer is refused, not delivered.** A repository is an ordinary one
 that other tools push to, and a client with the filter installed leaves ~130
 bytes of pointer where the content should be — a blank image, or a YAML parse
-error pointing nowhere near the cause. `WebworkLfsPointer` / 
-`WebworkLfsObjectException` name the path and the real object size. One parser
+error pointing nowhere near the cause. `TomLfsPointer` / 
+`TomLfsObjectException` name the path and the real object size. One parser
 across both backends, because the bytes are the same question wherever they came
 from; only the *remedy* differs and is supplied by the backend. Webwork ships no
 LFS client: that is a separate protocol with its own authorization, and the
 honest answer is a clear refusal.
 
-**`maxObjectBytes` has a consumer.** `WebworkObjectCeiling` is D21 §3.4's
+**`maxObjectBytes` has a consumer.** `TomObjectCeiling` is D21 §3.4's
 `min(configured, backend)`, and `WebworkDocumentStore.objectCeilingFor` is the
 ceiling §4.3 step 2 hands `WebworkAssetStore.ingest` — it resolves
 `storageFor(locator)`, so "the document's own backend" is
@@ -1778,7 +1782,7 @@ save is not authoring.
 request per blob — invisible for text-sized documents, and between 7 and 27 s
 for a D21 asset near the blob ceiling (measured at ~1.5 MiB/s in August 2026
 and at 4.7 to 5.9 MiB/s on 2026-09-30). About five seconds more pass after the
-last object, while the tree, the commit and the ref are written. `WebworkCommitProgress` is announced
+last object, while the tree, the commit and the ref are written. `TomCommitProgress` is announced
 before each object and counted after. Granularity is per object and that is a
 real limit rather than an oversight, which is why the report carries
 `currentPath` and `currentBytes`: for a single large asset the bar does not
@@ -1803,8 +1807,8 @@ regardless.
 
 ## The on-disk cache (D3 §3)
 
-`WebworkStorageCache` keeps what a backend has read where the next process can
-find it. It is built over a `WebworkBundleMedium` of its own — a directory, browser
+`TomStorageCache` keeps what a backend has read where the next process can
+find it. It is built over a `TomBundleMedium` of its own — a directory, browser
 storage or memory, as the composition root decides — and has two areas:
 
 | Area | Holds | Keyed by | Served |
@@ -1813,9 +1817,9 @@ storage or memory, as the composition root decides — and has two areas:
 | `meta/` | tree listings, branch heads, ETags | backend key (`github/<owner>/<repo>/branches/<branch>`) | only as the backend decides |
 
 ```dart
-final cache = WebworkStorageCache(
-  medium: WebworkDirectoryBundleMedium(Directory('$dataDirectory/cache')),
-  policy: () async => WebworkCachePolicy(quotaBytes: 1 << 30, cipher: cipher),
+final cache = TomStorageCache(
+  medium: TomDirectoryBundleMedium(Directory('$dataDirectory/cache')),
+  policy: () async => TomCachePolicy(quotaBytes: 1 << 30, cipher: cipher),
 );
 final github = WebworkGitHubStorage(tokens: tokens, cache: cache);
 ```
@@ -1832,25 +1836,27 @@ backend takes no cache: a local file is already where a cached copy of it would
 be.
 
 **Offline.** When the backend cannot be reached at all the transport failure is
-a `WebworkUnreachableException`, and a read is answered from what the device
+a `TomUnreachableException`, and a read is answered from what the device
 holds: the snapshot from `meta/`, the default branch from `meta/`, the blobs
 from `blobs/`. A refusal — a rate limit, a rejected credential — is an answer
 and is never papered over with a cached copy. A save attempted offline still
 fails at its first upload, as a `WebworkCommitFailedException` the engine
 journals.
 
-**Eviction.** `blobs/` is held under `WebworkCachePolicy.quotaBytes` by
+**Eviction.** `blobs/` is held under `TomCachePolicy.quotaBytes` by
 dropping the least recently used blobs first
-(`WebworkCachePolicy.desktopQuotaBytes` is 1 GiB, `handheldQuotaBytes` 256
+(`TomCachePolicy.desktopQuotaBytes` is 1 GiB, `handheldQuotaBytes` 256
 MiB). `meta/` is outside the quota and is never evicted. A blob larger than the
 whole quota is not stored.
 
 **Encryption (D3 §3.2).** A `.webwork.kdbx` container is cached as the
 encrypted bytes it is, under any policy. Everything else is plaintext unless the
-policy carries a `WebworkCacheCipher`, in which case blobs and `meta/` records
-are sealed. `WebworkAesGcmCacheCipher` (in `tom_webwork_cipher.dart`) is
-AES-256-GCM with a random nonce per file; `forDevice(secrets)` keeps its key in
-the `WebworkSecretStore` under `webwork.cache.key`, minting it on first use.
+policy carries a `TomCacheCipher`, in which case blobs and `meta/` records
+are sealed. `TomAesGcmCacheCipher` (in `tom_core_storage`'s `cipher.dart`) is
+AES-256-GCM with a random nonce per file; `forDevice(secrets, handle:)` keeps
+its key in the secret store — a `WebworkSecretStore`, which implements the
+two-member `TomCacheKeyStore` port — under the handle the desktop host names
+(`webwork.cache.key`), minting it on first use.
 `adopt(policy)` changes the policy while running, and turning sealing on or off
 empties the cache. The baseline protection for an unsealed cache is the
 device's own disk encryption (FileVault, LUKS, BitLocker, iOS data protection).
@@ -1878,15 +1884,15 @@ from a forgotten location — see below.
 
 `WebworkLocationForgetting` removes a storage location and every trace this
 device holds for it, keyed by the locators inside it (the path-boundary rule of
-`webworkLocationCovers`; a `\` continues a Windows path):
+`tomLocationCovers`; a `\` continues a Windows path):
 
 | Trace | Removed by |
 | --- | --- |
 | the `locations` entry | `WebworkLocationRegistry.forget` |
 | per-file key overrides — persisted and session-only | `WebworkKeyStore.removeOverride`, `WebworkKeyRegistry.removeKeyFor` (enumerated by `overriddenLocators`) |
-| blobs reachable only from it | `WebworkStorageCache.scrubLocation` — a blob another location still owns stays; one with no recorded owner goes |
-| its `meta/` | the same, under `WebworkStorage.cacheMetaScope` (GitHub: `github/<owner>/<repo>`), kept while another registered location shares the scope |
-| its journal entries | `WebworkCommitJournal.scrubLocation` |
+| blobs reachable only from it | `TomStorageCache.scrubLocation` — a blob another location still owns stays; one with no recorded owner goes |
+| its `meta/` | the same, under `TomStorage.cacheMetaScope` (GitHub: `github/<owner>/<repo>`), kept while another registered location shares the scope |
+| its journal entries | `TomCommitJournal.scrubLocation` |
 
 ```dart
 final forgetting = WebworkLocationForgetting(
@@ -2010,9 +2016,9 @@ and the configured backoff when a backend refuses — is asserted on a fake cloc
 (`woneqr54_d28_sync_residuals_test.dart`).
 
 **How long a backend waits is a setting.** When GitHub states no instant, the
-wait comes from `WebworkBackoffPolicy` — a throttle fallback, a block fallback
+wait comes from `TomBackoffPolicy` — a throttle fallback, a block fallback
 and a percentage spread — carried by the `sync` group's `backoff` mapping and
-handed to every backend by the scheduler through `WebworkStorage.adoptBackoff`,
+handed to every backend by the scheduler through `TomStorage.adoptBackoff`,
 a no-op for a backend that never chooses a wait. A refusal that states no
 instant still reads as a wait, until the next poll. `WebworkGitHubStorage`
 reads time through an injected `clock`, so these waits are asserted as exact
@@ -2199,9 +2205,9 @@ map is **data**: nothing is interpolated into a sentence on the way in.
 | `collaboration.convert`, `collaboration.convert.failed` | info, error | the annotation controller | A D11 §4.2 form conversion: `folder`, `from`, `to`, and on failure the failure's structural fields as for `collaboration.open.failed` |
 | `collaboration.probe.failed` | warn | the annotation controller | A D11 §5 source probe could not ask a backend: `folder`, `backend`, and the failure's structural fields |
 | `collaboration.migrate.failed` | error | the backend migration panel | A §5 copy or retirement failed: `folder`, `step`, and the failure's structural fields |
-| `cache.blob.evicted` | debug | `WebworkStorageCache` | Blobs evicted under the quota: `evicted`, `heldBytes`, `quotaBytes` |
-| `cache.blob.write-failed`, `cache.meta.write-failed`, `cache.index.write-failed` | warn | `WebworkStorageCache` | A cache write was dropped (the cache is disposable): `error` |
-| `cache.scrub.list-failed` | warn | `WebworkStorageCache` | A D3 §6 forget could not list `meta/`, so its records stayed (the blobs were scrubbed): `error` |
+| `cache.blob.evicted` | debug | `TomStorageCache` | Blobs evicted under the quota: `evicted`, `heldBytes`, `quotaBytes` |
+| `cache.blob.write-failed`, `cache.meta.write-failed`, `cache.index.write-failed` | warn | `TomStorageCache` | A cache write was dropped (the cache is disposable): `error` |
+| `cache.scrub.list-failed` | warn | `TomStorageCache` | A D3 §6 forget could not list `meta/`, so its records stayed (the blobs were scrubbed): `error` |
 | `cache.key.unavailable` | warn | the desktop root | The cache cipher key could not be read: `error` |
 | `github.snapshot.evicted`, `github.snapshot.thrash`, `github.snapshot.served-offline` | debug, warn, info | `WebworkGitHubStorage` | The tree-snapshot cache: `branch`, `entries`, `goneForMs`, `error` |
 | `github.ref.behind-refused`, `github.ref.behind-believed` | info, warn | `WebworkGitHubStorage` | A ref answer older than this client's own write, refused inside the replica window or believed past it: `branch`, `ref`, `head`, `ageMs`, `windowMs` |
@@ -2229,7 +2235,7 @@ map is **data**: nothing is interpolated into a sentence on the way in.
 ## Settings (D3 §1)
 
 The two D3 §1.1 scopes both live here. **Device settings** are a plain
-`device.webwork.yaml` written through the same `WebworkStorage` port everything
+`device.webwork.yaml` written through the same `TomStorage` port everything
 else uses — never synced, never encrypted, and holding no secret. **User
 settings** are `settings.webwork.kdbx`, a storage location like any document,
 reached through `WebworkSettingsContainer` + `WebworkKdbxSettingsStore`.
@@ -2253,8 +2259,8 @@ refuse each other's writes; a refused write reaches its own caller and does not
 stall the queue. Hold **one object per file** — the queue is on the object.
 `test/woneqr41_device_writes_test.dart`.
 
-A held credential is listed as a `WebworkTokenListing` (host and account, no
-secret): `WebworkInMemoryTokenSource.listings`, `WebworkKdbxTokenStore.listings`.
+A held credential is listed as a `TomTokenListing` (host and account, no
+secret): `TomInMemoryTokenSource.listings`, `WebworkKdbxTokenStore.listings`.
 
 **A credential never reaches a surface (S15).** The `tokens`, `keys` and
 `locations` groups hand a secret out only through `tokenFor`, `.secret`, the key
@@ -2800,15 +2806,17 @@ is the one place a document is named.
 
 ## Entry points
 
-Five libraries, split by what they force a consumer to link:
+Four libraries, split by what they force a consumer to link. The storage port,
+media, cache and offline journal they build on are `tom_core_storage`'s
+(`../../tom_ai/core/tom_core_storage`), whose default entry point the default
+library may reach and whose `io.dart`, `web.dart` and `cipher.dart` it may not:
 
 | Library | Pulls in | For |
 | --- | --- | --- |
 | `package:tom_webwork_core/tom_webwork_core.dart` | nothing beyond `yaml` / `archive` / `crypto` (pure Dart: the one SHA-256) | the model, the bundle store, search/TOC/merge — the plaintext path, **`kdbx`-free, network-free and `dart:io`-free** |
 | `package:tom_webwork_core/tom_webwork_kdbx.dart` | `kdbx` (GPL-3.0) | the KDBX container: `WebworkKdbxStore`, `WebworkKeyProvider` (the KDBX binding of the key port), the settings store |
 | `package:tom_webwork_core/tom_webwork_github.dart` | `tom_github_api` + an HTTP stack | GitHub-backed storage (D3 §2.3) and issue-thread annotations (D11 §6) |
-| `package:tom_webwork_core/tom_webwork_cipher.dart` | `pointycastle` | D3 §3.2's cache encryption: `WebworkAesGcmCacheCipher` |
-| `package:tom_webwork_core/tom_webwork_io.dart` | `dart:io` | the local filesystem: `WebworkLocalFileSystemStorage`, `WebworkDirectoryBundleMedium`, the directory save/load pair, the directory ↔ ZIP repackaging pair (`webworkZipFromDirectory`, `webworkDirectoryFromZip`) — and the machine as the Node search sees it, `WebworkProcessNodeHost` / `webworkNodeResolverFor` (woneqrb4) |
+| `package:tom_webwork_core/tom_webwork_io.dart` | `dart:io` | the local filesystem over `tom_core_storage`'s `io.dart`: the directory save/load pair, the directory ↔ ZIP repackaging pair (`webworkZipFromDirectory`, `webworkDirectoryFromZip`) — and the machine as the Node search sees it, `WebworkProcessNodeHost` / `webworkNodeResolverFor` (woneqrb4) |
 
 **Sharing a test helper between packages.** A package's `test/` directory
 cannot be imported from another package, so a helper two packages' suites need
@@ -2847,6 +2855,7 @@ and Flutter's web SDK does not).
 ## Example
 
 ```dart
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const idRoot = '00000000-0000-4000-8000-000000000001';
@@ -2861,7 +2870,7 @@ Future<void> main() async {
     );
 
   const store = WebworkBundleStore();
-  final medium = WebworkMemoryBundleMedium();
+  final medium = TomMemoryBundleMedium();
   await store.save(doc, medium);
 
   // One file per section, plus the root manifest. The filename carries the

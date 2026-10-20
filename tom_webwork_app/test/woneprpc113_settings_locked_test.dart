@@ -20,10 +20,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -146,7 +147,7 @@ void main() {
         ),
         device: WebworkDeviceSettings(
           locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
-          storage: const WebworkLocalFileSystemStorage(),
+          storage: const TomLocalFileSystemStorage(),
         ),
         diagnostics: TomInMemoryDiagnostics(),
       );
@@ -258,7 +259,7 @@ void main() {
         workspace: WebworkWorkspaceController(),
         lifecycle: WebworkLifecycleController(
           keys: keys,
-          backends: const [WebworkLocalFileSystemStorage()],
+          backends: const [TomLocalFileSystemStorage()],
         ),
         keys: keys,
       );
@@ -309,11 +310,11 @@ void main() {
 }
 
 /// Storage that cannot be read from — a device path that has gone away.
-class _RefusingStorage implements WebworkStorage {
+class _RefusingStorage implements TomStorage {
   const _RefusingStorage();
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
-      throw const WebworkStorageException(
+      throw const TomStorageException(
           'settings', 'the location is unreachable');
 }

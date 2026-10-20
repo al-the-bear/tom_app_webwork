@@ -974,7 +974,7 @@ shell through `locationsChanged`, so the Explorer's LOCATIONS and the picker
 show the result at once. Add is offered only where the bound actions are a
 `WebworkLocationPicker`; a write the registry did not persist shows "Applied,
 but not saved". **Tokens** come through `WebworkTokenKeeper` (`listTokens`,
-`storeToken`, `revokeToken`; a `WebworkTokenListing` names host and account
+`storeToken`, `revokeToken`; a `TomTokenListing` names host and account
 and cannot carry a secret), are shown masked, replaced through an empty
 `showWebworkTokenDialog` and revoked after a question. **Keys** lists
 `WebworkKeyController.inventory()` — the *shape* (`WebworkKeyShape`) of the

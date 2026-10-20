@@ -10,9 +10,9 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
-import 'package:tom_webwork_core/tom_webwork_cipher.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
 
@@ -48,7 +48,7 @@ void main() {
   }) async {
     final settings = WebworkDeviceSettings(
       locator: '${data.path}/${WebworkDeviceSettings.fileName}',
-      storage: const WebworkLocalFileSystemStorage(),
+      storage: const TomLocalFileSystemStorage(),
     );
     await settings.load();
     if (quota != null || encryption != null) {
@@ -100,14 +100,14 @@ void main() {
     );
     await owner.adopt(await device());
 
-    expect(owner.controller.settings, const WebworkCacheSettings());
+    expect(owner.controller.settings, const TomCacheSettings());
     expect(owner.controller.settings.quotaBytes, 1 << 30);
     await owner.cache.writeBlob('aa11', bytesOf('Hello world.'));
     expect(
       cacheFiles().map((f) => latin1.decode(f.readAsBytesSync())),
       contains(contains('Hello world.')),
     );
-    expect(await secrets.read(WebworkAesGcmCacheCipher.keyHandle), isNull,
+    expect(await secrets.read(webworkCacheKeyHandle), isNull,
         reason: 'no key is minted for a cache that is not sealed');
   });
 
@@ -122,7 +122,7 @@ void main() {
 
     await owner.cache.writeBlob('aa11', bytesOf('Hello world.'));
     expect(await owner.cache.readBlob('aa11'), isNotNull);
-    expect(await owner.controller.apply(const WebworkCacheSettings()), isFalse,
+    expect(await owner.controller.apply(const TomCacheSettings()), isFalse,
         reason: 'with no device file there is nowhere to save to');
   });
 
@@ -137,12 +137,12 @@ void main() {
     await owner.cache.writeBlob('aa11', bytesOf('Hello world.'));
 
     final saved = await owner.controller.apply(
-      const WebworkCacheSettings(quotaBytes: 64 << 20, encrypted: true),
+      const TomCacheSettings(quotaBytes: 64 << 20, encrypted: true),
     );
 
     expect(saved, isTrue);
     expect(cacheFiles(), isEmpty, reason: 'sealing on empties the cache');
-    expect(await secrets.read(WebworkAesGcmCacheCipher.keyHandle), isNotNull);
+    expect(await secrets.read(webworkCacheKeyHandle), isNotNull);
 
     final next = WebworkDeviceCache(
       dataDirectory: data.path,
@@ -151,7 +151,7 @@ void main() {
     await next.adopt(await device());
     expect(
       next.controller.settings,
-      const WebworkCacheSettings(quotaBytes: 64 << 20, encrypted: true),
+      const TomCacheSettings(quotaBytes: 64 << 20, encrypted: true),
     );
   });
 
@@ -180,12 +180,12 @@ void main() {
   test(
       'WONEPRPD26-A6: the cache is a directory of its own, so the journal '
       'beside it is not in what emptying it removes [0929]', () async {
-    final journal = WebworkMediumCommitJournal(
-      medium: WebworkDirectoryBundleMedium(data),
+    final journal = TomMediumCommitJournal(
+      medium: TomDirectoryBundleMedium(data),
     );
     await journal.append(
       locator: 'github:o/r@main/notes.webwork',
-      changeset: WebworkChangeset(writes: {'webwork.yaml': bytesOf('m')}),
+      changeset: TomChangeset(writes: {'webwork.yaml': bytesOf('m')}),
       baseHead: 'h0',
       version: 1,
     );

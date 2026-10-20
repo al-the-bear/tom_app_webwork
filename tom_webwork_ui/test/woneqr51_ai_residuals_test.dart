@@ -19,8 +19,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -176,7 +177,7 @@ void _optOut(WebworkDocument document) => document.updatePreferences(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [WebworkLocalFileSystemStorage()],
+      backends: const [TomLocalFileSystemStorage()],
     ),
     keys: keys,
     sync: sync,
@@ -419,7 +420,7 @@ void main() {
   group('WONEQR51-7c §8: AI requests are never journalled', () {
     testWidgets('WONEQR51-7c-1: a failed and a completed request leave the '
         'offline journal empty', (tester) async {
-      final journal = WebworkMemoryCommitJournal();
+      final journal = TomMemoryCommitJournal();
       final scheduler = WebworkSyncScheduler();
       addTearDown(scheduler.dispose);
       final h = _harness(

@@ -11,6 +11,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -23,10 +24,10 @@ final class _PausingStore extends WebworkAnnotationStoreBase {
   @override
   WebworkAnnotationPause? pause;
 
-  WebworkBackoffPolicy? adopted;
+  TomBackoffPolicy? adopted;
 
   @override
-  void adoptBackoff(WebworkBackoffPolicy policy) => adopted = policy;
+  void adoptBackoff(TomBackoffPolicy policy) => adopted = policy;
 
   @override
   Future<void> loadAll() async {}
@@ -71,7 +72,7 @@ void main() {
       final blocked = webworkAnnotationIndicatorText(
         count: 2,
         pause: WebworkAnnotationPause(
-          kind: WebworkRateLimitKind.blocked,
+          kind: TomRateLimitKind.blocked,
           until: _until,
         ),
       );
@@ -92,7 +93,7 @@ void main() {
       final quota = webworkAnnotationIndicatorText(
         count: 1,
         pause: WebworkAnnotationPause(
-          kind: WebworkRateLimitKind.quota,
+          kind: TomRateLimitKind.quota,
           until: _until,
         ),
       );
@@ -106,7 +107,7 @@ void main() {
       final throttle = webworkAnnotationIndicatorText(
         count: 1,
         pause: WebworkAnnotationPause(
-          kind: WebworkRateLimitKind.throttle,
+          kind: TomRateLimitKind.throttle,
           until: _until,
         ),
       );
@@ -129,11 +130,11 @@ void main() {
       expect(controller.pause, isNull);
 
       built[0].pause = WebworkAnnotationPause(
-        kind: WebworkRateLimitKind.throttle,
+        kind: TomRateLimitKind.throttle,
         until: _until,
       );
       built[1].pause = WebworkAnnotationPause(
-        kind: WebworkRateLimitKind.blocked,
+        kind: TomRateLimitKind.blocked,
         until: _until.add(const Duration(minutes: 4)),
       );
 
@@ -145,7 +146,7 @@ void main() {
       final scheduler = WebworkSyncScheduler();
       final sync = WebworkSyncController(
         scheduler: scheduler,
-        journal: WebworkMemoryCommitJournal(),
+        journal: TomMemoryCommitJournal(),
       );
       addTearDown(sync.dispose);
       final controller = controllerFor(sync: sync);
@@ -157,7 +158,7 @@ void main() {
       expect(built.single.adopted, scheduler.settings.backoff);
 
       built.single.pause = WebworkAnnotationPause(
-        kind: WebworkRateLimitKind.blocked,
+        kind: TomRateLimitKind.blocked,
         until: _until,
       );
       expect(member.notBefore, _until);
@@ -181,7 +182,7 @@ void main() {
 
         final store = built.single;
         store.pause = WebworkAnnotationPause(
-          kind: WebworkRateLimitKind.blocked,
+          kind: TomRateLimitKind.blocked,
           until: _until,
         );
         store.offlineFailures['sec-1'] = store.pause!;

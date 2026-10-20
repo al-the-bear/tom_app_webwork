@@ -26,8 +26,8 @@ import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 
-import '../storage/storage.dart';
 import 'kdbx_settings_store.dart';
 import '../keys/key_material.dart';
 import '../keys/key_store.dart';
@@ -58,7 +58,7 @@ class WebworkKdbxKeyStore implements WebworkKeyStore {
   /// Optional because most callers only need to *record* a key file. A store
   /// built without it returns material that names a key file it has not read —
   /// `isResolvable == false` — rather than pretending the key is complete.
-  final WebworkStorage? keyFiles;
+  final TomStorage? keyFiles;
 
   WebworkKdbxKeyStore(this.settings, {this.keyFiles});
 
@@ -203,7 +203,7 @@ class WebworkKdbxKeyStore implements WebworkKeyStore {
     if (storage == null || locator == null || locator.isEmpty) return null;
     try {
       return await storage.readBytes(locator);
-    } on WebworkStorageException {
+    } on TomStorageException {
       return null;
     }
   }

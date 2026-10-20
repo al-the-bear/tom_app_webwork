@@ -36,6 +36,7 @@
 library;
 
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// A human name for a D11 §5 backend.
@@ -137,7 +138,7 @@ String webworkAnnotationOpenFailureMessage(Object error) {
     return '${webworkBackendLabel(error.requested)} cannot store this '
         "folder's annotations: ${error.reason}.";
   }
-  if (error is WebworkUnreachableException) {
+  if (error is TomUnreachableException) {
     return 'The service that holds them could not be reached. Check the '
         'connection, then open the document again.';
   }

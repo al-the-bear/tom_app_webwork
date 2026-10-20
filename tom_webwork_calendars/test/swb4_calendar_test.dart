@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:tom_basics/utilities.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -122,7 +123,7 @@ WebworkCollaboration collaboration() {
 /// in play; this fixture goes through the real sidecar store for the same
 /// reason, rather than through a stand-in that would only prove the shape.
 Future<WebworkAnnotationStore> annotationStore() async {
-  final medium = WebworkMemoryBundleMedium();
+  final medium = TomMemoryBundleMedium();
   await medium.writeString(
     WebworkCollaborationFiles.yaml,
     const WebworkCollaborationCodec().encode(collaboration()),

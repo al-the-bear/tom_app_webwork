@@ -8,8 +8,9 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -22,7 +23,7 @@ WebworkAppState buildState({WebworkCacheController? cache}) {
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [WebworkLocalFileSystemStorage()],
+      backends: const [TomLocalFileSystemStorage()],
     ),
     keys: keys,
     cache: cache,
@@ -70,7 +71,7 @@ void main() {
       'holds [0929]', (tester) async {
     final state = buildState(
       cache: WebworkCacheController(
-        settings: const WebworkCacheSettings(
+        settings: const TomCacheSettings(
           quotaBytes: 512 << 20,
           encrypted: true,
         ),
@@ -92,7 +93,7 @@ void main() {
   testWidgets(
       'WONEPRPD26-U3: a new limit and the switch are each applied through '
       'the root, which is told the whole setting [0929]', (tester) async {
-    final applied = <WebworkCacheSettings>[];
+    final applied = <TomCacheSettings>[];
     final state = buildState(
       cache: WebworkCacheController(persist: (settings) async {
         applied.add(settings);
@@ -110,8 +111,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(applied, const [
-      WebworkCacheSettings(quotaBytes: 256 << 20),
-      WebworkCacheSettings(quotaBytes: 256 << 20, encrypted: true),
+      TomCacheSettings(quotaBytes: 256 << 20),
+      TomCacheSettings(quotaBytes: 256 << 20, encrypted: true),
     ]);
     expect(find.byKey(unsaved), findsNothing);
     expect(tester.widget<SwitchListTile>(find.byKey(encrypted)).value, isTrue);
@@ -120,7 +121,7 @@ void main() {
   testWidgets(
       'WONEPRPD26-U4: a limit that is not a size is refused where it was '
       'typed, and nothing is applied [0929]', (tester) async {
-    final applied = <WebworkCacheSettings>[];
+    final applied = <TomCacheSettings>[];
     final state = buildState(
       cache: WebworkCacheController(persist: (settings) async {
         applied.add(settings);

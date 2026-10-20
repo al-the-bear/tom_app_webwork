@@ -3,7 +3,7 @@
 /// The five requirements of the todo, each with the assertions that make it
 /// checkable:
 ///
-/// 1. **AUTH** — the credential comes from the KDBX-backed [WebworkTokenSource],
+/// 1. **AUTH** — the credential comes from the KDBX-backed [TomTokenSource],
 ///    never from plaintext settings, and is resolved lazily.
 /// 2. **READ** — a document's parts list and read back in *both* serializations:
 ///    the single-file `.webwork.kdbx` container and the directory-shaped YAML
@@ -28,6 +28,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -246,13 +247,13 @@ void main() {
     test(
         'WONEPRP5-05: the token is taken from the token source, lazily, and '
         'its absence is a typed prompt-me error [0727]', () async {
-      final source = WebworkInMemoryTokenSource();
+      final source = TomInMemoryTokenSource();
       // Constructing the backend must not require a credential — the app wires
       // storage up long before the user opens anything from GitHub.
       final storage = WebworkGitHubStorage(tokens: source);
       await expectLater(
         storage.headOf('github:a/b/x.webwork.kdbx'),
-        throwsA(isA<WebworkTokenRequiredException>()),
+        throwsA(isA<TomTokenRequiredException>()),
       );
       expect(
         source.tokenFor(WebworkGitHubStorage.host),
@@ -261,7 +262,7 @@ void main() {
     });
 
     test('WONEPRP5-06: a token never prints its own secret [0727]', () {
-      const token = WebworkToken(host: 'github.com', secret: 'ghp_supersecret');
+      const token = TomToken(host: 'github.com', secret: 'ghp_supersecret');
       expect(token.toString(), isNot(contains('ghp_supersecret')));
     });
   });
@@ -312,7 +313,7 @@ void main() {
 
       final entries = await h.storage.list(locator);
       expect(entries.map((e) => e.path), contains('webwork.yaml'));
-      expect(entries.every((e) => e.kind == WebworkEntryKind.file), isTrue);
+      expect(entries.every((e) => e.kind == TomEntryKind.file), isTrue);
       expect(entries.every((e) => e.revision != null), isTrue);
       // Paths are bundle-relative, not repository-relative: the codec reads a
       // medium, and a medium is rooted at the container.
@@ -428,7 +429,7 @@ void main() {
       await h.store.create(locator, sampleDoc(), now: t0);
       final entries = await h.storage.list(locator);
       expect(entries, hasLength(1));
-      expect(entries.single.path, WebworkChangeset.containerPath);
+      expect(entries.single.path, TomChangeset.containerPath);
       expect(entries.single.name, 'handbook.webwork.kdbx');
     });
 
@@ -438,7 +439,7 @@ void main() {
       h.server.commitFiles('al-the-bear/docs', {'README.md': 'hi'});
       await expectLater(
         h.storage.readBytes(locator),
-        throwsA(isA<WebworkContainerNotFoundException>()),
+        throwsA(isA<TomContainerNotFoundException>()),
       );
       expect(await h.storage.headOf(locator), isNull);
     });
@@ -459,10 +460,10 @@ void main() {
       await expectLater(
         h.storage.commit(
           locator,
-          WebworkChangeset(writes: {'x.webwork.yaml': _bytes('nope')}),
+          TomChangeset(writes: {'x.webwork.yaml': _bytes('nope')}),
           expectedHead: 'stale-head-sha',
         ),
-        throwsA(isA<WebworkCasConflictException>()),
+        throwsA(isA<TomCasConflictException>()),
       );
       // Nothing was committed.
       expect(
@@ -862,7 +863,7 @@ void main() {
       await expectLater(
         storage.headOf('github:al-the-bear/docs/a.webwork.kdbx'),
         throwsA(
-          isA<WebworkStorageException>()
+          isA<TomStorageException>()
               .having((e) => e.message, 'message', contains('credential')),
         ),
       );
@@ -889,7 +890,7 @@ void main() {
 
       await expectLater(
         storage.headOf('github:al-the-bear/docs/a.webwork.kdbx'),
-        throwsA(isA<WebworkRateLimitException>()),
+        throwsA(isA<TomRateLimitException>()),
       );
     });
     // This test once also asserted `resetAt` was null, on the grounds that a
@@ -1288,7 +1289,7 @@ void main() {
       // That claim is only true while the window is shorter than the shortest
       // interval D28 will poll at — and nothing else in the codebase would
       // notice if someone raised one of the two numbers.
-      final window = WebworkGitHubStorage(tokens: WebworkInMemoryTokenSource())
+      final window = WebworkGitHubStorage(tokens: TomInMemoryTokenSource())
           .refReplicaWindow;
 
       expect(window, lessThan(WebworkSyncSettings.minPollInterval),

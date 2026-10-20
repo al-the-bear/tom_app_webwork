@@ -617,6 +617,12 @@ const entryPointRules = <EntryPointRule>[
       // `dart:io`, so only the port may be reached from here.
       'package:tom_basics/tom_basics.dart',
       'package:tom_basics/diagnostics_io.dart',
+      // The storage port, media, cache and journal are tom_core_storage's
+      // platform-neutral entry point; its local filesystem, browser and
+      // cipher halves are not for the default barrel.
+      'package:tom_core_storage/io.dart',
+      'package:tom_core_storage/web.dart',
+      'package:tom_core_storage/cipher.dart',
     },
   ),
   EntryPointRule(
@@ -630,12 +636,6 @@ const entryPointRules = <EntryPointRule>[
     entryPoint: 'lib/tom_webwork_github.dart',
     banned: {'kdbx'},
     required: {'tom_github_api'},
-  ),
-  EntryPointRule(
-    package: 'tom_webwork_core',
-    entryPoint: 'lib/tom_webwork_cipher.dart',
-    banned: {'kdbx', 'tom_github_api', 'http', 'dart:io', 'flutter'},
-    required: {'pointycastle'},
   ),
   EntryPointRule(
     package: 'tom_webwork_core',
@@ -4009,14 +4009,13 @@ List<SeamViolation> auditAiStateIndependence(String webworkRoot) {
 // Seam 24 — core's public names carry the `Webwork` prefix (PREFIX)
 // ---------------------------------------------------------------------------
 
-/// The entry points whose export namespace the prefix rule covers: all five
+/// The entry points whose export namespace the prefix rule covers: all four
 /// of core's libraries, relative to `tom_webwork_core`.
 const prefixedEntryPoints = <String>[
   'lib/tom_webwork_core.dart',
   'lib/tom_webwork_kdbx.dart',
   'lib/tom_webwork_github.dart',
   'lib/tom_webwork_io.dart',
-  'lib/tom_webwork_cipher.dart',
 ];
 
 /// A public name another specification fixes, and so keeps without the
@@ -4855,6 +4854,15 @@ List<SeamViolation> auditScriptConsent(String webworkRoot) {
 /// and the YAML emitters (wave-1 reusable components B.5).
 const sharedUtilitiesHome = 'tom_ai/basics/tom_basics/lib/src/utilities';
 
+/// Every folder holding a shared component Webwork once declared itself, the
+/// first being [sharedUtilitiesHome]: the storage port, media, cache and
+/// journal of `tom_core_storage` (wave-1 reusable components B.1) follow the
+/// same rule.
+const sharedComponentHomes = <String>[
+  sharedUtilitiesHome,
+  'tom_ai/core/tom_core_storage/lib/src',
+];
+
 final _tomDeclaration = RegExp(
   r'^(?:abstract\s+|final\s+|sealed\s+|base\s+|interface\s+)*'
   r'(?:class|enum|mixin|typedef|extension\s+type)\s+Tom(\w+)'
@@ -4871,9 +4879,10 @@ final _tomDeclaration = RegExp(
 ) {
   final types = <String>{};
   final functions = <String>{};
-  final dir = Directory(p.join(workspaceRoot, sharedUtilitiesHome));
-  if (dir.existsSync()) {
-    for (final file in dir.listSync().whereType<File>()) {
+  for (final home in sharedComponentHomes) {
+    final dir = Directory(p.join(workspaceRoot, home));
+    if (!dir.existsSync()) continue;
+    for (final file in dir.listSync(recursive: true).whereType<File>()) {
       if (!file.path.endsWith('.dart')) continue;
       final source = stripDartComments(file.readAsStringSync());
       for (final match in _tomDeclaration.allMatches(source)) {
@@ -5009,20 +5018,21 @@ List<SeamViolation> auditReusablePackages(String webworkRoot) {
     final where = '$reusableTree/${p.basename(pubspec.directory)}';
     for (final name in pubspec.dependencies) {
       if (_bannedForReusable(name)) {
-        violations.add(SeamViolation(
-          'REUSABLE',
-          '$where/pubspec.yaml depends on $name; a reusable package names no '
-              'Webwork package and no copyleft dependency.',
-        ));
+        violations.add(
+          SeamViolation(
+            'REUSABLE',
+            '$where/pubspec.yaml depends on $name; a reusable package names no '
+                'Webwork package and no copyleft dependency.',
+          ),
+        );
       }
     }
     final license = File(p.join(pubspec.directory, 'LICENSE'));
     if (!license.existsSync() ||
         !license.readAsStringSync().startsWith('BSD 3-Clause License')) {
-      violations.add(SeamViolation(
-        'REUSABLE',
-        '$where carries no BSD 3-Clause LICENSE.',
-      ));
+      violations.add(
+        SeamViolation('REUSABLE', '$where carries no BSD 3-Clause LICENSE.'),
+      );
     }
     for (final tree in ['lib', 'test', 'example']) {
       final dir = Directory(p.join(pubspec.directory, tree));
@@ -5031,18 +5041,20 @@ List<SeamViolation> auditReusablePackages(String webworkRoot) {
         if (!file.path.endsWith('.dart')) continue;
         final relative = p.relative(file.path, from: pubspec.directory);
         for (final uri in directiveUris(file.readAsStringSync())) {
-          if (uri.startsWith('package:') && _bannedForReusable(packageOf(uri))) {
-            violations.add(SeamViolation(
-              'REUSABLE',
-              '$where/$relative imports $uri.',
-            ));
+          if (uri.startsWith('package:') &&
+              _bannedForReusable(packageOf(uri))) {
+            violations.add(
+              SeamViolation('REUSABLE', '$where/$relative imports $uri.'),
+            );
           } else if (!uri.contains(':')) {
             final target = p.normalize(p.join(p.dirname(file.path), uri));
             if (!p.isWithin(pubspec.directory, target)) {
-              violations.add(SeamViolation(
-                'REUSABLE',
-                '$where/$relative imports $uri, which is outside the package.',
-              ));
+              violations.add(
+                SeamViolation(
+                  'REUSABLE',
+                  '$where/$relative imports $uri, which is outside the package.',
+                ),
+              );
             }
           }
         }
@@ -5050,20 +5062,24 @@ List<SeamViolation> auditReusablePackages(String webworkRoot) {
     }
     final entry = p.join(pubspec.directory, 'lib', '${pubspec.name}.dart');
     if (!File(entry).existsSync()) {
-      violations.add(SeamViolation(
-        'REUSABLE',
-        '$where has no default entry point lib/${pubspec.name}.dart.',
-      ));
+      violations.add(
+        SeamViolation(
+          'REUSABLE',
+          '$where has no default entry point lib/${pubspec.name}.dart.',
+        ),
+      );
       continue;
     }
     for (final uri in externalImportsOf(entry)) {
       if (uri == 'dart:io' || _packageOfUri(uri) == 'web') {
-        violations.add(SeamViolation(
-          'REUSABLE',
-          '$where/lib/${pubspec.name}.dart reaches $uri; the default entry '
-              'point is for every platform, and a platform half has an entry '
-              'point of its own.',
-        ));
+        violations.add(
+          SeamViolation(
+            'REUSABLE',
+            '$where/lib/${pubspec.name}.dart reaches $uri; the default entry '
+                'point is for every platform, and a platform half has an entry '
+                'point of its own.',
+          ),
+        );
       }
     }
   }
@@ -5204,7 +5220,8 @@ final List<SeamAudit> seamAudits = [
     run: (w, _) => auditScriptConsent(w),
   ),
   (
-    label: 'UTIL-HOME a shared utility is declared once, in tom_basics',
+    label:
+        'UTIL-HOME a shared component is declared once, in its shared package',
     run: (w, ws) => auditSharedUtilityHome(w, ws),
   ),
   (

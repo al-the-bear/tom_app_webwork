@@ -28,11 +28,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
@@ -101,9 +102,9 @@ WebworkAnnotationController _standaloneAnnotations() =>
       settings: WebworkCollaborationSettings(),
       createStore: webworkAnnotationStores(
         keys: WebworkKeyProvider(),
-        tokens: WebworkInMemoryTokenSource(const []),
-        journalMedium: WebworkMemoryBundleMedium(),
-        storageBackends: const [WebworkLocalFileSystemStorage()],
+        tokens: TomInMemoryTokenSource(const []),
+        journalMedium: TomMemoryBundleMedium(),
+        storageBackends: const [TomLocalFileSystemStorage()],
       ),
     );
 
@@ -267,7 +268,7 @@ void main() {
           workspace: WebworkWorkspaceController(),
           lifecycle: WebworkLifecycleController(
             keys: keys,
-            backends: const [WebworkLocalFileSystemStorage()],
+            backends: const [TomLocalFileSystemStorage()],
           ),
           keys: keys,
           annotations: annotations,

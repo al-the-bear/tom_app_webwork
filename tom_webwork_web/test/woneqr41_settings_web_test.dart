@@ -6,6 +6,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_web/main.dart';
@@ -32,12 +33,12 @@ void main() {
     expect(keeper.keepsBeyondSession, isFalse);
     expect(
       await keeper.storeToken(
-          const WebworkToken(host: 'github.com', secret: 'ghp_x')),
+          const TomToken(host: 'github.com', secret: 'ghp_x')),
       isFalse,
       reason: 'nothing is recorded beyond the tab',
     );
     expect(await keeper.listTokens(),
-        const [WebworkTokenListing(host: 'github.com')]);
+        const [TomTokenListing(host: 'github.com')]);
 
     await tester.tap(find.byKey(const Key('webwork-settings-tab-device')));
     await tester.pumpAndSettle();

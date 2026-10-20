@@ -24,6 +24,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'woneprp6_github_issue_store_test.dart' as gh;
@@ -224,7 +225,7 @@ void main() {
         // store must apply an entry it did not queue itself, because the
         // replay is the only thing that can.
         final server = gh.serverWithRepos();
-        final medium = WebworkMemoryBundleMedium();
+        final medium = TomMemoryBundleMedium();
         final journal = WebworkMediumAnnotationJournal(medium: medium);
 
         final mineHttp = gh.SwitchableClient(server.client);

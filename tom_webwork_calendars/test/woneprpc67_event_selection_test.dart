@@ -16,6 +16,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -80,7 +81,7 @@ Future<WebworkAnnotationStore> annotationStore() async {
           end: at(2026, 7, 22, 13),
         ),
       );
-  final medium = WebworkMemoryBundleMedium();
+  final medium = TomMemoryBundleMedium();
   await medium.writeString(
     WebworkCollaborationFiles.yaml,
     const WebworkCollaborationCodec().encode(collab),

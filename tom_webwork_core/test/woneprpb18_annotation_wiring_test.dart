@@ -17,6 +17,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const _sectionA = '11111111-1111-4111-8111-111111111111';
@@ -153,7 +154,7 @@ void main() {
 
   group('woneprpb18 offlineFailures is on the interface (D11 §7.3)', () {
     test('every store exposes it, and the sidecar\'s is empty', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final WebworkAnnotationStore store = WebworkSidecarAnnotationStore(
         medium: medium,
         scope: const WebworkAnnotationScope('/folder'),
@@ -191,7 +192,7 @@ void main() {
         ));
 
       store = WebworkSidecarAnnotationStore(
-        medium: WebworkMemoryBundleMedium(),
+        medium: TomMemoryBundleMedium(),
         scope: const WebworkAnnotationScope('/folder'),
       );
       await store.load();

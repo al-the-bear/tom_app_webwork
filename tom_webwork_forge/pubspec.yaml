@@ -12,6 +12,9 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
+  # The storage port, media, cache and offline journal.
+  tom_core_storage:
+    path: ../../tom_ai/core/tom_core_storage
   # The structured diagnostics port (package:tom_basics/diagnostics.dart) and,
   # in an io build, its rolling file sink.
   tom_basics:

@@ -15,6 +15,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -30,7 +31,7 @@ const _scope = WebworkAnnotationScope(_folder);
 /// in this folder" — and both are answerable from a list of names. Reading and
 /// committing are not part of the decision, so they throw rather than being
 /// half-implemented: a test that reached them would be testing something else.
-class _PathStorage extends WebworkStorage {
+class _PathStorage extends TomStorage {
   final Set<String> paths;
 
   _PathStorage(Iterable<String> paths) : paths = paths.toSet();
@@ -43,15 +44,15 @@ class _PathStorage extends WebworkStorage {
       paths.contains(locator) ? 'head-of-$locator' : null;
 
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) async {
+  Future<List<TomStorageEntry>> list(String locator) async {
     final prefix = locator.endsWith('/') ? locator : '$locator/';
     return [
       for (final path in paths)
         if (path.startsWith(prefix))
-          WebworkStorageEntry(
+          TomStorageEntry(
             name: path.substring(prefix.length),
             path: path,
-            kind: WebworkEntryKind.file,
+            kind: TomEntryKind.file,
           ),
     ];
   }
@@ -60,15 +61,15 @@ class _PathStorage extends WebworkStorage {
   Future<Uint8List> readBytes(String locator) => throw UnimplementedError();
 
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) => throw UnimplementedError();
+  Future<TomBundleMedium> readBundle(String locator) => throw UnimplementedError();
 
   @override
   Future<String> commit(
     String locator,
-    WebworkChangeset changeset, {
+    TomChangeset changeset, {
     String? expectedHead,
     String? message,
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   }) =>
       throw UnimplementedError();
 
@@ -87,13 +88,13 @@ Future<WebworkAnnotationStoreResult> build({
   WebworkAnnotationBackend backend = WebworkAnnotationBackend.sidecar,
   WebworkAnnotationScope scope = _scope,
   WebworkCollaborationSettings? settings,
-  Iterable<WebworkToken> tokens = const [],
+  Iterable<TomToken> tokens = const [],
 }) {
   final factory = webworkAnnotationStores(
     keys: _keys(),
-    tokens: WebworkInMemoryTokenSource(tokens),
+    tokens: TomInMemoryTokenSource(tokens),
     storageBackends: [_PathStorage(paths)],
-    journalMedium: WebworkMemoryBundleMedium(),
+    journalMedium: TomMemoryBundleMedium(),
   );
   // What the controller hands over: the form the group asks for here.
   return Future.value(
@@ -187,7 +188,7 @@ void main() {
         scope: githubScope,
         backend: WebworkAnnotationBackend.githubIssues,
         tokens: [
-          const WebworkToken(host: WebworkGitHubStorage.host, secret: 'ghp_x'),
+          const TomToken(host: WebworkGitHubStorage.host, secret: 'ghp_x'),
         ],
       );
       expect(built.store, isA<WebworkGitHubIssueAnnotationStore>());
@@ -215,7 +216,7 @@ void main() {
           scope: const WebworkAnnotationScope('github:al-the-bear'),
           backend: WebworkAnnotationBackend.githubIssues,
           tokens: [
-            const WebworkToken(host: WebworkGitHubStorage.host, secret: 'ghp_x'),
+            const TomToken(host: WebworkGitHubStorage.host, secret: 'ghp_x'),
           ],
         ),
         throwsA(isA<WebworkAnnotationBackendUnavailable>()),

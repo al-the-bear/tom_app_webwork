@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'sync_controller.dart';
@@ -172,10 +173,10 @@ class WebworkSyncPresentation {
     required int keyRequiredCount,
     int unqueuedCount = 0,
     required DateTime? rateLimitedUntil,
-    required WebworkRateLimitKind? rateLimitKind,
+    required TomRateLimitKind? rateLimitKind,
     required DateTime? lastSyncedAt,
     required String scope,
-    WebworkCommitProgress? commitProgress,
+    TomCommitProgress? commitProgress,
     int uploadingCount = 0,
     List<WebworkOfflineLocation> offlineLocations = const [],
     int? unsyncedDocuments,
@@ -361,12 +362,12 @@ class WebworkSyncPresentation {
   /// since it neither invents a block nor hides a time somebody stated.
   static WebworkSyncPresentation _rateLimited({
     required DateTime until,
-    required WebworkRateLimitKind? kind,
+    required TomRateLimitKind? kind,
     required String scope,
     required String since,
   }) {
     switch (kind) {
-      case WebworkRateLimitKind.throttle:
+      case TomRateLimitKind.throttle:
         return WebworkSyncPresentation(
           icon: Icons.hourglass_top,
           label: 'Throttled — retrying',
@@ -375,7 +376,7 @@ class WebworkSyncPresentation {
               'Polling backs off and resumes on its own, shortly. $since.',
           tone: WebworkSyncTone.attention,
         );
-      case WebworkRateLimitKind.blocked:
+      case TomRateLimitKind.blocked:
         return WebworkSyncPresentation(
           icon: Icons.hourglass_bottom,
           label: 'Blocked until ~${_stamp(until)}',
@@ -385,7 +386,7 @@ class WebworkSyncPresentation {
               'the time is our estimate, not the remote\'s. $since.',
           tone: WebworkSyncTone.attention,
         );
-      case WebworkRateLimitKind.quota:
+      case TomRateLimitKind.quota:
       case null:
         return WebworkSyncPresentation(
           icon: Icons.hourglass_bottom,
@@ -405,7 +406,7 @@ class WebworkSyncPresentation {
   /// proportion does not move for ~27 s and the name is the whole of the
   /// information. When nothing is in flight the blobs are up and the tree,
   /// commit and ref steps are running, which is "finishing" and not "done".
-  static String _uploadDetail(WebworkCommitProgress progress) {
+  static String _uploadDetail(TomCommitProgress progress) {
     final path = progress.currentPath;
     if (path == null) return 'finishing';
     final size = _megabytes(progress.currentBytes);

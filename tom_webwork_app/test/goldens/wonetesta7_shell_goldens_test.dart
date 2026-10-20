@@ -29,10 +29,11 @@ import 'dart:typed_data';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
@@ -180,31 +181,31 @@ class _UnreachableAi extends FakeAiTransport {
 }
 
 /// A remote that cannot be reached, so a cycle ends offline.
-class _DeadStorage extends WebworkStorage {
+class _DeadStorage extends TomStorage {
   @override
   bool handles(String locator) => locator.startsWith('mem:');
 
-  WebworkStorageException _no(String locator) =>
-      WebworkStorageException(locator, 'unreachable');
+  TomStorageException _no(String locator) =>
+      TomStorageException(locator, 'unreachable');
 
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) async =>
+  Future<List<TomStorageEntry>> list(String locator) async =>
       throw _no(locator);
 
   @override
   Future<Uint8List> readBytes(String locator) async => throw _no(locator);
 
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) async =>
+  Future<TomBundleMedium> readBundle(String locator) async =>
       throw _no(locator);
 
   @override
   Future<String> commit(
     String locator,
-    WebworkChangeset changeset, {
+    TomChangeset changeset, {
     String? expectedHead,
     String? message,
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   }) async =>
       throw _no(locator);
 
@@ -222,12 +223,12 @@ class _KeyBlockedStorage extends _DeadStorage {
 
   @override
   Future<Uint8List> readBytes(String locator) async =>
-      throw WebworkKeyRequiredException(
+      throw TomKeyRequiredException(
           locator, 'the default key was rejected');
 
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) async =>
-      throw WebworkKeyRequiredException(
+  Future<TomBundleMedium> readBundle(String locator) async =>
+      throw TomKeyRequiredException(
           locator, 'the default key was rejected');
 }
 
@@ -256,13 +257,13 @@ Future<WebworkAppState> _composedShell(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [WebworkLocalFileSystemStorage()],
+      backends: const [TomLocalFileSystemStorage()],
     ),
     keys: keys,
     clock: goldenClock,
     sync: WebworkSyncController(
       scheduler: WebworkSyncScheduler(),
-      journal: WebworkMemoryCommitJournal(),
+      journal: TomMemoryCommitJournal(),
       documentStore: WebworkDocumentStore(
         backends: [keyBlocked ? _KeyBlockedStorage() : _DeadStorage()],
         codecs: [
@@ -537,7 +538,7 @@ void main() {
       final state = await _composedShell(tester, locator: _memLocator);
       await state.sync.journal!.append(
         locator: _memLocator,
-        changeset: WebworkChangeset(),
+        changeset: TomChangeset(),
         baseHead: null,
         version: 1,
       );

@@ -15,6 +15,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -24,10 +25,10 @@ const doc = 'github:acme/notes@main/docs/a.webwork';
 
 class _Fixture {
   final locations = WebworkInMemoryLocationRegistry();
-  final journal = WebworkMemoryCommitJournal();
+  final journal = TomMemoryCommitJournal();
   final keys = WebworkInMemoryKeyStore();
   final registry = WebworkMemoryKeyRegistry();
-  late final cache = WebworkStorageCache(medium: WebworkMemoryBundleMedium());
+  late final cache = TomStorageCache(medium: TomMemoryBundleMedium());
 
   WebworkLocationForgetting get forgetting => WebworkLocationForgetting(
         locations: locations,
@@ -45,7 +46,7 @@ class _Fixture {
     if (unpushed) {
       await journal.append(
         locator: doc,
-        changeset: WebworkChangeset(
+        changeset: TomChangeset(
             writes: {'webwork.yaml': Uint8List.fromList(utf8.encode('v2'))}),
         baseHead: 'h',
         version: 2,

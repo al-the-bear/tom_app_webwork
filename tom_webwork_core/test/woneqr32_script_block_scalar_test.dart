@@ -15,6 +15,7 @@ import 'dart:convert';
 
 import 'package:test/test.dart';
 import 'package:tom_basics/utilities.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -132,13 +133,13 @@ KdbxEntry entryOf(KdbxFile file, String id) => file.body.rootGroup.entries
 String fragmentIn(KdbxFile file, String id) =>
     entryOf(file, id).getString(WebworkKdbxStore.keyContent)!.getText()!;
 
-String bundleFragment(WebworkMemoryBundleMedium medium) {
+String bundleFragment(TomMemoryBundleMedium medium) {
   final name = medium.files.keys.singleWhere(
       (f) => f.startsWith('script--') && f.endsWith('.webwork.yaml'));
   return utf8.decode(medium.files[name]!);
 }
 
-String bundleFileOf(WebworkMemoryBundleMedium medium) => medium.files.keys
+String bundleFileOf(TomMemoryBundleMedium medium) => medium.files.keys
     .singleWhere((f) => f.startsWith('script--') && !f.contains('/'));
 
 void main() {
@@ -196,7 +197,7 @@ void main() {
       test('WONEQR32-5 ${fixture.name}: byte-identical in bundle and KDBX, '
           'and over a second save [1002]', () async {
         const store = WebworkBundleStore();
-        final medium = WebworkMemoryBundleMedium();
+        final medium = TomMemoryBundleMedium();
         await store.save(docWith(fixture.source), medium);
         final inBundle = bundleFragment(medium);
         expect(contentOf(inBundle), fixture.content);
@@ -233,7 +234,7 @@ void main() {
       test('WONEQR32-6 $name: read, and rewritten canonically on the next save '
           '[1002]', () async {
         const store = WebworkBundleStore();
-        final medium = WebworkMemoryBundleMedium();
+        final medium = TomMemoryBundleMedium();
         await store.save(docWith('placeholder();\n'), medium);
         final file = bundleFileOf(medium);
         final canonical = utf8.decode(medium.files[file]!);
@@ -410,7 +411,7 @@ void main() {
     test('WONEQR32-15 bundle: the part fails, the rest loads, and a save '
         'leaves the part alone [1002]', () async {
       const store = WebworkBundleStore();
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await store.save(docWith('a();\n'), medium);
       final file = bundleFileOf(medium);
       final handBroken = utf8

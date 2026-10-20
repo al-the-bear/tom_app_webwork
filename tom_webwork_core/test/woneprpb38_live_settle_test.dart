@@ -34,8 +34,8 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'package:tom_github_api/testing.dart';
 import 'support/github_live.dart';
@@ -48,7 +48,7 @@ const shaPrevious = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 /// [answers] is consumed one entry per [headOf]; once it runs out the last
 /// entry repeats forever, which is what lets a test say "never converges"
 /// without writing an infinite list.
-class ScriptedReader extends WebworkStorage {
+class ScriptedReader extends TomStorage {
   final List<String?> answers;
   int reads = 0;
 
@@ -65,7 +65,7 @@ class ScriptedReader extends WebworkStorage {
   }
 
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) async =>
+  Future<List<TomStorageEntry>> list(String locator) async =>
       throw UnimplementedError();
 
   @override
@@ -73,16 +73,16 @@ class ScriptedReader extends WebworkStorage {
       throw UnimplementedError();
 
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) async =>
+  Future<TomBundleMedium> readBundle(String locator) async =>
       throw UnimplementedError();
 
   @override
   Future<String> commit(
     String locator,
-    WebworkChangeset changeset, {
+    TomChangeset changeset, {
     String? expectedHead,
     String? message,
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   }) async =>
       throw UnimplementedError();
 

@@ -1,4 +1,5 @@
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../keys/key_controller.dart';
@@ -34,7 +35,7 @@ class WebworkLifecycleController {
 
   WebworkLifecycleController({
     required this.keys,
-    required List<WebworkStorage> backends,
+    required List<TomStorage> backends,
     List<WebworkDocumentCodec> codecs = const [],
     WebworkDocumentStore? store,
     TomDiagnostics diagnostics = const TomNullDiagnostics(),
@@ -96,7 +97,7 @@ class WebworkLifecycleController {
   /// Opens the document at [locator], pinning the revision the next save
   /// compares against.
   ///
-  /// For KDBX the P8 key flow applies: a [WebworkKeyRequiredException] means no
+  /// For KDBX the P8 key flow applies: a [TomKeyRequiredException] means no
   /// configured key opened the file, so the caller prompts (W11) and retries.
   Future<WebworkOpenDocument> open(String locator) => store.open(locator);
 
@@ -110,7 +111,7 @@ class WebworkLifecycleController {
   /// landed.
   Future<WebworkSaveResult> save(
     WebworkOpenDocument open, {
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   }) =>
       store.save(open, onProgress: onProgress);
 
@@ -123,7 +124,7 @@ class WebworkLifecycleController {
   Future<WebworkConversionResult> convert(
     WebworkOpenDocument open,
     String target, {
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   }) =>
       store.convert(open, target, onProgress: onProgress);
 

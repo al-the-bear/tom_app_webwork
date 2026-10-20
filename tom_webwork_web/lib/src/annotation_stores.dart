@@ -4,7 +4,7 @@
 /// `webworkResolveAnnotationBackend` chose; a browser can build exactly one of them:
 ///
 /// * **GitHub Issues (§6)** — plain HTTPS, so it works.
-/// * **The plaintext sidecar (§4.2)** — needs a `WebworkBundleMedium` over the
+/// * **The plaintext sidecar (§4.2)** — needs a `TomBundleMedium` over the
 ///   *folder*, which off a filesystem there is nothing to make. A GitHub folder
 ///   is a repository path, not a directory one can open.
 /// * **The KDBX sidecar** — `package:kdbx` cannot run under dart2js at all
@@ -19,6 +19,7 @@
 library;
 
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -32,8 +33,8 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// offline comment is the only user work that has somewhere to survive to.
 WebworkAnnotationStoreFactory webworkWebAnnotationStores({
   TomDiagnostics diagnostics = const TomNullDiagnostics(),
-  required WebworkTokenSource tokens,
-  required WebworkBundleMedium journalMedium,
+  required TomTokenSource tokens,
+  required TomBundleMedium journalMedium,
 }) =>
     (scope, backend, form) async {
       switch (backend) {
@@ -60,8 +61,8 @@ WebworkAnnotationStoreFactory webworkWebAnnotationStores({
 /// The D11 §6 issue-backed store for a `github:` folder.
 Future<WebworkAnnotationStore> _issueStore({
   required WebworkAnnotationScope scope,
-  required WebworkTokenSource tokens,
-  required WebworkBundleMedium journalMedium,
+  required TomTokenSource tokens,
+  required TomBundleMedium journalMedium,
   required TomDiagnostics diagnostics,
 }) async {
   final repo = webworkGitHubRepoOf(scope);

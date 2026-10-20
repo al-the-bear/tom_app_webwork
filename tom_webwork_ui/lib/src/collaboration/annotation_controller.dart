@@ -17,7 +17,7 @@
 ///
 /// Like `WebworkSyncController.persistSettings`, the store *construction* is a
 /// callback rather than something this class does itself. The three backends
-/// take three unrelated transports (a `WebworkBundleMedium`, a `WebworkStorage` plus a
+/// take three unrelated transports (a `TomBundleMedium`, a `TomStorage` plus a
 /// `WebworkKeyProvider`, a `GitHubApiClient`), and two of them sit behind
 /// non-default `tom_webwork_core` entry points (seam S26). A shell that
 /// constructed them would drag `kdbx` and an HTTP stack into every build,
@@ -30,6 +30,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../sync/sync_controller.dart';
@@ -165,7 +166,7 @@ class WebworkAnnotationNotice {
 /// all, so it supplies none, and the action is simply not offered there rather
 /// than being offered and then failing.
 ///
-/// May raise [WebworkKeyRequiredException] when the target form needs a key
+/// May raise [TomKeyRequiredException] when the target form needs a key
 /// nothing has supplied yet; the caller runs it inside the P8 key flow.
 typedef WebworkCollaborationConverter = Future<WebworkCollaborationForm>
     Function(WebworkAnnotationScope scope, WebworkCollaborationForm target);
@@ -1617,7 +1618,7 @@ final class _FolderRetry implements WebworkSyncRetry {
   DateTime? get notBefore => _entry.store.pause?.until;
 
   @override
-  void adoptBackoff(WebworkBackoffPolicy policy) =>
+  void adoptBackoff(TomBackoffPolicy policy) =>
       _entry.store.adoptBackoff(policy);
 
   @override

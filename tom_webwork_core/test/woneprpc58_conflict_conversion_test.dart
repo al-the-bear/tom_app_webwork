@@ -23,6 +23,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -67,8 +68,8 @@ WebworkMergeResult conflictingMerge(WebworkDocument stored) {
 }
 
 /// A bundle holding one unresolved conflict, with its `.history/` snapshot.
-Future<WebworkMemoryBundleMedium> conflictedBundle(WebworkBundleStore store) async {
-  final medium = WebworkMemoryBundleMedium();
+Future<TomMemoryBundleMedium> conflictedBundle(WebworkBundleStore store) async {
+  final medium = TomMemoryBundleMedium();
   await store.save(sampleDoc(), medium, now: DateTime.utc(2026, 9, 21, 9, 5, 0));
   final result = conflictingMerge(await store.load(medium));
   await store.save(result.merged, medium,
@@ -93,7 +94,7 @@ void main() async {
       final inKdbx = kdbxStore.read(await kdbxStore
           .load(await kdbxStore.saveBytes(kdbxStore.create(fromBundle, testKey)),
               testKey));
-      final back = WebworkMemoryBundleMedium();
+      final back = TomMemoryBundleMedium();
       await store.save(inKdbx, back, now: DateTime.utc(2026, 9, 21, 10, 0, 0));
       final reopened = await store.load(back);
 
@@ -184,7 +185,7 @@ void main() async {
       await medium.delete(path);
       final doc = await store.load(medium);
 
-      final bundleWarnings = (await store.save(doc, WebworkMemoryBundleMedium(),
+      final bundleWarnings = (await store.save(doc, TomMemoryBundleMedium(),
               now: DateTime.utc(2026, 9, 21, 11)))
           .warnings;
       final kdbxWarnings = <String>[];
@@ -224,7 +225,7 @@ void main() async {
       final doc = await store.load(medium);
 
       expect(
-          (await store.save(doc, WebworkMemoryBundleMedium(),
+          (await store.save(doc, TomMemoryBundleMedium(),
                   now: DateTime.utc(2026, 9, 21, 11)))
               .warnings,
           isEmpty);

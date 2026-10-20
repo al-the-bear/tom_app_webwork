@@ -10,6 +10,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -35,7 +36,7 @@ void main() {
         return WebworkAnnotationStoreResult(
           WebworkSidecarAnnotationStore(
             scope: scope,
-            medium: WebworkMemoryBundleMedium(),
+            medium: TomMemoryBundleMedium(),
           ),
         );
       },

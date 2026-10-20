@@ -15,6 +15,7 @@ import 'dart:typed_data';
 
 import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
 
@@ -30,15 +31,15 @@ class _RefusingStorage extends MemoryStorage {
   @override
   Future<String> commit(
     String locator,
-    WebworkChangeset changeset, {
+    TomChangeset changeset, {
     String? expectedHead,
     String? message,
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   }) {
     commits++;
     if (refusals > 0) {
       refusals--;
-      throw const WebworkUnreachableException(_locator, 'refused');
+      throw const TomUnreachableException(_locator, 'refused');
     }
     return super.commit(
       locator,
@@ -96,7 +97,7 @@ void main() {
     device.cacheQuotaBytes = 2 << 20;
     final landed = device.save();
 
-    await expectLater(refused, throwsA(isA<WebworkStorageException>()));
+    await expectLater(refused, throwsA(isA<TomStorageException>()));
     expect(await landed, isNotNull);
     expect(storage.commits, 2);
     // The write that landed carries what the refused one would have: it
@@ -127,7 +128,7 @@ void main() {
 
     await MemoryStorage(remote).commit(
       _locator,
-      WebworkChangeset.singleFile(
+      TomChangeset.singleFile(
           Uint8List.fromList(utf8.encode('appearanceThemeMode: purple\n'))),
       expectedHead: remote.headOf(_locator),
     );
@@ -173,13 +174,13 @@ void main() {
   test(
       'WONEQR41-B5: a token listing names host and account and carries no '
       'secret [1003]', () async {
-    final tokens = WebworkInMemoryTokenSource([
-      const WebworkToken(host: 'github.com', secret: 'ghp_s', account: 'me'),
-      const WebworkToken(host: 'gitlab.com', secret: 'glp_s'),
+    final tokens = TomInMemoryTokenSource([
+      const TomToken(host: 'github.com', secret: 'ghp_s', account: 'me'),
+      const TomToken(host: 'gitlab.com', secret: 'glp_s'),
     ]);
     expect(tokens.listings, const [
-      WebworkTokenListing(host: 'github.com', account: 'me'),
-      WebworkTokenListing(host: 'gitlab.com'),
+      TomTokenListing(host: 'github.com', account: 'me'),
+      TomTokenListing(host: 'gitlab.com'),
     ]);
     expect(tokens.listings.toString(), isNot(contains('_s')));
   });

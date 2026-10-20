@@ -1,6 +1,6 @@
 /// The P8 key **port**, second half: where a key is kept between sessions.
 ///
-/// The key half of the arrangement `WebworkTokenSource` describes for
+/// The key half of the arrangement `TomTokenSource` describes for
 /// credentials — a port in core, a KDBX binding beside it
 /// (`WebworkKdbxKeyStore`, behind `tom_webwork_kdbx.dart`), and a volatile
 /// implementation for tests and for builds with nowhere durable to put a key.

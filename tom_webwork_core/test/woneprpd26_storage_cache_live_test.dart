@@ -14,6 +14,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -85,13 +86,13 @@ void main() {
 
   /// One launch: a backend and a cache object, both new, over [medium].
   ({WebworkGitHubStorage storage, WebworkDocumentStore store}) process(
-    WebworkBundleMedium medium,
+    TomBundleMedium medium,
   ) {
     final storage = WebworkGitHubStorage(
-      tokens: WebworkInMemoryTokenSource([
-        WebworkToken(host: WebworkGitHubStorage.host, secret: config.token),
+      tokens: TomInMemoryTokenSource([
+        TomToken(host: WebworkGitHubStorage.host, secret: config.token),
       ]),
-      cache: WebworkStorageCache(medium: medium),
+      cache: TomStorageCache(medium: medium),
     );
     final store = WebworkDocumentStore(
       backends: [storage],
@@ -107,7 +108,7 @@ void main() {
       () async {
     final locator =
         scratchBranch.locator('${liveRunPrefix()}/cached.webwork');
-    final medium = WebworkMemoryBundleMedium();
+    final medium = TomMemoryBundleMedium();
 
     final writer = process(medium);
     final saved = await writer.store.create(locator, sampleDoc(), now: t0);

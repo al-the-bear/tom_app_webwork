@@ -61,6 +61,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -148,8 +149,8 @@ String textOf(WebworkDocument doc, String sectionId) =>
 /// is down", "count what this tick actually spent" — are all the same shape: do
 /// something around a delegated call. Splitting them would be three decorators
 /// with one method each.
-class ProxyStorage extends WebworkStorage {
-  final WebworkStorage inner;
+class ProxyStorage extends TomStorage {
+  final TomStorage inner;
 
   /// Runs immediately before every delegated [commit]. The hook a test uses to
   /// land a competing commit *inside* our CAS window, which is the only way to
@@ -169,24 +170,24 @@ class ProxyStorage extends WebworkStorage {
   bool handles(String locator) => inner.handles(locator);
 
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) => inner.list(locator);
+  Future<List<TomStorageEntry>> list(String locator) => inner.list(locator);
 
   @override
   Future<Uint8List> readBytes(String locator) => inner.readBytes(locator);
 
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) => inner.readBundle(locator);
+  Future<TomBundleMedium> readBundle(String locator) => inner.readBundle(locator);
 
   @override
   Future<String> commit(
     String locator,
-    WebworkChangeset changeset, {
+    TomChangeset changeset, {
     String? expectedHead,
     String? message,
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   }) async {
     if (commitsFail) {
-      throw WebworkStorageException(locator, 'device is offline');
+      throw TomStorageException(locator, 'device is offline');
     }
     await beforeCommit?.call();
     return inner.commit(
@@ -262,7 +263,7 @@ class Device {
   /// An engine over a document that does not exist yet — the create path.
   WebworkSyncEngine engineForNew(String locator, WebworkDocument document) =>
       WebworkSyncEngine(
-        journal: WebworkMemoryCommitJournal(),
+        journal: TomMemoryCommitJournal(),
         unit: WebworkDocumentSyncUnit(
           store: store,
           open: WebworkOpenDocument(locator: locator, document: document),
@@ -273,7 +274,7 @@ class Device {
   /// path.
   Future<WebworkSyncEngine> engineForExisting(String locator) async =>
       WebworkSyncEngine(
-        journal: WebworkMemoryCommitJournal(),
+        journal: TomMemoryCommitJournal(),
         unit: WebworkDocumentSyncUnit(
           store: store,
           open: await store.open(locator),
@@ -832,7 +833,7 @@ void main() {
   // ── woneprpb42: key before merge, against a real container ────────────────
   //
   // WONEPRP13-6..10 prove the *loop's* shape over a fake that raises
-  // `WebworkKeyRequiredException` at the storage read. This is the case they
+  // `TomKeyRequiredException` at the storage read. This is the case they
   // cannot make: that a real `.webwork.kdbx`, pulled through the real codec
   // from a real remote, raises that exception from the point the unit pulls it
   // — with the KDF actually run and the key actually rejected — and that the
@@ -906,9 +907,9 @@ void main() {
       // The verdict, from the real codec: the bytes arrived, Argon2 ran, and
       // the key we held was rejected — a different sentence from "no key
       // configured", and the one the W11 prompt will show.
-      expect(blocked.lastError, isA<WebworkKeyRequiredException>());
+      expect(blocked.lastError, isA<TomKeyRequiredException>());
       expect(
-        (blocked.lastError as WebworkKeyRequiredException).locator,
+        (blocked.lastError as TomKeyRequiredException).locator,
         locator,
       );
       expect(blocked.keyRequiredReason, 'the default key was rejected');

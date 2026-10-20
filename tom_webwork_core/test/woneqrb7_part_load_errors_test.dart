@@ -14,6 +14,7 @@ library;
 import 'dart:convert';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -62,12 +63,12 @@ WebworkDocument fixture() {
 int lineOfTab(String text) =>
     text.split('\n').indexWhere((l) => l.startsWith('\t')) + 1;
 
-String bundleFileOf(WebworkMemoryBundleMedium medium, String prefix) =>
+String bundleFileOf(TomMemoryBundleMedium medium, String prefix) =>
     medium.files.keys
         .singleWhere((f) => f.startsWith('$prefix--') && !f.contains('/'));
 
 /// Hand-breaks the part [file] of [medium]; returns the line of the tab.
-int breakBundlePart(WebworkMemoryBundleMedium medium, String file) {
+int breakBundlePart(TomMemoryBundleMedium medium, String file) {
   final handBroken =
       utf8.decode(medium.files[file]!).replaceFirst(sound, broken);
   medium.files[file] = utf8.encode(handBroken);
@@ -95,7 +96,7 @@ void main() {
   group('woneqrb7 a broken root refuses the open (D1 §5.3)', () {
     test('WONEQRB7-1 bundle: the load throws naming container, part and line '
         '[1005]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await store.save(fixture(), medium);
       final file = bundleFileOf(medium, 'root');
       final line = breakBundlePart(medium, file);
@@ -160,7 +161,7 @@ void main() {
   group('woneqrb7 a broken non-root part loads with the error listed', () {
     test('WONEQRB7-4 bundle and KDBX: the error names the part and line, the '
         'root is there, and a save keeps the part [1005]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await store.save(fixture(), medium);
       final file = bundleFileOf(medium, 'script');
       final line = breakBundlePart(medium, file);
@@ -197,7 +198,7 @@ void main() {
     test('WONEQRB7-5: an internal reference to the section is unreadablePart '
         'with the error, line and cause; a missing section is still '
         'missingSection [1005]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await store.save(fixture(), medium);
       final file = bundleFileOf(medium, 'script');
       final line = breakBundlePart(medium, file);
@@ -237,7 +238,7 @@ void main() {
 
     test('WONEQRB7-6: a reference from another loaded document into the '
         'section is unreadablePart too, with the locator [1005]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await store.save(fixture(), medium);
       breakBundlePart(medium, bundleFileOf(medium, 'script'));
       final broken = await store.load(medium, locator: 'a/mydoc.webwork');

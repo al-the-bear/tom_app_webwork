@@ -15,6 +15,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -97,7 +98,7 @@ class Workspace {
       await store.save(open, now: t0);
       final engine = WebworkSyncEngine(
         unit: WebworkDocumentSyncUnit(store: store, open: open),
-        journal: WebworkMemoryCommitJournal(),
+        journal: TomMemoryCommitJournal(),
       );
       opens.add(open);
       engines.add(engine);
@@ -393,14 +394,14 @@ void main() {
 
     test('WONEPRP11-12: retryAfter never asks the caller to wait a negative '
         'time [0728]', () {
-      final past = WebworkRateLimitException(
+      final past = TomRateLimitException(
         'mem:/x',
-        kind: WebworkRateLimitKind.quota,
+        kind: TomRateLimitKind.quota,
         resetAt: DateTime.utc(2026, 1, 1),
       );
-      final future = WebworkRateLimitException(
+      final future = TomRateLimitException(
         'mem:/x',
-        kind: WebworkRateLimitKind.quota,
+        kind: TomRateLimitKind.quota,
         resetAt: DateTime.utc(2026, 1, 1, 0, 5),
       );
 
@@ -413,9 +414,9 @@ void main() {
         const Duration(minutes: 5),
       );
       expect(
-        WebworkRateLimitException(
+        TomRateLimitException(
           'mem:/x',
-          kind: WebworkRateLimitKind.quota,
+          kind: TomRateLimitKind.quota,
         ).retryAfter(),
         isNull,
         reason: 'a backend that did not say must not be guessed for',
@@ -488,7 +489,7 @@ void main() {
 
       await ws.scheduler.tick();
 
-      expect(ws.scheduler.lastError, isA<WebworkStorageException>());
+      expect(ws.scheduler.lastError, isA<TomStorageException>());
       expect(
         ws.engine(1).status.offline,
         isTrue,

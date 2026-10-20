@@ -23,6 +23,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -249,7 +250,7 @@ void main() {
     test('WONEQR56-1d: both containers carry it — a bundle and a KDBX file '
         'save and reload it unchanged', () async {
       final doc = sampleDoc()..updateSource(idNote, 'mail:acct/INBOX/7');
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await const WebworkBundleStore().save(doc, medium, now: t0);
       final fromBundle = await const WebworkBundleStore().load(medium);
       expect(fromBundle.sections[idNote]!.source, 'mail:acct/INBOX/7');

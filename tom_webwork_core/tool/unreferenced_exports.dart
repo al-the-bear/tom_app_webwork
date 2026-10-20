@@ -136,6 +136,13 @@ const unreferencedExportAllowlist = <AllowedUnreferencedExport>[
   AllowedUnreferencedExport('tom_webwork_ai', 'verifyWebworkAiServerSource',
       'release tooling: `tom_webwork_app/tool/package_app.dart` refuses a '
       'payload that is missing or carries the Agent SDK with it'),
+  // ── Read inside its own file; tests read it too ──
+  AllowedUnreferencedExport('tom_webwork_core', 'WebworkSettingsContainer.databaseName',
+      'the KDBX database name the container writes (`create` names it); a '
+      'test reads it back to pin what the file says it is'),
+  AllowedUnreferencedExport('tom_webwork_workspace', 'WebworkFileRevision.sha256',
+      'D36 §2.2: the revision a write is checked against is compared by '
+      '`==`, which reads it; the file tree never needs the hash on its own'),
   // ── Required by a wave-1 specification for a consumer it does not ship ──
   AllowedUnreferencedExport('tom_webwork_core',
       'WebworkAgentToolBinding.nativeDeclarations',

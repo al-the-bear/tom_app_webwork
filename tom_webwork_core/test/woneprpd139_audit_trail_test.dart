@@ -9,6 +9,7 @@ library;
 import 'dart:convert';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const idRoot = '00000000-0000-4000-8000-000000001390';
@@ -392,7 +393,7 @@ void main() {
     test(
       'WONEPRPD139-11: survives a reopen, numbering on from where it was',
       () async {
-        final medium = WebworkMemoryBundleMedium();
+        final medium = TomMemoryBundleMedium();
         var now = DateTime.utc(2026, 9, 30, 12);
         DateTime clock() => now;
 
@@ -417,7 +418,7 @@ void main() {
     test(
       'WONEPRPD139-12: retention deletes whole days, and only old ones',
       () async {
-        final medium = WebworkMemoryBundleMedium();
+        final medium = TomMemoryBundleMedium();
         var now = DateTime.utc(2026, 7, 1, 12);
         DateTime clock() => now;
         final log = await WebworkMediumAuditLog.open(
@@ -444,7 +445,7 @@ void main() {
     );
 
     test('WONEPRPD139-13: an unreadable file is skipped, not fatal', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await medium.writeString('2026-09-30/torn.json', '{"version": 1, "ent');
       final log = await WebworkMediumAuditLog.open(
         medium,

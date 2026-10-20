@@ -1,4 +1,4 @@
-/// woneprpc51 — `WebworkBundleMedium` carries bytes, and text is the convenience.
+/// woneprpc51 — `TomBundleMedium` carries bytes, and text is the convenience.
 ///
 /// The premise the todo names is that a bundle could only hold text: the
 /// medium's primitives were `readString` / `writeString`, the zip codec went
@@ -21,10 +21,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 
 import 'package:tom_github_api/testing.dart';
 
@@ -65,17 +65,17 @@ void main() async {
     });
 
     test('C51-02: a memory medium round-trips bytes [0918]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await medium.writeBytes(assetPath, payload);
       expect(await medium.readBytes(assetPath), payload);
     });
 
     test('C51-03: the zip codec round-trips bytes [0918]', () async {
-      final source = WebworkMemoryBundleMedium();
+      final source = TomMemoryBundleMedium();
       await source.writeBytes(assetPath, payload);
       await source.writeString(sectionPath, sectionText);
 
-      final restored = WebworkMemoryBundleMedium.fromZip(source.toZip());
+      final restored = TomMemoryBundleMedium.fromZip(source.toZip());
 
       expect(await restored.readBytes(assetPath), payload);
       expect(await restored.readString(sectionPath), sectionText,
@@ -87,12 +87,12 @@ void main() async {
       final dir = Directory.systemTemp.createTempSync('woneprpc51_dir');
       addTearDown(() => dir.deleteSync(recursive: true));
 
-      final medium = WebworkDirectoryBundleMedium(dir);
+      final medium = TomDirectoryBundleMedium(dir);
       await medium.writeBytes(assetPath, payload);
 
       expect(File('${dir.path}/$assetPath').readAsBytesSync(), payload,
           reason: 'what the medium wrote is what is on disk');
-      expect(await WebworkDirectoryBundleMedium(dir).readBytes(assetPath), payload,
+      expect(await TomDirectoryBundleMedium(dir).readBytes(assetPath), payload,
           reason: 'and a medium that did not write it reads the same bytes');
     });
 
@@ -107,7 +107,7 @@ void main() async {
       File('${dir.path}/$sectionPath').writeAsStringSync(sectionText);
 
       final medium =
-          await const WebworkLocalFileSystemStorage().readBundle(dir.path);
+          await const TomLocalFileSystemStorage().readBundle(dir.path);
 
       expect(await medium.listFiles(), contains(assetPath),
           reason: 'the old reader skipped what it could not decode, so an '
@@ -130,7 +130,7 @@ void main() async {
       const locator = 'github:al-the-bear/docs/mydoc.webwork';
       await storage.commit(
         locator,
-        WebworkChangeset(
+        TomChangeset(
           writes: {
             assetPath: payload,
             sectionPath: Uint8List.fromList(utf8.encode(sectionText)),
@@ -151,7 +151,7 @@ void main() async {
     test(
         'C51-07: `move` is byte-preserving, so the D21 §3 snapshot that '
         'retires an asset is the asset [0918]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await medium.writeBytes(assetPath, payload);
 
       await medium.move(assetPath, '.history/.assets/2b1c4f.png');
@@ -163,14 +163,14 @@ void main() async {
     test(
         'C51-08: the recorder carries the written bytes into the changeset '
         'verbatim [0918]', () async {
-      final recorder = WebworkRecordingBundleMedium(WebworkMemoryBundleMedium());
+      final recorder = TomRecordingBundleMedium(TomMemoryBundleMedium());
       await recorder.writeBytes(assetPath, payload);
       await recorder.writeString(sectionPath, sectionText);
 
       final changeset = recorder.changeset;
 
       expect(changeset.writes[assetPath], payload,
-          reason: 'this is the unit a WebworkStorage commits — a re-encode '
+          reason: 'this is the unit a TomStorage commits — a re-encode '
               'here would corrupt the asset between the save and the remote');
       expect(changeset.writes[sectionPath], utf8.encode(sectionText));
     });
@@ -182,10 +182,10 @@ void main() async {
       addTearDown(() => dir.deleteSync(recursive: true));
 
       final expected = Uint8List.fromList(utf8.encode(sectionText));
-      for (final medium in <WebworkBundleMedium>[
-        WebworkMemoryBundleMedium(),
-        WebworkDirectoryBundleMedium(dir),
-        WebworkRecordingBundleMedium(WebworkMemoryBundleMedium()),
+      for (final medium in <TomBundleMedium>[
+        TomMemoryBundleMedium(),
+        TomDirectoryBundleMedium(dir),
+        TomRecordingBundleMedium(TomMemoryBundleMedium()),
       ]) {
         await medium.writeString(sectionPath, sectionText);
         expect(await medium.readBytes(sectionPath), expected,
@@ -197,8 +197,8 @@ void main() async {
 
     test('C51-10: `fromText` and the byte map build the same bundle [0918]',
         () {
-      final fromText = WebworkMemoryBundleMedium.fromText({sectionPath: sectionText});
-      final fromBytes = WebworkMemoryBundleMedium({
+      final fromText = TomMemoryBundleMedium.fromText({sectionPath: sectionText});
+      final fromBytes = TomMemoryBundleMedium({
         sectionPath: Uint8List.fromList(utf8.encode(sectionText)),
       });
       expect(fromText.files, fromBytes.files);

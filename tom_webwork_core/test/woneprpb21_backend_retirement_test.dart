@@ -28,9 +28,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 
@@ -75,7 +76,7 @@ WebworkAppointment appointment({String id = idAppointment}) =>
 Credentials key(String pass) => Credentials(ProtectedValue.fromString(pass));
 
 WebworkSidecarAnnotationStore sidecar(
-  WebworkBundleMedium medium, {
+  TomBundleMedium medium, {
   String folder = '/folder',
   DateTime Function()? clock,
 }) =>
@@ -90,7 +91,7 @@ WebworkSidecarAnnotationStore sidecar(
 /// Retirement is a whole-folder act, so a one-bucket fixture would leave the
 /// "every bucket" half of every assertion untested.
 Future<WebworkSidecarAnnotationStore> populatedSidecar(
-  WebworkBundleMedium medium, {
+  TomBundleMedium medium, {
   DateTime Function()? clock,
 }) async {
   final store = sidecar(medium, clock: clock);
@@ -138,7 +139,7 @@ void main() {
     test(
         'WONEPRPB21-01: retiring deletes the sidecar and snapshots it into '
         '.history/collaboration [0809]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final store = await populatedSidecar(medium, clock: () => t0);
       final before = await medium.readString(WebworkCollaborationFiles.yaml);
 
@@ -159,7 +160,7 @@ void main() {
     test(
         'WONEPRPB21-02: a fresh store on a retired folder loads nothing, and '
         'the folder discovers no container [0809]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final store = await populatedSidecar(medium);
       await store.retire();
       await store.dispose();
@@ -174,7 +175,7 @@ void main() {
     test(
         'WONEPRPB21-03: a retired store is spent — it holds no buckets and a '
         'stray flush writes nothing back [0809]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final store = await populatedSidecar(medium);
 
       await store.retire();
@@ -192,7 +193,7 @@ void main() {
     test(
         'WONEPRPB21-04: retiring a folder that has no sidecar is a no-op, not '
         'an error [0809]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final store = sidecar(medium);
       await store.load();
 
@@ -209,7 +210,7 @@ void main() {
   group('woneprpb21 KDBX container retirement (D11 §5)', () {
     late Directory root;
     late String folder;
-    const storage = WebworkLocalFileSystemStorage();
+    const storage = TomLocalFileSystemStorage();
 
     WebworkKdbxAnnotationStore store({DateTime Function()? clock}) =>
         WebworkKdbxAnnotationStore(
@@ -312,7 +313,7 @@ void main() {
       // On disk, not `readBundle`'s detached copy: the conversion reads the
       // folder itself.
       final plain =
-          sidecar(WebworkDirectoryBundleMedium(Directory(folder)), folder: folder);
+          sidecar(TomDirectoryBundleMedium(Directory(folder)), folder: folder);
       await plain.addComment(idTasks, comment(body: 'Plaintext era.'));
       await plain.flush();
       await plain.dispose();
@@ -459,8 +460,8 @@ void main() {
     test(
         'WONEPRPB21-13: retiring against a report from a different source is '
         'refused [0809]', () async {
-      final from = await populatedSidecar(WebworkMemoryBundleMedium());
-      final to = sidecar(WebworkMemoryBundleMedium());
+      final from = await populatedSidecar(TomMemoryBundleMedium());
+      final to = sidecar(TomMemoryBundleMedium());
       final report = await webworkMigrateAnnotations(
         from: from,
         fromBackend: WebworkAnnotationBackend.sidecar,
@@ -489,7 +490,7 @@ void main() {
     test(
         'WONEPRPB21-14: sidecar → issues: the report is readable first, then '
         'the source is retired and the target is intact [0809]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final from = await populatedSidecar(medium);
       final server = serverWithRepo();
       final to = issueStore(server);
@@ -543,7 +544,7 @@ void main() {
       // wrote the annotations still has every thread in memory, so migrating
       // from it would prove nothing about what a migration actually reads.
       final from = issueStore(server);
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final to = sidecar(medium);
       final report = await webworkMigrateAnnotations(
         from: from,
@@ -587,7 +588,7 @@ void main() {
     test(
         'WONEPRPB21-16: re-running an interrupted migration before retirement '
         'reports the overlap and changes nothing [0809]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final from = await populatedSidecar(medium);
       final server = serverWithRepo();
       final to = issueStore(server);

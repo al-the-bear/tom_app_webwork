@@ -28,8 +28,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -81,12 +82,12 @@ void edit(WebworkOpenDocument open, String headline) =>
 /// the verdict a head read produces, and a storage that could also serve a
 /// bundle would let a cycle succeed for reasons unrelated to what is being
 /// asserted.
-class ThrottledStorage extends WebworkStorage {
+class ThrottledStorage extends TomStorage {
   /// When set, every head read is refused by a quota until this instant.
   DateTime? refuseUntil;
   
   /// Which limit [refuseUntil] stands for. Quota unless a case says otherwise.
-  WebworkRateLimitKind refuseKind = WebworkRateLimitKind.quota;
+  TomRateLimitKind refuseKind = TomRateLimitKind.quota;
 
   /// When true (and [refuseUntil] is not set), the remote is simply not there.
   bool unreachable = false;
@@ -101,32 +102,32 @@ class ThrottledStorage extends WebworkStorage {
     headReads++;
     final until = refuseUntil;
     if (until != null) {
-      throw WebworkRateLimitException(
+      throw TomRateLimitException(
         locator,
         kind: refuseKind,
         resetAt: until,
       );
     }
-    if (unreachable) throw WebworkStorageException(locator, 'unreachable');
+    if (unreachable) throw TomStorageException(locator, 'unreachable');
     return 'h0';
   }
 
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) async =>
-      throw WebworkStorageException(locator, 'unreachable');
+  Future<List<TomStorageEntry>> list(String locator) async =>
+      throw TomStorageException(locator, 'unreachable');
 
   @override
   Future<Uint8List> readBytes(String locator) async =>
-      throw WebworkStorageException(locator, 'unreachable');
+      throw TomStorageException(locator, 'unreachable');
 
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) async =>
-      throw WebworkStorageException(locator, 'unreachable');
+  Future<TomBundleMedium> readBundle(String locator) async =>
+      throw TomStorageException(locator, 'unreachable');
 
   @override
-  Future<String> commit(String locator, WebworkChangeset changeset,
-          {String? expectedHead, String? message, WebworkCommitProgressSink? onProgress}) async =>
-      throw WebworkStorageException(locator, 'unreachable');
+  Future<String> commit(String locator, TomChangeset changeset,
+          {String? expectedHead, String? message, TomCommitProgressSink? onProgress}) async =>
+      throw TomStorageException(locator, 'unreachable');
 
   @override
   Future<void> delete(String locator) async {}
@@ -146,12 +147,12 @@ WebworkAppState buildState(ThrottledStorage storage) {
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [WebworkLocalFileSystemStorage()],
+      backends: const [TomLocalFileSystemStorage()],
     ),
     keys: keys,
     sync: WebworkSyncController(
       scheduler: WebworkSyncScheduler(clock: () => now),
-      journal: WebworkMemoryCommitJournal(),
+      journal: TomMemoryCommitJournal(),
       documentStore: WebworkDocumentStore(backends: [storage]),
     ),
   );

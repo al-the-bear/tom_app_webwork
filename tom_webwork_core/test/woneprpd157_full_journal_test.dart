@@ -14,6 +14,7 @@ import 'dart:typed_data';
 
 import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
 
@@ -28,7 +29,7 @@ class _QuotaExceeded implements Exception {
 
 /// A medium that refuses writes while [full] is set, and deletes while
 /// [failDeletes] is.
-class _FillableMedium extends WebworkMemoryBundleMedium {
+class _FillableMedium extends TomMemoryBundleMedium {
   bool full = false;
   bool failDeletes = false;
 
@@ -52,7 +53,7 @@ void main() {
     () async {
       final remote = MemoryRemote();
       final medium = _FillableMedium();
-      final journal = WebworkMediumCommitJournal(medium: medium);
+      final journal = TomMediumCommitJournal(medium: medium);
       final log = TomInMemoryDiagnostics();
       await seedRemote(remote);
       final b = await joinRemote(remote, journal: journal);
@@ -99,7 +100,7 @@ void main() {
       'not thrown out of the cycle [1001]', () async {
     final remote = MemoryRemote();
     final medium = _FillableMedium();
-    final journal = WebworkMediumCommitJournal(medium: medium);
+    final journal = TomMediumCommitJournal(medium: medium);
     final log = TomInMemoryDiagnostics();
     await seedRemote(remote);
     final b = await joinRemote(remote, journal: journal);
@@ -134,7 +135,7 @@ void main() {
     final store = WebworkDocumentStore(backends: [storage]);
     final engine = WebworkSyncEngine(
       unit: WebworkDocumentSyncUnit(store: store, open: a.open),
-      journal: WebworkMemoryCommitJournal(),
+      journal: TomMemoryCommitJournal(),
     );
     final scheduler = WebworkSyncScheduler(diagnostics: log);
     addTearDown(scheduler.dispose);

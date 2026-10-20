@@ -18,13 +18,13 @@
 /// step with the credential the backend holds.
 ///
 /// No operation returns a secret: what is signed in is a
-/// [WebworkTokenListing], host and account.
+/// [TomTokenListing], host and account.
 library;
 
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 
 import 'token_keeper.dart';
 
@@ -40,7 +40,7 @@ class WebworkSignIn extends ChangeNotifier implements WebworkTokenKeeper {
 
   final WebworkTokenKeeper _keeper;
 
-  WebworkTokenListing? _signedIn;
+  TomTokenListing? _signedIn;
 
   /// Wraps [keeper], the store the root keeps tokens in, and reads from it
   /// whether [host] is signed in already — a root may start with a credential.
@@ -54,18 +54,18 @@ class WebworkSignIn extends ChangeNotifier implements WebworkTokenKeeper {
 
   /// The credential held for [host] — host and account, never a secret — or
   /// null while signed out.
-  WebworkTokenListing? get signedIn => _signedIn;
+  TomTokenListing? get signedIn => _signedIn;
 
   @override
   bool get keepsBeyondSession => _keeper.keepsBeyondSession;
 
   @override
-  Future<List<WebworkTokenListing>> listTokens() => _keeper.listTokens();
+  Future<List<TomTokenListing>> listTokens() => _keeper.listTokens();
 
   /// Keeps [token] through the root's keeper and, when it is for [host],
   /// shows it as signed in.
   @override
-  Future<bool> storeToken(WebworkToken token) async {
+  Future<bool> storeToken(TomToken token) async {
     final landed = await _keeper.storeToken(token);
     await _refresh();
     return landed;

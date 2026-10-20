@@ -11,6 +11,9 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
+  # The storage port, media, cache and offline journal.
+  tom_core_storage:
+    path: ../../tom_ai/core/tom_core_storage
   # The structured diagnostics port (package:tom_basics/diagnostics.dart) and,
   # in an io build, its rolling file sink.
   tom_basics:
@@ -68,9 +71,6 @@ dependencies:
   # from inside it by `tool/package_seams.dart`.
   meta: ^1.15.0
   path: ^1.9.0
-  # AES-GCM for D3 §3.2's optional cache encryption. Reached only through
-  # `tom_webwork_cipher.dart`; the default barrel links no cipher.
-  pointycastle: ^4.0.0
   # The D2 §7 undo contract (`ForgeUndoManager` + `DefaultUndoManager`), reused
   # rather than redefined. Webwork (GPL/AGPL) → Forge (BSD-3-Clause) is the
   # permitted licence direction (D12 §8); the reverse arrow is what

@@ -13,9 +13,9 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 Directory _scratch() {
@@ -34,7 +34,7 @@ Directory _scratch() {
 
 WebworkDeviceSettings _device(Directory dir) => WebworkDeviceSettings(
   locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
-  storage: const WebworkLocalFileSystemStorage(),
+  storage: const TomLocalFileSystemStorage(),
 );
 
 Future<void> _boot(WidgetTester tester, Directory dir) async {

@@ -12,6 +12,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_github_api/testing.dart';
@@ -55,7 +56,7 @@ class Workspace {
 
   Workspace._(this.server, this.storage, this.scheduler, this.engines);
 
-  static Future<Workspace> of(int documents, {WebworkCommitJournal? journal}) async {
+  static Future<Workspace> of(int documents, {TomCommitJournal? journal}) async {
     final server = FakeGitHubServer();
     server.repo('al-the-bear/docs');
     final storage = WebworkGitHubStorage.withClient(
@@ -80,7 +81,7 @@ class Workspace {
       await store.save(open, now: t0);
       final engine = WebworkSyncEngine(
         unit: WebworkDocumentSyncUnit(store: store, open: open),
-        journal: (n == 1 ? journal : null) ?? WebworkMemoryCommitJournal(),
+        journal: (n == 1 ? journal : null) ?? TomMemoryCommitJournal(),
         clock: clock,
       );
       engines.add(engine);
@@ -99,11 +100,11 @@ class Workspace {
 
 /// Puts the workspace inside a wait of [kind] with one refused tick, and
 /// returns the requests spent so far.
-Future<int> waitOf(Workspace ws, WebworkRateLimitKind kind) async {
+Future<int> waitOf(Workspace ws, TomRateLimitKind kind) async {
   ws.server.canned.add(switch (kind) {
-    WebworkRateLimitKind.quota => rateLimited(now.add(const Duration(hours: 1))),
-    WebworkRateLimitKind.throttle => secondaryRateLimited(),
-    WebworkRateLimitKind.blocked => secondaryRateLimited(blocked: true),
+    TomRateLimitKind.quota => rateLimited(now.add(const Duration(hours: 1))),
+    TomRateLimitKind.throttle => secondaryRateLimited(),
+    TomRateLimitKind.blocked => secondaryRateLimited(blocked: true),
   });
   await ws.scheduler.tick();
   expect(ws.scheduler.deferredUntil, isNotNull, reason: 'the premise');
@@ -118,7 +119,7 @@ void main() {
       '[0930]', () async {
     final ws = await Workspace.of(2);
     addTearDown(ws.dispose);
-    final spent = await waitOf(ws, WebworkRateLimitKind.quota);
+    final spent = await waitOf(ws, TomRateLimitKind.quota);
     expect(ws.scheduler.manualSyncAsks(locatorFor(1)), isFalse);
     expect(ws.scheduler.manualSyncAsksAny, isFalse);
 
@@ -137,7 +138,7 @@ void main() {
       'retires the wait [0930]', () async {
     final ws = await Workspace.of(2);
     addTearDown(ws.dispose);
-    final spent = await waitOf(ws, WebworkRateLimitKind.throttle);
+    final spent = await waitOf(ws, TomRateLimitKind.throttle);
     expect(ws.scheduler.manualSyncAsks(locatorFor(1)), isTrue);
 
     await ws.scheduler.syncAll();
@@ -152,7 +153,7 @@ void main() {
       'renews the block [0930]', () async {
     final ws = await Workspace.of(2);
     addTearDown(ws.dispose);
-    final spent = await waitOf(ws, WebworkRateLimitKind.blocked);
+    final spent = await waitOf(ws, TomRateLimitKind.blocked);
     expect(ws.scheduler.manualSyncAsks(locatorFor(1)), isFalse);
 
     ws.server.canned.add(secondaryRateLimited(blocked: true));
@@ -168,7 +169,7 @@ void main() {
       '[0930]', () async {
     final ws = await Workspace.of(1);
     addTearDown(ws.dispose);
-    final spent = await waitOf(ws, WebworkRateLimitKind.throttle);
+    final spent = await waitOf(ws, TomRateLimitKind.throttle);
     await ws.scheduler.tick();
     expect(ws.spent, spent, reason: 'B36-10, unchanged');
   });
@@ -177,7 +178,7 @@ void main() {
       'request [0930]', () async {
     final ws = await Workspace.of(2);
     addTearDown(ws.dispose);
-    final spent = await waitOf(ws, WebworkRateLimitKind.throttle);
+    final spent = await waitOf(ws, TomRateLimitKind.throttle);
     ws.server.canned.add(secondaryRateLimited());
 
     await ws.scheduler.syncAll();
@@ -196,13 +197,13 @@ void main() {
     // journaled by an earlier process never cycled on the timer, and the
     // commit was never delivered — the drop D3 §4 forbids. The scheduler now
     // primes the count from the local journal before asking.
-    final journal = WebworkMemoryCommitJournal();
+    final journal = TomMemoryCommitJournal();
     final ws = await Workspace.of(1, journal: journal);
     addTearDown(ws.dispose);
     final open = ws.engines.first.unit as WebworkDocumentSyncUnit;
     await journal.append(
       locator: locatorFor(1),
-      changeset: WebworkChangeset.singleFile(
+      changeset: TomChangeset.singleFile(
         Uint8List.fromList('from an earlier session'.codeUnits),
       ),
       baseHead: open.head,

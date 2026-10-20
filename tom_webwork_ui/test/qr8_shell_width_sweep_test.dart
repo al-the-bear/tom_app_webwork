@@ -51,8 +51,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -226,7 +227,7 @@ class _LoudSyncController extends WebworkSyncController {
   _LoudSyncController()
     : super(
         scheduler: WebworkSyncScheduler(),
-        journal: WebworkMemoryCommitJournal(),
+        journal: TomMemoryCommitJournal(),
       );
 
   @override
@@ -319,15 +320,15 @@ class _LongTokens implements WebworkTokenKeeper {
   bool get keepsBeyondSession => true;
 
   @override
-  Future<List<WebworkTokenListing>> listTokens() async => const [
-    WebworkTokenListing(
+  Future<List<TomTokenListing>> listTokens() async => const [
+    TomTokenListing(
       host: 'git.a-very-long-enterprise-hostname.example.com',
       account: 'a-reviewer-with-a-long-account-name',
     ),
   ];
 
   @override
-  Future<bool> storeToken(WebworkToken token) async => false;
+  Future<bool> storeToken(TomToken token) async => false;
 
   @override
   Future<bool> revokeToken(String host) async => false;
@@ -365,7 +366,7 @@ WebworkAppState buildState({
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [WebworkLocalFileSystemStorage()],
+      backends: const [TomLocalFileSystemStorage()],
       codecs: [
         const WebworkBundleDocumentCodec(),
         if (settingsFull) WebworkKdbxDocumentCodec(keys: provider),
@@ -396,7 +397,7 @@ WebworkAppState buildState({
         ? _LoudSyncController()
         : WebworkSyncController(
             scheduler: WebworkSyncScheduler(),
-            journal: WebworkMemoryCommitJournal(),
+            journal: TomMemoryCommitJournal(),
           ),
     ai: ai,
     aiTrail: aiTrail,
@@ -664,7 +665,7 @@ Future<WebworkAnnotationController> annotatedFolder(String locator) async {
   final scope = WebworkAnnotationScope.forDocument(locator);
   final store = WebworkSidecarAnnotationStore(
     scope: scope,
-    medium: WebworkMemoryBundleMedium(),
+    medium: TomMemoryBundleMedium(),
   );
   await store.load();
   final at = DateTime.utc(2026, 9, 30, 9);
@@ -1642,10 +1643,10 @@ void main() {
             location: longLocator,
             unpushed: [
               for (var n = 0; n < 3; n++)
-                WebworkPendingCommit(
+                TomPendingCommit(
                   sequence: n,
                   locator: n.isEven ? longLocator : otherLocator,
-                  changeset: WebworkChangeset(),
+                  changeset: TomChangeset(),
                   baseHead: 'f3a9c1d2e4b5',
                   version: 1,
                   queuedAt: DateTime.utc(2026, 9, 30, 9, n),

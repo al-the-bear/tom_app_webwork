@@ -2,18 +2,16 @@
 /// created or saved.
 ///
 /// The storage layer already says what happened: every refusal is a
-/// [WebworkStorageException] whose `message` names the path, the cause and,
+/// [TomStorageException] whose `message` names the path, the cause and,
 /// where there is one, the remedy. This turns one into a
 /// [TomDiagnosticNotice], so the sentence a person reads and the event the
 /// log keeps come from one producer and cannot drift.
 library;
 
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import '../model/errors.dart';
 import 'document_store.dart';
-import 'lfs_pointer.dart';
-import 'storage.dart';
-import 'token_source.dart';
 
 /// Which lifecycle command failed.
 enum WebworkStorageStep {
@@ -47,11 +45,11 @@ enum WebworkStorageStep {
 bool webworkStorageFailureIsRetryable(Object error) {
   if (error is WebworkCommitFailedException) {
     final cause = error.cause;
-    return cause is! WebworkStorageException ||
+    return cause is! TomStorageException ||
         webworkStorageFailureIsRetryable(cause);
   }
-  return error is WebworkUnreachableException ||
-      error is WebworkRateLimitException;
+  return error is TomUnreachableException ||
+      error is TomRateLimitException;
 }
 
 /// The notice for [error], met while [step] was run on [locator].
@@ -79,12 +77,12 @@ TomDiagnosticNotice webworkStorageFailureNotice({
   if (error is WebworkCommitFailedException && error.cause != null) {
     fields['cause'] = error.cause.runtimeType.toString();
   }
-  if (error is WebworkRateLimitException) {
+  if (error is TomRateLimitException) {
     fields['kind'] = error.kind.name;
     final wait = error.retryAfter(now: now);
     if (wait != null) fields['retryAfterMs'] = wait.inMilliseconds;
   }
-  if (error is WebworkLfsObjectException) fields['path'] = error.path;
+  if (error is TomLfsObjectException) fields['path'] = error.path;
 
   return TomDiagnosticNotice(
     operation: 'document.${step.id}.failed',
@@ -99,15 +97,15 @@ String _sentence(WebworkStorageStep step, Object error, DateTime? now) {
   // business; a person needs what the commit met.
   if (error is WebworkCommitFailedException) {
     final cause = error.cause;
-    if (cause is WebworkStorageException) return _sentence(step, cause, now);
+    if (cause is TomStorageException) return _sentence(step, cause, now);
     return 'The document could not be written to its storage. Your changes '
         'are kept here; try again.';
   }
-  if (error is WebworkContainerNotFoundException) {
+  if (error is TomContainerNotFoundException) {
     return 'There is no document at this location. It may have been moved '
         'or deleted.';
   }
-  if (error is WebworkRateLimitException) {
+  if (error is TomRateLimitException) {
     final wait = error.retryAfter(now: now);
     if (wait == null) {
       return 'The storage service is limiting requests and did not say for '
@@ -121,14 +119,14 @@ String _sentence(WebworkStorageStep step, Object error, DateTime? now) {
             '${minutes <= 1 ? 'about a minute' : 'about $minutes minutes'} '
             'before trying again.';
   }
-  if (error is WebworkTokenRequiredException) {
+  if (error is TomTokenRequiredException) {
     return 'No access token is configured for ${error.host}.';
   }
-  if (error is WebworkTokenRejectedException) {
+  if (error is TomTokenRejectedException) {
     return '${error.host} refused the access token. It may have expired or '
         'been revoked.';
   }
-  if (error is WebworkStorageException) return error.message;
+  if (error is TomStorageException) return error.message;
   // The format refusals already say what a person needs — both versions, both
   // section ids, both roots — so their sentence is shown as it is, not behind
   // the generic "could not be read" that would hide the remedy.

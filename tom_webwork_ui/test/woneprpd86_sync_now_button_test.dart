@@ -10,8 +10,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -28,9 +29,9 @@ WebworkDocument doc() => WebworkDocument.of(rootId: idRoot, sections: [
   ),
 ]);
 
-class ThrottledStorage extends WebworkStorage {
+class ThrottledStorage extends TomStorage {
   DateTime? refuseUntil;
-  WebworkRateLimitKind refuseKind = WebworkRateLimitKind.quota;
+  TomRateLimitKind refuseKind = TomRateLimitKind.quota;
   int headReads = 0;
 
   @override
@@ -41,29 +42,29 @@ class ThrottledStorage extends WebworkStorage {
     headReads++;
     final until = refuseUntil;
     if (until != null) {
-      throw WebworkRateLimitException(locator, kind: refuseKind, resetAt: until);
+      throw TomRateLimitException(locator, kind: refuseKind, resetAt: until);
     }
     return 'h0';
   }
 
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) async =>
-      throw WebworkStorageException(locator, 'unreachable');
+  Future<List<TomStorageEntry>> list(String locator) async =>
+      throw TomStorageException(locator, 'unreachable');
 
   @override
   Future<Uint8List> readBytes(String locator) async =>
-      throw WebworkStorageException(locator, 'unreachable');
+      throw TomStorageException(locator, 'unreachable');
 
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) async =>
-      throw WebworkStorageException(locator, 'unreachable');
+  Future<TomBundleMedium> readBundle(String locator) async =>
+      throw TomStorageException(locator, 'unreachable');
 
   @override
-  Future<String> commit(String locator, WebworkChangeset changeset,
+  Future<String> commit(String locator, TomChangeset changeset,
           {String? expectedHead,
           String? message,
-          WebworkCommitProgressSink? onProgress}) async =>
-      throw WebworkStorageException(locator, 'unreachable');
+          TomCommitProgressSink? onProgress}) async =>
+      throw TomStorageException(locator, 'unreachable');
 
   @override
   Future<void> delete(String locator) async {}
@@ -79,12 +80,12 @@ class ThrottledStorage extends WebworkStorage {
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [WebworkLocalFileSystemStorage()],
+      backends: const [TomLocalFileSystemStorage()],
     ),
     keys: keys,
     sync: WebworkSyncController(
       scheduler: WebworkSyncScheduler(clock: () => now),
-      journal: WebworkMemoryCommitJournal(),
+      journal: TomMemoryCommitJournal(),
       documentStore: WebworkDocumentStore(backends: [storage]),
     ),
   );
@@ -95,7 +96,7 @@ Future<void> openAndRefuse(
   WidgetTester tester,
   WebworkAppState state,
   ThrottledStorage storage,
-  WebworkRateLimitKind kind,
+  TomRateLimitKind kind,
 ) async {
   // Opening puts the document on the loop; nothing is tracked by hand.
   state.workspace.openDocument(
@@ -129,9 +130,9 @@ void main() {
   setUp(() => now = t0);
 
   for (final (kind, enabled, fragment) in [
-    (WebworkRateLimitKind.quota, false, 'Paused until'),
-    (WebworkRateLimitKind.throttle, true, ' now'),
-    (WebworkRateLimitKind.blocked, false, 'Blocked until ~'),
+    (TomRateLimitKind.quota, false, 'Paused until'),
+    (TomRateLimitKind.throttle, true, ' now'),
+    (TomRateLimitKind.blocked, false, 'Blocked until ~'),
   ]) {
     testWidgets('D86-06/${kind.name}: the button is ${enabled ? 'enabled' : 'disabled with the reason'} [0930]',
         (tester) async {
@@ -153,7 +154,7 @@ void main() {
       'spends nothing through a block [0930]', (tester) async {
     final h = build();
     addTearDown(h.state.dispose);
-    await openAndRefuse(tester, h.state, h.storage, WebworkRateLimitKind.blocked);
+    await openAndRefuse(tester, h.state, h.storage, TomRateLimitKind.blocked);
     final reads = h.storage.headReads;
 
     await h.state.sync.syncNow(locator: locA);

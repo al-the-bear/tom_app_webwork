@@ -8,7 +8,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 
 void main() {
@@ -19,7 +19,7 @@ void main() {
       expect(await source.tokenFor('github.com'), isNull);
 
       source.holdForSession(
-          const WebworkToken(host: 'github.com', secret: 'ghp_session'));
+          const TomToken(host: 'github.com', secret: 'ghp_session'));
 
       final token = await source.tokenFor('github.com');
       expect(token?.secret, 'ghp_session');
@@ -35,7 +35,7 @@ void main() {
       // path is then also the session's alone.
       final source = WebworkAppTokenSource(() => null);
       source.holdForSession(
-          const WebworkToken(host: 'github.com', secret: 'ghp_session'));
+          const TomToken(host: 'github.com', secret: 'ghp_session'));
       expect(await source.tokenFor('github.com'), isNotNull);
 
       // Revoking forgets the session's copy, as it does a typed one, and

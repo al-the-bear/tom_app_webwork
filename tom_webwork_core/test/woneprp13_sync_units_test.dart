@@ -24,6 +24,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'support/memory_annotation_store.dart';
@@ -136,13 +137,13 @@ Future<void> otherDeviceAnnotates(
   const codec = WebworkCollaborationCodec();
   final storage = MemoryStorage(remote);
   final existing = remote.textSnapshot(sidecarLocator)[
-      WebworkChangeset.containerPath];
+      TomChangeset.containerPath];
   final state =
       existing == null ? WebworkCollaboration() : codec.decode(existing);
   change(state);
   await storage.commit(
     sidecarLocator,
-    WebworkChangeset.singleFile(
+    TomChangeset.singleFile(
       Uint8List.fromList(utf8.encode(codec.encode(state))),
     ),
     expectedHead: remote.headOf(sidecarLocator),
@@ -174,7 +175,7 @@ void main() {
         await store.save(open, now: t0);
         final engine = WebworkSyncEngine(
           unit: WebworkDocumentSyncUnit(store: store, open: open),
-          journal: WebworkMemoryCommitJournal(),
+          journal: TomMemoryCommitJournal(),
         );
         opens.add(open);
         engines.add(engine);
@@ -306,7 +307,7 @@ void main() {
       await store.save(open, now: t0);
       engine = WebworkSyncEngine(
         unit: WebworkDocumentSyncUnit(store: store, open: open),
-        journal: WebworkMemoryCommitJournal(),
+        journal: TomMemoryCommitJournal(),
       );
     });
 
@@ -346,7 +347,7 @@ void main() {
       // downloaded perfectly is the failure this ordering exists to prevent.
       expect(status.offline, isFalse);
       expect(status.rateLimitedUntil, isNull);
-      expect(status.lastError, isA<WebworkKeyRequiredException>());
+      expect(status.lastError, isA<TomKeyRequiredException>());
     });
 
     test('WONEPRP13-8: a unit waiting for its key spends no further polls, and '
@@ -396,7 +397,7 @@ void main() {
       final otherOpen = await otherStore.open(locatorFor(2));
       final otherEngine = WebworkSyncEngine(
         unit: WebworkDocumentSyncUnit(store: otherStore, open: otherOpen),
-        journal: WebworkMemoryCommitJournal(),
+        journal: TomMemoryCommitJournal(),
       );
       final scheduler = WebworkSyncScheduler()
         ..add(engine)
@@ -446,7 +447,7 @@ void main() {
       );
       engine = WebworkSyncEngine(
         unit: unit,
-        journal: WebworkMemoryCommitJournal(),
+        journal: TomMemoryCommitJournal(),
       );
     });
 
@@ -492,7 +493,7 @@ void main() {
 
       const codec = WebworkCollaborationCodec();
       final landed = codec.decode(
-        remote.textSnapshot(sidecarLocator)[WebworkChangeset.containerPath]!,
+        remote.textSnapshot(sidecarLocator)[TomChangeset.containerPath]!,
       );
       expect(landed.sections[idIntro]!.comments.single.body, 'first note');
     });
@@ -578,7 +579,7 @@ void main() {
 
       const codec = WebworkCollaborationCodec();
       final landed = codec.decode(
-        remote.textSnapshot(sidecarLocator)[WebworkChangeset.containerPath]!,
+        remote.textSnapshot(sidecarLocator)[TomChangeset.containerPath]!,
       );
       expect(landed.sections[idIntro]!.comments.single.body, 'their edit');
       expect(engine.state, WebworkSyncState.clean);
@@ -592,7 +593,7 @@ void main() {
       await store.save(open, now: t0);
       final documentEngine = WebworkSyncEngine(
         unit: WebworkDocumentSyncUnit(store: store, open: open),
-        journal: WebworkMemoryCommitJournal(),
+        journal: TomMemoryCommitJournal(),
       );
       final scheduler = WebworkSyncScheduler()
         ..add(engine)
@@ -643,7 +644,7 @@ void main() {
       expect(recovered.state, WebworkSyncState.clean);
       const codec = WebworkCollaborationCodec();
       final landed = codec.decode(
-        remote.textSnapshot(sidecarLocator)[WebworkChangeset.containerPath]!,
+        remote.textSnapshot(sidecarLocator)[TomChangeset.containerPath]!,
       );
       expect(landed.sections[idIntro]!.comments.single.body, 'written offline');
     });
@@ -682,7 +683,7 @@ void main() {
       await store.save(open, now: t0);
       engine = WebworkSyncEngine(
         unit: WebworkDocumentSyncUnit(store: store, open: open),
-        journal: WebworkMemoryCommitJournal(),
+        journal: TomMemoryCommitJournal(),
       );
     });
 

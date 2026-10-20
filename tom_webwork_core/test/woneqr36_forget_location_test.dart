@@ -12,6 +12,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -27,13 +28,13 @@ Uint8List bytes(String text) => Uint8List.fromList(utf8.encode(text));
 
 const key = WebworkKeyMaterial(passphrase: 'secret');
 
-WebworkChangeset change(String text) =>
-    WebworkChangeset(writes: {'webwork.yaml': bytes(text)});
+TomChangeset change(String text) =>
+    TomChangeset(writes: {'webwork.yaml': bytes(text)});
 
 /// The `meta/` and `blobs/` files a medium holds, `index.json` aside.
-Future<List<String>> cacheFiles(WebworkBundleMedium medium) async => [
+Future<List<String>> cacheFiles(TomBundleMedium medium) async => [
       for (final path in await medium.listFiles())
-        if (path != WebworkStorageCache.indexPath) path,
+        if (path != TomStorageCache.indexPath) path,
     ];
 
 void main() {
@@ -42,8 +43,8 @@ void main() {
         'WONEQR36-B6: scrubLocation removes the blobs only the location '
         'reaches, keeps a blob another location shares, and removes its '
         'meta/ scope only [1002]', () async {
-      final medium = WebworkMemoryBundleMedium();
-      final cache = WebworkStorageCache(medium: medium);
+      final medium = TomMemoryBundleMedium();
+      final cache = TomStorageCache(medium: medium);
       await cache.writeBlob('only-a', bytes('a'), owner: docA);
       await cache.writeBlob('only-b', bytes('b'), owner: docB);
       await cache.writeBlob('shared', bytes('s'), owner: docA);
@@ -80,7 +81,7 @@ void main() {
 
       // The owners survive a restart: a fresh cache over the same medium
       // still knows `shared` is reached from elsewhere.
-      final reopened = WebworkStorageCache(medium: medium);
+      final reopened = TomStorageCache(medium: medium);
       await reopened.scrubLocation('github:al-the-bear/other@main');
       expect(await reopened.readBlob('shared'), isNull);
       expect(await reopened.readBlob('beside'), bytes('t'));
@@ -89,8 +90,8 @@ void main() {
     test(
         'WONEQR36-B7: a blob with no recorded owner is scrubbed — provenance '
         'unknown is not provenance elsewhere [1002]', () async {
-      final medium = WebworkMemoryBundleMedium();
-      final cache = WebworkStorageCache(medium: medium);
+      final medium = TomMemoryBundleMedium();
+      final cache = TomStorageCache(medium: medium);
       await cache.writeBlob('anonymous', bytes('?'));
       await cache.writeBlob('kept', bytes('k'), owner: otherDoc);
       final scrub = await cache.scrubLocation(docsLocation);
@@ -107,8 +108,8 @@ void main() {
           'location, returns them, and keeps the rest in order [1002]',
           () async {
         final journal = kind == 'memory'
-            ? WebworkMemoryCommitJournal()
-            : WebworkMediumCommitJournal(medium: WebworkMemoryBundleMedium());
+            ? TomMemoryCommitJournal()
+            : TomMediumCommitJournal(medium: TomMemoryBundleMedium());
         for (final locator in [docA, otherDoc, docB, teammates]) {
           await journal.append(
             locator: locator,
@@ -133,11 +134,11 @@ void main() {
     late WebworkInMemoryKeyStore keyStore;
     late WebworkMemoryKeyRegistry documents;
     late WebworkMemoryKeyRegistry collaboration;
-    late WebworkMemoryCommitJournal journal;
-    late WebworkMemoryBundleMedium medium;
-    late WebworkStorageCache cache;
+    late TomMemoryCommitJournal journal;
+    late TomMemoryBundleMedium medium;
+    late TomStorageCache cache;
 
-    WebworkLocationForgetting forgetting({List<WebworkStorage>? backends}) =>
+    WebworkLocationForgetting forgetting({List<TomStorage>? backends}) =>
         WebworkLocationForgetting(
           locations: locations,
           keyStore: keyStore,
@@ -145,7 +146,7 @@ void main() {
           cache: cache,
           journal: journal,
           backends: backends ??
-              [WebworkGitHubStorage(tokens: WebworkInMemoryTokenSource())],
+              [WebworkGitHubStorage(tokens: TomInMemoryTokenSource())],
         );
 
     setUp(() async {
@@ -166,13 +167,13 @@ void main() {
       // Outside the location.
       await keyStore.saveOverride(otherDoc, key);
       documents.registerKeyFor(otherDoc, key);
-      journal = WebworkMemoryCommitJournal();
+      journal = TomMemoryCommitJournal();
       await journal.append(
           locator: docA, changeset: change('a'), baseHead: 'h', version: 2);
       await journal.append(
           locator: otherDoc, changeset: change('o'), baseHead: 'h', version: 3);
-      medium = WebworkMemoryBundleMedium();
-      cache = WebworkStorageCache(medium: medium);
+      medium = TomMemoryBundleMedium();
+      cache = TomStorageCache(medium: medium);
       await cache.writeBlob('a', bytes('a'), owner: docA);
       await cache.writeBlob('o', bytes('o'), owner: otherDoc);
       await cache.writeMeta(
@@ -244,12 +245,12 @@ void main() {
         'WONEQR36-B12: the GitHub backend answers its repository as the '
         'meta/ scope, a local backend none, and a Windows path continues a '
         'location at a backslash [1002]', () {
-      final github = WebworkGitHubStorage(tokens: WebworkInMemoryTokenSource());
+      final github = WebworkGitHubStorage(tokens: TomInMemoryTokenSource());
       expect(github.cacheMetaScope('github:o/r'), ['github', 'o', 'r']);
       expect(github.cacheMetaScope('github:o/r@dev/a/b'), ['github', 'o', 'r']);
       expect(github.cacheMetaScope('/Users/me/docs'), isNull);
-      expect(webworkLocationCovers(r'C:\Docs', r'C:\Docs\a.webwork'), isTrue);
-      expect(webworkLocationCovers(r'C:\Docs', r'C:\Docsx\a.webwork'), isFalse);
+      expect(tomLocationCovers(r'C:\Docs', r'C:\Docs\a.webwork'), isTrue);
+      expect(tomLocationCovers(r'C:\Docs', r'C:\Docsx\a.webwork'), isFalse);
     });
   });
 
@@ -260,8 +261,8 @@ void main() {
     final server = FakeGitHubServer();
     server.repo('al-the-bear/docs').defaultBranch = 'main';
     server.repo('al-the-bear/other').defaultBranch = 'main';
-    final medium = WebworkMemoryBundleMedium();
-    final cache = WebworkStorageCache(medium: medium);
+    final medium = TomMemoryBundleMedium();
+    final cache = TomStorageCache(medium: medium);
     final storage = WebworkGitHubStorage.withClient(
       GitHubApiClient(
         token: 'test-token',
@@ -273,8 +274,8 @@ void main() {
     );
     const docsFile = '$docsLocation/a.webwork.yaml';
     const otherFile = 'github:al-the-bear/other@main/b.webwork.yaml';
-    await storage.commit(docsFile, WebworkChangeset.singleFile(bytes('A')));
-    await storage.commit(otherFile, WebworkChangeset.singleFile(bytes('B')));
+    await storage.commit(docsFile, TomChangeset.singleFile(bytes('A')));
+    await storage.commit(otherFile, TomChangeset.singleFile(bytes('B')));
     expect(await storage.readBytes(docsFile), bytes('A'));
     expect(await storage.readBytes(otherFile), bytes('B'));
     final before = await cacheFiles(medium);
@@ -299,7 +300,7 @@ void main() {
     expect(after.where((p) => p.startsWith('meta/github/al-the-bear/other')),
         isNotEmpty);
     // The other repository's content is still served from the cache.
-    final served = WebworkStorageCache(medium: medium);
+    final served = TomStorageCache(medium: medium);
     final blobs = after.where((p) => p.startsWith('blobs/')).toList();
     expect(blobs, isNotEmpty);
     var held = 0;

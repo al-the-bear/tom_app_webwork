@@ -23,6 +23,6 @@ void main() {
       'directly, or catches a storage failure for itself [0930]', () {
     expect(source, isNot(contains(RegExp(r'lifecycle\s*\.\s*open\('))));
     expect(source, isNot(contains(RegExp(r'lifecycle\s*\.\s*create\('))));
-    expect(source, isNot(contains('on WebworkStorageException')));
+    expect(source, isNot(contains('on TomStorageException')));
   });
 }

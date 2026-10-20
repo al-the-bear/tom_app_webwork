@@ -22,6 +22,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -98,7 +99,7 @@ class _Device {
   ) async {
     await app.lifecycle.create(locator, doc);
     if (locator.endsWith('.kdbx')) {
-      final bytes = remote.snapshot(locator)[WebworkChangeset.containerPath]!;
+      final bytes = remote.snapshot(locator)[TomChangeset.containerPath]!;
       final file = await kdbxStore.format.read(
         bytes,
         Credentials(ProtectedValue.fromString(passphrase)),
@@ -111,7 +112,7 @@ class _Device {
           .replaceFirst(sound, broken);
       entry.setString(WebworkKdbxStore.keyContent, PlainValue(handBroken));
       remote.apply(
-          locator, WebworkChangeset.singleFile(await file.save()), 'broken');
+          locator, TomChangeset.singleFile(await file.save()), 'broken');
       return (part: sectionId, line: lineOfTab(handBroken));
     }
     final files = remote.snapshot(locator);
@@ -120,7 +121,7 @@ class _Device {
     final handBroken = utf8.decode(files[part]!).replaceFirst(sound, broken);
     remote.apply(
       locator,
-      WebworkChangeset(
+      TomChangeset(
           writes: {part: Uint8List.fromList(utf8.encode(handBroken))}),
       'broken',
     );

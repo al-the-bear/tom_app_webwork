@@ -1,12 +1,12 @@
 /// woneprpb5 — the encrypted collaboration container (D11 §2.2, §2.3) and the
 /// §4.1/§4.2 container machinery that decides which form a folder has.
 ///
-/// The transport is a **real temp directory behind `WebworkLocalFileSystemStorage`**,
+/// The transport is a **real temp directory behind `TomLocalFileSystemStorage`**,
 /// not the in-memory harness the sync tests use. `MemoryRemote` stores file
 /// contents as `String` (it `utf8.decode`s every write), so it cannot carry a
 /// KDBX container at all — and widening it to bytes would change what
 /// `woneprp10`/`woneprp13` read back out of `remote.snapshot`. Using the real
-/// backend also gives `WebworkLocalFileSystemStorage` its first tests, which is where
+/// backend also gives `TomLocalFileSystemStorage` its first tests, which is where
 /// the "a collaboration file is not a document, so `WebworkDocumentFormat`
 /// cannot classify its locator" bug surfaced.
 library;
@@ -16,8 +16,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 const idIntro = '7f3c9e21-2222-4a5b-8c6d-000000000002';
@@ -78,7 +79,7 @@ WebworkSectionAnnotations fullBucket() => WebworkSectionAnnotations(
 
 Credentials key(String pass) => Credentials(ProtectedValue.fromString(pass));
 
-/// [WebworkLocalFileSystemStorage] with a hook that fires **inside** a commit, after
+/// [TomLocalFileSystemStorage] with a hook that fires **inside** a commit, after
 /// the caller has read the head it is committing against.
 ///
 /// That window is the only place a compare-and-swap can actually be lost, and
@@ -86,8 +87,8 @@ Credentials key(String pass) => Credentials(ProtectedValue.fromString(pass));
 /// sequence each re-read the head first, so they merge rather than race. Without
 /// this, the retry loop is unreachable code that no test distinguishes from a
 /// loop that gives up.
-class RacingStorage extends WebworkStorage {
-  static const _inner = WebworkLocalFileSystemStorage();
+class RacingStorage extends TomStorage {
+  static const _inner = TomLocalFileSystemStorage();
 
   /// Called before each commit is attempted; return normally to let it proceed.
   Future<void> Function(int attempt)? onCommit;
@@ -98,13 +99,13 @@ class RacingStorage extends WebworkStorage {
   bool handles(String locator) => _inner.handles(locator);
 
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) => _inner.list(locator);
+  Future<List<TomStorageEntry>> list(String locator) => _inner.list(locator);
 
   @override
   Future<Uint8List> readBytes(String locator) => _inner.readBytes(locator);
 
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) => _inner.readBundle(locator);
+  Future<TomBundleMedium> readBundle(String locator) => _inner.readBundle(locator);
 
   @override
   Future<void> delete(String locator) => _inner.delete(locator);
@@ -115,10 +116,10 @@ class RacingStorage extends WebworkStorage {
   @override
   Future<String> commit(
     String locator,
-    WebworkChangeset changeset, {
+    TomChangeset changeset, {
     String? expectedHead,
     String? message,
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   }) async {
     // Counted before the hook, and deliberately not as `onCommit?.call(++commits)`:
     // `?.` short-circuits its own arguments, so commits made while no hook is
@@ -134,7 +135,7 @@ class RacingStorage extends WebworkStorage {
 void main() {
   late Directory root;
   late String folder;
-  const storage = WebworkLocalFileSystemStorage();
+  const storage = TomLocalFileSystemStorage();
   const scopeless = WebworkAnnotationScope('');
 
   WebworkAnnotationScope scope() => WebworkAnnotationScope(folder);
@@ -431,7 +432,7 @@ void main() {
       final foreignUuid = webworkCanonicalFromKdbxUuid(foreign.uuid);
       await storage.commit(
         writer.locator,
-        WebworkChangeset.singleFile(await file.save()),
+        TomChangeset.singleFile(await file.save()),
         expectedHead: await storage.headOf(writer.locator),
       );
 
@@ -524,7 +525,7 @@ void main() {
       final wrong = store(defaultKey: key('not-the-key'));
       await expectLater(
         wrong.load(),
-        throwsA(isA<WebworkKeyRequiredException>().having(
+        throwsA(isA<TomKeyRequiredException>().having(
           (e) => e.toString(),
           'message',
           contains('default key was rejected'),
@@ -552,7 +553,7 @@ void main() {
       );
       await none.load();
       await none.addComment(idIntro, comment());
-      await expectLater(none.flush(), throwsA(isA<WebworkKeyRequiredException>()));
+      await expectLater(none.flush(), throwsA(isA<TomKeyRequiredException>()));
 
       // A failed flush leaves the section dirty, so the write is retryable
       // once the key arrives.
@@ -669,14 +670,14 @@ void main() {
       await racer.load();
       await racer.addComment(idIntro, comment());
 
-      racing.onCommit = (_) async => throw WebworkCasConflictException(
+      racing.onCommit = (_) async => throw TomCasConflictException(
             racer.locator,
             expectedHead: null,
             actualHead: 'somebody-else',
           );
 
       await expectLater(
-          racer.flush(), throwsA(isA<WebworkCasConflictException>()));
+          racer.flush(), throwsA(isA<TomCasConflictException>()));
       expect(racing.commits,
           WebworkKdbxAnnotationStore.maxCommitAttempts);
       expect(racer.hasPendingWrites, isTrue,
@@ -821,7 +822,7 @@ void main() {
           target: WebworkCollaborationForm.kdbx,
           keys: WebworkKeyProvider(),
         ),
-        throwsA(isA<WebworkKeyRequiredException>()),
+        throwsA(isA<TomKeyRequiredException>()),
       );
       expect(File(path(WebworkCollaborationFiles.yaml)).existsSync(), isTrue,
           reason: 'the source is removed only after the target is committed');
@@ -873,19 +874,19 @@ void main() {
       final locator = path('note.txt');
       final head = await storage.commit(
         locator,
-        WebworkChangeset.singleFile(bytes),
+        TomChangeset.singleFile(bytes),
         expectedHead: null,
       );
       expect(File(locator).readAsStringSync(), 'hello');
       await expectLater(
-        storage.commit(locator, WebworkChangeset.singleFile(bytes),
+        storage.commit(locator, TomChangeset.singleFile(bytes),
             expectedHead: null),
-        throwsA(isA<WebworkCasConflictException>()),
+        throwsA(isA<TomCasConflictException>()),
       );
       expect(
         await storage.commit(
           locator,
-          WebworkChangeset.singleFile(Uint8List.fromList(utf8.encode('bye'))),
+          TomChangeset.singleFile(Uint8List.fromList(utf8.encode('bye'))),
           expectedHead: head,
         ),
         isNot(head),

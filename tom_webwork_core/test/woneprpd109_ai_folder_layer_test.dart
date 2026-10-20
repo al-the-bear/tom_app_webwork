@@ -8,6 +8,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const _repo = 'github:o/r';
@@ -64,9 +65,9 @@ void main() {
       const settings = WebworkAiSettings(folderEnabled: {_team: false});
       expect(settings.enabledForFolder('github:o/r/teammates'), isTrue,
           reason: '"team" is not an ancestor of "teammates"');
-      expect(webworkLocationCovers('github:', 'github:o/r'), isTrue);
-      expect(webworkLocationCovers('/docs/', '/docs/a'), isTrue);
-      expect(webworkLocationCovers('/docs', '/docsx'), isFalse);
+      expect(tomLocationCovers('github:', 'github:o/r'), isTrue);
+      expect(tomLocationCovers('/docs/', '/docs/a'), isTrue);
+      expect(tomLocationCovers('/docs', '/docsx'), isFalse);
     });
 
     test('D109-05: the rules round-trip, and a malformed one is refused '

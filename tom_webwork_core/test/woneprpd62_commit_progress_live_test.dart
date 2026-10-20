@@ -67,8 +67,8 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 
 import 'support/github_live.dart';
@@ -86,7 +86,7 @@ Uint8List noise(int bytes, int seed) {
 }
 
 /// One report and when it arrived, counted from the start of the commit.
-typedef Seen = ({WebworkCommitProgress progress, Duration at});
+typedef Seen = ({TomCommitProgress progress, Duration at});
 
 String rate(int bytes, Duration took) => took.inMilliseconds == 0
     ? 'instant'
@@ -134,7 +134,7 @@ void main() {
     final clock = Stopwatch()..start();
     await storage.commit(
       branch.locator(path),
-      WebworkChangeset(writes: writes),
+      TomChangeset(writes: writes),
       message: 'd62: $path',
       onProgress: (progress) =>
           reports.add((progress: progress, at: clock.elapsed)),
@@ -203,7 +203,7 @@ void main() {
       const size = 39 * mib;
       expect(size, lessThan(WebworkGitHubStorage.maxBlobBytes));
       final run = await commit('d62/asset.webwork.kdbx', {
-        WebworkChangeset.containerPath: noise(size, 62),
+        TomChangeset.containerPath: noise(size, 62),
       });
       final reports = run.reports;
 

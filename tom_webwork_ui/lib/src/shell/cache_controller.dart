@@ -8,12 +8,12 @@
 library;
 
 import 'package:flutter/foundation.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 
 /// Holds the cache settings and reports changes to them.
 class WebworkCacheController extends ChangeNotifier {
   WebworkCacheController({
-    WebworkCacheSettings settings = const WebworkCacheSettings(),
+    TomCacheSettings settings = const TomCacheSettings(),
     this.persist,
     this.clear,
     this.heldBytes,
@@ -26,7 +26,7 @@ class WebworkCacheController extends ChangeNotifier {
 
   /// Puts the settings into effect and writes them to device settings,
   /// answering whether the write landed.
-  Future<bool> Function(WebworkCacheSettings)? persist;
+  Future<bool> Function(TomCacheSettings)? persist;
 
   /// Empties the cache.
   Future<void> Function()? clear;
@@ -34,11 +34,11 @@ class WebworkCacheController extends ChangeNotifier {
   /// How much the cache holds now.
   Future<int> Function()? heldBytes;
 
-  WebworkCacheSettings get settings => _settings;
-  WebworkCacheSettings _settings;
+  TomCacheSettings get settings => _settings;
+  TomCacheSettings _settings;
 
   /// Takes settings that were **read**, without writing them back.
-  void adopt(WebworkCacheSettings next) {
+  void adopt(TomCacheSettings next) {
     if (_settings == next) return;
     _settings = next;
     notifyListeners();
@@ -46,7 +46,7 @@ class WebworkCacheController extends ChangeNotifier {
 
   /// Takes settings the **user chose**. Kept even when the write is refused:
   /// the cache is already running under them.
-  Future<bool> apply(WebworkCacheSettings next) async {
+  Future<bool> apply(TomCacheSettings next) async {
     _settings = next;
     notifyListeners();
     final write = persist;

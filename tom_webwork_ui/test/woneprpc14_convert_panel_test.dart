@@ -17,6 +17,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -83,7 +84,7 @@ class _Folder {
     requested.add(target);
     if (demandKeyOnce) {
       demandKeyOnce = false;
-      throw WebworkKeyRequiredException(
+      throw TomKeyRequiredException(
         target.locatorIn(scope.folder),
         'no collaboration key is configured',
       );

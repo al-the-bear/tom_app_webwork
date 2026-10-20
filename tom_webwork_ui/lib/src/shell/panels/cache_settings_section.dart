@@ -9,7 +9,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 
 import '../app_state.dart';
 import '../cache_controller.dart';
@@ -76,7 +76,7 @@ class _CacheFieldsState extends State<_CacheFields> {
     });
   }
 
-  Future<void> _apply(WebworkCacheSettings next) async {
+  Future<void> _apply(TomCacheSettings next) async {
     final landed = await widget.controller.apply(next);
     if (mounted) setState(() => _persisted = landed);
   }

@@ -17,6 +17,7 @@ import 'dart:typed_data';
 
 import 'package:test/test.dart';
 import 'package:tom_basics/utilities.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -25,8 +26,8 @@ const idRoot = '0a000000-0000-4000-8000-000000000001';
 const idText = '0a000000-0000-4000-8000-000000000002';
 const idOther = '0a000000-0000-4000-8000-000000000003';
 final t0 = DateTime.utc(2026, 10, 1, 9);
-const ceiling = WebworkObjectCeiling(
-  configured: webworkDefaultAssetCeilingBytes,
+const ceiling = TomObjectCeiling(
+  configured: tomDefaultObjectCeilingBytes,
 );
 
 Uint8List pngBytes([int seed = 1]) =>
@@ -134,9 +135,9 @@ void main() {
         () => store.ingest(
           Uint8List(11),
           mime: 'image/png',
-          ceiling: const WebworkObjectCeiling(configured: 10),
+          ceiling: const TomObjectCeiling(configured: 10),
         ),
-        throwsA(isA<WebworkObjectTooLargeException>()),
+        throwsA(isA<TomObjectTooLargeException>()),
       );
       expect(store.assets, isEmpty);
     });
@@ -147,7 +148,7 @@ void main() {
         'binding in the manifest; a reload reads them lazily and verifies them '
         '[1001]', () async {
       final (doc, asset) = imageDoc();
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await bundles.save(doc, medium, now: t0);
 
       final file = 'assets/${asset.id}.png';
@@ -170,12 +171,12 @@ void main() {
       'is byte-identical, and the second save writes nothing [1001]',
       () async {
         final (doc, _) = imageDoc();
-        final medium = WebworkMemoryBundleMedium();
+        final medium = TomMemoryBundleMedium();
         await bundles.save(doc, medium, now: t0);
         final first = Map.of(medium.files);
 
         final back = await bundles.load(medium);
-        final recording = WebworkRecordingBundleMedium(medium);
+        final recording = TomRecordingBundleMedium(medium);
         await bundles.save(
           back,
           recording,
@@ -189,7 +190,7 @@ void main() {
         expect(recording.changeset.deletes, isEmpty);
 
         // And into a fresh container: every file but the counter is identical.
-        final fresh = WebworkMemoryBundleMedium();
+        final fresh = TomMemoryBundleMedium();
         await bundles.save(await bundles.load(medium), fresh, now: t0);
         expect(fresh.files.keys, unorderedEquals(first.keys));
         for (final path in first.keys.where((p) => p != 'webwork.yaml')) {
@@ -231,12 +232,12 @@ void main() {
       final kdbx = WebworkKdbxStore();
       final (doc, asset) = imageDoc();
 
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await bundles.save(doc, medium, now: t0);
       final fromBundle = await bundles.load(medium);
       await fromBundle.assets.materialize();
       final container = kdbx.read(await sealed(kdbx, fromBundle));
-      final again = WebworkMemoryBundleMedium();
+      final again = TomMemoryBundleMedium();
       await bundles.save(container, again, now: t0);
       expect(
         again.files['assets/${asset.id}.png'],
@@ -245,7 +246,7 @@ void main() {
 
       final (doc2, asset2) = imageDoc(seed: 7);
       final first = kdbx.read(await sealed(kdbx, doc2));
-      final bundle2 = WebworkMemoryBundleMedium();
+      final bundle2 = TomMemoryBundleMedium();
       await bundles.save(first, bundle2, now: t0);
       final second = await bundles.load(bundle2);
       await second.assets.materialize();
@@ -288,7 +289,7 @@ void main() {
       );
       doc.updateContent(idText, imageBody(asset: asset.id), label: 'Undo');
 
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await bundles.save(doc, medium, now: t0);
       expect(medium.files, contains('assets/${asset.id}.png'));
     });
@@ -297,7 +298,7 @@ void main() {
         '.history/.assets/ — never deleted — and a second save moves nothing '
         '[1001]', () async {
       final (doc, asset) = imageDoc();
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await bundles.save(doc, medium, now: t0);
 
       doc.updateContent(idText, emptyBody, label: 'Delete image');
@@ -328,7 +329,7 @@ void main() {
     test('WONEQR11-10: an undo across a save brings the asset back from the '
         'history area, under the same id [1001]', () async {
       final (doc, asset) = imageDoc();
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await bundles.save(doc, medium, now: t0);
       doc.updateContent(idText, emptyBody, label: 'Delete image');
       await bundles.save(doc, medium, now: t0.add(const Duration(minutes: 1)));
@@ -342,7 +343,7 @@ void main() {
     test('WONEQR11-11: the history area is append-only — section history '
         'pruning leaves .history/.assets/ alone [1001]', () async {
       final (doc, asset) = imageDoc();
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await bundles.save(doc, medium, now: t0);
       doc.updateContent(idText, emptyBody, label: 'Delete image');
       await bundles.save(
@@ -431,7 +432,7 @@ void main() {
             content: imageBody(url: 'https://example.com/a.png'),
           ),
         );
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await bundles.save(doc, medium, now: t0);
       expect(medium.files.keys.where((p) => p.startsWith('assets/')), isEmpty);
       expect(doc.assets.assets, isEmpty);
@@ -442,7 +443,7 @@ void main() {
     test('WONEQR11-14: a bundle missing an asset file still opens, and the '
         'image resolves as missing [1001]', () async {
       final (doc, asset) = imageDoc();
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await bundles.save(doc, medium, now: t0);
       medium.files.remove('assets/${asset.id}.png');
 
@@ -455,7 +456,7 @@ void main() {
     test('WONEQR11-15: bytes that do not hash to their id are a hard error '
         'when read — in a bundle and in a container [1001]', () async {
       final (doc, asset) = imageDoc();
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await bundles.save(doc, medium, now: t0);
       medium.files['assets/${asset.id}.png'] = pngBytes(99);
       final back = await bundles.load(medium);

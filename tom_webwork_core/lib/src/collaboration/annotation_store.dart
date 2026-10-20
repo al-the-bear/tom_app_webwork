@@ -10,14 +10,13 @@ library;
 import 'dart:async';
 
 import 'package:meta/meta.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 
 import '../model/annotation.dart';
 import 'annotation_journal.dart';
 import '../model/appointment.dart';
 import '../model/collaboration.dart';
 import '../model/comment.dart';
-import '../storage/backoff_policy.dart';
-import '../storage/storage.dart' show WebworkRateLimitKind;
 
 /// The store contract (D11 §3).
 ///
@@ -124,7 +123,7 @@ abstract interface class WebworkAnnotationStore {
   /// How long to wait after a rate limit that stated no instant — the D3 §1.2
   /// `sync` group's backoff, which the loop hands to every backend it drives.
   /// A no-op for a backend that meets no rate limits.
-  void adoptBackoff(WebworkBackoffPolicy policy);
+  void adoptBackoff(TomBackoffPolicy policy);
 
   /// Retire this store as the folder's annotation source (D11 §5).
   ///
@@ -665,7 +664,7 @@ abstract base class WebworkAnnotationStoreBase
   WebworkAnnotationPause? get pause => null;
 
   @override
-  void adoptBackoff(WebworkBackoffPolicy policy) {}
+  void adoptBackoff(TomBackoffPolicy policy) {}
 
   @override
   Future<void> retire() async {
@@ -790,7 +789,7 @@ abstract base class WebworkAnnotationStoreBase
 final class WebworkAnnotationPause {
   const WebworkAnnotationPause({required this.kind, required this.until});
 
-  final WebworkRateLimitKind kind;
+  final TomRateLimitKind kind;
 
   /// When the store will send again on its own.
   final DateTime until;

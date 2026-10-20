@@ -14,6 +14,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const idTasks = 'd8500000-0000-4000-8000-000000000001';
@@ -30,12 +31,12 @@ Future<WebworkAnnotationJournalEntry> add(
 );
 
 void main() {
-  late WebworkMemoryBundleMedium medium;
+  late TomMemoryBundleMedium medium;
   late WebworkMediumAnnotationJournal a;
   late WebworkMediumAnnotationJournal b;
 
   setUp(() {
-    medium = WebworkMemoryBundleMedium();
+    medium = TomMemoryBundleMedium();
     a = WebworkMediumAnnotationJournal(medium: medium);
     b = WebworkMediumAnnotationJournal(medium: medium);
   });

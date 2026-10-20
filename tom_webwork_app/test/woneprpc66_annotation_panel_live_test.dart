@@ -46,10 +46,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
@@ -156,12 +157,12 @@ void main() {
       createStore: stores ??
           webworkAnnotationStores(
             keys: WebworkKeyProvider(),
-            tokens: WebworkInMemoryTokenSource([
-              WebworkToken(
+            tokens: TomInMemoryTokenSource([
+              TomToken(
                   host: WebworkGitHubStorage.host, secret: config.token),
             ]),
-            journalMedium: WebworkMemoryBundleMedium(),
-            storageBackends: const [WebworkLocalFileSystemStorage()],
+            journalMedium: TomMemoryBundleMedium(),
+            storageBackends: const [TomLocalFileSystemStorage()],
           ),
     );
     controllers.add(controller);
@@ -486,7 +487,7 @@ void main() {
     // the network goes — and the other is `woneprpd75`.
     final transport = _SwitchableClient();
     addTearDown(transport.close);
-    final medium = WebworkMemoryBundleMedium();
+    final medium = TomMemoryBundleMedium();
     WebworkAnnotationJournal journal() => WebworkMediumAnnotationJournal(
           medium: medium,
           path: WebworkMediumAnnotationJournal.pathFor(scope),

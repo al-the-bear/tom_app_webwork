@@ -21,6 +21,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -146,9 +147,9 @@ class _Device {
   /// The stored bundle at [locator], member by member, as text.
   Map<String, String> files(String locator) {
     final snapshot = remote.snapshot(locator);
-    final single = snapshot[WebworkChangeset.containerPath];
+    final single = snapshot[TomChangeset.containerPath];
     final members =
-        single == null ? snapshot : WebworkMemoryBundleMedium.fromZip(single).files;
+        single == null ? snapshot : TomMemoryBundleMedium.fromZip(single).files;
     return {for (final e in members.entries) e.key: utf8.decode(e.value)};
   }
 }

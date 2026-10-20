@@ -19,8 +19,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -47,12 +48,12 @@ class _WarningCodec extends WebworkDocumentCodec {
   bool handles(WebworkDocumentFormat format) => inner.handles(format);
 
   @override
-  Future<WebworkDocument> read(WebworkStorage storage, String locator) =>
+  Future<WebworkDocument> read(TomStorage storage, String locator) =>
       inner.read(storage, locator);
 
   @override
   Future<WebworkSerializedChange> serialize(
-    WebworkStorage storage,
+    TomStorage storage,
     String locator,
     WebworkDocument document, {
     Map<String, WebworkSection> extraHistory = const {},
@@ -114,9 +115,9 @@ WebworkAppState buildState({bool warningCodec = true}) {
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [WebworkLocalFileSystemStorage()],
+      backends: const [TomLocalFileSystemStorage()],
       store: WebworkDocumentStore(
-        backends: const [WebworkLocalFileSystemStorage()],
+        backends: const [TomLocalFileSystemStorage()],
         codecs: [
           if (warningCodec)
             const _WarningCodec(WebworkBundleDocumentCodec())

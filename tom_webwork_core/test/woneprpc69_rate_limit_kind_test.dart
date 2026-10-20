@@ -4,8 +4,8 @@
 /// limit, and chose two different ones: about a minute for an ordinary
 /// throttle, five minutes for a content-creation block, both measured
 /// rather than guessed. The loop has honoured them since. What did not follow
-/// is the part a user sees — `WebworkStorage` surfaced one
-/// `WebworkRateLimitException` whose only distinguishing field was a time, so
+/// is the part a user sees — `TomStorage` surfaced one
+/// `TomRateLimitException` whose only distinguishing field was a time, so
 /// D28 §8 had one rendering for all three and said "Paused until T" to each.
 ///
 /// That sentence is right for exactly one of them. A quota reset is a fact the
@@ -23,19 +23,19 @@
 library;
 
 import 'package:test/test.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 
 import 'package:tom_github_api/testing.dart';
 import 'woneprpb36_secondary_backoff_test.dart' as b36;
 
-Future<WebworkRateLimitException> refused(
+Future<TomRateLimitException> refused(
   ({FakeGitHubServer server, WebworkGitHubStorage storage}) b,
 ) async {
   try {
     await b.storage.headOf('github:al-the-bear/docs/a.webwork');
     fail('the canned refusal was not raised');
-  } on WebworkRateLimitException catch (error) {
+  } on TomRateLimitException catch (error) {
     return error;
   }
 }
@@ -50,7 +50,7 @@ void main() {
 
         final error = await refused(b);
 
-        expect(error.kind, WebworkRateLimitKind.throttle);
+        expect(error.kind, TomRateLimitKind.throttle);
         expect(
           error.resetAt,
           isNotNull,
@@ -67,7 +67,7 @@ void main() {
 
       final error = await refused(b);
 
-      expect(error.kind, WebworkRateLimitKind.blocked);
+      expect(error.kind, TomRateLimitKind.blocked);
     });
 
     test('C69-03: a primary quota refusal is a quota [0921]', () async {
@@ -78,7 +78,7 @@ void main() {
 
       final error = await refused(b);
 
-      expect(error.kind, WebworkRateLimitKind.quota);
+      expect(error.kind, TomRateLimitKind.quota);
       expect(
         error.resetAt,
         isNotNull,
@@ -108,8 +108,8 @@ void main() {
       final blocked = await refused(shortBlock);
       final throttled = await refused(longThrottle);
 
-      expect(blocked.kind, WebworkRateLimitKind.blocked);
-      expect(throttled.kind, WebworkRateLimitKind.throttle);
+      expect(blocked.kind, TomRateLimitKind.blocked);
+      expect(throttled.kind, TomRateLimitKind.throttle);
       expect(
         blocked.resetAt!.isBefore(throttled.resetAt!),
         isTrue,
@@ -132,7 +132,7 @@ void main() {
         final status = w.engines.single.status;
 
         expect(status.rateLimitedUntil, isNotNull);
-        expect(status.rateLimitKind, WebworkRateLimitKind.blocked);
+        expect(status.rateLimitKind, TomRateLimitKind.blocked);
       },
     );
 
@@ -148,7 +148,7 @@ void main() {
       await w.engines.single.syncNow();
       expect(
         w.engines.single.status.rateLimitKind,
-        WebworkRateLimitKind.blocked,
+        TomRateLimitKind.blocked,
       );
 
       w.engines.single.recordHeadsAnswered();
@@ -172,7 +172,7 @@ void main() {
       await w.engines.single.syncNow();
       expect(
         w.engines.single.status.rateLimitKind,
-        WebworkRateLimitKind.blocked,
+        TomRateLimitKind.blocked,
       );
 
       await w.engines.single.syncNow();
@@ -195,29 +195,29 @@ void main() {
       final w = await b36.Workspace.of(1);
       addTearDown(w.dispose);
       final at = DateTime.now().toUtc().add(const Duration(minutes: 5));
-      final seen = <WebworkRateLimitKind?>[];
+      final seen = <TomRateLimitKind?>[];
       final sub = w.engines.single.statuses.listen(
         (status) => seen.add(status.rateLimitKind),
       );
 
       w.engines.single.recordRateLimit(
-        WebworkRateLimitException(
+        TomRateLimitException(
           w.engines.single.locator,
-          kind: WebworkRateLimitKind.throttle,
+          kind: TomRateLimitKind.throttle,
           resetAt: at,
         ),
       );
       w.engines.single.recordRateLimit(
-        WebworkRateLimitException(
+        TomRateLimitException(
           w.engines.single.locator,
-          kind: WebworkRateLimitKind.blocked,
+          kind: TomRateLimitKind.blocked,
           resetAt: at,
         ),
       );
       w.engines.single.recordRateLimit(
-        WebworkRateLimitException(
+        TomRateLimitException(
           w.engines.single.locator,
-          kind: WebworkRateLimitKind.blocked,
+          kind: TomRateLimitKind.blocked,
           resetAt: at,
         ),
       );
@@ -225,8 +225,8 @@ void main() {
       await sub.cancel();
 
       expect(seen, [
-        WebworkRateLimitKind.throttle,
-        WebworkRateLimitKind.blocked,
+        TomRateLimitKind.throttle,
+        TomRateLimitKind.blocked,
       ], reason: 'the upgrade publishes, the repeat does not');
     });
 
@@ -245,7 +245,7 @@ void main() {
 
       expect(
         w.engines.map((e) => e.status.rateLimitKind),
-        everyElement(WebworkRateLimitKind.blocked),
+        everyElement(TomRateLimitKind.blocked),
       );
       expect(
         w.scheduler.deferredUntil,

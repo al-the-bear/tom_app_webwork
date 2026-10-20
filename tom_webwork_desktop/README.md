@@ -16,7 +16,7 @@ implementation.
   (`settings.webwork.kdbx`) and its D3 §1.4 bootstrap. `WebworkAppSettings.local`
   opens the pair of files in a directory the host names — the device-settings
   file holding the key *handle*, and the container — reached through the same
-  `WebworkStorage` backend the documents use, minting the container's key into
+  `TomStorage` backend the documents use, minting the container's key into
   the platform keychain on first launch. **There is no plaintext fallback, by
   design**: the container holds tokens and P8 keys, so D3 §1.3 forbids an
   unencrypted copy, and until a key exists user settings cannot be stored at
@@ -96,7 +96,7 @@ implementation.
   will not hold a key leaves **no** cache rather than a plaintext one. A test
   passes `gitHubClient:` to put the GitHub tier over the testkit's fake
   server.
-- **`WebworkAppTokenSource`** — the `WebworkTokenSource` over the container,
+- **`WebworkAppTokenSource`** — the `TomTokenSource` over the container,
   consulted lazily because the container opens after the backends are built;
   a token typed this session wins over the one on file. It is also the shell's
   `WebworkTokenKeeper`: it lists the hosts held (session and container, no

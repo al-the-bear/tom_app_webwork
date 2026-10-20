@@ -19,8 +19,8 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'package:tom_webwork_testkit/github_live_config.dart';
 
@@ -597,7 +597,7 @@ Future<T> _settleUntil<T>({
 /// Nothing here retries an assertion: a settle that times out is a failure, and
 /// a suite that fails after the head is confirmed has found a real bug.
 Future<void> settleObject(
-  WebworkStorage reader,
+  TomStorage reader,
   String locator, {
   required String expected,
   Duration timeout = liveSettleTimeout,

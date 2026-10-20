@@ -13,8 +13,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -92,11 +93,11 @@ class MapStore extends WebworkDocumentStore {
   Future<WebworkOpenDocument> open(String locator) async {
     opened.add(locator);
     if (locked.contains(locator)) {
-      throw WebworkKeyRequiredException(locator, 'no key opens it');
+      throw TomKeyRequiredException(locator, 'no key opens it');
     }
     final make = documents[locator];
     if (make == null) {
-      throw WebworkContainerNotFoundException(locator);
+      throw TomContainerNotFoundException(locator);
     }
     return WebworkOpenDocument(locator: locator, document: make());
   }
@@ -147,35 +148,35 @@ Widget frame(WebworkAppState state, WebworkDocument doc, String sectionId) =>
 // ── Sync fixtures ──────────────────────────────────────────────────────────
 
 /// A backend that reaches nothing — every cycle ends offline.
-class _DeadStorage extends WebworkStorage {
+class _DeadStorage extends TomStorage {
   @override
   bool handles(String locator) => locator.startsWith('mem:');
 
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) async =>
-      throw WebworkUnreachableException(locator, 'unreachable');
+  Future<List<TomStorageEntry>> list(String locator) async =>
+      throw TomUnreachableException(locator, 'unreachable');
 
   @override
   Future<Uint8List> readBytes(String locator) async =>
-      throw WebworkUnreachableException(locator, 'unreachable');
+      throw TomUnreachableException(locator, 'unreachable');
 
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) async =>
-      throw WebworkUnreachableException(locator, 'unreachable');
+  Future<TomBundleMedium> readBundle(String locator) async =>
+      throw TomUnreachableException(locator, 'unreachable');
 
   @override
-  Future<String> commit(String locator, WebworkChangeset changeset,
+  Future<String> commit(String locator, TomChangeset changeset,
           {String? expectedHead,
           String? message,
-          WebworkCommitProgressSink? onProgress}) async =>
-      throw WebworkUnreachableException(locator, 'unreachable');
+          TomCommitProgressSink? onProgress}) async =>
+      throw TomUnreachableException(locator, 'unreachable');
 
   @override
   Future<void> delete(String locator) async {}
 
   @override
   Future<String?> headOf(String locator) async =>
-      throw WebworkUnreachableException(locator, 'unreachable');
+      throw TomUnreachableException(locator, 'unreachable');
 }
 
 const repoA1 = 'mem:/repoA/one.webwork';
@@ -191,12 +192,12 @@ WebworkAppState syncingShell() {
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: const [WebworkLocalFileSystemStorage()],
+      backends: const [TomLocalFileSystemStorage()],
     ),
     keys: keys,
     sync: WebworkSyncController(
       scheduler: WebworkSyncScheduler(),
-      journal: WebworkMemoryCommitJournal(),
+      journal: TomMemoryCommitJournal(),
       documentStore: WebworkDocumentStore(backends: [_DeadStorage()]),
     ),
   );
@@ -220,7 +221,7 @@ Future<void> pendingAndOffline(
   for (var i = 0; i < count; i++) {
     await state.sync.journal!.append(
       locator: locator,
-      changeset: WebworkChangeset(),
+      changeset: TomChangeset(),
       baseHead: null,
       version: i + 1,
     );
@@ -463,7 +464,7 @@ void main() {
       final opened = <String>[];
       final referenced = WebworkReferencedDocuments(open: (locator) async {
         opened.add(locator);
-        throw WebworkUnreachableException(locator, 'offline');
+        throw TomUnreachableException(locator, 'offline');
       });
       addTearDown(referenced.dispose);
       final main = mainDocument(chapterChildren: [

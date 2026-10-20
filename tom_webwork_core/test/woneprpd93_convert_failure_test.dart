@@ -14,8 +14,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
 import 'support/annotation_ids.dart';
@@ -23,8 +24,8 @@ import 'support/annotation_ids.dart';
 const idIntro = 'd9300000-0000-4000-8000-000000000001';
 
 /// The real filesystem backend, with one operation made to fail per locator.
-final class _FailingStorage extends WebworkStorage {
-  final WebworkStorage inner = const WebworkLocalFileSystemStorage();
+final class _FailingStorage extends TomStorage {
+  final TomStorage inner = const TomLocalFileSystemStorage();
   final Set<String> deleteFails = {};
   final Set<String> commitFails = {};
 
@@ -32,19 +33,19 @@ final class _FailingStorage extends WebworkStorage {
   bool handles(String locator) => inner.handles(locator);
 
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) => inner.list(locator);
+  Future<List<TomStorageEntry>> list(String locator) => inner.list(locator);
 
   @override
   Future<Uint8List> readBytes(String locator) => inner.readBytes(locator);
 
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) => inner.readBundle(locator);
+  Future<TomBundleMedium> readBundle(String locator) => inner.readBundle(locator);
 
   @override
-  Future<String> commit(String locator, WebworkChangeset changeset,
-      {String? expectedHead, String? message, WebworkCommitProgressSink? onProgress}) {
+  Future<String> commit(String locator, TomChangeset changeset,
+      {String? expectedHead, String? message, TomCommitProgressSink? onProgress}) {
     if (commitFails.contains(locator)) {
-      throw WebworkStorageException(locator, 'disk is full');
+      throw TomStorageException(locator, 'disk is full');
     }
     return inner.commit(locator, changeset,
         expectedHead: expectedHead, message: message, onProgress: onProgress);
@@ -53,7 +54,7 @@ final class _FailingStorage extends WebworkStorage {
   @override
   Future<void> delete(String locator) {
     if (deleteFails.contains(locator)) {
-      throw WebworkStorageException(locator, 'could not remove $locator');
+      throw TomStorageException(locator, 'could not remove $locator');
     }
     return inner.delete(locator);
   }
@@ -122,7 +123,7 @@ void main() {
   test('D93-02: a target that cannot be written leaves the source alone and '
       'nothing beside it [0930]', () async {
     storage.commitFails.add(WebworkCollaborationForm.kdbx.locatorIn(folder));
-    await expectLater(convert(), throwsA(isA<WebworkStorageException>()));
+    await expectLater(convert(), throwsA(isA<TomStorageException>()));
     expect(File(yamlPath()).existsSync(), isTrue);
     expect(File(kdbxPath()).existsSync(), isFalse);
     final found = await webworkDiscoverCollaboration(storage: storage, scope: scope());
@@ -134,7 +135,7 @@ void main() {
     // The measured case: without the rollback both files remained and §4.1
     // handed the folder to the encrypted one — "left as it was" false twice.
     storage.deleteFails.add(WebworkCollaborationForm.yaml.locatorIn(folder));
-    await expectLater(convert(), throwsA(isA<WebworkStorageException>()));
+    await expectLater(convert(), throwsA(isA<TomStorageException>()));
     expect(File(yamlPath()).existsSync(), isTrue, reason: 'the source stays');
     expect(File(kdbxPath()).existsSync(), isFalse,
         reason: 'the target it had written is discarded');
@@ -150,7 +151,7 @@ void main() {
     storage.deleteFails
       ..add(WebworkCollaborationForm.yaml.locatorIn(folder))
       ..add(WebworkCollaborationForm.kdbx.locatorIn(folder));
-    await expectLater(convert(), throwsA(isA<WebworkStorageException>()));
+    await expectLater(convert(), throwsA(isA<TomStorageException>()));
     expect(File(yamlPath()).existsSync(), isTrue);
     expect(File(kdbxPath()).existsSync(), isTrue);
     final found = await webworkDiscoverCollaboration(storage: storage, scope: scope());

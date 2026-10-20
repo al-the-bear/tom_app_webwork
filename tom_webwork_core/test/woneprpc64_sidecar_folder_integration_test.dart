@@ -1,14 +1,14 @@
 /// woneprpc64 — the collaboration sidecar over a **real folder holding real
 /// documents**, and the two cross-cutting indexes reading from it.
 ///
-/// `woneprpb5` already drives D11 §4.1/§4.2 through `WebworkLocalFileSystemStorage`
+/// `woneprpb5` already drives D11 §4.1/§4.2 through `TomLocalFileSystemStorage`
 /// over a temp directory, so the precedence rules are not unit-tested against
 /// fakes. What was never exercised on a filesystem is everything *after* the
 /// decision:
 ///
-/// * **The plaintext sidecar has only ever run over `WebworkMemoryBundleMedium`.**
+/// * **The plaintext sidecar has only ever run over `TomMemoryBundleMedium`.**
 ///   Every `WebworkSidecarAnnotationStore` test in this package uses one, so
-///   `WebworkDirectoryBundleMedium` — the binding a desktop build actually gets — had
+///   `TomDirectoryBundleMedium` — the binding a desktop build actually gets — had
 ///   no coverage at all, `.history/collaboration/` included.
 /// * **Neither index has ever been fed from disk.** `WebworkTodoIndex` and
 ///   `WebworkEventIndex` are tested over fake stores and in-memory media, so
@@ -30,8 +30,8 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 import 'package:tom_webwork_testkit/workspace_roots.dart';
@@ -101,7 +101,7 @@ WebworkAppointment sidecarAppointment() => WebworkAppointment(
 void main() {
   late Directory folder;
   late WebworkAnnotationScope scope;
-  const storage = WebworkLocalFileSystemStorage();
+  const storage = TomLocalFileSystemStorage();
 
   final key = Credentials(ProtectedValue.fromString('woneprpc64'));
   WebworkKeyProvider keys() => WebworkKeyProvider(defaultKey: key);
@@ -123,7 +123,7 @@ void main() {
   Future<void> writeBundleDocument() async {
     final dir = Directory(p.join(folder.path, 'notes.webwork'))
       ..createSync(recursive: true);
-    await WebworkBundleStore().save(document(headline: 'Notes'), WebworkDirectoryBundleMedium(dir));
+    await WebworkBundleStore().save(document(headline: 'Notes'), TomDirectoryBundleMedium(dir));
   }
 
   /// A real single-file KDBX **document** in the folder.
@@ -136,7 +136,7 @@ void main() {
   WebworkSidecarAnnotationStore plaintextStore() =>
       WebworkSidecarAnnotationStore(
         scope: scope,
-        medium: WebworkDirectoryBundleMedium(folder),
+        medium: TomDirectoryBundleMedium(folder),
       );
 
   WebworkKdbxAnnotationStore encryptedStore() => WebworkKdbxAnnotationStore(
@@ -245,7 +245,7 @@ void main() {
       final file =
           File(p.join(folder.path, WebworkCollaborationFiles.yaml));
       expect(file.existsSync(), isTrue,
-          reason: 'every sidecar test before this used WebworkMemoryBundleMedium, so '
+          reason: 'every sidecar test before this used TomMemoryBundleMedium, so '
               'the binding a desktop build gets had no coverage');
 
       final reopened = plaintextStore();

@@ -15,9 +15,10 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -27,16 +28,16 @@ const _manual = WebworkAnnotationScope('github:acme/docs/manual');
 WebworkKeyProvider _keys() => WebworkKeyProvider();
 
 Future<WebworkGitHubIssueAnnotationStore> _issueStore(
-  WebworkBundleMedium medium,
+  TomBundleMedium medium,
   WebworkAnnotationScope scope,
 ) async {
   final factory = webworkAnnotationStores(
     keys: _keys(),
-    tokens: WebworkInMemoryTokenSource(const [
-      WebworkToken(host: WebworkGitHubStorage.host, secret: 'ghp_x'),
+    tokens: TomInMemoryTokenSource(const [
+      TomToken(host: WebworkGitHubStorage.host, secret: 'ghp_x'),
     ]),
     journalMedium: medium,
-    storageBackends: const [WebworkLocalFileSystemStorage()],
+    storageBackends: const [TomLocalFileSystemStorage()],
   );
   final built =
       await factory(scope, WebworkAnnotationBackend.githubIssues, null);
@@ -48,7 +49,7 @@ void main() {
     test(
         'WONEPRPC61-27: the Issues store gets a medium-backed journal, not the '
         'in-memory default [0921]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final store = await _issueStore(medium, _handbook);
 
       final journal = store.journal;
@@ -63,7 +64,7 @@ void main() {
     test(
         'WONEPRPC61-28: and each folder gets its own file, so a replay cannot '
         'push one repository\'s annotations into another [0921]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final one = await _issueStore(medium, _handbook);
       final two = await _issueStore(medium, _manual);
 
@@ -78,7 +79,7 @@ void main() {
     test(
         'WONEPRPC61-29: an entry queued by one store is found by the next one '
         'over the same medium — the restart case [0921]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final before = await _issueStore(medium, _handbook);
       await before.journal.append(
         sectionId: 'c6100000-2222-4000-8000-000000000001',

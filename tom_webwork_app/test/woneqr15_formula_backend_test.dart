@@ -6,9 +6,9 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_app/src/formula_backend.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 
 Directory _scratch() {
@@ -28,7 +28,7 @@ Directory _scratch() {
 Future<WebworkDeviceSettings> _device(Directory dir) async {
   final device = WebworkDeviceSettings(
     locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
-    storage: const WebworkLocalFileSystemStorage(),
+    storage: const TomLocalFileSystemStorage(),
   );
   await device.load();
   return device;
@@ -64,7 +64,7 @@ void main() {
     expect(await second.select('native'), isTrue);
     final device = WebworkDeviceSettings(
       locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
-      storage: const WebworkLocalFileSystemStorage(),
+      storage: const TomLocalFileSystemStorage(),
     );
     await device.load();
     expect(device[WebworkDeviceSettings.formulaBackendKey], isNull);

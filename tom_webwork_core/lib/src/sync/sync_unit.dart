@@ -25,6 +25,8 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:tom_core_storage/tom_core_storage.dart';
+
 import '../collaboration/annotation_merge.dart';
 import '../collaboration/annotation_store.dart';
 import '../collaboration/container_codec.dart';
@@ -37,7 +39,6 @@ import '../model/comment.dart';
 import '../model/conflict.dart';
 import '../model/section.dart';
 import '../storage/document_store.dart';
-import '../storage/storage.dart';
 import '../store/merge.dart';
 
 /// One container the loop keeps converged, on its own cadence.
@@ -59,7 +60,7 @@ abstract interface class WebworkSyncUnit {
   String? head;
 
   /// Where [locator] lives.
-  WebworkStorage get storage;
+  TomStorage get storage;
 
   /// Fires once per local change. The payload is deliberately nothing: the
   /// engine pushes the working copy, never an individual edit (D-D28-4), so
@@ -141,7 +142,7 @@ final class WebworkDocumentSyncUnit implements WebworkSyncUnit {
   set head(String? value) => open.head = value;
 
   @override
-  WebworkStorage get storage => store.storageFor(open.locator);
+  TomStorage get storage => store.storageFor(open.locator);
 
   @override
   Stream<void> get edits => _edits.stream;
@@ -284,7 +285,7 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
   final String locator;
 
   @override
-  final WebworkStorage storage;
+  final TomStorage storage;
 
   @override
   String? head;
@@ -387,7 +388,7 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
         // dirtied since has not.
         annotations.dirtySections.removeAll(pushed);
         return List.unmodifiable(conflicts);
-      } on WebworkCasConflictException {
+      } on TomCasConflictException {
         if (attempt == maxAttempts) {
           throw WebworkCasExhaustedException(
             locator,
@@ -408,7 +409,7 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
   /// so must not be journaled, and a dead transport must carry its changeset
   /// out so the engine can journal it.
   Future<String> _commit(Uint8List bytes) async {
-    final changeset = WebworkChangeset.singleFile(bytes);
+    final changeset = TomChangeset.singleFile(bytes);
     try {
       return await storage.commit(
         locator,
@@ -416,9 +417,9 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
         expectedHead: head,
         message: 'webwork: save annotations',
       );
-    } on WebworkCasConflictException {
+    } on TomCasConflictException {
       rethrow;
-    } on WebworkRateLimitException {
+    } on TomRateLimitException {
       rethrow;
     } catch (cause) {
       throw WebworkCommitFailedException(
@@ -521,7 +522,7 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
       final bytes = await storage.readBytes(locator);
       if (bytes.isEmpty) return (content: WebworkCollaboration(), bytes: null);
       return (content: await container.decode(bytes), bytes: bytes);
-    } on WebworkContainerNotFoundException {
+    } on TomContainerNotFoundException {
       return (content: WebworkCollaboration(), bytes: null);
     }
   }

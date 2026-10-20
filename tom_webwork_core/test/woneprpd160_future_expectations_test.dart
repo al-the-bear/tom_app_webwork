@@ -3,7 +3,7 @@
 ///
 /// `expect` takes `dynamic`, so a dropped `await` inside one analyzes clean
 /// and fails at run time with a message about the wrong type that names
-/// neither the `await` nor its line — making `WebworkBundleMedium` asynchronous cost
+/// neither the `await` nor its line — making `TomBundleMedium` asynchronous cost
 /// five suite runs to find them. Neither `unawaited_futures` nor
 /// `discarded_futures` reports the shape (an argument is not a discarded
 /// Future), and both are on in every package for the production half, which

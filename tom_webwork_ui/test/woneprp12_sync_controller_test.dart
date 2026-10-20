@@ -18,6 +18,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -84,28 +85,28 @@ WebworkMergeConflict conflict(String sectionId) {
 /// A backend that is reachable for nothing. Enough to prove a cycle *ran* —
 /// which is all the controller tests need, since what a cycle does is core's
 /// subject and is covered there against a real CAS remote.
-class _DeadStorage extends WebworkStorage {
+class _DeadStorage extends TomStorage {
   int headCalls = 0;
 
   @override
   bool handles(String locator) => locator.startsWith('mem:');
 
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) async =>
-      throw WebworkStorageException(locator, 'unreachable');
+  Future<List<TomStorageEntry>> list(String locator) async =>
+      throw TomStorageException(locator, 'unreachable');
 
   @override
   Future<Uint8List> readBytes(String locator) async =>
-      throw WebworkStorageException(locator, 'unreachable');
+      throw TomStorageException(locator, 'unreachable');
 
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) async =>
-      throw WebworkStorageException(locator, 'unreachable');
+  Future<TomBundleMedium> readBundle(String locator) async =>
+      throw TomStorageException(locator, 'unreachable');
 
   @override
-  Future<String> commit(String locator, WebworkChangeset changeset,
-          {String? expectedHead, String? message, WebworkCommitProgressSink? onProgress}) async =>
-      throw WebworkStorageException(locator, 'unreachable');
+  Future<String> commit(String locator, TomChangeset changeset,
+          {String? expectedHead, String? message, TomCommitProgressSink? onProgress}) async =>
+      throw TomStorageException(locator, 'unreachable');
 
   @override
   Future<void> delete(String locator) async {}
@@ -113,7 +114,7 @@ class _DeadStorage extends WebworkStorage {
   @override
   Future<String?> headOf(String locator) async {
     headCalls++;
-    throw WebworkStorageException(locator, 'unreachable');
+    throw TomStorageException(locator, 'unreachable');
   }
 }
 
@@ -126,11 +127,11 @@ WebworkSyncScheduler newScheduler() => WebworkSyncScheduler();
 /// drives both, so it asks each unit for its own backend instead of holding one.
 WebworkSyncController newController(
   WebworkSyncScheduler scheduler, {
-  WebworkStorage? storage,
+  TomStorage? storage,
 }) =>
     WebworkSyncController(
       scheduler: scheduler,
-      journal: WebworkMemoryCommitJournal(),
+      journal: TomMemoryCommitJournal(),
       documentStore:
           WebworkDocumentStore(backends: [storage ?? _DeadStorage()]),
     );

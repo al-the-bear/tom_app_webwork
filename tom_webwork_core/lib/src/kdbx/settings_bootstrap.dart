@@ -25,11 +25,11 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:kdbx/kdbx.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:uuid/uuid.dart';
 
 import '../settings/device_settings.dart';
 import '../settings/secret_store.dart';
-import '../storage/storage.dart';
 import 'key_provider.dart';
 import 'settings_container.dart';
 
@@ -45,7 +45,7 @@ class WebworkSettingsBootstrap {
   final WebworkDeviceSettings device;
   final WebworkSecretStore secrets;
   final WebworkKeyProvider keys;
-  final WebworkStorage storage;
+  final TomStorage storage;
 
   /// Where `settings.webwork.kdbx` lives.
   final String locator;

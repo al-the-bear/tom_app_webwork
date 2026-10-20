@@ -61,7 +61,7 @@ to write.
 **The D3 §3 cache is held in memory, for the session.** D3 §3.2 wants a web
 cache sealed under a key in the platform secret store, and a browser has none;
 a key kept in the same browser storage as the cache seals nothing. So this root
-gives the GitHub backend a `WebworkStorageCache` over a `WebworkMemoryBundleMedium`
+gives the GitHub backend a `TomStorageCache` over a `TomMemoryBundleMedium`
 with a 64 MiB quota: a section read once in a session is not fetched again in
 it, nothing that was read is written to browser storage, and a document cannot
 be opened offline after a reload. The Settings panel has no cache section here.
@@ -93,7 +93,7 @@ OAuth device flow needs a client id and a server, and is wave 3 (D15 §2).
 
 **The journals are the only things a browser build persists, and they are
 tested in a browser.** D3 §4's commit queue and the D11 §7.3 annotation
-queues ride `IndexedDbBundleMedium`, and so does the D35 §6 agent audit
+queues ride `TomIndexedDbBundleMedium`, and so does the D35 §6 agent audit
 trail, in a database of its own (`webwork/webwork.audit`) that `main()` opens
 before the first frame. IndexedDB rather than `localStorage`: the latter held
 only strings (so the bytes were base64-encoded) within a few megabytes per
@@ -102,19 +102,19 @@ exists to keep. Each write is one `put` in its own `durability: 'strict'`
 transaction, completed on the transaction's `complete`, so a record is never
 torn. IndexedDB's quota is a share of the disk, which removes the ceiling for
 practical purposes and not in principle: a write it still refuses surfaces as a
-`BrowserStorageException` (`QuotaExceededError` reads "the browser's storage
+`TomBrowserStorageException` (`QuotaExceededError` reads "the browser's storage
 for this site is full"), and the sync engine keeps the work in the open
-document and says it is not queued, rather than dropping it. Nothing stored
-under `localStorage` by an earlier build is carried over.
+document and says it is not queued, rather than dropping it. Each namespace is
+one IndexedDB database of the same name; nothing stored under `localStorage`
+or under the earlier `webwork/<namespace>` database names is carried over.
 
-Until `woneprpc117` that medium was compiled and never executed. Every test ran
-on the VM, where `session_storage_stub.dart` substitutes a
-`WebworkMemoryBundleMedium` — the honest stand-in for "what durable browser storage
-does this process have", but one that made the suite prove the journal works
-over a *volatile* medium. `test/browser/` now runs on real Chrome against real
-IndexedDB, and `test/browser_suite_test.dart` drives it from the ordinary
-`flutter test`, because a browser test nobody runs is the same defect as no
-browser test. The discriminator is real: run those files on the VM and the
+The medium is `tom_core_storage`'s (`web.dart`, `tomOpenBrowserMedium`), and
+its own suite runs its byte and reload tests on real Chrome against real
+IndexedDB. What stays here is what is this root's: `test/browser/` runs the
+sync engine's handling of a refused write, and the download and sign-in
+halves, on Chrome, and `test/browser_suite_test.dart` drives it from the
+ordinary `flutter test`, because a browser test nobody runs is the same defect
+as no browser test. The discriminator is real: run those files on the VM and the
 queued commit does not survive its reload, because the stub mints a fresh empty
 medium per call.
 
@@ -180,7 +180,7 @@ See the D3 §5 amendment recorded in `wave1.spec_technical_design.webwork.md`.
   stand-in at all, because a download **is** the browser's destination picker —
   the user chooses where it lands afterwards, in their own chrome.
 - **`src/annotation_stores.dart`** — the D11 factory with one backend. The
-  plaintext sidecar needs a `WebworkBundleMedium` over a folder, which off a filesystem
+  plaintext sidecar needs a `TomBundleMedium` over a folder, which off a filesystem
   there is nothing to make; it is **refused** with the reason rather than
   silently substituted, the rule D11 §5 sets.
 - **Printing and the clipboard** — the D5 §7/§8 host hooks are
@@ -203,10 +203,11 @@ See the D3 §5 amendment recorded in `wave1.spec_technical_design.webwork.md`.
   exported text under the stated type, and that it is revoked afterwards. What
   a page cannot see is a file arriving on disk, and whether an engine starts a
   download from a detached anchor; neither is claimed.
-- **`src/session_storage*.dart`** — the D3 §4 journal's medium, over
-  IndexedDB (see above for why, and for what a refused write does). The
-  conditional import is what lets the package be tested at all, since
-  a library importing `package:web` does not compile on the VM.
+- **The journal's medium** — `tom_core_storage`'s `tomOpenBrowserMedium`,
+  over IndexedDB (see above for why, and for what a refused write does), one
+  database per namespace (`webwork.journal`, `webwork.audit`). Its conditional
+  import is what lets this package be tested at all, since a library importing
+  `package:web` does not compile on the VM.
 - **The content editors** are not a file here: both roots call
   `registerWebworkContentViews` from `tom_webwork_views`, so this build
   registers exactly what the desktop one does. An editor that stops building
@@ -254,16 +255,17 @@ the sync loop are the same objects; every line below differs.
 
 ```dart
 import 'package:flutter/material.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_core_storage/web.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_web/src/github_actions.dart';
-import 'package:tom_webwork_web/src/session_storage.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final tokens = WebworkInMemoryTokenSource(); // session only — no container
+  final tokens = TomInMemoryTokenSource(); // session only — no container
   final keys = WebworkKeyController(
     provider: WebworkMemoryKeyRegistry(), // holds keys, opens nothing
     store: WebworkInMemoryKeyStore(), // in-session, permanently
@@ -271,7 +273,7 @@ Future<void> main() async {
 
   final app = WebworkAppState(
     // D35 §6: the agent audit trail, in its own IndexedDB namespace.
-    audit: await WebworkMediumAuditLog.open(openBrowserMedium('webwork.audit')),
+    audit: await WebworkMediumAuditLog.open(tomOpenBrowserMedium('webwork.audit')),
     workspace: WebworkWorkspaceController(),
     keys: keys,
     lifecycle: WebworkLifecycleController(
@@ -284,8 +286,8 @@ Future<void> main() async {
     ),
     sync: WebworkSyncController(
       scheduler: WebworkSyncScheduler(),
-      journal: WebworkMediumCommitJournal(
-        medium: openBrowserMedium('webwork.journal'), // IndexedDB
+      journal: TomMediumCommitJournal(
+        medium: tomOpenBrowserMedium('webwork.journal'), // IndexedDB
       ),
       persistSettings: (_) async => false, // nothing to persist
     ),

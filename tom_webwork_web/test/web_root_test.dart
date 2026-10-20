@@ -28,6 +28,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -39,7 +40,7 @@ import 'package:tom_webwork_web/src/github_actions.dart';
 Widget app({
   WebworkAuditLog? auditLog,
   WebworkScriptEditorOpening? scriptEditor,
-  WebworkInMemoryTokenSource? tokens,
+  TomInMemoryTokenSource? tokens,
 }) => WebworkWebApp(
   auditLog: auditLog ?? WebworkMemoryAuditLog(),
   scriptEditor: scriptEditor,
@@ -104,7 +105,7 @@ void main() {
     // is the question a locator actually asks.
     expect(
       () => state.lifecycle.store.storageFor('/tmp/doc.webwork'),
-      throwsA(isA<WebworkStorageException>()),
+      throwsA(isA<TomStorageException>()),
       reason: 'D3 §5: web has no local-filesystem backend',
     );
     // And a GitHub one is.
@@ -122,7 +123,7 @@ void main() {
 
     expect(
       () => state.lifecycle.store.codecFor('github:o/r/doc.webwork.kdbx'),
-      throwsA(isA<WebworkStorageException>()),
+      throwsA(isA<TomStorageException>()),
       reason:
           'package:kdbx links under dart2js but throws Uint64 on the '
           'first container it touches — a browser build must not offer it',
@@ -163,7 +164,7 @@ void main() {
       'line; the dialog driven puts the token in the session source and '
       'nowhere else, and the line says who is signed in and for how long '
       '[1006]', (tester) async {
-    final tokens = WebworkInMemoryTokenSource();
+    final tokens = TomInMemoryTokenSource();
     await tester.pumpWidget(app(tokens: tokens));
     await tester.pump();
     final state = stateOf(tester);
@@ -192,10 +193,10 @@ void main() {
     // nowhere: the keeper answers false, and the only settings posture this
     // root has is "not persisted".
     expect(tokens.listings,
-        const [WebworkTokenListing(host: 'github.com', account: 'octocat')]);
+        const [TomTokenListing(host: 'github.com', account: 'octocat')]);
     expect(
       await signIn.storeToken(
-          const WebworkToken(host: 'github.com', secret: 'ghp_session')),
+          const TomToken(host: 'github.com', secret: 'ghp_session')),
       isFalse,
     );
     expect(state.settingsStorage!.state,
@@ -219,8 +220,8 @@ void main() {
       'WONEQRC5-2: "Sign out" empties the session source, the line reads '
       '"Sign in" again, and a github: locator needs a token again [1006]',
       (tester) async {
-    final tokens = WebworkInMemoryTokenSource(
-        const [WebworkToken(host: 'github.com', secret: 'ghp_held')]);
+    final tokens = TomInMemoryTokenSource(
+        const [TomToken(host: 'github.com', secret: 'ghp_held')]);
     await tester.pumpWidget(app(tokens: tokens));
     await tester.pump();
     final state = stateOf(tester);
@@ -235,7 +236,7 @@ void main() {
         .storageFor('github:owner/repo/doc.webwork') as WebworkGitHubStorage;
     await expectLater(
       github.authenticate(),
-      throwsA(isA<WebworkTokenRequiredException>()),
+      throwsA(isA<TomTokenRequiredException>()),
     );
   });
 

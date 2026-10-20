@@ -6,6 +6,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -45,7 +46,7 @@ void main() {
     final locked = _reopened(written.remote, 'minted-after-a-wipe');
     await expectLater(
       locked.load(),
-      throwsA(isA<WebworkKeyRequiredException>()),
+      throwsA(isA<TomKeyRequiredException>()),
     );
 
     final backup = await locked.discardUnopenable(

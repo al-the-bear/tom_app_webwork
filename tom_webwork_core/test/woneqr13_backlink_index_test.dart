@@ -11,6 +11,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -261,9 +262,9 @@ void main() {
     test('WONEQR13-8: it is never persisted — a save with an index open '
         'writes what a save without one writes [1001]', () async {
       const store = WebworkBundleStore();
-      final plain = WebworkMemoryBundleMedium();
+      final plain = TomMemoryBundleMedium();
       await store.save(docA(), plain, now: t0);
-      final withIndex = WebworkMemoryBundleMedium();
+      final withIndex = TomMemoryBundleMedium();
       final a = docA();
       followed({locA: a});
       await store.save(a, withIndex, now: t0);
@@ -323,7 +324,7 @@ void main() {
 
       const bundles = WebworkBundleStore();
       final zip = await _zip(bundles, a, now: t0);
-      final fromZip = await bundles.load(WebworkMemoryBundleMedium.fromZip(zip));
+      final fromZip = await bundles.load(TomMemoryBundleMedium.fromZip(zip));
       expect(codec.encode(fromZip.sections[idRootA]!), fragment);
 
       final kdbx = WebworkKdbxStore();
@@ -376,7 +377,7 @@ Future<Uint8List> _zip(
   WebworkDocument doc, {
   DateTime? now,
 }) async {
-  final medium = WebworkMemoryBundleMedium();
+  final medium = TomMemoryBundleMedium();
   await store.save(doc, medium, now: now);
   return medium.toZip();
 }

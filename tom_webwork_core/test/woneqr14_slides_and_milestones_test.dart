@@ -10,6 +10,7 @@ library;
 import 'dart:convert';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -150,7 +151,7 @@ void main() {
       expect(codec.encode(empty), isNot(contains('presentation')));
 
       final doc = deck();
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await const WebworkBundleStore().save(doc, medium, now: t0);
       final file = medium.files.keys.firstWhere(
         (p) => p.startsWith('highlights--'),

@@ -10,6 +10,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const idHome = 'b0000000-0000-4000-8000-000000000001';
@@ -326,7 +327,7 @@ void main() {
       final asset = library.assets.ingest(
         png,
         mime: 'image/png',
-        ceiling: const WebworkObjectCeiling(configured: 1000),
+        ceiling: const TomObjectCeiling(configured: 1000),
       );
       restate(library, idNotes, {
         'format': webworkDocFormat,

@@ -18,7 +18,7 @@
 library;
 
 import 'package:tom_basics/utilities.dart';
-import '../settings/location_prefix.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/errors.dart';
@@ -80,7 +80,7 @@ class WebworkCollaborationSettings {
       _longestPrefix(backends, folder);
 
   static T? _longestPrefix<T>(Map<String, T> map, String folder) =>
-      webworkLongestLocationPrefix(map, folder);
+      tomLongestLocationPrefix(map, folder);
 
   /// This settings object with [location]'s preference replaced. A null [form]
   /// removes the entry, so "no preference" has one stored representation.

@@ -23,10 +23,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 
 import 'package:tom_github_api/testing.dart';
 
@@ -78,7 +78,7 @@ void main() {
 
       await expectLater(
         h.storage.readBytes('github:al-the-bear/docs/a.webwork.kdbx'),
-        throwsA(isA<WebworkLfsObjectException>()
+        throwsA(isA<TomLfsObjectException>()
             .having((e) => e.path, 'path', 'a.webwork.kdbx')
             .having((e) => e.pointer.size, 'real size', 4194304)
             .having((e) => e.pointer.oid, 'oid', oid)
@@ -106,7 +106,7 @@ void main() {
 
       await expectLater(
         () => medium.readBytes('assets/2b1c4f.png'),
-        throwsA(isA<WebworkLfsObjectException>()
+        throwsA(isA<TomLfsObjectException>()
             .having((e) => e.path, 'path', 'assets/2b1c4f.png')),
         reason: 'bundle-relative, the same key the medium would have held — '
             'and byte-identical to what C52-06 reports off a local folder, so '
@@ -136,13 +136,13 @@ void main() {
       // Both of these parse perfectly as pointers. The only difference is one
       // byte of padding, so this pins the cutoff itself rather than the shape
       // — and it is the boundary, so an off-by-one is visible too.
-      final atLimit = paddedPointer(WebworkLfsPointer.maxPointerBytes);
-      final overLimit = paddedPointer(WebworkLfsPointer.maxPointerBytes + 1);
+      final atLimit = paddedPointer(TomLfsPointer.maxPointerBytes);
+      final overLimit = paddedPointer(TomLfsPointer.maxPointerBytes + 1);
       expect(atLimit.length, 1024);
       expect(overLimit.length, 1025);
 
-      expect(WebworkLfsPointer.tryParse(bytesOf(atLimit)), isNotNull);
-      expect(WebworkLfsPointer.tryParse(bytesOf(overLimit)), isNull,
+      expect(TomLfsPointer.tryParse(bytesOf(atLimit)), isNotNull);
+      expect(TomLfsPointer.tryParse(bytesOf(overLimit)), isNull,
           reason: 'past the cutoff the bytes are content by definition — git '
               'lfs itself stops looking there, and the bound is what keeps the '
               'check from decoding a 40 MiB asset on every read');
@@ -172,8 +172,8 @@ void main() {
         ..writeAsStringSync(pointer);
 
       await expectLater(
-        const WebworkLocalFileSystemStorage().readBytes(file.path),
-        throwsA(isA<WebworkLfsObjectException>()
+        const TomLocalFileSystemStorage().readBytes(file.path),
+        throwsA(isA<TomLfsObjectException>()
             .having((e) => e.path, 'path', 'a.webwork.kdbx')
             .having((e) => e.message, 'remedy', contains('git lfs pull'))),
       );
@@ -188,13 +188,13 @@ void main() {
         ..parent.createSync(recursive: true)
         ..writeAsStringSync(pointer);
 
-      final medium = await const WebworkLocalFileSystemStorage().readBundle(dir.path);
+      final medium = await const TomLocalFileSystemStorage().readBundle(dir.path);
       expect(await medium.readString('webwork.yaml'), contains('version'),
           reason: 'the clean member is unaffected by the pointer beside it');
 
       await expectLater(
         () => medium.readBytes('assets/2b1c4f.png'),
-        throwsA(isA<WebworkLfsObjectException>()
+        throwsA(isA<TomLfsObjectException>()
             .having((e) => e.path, 'path', 'assets/2b1c4f.png')),
       );
     });
@@ -212,7 +212,7 @@ void main() {
       final remote = await _refusalOf(() =>
           h.storage.readBytes('github:al-the-bear/docs/a.webwork.kdbx'));
       final local = await _refusalOf(
-          () => const WebworkLocalFileSystemStorage().readBytes('${dir.path}/a.webwork.kdbx'));
+          () => const TomLocalFileSystemStorage().readBytes('${dir.path}/a.webwork.kdbx'));
 
       expect(remote.pointer.oid, local.pointer.oid,
           reason: 'one parser, so the diagnosis cannot differ by transport');
@@ -222,24 +222,24 @@ void main() {
               'tree only needs smudging');
     });
 
-    test('C52-08: it is a WebworkStorageException, so the sync loop sees it '
+    test('C52-08: it is a TomStorageException, so the sync loop sees it '
         '[0918]', () {
-      final error = WebworkLfsObjectException(
+      final error = TomLfsObjectException(
         'github:al-the-bear/docs/a.webwork.kdbx',
         path: 'a.webwork.kdbx',
-        pointer: const WebworkLfsPointer(oid: oid, size: 1),
+        pointer: const TomLfsPointer(oid: oid, size: 1),
         remedy: 'x',
       );
-      // The reason WebworkKeyRequiredException gives for living beside the
+      // The reason TomKeyRequiredException gives for living beside the
       // transport outcomes: a read outcome the loop cannot name is one that
       // escapes into an unhandled async error on a timer tick.
-      expect(error, isA<WebworkStorageException>());
+      expect(error, isA<TomStorageException>());
     });
   });
 
   group('WONEPRPC52 the parser is strict', () {
     test('C52-09: the canonical pointer parses [0918]', () {
-      final parsed = WebworkLfsPointer.tryParse(bytesOf(pointer));
+      final parsed = TomLfsPointer.tryParse(bytesOf(pointer));
       expect(parsed, isNotNull);
       expect(parsed!.oid, oid);
       expect(parsed.size, 4194304);
@@ -251,7 +251,7 @@ void main() {
         'version https://git-media.io/v/2',
       ]) {
         final text = '$version\noid $oid\nsize 7\n';
-        expect(WebworkLfsPointer.tryParse(bytesOf(text)), isNotNull,
+        expect(TomLfsPointer.tryParse(bytesOf(text)), isNotNull,
             reason: 'a pointer written by an old client is still a pointer; '
                 'not recognising it delivers it as content');
       }
@@ -262,7 +262,7 @@ void main() {
           'ext-0-shortname sha256:aaaa\n'
           'oid $oid\n'
           'size 7\n';
-      expect(WebworkLfsPointer.tryParse(bytesOf(text)), isNotNull);
+      expect(TomLfsPointer.tryParse(bytesOf(text)), isNotNull);
     });
 
     test('C52-12: content is not a pointer [0918]', () {
@@ -283,26 +283,26 @@ void main() {
         'a YAML section': 'id: 7f3c9e21\nheadline: Intro\ntype: text\n',
       };
       for (final entry in cases.entries) {
-        expect(WebworkLfsPointer.tryParse(bytesOf(entry.value)), isNull,
+        expect(TomLfsPointer.tryParse(bytesOf(entry.value)), isNull,
             reason: entry.key);
       }
     });
 
     test('C52-13: binary bytes are not a pointer and do not throw [0918]', () {
       final binary = Uint8List.fromList([0xFF, 0xFE, 0x80, 0x00, 0x41]);
-      expect(WebworkLfsPointer.tryParse(binary), isNull,
+      expect(TomLfsPointer.tryParse(binary), isNull,
           reason: 'an undecodable blob is content — the parser must answer, '
               'not rethrow the decode');
     });
   });
 }
 
-Future<WebworkLfsObjectException> _refusalOf(
+Future<TomLfsObjectException> _refusalOf(
     Future<Object?> Function() read) async {
   try {
     await read();
-  } on WebworkLfsObjectException catch (error) {
+  } on TomLfsObjectException catch (error) {
     return error;
   }
-  fail('expected a WebworkLfsObjectException');
+  fail('expected a TomLfsObjectException');
 }

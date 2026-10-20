@@ -16,6 +16,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -335,7 +336,7 @@ void main() async {
         'WONEPRPB17-06: mode a retains the losing edit and the ancestor it '
         'replaced [0809]', () async {
       final store = WebworkBundleStore();
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await store.save(seedDoc(), medium, now: t0);
 
       final result = webworkMergeDocuments(
@@ -371,7 +372,7 @@ void main() async {
       expect(classify().losersForHistory, isEmpty);
 
       final bundleStore = WebworkBundleStore();
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await bundleStore.save(seedDoc(), medium, now: t0);
       final a = classify();
       await bundleStore.save(a.merged, medium,
@@ -402,7 +403,7 @@ void main() async {
       expect(classified.merged.sections.containsKey(idTasks), isFalse);
 
       final bundleStore = WebworkBundleStore();
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await bundleStore.save(seedDoc(), medium, now: t0);
       await bundleStore.save(classified.merged, medium,
           now: DateTime.utc(2026, 8, 9, 13, 45));

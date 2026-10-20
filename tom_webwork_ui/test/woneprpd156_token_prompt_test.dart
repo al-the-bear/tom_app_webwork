@@ -1,7 +1,7 @@
 /// woneprpd156 — a storage command that needs an access token asks for one.
 ///
 /// Neither root had any way to enter a GitHub token: the backend raised
-/// `WebworkTokenRequiredException`, the shell reported it, and the only
+/// `TomTokenRequiredException`, the shell reported it, and the only
 /// advice pointed at a sign-in that did not exist. The shared storage step now
 /// asks — for a missing token and for a refused one — keeps the answer through
 /// the root's store, and runs the command again.
@@ -13,6 +13,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -21,10 +22,10 @@ const locator = 'github:acme/notes/plan.webwork.zip';
 const idRoot = 'd1560000-0000-4000-8000-000000000001';
 
 /// A `github:` backend that wants a token and checks it.
-class _GatedStorage extends WebworkStorage {
+class _GatedStorage extends TomStorage {
   _GatedStorage(this.tokens, this.bytes);
 
-  final WebworkInMemoryTokenSource tokens;
+  final TomInMemoryTokenSource tokens;
   final Uint8List bytes;
   int reads = 0;
 
@@ -33,9 +34,9 @@ class _GatedStorage extends WebworkStorage {
 
   Future<void> _authorise(String l) async {
     final token = await tokens.tokenFor('github.com');
-    if (token == null) throw const WebworkTokenRequiredException('github.com');
+    if (token == null) throw const TomTokenRequiredException('github.com');
     if (token.secret != 'good') {
-      throw WebworkTokenRejectedException(l, 'github.com', 'refused');
+      throw TomTokenRejectedException(l, 'github.com', 'refused');
     }
   }
 
@@ -53,24 +54,24 @@ class _GatedStorage extends WebworkStorage {
   }
 
   @override
-  Future<List<WebworkStorageEntry>> list(String l) async => const [];
+  Future<List<TomStorageEntry>> list(String l) async => const [];
   @override
-  Future<WebworkBundleMedium> readBundle(String l) =>
+  Future<TomBundleMedium> readBundle(String l) =>
       throw UnimplementedError('single-file only');
   @override
   Future<String> commit(
     String l,
-    WebworkChangeset c, {
+    TomChangeset c, {
     String? expectedHead,
     String? message,
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   }) async => 'h2';
   @override
   Future<void> delete(String l) async {}
 }
 
 Future<Uint8List> _zip() async {
-  final medium = WebworkMemoryBundleMedium();
+  final medium = TomMemoryBundleMedium();
   await const WebworkBundleStore().save(
     WebworkDocument.of(rootId: idRoot, sections: [
       WebworkSection(
@@ -86,25 +87,25 @@ Future<Uint8List> _zip() async {
 
 typedef _Rig = ({
   WebworkAppState state,
-  WebworkInMemoryTokenSource tokens,
-  List<WebworkToken> stored,
+  TomInMemoryTokenSource tokens,
+  List<TomToken> stored,
 });
 
 /// Keeps a token in [tokens] and records it, as a root's keeper would.
 class _Keeper implements WebworkTokenKeeper {
   _Keeper(this.tokens, this.stored);
 
-  final WebworkInMemoryTokenSource tokens;
-  final List<WebworkToken> stored;
+  final TomInMemoryTokenSource tokens;
+  final List<TomToken> stored;
 
   @override
   bool get keepsBeyondSession => true;
 
   @override
-  Future<List<WebworkTokenListing>> listTokens() async => tokens.listings;
+  Future<List<TomTokenListing>> listTokens() async => tokens.listings;
 
   @override
-  Future<bool> storeToken(WebworkToken token) async {
+  Future<bool> storeToken(TomToken token) async {
     tokens.put(token);
     stored.add(token);
     return true;
@@ -117,10 +118,10 @@ class _Keeper implements WebworkTokenKeeper {
   }
 }
 
-Future<_Rig> _rig(WidgetTester tester, {WebworkToken? held}) async {
-  final tokens = WebworkInMemoryTokenSource();
+Future<_Rig> _rig(WidgetTester tester, {TomToken? held}) async {
+  final tokens = TomInMemoryTokenSource();
   if (held != null) tokens.put(held);
-  final stored = <WebworkToken>[];
+  final stored = <TomToken>[];
   final bytes = (await tester.runAsync(_zip))!;
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
@@ -186,7 +187,7 @@ void main() {
     (tester) async {
       final r = await _rig(
         tester,
-        held: const WebworkToken(host: 'github.com', secret: 'expired'),
+        held: const TomToken(host: 'github.com', secret: 'expired'),
       );
       await _open(tester);
       expect(find.textContaining('refused the access token'), findsOneWidget);

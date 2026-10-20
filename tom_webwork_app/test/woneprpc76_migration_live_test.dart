@@ -41,11 +41,12 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:uuid/uuid.dart';
@@ -155,15 +156,15 @@ void main() {
         keys: WebworkKeyProvider(
           defaultKey: Credentials(ProtectedValue.fromString('woneprpc76')),
         ),
-        tokens: WebworkInMemoryTokenSource([
-          WebworkToken(host: WebworkGitHubStorage.host, secret: config.token),
+        tokens: TomInMemoryTokenSource([
+          TomToken(host: WebworkGitHubStorage.host, secret: config.token),
         ]),
-        journalMedium: WebworkMemoryBundleMedium(),
+        journalMedium: TomMemoryBundleMedium(),
         storageBackends: [
-          const WebworkLocalFileSystemStorage(),
+          const TomLocalFileSystemStorage(),
           WebworkGitHubStorage(
-            tokens: WebworkInMemoryTokenSource([
-              WebworkToken(
+            tokens: TomInMemoryTokenSource([
+              TomToken(
                   host: WebworkGitHubStorage.host, secret: config.token),
             ]),
           ),
@@ -385,8 +386,8 @@ void main() {
     // The storage the factory itself resolves for this folder, held here
     // only to ASK the repository what it holds — never to write.
     final storage = WebworkGitHubStorage(
-      tokens: WebworkInMemoryTokenSource([
-        WebworkToken(host: WebworkGitHubStorage.host, secret: config.token),
+      tokens: TomInMemoryTokenSource([
+        TomToken(host: WebworkGitHubStorage.host, secret: config.token),
       ]),
     );
     final container = WebworkCollaborationForm.kdbx.locatorIn(roundTripFolder);

@@ -26,6 +26,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -56,7 +57,7 @@ const documentWriterTrees = <String, String>{
 /// Every way this codebase hands a credential's secret out, and the types
 /// that hold one. A surface naming none of them has no secret to show.
 final secretAccessors = <String, RegExp>{
-  'WebworkToken.secret': RegExp(r'\.secret\b'),
+  'TomToken.secret': RegExp(r'\.secret\b'),
   'tokenFor': RegExp(r'\btokenFor\s*\('),
   'WebworkKeyMaterial.passphrase': RegExp(r'\.passphrase\b'),
   'WebworkKeyMaterial.keyFileBytes': RegExp(r'\.keyFileBytes\b'),
@@ -79,7 +80,7 @@ void main() {
   Future<WebworkKdbxSettingsStore> populated() async {
     final settings = WebworkKdbxSettingsStore.create(KdbxFormat(), credentials);
     WebworkKdbxTokenStore(settings).put(
-      const WebworkToken(
+      const TomToken(
         host: 'github.com',
         secret: sentinel,
         account: 'al-the-bear',
@@ -150,12 +151,12 @@ void main() {
 
       test('WONEQR58-3b: diagnostics and notices — a token and its failures '
           'stringify and log without the secret', () {
-        const token = WebworkToken(
+        const token = TomToken(
           host: 'github.com',
           secret: sentinel,
           account: 'al-the-bear',
         );
-        const rejected = WebworkTokenRejectedException(
+        const rejected = TomTokenRejectedException(
           'github:al-the-bear/handbook',
           'github.com',
           'the remote refused the credential',
@@ -164,7 +165,7 @@ void main() {
         final logged = [
           token.toString(),
           rejected.toString(),
-          const WebworkTokenRequiredException('github.com').toString(),
+          const TomTokenRequiredException('github.com').toString(),
           jsonEncode(
             TomDiagnosticEvent(
               operation: 'sync.commit',
@@ -313,13 +314,13 @@ void main() {
         'WONEQR58-3h: negative control — the same walk finds a planted read',
         () {
           const planted =
-              'String show(WebworkToken t) => t.secret;\n'
+              'String show(TomToken t) => t.secret;\n'
               'Future<Object?> k(store) => store.loadDefaultKey();\n';
           final hits = [
             for (final accessor in secretAccessors.entries)
               if (accessor.value.hasMatch(planted)) accessor.key,
           ];
-          expect(hits, ['WebworkToken.secret', 'loadDefaultKey']);
+          expect(hits, ['TomToken.secret', 'loadDefaultKey']);
         },
       );
     },

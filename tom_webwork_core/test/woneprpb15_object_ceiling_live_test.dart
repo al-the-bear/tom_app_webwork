@@ -60,8 +60,8 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 
 import 'support/github_live.dart';
@@ -123,8 +123,8 @@ void main() {
       final locator = branch.locator('b15/at-ceiling.webwork.kdbx');
       final head = await storage.commit(
         locator,
-        WebworkChangeset(writes: {
-          WebworkChangeset.containerPath:
+        TomChangeset(writes: {
+          TomChangeset.containerPath:
               noise(WebworkGitHubStorage.maxBlobBytes, 1),
         }),
         message: 'b15: an object exactly at the published ceiling',
@@ -146,12 +146,12 @@ void main() {
       await expectLater(
         storage.commit(
           locator,
-          WebworkChangeset(writes: {
-            WebworkChangeset.containerPath: noise(40 * mib, 2),
+          TomChangeset(writes: {
+            TomChangeset.containerPath: noise(40 * mib, 2),
           }),
           message: 'b15: one byte-range past the ceiling',
         ),
-        throwsA(isA<WebworkStorageException>()),
+        throwsA(isA<TomStorageException>()),
       );
     },
     timeout: const Timeout(Duration(minutes: 5)),
@@ -176,7 +176,7 @@ void main() {
       );
       final head = await storage.commit(
         locator,
-        WebworkChangeset(writes: writes),
+        TomChangeset(writes: writes),
         message: 'b15: 32 MiB across four objects in one commit',
       );
       expect(head, isNotEmpty);
@@ -196,8 +196,8 @@ void main() {
       final attributes = branch.locator('.gitattributes');
       await storage.commit(
         attributes,
-        WebworkChangeset(writes: {
-          WebworkChangeset.containerPath: Uint8List.fromList(
+        TomChangeset(writes: {
+          TomChangeset.containerPath: Uint8List.fromList(
             '*.bin filter=lfs diff=lfs merge=lfs -text\n'.codeUnits,
           ),
         }),
@@ -208,8 +208,8 @@ void main() {
       final payload = noise(mib, 99);
       await storage.commit(
         tracked,
-        WebworkChangeset(
-            writes: {WebworkChangeset.containerPath: payload}),
+        TomChangeset(
+            writes: {TomChangeset.containerPath: payload}),
         message: 'b15: write to an LFS-tracked path through the data API',
       );
 

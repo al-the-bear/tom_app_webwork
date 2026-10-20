@@ -8,7 +8,7 @@
 /// document". A desktop host's only registered location in wave 1 is the
 /// local filesystem, so its default is the platform app-support directory —
 /// the same place the device settings would sit, reached through the *same*
-/// [WebworkStorage] backend the documents use rather than through `dart:io`, so
+/// [TomStorage] backend the documents use rather than through `dart:io`, so
 /// pointing the container at a GitHub location later is a change of locator and
 /// nothing else.
 ///
@@ -30,8 +30,9 @@ library;
 
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -155,7 +156,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
     required WebworkSecretStore secrets,
     required String directory,
     WebworkDeviceSettings? device,
-    WebworkStorage storage = const WebworkLocalFileSystemStorage(),
+    TomStorage storage = const TomLocalFileSystemStorage(),
     TomDiagnostics diagnostics = const TomNullDiagnostics(),
   }) async {
     device ??= WebworkDeviceSettings(
@@ -332,10 +333,10 @@ class WebworkAppSettings implements WebworkLocationRegistry {
     final WebworkKdbxSettingsStore store;
     try {
       // No `container.hasKey` guard: `load` raises the same
-      // [WebworkKeyRequiredException] when no key is configured, so a guard
+      // [TomKeyRequiredException] when no key is configured, so a guard
       // here would be a second exit for one condition — and the silent one.
       store = await container.load();
-    } on WebworkKeyRequiredException catch (error) {
+    } on TomKeyRequiredException catch (error) {
       if (!container.hasKey) {
         // Not locked: there is no key to refuse. The §1.4 bootstrap mints one
         // at start-up and reports a store that could not, so this is a
@@ -377,7 +378,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
             'will not change that file. Your documents are unaffected.',
       ));
       return;
-    } on WebworkStorageException catch (error) {
+    } on TomStorageException catch (error) {
       storageState = WebworkSettingsStorageState.unreadable;
       // Surfaced as well as logged, although only the locked case was asked
       // for: the two are indistinguishable from the user's seat — every
@@ -580,7 +581,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   ///
   /// A KDBX entry per host, its secret a protected value — the reason tokens
   /// live in the encrypted container and nowhere else (D3 §1.3).
-  Future<bool> persistToken(WebworkToken token) => _persist(
+  Future<bool> persistToken(TomToken token) => _persist(
         'Store an access token for ${token.host}',
         (store) => store.tokenStore.put(token),
       );
@@ -593,13 +594,13 @@ class WebworkAppSettings implements WebworkLocationRegistry {
 
   /// The `tokens` group's hosts and accounts — never a secret — or nothing
   /// when the container cannot be read.
-  Future<List<WebworkTokenListing>> tokenListings() async {
+  Future<List<TomTokenListing>> tokenListings() async {
     try {
       final store = container.store ?? await container.load();
       return WebworkKdbxTokenStore(store).listings;
-    } on WebworkKeyRequiredException {
+    } on TomKeyRequiredException {
       return const [];
-    } on WebworkStorageException {
+    } on TomStorageException {
       return const [];
     }
   }
@@ -642,7 +643,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
       write(container.store ?? await container.load());
       await container.save(message: message);
       return true;
-    } on WebworkKeyRequiredException catch (error) {
+    } on TomKeyRequiredException catch (error) {
       // Fails **closed**: nothing is written, so a container this device cannot
       // open is never replaced by one holding only what this session changed.
       // The caller reports the refusal to the user; this is the record a
@@ -650,7 +651,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
       // after the snack bar has gone.
       _log('settings.write.locked', message, error.reason);
       return false;
-    } on WebworkStorageException catch (error) {
+    } on TomStorageException catch (error) {
       _log('settings.write.unreadable', message, '${error.runtimeType}');
       return false;
     }
@@ -665,9 +666,9 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   ///
   /// Null — never an exception — when the container is unreadable. The caller
   /// is a backend that is about to raise its own, better-placed
-  /// [WebworkTokenRequiredException]; a second exception here would only
+  /// [TomTokenRequiredException]; a second exception here would only
   /// obscure it.
-  Future<WebworkToken?> tokenFor(String host) async {
+  Future<TomToken?> tokenFor(String host) async {
     try {
       // No `container.hasKey` guard, for the reason [hydrate] has none. Unlogged,
       // unlike the other two paths: this is called once per backend
@@ -675,15 +676,15 @@ class WebworkAppSettings implements WebworkLocationRegistry {
       // exception is the better-placed report.
       final store = container.store ?? await container.load();
       return await WebworkKdbxTokenStore(store).tokenFor(host);
-    } on WebworkKeyRequiredException {
+    } on TomKeyRequiredException {
       return null;
-    } on WebworkStorageException {
+    } on TomStorageException {
       return null;
     }
   }
 }
 
-/// The app's [WebworkTokenSource], deferring to the settings container once it
+/// The app's [TomTokenSource], deferring to the settings container once it
 /// has been hydrated.
 ///
 /// Indirect through a callback because the container is built asynchronously
@@ -696,7 +697,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
 /// A null settings object answers null, which every consumer already treats as
 /// "no credential configured" — the same answer a container with no `tokens`
 /// entry gives.
-class WebworkAppTokenSource extends WebworkTokenSource
+class WebworkAppTokenSource extends TomTokenSource
     implements WebworkTokenKeeper {
   final WebworkAppSettings? Function() _settings;
 
@@ -705,12 +706,12 @@ class WebworkAppTokenSource extends WebworkTokenSource
   /// Ahead of it on purpose: a token the user has just typed — after the one
   /// on file was refused, typically — is the one they mean, and it must work
   /// whether or not the container could take it (a locked container cannot).
-  final WebworkInMemoryTokenSource _session = WebworkInMemoryTokenSource();
+  final TomInMemoryTokenSource _session = TomInMemoryTokenSource();
 
   WebworkAppTokenSource(this._settings);
 
   @override
-  Future<WebworkToken?> tokenFor(String host) async =>
+  Future<TomToken?> tokenFor(String host) async =>
       await _session.tokenFor(host) ?? await _settings()?.tokenFor(host);
 
   /// A desktop has a settings container; a token is kept beyond the session
@@ -721,10 +722,10 @@ class WebworkAppTokenSource extends WebworkTokenSource
   /// The hosts held this session and in the container, once each; the
   /// session's account wins, for the reason [tokenFor] consults it first.
   @override
-  Future<List<WebworkTokenListing>> listTokens() async {
-    final byHost = <String, WebworkTokenListing>{
+  Future<List<TomTokenListing>> listTokens() async {
+    final byHost = <String, TomTokenListing>{
       for (final listing in await _settings()?.tokenListings() ??
-          const <WebworkTokenListing>[])
+          const <TomTokenListing>[])
         listing.host: listing,
       for (final listing in _session.listings) listing.host: listing,
     };
@@ -735,7 +736,7 @@ class WebworkAppTokenSource extends WebworkTokenSource
   /// answers whether it was recorded. The shell's token prompt and the
   /// Settings area's Tokens section call this.
   @override
-  Future<bool> storeToken(WebworkToken token) async {
+  Future<bool> storeToken(TomToken token) async {
     _session.put(token);
     return await _settings()?.persistToken(token) ?? false;
   }
@@ -746,7 +747,7 @@ class WebworkAppTokenSource extends WebworkTokenSource
   /// is the user's to manage, and a token that arrived through it is not one
   /// the user asked to have remembered. It is consulted before the container,
   /// like a typed one, and [revokeToken] forgets it the same way.
-  void holdForSession(WebworkToken token) => _session.put(token);
+  void holdForSession(TomToken token) => _session.put(token);
 
   /// Forgets [host]'s token in the session and the container, so the next
   /// request asks for one; answers whether the container's copy went.

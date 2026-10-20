@@ -10,7 +10,7 @@
 ///
 /// The P8 rules are the ordinary ones: the container is a KDBX file, so
 /// [WebworkKeyProvider] supplies its key and a missing or rejected key raises
-/// [WebworkKeyRequiredException] for the caller's prompt. There is deliberately
+/// [TomKeyRequiredException] for the caller's prompt. There is deliberately
 /// **no plaintext fallback** — the container holds tokens and keys (D3 §1.2),
 /// and an unencrypted copy of it is precisely what §1.3 forbids.
 library;
@@ -18,8 +18,8 @@ library;
 import 'dart:typed_data';
 
 import 'package:kdbx/kdbx.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 
-import '../storage/storage.dart';
 import 'kdbx_settings_store.dart';
 import 'key_provider.dart';
 
@@ -38,7 +38,7 @@ class WebworkSettingsContainer {
   static const databaseName = 'settings';
 
   final String locator;
-  final WebworkStorage storage;
+  final TomStorage storage;
   final WebworkKeyProvider keys;
   final KdbxFormat format;
 
@@ -78,21 +78,21 @@ class WebworkSettingsContainer {
   /// and "a file that states nothing" is invisible to every group, all of which
   /// read an absent fragment as the defaults.
   ///
-  /// Throws [WebworkKeyRequiredException] when no configured key opens it,
+  /// Throws [TomKeyRequiredException] when no configured key opens it,
   /// and [WebworkSettingsVersionException] when it was written by a newer
   /// major layout (D3 §7.2) — refused before this build stamps its own
   /// version on it.
   Future<WebworkKdbxSettingsStore> load() async {
     final credentials = keys.keyFor(locator);
     if (credentials == null) {
-      throw WebworkKeyRequiredException(locator, 'no key configured');
+      throw TomKeyRequiredException(locator, 'no key configured');
     }
 
     Uint8List? bytes;
     try {
       bytes = await storage.readBytes(locator);
       _head = await storage.headOf(locator);
-    } on WebworkContainerNotFoundException {
+    } on TomContainerNotFoundException {
       bytes = null;
       _head = null;
     }
@@ -144,7 +144,7 @@ class WebworkSettingsContainer {
       await load();
       throw StateError('$locator opens with the configured key; it is not '
           'locked and will not be discarded.');
-    } on WebworkKeyRequiredException {
+    } on TomKeyRequiredException {
       // The precondition: a key exists and the file refuses it.
     }
     final bytes = await storage.readBytes(locator);
@@ -157,7 +157,7 @@ class WebworkSettingsContainer {
       backup = '$locator.locked-$stamp';
       await storage.commit(
         backup,
-        WebworkChangeset.singleFile(bytes),
+        TomChangeset.singleFile(bytes),
         message: 'Keep the Webwork settings this device could not open',
       );
     }
@@ -180,7 +180,7 @@ class WebworkSettingsContainer {
     final bytes = await store.file.save();
     final head = await storage.commit(
       locator,
-      WebworkChangeset.singleFile(bytes),
+      TomChangeset.singleFile(bytes),
       expectedHead: _head,
       message: message ?? 'Update Webwork settings',
     );

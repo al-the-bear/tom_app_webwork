@@ -2,7 +2,8 @@ import 'package:tom_basics/utilities.dart';
 import 'dart:collection';
 import 'dart:typed_data';
 
-import '../storage/object_ceiling.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
+
 import 'rich_text_sets.dart';
 import 'section.dart';
 
@@ -218,11 +219,11 @@ class WebworkAssetStore {
   /// MUST **at ingest** — a limit learned at save time costs the user the
   /// editing done in between. Pass the document's own ceiling
   /// ([WebworkDocumentStore.objectCeilingFor] resolves it per backend); the
-  /// refusal is [WebworkObjectTooLargeException] and nothing is stored.
+  /// refusal is [TomObjectTooLargeException] and nothing is stored.
   WebworkAsset ingest(
     Uint8List bytes, {
     required String mime,
-    required WebworkObjectCeiling ceiling,
+    required TomObjectCeiling ceiling,
     String locator = 'this document',
   }) {
     ceiling.enforce(bytes.length, locator: locator, what: 'This image');

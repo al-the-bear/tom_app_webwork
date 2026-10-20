@@ -4,7 +4,7 @@
 /// in the **desktop package** both desktop composition roots bind — the
 /// standalone `tom_webwork_app` and the Forge module in `tom_webwork_forge`
 /// — for the reason seam S26 exists: the three take three unrelated
-/// transports — a `WebworkBundleMedium`, a `WebworkStorage` plus a
+/// transports — a `TomBundleMedium`, a `TomStorage` plus a
 /// `WebworkKeyProvider`, a `GitHubApiClient` — and two of them sit behind
 /// non-default `tom_webwork_core` entry points. A shell that built them would
 /// drag `kdbx` and an HTTP stack into every build, including the web one that
@@ -26,10 +26,11 @@ library;
 import 'dart:io';
 
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -47,7 +48,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// [storageBackends] is the **same set** `WebworkLifecycleController.backends`
 /// is given, and it is a set rather than one backend because the sidecar has to
 /// be built over the transport that can actually reach the folder (woneprpc76).
-/// This took a single `WebworkLocalFileSystemStorage` and resolved nothing, so a
+/// This took a single `TomLocalFileSystemStorage` and resolved nothing, so a
 /// GitHub folder switched to the sidecar backend got a
 /// `WebworkSidecarAnnotationStore` over a **local directory named
 /// `github:owner/repo/…`** — silently, with no warning, from a shipped UI
@@ -58,9 +59,9 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// passed.
 WebworkAnnotationStoreFactory webworkAnnotationStores({
   required WebworkKeyProvider keys,
-  required WebworkTokenSource tokens,
-  required WebworkBundleMedium journalMedium,
-  required List<WebworkStorage> storageBackends,
+  required TomTokenSource tokens,
+  required TomBundleMedium journalMedium,
+  required List<TomStorage> storageBackends,
   TomDiagnostics diagnostics = const TomNullDiagnostics(),
 }) =>
     (scope, backend, form) async {
@@ -94,9 +95,9 @@ WebworkAnnotationStoreFactory webworkAnnotationStores({
 /// cannot; handing the sidecar a backend that answers `handles == false` for
 /// the folder is neither — it is building something that addresses a different
 /// place.
-WebworkStorage _storageFor(
+TomStorage _storageFor(
   WebworkAnnotationScope scope,
-  List<WebworkStorage> backends,
+  List<TomStorage> backends,
 ) {
   for (final backend in backends) {
     if (backend.handles(scope.folder)) return backend;
@@ -108,26 +109,26 @@ WebworkStorage _storageFor(
   );
 }
 
-/// Whether a **synchronous** [WebworkBundleMedium] can address [folder].
+/// Whether a **synchronous** [TomBundleMedium] can address [folder].
 ///
 /// The plaintext sidecar is the one store that takes a medium rather than a
-/// `WebworkStorage`, and `WebworkBundleMedium` is synchronous throughout —
-/// `readBytes`/`writeBytes` return and take bytes, not futures. `WebworkStorage`
+/// `TomStorage`, and `TomBundleMedium` is synchronous throughout —
+/// `readBytes`/`writeBytes` return and take bytes, not futures. `TomStorage`
 /// is async, so **no medium over it can exist** without changing that API;
 /// that is not an omission to be filled in later, it is why the plaintext form
 /// cannot serve a remote folder at all.
 ///
 /// The predicate is therefore "the folder is a local path", which is exactly
-/// what `WebworkLocalFileSystemStorage.handles` answers — anything without a
+/// what `TomLocalFileSystemStorage.handles` answers — anything without a
 /// `<scheme>:` prefix.
 bool _syncMediumCanReach(String folder) =>
-    const WebworkLocalFileSystemStorage().handles(folder);
+    const TomLocalFileSystemStorage().handles(folder);
 
 /// The D11 §6 issue-backed store for a `github:` folder.
 Future<WebworkAnnotationStore> _issueStore({
   required WebworkAnnotationScope scope,
-  required WebworkTokenSource tokens,
-  required WebworkBundleMedium journalMedium,
+  required TomTokenSource tokens,
+  required TomBundleMedium journalMedium,
   required TomDiagnostics diagnostics,
 }) async {
   final repo = webworkGitHubRepoOf(scope);
@@ -184,22 +185,22 @@ Future<WebworkAnnotationStore> _issueStore({
 ///
 /// **The two local backends keep their two transports, and that is a decision
 /// rather than an omission** (`woneprpc13` asked for it to be settled either
-/// way). The KDBX store takes a `WebworkStorage` because it needs
+/// way). The KDBX store takes a `TomStorage` because it needs
 /// compare-and-swap on whole bytes: a KDBX file's bytes change on every save,
 /// so a lost update cannot be detected any other way (D-WONEPRPB5-3). The
-/// plaintext sidecar takes a `WebworkBundleMedium` over the folder — the same medium a
+/// plaintext sidecar takes a `TomBundleMedium` over the folder — the same medium a
 /// directory bundle is loaded through — and does not need CAS from the
 /// transport, because D28's sync unit gives the synced case a head-based CAS of
 /// its own and the unsynced case has one writer. Moving the sidecar onto
-/// `WebworkStorage` would buy a uniformity nothing consumes and cost the
+/// `TomStorage` would buy a uniformity nothing consumes and cost the
 /// `.history/` snapshot `persist` writes through the medium. So the factory
 /// holds both, explicitly, and no adapter hides which is in play.
 Future<WebworkAnnotationStoreResult> _sidecarStore({
   required WebworkAnnotationScope scope,
   required WebworkKeyProvider keys,
-  required WebworkStorage storage,
+  required TomStorage storage,
   required WebworkCollaborationForm? configured,
-  required WebworkBundleMedium journalMedium,
+  required TomBundleMedium journalMedium,
 }) async {
   // D11 §7.4: where a mutation is kept while the sync loop owns the
   // container and has not pushed it. On the device, beside the §7.3 queue
@@ -249,7 +250,7 @@ Future<WebworkAnnotationStoreResult> _sidecarStore({
           pendingJournal: pending,
         ),
       WebworkCollaborationForm.yaml => WebworkSidecarAnnotationStore(
-          medium: WebworkDirectoryBundleMedium(Directory(scope.folder)),
+          medium: TomDirectoryBundleMedium(Directory(scope.folder)),
           scope: scope,
           pendingJournal: pending,
         ),
@@ -272,7 +273,7 @@ Future<WebworkAnnotationStoreResult> _sidecarStore({
 /// alongside for the same reason: a test drives both through one fake.
 WebworkCollaborationConverter webworkCollaborationConverter({
   required WebworkKeyProvider keys,
-  WebworkStorage storage = const WebworkLocalFileSystemStorage(),
+  TomStorage storage = const TomLocalFileSystemStorage(),
 }) =>
     (scope, target) => webworkConvertCollaborationContainer(
           storage: storage,
@@ -296,7 +297,7 @@ WebworkCollaborationConverter webworkCollaborationConverter({
 /// file the codec reads cannot disagree.
 ///
 /// Returns null for a folder no registered backend handles. That is not a
-/// failure: a store can exist over a `WebworkBundleMedium` the storage port knows
+/// failure: a store can exist over a `TomBundleMedium` the storage port knows
 /// nothing about, and a unit over a backend that cannot address the container
 /// would fail on its first cycle rather than at composition.
 WebworkCollaborationSyncUnitFactory webworkCollaborationSyncUnits({
@@ -317,10 +318,10 @@ WebworkCollaborationSyncUnitFactory webworkCollaborationSyncUnits({
             folder: scope.folder,
           ),
       };
-      final WebworkStorage storage;
+      final TomStorage storage;
       try {
         storage = documents.storageFor(form.locatorIn(scope.folder));
-      } on WebworkStorageException {
+      } on TomStorageException {
         return null;
       }
       return WebworkCollaborationSyncUnit(

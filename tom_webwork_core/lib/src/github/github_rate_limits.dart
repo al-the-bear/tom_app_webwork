@@ -9,13 +9,12 @@
 /// once rather than twice.
 library;
 
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 
-import '../storage/backoff_policy.dart';
-import '../storage/storage.dart';
 
 /// A rate-limit refusal read as a wait: which limit, and until when.
-typedef WebworkGitHubWait = ({WebworkRateLimitKind kind, DateTime until});
+typedef WebworkGitHubWait = ({TomRateLimitKind kind, DateTime until});
 
 /// The wait [error] calls for, or null when it is not a rate limit.
 ///
@@ -32,12 +31,12 @@ typedef WebworkGitHubWait = ({WebworkRateLimitKind kind, DateTime until});
 /// wait is chosen. The API package invents none.
 WebworkGitHubWait? webworkGitHubWaitOf(
   Object error, {
-  required WebworkBackoffPolicy backoff,
+  required TomBackoffPolicy backoff,
   required DateTime now,
   required double jitterSample,
 }) {
   if (error is GitHubRateLimitException) {
-    return (kind: WebworkRateLimitKind.quota, until: error.rateLimit.resetAt);
+    return (kind: TomRateLimitKind.quota, until: error.rateLimit.resetAt);
   }
   if (error is! GitHubSecondaryRateLimitException) return null;
   // The one place the two secondary shapes are told apart. They arrive as the
@@ -49,8 +48,8 @@ WebworkGitHubWait? webworkGitHubWaitOf(
       (blocked ? backoff.blockFallback : backoff.throttleFallback);
   return (
     kind: blocked
-        ? WebworkRateLimitKind.blocked
-        : WebworkRateLimitKind.throttle,
+        ? TomRateLimitKind.blocked
+        : TomRateLimitKind.throttle,
     until: now.add(
       GitHubRetryPolicy.jittered(
         base,

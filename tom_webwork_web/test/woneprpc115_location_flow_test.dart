@@ -16,6 +16,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -23,7 +24,7 @@ import 'package:tom_webwork_web/src/github_actions.dart';
 
 /// A `github:` backend over a map. Enough for a zip bundle, which is what the
 /// create dialog's default format is.
-class MemoryStorage extends WebworkStorage {
+class MemoryStorage extends TomStorage {
   final Map<String, Uint8List> objects = {};
   final Map<String, String> heads = {};
   var commits = 0;
@@ -37,39 +38,39 @@ class MemoryStorage extends WebworkStorage {
   bool handles(String locator) => locator.startsWith('github:');
 
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) async => [
+  Future<List<TomStorageEntry>> list(String locator) async => [
         for (final path in objects.keys)
           if (path == locator)
-            WebworkStorageEntry(
+            TomStorageEntry(
                 name: path.split('/').last,
                 path: path,
-                kind: WebworkEntryKind.file),
+                kind: TomEntryKind.file),
       ];
 
   @override
   Future<Uint8List> readBytes(String locator) async {
     final bytes = objects[locator];
     if (bytes == null) {
-      throw WebworkContainerNotFoundException(locator);
+      throw TomContainerNotFoundException(locator);
     }
     return bytes;
   }
 
   @override
-  Future<WebworkBundleMedium> readBundle(String locator) =>
+  Future<TomBundleMedium> readBundle(String locator) =>
       throw UnimplementedError('single-file only');
 
   @override
   Future<String> commit(
     String locator,
-    WebworkChangeset changeset, {
+    TomChangeset changeset, {
     String? expectedHead,
     String? message,
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   }) async {
     final refused = refuse;
     if (refused != null && locator.contains(refused)) {
-      throw WebworkStorageException(locator, 'refused by the test backend');
+      throw TomStorageException(locator, 'refused by the test backend');
     }
     for (final bytes in changeset.writes.values) {
       objects[locator] = bytes;

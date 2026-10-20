@@ -19,10 +19,11 @@
 library;
 
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 
 import 'device_cache.dart';
 
@@ -40,7 +41,7 @@ class WebworkDesktopStorageTiers {
   });
 
   /// The local filesystem, then GitHub.
-  final List<WebworkStorage> backends;
+  final List<TomStorage> backends;
 
   /// The D3 §3 cache the GitHub tier is given. Inert until the host has told
   /// it what the device chose ([WebworkDeviceCache.adopt]).
@@ -52,7 +53,7 @@ class WebworkDesktopStorageTiers {
 ///
 /// GitHub is registered whether or not a token is configured yet: the
 /// backend authenticates lazily through [tokens] and raises
-/// `WebworkTokenRequiredException` when it cannot, which is the accurate
+/// `TomTokenRequiredException` when it cannot, which is the accurate
 /// answer and what the shell's token prompt is for. Left unregistered, a
 /// `github:` locator would instead look like an unrecognised address.
 ///
@@ -66,7 +67,7 @@ class WebworkDesktopStorageTiers {
 /// hosts pass none and the backend builds its own from the token it is
 /// given.
 WebworkDesktopStorageTiers webworkDesktopStorageTiers({
-  required WebworkTokenSource tokens,
+  required TomTokenSource tokens,
   required WebworkSecretStore secrets,
   String? dataDirectory,
   TomDiagnostics diagnostics = const TomNullDiagnostics(),
@@ -91,7 +92,7 @@ WebworkDesktopStorageTiers webworkDesktopStorageTiers({
           cache: cache.cache,
         );
   return WebworkDesktopStorageTiers(
-    backends: [const WebworkLocalFileSystemStorage(), gitHub],
+    backends: [const TomLocalFileSystemStorage(), gitHub],
     cache: cache,
   );
 }

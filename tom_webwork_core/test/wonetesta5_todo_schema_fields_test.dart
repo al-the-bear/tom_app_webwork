@@ -9,6 +9,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -163,7 +164,7 @@ void main() {
     test('WONETESTA5-05: every field survives a save and reopen as a bundle '
         '[1011]', () async {
       const store = WebworkBundleStore();
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await store.save(documentWith(everyField()), medium, now: t0);
       final loaded = await store.load(medium);
       expect(onlyItem(loaded), everyField());

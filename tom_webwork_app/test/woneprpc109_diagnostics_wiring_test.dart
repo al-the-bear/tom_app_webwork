@@ -29,10 +29,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/widgets.dart';
 import 'package:tom_basics/diagnostics_io.dart';
 import 'package:tom_basics/tom_basics.dart' show tomLog;
+import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_app/src/diagnostics_log.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -156,7 +156,7 @@ void main() {
 
     final device = WebworkDeviceSettings(
       locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
-      storage: const WebworkLocalFileSystemStorage(),
+      storage: const TomLocalFileSystemStorage(),
     );
     await tester.runAsync(device.load);
     expect(device.diagnosticsLogPath, log);
@@ -204,7 +204,7 @@ void main() {
 
     final seed = WebworkDeviceSettings(
       locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
-      storage: const WebworkLocalFileSystemStorage(),
+      storage: const TomLocalFileSystemStorage(),
     );
     await seed.load();
     seed.diagnosticsLogPath = chosen;
@@ -233,7 +233,7 @@ void main() {
 
     final device = WebworkDeviceSettings(
       locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
-      storage: const WebworkLocalFileSystemStorage(),
+      storage: const TomLocalFileSystemStorage(),
     );
     await device.load();
     device.diagnosticsLogPath = chosen;
@@ -243,7 +243,7 @@ void main() {
     // through the §3.4-deterministic YAML the file is.
     final reread = WebworkDeviceSettings(
       locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
-      storage: const WebworkLocalFileSystemStorage(),
+      storage: const TomLocalFileSystemStorage(),
     );
     await reread.load();
     expect(reread.diagnosticsLogPath, chosen);

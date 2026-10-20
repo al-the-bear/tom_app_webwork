@@ -2,7 +2,7 @@
 /// not test.
 ///
 /// The whole E group of `woneprp10_sync_engine_test.dart` runs on
-/// [WebworkMemoryCommitJournal], and a queue that lives in a Dart field cannot
+/// [TomMemoryCommitJournal], and a queue that lives in a Dart field cannot
 /// fail the property the journal exists for: D3 §4 requires a save made while
 /// offline to survive a **process restart**. So that group validates the replay
 /// *algorithm* and says nothing about durability.
@@ -15,9 +15,9 @@
 /// (D-WONEPRP10-6): those two values are all a process that never saw the edit
 /// gets.
 ///
-/// Both media are exercised. [WebworkMemoryBundleMedium] carries the scenarios,
-/// because it keeps them fast and it is a faithful `WebworkBundleMedium`; a real
-/// [WebworkDirectoryBundleMedium] carries the round-trip, because "survives a restart"
+/// Both media are exercised. [TomMemoryBundleMedium] carries the scenarios,
+/// because it keeps them fast and it is a faithful `TomBundleMedium`; a real
+/// [TomDirectoryBundleMedium] carries the round-trip, because "survives a restart"
 /// asserted only against a map in RAM is the same tautology the E group already
 /// had.
 library;
@@ -27,9 +27,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-// `WebworkDirectoryBundleMedium` sits behind the io entry point (seam S26).
-import 'package:tom_webwork_core/tom_webwork_io.dart';
+// `TomDirectoryBundleMedium` sits behind the io entry point (seam S26).
 import 'package:yaml/yaml.dart' as yaml;
 
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -37,15 +38,15 @@ import 'support/sync_devices.dart';
 
 const otherLocator = 'mem:/library/appendix.webwork';
 
-WebworkChangeset changesetOf(String body, {Set<String> deletes = const {}}) =>
-    WebworkChangeset(
+TomChangeset changesetOf(String body, {Set<String> deletes = const {}}) =>
+    TomChangeset(
       writes: {'webwork.yaml': Uint8List.fromList(utf8.encode(body))},
       deletes: deletes,
     );
 
 /// Queues one entry and hands back what the journal recorded.
-Future<WebworkPendingCommit> queue(
-  WebworkCommitJournal journal, {
+Future<TomPendingCommit> queue(
+  TomCommitJournal journal, {
   String locator = locator,
   String body = 'body',
   String? baseHead = 'h1',
@@ -66,23 +67,23 @@ void main() {
 
   group('A: the record round-trips through a real directory', () {
     late Directory dir;
-    late WebworkDirectoryBundleMedium medium;
+    late TomDirectoryBundleMedium medium;
 
     setUp(() {
       dir = Directory.systemTemp.createTempSync('webwork-journal-');
-      medium = WebworkDirectoryBundleMedium(dir);
+      medium = TomDirectoryBundleMedium(dir);
     });
     tearDown(() => dir.deleteSync(recursive: true));
 
     /// Everything a restart gets: a journal that shares nothing with the one
     /// that wrote the file.
-    WebworkCommitJournal reopen() =>
-        WebworkMediumCommitJournal(medium: medium, clock: () => at(99));
+    TomCommitJournal reopen() =>
+        TomMediumCommitJournal(medium: medium, clock: () => at(99));
 
     test('B32-1: the changeset survives byte for byte, including deletes '
         '[0905]', () async {
       final queuedAt = at(4);
-      final journal = WebworkMediumCommitJournal(
+      final journal = TomMediumCommitJournal(
           medium: medium, clock: () => queuedAt);
       await queue(journal,
           body: 'written while offline', deletes: {'sections/old.yaml'});
@@ -99,7 +100,7 @@ void main() {
 
     test('B32-2: an offline *create* is recorded with a null base head '
         '[0905]', () async {
-      final journal = WebworkMediumCommitJournal(medium: medium);
+      final journal = TomMediumCommitJournal(medium: medium);
       await queue(journal, baseHead: null);
 
       final restored = (await reopen().pending()).single;
@@ -113,7 +114,7 @@ void main() {
     test('B32-3: locator, version, message and queuedAt survive [0905]',
         () async {
       final queuedAt = at(7);
-      final journal = WebworkMediumCommitJournal(
+      final journal = TomMediumCommitJournal(
           medium: medium, clock: () => queuedAt);
       await queue(journal, version: 11, message: 'webwork: save handbook');
 
@@ -129,19 +130,19 @@ void main() {
 
     test('B32-4: the file names its format version, so a future reader can '
         'tell what it is holding [0905]', () async {
-      await queue(WebworkMediumCommitJournal(medium: medium));
+      await queue(TomMediumCommitJournal(medium: medium));
 
       final root = yaml
-          .loadYaml(File('${dir.path}/${WebworkMediumCommitJournal.path}')
+          .loadYaml(File('${dir.path}/${TomMediumCommitJournal.path}')
               .readAsStringSync()) as Map;
 
-      expect(root['journal']['version'], WebworkMediumCommitJournal.formatVersion);
+      expect(root['journal']['version'], TomMediumCommitJournal.formatVersion);
     });
 
     test('B32-5: a drained journal leaves no artifact behind [0905]', () async {
-      final journal = WebworkMediumCommitJournal(medium: medium);
+      final journal = TomMediumCommitJournal(medium: medium);
       final entry = await queue(journal);
-      final file = File('${dir.path}/${WebworkMediumCommitJournal.path}');
+      final file = File('${dir.path}/${TomMediumCommitJournal.path}');
       expect(file.existsSync(), isTrue);
 
       await journal.complete(entry.sequence);
@@ -155,13 +156,13 @@ void main() {
   // ── B — the queue survives losing its object ────────────────────────────
 
   group('B: restart semantics', () {
-    late WebworkMemoryBundleMedium medium;
-    WebworkCommitJournal reopen() => WebworkMediumCommitJournal(medium: medium);
+    late TomMemoryBundleMedium medium;
+    TomCommitJournal reopen() => TomMediumCommitJournal(medium: medium);
 
-    setUp(() => medium = WebworkMemoryBundleMedium());
+    setUp(() => medium = TomMemoryBundleMedium());
 
     test('B32-6: sequence ordering survives the restart [0905]', () async {
-      final journal = WebworkMediumCommitJournal(medium: medium);
+      final journal = TomMediumCommitJournal(medium: medium);
       await queue(journal, body: 'first');
       await queue(journal, body: 'second');
       await queue(journal, body: 'third');
@@ -178,7 +179,7 @@ void main() {
 
     test('B32-7: complete is durable — the dropped entry stays dropped [0905]',
         () async {
-      final journal = WebworkMediumCommitJournal(medium: medium);
+      final journal = TomMediumCommitJournal(medium: medium);
       final first = await queue(journal, body: 'first');
       await queue(journal, body: 'second');
 
@@ -192,7 +193,7 @@ void main() {
 
     test('B32-8: completeAll is durable, and narrows to its locator [0905]',
         () async {
-      final journal = WebworkMediumCommitJournal(medium: medium);
+      final journal = TomMediumCommitJournal(medium: medium);
       await queue(journal, body: 'ours');
       await queue(journal, locator: otherLocator, body: 'theirs');
 
@@ -206,7 +207,7 @@ void main() {
 
     test('B32-9: a half-drained queue resumes at the right entry [0905]',
         () async {
-      final journal = WebworkMediumCommitJournal(medium: medium);
+      final journal = TomMediumCommitJournal(medium: medium);
       final first = await queue(journal, body: 'first');
       await queue(journal, body: 'second');
       await queue(journal, body: 'third');
@@ -223,7 +224,7 @@ void main() {
 
     test('B32-10: a restarted journal keeps numbering above what it found '
         '[0905]', () async {
-      final journal = WebworkMediumCommitJournal(medium: medium);
+      final journal = TomMediumCommitJournal(medium: medium);
       await queue(journal, body: 'first');
       await queue(journal, body: 'second');
 
@@ -236,7 +237,7 @@ void main() {
 
     test('B32-11: the two implementations agree about sequences, so a scenario '
         'means the same on both [0905]', () async {
-      Future<List<int>> trace(WebworkCommitJournal journal) async {
+      Future<List<int>> trace(TomCommitJournal journal) async {
         final a = await queue(journal, body: 'a');
         final b = await queue(journal, body: 'b');
         await journal.complete(a.sequence);
@@ -247,8 +248,8 @@ void main() {
         return [a.sequence, b.sequence, c.sequence];
       }
 
-      expect(await trace(WebworkMemoryCommitJournal()),
-          await trace(WebworkMediumCommitJournal(medium: WebworkMemoryBundleMedium())));
+      expect(await trace(TomMemoryCommitJournal()),
+          await trace(TomMediumCommitJournal(medium: TomMemoryBundleMedium())));
     });
   });
 
@@ -257,10 +258,10 @@ void main() {
   group('C: a previous process\'s edit is delivered after a restart', () {
     test('B32-12: the offline edit reaches the remote, made by an engine that '
         'never saw it [0905]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final remote = MemoryRemote();
       final before = await seedRemote(remote,
-          journal: WebworkMediumCommitJournal(medium: medium));
+          journal: TomMediumCommitJournal(medium: medium));
 
       before.storage.goOffline();
       before.edit(idIntro, 'written before the restart', when: at(2));
@@ -272,7 +273,7 @@ void main() {
       await before.engine.dispose();
 
       final after = await Device.restart(before,
-          journal: WebworkMediumCommitJournal(medium: medium));
+          journal: TomMediumCommitJournal(medium: medium));
       addTearDown(after.engine.dispose);
       expect(after.document.sections[idIntro]!.content['text'], 'original intro',
           reason: 'the restarted process genuinely does not have the edit — if '
@@ -289,10 +290,10 @@ void main() {
 
     test('B32-13: the delivered entry is retired from the file, not merely '
         'from memory [0905]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final remote = MemoryRemote();
       final before = await seedRemote(remote,
-          journal: WebworkMediumCommitJournal(medium: medium));
+          journal: TomMediumCommitJournal(medium: medium));
 
       before.storage.goOffline();
       before.edit(idIntro, 'written before the restart', when: at(2));
@@ -300,24 +301,24 @@ void main() {
       await before.engine.dispose();
 
       final after = await Device.restart(before,
-          journal: WebworkMediumCommitJournal(medium: medium));
+          journal: TomMediumCommitJournal(medium: medium));
       addTearDown(after.engine.dispose);
       after.storage.goOnline();
       await after.engine.syncNow();
 
-      expect(await medium.exists(WebworkMediumCommitJournal.path), isFalse);
+      expect(await medium.exists(TomMediumCommitJournal.path), isFalse);
       expect(
-          await WebworkMediumCommitJournal(medium: medium).pending(), isEmpty,
+          await TomMediumCommitJournal(medium: medium).pending(), isEmpty,
           reason: 'a third process must not replay a commit the second one '
               'already delivered');
     });
 
     test('B32-14: an edit that stays undelivered is still queued two restarts '
         'later [0905]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       final remote = MemoryRemote();
       var device = await seedRemote(remote,
-          journal: WebworkMediumCommitJournal(medium: medium));
+          journal: TomMediumCommitJournal(medium: medium));
 
       device.storage.goOffline();
       device.edit(idIntro, 'still undelivered', when: at(2));
@@ -326,7 +327,7 @@ void main() {
       for (var restart = 0; restart < 2; restart++) {
         await device.engine.dispose();
         device = await Device.restart(device,
-            journal: WebworkMediumCommitJournal(medium: medium));
+            journal: TomMediumCommitJournal(medium: medium));
         // Still offline: the cycle can neither drain nor push.
         await device.engine.syncNow();
         expect(device.engine.status.pendingCount, 1,
@@ -350,12 +351,12 @@ void main() {
   // reader comparing the two files should be able to see that claim.
 
   group('D: the E-group scenarios on the medium-backed journal', () {
-    late WebworkMemoryBundleMedium medium;
-    setUp(() => medium = WebworkMemoryBundleMedium());
+    late TomMemoryBundleMedium medium;
+    setUp(() => medium = TomMemoryBundleMedium());
 
     Future<(Device, Device)> diverged(MemoryRemote remote) =>
         divergedWithOfflineB(remote,
-            journalB: WebworkMediumCommitJournal(medium: medium));
+            journalB: TomMediumCommitJournal(medium: medium));
 
     test('B32-15: a save the transport refuses is journaled to the file with '
         'its base head [0905]', () async {
@@ -365,7 +366,7 @@ void main() {
       addTearDown(b.engine.dispose);
 
       // Read it back through a journal that shares nothing with b's.
-      final pending = await WebworkMediumCommitJournal(medium: medium)
+      final pending = await TomMediumCommitJournal(medium: medium)
           .pending(locator: locator);
 
       expect(pending, hasLength(1));
@@ -428,7 +429,7 @@ void main() {
       expect(status.state, WebworkSyncState.clean);
       expect(status.offline, isFalse);
       expect(status.pendingCount, 0);
-      expect(await WebworkMediumCommitJournal(medium: medium).pending(), isEmpty,
+      expect(await TomMediumCommitJournal(medium: medium).pending(), isEmpty,
           reason: 'the coalesced push carried everything the entry held, so '
               'the queue is subsumed rather than discarded');
     });
@@ -437,7 +438,7 @@ void main() {
         '[0905]', () async {
       final remote = MemoryRemote();
       final device = await seedRemote(remote,
-          journal: WebworkMediumCommitJournal(medium: medium));
+          journal: TomMediumCommitJournal(medium: medium));
       addTearDown(device.engine.dispose);
 
       device.storage.goOffline();
@@ -462,12 +463,12 @@ void main() {
     // The journal is device-local and workspace-wide (D3 §3.1), so two engines
     // genuinely do write to one file. `pending(locator:)` is what keeps them
     // apart, and `completeAll` is scoped for the same reason.
-    final medium = WebworkMemoryBundleMedium();
-    final journal = WebworkMediumCommitJournal(medium: medium);
+    final medium = TomMemoryBundleMedium();
+    final journal = TomMediumCommitJournal(medium: medium);
     await queue(journal, body: 'handbook');
     await queue(journal, locator: otherLocator, body: 'appendix');
 
-    final reopened = WebworkMediumCommitJournal(medium: medium);
+    final reopened = TomMediumCommitJournal(medium: medium);
 
     expect(await reopened.pending(locator: locator), hasLength(1));
     expect(await reopened.pending(locator: otherLocator), hasLength(1));

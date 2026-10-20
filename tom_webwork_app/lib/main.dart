@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:tom_basics/diagnostics_io.dart';
 import 'package:tom_basics/tom_basics.dart' show TomDiagnosticsLogOutput, TomLogOutput, tomLog;
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -47,7 +49,7 @@ Future<void> main(List<String> arguments) async {
   // object and two objects would refuse each other's.
   final device = WebworkDeviceSettings(
     locator: '${data.path}/${WebworkDeviceSettings.fileName}',
-    storage: const WebworkLocalFileSystemStorage(),
+    storage: const TomLocalFileSystemStorage(),
   );
   await device.load();
   // D34 §4.1: one formula backend per process, chosen here — before any sheet
@@ -227,7 +229,7 @@ class WebworkApp extends StatefulWidget {
   /// Credentials for this session from the environment
   /// (`webworkSessionTokens`), held by the token source and never written to
   /// the settings container.
-  final List<WebworkToken> sessionTokens;
+  final List<TomToken> sessionTokens;
 
   const WebworkApp({
     super.key,
@@ -271,14 +273,14 @@ class _WebworkAppState extends State<WebworkApp> {
   /// The storage backends this build offers, resolved by locator — both
   /// wave-1 tiers, built by the desktop builder both desktop hosts call.
   late final WebworkDesktopStorageTiers _storage;
-  List<WebworkStorage> get _storageBackends => _storage.backends;
+  List<TomStorage> get _storageBackends => _storage.backends;
   late final WebworkLifecycleController _lifecycle;
   late final WebworkSyncScheduler _scheduler;
-  late final WebworkCommitJournal _journal;
+  late final TomCommitJournal _journal;
 
   /// This device's own storage — the D3 §4 commit journal and the D11 §7.3
   /// annotation queues both live under it.
-  late final WebworkBundleMedium _deviceMedium;
+  late final TomBundleMedium _deviceMedium;
 
   /// The D3 §3 on-disk cache: what has been read from GitHub, kept so the next
   /// launch does not fetch it again and so a launch with no network can still
@@ -452,7 +454,7 @@ class _WebworkAppState extends State<WebworkApp> {
     // and does not import `tom_webwork_io.dart` at all.
     //
     // GitHub is registered even though no token may be configured yet: the
-    // backend authenticates lazily and raises `WebworkTokenRequiredException`
+    // backend authenticates lazily and raises `TomTokenRequiredException`
     // when it cannot, which is the accurate answer. Leaving it unregistered
     // would instead make a `github:` locator look like an unrecognised address.
     // One set, resolved by locator, shared by the documents and by the D11
@@ -497,8 +499,8 @@ class _WebworkAppState extends State<WebworkApp> {
     // and never inside a document bundle, where a queue of undelivered commits
     // would be pushed to the remote *as part of* the document it is still
     // waiting to deliver.
-    _deviceMedium = WebworkDirectoryBundleMedium(Directory(widget.dataDirectory));
-    _journal = WebworkMediumCommitJournal(medium: _deviceMedium);
+    _deviceMedium = TomDirectoryBundleMedium(Directory(widget.dataDirectory));
+    _journal = TomMediumCommitJournal(medium: _deviceMedium);
     // The D13 §2.3 transports, in preference order: a running VS Code first
     // (it costs nothing and holds the credential itself), our own Node child
     // second. Neither is given a key here — the hosted path never sees one,
@@ -524,7 +526,7 @@ class _WebworkAppState extends State<WebworkApp> {
     _trailDirectory = _resolveTrailDirectory(widget.device?.aiTrailDirectory);
     _trailWriter = WebworkAiTrailFileWriter(
       trails: _aiSessions.trails,
-      medium: WebworkDirectoryBundleMedium(Directory(_trailDirectory.path)),
+      medium: TomDirectoryBundleMedium(Directory(_trailDirectory.path)),
       directory: _trailDirectory.path,
       reason: _trailDirectory.rule.reason,
       diagnostics: _diagnostics,
@@ -862,10 +864,10 @@ class _WebworkAppState extends State<WebworkApp> {
       String? why;
       try {
         open = await _app.lifecycle.open(locator);
-      } on WebworkKeyRequiredException {
+      } on TomKeyRequiredException {
         why = 'It needs its key, and a launch does not ask for one; open it '
             'to enter the key.';
-      } on WebworkTokenRequiredException {
+      } on TomTokenRequiredException {
         why = 'It needs an access token, and a launch does not ask for one; '
             'open it to enter the token.';
       } on Exception catch (error) {
@@ -913,7 +915,7 @@ class _WebworkAppState extends State<WebworkApp> {
         try {
           await device.save(message: 'Set the Webwork theme for this device');
           return true;
-        } on WebworkStorageException {
+        } on TomStorageException {
           return false;
         }
       };
@@ -930,7 +932,7 @@ class _WebworkAppState extends State<WebworkApp> {
       try {
         await device.save(message: message);
         return true;
-      } on WebworkStorageException {
+      } on TomStorageException {
         return false;
       }
     }
@@ -960,14 +962,14 @@ class _WebworkAppState extends State<WebworkApp> {
     final trail = _app.aiTrail;
     if (!trail.isAvailable) return;
     final registry = trail.registry;
-    final media = <String, WebworkBundleMedium>{};
+    final media = <String, TomBundleMedium>{};
     _trailWriter.questTargetFor = (session) {
       final folder = registry.byId(session)?.questFolder;
       if (folder == null) return null;
       return WebworkAiQuestTarget(
         folder: folder,
         medium: media.putIfAbsent(
-            folder, () => WebworkDirectoryBundleMedium(Directory(folder))),
+            folder, () => TomDirectoryBundleMedium(Directory(folder))),
       );
     };
     trail.questFolders = () => webworkQuestFoldersUnder(
@@ -980,7 +982,7 @@ class _WebworkAppState extends State<WebworkApp> {
         try {
           await device.save(message: 'Record the Webwork AI sessions');
           return true;
-        } on WebworkStorageException {
+        } on TomStorageException {
           return false;
         }
       };
@@ -1004,7 +1006,7 @@ class _WebworkAppState extends State<WebworkApp> {
         directory.rule != _trailDirectory.rule) {
       _trailDirectory = directory;
       await _trailWriter.retarget(
-        medium: WebworkDirectoryBundleMedium(Directory(directory.path)),
+        medium: TomDirectoryBundleMedium(Directory(directory.path)),
         directory: directory.path,
         reason: directory.rule.reason,
       );
@@ -1043,7 +1045,7 @@ class _WebworkAppState extends State<WebworkApp> {
           try {
             await device.save(message: 'Set the Webwork AI trail directory');
             saved = true;
-          } on WebworkStorageException {
+          } on TomStorageException {
             saved = false;
           }
         }
@@ -1073,7 +1075,7 @@ class _WebworkAppState extends State<WebworkApp> {
       try {
         await device.save(message: 'Record the Webwork workspace roots');
         return true;
-      } on WebworkStorageException {
+      } on TomStorageException {
         return false;
       }
     };
@@ -1107,7 +1109,7 @@ class _WebworkAppState extends State<WebworkApp> {
       try {
         await device.save(message: 'Record the Webwork workspace layout');
         return true;
-      } on WebworkStorageException {
+      } on TomStorageException {
         // The layout is a convenience: a device file that cannot be written
         // leaves the next start on the arrangement it had before.
         return false;
@@ -1120,7 +1122,7 @@ class _WebworkAppState extends State<WebworkApp> {
       try {
         await device.save(message: 'Reset the Webwork workspace layout');
         return true;
-      } on WebworkStorageException {
+      } on TomStorageException {
         return false;
       }
     };
@@ -1167,7 +1169,7 @@ class _WebworkAppState extends State<WebworkApp> {
     device.diagnosticsLogPath = _diagnostics.path;
     try {
       await device.save(message: 'Record the Webwork diagnostics log location');
-    } on WebworkStorageException {
+    } on TomStorageException {
       // The location is a convenience, the log is not. A device file that
       // cannot be written leaves the sink exactly where it was.
     }

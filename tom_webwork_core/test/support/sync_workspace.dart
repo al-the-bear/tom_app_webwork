@@ -7,6 +7,7 @@
 /// the peer does.
 library;
 
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -183,7 +184,7 @@ Future<Workspace> workspace({int documents = 3}) async {
         store: a.store,
         open: await a.store.open(locator),
       ),
-      journal: WebworkMemoryCommitJournal(),
+      journal: TomMemoryCommitJournal(),
     );
     engines[locator] = engine;
     scheduler.add(engine);

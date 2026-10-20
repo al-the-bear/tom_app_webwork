@@ -15,6 +15,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -47,7 +48,7 @@ final class _StoreRetry implements WebworkSyncRetry {
   DateTime? get notBefore => store.pause?.until;
 
   @override
-  void adoptBackoff(WebworkBackoffPolicy policy) => store.adoptBackoff(policy);
+  void adoptBackoff(TomBackoffPolicy policy) => store.adoptBackoff(policy);
 
   @override
   Future<void> retry() async {
@@ -115,15 +116,15 @@ void main() {
       expect(
         rig.store.pause,
         WebworkAnnotationPause(
-          kind: WebworkRateLimitKind.blocked,
-          until: _t0.add(WebworkBackoffPolicy.defaults.blockFallback),
+          kind: TomRateLimitKind.blocked,
+          until: _t0.add(TomBackoffPolicy.defaults.blockFallback),
         ),
         reason:
             'GitHub states no Retry-After on a block, so the wait is the '
             'block fallback',
       );
       expect(
-        WebworkBackoffPolicy.defaults.blockFallback,
+        TomBackoffPolicy.defaults.blockFallback,
         const Duration(minutes: 5),
       );
       expect(
@@ -198,7 +199,7 @@ void main() {
         rig.server.canned.add(secondaryRateLimited());
         await rig.store.addComment(_idIntro, _comment('c-2', 'during'));
         await rig.store.flush();
-        expect(rig.store.pause?.kind, WebworkRateLimitKind.throttle);
+        expect(rig.store.pause?.kind, TomRateLimitKind.throttle);
 
         rig.now = _t0.add(const Duration(seconds: 20));
         rig.server.canned.add(secondaryRateLimited());
@@ -206,7 +207,7 @@ void main() {
 
         expect(
           rig.store.pause?.until,
-          rig.now.add(WebworkBackoffPolicy.defaults.throttleFallback),
+          rig.now.add(TomBackoffPolicy.defaults.throttleFallback),
         );
         expect(await rig.journal.pending(), hasLength(1));
 
@@ -232,7 +233,7 @@ void main() {
 
       expect(
         rig.store.pause,
-        WebworkAnnotationPause(kind: WebworkRateLimitKind.quota, until: reset),
+        WebworkAnnotationPause(kind: TomRateLimitKind.quota, until: reset),
       );
       expect(await rig.journal.pending(), hasLength(1));
     });
@@ -321,7 +322,7 @@ void main() {
       rig.now = rig.store.pause!.until;
       rig.server.canned.add(secondaryRateLimited());
       await scheduler.tick();
-      expect(rig.store.pause?.kind, WebworkRateLimitKind.throttle);
+      expect(rig.store.pause?.kind, TomRateLimitKind.throttle);
 
       await scheduler.syncAll();
       expect(rig.commentsOn(_idIntro), ['first', 'during']);
@@ -341,7 +342,7 @@ void main() {
       final scheduler = WebworkSyncScheduler(
         clock: () => rig.now,
         settings: WebworkSyncSettings.defaults.copyWith(
-          backoff: WebworkBackoffPolicy.defaults.copyWith(
+          backoff: TomBackoffPolicy.defaults.copyWith(
             blockFallback: blockWait,
           ),
         ),

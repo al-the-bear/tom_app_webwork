@@ -11,6 +11,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// One sync unit's conflicts, with the locator that identifies them.
@@ -157,7 +158,7 @@ class WebworkAggregateSyncStatus {
   /// the time in the rollup describe the same constraint. Picking the most
   /// severe kind independently could pair "Blocked" with a one-minute
   /// throttle's clock time, which is a sentence neither document said.
-  final WebworkRateLimitKind? rateLimitKind;
+  final TomRateLimitKind? rateLimitKind;
 
   /// The point every document is known-current as of.
   ///
@@ -176,7 +177,7 @@ class WebworkAggregateSyncStatus {
   /// combined fraction has a denominator that grows when a third save starts,
   /// so the bar would run backwards. A count is the truthful thing to say
   /// about several; a proportion is the truthful thing to say about one.
-  final WebworkCommitProgress? commitProgress;
+  final TomCommitProgress? commitProgress;
 
   /// Every storage location with an offline document, and its pending count,
   /// in the order the locations were first met (D3 §4).
@@ -246,9 +247,9 @@ class WebworkAggregateSyncStatus {
     var keyRequired = 0;
     var unqueued = 0;
     var uploading = 0;
-    WebworkCommitProgress? onlyProgress;
+    TomCommitProgress? onlyProgress;
     DateTime? resumeAt = schedulerDeferredUntil;
-    WebworkRateLimitKind? resumeKind;
+    TomRateLimitKind? resumeKind;
     DateTime? oldestSync;
     var everySynced = true;
     final offlineAt = <String, int>{};
@@ -322,9 +323,6 @@ class WebworkAggregateSyncStatus {
   bool get hasConflicts => conflictCount > 0;
   bool get isRateLimited => rateLimitedUntil != null;
 
-  /// Whether anything is on the wire.
-  bool get isUploading => uploadingDocuments > 0;
-
   /// Whether any container in the workspace is waiting for a key.
   bool get needsKey => keyRequiredDocuments > 0;
 
@@ -365,7 +363,7 @@ class WebworkSyncController extends ChangeNotifier {
   /// persist a queue, nowhere at all. The shell cannot pick among those, and a
   /// shell that defaulted could only default to the volatile one, which is the
   /// single configuration in which "your offline edit is safe" is false.
-  final WebworkCommitJournal? journal;
+  final TomCommitJournal? journal;
 
   /// The store [track] builds a [WebworkDocumentSyncUnit] over.
   ///
@@ -400,7 +398,7 @@ class WebworkSyncController extends ChangeNotifier {
 
   WebworkSyncController({
     required WebworkSyncScheduler this.scheduler,
-    required WebworkCommitJournal this.journal,
+    required TomCommitJournal this.journal,
     this.documentStore,
     this.persistSettings,
   }) {
@@ -865,7 +863,7 @@ class WebworkSyncController extends ChangeNotifier {
   /// Pass null to clear. A caller MUST clear in a `finally`: a save that threw
   /// is a save no longer in flight, and a bar left behind over a stopped
   /// document is a worse report than none.
-  void reportCommitProgress(String locator, WebworkCommitProgress? progress) {
+  void reportCommitProgress(String locator, TomCommitProgress? progress) {
     final prior = _statuses[locator];
     if (prior == null && progress == null) return;
     if (progress == null &&
@@ -1047,13 +1045,13 @@ class WebworkManualSyncVerdict {
     if (deferral == null) return null;
     final stamp = _stamp(deferral.until);
     return switch (deferral.kind) {
-      WebworkRateLimitKind.quota =>
+      TomRateLimitKind.quota =>
         'Paused until $stamp — the remote stated the time, so asking before '
             'it would only be refused.',
-      WebworkRateLimitKind.blocked =>
+      TomRateLimitKind.blocked =>
         'Blocked until ~$stamp — the remote has blocked us for issuing too '
             'many requests, and asking now would renew the block.',
-      WebworkRateLimitKind.throttle => null,
+      TomRateLimitKind.throttle => null,
     };
   }
 

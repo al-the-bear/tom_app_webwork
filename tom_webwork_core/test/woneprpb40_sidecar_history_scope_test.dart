@@ -16,7 +16,7 @@
 ///   backend it syncs to, and a snapshot per cycle would push a growing pile of
 ///   whole-file copies *into the container being pushed*. The observable is that
 ///   every changeset the push commits is single-file at
-///   [WebworkChangeset.containerPath] — no `.history/` member can hide inside a
+///   [TomChangeset.containerPath] — no `.history/` member can hide inside a
 ///   commit that writes exactly one path.
 /// - **Nothing is lost by that.** A merge on the sync path carries its losing
 ///   item on [WebworkAnnotationConflict.loser], which is a slot at the
@@ -33,6 +33,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'support/memory_annotation_store.dart';
@@ -69,13 +70,13 @@ Future<void> otherDeviceAnnotates(
   const codec = WebworkCollaborationCodec();
   final storage = MemoryStorage(remote);
   final existing =
-      remote.textSnapshot(sidecarLocator)[WebworkChangeset.containerPath];
+      remote.textSnapshot(sidecarLocator)[TomChangeset.containerPath];
   final state =
       existing == null ? WebworkCollaboration() : codec.decode(existing);
   change(state);
   await storage.commit(
     sidecarLocator,
-    WebworkChangeset.singleFile(
+    TomChangeset.singleFile(
       Uint8List.fromList(utf8.encode(codec.encode(state))),
     ),
     expectedHead: remote.headOf(sidecarLocator),
@@ -87,12 +88,12 @@ void main() {
   // ── The medium-backed path: history records replacements ──────────────────
 
   group('woneprpb40 medium-backed sidecar history', () {
-    late WebworkMemoryBundleMedium medium;
+    late TomMemoryBundleMedium medium;
     late WebworkSidecarAnnotationStore store;
     var tick = 0;
 
     setUp(() async {
-      medium = WebworkMemoryBundleMedium();
+      medium = TomMemoryBundleMedium();
       tick = 0;
       store = WebworkSidecarAnnotationStore(
         medium: medium,
@@ -174,7 +175,7 @@ void main() {
       );
       engine = WebworkSyncEngine(
         unit: unit,
-        journal: WebworkMemoryCommitJournal(),
+        journal: TomMemoryCommitJournal(),
       );
     });
 
@@ -200,9 +201,9 @@ void main() {
           reason: 'one cycle with local work is one commit');
       expect(remote.changesets.every((c) => c.isSingleFile), isTrue,
           reason: 'a single-file changeset has no room for a snapshot');
-      expect(writtenPaths(), everyElement(WebworkChangeset.containerPath));
+      expect(writtenPaths(), everyElement(TomChangeset.containerPath));
       expect(remote.snapshot(sidecarLocator).keys,
-          [WebworkChangeset.containerPath]);
+          [TomChangeset.containerPath]);
       expect(writtenPaths().where((p) => p.startsWith(historyPrefix)), isEmpty,
           reason: 'the backend versions the container; a second copy of it '
               'would grow with cycles rather than with edits');
@@ -236,7 +237,7 @@ void main() {
       // And still no snapshot — the loser is retained, just not there.
       expect(writtenPaths().where((p) => p.startsWith(historyPrefix)), isEmpty);
       expect(remote.snapshot(sidecarLocator).keys,
-          [WebworkChangeset.containerPath]);
+          [TomChangeset.containerPath]);
     });
   });
 }

@@ -4,7 +4,8 @@
 /// D3 §7.1 lines are filtered by operation, so a reader following a report
 /// needs to know what the names are. The list lives in this package's README
 /// ("What the log records"); this test reads every `tom_webwork_*` package's
-/// `lib/` and holds the two to each other in both directions — a name logged
+/// `lib/`, and that of `tom_core_storage`, whose cache logs into the same
+/// sink, and holds the two to each other in both directions — a name logged
 /// and not listed, and a name listed that nothing logs any more, both fail.
 ///
 /// A producer is recognised in the four shapes the code uses: an
@@ -40,11 +41,19 @@ void main() {
 
   Set<String> producers() {
     final found = <String>{};
-    for (final package in repo.listSync().whereType<Directory>()) {
+    final storage = Directory(
+      '${repo.parent.path}/tom_ai/core/tom_core_storage',
+    );
+    for (final package in [
+      ...repo.listSync().whereType<Directory>(),
+      if (storage.existsSync()) storage,
+    ]) {
       final name = package.uri.pathSegments.reversed.firstWhere(
         (s) => s.isNotEmpty,
       );
-      if (!name.startsWith('tom_webwork_')) continue;
+      if (!name.startsWith('tom_webwork_') && name != 'tom_core_storage') {
+        continue;
+      }
       final lib = Directory('${package.path}/lib');
       if (!lib.existsSync()) continue;
       for (final file

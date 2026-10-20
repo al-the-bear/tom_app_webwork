@@ -22,6 +22,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -132,7 +133,7 @@ class Shell {
     await store.save(open, now: t0);
     final engine = WebworkSyncEngine(
       unit: WebworkDocumentSyncUnit(store: store, open: open),
-      journal: WebworkMemoryCommitJournal(),
+      journal: TomMemoryCommitJournal(),
     );
     opens[locator] = open;
     engines[locator] = engine;
@@ -384,7 +385,7 @@ void main() {
                 '"Synced" against a remote nobody has reached');
         expect(status.isRateLimited, isFalse,
             reason: 'nothing answered, so there is no instant to wait for');
-        expect(status.lastError, isA<WebworkStorageException>(),
+        expect(status.lastError, isA<TomStorageException>(),
             reason: 'the verdict travels with its evidence');
         expect(status.state, WebworkSyncState.clean,
             reason: 'unreachable is a transport verdict, not local work');
@@ -473,7 +474,7 @@ void main() {
           store: WebworkDocumentStore(backends: [refusing]),
           open: shell.opens[memLocator(1)]!,
         ),
-        journal: WebworkMemoryCommitJournal(),
+        journal: TomMemoryCommitJournal(),
         clock: () => Shell.now,
       );
       addTearDown(engine.dispose);
@@ -723,7 +724,7 @@ void main() {
       // renewed by asking, so neither is asked (D86-01, D86-03).
       final shell = await Shell.of(documents: 2);
       addTearDown(shell.dispose);
-      shell.mem.rateLimitKind = WebworkRateLimitKind.throttle;
+      shell.mem.rateLimitKind = TomRateLimitKind.throttle;
       shell.mem.rateLimitedUntil = at(30);
       await shell.scheduler.tick();
       shell.mem.rateLimitedUntil = null;
@@ -879,15 +880,15 @@ void main() {
 }
 
 /// A backend whose batched head read is refused with no stated reset — the
-/// shape `WebworkRateLimitException.resetAt` permits and the GitHub tier
+/// shape `TomRateLimitException.resetAt` permits and the GitHub tier
 /// happens never to produce.
 class _RefusingWithoutInstant extends MemoryStorage {
   _RefusingWithoutInstant(super.remote);
 
   @override
   Future<Map<String, String?>> headsOf(Iterable<String> locators) async =>
-      throw WebworkRateLimitException(
+      throw TomRateLimitException(
         locators.first,
-        kind: WebworkRateLimitKind.throttle,
+        kind: TomRateLimitKind.throttle,
       );
 }

@@ -25,6 +25,7 @@ import 'dart:convert';
 
 import 'package:kdbx/kdbx.dart';
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -94,9 +95,9 @@ WebworkDocument baseDocument() => WebworkDocument(rootId: idRoot)
 
 /// A bundle whose [idDiagram] part is [diagramFragment], verbatim — what a
 /// later build would have written.
-Future<(WebworkMemoryBundleMedium, String)> bundleWithDiagram() async {
+Future<(TomMemoryBundleMedium, String)> bundleWithDiagram() async {
   const store = WebworkBundleStore();
-  final medium = WebworkMemoryBundleMedium();
+  final medium = TomMemoryBundleMedium();
   await store.save(baseDocument(), medium, now: t0);
   final path = medium.files.keys.singleWhere((p) =>
       !p.startsWith('.history') &&
@@ -234,7 +235,7 @@ void main() {
       final viaKdbx = kdbx.read(file);
       expect(viaKdbx.sections[idDiagram]!.opaqueFragment, diagramFragment);
 
-      final back = WebworkMemoryBundleMedium();
+      final back = TomMemoryBundleMedium();
       await bundles.save(viaKdbx, back, now: t0);
       expect(
         back.files.values.map(utf8.decode).where((t) => t.contains(idDiagram)),

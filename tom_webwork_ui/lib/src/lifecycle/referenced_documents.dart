@@ -21,6 +21,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../keys/key_prompt.dart';
@@ -173,7 +174,7 @@ class WebworkReferencedDocuments extends ChangeNotifier
 
   static String _describe(Object error) => switch (error) {
         _Declined() => 'no key was supplied',
-        WebworkStorageException(:final message) => message,
+        TomStorageException(:final message) => message,
         _ => '$error',
       };
 

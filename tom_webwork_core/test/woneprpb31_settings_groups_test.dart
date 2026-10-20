@@ -17,6 +17,7 @@ import 'dart:typed_data';
 import 'package:kdbx/kdbx.dart' as kdbx;
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -135,7 +136,7 @@ void main() {
       final storage = MemoryStorage(remote);
       remote.apply(
         'mem:/keys/master.bin',
-        WebworkChangeset.singleFile(Uint8List.fromList([1, 2, 3, 4])),
+        TomChangeset.singleFile(Uint8List.fromList([1, 2, 3, 4])),
         'seed',
       );
 
@@ -315,7 +316,7 @@ void main() {
     test('B31-18: they coexist and survive a save/reopen cycle', () async {
       final settings = newSettings();
 
-      WebworkKdbxTokenStore(settings).put(const WebworkToken(
+      WebworkKdbxTokenStore(settings).put(const TomToken(
         host: 'github.com',
         secret: 'ghp_x',
         account: 'al-the-bear',
@@ -510,7 +511,7 @@ void main() {
           await bootstrapWith(secrets, WebworkKeyProvider()).ensure();
       await expectLater(
         second.load(),
-        throwsA(isA<WebworkKeyRequiredException>()),
+        throwsA(isA<TomKeyRequiredException>()),
       );
       await expectLater(second.save(), completion(isNull));
     });

@@ -2,7 +2,7 @@
 /// can actually act on.
 ///
 /// The chain that carries a refusal was already complete end to end:
-/// `WebworkGitHubStorage._wrap` → `WebworkRateLimitException.resetAt` →
+/// `WebworkGitHubStorage._wrap` → `TomRateLimitException.resetAt` →
 /// `WebworkSyncEngine._verdict` → `status.rateLimitedUntil` →
 /// `WebworkSyncScheduler._defer` → `_deferUntil` → the next tick's delay. Every
 /// link of it is driven by one value: **a time to wait until.** The primary
@@ -28,6 +28,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -123,7 +124,7 @@ class Workspace {
       await store.save(open, now: t0);
       final engine = WebworkSyncEngine(
         unit: WebworkDocumentSyncUnit(store: store, open: open),
-        journal: WebworkMemoryCommitJournal(),
+        journal: TomMemoryCommitJournal(),
         clock: clock,
       );
       opens.add(open);
@@ -153,16 +154,16 @@ class Workspace {
 }
 
 /// The wait [error] asks for, measured from the test clock — exactly.
-Duration _wait(WebworkRateLimitException error) =>
+Duration _wait(TomRateLimitException error) =>
     error.resetAt!.difference(now);
 
-Future<WebworkRateLimitException> refused(
+Future<TomRateLimitException> refused(
   ({FakeGitHubServer server, WebworkGitHubStorage storage}) b,
 ) async {
   try {
     await b.storage.headOf('github:al-the-bear/docs/a.webwork');
     fail('the canned refusal was not raised');
-  } on WebworkRateLimitException catch (error) {
+  } on TomRateLimitException catch (error) {
     return error;
   }
 }
@@ -329,7 +330,7 @@ void main() {
         'B36-9: the header-less refusal defers too — the case that previously '
         'deferred nothing [0905]', () async {
       // This is the todo\'s whole point. Before woneprpb36 this response
-      // produced a `WebworkRateLimitException` with a null `resetAt`, and
+      // produced a `TomRateLimitException` with a null `resetAt`, and
       // `_defer(null)` is a no-op — so the loop returned at the poll interval,
       // to be refused again, for as long as the limit held.
       final ws = await Workspace.of(3);

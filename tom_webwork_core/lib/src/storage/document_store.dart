@@ -1,18 +1,15 @@
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import '../model/asset.dart';
 import '../model/conflict.dart';
 import '../model/document.dart';
 import '../model/section.dart';
 import '../ops/relocate.dart';
-import '../store/bundle_medium.dart';
 import '../store/merge.dart';
-import 'commit_progress.dart';
 import 'document_codec.dart';
 import 'document_format.dart';
-import 'object_ceiling.dart';
-import 'seeded_storage.dart';
-import 'storage.dart';
 import 'storage_failure.dart';
+import '../store/bundle_repackage.dart';
 
 /// An open document, together with the container revision it was read from.
 ///
@@ -110,7 +107,7 @@ class WebworkSaveResult {
 /// conflicts because a D28 §9 sync unit may be a document (D1 §8.3) or a
 /// collaboration sidecar (D11 §7.2), and both exhaust their retries the same
 /// way.
-class WebworkCasExhaustedException extends WebworkStorageException {
+class WebworkCasExhaustedException extends TomStorageException {
   final List<WebworkSyncConflict> conflicts;
   final int attempts;
 
@@ -135,9 +132,9 @@ class WebworkCasExhaustedException extends WebworkStorageException {
 /// those two values *are* the D3 §4 pending-commit record, and the store is
 /// the only layer that holds both — re-deriving the changeset later is not an
 /// option, since serializing bumps the version counter.
-class WebworkCommitFailedException extends WebworkStorageException {
+class WebworkCommitFailedException extends TomStorageException {
   /// Exactly the write that did not land.
-  final WebworkChangeset changeset;
+  final TomChangeset changeset;
 
   /// The head [changeset] was built against.
   final String? baseHead;
@@ -162,7 +159,7 @@ class WebworkCommitFailedException extends WebworkStorageException {
         );
 }
 
-/// Opens and saves documents over any [WebworkStorage] in any serialization.
+/// Opens and saves documents over any [TomStorage] in any serialization.
 ///
 /// This is where requirements (3) and (4) live: a save is **one changeset,
 /// committed under compare-and-swap**, and a lost race is resolved by
@@ -182,7 +179,7 @@ class WebworkDocumentStore {
   /// container surfaces as an error instead of an infinite loop.
   static const maxAttempts = 3;
 
-  final List<WebworkStorage> backends;
+  final List<TomStorage> backends;
   final List<WebworkDocumentCodec> codecs;
 
   /// Where an open, a save and a P8 key requirement are recorded (D3 §7.1).
@@ -204,9 +201,9 @@ class WebworkDocumentStore {
             ? const [WebworkBundleDocumentCodec()]
             : List.unmodifiable(codecs);
 
-  WebworkStorage storageFor(String locator) => backends.firstWhere(
+  TomStorage storageFor(String locator) => backends.firstWhere(
         (backend) => backend.handles(locator),
-        orElse: () => throw WebworkStorageException(
+        orElse: () => throw TomStorageException(
           locator,
           'No storage backend handles this locator',
         ),
@@ -225,17 +222,17 @@ class WebworkDocumentStore {
   /// an oversized asset is refused before it is inserted rather than at save.
   /// Wave 1 reserves the asset store and ships no ingestion surface (the
   /// pipeline is D21's wave-2 half), so its only callers are the suites.
-  WebworkObjectCeiling objectCeilingFor(
+  TomObjectCeiling objectCeilingFor(
     String locator, {
-    int? configured = webworkDefaultAssetCeilingBytes,
+    int? configured = tomDefaultObjectCeilingBytes,
   }) =>
-      WebworkObjectCeiling.of(storageFor(locator), configured: configured);
+      TomObjectCeiling.of(storageFor(locator), configured: configured);
 
   WebworkDocumentCodec codecFor(String locator) {
     final format = WebworkDocumentFormat.fromLocator(locator);
     return codecs.firstWhere(
       (codec) => codec.handles(format),
-      orElse: () => throw WebworkStorageException(
+      orElse: () => throw TomStorageException(
         locator,
         'No document codec handles ${format.extension} containers',
       ),
@@ -298,7 +295,7 @@ class WebworkDocumentStore {
     DateTime? now,
     String? message,
     Map<String, WebworkSection> extraHistory = const {},
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
     WebworkStorageStep step = WebworkStorageStep.save,
   }) async {
     assert(step != WebworkStorageStep.open, 'a save is a save or a create');
@@ -358,7 +355,7 @@ class WebworkDocumentStore {
           conflicts: List.unmodifiable(conflicts),
           attempts: attempt,
         );
-      } on WebworkCasConflictException {
+      } on TomCasConflictException {
         if (attempt == maxAttempts) {
           throw WebworkCasExhaustedException(
             open.locator,
@@ -386,7 +383,7 @@ class WebworkDocumentStore {
   ) async {
     try {
       return await read();
-    } on WebworkKeyRequiredException {
+    } on TomKeyRequiredException {
       diagnostics.log(TomDiagnosticEvent(
         operation: 'document.key.required',
         fields: {'locator': locator, 'step': step.id},
@@ -410,11 +407,11 @@ class WebworkDocumentStore {
   /// stated reset instead — the same subsumption argument the journal drain
   /// makes (D-D28-6).
   Future<String> _commit(
-    WebworkStorage storage,
+    TomStorage storage,
     WebworkOpenDocument open,
     WebworkSerializedChange change,
     String message,
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   ) async {
     try {
       return await storage.commit(
@@ -424,9 +421,9 @@ class WebworkDocumentStore {
         message: message,
         onProgress: onProgress,
       );
-    } on WebworkCasConflictException {
+    } on TomCasConflictException {
       rethrow;
-    } on WebworkRateLimitException {
+    } on TomRateLimitException {
       rethrow;
     } catch (cause) {
       throw WebworkCommitFailedException(
@@ -456,7 +453,7 @@ class WebworkDocumentStore {
   /// different fact, and a retry that wrote over it would destroy the
   /// evidence.
   Future<void> _converge(
-    WebworkStorage storage,
+    TomStorage storage,
     WebworkDocumentCodec codec,
     WebworkOpenDocument open,
     Map<String, WebworkSection> extraHistory,
@@ -544,10 +541,10 @@ class WebworkDocumentStore {
     WebworkOpenDocument source,
     String target, {
     DateTime? now,
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   }) async {
     if (target == source.locator) {
-      throw WebworkStorageException(
+      throw TomStorageException(
         target,
         'Save as needs a place or a format the document does not already have',
       );
@@ -556,7 +553,7 @@ class WebworkDocumentStore {
     final codec = codecFor(target);
     final storage = storageFor(target);
     if (await storage.headOf(target) != null) {
-      throw WebworkStorageException(
+      throw TomStorageException(
         target,
         'Something is already stored here. Save as writes a new document and '
         'does not replace one; choose another name or place',
@@ -568,19 +565,19 @@ class WebworkDocumentStore {
     final seed = plaintext ? await _storedCopy(source) : null;
     final copy = document.clone();
 
-    final WebworkChangeset changeset;
+    final TomChangeset changeset;
     final int version;
     final List<String> warnings;
     final WebworkDocument base;
     final bool repackaged = seed != null && !document.dirty;
     if (seed != null && repackaged) {
-      changeset = _wholeContainer(seed, WebworkChangeset(), targetFormat);
+      changeset = _wholeContainer(seed, TomChangeset(), targetFormat);
       version = document.version;
       warnings = const [];
       base = source.base.clone();
     } else {
       final view =
-          seed == null ? storage : WebworkSeededStorage(storage, target, seed);
+          seed == null ? storage : TomSeededStorage(storage, target, seed);
       final change = await _keyed(
         WebworkStorageStep.convert,
         target,
@@ -605,8 +602,8 @@ class WebworkDocumentStore {
         message: _conversionMessage(document, version),
         onProgress: onProgress,
       );
-    } on WebworkCasConflictException {
-      throw WebworkStorageException(
+    } on TomCasConflictException {
+      throw TomStorageException(
         target,
         'A document appeared here while this one was being written. Nothing '
         'was replaced; choose another name or place',
@@ -644,7 +641,7 @@ class WebworkDocumentStore {
   /// A memory copy of [source]'s stored bundle, byte for byte, or null when the
   /// container is not the one [source] was read from — never saved, or moved
   /// on since.
-  Future<WebworkMemoryBundleMedium?> _storedCopy(
+  Future<TomMemoryBundleMedium?> _storedCopy(
     WebworkOpenDocument source,
   ) async {
     final head = source.head;
@@ -652,19 +649,19 @@ class WebworkDocumentStore {
     final storage = storageFor(source.locator);
     if (await storage.headOf(source.locator) != head) return null;
     final stored = source.format == WebworkDocumentFormat.zipBundle
-        ? WebworkMemoryBundleMedium.fromZip(
+        ? TomMemoryBundleMedium.fromZip(
             await storage.readBytes(source.locator))
         : await storage.readBundle(source.locator);
-    final copy = WebworkMemoryBundleMedium();
+    final copy = TomMemoryBundleMedium();
     await webworkRepackageBundle(stored, copy);
     return copy;
   }
 
   /// The whole container [seed] becomes once [change] is applied to it, as a
   /// changeset into an empty [format] target.
-  static WebworkChangeset _wholeContainer(
-    WebworkMemoryBundleMedium seed,
-    WebworkChangeset change,
+  static TomChangeset _wholeContainer(
+    TomMemoryBundleMedium seed,
+    TomChangeset change,
     WebworkDocumentFormat format,
   ) {
     if (change.isSingleFile) return change;
@@ -674,8 +671,8 @@ class WebworkDocumentStore {
       ...change.writes,
     };
     return format == WebworkDocumentFormat.zipBundle
-        ? WebworkChangeset.singleFile(WebworkMemoryBundleMedium(files).toZip())
-        : WebworkChangeset(writes: files);
+        ? TomChangeset.singleFile(TomMemoryBundleMedium(files).toZip())
+        : TomChangeset(writes: files);
   }
 
   void close() {

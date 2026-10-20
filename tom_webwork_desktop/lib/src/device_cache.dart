@@ -16,9 +16,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:tom_basics/diagnostics.dart';
-import 'package:tom_webwork_core/tom_webwork_cipher.dart';
+import 'package:tom_core_storage/cipher.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 /// Owns the cache, its policy and the controller the settings panel edits.
@@ -28,16 +29,21 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// settings are read, and the first thing a cache does with a file is decide
 /// whether to seal it, so it waits for the device's answer rather than acting
 /// on a default the device may have overridden.
+/// The secret-store handle Webwork keeps its cache key under: named for the
+/// application, so another application on the same device sealing its own
+/// cache never shares a key with it.
+const webworkCacheKeyHandle = 'webwork.cache.key';
+
 class WebworkDeviceCache {
   /// The directory under the data directory that is the cache.
   static const directoryName = 'cache';
 
-  final WebworkStorageCache cache;
+  final TomStorageCache cache;
   final WebworkCacheController controller;
   final WebworkSecretStore secrets;
   final TomDiagnostics diagnostics;
 
-  final Completer<WebworkCachePolicy> _initial;
+  final Completer<TomCachePolicy> _initial;
   WebworkDeviceSettings? _device;
 
   WebworkDeviceCache._(
@@ -55,7 +61,7 @@ class WebworkDeviceCache {
     TomDiagnostics diagnostics = const TomNullDiagnostics(),
   }) =>
       WebworkDeviceCache._over(
-        WebworkDirectoryBundleMedium(
+        TomDirectoryBundleMedium(
           Directory('$dataDirectory/$directoryName'),
         ),
         location: '$dataDirectory/$directoryName',
@@ -72,20 +78,20 @@ class WebworkDeviceCache {
     TomDiagnostics diagnostics = const TomNullDiagnostics(),
   }) =>
       WebworkDeviceCache._over(
-        WebworkMemoryBundleMedium(),
+        TomMemoryBundleMedium(),
         location: null,
         secrets: secrets,
         diagnostics: diagnostics,
       );
 
   factory WebworkDeviceCache._over(
-    WebworkBundleMedium medium, {
+    TomBundleMedium medium, {
     required String? location,
     required WebworkSecretStore secrets,
     required TomDiagnostics diagnostics,
   }) {
-    final initial = Completer<WebworkCachePolicy>();
-    final cache = WebworkStorageCache(
+    final initial = Completer<TomCachePolicy>();
+    final cache = TomStorageCache(
       medium: medium,
       policy: () => initial.future,
       diagnostics: diagnostics,
@@ -112,9 +118,9 @@ class WebworkDeviceCache {
   /// document.
   Future<void> adopt(WebworkDeviceSettings? device) async {
     _device = device;
-    final settings = WebworkCacheSettings(
+    final settings = TomCacheSettings(
       quotaBytes:
-          device?.cacheQuotaBytes ?? WebworkCachePolicy.desktopQuotaBytes,
+          device?.cacheQuotaBytes ?? TomCachePolicy.desktopQuotaBytes,
       // Off unless asked for: a desktop has disk encryption to rely on, which
       // is D3 §3.2's stated baseline.
       encrypted: device?.cacheEncryption ?? false,
@@ -128,7 +134,7 @@ class WebworkDeviceCache {
     }
   }
 
-  Future<bool> _apply(WebworkCacheSettings settings) async {
+  Future<bool> _apply(TomCacheSettings settings) async {
     await cache.adopt(await _policyFor(settings));
     final device = _device;
     if (device == null) return false;
@@ -138,18 +144,21 @@ class WebworkDeviceCache {
     try {
       await device.save(message: 'Record the Webwork cache settings');
       return true;
-    } on WebworkStorageException {
+    } on TomStorageException {
       return false;
     }
   }
 
-  Future<WebworkCachePolicy> _policyFor(WebworkCacheSettings settings) async {
+  Future<TomCachePolicy> _policyFor(TomCacheSettings settings) async {
     if (!settings.encrypted) {
-      return WebworkCachePolicy(quotaBytes: settings.quotaBytes);
+      return TomCachePolicy(quotaBytes: settings.quotaBytes);
     }
-    WebworkCacheCipher cipher;
+    TomCacheCipher cipher;
     try {
-      cipher = await WebworkAesGcmCacheCipher.forDevice(secrets);
+      cipher = await TomAesGcmCacheCipher.forDevice(
+        secrets,
+        handle: webworkCacheKeyHandle,
+      );
     } on Object catch (error) {
       // The keychain would not give up or take a key. The device asked for a
       // sealed cache, so the answer is no cache — never a plaintext one.
@@ -160,13 +169,13 @@ class WebworkDeviceCache {
       ));
       cipher = const _NoKey();
     }
-    return WebworkCachePolicy(quotaBytes: settings.quotaBytes, cipher: cipher);
+    return TomCachePolicy(quotaBytes: settings.quotaBytes, cipher: cipher);
   }
 }
 
 /// Seals nothing and opens nothing: every write is refused and every read is
 /// a miss, which the cache absorbs.
-class _NoKey implements WebworkCacheCipher {
+class _NoKey implements TomCacheCipher {
   const _NoKey();
 
   @override

@@ -17,6 +17,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -109,7 +110,7 @@ final kdbxKey = Credentials(ProtectedValue.fromString('woneqr34'));
 /// Saves [doc] in both serializations and reads it back; returns the two
 /// reloaded documents.
 Future<List<WebworkDocument>> roundTrip(WebworkDocument doc) async {
-  final medium = WebworkMemoryBundleMedium();
+  final medium = TomMemoryBundleMedium();
   await const WebworkBundleStore().save(doc, medium, now: t0);
   final fromBundle =
       await const WebworkBundleStore().load(medium, locator: locator);
@@ -688,13 +689,13 @@ void main() {
             .having((e) => e.sectionId, 'sectionId', sectionId)
             .having((e) => e.message, 'message', contains(message));
 
-    Future<WebworkMemoryBundleMedium> saved() async {
-      final medium = WebworkMemoryBundleMedium();
+    Future<TomMemoryBundleMedium> saved() async {
+      final medium = TomMemoryBundleMedium();
       await bundles.save(tree(), medium, now: t0);
       return medium;
     }
 
-    Future<String> fileOf(WebworkMemoryBundleMedium medium, String id) async {
+    Future<String> fileOf(TomMemoryBundleMedium medium, String id) async {
       final manifest =
           await medium.readString(WebworkBundleStore.manifestFileName);
       final line = manifest
@@ -704,7 +705,7 @@ void main() {
     }
 
     test('WONEQR34-21: a bundle with no manifest [1002]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await medium.writeString('stray.webwork.yaml', 'id: x\n');
       await expectLater(bundles.load(medium, locator: locator),
           throwsA(formatError(message: 'manifest')));

@@ -25,6 +25,8 @@ import 'dart:typed_data';
 
 import 'package:test/test.dart';
 import 'package:tom_basics/utilities.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -152,7 +154,7 @@ webwork:
     33000000-0000-4000-8000-00000000000b: $fixtureFileB
 ''';
 
-WebworkMemoryBundleMedium fixtureBundle() => WebworkMemoryBundleMedium.fromText({
+TomMemoryBundleMedium fixtureBundle() => TomMemoryBundleMedium.fromText({
       WebworkBundleStore.manifestFileName: fixtureManifest,
       fixtureFileA: fixtureDataset,
       fixtureFileB: fixtureKanban,
@@ -188,7 +190,7 @@ void main() {
   group('woneqr33 root ∈ sections (§2.1, §5.3)', () {
     test('WONEQR33-1: a bundle whose manifest root is not a section is refused '
         'on load, naming the container [1002]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await bundles.save(twoSectionDoc(), medium, now: t0);
       final manifest =
           await medium.readString(WebworkBundleStore.manifestFileName);
@@ -204,7 +206,7 @@ void main() {
 
     test('WONEQR33-2: a bundle save of a document whose root is not a section '
         'is refused before anything is written [1002]', () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await expectLater(
         bundles.save(twoSectionDoc(rootId: idC), medium,
             now: t0, locator: locator),
@@ -243,9 +245,9 @@ void main() {
     test('WONEQR33-5: a bundle with upper-case manifest keys, root, fragment id '
         'and \$ref loads with every id in canonical lower case [1002]',
         () async {
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await bundles.save(twoSectionDoc(), medium, now: t0);
-      final upper = WebworkMemoryBundleMedium();
+      final upper = TomMemoryBundleMedium();
       for (final path in await medium.listFiles()) {
         upper.files[path] = Uint8List.fromList(utf8.encode(
             (await medium.readString(path))
@@ -353,7 +355,7 @@ void main() {
         ))
         ..attachSection(textSection(idB, headline: 'B'))
         ..attachSection(textSection(idA, headline: 'A'));
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await bundles.save(doc, medium, now: t0);
       final manifest =
           await medium.readString(WebworkBundleStore.manifestFileName);
@@ -376,7 +378,7 @@ void main() {
         modified: t0,
         content: {'format': 'webwork', 'blocks': [], 'weight': double.nan},
       ));
-      final medium = WebworkMemoryBundleMedium();
+      final medium = TomMemoryBundleMedium();
       await expectLater(
         bundles.save(doc, medium, now: t0, locator: locator),
         throwsA(formatError(idB, location: locator)),
@@ -468,7 +470,7 @@ void main() {
         'fragments and the manifest [1002]', () async {
       final medium = fixtureBundle();
       final doc = await bundles.load(medium);
-      final out = WebworkMemoryBundleMedium();
+      final out = TomMemoryBundleMedium();
       await bundles.save(doc, out, now: t0);
       for (final path in await out.listFiles()) {
         final text = await out.readString(path);
@@ -502,7 +504,7 @@ void main() {
         'fixture file byte for byte, and the manifest with only the version '
         'bumped [1002]', () async {
       final doc = await bundles.load(fixtureBundle());
-      final out = WebworkMemoryBundleMedium();
+      final out = TomMemoryBundleMedium();
       await bundles.save(doc, out, now: t0);
       expect(await out.readString(fixtureFileA), fixtureDataset);
       expect(await out.readString(fixtureFileB), fixtureKanban);
@@ -582,8 +584,8 @@ void main() {
       final asset = doc.assets.ingest(
         Uint8List.fromList([137, 80, 78, 71, 13, 10, 26, 10, 1, 2]),
         mime: 'image/png',
-        ceiling: const WebworkObjectCeiling(
-            configured: webworkDefaultAssetCeilingBytes),
+        ceiling: const TomObjectCeiling(
+            configured: tomDefaultObjectCeilingBytes),
       );
       doc.putSection(WebworkSection(
         id: idB,
@@ -668,40 +670,40 @@ void main() {
         'byte and leaves the version alone [1002]', () async {
       final source = Directory('${scratch.path}/a.webwork');
       final doc = await bundles.load(fixtureBundle());
-      await bundles.save(doc, WebworkDirectoryBundleMedium(source), now: t0);
+      await bundles.save(doc, TomDirectoryBundleMedium(source), now: t0);
       // A second save that replaces a section gives the bundle a .history/
       // tree to carry.
       doc.putSection(textSection(idB, headline: 'Board'));
-      await bundles.save(doc, WebworkDirectoryBundleMedium(source),
+      await bundles.save(doc, TomDirectoryBundleMedium(source),
           now: t0.add(const Duration(minutes: 1)));
-      final before = await WebworkDirectoryBundleMedium(source).listFiles();
+      final before = await TomDirectoryBundleMedium(source).listFiles();
       expect(before, contains(startsWith('.history/')));
 
       final zip = await webworkZipFromDirectory(source);
       final target = Directory('${scratch.path}/b.webwork');
       await webworkDirectoryFromZip(zip, target);
 
-      final a = WebworkDirectoryBundleMedium(source);
-      final b = WebworkDirectoryBundleMedium(target);
+      final a = TomDirectoryBundleMedium(source);
+      final b = TomDirectoryBundleMedium(target);
       expect(await b.listFiles(), before);
       for (final path in before) {
         expect(await b.readBytes(path), await a.readBytes(path), reason: path);
       }
-      final zipped = WebworkMemoryBundleMedium.fromZip(zip);
+      final zipped = TomMemoryBundleMedium.fromZip(zip);
       expect(await zipped.listFiles(), before);
       expect((await bundles.load(b)).version, doc.version);
     });
 
     test('WONEQR33-24: repackaging refuses a non-empty target and a source '
         'without a manifest [1002]', () async {
-      final target = WebworkMemoryBundleMedium.fromText({'stray.txt': 'x'});
+      final target = TomMemoryBundleMedium.fromText({'stray.txt': 'x'});
       await expectLater(
         webworkRepackageBundle(fixtureBundle(), target),
         throwsA(isA<StateError>()),
       );
       await expectLater(
-        webworkRepackageBundle(WebworkMemoryBundleMedium.fromText({'x.yaml': 'a: 1\n'}),
-            WebworkMemoryBundleMedium()),
+        webworkRepackageBundle(TomMemoryBundleMedium.fromText({'x.yaml': 'a: 1\n'}),
+            TomMemoryBundleMedium()),
         throwsA(isA<StateError>()),
       );
     });
@@ -729,7 +731,7 @@ children:
   - \$ref: "#33000000-0000-4000-8000-00000000000b"
 ''';
 
-    WebworkMemoryBundleMedium legacyBundle() => WebworkMemoryBundleMedium.fromText({
+    TomMemoryBundleMedium legacyBundle() => TomMemoryBundleMedium.fromText({
           WebworkBundleStore.manifestFileName: '''
 webwork:
   formatVersion: "0.9"

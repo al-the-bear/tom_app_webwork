@@ -11,7 +11,7 @@
 /// document. When ours does not exist remotely, "theirs" is empty: there is
 /// nothing to read and nothing to merge, and the working copy is already the
 /// whole truth. Reading anyway turned a conflict the retry loop was built to
-/// absorb into `WebworkContainerNotFoundException` on a user's first save.
+/// absorb into `TomContainerNotFoundException` on a user's first save.
 library;
 
 import 'package:test/test.dart';

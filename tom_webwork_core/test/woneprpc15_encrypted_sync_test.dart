@@ -16,6 +16,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -67,14 +68,14 @@ Future<({Set<String> bodies, List<WebworkSyncConflict> conflicts})> _diverge(
     container: codec,
   );
   final engine =
-      WebworkSyncEngine(unit: unit, journal: WebworkMemoryCommitJournal());
+      WebworkSyncEngine(unit: unit, journal: TomMemoryCommitJournal());
 
   Future<void> publish(WebworkCollaboration state) async {
     final head = await storage.headOf(locator);
     final current = head == null ? null : await storage.readBytes(locator);
     await storage.commit(
       locator,
-      WebworkChangeset.singleFile(await codec.encode(state, current: current)),
+      TomChangeset.singleFile(await codec.encode(state, current: current)),
       expectedHead: head,
       message: 'another device',
     );
@@ -130,7 +131,7 @@ void main() {
     );
     engine = WebworkSyncEngine(
       unit: unit,
-      journal: WebworkMemoryCommitJournal(),
+      journal: TomMemoryCommitJournal(),
     );
   }
 
@@ -143,7 +144,7 @@ void main() {
     final bytes = await codec.encode(state, current: current);
     await storage.commit(
       _locator,
-      WebworkChangeset.singleFile(bytes),
+      TomChangeset.singleFile(bytes),
       expectedHead: head,
       message: 'another device',
     );
@@ -396,7 +397,7 @@ void main() {
       );
       await expectLater(
         keyless.encode(WebworkCollaboration()),
-        throwsA(isA<WebworkKeyRequiredException>()),
+        throwsA(isA<TomKeyRequiredException>()),
       );
     });
 

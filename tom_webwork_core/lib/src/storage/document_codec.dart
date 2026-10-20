@@ -1,19 +1,17 @@
+import 'package:tom_core_storage/tom_core_storage.dart';
 import '../model/document.dart';
 import '../model/section.dart';
-import '../store/bundle_medium.dart';
 import '../store/bundle_store.dart';
 import 'document_format.dart';
-import 'recording_medium.dart';
-import 'storage.dart';
 
 /// A document serialized against the container's **current** state.
 ///
 /// The version counter and the `.history/` snapshots both depend on what is
 /// in the container right now, which is why serialization takes a
-/// [WebworkStorage] rather than working from the in-memory document alone —
+/// [TomStorage] rather than working from the in-memory document alone —
 /// and why a CAS retry re-serializes instead of resending the same bytes.
 class WebworkSerializedChange {
-  final WebworkChangeset changeset;
+  final TomChangeset changeset;
 
   /// The bumped save counter this changeset writes.
   final int version;
@@ -31,7 +29,7 @@ class WebworkSerializedChange {
 /// Reads and serializes one on-disk serialization of a [WebworkDocument].
 ///
 /// This is the seam between the *format* (bundle / zip / KDBX) and the
-/// *transport* ([WebworkStorage]). Every combination of the two works, because
+/// *transport* ([TomStorage]). Every combination of the two works, because
 /// neither knows about the other: a codec asks storage for bytes or a medium
 /// and hands back a changeset, and storage commits changesets without caring
 /// what produced them.
@@ -41,7 +39,7 @@ abstract class WebworkDocumentCodec {
   bool handles(WebworkDocumentFormat format);
 
   /// Loads the document as the container currently holds it.
-  Future<WebworkDocument> read(WebworkStorage storage, String locator);
+  Future<WebworkDocument> read(TomStorage storage, String locator);
 
   /// Serializes [document] over the container's current state.
   ///
@@ -49,7 +47,7 @@ abstract class WebworkDocumentCodec {
   /// existing store contract, and it is what makes the counter track the
   /// container rather than the session.
   Future<WebworkSerializedChange> serialize(
-    WebworkStorage storage,
+    TomStorage storage,
     String locator,
     WebworkDocument document, {
     Map<String, WebworkSection> extraHistory = const {},
@@ -75,12 +73,12 @@ class WebworkBundleDocumentCodec extends WebworkDocumentCodec {
       format == WebworkDocumentFormat.zipBundle;
 
   @override
-  Future<WebworkDocument> read(WebworkStorage storage, String locator) async {
+  Future<WebworkDocument> read(TomStorage storage, String locator) async {
     final isZip = WebworkDocumentFormat.fromLocator(locator) ==
         WebworkDocumentFormat.zipBundle;
     return store.load(
       isZip
-          ? WebworkMemoryBundleMedium.fromZip(await storage.readBytes(locator))
+          ? TomMemoryBundleMedium.fromZip(await storage.readBytes(locator))
           : await storage.readBundle(locator),
       locator: locator,
     );
@@ -88,7 +86,7 @@ class WebworkBundleDocumentCodec extends WebworkDocumentCodec {
 
   @override
   Future<WebworkSerializedChange> serialize(
-    WebworkStorage storage,
+    TomStorage storage,
     String locator,
     WebworkDocument document, {
     Map<String, WebworkSection> extraHistory = const {},
@@ -105,13 +103,13 @@ class WebworkBundleDocumentCodec extends WebworkDocumentCodec {
         locator: locator,
       );
       return WebworkSerializedChange(
-        changeset: WebworkChangeset.singleFile(medium.toZip()),
+        changeset: TomChangeset.singleFile(medium.toZip()),
         version: result.version,
         warnings: result.warnings,
       );
     }
 
-    final recorder = WebworkRecordingBundleMedium(await _bundleMedium(storage, locator));
+    final recorder = TomRecordingBundleMedium(await _bundleMedium(storage, locator));
     final result = await store.save(
       document,
       recorder,
@@ -128,25 +126,25 @@ class WebworkBundleDocumentCodec extends WebworkDocumentCodec {
 
   /// The container's current contents, or an empty bundle when it does not
   /// exist yet — saving into nothing is how a document is created.
-  Future<WebworkBundleMedium> _bundleMedium(
-    WebworkStorage storage,
+  Future<TomBundleMedium> _bundleMedium(
+    TomStorage storage,
     String locator,
   ) async {
     try {
       return await storage.readBundle(locator);
-    } on WebworkContainerNotFoundException {
-      return WebworkMemoryBundleMedium();
+    } on TomContainerNotFoundException {
+      return TomMemoryBundleMedium();
     }
   }
 
-  Future<WebworkMemoryBundleMedium> _zipMedium(
-    WebworkStorage storage,
+  Future<TomMemoryBundleMedium> _zipMedium(
+    TomStorage storage,
     String locator,
   ) async {
     try {
-      return WebworkMemoryBundleMedium.fromZip(await storage.readBytes(locator));
-    } on WebworkContainerNotFoundException {
-      return WebworkMemoryBundleMedium();
+      return TomMemoryBundleMedium.fromZip(await storage.readBytes(locator));
+    } on TomContainerNotFoundException {
+      return TomMemoryBundleMedium();
     }
   }
 }

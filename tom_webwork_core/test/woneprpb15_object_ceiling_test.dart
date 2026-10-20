@@ -17,35 +17,35 @@
 library;
 
 import 'package:test/test.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 
 /// A backend that declares no limit, to pin the port's default.
-class _SilentStorage extends WebworkStorage {
+class _SilentStorage extends TomStorage {
   @override
   bool handles(String locator) => false;
 
   @override
-  Future<List<WebworkStorageEntry>> list(String locator) async => const [];
+  Future<List<TomStorageEntry>> list(String locator) async => const [];
 
   @override
   Future<Never> readBytes(String locator) async =>
-      throw WebworkContainerNotFoundException(locator);
+      throw TomContainerNotFoundException(locator);
 
   @override
   Future<Never> readBundle(String locator) async =>
-      throw WebworkContainerNotFoundException(locator);
+      throw TomContainerNotFoundException(locator);
 
   @override
   Future<String> commit(
     String locator,
-    WebworkChangeset changeset, {
+    TomChangeset changeset, {
     String? expectedHead,
     String? message,
-    WebworkCommitProgressSink? onProgress,
+    TomCommitProgressSink? onProgress,
   }) async =>
-      WebworkStorage.emptyHead;
+      TomStorage.emptyHead;
 
   @override
   Future<void> delete(String locator) async {}
@@ -70,7 +70,7 @@ void main() {
         // Deliberately not "some large number": the filesystem's own limits are
         // not Webwork's to restate, and a wrong restatement would refuse an
         // asset that would have saved fine.
-        expect(WebworkLocalFileSystemStorage().maxObjectBytes, isNull);
+        expect(TomLocalFileSystemStorage().maxObjectBytes, isNull);
       },
     );
 
@@ -78,8 +78,8 @@ void main() {
       'B15-3: the GitHub backend publishes the measured blob ceiling [0803]',
       () {
         final storage = WebworkGitHubStorage(
-          tokens: WebworkInMemoryTokenSource([
-            const WebworkToken(
+          tokens: TomInMemoryTokenSource([
+            const TomToken(
               host: WebworkGitHubStorage.host,
               secret: 'unused — the ceiling is a static property',
             ),
