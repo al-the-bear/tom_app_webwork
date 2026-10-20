@@ -14,6 +14,7 @@
 /// to the store than to keep the registry open.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
@@ -91,32 +92,32 @@ void main() {
   group('C per-document direction', () {
     test('W12-8: anything unnamed is two-way', () {
       expect(WebworkSyncSettings().directionFor(locatorA),
-          WebworkSyncDirection.twoWay);
+          TomSyncDirection.twoWay);
     });
 
     test('W12-9: withDirection sets an override', () {
       final settings = WebworkSyncSettings()
-          .withDirection(locatorA, WebworkSyncDirection.pullOnly);
-      expect(settings.directionFor(locatorA), WebworkSyncDirection.pullOnly);
-      expect(settings.directionFor(locatorB), WebworkSyncDirection.twoWay);
+          .withDirection(locatorA, TomSyncDirection.pullOnly);
+      expect(settings.directionFor(locatorA), TomSyncDirection.pullOnly);
+      expect(settings.directionFor(locatorB), TomSyncDirection.twoWay);
     });
 
     test('W12-10: setting two-way removes the override rather than storing it',
         () {
       final settings = WebworkSyncSettings()
-          .withDirection(locatorA, WebworkSyncDirection.pushOnly)
-          .withDirection(locatorA, WebworkSyncDirection.twoWay);
+          .withDirection(locatorA, TomSyncDirection.pushOnly)
+          .withDirection(locatorA, TomSyncDirection.twoWay);
       expect(settings.toMap(), isNot(contains('direction')));
       expect(settings.encode(), isEmpty);
     });
 
     test('W12-11: the phase predicates read as what the loop initiates', () {
-      expect(WebworkSyncDirection.twoWay.pulls, isTrue);
-      expect(WebworkSyncDirection.twoWay.pushes, isTrue);
-      expect(WebworkSyncDirection.pullOnly.pulls, isTrue);
-      expect(WebworkSyncDirection.pullOnly.pushes, isFalse);
-      expect(WebworkSyncDirection.pushOnly.pulls, isFalse);
-      expect(WebworkSyncDirection.pushOnly.pushes, isTrue);
+      expect(TomSyncDirection.twoWay.pulls, isTrue);
+      expect(TomSyncDirection.twoWay.pushes, isTrue);
+      expect(TomSyncDirection.pullOnly.pulls, isTrue);
+      expect(TomSyncDirection.pullOnly.pushes, isFalse);
+      expect(TomSyncDirection.pushOnly.pulls, isFalse);
+      expect(TomSyncDirection.pushOnly.pushes, isTrue);
     });
   });
 
@@ -133,8 +134,8 @@ void main() {
         pollInterval: const Duration(seconds: 900),
         targets: {'github:acme/notes', 'file:/Users/x/library'},
         directions: {
-          locatorA: WebworkSyncDirection.pullOnly,
-          locatorB: WebworkSyncDirection.pushOnly,
+          locatorA: TomSyncDirection.pullOnly,
+          locatorB: TomSyncDirection.pushOnly,
         },
         relayAccount: 'relay-1',
       );
@@ -143,8 +144,8 @@ void main() {
       expect(decoded.pollInterval, const Duration(seconds: 900));
       expect(decoded.targets,
           unorderedEquals(['github:acme/notes', 'file:/Users/x/library']));
-      expect(decoded.directionFor(locatorA), WebworkSyncDirection.pullOnly);
-      expect(decoded.directionFor(locatorB), WebworkSyncDirection.pushOnly);
+      expect(decoded.directionFor(locatorA), TomSyncDirection.pullOnly);
+      expect(decoded.directionFor(locatorB), TomSyncDirection.pushOnly);
       expect(decoded.relayAccount, 'relay-1');
       expect(decoded.encode(), original.encode());
     });
@@ -189,12 +190,12 @@ void main() {
       store.syncSettings = WebworkSyncSettings(
         enabled: false,
         pollInterval: const Duration(seconds: 120),
-      ).withDirection(locatorA, WebworkSyncDirection.pullOnly);
+      ).withDirection(locatorA, TomSyncDirection.pullOnly);
 
       final read = store.syncSettings;
       expect(read.enabled, isFalse);
       expect(read.pollInterval, const Duration(seconds: 120));
-      expect(read.directionFor(locatorA), WebworkSyncDirection.pullOnly);
+      expect(read.directionFor(locatorA), TomSyncDirection.pullOnly);
     });
 
     test('W12-19: an unwritten group reads as the defaults', () {

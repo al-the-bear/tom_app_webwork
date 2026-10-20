@@ -2,12 +2,13 @@
 /// the two actions the user has (sync now, resolve conflicts).
 ///
 /// The controller holds **no sync logic**. Every state transition it reports
-/// came off [WebworkSyncScheduler.statuses], every cycle it starts is
-/// [WebworkSyncEngine.syncNow], and the conflicts it routes are the ones the
+/// came off [TomSyncScheduler.statuses], every cycle it starts is
+/// [TomSyncEngine.syncNow], and the conflicts it routes are the ones the
 /// merge already produced. What it adds is the thing core has no business
 /// computing: how a workspace of documents reads as one line of text.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -21,13 +22,13 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 /// locator has to travel with the conflict or the view cannot say which
 /// container it is resolving.
 ///
-/// Typed on [WebworkSyncConflict] rather than on section conflicts because a
+/// Typed on [TomSyncConflict] rather than on section conflicts because a
 /// D28 §9 unit is a document *or* a collaboration sidecar, and both feed this
 /// one queue. That is what makes "D28 adds no new conflict UI" structural: the
 /// heterogeneity stops at the row renderer, not at the queue.
 class WebworkDocumentConflicts {
   final String locator;
-  final List<WebworkSyncConflict> conflicts;
+  final List<TomSyncConflict> conflicts;
 
   const WebworkDocumentConflicts({
     required this.locator,
@@ -117,8 +118,8 @@ class WebworkAggregateSyncStatus {
   /// Documents under the scheduler's clock.
   final int documentCount;
 
-  /// The worst state present, by the severity order in [WebworkSyncState].
-  final WebworkSyncState state;
+  /// The worst state present, by the severity order in [TomSyncState].
+  final TomSyncState state;
 
   final int dirtyDocuments;
 
@@ -206,7 +207,7 @@ class WebworkAggregateSyncStatus {
 
   static const empty = WebworkAggregateSyncStatus(
     documentCount: 0,
-    state: WebworkSyncState.clean,
+    state: TomSyncState.clean,
     dirtyDocuments: 0,
     conflictCount: 0,
     pendingCount: 0,
@@ -227,7 +228,7 @@ class WebworkAggregateSyncStatus {
   ///
   /// [schedulerDeferredUntil] is a **backstop**, not the primary route. A
   /// refused batched head read is now reported to every engine of the backend
-  /// it refused (`WebworkSyncEngine.recordRateLimit`), so the ordinary case
+  /// it refused (`TomSyncEngine.recordRateLimit`), so the ordinary case
   /// arrives through the per-document statuses like every other fact — which is
   /// what lets a *document* indicator say "Paused until 14:20" instead of only
   /// the workspace one. What is left for this parameter is the residue: a
@@ -235,10 +236,10 @@ class WebworkAggregateSyncStatus {
   /// it, and the workspace is still waiting. Without it the aggregate would
   /// briefly claim to be current while the scheduler sits out a quota.
   factory WebworkAggregateSyncStatus.from(
-    Iterable<WebworkSyncStatus> statuses, {
+    Iterable<TomSyncStatus> statuses, {
     DateTime? schedulerDeferredUntil,
   }) {
-    var state = WebworkSyncState.clean;
+    var state = TomSyncState.clean;
     var documents = 0;
     var dirty = 0;
     var conflictCount = 0;
@@ -261,7 +262,7 @@ class WebworkAggregateSyncStatus {
         offlineAt[location] = (offlineAt[location] ?? 0) + status.pendingCount;
       }
       if (_severity(status.state) > _severity(state)) state = status.state;
-      if (status.state == WebworkSyncState.dirty) dirty++;
+      if (status.state == TomSyncState.dirty) dirty++;
       conflictCount += status.conflicts.length;
       pending += status.pendingCount;
       offline = offline || status.offline;
@@ -321,7 +322,6 @@ class WebworkAggregateSyncStatus {
   }
 
   bool get hasConflicts => conflictCount > 0;
-  bool get isRateLimited => rateLimitedUntil != null;
 
   /// Whether any container in the workspace is waiting for a key.
   bool get needsKey => keyRequiredDocuments > 0;
@@ -332,11 +332,11 @@ class WebworkAggregateSyncStatus {
   /// `syncing` above `dirty` because it is the only one that is *moving*: in a
   /// workspace where something is always dirty, ranking dirty higher would mean
   /// the activity indicator never once appears.
-  static int _severity(WebworkSyncState state) => switch (state) {
-        WebworkSyncState.clean => 0,
-        WebworkSyncState.dirty => 1,
-        WebworkSyncState.syncing => 2,
-        WebworkSyncState.conflicted => 3,
+  static int _severity(TomSyncState state) => switch (state) {
+        TomSyncState.clean => 0,
+        TomSyncState.dirty => 1,
+        TomSyncState.syncing => 2,
+        TomSyncState.conflicted => 3,
       };
 }
 
@@ -348,7 +348,7 @@ class WebworkAggregateSyncStatus {
 /// filesystem has no remote to converge with, and the shell must not show a
 /// sync indicator that can never move.
 class WebworkSyncController extends ChangeNotifier {
-  final WebworkSyncScheduler? scheduler;
+  final TomSyncScheduler? scheduler;
 
   /// Where a commit the transport refused is recorded (D3 §4).
   ///
@@ -393,11 +393,11 @@ class WebworkSyncController extends ChangeNotifier {
   /// saved one, and only the user can decide whether it is good enough.
   final Future<bool> Function(WebworkSyncSettings settings)? persistSettings;
 
-  final Map<String, WebworkSyncStatus> _statuses = {};
-  StreamSubscription<WebworkSyncStatus>? _feed;
+  final Map<String, TomSyncStatus> _statuses = {};
+  StreamSubscription<TomSyncStatus>? _feed;
 
   WebworkSyncController({
-    required WebworkSyncScheduler this.scheduler,
+    required TomSyncScheduler this.scheduler,
     required TomCommitJournal this.journal,
     this.documentStore,
     this.persistSettings,
@@ -427,13 +427,23 @@ class WebworkSyncController extends ChangeNotifier {
   /// Whether this workspace has a sync loop at all.
   bool get isSyncing => scheduler != null;
 
-  /// Whether the loop is currently armed — false when `sync.enabled` is off.
-  bool get isPolling => scheduler?.isPolling ?? false;
-
+  /// The `sync` group in force: the one last adopted, else the one the loop
+  /// was built with.
+  ///
+  /// Held here rather than read back off the scheduler, which knows only the
+  /// [TomSyncPolicy] it applies — the group carries more than a policy (its
+  /// requested interval, its relay account) and the settings panel edits all
+  /// of it.
   WebworkSyncSettings get settings =>
-      scheduler?.settings ?? WebworkSyncSettings.defaults;
+      _settings ??
+      switch (scheduler?.policy) {
+        final WebworkSyncSettings group => group,
+        _ => WebworkSyncSettings.defaults,
+      };
 
-  WebworkSyncStatus? statusFor(String locator) => _statuses[locator];
+  WebworkSyncSettings? _settings;
+
+  TomSyncStatus? statusFor(String locator) => _statuses[locator];
 
   /// Whether a sync engine will carry this document's changes without the user
   /// saving — i.e. whether it is under the loop at all.
@@ -451,7 +461,7 @@ class WebworkSyncController extends ChangeNotifier {
   bool isTracked(String locator) => scheduler?.engineFor(locator) != null;
 
   /// Every tracked document's status, by locator.
-  Map<String, WebworkSyncStatus> get statuses => Map.unmodifiable(_statuses);
+  Map<String, TomSyncStatus> get statuses => Map.unmodifiable(_statuses);
 
   /// Takes an engine's status straight off the engine.
   ///
@@ -459,7 +469,7 @@ class WebworkSyncController extends ChangeNotifier {
   /// cause — a timer tick, a cycle finishing. For a transition this controller
   /// just performed, waiting for the broadcast echo would leave the very next
   /// read stale, so an action that returns has already published its result.
-  void _absorb(WebworkSyncEngine? engine) {
+  void _absorb(TomSyncEngine? engine) {
     if (engine == null) return;
     _statuses[engine.locator] = engine.status;
   }
@@ -471,7 +481,7 @@ class WebworkSyncController extends ChangeNotifier {
   /// Returns null without a [documentStore] as well as without a scheduler:
   /// there is nothing to build the unit over, and silently tracking a document
   /// that can never cycle would be worse than not tracking it.
-  WebworkSyncEngine? track(WebworkOpenDocument open) {
+  TomSyncEngine? track(WebworkOpenDocument open) {
     final store = documentStore;
     if (store == null) return null;
     return trackUnit(WebworkDocumentSyncUnit(store: store, open: open));
@@ -484,7 +494,7 @@ class WebworkSyncController extends ChangeNotifier {
   /// same loop" structural: a sidecar is not a special case here, it is the same
   /// call with a different unit. The engine is built here rather than by the
   /// caller so the journal and the cadence come from one place; a caller that
-  /// builds its own engine may still hand it to [WebworkSyncScheduler.add],
+  /// builds its own engine may still hand it to [TomSyncScheduler.add],
   /// which applies the settings either way.
   ///
   /// There is deliberately no per-call journal override. Every unit in a
@@ -497,7 +507,7 @@ class WebworkSyncController extends ChangeNotifier {
   /// adopted. It was constructed speculatively by the caller and never
   /// subscribed to anything the tracked one is not; leaking its edit stream
   /// would leave a controller listening to a store nobody syncs.
-  WebworkSyncEngine? trackUnit(WebworkSyncUnit unit) {
+  TomSyncEngine? trackUnit(TomSyncUnit unit) {
     final source = scheduler;
     if (_disposed || source == null) {
       unawaited(unit.dispose());
@@ -508,7 +518,7 @@ class WebworkSyncController extends ChangeNotifier {
       unawaited(unit.dispose());
       return existing;
     }
-    final engine = WebworkSyncEngine(
+    final engine = TomSyncEngine(
       unit: unit,
       journal: journal!,
       pollInterval: source.pollInterval,
@@ -522,7 +532,7 @@ class WebworkSyncController extends ChangeNotifier {
 
   /// Puts work that waits for a transport on the loop (D28 §9), and says
   /// whether there is a loop to put it on.
-  bool trackRetry(WebworkSyncRetry member) {
+  bool trackRetry(TomSyncRetry member) {
     final source = scheduler;
     if (_disposed || source == null) return false;
     source.addRetry(member);
@@ -594,7 +604,7 @@ class WebworkSyncController extends ChangeNotifier {
         return const WebworkManualSyncVerdict.allowed();
       }
       // Every backend waits: name the latest, which is what the line names.
-      WebworkSyncDeferral? latest;
+      TomSyncDeferral? latest;
       for (final engine in source.engines) {
         final deferral = source.deferralFor(engine.locator);
         if (deferral != null &&
@@ -620,7 +630,7 @@ class WebworkSyncController extends ChangeNotifier {
   /// opened again. Routing all of them through here is what makes D28 §8's
   /// "adds no new conflict UI" structural rather than a convention: there is
   /// one flagged set, one count in the status line, and one D5 §5 view.
-  void recordConflicts(String locator, Iterable<WebworkSyncConflict> found) {
+  void recordConflicts(String locator, Iterable<TomSyncConflict> found) {
     if (found.isEmpty) return;
     final (:admit, :retire) = _reconcileRecords(locator, found.toList());
     if (admit.isEmpty) return;
@@ -637,12 +647,12 @@ class WebworkSyncController extends ChangeNotifier {
       // reader downstream (aggregate, indicator, merge view) keeps working off
       // one shape and none of them needs a local-only branch.
       final prior = _statuses[locator];
-      _statuses[locator] = WebworkSyncStatus(
+      _statuses[locator] = TomSyncStatus(
         locator: locator,
-        state: WebworkSyncState.conflicted,
+        state: TomSyncState.conflicted,
         pendingCount: prior?.pendingCount ?? 0,
         conflicts: [
-          for (final held in prior?.conflicts ?? const <WebworkSyncConflict>[])
+          for (final held in prior?.conflicts ?? const <TomSyncConflict>[])
             if (!retire.any((stale) => identical(stale, held))) held,
           ...admit,
         ],
@@ -661,7 +671,7 @@ class WebworkSyncController extends ChangeNotifier {
   /// A document-section conflict reaches the queue in two grades. A merge that
   /// has just run produces a rich conflict with both sides and the ancestor in
   /// hand; a document reopened from disk produces the §8.4
-  /// [WebworkConflictRecord], which knows only the section and the state that
+  /// [TomConflictRecord], which knows only the section and the state that
   /// lost. They are **the same conflict at different resolutions** — the merge
   /// writes a record for every conflict it flags — so one section must not
   /// occupy two rows in the D5 §5 view, and where both exist the richer one
@@ -675,26 +685,26 @@ class WebworkSyncController extends ChangeNotifier {
   /// Annotation conflicts (D11 §7.2) are exempt: several legitimately share one
   /// section anchor, and folding them together by anchor would discard comments
   /// nobody has read.
-  ({List<WebworkSyncConflict> admit, List<WebworkSyncConflict> retire})
+  ({List<TomSyncConflict> admit, List<TomSyncConflict> retire})
       _reconcileRecords(
     String locator,
-    List<WebworkSyncConflict> incoming,
+    List<TomSyncConflict> incoming,
   ) {
-    final flagged = _statuses[locator]?.conflicts ?? const <WebworkSyncConflict>[];
-    bool sectionScoped(WebworkSyncConflict c) => c is! WebworkAnnotationConflict;
-    final admit = <WebworkSyncConflict>[];
-    final retire = <WebworkSyncConflict>[];
+    final flagged = _statuses[locator]?.conflicts ?? const <TomSyncConflict>[];
+    bool sectionScoped(TomSyncConflict c) => c is! WebworkAnnotationConflict;
+    final admit = <TomSyncConflict>[];
+    final retire = <TomSyncConflict>[];
     for (final conflict in incoming) {
-      if (conflict is WebworkConflictRecord) {
+      if (conflict is TomConflictRecord<WebworkSection>) {
         final covered = flagged.any((held) =>
-            sectionScoped(held) && held.sectionId == conflict.sectionId);
+            sectionScoped(held) && held.anchor == conflict.key);
         if (!covered) admit.add(conflict);
         continue;
       }
       admit.add(conflict);
       if (!sectionScoped(conflict)) continue;
-      retire.addAll(flagged.whereType<WebworkConflictRecord>().where(
-            (record) => record.sectionId == conflict.sectionId,
+      retire.addAll(flagged.whereType<TomConflictRecord<WebworkSection>>().where(
+            (record) => record.key == conflict.anchor,
           ));
     }
     return (admit: admit, retire: retire);
@@ -747,7 +757,7 @@ class WebworkSyncController extends ChangeNotifier {
   /// anchor is not unique for every unit: a sidecar merge (D11 §7.2) flags one
   /// conflict per annotation *item*, and several can share a section. Retiring
   /// by anchor there would discard the comments the user has not reviewed yet.
-  void resolvedRecord(String locator, WebworkSyncConflict conflict) {
+  void resolvedRecord(String locator, TomSyncConflict conflict) {
     final engine = scheduler?.engineFor(locator);
     if (engine != null) {
       engine.clearConflictRecord(conflict);
@@ -788,10 +798,10 @@ class WebworkSyncController extends ChangeNotifier {
     _rewriteSynthesized(
       prior,
       sectionId == null
-          ? const <WebworkSyncConflict>[]
+          ? const <TomSyncConflict>[]
           : [
               for (final conflict in prior.conflicts)
-                if (conflict.sectionId != sectionId) conflict,
+                if (conflict.anchor != sectionId) conflict,
             ],
     );
   }
@@ -799,7 +809,7 @@ class WebworkSyncController extends ChangeNotifier {
   /// [_retireSynthesized] for one record rather than one anchor.
   void _retireSynthesizedRecord(
     String locator,
-    WebworkSyncConflict resolved,
+    TomSyncConflict resolved,
   ) {
     final prior = _statuses[locator];
     if (prior == null) return;
@@ -810,8 +820,8 @@ class WebworkSyncController extends ChangeNotifier {
   }
 
   void _rewriteSynthesized(
-    WebworkSyncStatus prior,
-    List<WebworkSyncConflict> remaining,
+    TomSyncStatus prior,
+    List<TomSyncConflict> remaining,
   ) {
     final locator = prior.locator;
     if (remaining.isEmpty) {
@@ -820,9 +830,9 @@ class WebworkSyncController extends ChangeNotifier {
       _statuses.remove(locator);
       return;
     }
-    _statuses[locator] = WebworkSyncStatus(
+    _statuses[locator] = TomSyncStatus(
       locator: locator,
-      state: WebworkSyncState.conflicted,
+      state: TomSyncState.conflicted,
       pendingCount: prior.pendingCount,
       conflicts: remaining,
       offline: prior.offline,
@@ -882,9 +892,9 @@ class WebworkSyncController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    _statuses[locator] = WebworkSyncStatus(
+    _statuses[locator] = TomSyncStatus(
       locator: locator,
-      state: prior?.state ?? WebworkSyncState.dirty,
+      state: prior?.state ?? TomSyncState.dirty,
       pendingCount: prior?.pendingCount ?? 0,
       conflicts: prior?.conflicts ?? const [],
       offline: prior?.offline ?? false,
@@ -938,7 +948,8 @@ class WebworkSyncController extends ChangeNotifier {
   /// the settings panel would still author a settings revision — and on a
   /// shared location, a conflict — purely by starting the app.
   void adoptSettings(WebworkSyncSettings settings) {
-    scheduler?.applySettings(settings);
+    _settings = settings;
+    scheduler?.applyPolicy(settings);
     notifyListeners();
   }
 
@@ -974,7 +985,7 @@ class WebworkSyncController extends ChangeNotifier {
   /// the way the workspace is — in the order the locations were first
   /// tracked.
   List<WebworkSyncLocationStatus> get locations {
-    final grouped = <String, List<WebworkSyncStatus>>{};
+    final grouped = <String, List<TomSyncStatus>>{};
     for (final status in _statuses.values) {
       grouped
           .putIfAbsent(webworkSyncLocationOf(status.locator), () => [])
@@ -1031,11 +1042,11 @@ class WebworkSyncController extends ChangeNotifier {
 /// this side's estimate and carries a `~`; a throttle never refuses, so it
 /// never appears here.
 class WebworkManualSyncVerdict {
-  final WebworkSyncDeferral? _refusedBy;
+  final TomSyncDeferral? _refusedBy;
 
   const WebworkManualSyncVerdict.allowed() : _refusedBy = null;
 
-  const WebworkManualSyncVerdict.refused(WebworkSyncDeferral this._refusedBy);
+  const WebworkManualSyncVerdict.refused(TomSyncDeferral this._refusedBy);
 
   bool get allowed => _refusedBy == null;
 

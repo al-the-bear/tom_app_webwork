@@ -12,6 +12,7 @@
 ///   badges and an "open another document…" row through the host.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -68,16 +69,16 @@ class _PendingSync extends WebworkSyncController {
 
   _PendingSync(this.pending)
     : super(
-        scheduler: WebworkSyncScheduler(),
+        scheduler: TomSyncScheduler(),
         journal: TomMemoryCommitJournal(),
       );
 
   @override
-  WebworkSyncStatus? statusFor(String locator) => locator != _plain
+  TomSyncStatus? statusFor(String locator) => locator != _plain
       ? super.statusFor(locator)
-      : WebworkSyncStatus(
+      : TomSyncStatus(
           locator: locator,
-          state: WebworkSyncState.dirty,
+          state: TomSyncState.dirty,
           pendingCount: pending,
           conflicts: const [],
           offline: true,
@@ -508,8 +509,8 @@ void main() {
         content: {'text': body},
       );
       state.sync.recordConflicts(_kdbx, [
-        WebworkMergeConflict(
-          sectionId: _notes,
+        TomMergeConflict<WebworkSection>(
+          key: _notes,
           base: side('Body.'),
           ours: side('Ours.'),
           theirs: side('Theirs.'),

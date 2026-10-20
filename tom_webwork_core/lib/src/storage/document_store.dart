@@ -1,6 +1,6 @@
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
-import '../model/conflict.dart';
 import '../model/document.dart';
 import '../model/section.dart';
 import '../ops/relocate.dart';
@@ -75,7 +75,7 @@ class WebworkSaveResult {
 
   /// Conflicts settled while converging with concurrent saves, in the order
   /// they were found. Empty on an uncontended save.
-  final List<WebworkMergeConflict> conflicts;
+  final List<TomMergeConflict<WebworkSection>> conflicts;
 
   /// How many commit attempts it took. 1 on an uncontended save.
   final int attempts;
@@ -87,75 +87,6 @@ class WebworkSaveResult {
     required this.conflicts,
     required this.attempts,
   });
-}
-
-/// The container kept moving faster than we could merge and re-commit.
-///
-/// **Nothing is lost.** Every attempt merged before it retried, so the working
-/// copy the caller already holds — the open document, or the annotation store —
-/// contains everything the user did plus every concurrent change we folded in.
-/// The caller can retry, or offer "save as", with no further recovery step.
-///
-/// The converged state is deliberately *not* carried on the exception. It is
-/// the caller's own object, reached the same way it always is; a second
-/// reference here would only invite a caller to use the stale one. What the
-/// exception does carry is the part the caller cannot otherwise see: the
-/// conflicts the abandoned attempts settled.
-///
-/// [conflicts] is typed on [WebworkSyncConflict] rather than on section
-/// conflicts because a D28 §9 sync unit may be a document (D1 §8.3) or a
-/// collaboration sidecar (D11 §7.2), and both exhaust their retries the same
-/// way.
-class WebworkCasExhaustedException extends TomStorageException {
-  final List<WebworkSyncConflict> conflicts;
-  final int attempts;
-
-  WebworkCasExhaustedException(
-    String locator, {
-    required this.conflicts,
-    required this.attempts,
-  }) : super(
-          locator,
-          'The container moved on every one of $attempts commit attempts; '
-          'the merged document is intact in memory',
-        );
-}
-
-/// The commit could not be *attempted* — the transport failed, the container
-/// did not move.
-///
-/// This is the offline case, and it is worth its own type because the caller's
-/// response is the opposite of a CAS loss: there is nothing to re-merge and
-/// nothing to retry, so the right move is to journal the work and try again
-/// when the network returns. It carries [changeset] and [baseHead] because
-/// those two values *are* the D3 §4 pending-commit record, and the store is
-/// the only layer that holds both — re-deriving the changeset later is not an
-/// option, since serializing bumps the version counter.
-class WebworkCommitFailedException extends TomStorageException {
-  /// Exactly the write that did not land.
-  final TomChangeset changeset;
-
-  /// The head [changeset] was built against.
-  final String? baseHead;
-
-  /// The save counter [changeset] writes.
-  final int version;
-
-  final String? commitMessage;
-
-  WebworkCommitFailedException(
-    String locator, {
-    required this.changeset,
-    required this.baseHead,
-    required this.version,
-    required this.commitMessage,
-    required Object cause,
-  }) : super(
-          locator,
-          'The commit could not be delivered; the changeset is intact and can '
-          'be journaled',
-          cause: cause,
-        );
 }
 
 /// Opens and saves documents over any [TomStorage] in any serialization.
@@ -307,7 +238,7 @@ class WebworkDocumentStore {
     // caller that merged *before* calling us — the sync engine's pull phase
     // (D28 §4) — holds losers this save is the first chance to snapshot.
     final pendingHistory = Map.of(extraHistory);
-    final conflicts = <WebworkMergeConflict>[];
+    final conflicts = <TomMergeConflict<WebworkSection>>[];
 
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
       final change = await _keyed(
@@ -344,7 +275,7 @@ class WebworkDocumentStore {
             'warnings': change.warnings.length,
             'conflicts': conflicts.length,
             if (conflicts.isNotEmpty)
-              'conflictSections': [for (final c in conflicts) c.sectionId],
+              'conflictSections': [for (final c in conflicts) c.key],
           },
         ));
         return WebworkSaveResult(
@@ -356,7 +287,7 @@ class WebworkDocumentStore {
         );
       } on TomCasConflictException {
         if (attempt == maxAttempts) {
-          throw WebworkCasExhaustedException(
+          throw TomCasExhaustedException(
             open.locator,
             conflicts: List.unmodifiable(conflicts),
             attempts: attempt,
@@ -425,7 +356,7 @@ class WebworkDocumentStore {
     } on TomRateLimitException {
       rethrow;
     } catch (cause) {
-      throw WebworkCommitFailedException(
+      throw TomCommitFailedException(
         open.locator,
         changeset: change.changeset,
         baseHead: open.head,
@@ -456,7 +387,7 @@ class WebworkDocumentStore {
     WebworkDocumentCodec codec,
     WebworkOpenDocument open,
     Map<String, WebworkSection> extraHistory,
-    List<WebworkMergeConflict> conflicts,
+    List<TomMergeConflict<WebworkSection>> conflicts,
   ) async {
     // Same head-before-content ordering as `open`, and for the same reason.
     final head = await storage.headOf(open.locator);

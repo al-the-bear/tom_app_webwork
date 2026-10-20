@@ -10,6 +10,7 @@
 /// conflict removes the record while leaving the retained state in history.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
@@ -79,7 +80,7 @@ void main() async {
       expect(result.conflicts, hasLength(1));
       expect(result.merged.hasConflicts, isTrue);
       final record = result.merged.conflictFor(idIntro)!;
-      expect(record.sectionId, idIntro);
+      expect(record.key, idIntro);
       // The locator is storage's to assign — nothing has been saved yet.
       expect(record.loser, isNull);
       expect(record.retained!.content['text'], 'our intro edit');
@@ -370,8 +371,8 @@ void main() async {
       final seen = <WebworkChangeEvent>[];
       final sub = doc.changes.listen(seen.add);
 
-      doc.recordConflict(WebworkConflictRecord(
-        sectionId: idIntro,
+      doc.recordConflict(TomConflictRecord<WebworkSection>(
+        key: idIntro,
         retained: doc.sections[idIntro]!.clone(),
       ));
       doc.resolveConflict(idIntro);

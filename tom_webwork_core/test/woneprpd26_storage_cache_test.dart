@@ -8,6 +8,7 @@
 /// backend read" is a statement about what was sent, not about what returned.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -735,7 +736,7 @@ void main() {
 
       await expectLater(
         offline.store.save(opened, now: t0.add(const Duration(hours: 1))),
-        throwsA(isA<WebworkCommitFailedException>()),
+        throwsA(isA<TomCommitFailedException>()),
       );
       expect(server.commits.length, commits);
     });

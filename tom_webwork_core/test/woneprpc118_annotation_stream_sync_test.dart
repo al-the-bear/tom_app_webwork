@@ -21,6 +21,7 @@
 /// what the existing four do is recorded at the controller's declaration.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 
 import 'package:test/test.dart';
@@ -43,7 +44,7 @@ WebworkComment comment(String id) => WebworkComment(
 void main() {
   late InMemoryAnnotationStore annotations;
   late WebworkCollaborationSyncUnit unit;
-  late WebworkSyncEngine engine;
+  late TomSyncEngine engine;
 
   setUp(() async {
     final storage = MemoryStorage(MemoryRemote());
@@ -57,7 +58,7 @@ void main() {
       folder: folder,
     );
     engine =
-        WebworkSyncEngine(unit: unit, journal: TomMemoryCommitJournal());
+        TomSyncEngine(unit: unit, journal: TomMemoryCommitJournal());
   });
 
   tearDown(() async {
@@ -69,14 +70,14 @@ void main() {
   group('A the engine learns in the same turn', () {
     test('WONEPRPC118-1: an annotation write dirties its engine with no extra '
         'await [0923]', () async {
-      expect(engine.state, WebworkSyncState.clean);
+      expect(engine.state, TomSyncState.clean);
 
       await annotations.addComment(section, comment('c1'));
 
       // The B33-2 assertion, on the sidecar side. Nothing between the write
       // and the read — no `pumpEventQueue`, no second await. With the async
       // controller this line read `clean`.
-      expect(engine.state, WebworkSyncState.dirty,
+      expect(engine.state, TomSyncState.dirty,
           reason: 'the store emits synchronously, as D2 §8.2 does');
 
       // …and the *unit* agrees, in the same turn. Asserted beside the engine
@@ -95,7 +96,7 @@ void main() {
       // The emit is in `_touched`, which all nine mutators funnel through —
       // so this is really asserting that none of them bypasses it.
       await annotations.addComment(section, comment('c1'));
-      expect(engine.state, WebworkSyncState.dirty);
+      expect(engine.state, TomSyncState.dirty);
 
       await annotations.addTodo(
         section,
@@ -107,10 +108,10 @@ void main() {
           ),
         ),
       );
-      expect(engine.state, WebworkSyncState.dirty);
+      expect(engine.state, TomSyncState.dirty);
 
       await annotations.removeComment(section, 'c1');
-      expect(engine.state, WebworkSyncState.dirty);
+      expect(engine.state, TomSyncState.dirty);
     });
   });
 
@@ -208,11 +209,11 @@ void main() {
       // `_touched`, so the loop's own writes never reach the stream. A
       // synchronous emit would make a regression here dirty the engine inside
       // its own cycle and the loop would never settle.
-      expect(engine.state, WebworkSyncState.clean);
+      expect(engine.state, TomSyncState.clean);
 
       annotations.adoptMerged(WebworkCollaboration());
 
-      expect(engine.state, WebworkSyncState.clean,
+      expect(engine.state, TomSyncState.clean,
           reason: 'a pull re-dirtying its own engine is a loop that never '
               'reaches clean');
     });

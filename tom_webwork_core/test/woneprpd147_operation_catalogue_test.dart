@@ -4,8 +4,8 @@
 /// D3 §7.1 lines are filtered by operation, so a reader following a report
 /// needs to know what the names are. The list lives in this package's README
 /// ("What the log records"); this test reads every `tom_webwork_*` package's
-/// `lib/`, and that of `tom_core_storage`, whose cache logs into the same
-/// sink, and holds the two to each other in both directions — a name logged
+/// `lib/`, and those of `tom_core_storage`, whose cache logs into the same
+/// sink, and `tom_core_sync`, whose engine and scheduler do, and holds the two to each other in both directions — a name logged
 /// and not listed, and a name listed that nothing logs any more, both fail.
 ///
 /// A producer is recognised in the four shapes the code uses: an
@@ -41,17 +41,19 @@ void main() {
 
   Set<String> producers() {
     final found = <String>{};
-    final storage = Directory(
-      '${repo.parent.path}/tom_ai/core/tom_core_storage',
-    );
+    const shared = {'tom_core_storage', 'tom_core_sync'};
+    final sharedDirs = [
+      for (final name in shared)
+        Directory('${repo.parent.path}/tom_ai/core/$name'),
+    ];
     for (final package in [
       ...repo.listSync().whereType<Directory>(),
-      if (storage.existsSync()) storage,
+      ...sharedDirs.where((d) => d.existsSync()),
     ]) {
       final name = package.uri.pathSegments.reversed.firstWhere(
         (s) => s.isNotEmpty,
       );
-      if (!name.startsWith('tom_webwork_') && name != 'tom_core_storage') {
+      if (!name.startsWith('tom_webwork_') && !shared.contains(name)) {
         continue;
       }
       final lib = Directory('${package.path}/lib');

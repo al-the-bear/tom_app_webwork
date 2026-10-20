@@ -165,7 +165,7 @@ const unreferencedExportAllowlist = <AllowedUnreferencedExport>[
   AllowedUnreferencedExport('tom_webwork_core', 'webworkIngestGroup',
       'D1 seam S18 / D17: the reusable ingest operation the mail, message and '
       'web anchors of later waves create sections through'),
-  AllowedUnreferencedExport('tom_webwork_core', 'WebworkMergeConflict.triple',
+  AllowedUnreferencedExport('tom_webwork_core', 'webworkSectionConflict',
       'D5 seam S13: the merge view takes a conflict any caller holds, not only '
       'one the merge produced; no wave-1 caller has one of its own'),
   AllowedUnreferencedExport('tom_webwork_core', 'webworkRenderBackendStream',

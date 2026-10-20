@@ -1,27 +1,14 @@
-/// What the D28 §9 loop actually converges: a **sync unit**, not a document.
+/// The two Webwork sync units: a document (D1) and a folder's collaboration
+/// sidecar (D11).
 ///
-/// §9 says it in one sentence — *"Each open document (and each collaboration
-/// sidecar, D11) is an independent sync unit with its own state and cadence.
-/// The collaboration file syncs by the **same loop**"* — and the word doing the
-/// work is *same*. A second loop for annotations would have to grow its own
-/// state machine, its own offline journal, its own rate-limit handling and its
-/// own conflict queue, and every one of those would then be a place the two
-/// could drift.
-///
-/// So the engine is re-pointed at this interface instead. Everything §9 asks
-/// for is a consequence: a unit is one container, so it has one head and one
-/// compare-and-swap; a unit is independent, so one engine per unit gives each
-/// its own state and cadence for free; and a unit's merge is per UUID either
-/// way — sections for a document (D1 §8.3), annotation items for a sidecar
-/// (D11 §7.2) — so both produce [WebworkSyncConflict]s and share one queue and
-/// one merge view.
-///
-/// The interface is deliberately transport-shaped rather than document-shaped.
-/// It names a container, a revision, and the two halves of a cycle. It does not
-/// name a `WebworkDocument`, which is precisely why a sidecar can implement it
-/// without pretending to be one.
+/// The D28 §9 loop is `tom_core_sync`'s [TomSyncEngine], which converges a
+/// [TomSyncUnit] and never knows which kind it has — so a sidecar converges
+/// through **the same loop** as a document, with its own head, state and
+/// cadence. What is Webwork's is here: how each unit reads, merges (D1 §8.3
+/// per section, D11 §7.2 per annotation item) and commits its container.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -36,64 +23,9 @@ import '../model/appointment.dart';
 import '../model/change_event.dart';
 import '../model/collaboration.dart';
 import '../model/comment.dart';
-import '../model/conflict.dart';
 import '../model/section.dart';
 import '../storage/document_store.dart';
 import '../store/merge.dart';
-
-/// One container the loop keeps converged, on its own cadence.
-///
-/// Implementations own their serialization and their merge; the engine owns
-/// the state machine, the journal and the schedule. That split is what keeps
-/// D-D28-1 ("no merge in the engine, no serialization in the engine") true now
-/// that there are two kinds of thing to merge.
-abstract interface class WebworkSyncUnit {
-  /// The container this unit converges — the journal key, the status key, and
-  /// the key the scheduler batches head reads by.
-  String get locator;
-
-  /// The revision [locator] held when we last read or wrote it. Null means the
-  /// container does not exist yet.
-  ///
-  /// Settable because the journal drain commits outside [push] and must record
-  /// where it landed; nothing else writes it.
-  String? head;
-
-  /// Where [locator] lives.
-  TomStorage get storage;
-
-  /// Fires once per local change. The payload is deliberately nothing: the
-  /// engine pushes the working copy, never an individual edit (D-D28-4), so
-  /// what it needs to know is *that* something changed and no more.
-  Stream<void> get edits;
-
-  /// Whether local work is waiting for a push that has not happened yet.
-  ///
-  /// **The one record of it.** The engine reads this live — for
-  /// `needsCycle`, for whether a cycle pushes, for the state it shows — and
-  /// keeps no copy, because a copy is a second fact that can disagree with the
-  /// first. So a [push] must clear exactly what it carried and nothing more: a
-  /// unit that stayed dirty after its work had landed would answer "I need a
-  /// cycle" on every tick for the rest of the session, and one that cleared an
-  /// edit made while the push was in flight would never send it.
-  bool get hasLocalChanges;
-
-  /// Converges the working copy with the container as of [remoteHead], which
-  /// the caller has already established differs from [head].
-  ///
-  /// Returns the two-sided divergences of D28 §5. Everything else the merge
-  /// settles silently.
-  Future<List<WebworkSyncConflict>> pull(String remoteHead);
-
-  /// Publishes the working copy under compare-and-swap.
-  ///
-  /// Throws [WebworkCasExhaustedException] when the container outran the retry
-  /// budget, and [WebworkCommitFailedException] when the commit never reached
-  /// the transport — the engine journals the second and waits out the first.
-  Future<List<WebworkSyncConflict>> push();
-
-  Future<void> dispose();
-}
 
 /// A document (D1) as a sync unit.
 ///
@@ -101,7 +33,7 @@ abstract interface class WebworkSyncUnit {
 /// owns the CAS retry, the re-merge between attempts and the `.history/`
 /// snapshotting, so this class adds exactly one thing the store cannot know —
 /// the losers a *pull* produced, which only the following push can snapshot.
-final class WebworkDocumentSyncUnit implements WebworkSyncUnit {
+final class WebworkDocumentSyncUnit implements TomSyncUnit {
   final WebworkDocumentStore store;
 
   /// The open document. A pull merges into [WebworkOpenDocument.document] in
@@ -153,7 +85,7 @@ final class WebworkDocumentSyncUnit implements WebworkSyncUnit {
   /// The second clause is not a convenience. A document created in memory and
   /// handed to an engine has no revision on the remote it could be equal to, so
   /// every byte of it is work the remote does not have; without this it would
-  /// sit `clean`, never satisfy [WebworkSyncEngine.needsCycle], and never
+  /// sit `clean`, never satisfy [TomSyncEngine.needsCycle], and never
   /// reach the remote — the silent-loss failure the change stream exists to
   /// prevent. It used to be papered over by callers reaching for
   /// `markEdited()` by hand, which is precisely the second write path seam S8
@@ -169,7 +101,7 @@ final class WebworkDocumentSyncUnit implements WebworkSyncUnit {
   /// work is not unsaved work here. One that had local edits stays dirty, and
   /// the push that follows stores them.
   @override
-  Future<List<WebworkSyncConflict>> pull(String remoteHead) async {
+  Future<List<TomSyncConflict>> pull(String remoteHead) async {
     final theirs = await store.codecFor(locator).read(storage, locator);
     final level = !open.document.dirty;
     final result = webworkMergeInto(
@@ -188,7 +120,7 @@ final class WebworkDocumentSyncUnit implements WebworkSyncUnit {
   }
 
   @override
-  Future<List<WebworkSyncConflict>> push() async {
+  Future<List<TomSyncConflict>> push() async {
     // Cleared **before** the save serializes, so an edit that lands while the
     // commit is in flight sets it again and is sent by the next cycle; and
     // restored if the save does not land, because then nothing was carried.
@@ -269,7 +201,7 @@ final class WebworkDocumentSyncUnit implements WebworkSyncUnit {
 /// The two can therefore not disagree, which matters because a mismatch fails
 /// late and unhelpfully — a YAML reader handed KDBX bytes reports a parse error
 /// about a file the user believes is fine.
-final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
+final class WebworkCollaborationSyncUnit implements TomSyncUnit {
   /// Attempt budget for a contended push — the same three as
   /// [WebworkDocumentStore.maxAttempts], and the same argument: enough that a
   /// genuine two-writer race converges, few enough that a pathologically busy
@@ -351,7 +283,7 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
   bool get hasLocalChanges => annotations.hasPendingWrites;
 
   @override
-  Future<List<WebworkSyncConflict>> pull(String remoteHead) async {
+  Future<List<TomSyncConflict>> pull(String remoteHead) async {
     final theirs = await _read();
     final result =
         webworkMergeAnnotations(annotations.state, theirs.content, base: _base);
@@ -366,7 +298,7 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
   }
 
   @override
-  Future<List<WebworkSyncConflict>> push() async {
+  Future<List<TomSyncConflict>> push() async {
     final conflicts = <WebworkAnnotationConflict>[];
 
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -390,7 +322,7 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
         return List.unmodifiable(conflicts);
       } on TomCasConflictException {
         if (attempt == maxAttempts) {
-          throw WebworkCasExhaustedException(
+          throw TomCasExhaustedException(
             locator,
             conflicts: List.unmodifiable(conflicts),
             attempts: attempt,
@@ -422,7 +354,7 @@ final class WebworkCollaborationSyncUnit implements WebworkSyncUnit {
     } on TomRateLimitException {
       rethrow;
     } catch (cause) {
-      throw WebworkCommitFailedException(
+      throw TomCommitFailedException(
         locator,
         changeset: changeset,
         baseHead: head,

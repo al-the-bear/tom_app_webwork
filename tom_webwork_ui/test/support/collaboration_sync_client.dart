@@ -7,6 +7,7 @@
 /// wrote — the observable for D11 §9 criterion 17's one writer per container.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -42,7 +43,7 @@ final class CountingAnnotationStore extends WebworkAnnotationStoreBase {
 /// its own controllers.
 class CollaborationSyncClient {
   final MemoryStorage storage;
-  late final WebworkSyncScheduler scheduler;
+  late final TomSyncScheduler scheduler;
   late final WebworkSyncController sync;
   late final WebworkAnnotationController annotations;
   final Map<WebworkAnnotationScope, CountingAnnotationStore> stores = {};
@@ -51,7 +52,7 @@ class CollaborationSyncClient {
   bool issuesOnly = false;
 
   CollaborationSyncClient(MemoryRemote remote) : storage = MemoryStorage(remote) {
-    scheduler = WebworkSyncScheduler();
+    scheduler = TomSyncScheduler();
     sync = WebworkSyncController(
       scheduler: scheduler,
       journal: TomMemoryCommitJournal(),

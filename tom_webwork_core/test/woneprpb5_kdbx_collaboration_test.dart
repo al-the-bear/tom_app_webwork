@@ -11,6 +11,7 @@
 /// cannot classify its locator" bug surfaced.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -735,7 +736,7 @@ void main() {
           Directory('$folder/${WebworkCollaborationFiles.historyDir}')
             ..createSync(recursive: true);
       File('${historyDir.path}/'
-              '${WebworkBundleStore.historyTimestamp(t0)}.webwork.yaml')
+              '${tomHistoryStamp(t0)}.webwork.yaml')
           .writeAsStringSync(codec.encode(past));
       write(WebworkCollaborationFiles.yaml, codec.encode(current));
 

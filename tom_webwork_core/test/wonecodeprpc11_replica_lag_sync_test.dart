@@ -32,8 +32,8 @@
 /// wrong answer is the loop being correct without it.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:test/test.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'package:tom_github_api/testing.dart';
 import 'support/sync_workspace.dart';
@@ -42,8 +42,8 @@ void main() {
   group('wonecodeprpc11 a peer write behind a lagging replica', () {
     late Workspace w;
     late FakeGitHubServer server;
-    late WebworkSyncScheduler scheduler;
-    late Map<String, WebworkSyncEngine> engines;
+    late TomSyncScheduler scheduler;
+    late Map<String, TomSyncEngine> engines;
     late List<String> locators;
 
     setUp(() async {
@@ -132,7 +132,7 @@ void main() {
 
       final moved = engines[locators[1]]!;
       expect(moved.status.lastError, isNull);
-      expect(moved.status.state, WebworkSyncState.clean);
+      expect(moved.status.state, TomSyncState.clean);
       expect(moved.status.lastSyncedAt, isNotNull);
       expect(textOf(moved.open.document, idIntro), 'B moved the middle one',
           reason: 'D28 §4: a stale poll delays convergence, it does not '

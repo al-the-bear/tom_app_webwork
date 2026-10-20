@@ -14,6 +14,7 @@
 /// to.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
@@ -32,7 +33,7 @@ WebworkComment _comment(String id, String body) =>
 
 /// The D28 loop's view of a folder's queue — what the shell's
 /// `_FolderRetry` is, over the store alone.
-final class _StoreRetry implements WebworkSyncRetry {
+final class _StoreRetry implements TomSyncRetry {
   _StoreRetry(this.store);
 
   final WebworkAnnotationStore store;
@@ -270,7 +271,7 @@ void main() {
       final rig = _Rig();
       addTearDown(rig.store.dispose);
       await rig.seeded();
-      final scheduler = WebworkSyncScheduler(clock: () => rig.now);
+      final scheduler = TomSyncScheduler(clock: () => rig.now);
       addTearDown(scheduler.dispose);
       final member = _StoreRetry(rig.store);
       scheduler.addRetry(member);
@@ -305,7 +306,7 @@ void main() {
       final rig = _Rig();
       addTearDown(rig.store.dispose);
       await rig.seeded();
-      final scheduler = WebworkSyncScheduler(clock: () => rig.now);
+      final scheduler = TomSyncScheduler(clock: () => rig.now);
       addTearDown(scheduler.dispose);
       final member = _StoreRetry(rig.store);
       scheduler.addRetry(member);
@@ -339,9 +340,9 @@ void main() {
       addTearDown(rig.store.dispose);
       await rig.seeded();
       const blockWait = Duration(minutes: 2);
-      final scheduler = WebworkSyncScheduler(
+      final scheduler = TomSyncScheduler(
         clock: () => rig.now,
-        settings: WebworkSyncSettings.defaults.copyWith(
+        policy: WebworkSyncSettings.defaults.copyWith(
           backoff: TomBackoffPolicy.defaults.copyWith(
             blockFallback: blockWait,
           ),

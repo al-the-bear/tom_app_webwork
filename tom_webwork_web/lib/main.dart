@@ -1,3 +1,4 @@
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -130,7 +131,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
   /// one object, so the item and the backend's credential cannot disagree.
   late final WebworkSignIn _signIn;
   late final WebworkLifecycleController _lifecycle;
-  late final WebworkSyncScheduler _scheduler;
+  late final TomSyncScheduler _scheduler;
 
   /// The D3 §7.1 sink for the browser build.
   ///
@@ -222,7 +223,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
         diagnostics: _diagnostics,
       ),
     );
-    _scheduler = WebworkSyncScheduler(diagnostics: _diagnostics);
+    _scheduler = TomSyncScheduler(diagnostics: _diagnostics);
     // Durable across reloads, which is the only version of this that does
     // anything: a tab closed with an undelivered commit must still have it on
     // the next visit. IndexedDB, whose quota is a share of the disk; a write

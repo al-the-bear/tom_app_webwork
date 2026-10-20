@@ -7,6 +7,7 @@
 /// that already exists.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -25,12 +26,12 @@ class _RecordingBackend extends MemoryStorage {
   void adoptBackoff(TomBackoffPolicy policy) => adopted.add(policy);
 }
 
-WebworkSyncEngine _engineOn(TomStorage storage, String locator) {
+TomSyncEngine _engineOn(TomStorage storage, String locator) {
   final store = WebworkDocumentStore(
     backends: [storage],
     codecs: const [WebworkBundleDocumentCodec()],
   );
-  return WebworkSyncEngine(
+  return TomSyncEngine(
     unit: WebworkDocumentSyncUnit(
       store: store,
       open: WebworkOpenDocument(locator: locator, document: b36.seedDoc()),
@@ -97,12 +98,12 @@ void main() {
         'exists [0928]', () async {
       final one = _RecordingBackend();
       final two = _RecordingBackend();
-      final scheduler = WebworkSyncScheduler()
+      final scheduler = TomSyncScheduler()
         ..add(_engineOn(one, 'mem:/a.webwork'))
         ..add(_engineOn(two, 'mem:/b.webwork'));
       addTearDown(scheduler.dispose);
 
-      scheduler.applySettings(WebworkSyncSettings(backoff: _tuned));
+      scheduler.applyPolicy(WebworkSyncSettings(backoff: _tuned));
 
       expect(one.adopted.last, _tuned);
       expect(two.adopted.last, _tuned);
@@ -110,8 +111,8 @@ void main() {
 
     test('C125-5: a backend that joins later adopts the policy in force '
         '[0928]', () async {
-      final scheduler = WebworkSyncScheduler(
-          settings: WebworkSyncSettings(backoff: _tuned));
+      final scheduler = TomSyncScheduler(
+          policy: WebworkSyncSettings(backoff: _tuned));
       addTearDown(scheduler.dispose);
       final late = _RecordingBackend();
 
@@ -128,7 +129,7 @@ void main() {
         backends: [ok],
         codecs: const [WebworkBundleDocumentCodec()],
       );
-      WebworkSyncEngine on(String locator) => WebworkSyncEngine(
+      TomSyncEngine on(String locator) => TomSyncEngine(
             unit: WebworkDocumentSyncUnit(
               store: store,
               open: WebworkOpenDocument(
@@ -138,7 +139,7 @@ void main() {
           );
       final orphan = on('nowhere:/lost.webwork');
       final healthy = on('mem:/fine.webwork');
-      final scheduler = WebworkSyncScheduler();
+      final scheduler = TomSyncScheduler();
       addTearDown(scheduler.dispose);
 
       scheduler
@@ -160,11 +161,11 @@ void main() {
     test('C125-6: end to end — a GitHub backend built before the change '
         'waits the new fallback, spread by the new jitter [0928]', () async {
       final b = b36.backend(jitter: 1);
-      final scheduler = WebworkSyncScheduler(clock: b36.clock)
+      final scheduler = TomSyncScheduler(clock: b36.clock)
         ..add(_engineOn(b.storage, 'github:al-the-bear/docs/a.webwork'));
       addTearDown(scheduler.dispose);
 
-      scheduler.applySettings(WebworkSyncSettings(backoff: _tuned));
+      scheduler.applyPolicy(WebworkSyncSettings(backoff: _tuned));
       b.server.canned.add(secondaryRateLimited());
 
       final throttled = await b36.refused(b);

@@ -3,6 +3,7 @@
 /// says how many documents hold unsynced work.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -20,12 +21,12 @@ const locA = 'mem:/library/a.webwork';
 const locB = 'mem:/library/b.webwork';
 final DateTime now = DateTime.utc(2026, 10, 19, 12);
 
-WebworkSyncStatus _status(
+TomSyncStatus _status(
   String locator,
-  WebworkSyncState state, {
+  TomSyncState state, {
   int pending = 0,
 }) =>
-    WebworkSyncStatus(
+    TomSyncStatus(
       locator: locator,
       state: state,
       pendingCount: pending,
@@ -95,7 +96,7 @@ WebworkAppState _state() {
     ),
     keys: keys,
     sync: WebworkSyncController(
-      scheduler: WebworkSyncScheduler(clock: () => now),
+      scheduler: TomSyncScheduler(clock: () => now),
       journal: TomMemoryCommitJournal(),
       documentStore: WebworkDocumentStore(backends: [_QuietStorage()]),
     ),
@@ -114,13 +115,13 @@ void main() {
     test('WONETESTB23-P1: a document says what it holds [1019]', () {
       expect(
         WebworkSyncPresentation.forDocument(
-                _status(locA, WebworkSyncState.dirty))
+                _status(locA, TomSyncState.dirty))
             .label,
         'Unsynced changes',
       );
       expect(
         WebworkSyncPresentation.forDocument(
-                _status(locA, WebworkSyncState.dirty, pending: 3))
+                _status(locA, TomSyncState.dirty, pending: 3))
             .label,
         '3 pending changes',
       );
@@ -128,20 +129,20 @@ void main() {
 
     test('WONETESTB23-P2: the workspace rollup counts the unsynced documents '
         '[1019]', () {
-      WebworkSyncPresentation of(List<WebworkSyncStatus> statuses) =>
+      WebworkSyncPresentation of(List<TomSyncStatus> statuses) =>
           WebworkSyncPresentation.forWorkspace(
               WebworkAggregateSyncStatus.from(statuses));
 
       final two = of([
-        _status(locA, WebworkSyncState.dirty),
-        _status(locB, WebworkSyncState.dirty),
+        _status(locA, TomSyncState.dirty),
+        _status(locB, TomSyncState.dirty),
       ]);
       expect(two.label, '2 documents unsynced');
       expect(two.tooltip, startsWith('2 documents: 2 documents with changes'));
 
       final one = of([
-        _status(locA, WebworkSyncState.dirty),
-        _status(locB, WebworkSyncState.clean),
+        _status(locA, TomSyncState.dirty),
+        _status(locB, TomSyncState.clean),
       ]);
       expect(one.label, '1 document unsynced');
       expect(one.label, isNot('Unsynced changes'),
@@ -150,8 +151,8 @@ void main() {
       // Pending changes stay in the tooltip: the label counts documents, so
       // a single dirty document's "3 pending changes" is not repeated either.
       final queued = of([
-        _status(locA, WebworkSyncState.dirty, pending: 3),
-        _status(locB, WebworkSyncState.clean),
+        _status(locA, TomSyncState.dirty, pending: 3),
+        _status(locB, TomSyncState.clean),
       ]);
       expect(queued.label, '1 document unsynced');
       expect(queued.tooltip, contains('3 pending changes in all'));
@@ -164,8 +165,8 @@ void main() {
           location: 'mem:/library',
           locators: const [locA, locB],
           status: WebworkAggregateSyncStatus.from([
-            _status(locA, WebworkSyncState.dirty),
-            _status(locB, WebworkSyncState.dirty),
+            _status(locA, TomSyncState.dirty),
+            _status(locB, TomSyncState.dirty),
           ]),
         ),
       );

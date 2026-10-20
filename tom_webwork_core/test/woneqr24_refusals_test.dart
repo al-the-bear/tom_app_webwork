@@ -14,6 +14,7 @@
 ///   anything is written.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
@@ -232,7 +233,7 @@ void main() {
           locator: locator,
         ),
         throwsA(
-          isA<WebworkMergeRefusedException>().having(
+          isA<TomMergeRefusedException>().having(
             (e) => e.message,
             'message',
             allOf(contains(idRoot), contains(idOtherRoot), contains(locator)),
@@ -252,7 +253,7 @@ void main() {
           codec: const _NoCompareCodec(),
         ),
         throwsA(
-          isA<WebworkMergeRefusedException>().having(
+          isA<TomMergeRefusedException>().having(
             (e) => e.message,
             'message',
             allOf(contains('1.0'), contains('2.0')),
@@ -277,7 +278,7 @@ void main() {
       // re-merges — against a document with another root.
       await expectLater(
         store.create(locator, doc(), now: t0),
-        throwsA(isA<WebworkMergeRefusedException>()),
+        throwsA(isA<TomMergeRefusedException>()),
       );
       expect(remote.headOf(locator), head);
     });
@@ -289,7 +290,7 @@ void main() {
       final store = WebworkDocumentStore(backends: [storage]);
       final open = WebworkOpenDocument(locator: locator, document: doc());
       await store.save(open, now: t0);
-      final engine = WebworkSyncEngine(
+      final engine = TomSyncEngine(
         unit: WebworkDocumentSyncUnit(store: store, open: open),
         journal: TomMemoryCommitJournal(),
       );
@@ -313,7 +314,7 @@ void main() {
 
       final status = await engine.syncNow();
 
-      expect(status.lastError, isA<WebworkMergeRefusedException>());
+      expect(status.lastError, isA<TomMergeRefusedException>());
       expect(open.document, same(before));
       expect(open.document.sections[idText]!.content['text'], 'hello');
     });

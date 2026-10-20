@@ -5,11 +5,12 @@
 /// the queue is a member of it: not a container, since it has no head.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-final class _Waiting implements WebworkSyncRetry {
+final class _Waiting implements TomSyncRetry {
   _Waiting(this.key, {this.pending = 1, this.fails = false});
 
   @override
@@ -41,7 +42,7 @@ void main() {
   test(
       'WONEPRPD75-C1: a member with work waiting is woken by a tick, with '
       'no document open [0930]', () async {
-    final scheduler = WebworkSyncScheduler();
+    final scheduler = TomSyncScheduler();
     addTearDown(scheduler.dispose);
     final queue = _Waiting('annotations:notes');
     scheduler.addRetry(queue);
@@ -55,7 +56,7 @@ void main() {
   test(
       'WONEPRPD75-C2: a member with nothing waiting is not woken [0930]',
       () async {
-    final scheduler = WebworkSyncScheduler();
+    final scheduler = TomSyncScheduler();
     addTearDown(scheduler.dispose);
     final queue = _Waiting('annotations:notes', pending: 0);
     scheduler.addRetry(queue);
@@ -69,7 +70,7 @@ void main() {
   test(
       'WONEPRPD75-C3: the timer is armed by a member alone, and disarmed '
       'when it leaves [0930]', () {
-    final scheduler = WebworkSyncScheduler()..start();
+    final scheduler = TomSyncScheduler()..start();
     addTearDown(scheduler.dispose);
     expect(scheduler.isPolling, isFalse, reason: 'nothing to wake');
 
@@ -83,7 +84,7 @@ void main() {
   test(
       'WONEPRPD75-C4: a member that throws does not stop the next, and what '
       'it threw is kept [0930]', () async {
-    final scheduler = WebworkSyncScheduler();
+    final scheduler = TomSyncScheduler();
     addTearDown(scheduler.dispose);
     final refused = _Waiting('annotations:a', fails: true);
     final fine = _Waiting('annotations:b');
@@ -102,8 +103,8 @@ void main() {
   test(
       'WONEPRPD75-C5: with sync disabled a tick wakes nobody, and "Sync '
       'now" still does [0930]', () async {
-    final scheduler = WebworkSyncScheduler(
-      settings: WebworkSyncSettings.defaults.copyWith(enabled: false),
+    final scheduler = TomSyncScheduler(
+      policy: WebworkSyncSettings.defaults.copyWith(enabled: false),
     )..start();
     addTearDown(scheduler.dispose);
     final queue = _Waiting('annotations:notes');

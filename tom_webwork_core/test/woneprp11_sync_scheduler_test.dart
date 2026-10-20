@@ -14,6 +14,7 @@
 /// polling harder is what keeps it refusing.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -63,8 +64,8 @@ class Workspace {
   final MemoryRemote remote;
   final MemoryStorage storage;
   final WebworkDocumentStore store;
-  final WebworkSyncScheduler scheduler;
-  final List<WebworkSyncEngine> engines;
+  final TomSyncScheduler scheduler;
+  final List<TomSyncEngine> engines;
 
   /// The open handles, held here because the engine no longer exposes one: a
   /// D28 §9 unit is a document *or* a collaboration sidecar, and only the
@@ -87,8 +88,8 @@ class Workspace {
     final remote = MemoryRemote();
     final storage = MemoryStorage(remote);
     final store = WebworkDocumentStore(backends: [storage]);
-    final scheduler = WebworkSyncScheduler(clock: () => now);
-    final engines = <WebworkSyncEngine>[];
+    final scheduler = TomSyncScheduler(clock: () => now);
+    final engines = <TomSyncEngine>[];
     final opens = <WebworkOpenDocument>[];
     for (var n = 1; n <= documents; n++) {
       final open = WebworkOpenDocument(
@@ -96,7 +97,7 @@ class Workspace {
         document: seedDoc(),
       );
       await store.save(open, now: t0);
-      final engine = WebworkSyncEngine(
+      final engine = TomSyncEngine(
         unit: WebworkDocumentSyncUnit(store: store, open: open),
         journal: TomMemoryCommitJournal(),
       );
@@ -110,7 +111,7 @@ class Workspace {
     return Workspace._(remote, storage, store, scheduler, engines, opens);
   }
 
-  WebworkSyncEngine engine(int n) => engines[n - 1];
+  TomSyncEngine engine(int n) => engines[n - 1];
 
   WebworkOpenDocument open(int n) => opens[n - 1];
 
@@ -184,7 +185,7 @@ void main() {
         reason: 'a clean, unmoved document writes nothing',
       );
       for (final engine in ws.engines) {
-        expect(engine.state, WebworkSyncState.clean);
+        expect(engine.state, TomSyncState.clean);
       }
     });
 
@@ -225,7 +226,7 @@ void main() {
 
       await ws.scheduler.tick();
 
-      expect(ws.engine(1).state, WebworkSyncState.clean);
+      expect(ws.engine(1).state, TomSyncState.clean);
       expect(ws.engine(1).status.pendingCount, 0);
       final reopened = await ws.store.open(locatorFor(1));
       expect(
@@ -285,7 +286,7 @@ void main() {
       expect(status.rateLimitedUntil, at(30));
       expect(
         status.state,
-        WebworkSyncState.dirty,
+        TomSyncState.dirty,
         reason: 'the edit is still owed to the remote',
       );
     });
@@ -378,7 +379,7 @@ void main() {
       ws.edit(1, 'held back', when: at(2));
       ws.storage.rateLimitedUntil = at(30);
       await ws.scheduler.tick();
-      expect(ws.engine(1).state, WebworkSyncState.dirty);
+      expect(ws.engine(1).state, TomSyncState.dirty);
 
       // The quota resets and the clock moves past it.
       ws.storage.rateLimitedUntil = null;
@@ -386,7 +387,7 @@ void main() {
       await ws.scheduler.tick();
 
       expect(ws.scheduler.deferredUntil, isNull);
-      expect(ws.engine(1).state, WebworkSyncState.clean);
+      expect(ws.engine(1).state, TomSyncState.clean);
       expect(ws.engine(1).status.isRateLimited, isFalse);
       final reopened = await ws.store.open(locatorFor(1));
       expect(reopened.document.sections[idIntro]!.content['text'], 'held back');
@@ -470,7 +471,7 @@ void main() {
 
       expect(
         ws.engine(1).state,
-        WebworkSyncState.dirty,
+        TomSyncState.dirty,
         reason: 'nothing drives it any more',
       );
       final reopened = await ws.store.open(locatorFor(1));
@@ -504,7 +505,7 @@ void main() {
       );
       expect(
         ws.engine(2).state,
-        WebworkSyncState.clean,
+        TomSyncState.clean,
         reason: 'being told cost it nothing: no cycle, so no local work',
       );
       expect(ws.storage.headOfCalls, 1,

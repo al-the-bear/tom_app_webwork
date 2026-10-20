@@ -9,6 +9,7 @@
 @TestOn('browser')
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -73,7 +74,7 @@ void main() {
           await medium.inner.delete(path);
         }
       });
-      final engine = WebworkSyncEngine(
+      final engine = TomSyncEngine(
         unit: WebworkDocumentSyncUnit(store: store, open: open),
         journal: TomMediumCommitJournal(medium: medium),
       );
@@ -87,7 +88,7 @@ void main() {
         refused.unqueuedReason,
         contains("the browser's storage for this site is full"),
       );
-      expect(refused.state, WebworkSyncState.dirty);
+      expect(refused.state, TomSyncState.dirty);
       expect(open.document.sections[idRoot]!.headline, 'Plan, revised offline');
 
       medium.full = false;

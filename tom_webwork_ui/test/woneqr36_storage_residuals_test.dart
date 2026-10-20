@@ -9,6 +9,7 @@
 /// * §4: the sync surface reports "offline — N pending" per storage location.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -197,7 +198,7 @@ WebworkAppState syncingShell() {
     ),
     keys: keys,
     sync: WebworkSyncController(
-      scheduler: WebworkSyncScheduler(),
+      scheduler: TomSyncScheduler(),
       journal: TomMemoryCommitJournal(),
       documentStore: WebworkDocumentStore(backends: [_DeadStorage()]),
     ),
@@ -231,11 +232,11 @@ Future<void> pendingAndOffline(
   await state.sync.syncNow(locator: locator);
 }
 
-WebworkSyncStatus status(String locator,
+TomSyncStatus status(String locator,
         {bool offline = false, int pending = 0}) =>
-    WebworkSyncStatus(
+    TomSyncStatus(
       locator: locator,
-      state: pending > 0 ? WebworkSyncState.dirty : WebworkSyncState.clean,
+      state: pending > 0 ? TomSyncState.dirty : TomSyncState.clean,
       pendingCount: pending,
       conflicts: const [],
       offline: offline,

@@ -7,6 +7,7 @@
 /// controllers a root builds.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:tom_core_settings/tom_core_settings.dart';
@@ -48,7 +49,7 @@ WebworkComment comment(String id, String body) =>
 /// One process: a loop, and an annotation controller that is on it.
 class Device {
   Device(FakeGitHubServer server, this.network, TomBundleMedium journals) {
-    scheduler = WebworkSyncScheduler();
+    scheduler = TomSyncScheduler();
     sync = WebworkSyncController(
       scheduler: scheduler,
       journal: TomMemoryCommitJournal(),
@@ -82,7 +83,7 @@ class Device {
   }
 
   final SwitchableClient network;
-  late final WebworkSyncScheduler scheduler;
+  late final TomSyncScheduler scheduler;
   late final WebworkSyncController sync;
   late final WebworkAnnotationController annotations;
 

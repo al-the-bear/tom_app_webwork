@@ -1,97 +1,69 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:tom_core_sync/tom_core_sync.dart';
+
 import '../model/change_event.dart';
-import '../model/conflict.dart';
 import '../model/document.dart';
-import '../model/errors.dart';
 import '../model/format_version.dart';
 import '../model/mutation.dart';
 import '../model/section.dart';
 import '../yaml/section_codec.dart';
 
-/// A same-section conflict: **both sides edited the same section, and
-/// differently**. Both divergent versions are surfaced so the UI can render a
-/// section-scoped three-way merge view (§3.6), and the losing version is
-/// retained in `.history/` on save.
+/// How the keyed merge reads a section (D1 §8.3): by its UUID, by its
+/// `modified` stamp, and by its canonical fragment.
 ///
-/// [webworkMergeDocuments] produces one only for two divergent *edits*. A
-/// deletion on one side against an edit on the other is D28 §5's
-/// `keepModifiedOverDelete` class, which settles silently on the edit and is
-/// never surfaced. [ours] and [theirs] stay nullable for the D5 S13 callers
-/// that hold a triple of their own ([WebworkMergeConflict.triple]), where a
-/// missing side is a fact the view has to render. [chosen] is not nullable — a
-/// conflict always has a surviving version.
-class WebworkMergeConflict implements WebworkSyncConflict {
+/// Two versions of a section are the same exactly when their fragments are —
+/// the fragment is the canonical serialization (§3.4), so comparing it is the
+/// one comparison the bundle, the KDBX container and the merge all agree on.
+class WebworkSectionRecordCodec implements TomRecordCodec<WebworkSection> {
+  final WebworkSectionCodec codec;
+
+  const WebworkSectionRecordCodec([this.codec = const WebworkSectionCodec()]);
+
   @override
-  final String sectionId;
-  final WebworkSection? ours;
-  final WebworkSection? theirs;
+  String idOf(WebworkSection record) => record.id;
 
-  /// The common ancestor, as the D5 §5 view's third pane.
-  ///
-  /// Carried on the record rather than looked up afterwards because it is only
-  /// knowable *here*: the pull that produces a conflict then adopts `theirs` as
-  /// the next ancestor, so by the time the merge view opens, the document's
-  /// `base` is no longer the base this conflict was classified against.
-  ///
-  /// Null when both sides added the section independently — there is no
-  /// ancestor, and the view degrades to two panes rather than inventing one.
-  final WebworkSection? base;
+  @override
+  DateTime modifiedOf(WebworkSection record) => record.modified;
 
-  /// Auto-chosen winner. An edit always beats a deletion — content is never
-  /// dropped silently. Between two edits the newer `modified` wins, ours on a
-  /// tie.
-  final WebworkSection chosen;
+  @override
+  Uint8List canonicalBytes(WebworkSection record) =>
+      utf8.encode(codec.encode(record));
+}
 
-  const WebworkMergeConflict({
-    required this.sectionId,
-    required this.base,
-    required this.ours,
-    required this.theirs,
-    required this.chosen,
-  });
-
-  /// A conflict over a `(base, ours, theirs)` triple **any caller** holds —
-  /// D5 S13: the merge view is not reserved to the merge that produced the
-  /// conflict. [chosen] is what [webworkMergeDocuments] would have chosen: an
-  /// edit beats a deletion, otherwise the newer `modified`, ours on a tie.
-  ///
-  /// [ours] and [theirs] may not both be null: two sides that both deleted a
-  /// section agree, and that is no conflict.
-  factory WebworkMergeConflict.triple({
-    required String sectionId,
-    WebworkSection? base,
-    required WebworkSection? ours,
-    required WebworkSection? theirs,
-  }) {
-    if (ours == null && theirs == null) {
-      throw ArgumentError(
-        'Both sides deleted section $sectionId: they agree, so there is no '
-        'conflict to show.',
-      );
-    }
-    return WebworkMergeConflict(
-      sectionId: sectionId,
+/// A conflict over a `(base, ours, theirs)` section triple **any caller**
+/// holds — D5 S13: the merge view is not reserved to the merge that produced
+/// the conflict. The kept version is what [webworkMergeDocuments] would have
+/// kept: an edit beats a deletion, otherwise the newer `modified`, ours on a
+/// tie.
+TomMergeConflict<WebworkSection> webworkSectionConflict({
+  required String sectionId,
+  WebworkSection? base,
+  required WebworkSection? ours,
+  required WebworkSection? theirs,
+}) =>
+    tomMergeConflictOf(
+      key: sectionId,
       base: base,
       ours: ours,
       theirs: theirs,
-      chosen: _winner(ours, theirs),
+      codec: const WebworkSectionRecordCodec(),
     );
-  }
-
-  /// The version that did not survive, or null when the losing side was a
-  /// deletion — a deletion has nothing to snapshot.
-  WebworkSection? get loser => identical(chosen, ours) ? theirs : ours;
-}
 
 /// Result of a per-UUID document merge.
 class WebworkMergeResult {
   final WebworkDocument merged;
-  final List<WebworkMergeConflict> conflicts;
+
+  /// The two-sided divergences, each with both versions and the common
+  /// ancestor — the D5 §5 view's three panes.
+  final List<TomMergeConflict<WebworkSection>> conflicts;
 
   /// Losing conflict versions, keyed by section id — pass to
   /// `WebworkBundleStore.save(extraHistory: …)` so both sides stay
-  /// recoverable from `.history/`.
+  /// recoverable from history.
   Map<String, WebworkSection> get losersForHistory => {
-    for (final c in conflicts) c.sectionId: ?c.loser,
+    for (final c in conflicts) c.key: ?c.loser,
   };
 
   const WebworkMergeResult({required this.merged, required this.conflicts});
@@ -100,35 +72,25 @@ class WebworkMergeResult {
 /// Merges two divergent copies of the same document **per section UUID** —
 /// never line-based — against their common ancestor [base].
 ///
-/// The ancestor is what makes the result honest. Without it, every section
-/// that differs between the two sides looks like a conflict, including the
-/// ones only *one* side touched — so an ordinary contended save would raise a
-/// three-way merge view for edits that need no human, and a section one side
-/// deliberately deleted would be silently resurrected by the other side's
-/// untouched copy. With it, each section is classified by who actually changed
-/// it:
+/// The sections are merged by `tom_core_sync`'s keyed three-way merge with
+/// D1 §8.3's rules: only one side changed a section → that side; both made
+/// the same change → it; one side deleted what the other edited → the edit,
+/// silently (D28 §5 `keepModifiedOverDelete`); both edited differently → a
+/// surfaced conflict, the newer `modified` wins, ours on a tie, and the loser
+/// is retained for history.
 ///
-/// * neither side changed it, or only one did → take that side, no conflict;
-/// * both changed it to the same thing → take it, no conflict;
-/// * one side deleted it and the other edited it → keep the edit, no conflict
-///   (D28 §5 `keepModifiedOverDelete`: the deleting user can delete again, a
-///   deletion has no state to retain, and nothing is left for a person to
-///   compare);
-/// * both edited it differently → a surfaced conflict; the newer `modified`
-///   wins, ours on a tie, and the loser is retained for `.history/`.
+/// What is document-scoped rather than section-scoped is settled here:
+/// preferences and the carried §8.4 records are taken **whole** from the
+/// winning manifest (§5.7), and assets are the union of both sides
+/// (content-addressed, so they cannot conflict). Every surfaced conflict is
+/// also stamped onto [WebworkMergeResult.merged] as a §8.4 record, so the
+/// document that gets saved is the document that remembers what is
+/// unsettled.
 ///
-/// [base] is required rather than optional on purpose: a caller that cannot
-/// name the ancestor is merging blind, and passing an empty document says so
-/// explicitly (everything present is then "added by that side").
-///
-/// Every surfaced conflict is also stamped onto
-/// [WebworkMergeResult.merged] as a §8.4 [WebworkConflictRecord], so the
-/// document that gets saved is the document that remembers what is unsettled.
-///
-/// **Only copies of one document merge** (§8.3 rule 4). [ours] and [theirs]
-/// with different roots, or with `formatVersion`s of different majors, are
-/// refused with a [WebworkMergeRefusedException] naming [locator] — before
-/// any section is compared, so a refused merge has classified nothing.
+/// **Only copies of one document merge** (§8.3 rule 4). Different roots, or
+/// `formatVersion`s of different majors, are refused with a
+/// [TomMergeRefusedException] naming [locator] — before any section is
+/// compared.
 WebworkMergeResult webworkMergeDocuments(
   WebworkDocument ours,
   WebworkDocument theirs, {
@@ -136,104 +98,70 @@ WebworkMergeResult webworkMergeDocuments(
   WebworkSectionCodec codec = const WebworkSectionCodec(),
   String? locator,
 }) {
-  _refuseUnrelated(ours, theirs, locator);
-  // Preferences are document-scoped, not section-scoped, so they have no UUID
-  // to merge by — §5.7 settles it by taking the winning manifest's block
-  // *whole*. A key-by-key blend could compose a permission set neither side
-  // authored, which is the one thing a narrowing-only model must not produce.
+  if (ours.rootId != theirs.rootId) {
+    throw TomMergeRefusedException(
+      'their root sections differ (${ours.rootId} and ${theirs.rootId}).',
+      location: locator,
+    );
+  }
+  // A malformed version is a format error, reported before any comparison.
+  WebworkFormatVersion.parse(ours.formatVersion, location: locator);
+  WebworkFormatVersion.parse(theirs.formatVersion, location: locator);
+  final keyed = tomMergeKeyed<WebworkSection>(
+    base: base.sections,
+    ours: ours.sections,
+    theirs: theirs.sections,
+    codec: WebworkSectionRecordCodec(codec),
+    formatVersions: (ours: ours.formatVersion, theirs: theirs.formatVersion),
+    location: locator,
+  );
+
+  // Preferences have no UUID to merge by, so §5.7 takes the winning
+  // manifest's block whole: a key-by-key blend could compose a permission set
+  // neither side authored, which a narrowing-only model must not produce.
   final oursWins = ours.version >= theirs.version;
   final winner = oursWins ? ours : theirs;
   final merged = WebworkDocument(
     rootId: ours.rootId,
     formatVersion: ours.formatVersion,
-    version: oursWins ? ours.version : theirs.version,
+    version: winner.version,
     preferences: winner.preferences.clone(),
   )
-    // Assets are content-addressed (D21 §3.1), so the union of both sides
-    // cannot conflict: one id is one byte sequence. The union is the right
-    // input to the save's §3.3 rule, which retires whatever the merged
-    // sections no longer reference — so an image added on either side keeps
-    // its bytes, and one removed on both goes to the history area.
+    // Content-addressed (D21 §3.1): the union cannot conflict, and the save's
+    // §3.3 rule retires whatever the merged sections no longer reference.
     ..assets.adoptAll(ours.assets)
     ..assets.adoptAll(theirs.assets);
-  final conflicts = <WebworkMergeConflict>[];
-  final allIds = {
-    ...base.sections.keys,
-    ...ours.sections.keys,
-    ...theirs.sections.keys,
-  };
-
-  for (final id in allIds) {
-    final ancestor = base.sections[id];
-    final our = ours.sections[id];
-    final their = theirs.sections[id];
-
-    final weChanged = !_same(codec, ancestor, our);
-    final theyChanged = !_same(codec, ancestor, their);
-
-    if (!theyChanged) {
-      // Only we touched it (or nobody did). Ours stands — including ours
-      // being a deletion.
-      if (our != null) {
-        merged.adoptSection(our.clone(), origin: WebworkChangeOrigin.merge);
-      }
-      continue;
-    }
-    if (!weChanged) {
-      if (their != null) {
-        merged.adoptSection(their.clone(), origin: WebworkChangeOrigin.merge);
-      }
-      continue;
-    }
-    if (_same(codec, our, their)) {
-      // Both sides made the same edit, or both deleted it. No disagreement.
-      if (our != null) {
-        merged.adoptSection(our.clone(), origin: WebworkChangeOrigin.merge);
-      }
-      continue;
-    }
-    if (our == null || their == null) {
-      // keepModifiedOverDelete (D28 §5): one side deleted what the other
-      // edited. The edit stands and nothing surfaces — a deletion has no
-      // state to retain, so there is no loser for `.history/`, no §8.4 record
-      // to write and nothing a three-way view could put on the other side.
-      // Checked after the agreement case above, which is what keeps two
-      // deletions from reaching it.
-      merged.adoptSection((our ?? their)!.clone(),
-          origin: WebworkChangeOrigin.merge);
-      continue;
-    }
-
-    final chosen = _winner(our, their);
-    final conflict = WebworkMergeConflict(
-      sectionId: id,
-      base: ancestor?.clone(),
-      ours: our,
-      theirs: their,
-      chosen: chosen,
-    );
-    conflicts.add(conflict);
-    merged.adoptSection(chosen.clone(), origin: WebworkChangeOrigin.merge);
-
-    // §8.4: the merged document itself remembers what is unsettled, so the
-    // record reaches storage without a caller step to forget. Recorded here
-    // rather than by the caller because this is the only place that knows
-    // which side lost.
-    merged.recordConflict(
-      WebworkConflictRecord(sectionId: id, retained: conflict.loser!.clone()),
-    );
+  for (final section in keyed.merged.values) {
+    merged.adoptSection(section.clone(), origin: WebworkChangeOrigin.merge);
   }
 
-  // Conflict records the winning manifest already carried. Like preferences,
-  // they are document-scoped and so have no UUID to merge by — §5.7's rule
-  // applies unchanged: take the winning manifest's set **whole**. A union would
-  // resurrect a record the winner deliberately resolved, and resolving is the
-  // one thing §8.4 says makes a record go away. This round's own conflicts were
-  // recorded above and are not overwritten.
+  final conflicts = [
+    for (final c in keyed.conflicts)
+      TomMergeConflict<WebworkSection>(
+        key: c.key,
+        base: c.base?.clone(),
+        ours: c.ours,
+        theirs: c.theirs,
+        chosen: c.chosen,
+      ),
+  ];
+  // §8.4: the merged document itself remembers what is unsettled, so the
+  // record reaches storage without a caller step to forget.
+  for (final conflict in conflicts) {
+    merged.recordConflict(
+      TomConflictRecord<WebworkSection>(
+        key: conflict.key,
+        retained: conflict.loser!.clone(),
+      ),
+    );
+  }
+  // Records the winning manifest already carried are document-scoped and
+  // taken whole (§5.7): a union would resurrect a record the winner
+  // deliberately resolved. This round's own records are not overwritten.
   for (final record in winner.conflicts) {
-    if (merged.conflictFor(record.sectionId) != null) continue;
-    if (!merged.sections.containsKey(record.sectionId)) continue;
-    merged.recordConflict(record.clone());
+    if (merged.conflictFor(record.key) != null) continue;
+    if (!merged.sections.containsKey(record.key)) continue;
+    merged.recordConflict(record.copyWith((s) => s.clone()));
   }
 
   return WebworkMergeResult(merged: merged, conflicts: conflicts);
@@ -242,16 +170,12 @@ WebworkMergeResult webworkMergeDocuments(
 /// Merges [theirs] into [ours] **in place** — the merge a document somebody
 /// has open receives (D2 §7, §8.2).
 ///
-/// [webworkMergeDocuments] computes the result as a value; this applies it to [ours]
-/// through the mutation API as **one** composite group with origin `merge`
-/// ([WebworkDocument.applyMerged]). So the open document stays the same
-/// object: the shell keeps its undo history and every index its subscription,
-/// each hears exactly the sections that changed, and one undo restores the
-/// document as it was before the merge. [ours] is the left side and the
-/// target; the rules are [webworkMergeDocuments]'s, unchanged.
-///
-/// Returns the result for what only it carries — the conflicts, and the
-/// losers a save must snapshot.
+/// [webworkMergeDocuments] computes the result as a value; this applies it to
+/// [ours] through the mutation API as **one** composite group with origin
+/// `merge` ([WebworkDocument.applyMerged]). So the open document stays the
+/// same object: the shell keeps its undo history and every index its
+/// subscription, each hears exactly the sections that changed, and one undo
+/// restores the document as it was before the merge.
 WebworkMergeResult webworkMergeInto(
   WebworkDocument ours,
   WebworkDocument theirs, {
@@ -269,46 +193,4 @@ WebworkMergeResult webworkMergeInto(
   );
   ours.applyMerged(result.merged, label: label);
   return result;
-}
-
-/// Whether two versions of a section are the same, treating absence as a
-/// version in its own right so a deletion compares like any other change.
-bool _same(WebworkSectionCodec codec, WebworkSection? a, WebworkSection? b) {
-  if (a == null || b == null) return a == null && b == null;
-  return webworkDeepEquals(codec.toMap(a), codec.toMap(b));
-}
-
-/// Picks the surviving version of a genuinely conflicting section.
-///
-/// A deletion never beats an edit: the deleting user can delete again, but the
-/// editing user cannot retype what was thrown away.
-WebworkSection _winner(WebworkSection? our, WebworkSection? their) {
-  if (our == null) return their!;
-  if (their == null) return our;
-  return their.modified.isAfter(our.modified) ? their : our;
-}
-
-/// §8.3 rule 4: the inputs must be copies of one document.
-void _refuseUnrelated(
-  WebworkDocument ours,
-  WebworkDocument theirs,
-  String? locator,
-) {
-  if (ours.rootId != theirs.rootId) {
-    throw WebworkMergeRefusedException(
-      'their root sections differ (${ours.rootId} and ${theirs.rootId}).',
-      location: locator,
-    );
-  }
-  final ourMajor =
-      WebworkFormatVersion.parse(ours.formatVersion, location: locator).major;
-  final theirMajor =
-      WebworkFormatVersion.parse(theirs.formatVersion, location: locator).major;
-  if (ourMajor != theirMajor) {
-    throw WebworkMergeRefusedException(
-      'they are in different major format versions '
-      '(${ours.formatVersion} and ${theirs.formatVersion}).',
-      location: locator,
-    );
-  }
 }

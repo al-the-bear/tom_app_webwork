@@ -15,6 +15,7 @@
 /// is *inside* the container.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
@@ -54,7 +55,7 @@ WebworkComment _comment(String id, String body) => WebworkComment(
 /// container's *form* changes the bytes and nothing else — so the same
 /// divergence has to produce the same conflict through either one, and a
 /// difference here would mean the seam had leaked into the merge.
-Future<({Set<String> bodies, List<WebworkSyncConflict> conflicts})> _diverge(
+Future<({Set<String> bodies, List<TomSyncConflict> conflicts})> _diverge(
   WebworkCollaborationContainerCodec codec,
 ) async {
   final remote = MemoryRemote();
@@ -69,7 +70,7 @@ Future<({Set<String> bodies, List<WebworkSyncConflict> conflicts})> _diverge(
     container: codec,
   );
   final engine =
-      WebworkSyncEngine(unit: unit, journal: TomMemoryCommitJournal());
+      TomSyncEngine(unit: unit, journal: TomMemoryCommitJournal());
 
   Future<void> publish(WebworkCollaboration state) async {
     final head = await storage.headOf(locator);
@@ -118,7 +119,7 @@ void main() {
   late WebworkKdbxCollaborationContainerCodec codec;
   late InMemoryAnnotationStore annotations;
   late WebworkCollaborationSyncUnit unit;
-  late WebworkSyncEngine engine;
+  late TomSyncEngine engine;
 
   /// Builds the unit and engine over whatever is currently in [storage].
   Future<void> attach() async {
@@ -130,7 +131,7 @@ void main() {
       folder: _folder,
       container: codec,
     );
-    engine = WebworkSyncEngine(
+    engine = TomSyncEngine(
       unit: unit,
       journal: TomMemoryCommitJournal(),
     );
@@ -187,7 +188,7 @@ void main() {
 
       final status = await engine.syncNow();
 
-      expect(status.state, WebworkSyncState.clean);
+      expect(status.state, TomSyncState.clean);
       expect(
         annotations.annotationsFor(_section).comments.single.body,
         'from the other device',
@@ -199,12 +200,12 @@ void main() {
       await annotations.addComment(_section, _comment('c-local', 'mine'));
       await _settle();
 
-      expect(engine.status.state, WebworkSyncState.dirty,
+      expect(engine.status.state, TomSyncState.dirty,
           reason: 'the workspace aggregate counts this folder now');
       expect(unit.hasLocalChanges, isTrue);
 
       final status = await engine.syncNow();
-      expect(status.state, WebworkSyncState.clean);
+      expect(status.state, TomSyncState.clean);
 
       // Read the container back the way a second device would.
       final published =
@@ -261,7 +262,7 @@ void main() {
           reason: 'D28 adds no second conflict path — this is the queue the '
               'merge view already reads');
       expect(status.conflicts.single, isA<WebworkAnnotationConflict>());
-      expect(status.state, WebworkSyncState.conflicted);
+      expect(status.state, TomSyncState.conflicted);
     });
   });
 

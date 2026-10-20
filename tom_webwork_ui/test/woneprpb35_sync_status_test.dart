@@ -24,6 +24,7 @@
 ///   bought its request budget with the thing the budget was for.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -136,7 +137,7 @@ class ThrottledStorage extends TomStorage {
 
 /// An app state whose scheduler runs on [now] rather than the wall clock.
 ///
-/// The clock is injected for one reason: `WebworkSyncScheduler` sits out a
+/// The clock is injected for one reason: `TomSyncScheduler` sits out a
 /// quota until it expires, so without a movable now the recovery test would
 /// have to sleep until 14:20.
 WebworkAppState buildState(ThrottledStorage storage) {
@@ -152,7 +153,7 @@ WebworkAppState buildState(ThrottledStorage storage) {
     ),
     keys: keys,
     sync: WebworkSyncController(
-      scheduler: WebworkSyncScheduler(clock: () => now),
+      scheduler: TomSyncScheduler(clock: () => now),
       journal: TomMemoryCommitJournal(),
       documentStore: WebworkDocumentStore(backends: [storage]),
     ),
@@ -386,7 +387,7 @@ void main() {
       // over a broadcast stream, so the first pump is the one the transition
       // lands in and the second is the one that paints it.
       await tester.pump();
-      expect(state.sync.statusFor(locA)!.state, WebworkSyncState.dirty);
+      expect(state.sync.statusFor(locA)!.state, TomSyncState.dirty);
       await tester.pump();
 
       // The whole point of sharing a timer rather than a status: both documents

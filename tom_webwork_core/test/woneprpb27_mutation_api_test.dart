@@ -18,6 +18,7 @@
 /// looks edited, and the next §8.3 merge believes stamps.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 
 import 'package:tom_core_storage/tom_core_storage.dart';
@@ -149,7 +150,7 @@ void main() {
       doc.createSection(id: 's1', type: WebworkSectionType.text);
       final events = observe(doc);
 
-      doc.recordConflict(WebworkConflictRecord(sectionId: 's1'));
+      doc.recordConflict(TomConflictRecord<WebworkSection>(key: 's1'));
       expect(doc.hasConflicts, isTrue);
       expect(doc.resolveConflict('s1'), isNotNull);
 
@@ -177,7 +178,7 @@ void main() {
           'root', null, const WebworkRef(sectionId: 's1')); // childrenChanged
       doc.updatePreferences(
           WebworkPreferences.scriptingGroup, {'profile': 'full'});
-      doc.recordConflict(WebworkConflictRecord(sectionId: 's1'));
+      doc.recordConflict(TomConflictRecord<WebworkSection>(key: 's1'));
       doc.deleteSection('s1'); // removed
 
       expect(events.map((e) => e.kind).toSet(),
@@ -439,7 +440,7 @@ void main() {
 
       doc.updatePreferences(
           WebworkPreferences.scriptingGroup, {'profile': 'agent'});
-      doc.recordConflict(WebworkConflictRecord(sectionId: 's1'));
+      doc.recordConflict(TomConflictRecord<WebworkSection>(key: 's1'));
 
       expect(search.entries.map((e) => e.sectionId).toList(), before);
     });

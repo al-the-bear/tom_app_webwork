@@ -58,6 +58,7 @@
 @Timeout(Duration(minutes: 30))
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
@@ -262,8 +263,8 @@ class Device {
   }
 
   /// An engine over a document that does not exist yet — the create path.
-  WebworkSyncEngine engineForNew(String locator, WebworkDocument document) =>
-      WebworkSyncEngine(
+  TomSyncEngine engineForNew(String locator, WebworkDocument document) =>
+      TomSyncEngine(
         journal: TomMemoryCommitJournal(),
         unit: WebworkDocumentSyncUnit(
           store: store,
@@ -273,8 +274,8 @@ class Device {
 
   /// An engine over a document read fresh from the remote — the second-clone
   /// path.
-  Future<WebworkSyncEngine> engineForExisting(String locator) async =>
-      WebworkSyncEngine(
+  Future<TomSyncEngine> engineForExisting(String locator) async =>
+      TomSyncEngine(
         journal: TomMemoryCommitJournal(),
         unit: WebworkDocumentSyncUnit(
           store: store,
@@ -290,11 +291,11 @@ class Device {
 
 /// The open document behind a document-flavoured engine.
 ///
-/// Test-local, and a cast on purpose. The engine drives a `WebworkSyncUnit`,
+/// Test-local, and a cast on purpose. The engine drives a `TomSyncUnit`,
 /// which under D28 §9 may equally be a collaboration sidecar with no open
 /// document behind it — so this is a fact about *these* engines, asserted here,
 /// rather than an accessor the engine could honestly offer.
-extension on WebworkSyncEngine {
+extension on TomSyncEngine {
   WebworkOpenDocument get open => (unit as WebworkDocumentSyncUnit).open;
 }
 
@@ -435,7 +436,7 @@ void main() {
       // The error first: it is what explains every other field, so asserting
       // it last would report a symptom and hide the cause.
       expect(status.lastError, isNull);
-      expect(status.state, WebworkSyncState.clean);
+      expect(status.state, TomSyncState.clean);
       expect(status.offline, isFalse);
       expect(status.isRateLimited, isFalse);
       expect(status.pendingCount, 0);
@@ -502,7 +503,7 @@ void main() {
       // Disjoint sections are not a disagreement: the pull merges B in, the
       // push carries both, and nothing needs a human.
       expect(statusA.conflicts, isEmpty);
-      expect(statusA.state, WebworkSyncState.clean);
+      expect(statusA.state, TomSyncState.clean);
       expect(textOf(engineA.open.document, idIntro), 'A wrote the intro');
       expect(textOf(engineA.open.document, idTasks), 'B wrote the tasks');
 
@@ -512,7 +513,7 @@ void main() {
       await settleObject(b.storage, locator, expected: engineA.open.head!);
       expect(engineB.needsCycle(await a.github.headOf(locator)), isTrue);
       final statusB = await engineB.syncNow();
-      expect(statusB.state, WebworkSyncState.clean);
+      expect(statusB.state, TomSyncState.clean);
       expect(textOf(engineB.open.document, idIntro), 'A wrote the intro');
       expect(textOf(engineB.open.document, idTasks), 'B wrote the tasks');
 
@@ -557,8 +558,8 @@ void main() {
       final statusA = await engineA.syncNow();
 
       // The only merge class that surfaces (D28 §5): settled, but flagged.
-      expect(statusA.conflicts.single.sectionId, idIntro);
-      expect(statusA.state, WebworkSyncState.conflicted);
+      expect(statusA.conflicts.single.anchor, idIntro);
+      expect(statusA.state, TomSyncState.conflicted);
       expect(textOf(engineA.open.document, idIntro), 'A wins (later)');
 
       final parts = await a.github.list(locator);
@@ -571,7 +572,7 @@ void main() {
       // Reviewing the conflict returns the document to clean; the state is not
       // a dead end.
       engineA.clearConflicts();
-      expect(engineA.state, WebworkSyncState.clean);
+      expect(engineA.state, TomSyncState.clean);
 
       await engineA.dispose();
       await engineB.dispose();
@@ -609,7 +610,7 @@ void main() {
       a.storage.beforeCommit = null;
 
       expect(interfered, isTrue, reason: 'the race actually happened');
-      expect(status.state, WebworkSyncState.clean);
+      expect(status.state, TomSyncState.clean);
       expect(
         status.conflicts,
         isEmpty,
@@ -672,7 +673,7 @@ void main() {
         WebworkDocumentStore.maxAttempts,
         reason: 'every one of the three attempts lost',
       );
-      expect(status.lastError, isA<WebworkCasExhaustedException>());
+      expect(status.lastError, isA<TomCasExhaustedException>());
       expect(
         status.offline,
         isFalse,
@@ -686,7 +687,7 @@ void main() {
       );
       expect(
         status.state,
-        WebworkSyncState.dirty,
+        TomSyncState.dirty,
         reason: 'the document still owes the remote a write',
       );
 
@@ -694,7 +695,7 @@ void main() {
       // work is intact in memory and the next cycle carries it.
       expect(textOf(engineA.open.document, idIntro), 'A kept typing');
       final settled = await engineA.syncNow();
-      expect(settled.state, WebworkSyncState.clean);
+      expect(settled.state, TomSyncState.clean);
 
       final reader = device();
       await settleObject(reader.storage, locator, expected: engineA.open.head!);
@@ -731,14 +732,14 @@ void main() {
         reason: 'an unreachable transport is an outage, not a wait',
       );
       expect(offline.pendingCount, 1, reason: 'D3 §4: N pending changes');
-      expect(offline.state, WebworkSyncState.dirty);
+      expect(offline.state, TomSyncState.dirty);
 
       a.storage.commitsFail = false;
       final online = await engineA.syncNow();
 
       expect(online.offline, isFalse);
       expect(online.pendingCount, 0);
-      expect(online.state, WebworkSyncState.clean);
+      expect(online.state, TomSyncState.clean);
 
       final reader = device();
       await settleObject(reader.storage, locator, expected: engineA.open.head!);
@@ -760,8 +761,8 @@ void main() {
         await seed.dispose();
       }
 
-      final scheduler = WebworkSyncScheduler();
-      final engines = <String, WebworkSyncEngine>{};
+      final scheduler = TomSyncScheduler();
+      final engines = <String, TomSyncEngine>{};
       for (final locator in locators) {
         final engine = await a.engineForExisting(locator);
         engines[locator] = engine;
@@ -821,7 +822,7 @@ void main() {
       expect(engines[locators[0]]!.status.lastSyncedAt, isNull);
       expect(engines[locators[2]]!.status.lastSyncedAt, isNull);
       expect(moved.status.lastSyncedAt, isNotNull);
-      expect(moved.status.state, WebworkSyncState.clean);
+      expect(moved.status.state, TomSyncState.clean);
       expect(textOf(moved.open.document, idIntro), 'B moved the middle one');
 
       await scheduler.dispose();
@@ -898,7 +899,7 @@ void main() {
         when: at(2),
       );
       final pushed = await engineA.syncNow();
-      expect(pushed.state, WebworkSyncState.clean);
+      expect(pushed.state, TomSyncState.clean);
       await settleObject(b.storage, locator, expected: engineA.open.head!);
       final branchBefore = await branchHead();
       final requestsBefore = b.http.count;
@@ -946,7 +947,7 @@ void main() {
       await otherSeed.dispose();
       await settleObject(b.storage, otherLocator, expected: otherHead);
       final engineOther = await b.engineForExisting(otherLocator);
-      final scheduler = WebworkSyncScheduler()
+      final scheduler = TomSyncScheduler()
         ..add(engineB)
         ..add(engineOther);
       editInPlace(
@@ -956,7 +957,7 @@ void main() {
         when: at(4),
       );
       await scheduler.tick();
-      expect(engineOther.state, WebworkSyncState.clean);
+      expect(engineOther.state, TomSyncState.clean);
       expect(
         engineB.needsKey,
         isTrue,
@@ -973,7 +974,7 @@ void main() {
       expect(released.keyRequiredReason, isNull);
       expect(engineB.needsKey, isFalse);
       expect(released.conflicts, isEmpty, reason: 'disjoint sections');
-      expect(released.state, WebworkSyncState.clean);
+      expect(released.state, TomSyncState.clean);
       expect(textOf(engineB.open.document, idIntro), 'ours, typed on B');
       expect(textOf(engineB.open.document, idTasks), 'theirs, typed on A');
 

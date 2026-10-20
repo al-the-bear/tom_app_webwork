@@ -18,6 +18,7 @@
 ///    nothing to say should not have to invent a wait.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 
 import 'dart:io';
@@ -250,9 +251,9 @@ void main() {
     test(
         'C54-09: a pushed changeset surfaces on the status stream and is '
         'cleared afterwards [0918]', () async {
-      final status = WebworkSyncStatus(
+      final status = TomSyncStatus(
         locator: 'x',
-        state: WebworkSyncState.syncing,
+        state: TomSyncState.syncing,
         pendingCount: 0,
         conflicts: const [],
         offline: false,
@@ -270,12 +271,12 @@ void main() {
       // A field, not a sixth state — on the same terms `offline` and
       // `keyRequiredReason` are: the unit is `syncing` either way, and what
       // changes is only what the shell can say about the wait.
-      expect(status.state, WebworkSyncState.syncing);
+      expect(status.state, TomSyncState.syncing);
       expect(status.commitProgress?.currentPath, 'a.yaml');
       expect(
-        WebworkSyncStatus(
+        TomSyncStatus(
           locator: 'x',
-          state: WebworkSyncState.syncing,
+          state: TomSyncState.syncing,
           pendingCount: 0,
           conflicts: const [],
           offline: false,

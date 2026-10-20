@@ -12,6 +12,7 @@
 /// is WONECODEPRPD3-1 in `tom_webwork_ui`.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -30,9 +31,9 @@ WebworkDocument _doc() {
   return doc;
 }
 
-WebworkConflictRecord _record({String loser = '.history/x/1.webwork.yaml'}) =>
-    WebworkConflictRecord(
-      sectionId: idIntro,
+TomConflictRecord<WebworkSection> _record({String loser = '.history/x/1.webwork.yaml'}) =>
+    TomConflictRecord<WebworkSection>(
+      key: idIntro,
       loser: loser,
       retained: WebworkSection(
         id: idIntro,

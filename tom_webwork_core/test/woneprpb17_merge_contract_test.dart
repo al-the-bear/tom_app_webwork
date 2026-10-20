@@ -12,6 +12,7 @@
 /// semantics.**
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -141,7 +142,7 @@ Future<Settled> raceOn(String locator) async {
   final conflict = result.conflicts.length == 1 ? result.conflicts.single : null;
   final reopened = ((await two.open(locator))).document;
   return (
-    conflictSection: conflict?.sectionId,
+    conflictSection: conflict?.key,
     chosenText: conflict?.chosen.content['text'] as String?,
     loserText: conflict?.loser?.content['text'] as String?,
     recorded: reopened.conflictFor(idIntro) != null,
@@ -223,8 +224,8 @@ void main() async {
       // entry — and `KdbxFile.merge` reconciles entries.
       final ours = edited(idIntro, 'A intro', DateTime.utc(2026, 8, 9, 13));
       final theirs = edited(idTasks, 'B tasks', DateTime.utc(2026, 8, 9, 13))
-        ..recordConflict(WebworkConflictRecord(
-          sectionId: idTasks,
+        ..recordConflict(TomConflictRecord<WebworkSection>(
+          key: idTasks,
           retained: seedDoc().sections[idTasks]!,
         ));
       final (fileA, fileB) = await divergentPair(ours, theirs);

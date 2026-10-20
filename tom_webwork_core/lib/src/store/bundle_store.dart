@@ -1,10 +1,10 @@
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:tom_basics/utilities.dart';
 import 'package:meta/meta.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/asset.dart';
-import '../model/conflict.dart';
 import '../model/document.dart';
 import '../model/errors.dart';
 import '../model/format_migration.dart';
@@ -17,28 +17,6 @@ import '../yaml/section_codec.dart';
 
 /// Result of a bundle save: the bumped manifest version plus the listed
 /// warnings (e.g. stripped password sections, P7).
-/// How many prior versions of a section either container keeps (D1 §8.2).
-///
-/// **One number, both modes.** §8.2 is one rule with two mechanisms — a
-/// `.history/<uuid>/` file in mode a, a `KdbxEntry.history` element in mode b —
-/// and a retention policy that differed between them would make a conversion
-/// lose versions in one direction and not the other.
-///
-/// Twenty is a bound rather than a measurement, and the reason it is bounded at
-/// all is measured: `TomGitHubStorage.readBundle` fetches **every** blob
-/// under the container, so on the D28 GitHub tier each retained snapshot is one
-/// request on **every open**. Unbounded history therefore makes opening a
-/// document cost a function of its *age* rather than of its size. Twenty keeps
-/// a section recoverable across a few weeks of ordinary editing — a save
-/// snapshots only sections that changed — while the per-open cost stays
-/// proportional to the document.
-///
-/// Nothing but the §8.4 conflict record *needs* history: the merge takes its
-/// base from the open document, not from the container. So pruning is safe
-/// exactly as long as it never touches a version a record names, which is why
-/// that exception is in the rule rather than in a caller.
-const int webworkHistoryDepth = 20;
-
 class WebworkBundleSaveResult {
   final int version;
   final List<String> warnings;
@@ -111,10 +89,13 @@ class WebworkBundleStore {
     TomBundleMedium medium, {
     Map<String, WebworkSection> extraHistory = const {},
     DateTime? now,
-    int historyDepth = webworkHistoryDepth,
+    int historyDepth = tomHistoryDepth,
     String? locator,
   }) async {
-    final timestamp = historyTimestamp(now ?? DateTime.now().toUtc());
+    final history = _historyIn(
+      medium,
+      tomHistoryStamp(now ?? DateTime.now().toUtc()),
+    );
     final strip = webworkStripPasswordSections(doc);
     final stripped = strip.document;
 
@@ -184,7 +165,7 @@ class WebworkBundleStore {
         // `.history/`, which must not gain an entry for a version that was
         // never displaced.
         if (oldContent == fragment && oldFile == fileName) continue;
-        await _writeHistory(medium, section.id, timestamp, oldContent);
+        await history.retain(section.id, oldContent);
         await medium.delete(oldFile);
       }
       await medium.writeString(fileName, fragment);
@@ -194,12 +175,7 @@ class WebworkBundleStore {
     for (final entry in oldFiles.entries) {
       if (newFiles.containsKey(entry.key)) continue;
       if (!await medium.exists(entry.value)) continue;
-      await _writeHistory(
-        medium,
-        entry.key,
-        timestamp,
-        await medium.readString(entry.value),
-      );
+      await history.retain(entry.key, await medium.readString(entry.value));
       await medium.delete(entry.value);
     }
 
@@ -216,8 +192,8 @@ class WebworkBundleStore {
     // Extra history (merge losers etc.).
     final retainedPaths = <String, String>{};
     for (final entry in extraHistory.entries) {
-      retainedPaths[entry.key] = await _writeHistory(
-          medium, entry.key, timestamp, retainedFragments[entry.key]!);
+      retainedPaths[entry.key] =
+          await history.retain(entry.key, retainedFragments[entry.key]!);
     }
 
     // What this bundle has to say about itself, which outlives the save that
@@ -233,8 +209,7 @@ class WebworkBundleStore {
     final conflicts = await _storeConflicts(
       doc,
       stripped,
-      medium,
-      timestamp,
+      history,
       retainedPaths,
       warnings,
     );
@@ -242,7 +217,13 @@ class WebworkBundleStore {
     // Pruned *after* the conflicts are stored, because `_storeConflicts` is
     // what decides which snapshot each record names — and a prune that ran
     // first could delete the file the record was about to point at.
-    await _pruneHistory(medium, conflicts, historyDepth);
+    await history.prune(
+      depth: historyDepth,
+      protected: {
+        for (final record in conflicts)
+          record['section'] as String: record['loser'] as String,
+      },
+    );
 
     doc
       ..version = newVersion
@@ -385,7 +366,7 @@ class WebworkBundleStore {
       if (path != null && await medium.exists(path)) {
         record.retained = decodePart(
           await medium.readString(path),
-          sectionId: record.sectionId,
+          sectionId: record.key,
         );
       }
     }
@@ -396,11 +377,8 @@ class WebworkBundleStore {
 
   /// History file paths for [sectionId], oldest first.
   Future<List<String>> historyFiles(
-          TomBundleMedium medium, String sectionId) async =>
-      (await medium.listFiles())
-          .where((f) => f.startsWith('$historyDirName/$sectionId/'))
-          .toList()
-        ..sort();
+          TomBundleMedium medium, String sectionId) =>
+      _historyIn(medium, '').versionsOf(sectionId);
 
   /// Decoded history versions for [sectionId], oldest first.
   @visibleForTesting
@@ -439,27 +417,19 @@ class WebworkBundleStore {
     return names;
   }
 
-  /// Writes one `.history/` snapshot and returns the path it landed on.
-  ///
-  /// The path is returned rather than recomputed by the caller because this is
-  /// the only place that knows it: a same-stamp collision is disambiguated with
-  /// a `_1`, `_2`… suffix, and a §8.4 conflict record has to name the file that
-  /// was actually written.
-  Future<String> _writeHistory(
+  /// The D1 §8.2 history of [medium]: `.history/<uuid>/<stamp>.webwork.yaml`,
+  /// with the asset layout's append-only `.history/.assets/` left alone.
+  static TomMediumHistoryStore _historyIn(
     TomBundleMedium medium,
-    String sectionId,
-    String timestamp,
-    String content,
-  ) async {
-    var path = '$historyDirName/$sectionId/$timestamp.webwork.yaml';
-    var counter = 1;
-    while (await medium.exists(path)) {
-      path = '$historyDirName/$sectionId/${timestamp}_$counter.webwork.yaml';
-      counter++;
-    }
-    await medium.writeString(path, content);
-    return path;
-  }
+    String stamp,
+  ) =>
+      TomMediumHistoryStore(
+        medium: medium,
+        stamp: stamp,
+        directory: historyDirName,
+        extension: '.webwork.yaml',
+        exclude: _assets.isHistoryPath,
+      );
 
   /// Brings [doc]'s §8.4 records up to date against what is actually stored,
   /// and returns the manifest `conflicts:` list.
@@ -483,26 +453,25 @@ class WebworkBundleStore {
   Future<List<Map<String, Object?>>> _storeConflicts(
     WebworkDocument doc,
     WebworkDocument stripped,
-    TomBundleMedium medium,
-    String timestamp,
+    TomMediumHistoryStore history,
     Map<String, String> retainedPaths,
     List<String> warnings,
   ) async {
     final emitted = <Map<String, Object?>>[];
     for (final record in doc.conflicts) {
-      if (!stripped.sections.containsKey(record.sectionId)) continue;
-      final path = retainedPaths[record.sectionId] ??
-          await _storedLoserPath(medium, record) ??
-          await _retainLoser(medium, record, timestamp);
+      if (!stripped.sections.containsKey(record.key)) continue;
+      final path = retainedPaths[record.key] ??
+          await _storedLoserPath(history, record) ??
+          await _retainLoser(history, record);
       if (path == null) {
         // Nothing left to name — see the KDBX writer's twin. Reported rather
         // than dropped in silence (D1 §9.6), in the same words, because it is
         // the same loss whichever container it happens in.
-        warnings.add(_unwritableConflictWarning(record.sectionId));
+        warnings.add(_unwritableConflictWarning(record.key));
         continue;
       }
       record.loser = path;
-      emitted.add({'section': record.sectionId, 'loser': path});
+      emitted.add({'section': record.key, 'loser': path});
     }
     return emitted;
   }
@@ -516,75 +485,23 @@ class WebworkBundleStore {
       'Unresolved conflict on section $sectionId is no longer recorded: its '
       'superseded state was missing from the container it was read from.';
 
-  /// Drops all but the newest [depth] snapshots of each section (D1 §8.2).
-  ///
-  /// Walks `.history/` itself rather than the live section list, because a
-  /// **deleted** section keeps its snapshots and has no live entry to be
-  /// reached through — and a deletion is exactly the case where history stops
-  /// growing and starts sitting there forever.
-  ///
-  /// [protected] are the paths the manifest's `conflicts:` list names. A record
-  /// is a pointer at a retained state (§8.4), so pruning one is what turns a
-  /// resolvable conflict into the unreachable kind woneprpc58 had to teach the
-  /// merge view to render — self-inflicted, and in a routine save.
-  ///
-  /// Lexicographic order **is** chronological here: §8.2 fixes the stamp as
-  /// `YYYYMMDD'T'HHmmssSSS`, and the `_1`, `_2` disambiguators a same-stamp
-  /// collision appends sort after the bare stamp, which is the order they were
-  /// written in.
-  Future<void> _pruneHistory(
-    TomBundleMedium medium,
-    List<Map<String, Object?>> conflicts,
-    int depth,
-  ) async {
-    if (depth < 0) return;
-    final protected = {
-      for (final record in conflicts) record['loser'] as String,
-    };
-    final bySection = <String, List<String>>{};
-    for (final path in await medium.listFiles()) {
-      if (!path.startsWith('$historyDirName/')) continue;
-      final rest = path.substring(historyDirName.length + 1);
-      final slash = rest.indexOf('/');
-      // `.history/collaboration/…` is the D11 §5 sidecar's tree, not a
-      // section's, and is not this policy's to prune; `.history/.assets/` is
-      // append-only (see [_assets]).
-      if (slash <= 0) continue;
-      if (_assets.isHistoryPath(path)) continue;
-      bySection.putIfAbsent(rest.substring(0, slash), () => []).add(path);
-    }
-    for (final paths in bySection.values) {
-      paths.sort();
-      final surplus = paths.length - depth;
-      if (surplus <= 0) continue;
-      for (final path in paths.take(surplus)) {
-        if (protected.contains(path)) continue;
-        await medium.delete(path);
-      }
-    }
-  }
-
   /// The record's own path, if it names one that is still on disk.
   Future<String?> _storedLoserPath(
-      TomBundleMedium medium, WebworkConflictRecord record) async {
+    TomMediumHistoryStore history,
+    TomConflictRecord<WebworkSection> record,
+  ) async {
     final path = record.loser;
-    if (path == null || !path.startsWith('$historyDirName/')) return null;
-    return await medium.exists(path) ? path : null;
+    if (path == null) return null;
+    return await history.holds(record.key, path) ? path : null;
   }
 
   Future<String?> _retainLoser(
-    TomBundleMedium medium,
-    WebworkConflictRecord record,
-    String timestamp,
+    TomMediumHistoryStore history,
+    TomConflictRecord<WebworkSection> record,
   ) async {
     final retained = record.retained;
     if (retained == null) return null;
-    return _writeHistory(
-      medium,
-      record.sectionId,
-      timestamp,
-      codec.encodeChecked(retained),
-    );
+    return history.retain(record.key, codec.encodeChecked(retained));
   }
 
   /// §2.1/§5.3: the refusal of a document whose root is not a section.
@@ -595,19 +512,6 @@ class WebworkBundleStore {
         'one of its sections',
         location: locator,
       );
-
-  /// The `.history/` file-name stamp: `yyyyMMddTHHmmssSSS`, UTC.
-  ///
-  /// Public because the collaboration sidecar snapshots into the same
-  /// `.history/` tree (D11 §2.1) and two spellings of the same stamp would
-  /// make one folder's history sort inconsistently.
-  static String historyTimestamp(DateTime time) {
-    String two(int n) => n.toString().padLeft(2, '0');
-    String three(int n) => n.toString().padLeft(3, '0');
-    return '${time.year}${two(time.month)}${two(time.day)}'
-        'T${two(time.hour)}${two(time.minute)}${two(time.second)}'
-        '${three(time.millisecond)}';
-  }
 
   /// The manifest, or null when [medium] holds none — refused by §10 when it
   /// declares a newer major format version than this build reads.
@@ -661,8 +565,8 @@ class WebworkBundleStore {
         ],
         conflicts: [
           for (final raw in (body['conflicts'] as List?) ?? const [])
-            WebworkConflictRecord(
-              sectionId:
+            TomConflictRecord<WebworkSection>(
+              key:
                   webworkCanonicalSectionId((raw as Map)['section'] as String),
               loser: raw['loser'] as String,
             ),
@@ -685,7 +589,7 @@ class _Manifest {
   final Map<String, Map<String, Object?>> assets;
   final WebworkPreferences preferences;
   final List<String> warnings;
-  final List<WebworkConflictRecord> conflicts;
+  final List<TomConflictRecord<WebworkSection>> conflicts;
 
   const _Manifest({
     required this.formatVersion,

@@ -21,6 +21,7 @@
 ///    minutes ago wins the status line from a remote that has just answered.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -91,8 +92,8 @@ class Shell {
   final MemoryRemote memRemote;
   final MemoryRemote altRemote;
   final WebworkDocumentStore store;
-  final WebworkSyncScheduler scheduler;
-  final Map<String, WebworkSyncEngine> engines = {};
+  final TomSyncScheduler scheduler;
+  final Map<String, TomSyncEngine> engines = {};
   final Map<String, WebworkOpenDocument> opens = {};
 
   static DateTime now = t0;
@@ -113,7 +114,7 @@ class Shell {
     final mem = RecordingStorage(memRemote);
     final alt = AltStorage(altRemote);
     final store = WebworkDocumentStore(backends: [mem, alt]);
-    final scheduler = WebworkSyncScheduler(clock: () => now);
+    final scheduler = TomSyncScheduler(clock: () => now);
     final shell =
         Shell._(mem, alt, memRemote, altRemote, store, scheduler);
     for (var n = 1; n <= documents; n++) {
@@ -128,10 +129,10 @@ class Shell {
 
   /// What the D4 shell does on open: create the unit's engine and hand it to
   /// the scheduler.
-  Future<WebworkSyncEngine> openDocument(String locator) async {
+  Future<TomSyncEngine> openDocument(String locator) async {
     final open = WebworkOpenDocument(locator: locator, document: seedDoc());
     await store.save(open, now: t0);
-    final engine = WebworkSyncEngine(
+    final engine = TomSyncEngine(
       unit: WebworkDocumentSyncUnit(store: store, open: open),
       journal: TomMemoryCommitJournal(),
     );
@@ -148,7 +149,7 @@ class Shell {
     opens.remove(locator);
   }
 
-  WebworkSyncEngine engine(String locator) => engines[locator]!;
+  TomSyncEngine engine(String locator) => engines[locator]!;
 
   void edit(String locator, String body, {required DateTime when}) {
     final doc = opens[locator]!.document;
@@ -319,7 +320,7 @@ void main() {
           reason: 'a clean, unmoved document is never cycled, so the tick is '
               'the only thing that can retire its wait');
       expect(status.lastError, isNull);
-      expect(status.state, WebworkSyncState.clean);
+      expect(status.state, TomSyncState.clean);
     });
 
     test(
@@ -387,7 +388,7 @@ void main() {
             reason: 'nothing answered, so there is no instant to wait for');
         expect(status.lastError, isA<TomStorageException>(),
             reason: 'the verdict travels with its evidence');
-        expect(status.state, WebworkSyncState.clean,
+        expect(status.state, TomSyncState.clean,
             reason: 'unreachable is a transport verdict, not local work');
         expect(status.pendingCount, 0,
             reason: 'nothing was built, so nothing is journaled');
@@ -414,7 +415,7 @@ void main() {
               'next batch is the only retraction a quiet document will ever '
               'receive');
       expect(status.lastError, isNull);
-      expect(status.state, WebworkSyncState.clean);
+      expect(status.state, TomSyncState.clean);
       expect(shell.mem.headOfCalls, 0,
           reason: 'retired without the document cycling — a cycle is the '
               'request the batching exists not to spend');
@@ -469,7 +470,7 @@ void main() {
       final shell = await Shell.of(documents: 1);
       addTearDown(shell.dispose);
       final refusing = _RefusingWithoutInstant(shell.memRemote);
-      final engine = WebworkSyncEngine(
+      final engine = TomSyncEngine(
         unit: WebworkDocumentSyncUnit(
           store: WebworkDocumentStore(backends: [refusing]),
           open: shell.opens[memLocator(1)]!,
@@ -478,7 +479,7 @@ void main() {
         clock: () => Shell.now,
       );
       addTearDown(engine.dispose);
-      final scheduler = WebworkSyncScheduler(clock: () => Shell.now)
+      final scheduler = TomSyncScheduler(clock: () => Shell.now)
         ..add(engine);
       addTearDown(scheduler.dispose);
 
@@ -618,8 +619,8 @@ void main() {
 
       expect(shell.mem.headOfCalls, 0,
           reason: 'every request before the reset is one more refusal');
-      expect(shell.engine(memLocator(1)).state, WebworkSyncState.dirty);
-      expect(shell.engine(altLocator(1)).state, WebworkSyncState.clean,
+      expect(shell.engine(memLocator(1)).state, TomSyncState.dirty);
+      expect(shell.engine(altLocator(1)).state, TomSyncState.clean,
           reason: 'the healthy backend pushed its edit on the same tick');
     });
 
@@ -681,7 +682,7 @@ void main() {
         'is still synced [0928]', () async {
       final shell = await Shell.of(documents: 1, altDocuments: 1);
       addTearDown(shell.dispose);
-      shell.scheduler.applySettings(
+      shell.scheduler.applyPolicy(
           WebworkSyncSettings(enabled: false, targets: {'alt:'}));
 
       await shell.scheduler.tick();
@@ -757,7 +758,7 @@ void main() {
           reason: "exactly the dirty document's own attempt — the clean one "
               'was told by the batch and has nothing to deliver');
       expect(shell.engine(memLocator(1)).status.offline, isTrue);
-      expect(shell.engine(memLocator(1)).state, WebworkSyncState.dirty,
+      expect(shell.engine(memLocator(1)).state, TomSyncState.dirty,
           reason: 'the edit is still owed; nothing was built, so nothing is '
               'journaled until a read succeeds (C123-7)');
       expect(shell.engine(memLocator(2)).status.offline, isTrue);
@@ -821,7 +822,7 @@ void main() {
       expect(status.offline, isFalse);
       expect(status.lastError, isNull,
           reason: 'evidence that outlives its verdict is worse than none');
-      expect(status.state, WebworkSyncState.clean);
+      expect(status.state, TomSyncState.clean);
     });
 
     test(

@@ -13,6 +13,7 @@
 /// 6. §2.2: tree paths are `(parent, index)` hops, so slots stay apart.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -102,7 +103,7 @@ Map<String, Object?> snapshot(WebworkDocument doc) => {
       for (final s in doc.sections.values) s.id: sectionCodec.toMap(s),
       'preferences': doc.preferences.toMap(),
       'conflicts': [
-        for (final c in doc.conflicts) '${c.sectionId}:${c.loser}',
+        for (final c in doc.conflicts) '${c.key}:${c.loser}',
       ],
     };
 
@@ -359,7 +360,7 @@ void main() {
               'profile': 'none',
             }),
         'recordConflict': () => doc.recordConflict(
-            WebworkConflictRecord(sectionId: idB, retained: container(idB, 'Old B'))),
+            TomConflictRecord<WebworkSection>(key: idB, retained: container(idB, 'Old B'))),
         'resolveConflict': () => doc.resolveConflict(idB),
         'deleteSection': () => doc.deleteSection(idB),
         'attachSection': () => doc.attachSection(container(idB, 'B again')),
@@ -438,7 +439,7 @@ void main() {
           isTrue);
       expect(doc.dirty, isFalse,
           reason: 'it holds nothing the container does not');
-      expect(b.engine.state, WebworkSyncState.clean);
+      expect(b.engine.state, TomSyncState.clean);
       expect(stack.undoCount, 1);
       expect(stack.manager.nextUndoLabel, webworkMergeLabel);
 
@@ -464,7 +465,7 @@ void main() {
 
       final result = webworkMergeInto(ours, theirs, base: base);
 
-      expect(result.conflicts.single.sectionId, sync.idIntro);
+      expect(result.conflicts.single.key, sync.idIntro);
       expect(ours.sections[sync.idIntro]!.content['text'], 'theirs');
       expect(ours.conflictFor(sync.idIntro), isNotNull);
       expect(stack.undoCount, 2);
@@ -505,7 +506,7 @@ void main() {
       final other = WebworkDocument.of(
           rootId: idB, sections: [container(idB, 'B')]);
       expect(() => webworkMergeInto(ours, other, base: tree()),
-          throwsA(isA<WebworkMergeRefusedException>()));
+          throwsA(isA<TomMergeRefusedException>()));
       expect(ours.dirty, isFalse);
     });
   });
@@ -655,15 +656,15 @@ void main() {
         'returns null, emits nothing, records nothing and does not dirty '
         '[1002]', () {
       final doc = tree();
-      doc.recordConflict(WebworkConflictRecord(
-          sectionId: idB, loser: 'l', retained: container(idB, 'Old')));
+      doc.recordConflict(TomConflictRecord<WebworkSection>(
+          key: idB, loser: 'l', retained: container(idB, 'Old')));
       doc.markClean();
       final recorder = Recorder();
       doc.recorder = recorder;
       final events = observe(doc);
 
-      final inverse = doc.recordConflict(WebworkConflictRecord(
-          sectionId: idB, loser: 'l', retained: container(idB, 'Old')));
+      final inverse = doc.recordConflict(TomConflictRecord<WebworkSection>(
+          key: idB, loser: 'l', retained: container(idB, 'Old')));
 
       expect(inverse, isNull);
       expect(events, isEmpty);
@@ -671,8 +672,8 @@ void main() {
       expect(doc.dirty, isFalse);
 
       expect(
-        doc.recordConflict(WebworkConflictRecord(
-            sectionId: idB, loser: 'l', retained: container(idB, 'Older'))),
+        doc.recordConflict(TomConflictRecord<WebworkSection>(
+            key: idB, loser: 'l', retained: container(idB, 'Older'))),
         isNotNull,
         reason: 'a different retained state is a change',
       );

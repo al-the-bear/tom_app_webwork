@@ -173,7 +173,7 @@ class WebworkSyncNowButton extends StatelessWidget {
     final app = WebworkAppState.of(context);
     if (!app.sync.isSyncing) return const SizedBox.shrink();
 
-    // Never disabled while a cycle runs: `WebworkSyncEngine.syncNow` folds a
+    // Never disabled while a cycle runs: `TomSyncEngine.syncNow` folds a
     // concurrent call into the in-flight cycle, so pressing it again costs
     // nothing — whereas greying it out because *one* document is busy would
     // deny the action for every other document in the workspace.

@@ -7,9 +7,9 @@
 /// wrong should be testable without pumping a frame.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'sync_controller.dart';
 
@@ -70,7 +70,7 @@ class WebworkSyncPresentation {
   });
 
   /// The presentation for one open document.
-  factory WebworkSyncPresentation.forDocument(WebworkSyncStatus status) =>
+  factory WebworkSyncPresentation.forDocument(TomSyncStatus status) =>
       WebworkSyncPresentation._of(
         state: status.state,
         offline: status.offline,
@@ -158,7 +158,7 @@ class WebworkSyncPresentation {
   ///
   /// `offline` then precedes `rateLimitedUntil`, and that is safe for opposite
   /// reasons at the two scopes. For **one document** they cannot co-occur: a
-  /// transport verdict is assigned totally (`WebworkSyncEngine._verdict`), so
+  /// transport verdict is assigned totally (`TomSyncEngine._verdict`), so
   /// a wait always retracts the outage that preceded it, and the branch order
   /// is never reached with both set. For the **workspace rollup** they can
   /// co-occur, across different documents — and there the order is the right
@@ -166,7 +166,7 @@ class WebworkSyncPresentation {
   /// wait on another is a delay they cannot, so the actionable half wins the
   /// one line the status bar has.
   factory WebworkSyncPresentation._of({
-    required WebworkSyncState state,
+    required TomSyncState state,
     required bool offline,
     required int pendingCount,
     required int conflictCount,
@@ -227,7 +227,7 @@ class WebworkSyncPresentation {
       );
     }
 
-    if (state == WebworkSyncState.conflicted) {
+    if (state == TomSyncState.conflicted) {
       final conflicts = conflictCount == 1
           ? '1 conflict'
           : '$conflictCount conflicts';
@@ -266,7 +266,7 @@ class WebworkSyncPresentation {
       );
     }
 
-    if (state == WebworkSyncState.syncing) {
+    if (state == TomSyncState.syncing) {
       return WebworkSyncPresentation(
         icon: Icons.sync,
         label: 'Syncing…',
@@ -304,7 +304,7 @@ class WebworkSyncPresentation {
       );
     }
 
-    if (state == WebworkSyncState.dirty) {
+    if (state == TomSyncState.dirty) {
       // A rollup ([unsyncedDocuments] given) counts documents, not changes:
       // the status line shows it beside the active document's own indicator,
       // and the document's "Unsynced changes" or "N pending changes" repeated

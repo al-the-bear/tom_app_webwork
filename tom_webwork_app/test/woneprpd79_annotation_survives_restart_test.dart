@@ -6,6 +6,7 @@
 /// second is built over the same folder and the same device medium.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -32,7 +33,7 @@ final key = Credentials(ProtectedValue.fromString('collaboration'));
 class Process {
   Process(String folder, TomBundleMedium device, WebworkCollaborationForm form) {
     final keys = TomKdbxKeyProvider(defaultKey: key);
-    scheduler = WebworkSyncScheduler();
+    scheduler = TomSyncScheduler();
     sync = WebworkSyncController(
       scheduler: scheduler,
       journal: TomMemoryCommitJournal(),
@@ -56,7 +57,7 @@ class Process {
     );
   }
 
-  late final WebworkSyncScheduler scheduler;
+  late final TomSyncScheduler scheduler;
   late final WebworkSyncController sync;
   late final WebworkAnnotationController annotations;
 

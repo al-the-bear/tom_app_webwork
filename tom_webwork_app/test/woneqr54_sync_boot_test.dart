@@ -10,6 +10,7 @@
 ///   the clock afterwards.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -105,7 +106,7 @@ void main() {
       pollInterval: const Duration(seconds: 900),
       targets: const {'github:acme/docs/'},
       directions: const {
-        'github:acme/docs/plan.webwork': WebworkSyncDirection.pullOnly,
+        'github:acme/docs/plan.webwork': TomSyncDirection.pullOnly,
       },
       backoff: const TomBackoffPolicy(
         throttleFallback: Duration(seconds: 90),
@@ -123,11 +124,11 @@ void main() {
     expect(app.sync.settings.encode(), stored.encode(),
         reason: 'the controller holds what the container holds');
     final scheduler = app.sync.scheduler!;
-    expect(scheduler.settings.enabled, isFalse);
+    expect(scheduler.policy.enabled, isFalse);
     expect(scheduler.pollInterval, const Duration(seconds: 900));
-    expect(scheduler.settings.backoff, stored.backoff);
-    expect(scheduler.settings.directionFor('github:acme/docs/plan.webwork'),
-        WebworkSyncDirection.pullOnly);
+    expect(scheduler.policy.backoff, stored.backoff);
+    expect(scheduler.policy.directionFor('github:acme/docs/plan.webwork'),
+        TomSyncDirection.pullOnly);
   });
 
   testWidgets('WONEQR54-3: with sync.enabled false a local document opens and '
@@ -199,7 +200,7 @@ void main() {
     final scheduler = app.sync.scheduler!;
     expect(scheduler.isPolling, isFalse);
     final before = _tree(synced);
-    await tester.pump(WebworkSyncSettings.defaultPollInterval * 2);
+    await tester.pump(TomSyncEngine.defaultPollInterval * 2);
     expect(app.sync.statusFor(rootLocator)?.lastSyncedAt, isNull,
         reason: 'no cycle ran');
     expect(_tree(synced), before);

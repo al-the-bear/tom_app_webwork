@@ -18,6 +18,7 @@
 /// only place that sees both.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 
 import 'dart:io';
@@ -140,7 +141,7 @@ Map<WebworkChangeKind, WebworkChangeEvent> _emitAll() {
   doc.updateHeadline('s1', 'One');
   doc.insertChild('root', null, const WebworkRef(sectionId: 's1'));
   doc.updatePreferences(WebworkPreferences.scriptingGroup, {'profile': 'full'});
-  doc.recordConflict(WebworkConflictRecord(sectionId: 's1'));
+  doc.recordConflict(TomConflictRecord<WebworkSection>(key: 's1'));
   doc.deleteSection('s1');
 
   unawaited(subscription.cancel());

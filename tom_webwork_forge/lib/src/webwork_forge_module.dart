@@ -1,3 +1,4 @@
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -724,7 +725,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
       ],
       diagnostics: diagnostics,
     );
-    final scheduler = WebworkSyncScheduler(diagnostics: diagnostics);
+    final scheduler = TomSyncScheduler(diagnostics: diagnostics);
     // The D3 §4 offline journal — durable, on the module's own directory,
     // and never inside a document bundle.
     final journal = TomMediumCommitJournal(medium: _deviceMedium);
@@ -1624,7 +1625,7 @@ class _WebworkForgeSession {
 
   /// The D3 §4 commit journal, which a forget scrubs too.
   final TomCommitJournal journal;
-  final WebworkSyncScheduler scheduler;
+  final TomSyncScheduler scheduler;
   final WebworkSyncController sync;
   final WebworkAnnotationController annotations;
 

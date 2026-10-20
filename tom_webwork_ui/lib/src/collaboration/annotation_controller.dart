@@ -26,6 +26,7 @@
 /// does for storage.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -74,7 +75,7 @@ typedef WebworkAnnotationStoreFactory
 /// Called only for a folder whose backend *has* a collaboration container. An
 /// issue-backed folder registers no unit at all: GitHub Issues are not a CAS
 /// object and have no head, so there is nothing for the loop to compare.
-typedef WebworkCollaborationSyncUnitFactory = WebworkSyncUnit? Function(
+typedef WebworkCollaborationSyncUnitFactory = TomSyncUnit? Function(
   WebworkAnnotationScope scope,
   WebworkAnnotationStore store,
   WebworkCollaborationForm form,
@@ -1602,7 +1603,7 @@ class _FolderEntry {
 ///
 /// Reported through the controller, so that a refusal reaches the user as it
 /// does from the indicator, and the indicator is redrawn when a queue empties.
-final class _FolderRetry implements WebworkSyncRetry {
+final class _FolderRetry implements TomSyncRetry {
   _FolderRetry(this._controller, this._scope, this._entry);
 
   final WebworkAnnotationController _controller;

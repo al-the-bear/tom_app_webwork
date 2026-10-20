@@ -22,6 +22,7 @@
 /// had.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -29,7 +30,6 @@ import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 // `TomDirectoryBundleMedium` sits behind the io entry point (seam S26).
 import 'package:yaml/yaml.dart' as yaml;
 
@@ -284,7 +284,7 @@ void main() {
 
       expect(remote.textSnapshot(locator).values.join(),
           contains('written before the restart'));
-      expect(status.state, WebworkSyncState.clean);
+      expect(status.state, TomSyncState.clean);
       expect(status.pendingCount, 0);
     });
 
@@ -372,7 +372,7 @@ void main() {
       expect(pending, hasLength(1));
       expect(pending.single.baseHead, 'h1');
       expect(pending.single.changeset.writes, isNotEmpty);
-      expect(b.engine.state, WebworkSyncState.dirty);
+      expect(b.engine.state, TomSyncState.dirty);
       expect(b.engine.status.offline, isTrue);
       expect(b.engine.status.pendingCount, 1);
     });
@@ -388,7 +388,7 @@ void main() {
       await a.engine.syncNow();
 
       expect(remote.headOf(locator), 'h2');
-      expect(a.engine.state, WebworkSyncState.clean);
+      expect(a.engine.state, TomSyncState.clean);
     });
 
     test('B32-17: on reconnect one cycle delivers B\'s work and keeps A\'s '
@@ -426,7 +426,7 @@ void main() {
       b.storage.goOnline();
       final status = await b.engine.syncNow();
 
-      expect(status.state, WebworkSyncState.clean);
+      expect(status.state, TomSyncState.clean);
       expect(status.offline, isFalse);
       expect(status.pendingCount, 0);
       expect(await TomMediumCommitJournal(medium: medium).pending(), isEmpty,
@@ -449,7 +449,7 @@ void main() {
       device.storage.goOnline();
       final status = await device.engine.syncNow();
 
-      expect(status.state, WebworkSyncState.clean);
+      expect(status.state, TomSyncState.clean);
       expect(status.pendingCount, 0);
       expect(remote.textSnapshot(locator).values.join(),
           contains('written while offline'));

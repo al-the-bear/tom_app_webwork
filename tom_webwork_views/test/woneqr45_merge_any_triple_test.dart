@@ -100,19 +100,19 @@ WebworkDocument document() => WebworkDocument.of(rootId: idRoot, sections: [
 WebworkDocumentConflicts triples() => WebworkDocumentConflicts(
       locator: locator,
       conflicts: [
-        WebworkMergeConflict.triple(
+        webworkSectionConflict(
           sectionId: idTodo,
           base: todo('base'),
           ours: todo('ours'),
           theirs: todo('theirs'),
         ),
-        WebworkMergeConflict.triple(
+        webworkSectionConflict(
           sectionId: idSheet,
           base: sheet('base', 0),
           ours: sheet('ours', 1),
           theirs: sheet('theirs', 2),
         ),
-        WebworkMergeConflict.triple(
+        webworkSectionConflict(
           sectionId: idCalendar,
           base: calendar('base'),
           ours: calendar('ours'),

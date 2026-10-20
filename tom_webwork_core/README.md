@@ -25,6 +25,18 @@ reconciles *entries*, so document-scoped meta custom-data does not merge at all.
 each mode contributes is *retention* of the losing version: `.history/` in mode
 a, entry history (or the recycle bin, for a deletion) in mode b.
 
+**The merge itself is `tom_core_sync`'s.** `webworkMergeDocuments` hands the
+three section maps to `tomMergeKeyed` through `WebworkSectionRecordCodec` — a
+section's UUID, its `modified` stamp and its canonical fragment — and settles
+only what is document-scoped itself: preferences and carried records taken
+whole from the winning manifest, assets as the union. The D11 §7.2 annotation
+merge is the same function with two options set (an edit against a deletion is
+reported; a tie goes to the later canonical text). Conflicts are
+`TomMergeConflict<WebworkSection>`, §8.4 records `TomConflictRecord<WebworkSection>`,
+and both stores keep history through `tom_core_sync`'s history port — the
+bundle through `TomMediumHistoryStore`, the KDBX container through
+`tom_kdbx_store`'s `TomKdbxHistoryStore`, both at `tomHistoryDepth`.
+
 **Only two divergent edits surface.** Of the six per-UUID classes (D28 §5),
 five settle silently: unchanged, taken from one side, the same change on both,
 and **a deletion on one side against an edit on the other**
@@ -33,12 +45,12 @@ to retain there is no loser for `.history/`, no §8.4 record and nothing a
 three-way view could compare, so the merge returns no conflict and the sync
 engine never moves the document to `conflicted`. A conflict, a §8.4 record and
 the D5 §5 view are for two edits that disagree, settled to the newer `modified`
-(ours on a tie) with the loser retained. `WebworkMergeConflict.triple` still
+(ours on a tie) with the loser retained. `webworkSectionConflict` still
 accepts a missing side, for a caller outside the merge that holds such a triple.
 
 Only copies of one document merge (§8.3 rule 4): inputs whose root sections
 differ, or whose `formatVersion`s have different majors, are refused with
-`WebworkMergeRefusedException` before any section is compared. The store's
+`TomMergeRefusedException` before any section is compared. The store's
 save-time re-merge and the sync unit's pull pass the refusal on — a save fails
 with it, a sync cycle reports it as its error — and the working copy is left
 as it was.
@@ -257,7 +269,7 @@ calls each one is, D5 §9's table, is asserted against what each records
   field that already agrees writes nothing — a chosen deletion through
   `deleteSection`, and the §8.4 record's retirement last, in the same group.
   The written version takes the resolution's moment as its `modified`: a
-  resolution is an edit. `WebworkMergeConflict.triple` makes a conflict from
+  resolution is an edit. `webworkSectionConflict` makes a conflict from
   any `(base, ours, theirs)` a caller holds, choosing the winner as the merge
   does (seam S13).
 
@@ -974,10 +986,10 @@ the document** (`runGroupAsync`), which is the only form the stack can observe.
 **How much history a collaboration file keeps (D11 §2.1, §2.2).** The
 plaintext sidecar keeps the file as a session found it, once, and any version
 another writer left; it does not keep a copy per write. It keeps the newest
-`webworkHistoryDepth` of those, and never removes a retirement snapshot, which
+`tomHistoryDepth` of those, and never removes a retirement snapshot, which
 is named `<stamp>.retired.webwork.yaml` (`….retired.webwork.kdbx` for the
 encrypted form). The encrypted container keeps each bucket's newest
-`webworkHistoryDepth` versions, recycled buckets included.
+`tomHistoryDepth` versions, recycled buckets included.
 
 `tool/check_package_seams.dart` is the command that runs the audit; it reports
 **twenty-nine** boundaries. They are one list, `seamAudits` in
@@ -1359,7 +1371,7 @@ turns whatever an open, a create or a save met into a
 `TomDiagnosticNotice`: the storage layer's own sentence to show, and
 fields to log that carry the locator and the failure's type and never the
 sentence. A format refusal (`WebworkVersionException`,
-`WebworkNameCollisionException`, `WebworkMergeRefusedException`) is shown in
+`WebworkNameCollisionException`, `TomMergeRefusedException`) is shown in
 its own words. `webworkStorageFailureIsRetryable` is true only for a backend
 that did not answer or asked to wait.
 
@@ -1847,7 +1859,7 @@ a `TomUnreachableException`, and a read is answered from what the device
 holds: the snapshot from `meta/`, the default branch from `meta/`, the blobs
 from `blobs/`. A refusal — a rate limit, a rejected credential — is an answer
 and is never papered over with a cached copy. A save attempted offline still
-fails at its first upload, as a `WebworkCommitFailedException` the engine
+fails at its first upload, as a `TomCommitFailedException` the engine
 journals.
 
 **Eviction.** `blobs/` is held under `TomCachePolicy.quotaBytes` by
@@ -1938,6 +1950,12 @@ field's copy is the first consumer; today no other surface copies a protected
 value (WONEQR36-B18).
 
 ## Sync units and container codecs (D28 §9, D11 §2)
+
+The loop is `tom_core_sync`'s: `TomSyncEngine` (one per unit),
+`TomSyncScheduler` (one clock and one batched head read), `TomSyncUnit`,
+`TomSyncStatus` and the `TomSyncPolicy` the scheduler reads — which
+`WebworkSyncSettings`, the D3 §1.2 `sync` group, implements. What is Webwork's
+is its two units, `WebworkDocumentSyncUnit` and `WebworkCollaborationSyncUnit`.
 
 What the D28 loop converges is a **sync unit**, not a document. §9's sentence is
 *"each open document (and each collaboration sidecar) is an independent sync
@@ -2198,10 +2216,10 @@ map is **data**: nothing is interpolated into a sentence on the way in.
 | `document.part.unreadable` | warn | the shell | A document opened with parts that could not be read (D33 §2.5), on every open: `locator`, `parts` (each a `section` id and a `line`) |
 | `workspace.restore.skipped` | warn | the shell's start-up restore | A document the stored D4 §2.2 arrangement names was not reopened — it needed a key or a token, which a restore never prompts for, or it could not be opened: `locator` |
 | `document.reverse` | error | the undo stack | An undo or redo the document refused: `error` |
-| `sync.cycle` | debug when nothing moved; info; warn when refused or conflicted | `WebworkSyncEngine` | One D28 cycle: `locator`, `outcome` (`synced`, `journaled`, `unqueued` — offline and the journal refused it too, `rate-limited`, `unreachable`, `contended`, `key-required`, `failed`), `pulled`, `pushed`, `journalDrained`, `conflicts`, `pending`, `error`, `kind`, `until` |
-| `sync.heads.refused` | warn | `WebworkSyncScheduler` | A backend refused the batched head read for quota: `backend`, `locators`, `kind`, `until` |
-| `sync.heads.unreachable` | warn | `WebworkSyncScheduler` | A backend could not be reached for the batched head read: `backend`, `locators`, `error` |
-| `sync.journal.unreadable` | warn | `WebworkSyncScheduler` | The D3 §4 journal could not be read before a cycle: `locator`, `error` |
+| `sync.cycle` | debug when nothing moved; info; warn when refused or conflicted | `TomSyncEngine` | One D28 cycle: `locator`, `outcome` (`synced`, `journaled`, `unqueued` — offline and the journal refused it too, `rate-limited`, `unreachable`, `contended`, `key-required`, `failed`), `pulled`, `pushed`, `journalDrained`, `conflicts`, `pending`, `error`, `kind`, `until` |
+| `sync.heads.refused` | warn | `TomSyncScheduler` | A backend refused the batched head read for quota: `backend`, `locators`, `kind`, `until` |
+| `sync.heads.unreachable` | warn | `TomSyncScheduler` | A backend could not be reached for the batched head read: `backend`, `locators`, `error` |
+| `sync.journal.unreadable` | warn | `TomSyncScheduler` | The D3 §4 journal could not be read before a cycle: `locator`, `error` |
 | `annotation.deliver` | error | the annotation panel | An annotation write applied here and not delivered: `scope`, `section`, `error` |
 | `annotation.reverse` | error | the undo stack | An annotation reversal the store refused: `scope`, `section`, `error` |
 | `annotation.follow` | error | the extract and inline flows | A store write refused while annotations followed moved content (D5 §1.1); the operation stands: `scope`, `section`, `error` |

@@ -16,10 +16,10 @@
 /// block — the tilde being what separates an estimate from a fact.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'woneprpb35_sync_status_test.dart' as b35;
@@ -167,9 +167,9 @@ void main() {
       // Rendering it as the quota case is the conservative reading — it
       // neither invents a block nor hides a time somebody may have stated.
       final presentation = WebworkSyncPresentation.forDocument(
-        WebworkSyncStatus(
+        TomSyncStatus(
           locator: b35.locA,
-          state: WebworkSyncState.clean,
+          state: TomSyncState.clean,
           pendingCount: 0,
           conflicts: const [],
           offline: false,

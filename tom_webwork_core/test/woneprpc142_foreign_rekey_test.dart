@@ -13,6 +13,7 @@
 /// new revision. No Webwork code is involved on that side.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
@@ -88,7 +89,7 @@ void main() {
   late TomKdbxKeyProvider keys;
   late WebworkDocumentStore store;
   late WebworkOpenDocument open;
-  late WebworkSyncEngine engine;
+  late TomSyncEngine engine;
 
   final oldKey = _key('old passphrase');
   final newKey = _key('new passphrase');
@@ -105,7 +106,7 @@ void main() {
     );
     open = WebworkOpenDocument(locator: locator, document: _doc());
     await store.save(open, now: t0);
-    engine = WebworkSyncEngine(
+    engine = TomSyncEngine(
       unit: WebworkDocumentSyncUnit(store: store, open: open),
       journal: TomMemoryCommitJournal(),
     );
@@ -153,7 +154,7 @@ void main() {
     // A local edit after the release, published by the loop.
     open.document.updateContent(idIntro, {'text': 'after the re-key'});
     final pushed = await engine.syncNow();
-    expect(pushed.state, WebworkSyncState.clean);
+    expect(pushed.state, TomSyncState.clean);
 
     expect(await _opensWith(remote, newKey), isTrue,
         reason: 'the re-key is the user\'s decision, made in another app');

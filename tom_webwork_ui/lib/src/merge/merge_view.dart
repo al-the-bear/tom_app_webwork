@@ -3,7 +3,7 @@
 ///
 /// A conflict reaches this view from a save that lost a CAS race (D1 §8.4
 /// records), from a D28 §4 sync cycle, or from the status line's conflict
-/// field. All arrive as [WebworkSyncConflict] records, so D28 §8's "adds no new
+/// field. All arrive as [TomSyncConflict] records, so D28 §8's "adds no new
 /// conflict UI" is not a rule anyone has to remember — there is exactly one view
 /// and every producer routes to it.
 ///
@@ -23,6 +23,7 @@
 /// where being wrong costs the most.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -79,7 +80,7 @@ class WebworkMergeResolution {
 /// to the same state, so resolving a conflict still empties the list live.
 ///
 /// [conflicts] hands the view a caller's own conflicts directly (D5 S13) —
-/// any `(base, ours, theirs)` triple, as [WebworkMergeConflict.triple], for a
+/// any `(base, ours, theirs)` triple, as [webworkSectionConflict], for a
 /// document open at [WebworkDocumentConflicts.locator]. The view then shows
 /// those and nothing else, and resolves them exactly as it resolves the
 /// workspace's own.
@@ -383,18 +384,18 @@ sealed class _ConflictRow {
   ///
   /// The one place the queue's heterogeneity is resolved, and a dispatch rather
   /// than a method on the conflict: how a conflict is *displayed* is a UI
-  /// decision, and [WebworkSyncConflict] deliberately carries nothing but its
+  /// decision, and [TomSyncConflict] deliberately carries nothing but its
   /// anchor.
   static _ConflictRow of({
     required String locator,
-    required WebworkSyncConflict conflict,
+    required TomSyncConflict conflict,
     WebworkDocument? document,
   }) => switch (conflict) {
-    WebworkMergeConflict() => _SectionRow(locator: locator, conflict: conflict),
-    WebworkConflictRecord() => _RecordRow(
+    TomMergeConflict<WebworkSection>() => _SectionRow(locator: locator, conflict: conflict),
+    TomConflictRecord<WebworkSection>() => _RecordRow(
       locator: locator,
       conflict: conflict,
-      kept: document?.sections[conflict.sectionId],
+      kept: document?.sections[conflict.key],
     ),
     WebworkAnnotationConflict() => _AnnotationRow(
       locator: locator,
@@ -453,12 +454,12 @@ sealed class _SectionScopedRow extends _ConflictRow {
 
 /// A document section conflict (D1 §8.3), as the merge that produced it saw it.
 final class _SectionRow extends _SectionScopedRow {
-  final WebworkMergeConflict conflict;
+  final TomMergeConflict<WebworkSection> conflict;
 
   const _SectionRow({required super.locator, required this.conflict});
 
   @override
-  String get sectionId => conflict.sectionId;
+  String get sectionId => conflict.key;
 
   /// The section that still exists on at least one side — what the list row
   /// names. Both sides being deletions is not a conflict, so one is non-null.
@@ -466,10 +467,10 @@ final class _SectionRow extends _SectionScopedRow {
       conflict.ours ?? conflict.theirs ?? conflict.base;
 
   @override
-  String get key => _ConflictRow._join([locator, conflict.sectionId]);
+  String get key => _ConflictRow._join([locator, conflict.key]);
 
   @override
-  String get headline => representative?.headline ?? conflict.sectionId;
+  String get headline => representative?.headline ?? conflict.key;
 
   @override
   String get subtitle =>
@@ -509,7 +510,7 @@ final class _SectionRow extends _SectionScopedRow {
 /// nobody knows which side was which: `retained` is whichever version lost, and
 /// a label that guessed would be read as a fact by the person deciding.
 final class _RecordRow extends _SectionScopedRow {
-  final WebworkConflictRecord conflict;
+  final TomConflictRecord<WebworkSection> conflict;
 
   /// The live section — the version the merge chose, as it stands now.
   ///
@@ -525,14 +526,14 @@ final class _RecordRow extends _SectionScopedRow {
   });
 
   @override
-  String get sectionId => conflict.sectionId;
+  String get sectionId => conflict.key;
 
   @override
-  String get key => _ConflictRow._join([locator, conflict.sectionId]);
+  String get key => _ConflictRow._join([locator, conflict.key]);
 
   @override
   String get headline =>
-      kept?.headline ?? conflict.retained?.headline ?? conflict.sectionId;
+      kept?.headline ?? conflict.retained?.headline ?? conflict.key;
 
   @override
   String get subtitle =>

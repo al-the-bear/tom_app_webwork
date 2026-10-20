@@ -375,7 +375,7 @@ void main() async {
       final result = webworkMergeDocuments(ours, theirs, base: ancestor);
       expect(result.conflicts, hasLength(1));
       final conflict = result.conflicts.single;
-      expect(conflict.sectionId, idIntro);
+      expect(conflict.key, idIntro);
       expect(conflict.chosen.content['text'], 'their intro edit');
       // Non-null because both sides edited: only a losing *deletion* has no
       // version to show.

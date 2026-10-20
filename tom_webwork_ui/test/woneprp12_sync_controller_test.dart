@@ -15,6 +15,7 @@
 /// accident.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -50,16 +51,16 @@ WebworkOpenDocument opened(String locator) =>
 void edit(WebworkOpenDocument open, String headline) =>
     open.document.updateHeadline(idRoot, headline);
 
-WebworkSyncStatus status(
+TomSyncStatus status(
   String locator, {
-  WebworkSyncState state = WebworkSyncState.clean,
+  TomSyncState state = TomSyncState.clean,
   int pendingCount = 0,
-  List<WebworkMergeConflict> conflicts = const [],
+  List<TomMergeConflict<WebworkSection>> conflicts = const [],
   bool offline = false,
   DateTime? lastSyncedAt,
   DateTime? rateLimitedUntil,
 }) =>
-    WebworkSyncStatus(
+    TomSyncStatus(
       locator: locator,
       state: state,
       pendingCount: pendingCount,
@@ -70,11 +71,11 @@ WebworkSyncStatus status(
       rateLimitedUntil: rateLimitedUntil,
     );
 
-WebworkMergeConflict conflict(String sectionId) {
+TomMergeConflict<WebworkSection> conflict(String sectionId) {
   final section = WebworkSection(
       id: sectionId, headline: 'S', type: WebworkSectionType.text);
-  return WebworkMergeConflict(
-    sectionId: sectionId,
+  return TomMergeConflict<WebworkSection>(
+    key: sectionId,
     base: null,
     ours: section,
     theirs: section,
@@ -118,7 +119,7 @@ class _DeadStorage extends TomStorage {
   }
 }
 
-WebworkSyncScheduler newScheduler() => WebworkSyncScheduler();
+TomSyncScheduler newScheduler() => TomSyncScheduler();
 
 /// A controller that can [WebworkSyncController.track] documents.
 ///
@@ -126,7 +127,7 @@ WebworkSyncScheduler newScheduler() => WebworkSyncScheduler();
 /// D28 §9 sync unit is a document or a collaboration sidecar, and the scheduler
 /// drives both, so it asks each unit for its own backend instead of holding one.
 WebworkSyncController newController(
-  WebworkSyncScheduler scheduler, {
+  TomSyncScheduler scheduler, {
   TomStorage? storage,
 }) =>
     WebworkSyncController(
@@ -142,7 +143,7 @@ void main() {
     test('W12-23: an empty workspace is the empty aggregate', () {
       final aggregate = WebworkAggregateSyncStatus.from(const []);
       expect(aggregate.documentCount, 0);
-      expect(aggregate.state, WebworkSyncState.clean);
+      expect(aggregate.state, TomSyncState.clean);
       expect(aggregate.hasConflicts, isFalse);
       expect(aggregate.lastSyncedAt, isNull);
     });
@@ -151,9 +152,9 @@ void main() {
       expect(
         WebworkAggregateSyncStatus.from([
           status(locA),
-          status(locB, state: WebworkSyncState.dirty),
+          status(locB, state: TomSyncState.dirty),
         ]).state,
-        WebworkSyncState.dirty,
+        TomSyncState.dirty,
       );
     });
 
@@ -163,10 +164,10 @@ void main() {
       // would mean "something is happening right now" is never once shown.
       expect(
         WebworkAggregateSyncStatus.from([
-          status(locA, state: WebworkSyncState.dirty),
-          status(locB, state: WebworkSyncState.syncing),
+          status(locA, state: TomSyncState.dirty),
+          status(locB, state: TomSyncState.syncing),
         ]).state,
-        WebworkSyncState.syncing,
+        TomSyncState.syncing,
       );
     });
 
@@ -174,19 +175,19 @@ void main() {
         'person', () {
       expect(
         WebworkAggregateSyncStatus.from([
-          status(locA, state: WebworkSyncState.syncing),
+          status(locA, state: TomSyncState.syncing),
           status(locB,
-              state: WebworkSyncState.conflicted, conflicts: [conflict(idRoot)]),
+              state: TomSyncState.conflicted, conflicts: [conflict(idRoot)]),
         ]).state,
-        WebworkSyncState.conflicted,
+        TomSyncState.conflicted,
       );
     });
 
     test('W12-27: counts add up across documents', () {
       final aggregate = WebworkAggregateSyncStatus.from([
-        status(locA, state: WebworkSyncState.dirty, pendingCount: 2),
+        status(locA, state: TomSyncState.dirty, pendingCount: 2),
         status(locB,
-            state: WebworkSyncState.conflicted,
+            state: TomSyncState.conflicted,
             pendingCount: 3,
             conflicts: [conflict(idRoot), conflict(locB)]),
       ]);
@@ -232,7 +233,7 @@ void main() {
         status(locA, rateLimitedUntil: t0),
         status(locB, rateLimitedUntil: later),
       ]);
-      expect(aggregate.isRateLimited, isTrue);
+      expect(aggregate.rateLimitedUntil, isNotNull);
       expect(aggregate.rateLimitedUntil, later);
     });
 
@@ -255,7 +256,7 @@ void main() {
       final controller = WebworkSyncController.unsynced();
       addTearDown(controller.dispose);
       expect(controller.isSyncing, isFalse);
-      expect(controller.isPolling, isFalse);
+      expect((controller.scheduler?.isPolling ?? false), isFalse);
       expect(controller.statusFor(locA), isNull);
       expect(controller.aggregate.documentCount, 0);
       expect(controller.settings.pollInterval,
@@ -270,7 +271,7 @@ void main() {
 
       final engine = controller.track(opened(locA));
       expect(engine, isNotNull);
-      expect(controller.statusFor(locA)?.state, WebworkSyncState.clean);
+      expect(controller.statusFor(locA)?.state, TomSyncState.clean);
       expect(controller.aggregate.documentCount, 1);
       await engine!.dispose();
     });
@@ -301,8 +302,8 @@ void main() {
       edit(open, 'edited');
       await Future<void>.delayed(Duration.zero);
 
-      expect(controller.statusFor(locA)?.state, WebworkSyncState.dirty);
-      expect(controller.aggregate.state, WebworkSyncState.dirty);
+      expect(controller.statusFor(locA)?.state, TomSyncState.dirty);
+      expect(controller.aggregate.state, TomSyncState.dirty);
       expect(notified, greaterThan(0));
     });
 
@@ -370,11 +371,11 @@ void main() {
       final engine = controller.track(opened(locA))!;
       controller.applySettings(
         WebworkSyncSettings(pollInterval: const Duration(seconds: 900))
-            .withDirection(locA, WebworkSyncDirection.pullOnly),
+            .withDirection(locA, TomSyncDirection.pullOnly),
       );
 
       expect(controller.settings.pollInterval, const Duration(seconds: 900));
-      expect(engine.direction, WebworkSyncDirection.pullOnly);
+      expect(engine.direction, TomSyncDirection.pullOnly);
     });
 
     test('W12-41: disabling sync stops the timer without forgetting the loop',
@@ -385,21 +386,21 @@ void main() {
       addTearDown(controller.dispose);
 
       // A document, because membership is one of the three things that decide
-      // whether a timer is wanted (`WebworkSyncScheduler._reschedule`) and this
+      // whether a timer is wanted (`TomSyncScheduler._reschedule`) and this
       // test is about one of the other two. An empty workspace arms no timer
       // however loudly the loop is asked for, so without this the assertion
       // below would pass or fail for a reason it is not about.
       controller.track(opened(locA));
 
       scheduler.start();
-      expect(controller.isPolling, isTrue);
+      expect((controller.scheduler?.isPolling ?? false), isTrue);
 
       controller.applySettings(WebworkSyncSettings(enabled: false));
-      expect(controller.isPolling, isFalse);
+      expect((controller.scheduler?.isPolling ?? false), isFalse);
       expect(scheduler.isRunning, isTrue);
 
       controller.applySettings(WebworkSyncSettings());
-      expect(controller.isPolling, isTrue);
+      expect((controller.scheduler?.isPolling ?? false), isTrue);
     });
   });
 
@@ -426,16 +427,16 @@ void main() {
       engine.recordConflicts([conflict('s-1'), conflict('s-2')]);
       await Future<void>.delayed(Duration.zero);
 
-      expect(controller.statusFor(locA)?.state, WebworkSyncState.conflicted);
+      expect(controller.statusFor(locA)?.state, TomSyncState.conflicted);
       expect(controller.conflicts.single.conflicts, hasLength(2));
 
       controller.resolved(locA, sectionId: 's-1');
-      expect(controller.conflicts.single.conflicts.single.sectionId, 's-2');
-      expect(controller.statusFor(locA)?.state, WebworkSyncState.conflicted);
+      expect(controller.conflicts.single.conflicts.single.anchor, 's-2');
+      expect(controller.statusFor(locA)?.state, TomSyncState.conflicted);
 
       controller.resolved(locA, sectionId: 's-2');
       expect(controller.conflicts, isEmpty);
-      expect(controller.statusFor(locA)?.state, WebworkSyncState.clean);
+      expect(controller.statusFor(locA)?.state, TomSyncState.clean);
     });
 
     test('W12-44: resolving a whole document clears every row at once', () async {

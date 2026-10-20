@@ -1,3 +1,4 @@
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:tom_basics/utilities.dart';
 import 'dart:typed_data';
 
@@ -6,7 +7,6 @@ import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/asset.dart';
-import '../model/conflict.dart';
 import '../model/document.dart';
 import '../model/errors.dart';
 import '../model/format_migration.dart';
@@ -16,7 +16,6 @@ import '../model/preferences.dart';
 import 'package:tom_crypto/protected_value.dart';
 import '../model/ref.dart';
 import '../model/section.dart';
-import '../store/bundle_store.dart' show webworkHistoryDepth;
 import '../yaml/section_codec.dart';
 
 /// KDBX container serializer (`mydoc.webwork.kdbx`, AuthPass on-disk format).
@@ -175,7 +174,7 @@ class WebworkKdbxStore {
     Credentials credentials, {
     String name = 'webwork',
     List<String>? warnings,
-    int historyDepth = webworkHistoryDepth,
+    int historyDepth = tomHistoryDepth,
   }) {
     final file = format.create(credentials, name);
     writeInto(doc, file, warnings: warnings, historyDepth: historyDepth);
@@ -210,7 +209,7 @@ class WebworkKdbxStore {
     KdbxFile file, {
     Map<String, WebworkSection> extraHistory = const {},
     List<String>? warnings,
-    int historyDepth = webworkHistoryDepth,
+    int historyDepth = tomHistoryDepth,
     String? locator,
   }) {
     final meta = file.body.meta.customData;
@@ -262,17 +261,19 @@ class WebworkKdbxStore {
     // Retained-but-not-current versions. A section that is no longer in the
     // document has no entry to hang history off, so its loser is dropped
     // rather than resurrecting a deleted section.
-    final retainedIndexes = <String, int>{};
+    final history = _historyOf(records);
+    final retainedIndexes = <String, String>{};
     for (final retained in extraHistory.entries) {
-      final entry = live[retained.key];
-      if (entry == null) continue;
-      entry.history.add(_historySnapshot(retained.value, records,
-          fragment: fragments['history:${retained.key}']));
-      retainedIndexes[retained.key] = entry.history.length - 1;
+      if (!live.containsKey(retained.key)) continue;
+      retainedIndexes[retained.key] = history.retain(
+        retained.key,
+        _historySnapshot(retained.value, records,
+            fragment: fragments['history:${retained.key}']),
+      );
     }
 
     _writeConflicts(
-        doc, records, live, retainedIndexes, warnings ?? <String>[]);
+        doc, records, history, live, retainedIndexes, warnings ?? <String>[]);
     _writePreferences(doc, records, preferencesEntry);
     // Every asset to be written must already be loaded
     // ([TomAssetStore.materialize]); the asset writer is synchronous, as the
@@ -303,7 +304,7 @@ class WebworkKdbxStore {
     // element: a prune that ran first would leave a just-deleted section at
     // the bound plus one, which is the bound meaning two things depending on
     // what the save happened to do.
-    _pruneHistory(doc, records, live, historyDepth);
+    _pruneHistory(doc, records, history, live, historyDepth);
     doc.markClean();
   }
 
@@ -366,18 +367,20 @@ class WebworkKdbxStore {
   void _writeConflicts(
     WebworkDocument doc,
     TomKdbxRecordStore records,
+    TomKdbxHistoryStore history,
     Map<String, KdbxEntry> live,
-    Map<String, int> retainedIndexes,
+    Map<String, String> retainedIndexes,
     List<String> warnings,
   ) {
     final conflictRecords = <Map<String, Object?>>[];
     for (final record in doc.conflicts) {
-      final entry = live[record.sectionId];
+      final entry = live[record.key];
       // No entry, no history to name — the same reason the bundle skips a
       // record for a section its manifest does not list.
       if (entry == null) continue;
-      var index = retainedIndexes[record.sectionId] ??
-          _storedLoserIndex(record.loser, entry);
+      final stored = record.loser;
+      var index = retainedIndexes[record.key] ??
+          (stored != null && history.holds(record.key, stored) ? stored : null);
       if (index == null) {
         final retained = record.retained;
         if (retained == null) {
@@ -386,14 +389,13 @@ class WebworkKdbxStore {
           // can do — §8.4's entry *is* a pointer at a retained state — but
           // dropping it silently would let a section stop being unsettled with
           // no trace, so the save says so (D1 §9.6).
-          warnings.add(_unwritableConflict(record.sectionId));
+          warnings.add(_unwritableConflict(record.key));
           continue;
         }
-        entry.history.add(_historySnapshot(retained, records));
-        index = entry.history.length - 1;
+        index = history.retain(record.key, _historySnapshot(retained, records));
       }
-      record.loser = index.toString();
-      conflictRecords.add({'section': record.sectionId, 'loser': index});
+      record.loser = index;
+      conflictRecords.add({'section': record.key, 'loser': int.parse(index)});
     }
 
     final meta = records.meta;
@@ -415,8 +417,8 @@ class WebworkKdbxStore {
   /// Drops all but the newest [depth] snapshots of each entry (D1 §8.2), and
   /// re-points every §8.4 record at where its snapshot ended up.
   ///
-  /// **The renumbering is the whole difficulty, and it is why this is not the
-  /// bundle's code with a different loop.** Mode a names a snapshot by a path,
+  /// **The renumbering is the whole difficulty**, and why the history store
+  /// answers the locators it moved. Mode a names a snapshot by a path,
   /// which removing a sibling does not change; mode b names one by its
   /// *position* in `KdbxEntry.history`, which removing an earlier element
   /// shifts. A prune that forgot to re-point would leave every record on that
@@ -430,50 +432,39 @@ class WebworkKdbxStore {
   void _pruneHistory(
     WebworkDocument doc,
     TomKdbxRecordStore records,
+    TomKdbxHistoryStore history,
     Map<String, KdbxEntry> live,
     int depth,
   ) {
-    if (depth < 0) return;
-    // Every section entry in the file, not only the live ones. A deleted
-    // section is **recycled with its history** (§8.2), so a walk driven by the
-    // live map would leave exactly the case where growth stops being touched
-    // again — and mode a prunes a deleted section's `.history/` tree, so
-    // skipping it here would make one number mean two things.
-    //
-    // A recycled entry cannot be named by a §8.4 record: a record anchors on a
-    // section the document still has. `live[...]` is null for it, so it is
-    // pruned to the bound with nothing protected, which is correct rather than
-    // a shortcut.
-    final byId = <String, KdbxEntry>{};
-    for (final entry in records.allEntries()) {
-      if (entry.getString(keyType) == null) continue;
-      final id = tomCanonicalFromKdbxUuid(entry.uuid);
-      // The asset entry's history is where retired assets live (§6.6), and,
-      // like the bundle's `.history/.assets/`, it is append-only: pruning it
-      // would orphan an image a retained section snapshot still names.
-      if (id == assetsEntryUuid) continue;
-      byId[id] = entry;
-    }
-    for (final id in live.keys) {
-      byId[id] = live[id]!;
-    }
-
-    for (final section in byId.entries) {
-      final entry = section.value;
-      final record =
-          live.containsKey(section.key) ? doc.conflictFor(section.key) : null;
-      final moved = records.pruneHistory(
-        entry,
-        depth,
-        protectedIndex: int.tryParse(record?.loser ?? ''),
-      );
-      if (moved != null) record!.loser = moved.toString();
+    // A recycled entry cannot be named by a §8.4 record — a record anchors on
+    // a section the document still has — so only live records are protected.
+    final moved = history.prune(
+      depth: depth,
+      protected: {
+        for (final record in doc.conflicts)
+          if (live.containsKey(record.key) && record.loser != null)
+            record.key: record.loser!,
+      },
+    );
+    for (final entry in moved.entries) {
+      doc.conflictFor(entry.key)!.loser = entry.value;
     }
 
     // Written last so the key reflects the re-pointed indices rather than the
     // ones `_writeConflicts` emitted a moment ago.
     _restampConflicts(doc, records, live);
   }
+
+  /// The D1 §8.2 history of [records]: every section entry's
+  /// `KdbxEntry.history`, the asset entry's left append-only (§6.6) — like the
+  /// bundle's `.history/.assets/`, pruning it would orphan an image a retained
+  /// section snapshot still names.
+  static TomKdbxHistoryStore _historyOf(TomKdbxRecordStore records) =>
+      TomKdbxHistoryStore(
+        records,
+        isRecord: (entry) => entry.getString(keyType) != null,
+        appendOnly: const {assetsEntryUuid},
+      );
 
   /// Re-emits `webwork.conflicts` from the records as they now stand.
   void _restampConflicts(
@@ -483,10 +474,10 @@ class WebworkKdbxStore {
   ) {
     final conflictRecords = <Map<String, Object?>>[];
     for (final record in doc.conflicts) {
-      if (!live.containsKey(record.sectionId)) continue;
+      if (!live.containsKey(record.key)) continue;
       final index = int.tryParse(record.loser ?? '');
       if (index == null) continue;
-      conflictRecords.add({'section': record.sectionId, 'loser': index});
+      conflictRecords.add({'section': record.key, 'loser': index});
     }
     final meta = records.meta;
     if (conflictRecords.isEmpty) {
@@ -505,13 +496,6 @@ class WebworkKdbxStore {
   static String _unwritableConflict(String sectionId) =>
       'Unresolved conflict on section $sectionId is no longer recorded: its '
       'superseded state was missing from the container it was read from.';
-
-  /// The record's own index, if it still addresses a snapshot on [entry].
-  static int? _storedLoserIndex(String? loser, KdbxEntry entry) {
-    final index = int.tryParse(loser ?? '');
-    if (index == null || index < 0 || index >= entry.history.length) return null;
-    return index;
-  }
 
   /// Writes the §6.7 reserved preferences entry from [doc]'s preferences.
   ///
@@ -754,7 +738,7 @@ class WebworkKdbxStore {
   /// What the loss costs is stated at the two places it is visible — the D5 §5
   /// row renders the superseded side as unreachable rather than as a deletion,
   /// and the next save reports the record it could not write.
-  List<WebworkConflictRecord> _readConflicts(
+  List<TomConflictRecord<WebworkSection>> _readConflicts(
     String? fragment,
     Map<String, KdbxEntry> sectionEntries,
     WebworkMigrationPlan? plan,
@@ -769,15 +753,15 @@ class WebworkKdbxStore {
         location: locator,
       );
     }
-    final records = <WebworkConflictRecord>[];
+    final records = <TomConflictRecord<WebworkSection>>[];
     for (final raw in decoded.cast<Map<String, Object?>>()) {
       final sectionId = webworkCanonicalSectionId(raw['section'] as String);
       final index = raw['loser'] as int;
       final entry = sectionEntries[sectionId];
       final resolves =
           entry != null && index >= 0 && index < entry.history.length;
-      records.add(WebworkConflictRecord(
-        sectionId: sectionId,
+      records.add(TomConflictRecord<WebworkSection>(
+        key: sectionId,
         loser: index.toString(),
         retained: resolves
             ? _readSection(entry.history[index], plan, locator)

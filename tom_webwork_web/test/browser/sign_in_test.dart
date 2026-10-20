@@ -23,6 +23,7 @@
 @TestOn('browser')
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -131,7 +132,7 @@ void main() {
       keys: keys,
       signIn: signIn,
       sync: WebworkSyncController(
-        scheduler: WebworkSyncScheduler(),
+        scheduler: TomSyncScheduler(),
         journal: TomMediumCommitJournal(medium: journal),
         documentStore: WebworkDocumentStore(
           backends: [github],

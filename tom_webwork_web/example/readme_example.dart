@@ -11,6 +11,7 @@
 /// that names `package:web` does not resolve off the browser at all.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/github.dart';
@@ -43,7 +44,7 @@ Future<void> main() async {
       ),
     ),
     sync: WebworkSyncController(
-      scheduler: WebworkSyncScheduler(),
+      scheduler: TomSyncScheduler(),
       journal: TomMediumCommitJournal(
         medium: tomOpenBrowserMedium('webwork.journal'), // IndexedDB
       ),

@@ -6,6 +6,7 @@
 /// it, in either form.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:io';
 
 import 'package:test/test.dart';
@@ -39,7 +40,7 @@ void main() {
         medium: medium,
         scope: const WebworkAnnotationScope('mem:/library'),
         clock: () => t0.add(Duration(minutes: tick++)),
-        historyDepth: depth ?? webworkHistoryDepth,
+        historyDepth: depth ?? tomHistoryDepth,
       );
       await store.load();
       return store;
@@ -118,7 +119,7 @@ void main() {
     test(
         'D72-03: the newest N snapshots are kept, and N is the document '
         'history\'s [0930]', () async {
-      expect(webworkHistoryDepth, 20);
+      expect(tomHistoryDepth, 20);
       for (var n = 0; n < 26; n++) {
         final store = await session();
         await store.addComment(idIntro, comment(n));
@@ -127,7 +128,7 @@ void main() {
       }
       // 26 sessions replaced the file 25 times.
       final kept = await history();
-      expect(kept, hasLength(webworkHistoryDepth));
+      expect(kept, hasLength(tomHistoryDepth));
 
       // The newest: the last snapshot is the file as the last session found
       // it, which holds every comment but the last.
@@ -241,7 +242,7 @@ void main() {
           .rootGroup
           .entries
           .singleWhere(WebworkKdbxAnnotationStore.isBucketEntry);
-      expect(entry.history, hasLength(webworkHistoryDepth));
+      expect(entry.history, hasLength(tomHistoryDepth));
 
       int comments(KdbxEntry version) => const WebworkCollaborationCodec()
           .decodeBucket(version
@@ -300,7 +301,7 @@ void main() {
       await writer.retireSource();
       await writer.dispose();
 
-      final stamp = WebworkBundleStore.historyTimestamp(t0);
+      final stamp = tomHistoryStamp(t0);
       final snapshot = File(
           '$folder/${WebworkCollaborationFiles.historyDir}/'
           '$stamp.retired.webwork.kdbx');

@@ -9,6 +9,7 @@
 /// it cannot be the one path that asks a blocked backend for its head.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
@@ -51,8 +52,8 @@ WebworkDocument seedDoc() {
 class Workspace {
   final FakeGitHubServer server;
   final TomGitHubStorage storage;
-  final WebworkSyncScheduler scheduler;
-  final List<WebworkSyncEngine> engines;
+  final TomSyncScheduler scheduler;
+  final List<TomSyncEngine> engines;
 
   Workspace._(this.server, this.storage, this.scheduler, this.engines);
 
@@ -73,13 +74,13 @@ class Workspace {
       backends: [storage],
       codecs: const [WebworkBundleDocumentCodec()],
     );
-    final scheduler = WebworkSyncScheduler(clock: clock);
-    final engines = <WebworkSyncEngine>[];
+    final scheduler = TomSyncScheduler(clock: clock);
+    final engines = <TomSyncEngine>[];
     for (var n = 1; n <= documents; n++) {
       final open =
           WebworkOpenDocument(locator: locatorFor(n), document: seedDoc());
       await store.save(open, now: t0);
-      final engine = WebworkSyncEngine(
+      final engine = TomSyncEngine(
         unit: WebworkDocumentSyncUnit(store: store, open: open),
         journal: (n == 1 ? journal : null) ?? TomMemoryCommitJournal(),
         clock: clock,

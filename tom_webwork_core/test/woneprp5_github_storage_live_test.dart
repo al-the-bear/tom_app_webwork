@@ -382,7 +382,7 @@ void main() {
           await store.save(a, now: t0.add(const Duration(minutes: 9)));
 
       expect(result.attempts, 2);
-      expect(result.conflicts.single.sectionId, idIntro);
+      expect(result.conflicts.single.key, idIntro);
 
       await settleObject(storage, locator, expected: result.head);
       final converged = await store.open(locator);

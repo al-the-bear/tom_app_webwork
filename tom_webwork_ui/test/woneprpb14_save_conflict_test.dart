@@ -1,6 +1,6 @@
 /// woneprpb14 — a raced same-section save reaches the user, not just the log.
 ///
-/// The woneprp12 merge tests inject synthetic [WebworkMergeConflict]s straight
+/// The woneprp12 merge tests inject synthetic [TomMergeConflict]s straight
 /// into `recordConflicts`, and the one real CAS race in the suite
 /// (`lifecycle_controller_test.dart`) edits *disjoint* sections and stops at the
 /// store. Between them sat the seam this file covers: whether a

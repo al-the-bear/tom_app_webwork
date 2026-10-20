@@ -1,8 +1,8 @@
 /// woneprpc58 — the D5 §5 view opens on a **reopened** conflict, in both modes.
 ///
-/// Every merge-view test until now drove a `WebworkMergeConflict` — the rich
+/// Every merge-view test until now drove a `TomMergeConflict<WebworkSection>` — the rich
 /// object a merge produces with both sides in hand, which lives only as long as
-/// the process does. The §8.4 `WebworkConflictRecord` is the other kind: what a
+/// the process does. The §8.4 `TomConflictRecord<WebworkSection>` is the other kind: what a
 /// document remembers about an unsettled section across a save, a close and a
 /// reopen, and it reaches the same view through the same queue.
 ///
@@ -18,6 +18,7 @@
 ///    has to be visible.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -56,7 +57,7 @@ Widget launcher(WebworkAppState state) => MaterialApp(
 Future<void> openView(
   WidgetTester tester,
   WebworkAppState state,
-  WebworkConflictRecord record,
+  TomConflictRecord<WebworkSection> record,
 ) async {
   await tester.pumpWidget(launcher(state));
   state.workspace.openDocument(harness.opened(locA));
@@ -78,8 +79,8 @@ void main() {
       await openView(
         tester,
         state,
-        WebworkConflictRecord(
-          sectionId: harness.idIntro,
+        TomConflictRecord<WebworkSection>(
+          key: harness.idIntro,
           loser: '.history/${harness.idIntro}/20260921T090000000.webwork.yaml',
           retained: losing(),
         ),
@@ -106,8 +107,8 @@ void main() {
       await openView(
         tester,
         state,
-        WebworkConflictRecord(
-          sectionId: harness.idIntro,
+        TomConflictRecord<WebworkSection>(
+          key: harness.idIntro,
           loser: '.history/${harness.idIntro}/20260921T090000000.webwork.yaml',
         ),
       );
@@ -132,7 +133,7 @@ void main() {
       await openView(
         tester,
         state,
-        WebworkConflictRecord(sectionId: harness.idIntro, loser: '3'),
+        TomConflictRecord<WebworkSection>(key: harness.idIntro, loser: '3'),
       );
 
       expect(find.byKey(const Key('webwork-merge-confirm')), findsOneWidget);
@@ -156,9 +157,9 @@ Future<WebworkAppState> openMixed(WidgetTester tester) async {
   await tester.pumpWidget(launcher(state));
   state.workspace.openDocument(harness.opened(locA));
   state.sync.recordConflicts(locA, [
-    WebworkConflictRecord(sectionId: harness.idIntro, loser: '3'),
-    WebworkConflictRecord(
-      sectionId: harness.idRoot,
+    TomConflictRecord<WebworkSection>(key: harness.idIntro, loser: '3'),
+    TomConflictRecord<WebworkSection>(
+      key: harness.idRoot,
       loser: '4',
       retained: WebworkSection(
         id: harness.idRoot,
@@ -215,7 +216,7 @@ void woneprpd71() {
       await openView(
         tester,
         state,
-        WebworkConflictRecord(sectionId: harness.idIntro, loser: '3'),
+        TomConflictRecord<WebworkSection>(key: harness.idIntro, loser: '3'),
       );
 
       expect(find.byKey(const Key('webwork-merge-take-superseded')),
@@ -249,8 +250,8 @@ void woneprpd71() {
       await openView(
         tester,
         state,
-        WebworkConflictRecord(
-          sectionId: harness.idIntro,
+        TomConflictRecord<WebworkSection>(
+          key: harness.idIntro,
           loser: '3',
           retained: losing(),
         ),

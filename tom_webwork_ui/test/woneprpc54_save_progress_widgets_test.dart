@@ -19,12 +19,12 @@
 ///    loop is armed.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'package:tom_webwork_testkit/workspace_roots.dart';
@@ -96,9 +96,9 @@ void main() {
 
     testWidgets('C54-W3: an upload outranks `syncing` [0918]', (tester) async {
       final presentation = WebworkSyncPresentation.forDocument(
-        WebworkSyncStatus(
+        TomSyncStatus(
           locator: locA,
-          state: WebworkSyncState.syncing,
+          state: TomSyncState.syncing,
           pendingCount: 3,
           conflicts: const [],
           offline: false,
@@ -114,9 +114,9 @@ void main() {
     testWidgets(
         'C54-W4: but not a conflict or a key block [0918]', (tester) async {
       final blocked = WebworkSyncPresentation.forDocument(
-        WebworkSyncStatus(
+        TomSyncStatus(
           locator: locA,
-          state: WebworkSyncState.syncing,
+          state: TomSyncState.syncing,
           pendingCount: 0,
           conflicts: const [],
           offline: false,
@@ -136,9 +136,9 @@ void main() {
         'C54-W5: two concurrent uploads are counted, not summed [0918]',
         (tester) async {
       final aggregate = WebworkAggregateSyncStatus.from([
-        WebworkSyncStatus(
+        TomSyncStatus(
           locator: locA,
-          state: WebworkSyncState.syncing,
+          state: TomSyncState.syncing,
           pendingCount: 0,
           conflicts: const [],
           offline: false,
@@ -146,9 +146,9 @@ void main() {
           lastError: null,
           commitProgress: progress(done: 100, total: 1000),
         ),
-        WebworkSyncStatus(
+        TomSyncStatus(
           locator: '/ws/b.webwork',
-          state: WebworkSyncState.syncing,
+          state: TomSyncState.syncing,
           pendingCount: 0,
           conflicts: const [],
           offline: false,
@@ -267,9 +267,9 @@ void main() {
     });
 
     testWidgets(
-        'C54-W11: the clear names every field `WebworkSyncStatus` declares '
+        'C54-W11: the clear names every field `TomSyncStatus` declares '
         '[0918]', (tester) async {
-      // `reportCommitProgress` rebuilds the status by hand. `WebworkSyncStatus`
+      // `reportCommitProgress` rebuilds the status by hand. `TomSyncStatus`
       // has no `copyWith` and cannot usefully have one — clearing means writing
       // `commitProgress: null`, which is exactly what a copyWith cannot express
       // without a sentinel. So the hazard is a *construction* hazard: add a
@@ -282,13 +282,13 @@ void main() {
       // construction changed nothing and the mutation did not fire. The
       // invariant is about the *parameter list*, so this reads the parameter
       // list.
-      final declaration = File('${findWebworkRepoRoot().path}'
-          '/tom_webwork_core/lib/src/sync/sync_state.dart');
+      final declaration = File('${findWebworkRepoRoot().parent.path}'
+          '/tom_ai/core/tom_core_sync/lib/src/sync_state.dart');
       final controller = File('lib/src/sync/sync_controller.dart');
       expect(declaration.existsSync(), isTrue,
           reason: 'anti-vacuity: no declaration, nothing compared');
 
-      final ctor = RegExp(r'const WebworkSyncStatus\(\{(.*?)\}\);', dotAll: true)
+      final ctor = RegExp(r'const TomSyncStatus\(\{(.*?)\}\);', dotAll: true)
           .firstMatch(declaration.readAsStringSync());
       expect(ctor, isNotNull);
       final declared = RegExp(r'this\.(\w+)')
@@ -300,7 +300,7 @@ void main() {
 
       final body = controller.readAsStringSync();
       final from = body.indexOf('void reportCommitProgress(');
-      final construction = body.indexOf('_statuses[locator] = WebworkSyncStatus(', from);
+      final construction = body.indexOf('_statuses[locator] = TomSyncStatus(', from);
       final named = RegExp(r'(\w+):')
           .allMatches(body.substring(
               construction, body.indexOf('\n    );', construction)))
@@ -318,9 +318,9 @@ void main() {
         'C54-W8: with the blobs up and the ref not yet moved, it says '
         'finishing [0918]', (tester) async {
       final presentation = WebworkSyncPresentation.forDocument(
-        WebworkSyncStatus(
+        TomSyncStatus(
           locator: locA,
-          state: WebworkSyncState.syncing,
+          state: TomSyncState.syncing,
           pendingCount: 0,
           conflicts: const [],
           offline: false,

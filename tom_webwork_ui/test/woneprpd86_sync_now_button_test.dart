@@ -6,6 +6,7 @@
 /// backend on the loop waits.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -85,7 +86,7 @@ class ThrottledStorage extends TomStorage {
     ),
     keys: keys,
     sync: WebworkSyncController(
-      scheduler: WebworkSyncScheduler(clock: () => now),
+      scheduler: TomSyncScheduler(clock: () => now),
       journal: TomMemoryCommitJournal(),
       documentStore: WebworkDocumentStore(backends: [storage]),
     ),

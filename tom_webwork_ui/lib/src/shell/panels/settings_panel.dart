@@ -24,6 +24,7 @@
 /// other line.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -1196,11 +1197,11 @@ class _BackoffFieldsState extends State<_BackoffFields> {
 /// locator the user cannot currently see is one they cannot meaningfully judge.
 /// Overrides for closed documents survive untouched — [_apply] edits one key.
 /// The words the settings say for [direction] — never the enum's identifier.
-String _syncDirectionLabel(WebworkSyncDirection direction) =>
+String _syncDirectionLabel(TomSyncDirection direction) =>
     switch (direction) {
-      WebworkSyncDirection.twoWay => 'Both ways',
-      WebworkSyncDirection.pullOnly => 'Receive only',
-      WebworkSyncDirection.pushOnly => 'Send only',
+      TomSyncDirection.twoWay => 'Both ways',
+      TomSyncDirection.pullOnly => 'Receive only',
+      TomSyncDirection.pushOnly => 'Send only',
     };
 
 class _DirectionList extends StatelessWidget {
@@ -1249,11 +1250,11 @@ class _DirectionList extends StatelessWidget {
                     key: Key('webwork-settings-sync-plaintext-$locator'),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
-                DropdownButton<WebworkSyncDirection>(
+                DropdownButton<TomSyncDirection>(
                   isExpanded: true,
                   value: settings.directionFor(locator),
                   items: [
-                    for (final direction in WebworkSyncDirection.values)
+                    for (final direction in TomSyncDirection.values)
                       DropdownMenuItem(
                         value: direction,
                         child: Text(_syncDirectionLabel(direction)),

@@ -286,7 +286,7 @@ Future<void> main() async {
       ),
     ),
     sync: WebworkSyncController(
-      scheduler: WebworkSyncScheduler(),
+      scheduler: TomSyncScheduler(),
       journal: TomMediumCommitJournal(
         medium: tomOpenBrowserMedium('webwork.journal'), // IndexedDB
       ),

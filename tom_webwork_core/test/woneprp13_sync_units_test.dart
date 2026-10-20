@@ -15,11 +15,12 @@
 ///   and asked afterwards would pass every status assertion and still be wrong.
 /// - **C** *"each collaboration sidecar (D11) is an independent sync unit … The
 ///   collaboration file syncs by the **same loop**."* Tested by driving a
-///   sidecar through the same [WebworkSyncEngine], on the same scheduler, into
+///   sidecar through the same [TomSyncEngine], on the same scheduler, into
 ///   the same conflict queue as a document — because "same loop" is a claim
 ///   about the code that runs, not about the outcome.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -158,22 +159,22 @@ void main() {
     late MemoryRemote remote;
     late MemoryStorage storage;
     late WebworkDocumentStore store;
-    late WebworkSyncScheduler scheduler;
+    late TomSyncScheduler scheduler;
     late List<WebworkOpenDocument> opens;
-    late List<WebworkSyncEngine> engines;
+    late List<TomSyncEngine> engines;
 
     setUp(() async {
       remote = MemoryRemote();
       storage = MemoryStorage(remote);
       store = WebworkDocumentStore(backends: [storage]);
-      scheduler = WebworkSyncScheduler();
+      scheduler = TomSyncScheduler();
       opens = [];
       engines = [];
       for (var n = 1; n <= 3; n++) {
         final open =
             WebworkOpenDocument(locator: locatorFor(n), document: seedDoc());
         await store.save(open, now: t0);
-        final engine = WebworkSyncEngine(
+        final engine = TomSyncEngine(
           unit: WebworkDocumentSyncUnit(store: store, open: open),
           journal: TomMemoryCommitJournal(),
         );
@@ -191,16 +192,16 @@ void main() {
       store.close();
     });
 
-    WebworkSyncEngine engine(int n) => engines[n - 1];
+    TomSyncEngine engine(int n) => engines[n - 1];
     WebworkOpenDocument open(int n) => opens[n - 1];
 
     test('WONEPRP13-1: an edit to one document leaves the other two clean '
         '[0802]', () async {
       editInPlace(open(2), idIntro, 'only doc 2 moved', when: at(1));
 
-      expect(engine(1).state, WebworkSyncState.clean);
-      expect(engine(2).state, WebworkSyncState.dirty);
-      expect(engine(3).state, WebworkSyncState.clean);
+      expect(engine(1).state, TomSyncState.clean);
+      expect(engine(2).state, TomSyncState.dirty);
+      expect(engine(3).state, TomSyncState.clean);
 
       // And the states are separate *objects*, not one shared reading: each
       // status is keyed by its own container.
@@ -237,12 +238,12 @@ void main() {
 
       await scheduler.tick();
 
-      expect(engine(2).state, WebworkSyncState.conflicted);
+      expect(engine(2).state, TomSyncState.conflicted);
       expect(engine(2).conflicts, hasLength(1));
       expect(engine(1).conflicts, isEmpty);
       expect(engine(3).conflicts, isEmpty);
-      expect(engine(1).state, WebworkSyncState.clean);
-      expect(engine(3).state, WebworkSyncState.clean);
+      expect(engine(1).state, TomSyncState.clean);
+      expect(engine(3).state, TomSyncState.clean);
     });
 
     test('WONEPRP13-4: each unit journals its own offline commit [0802]',
@@ -269,9 +270,9 @@ void main() {
 
     test('WONEPRP13-5: per-document direction gates only that document '
         '[0802]', () async {
-      scheduler.applySettings(
+      scheduler.applyPolicy(
         WebworkSyncSettings.defaults.copyWith(
-          directions: {locatorFor(2): WebworkSyncDirection.pullOnly},
+          directions: {locatorFor(2): TomSyncDirection.pullOnly},
         ),
       );
 
@@ -280,9 +281,9 @@ void main() {
 
       await scheduler.tick();
 
-      expect(engine(1).state, WebworkSyncState.clean,
+      expect(engine(1).state, TomSyncState.clean,
           reason: 'doc 1 pushed');
-      expect(engine(2).state, WebworkSyncState.dirty,
+      expect(engine(2).state, TomSyncState.dirty,
           reason: 'doc 2 may not push, so its work is still unpublished');
 
       final elsewhere = await store.open(locatorFor(2));
@@ -297,7 +298,7 @@ void main() {
     late MemoryStorage storage;
     late WebworkDocumentStore store;
     late WebworkOpenDocument open;
-    late WebworkSyncEngine engine;
+    late TomSyncEngine engine;
 
     setUp(() async {
       remote = MemoryRemote();
@@ -305,7 +306,7 @@ void main() {
       store = WebworkDocumentStore(backends: [storage]);
       open = WebworkOpenDocument(locator: locatorFor(1), document: seedDoc());
       await store.save(open, now: t0);
-      engine = WebworkSyncEngine(
+      engine = TomSyncEngine(
         unit: WebworkDocumentSyncUnit(store: store, open: open),
         journal: TomMemoryCommitJournal(),
       );
@@ -378,7 +379,7 @@ void main() {
       final status = await engine.keySupplied();
 
       expect(engine.needsKey, isFalse);
-      expect(status.state, WebworkSyncState.clean);
+      expect(status.state, TomSyncState.clean);
       // Both sides are present: the merge the block deferred ran on release.
       expect(textOf(open.document, idTasks), 'theirs');
       expect(textOf(open.document, idIntro), 'ours');
@@ -395,11 +396,11 @@ void main() {
       final otherStorage = MemoryStorage(remote);
       final otherStore = WebworkDocumentStore(backends: [otherStorage]);
       final otherOpen = await otherStore.open(locatorFor(2));
-      final otherEngine = WebworkSyncEngine(
+      final otherEngine = TomSyncEngine(
         unit: WebworkDocumentSyncUnit(store: otherStore, open: otherOpen),
         journal: TomMemoryCommitJournal(),
       );
-      final scheduler = WebworkSyncScheduler()
+      final scheduler = TomSyncScheduler()
         ..add(engine)
         ..add(otherEngine);
       addTearDown(() async {
@@ -418,7 +419,7 @@ void main() {
       editInPlace(otherOpen, idIntro, 'the other document works', when: at(4));
       await scheduler.tick();
 
-      expect(otherEngine.state, WebworkSyncState.clean);
+      expect(otherEngine.state, TomSyncState.clean);
       expect(engine.needsKey, isTrue,
           reason: 'the locked one stayed locked, and stayed out of the way');
     });
@@ -431,7 +432,7 @@ void main() {
     late MemoryStorage storage;
     late InMemoryAnnotationStore annotations;
     late WebworkCollaborationSyncUnit unit;
-    late WebworkSyncEngine engine;
+    late TomSyncEngine engine;
 
     setUp(() async {
       remote = MemoryRemote();
@@ -445,7 +446,7 @@ void main() {
         storage: storage,
         folder: folder,
       );
-      engine = WebworkSyncEngine(
+      engine = TomSyncEngine(
         unit: unit,
         journal: TomMemoryCommitJournal(),
       );
@@ -483,11 +484,11 @@ void main() {
         'is [0802]', () async {
       await annotations.addComment(idIntro, comment('c1', 'first note'));
       await settle();
-      expect(engine.state, WebworkSyncState.dirty);
+      expect(engine.state, TomSyncState.dirty);
 
       final status = await engine.syncNow();
 
-      expect(status.state, WebworkSyncState.clean);
+      expect(status.state, TomSyncState.clean);
       expect(remote.exists(sidecarLocator), isTrue);
       expect(unit.head, isNotNull);
 
@@ -535,12 +536,12 @@ void main() {
 
       final status = await engine.syncNow();
 
-      expect(status.state, WebworkSyncState.conflicted);
+      expect(status.state, TomSyncState.conflicted);
       final conflict = status.conflicts.single;
       // Same queue, same interface — which is what lets one merge view read
       // both kinds (D5 §5).
       expect(conflict, isA<WebworkAnnotationConflict>());
-      expect(conflict.sectionId, idIntro);
+      expect(conflict.anchor, idIntro);
       final annotation = conflict as WebworkAnnotationConflict;
       expect(annotation.kind, WebworkAnnotationKind.comment);
       expect(annotation.id, cid('c1'));
@@ -572,7 +573,7 @@ void main() {
       engine.clearConflictRecord(conflict);
       await settle();
 
-      expect(engine.state, WebworkSyncState.dirty,
+      expect(engine.state, TomSyncState.dirty,
           reason: 'a resolution is an edit, and edits are pushed');
 
       await engine.syncNow();
@@ -582,7 +583,7 @@ void main() {
         remote.textSnapshot(sidecarLocator)[TomChangeset.containerPath]!,
       );
       expect(landed.sections[idIntro]!.comments.single.body, 'their edit');
-      expect(engine.state, WebworkSyncState.clean);
+      expect(engine.state, TomSyncState.clean);
     });
 
     test('WONEPRP13-16: a document and its folder sidecar are two units on one '
@@ -591,11 +592,11 @@ void main() {
       final open =
           WebworkOpenDocument(locator: locatorFor(1), document: seedDoc());
       await store.save(open, now: t0);
-      final documentEngine = WebworkSyncEngine(
+      final documentEngine = TomSyncEngine(
         unit: WebworkDocumentSyncUnit(store: store, open: open),
         journal: TomMemoryCommitJournal(),
       );
-      final scheduler = WebworkSyncScheduler()
+      final scheduler = TomSyncScheduler()
         ..add(engine)
         ..add(documentEngine);
       addTearDown(() async {
@@ -613,8 +614,8 @@ void main() {
 
       expect(storage.headsOfCalls, 1,
           reason: 'two units, one backend, one request');
-      expect(engine.state, WebworkSyncState.clean);
-      expect(documentEngine.state, WebworkSyncState.clean);
+      expect(engine.state, TomSyncState.clean);
+      expect(documentEngine.state, TomSyncState.clean);
       // Two containers, two revisions — the sidecar's head does not move when
       // the document is saved, and vice versa.
       expect(remote.headOf(sidecarLocator), isNotNull);
@@ -641,7 +642,7 @@ void main() {
       final recovered = await engine.syncNow();
 
       expect(recovered.pendingCount, 0);
-      expect(recovered.state, WebworkSyncState.clean);
+      expect(recovered.state, TomSyncState.clean);
       const codec = WebworkCollaborationCodec();
       final landed = codec.decode(
         remote.textSnapshot(sidecarLocator)[TomChangeset.containerPath]!,
@@ -673,7 +674,7 @@ void main() {
     late MemoryStorage storage;
     late WebworkDocumentStore store;
     late WebworkOpenDocument open;
-    late WebworkSyncEngine engine;
+    late TomSyncEngine engine;
 
     setUp(() async {
       remote = MemoryRemote();
@@ -681,7 +682,7 @@ void main() {
       store = WebworkDocumentStore(backends: [storage]);
       open = WebworkOpenDocument(locator: locatorFor(1), document: seedDoc());
       await store.save(open, now: t0);
-      engine = WebworkSyncEngine(
+      engine = TomSyncEngine(
         unit: WebworkDocumentSyncUnit(store: store, open: open),
         journal: TomMemoryCommitJournal(),
       );
@@ -708,7 +709,7 @@ void main() {
       expect(status.lastError, isNull);
       expect(status.offline, isFalse,
           reason: 'the remote answered; it just answered stale');
-      expect(status.state, WebworkSyncState.clean);
+      expect(status.state, TomSyncState.clean);
       expect(textOf(open.document, idTasks), 'original tasks');
       expect(open.head, headBefore);
     });
@@ -726,7 +727,7 @@ void main() {
       storage.staleHead = null;
       final status = await engine.syncNow();
 
-      expect(status.state, WebworkSyncState.clean);
+      expect(status.state, TomSyncState.clean);
       expect(textOf(open.document, idTasks), 'theirs',
           reason: 'D28 §4: a stale poll delays convergence and does not '
               'prevent it');
@@ -755,13 +756,13 @@ void main() {
       // the container is not there any more. This is the same ending
       // WONEPRP11-L5 reaches against a genuinely busy container — a stale read
       // is indistinguishable from contention, and safe for the same reason.
-      expect(status.lastError, isA<WebworkCasExhaustedException>());
+      expect(status.lastError, isA<TomCasExhaustedException>());
       expect(status.offline, isFalse,
           reason: 'the remote answered every time; it answered stale');
       expect(status.isRateLimited, isFalse);
       expect(status.pendingCount, 0,
           reason: 'nothing journalled — the changeset was rebuildable');
-      expect(status.state, WebworkSyncState.dirty,
+      expect(status.state, TomSyncState.dirty,
           reason: 'the document still owes the remote a write');
 
       // Nothing was lost on either side: ours is in the working copy, theirs
@@ -776,7 +777,7 @@ void main() {
       // the refusal a cost rather than a failure.
       storage.staleHead = null;
       final settled = await engine.syncNow();
-      expect(settled.state, WebworkSyncState.clean);
+      expect(settled.state, TomSyncState.clean);
       expect(settled.lastError, isNull);
       final landed = await store.open(locatorFor(1));
       expect(textOf(landed.document, idIntro), 'ours');
@@ -797,7 +798,7 @@ void main() {
 
       storage.staleHead = null;
       final settled = await engine.syncNow();
-      expect(settled.state, WebworkSyncState.clean);
+      expect(settled.state, TomSyncState.clean);
       final elsewhere = await store.open(locatorFor(1));
       expect(textOf(elsewhere.document, idIntro),
           'typed while the replica lagged');
@@ -816,7 +817,7 @@ void main() {
       // truthful one costs; it is the following tick that converges. Trusting
       // the handed-over value is what makes the batching affordable, and the
       // CAS is what makes trusting it safe (WONECODEPRPC7-3).
-      final scheduler = WebworkSyncScheduler()..add(engine);
+      final scheduler = TomSyncScheduler()..add(engine);
       addTearDown(scheduler.dispose);
       await otherDeviceEdits(remote, locatorFor(1), idTasks, 'theirs',
           when: at(2));

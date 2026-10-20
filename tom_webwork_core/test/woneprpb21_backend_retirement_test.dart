@@ -24,6 +24,7 @@
 /// that is asserted rather than assumed.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -148,7 +149,7 @@ void main() {
 
       expect(await medium.exists(WebworkCollaborationFiles.yaml), isFalse,
           reason: 'an emptied file would still claim the folder for §4.1');
-      final stamp = WebworkBundleStore.historyTimestamp(t0);
+      final stamp = tomHistoryStamp(t0);
       final snapshot = '${WebworkCollaborationFiles.historyDir}/'
           '$stamp.retired.webwork.yaml';
       expect(await medium.exists(snapshot), isTrue);
@@ -245,7 +246,7 @@ void main() {
 
       expect(File('$folder/${WebworkCollaborationFiles.kdbx}').existsSync(),
           isFalse);
-      final stamp = WebworkBundleStore.historyTimestamp(t0);
+      final stamp = tomHistoryStamp(t0);
       final snapshot = File('$folder/${WebworkCollaborationFiles.historyDir}/'
           '$stamp.retired.webwork.kdbx');
       expect(snapshot.existsSync(), isTrue);
@@ -264,7 +265,7 @@ void main() {
       await s.retire();
       await s.dispose();
 
-      final stamp = WebworkBundleStore.historyTimestamp(t0);
+      final stamp = tomHistoryStamp(t0);
       final bytes = File('$folder/${WebworkCollaborationFiles.historyDir}/'
               '$stamp.retired.webwork.kdbx')
           .readAsBytesSync();

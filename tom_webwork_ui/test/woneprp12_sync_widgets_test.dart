@@ -12,6 +12,7 @@
 /// route cannot see the route break.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -75,14 +76,14 @@ WebworkSection text(String id, String headline, String body) => WebworkSection(
       content: {'text': body},
     );
 
-WebworkMergeConflict conflict({
+TomMergeConflict<WebworkSection> conflict({
   String sectionId = idIntro,
   WebworkSection? base,
   WebworkSection? ours,
   WebworkSection? theirs,
 }) =>
-    WebworkMergeConflict(
-      sectionId: sectionId,
+    TomMergeConflict<WebworkSection>(
+      key: sectionId,
       base: base,
       ours: ours ?? text(sectionId, 'Intro', 'ours'),
       theirs: theirs ?? text(sectionId, 'Intro', 'theirs'),
@@ -214,7 +215,7 @@ WebworkAppState buildState({
     keys: keys,
     sync: syncing
         ? WebworkSyncController(
-            scheduler: WebworkSyncScheduler(),
+            scheduler: TomSyncScheduler(),
             journal: TomMemoryCommitJournal(),
             // The store belongs to the controller, not the scheduler: the
             // scheduler drives collaboration sidecars too (D28 §9) and those
@@ -250,7 +251,7 @@ Widget hostWidget(WebworkAppState state, Widget child) => MaterialApp(
 void flagConflicts(
   WebworkAppState state,
   String locator,
-  List<WebworkMergeConflict> conflicts, {
+  List<TomMergeConflict<WebworkSection>> conflicts, {
   WebworkDocument? document,
 }) {
   state.workspace.openDocument(opened(locator, document));
@@ -671,8 +672,8 @@ void main() {
         state,
         locA,
         [
-          WebworkMergeConflict(
-            sectionId: idIntro,
+          TomMergeConflict<WebworkSection>(
+            key: idIntro,
             base: text(idIntro, 'Intro', 'base'),
             ours: text(idIntro, 'Intro', 'ours'),
             theirs: null,
@@ -742,8 +743,8 @@ void main() {
         state,
         locA,
         [
-          WebworkMergeConflict(
-            sectionId: idSecret,
+          TomMergeConflict<WebworkSection>(
+            key: idSecret,
             base: null,
             ours: ours,
             theirs: theirs,
@@ -894,7 +895,7 @@ void main() {
 
       final dropdown = find.descendant(
         of: find.byKey(const Key('webwork-settings-sync-direction-$locA')),
-        matching: find.byType(DropdownButton<WebworkSyncDirection>),
+        matching: find.byType(DropdownButton<TomSyncDirection>),
       );
       // Below the Keys section on a build that opens encrypted documents.
       await tester.ensureVisible(dropdown);
@@ -905,9 +906,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(state.sync.settings.directionFor(locA),
-          WebworkSyncDirection.pullOnly);
+          TomSyncDirection.pullOnly);
       expect(state.sync.scheduler!.engineFor(locA)!.direction,
-          WebworkSyncDirection.pullOnly);
+          TomSyncDirection.pullOnly);
     });
   });
 
@@ -925,7 +926,7 @@ void main() {
       state.sync.recordConflicts(locA, [conflict()]);
 
       expect(state.sync.hasConflicts, isTrue);
-      expect(state.sync.statusFor(locA)?.state, WebworkSyncState.conflicted);
+      expect(state.sync.statusFor(locA)?.state, TomSyncState.conflicted);
       expect(state.sync.conflicts.single.conflicts, hasLength(1));
     });
 

@@ -1,5 +1,5 @@
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'change_event.dart';
-import 'conflict.dart';
 import 'document.dart';
 import 'section.dart';
 
@@ -291,13 +291,13 @@ class WebworkConflictEdit extends WebworkMutation {
   @override
   final String label;
 
-  final WebworkConflictRecord? previousRecord;
+  final TomConflictRecord<WebworkSection>? previousRecord;
 
   WebworkConflictEdit({
     required this.sectionId,
     required this.label,
-    required WebworkConflictRecord? previousRecord,
-  }) : previousRecord = previousRecord?.clone();
+    required TomConflictRecord<WebworkSection>? previousRecord,
+  }) : previousRecord = previousRecord?.copyWith((s) => s.clone());
 
   @override
   void _applyInverse(WebworkDocument document) {
@@ -305,7 +305,7 @@ class WebworkConflictEdit extends WebworkMutation {
     if (record == null) {
       document.resolveConflict(sectionId, origin: WebworkChangeOrigin.undo);
     } else {
-      document.recordConflict(record.clone(), origin: WebworkChangeOrigin.undo);
+      document.recordConflict(record.copyWith((s) => s.clone()), origin: WebworkChangeOrigin.undo);
     }
   }
 

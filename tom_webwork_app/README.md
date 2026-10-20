@@ -13,7 +13,7 @@ This root binds them.
 - **`main.dart`** — assembles `WebworkAppState` from a
   `WebworkWorkspaceController`, a `WebworkLifecycleController`, a
   `WebworkKeyController`, a `WebworkSyncController` driven by a
-  `WebworkSyncScheduler`, and a `WebworkAnnotationController` (D11). It
+  `TomSyncScheduler`, and a `WebworkAnnotationController` (D11). It
   registers **both** wave-1 storage
   backends — the local filesystem and GitHub (D3 §2.3), built by
   `tom_webwork_desktop`'s `webworkDesktopStorageTiers`, the builder the Forge
@@ -600,7 +600,7 @@ WebworkAppState buildDesktopRoot() {
     lifecycle: lifecycle,
     keys: keys,
     sync: WebworkSyncController(
-      scheduler: WebworkSyncScheduler()..start(),
+      scheduler: TomSyncScheduler()..start(),
       // 2b. Where a refused commit is kept. Durable, because that is the only
       //     version of the D3 §4 journal that does anything; which medium backs
       //     it is a root decision like the backends above — a folder here,

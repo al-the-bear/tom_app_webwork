@@ -11,6 +11,7 @@
 /// a password field or the passphrase that opened the vault.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -113,7 +114,7 @@ _Rig _device(MemoryRemote remote) {
     lifecycle: lifecycle,
     keys: keys,
     sync: WebworkSyncController(
-      scheduler: WebworkSyncScheduler(diagnostics: log),
+      scheduler: TomSyncScheduler(diagnostics: log),
       journal: TomMemoryCommitJournal(),
       documentStore: lifecycle.store,
     ),

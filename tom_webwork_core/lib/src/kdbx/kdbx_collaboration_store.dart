@@ -18,6 +18,7 @@
 /// links no `kdbx`.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -30,7 +31,6 @@ import '../collaboration/annotation_store.dart';
 import '../collaboration/collaboration_container.dart';
 import '../model/annotation.dart';
 import '../model/collaboration.dart';
-import '../store/bundle_store.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 
 /// `WebworkAnnotationStore` over the folder's encrypted collaboration file.
@@ -211,7 +211,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
       return;
     }
 
-    final stamp = WebworkBundleStore.historyTimestamp(clock());
+    final stamp = tomHistoryStamp(clock());
     const suffix = '${WebworkCollaborationFiles.retiredMarker}.webwork.kdbx';
     var path = '${WebworkCollaborationFiles.historyDir}/$stamp$suffix';
     var counter = 1;
@@ -330,7 +330,7 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
   static void writeCollaboration(
     KdbxFile file,
     WebworkCollaboration collaboration, {
-    int historyDepth = webworkHistoryDepth,
+    int historyDepth = tomHistoryDepth,
   }) {
     final group = file.body.rootGroup;
     final existing = <String, KdbxEntry>{
@@ -492,7 +492,7 @@ const _codec = WebworkCollaborationCodec();
 /// first.
 ///
 /// The stamp sorts lexicographically in chronological order by construction
-/// (`WebworkBundleStore.historyTimestamp`), so sorting paths *is* sorting by
+/// (`tomHistoryStamp`), so sorting paths *is* sorting by
 /// time and no parsing is needed.
 ///
 /// Filtered on the `.webwork.yaml` suffix, not just the folder prefix: the same
@@ -652,7 +652,7 @@ Future<void> _convertKdbxToYaml({
       }
     }
     final path = '${WebworkCollaborationFiles.historyDir}/'
-        '${WebworkBundleStore.historyTimestamp(stamp.toUtc())}.webwork.yaml';
+        '${tomHistoryStamp(stamp.toUtc())}.webwork.yaml';
     writes[path] = Uint8List.fromList(utf8.encode(_codec.encode(snapshot)));
   }
 

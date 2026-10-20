@@ -25,6 +25,7 @@
 ///    *wrong* superseded side, which is worse than showing none.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
@@ -78,13 +79,13 @@ void main() async {
     final medium = TomMemoryBundleMedium();
     var doc = sampleDoc();
     await store.save(doc, medium,
-        now: t0, historyDepth: depth ?? webworkHistoryDepth);
+        now: t0, historyDepth: depth ?? tomHistoryDepth);
     for (var i = 1; i <= edits; i++) {
       doc = await store.load(medium);
       doc.updateContent(idIntro, {'text': 'v$i'});
       await store.save(doc, medium,
           now: t0.add(Duration(minutes: i)),
-          historyDepth: depth ?? webworkHistoryDepth);
+          historyDepth: depth ?? tomHistoryDepth);
     }
     return medium;
   }
@@ -329,7 +330,7 @@ void main() async {
 
   group('WONEPRPC59 one policy, two mechanisms', () {
     test('C59-09: the depth is declared once and shared [0921]', () {
-      expect(webworkHistoryDepth, 20,
+      expect(tomHistoryDepth, 20,
           reason: 'a bound rather than a measurement, but a *stated* one — '
               'and one number, because §8.2 is one rule and a per-mode '
               'policy would make a conversion lose versions in one '

@@ -8,10 +8,10 @@
 /// log keeps come from one producer and cannot drift.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import '../model/errors.dart';
-import 'document_store.dart';
 
 /// Which lifecycle command failed.
 enum WebworkStorageStep {
@@ -36,14 +36,14 @@ enum WebworkStorageStep {
 /// file that is not a Webwork container — and the same request meets the same
 /// fact. Offering to try again for those is an offer that cannot be kept.
 ///
-/// A [WebworkCommitFailedException] is judged by its cause. The store wraps
+/// A [TomCommitFailedException] is judged by its cause. The store wraps
 /// every commit failure that is not a lost race or a quota refusal in one, so
 /// the wrapper says only "the commit did not land"; what it met is the cause.
 /// A cause that is not a storage exception at all — a socket error, a file
 /// system error — came from under the backend, and counts as the moment
 /// rather than the document.
 bool webworkStorageFailureIsRetryable(Object error) {
-  if (error is WebworkCommitFailedException) {
+  if (error is TomCommitFailedException) {
     final cause = error.cause;
     return cause is! TomStorageException ||
         webworkStorageFailureIsRetryable(cause);
@@ -74,7 +74,7 @@ TomDiagnosticNotice webworkStorageFailureNotice({
     'error': error.runtimeType.toString(),
     'retryable': retryable,
   };
-  if (error is WebworkCommitFailedException && error.cause != null) {
+  if (error is TomCommitFailedException && error.cause != null) {
     fields['cause'] = error.cause.runtimeType.toString();
   }
   if (error is TomRateLimitException) {
@@ -95,7 +95,7 @@ TomDiagnosticNotice webworkStorageFailureNotice({
 String _sentence(WebworkStorageStep step, Object error, DateTime? now) {
   // The wrapper's own message is about the changeset, which is the store's
   // business; a person needs what the commit met.
-  if (error is WebworkCommitFailedException) {
+  if (error is TomCommitFailedException) {
     final cause = error.cause;
     if (cause is TomStorageException) return _sentence(step, cause, now);
     return 'The document could not be written to its storage. Your changes '
@@ -132,7 +132,7 @@ String _sentence(WebworkStorageStep step, Object error, DateTime? now) {
   // the generic "could not be read" that would hide the remedy.
   if (error is WebworkVersionException) return error.message;
   if (error is WebworkNameCollisionException) return error.message;
-  if (error is WebworkMergeRefusedException) return error.message;
+  if (error is TomMergeRefusedException) return error.message;
   final detail = '$error'.split('\n').first.trim();
   final reason = detail.isEmpty ? '.' : ': $detail';
   // Not a refusal by the backend. On the way in, the bytes arrived and are

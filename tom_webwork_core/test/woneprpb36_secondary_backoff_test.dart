@@ -3,8 +3,8 @@
 ///
 /// The chain that carries a refusal was already complete end to end:
 /// `TomGitHubStorage._wrap` → `TomRateLimitException.resetAt` →
-/// `WebworkSyncEngine._verdict` → `status.rateLimitedUntil` →
-/// `WebworkSyncScheduler._defer` → `_deferUntil` → the next tick's delay. Every
+/// `TomSyncEngine._verdict` → `status.rateLimitedUntil` →
+/// `TomSyncScheduler._defer` → `_deferUntil` → the next tick's delay. Every
 /// link of it is driven by one value: **a time to wait until.** The primary
 /// limit supplies one, because GitHub states it in `x-ratelimit-reset`.
 ///
@@ -27,6 +27,7 @@
 ///   cadence, so it is the layer entitled to decide how long the loop waits.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
@@ -102,8 +103,8 @@ class Workspace {
   final FakeGitHubServer server;
   final TomGitHubStorage storage;
   final WebworkDocumentStore store;
-  final WebworkSyncScheduler scheduler;
-  final List<WebworkSyncEngine> engines;
+  final TomSyncScheduler scheduler;
+  final List<TomSyncEngine> engines;
   final List<WebworkOpenDocument> opens;
 
   Workspace._(this.server, this.storage, this.store, this.scheduler,
@@ -115,14 +116,14 @@ class Workspace {
       backends: [b.storage],
       codecs: const [WebworkBundleDocumentCodec()],
     );
-    final scheduler = WebworkSyncScheduler(clock: clock);
-    final engines = <WebworkSyncEngine>[];
+    final scheduler = TomSyncScheduler(clock: clock);
+    final engines = <TomSyncEngine>[];
     final opens = <WebworkOpenDocument>[];
     for (var n = 1; n <= documents; n++) {
       final open =
           WebworkOpenDocument(locator: locatorFor(n), document: seedDoc());
       await store.save(open, now: t0);
-      final engine = WebworkSyncEngine(
+      final engine = TomSyncEngine(
         unit: WebworkDocumentSyncUnit(store: store, open: open),
         journal: TomMemoryCommitJournal(),
         clock: clock,
@@ -135,7 +136,7 @@ class Workspace {
     return Workspace._(b.server, b.storage, store, scheduler, engines, opens);
   }
 
-  WebworkSyncEngine engine(int n) => engines[n - 1];
+  TomSyncEngine engine(int n) => engines[n - 1];
 
   void edit(int n, String body, {required DateTime when}) {
     final doc = opens[n - 1].document;
@@ -297,7 +298,7 @@ void main() {
       expect(status.rateLimitedUntil, now.add(const Duration(seconds: 60)));
       expect(status.pendingCount, 0,
           reason: 'a wait is not a lost write');
-      expect(status.state, WebworkSyncState.dirty,
+      expect(status.state, TomSyncState.dirty,
           reason: 'the edit is still owed to the remote');
     });
 

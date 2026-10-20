@@ -10,6 +10,7 @@
 /// cycle rather than the storage exceptions they name.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
@@ -57,7 +58,7 @@ void main() {
       final log = TomInMemoryDiagnostics();
       await seedRemote(remote);
       final b = await joinRemote(remote, journal: journal);
-      final engine = WebworkSyncEngine(
+      final engine = TomSyncEngine(
         unit: WebworkDocumentSyncUnit(store: b.store, open: b.open),
         journal: journal,
         diagnostics: log,
@@ -75,7 +76,7 @@ void main() {
       expect(status.pendingCount, 0, reason: 'nothing reached the journal');
       expect(
         status.state,
-        WebworkSyncState.dirty,
+        TomSyncState.dirty,
         reason: 'the work is still in the working copy',
       );
       expect(b.document.sections[idIntro]!.content['text'], 'written offline');
@@ -91,7 +92,7 @@ void main() {
       // And online: it lands.
       b.storage.goOnline();
       final synced = await engine.syncNow();
-      expect(synced.state, WebworkSyncState.clean);
+      expect(synced.state, TomSyncState.clean);
       expect(synced.pendingCount, 0);
     },
   );
@@ -104,7 +105,7 @@ void main() {
     final log = TomInMemoryDiagnostics();
     await seedRemote(remote);
     final b = await joinRemote(remote, journal: journal);
-    final engine = WebworkSyncEngine(
+    final engine = TomSyncEngine(
       unit: WebworkDocumentSyncUnit(store: b.store, open: b.open),
       journal: journal,
       diagnostics: log,
@@ -133,11 +134,11 @@ void main() {
     final a = await seedRemote(remote);
     final storage = _ThrowingHeads(remote);
     final store = WebworkDocumentStore(backends: [storage]);
-    final engine = WebworkSyncEngine(
+    final engine = TomSyncEngine(
       unit: WebworkDocumentSyncUnit(store: store, open: a.open),
       journal: TomMemoryCommitJournal(),
     );
-    final scheduler = WebworkSyncScheduler(diagnostics: log);
+    final scheduler = TomSyncScheduler(diagnostics: log);
     addTearDown(scheduler.dispose);
     scheduler.add(engine);
 

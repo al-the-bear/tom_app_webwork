@@ -20,6 +20,7 @@
 @Timeout(Duration(minutes: 3))
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -333,7 +334,7 @@ void main() {
       await tester.pumpAndSettle();
       final status = module.sync!.statusFor(_locator);
       expect(status, isNotNull);
-      expect(status!.state, WebworkSyncState.clean);
+      expect(status!.state, TomSyncState.clean);
       expect(status.conflicts, isEmpty);
       expect(status.offline, isFalse);
       // The loop delivered the save: the head is past the seed, and a second

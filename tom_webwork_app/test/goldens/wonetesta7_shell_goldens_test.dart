@@ -22,6 +22,7 @@
 @Timeout(Duration(minutes: 10))
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -264,7 +265,7 @@ Future<WebworkAppState> _composedShell(
     keys: keys,
     clock: goldenClock,
     sync: WebworkSyncController(
-      scheduler: WebworkSyncScheduler(),
+      scheduler: TomSyncScheduler(),
       journal: TomMemoryCommitJournal(),
       documentStore: WebworkDocumentStore(
         backends: [keyBlocked ? _KeyBlockedStorage() : _DeadStorage()],
@@ -516,15 +517,15 @@ void main() {
     _case('WONETESTA7-S3', 'two conflicts after a lost race', (tester) async {
       final app = await _boot(tester);
       app.sync.recordConflicts(_locator, [
-        WebworkMergeConflict(
-          sectionId: idText,
+        TomMergeConflict<WebworkSection>(
+          key: idText,
           base: _textVariant('The plan as it was.'),
           ours: _textVariant('The plan as I wrote it.'),
           theirs: _textVariant('The plan as they wrote it.'),
           chosen: _textVariant('The plan as they wrote it.'),
         ),
-        WebworkMergeConflict(
-          sectionId: idText,
+        TomMergeConflict<WebworkSection>(
+          key: idText,
           base: null,
           ours: _textVariant('Ours.'),
           theirs: _textVariant('Theirs.'),
@@ -773,8 +774,8 @@ void main() {
       _case('WONETESTA7-M/$name', 'one conflict in $name', (tester) async {
         final app = await _boot(tester);
         app.sync.recordConflicts(_locator, [
-          WebworkMergeConflict(
-            sectionId: idText,
+          TomMergeConflict<WebworkSection>(
+            key: idText,
             base: withBase ? _textVariant('The plan as it was.') : null,
             ours: _textVariant('The plan as I wrote it.'),
             theirs: _textVariant('The plan as they wrote it.'),

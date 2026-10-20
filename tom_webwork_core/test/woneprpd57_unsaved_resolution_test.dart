@@ -5,6 +5,7 @@
 /// sets a flag, so there is nothing that can disagree with the history.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -20,8 +21,8 @@ WebworkDocument doc() {
   ));
   doc.createSection(id: idIntro, type: WebworkSectionType.text);
   doc.updateContent(idIntro, {'text': 'the merge chose this'});
-  doc.recordConflict(WebworkConflictRecord(
-    sectionId: idIntro,
+  doc.recordConflict(TomConflictRecord<WebworkSection>(
+    key: idIntro,
     loser: '.history/x/1.webwork.yaml',
     retained: WebworkSection(
       id: idIntro,

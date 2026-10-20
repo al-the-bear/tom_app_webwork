@@ -14,6 +14,7 @@
 /// absorb into `TomContainerNotFoundException` on a user's first save.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -132,7 +133,7 @@ void main() {
 
       await expectLater(
         a.store.create(mine, seedDoc(), now: t0),
-        throwsA(isNot(isA<WebworkCasExhaustedException>())),
+        throwsA(isNot(isA<TomCasExhaustedException>())),
       );
       final tree = await a.storage.list(mine);
       expect(tree.map((e) => e.path), ['webwork.yaml'],

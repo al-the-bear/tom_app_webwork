@@ -9,6 +9,7 @@
 /// and that a line carries locators and never what the document says.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:convert';
 
 import 'package:test/test.dart';
@@ -25,7 +26,7 @@ class _Device {
   final MemoryStorage storage;
   final WebworkDocumentStore store;
   final WebworkOpenDocument open;
-  final WebworkSyncEngine engine;
+  final TomSyncEngine engine;
 
   void edit(String sectionId, String body) {
     final doc = open.document;
@@ -50,7 +51,7 @@ Future<_Device> _device(
   } else {
     open = await store.open(locator);
   }
-  final engine = WebworkSyncEngine(
+  final engine = TomSyncEngine(
     unit: WebworkDocumentSyncUnit(store: store, open: open),
     journal: TomMemoryCommitJournal(),
     diagnostics: log,
@@ -150,7 +151,7 @@ void main() {
       expect(cycle.fields['locator'], locator);
       expect(cycle.fields['outcome'], 'journaled');
       expect(cycle.fields['pending'], 1);
-      expect(cycle.fields['error'], 'WebworkCommitFailedException');
+      expect(cycle.fields['error'], 'TomCommitFailedException');
     });
 
     test('WONEPRPD147-S5: a refused cycle names the kind and the time it may '
@@ -209,7 +210,7 @@ void main() {
     test('WONEPRPD147-S8: a refused and an unreachable batch read each name '
         'the documents it covered [1001]', () async {
       final a = await _device(remote, log, seed: true);
-      final scheduler = WebworkSyncScheduler(diagnostics: log);
+      final scheduler = TomSyncScheduler(diagnostics: log);
       addTearDown(scheduler.dispose);
       scheduler.add(a.engine);
 
@@ -252,8 +253,8 @@ void main() {
   );
 
   group('a commit that did not land', () {
-    WebworkCommitFailedException failed(Object cause) =>
-        WebworkCommitFailedException(
+    TomCommitFailedException failed(Object cause) =>
+        TomCommitFailedException(
           locator,
           changeset: TomChangeset(writes: const {}),
           baseHead: 'h1',

@@ -7,6 +7,7 @@
 /// the peer does.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
@@ -100,7 +101,7 @@ void editInPlace(WebworkOpenDocument open, String id, String body,
 /// The open document behind a document unit — the same accessor the live L7
 /// declares, for the same reason: a test asserts what converged, and the engine
 /// deliberately exposes a unit rather than a document.
-extension SyncEngineDocument on WebworkSyncEngine {
+extension SyncEngineDocument on TomSyncEngine {
   WebworkOpenDocument get open => (unit as WebworkDocumentSyncUnit).open;
 }
 
@@ -114,14 +115,14 @@ class Workspace {
   final FakeGitHubServer server;
   final ({TomGitHubStorage storage, WebworkDocumentStore store}) a;
   final ({TomGitHubStorage storage, WebworkDocumentStore store}) b;
-  final WebworkSyncScheduler scheduler;
-  final Map<String, WebworkSyncEngine> engines;
+  final TomSyncScheduler scheduler;
+  final Map<String, TomSyncEngine> engines;
   final List<String> locators;
 
   Workspace._(
       this.server, this.a, this.b, this.scheduler, this.engines, this.locators);
 
-  WebworkSyncEngine get moved => engines[locators[1]]!;
+  TomSyncEngine get moved => engines[locators[1]]!;
 
   /// B moves the middle document, with the replica lag armed so that A's next
   /// [staleReads] ref reads are answered with the sha the branch held before
@@ -176,10 +177,10 @@ Future<Workspace> workspace({int documents = 3}) async {
   // discriminator `wonecodeprpb5` already covers.
   a.storage.refReplicaWindow = Duration.zero;
 
-  final scheduler = WebworkSyncScheduler();
-  final engines = <String, WebworkSyncEngine>{};
+  final scheduler = TomSyncScheduler();
+  final engines = <String, TomSyncEngine>{};
   for (final locator in locators) {
-    final engine = WebworkSyncEngine(
+    final engine = TomSyncEngine(
       unit: WebworkDocumentSyncUnit(
         store: a.store,
         open: await a.store.open(locator),

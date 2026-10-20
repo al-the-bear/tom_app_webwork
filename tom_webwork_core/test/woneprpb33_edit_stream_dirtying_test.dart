@@ -20,6 +20,7 @@
 /// hand any more. This file exercises it on purpose, one property at a time.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -37,11 +38,11 @@ void main() {
       await seedRemote(remote);
       final device = await joinRemote(remote);
       addTearDown(device.engine.dispose);
-      expect(device.engine.state, WebworkSyncState.clean);
+      expect(device.engine.state, TomSyncState.clean);
 
       device.document.updateHeadline(idIntro, 'Renamed');
 
-      expect(device.engine.state, WebworkSyncState.dirty);
+      expect(device.engine.state, TomSyncState.dirty);
     });
 
     test('B33-2: the engine is dirty in the same turn as the mutation [0905]',
@@ -56,7 +57,7 @@ void main() {
       // Asserted with no `await` between the mutation and the read. A shell
       // rebuilds in the turn the edit lands in, so a relay that cost a
       // microtask would paint `clean` over an already-dirty document.
-      expect(device.engine.state, WebworkSyncState.dirty,
+      expect(device.engine.state, TomSyncState.dirty,
           reason: 'the unit relays §8.2 synchronously, as §8.2 delivers');
     });
 
@@ -69,7 +70,7 @@ void main() {
       // What every store's read path and every fixture does.
       restateSection(device.document, idIntro, modified: at(4));
 
-      expect(device.engine.state, WebworkSyncState.clean);
+      expect(device.engine.state, TomSyncState.clean);
     });
 
     test('B33-4: an undo dirties, because undoing is editing [0905]', () async {
@@ -83,11 +84,11 @@ void main() {
       final stack = WebworkUndoStack(device.document);
       device.document.updateHeadline(idIntro, 'Renamed');
       await device.engine.syncNow();
-      expect(device.engine.state, WebworkSyncState.clean);
+      expect(device.engine.state, TomSyncState.clean);
 
       await stack.undo();
 
-      expect(device.engine.state, WebworkSyncState.dirty,
+      expect(device.engine.state, TomSyncState.dirty,
           reason: 'the remote holds the renamed version; undoing it is a '
               'divergence like any other');
     });
@@ -108,7 +109,7 @@ void main() {
       // No head, so there is no remote revision the working copy could equal.
       // Without this the document would sit `clean`, never satisfy
       // `needsCycle`, and never reach the remote at all.
-      expect(device.engine.state, WebworkSyncState.dirty);
+      expect(device.engine.state, TomSyncState.dirty);
       expect(device.engine.needsCycle(null), isTrue);
     });
   });
@@ -130,11 +131,11 @@ void main() {
       // B's cycle merges into the document it holds (D2 §7), so the unit's
       // one subscription is still the right one after it.
       await b.engine.syncNow();
-      expect(b.engine.state, WebworkSyncState.clean);
+      expect(b.engine.state, TomSyncState.clean);
 
       b.document.updateHeadline(idTasks, 'After the merge');
 
-      expect(b.engine.state, WebworkSyncState.dirty);
+      expect(b.engine.state, TomSyncState.dirty);
     });
 
     test('B33-7: a merge keeps the document object, so an editor holding it '
@@ -155,7 +156,7 @@ void main() {
 
       before.updateHeadline(idTasks, 'written after the merge');
 
-      expect(b.engine.state, WebworkSyncState.dirty,
+      expect(b.engine.state, TomSyncState.dirty,
           reason: 'an editor bound before a merge is bound to the document '
               'the loop pushes');
     });
@@ -182,7 +183,7 @@ void main() {
 
       expect(b.document.sections[idIntro]!.content['text'], 'a intro');
       expect(b.document.sections[idNotes], isNotNull);
-      expect(b.engine.state, WebworkSyncState.clean,
+      expect(b.engine.state, TomSyncState.clean,
           reason: 'D-WONEPRP10-9: merge and load are the loop\'s own work '
               'coming back round');
     });
@@ -206,7 +207,7 @@ void main() {
       // The settling claim, stated as a cost: if the pull re-dirtied, every
       // cycle would push a document nobody edited and the loop would spend a
       // commit per tick forever.
-      expect(b.engine.state, WebworkSyncState.clean);
+      expect(b.engine.state, TomSyncState.clean);
       expect(remote.commits, hasLength(commits));
       expect(b.open.head, head);
       expect(b.engine.needsCycle(head), isFalse);
@@ -232,9 +233,9 @@ void main() {
       expect(b.document.sections[idIntro]!.content['text'], 'a intro');
       expect(b.engine.conflicts, hasLength(1),
           reason: 'the divergence is reported…');
-      expect(b.engine.state, WebworkSyncState.conflicted);
+      expect(b.engine.state, TomSyncState.conflicted);
       b.engine.clearConflicts();
-      expect(b.engine.state, WebworkSyncState.clean,
+      expect(b.engine.state, TomSyncState.clean,
           reason: '…but reviewing it leaves nothing to push: the section B '
               'now holds is the one the remote already has');
     });
@@ -255,7 +256,7 @@ void main() {
       b.edit(idTasks, 'b tasks', when: at(2));
       await b.engine.syncNow();
 
-      expect(b.engine.state, WebworkSyncState.clean);
+      expect(b.engine.state, TomSyncState.clean);
       await a.engine.syncNow();
       expect(a.document.sections[idTasks]!.content['text'], 'b tasks');
     });

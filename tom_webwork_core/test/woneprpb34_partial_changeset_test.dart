@@ -32,6 +32,7 @@
 /// "only changed sections gain history" are the same sentence read twice.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -277,7 +278,7 @@ void main() {
       // inside a cycle, not something a smaller changeset may start doing
       // across cycles.
       expect(remote.commits.length - before, 3);
-      expect(device.engine.state, WebworkSyncState.clean);
+      expect(device.engine.state, TomSyncState.clean);
     });
   });
 

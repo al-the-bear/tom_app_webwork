@@ -9,6 +9,7 @@
 /// next poll rather than for the end of the limit.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
@@ -143,7 +144,7 @@ void main() {
 
     test("WONEPRPD161-U3: the folder's retry member carries the store's pause "
         'to the loop, and the loop its backoff to the store [1001]', () async {
-      final scheduler = WebworkSyncScheduler();
+      final scheduler = TomSyncScheduler();
       final sync = WebworkSyncController(
         scheduler: scheduler,
         journal: TomMemoryCommitJournal(),
@@ -155,7 +156,7 @@ void main() {
 
       final member = scheduler.retries.single;
       expect(member.notBefore, isNull);
-      expect(built.single.adopted, scheduler.settings.backoff);
+      expect(built.single.adopted, scheduler.policy.backoff);
 
       built.single.pause = WebworkAnnotationPause(
         kind: TomRateLimitKind.blocked,

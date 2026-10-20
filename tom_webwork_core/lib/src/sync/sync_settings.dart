@@ -9,62 +9,22 @@
 /// fragment, by a build that never links the KDBX seam.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:tom_basics/utilities.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/errors.dart';
 
-/// Which half of the cycle the loop initiates for a document (D3 §1.2,
-/// "per-document `direction` (normally two-way)").
-///
-/// **Read these as what the loop *starts*, not as what the document can
-/// receive.** A push under compare-and-swap re-reads and merges the remote
-/// when it loses a race — that is D3 §2.3 and it is not optional — so
-/// [pushOnly] cannot and does not mean "never take their changes". It means
-/// the loop never spends a poll to go looking for them. Spelling that out is
-/// the difference between a setting the user can reason about and one that
-/// quietly does something else.
-enum WebworkSyncDirection {
-  /// Pull then push — the default and the normal case.
-  twoWay,
-
-  /// Track the remote, never publish. Local edits stay local and the document
-  /// stays `dirty`, which is the honest rendering of "you are subscribed to
-  /// this document, not collaborating on it".
-  pullOnly,
-
-  /// Publish, never poll. Divergence still converges on a contended write,
-  /// because the CAS retry has to merge to commit at all.
-  pushOnly;
-
-  bool get pulls => this != pushOnly;
-  bool get pushes => this != pullOnly;
-
-  static WebworkSyncDirection parse(String name, {String? location}) {
-    for (final value in values) {
-      if (value.name == name) return value;
-    }
-    throw WebworkFormatException(
-      'unknown sync direction "$name" — expected one of '
-      '${values.map((v) => v.name).join(', ')}',
-      location: location,
-    );
-  }
-}
-
 /// The `sync` group's decoded payload.
 ///
 /// Every field has a defined meaning when absent, because a settings file is
 /// advisory: a workspace with no settings container at all must behave
 /// identically to one holding [WebworkSyncSettings.defaults].
-class WebworkSyncSettings {
+class WebworkSyncSettings implements TomSyncPolicy {
   /// The D3 §1.2 group name. Named here rather than in the store, which is
   /// the whole point of the open registry.
   static const groupName = 'sync';
-
-  /// D3 §1.2: default 300 s.
-  static const defaultPollInterval = Duration(seconds: 300);
 
   /// D3 §1.2: floor 60 s, applied silently.
   static const minPollInterval = Duration(seconds: 60);
@@ -72,6 +32,7 @@ class WebworkSyncSettings {
   /// Whether the background loop runs at all. A disabled workspace still
   /// saves, opens and merges — it simply never polls, and "Sync now" is the
   /// only thing that starts a cycle.
+  @override
   final bool enabled;
 
   /// The cadence **in force**, already clamped to [minPollInterval].
@@ -81,6 +42,7 @@ class WebworkSyncSettings {
   /// the number the user typed is kept separately in [requestedPollInterval].
   /// A UI that shows only this can never claim a 5-second poll it does not
   /// perform.
+  @override
   final Duration pollInterval;
 
   /// The interval as written, before clamping.
@@ -102,8 +64,8 @@ class WebworkSyncSettings {
   final Set<String> targets;
 
   /// Per-document direction overrides, keyed by document locator. Anything
-  /// absent is [WebworkSyncDirection.twoWay]. Read through [directionFor].
-  final Map<String, WebworkSyncDirection> _directions;
+  /// absent is [TomSyncDirection.twoWay]. Read through [directionFor].
+  final Map<String, TomSyncDirection> _directions;
 
   /// The D28 §7 content-blind relay, named by an `integrations` account id.
   ///
@@ -119,6 +81,7 @@ class WebworkSyncSettings {
   /// were measured on one account, and the only other way to correct them for
   /// a different one would be a rebuild. The scheduler delivers it to every
   /// backend it drives ([TomStorage.adoptBackoff]).
+  @override
   final TomBackoffPolicy backoff;
 
   const WebworkSyncSettings._({
@@ -127,15 +90,15 @@ class WebworkSyncSettings {
     required this.pollInterval,
     required this.requestedPollInterval,
     required this.targets,
-    required Map<String, WebworkSyncDirection> directions,
+    required Map<String, TomSyncDirection> directions,
     required this.relayAccount,
   }) : _directions = directions;
 
   factory WebworkSyncSettings({
     bool enabled = true,
-    Duration pollInterval = defaultPollInterval,
+    Duration pollInterval = TomSyncEngine.defaultPollInterval,
     Set<String> targets = const {},
-    Map<String, WebworkSyncDirection> directions = const {},
+    Map<String, TomSyncDirection> directions = const {},
     String? relayAccount,
     TomBackoffPolicy backoff = TomBackoffPolicy.defaults,
   }) =>
@@ -161,21 +124,23 @@ class WebworkSyncSettings {
   /// Prefix matching, because a target names a *location* (a repo, a folder)
   /// and a locator names a document inside one; D3 §2.2 gives no other
   /// relationship between the two.
+  @override
   bool syncsLocator(String locator) =>
       targets.isEmpty || targets.any(locator.startsWith);
 
-  WebworkSyncDirection directionFor(String locator) =>
-      _directions[locator] ?? WebworkSyncDirection.twoWay;
+  @override
+  TomSyncDirection directionFor(String locator) =>
+      _directions[locator] ?? TomSyncDirection.twoWay;
 
   /// This settings object with [locator]'s direction replaced. A [direction]
-  /// of [WebworkSyncDirection.twoWay] removes the override, so the default has
+  /// of [TomSyncDirection.twoWay] removes the override, so the default has
   /// one stored representation rather than two.
   WebworkSyncSettings withDirection(
     String locator,
-    WebworkSyncDirection direction,
+    TomSyncDirection direction,
   ) {
-    final next = Map<String, WebworkSyncDirection>.from(_directions);
-    if (direction == WebworkSyncDirection.twoWay) {
+    final next = Map<String, TomSyncDirection>.from(_directions);
+    if (direction == TomSyncDirection.twoWay) {
       next.remove(locator);
     } else {
       next[locator] = direction;
@@ -187,7 +152,7 @@ class WebworkSyncSettings {
     bool? enabled,
     Duration? pollInterval,
     Set<String>? targets,
-    Map<String, WebworkSyncDirection>? directions,
+    Map<String, TomSyncDirection>? directions,
     String? relayAccount,
     bool clearRelayAccount = false,
     TomBackoffPolicy? backoff,
@@ -275,7 +240,7 @@ class WebworkSyncSettings {
       enabled = value;
     }
 
-    var poll = defaultPollInterval;
+    var poll = TomSyncEngine.defaultPollInterval;
     if (raw.containsKey(_keyPollInterval)) {
       final value = raw[_keyPollInterval];
       if (value is! int || value <= 0) {
@@ -310,7 +275,7 @@ class WebworkSyncSettings {
       }
     }
 
-    final directions = <String, WebworkSyncDirection>{};
+    final directions = <String, TomSyncDirection>{};
     if (raw.containsKey(_keyDirection)) {
       final value = raw[_keyDirection];
       if (value is! Map) {
@@ -330,7 +295,12 @@ class WebworkSyncSettings {
           );
         }
         directions[entry.key.toString()] =
-            WebworkSyncDirection.parse(name, location: location);
+            TomSyncDirection.tryParse(name) ??
+                (throw WebworkFormatException(
+                  'unknown sync direction "$name" — expected one of '
+                  '${TomSyncDirection.values.map((v) => v.name).join(', ')}',
+                  location: location,
+                ));
       }
     }
 
@@ -418,7 +388,7 @@ class WebworkSyncSettings {
   /// installation.
   Map<String, Object?> toMap() => {
         if (enabled != defaults.enabled) _keyEnabled: enabled,
-        if (requestedPollInterval != defaultPollInterval)
+        if (requestedPollInterval != TomSyncEngine.defaultPollInterval)
           _keyPollInterval: requestedPollInterval.inSeconds,
         if (targets.isNotEmpty) _keyTargets: targets.toList()..sort(),
         if (_directions.isNotEmpty)

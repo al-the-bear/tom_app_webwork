@@ -215,7 +215,7 @@ more than one document at once:
   structural rather than a convention. A caller with conflicts of its own
   hands them over directly (seam S13): `showWebworkMergeView(conflicts:)` /
   `WebworkMergeView(conflicts:)` takes a `WebworkDocumentConflicts` of any
-  `(base, ours, theirs)` triples (`WebworkMergeConflict.triple`), shows those
+  `(base, ours, theirs)` triples (`webworkSectionConflict`), shows those
   and nothing else, and resolves them as it resolves the queue's. **Confirming
   a resolution is one undo entry**: core's `webworkResolveSectionConflict`
   writes the chosen version through the D2 field updates (D5 §9) — the section
@@ -244,7 +244,7 @@ more than one document at once:
   sits behind an entry point the shell may not name): membership follows the
   store exactly — an open joins, the last close leaves, and a §5 migration or
   §4.2 conversion re-tracks under the new locator. An issue-backed folder has
-  no container and joins as a **retry member** (`WebworkSyncRetry`): its D11
+  no container and joins as a **retry member** (`TomSyncRetry`): its D11
   §7.3 queue is tried on every tick that finds something waiting, and the
   indicator is redrawn when it empties. A rate limit on that backend is a
   **wait**, not an undelivered write: the store pauses, the retry member

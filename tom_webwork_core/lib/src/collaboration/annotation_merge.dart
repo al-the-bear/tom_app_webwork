@@ -8,13 +8,15 @@
 /// make every second comment on a busy section a conflict.
 library;
 
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:tom_basics/utilities.dart';
 import '../model/annotation.dart';
 import '../model/appointment.dart';
 import '../model/collaboration.dart';
 import '../model/comment.dart';
-import '../model/conflict.dart';
-import '../yaml/section_codec.dart';
 
 /// Which side of a merge a value came from.
 enum WebworkAnnotationSide { ours, theirs }
@@ -27,8 +29,8 @@ enum WebworkAnnotationSide { ours, theirs }
 /// so a conflict record could hold "an annotation" would put a type into the
 /// model whose only purpose is this list. The map is what a three-way merge
 /// view renders anyway, and the *merged* store keeps the winner fully typed.
-class WebworkAnnotationConflict implements WebworkSyncConflict {
-  @override
+class WebworkAnnotationConflict implements TomSyncConflict {
+  /// The section the annotation is anchored on.
   final String sectionId;
   final WebworkAnnotationKind kind;
 
@@ -56,6 +58,9 @@ class WebworkAnnotationConflict implements WebworkSyncConflict {
 
   /// The version that did not survive, or null when the losing side was a
   /// deletion — a deletion has nothing to show.
+  @override
+  String get anchor => sectionId;
+
   Map<String, Object?>? get loser =>
       winner == WebworkAnnotationSide.ours ? theirs : ours;
 
@@ -160,6 +165,15 @@ WebworkAnnotationMergeResult webworkMergeAnnotations(
   return WebworkAnnotationMergeResult(merged: merged, conflicts: conflicts);
 }
 
+/// One annotation kind of one section, merged by the keyed three-way merge.
+///
+/// Two D11 §7.2 rules differ from the document merge, and are the merge's
+/// options rather than code of their own: an edit against a deletion is
+/// **reported** (somebody removed a comment another person was answering),
+/// and a tie between two edits with equal or missing stamps goes to the
+/// version whose canonical text sorts later, so every host merging the same
+/// three inputs keeps the same one. The items come out sorted by id, so the
+/// merged list is the same on every host, not merely the same set.
 void _mergeKind<T>({
   required String sectionId,
   required WebworkAnnotationKind kind,
@@ -172,94 +186,48 @@ void _mergeKind<T>({
   required List<T> into,
   required List<WebworkAnnotationConflict> conflicts,
 }) {
-  final baseById = {for (final item in base) idOf(item): item};
-  final oursById = {for (final item in ours) idOf(item): item};
-  final theirsById = {for (final item in theirs) idOf(item): item};
-
-  // Sorted so the merge itself is deterministic: two hosts merging the same
-  // three inputs must produce the same list, not merely the same set.
-  final ids = <String>{...baseById.keys, ...oursById.keys, ...theirsById.keys}
-      .toList()
-    ..sort();
-
-  for (final id in ids) {
-    final ancestor = baseById[id];
-    final our = oursById[id];
-    final their = theirsById[id];
-
-    final weChanged = !_same(ancestor, our, mapOf);
-    final theyChanged = !_same(ancestor, their, mapOf);
-
-    if (!theyChanged) {
-      // Only we touched it (or nobody did) — including ours being a deletion.
-      if (our != null) into.add(our);
-      continue;
-    }
-    if (!weChanged) {
-      if (their != null) into.add(their);
-      continue;
-    }
-    if (_same(our, their, mapOf)) {
-      // Both sides made the same edit, or both deleted it. No disagreement.
-      if (our != null) into.add(our);
-      continue;
-    }
-
-    final side = _winner(our, their, mapOf, stampOf);
-    final chosen = side == WebworkAnnotationSide.ours ? our : their;
+  final result = tomMergeKeyed<T>(
+    base: {for (final item in base) idOf(item): item},
+    ours: {for (final item in ours) idOf(item): item},
+    theirs: {for (final item in theirs) idOf(item): item},
+    codec: _AnnotationCodec<T>(idOf, mapOf, stampOf),
+    tie: TomMergeTie.canonicalOrder,
+    deleteEdit: TomDeleteEditPolicy.keepEditAndReport,
+  );
+  into.addAll([...result.merged.values]..sort((a, b) => idOf(a).compareTo(idOf(b))));
+  final found = [...result.conflicts]..sort((a, b) => a.key.compareTo(b.key));
+  for (final conflict in found) {
+    final our = conflict.ours;
+    final their = conflict.theirs;
     conflicts.add(WebworkAnnotationConflict(
       sectionId: sectionId,
       kind: kind,
-      id: id,
+      id: conflict.key,
       ours: our == null ? null : mapOf(our),
       theirs: their == null ? null : mapOf(their),
-      winner: side,
+      winner: conflict.oursChosen
+          ? WebworkAnnotationSide.ours
+          : WebworkAnnotationSide.theirs,
     ));
-    into.add(chosen as T);
   }
 }
 
-bool _same<T>(T? a, T? b, Map<String, Object?> Function(T) mapOf) {
-  if (a == null || b == null) return a == null && b == null;
-  return webworkDeepEquals(mapOf(a), mapOf(b));
-}
+/// How the keyed merge reads one annotation kind: its id, its envelope stamp
+/// and its canonical YAML text.
+class _AnnotationCodec<T> implements TomRecordCodec<T> {
+  final String Function(T) _idOf;
+  final Map<String, Object?> Function(T) _mapOf;
+  final DateTime? Function(T) _stampOf;
 
-/// Picks the surviving version of a genuinely conflicting item.
-///
-/// 1. **An edit always beats a deletion** — content is never lost. The
-///    deleting user can delete again; the editing user cannot retype what was
-///    thrown away.
-/// 2. Otherwise the newer [WebworkAnnotationEnvelope.mergeStamp] wins
-///    (`updated`, falling back to `created` — D11 §7.2).
-/// 3. On an equal or absent stamp, the lexicographically greater serialized
-///    form wins.
-///
-/// Rule 3 is not arbitrary tie-breaking, it is what makes the merge
-/// **convergent**. `webworkMergeDocuments` can afford "ours on a tie" because two
-/// sections rarely share a `modified` instant; here appointments carry no
-/// timestamp at all (D11 §1.4), so a side-preferring tiebreak would have each
-/// host keep its own version forever and the folder would never converge. A
-/// content-derived rule gives both hosts the same answer.
-WebworkAnnotationSide _winner<T>(
-  T? our,
-  T? their,
-  Map<String, Object?> Function(T) mapOf,
-  DateTime? Function(T) stampOf,
-) {
-  if (our == null) return WebworkAnnotationSide.theirs;
-  if (their == null) return WebworkAnnotationSide.ours;
+  const _AnnotationCodec(this._idOf, this._mapOf, this._stampOf);
 
-  final ourStamp = stampOf(our);
-  final theirStamp = stampOf(their);
-  if (ourStamp != null && theirStamp != null && ourStamp != theirStamp) {
-    return theirStamp.isAfter(ourStamp)
-        ? WebworkAnnotationSide.theirs
-        : WebworkAnnotationSide.ours;
-  }
+  @override
+  String idOf(T record) => _idOf(record);
 
-  final ourText = tomEmitYamlDocument(mapOf(our));
-  final theirText = tomEmitYamlDocument(mapOf(their));
-  return theirText.compareTo(ourText) > 0
-      ? WebworkAnnotationSide.theirs
-      : WebworkAnnotationSide.ours;
+  @override
+  DateTime? modifiedOf(T record) => _stampOf(record);
+
+  @override
+  Uint8List canonicalBytes(T record) =>
+      utf8.encode(tomEmitYamlDocument(_mapOf(record)));
 }

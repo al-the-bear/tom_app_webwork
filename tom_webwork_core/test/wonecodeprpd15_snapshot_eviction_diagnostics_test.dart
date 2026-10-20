@@ -9,6 +9,7 @@
 /// budget has a log to read rather than the same reasoning again.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_storage/github.dart';
@@ -113,7 +114,7 @@ void main() {
 
     test('WONECODEPRPD15-4: the window defaults to the default poll interval, '
         'since thrash is a branch the next tick pays for', () {
-      expect(storage.thrashWindow, WebworkSyncSettings.defaultPollInterval);
+      expect(storage.thrashWindow, TomSyncEngine.defaultPollInterval);
     });
 
     test('WONECODEPRPD15-5: a save dropping and replacing its own snapshot is '

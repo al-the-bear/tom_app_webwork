@@ -2,11 +2,11 @@
 /// per folder, shared by every document in it.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:meta/meta.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import '../model/annotation.dart';
 import '../model/collaboration.dart';
-import '../store/bundle_store.dart';
 import 'annotation_merge.dart';
 import 'annotation_store.dart';
 import 'collaboration_container.dart';
@@ -57,7 +57,7 @@ final class WebworkSidecarAnnotationStore extends WebworkAnnotationStoreBase {
     required this.medium,
     required this.scope,
     DateTime Function()? clock,
-    this.historyDepth = webworkHistoryDepth,
+    this.historyDepth = tomHistoryDepth,
     super.pendingJournal,
   }) : clock = clock ?? (() => DateTime.now().toUtc());
 
@@ -147,7 +147,7 @@ final class WebworkSidecarAnnotationStore extends WebworkAnnotationStoreBase {
   static const _extension = '.webwork.yaml';
 
   Future<void> _snapshotHistory(String previous, {bool retired = false}) async {
-    final stamp = WebworkBundleStore.historyTimestamp(clock());
+    final stamp = tomHistoryStamp(clock());
     final suffix =
         '${retired ? WebworkCollaborationFiles.retiredMarker : ''}$_extension';
     var path = '${WebworkCollaborationFiles.historyDir}/$stamp$suffix';

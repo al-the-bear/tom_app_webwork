@@ -140,31 +140,6 @@ class WebworkNameCollisionException implements Exception {
   String toString() => 'WebworkNameCollisionException: $message';
 }
 
-/// Merge inputs that are not two copies of one document (format spec §8.3
-/// rule 4): their root sections differ, or their `formatVersion`s have
-/// different majors.
-///
-/// Thrown before any section is compared. A per-UUID merge of two unrelated
-/// documents would produce a union nobody authored, and one across a major
-/// version would classify sections written under different structures as edits
-/// of each other.
-class WebworkMergeRefusedException implements Exception {
-  /// What disagrees, as a sentence naming both values.
-  final String reason;
-
-  /// The container being merged into, when known.
-  final String? location;
-
-  const WebworkMergeRefusedException(this.reason, {this.location});
-
-  String get message =>
-      '${location == null ? 'The two copies' : 'The copy at $location and '
-          'the one being merged'} are not the same document: $reason';
-
-  @override
-  String toString() => 'WebworkMergeRefusedException: $message';
-}
-
 /// A fragment that is not well-formed YAML because a **tab** sits in a block
 /// scalar's indentation (D33 §2.5).
 ///

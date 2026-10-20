@@ -1,3 +1,4 @@
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 import 'dart:collection';
 
@@ -6,7 +7,6 @@ import 'package:meta/meta.dart';
 
 import 'asset.dart';
 import 'change_event.dart';
-import 'conflict.dart';
 import 'dataset.dart';
 import 'errors.dart';
 import 'mutation.dart';
@@ -90,7 +90,7 @@ class WebworkDocument {
   /// One record per section: a second unresolved conflict on the same section
   /// supersedes the first, because the live section already holds the newer
   /// auto-chosen winner and the older loser is history in its own right.
-  final Map<String, WebworkConflictRecord> _conflicts = {};
+  final Map<String, TomConflictRecord<WebworkSection>> _conflicts = {};
 
   final StreamController<WebworkChangeEvent> _changes =
       StreamController<WebworkChangeEvent>.broadcast(sync: true);
@@ -1264,12 +1264,12 @@ class WebworkDocument {
   /// recorded. Read-only: the write paths are [recordConflict],
   /// [resolveConflict] and [adoptConflicts], so that the queue cannot diverge
   /// from the change stream (S8).
-  List<WebworkConflictRecord> get conflicts =>
+  List<TomConflictRecord<WebworkSection>> get conflicts =>
       List.unmodifiable(_conflicts.values);
 
   bool get hasConflicts => _conflicts.isNotEmpty;
 
-  WebworkConflictRecord? conflictFor(String sectionId) =>
+  TomConflictRecord<WebworkSection>? conflictFor(String sectionId) =>
       _conflicts[sectionId];
 
   /// Records that [sectionId] was settled automatically and still needs a
@@ -1286,22 +1286,22 @@ class WebworkDocument {
   /// A record equal to the one already held changes nothing, and so returns
   /// null and emits nothing (§8.2).
   WebworkConflictEdit? recordConflict(
-    WebworkConflictRecord record, {
+    TomConflictRecord<WebworkSection> record, {
     String label = 'Record conflict',
     WebworkChangeOrigin origin = WebworkChangeOrigin.merge,
   }) {
-    final held = _conflicts[record.sectionId];
+    final held = _conflicts[record.key];
     if (held != null && _sameRecord(held, record)) return null;
     final inverse = WebworkConflictEdit(
-      sectionId: record.sectionId,
+      sectionId: record.key,
       label: label,
-      previousRecord: _conflicts[record.sectionId],
+      previousRecord: _conflicts[record.key],
     );
-    _conflicts[record.sectionId] = record;
+    _conflicts[record.key] = record;
     _dirty = true;
     _record(inverse);
     _emit(WebworkChangeEvent(
-      sectionId: record.sectionId,
+      sectionId: record.key,
       kind: WebworkChangeKind.conflictsChanged,
       origin: origin,
     ));
@@ -1346,15 +1346,15 @@ class WebworkDocument {
   /// stores (S8).
   @internal
   void adoptConflicts(
-    Iterable<WebworkConflictRecord> records, {
+    Iterable<TomConflictRecord<WebworkSection>> records, {
     WebworkChangeOrigin origin = WebworkChangeOrigin.load,
   }) {
     _conflicts
       ..clear()
-      ..addEntries(records.map((r) => MapEntry(r.sectionId, r)));
+      ..addEntries(records.map((r) => MapEntry(r.key, r)));
     for (final record in _conflicts.values) {
       _emit(WebworkChangeEvent(
-        sectionId: record.sectionId,
+        sectionId: record.key,
         kind: WebworkChangeKind.conflictsChanged,
         origin: origin,
       ));
@@ -1452,7 +1452,7 @@ class WebworkDocument {
         }
       }
       for (final record in merged._conflicts.values) {
-        recordConflict(record.clone(), label: label, origin: origin);
+        recordConflict(record.copyWith((s) => s.clone()), label: label, origin: origin);
       }
     });
     version = merged.version;
@@ -1570,7 +1570,7 @@ class WebworkDocument {
     // Copied silently rather than through [adoptConflicts]: a clone has no
     // listeners yet, and a copy is not a transition anyone observed.
     for (final record in _conflicts.values) {
-      copy._conflicts[record.sectionId] = record.clone();
+      copy._conflicts[record.key] = record.copyWith((s) => s.clone());
     }
     copy._partLoadErrors.addAll(_partLoadErrors);
     // Shared, not duplicated: an asset is immutable bytes under its own hash,
@@ -1790,8 +1790,8 @@ WebworkPasswordStripResult webworkStripPasswordSections(WebworkDocument doc) {
 
 /// Whether two §8.4 records say the same thing: one section, one stored
 /// loser, and the same retained state (fields, slots and stamp).
-bool _sameRecord(WebworkConflictRecord a, WebworkConflictRecord b) {
-  if (a.sectionId != b.sectionId || a.loser != b.loser) return false;
+bool _sameRecord(TomConflictRecord<WebworkSection> a, TomConflictRecord<WebworkSection> b) {
+  if (a.key != b.key || a.loser != b.loser) return false;
   final x = a.retained;
   final y = b.retained;
   if (x == null || y == null) return x == null && y == null;

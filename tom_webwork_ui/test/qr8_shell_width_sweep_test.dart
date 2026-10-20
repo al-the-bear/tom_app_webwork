@@ -44,6 +44,7 @@
 /// does not pump, so a dialog added to the package is swept or is a red test.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -138,9 +139,9 @@ const idLeaf = '00000000-0000-4000-8000-000000000004';
 /// `'Paused until HH:MM'` and every fixed string. Three digits is not a
 /// contrivance: the D3 §4 journal length is however many commits a long
 /// offline stretch produced.
-final loudStatus = WebworkSyncStatus(
+final loudStatus = TomSyncStatus(
   locator: longLocator,
-  state: WebworkSyncState.dirty,
+  state: TomSyncState.dirty,
   pendingCount: 128,
   conflicts: const [],
   offline: true,
@@ -150,7 +151,7 @@ final loudStatus = WebworkSyncStatus(
 
 final loudAggregate = WebworkAggregateSyncStatus(
   documentCount: 2,
-  state: WebworkSyncState.dirty,
+  state: TomSyncState.dirty,
   dirtyDocuments: 2,
   conflictCount: 0,
   pendingCount: 128,
@@ -209,9 +210,9 @@ WebworkSection text(String id, String headline, String body) => WebworkSection(
   content: {'text': body},
 );
 
-WebworkMergeConflict conflict({String sectionId = idChapter}) =>
-    WebworkMergeConflict(
-      sectionId: sectionId,
+TomMergeConflict<WebworkSection> conflict({String sectionId = idChapter}) =>
+    TomMergeConflict<WebworkSection>(
+      key: sectionId,
       base: text(sectionId, longHeadline, 'base'),
       ours: text(sectionId, longHeadline, 'ours'),
       theirs: text(sectionId, longHeadline, 'theirs'),
@@ -228,12 +229,12 @@ WebworkMergeConflict conflict({String sectionId = idChapter}) =>
 class _LoudSyncController extends WebworkSyncController {
   _LoudSyncController()
     : super(
-        scheduler: WebworkSyncScheduler(),
+        scheduler: TomSyncScheduler(),
         journal: TomMemoryCommitJournal(),
       );
 
   @override
-  WebworkSyncStatus? statusFor(String locator) => WebworkSyncStatus(
+  TomSyncStatus? statusFor(String locator) => TomSyncStatus(
     locator: locator,
     state: loudStatus.state,
     pendingCount: loudStatus.pendingCount,
@@ -398,7 +399,7 @@ WebworkAppState buildState({
     sync: loud
         ? _LoudSyncController()
         : WebworkSyncController(
-            scheduler: WebworkSyncScheduler(),
+            scheduler: TomSyncScheduler(),
             journal: TomMemoryCommitJournal(),
           ),
     ai: ai,

@@ -1,3 +1,4 @@
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -277,7 +278,7 @@ class _WebworkAppState extends State<WebworkApp> {
   late final WebworkDesktopStorageTiers _storage;
   List<TomStorage> get _storageBackends => _storage.backends;
   late final WebworkLifecycleController _lifecycle;
-  late final WebworkSyncScheduler _scheduler;
+  late final TomSyncScheduler _scheduler;
   late final TomCommitJournal _journal;
 
   /// This device's own storage — the D3 §4 commit journal and the D11 §7.3
@@ -488,7 +489,7 @@ class _WebworkAppState extends State<WebworkApp> {
     // The scheduler owns the clock and nothing else (D28 §9): it drives whatever
     // units it is given — documents and collaboration sidecars alike — and asks
     // each for its own backend.
-    _scheduler = WebworkSyncScheduler(diagnostics: _diagnostics);
+    _scheduler = TomSyncScheduler(diagnostics: _diagnostics);
     // The D3 §4 offline journal, durable because that is the only version of it
     // that does anything: its whole purpose is that a save made while the
     // transport is down survives a process restart, and an in-memory queue

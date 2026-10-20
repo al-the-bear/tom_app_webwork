@@ -186,7 +186,7 @@ abstract base class WebworkAnnotationStoreBase
   /// Safe because every subscriber was audited rather than assumed, and each
   /// does one of exactly two things.
   /// `WebworkCollaborationSyncUnit` publishes on its own already-synchronous
-  /// edits controller, which reaches `WebworkSyncEngine` — that flips two
+  /// edits controller, which reaches `TomSyncEngine` — that flips two
   /// flags and publishes a status on an **async** controller, so the chain
   /// ends there. The three `WebworkAnnotationController` subscriptions call
   /// `notifyListeners`, whose own listeners either defer to a post-frame

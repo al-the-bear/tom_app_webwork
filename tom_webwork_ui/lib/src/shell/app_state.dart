@@ -1,3 +1,4 @@
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -1109,8 +1110,8 @@ class WebworkAppState extends ChangeNotifier {
   void _retireDroppedRecords(String locator, WebworkDocument document) {
     final flagged = sync.statusFor(locator)?.conflicts;
     if (flagged == null) return;
-    for (final record in flagged.whereType<WebworkConflictRecord>().toList()) {
-      if (document.conflictFor(record.sectionId) == null) {
+    for (final record in flagged.whereType<TomConflictRecord<WebworkSection>>().toList()) {
+      if (document.conflictFor(record.key) == null) {
         sync.resolvedRecord(locator, record);
       }
     }

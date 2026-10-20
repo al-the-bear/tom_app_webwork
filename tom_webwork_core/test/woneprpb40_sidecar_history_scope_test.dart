@@ -29,6 +29,7 @@
 /// what shows that.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -159,7 +160,7 @@ void main() {
     late MemoryStorage storage;
     late InMemoryAnnotationStore annotations;
     late WebworkCollaborationSyncUnit unit;
-    late WebworkSyncEngine engine;
+    late TomSyncEngine engine;
 
     setUp(() async {
       remote = MemoryRemote();
@@ -173,7 +174,7 @@ void main() {
         storage: storage,
         folder: folder,
       );
-      engine = WebworkSyncEngine(
+      engine = TomSyncEngine(
         unit: unit,
         journal: TomMemoryCommitJournal(),
       );
@@ -194,7 +195,7 @@ void main() {
         await annotations.addComment(idIntro, comment('c$n', 'note $n'));
         await settle();
         final status = await engine.syncNow();
-        expect(status.state, WebworkSyncState.clean);
+        expect(status.state, TomSyncState.clean);
       }
 
       expect(remote.changesets, hasLength(3),
@@ -228,7 +229,7 @@ void main() {
 
       final status = await engine.syncNow();
 
-      expect(status.state, WebworkSyncState.conflicted);
+      expect(status.state, TomSyncState.conflicted);
       final conflict = status.conflicts.single as WebworkAnnotationConflict;
       // The substitute the amendment names: a slot at the granularity of the
       // item that lost, which the whole-file snapshot is not.

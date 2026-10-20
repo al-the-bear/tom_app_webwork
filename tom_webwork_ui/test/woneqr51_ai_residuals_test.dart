@@ -13,6 +13,7 @@
 ///    provider (3).
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -422,7 +423,7 @@ void main() {
     testWidgets('WONEQR51-7c-1: a failed and a completed request leave the '
         'offline journal empty', (tester) async {
       final journal = TomMemoryCommitJournal();
-      final scheduler = WebworkSyncScheduler();
+      final scheduler = TomSyncScheduler();
       addTearDown(scheduler.dispose);
       final h = _harness(
         sync: WebworkSyncController(scheduler: scheduler, journal: journal),

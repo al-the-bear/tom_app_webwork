@@ -19,6 +19,7 @@
 /// app-level and live in `tom_webwork_app` and `tom_webwork_ui`.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -26,6 +27,7 @@ import 'dart:typed_data';
 import 'package:fake_async/fake_async.dart';
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
+import 'package:tom_webwork_testkit/workspace_roots.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
@@ -64,7 +66,7 @@ void main() {
       expect(merged.conflicts, isEmpty);
       expect(
         merged.state,
-        WebworkSyncState.clean,
+        TomSyncState.clean,
         reason:
             'D28 §5: only the conflict class moves a document to '
             'conflicted',
@@ -75,7 +77,7 @@ void main() {
       // And A, whose side was the deletion, gets the edit back silently.
       final pulled = await a.engine.syncNow();
       expect(pulled.conflicts, isEmpty);
-      expect(pulled.state, WebworkSyncState.clean);
+      expect(pulled.state, TomSyncState.clean);
       expect(a.document.sections[idTasks]!.content['text'], 'b kept typing');
       expect(a.document.conflicts, isEmpty);
       expect(await bytesDiffer(a.document, b.document), isEmpty);
@@ -150,7 +152,7 @@ void main() {
       );
       expect(
         b.engine.state,
-        WebworkSyncState.conflicted,
+        TomSyncState.conflicted,
         reason: 'the merging device surfaces the conflict for review',
       );
     });
@@ -169,7 +171,7 @@ void main() {
       for (var n = 1; n <= 10; n++) {
         device.edit(idIntro, 'draft $n', when: at(n));
       }
-      expect(device.engine.state, WebworkSyncState.dirty);
+      expect(device.engine.state, TomSyncState.dirty);
       expect(
         remote.commits.length,
         commitsBefore,
@@ -178,7 +180,7 @@ void main() {
 
       final status = await device.engine.syncNow();
 
-      expect(status.state, WebworkSyncState.clean);
+      expect(status.state, TomSyncState.clean);
       expect(
         remote.commits.length,
         commitsBefore + 1,
@@ -230,9 +232,9 @@ void main() {
 
           const poll = Duration(seconds: 120);
           const throttle = Duration(minutes: 7);
-          final scheduler = WebworkSyncScheduler(
+          final scheduler = TomSyncScheduler(
             clock: clock,
-            settings: WebworkSyncSettings(
+            policy: WebworkSyncSettings(
               pollInterval: poll,
               backoff: const TomBackoffPolicy(
                 throttleFallback: throttle,
@@ -241,7 +243,7 @@ void main() {
               ),
             ),
           );
-          final engine = WebworkSyncEngine(
+          final engine = TomSyncEngine(
             unit: WebworkDocumentSyncUnit(store: store, open: open),
             journal: TomMemoryCommitJournal(),
             clock: clock,
@@ -519,9 +521,11 @@ void main() {
 
     test('WONEQR54-9b: the loop never parses or orders a head — no parse and '
         'no compareTo in the files that handle one [1005]', () {
-      for (final path in const [
-        'lib/src/sync/sync_engine.dart',
-        'lib/src/sync/sync_scheduler.dart',
+      final sync = '${findWebworkRepoRoot().parent.path}/tom_ai/core/'
+          'tom_core_sync/lib/src';
+      for (final path in [
+        '$sync/sync_engine.dart',
+        '$sync/sync_scheduler.dart',
         'lib/src/sync/sync_unit.dart',
         'lib/src/storage/document_store.dart',
       ]) {
@@ -554,10 +558,10 @@ void main() {
 
         // No parameter at all, so a trigger has no slot to put data in.
         final Function trigger = b.engine.syncNow;
-        expect(trigger, isA<Future<WebworkSyncStatus> Function()>());
+        expect(trigger, isA<Future<TomSyncStatus> Function()>());
         expect(
           trigger.runtimeType.toString(),
-          '() => Future<WebworkSyncStatus>',
+          '() => Future<TomSyncStatus>',
         );
 
         // A trigger with nothing to do: the cycle asks the remote itself, and
@@ -571,7 +575,7 @@ void main() {
           reason: 'the cycle read the head; the trigger supplied none',
         );
         expect(remote.commits.length, commits);
-        expect(quiet.state, WebworkSyncState.clean);
+        expect(quiet.state, TomSyncState.clean);
 
         // A trigger after the remote moved: the content comes from the remote.
         a.edit(idIntro, 'from the remote', when: at(2));
@@ -709,7 +713,7 @@ class _GitHubDevice {
     );
   }
 
-  WebworkSyncEngine engineFor(WebworkOpenDocument open) => WebworkSyncEngine(
+  TomSyncEngine engineFor(WebworkOpenDocument open) => TomSyncEngine(
     unit: WebworkDocumentSyncUnit(store: store, open: open),
     journal: TomMemoryCommitJournal(),
   );
@@ -723,7 +727,7 @@ WebworkDocument _doc(String body) {
   return doc;
 }
 
-WebworkDocument _unitDoc(WebworkSyncEngine engine) =>
+WebworkDocument _unitDoc(TomSyncEngine engine) =>
     (engine.unit as WebworkDocumentSyncUnit).open.document;
 
 String _text(WebworkDocument doc) =>

@@ -17,6 +17,7 @@
 /// `runAsync`, and requires each to run to its end.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -169,7 +170,7 @@ void main() {
       unit.edits.listen((_) {});
       await unit.dispose();
 
-      final scheduler = WebworkSyncScheduler();
+      final scheduler = TomSyncScheduler();
       await scheduler.remove('a.webwork');
       await scheduler.dispose();
     });

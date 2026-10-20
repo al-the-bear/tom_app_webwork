@@ -20,6 +20,7 @@
 /// so it is exactly the wrong fixture for this property.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -117,7 +118,7 @@ class MemoryStorage extends TomStorage {
 }
 
 WebworkSyncController newController(
-  WebworkSyncScheduler scheduler,
+  TomSyncScheduler scheduler,
   TomStorage storage,
 ) =>
     WebworkSyncController(
@@ -127,12 +128,12 @@ WebworkSyncController newController(
     );
 
 void main() {
-  late WebworkSyncScheduler scheduler;
+  late TomSyncScheduler scheduler;
   late MemoryStorage storage;
   late WebworkSyncController controller;
 
   setUp(() {
-    scheduler = WebworkSyncScheduler();
+    scheduler = TomSyncScheduler();
     storage = MemoryStorage();
     controller = newController(scheduler, storage);
   });
@@ -150,7 +151,7 @@ void main() {
 
       // No edit, no `await`, no cycle — tracking alone. The document is
       // entirely local work because the remote has never seen any of it.
-      expect(controller.statusFor(locA)?.state, WebworkSyncState.dirty,
+      expect(controller.statusFor(locA)?.state, TomSyncState.dirty,
           reason: 'a document with no head has no remote revision it could '
               'equal, so an indicator reading `synced` would be describing a '
               'document that has never left the machine');
@@ -164,7 +165,7 @@ void main() {
 
       expect(controller.aggregate.documentCount, 1);
       expect(controller.aggregate.dirtyDocuments, 1);
-      expect(controller.aggregate.state, WebworkSyncState.dirty);
+      expect(controller.aggregate.state, TomSyncState.dirty);
     });
 
     test('WONEPRPC119-3: one new document makes a clean workspace pending '
@@ -174,12 +175,12 @@ void main() {
       controller.track(
         WebworkOpenDocument(locator: locB, document: doc(), head: 'h0'),
       );
-      expect(controller.aggregate.state, WebworkSyncState.clean);
+      expect(controller.aggregate.state, TomSyncState.clean);
 
       controller.track(created(locA));
 
       expect(controller.aggregate.dirtyDocuments, 1);
-      expect(controller.aggregate.state, WebworkSyncState.dirty);
+      expect(controller.aggregate.state, TomSyncState.dirty);
     });
   });
 
@@ -191,13 +192,13 @@ void main() {
       // permanently stuck on "pending", which is a different bug with the
       // same first symptom.
       controller.track(created(locA));
-      expect(controller.statusFor(locA)?.state, WebworkSyncState.dirty);
+      expect(controller.statusFor(locA)?.state, TomSyncState.dirty);
 
       await controller.syncNow(locator: locA);
 
       expect(storage.commits, 1, reason: 'the cycle really pushed');
-      expect(controller.statusFor(locA)?.state, WebworkSyncState.clean);
-      expect(controller.aggregate.state, WebworkSyncState.clean);
+      expect(controller.statusFor(locA)?.state, TomSyncState.clean);
+      expect(controller.aggregate.state, TomSyncState.clean);
       expect(controller.aggregate.dirtyDocuments, 0);
     });
 
@@ -210,7 +211,7 @@ void main() {
       final open = WebworkOpenDocument(
           locator: locA, document: doc(), head: 'h0');
       controller.track(open);
-      expect(controller.statusFor(locA)?.state, WebworkSyncState.clean);
+      expect(controller.statusFor(locA)?.state, TomSyncState.clean);
 
       open.document.updateHeadline(idRoot, 'Renamed');
       // One turn, as `W12-36` does. The *engine* learns synchronously — that
@@ -221,13 +222,13 @@ void main() {
       // `dirty` with no pump at all: a document tracked while already dirty is
       // read once at `track`, not awaited into place.
       await Future<void>.delayed(Duration.zero);
-      expect(controller.statusFor(locA)?.state, WebworkSyncState.dirty);
+      expect(controller.statusFor(locA)?.state, TomSyncState.dirty);
 
       await controller.syncNow(locator: locA);
 
       expect(storage.commits, 1);
-      expect(controller.statusFor(locA)?.state, WebworkSyncState.clean);
-      expect(controller.aggregate.state, WebworkSyncState.clean);
+      expect(controller.statusFor(locA)?.state, TomSyncState.clean);
+      expect(controller.aggregate.state, TomSyncState.clean);
     });
 
     test('WONEPRPC119-5: a document that was already on the remote starts '
@@ -238,8 +239,8 @@ void main() {
         WebworkOpenDocument(locator: locA, document: doc(), head: 'h0'),
       );
 
-      expect(controller.statusFor(locA)?.state, WebworkSyncState.clean);
-      expect(controller.aggregate.state, WebworkSyncState.clean);
+      expect(controller.statusFor(locA)?.state, TomSyncState.clean);
+      expect(controller.aggregate.state, TomSyncState.clean);
       expect(storage.commits, 0);
     });
   });

@@ -24,6 +24,7 @@
 /// `woneprp5_github_storage_live_test.dart`.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -543,7 +544,7 @@ void main() {
 
       expect(result.attempts, 2);
       expect(result.conflicts, isNotEmpty);
-      expect(result.conflicts.single.sectionId, idIntro);
+      expect(result.conflicts.single.key, idIntro);
 
       final converged = await h.store.open(locator);
       expect(converged.document.sections[idIntro]!.content['text'],
@@ -613,7 +614,7 @@ void main() {
       await expectLater(
         h.store.save(open, now: t0.add(const Duration(minutes: 1))),
         throwsA(
-          isA<WebworkCasExhaustedException>().having(
+          isA<TomCasExhaustedException>().having(
               (e) => e.attempts, 'attempts', WebworkDocumentStore.maxAttempts),
         ),
       );

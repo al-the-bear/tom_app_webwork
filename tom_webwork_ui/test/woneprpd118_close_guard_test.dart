@@ -7,6 +7,7 @@
 /// both halves.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/gestures.dart' show kSecondaryButton;
@@ -45,7 +46,7 @@ WebworkDocument _doc(String title) => WebworkDocument.of(rootId: idRoot, section
 class _PendingSync extends WebworkSyncController {
   _PendingSync(this.pending)
     : super(
-        scheduler: WebworkSyncScheduler(),
+        scheduler: TomSyncScheduler(),
         journal: TomMemoryCommitJournal(),
       );
 
@@ -54,7 +55,7 @@ class _PendingSync extends WebworkSyncController {
   @override
   WebworkAggregateSyncStatus get aggregate => WebworkAggregateSyncStatus(
     documentCount: 1,
-    state: WebworkSyncState.dirty,
+    state: TomSyncState.dirty,
     dirtyDocuments: 0,
     conflictCount: 0,
     pendingCount: pending,

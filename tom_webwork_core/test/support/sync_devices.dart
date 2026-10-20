@@ -8,6 +8,7 @@
 /// durability suite varies.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:collection';
 import 'dart:typed_data';
 
@@ -119,7 +120,7 @@ class Device {
   final WebworkDocumentStore store;
   final WebworkOpenDocument open;
   final TomCommitJournal journal;
-  final WebworkSyncEngine engine;
+  final TomSyncEngine engine;
 
   Device._(this.storage, this.store, this.open, this.journal, this.engine);
 
@@ -138,7 +139,7 @@ class Device {
       documentStore,
       open,
       queue,
-      WebworkSyncEngine(
+      TomSyncEngine(
         unit: WebworkDocumentSyncUnit(store: documentStore, open: open),
         journal: queue,
       ),

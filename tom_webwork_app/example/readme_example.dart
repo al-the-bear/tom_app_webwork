@@ -11,6 +11,7 @@
 /// D3 §4 journal. Both are declared below.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -89,7 +90,7 @@ WebworkAppState buildDesktopRoot() {
     lifecycle: lifecycle,
     keys: keys,
     sync: WebworkSyncController(
-      scheduler: WebworkSyncScheduler()..start(),
+      scheduler: TomSyncScheduler()..start(),
       // 2b. Where a refused commit is kept. Durable, because that is the only
       //     version of the D3 §4 journal that does anything; which medium backs
       //     it is a root decision like the backends above — a folder here,

@@ -1,14 +1,14 @@
 /// woneprpd157 — the indicator says when offline work is in this window only.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-WebworkSyncStatus _status(String locator, {String? unqueued}) =>
-    WebworkSyncStatus(
+TomSyncStatus _status(String locator, {String? unqueued}) =>
+    TomSyncStatus(
       locator: locator,
-      state: WebworkSyncState.dirty,
+      state: TomSyncState.dirty,
       pendingCount: 0,
       conflicts: const [],
       offline: true,

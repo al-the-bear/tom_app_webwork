@@ -68,6 +68,7 @@
 @Timeout(Duration(minutes: 75))
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 
 import 'package:test/test.dart';
@@ -243,15 +244,15 @@ void main() {
       locator: branch.locator('woneprpc126/throttle.webwork'),
       document: sampleDoc(),
     );
-    final engine = WebworkSyncEngine(
+    final engine = TomSyncEngine(
       unit: WebworkDocumentSyncUnit(store: store, open: open),
       journal: TomMemoryCommitJournal(),
     );
     addTearDown(engine.dispose);
-    final scheduler = WebworkSyncScheduler()..add(engine);
+    final scheduler = TomSyncScheduler()..add(engine);
     addTearDown(scheduler.dispose);
     await engine.syncNow();
-    expect(engine.state, WebworkSyncState.clean,
+    expect(engine.state, TomSyncState.clean,
         reason: 'the document must be on the remote before the burst');
 
     // Earn it: unpaced conditional head reads, stopping at the first refusal.
@@ -315,7 +316,7 @@ void main() {
     // And the loop itself works again once the account does.
     open.document.updateContent(idIntro, {'text': 'after the throttle'});
     await engine.syncNow();
-    expect(engine.state, WebworkSyncState.clean,
+    expect(engine.state, TomSyncState.clean,
         reason: 'the credential must be usable for the next run');
   });
 

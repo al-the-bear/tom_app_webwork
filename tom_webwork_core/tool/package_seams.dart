@@ -4926,12 +4926,16 @@ const sharedUtilitiesHome = 'tom_ai/basics/tom_basics/lib/src/utilities';
 /// first being [sharedUtilitiesHome]: the storage port, media, cache and
 /// journal of `tom_core_storage` (wave-1 reusable components B.1), and the
 /// key port, secret store, device settings, identity and locations of
-/// `tom_core_settings` with the protected value of `tom_crypto` (B.3) follow
-/// the same rule.
+/// `tom_core_settings` with the protected value of `tom_crypto` (B.3), and the
+/// keyed merge, conflict records, history stores and sync loop of
+/// `tom_core_sync` (B.2) follow the same rule — so a Webwork-prefixed copy of
+/// the engine, the scheduler or the merge cannot come back beside the shared
+/// one.
 const sharedComponentHomes = <String>[
   sharedUtilitiesHome,
   'tom_ai/core/tom_core_storage/lib/src',
   'tom_ai/core/tom_core_settings/lib/src',
+  'tom_ai/core/tom_core_sync/lib/src',
   'tom_ai/basics/tom_crypto/lib/src',
   'tom_ai/xternal/tom_kdbx_store/lib/src',
 ];

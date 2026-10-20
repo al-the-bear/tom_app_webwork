@@ -12,6 +12,7 @@
 /// arrived while the push was in flight, keeps one.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 
 import 'package:test/test.dart';
@@ -22,7 +23,7 @@ import 'package:tom_webwork_testkit/memory_remote.dart';
 import 'support/memory_annotation_store.dart';
 import 'support/sync_devices.dart';
 
-WebworkSyncEngine _engineOver(Device device) => WebworkSyncEngine(
+TomSyncEngine _engineOver(Device device) => TomSyncEngine(
   unit: WebworkDocumentSyncUnit(store: device.store, open: device.open),
   journal: TomMemoryCommitJournal(),
 );
@@ -52,7 +53,7 @@ void main() {
             'every tick for the rest of the session, for a document with '
             'nothing to send',
       );
-      expect(engine.state, WebworkSyncState.clean);
+      expect(engine.state, TomSyncState.clean);
     });
 
     test('WONEPRPD158-2: an edit made while the push is in flight keeps one '
@@ -152,7 +153,7 @@ void main() {
     late MemoryRemote remote;
     late InMemoryAnnotationStore annotations;
     late MemoryStorage storage;
-    late WebworkSyncEngine engine;
+    late TomSyncEngine engine;
 
     setUp(() async {
       remote = MemoryRemote();
@@ -161,7 +162,7 @@ void main() {
         const WebworkAnnotationScope(folder),
       );
       await annotations.load();
-      engine = WebworkSyncEngine(
+      engine = TomSyncEngine(
         unit: WebworkCollaborationSyncUnit(
           annotations: annotations,
           storage: storage,

@@ -13,6 +13,7 @@
 ///   what it holds is indented from there, once.
 library;
 
+import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -190,8 +191,8 @@ WebworkSection _versionOf(WebworkDocument d,
 WebworkDocument _conflicted() {
   final d = documentWith(
       [text(idHost, 'Host', [paragraph('h1', 'ours')])]);
-  d.recordConflict(WebworkConflictRecord(
-    sectionId: idHost,
+  d.recordConflict(TomConflictRecord<WebworkSection>(
+    key: idHost,
     retained: _versionOf(d, body: 'theirs'),
   ));
   return d;
@@ -501,18 +502,18 @@ void main() {
         content: _versionOf(d, body: 'newer').content,
       );
       expect(
-          WebworkMergeConflict.triple(
+          webworkSectionConflict(
                   sectionId: idHost, ours: older, theirs: newer)
               .chosen,
           same(newer));
       expect(
-          WebworkMergeConflict.triple(
+          webworkSectionConflict(
                   sectionId: idHost, ours: null, theirs: older)
               .chosen,
           same(older),
           reason: 'an edit beats a deletion');
       expect(
-        () => WebworkMergeConflict.triple(
+        () => webworkSectionConflict(
             sectionId: idHost, ours: null, theirs: null),
         throwsArgumentError,
       );
