@@ -14,12 +14,14 @@ License: BSD-3-Clause (see [LICENSE](LICENSE)).
 | Clipboard | `lib/src/clipboard/` | Copy with formatting — HTML and plain text placed together, in one act (`TomRichClipboard`, `tomPlaceOnBrowserClipboard`); protected-value bindings for `tom_basics`' `TomProtectedClipboard` (`TomFlutterClipboardPort`, `TomDesktopClipboardPort`). |
 | Secret store | `lib/src/secret_store/` | The platform keychain (Keychain, libsecret, Credential Manager) as `tom_core_settings`' `TomSecretStore`, under a key prefix the application names (`TomPlatformSecretStore`); on macOS the login keychain, which needs no entitlement. |
 | Print | `lib/src/print/` | Printing one self-contained HTML document through the platform's own print dialog, which also saves a PDF (`tomPrintHtmlWithPlatform`, `tomPrintHtmlInBrowser`). |
+| Merge view | `lib/src/merge_view/` | A three-way merge view over any conflicts (`TomMergeView`): a conflict list (a dropdown on a narrow screen), the sides — base, ours, theirs, or two when there is no base — the decision bar and the result. The application supplies the rows (`TomMergeRow`, `TomMergeSide`), draws each row kind's versions through a `TomMergeRendererRegistry`, and writes a confirmed `TomMergeResolution`; a side whose content is unreachable is explained and cannot be taken; `TomMergeFieldTable` is the label/value table for scalar items and masked values. |
+| Sync status | `lib/src/sync_status/` | How a `tom_core_sync` status reads to a person (`TomSyncPresentation.of` over a `TomSyncSummary`: one line, a tooltip, a tone, the action it asks for — the key prompt or the merge view — and an upload ring), and the status-line widget that shows it (`TomSyncIndicator`). |
 
 ## Entry points
 
 | Import | Holds | Platforms |
 | --- | --- | --- |
-| `package:tom_reusable_ui/tom_reusable_ui.dart` | `TomClipboardPlacement`, `TomPlaceOnClipboard`, `TomPrintHtml`, `TomFlutterClipboardPort` | all (no `dart:io`, no `package:web`) |
+| `package:tom_reusable_ui/tom_reusable_ui.dart` | `TomClipboardPlacement`, `TomPlaceOnClipboard`, `TomPrintHtml`, `TomFlutterClipboardPort`, the merge view, the sync status | all (no `dart:io`, no `package:web`) |
 | `package:tom_reusable_ui/desktop.dart` | the above, plus `TomRichClipboard`, `TomDesktopClipboardPort`, `tomPrintHtmlWithPlatform`, `TomPlatformSecretStore`, and the pure builders `tomCfHtml`, `tomWindowsText`, `tomAppleScriptClipboardProgram` | macOS, Linux, Windows |
 | `package:tom_reusable_ui/web.dart` | the above portable part, plus `tomPlaceOnBrowserClipboard`, `tomPrintHtmlInBrowser` | browser (a VM test gets stubs answering "could not") |
 
@@ -47,6 +49,44 @@ await protected.copy('hunter2');
 
 // Print (or save as PDF) through the platform's dialog.
 await tomPrintHtmlWithPlatform('Report', '<html>…</html>');
+```
+
+A merge view over an application's own conflicts:
+
+```dart
+import 'package:flutter/material.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+
+class NoteRow extends TomMergeRow {
+  const NoteRow(this.id, this.ours, this.theirs);
+  final String id;
+  final String? ours;
+  final String? theirs;
+  @override
+  String get kind => 'note';
+  @override
+  String get locator => 'notes.json';
+  @override
+  String get key => TomMergeRow.joinKey([locator, id]);
+  @override
+  String get headline => id;
+  @override
+  String get subtitle => 'note';
+  @override
+  List<TomMergeSide> get sides =>
+      [TomMergeSide('ours', ours), TomMergeSide('theirs', theirs)];
+  @override
+  TomMergeResolution get seed => TomMergeResolution(value: ours, source: 'ours');
+}
+
+Widget review(List<NoteRow> rows) => TomMergeView(
+      rows: rows,
+      renderers: TomMergeRendererRegistry()
+        ..register('note', (context, request) => Text('${request.value}')),
+      onConfirm: (row, resolution) async {
+        // Write resolution.value into the note, then retire the conflict.
+      },
+    );
 ```
 
 ## What a host application provides
@@ -77,5 +117,8 @@ exercises the Linux and Windows halves in containers.
 
 `flutter test` runs the pure builders (CF_HTML byte offsets, AppleScript
 escaping and hex, CRLF), the channel flows against a mocked runner, the
-protected-value bindings against a mocked platform clipboard, and the secret
-store against the keychain plugin's mocked channel.
+protected-value bindings against a mocked platform clipboard, the secret
+store against the keychain plugin's mocked channel, the sync presentation's
+branch order and the indicator's actions, and the merge view over a test row
+kind — seeding, taking a side, deletion, an unreachable side, the narrow
+layout and the renderer registry.

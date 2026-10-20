@@ -1,8 +1,9 @@
 /// Reusable UI and host capabilities for Tom applications — the portable part.
 ///
 /// Imports no `dart:io` and no `package:web`, so every platform can take it:
-/// the clipboard placement result and the place/print function shapes, and
-/// the protected-value clipboard binding over Flutter's own clipboard.
+/// the clipboard placement result and the place/print function shapes, the
+/// protected-value clipboard binding over Flutter's own clipboard, the
+/// three-way merge view, and the sync status presentation and indicator.
 ///
 /// Platform halves have entry points of their own:
 /// `package:tom_reusable_ui/desktop.dart` (the two-flavour clipboard, the
@@ -14,3 +15,8 @@ library;
 export 'src/clipboard/clipboard_placement.dart';
 export 'src/clipboard/flutter_clipboard_port.dart';
 export 'src/print/print_html.dart';
+export 'src/merge_view/merge_model.dart';
+export 'src/merge_view/merge_renderers.dart';
+export 'src/merge_view/merge_view.dart';
+export 'src/sync_status/sync_indicator.dart';
+export 'src/sync_status/sync_presentation.dart';

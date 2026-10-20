@@ -7,7 +7,7 @@ import '../ai/trail/trail_view.dart';
 import '../collaboration/annotation_indicator.dart';
 import '../controller/workspace_controller.dart';
 import '../sync/sync_controller.dart';
-import '../sync/sync_indicator.dart';
+import '../sync/sync_status_binding.dart';
 import 'app_state.dart';
 import 'clipboard_clear_chip.dart';
 import 'section_editor.dart';

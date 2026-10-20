@@ -70,8 +70,7 @@ export 'src/collaboration/section_annotation_panel.dart';
 
 // Sync (D28 §8): status surface, aggregate, conflict routing.
 export 'src/sync/sync_controller.dart';
-export 'src/sync/sync_presentation.dart';
-export 'src/sync/sync_indicator.dart';
+export 'src/sync/sync_status_binding.dart';
 
 // The D5 §5 three-way merge view — the single conflict surface every producer
 // (save-time merge, sync cycle, status line) routes to.

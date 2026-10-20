@@ -199,7 +199,11 @@ more than one document at once:
   changes" or "N pending changes", and a rollup — workspace or location —
   counts documents instead, "N documents unsynced", so the line never shows
   the document's words twice. The controller is always present and simply
-  empty for a local-only workspace, so no call site null-checks it.
+  empty for a local-only workspace, so no call site null-checks it. The line
+  and the widget are `tom_reusable_ui`'s (`TomSyncPresentation`,
+  `TomSyncIndicator`); `WebworkSyncIndicator` binds them to the controller —
+  which statuses are summarised (`webworkSyncPresentationForDocument`,
+  `…ForLocation`, `…ForWorkspace`) and where a click goes.
 - **A conflict with nothing to compare (D5 §5, D1 §9.6)** — a §8.4 record
   read back without its superseded state is listed after the conflicts that
   can be compared, and its row says "nothing to compare". The side that
@@ -208,7 +212,12 @@ more than one document at once:
   it as any other conflict.
 - **Three-way merge view (D5 §5)** — `showWebworkMergeView` renders base / ours
   / theirs through this same content-view registry with `readOnly: true`, and
-  degrades to two panes when the base is missing. It is joined to sync by
+  degrades to two panes when the base is missing. The view is
+  `tom_reusable_ui`'s `TomMergeView`; Webwork supplies its three row kinds
+  (a merge conflict, a §8.4 record, an annotation conflict), registers its two
+  renderers (`webworkMergeRenderers`: a section through the content-view
+  registry, a password or annotation item as a `TomMergeFieldTable`) and
+  writes what is confirmed. It is joined to sync by
   design: `recordConflicts` is the **one** entry for a conflict and
   `showWebworkMergeView` the one exit, so save-time and sync-cycle conflicts
   share a single queue — which is what makes "D28 adds no new conflict UI"

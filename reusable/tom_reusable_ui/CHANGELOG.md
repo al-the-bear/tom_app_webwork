@@ -9,3 +9,12 @@
   keychain behind `tom_core_settings`' `TomSecretStore`, over
   `flutter_secure_storage`, with the key prefix the application names. It came
   from the Webwork desktop host, where it was `WebworkPlatformSecretStore`.
+- The three-way merge view (`TomMergeView`, `TomMergeRow`, `TomMergeSide`,
+  `TomMergeResolution`, `TomMergeRendererRegistry`, `TomMergeBodyRequest`,
+  `TomMergeFieldTable`): rows and renderers supplied by the application, two
+  panes without a base, an unreachable side explained and not offered, one
+  decision per row confirmed through the application. Came from Webwork's D5
+  merge view.
+- The sync status (`TomSyncPresentation`, `TomSyncSummary`, `TomSyncTone`,
+  `TomOfflineLocation`, `TomSyncIndicator`) over `tom_core_sync`'s status
+  types. Adds `tom_core_storage` and `tom_core_sync` as dependencies.

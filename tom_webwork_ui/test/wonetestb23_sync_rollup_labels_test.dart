@@ -3,6 +3,7 @@
 /// says how many documents hold unsynced work.
 library;
 
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:typed_data';
 
@@ -114,13 +115,13 @@ void main() {
   group('WONETESTB23-P the labels', () {
     test('WONETESTB23-P1: a document says what it holds [1019]', () {
       expect(
-        WebworkSyncPresentation.forDocument(
+        webworkSyncPresentationForDocument(
                 _status(locA, TomSyncState.dirty))
             .label,
         'Unsynced changes',
       );
       expect(
-        WebworkSyncPresentation.forDocument(
+        webworkSyncPresentationForDocument(
                 _status(locA, TomSyncState.dirty, pending: 3))
             .label,
         '3 pending changes',
@@ -129,8 +130,8 @@ void main() {
 
     test('WONETESTB23-P2: the workspace rollup counts the unsynced documents '
         '[1019]', () {
-      WebworkSyncPresentation of(List<TomSyncStatus> statuses) =>
-          WebworkSyncPresentation.forWorkspace(
+      TomSyncPresentation of(List<TomSyncStatus> statuses) =>
+          webworkSyncPresentationForWorkspace(
               WebworkAggregateSyncStatus.from(statuses));
 
       final two = of([
@@ -160,7 +161,7 @@ void main() {
 
     test('WONETESTB23-P3: a location rollup counts its documents too [1019]',
         () {
-      final location = WebworkSyncPresentation.forLocation(
+      final location = webworkSyncPresentationForLocation(
         WebworkSyncLocationStatus(
           location: 'mem:/library',
           locators: const [locA, locB],

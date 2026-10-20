@@ -166,7 +166,7 @@ void main() {
       // caller that has a time but not a kind is therefore a real call shape.
       // Rendering it as the quota case is the conservative reading — it
       // neither invents a block nor hides a time somebody may have stated.
-      final presentation = WebworkSyncPresentation.forDocument(
+      final presentation = webworkSyncPresentationForDocument(
         TomSyncStatus(
           locator: b35.locA,
           state: TomSyncState.clean,

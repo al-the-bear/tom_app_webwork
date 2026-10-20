@@ -132,7 +132,7 @@ const idPart = '00000000-0000-4000-8000-000000000002';
 const idChapter = '00000000-0000-4000-8000-000000000003';
 const idLeaf = '00000000-0000-4000-8000-000000000004';
 
-/// The longest label `WebworkSyncPresentation` can emit.
+/// The longest label `TomSyncPresentation` can emit.
 ///
 /// `'Offline — $pending'` is the only branch that concatenates two variable
 /// parts, and the count is unbounded, so it beats `'N files need a key'`,
@@ -778,7 +778,7 @@ void main() {
         await tester.pump();
         await tapLauncher(tester);
 
-        expect(find.byKey(const Key('webwork-merge-confirm')), findsOneWidget);
+        expect(find.byKey(const Key('tom-merge-confirm')), findsOneWidget);
       },
     );
 

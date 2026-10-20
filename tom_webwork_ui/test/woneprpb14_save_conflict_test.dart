@@ -172,9 +172,9 @@ void main() {
     // A base pane appears only when the handle carried an ancestor through the
     // race — which the synthetic conflicts of the woneprp12 tests can assert
     // the *rendering* of, but not the *production* of.
-    expect(find.byKey(const Key('webwork-merge-take-base')), findsOneWidget);
-    expect(find.byKey(const Key('webwork-merge-take-ours')), findsOneWidget);
-    expect(find.byKey(const Key('webwork-merge-take-theirs')), findsOneWidget);
+    expect(find.byKey(const Key('tom-merge-take-base')), findsOneWidget);
+    expect(find.byKey(const Key('tom-merge-take-ours')), findsOneWidget);
+    expect(find.byKey(const Key('tom-merge-take-theirs')), findsOneWidget);
     expect(find.textContaining('ours'), findsWidgets);
     expect(find.textContaining('theirs'), findsWidgets);
   });
@@ -190,9 +190,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(state.sync.hasConflicts, isTrue);
 
-    await tester.tap(find.byKey(const Key('webwork-merge-take-theirs')));
+    await tester.tap(find.byKey(const Key('tom-merge-take-theirs')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('webwork-merge-confirm')));
+    await tester.tap(find.byKey(const Key('tom-merge-confirm')));
     await tester.pumpAndSettle();
 
     // The write lands in the *merged* document the save replaced the handle's
@@ -319,9 +319,9 @@ void main() {
     // records the conflict. So the container already holds 'ours'. Resolving to
     // 'ours' would agree with disk by accident and prove nothing; resolving to
     // 'theirs' is the only choice that can show the gap.
-    await tester.tap(find.byKey(const Key('webwork-merge-take-theirs')));
+    await tester.tap(find.byKey(const Key('tom-merge-take-theirs')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('webwork-merge-confirm')));
+    await tester.tap(find.byKey(const Key('tom-merge-confirm')));
     await tester.pumpAndSettle();
 
     // In memory: settled, the user's way.
@@ -349,8 +349,8 @@ void main() {
     // user closes it. Saving without this taps the modal barrier and silently
     // does nothing — which is how the first draft of this case "proved" that
     // an explicit save does not persist a resolution.
-    expect(find.byKey(const Key('webwork-merge-empty')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('webwork-merge-close')));
+    expect(find.byKey(const Key('tom-merge-empty')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('tom-merge-close')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('webwork-action-save')));
@@ -395,11 +395,11 @@ void main() {
 
     await tester.tap(find.byKey(const Key('webwork-action-save')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('webwork-merge-take-theirs')));
+    await tester.tap(find.byKey(const Key('tom-merge-take-theirs')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('webwork-merge-confirm')));
+    await tester.tap(find.byKey(const Key('tom-merge-confirm')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('webwork-merge-close')));
+    await tester.tap(find.byKey(const Key('tom-merge-close')));
     await tester.pumpAndSettle();
 
     await askToClose(tester, state, locator);
@@ -494,13 +494,13 @@ void main() {
     await tester.tap(find.byKey(const Key('webwork-action-save')));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('webwork-merge-needs-save')), findsOneWidget);
+    expect(find.byKey(const Key('tom-merge-needs-save')), findsOneWidget);
     expect(find.text('Saved with your next save'), findsOneWidget);
     // Still there while a side is being chosen, since the statement is about
     // the decision rather than about any particular answer to it.
-    await tester.tap(find.byKey(const Key('webwork-merge-take-theirs')));
+    await tester.tap(find.byKey(const Key('tom-merge-take-theirs')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('webwork-merge-needs-save')), findsOneWidget);
+    expect(find.byKey(const Key('tom-merge-needs-save')), findsOneWidget);
   });
 
   testWidgets('B14-8: with no open tab BOTH affordances are disabled — the '

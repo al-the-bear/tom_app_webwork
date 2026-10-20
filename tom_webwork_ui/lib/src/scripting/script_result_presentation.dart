@@ -1,8 +1,8 @@
 /// How a finished script run reads to a person (D33 §5.4, D32 §4.3.2/§7.6).
 ///
 /// A pure value computed by a pure function, deliberately separate from the
-/// widget that shows it — the same arrangement as `sync_presentation.dart`, for
-/// the same reason. Two of the lines here are claims the user acts on: "no
+/// widget that shows it — the same arrangement as `tom_reusable_ui`'s sync
+/// presentation, for the same reason. Two of the lines here are claims the user acts on: "no
 /// changes were applied" (§5.6) and the narrowing notice (§4.3.2). A claim that
 /// can be wrong should be checkable without pumping a frame.
 ///
@@ -43,7 +43,8 @@ class WebworkScriptResultPresentation {
   /// The verdict line: "Succeeded in 42 ms", "Timed out after 5.0 s".
   final String headline;
 
-  final WebworkScriptTone tone;
+  /// Read only by [color]; the colour is what the panel draws.
+  final WebworkScriptTone _tone;
 
   /// The §5.6 statement, present exactly when the run did not commit.
   ///
@@ -82,13 +83,13 @@ class WebworkScriptResultPresentation {
   const WebworkScriptResultPresentation({
     required this.icon,
     required this.headline,
-    required this.tone,
+    required WebworkScriptTone tone,
     this.noChangesApplied,
     this.resultText,
     this.errorText,
     this.narrowingNotice,
     this.frames = const [],
-  });
+  }) : _tone = tone;
 
   /// The one mapping from a result to what the panel says.
   factory WebworkScriptResultPresentation.of(WebworkScriptResult result) {
@@ -156,7 +157,7 @@ class WebworkScriptResultPresentation {
   /// Resolves [tone] against a theme.
   Color color(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return switch (tone) {
+    return switch (_tone) {
       WebworkScriptTone.neutral => scheme.onSurfaceVariant,
       WebworkScriptTone.working => scheme.primary,
       WebworkScriptTone.success => scheme.primary,

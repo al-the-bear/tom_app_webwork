@@ -3,8 +3,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../ai/ai_indicator.dart';
 import '../ai/trail/trail_view.dart';
-import '../sync/sync_indicator.dart';
-import '../sync/sync_presentation.dart';
+import '../sync/sync_status_binding.dart';
 import '../controller/workspace_controller.dart';
 import '../merge/merge_view.dart';
 import 'app_state.dart';
@@ -358,7 +357,7 @@ class _DetailsSheet extends StatelessWidget {
                 key: const Key('webwork-details-sync'),
                 title: const Text('Storage'),
                 subtitle: Text(
-                  WebworkSyncPresentation.forDocument(status).tooltip,
+                  webworkSyncPresentationForDocument(status).tooltip,
                 ),
                 trailing: WebworkSyncNowButton(locator: locator),
               ),

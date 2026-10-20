@@ -86,12 +86,12 @@ void main() {
         ),
       );
 
-      expect(find.byKey(const Key('webwork-merge-confirm')), findsOneWidget,
+      expect(find.byKey(const Key('tom-merge-confirm')), findsOneWidget,
           reason: 'the record reaches the same queue and the same view as a '
               'live merge conflict — D28 §8 adds no new conflict UI');
       expect(find.text('kept'), findsWidgets);
       expect(find.text('superseded'), findsWidgets);
-      expect(find.byKey(const Key('webwork-merge-absent')), findsNothing,
+      expect(find.byKey(const Key('tom-merge-absent')), findsNothing,
           reason: 'the superseded state is here, so nothing is unreachable');
     });
 
@@ -113,7 +113,7 @@ void main() {
         ),
       );
 
-      expect(find.byKey(const Key('webwork-merge-absent')), findsOneWidget);
+      expect(find.byKey(const Key('tom-merge-absent')), findsOneWidget);
       expect(find.textContaining('no longer in the container'), findsOneWidget);
       expect(find.textContaining('still unsettled'), findsOneWidget);
       expect(find.textContaining('deleted on this side'), findsNothing,
@@ -136,8 +136,8 @@ void main() {
         TomConflictRecord<WebworkSection>(key: harness.idIntro, loser: '3'),
       );
 
-      expect(find.byKey(const Key('webwork-merge-confirm')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('webwork-merge-confirm')));
+      expect(find.byKey(const Key('tom-merge-confirm')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('tom-merge-confirm')));
       await tester.pumpAndSettle();
 
       expect(state.sync.hasConflicts, isFalse,
@@ -181,7 +181,7 @@ void woneprpd71() {
         (tester) async {
       final state = await openMixed(tester);
       final line =
-          WebworkSyncPresentation.forWorkspace(state.sync.aggregate);
+          webworkSyncPresentationForWorkspace(state.sync.aggregate);
       expect(line.label, '2 conflicts');
       expect(line.opensMergeView, isTrue);
     });
@@ -195,7 +195,7 @@ void woneprpd71() {
 
       final tiles = tester
           .widgetList<ListTile>(find.descendant(
-            of: find.byKey(const Key('webwork-merge-conflict-list')),
+            of: find.byKey(const Key('tom-merge-conflict-list')),
             matching: find.byType(ListTile),
           ))
           .toList();
@@ -205,7 +205,7 @@ void woneprpd71() {
       expect(subtitle(tiles[1]), contains('nothing to compare'));
       // The first is the one opened.
       expect(tiles[0].selected, isTrue);
-      expect(find.byKey(const Key('webwork-merge-absent')), findsNothing);
+      expect(find.byKey(const Key('tom-merge-absent')), findsNothing);
     });
 
     testWidgets(
@@ -219,21 +219,21 @@ void woneprpd71() {
         TomConflictRecord<WebworkSection>(key: harness.idIntro, loser: '3'),
       );
 
-      expect(find.byKey(const Key('webwork-merge-take-superseded')),
+      expect(find.byKey(const Key('tom-merge-take-superseded')),
           findsNothing,
           reason: 'its null is not a deletion; taking it would delete a '
               'section nobody decided to remove');
-      expect(find.byKey(const Key('webwork-merge-take-kept')), findsNothing);
+      expect(find.byKey(const Key('tom-merge-take-kept')), findsNothing);
       expect(find.textContaining('Delete ('), findsNothing);
       expect(
         find.descendant(
-          of: find.byKey(const Key('webwork-merge-confirm')),
+          of: find.byKey(const Key('tom-merge-confirm')),
           matching: find.text('Keep this version'),
         ),
         findsOneWidget,
       );
 
-      await tester.tap(find.byKey(const Key('webwork-merge-confirm')));
+      await tester.tap(find.byKey(const Key('tom-merge-confirm')));
       await tester.pumpAndSettle();
       expect(state.sync.aggregate.conflictCount, 0);
       expect(
@@ -257,12 +257,12 @@ void woneprpd71() {
         ),
       );
 
-      expect(find.byKey(const Key('webwork-merge-take-kept')), findsOneWidget);
-      expect(find.byKey(const Key('webwork-merge-take-superseded')),
+      expect(find.byKey(const Key('tom-merge-take-kept')), findsOneWidget);
+      expect(find.byKey(const Key('tom-merge-take-superseded')),
           findsOneWidget);
       expect(
         find.descendant(
-          of: find.byKey(const Key('webwork-merge-confirm')),
+          of: find.byKey(const Key('tom-merge-confirm')),
           matching: find.text('Confirm'),
         ),
         findsOneWidget,

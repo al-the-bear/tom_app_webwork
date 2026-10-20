@@ -124,18 +124,18 @@ void main() {
     // result — not as a section conflict.
     expect(find.byKey(const Key('webwork-merge-annotation-table')),
         findsWidgets);
-    await tester.tap(find.byKey(Key('webwork-merge-take-$lostSide')));
+    await tester.tap(find.byKey(Key('tom-merge-take-$lostSide')));
     await tester.pump();
     // Confirm awaits the store write, which runs on real async.
     await tester.runAsync(() async {
-      await tester.tap(find.byKey(const Key('webwork-merge-confirm')));
+      await tester.tap(find.byKey(const Key('tom-merge-confirm')));
       await Future<void>.delayed(const Duration(milliseconds: 20));
     });
     await tester.pumpAndSettle();
 
     // The record is retired and the view says so.
     expect(b.sync.conflicts.where((g) => g.locator == sidecar), isEmpty);
-    expect(find.byKey(const Key('webwork-merge-empty')), findsOneWidget);
+    expect(find.byKey(const Key('tom-merge-empty')), findsOneWidget);
     // The choice is in B's store, written through the store's own mutations
     // (which is what marks the section dirty for the loop).
     expect(b.storeFor(folder).annotationsFor(idIntro).comments.single.body,

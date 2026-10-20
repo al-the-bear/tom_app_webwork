@@ -95,7 +95,7 @@ void main() {
     });
 
     testWidgets('C54-W3: an upload outranks `syncing` [0918]', (tester) async {
-      final presentation = WebworkSyncPresentation.forDocument(
+      final presentation = webworkSyncPresentationForDocument(
         TomSyncStatus(
           locator: locA,
           state: TomSyncState.syncing,
@@ -113,7 +113,7 @@ void main() {
 
     testWidgets(
         'C54-W4: but not a conflict or a key block [0918]', (tester) async {
-      final blocked = WebworkSyncPresentation.forDocument(
+      final blocked = webworkSyncPresentationForDocument(
         TomSyncStatus(
           locator: locA,
           state: TomSyncState.syncing,
@@ -162,7 +162,7 @@ void main() {
       expect(aggregate.commitProgress, isNull,
           reason: 'a combined fraction has a denominator that grows when a '
               'third save starts, so the bar would run backwards');
-      expect(WebworkSyncPresentation.forWorkspace(aggregate).label,
+      expect(webworkSyncPresentationForWorkspace(aggregate).label,
           'Saving 2 documents');
     });
 
@@ -259,7 +259,7 @@ void main() {
 
       // And the words the strip cannot fit are in the sentence the Details
       // sheet renders, which is where this surface already puts them.
-      final tooltip = WebworkSyncPresentation.forDocument(
+      final tooltip = webworkSyncPresentationForDocument(
         state.sync.statusFor(locA)!,
       ).tooltip;
       expect(tooltip, contains('assets/hero.png'));
@@ -317,7 +317,7 @@ void main() {
     testWidgets(
         'C54-W8: with the blobs up and the ref not yet moved, it says '
         'finishing [0918]', (tester) async {
-      final presentation = WebworkSyncPresentation.forDocument(
+      final presentation = webworkSyncPresentationForDocument(
         TomSyncStatus(
           locator: locA,
           state: TomSyncState.syncing,

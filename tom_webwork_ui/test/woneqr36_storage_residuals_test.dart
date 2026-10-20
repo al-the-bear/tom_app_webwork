@@ -508,7 +508,7 @@ void main() {
         WebworkOfflineLocation('mem:/repoA', 3),
         WebworkOfflineLocation('mem:/repoB', 4),
       ]);
-      final line = WebworkSyncPresentation.forWorkspace(aggregate);
+      final line = webworkSyncPresentationForWorkspace(aggregate);
       expect(line.label, 'Offline — 10 pending changes');
       expect(line.tooltip, contains('2 storage locations are unreachable'));
       expect(line.tooltip,

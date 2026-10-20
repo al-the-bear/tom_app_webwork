@@ -7,7 +7,7 @@ import '../lifecycle/close_flow.dart';
 import '../lifecycle/save_flow.dart';
 import '../actions/action_focus.dart';
 import '../actions/action_table.dart';
-import '../sync/sync_indicator.dart';
+import '../sync/sync_status_binding.dart';
 import 'app_state.dart';
 import 'formatting_group.dart';
 

@@ -155,7 +155,7 @@ Future<({WebworkAppState app, WebworkDocument doc})> open(
 
 Future<void> select(WidgetTester tester, String headline) async {
   await tester.tap(find.descendant(
-    of: find.byKey(const Key('webwork-merge-conflict-list')),
+    of: find.byKey(const Key('tom-merge-conflict-list')),
     matching: find.text(headline),
   ));
   await tester.pumpAndSettle();
@@ -199,13 +199,13 @@ void main() {
     for (final name in ['Tasks', 'Budget', 'Dates']) {
       expect(
         find.descendant(
-          of: find.byKey(const Key('webwork-merge-conflict-list')),
+          of: find.byKey(const Key('tom-merge-conflict-list')),
           matching: find.text(name),
         ),
         findsOneWidget,
       );
     }
-    expect(find.byKey(const Key('webwork-merge-take-base')), findsOneWidget,
+    expect(find.byKey(const Key('tom-merge-take-base')), findsOneWidget,
         reason: 'a triple with a base has three panes');
   });
 
@@ -257,9 +257,9 @@ void main() {
     final h = await open(tester);
     final live = h.doc.sections[idSheet]!;
     await select(tester, 'Budget');
-    await tester.tap(find.byKey(const Key('webwork-merge-take-theirs')));
+    await tester.tap(find.byKey(const Key('tom-merge-take-theirs')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('webwork-merge-confirm')));
+    await tester.tap(find.byKey(const Key('tom-merge-confirm')));
     await tester.pumpAndSettle();
 
     expect(identical(h.doc.sections[idSheet], live), isTrue,
@@ -269,7 +269,7 @@ void main() {
     expect(find.text('Resolve conflicts (2)'), findsOneWidget);
     expect(
       find.descendant(
-        of: find.byKey(const Key('webwork-merge-conflict-list')),
+        of: find.byKey(const Key('tom-merge-conflict-list')),
         matching: find.text('Budget'),
       ),
       findsNothing,

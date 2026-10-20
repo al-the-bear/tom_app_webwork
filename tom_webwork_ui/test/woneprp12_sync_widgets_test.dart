@@ -387,7 +387,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(WebworkMergeView), findsOneWidget);
-      expect(find.byKey(const Key('webwork-merge-empty')), findsNothing);
+      expect(find.byKey(const Key('tom-merge-empty')), findsNothing);
     });
 
     testWidgets('W12-50: iconOnly drops the label and keeps the icon',
@@ -623,7 +623,7 @@ void main() {
       await tester.pumpWidget(
         hostWidget(state, const WebworkMergeView()),
       );
-      expect(find.byKey(const Key('webwork-merge-empty')), findsOneWidget);
+      expect(find.byKey(const Key('tom-merge-empty')), findsOneWidget);
     });
 
     testWidgets('W12-54: the result pane is seeded with OURS', (tester) async {
@@ -648,18 +648,18 @@ void main() {
       flagConflicts(state, locA, [conflict()], document: document);
       await tester.pump();
 
-      await tester.tap(find.byKey(const Key('webwork-merge-take-theirs')));
+      await tester.tap(find.byKey(const Key('tom-merge-take-theirs')));
       await tester.pump();
       expect(find.text('Result: theirs'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('webwork-merge-confirm')));
+      await tester.tap(find.byKey(const Key('tom-merge-confirm')));
       await tester.pump();
 
       expect(document.sections[idIntro]!.content['text'], 'theirs');
       expect(state.workspace.isDirty(locA), isTrue,
           reason: 'the resolution is an unsaved edit like any other');
       expect(state.sync.conflicts, isEmpty);
-      expect(find.byKey(const Key('webwork-merge-empty')), findsOneWidget);
+      expect(find.byKey(const Key('tom-merge-empty')), findsOneWidget);
     });
 
     testWidgets('W12-56: a side that deleted the section resolves to a deletion',
@@ -686,12 +686,12 @@ void main() {
 
       // A null side is offered as an explicit "Delete", never as an absent
       // button — the deletion has to be choosable to be reviewable.
-      await tester.tap(find.byKey(const Key('webwork-merge-take-theirs')));
+      await tester.tap(find.byKey(const Key('tom-merge-take-theirs')));
       await tester.pump();
-      expect(find.byKey(const Key('webwork-merge-result-delete')),
+      expect(find.byKey(const Key('tom-merge-result-delete')),
           findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('webwork-merge-confirm')));
+      await tester.tap(find.byKey(const Key('tom-merge-confirm')));
       await tester.pump();
       expect(document.sections.containsKey(idIntro), isFalse);
     });
@@ -704,9 +704,9 @@ void main() {
       flagConflicts(state, locA, [conflict()]);
       await tester.pump();
 
-      expect(find.byKey(const Key('webwork-merge-take-base')), findsNothing);
-      expect(find.byKey(const Key('webwork-merge-take-ours')), findsOneWidget);
-      expect(find.byKey(const Key('webwork-merge-take-theirs')), findsOneWidget);
+      expect(find.byKey(const Key('tom-merge-take-base')), findsNothing);
+      expect(find.byKey(const Key('tom-merge-take-ours')), findsOneWidget);
+      expect(find.byKey(const Key('tom-merge-take-theirs')), findsOneWidget);
     });
 
     testWidgets('W12-58: a base that exists gets its own pane', (tester) async {
@@ -718,7 +718,7 @@ void main() {
       ]);
       await tester.pump();
 
-      expect(find.byKey(const Key('webwork-merge-take-base')), findsOneWidget);
+      expect(find.byKey(const Key('tom-merge-take-base')), findsOneWidget);
     });
 
     testWidgets('W12-59: a password conflict is a masked field table, never a '
@@ -774,7 +774,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('Resolve conflicts (2)'), findsOneWidget);
-      expect(find.byKey(const Key('webwork-merge-conflict-list')),
+      expect(find.byKey(const Key('tom-merge-conflict-list')),
           findsOneWidget);
     });
 

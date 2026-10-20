@@ -45,7 +45,7 @@ const locB = 'mem:/library/b.webwork';
 /// can be both in the future and reachable without waiting.
 DateTime now = DateTime.utc(2026, 9, 5, 12);
 
-/// Local on purpose: `WebworkSyncPresentation` stamps `resetAt.toLocal()`, so
+/// Local on purpose: `TomSyncPresentation` stamps `resetAt.toLocal()`, so
 /// building the expectation from a local wall clock keeps the assertion
 /// readable — and true — in every timezone a machine might run the suite in.
 final resetAt = DateTime(2026, 9, 5, 14, 20);

@@ -117,7 +117,7 @@ void main() {
     // The race actually happened, and the view is up; close it without
     // resolving, which is the whole premise.
     expect(find.byType(WebworkMergeView), findsOneWidget);
-    await tester.tap(find.byKey(const Key('webwork-merge-close')));
+    await tester.tap(find.byKey(const Key('tom-merge-close')));
     await tester.pumpAndSettle();
     return locator;
   }
@@ -183,18 +183,18 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(WebworkMergeView), findsOneWidget);
-    expect(find.byKey(const Key('webwork-merge-take-kept')), findsOneWidget);
+    expect(find.byKey(const Key('tom-merge-take-kept')), findsOneWidget);
     expect(
-      find.byKey(const Key('webwork-merge-take-superseded')),
+      find.byKey(const Key('tom-merge-take-superseded')),
       findsOneWidget,
     );
     // No ancestor: the base was consumed by the merge that produced the record,
     // so two panes is the D5 §5 degradation rather than a missing one — and
     // there are no ours/theirs labels either, because after a reload nobody
     // knows which side was which.
-    expect(find.byKey(const Key('webwork-merge-take-base')), findsNothing);
-    expect(find.byKey(const Key('webwork-merge-take-ours')), findsNothing);
-    expect(find.byKey(const Key('webwork-merge-take-theirs')), findsNothing);
+    expect(find.byKey(const Key('tom-merge-take-base')), findsNothing);
+    expect(find.byKey(const Key('tom-merge-take-ours')), findsNothing);
+    expect(find.byKey(const Key('tom-merge-take-theirs')), findsNothing);
   });
 
   testWidgets('WONECODEPRPC2-4: resolving it writes the chosen side, and a '
@@ -207,9 +207,9 @@ void main() {
 
     await tester.tap(find.byKey(Key('webwork-sync-indicator-$locator')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('webwork-merge-take-superseded')));
+    await tester.tap(find.byKey(const Key('tom-merge-take-superseded')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('webwork-merge-confirm')));
+    await tester.tap(find.byKey(const Key('tom-merge-confirm')));
     await tester.pumpAndSettle();
 
     // On screen.
@@ -223,7 +223,7 @@ void main() {
       reason: '§8.4: resolving a conflict removes its record',
     );
 
-    await tester.tap(find.byKey(const Key('webwork-merge-close')));
+    await tester.tap(find.byKey(const Key('tom-merge-close')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('webwork-action-save')));
     await tester.pumpAndSettle();
@@ -255,9 +255,9 @@ void main() {
 
     await tester.tap(find.byKey(Key('webwork-sync-indicator-$locator')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('webwork-merge-take-superseded')));
+    await tester.tap(find.byKey(const Key('tom-merge-take-superseded')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('webwork-merge-confirm')));
+    await tester.tap(find.byKey(const Key('tom-merge-confirm')));
     await tester.pumpAndSettle();
     expect(live.sections[idIntro]!.content['text'], 'theirs');
     expect(live.hasConflicts, isFalse);
@@ -313,14 +313,14 @@ void main() {
     expect(
       tester
           .widgetList<ListTile>(find.descendant(
-            of: find.byKey(const Key('webwork-merge-conflict-list')),
+            of: find.byKey(const Key('tom-merge-conflict-list')),
             matching: find.byType(ListTile),
           ))
           .length,
       1,
     );
     // The surviving row is the rich one: it has an ancestor to show.
-    expect(find.byKey(const Key('webwork-merge-take-base')), findsOneWidget);
-    expect(find.byKey(const Key('webwork-merge-take-kept')), findsNothing);
+    expect(find.byKey(const Key('tom-merge-take-base')), findsOneWidget);
+    expect(find.byKey(const Key('tom-merge-take-kept')), findsNothing);
   });
 }
