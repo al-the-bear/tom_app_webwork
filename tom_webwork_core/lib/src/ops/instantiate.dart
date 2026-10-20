@@ -7,6 +7,7 @@
 /// hold without anything new for them to know about.
 library;
 
+import '../model/asset.dart';
 import '../model/change_event.dart';
 import '../model/document.dart';
 import '../model/locator.dart';
@@ -175,7 +176,12 @@ String webworkInstantiateTemplate({
     );
     document.setChildren(parentId, children, label: label, origin: origin);
   });
-  if (crossDocument) document.assets.copyReferenced(from.assets, copies);
+  if (crossDocument) {
+    document.assets.copyReferenced(
+      from.assets,
+      webworkReferencedAssetIds(copies),
+    );
+  }
   return rootId;
 }
 

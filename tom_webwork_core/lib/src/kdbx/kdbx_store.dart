@@ -69,9 +69,16 @@ class WebworkKdbxStore {
   @visibleForTesting
   static const assetsEntryUuid = '00000000-0000-4000-8000-000000000021';
 
-  /// Title of the reserved asset entry (§6.6) — informational, for a KDBX
-  /// browser.
-  static const _assetsEntryTitle = 'Webwork Assets';
+  /// The §6.6 asset layout: every asset's bytes a binary of the reserved entry
+  /// [assetsEntryUuid], keyed by id, its metadata map that entry's
+  /// `webwork.content`, its history the append-only history area (D21 §3.3).
+  static final _assets = TomKdbxAssetEntry(
+    types: webworkAssetTypes,
+    entryId: assetsEntryUuid,
+    contentKey: keyContent,
+    title: 'Webwork Assets',
+    markers: {keyType: assetsEntryType},
+  );
 
   /// The reserved preferences entry (§6.7). Its `webwork.content` is the
   /// document's `preferences:` mapping as a canonical fragment — byte-identical
@@ -228,14 +235,12 @@ class WebworkKdbxStore {
     final group = records.group;
     final existing = <String, KdbxEntry>{};
     KdbxEntry? preferencesEntry;
-    KdbxEntry? assetsEntry;
     for (final entry in group.entries) {
       final entryId = tomCanonicalFromKdbxUuid(entry.uuid);
       if (isNonSectionEntry(entry)) {
         // The reserved entries this build owns; every other non-section entry
         // is left exactly where it is, and so survives the stale sweep below.
         if (entryId == preferencesEntryUuid) preferencesEntry = entry;
-        if (entryId == assetsEntryUuid) assetsEntry = entry;
         continue;
       }
       existing[entryId] = entry;
@@ -269,7 +274,14 @@ class WebworkKdbxStore {
     _writeConflicts(
         doc, records, live, retainedIndexes, warnings ?? <String>[]);
     _writePreferences(doc, records, preferencesEntry);
-    _writeAssets(doc, records, assetsEntry);
+    // Every asset to be written must already be loaded
+    // ([TomAssetStore.materialize]); the asset writer is synchronous, as the
+    // KDBX library is.
+    _assets.write(
+      records,
+      doc.assets,
+      webworkReferencedAssetIds(doc.sections.values),
+    );
 
     // A part the document could not load (D33 §2.5) is not a deleted
     // section: its entry stays, unread and unwritten.
@@ -529,93 +541,6 @@ class WebworkKdbxStore {
     entry.setString(keyContent, PlainValue(fragment));
   }
 
-  /// Writes the §6.6 reserved asset entry from what [doc]'s live sections
-  /// reference (D21 §3.3).
-  ///
-  /// All binary changes of one save are made inside **one** `modify`, so the
-  /// entry gains exactly one history snapshot per save that changed its asset
-  /// set — the state before the save, which holds every asset this save
-  /// retires. That snapshot is the mode-b counterpart of `.history/.assets/`.
-  /// A save that changes nothing touches nothing, as for a section.
-  ///
-  /// Every asset to be written must already be loaded
-  /// ([WebworkAssetStore.materialize]); this writer is synchronous, as the
-  /// KDBX library is.
-  void _writeAssets(
-    WebworkDocument doc,
-    TomKdbxRecordStore records,
-    KdbxEntry? existing,
-  ) {
-    final live = webworkReferencedAssetIds(doc.sections.values);
-    final held = <String, WebworkAsset>{
-      for (final id in live) id: ?doc.assets.assets[id],
-    };
-    // A live id the store no longer holds may still be a binary of this
-    // entry — an asset a stale-on-load store never adopted; keep it.
-    final current = <String>{
-      ...?existing?.binaryEntries.map((binary) => binary.key.key),
-    };
-    final keep = {...held.keys, ...live.intersection(current)};
-    final metadata = <String, Object?>{
-      for (final id in keep.toList()..sort())
-        id: held[id]?.metadata() ?? _storedMetadata(existing, id),
-    }..removeWhere((_, v) => v == null);
-    final fragment = metadata.isEmpty ? '' : tomEmitCanonicalFragment(metadata);
-
-    if (keep.isEmpty && existing == null) {
-      _retireUnheld(doc, live);
-      return;
-    }
-    final unchanged = existing != null &&
-        current.length == keep.length &&
-        current.containsAll(keep) &&
-        (existing.getString(keyContent)?.getText() ?? '') == fragment;
-    if (unchanged) {
-      _retireUnheld(doc, live);
-      doc.assets.history = _historyOf(existing);
-      return;
-    }
-
-    final target = existing ?? records.createWithId(assetsEntryUuid);
-    target.modify(() {
-      target.setString(KdbxKeyCommon.TITLE, PlainValue(_assetsEntryTitle));
-      target.setString(keyType, PlainValue(assetsEntryType));
-      target.setString(keyContent, PlainValue(fragment));
-      for (final id in current.difference(keep)) {
-        target.removeBinary(KdbxKey(id));
-      }
-      for (final id in keep.difference(current)) {
-        // Keyed by the id itself: an id is 64 hex characters, so the
-        // library's file-name uniquifier leaves it exactly as given.
-        target.createBinary(
-          isProtected: false,
-          name: id,
-          bytes: held[id]!.loadedBytes,
-        );
-      }
-    });
-    _retireUnheld(doc, live);
-    doc.assets.history = _historyOf(target);
-  }
-
-  /// Drops from the in-memory store what the live sections no longer name —
-  /// the container's history now holds it.
-  static void _retireUnheld(WebworkDocument doc, Set<String> live) {
-    for (final id in doc.assets.assets.keys.toList()) {
-      if (!live.contains(id)) doc.assets.retire(id);
-    }
-  }
-
-  /// The metadata [entry] already records for [id], if any.
-  Map<String, Object?>? _storedMetadata(KdbxEntry? entry, String id) {
-    final fragment = entry?.getString(keyContent)?.getText();
-    if (fragment == null || fragment.trim().isEmpty) return null;
-    final map = tomYamlToPlain(yaml.loadYaml(fragment));
-    if (map is! Map) return null;
-    final meta = map[id];
-    return meta is Map ? meta.cast<String, Object?>() : null;
-  }
-
   /// A detached history-only entry holding [section], for a live entry's
   /// `history`.
   KdbxEntry _historySnapshot(
@@ -771,7 +696,13 @@ class WebworkKdbxStore {
             location: 'KDBX entry $preferencesEntryUuid',
           ));
         }
-        if (entryId == assetsEntryUuid) _readAssets(entry, doc, locator);
+        if (entryId == assetsEntryUuid) {
+          try {
+            _assets.read(entry, doc.assets);
+          } on FormatException catch (e) {
+            throw WebworkFormatException(e.message, location: locator);
+          }
+        }
         // Any other non-section entry is skipped, not dropped: it stays in the
         // file untouched (see [writeInto]) and simply never becomes a section.
         continue;
@@ -806,59 +737,6 @@ class WebworkKdbxStore {
         _readConflicts(meta[keyConflicts], sectionEntries, plan, locator));
     doc.markClean();
     return doc;
-  }
-
-  /// Adopts every asset of the §6.6 entry, verifying each binary against its
-  /// id **now**: a decrypted container already holds the bytes, so the check
-  /// costs a hash and nothing else. A binary named in the metadata map but
-  /// absent is skipped — it resolves to the D21 §2.2 placeholder, never a
-  /// load failure.
-  void _readAssets(KdbxEntry entry, WebworkDocument doc, String? locator) {
-    final where = 'KDBX entry $assetsEntryUuid';
-    final fragment = entry.getString(keyContent)?.getText() ?? '';
-    final map = fragment.trim().isEmpty
-        ? const <String, Object?>{}
-        : (tomYamlToPlain(yaml.loadYaml(fragment)) as Map).cast<String, Object?>();
-    for (final item in map.entries) {
-      final binary = entry.getBinary(KdbxKey(item.key));
-      if (binary == null) continue;
-      final meta = (item.value as Map).cast<String, Object?>();
-      doc.assets.adopt(WebworkAsset.verified(
-        id: item.key,
-        mime: meta['mime'] as String,
-        kind: WebworkAssetKind.tryParse(meta['kind']) ??
-            (throw WebworkFormatException(
-                'asset ${item.key} in $where has kind "${meta['kind']}", '
-                'which is neither bitmap nor vector',
-                location: locator)),
-        bytes: binary.value,
-        where: where,
-      ));
-    }
-    doc.assets.history = _historyOf(entry);
-  }
-
-  /// The §6.6 entry's history as a [WebworkAssetHistory].
-  WebworkAssetHistory _historyOf(KdbxEntry entry) {
-    final where = 'KDBX entry $assetsEntryUuid';
-    return (id) async {
-      // Newest snapshot first: the most recent state that still held it.
-      for (final old in entry.history.reversed) {
-        final binary = old.getBinary(KdbxKey(id));
-        if (binary == null) continue;
-        final meta = _storedMetadata(old, id);
-        final mime = meta?['mime'] as String? ?? 'application/octet-stream';
-        return WebworkAsset.verified(
-          id: id,
-          mime: mime,
-          kind: WebworkAssetKind.tryParse(meta?['kind']) ??
-              WebworkAssetKind.bitmap,
-          bytes: binary.value,
-          where: '$where history',
-        );
-      }
-      return null;
-    };
   }
 
   /// Parses [keyConflicts] and rehydrates each record's losing state out of the

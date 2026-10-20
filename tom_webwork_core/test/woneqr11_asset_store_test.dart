@@ -57,7 +57,7 @@ Map<String, Object?> get emptyBody => {
 };
 
 /// A two-section document whose text section shows one ingested PNG.
-(WebworkDocument, WebworkAsset) imageDoc({int seed = 1}) {
+(WebworkDocument, TomAsset) imageDoc({int seed = 1}) {
   final doc = WebworkDocument(rootId: idRoot)
     ..attachSection(
       WebworkSection(
@@ -104,30 +104,26 @@ void main() {
   group('§3.1 identity', () {
     test('WONEQR11-1: an asset id is the SHA-256 of its bytes, and identical '
         'bytes are one asset however often they are ingested [1001]', () {
-      final store = WebworkAssetStore();
+      final store = TomAssetStore(types: webworkAssetTypes);
       final a = store.ingest(pngBytes(), mime: 'image/png', ceiling: ceiling);
       final b = store.ingest(pngBytes(), mime: 'image/png', ceiling: ceiling);
       expect(a.id, tomSha256Hex(pngBytes()));
       expect(a.id, hasLength(64));
       expect(identical(a, b), isTrue);
       expect(store.assets, hasLength(1));
-      expect(a.kind, WebworkAssetKind.bitmap);
+      expect(WebworkAssetKind.tryParse(a.kind), WebworkAssetKind.bitmap);
       expect(a.extension, 'png');
-      expect(
-        store
-            .ingest(
-              utf8.encode('<svg/>'),
-              mime: 'image/svg+xml',
-              ceiling: ceiling,
-            )
-            .kind,
-        WebworkAssetKind.vector,
+      final svg = store.ingest(
+        utf8.encode('<svg/>'),
+        mime: 'image/svg+xml',
+        ceiling: ceiling,
       );
+      expect(WebworkAssetKind.tryParse(svg.kind), WebworkAssetKind.vector);
     });
 
     test('WONEQR11-2: ingest refuses a type it cannot file, and a size over '
         'the ceiling — before anything is stored (§3.4) [1001]', () {
-      final store = WebworkAssetStore();
+      final store = TomAssetStore(types: webworkAssetTypes);
       expect(
         () => store.ingest(pngBytes(), mime: 'image/tiff', ceiling: ceiling),
         throwsArgumentError,
@@ -320,9 +316,9 @@ void main() {
       final resolved = await (await bundles.load(
         medium,
       )).assets.resolve(asset.id);
-      expect(resolved, isA<WebworkAssetHistorical>());
+      expect(resolved, isA<TomAssetHistorical>());
       expect(
-        await (resolved as WebworkAssetHistorical).asset.bytes(),
+        await (resolved as TomAssetHistorical).asset.bytes(),
         pngBytes(),
       );
     });
@@ -385,9 +381,9 @@ void main() {
       final back = kdbx.read(await kdbx.load(await kdbx.saveBytes(file), key));
       expect(back.assets.assets, isEmpty);
       final resolved = await back.assets.resolve(asset.id);
-      expect(resolved, isA<WebworkAssetHistorical>());
+      expect(resolved, isA<TomAssetHistorical>());
       expect(
-        await (resolved as WebworkAssetHistorical).asset.bytes(),
+        await (resolved as TomAssetHistorical).asset.bytes(),
         pngBytes(),
       );
     });
@@ -451,7 +447,7 @@ void main() {
       final back = await bundles.load(medium);
       expect(back.sections, contains(idText));
       back.assets.retire(asset.id); // what a store would do on finding it gone
-      expect(await back.assets.resolve(asset.id), isA<WebworkAssetMissing>());
+      expect(await back.assets.resolve(asset.id), isA<TomAssetMissing>());
     });
 
     test('WONEQR11-15: bytes that do not hash to their id are a hard error '
@@ -463,7 +459,7 @@ void main() {
       final back = await bundles.load(medium);
       await expectLater(
         back.assets.assets[asset.id]!.bytes(),
-        throwsA(isA<WebworkAssetCorruptException>()),
+        throwsA(isA<TomAssetCorruptException>()),
       );
 
       final kdbx = WebworkKdbxStore();
@@ -477,7 +473,7 @@ void main() {
       );
       expect(
         () => kdbx.read(file),
-        throwsA(isA<WebworkAssetCorruptException>()),
+        throwsA(isA<TomAssetCorruptException>()),
       );
     });
   });

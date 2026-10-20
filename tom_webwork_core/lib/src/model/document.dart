@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:meta/meta.dart';
 
 import 'asset.dart';
@@ -74,8 +75,8 @@ class WebworkDocument {
 
   /// The document's embedded graphics (D21 §3): content-addressed bytes the
   /// `webwork_image` blocks of its sections name. Not a section and not on
-  /// the change stream — see [WebworkAssetStore] for why.
-  final WebworkAssetStore assets = WebworkAssetStore();
+  /// the change stream — see [TomAssetStore] for why.
+  final TomAssetStore assets = TomAssetStore(types: webworkAssetTypes);
 
   /// Where completed top-level inverses go — the seam the D2 §7 undo stack
   /// occupies. Null means nobody is recording, which is the right state for a

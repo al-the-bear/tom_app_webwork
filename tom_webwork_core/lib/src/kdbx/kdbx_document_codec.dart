@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:tom_core_storage/tom_core_storage.dart';
 
+import '../model/asset.dart';
 import '../model/document.dart';
 import '../model/section.dart';
 import '../storage/document_codec.dart';
@@ -62,7 +63,9 @@ class WebworkKdbxDocumentCodec extends WebworkDocumentCodec {
     // The KDBX writer is synchronous, so every asset it may have to write is
     // brought into memory first — revived from history if an undo named it
     // again (D21 §3.3), read from wherever it was loaded from otherwise.
-    final live = await document.assets.reviveReferenced(document.sections.values);
+    final live = await document.assets.reviveReferenced(
+      webworkReferencedAssetIds(document.sections.values),
+    );
     await document.assets.materialize(live);
     final warnings = <String>[];
     final KdbxFile file;

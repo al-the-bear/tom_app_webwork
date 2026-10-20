@@ -1587,7 +1587,8 @@ the pre-migration bytes in `.history/<uuid>/` (mode a) or the entry's history
 ## The asset store (D21 §3)
 
 A document's embedded graphics live in `WebworkDocument.assets`, a
-`WebworkAssetStore` of content-addressed `WebworkAsset`s: the id is the
+`TomAssetStore` (`tom_core_storage`) of content-addressed `TomAsset`s over
+`webworkAssetTypes`, the six image types of format spec §5.6: the id is the
 lowercase hex SHA-256 of the exact bytes (`tomSha256Hex`, the product's one
 hash), so identical bytes are one asset however many `webwork_image` blocks
 name it. `ingest` takes the document's `TomObjectCeiling` as a required
@@ -1604,7 +1605,10 @@ without the store taking part in undo — deleting a block and undoing it before
 the next save finds the asset still here, and undoing it *after* a save brings
 it back from the history area (`reviveReferenced`), under the same id.
 
-Both serializations hold the same assets under the same ids:
+Both serializations hold the same assets under the same ids, each through the
+layout its storage package provides — `tom_core_storage`'s
+`TomAssetBundleLayout` and `tom_kdbx_store`'s `TomKdbxAssetEntry`; Webwork
+supplies only which ids its sections reference:
 
 | | Bundle (§5.6) | KDBX (§6.6) |
 | --- | --- | --- |
@@ -1618,8 +1622,8 @@ bytes are read **when first needed** — opening a GitHub bundle downloads no
 image, and saving back into the same container writes none, since an existing
 `assets/<id>.<ext>` holds exactly those bytes. They are verified against the id
 on that first read; a KDBX container already holds them decrypted, so it
-verifies on load. Either way a mismatch is `WebworkAssetCorruptException`,
-while an asset that is simply **absent** resolves as `WebworkAssetMissing` —
+verifies on load. Either way a mismatch is `TomAssetCorruptException`,
+while an asset that is simply **absent** resolves as `TomAssetMissing` —
 the §2.2 placeholder, never a load failure. `resolve` answers live, then
 historical, then missing.
 
@@ -1772,7 +1776,7 @@ honest answer is a clear refusal.
 
 **`maxObjectBytes` has a consumer.** `TomObjectCeiling` is D21 §3.4's
 `min(configured, backend)`, and `WebworkDocumentStore.objectCeilingFor` is the
-ceiling §4.3 step 2 hands `WebworkAssetStore.ingest` — it resolves
+ceiling §4.3 step 2 hands `TomAssetStore.ingest` — it resolves
 `storageFor(locator)`, so "the document's own backend" is
 structural rather than a caller's discipline and two documents open side by side
 legitimately have different ceilings. A **null** backend ceiling means "no limit

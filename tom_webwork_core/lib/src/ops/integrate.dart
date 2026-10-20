@@ -10,6 +10,7 @@
 /// commits to it; [webworkIntegrationSources] lists what the dialog offers.
 library;
 
+import '../model/asset.dart';
 import '../model/change_event.dart';
 import '../model/document.dart';
 import '../model/locator.dart';
@@ -237,7 +238,9 @@ WebworkIntegrationResult webworkIntegrateReferences({
   for (final entry in plan.copiesBySource.entries) {
     host.assets.copyReferenced(
       plan.sources[entry.key]!.assets,
-      [for (final id in entry.value) host.sections[id]!],
+      webworkReferencedAssetIds([
+        for (final id in entry.value) host.sections[id]!,
+      ]),
     );
   }
   return plan.result;

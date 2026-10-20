@@ -13,6 +13,7 @@
 /// anything but a script into a script puts prose into source that runs.
 library;
 
+import '../model/asset.dart';
 import '../formula/formula_engine.dart';
 import '../formula/formula_rewrite.dart';
 import '../model/rich_text_sets.dart';
@@ -201,7 +202,12 @@ WebworkInline webworkInlineEmbedded({
   // within one document the store is shared and this is a no-op. Here, after
   // every refusal, so a refused inline adds nothing to the store.
   final partStore = part.document?.assets;
-  if (partStore != null) document.assets.copyReferenced(partStore, [part]);
+  if (partStore != null) {
+    document.assets.copyReferenced(
+      partStore,
+      webworkReferencedAssetIds([part]),
+    );
+  }
   var deleted = false;
   document.runGroup(label, () {
     if (hostContent != null) {

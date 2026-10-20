@@ -1,6 +1,5 @@
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
-import '../model/asset.dart';
 import '../model/conflict.dart';
 import '../model/document.dart';
 import '../model/section.dart';
@@ -218,7 +217,7 @@ class WebworkDocumentStore {
   /// caller's discipline. Two documents open side by side legitimately have
   /// different ceilings.
   ///
-  /// This is the ceiling D21 §4.3 step 2 hands [WebworkAssetStore.ingest], so
+  /// This is the ceiling D21 §4.3 step 2 hands [TomAssetStore.ingest], so
   /// an oversized asset is refused before it is inserted rather than at save.
   /// Wave 1 reserves the asset store and ships no ingestion surface (the
   /// pipeline is D21's wave-2 half), so its only callers are the suites.
@@ -698,7 +697,7 @@ class WebworkConversionResult {
   final String formatVersion;
 
   /// The target's history area for retired assets (D21 §3.3).
-  final WebworkAssetHistory? assetHistory;
+  final TomAssetHistory? assetHistory;
 
   /// What the target's serializer reported — the stripped password sections
   /// of a plaintext target (D1 §9.3), among others.

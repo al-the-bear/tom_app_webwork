@@ -57,18 +57,16 @@ class WebworkBundleStore {
   @visibleForTesting
   static const historyDirName = '.history';
 
-  /// The live asset folder (format spec §5.6).
-  static const _assetsDirName = 'assets';
-
-  /// Where retired assets go (§5.6): `.history/.assets/<assetId>.<ext>`.
-  ///
-  /// **Append-only, and outside the §8.2 retention rule.** A historized section
-  /// that still names a retired asset resolves it from here (D21 §3.3), and a
-  /// pruned section snapshot does not prove that no retained one names it —
-  /// deciding that would mean reading every snapshot on every save. The KDBX
+  /// The asset layout (format spec §5.6): live assets under `assets/`,
+  /// retired ones in `.history/.assets/<assetId>.<ext>` — **append-only, and
+  /// outside the §8.2 retention rule**, because a historized section that
+  /// still names a retired asset resolves it from there (D21 §3.3). The KDBX
   /// counterpart keeps the asset entry's history unpruned for the same reason,
   /// so the two modes agree.
-  static const _assetHistoryDirName = '$historyDirName/.assets';
+  static const _assets = TomAssetBundleLayout(
+    types: webworkAssetTypes,
+    historyDir: '$historyDirName/.assets',
+  );
 
   final WebworkSectionCodec codec;
 
@@ -205,10 +203,15 @@ class WebworkBundleStore {
       await medium.delete(entry.value);
     }
 
-    final assets = await _saveAssets(doc, stripped, medium, oldManifest);
-    // The document's history area is now this container's, whatever it was
-    // read from — a retirement this save made is only reachable here.
-    doc.assets.history = (id) => _historicalAsset(medium, id);
+    // The layout leaves the document's history area pointing at this
+    // container, whatever it was read from — a retirement this save made is
+    // only reachable here.
+    final assets = await _assets.save(
+      doc.assets,
+      webworkReferencedAssetIds(stripped.sections.values),
+      medium,
+      previous: oldManifest?.assets ?? const {},
+    );
 
     // Extra history (merge losers etc.).
     final retainedPaths = <String, String>{};
@@ -365,25 +368,14 @@ class WebworkBundleStore {
     // §5.6: the bytes stay in the container until something needs them, and
     // are checked against their id when it does. Verifying here would make
     // opening a GitHub bundle download every image it holds.
-    for (final entry in manifest.assets.entries) {
-      final meta = entry.value;
-      final file = meta['file'] as String;
-      final mime = meta['mime'] as String;
-      final kind = WebworkAssetKind.tryParse(meta['kind']) ??
-          (throw WebworkFormatException(
-              'asset ${entry.key} in $manifestFileName has kind '
-              '"${meta['kind']}", which is neither bitmap nor vector',
-              location: locator));
-      doc.assets.adopt(WebworkAsset.stored(
-        id: entry.key,
-        mime: mime,
-        kind: kind,
-        byteCount: (meta['bytes'] as num).toInt(),
-        load: () => medium.readBytes(file),
-        where: file,
-      ));
+    try {
+      _assets.load(doc.assets, manifest.assets, medium);
+    } on FormatException catch (e) {
+      throw WebworkFormatException(
+        '${e.message} in $manifestFileName',
+        location: locator,
+      );
     }
-    doc.assets.history = (id) => _historicalAsset(medium, id);
     // §8.4: a document with unresolved conflicts stays fully loadable, and the
     // records come back with it. The losing state is read out of the snapshot
     // the record names, so a reopened document can render the three-way view —
@@ -445,94 +437,6 @@ class WebworkBundleStore {
       names[section.id] = fileName;
     }
     return names;
-  }
-
-  /// Brings `assets/` in line with what [stripped]'s sections reference, and
-  /// returns the manifest `assets:` map (format spec §5.6, D21 §3.3).
-  ///
-  /// * A referenced asset already in `assets/` costs nothing: the file name is
-  ///   the hash, so an existing file holds exactly these bytes. Only an asset
-  ///   the container lacks is written, which is what keeps a save proportional
-  ///   to the edit.
-  /// * A referenced asset the document no longer holds — retired by an
-  ///   earlier save and named again by an undo — comes back from the history
-  ///   area. Without that, undoing a block deletion across a save would leave
-  ///   a block whose bytes are on disk and unreachable.
-  /// * An asset nothing references is copied to `.history/.assets/` and then
-  ///   removed from `assets/` — never hard-deleted. One the container never
-  ///   held (ingested and then dropped before any save) goes to the history
-  ///   area too, so an undo after this save still finds it.
-  Future<Map<String, Object?>> _saveAssets(
-    WebworkDocument doc,
-    WebworkDocument stripped,
-    TomBundleMedium medium,
-    _Manifest? oldManifest,
-  ) async {
-    final live = await doc.assets.reviveReferenced(stripped.sections.values);
-    final oldAssets = oldManifest?.assets ?? const <String, Map<String, Object?>>{};
-    final written = <String, Object?>{};
-
-    for (final id in (live.toList()..sort())) {
-      final asset = doc.assets.assets[id];
-      if (asset == null) {
-        // Named and nowhere: the block renders the §2.2 placeholder. A stale
-        // manifest entry is kept only if its file is still there.
-        final stale = oldAssets[id];
-        if (stale != null && await medium.exists(stale['file'] as String)) {
-          written[id] = stale;
-        }
-        continue;
-      }
-      final file = '$_assetsDirName/${asset.id}.${asset.extension}';
-      if (!await medium.exists(file)) {
-        await medium.writeBytes(file, await asset.bytes());
-      }
-      written[id] = {'file': file, ...asset.metadata()};
-    }
-
-    for (final entry in oldAssets.entries) {
-      if (live.contains(entry.key)) continue;
-      final file = entry.value['file'] as String;
-      if (!await medium.exists(file)) continue;
-      final retired = '$_assetHistoryDirName/${file.split('/').last}';
-      if (!await medium.exists(retired)) {
-        await medium.writeBytes(retired, await medium.readBytes(file));
-      }
-      await medium.delete(file);
-    }
-    for (final asset in doc.assets.assets.values.toList()) {
-      if (live.contains(asset.id)) continue;
-      if (!oldAssets.containsKey(asset.id)) {
-        final retired = '$_assetHistoryDirName/${asset.id}.${asset.extension}';
-        if (!await medium.exists(retired)) {
-          await medium.writeBytes(retired, await asset.bytes());
-        }
-      }
-      doc.assets.retire(asset.id);
-    }
-    return written;
-  }
-
-  /// A retired asset from `.history/.assets/`, or null when there is none.
-  ///
-  /// The file name is all the metadata there is, so the MIME type comes back
-  /// from the extension — the one place the §5.6 rule "resolution never uses
-  /// the file name" yields, because the manifest entry that named the file is
-  /// gone with the asset. The bytes are still verified against the id.
-  Future<WebworkAsset?> _historicalAsset(TomBundleMedium medium, String id) async {
-    for (final entry in webworkAssetMimeTypes.entries) {
-      final path = '$_assetHistoryDirName/$id.${entry.value.$1}';
-      if (!await medium.exists(path)) continue;
-      final bytes = await medium.readBytes(path);
-      return WebworkAsset.verified(
-        id: id,
-        mime: entry.key,
-        kind: entry.value.$2,
-        bytes: bytes,
-        where: path,
-      );
-    }
-    return null;
   }
 
   /// Writes one `.history/` snapshot and returns the path it landed on.
@@ -644,9 +548,9 @@ class WebworkBundleStore {
       final slash = rest.indexOf('/');
       // `.history/collaboration/…` is the D11 §5 sidecar's tree, not a
       // section's, and is not this policy's to prune; `.history/.assets/` is
-      // append-only (see [_assetHistoryDirName]).
+      // append-only (see [_assets]).
       if (slash <= 0) continue;
-      if (path.startsWith('$_assetHistoryDirName/')) continue;
+      if (_assets.isHistoryPath(path)) continue;
       bySection.putIfAbsent(rest.substring(0, slash), () => []).add(path);
     }
     for (final paths in bySection.values) {
