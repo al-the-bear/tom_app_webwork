@@ -21,12 +21,12 @@
 /// a key: wave 1 configures none.
 library;
 
+import 'package:tom_basics/utilities.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/errors.dart';
 import '../model/preferences.dart';
 import '../yaml/section_codec.dart';
-import '../yaml/yaml_writer.dart';
 import 'agent_tool_settings.dart';
 import 'location_prefix.dart';
 
@@ -428,7 +428,7 @@ class WebworkAiSettings {
 
   String encode() {
     final map = toMap();
-    return map.isEmpty ? '' : webworkEmitCanonicalFragment(map);
+    return map.isEmpty ? '' : tomEmitCanonicalFragment(map);
   }
 
   @override

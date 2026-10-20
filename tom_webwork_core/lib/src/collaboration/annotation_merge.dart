@@ -8,13 +8,13 @@
 /// make every second comment on a busy section a conflict.
 library;
 
+import 'package:tom_basics/utilities.dart';
 import '../model/annotation.dart';
 import '../model/appointment.dart';
 import '../model/collaboration.dart';
 import '../model/comment.dart';
 import '../model/conflict.dart';
 import '../yaml/section_codec.dart';
-import '../yaml/yaml_writer.dart';
 
 /// Which side of a merge a value came from.
 enum WebworkAnnotationSide { ours, theirs }
@@ -257,8 +257,8 @@ WebworkAnnotationSide _winner<T>(
         : WebworkAnnotationSide.ours;
   }
 
-  final ourText = webworkEmitYamlDocument(mapOf(our));
-  final theirText = webworkEmitYamlDocument(mapOf(their));
+  final ourText = tomEmitYamlDocument(mapOf(our));
+  final theirText = tomEmitYamlDocument(mapOf(their));
   return theirText.compareTo(ourText) > 0
       ? WebworkAnnotationSide.theirs
       : WebworkAnnotationSide.ours;

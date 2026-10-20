@@ -2,6 +2,7 @@
 /// shown, its filter, and the tree as that filter sees it.
 library;
 
+import 'package:tom_basics/utilities.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -12,7 +13,6 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'file_tree.dart';
 import 'filter.dart';
-import 'glob.dart';
 import 'workspace_settings.dart';
 
 /// One row of the tree.
@@ -580,13 +580,13 @@ Future<WebworkTreeModel> webworkScanTree(
   final rootEntry = await tree.stat('');
   if (rootEntry != null) directories[''] = rootEntry.modified;
 
-  Future<bool> walk(String dir, List<WebworkGitignore> ignores) async {
+  Future<bool> walk(String dir, List<TomGitignore> ignores) async {
     final entries = await tree.list(dir);
     final scoped = [...ignores];
     if (entries.any((e) => e.name == '.gitignore' && !e.isDirectory)) {
       try {
         final file = await tree.read(dir.isEmpty ? '.gitignore' : '$dir/.gitignore');
-        scoped.add(WebworkGitignore.parse(dir, utf8.decode(file.bytes,
+        scoped.add(TomGitignore.parse(dir, utf8.decode(file.bytes,
             allowMalformed: true)));
       } on Object {
         // An unreadable .gitignore ignores nothing.

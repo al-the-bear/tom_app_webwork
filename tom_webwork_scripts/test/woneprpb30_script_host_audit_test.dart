@@ -15,6 +15,7 @@ library;
 
 import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 
@@ -122,7 +123,7 @@ int main() {
       final wire = sink.events.single.toMap().toString();
       expect(wire, isNot(contains('hunter2-do-not-log-me')));
       expect(wire, isNot(contains('apiKey')));
-      expect(wire, contains(webworkSha256OfText(source)));
+      expect(wire, contains(tomSha256OfText(source)));
     });
 
     test(

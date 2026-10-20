@@ -8,13 +8,13 @@
 /// tree — the DOM and its host — reaches no codec (S27).
 library;
 
+import 'package:tom_basics/utilities.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/errors.dart';
 import '../model/preferences.dart';
 import '../scripting/script_permissions.dart';
 import '../yaml/section_codec.dart';
-import '../yaml/yaml_writer.dart';
 
 /// A per-profile narrowing map — the payload of **both** the D3 §1.2
 /// `scripting` settings group and the D1 §5.7 `preferences.scripting` group.
@@ -211,7 +211,7 @@ class ScriptingPermissionSet {
 
   /// The canonical fragment (§3.4, sorted keys) — byte-identical wherever it is
   /// stored.
-  String encode() => isEmpty ? '' : webworkEmitCanonicalFragment(toMap());
+  String encode() => isEmpty ? '' : tomEmitCanonicalFragment(toMap());
 
   static bool _containsKey(Object? node, String key) {
     if (node is Map) {

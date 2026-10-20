@@ -25,6 +25,7 @@
 /// file path could not express that.
 library;
 
+import 'package:tom_basics/utilities.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -34,7 +35,6 @@ import 'package:yaml/yaml.dart' as yaml;
 import 'package:tom_basics/diagnostics.dart';
 import '../storage/storage.dart';
 import '../yaml/section_codec.dart';
-import '../yaml/yaml_writer.dart';
 import 'roaming_preferences.dart';
 
 /// The device-scoped settings file at one locator.
@@ -525,7 +525,7 @@ class WebworkDeviceSettings {
   Future<void>? _writes;
 
   Future<String?> _saveNow(String? message) async {
-    final text = _values.isEmpty ? '{}\n' : webworkEmitCanonicalFragment(_values);
+    final text = _values.isEmpty ? '{}\n' : tomEmitCanonicalFragment(_values);
     final head = await storage.commit(
       locator,
       WebworkChangeset.singleFile(

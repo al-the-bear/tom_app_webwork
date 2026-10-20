@@ -192,7 +192,7 @@ class WebworkSheet {
 /// Codec between [WebworkSheet] and the §5.3 spreadsheet `content` map.
 ///
 /// Emission is deterministic (columns in listed order, cells sorted by
-/// column-then-row) so saves through [webworkEmitYamlDocument] are byte-identical.
+/// column-then-row) so saves through [tomEmitYamlDocument] are byte-identical.
 class WebworkSheetCodec {
   const WebworkSheetCodec();
 

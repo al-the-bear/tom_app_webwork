@@ -86,7 +86,7 @@ Every file editor works through one `WebworkFileSession`, shared by every tab
 showing the same file:
 
 - **Bytes.** The file is decoded once — UTF-8, UTF-8 behind a BOM, or UTF-16
-  behind its mark (`webworkDecodeTextBytes`) — and a save writes the same
+  behind its mark (`tomDecodeTextBytes`) — and a save writes the same
   encoding back. Every edit is a splice into the decoded text, so the line
   endings and every byte outside the edit stay as they were. Opening never
   writes.

@@ -9,6 +9,7 @@
 /// one that might.
 library;
 
+import 'package:tom_basics/utilities.dart';
 import 'package:meta/meta.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
@@ -17,7 +18,6 @@ import '../model/password_exclusion.dart';
 import '../model/preferences.dart';
 import '../model/section.dart';
 import '../yaml/section_codec.dart';
-import '../yaml/yaml_writer.dart';
 
 /// `agentTools.defaultScope` (D35 §10): what an invocation may do when the
 /// user mints one without saying otherwise — the D31 §2.1 scope's
@@ -298,7 +298,7 @@ class WebworkAgentToolSettings {
           _keyRetention: auditRetention.inDays,
       };
 
-  String encode() => webworkEmitYamlDocument(toMap());
+  String encode() => tomEmitYamlDocument(toMap());
 
   WebworkAgentToolSettings copyWith({
     bool? enabled,

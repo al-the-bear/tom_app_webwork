@@ -17,12 +17,12 @@
 /// that claims to know what is on disk is a setting that goes stale.
 library;
 
+import 'package:tom_basics/utilities.dart';
 import '../settings/location_prefix.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/errors.dart';
 import '../yaml/section_codec.dart';
-import '../yaml/yaml_writer.dart';
 import 'backend_selection.dart';
 import 'collaboration_container.dart';
 
@@ -248,7 +248,7 @@ class WebworkCollaborationSettings {
   /// empty string, which the store writes as "no entry".
   String encode() {
     final map = toMap();
-    return map.isEmpty ? '' : webworkEmitCanonicalFragment(map);
+    return map.isEmpty ? '' : tomEmitCanonicalFragment(map);
   }
 
   @override

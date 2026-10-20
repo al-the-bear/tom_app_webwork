@@ -24,6 +24,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -393,7 +394,7 @@ void main() {
     test('WONEQR33-12: rule-4 scalar quoting — plain only for the safe '
         'alphabet, never for a reserved word, a number or a trailing space '
         '[1002]', () {
-      String emit(Object? v) => webworkEmitYamlDocument({'k': v});
+      String emit(Object? v) => tomEmitYamlDocument({'k': v});
       expect(emit('plain text-1_2./@'), 'k: plain text-1_2./@\n');
       for (final reserved in ['true', 'False', 'NULL', 'yes', 'No', 'on', 'OFF']) {
         expect(emit(reserved), 'k: "$reserved"\n');
@@ -409,14 +410,14 @@ void main() {
       expect(emit(null), 'k: null\n');
       expect(emit(true), 'k: true\n');
       expect(emit(7), 'k: 7\n');
-      expect(webworkEmitYamlDocument({'needs quote': 1, r'$ref': 2}),
+      expect(tomEmitYamlDocument({'needs quote': 1, r'$ref': 2}),
           '"needs quote": 1\n\$ref: 2\n');
     });
 
     test('WONEQR33-13: rule-4 quoting escapes \\r and every other control '
         'character, and such strings round-trip in any field [1002]', () {
-      expect(webworkEmitYamlDocument({'k': 'a\rb'}), 'k: "a\\rb"\n');
-      expect(webworkEmitYamlDocument({'k': 'x\u0000\u0007\u001b\u007f\u0085 '
+      expect(tomEmitYamlDocument({'k': 'a\rb'}), 'k: "a\\rb"\n');
+      expect(tomEmitYamlDocument({'k': 'x\u0000\u0007\u001b\u007f\u0085 '
               ' ﻿y'}),
           'k: "x\\u0000\\u0007\\u001B\\u007F\\u0085\\u2028\\u2029\\uFEFFy"\n');
 

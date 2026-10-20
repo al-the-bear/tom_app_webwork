@@ -17,6 +17,7 @@ import 'dart:typed_data';
 
 import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -156,7 +157,7 @@ void main() {
       expect(a, equals(b));
       expect(a.hashCode, b.hashCode);
       expect(a, isNot(equals(c)));
-      expect(a.digest, webworkSha256OfText(secret),
+      expect(a.digest, tomSha256OfText(secret),
           reason: "core's one hash, so a merge and a KDBX change check agree");
       expect(a.digest, hasLength(64));
     });
@@ -258,7 +259,7 @@ void main() {
 
     test('WONEQRC3-3d: the YAML writer, handed the map, writes the mask '
         '[1006]', () {
-      final text = webworkEmitYamlDocument(login().content);
+      final text = tomEmitYamlDocument(login().content);
       expect(text, isNot(contains(secret)));
     });
   });

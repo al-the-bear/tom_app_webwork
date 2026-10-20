@@ -1,3 +1,4 @@
+import 'package:tom_basics/utilities.dart';
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
@@ -5,7 +6,6 @@ import 'package:kdbx/kdbx.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/asset.dart';
-import '../model/content_hash.dart';
 import '../model/conflict.dart';
 import '../model/document.dart';
 import '../model/errors.dart';
@@ -18,7 +18,6 @@ import '../model/ref.dart';
 import '../model/section.dart';
 import '../store/bundle_store.dart' show webworkHistoryDepth;
 import '../yaml/section_codec.dart';
-import '../yaml/yaml_writer.dart';
 import 'uuid_convert.dart';
 
 /// KDBX container serializer (`mydoc.webwork.kdbx`, AuthPass on-disk format).
@@ -466,7 +465,7 @@ class WebworkKdbxStore {
 
     final meta = file.body.meta.customData;
     if (records.isNotEmpty) {
-      meta[keyConflicts] = webworkEmitCanonicalFragment(records);
+      meta[keyConflicts] = tomEmitCanonicalFragment(records);
       return;
     }
     // Nothing unresolved: the key **goes away**, rather than staying behind
@@ -577,7 +576,7 @@ class WebworkKdbxStore {
       meta.remove(keyConflicts);
       return;
     }
-    meta[keyConflicts] = webworkEmitCanonicalFragment(records);
+    meta[keyConflicts] = tomEmitCanonicalFragment(records);
   }
 
   /// What a save says when a §8.4 record cannot be written.
@@ -660,7 +659,7 @@ class WebworkKdbxStore {
       for (final id in keep.toList()..sort())
         id: held[id]?.metadata() ?? _storedMetadata(existing, id),
     }..removeWhere((_, v) => v == null);
-    final fragment = metadata.isEmpty ? '' : webworkEmitCanonicalFragment(metadata);
+    final fragment = metadata.isEmpty ? '' : tomEmitCanonicalFragment(metadata);
 
     if (keep.isEmpty && existing == null) {
       _retireUnheld(doc, live);
@@ -819,7 +818,7 @@ class WebworkKdbxStore {
     if (text(keyNotes) != fields.notes) return false;
     final stored = entry.getString(KdbxKeyCommon.PASSWORD);
     final storedDigest =
-        stored == null ? null : webworkSha256OfText(stored.getText() ?? '');
+        stored == null ? null : tomSha256OfText(stored.getText() ?? '');
     if (storedDigest != fields.password?.digest) return false;
     return entry.times.creationTime.get() == section.created &&
         entry.times.lastModificationTime.get() == section.modified;

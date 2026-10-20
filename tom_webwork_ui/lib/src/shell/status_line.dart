@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../ai/ai_indicator.dart';
@@ -202,9 +203,9 @@ String webworkDocumentDisplayName(String locator) {
 }
 
 /// `…--3f9a12bc`: the short id §2.3 shows, in the shape a part file carries
-/// it ([webworkShortId]).
+/// it ([tomShortId]).
 String webworkStatusShortId(String sectionId) =>
-    '…--${webworkShortId(sectionId)}';
+    '…--${tomShortId(sectionId)}';
 
 /// `HH:MM` in local time.
 String webworkStatusClock(DateTime time) {

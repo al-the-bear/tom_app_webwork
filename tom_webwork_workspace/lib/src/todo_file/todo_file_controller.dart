@@ -7,6 +7,7 @@
 /// is one entry in the file's history (D36 §6.4).
 library;
 
+import 'package:tom_basics/utilities.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -14,7 +15,6 @@ import 'package:path/path.dart' as p;
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../text/file_session.dart';
-import '../text/text_codec.dart';
 import 'todo_file.dart';
 import 'todo_ids.dart';
 import 'todo_relocation.dart';
@@ -232,7 +232,7 @@ class WebworkTodoFileController extends ChangeNotifier {
       try {
         final content = await session.tree.read(entry.path);
         final file =
-            WebworkTodoFile.parse(webworkDecodeTextBytes(content.bytes).text);
+            WebworkTodoFile.parse(tomDecodeTextBytes(content.bytes).text);
         ids.addAll(file.entries.map((e) => e.id));
       } on Object {
         // A sibling that cannot be read names no ids.

@@ -26,6 +26,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -618,7 +619,7 @@ void main() {
           expect(
             find.descendant(
               of: row,
-              matching: find.text('…--${webworkShortId(id)}'),
+              matching: find.text('…--${tomShortId(id)}'),
             ),
             findsOneWidget,
           );
@@ -719,7 +720,7 @@ void main() {
           tester.widget<Text>(byKey('webwork-strip-warning-irreversible')).data,
           contains('cannot be undone by converting back'),
         );
-        expect(find.text('…--${webworkShortId(idPwA)}'), findsOneWidget);
+        expect(find.text('…--${tomShortId(idPwA)}'), findsOneWidget);
         await tester.tap(byKey('webwork-strip-confirm'));
         await tester.pumpAndSettle();
         expect(answers, [true]);

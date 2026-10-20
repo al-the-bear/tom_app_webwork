@@ -3,14 +3,13 @@
 // (flutter_tools `flutter_web_platform.dart`), so a library whose file name
 // ends in `host.dart` loads as the harness and every importer reads
 // `undefined` (woneqrc5; `tom_webwork_web/test/woneqrc5_no_host_dart_libraries_test.dart`).
+import 'package:tom_basics/utilities.dart';
 import '../agents/agent_audit.dart';
 import 'dart:async';
 
-import '../model/content_hash.dart';
 import '../model/document.dart';
 import '../ops/sheet_structure.dart';
 import '../storage/document_store.dart' show WebworkSaveResult;
-import 'cancellation.dart';
 import 'content_views.dart';
 import 'dom.dart';
 import 'script_output.dart';
@@ -39,11 +38,11 @@ class WebworkScriptSource {
 
   /// The SHA-256 of [source] — derived, never supplied.
   ///
-  /// Derived here, by the product's one hash ([webworkSha256OfText]), so every
+  /// Derived here, by the product's one hash ([tomSha256OfText]), so every
   /// caller that names the same program gets the same string: the shell, the
   /// host and an agent tool cannot disagree about which program ran, because
   /// none of them computes it.
-  late final String sourceHash = webworkSha256OfText(source);
+  late final String sourceHash = tomSha256OfText(source);
 }
 
 /// What a run is asked to do, in one value (D32 §4.1).
@@ -78,7 +77,7 @@ class WebworkScriptRun {
 
   /// A cancellation the caller can trip. The host installs the resolved
   /// timeout on top of it, so a run stops at whichever comes first.
-  final WebworkCancellationToken cancellation;
+  final TomCancellationToken cancellation;
 
   /// Where a line of the run's output goes **as it happens** (D33 §5.4).
   ///
@@ -131,8 +130,8 @@ class WebworkScriptRun {
     this.save,
     this.openDocuments = const [],
     this.currentSheetId,
-    WebworkCancellationToken? cancellation,
-  }) : cancellation = cancellation ?? WebworkCancellationToken.none;
+    TomCancellationToken? cancellation,
+  }) : cancellation = cancellation ?? TomCancellationToken.none;
 }
 
 /// D32 §4.2's `ScriptContext` — what one run's program is handed, built where

@@ -11,10 +11,10 @@
 /// narrowing algebra.
 library;
 
+import 'package:tom_basics/utilities.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../yaml/section_codec.dart';
-import '../yaml/yaml_writer.dart';
 import 'errors.dart';
 
 /// The `preferences:` mapping: group name → that group's mapping.
@@ -89,7 +89,7 @@ class WebworkPreferences {
           location: location,
         );
       }
-      final group = (webworkDeepSortKeys(value) as Map).cast<String, Object?>();
+      final group = (tomDeepSortKeys(value) as Map).cast<String, Object?>();
       _rejectExcludedKey(entry.key, group, location);
       groups[entry.key] = group;
     }
@@ -132,14 +132,14 @@ class WebworkPreferences {
   /// Plain nested form, for splicing into the bundle manifest.
   Map<String, Object?> toMap() => {
         for (final entry in _groups.entries)
-          entry.key: webworkDeepSortKeys(entry.value),
+          entry.key: tomDeepSortKeys(entry.value),
       };
 
   /// The canonical fragment (§3.4, sorted keys) — the KDBX §6.7
   /// `webwork.content` value, byte-identical with the manifest block's value.
   /// The empty mapping encodes to the empty string, which is the signal to omit
   /// the manifest key and the reserved entry entirely.
-  String encode() => isEmpty ? '' : webworkEmitCanonicalFragment(toMap());
+  String encode() => isEmpty ? '' : tomEmitCanonicalFragment(toMap());
 
   /// This mapping with [group] replaced wholesale, or removed when [mapping] is
   /// null. Whole-group by design: a half-authored permission set is one nobody
@@ -149,7 +149,7 @@ class WebworkPreferences {
     if (mapping == null) {
       next.remove(group);
     } else {
-      final sorted = (webworkDeepSortKeys(mapping) as Map).cast<String, Object?>();
+      final sorted = (tomDeepSortKeys(mapping) as Map).cast<String, Object?>();
       _rejectExcludedKey(group, sorted, null);
       next[group] = sorted;
     }
@@ -159,7 +159,7 @@ class WebworkPreferences {
 
   WebworkPreferences clone() => WebworkPreferences._({
         for (final entry in _groups.entries)
-          entry.key: (webworkDeepSortKeys(entry.value) as Map).cast<String, Object?>(),
+          entry.key: (tomDeepSortKeys(entry.value) as Map).cast<String, Object?>(),
       });
 
   @override

@@ -22,6 +22,7 @@
 ///    remote edit merge rather than vanish.
 library;
 
+import 'package:tom_basics/utilities.dart';
 import 'dart:math' as math;
 
 import 'package:meta/meta.dart';
@@ -41,7 +42,6 @@ import '../model/ref.dart' show webworkIsUuid;
 import '../storage/backoff_policy.dart';
 import '../storage/storage.dart' show WebworkRateLimitKind;
 import 'github_rate_limits.dart';
-import '../yaml/yaml_writer.dart';
 
 /// Raised when GitHub answers, but not in a way the backend can act on.
 class WebworkGitHubAnnotationException
@@ -1570,7 +1570,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
         ..write('\n')
         ..write(_fenceOpen)
         ..write('\n')
-        ..write(webworkEmitYamlDocument(structured))
+        ..write(tomEmitYamlDocument(structured))
         ..write(_fenceClose)
         ..write('\n');
     }

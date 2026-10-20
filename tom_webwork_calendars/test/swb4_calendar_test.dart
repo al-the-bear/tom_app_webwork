@@ -12,6 +12,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:table_calendar/table_calendar.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -191,8 +192,8 @@ void main() {
       final reparsed = calendarCodec.appointmentsFromContent(content);
       expect(reparsed, appointments);
       // Deterministic: encode → YAML → re-encode is byte-identical.
-      final yaml1 = webworkEmitYamlDocument(content);
-      final yaml2 = webworkEmitYamlDocument(
+      final yaml1 = tomEmitYamlDocument(content);
+      final yaml2 = tomEmitYamlDocument(
           calendarCodec.contentFromAppointments(reparsed));
       expect(yaml2, yaml1);
     });

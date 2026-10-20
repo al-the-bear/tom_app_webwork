@@ -1,3 +1,4 @@
+import 'package:tom_basics/utilities.dart';
 import 'package:meta/meta.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
@@ -12,7 +13,6 @@ import '../model/ref.dart';
 import '../model/section.dart';
 import '../model/slug.dart';
 import '../yaml/section_codec.dart';
-import '../yaml/yaml_writer.dart';
 import 'bundle_medium.dart';
 
 /// Result of a bundle save: the bumped manifest version plus the listed
@@ -246,7 +246,7 @@ class WebworkBundleStore {
       ..formatVersion = WebworkDocument.currentFormatVersion;
     await medium.writeString(
       manifestFileName,
-      webworkEmitYamlDocument({
+      tomEmitYamlDocument({
         'webwork': {
           'formatVersion': WebworkDocument.currentFormatVersion,
           'version': newVersion,

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'script_result_presentation.dart';
@@ -481,7 +482,7 @@ class _Run {
 
   /// The write side stays here and the token goes to the host, so the authority
   /// to stop a run belongs to whatever offered the Cancel control.
-  final WebworkCancellationSource cancellation = WebworkCancellationSource();
+  final TomCancellationSource cancellation = TomCancellationSource();
   final Stopwatch watch;
 
   /// The D33 §5.4 lines, in arrival order. Bounded by the worker, which is the

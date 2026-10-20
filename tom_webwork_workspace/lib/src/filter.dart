@@ -2,10 +2,10 @@
 /// deciding, and named presets.
 library;
 
+import 'package:tom_basics/utilities.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-import 'glob.dart';
 
 /// What the filter knows about one entry when it decides.
 class WebworkFilterSubject {
@@ -83,11 +83,11 @@ sealed class WebworkFilterRule {
 
 /// `include: <glob>` / `exclude: <glob>` over the path relative to the root.
 class WebworkGlobRule extends WebworkFilterRule {
-  final WebworkGlob glob;
+  final TomGlob glob;
   final bool include;
 
   WebworkGlobRule(String pattern, {required this.include})
-      : glob = WebworkGlob(pattern);
+      : glob = TomGlob(pattern);
 
   @override
   bool matches(WebworkFilterSubject subject) => glob.matches(subject.path);

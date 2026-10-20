@@ -10,12 +10,12 @@
 /// editor.
 library;
 
+import 'package:tom_basics/utilities.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:yaml/yaml.dart';
 
 import '../text/schema_cache.dart';
-import 'yaml_emit.dart';
 
 /// The file-level keys of the workspace schema, in the order a new one is
 /// placed among them.
@@ -185,7 +185,7 @@ class WebworkTodoFile {
     }
     return WebworkTodoFile._(
       text: text,
-      newline: webworkNewlineOf(text),
+      newline: tomNewlineOf(text),
       entries: entries,
       header: header,
       schemaRef: webworkSchemaRefOf(text),
@@ -351,7 +351,7 @@ class WebworkTodoFile {
       final end = _lineEndAfter(text, _contentEnd(text, keyNode, e.value));
       final column = keyNode.span.start.offset - start;
       return text.replaceRange(start, end,
-          value == null ? '' : webworkYamlEntry(key, value, column, newline));
+          value == null ? '' : tomYamlEntry(key, value, column, newline));
     }
     // Absent: after the last header key that precedes `todos:` — never
     // between `todos:` and the comment block above it.
@@ -372,12 +372,12 @@ class WebworkTodoFile {
     }
     final prefix = at > 0 && text[at - 1] != '\n' ? newline : '';
     return text.replaceRange(
-        at, at, prefix + webworkYamlEntry(key, value, column, newline));
+        at, at, prefix + tomYamlEntry(key, value, column, newline));
   }
 
   /// The text with [todo] inserted at [at] (the end when null).
   String withInserted(WebworkTodo todo, {int? at}) =>
-      withInsertedBlock(webworkYamlListItem(todo.toMap(), 0, newline), at: at);
+      withInsertedBlock(tomYamlListItem(todo.toMap(), 0, newline), at: at);
 
   /// The text with an already-written item [block] — its own text, dash
   /// included, at any indentation — inserted at [at] (the end when null).
@@ -475,7 +475,7 @@ class WebworkTodoFile {
       // unknown keys come with it, so nothing is dropped.
       final merged = {...entry.raw}..removeWhere((k, _) => remove.contains(k));
       merged.addAll(set);
-      final item = webworkYamlListItem(merged, entry.dashColumn, newline);
+      final item = tomYamlListItem(merged, entry.dashColumn, newline);
       return text.replaceRange(entry.lineStart, entry.end, item);
     }
     final present = {for (final k in entry._keys) k.key};
@@ -505,7 +505,7 @@ class WebworkTodoFile {
       if (remove.contains(span.key)) {
         // dropped; the comments after it stay
       } else if (set.containsKey(span.key)) {
-        final written = webworkYamlEntry(
+        final written = tomYamlEntry(
             span.key, set[span.key], entry.keyColumn, newline);
         out.write(first ? written.substring(entry.keyColumn) : written);
       } else {
@@ -514,7 +514,7 @@ class WebworkTodoFile {
       final needsBreak = !out.toString().endsWith('\n');
       for (final key in insertAfter[span.key] ?? const <String>[]) {
         if (needsBreak) out.write(newline);
-        out.write(webworkYamlEntry(key, set[key], entry.keyColumn, newline));
+        out.write(tomYamlEntry(key, set[key], entry.keyColumn, newline));
       }
       out.write(text.substring(span.valueEnd, span.segmentEnd));
     }

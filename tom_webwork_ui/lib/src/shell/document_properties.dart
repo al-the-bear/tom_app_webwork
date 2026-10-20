@@ -20,6 +20,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'app_state.dart';
@@ -139,7 +140,7 @@ class _PropertiesDialogState extends State<_PropertiesDialog> {
                   leading: const Icon(Icons.lock_outline, size: 18),
                   title: Text(group),
                   subtitle: Text(
-                    '${webworkEmitCanonicalFragment(prefs[group]).trim()}\n'
+                    '${tomEmitCanonicalFragment(prefs[group]).trim()}\n'
                     'Written by a newer or different version. This one keeps '
                     'it exactly as it is and cannot change it.',
                   ),

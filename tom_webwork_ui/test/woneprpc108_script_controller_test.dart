@@ -23,6 +23,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -241,7 +242,7 @@ void main() {
       expect(run.source.source, 'int main() => 1;');
       // The hash is derived from the source in core, so the shell's run names
       // its program exactly as the host's record will.
-      expect(run.source.sourceHash, webworkSha256OfText('int main() => 1;'));
+      expect(run.source.sourceHash, tomSha256OfText('int main() => 1;'));
       expect(run.settings.forProfile(ScriptProfile.full).dcliBridges, isFalse,
           reason: 'the D3 §1.2 ceiling reaches the run — without it every run '
               'would resolve against the built-in defaults whatever the user '

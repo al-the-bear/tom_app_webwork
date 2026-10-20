@@ -10,6 +10,7 @@ library;
 import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const _uuid = 'a91e0000-0000-4000-8000-000000000001';
@@ -174,7 +175,7 @@ void main() {
           },
         },
       );
-      final before = webworkEmitCanonicalFragment(section.content);
+      final before = tomEmitCanonicalFragment(section.content);
       final program = FormulaProgram(
         '=SUM(A1:A1)*2',
         FormulaParser.parse('=SUM(A1:A1)*2'),
@@ -184,7 +185,7 @@ void main() {
         SheetEngine.forSection(section).valueOf(at('B1')),
         const FormulaNumber(4),
       );
-      expect(webworkEmitCanonicalFragment(section.content), before);
+      expect(tomEmitCanonicalFragment(section.content), before);
       expect(before, isNot(contains('formula.')));
       expect(webworkSectionPlainText(section), isNot(contains('formula.')));
     });

@@ -12,16 +12,16 @@
 /// mechanism rather than the kdbx library's `ProtectedValue`: the same idea
 /// (the bytes are XOR-ed with a per-instance random salt, so the plaintext is
 /// not in memory as one contiguous string between reads) over the one hash the
-/// product has, [webworkSha256Hex]. The KDBX store wraps the entry's
+/// product has, [tomSha256Hex]. The KDBX store wraps the entry's
 /// `ProtectedValue` on read and unwraps it on write; nothing between the two
 /// sees a `String`.
 library;
 
+import 'package:tom_basics/utilities.dart';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'content_hash.dart';
 
 /// The text every masked rendering of a secret shows (D10 §5).
 const String webworkPasswordMask = '••••';
@@ -56,7 +56,7 @@ final class WebworkProtectedValue {
     for (var i = 0; i < bytes.length; i++) {
       masked[i] = bytes[i] ^ salt[i];
     }
-    final digest = webworkSha256Hex(bytes);
+    final digest = tomSha256Hex(bytes);
     bytes.fillRange(0, bytes.length, 0);
     return WebworkProtectedValue._(masked, salt, digest);
   }

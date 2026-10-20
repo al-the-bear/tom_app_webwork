@@ -10,6 +10,7 @@ library;
 import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 import 'package:tom_webwork_testkit/dart_cli.dart';
@@ -261,7 +262,7 @@ void main() {
       document.updateHeadline(idShared, 'Edited before');
       final unsaved = document.unsavedSectionIds;
       final before = serialize(document);
-      final cancellation = WebworkCancellationSource();
+      final cancellation = TomCancellationSource();
       final future = host.run(WebworkScriptRun(
         document: document,
         source: WebworkScriptSource(source: '''

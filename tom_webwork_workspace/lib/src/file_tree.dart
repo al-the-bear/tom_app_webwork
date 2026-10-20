@@ -12,7 +12,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_basics/utilities.dart';
 
 import 'platform/directory_watches.dart';
 import 'platform/windows_recycle_bin.dart';
@@ -87,7 +87,7 @@ class WebworkFileRevision {
       WebworkFileRevision(
         modified: modified,
         size: bytes.length,
-        sha256: webworkSha256Hex(bytes),
+        sha256: tomSha256Hex(bytes),
       );
 
   @override

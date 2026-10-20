@@ -23,6 +23,7 @@
 /// flaps mid-replay.
 library;
 
+import 'package:tom_basics/utilities.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -32,7 +33,6 @@ import 'package:yaml/yaml.dart' as yaml;
 import '../settings/location_prefix.dart';
 import '../storage/storage.dart';
 import '../store/bundle_medium.dart';
-import '../yaml/yaml_writer.dart';
 
 /// One commit that was built but never delivered.
 class WebworkPendingCommit {
@@ -354,7 +354,7 @@ final class WebworkMediumCommitJournal implements WebworkCommitJournal {
       ..sort((a, b) => a.sequence.compareTo(b.sequence));
     await medium.writeString(
       path,
-      webworkEmitYamlDocument({
+      tomEmitYamlDocument({
         'journal': {
           'version': formatVersion,
           'entries': [for (final entry in sorted) entry.toMap()],

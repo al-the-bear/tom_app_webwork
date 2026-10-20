@@ -21,6 +21,7 @@ library;
 import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 
@@ -314,7 +315,7 @@ void main() {
   }
 }
 ''');
-      final cancellation = WebworkCancellationSource();
+      final cancellation = TomCancellationSource();
       final future = WebworkD4rtScriptHost().run(WebworkScriptRun(
         document: doc,
         source: source,

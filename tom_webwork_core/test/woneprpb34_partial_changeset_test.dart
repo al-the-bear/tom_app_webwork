@@ -43,7 +43,7 @@ import 'support/sync_devices.dart';
 
 /// A section id whose first eight hex characters are unique per [i].
 ///
-/// The bundle names files `<slug>--<webworkShortId>`, and `webworkShortId` is the first eight
+/// The bundle names files `<slug>--<tomShortId>`, and `tomShortId` is the first eight
 /// characters of the UUID — so ids that differ only in a late digit collide on
 /// the filename, and a colliding file compares unequal to every section that
 /// maps to it. That failure looks exactly like the bug under test, which is why

@@ -6,6 +6,7 @@ library;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_spreadsheets/tom_webwork_spreadsheets.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -69,7 +70,7 @@ void main() {
   testWidgets('WONEQR15-S1: a formula cell shows its lowered expression',
       (tester) async {
     final section = sheetSection();
-    final before = webworkEmitCanonicalFragment(section.content);
+    final before = tomEmitCanonicalFragment(section.content);
     await pumpGrid(tester, section);
     await rightClick(tester, '50');
     expect(find.text('Insert row above'), findsOneWidget);
@@ -83,7 +84,7 @@ void main() {
       'formula.rangeSum(currentSheet.range(0, 0, 1, 0))',
     );
     expect(find.byKey(const Key('webwork-sheet-dart-copy')), findsOneWidget);
-    expect(webworkEmitCanonicalFragment(section.content), before,
+    expect(tomEmitCanonicalFragment(section.content), before,
         reason: 'diagnostic only — nothing is stored (§3.3)');
   });
 

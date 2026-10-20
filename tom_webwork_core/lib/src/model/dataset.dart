@@ -22,10 +22,10 @@
 /// across rather than guesses at.
 library;
 
+import 'package:tom_basics/utilities.dart';
 import '../serialize/plain_text_emitter.dart';
 import '../serialize/section_projection.dart';
 import '../serialize/serialized_block.dart';
-import '../yaml/canonical_order.dart';
 import 'ref.dart';
 import 'section.dart';
 
@@ -105,7 +105,7 @@ class WebworkDatasetProperty {
   /// [raw] — one entry of a `schema` list — in [keyOrder]. The one ordering
   /// the section codec writes and [toMap] answers.
   static Map<String, Object?> canonicalMap(Map<Object?, Object?> raw) =>
-      webworkOrderedMapping(raw, keyOrder);
+      tomOrderedMapping(raw, keyOrder);
 
   /// The definition as it serializes.
   Map<String, Object?> toMap() => canonicalMap(raw);
@@ -163,19 +163,19 @@ class WebworkDatasetView {
   /// entry in [_sortKeyOrder]. Total: a value of the wrong shape passes
   /// through untouched.
   static Map<String, Object?> canonicalMap(Map<Object?, Object?> raw) =>
-      webworkOrderedMapping(
+      tomOrderedMapping(
         raw,
         keyOrder,
         nested: {
           'filter': (value) => value is Map<Object?, Object?>
-              ? webworkOrderedMapping(value, const [])
+              ? tomOrderedMapping(value, const [])
               : value,
           'sort': (value) => value is! List
               ? value
               : [
                   for (final entry in value)
                     if (entry is Map<Object?, Object?>)
-                      webworkOrderedMapping(entry, _sortKeyOrder)
+                      tomOrderedMapping(entry, _sortKeyOrder)
                     else
                       entry,
                 ],

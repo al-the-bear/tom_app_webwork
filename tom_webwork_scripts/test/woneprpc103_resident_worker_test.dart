@@ -23,6 +23,7 @@ library;
 import 'dart:async';
 
 import 'package:test/test.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 
@@ -56,14 +57,14 @@ Future<WebworkScriptResult> run(
   WebworkDocument document,
   String source, {
   ScriptProfile profile = ScriptProfile.agent,
-  WebworkCancellationToken? cancellation,
+  TomCancellationToken? cancellation,
 }) =>
     host.run(WebworkScriptRun(
       document: document,
       source: src(source),
       profile: profile,
       settings: ScriptingPermissionSet.empty,
-      cancellation: cancellation ?? WebworkCancellationToken.none,
+      cancellation: cancellation ?? TomCancellationToken.none,
     ));
 
 /// A script that never ends, having first made one visible mutation.
@@ -199,7 +200,7 @@ int main() => plantedByRunOne();
       expect(host.workerSpawnCount, 1);
 
       final cancelled = doc();
-      final source = WebworkCancellationSource();
+      final source = TomCancellationSource();
       final future = run(host, cancelled, forever, cancellation: source.token);
       await Future<void>.delayed(const Duration(milliseconds: 400));
       source.cancel('the user pressed stop');

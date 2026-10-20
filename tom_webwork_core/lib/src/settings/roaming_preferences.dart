@@ -14,12 +14,12 @@
 /// `scripting` — no store edit, seam S23.
 library;
 
+import 'package:tom_basics/utilities.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/errors.dart';
 import '../toc/toc.dart';
 import '../yaml/section_codec.dart';
-import '../yaml/yaml_writer.dart';
 
 /// Which theme the shell renders in.
 ///
@@ -307,7 +307,7 @@ class WebworkRoamingPreferences {
   /// as "no entry".
   String encode() {
     final map = toMap();
-    return map.isEmpty ? '' : webworkEmitCanonicalFragment(map);
+    return map.isEmpty ? '' : tomEmitCanonicalFragment(map);
   }
 
   /// Equality over the *canonical* form, so two values that differ only in the

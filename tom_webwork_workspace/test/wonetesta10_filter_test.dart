@@ -3,6 +3,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 
 WebworkFilterSubject _file(String path, {bool ignored = false}) =>
@@ -28,28 +29,28 @@ void main() {
   group('WONETESTA10-G globs', () {
     test('WONETESTA10-G1: * stays in a segment, ** crosses them, **/ may be '
         'empty [1011]', () {
-      expect(WebworkGlob('*.md').matches('a.md'), isTrue);
-      expect(WebworkGlob('*.md').matches('x/a.md'), isFalse);
-      expect(WebworkGlob('**/*.md').matches('a.md'), isTrue);
-      expect(WebworkGlob('**/*.md').matches('x/y/a.md'), isTrue);
-      expect(WebworkGlob('**/history/**').matches('q/history/h.md'), isTrue);
-      expect(WebworkGlob('**/history/**').matches('q/historyx/h.md'), isFalse);
-      expect(WebworkGlob('**').matches('anything/at/all'), isTrue);
+      expect(TomGlob('*.md').matches('a.md'), isTrue);
+      expect(TomGlob('*.md').matches('x/a.md'), isFalse);
+      expect(TomGlob('**/*.md').matches('a.md'), isTrue);
+      expect(TomGlob('**/*.md').matches('x/y/a.md'), isTrue);
+      expect(TomGlob('**/history/**').matches('q/history/h.md'), isTrue);
+      expect(TomGlob('**/history/**').matches('q/historyx/h.md'), isFalse);
+      expect(TomGlob('**').matches('anything/at/all'), isTrue);
     });
 
     test('WONETESTA10-G2: ?, {a,b} and [...] [1011]', () {
-      expect(WebworkGlob('a?.md').matches('ab.md'), isTrue);
-      expect(WebworkGlob('a?.md').matches('a/.md'), isFalse);
-      expect(WebworkGlob('*.{yaml,yml}').matches('c.yml'), isTrue);
-      expect(WebworkGlob('*.{yaml,yml}').matches('c.json'), isFalse);
-      expect(WebworkGlob('[ab]*.md').matches('b1.md'), isTrue);
-      expect(WebworkGlob('[!ab]*.md').matches('b1.md'), isFalse);
+      expect(TomGlob('a?.md').matches('ab.md'), isTrue);
+      expect(TomGlob('a?.md').matches('a/.md'), isFalse);
+      expect(TomGlob('*.{yaml,yml}').matches('c.yml'), isTrue);
+      expect(TomGlob('*.{yaml,yml}').matches('c.json'), isFalse);
+      expect(TomGlob('[ab]*.md').matches('b1.md'), isTrue);
+      expect(TomGlob('[!ab]*.md').matches('b1.md'), isFalse);
     });
 
     test('WONETESTA10-G3: a gitignore line without a slash matches at any '
         'depth, with one it is anchored, a trailing slash is folders only, '
         'and ! re-includes [1011]', () {
-      final g = WebworkGitignore.parse('', '''
+      final g = TomGitignore.parse('', '''
 # comment
 *.log
 /top.txt
@@ -62,7 +63,7 @@ build/
       expect(g.verdict('a/top.txt', isDirectory: false), isNull);
       expect(g.verdict('x/build', isDirectory: true), isTrue);
       expect(g.verdict('x/build', isDirectory: false), isNull);
-      final nested = WebworkGitignore.parse('sub', 'out/\n');
+      final nested = TomGitignore.parse('sub', 'out/\n');
       expect(nested.verdict('sub/out', isDirectory: true), isTrue);
       expect(nested.verdict('other/out', isDirectory: true), isNull);
     });

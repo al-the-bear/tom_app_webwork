@@ -271,7 +271,7 @@ run — keeps a generic label rather than borrowing one it does not have. The ru
 id stays on the record, where a log can use it.
 
 `WebworkScriptSource.sourceHash` is **derived, never supplied**: the SHA-256 of
-the source, computed in core by the product's one hash (`webworkSha256OfText`,
+the source, computed in core by the product's one hash (`tomSha256OfText`,
 which also names a D21 asset). The shell, this host and an agent tool therefore
 cannot name the same program two ways, and the §6.1 cache key and the §7.6
 record's `sourceHash` are the same string by construction.

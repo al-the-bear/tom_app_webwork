@@ -1,8 +1,8 @@
+import 'package:tom_basics/utilities.dart';
 import 'dart:collection';
 import 'dart:typed_data';
 
 import '../storage/object_ceiling.dart';
-import 'content_hash.dart';
 import 'rich_text_sets.dart';
 import 'section.dart';
 
@@ -101,7 +101,7 @@ class WebworkAsset {
               '${webworkAssetMimeTypes.keys.join(', ')})',
         ));
     return WebworkAsset._(
-      webworkSha256Hex(bytes),
+      tomSha256Hex(bytes),
       mime,
       spec.$2,
       bytes.length,
@@ -132,7 +132,7 @@ class WebworkAsset {
     required Uint8List bytes,
     required String where,
   }) {
-    final actual = webworkSha256Hex(bytes);
+    final actual = tomSha256Hex(bytes);
     if (actual != id) throw WebworkAssetCorruptException(id, actual, where);
     return WebworkAsset._(id, mime, kind, bytes.length, bytes, null, where);
   }
@@ -148,7 +148,7 @@ class WebworkAsset {
     final cached = _bytes;
     if (cached != null) return cached;
     final read = await _load!();
-    final actual = webworkSha256Hex(read);
+    final actual = tomSha256Hex(read);
     if (actual != id) throw WebworkAssetCorruptException(id, actual, _where);
     return _bytes = read;
   }

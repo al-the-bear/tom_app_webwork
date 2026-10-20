@@ -24,12 +24,12 @@
 /// sorts by time across writers on one device and by counter within one.
 library;
 
+import 'package:tom_basics/utilities.dart';
 import 'dart:math';
 
 import 'package:meta/meta.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
-import '../yaml/yaml_writer.dart';
 import '../store/bundle_medium.dart';
 import '../model/annotation.dart';
 
@@ -346,7 +346,7 @@ final class WebworkMediumAnnotationJournal implements WebworkAnnotationJournal {
     );
     await medium.writeString(
       _fileFor(entry.key),
-      webworkEmitYamlDocument({
+      tomEmitYamlDocument({
         'journal': {'version': formatVersion, 'entry': entry.toMap()},
       }),
     );

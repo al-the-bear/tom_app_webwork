@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// A source edit the shell will not apply, with the reason it states inline.
@@ -29,7 +30,7 @@ class WebworkSourceEditRefused implements Exception {
 /// what a user edits is byte-for-byte what is stored, minus that one line.
 String webworkSectionSourceText(WebworkSection section) {
   final map = const WebworkSectionCodec().toMap(section)..remove('id');
-  return webworkEmitYamlDocument(
+  return tomEmitYamlDocument(
     map,
     blockScalarPath: section.type == WebworkSectionType.script
         ? WebworkSectionCodec.scriptSourcePath

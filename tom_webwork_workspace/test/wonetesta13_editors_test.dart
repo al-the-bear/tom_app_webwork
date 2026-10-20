@@ -16,6 +16,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -152,7 +153,7 @@ void main() {
       expect(webworkLineEndingsOf('a\r\nb\r\n'), 'CRLF');
       expect(webworkLineEndingsOf('a\r\nb\n'), 'Mixed LF and CRLF');
       expect(webworkLineEndingsOf('a'), 'No line breaks');
-      expect(webworkEncodingLabel(WebworkTextEncoding.utf8Bom),
+      expect(webworkEncodingLabel(TomTextEncoding.utf8Bom),
           'UTF-8 with BOM');
     });
 

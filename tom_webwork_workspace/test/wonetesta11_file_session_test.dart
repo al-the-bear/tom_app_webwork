@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 
@@ -73,12 +74,12 @@ void main() {
         session.edit(text, 'Add');
         await session.save();
         final decoded =
-            webworkDecodeTextBytes(_file(name).readAsBytesSync());
+            tomDecodeTextBytes(_file(name).readAsBytesSync());
         expect(decoded.text, text);
         expect(decoded.encoding,
             name == 'bom.yaml'
-                ? WebworkTextEncoding.utf8Bom
-                : WebworkTextEncoding.utf16le);
+                ? TomTextEncoding.utf8Bom
+                : TomTextEncoding.utf16le);
       }
     });
 

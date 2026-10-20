@@ -16,6 +16,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -104,7 +105,7 @@ void main() {
       final store = WebworkAssetStore();
       final a = store.ingest(pngBytes(), mime: 'image/png', ceiling: ceiling);
       final b = store.ingest(pngBytes(), mime: 'image/png', ceiling: ceiling);
-      expect(a.id, webworkSha256Hex(pngBytes()));
+      expect(a.id, tomSha256Hex(pngBytes()));
       expect(a.id, hasLength(64));
       expect(identical(a, b), isTrue);
       expect(store.assets, hasLength(1));
@@ -485,7 +486,7 @@ void main() {
 
     test('WONEQR11-16: a block breaking the one-of rule projects as the '
         'placeholder carrying its raw attributes [1001]', () {
-      final id = webworkSha256Hex(pngBytes());
+      final id = tomSha256Hex(pngBytes());
       for (final (body, problem) in [
         (imageBody(asset: id, url: 'https://e.com/a.png'), 'both'),
         (imageBody(), 'neither'),
@@ -504,7 +505,7 @@ void main() {
 
     test('WONEQR11-17: the IR names the asset and never carries bytes; the '
         'HTML export fetches nothing [1001]', () {
-      final id = webworkSha256Hex(pngBytes());
+      final id = tomSha256Hex(pngBytes());
       final block = project(imageBody(asset: id)).single as WebworkImageBlock;
       expect(block.assetId, id);
       expect(block.kind, WebworkAssetKind.bitmap);

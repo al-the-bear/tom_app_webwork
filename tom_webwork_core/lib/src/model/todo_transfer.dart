@@ -12,10 +12,10 @@
 /// Pure: the gestures, the clipboard and the confirmation are the editors'.
 library;
 
+import 'package:tom_basics/utilities.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../yaml/section_codec.dart';
-import '../yaml/yaml_writer.dart';
 import 'board.dart';
 import 'document.dart';
 import 'section.dart';
@@ -304,7 +304,7 @@ List<WebworkTodo> webworkTodosIntoSection(
 /// The todos as plain text: a YAML list in the workspace todo schema
 /// (D36 §10.1) — what a text editor receives, and valid todo YAML.
 String webworkTodoTransferText(Iterable<WebworkTodo> todos) =>
-    webworkEmitYamlDocument([for (final t in todos) t.toMap()]);
+    tomEmitYamlDocument([for (final t in todos) t.toMap()]);
 
 /// The todos [text] holds, or null when it is not a todo list: a YAML list
 /// of todos, or a todo file's mapping with a `todos:` list. One item that is

@@ -12,12 +12,12 @@
 /// without a format change.
 library;
 
+import 'package:tom_basics/utilities.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/errors.dart';
 import '../model/web_embed.dart';
 import '../yaml/section_codec.dart';
-import '../yaml/yaml_writer.dart';
 
 class WebworkPublishingSettings {
   static const groupName = 'publishing';
@@ -115,7 +115,7 @@ class WebworkPublishingSettings {
   /// keeps as *no entry*.
   String encode() {
     final map = toMap();
-    return map.isEmpty ? '' : webworkEmitCanonicalFragment(map);
+    return map.isEmpty ? '' : tomEmitCanonicalFragment(map);
   }
 
   static bool _sameHosts(List<String> a, List<String> b) =>

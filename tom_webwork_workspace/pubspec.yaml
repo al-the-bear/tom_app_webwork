@@ -11,6 +11,8 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
+  tom_basics:
+    path: ../../tom_ai/basics/tom_basics
   flutter:
     sdk: flutter
   # D36 §2.2: deleting to the Windows Recycle Bin is a shell API call.

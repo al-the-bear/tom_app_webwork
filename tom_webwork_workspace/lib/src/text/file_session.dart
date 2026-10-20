@@ -8,11 +8,11 @@
 /// implementation rather than one per kind of file.
 library;
 
+import 'package:tom_basics/utilities.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart' show WebworkFileKind, webworkFileKindOf;
 
 import '../file_tree.dart';
-import 'text_codec.dart';
 
 /// D36 §6.5: larger than this opens read-only.
 const int webworkReadOnlyAbove = 2 * 1024 * 1024;
@@ -118,7 +118,7 @@ class WebworkFileSession extends ChangeNotifier {
 
   String _text = '';
   String _saved = '';
-  WebworkTextEncoding _encoding = WebworkTextEncoding.utf8;
+  TomTextEncoding _encoding = TomTextEncoding.utf8;
   WebworkFileRevision? _revision;
   String? _readOnly;
   WebworkFileExternalChange? _external;
@@ -131,7 +131,7 @@ class WebworkFileSession extends ChangeNotifier {
   /// The text as edited.
   String get text => _text;
 
-  WebworkTextEncoding get encoding => _encoding;
+  TomTextEncoding get encoding => _encoding;
 
   /// The revision the session last read or wrote.
   WebworkFileRevision? get revision => _revision;
@@ -208,7 +208,7 @@ class WebworkFileSession extends ChangeNotifier {
 
   void _adopt(WebworkFileContent content) {
     _lastGroup = null;
-    final decoded = webworkDecodeTextBytes(content.bytes);
+    final decoded = tomDecodeTextBytes(content.bytes);
     _text = decoded.text;
     _saved = decoded.text;
     _encoding = decoded.encoding;
@@ -309,7 +309,7 @@ class WebworkFileSession extends ChangeNotifier {
               '${reverse ? 'undoing' : 'redoing'} "${entry.label}".');
         }
         final result = await (reverse ? entry.undo() : entry.redo());
-        final decoded = webworkDecodeTextBytes(result.bytes);
+        final decoded = tomDecodeTextBytes(result.bytes);
         _text = decoded.text;
         _saved = decoded.text;
         _revision = result.revision;
@@ -323,7 +323,7 @@ class WebworkFileSession extends ChangeNotifier {
   /// Records an act that has already written to disk, leaving the file at
   /// [result]. It joins the history like an edit (D36 §7.4).
   void recordDiskAct(WebworkFileDiskAct act, WebworkFileContent result) {
-    final decoded = webworkDecodeTextBytes(result.bytes);
+    final decoded = tomDecodeTextBytes(result.bytes);
     _text = decoded.text;
     _saved = decoded.text;
     _revision = result.revision;
@@ -349,7 +349,7 @@ class WebworkFileSession extends ChangeNotifier {
     try {
       _revision = await tree.write(
         path,
-        webworkEncodeText(_text, _encoding),
+        tomEncodeText(_text, _encoding),
         expected: _deletedOnDisk ? null : _revision,
       );
     } on WebworkFileConflict {
@@ -392,7 +392,7 @@ class WebworkFileSession extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    final theirs = webworkDecodeTextBytes(content.bytes).text;
+    final theirs = tomDecodeTextBytes(content.bytes).text;
     _deletedOnDisk = false;
     _external = WebworkFileExternalChange.modified(theirs, content.revision);
     notifyListeners();

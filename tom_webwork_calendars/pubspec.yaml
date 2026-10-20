@@ -26,6 +26,8 @@ dependencies:
   uuid: ^4.0.0
 
 dev_dependencies:
+  tom_basics:
+    path: ../../tom_ai/basics/tom_basics
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0

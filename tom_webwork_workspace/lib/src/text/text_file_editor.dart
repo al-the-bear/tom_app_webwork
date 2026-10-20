@@ -7,6 +7,7 @@
 /// know.
 library;
 
+import 'package:tom_basics/utilities.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -15,7 +16,6 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import '../file_tab_view.dart';
 import '../workspace_host.dart';
 import 'file_session.dart';
-import 'text_codec.dart';
 import 'text_source.dart';
 
 /// The line endings [text] uses, as the header names them.
@@ -29,12 +29,12 @@ String webworkLineEndingsOf(String text) {
 }
 
 /// The encoding as the header names it.
-String webworkEncodingLabel(WebworkTextEncoding encoding) => switch (encoding) {
-  WebworkTextEncoding.utf8 => 'UTF-8',
-  WebworkTextEncoding.utf8Bom => 'UTF-8 with BOM',
-  WebworkTextEncoding.utf16le => 'UTF-16 LE',
-  WebworkTextEncoding.utf16be => 'UTF-16 BE',
-  WebworkTextEncoding.latin1 => 'Latin-1 (read-only)',
+String webworkEncodingLabel(TomTextEncoding encoding) => switch (encoding) {
+  TomTextEncoding.utf8 => 'UTF-8',
+  TomTextEncoding.utf8Bom => 'UTF-8 with BOM',
+  TomTextEncoding.utf16le => 'UTF-16 LE',
+  TomTextEncoding.utf16be => 'UTF-16 BE',
+  TomTextEncoding.latin1 => 'Latin-1 (read-only)',
 };
 
 /// A text file's editor, inside its file tab.

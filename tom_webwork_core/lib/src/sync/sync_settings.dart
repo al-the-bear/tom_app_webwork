@@ -9,12 +9,12 @@
 /// fragment, by a build that never links the KDBX seam.
 library;
 
+import 'package:tom_basics/utilities.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import '../model/errors.dart';
 import '../storage/backoff_policy.dart';
 import '../yaml/section_codec.dart';
-import '../yaml/yaml_writer.dart';
 
 /// Which half of the cycle the loop initiates for a document (D3 §1.2,
 /// "per-document `direction` (normally two-way)").
@@ -447,7 +447,7 @@ class WebworkSyncSettings {
   /// writes as "no entry".
   String encode() {
     final map = toMap();
-    return map.isEmpty ? '' : webworkEmitCanonicalFragment(map);
+    return map.isEmpty ? '' : tomEmitCanonicalFragment(map);
   }
 
   @override

@@ -1,6 +1,6 @@
+import 'package:tom_basics/utilities.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
-import '../yaml/yaml_writer.dart';
 import 'annotation.dart';
 import 'appointment.dart';
 import 'comment.dart';
@@ -142,7 +142,7 @@ class WebworkCollaborationCodec {
       if (bucket.isEmpty) continue;
       sectionsMap[id] = bucket.toMap();
     }
-    return webworkEmitYamlDocument({
+    return tomEmitYamlDocument({
       'collaboration': {
         'version': WebworkCollaboration.formatVersion,
         'sections': sectionsMap,
@@ -153,14 +153,14 @@ class WebworkCollaborationCodec {
   /// One bucket's YAML fragment — what a KDBX entry's `webwork.content` holds
   /// (§2.2), and what §6.2's fenced block carries.
   ///
-  /// Deliberately **not** `webworkEmitCanonicalFragment`: that sorts keys, which would
+  /// Deliberately **not** `tomEmitCanonicalFragment`: that sorts keys, which would
   /// give `appointments, comments, todos` and break the §1.5 field order. The
   /// order comes from [WebworkSectionAnnotations.toMap], so a bucket's bytes
   /// here are the same bytes the plaintext sidecar writes under that section's
   /// key — which is what makes the yaml↔kdbx conversion a re-container rather
   /// than a re-serialization.
   String encodeBucket(WebworkSectionAnnotations bucket) =>
-      webworkEmitYamlDocument(bucket.toMap());
+      tomEmitYamlDocument(bucket.toMap());
 
   /// The inverse of [encodeBucket]. An empty or blank fragment is an empty
   /// bucket — a bucket that states nothing and one that is absent must not

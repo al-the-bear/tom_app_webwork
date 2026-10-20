@@ -307,7 +307,7 @@ void main() {
         'round-trips byte-identically [0803]', () {
       final fragment = codec.encodeBucket(fullBucket());
 
-      // Not `webworkEmitCanonicalFragment`: that sorts keys and would give
+      // Not `tomEmitCanonicalFragment`: that sorts keys and would give
       // "appointments, comments, todos", which is not the §1.5 order.
       expect(
         RegExp(r'^(comments|todos|appointments):', multiLine: true)

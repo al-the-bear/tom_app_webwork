@@ -14,6 +14,7 @@ library;
 import 'dart:convert';
 
 import 'package:test/test.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -167,12 +168,12 @@ void main() {
     test('WONEQR32-3: a value no literal block can carry falls back to rule 4 '
         '[1002]', () {
       // Only reachable through the bare emitter: the codec normalizes first.
-      expect(webworkEmitLiteralBlock('a\n\n', 2), isNull, reason: 'would need |+');
-      expect(webworkEmitLiteralBlock('a\r\nb', 2), isNull);
-      expect(webworkEmitLiteralBlock('a  \nb', 2), isNull);
-      expect(webworkEmitLiteralBlock('\ta', 2), isNull);
-      expect(webworkEmitLiteralBlock('a\u0007', 2), isNull);
-      expect(webworkEmitYamlDocument({'source': 'x\ny'}), 'source: "x\\ny"\n',
+      expect(tomEmitLiteralBlock('a\n\n', 2), isNull, reason: 'would need |+');
+      expect(tomEmitLiteralBlock('a\r\nb', 2), isNull);
+      expect(tomEmitLiteralBlock('a  \nb', 2), isNull);
+      expect(tomEmitLiteralBlock('\ta', 2), isNull);
+      expect(tomEmitLiteralBlock('a\u0007', 2), isNull);
+      expect(tomEmitYamlDocument({'source': 'x\ny'}), 'source: "x\\ny"\n',
           reason: 'no designation, no block scalar');
     });
 

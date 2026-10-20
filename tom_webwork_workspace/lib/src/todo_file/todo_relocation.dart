@@ -11,16 +11,15 @@
 /// of them changed on disk since.
 library;
 
+import 'package:tom_basics/utilities.dart';
 import 'package:path/path.dart' as p;
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import '../file_tree.dart';
 import '../text/file_session.dart';
-import '../text/text_codec.dart';
 import 'decisions_journal.dart';
 import 'todo_file.dart';
-import 'yaml_emit.dart';
 
 /// Which sibling a todo moves to.
 enum WebworkTodoRelocationKind {
@@ -110,11 +109,11 @@ class WebworkTodoRelocator {
     final block = source.blockWith(index, kind.stamp, date);
     final targetBefore = await _readOrNull(tree, targetPath);
     final String targetText;
-    var encoding = WebworkTextEncoding.utf8;
+    var encoding = TomTextEncoding.utf8;
     if (targetBefore == null) {
       targetText = _newSibling(source, date) + block;
     } else {
-      final decoded = webworkDecodeTextBytes(targetBefore.bytes);
+      final decoded = tomDecodeTextBytes(targetBefore.bytes);
       if (!decoded.encoding.writable) {
         throw WebworkTodoRelocationRefused(
             '$targetPath is not UTF-8 or UTF-16; it is not written.');
@@ -146,13 +145,13 @@ class WebworkTodoRelocator {
         journalBefore = await _readOrNull(tree, journalPath);
         final current = journalBefore == null
             ? webworkDecisionsJournalHeader(quest)
-            : webworkDecodeTextBytes(journalBefore.bytes).text;
+            : tomDecodeTextBytes(journalBefore.bytes).text;
         journalText = current + webworkDecisionJournalEntry(todo, now);
       }
     }
 
     final sourceBefore = WebworkFileContent(
-      webworkEncodeText(session.text, session.encoding),
+      tomEncodeText(session.text, session.encoding),
       session.revision!,
     );
     final sourceText = WebworkTodoFile.parse(source.withoutTodo(index))
@@ -160,15 +159,15 @@ class WebworkTodoRelocator {
 
     // The writes, target first.
     final targetAfter = await tree.write(
-        targetPath, webworkEncodeText(targetText, encoding),
+        targetPath, tomEncodeText(targetText, encoding),
         expected: targetBefore?.revision);
     WebworkFileRevision? journalAfter;
     if (journalPath != null) {
       journalAfter = await tree.write(
-          journalPath, webworkEncodeText(journalText!, WebworkTextEncoding.utf8),
+          journalPath, tomEncodeText(journalText!, TomTextEncoding.utf8),
           expected: journalBefore?.revision);
     }
-    final sourceBytes = webworkEncodeText(sourceText, session.encoding);
+    final sourceBytes = tomEncodeText(sourceText, session.encoding);
     final WebworkFileRevision sourceAfter;
     try {
       sourceAfter = await tree.write(session.path, sourceBytes,
@@ -181,10 +180,10 @@ class WebworkTodoRelocator {
       rethrow;
     }
 
-    final targetBytes = webworkEncodeText(targetText, encoding);
+    final targetBytes = tomEncodeText(targetText, encoding);
     final journalBytes = journalText == null
         ? null
-        : webworkEncodeText(journalText, WebworkTextEncoding.utf8);
+        : tomEncodeText(journalText, TomTextEncoding.utf8);
     var sourceNow = sourceAfter;
     var targetNow = targetAfter;
     var journalNow = journalAfter;
@@ -230,10 +229,10 @@ class WebworkTodoRelocator {
     final schema = source.schemaRef;
     if (schema != null) out.write('# yaml-language-server: \$schema=$schema$nl');
     if (source.quest != null) {
-      out.write('quest: ${webworkYamlScalar(source.quest!)}$nl');
+      out.write('quest: ${tomYamlScalar(source.quest!)}$nl');
     }
-    out.write('created: ${webworkYamlScalar(date)}$nl');
-    out.write('updated: ${webworkYamlScalar(date)}$nl');
+    out.write('created: ${tomYamlScalar(date)}$nl');
+    out.write('updated: ${tomYamlScalar(date)}$nl');
     out.write('todos:$nl');
     return out.toString();
   }

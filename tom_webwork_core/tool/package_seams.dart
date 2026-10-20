@@ -224,10 +224,7 @@ const nonRecordingWriteAllowList = <String, Set<String>>{
     'lib/src/model/document.dart',
     'lib/src/model/mutation.dart',
   },
-  'applyMerged': {
-    'lib/src/model/document.dart',
-    'lib/src/store/merge.dart',
-  },
+  'applyMerged': {'lib/src/model/document.dart', 'lib/src/store/merge.dart'},
 };
 
 // ---------------------------------------------------------------------------
@@ -289,8 +286,9 @@ Iterable<String> directiveUris(String source) sync* {
 }
 
 final _conditionalUri = RegExp(r"""^if\s*\([^)]*\)\s*['"]([^'"]+)['"]""");
-final _directiveContinuation =
-    RegExp(r'^(?:show|hide|as|deferred)\b|^[A-Za-z_$][\w$]*\s*[,;]');
+final _directiveContinuation = RegExp(
+  r'^(?:show|hide|as|deferred)\b|^[A-Za-z_$][\w$]*\s*[,;]',
+);
 
 /// The import closure of [entryPoint] **across the Webwork packages**: every
 /// file reached, mapped to the URIs it names that the walk did not follow.
@@ -316,9 +314,11 @@ Map<String, Set<String>> workspaceImportClosureOf(
       if (uri.startsWith('package:tom_webwork_')) {
         final slash = uri.indexOf('/');
         final package = uri.substring('package:'.length, slash);
-        queue.add(p.normalize(
-          p.join(webworkRoot, package, 'lib', uri.substring(slash + 1)),
-        ));
+        queue.add(
+          p.normalize(
+            p.join(webworkRoot, package, 'lib', uri.substring(slash + 1)),
+          ),
+        );
       } else if (uri.startsWith('dart:') || uri.startsWith('package:')) {
         leaves.add(uri);
       } else if (!uri.contains(':')) {
@@ -358,9 +358,11 @@ Map<String, Set<String>> importClosureOf(String entryPoint) {
     for (final uri in directiveUris(handle.readAsStringSync())) {
       final selfPrefix = context == null ? null : 'package:${context.name}/';
       if (selfPrefix != null && uri.startsWith(selfPrefix)) {
-        queue.add(p.normalize(
-          p.join(context!.libDirectory, uri.substring(selfPrefix.length)),
-        ));
+        queue.add(
+          p.normalize(
+            p.join(context!.libDirectory, uri.substring(selfPrefix.length)),
+          ),
+        );
       } else if (uri.startsWith('dart:') || uri.startsWith('package:')) {
         external.add(uri);
       } else if (!uri.contains(':')) {
@@ -414,9 +416,9 @@ String packageOf(String uri) => uri.substring('package:'.length).split('/')[0];
 /// this entry point must not reach", and splitting them would mean two rule
 /// fields that are always written together.
 Set<String> reachableNamesOf(String entryPoint) => {
-      for (final uri in externalImportsOf(entryPoint))
-        uri.startsWith('dart:') ? uri.split('/')[0] : packageOf(uri),
-    };
+  for (final uri in externalImportsOf(entryPoint))
+    uri.startsWith('dart:') ? uri.split('/')[0] : packageOf(uri),
+};
 
 /// Every `package:` import appearing anywhere under [directory], mapped to the
 /// files that carry it.
@@ -433,7 +435,9 @@ Map<String, List<String>> packageImportsUnder(String directory) {
   if (!dir.existsSync()) return byPackage;
   for (final entity in dir.listSync(recursive: true).whereType<File>()) {
     if (!entity.path.endsWith('.dart')) continue;
-    for (final line in const LineSplitter().convert(entity.readAsStringSync())) {
+    for (final line in const LineSplitter().convert(
+      entity.readAsStringSync(),
+    )) {
       final match = _directive.firstMatch(line);
       if (match == null) continue;
       final uri = match.group(1)!;
@@ -509,7 +513,13 @@ class Pubspec {
       }
     }
     return Pubspec._(
-        doc['name'].toString(), packageDir, names, paths, runtime, sdk);
+      doc['name'].toString(),
+      packageDir,
+      names,
+      paths,
+      runtime,
+      sdk,
+    );
   }
 }
 
@@ -643,41 +653,49 @@ List<SeamViolation> auditEntryPoints(String webworkRoot) {
     if (!File(file).existsSync()) {
       // A renamed or deleted entry point must fail here rather than pass by
       // having nothing to walk.
-      violations.add(SeamViolation(
-        'S26',
-        '${rule.package}: declared entry point ${rule.entryPoint} does not '
-            'exist — the rule cannot be checked, so it is a violation.',
-      ));
+      violations.add(
+        SeamViolation(
+          'S26',
+          '${rule.package}: declared entry point ${rule.entryPoint} does not '
+              'exist — the rule cannot be checked, so it is a violation.',
+        ),
+      );
       continue;
     }
     final uris = externalImportsOf(file);
     for (final banned in rule.bannedUris) {
       if (uris.contains(banned)) {
-        violations.add(SeamViolation(
-          'S26',
-          '${rule.package}/${rule.entryPoint} reaches "$banned". The package '
-              'is permitted; that entry point of it is not.',
-        ));
+        violations.add(
+          SeamViolation(
+            'S26',
+            '${rule.package}/${rule.entryPoint} reaches "$banned". The package '
+                'is permitted; that entry point of it is not.',
+          ),
+        );
       }
     }
     final names = reachableNamesOf(file);
     for (final banned in rule.banned) {
       if (names.contains(banned)) {
-        violations.add(SeamViolation(
-          'S26',
-          '${rule.package}/${rule.entryPoint} reaches "$banned", which that '
-              'entry point must not link.',
-        ));
+        violations.add(
+          SeamViolation(
+            'S26',
+            '${rule.package}/${rule.entryPoint} reaches "$banned", which that '
+                'entry point must not link.',
+          ),
+        );
       }
     }
     for (final needed in rule.required) {
       if (!names.contains(needed)) {
-        violations.add(SeamViolation(
-          'S26',
-          '${rule.package}/${rule.entryPoint} no longer reaches "$needed" — '
-              'the seam it exists to expose is gone, so the matching ban '
-              'elsewhere now passes vacuously.',
-        ));
+        violations.add(
+          SeamViolation(
+            'S26',
+            '${rule.package}/${rule.entryPoint} no longer reaches "$needed" — '
+                'the seam it exists to expose is gone, so the matching ban '
+                'elsewhere now passes vacuously.',
+          ),
+        );
       }
     }
   }
@@ -706,28 +724,34 @@ List<SeamViolation> auditContentTypeIndependence(String webworkRoot) {
     for (final other in contentTypePackages) {
       if (other == name) continue;
       if (pubspec.dependencies.contains(other)) {
-        violations.add(SeamViolation(
-          'ARC5-CT',
-          '$name declares a dependency on $other; content types depend on '
-              'tom_webwork_core, never on each other.',
-        ));
+        violations.add(
+          SeamViolation(
+            'ARC5-CT',
+            '$name declares a dependency on $other; content types depend on '
+                'tom_webwork_core, never on each other.',
+          ),
+        );
       }
       for (final sub in const ['lib', 'test']) {
         final importers = packageImportsUnder(p.join(dir, sub))[other];
         if (importers == null) continue;
-        violations.add(SeamViolation(
-          'ARC5-CT',
-          '$name/$sub imports package:$other in '
-              '${importers.toSet().map(p.basename).join(', ')}.',
-        ));
+        violations.add(
+          SeamViolation(
+            'ARC5-CT',
+            '$name/$sub imports package:$other in '
+                '${importers.toSet().map(p.basename).join(', ')}.',
+          ),
+        );
       }
     }
   }
   if (checked == 0) {
-    violations.add(const SeamViolation(
-      'ARC5-CT',
-      'no content-type package was found — the rule cannot pass vacuously.',
-    ));
+    violations.add(
+      const SeamViolation(
+        'ARC5-CT',
+        'no content-type package was found — the rule cannot pass vacuously.',
+      ),
+    );
   }
   return violations;
 }
@@ -753,12 +777,14 @@ List<SeamViolation> auditInterpreterConfinement(String webworkRoot) {
         pubspec.dependencies.intersection(interpreterPackages).toList()..sort();
     if (offending.isEmpty) continue;
     if (pubspec.name == interpreterHostPackage) continue;
-    violations.add(SeamViolation(
-      'ARC5-R4',
-      '${pubspec.name} declares ${offending.join(', ')}; only '
-          '$interpreterHostPackage may depend on an interpreter. Everything '
-          'else names the ScriptHost / FormulaEvaluationBackend port.',
-    ));
+    violations.add(
+      SeamViolation(
+        'ARC5-R4',
+        '${pubspec.name} declares ${offending.join(', ')}; only '
+            '$interpreterHostPackage may depend on an interpreter. Everything '
+            'else names the ScriptHost / FormulaEvaluationBackend port.',
+      ),
+    );
   }
   // The port declarer is held to the stricter, source-level form of the rule:
   // core must not so much as import the interpreter from a file no one exports.
@@ -768,12 +794,14 @@ List<SeamViolation> auditInterpreterConfinement(String webworkRoot) {
   for (final banned in interpreterPackages) {
     final importers = coreImports[banned];
     if (importers == null) continue;
-    violations.add(SeamViolation(
-      'ARC5-R4',
-      'tom_webwork_core imports package:$banned in '
-          '${importers.toSet().map(p.basename).join(', ')}; core declares the '
-          'port, it never reaches the interpreter.',
-    ));
+    violations.add(
+      SeamViolation(
+        'ARC5-R4',
+        'tom_webwork_core imports package:$banned in '
+            '${importers.toSet().map(p.basename).join(', ')}; core declares the '
+            'port, it never reaches the interpreter.',
+      ),
+    );
   }
   return violations;
 }
@@ -853,8 +881,7 @@ List<Pubspec> forgeRootPackagesIn(String workspaceRoot) {
 /// which copy — in the pub cache — is the one a build links, so it is that
 /// copy's pubspec the walk reads.
 Map<String, String>? resolvedPackagesOf(String packageDir) {
-  final config =
-      File(p.join(packageDir, '.dart_tool', 'package_config.json'));
+  final config = File(p.join(packageDir, '.dart_tool', 'package_config.json'));
   if (!config.existsSync()) return null;
   final Object? decoded;
   try {
@@ -868,7 +895,8 @@ Map<String, String>? resolvedPackagesOf(String packageDir) {
     for (final entry in decoded['packages'] as List)
       if (entry is Map && entry['name'] is String && entry['rootUri'] is String)
         entry['name'] as String: p.normalize(
-            base.resolve(entry['rootUri'] as String).toFilePath()),
+          base.resolve(entry['rootUri'] as String).toFilePath(),
+        ),
   };
 }
 
@@ -908,12 +936,14 @@ List<SeamViolation> auditLicenceDirection(String workspaceRoot) {
     // CI-1 — no declared Forge → Webwork edge, in any of the three blocks.
     for (final dependency in pubspec.dependencies) {
       if (dependency.startsWith('tom_webwork_')) {
-        violations.add(SeamViolation(
-          'D12-CI-1',
-          '${pubspec.name} declares $dependency. Every tom_webwork_* package '
-              'is GPL/AGPL; Forge is BSD-3-Clause. The arrow runs '
-              'Webwork -> Forge only.',
-        ));
+        violations.add(
+          SeamViolation(
+            'D12-CI-1',
+            '${pubspec.name} declares $dependency. Every tom_webwork_* package '
+                'is GPL/AGPL; Forge is BSD-3-Clause. The arrow runs '
+                'Webwork -> Forge only.',
+          ),
+        );
       }
     }
     // CI-1 (source form) — a declared edge is the usual way in, but an import
@@ -921,41 +951,50 @@ List<SeamViolation> auditLicenceDirection(String workspaceRoot) {
     final imports = packageImportsUnder(p.join(pubspec.directory, 'lib'));
     for (final imported in imports.keys) {
       if (imported.startsWith('tom_webwork_')) {
-        violations.add(SeamViolation(
-          'D12-CI-1',
-          '${pubspec.name}/lib imports package:$imported in '
-              '${imports[imported]!.toSet().map(p.basename).join(', ')}.',
-        ));
+        violations.add(
+          SeamViolation(
+            'D12-CI-1',
+            '${pubspec.name}/lib imports package:$imported in '
+                '${imports[imported]!.toSet().map(p.basename).join(', ')}.',
+          ),
+        );
       }
     }
     // CI-2 — no Forge package declares an adapter symbol.
-    for (final symbol in _declaredSymbolsUnder(p.join(pubspec.directory, 'lib'))
-        .intersection(forgeAdapterSymbols)) {
-      violations.add(SeamViolation(
-        'D12-CI-2',
-        '${pubspec.name} declares $symbol; the Webwork adapter lives in '
-            'tom_webwork_forge, on the Webwork side of the boundary.',
-      ));
+    for (final symbol in _declaredSymbolsUnder(
+      p.join(pubspec.directory, 'lib'),
+    ).intersection(forgeAdapterSymbols)) {
+      violations.add(
+        SeamViolation(
+          'D12-CI-2',
+          '${pubspec.name} declares $symbol; the Webwork adapter lives in '
+              'tom_webwork_forge, on the Webwork side of the boundary.',
+        ),
+      );
     }
     // CI-3 — neither copyleft dependency is transitively reachable, through
     // path dependencies or hosted ones.
     final reach = _copyleftReachableFrom(pubspec, pubspecs);
     for (final entry in reach.reached.entries) {
-      violations.add(SeamViolation(
-        'D12-CI-3',
-        '${pubspec.name} transitively reaches ${entry.key} via '
-            '${entry.value.join(' -> ')}.',
-      ));
+      violations.add(
+        SeamViolation(
+          'D12-CI-3',
+          '${pubspec.name} transitively reaches ${entry.key} via '
+              '${entry.value.join(' -> ')}.',
+        ),
+      );
     }
     if (reach.unresolved.isNotEmpty) {
-      violations.add(SeamViolation(
-        'D12-CI-3',
-        '${pubspec.name} has not been resolved (no .dart_tool/'
-            'package_config.json), so its hosted dependencies '
-            '${(reach.unresolved.toList()..sort()).join(', ')} cannot be '
-            'followed. Run `pub get` in ${pubspec.directory}; an unfollowed '
-            'dependency is an unverified licence boundary.',
-      ));
+      violations.add(
+        SeamViolation(
+          'D12-CI-3',
+          '${pubspec.name} has not been resolved (no .dart_tool/'
+              'package_config.json), so its hosted dependencies '
+              '${(reach.unresolved.toList()..sort()).join(', ')} cannot be '
+              'followed. Run `pub get` in ${pubspec.directory}; an unfollowed '
+              'dependency is an unverified licence boundary.',
+        ),
+      );
     }
   }
   violations.addAll(_auditAdapterPlacement(workspaceRoot));
@@ -978,27 +1017,32 @@ List<SeamViolation> _auditAdapterPlacement(String workspaceRoot) {
       ),
     ];
   }
-  final declared =
-      _declaredSymbolsUnder(p.join(adapter.single.directory, 'lib'));
+  final declared = _declaredSymbolsUnder(
+    p.join(adapter.single.directory, 'lib'),
+  );
   for (final symbol in (forgeAdapterSymbols.toList()..sort())) {
     if (!declared.contains(symbol)) {
-      violations.add(SeamViolation(
-        'D12-CI-2',
-        'tom_webwork_forge does not declare $symbol; the adapter must exist, '
-            'and exist there.',
-      ));
+      violations.add(
+        SeamViolation(
+          'D12-CI-2',
+          'tom_webwork_forge does not declare $symbol; the adapter must exist, '
+              'and exist there.',
+        ),
+      );
     }
   }
   for (final pubspec in webwork) {
     if (pubspec.name == 'tom_webwork_forge') continue;
-    for (final symbol
-        in _declaredSymbolsUnder(p.join(pubspec.directory, 'lib'))
-            .intersection(forgeAdapterSymbols)) {
-      violations.add(SeamViolation(
-        'D12-CI-2',
-        '${pubspec.name} declares $symbol; the adapter is declared in '
-            'tom_webwork_forge and nowhere else.',
-      ));
+    for (final symbol in _declaredSymbolsUnder(
+      p.join(pubspec.directory, 'lib'),
+    ).intersection(forgeAdapterSymbols)) {
+      violations.add(
+        SeamViolation(
+          'D12-CI-2',
+          '${pubspec.name} declares $symbol; the adapter is declared in '
+              'tom_webwork_forge and nowhere else.',
+        ),
+      );
     }
   }
   return violations;
@@ -1014,7 +1058,9 @@ Set<String> _declaredSymbolsUnder(String directory) {
   if (!dir.existsSync()) return symbols;
   for (final entity in dir.listSync(recursive: true).whereType<File>()) {
     if (!entity.path.endsWith('.dart')) continue;
-    for (final line in const LineSplitter().convert(entity.readAsStringSync())) {
+    for (final line in const LineSplitter().convert(
+      entity.readAsStringSync(),
+    )) {
       final match = declaration.firstMatch(line);
       if (match != null) symbols.add(match.group(1)!);
     }
@@ -1031,7 +1077,7 @@ Set<String> _declaredSymbolsUnder(String directory) {
 /// only, read from the copy [root]'s resolution names. [pubspecs] caches the
 /// reads across roots, which share most of their graph.
 ({Map<String, List<String>> reached, Set<String> unresolved})
-    _copyleftReachableFrom(Pubspec root, Map<String, Pubspec?> pubspecs) {
+_copyleftReachableFrom(Pubspec root, Map<String, Pubspec?> pubspecs) {
   final reached = <String, List<String>>{};
   final unresolved = <String>{};
   final resolved = resolvedPackagesOf(root.directory);
@@ -1055,7 +1101,10 @@ Set<String> _declaredSymbolsUnder(String directory) {
         }
         continue;
       }
-      final next = pubspecs.putIfAbsent(directory, () => Pubspec.read(directory));
+      final next = pubspecs.putIfAbsent(
+        directory,
+        () => Pubspec.read(directory),
+      );
       if (next != null) {
         walk(next, [...chain, node.name], declared: path != null);
       }
@@ -1111,8 +1160,9 @@ List<SeamViolation> auditWritePath(String webworkRoot) {
         if (allowed.contains(path)) continue;
         final offenders = <String>{};
         var lineNumber = 0;
-        for (final line
-            in const LineSplitter().convert(file.readAsStringSync())) {
+        for (final line in const LineSplitter().convert(
+          file.readAsStringSync(),
+        )) {
           lineNumber++;
           // A doc comment naming the setter is documentation, not a write —
           // and the mutation API's own prose has to be able to name what it
@@ -1122,14 +1172,16 @@ List<SeamViolation> auditWritePath(String webworkRoot) {
           if (match != null) offenders.add('$lineNumber: ${match.group(1)}');
         }
         if (offenders.isEmpty) continue;
-        violations.add(SeamViolation(
-          'S8',
-          '${pubspec.name}/${p.relative(path, from: pubspec.directory)} writes '
-              'a section field directly (${offenders.join(', ')}). Every write '
-              'goes through the D2 §2.3 mutation API, which is what makes the '
-              '§8.2 event, the `modified` stamp and the §7 inverse properties '
-              'of the write rather than of each call site.',
-        ));
+        violations.add(
+          SeamViolation(
+            'S8',
+            '${pubspec.name}/${p.relative(path, from: pubspec.directory)} writes '
+                'a section field directly (${offenders.join(', ')}). Every write '
+                'goes through the D2 §2.3 mutation API, which is what makes the '
+                '§8.2 event, the `modified` stamp and the §7 inverse properties '
+                'of the write rather than of each call site.',
+          ),
+        );
       }
     }
   }
@@ -1137,19 +1189,19 @@ List<SeamViolation> auditWritePath(String webworkRoot) {
   // Anti-vacuity: the declarer still declares the whole hand. `applyOwner` is
   // a method and the rest are setters, so both forms are accepted — the fact
   // being checked is "this name still exists here", not how it is spelled.
-  final declarer = File(p.join(
-    webworkRoot,
-    'tom_webwork_core',
-    'lib/src/model/section.dart',
-  ));
+  final declarer = File(
+    p.join(webworkRoot, 'tom_webwork_core', 'lib/src/model/section.dart'),
+  );
   final source = declarer.existsSync() ? declarer.readAsStringSync() : '';
   for (final setter in sectionApplySetters) {
     if (RegExp('(?:set|void)\\s+$setter\\s*\\(').hasMatch(source)) continue;
-    violations.add(SeamViolation(
-      'S8',
-      'section.dart no longer declares "$setter"; the write hand has been '
-          'renamed or removed, so the ban above now passes vacuously.',
-    ));
+    violations.add(
+      SeamViolation(
+        'S8',
+        'section.dart no longer declares "$setter"; the write hand has been '
+            'renamed or removed, so the ban above now passes vacuously.',
+      ),
+    );
   }
   return violations;
 }
@@ -1188,7 +1240,8 @@ List<SeamViolation> auditReversalPath(String webworkRoot) {
   // shape of a sink — rather than an argument that happens to be one.
   final sink = RegExp(r'\bFunction\s*\(\s*WebworkMutation\w*\s');
   final exempt = p.normalize(
-      p.join(webworkRoot, 'tom_webwork_core', 'lib', 'src', 'model'));
+    p.join(webworkRoot, 'tom_webwork_core', 'lib', 'src', 'model'),
+  );
 
   for (final pubspec in packagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
@@ -1206,39 +1259,42 @@ List<SeamViolation> auditReversalPath(String webworkRoot) {
         if (sink.hasMatch(line)) offenders.add('$lineNumber');
       }
       if (offenders.isEmpty) continue;
-      violations.add(SeamViolation(
-        'S8-R',
-        '${pubspec.name}/${p.relative(path, from: pubspec.directory)} declares '
-            'a callback that hands a mutation out (line(s) '
-            '${offenders.join(', ')}). The inverse of a §2.3 write reaches the '
-            "document's recorder on its own; a second handle on the same "
-            'reversal is the parallel bookkeeping D2 §7 assigns to one place. '
-            'A gesture spanning two writes needs a *group* on the document, '
-            'not a collector in the caller.',
-      ));
+      violations.add(
+        SeamViolation(
+          'S8-R',
+          '${pubspec.name}/${p.relative(path, from: pubspec.directory)} declares '
+              'a callback that hands a mutation out (line(s) '
+              '${offenders.join(', ')}). The inverse of a §2.3 write reaches the '
+              "document's recorder on its own; a second handle on the same "
+              'reversal is the parallel bookkeeping D2 §7 assigns to one place. '
+              'A gesture spanning two writes needs a *group* on the document, '
+              'not a collector in the caller.',
+        ),
+      );
     }
   }
 
   // Anti-vacuity: the one legitimate receiver still exists and still takes a
   // mutation. Without this, deleting the recorder would make the ban above
   // pass over a tree in which nothing records at all.
-  final declarer = File(p.join(
-    webworkRoot,
-    'tom_webwork_core',
-    'lib/src/model/mutation.dart',
-  ));
+  final declarer = File(
+    p.join(webworkRoot, 'tom_webwork_core', 'lib/src/model/mutation.dart'),
+  );
   final source = declarer.existsSync()
       ? stripDartComments(declarer.readAsStringSync())
       : '';
-  if (!RegExp(r'abstract\s+interface\s+class\s+WebworkMutationRecorder')
-          .hasMatch(source) ||
+  if (!RegExp(
+        r'abstract\s+interface\s+class\s+WebworkMutationRecorder',
+      ).hasMatch(source) ||
       !RegExp(r'void\s+record\s*\(\s*WebworkMutation\s').hasMatch(source)) {
-    violations.add(SeamViolation(
-      'S8-R',
-      'mutation.dart no longer declares WebworkMutationRecorder.record(...); '
-          'the one legitimate receiver has been renamed or removed, so the ban '
-          'above now passes vacuously.',
-    ));
+    violations.add(
+      SeamViolation(
+        'S8-R',
+        'mutation.dart no longer declares WebworkMutationRecorder.record(...); '
+            'the one legitimate receiver has been renamed or removed, so the ban '
+            'above now passes vacuously.',
+      ),
+    );
   }
   return violations;
 }
@@ -1268,8 +1324,9 @@ List<SeamViolation> _auditNonRecordingWrites(String webworkRoot) {
   final core = p.join(webworkRoot, 'tom_webwork_core');
   // A reference, not only a call: a tear-off (`final adopt = doc.adopt…;`)
   // hands the same write out without a parenthesis in sight.
-  final use =
-      RegExp(r'\.(' + nonRecordingWriteAllowList.keys.join('|') + r')\b');
+  final use = RegExp(
+    r'\.(' + nonRecordingWriteAllowList.keys.join('|') + r')\b',
+  );
 
   for (final pubspec in packagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
@@ -1281,8 +1338,9 @@ List<SeamViolation> _auditNonRecordingWrites(String webworkRoot) {
         final path = p.normalize(file.path);
         final offenders = <String>[];
         var lineNumber = 0;
-        for (final line in const LineSplitter()
-            .convert(stripDartComments(file.readAsStringSync()))) {
+        for (final line in const LineSplitter().convert(
+          stripDartComments(file.readAsStringSync()),
+        )) {
           lineNumber++;
           for (final match in use.allMatches(line)) {
             final member = match.group(1)!;
@@ -1294,15 +1352,17 @@ List<SeamViolation> _auditNonRecordingWrites(String webworkRoot) {
           }
         }
         if (offenders.isEmpty) continue;
-        violations.add(SeamViolation(
-          'S8',
-          '${pubspec.name}/${p.relative(path, from: pubspec.directory)} calls '
-              'a write that records nothing (${offenders.join(', ')}). Those '
-              'are the load path, the merge and the body of an undo; anything '
-              'else builds a document with WebworkDocument.of or writes through '
-              'the D2 §2.3 mutation API, so the write emits, dirties and can '
-              'be undone.',
-        ));
+        violations.add(
+          SeamViolation(
+            'S8',
+            '${pubspec.name}/${p.relative(path, from: pubspec.directory)} calls '
+                'a write that records nothing (${offenders.join(', ')}). Those '
+                'are the load path, the merge and the body of an undo; anything '
+                'else builds a document with WebworkDocument.of or writes through '
+                'the D2 §2.3 mutation API, so the write emits, dirties and can '
+                'be undone.',
+          ),
+        );
       }
     }
   }
@@ -1310,16 +1370,19 @@ List<SeamViolation> _auditNonRecordingWrites(String webworkRoot) {
   final store = File(p.join(core, 'lib/src/storage/document_store.dart'));
   if (store.existsSync()) {
     final source = stripDartComments(store.readAsStringSync());
-    final handle = RegExp(r'class\s+WebworkOpenDocument\b[^{]*\{([\s\S]*?)\n\}')
-        .firstMatch(source);
+    final handle = RegExp(
+      r'class\s+WebworkOpenDocument\b[^{]*\{([\s\S]*?)\n\}',
+    ).firstMatch(source);
     final body = handle?.group(1) ?? '';
     if (!RegExp(r'\bfinal\s+WebworkDocument\s+document\s*;').hasMatch(body)) {
-      violations.add(const SeamViolation(
-        'S8',
-        'WebworkOpenDocument.document is not a final field. A merge edits the '
-            'open document in place (D2 §7, webworkMergeInto); a handle whose document '
-            'can be swapped is a write on no change stream.',
-      ));
+      violations.add(
+        const SeamViolation(
+          'S8',
+          'WebworkOpenDocument.document is not a final field. A merge edits the '
+              'open document in place (D2 §7, webworkMergeInto); a handle whose document '
+              'can be swapped is a write on no change stream.',
+        ),
+      );
     }
   }
 
@@ -1330,12 +1393,14 @@ List<SeamViolation> _auditNonRecordingWrites(String webworkRoot) {
     if (RegExp('@internal\\s+[\\w<>?, ]*\\b$member\\s*\\(').hasMatch(source)) {
       continue;
     }
-    violations.add(SeamViolation(
-      'S8',
-      'document.dart no longer declares "$member" as @internal; the member has '
-          'been renamed, removed or published, so the ban on it now passes '
-          'vacuously or guards a public door.',
-    ));
+    violations.add(
+      SeamViolation(
+        'S8',
+        'document.dart no longer declares "$member" as @internal; the member has '
+            'been renamed, removed or published, so the ban on it now passes '
+            'vacuously or guards a public door.',
+      ),
+    );
   }
   return violations;
 }
@@ -1369,10 +1434,12 @@ List<SeamViolation> _auditInverseConstruction(String webworkRoot) {
     r'\bWebwork(?:SectionEdit|SectionAdded|SectionRemoved|'
     r'ChildrenEdit|PreferencesEdit|ConflictEdit|MutationGroup)\s*(?:\.\w+\s*)?\(',
   );
-  final declarer = p.normalize(p.join(
-      webworkRoot, 'tom_webwork_core', 'lib/src/model/mutation.dart'));
-  final api = p.normalize(p.join(
-      webworkRoot, 'tom_webwork_core', 'lib/src/model/document.dart'));
+  final declarer = p.normalize(
+    p.join(webworkRoot, 'tom_webwork_core', 'lib/src/model/mutation.dart'),
+  );
+  final api = p.normalize(
+    p.join(webworkRoot, 'tom_webwork_core', 'lib/src/model/document.dart'),
+  );
 
   for (final pubspec in packagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
@@ -1385,22 +1452,25 @@ List<SeamViolation> _auditInverseConstruction(String webworkRoot) {
         if (path == declarer || path == api) continue;
         final offenders = <String>[];
         var lineNumber = 0;
-        for (final line in const LineSplitter()
-            .convert(stripDartComments(file.readAsStringSync()))) {
+        for (final line in const LineSplitter().convert(
+          stripDartComments(file.readAsStringSync()),
+        )) {
           lineNumber++;
           if (construction.hasMatch(line)) offenders.add('$lineNumber');
         }
         if (offenders.isEmpty) continue;
-        violations.add(SeamViolation(
-          'S8',
-          '${pubspec.name}/${p.relative(path, from: pubspec.directory)} '
-              'constructs a WebworkMutation (line(s) ${offenders.join(', ')}). '
-              'The §2.3 API computes the inverse of a write at the moment it '
-              'has the information; one minted anywhere else is an undo entry '
-              'for a write the document never performed. A call that changed '
-              'nothing returns **null** — pass that on rather than '
-              'synthesising an edge to fill a non-null return type.',
-        ));
+        violations.add(
+          SeamViolation(
+            'S8',
+            '${pubspec.name}/${p.relative(path, from: pubspec.directory)} '
+                'constructs a WebworkMutation (line(s) ${offenders.join(', ')}). '
+                'The §2.3 API computes the inverse of a write at the moment it '
+                'has the information; one minted anywhere else is an undo entry '
+                'for a write the document never performed. A call that changed '
+                'nothing returns **null** — pass that on rather than '
+                'synthesising an edge to fill a non-null return type.',
+          ),
+        );
       }
     }
   }
@@ -1419,12 +1489,14 @@ List<SeamViolation> _auditInverseConstruction(String webworkRoot) {
   if (!File(api).existsSync()) return violations;
   final source = stripDartComments(File(api).readAsStringSync());
   if (!construction.hasMatch(source)) {
-    violations.add(SeamViolation(
-      'S8',
-      'document.dart constructs no WebworkMutation at all; the inverse family '
-          'has been renamed or the mutation API has moved, so the ban above '
-          'now passes vacuously.',
-    ));
+    violations.add(
+      SeamViolation(
+        'S8',
+        'document.dart constructs no WebworkMutation at all; the inverse family '
+            'has been renamed or the mutation API has moved, so the ban above '
+            'now passes vacuously.',
+      ),
+    );
   }
   return violations;
 }
@@ -1461,7 +1533,8 @@ const containmentVocabulary = <String>{
 /// ban, and the audit instead **requires** it to keep saying the plain words
 /// ([residualRiskPhrases]) — a softened statement fails as surely as a
 /// boastful one elsewhere.
-const residualRiskHolder = 'tom_webwork_core/lib/src/agents/agent_invocation.dart';
+const residualRiskHolder =
+    'tom_webwork_core/lib/src/agents/agent_invocation.dart';
 
 /// What the §5.4 statement must go on saying.
 const residualRiskPhrases = <String>[
@@ -1505,7 +1578,9 @@ String stripDartComments(String source) {
       if (next == '*') {
         i += 2;
         while (i < source.length &&
-            !(source[i] == '*' && i + 1 < source.length && source[i + 1] == '/')) {
+            !(source[i] == '*' &&
+                i + 1 < source.length &&
+                source[i + 1] == '/')) {
           // Newlines survive, so a violation's line number still points at the
           // line it is on.
           if (source[i] == '\n') out.write('\n');
@@ -1588,15 +1663,19 @@ List<SeamViolation> auditFramingVocabulary(String webworkRoot) {
       for (final banned in containmentVocabulary) {
         // "not a sandbox" is the one legitimate use — it denies the claim
         // rather than making it.
-        if (RegExp('(?<!not a )(?<!not )$banned', caseSensitive: false)
-            .hasMatch(line)) {
-          violations.add(SeamViolation(
-            'D32-4.3.2',
-            '${p.relative(path, from: webworkRoot)}:$lineNumber claims '
-                'containment via "$banned". A preference set is not a sandbox '
-                '(D-D32-5): say which paths were not registered, never that '
-                'the script was prevented from anything.',
-          ));
+        if (RegExp(
+          '(?<!not a )(?<!not )$banned',
+          caseSensitive: false,
+        ).hasMatch(line)) {
+          violations.add(
+            SeamViolation(
+              'D32-4.3.2',
+              '${p.relative(path, from: webworkRoot)}:$lineNumber claims '
+                  'containment via "$banned". A preference set is not a sandbox '
+                  '(D-D32-5): say which paths were not registered, never that '
+                  'the script was prevented from anything.',
+            ),
+          );
         }
       }
     }
@@ -1605,22 +1684,26 @@ List<SeamViolation> auditFramingVocabulary(String webworkRoot) {
   // D35 §5.4: the one place the plain words are required.
   final holderFile = File(holder);
   if (!holderFile.existsSync()) {
-    violations.add(SeamViolation(
-      'D32-4.3.2',
-      '$residualRiskHolder is missing: the D35 §5.4 residual-risk statement '
-          'must exist, and this audit names where.',
-    ));
+    violations.add(
+      SeamViolation(
+        'D32-4.3.2',
+        '$residualRiskHolder is missing: the D35 §5.4 residual-risk statement '
+            'must exist, and this audit names where.',
+      ),
+    );
   } else {
-    final statement = stripDartComments(holderFile.readAsStringSync())
-        .replaceAll(RegExp(r"'\s*'"), '')
-        .replaceAll(RegExp(r'\s+'), ' ');
+    final statement = stripDartComments(
+      holderFile.readAsStringSync(),
+    ).replaceAll(RegExp(r"'\s*'"), '').replaceAll(RegExp(r'\s+'), ' ');
     for (final phrase in residualRiskPhrases) {
       if (!statement.contains(phrase)) {
-        violations.add(SeamViolation(
-          'D32-4.3.2',
-          '$residualRiskHolder no longer says "$phrase": the D35 §5.4 '
-              'statement must not be reworded to imply a guarantee.',
-        ));
+        violations.add(
+          SeamViolation(
+            'D32-4.3.2',
+            '$residualRiskHolder no longer says "$phrase": the D35 §5.4 '
+                'statement must not be reworded to imply a guarantee.',
+          ),
+        );
       }
     }
   }
@@ -1628,30 +1711,36 @@ List<SeamViolation> auditFramingVocabulary(String webworkRoot) {
   // Anti-vacuity, in two parts, because the rule can stop guarding in two
   // ways. First: a scope that discovered nothing bans nothing.
   if (files.length < 2) {
-    violations.add(SeamViolation(
-      'D32-4.3.2',
-      'the scripting scope resolved to ${files.length} file(s); the framing '
-          'ban cannot pass on a scope it did not find.',
-    ));
+    violations.add(
+      SeamViolation(
+        'D32-4.3.2',
+        'the scripting scope resolved to ${files.length} file(s); the framing '
+            'ban cannot pass on a scope it did not find.',
+      ),
+    );
   }
   // Second: the ban is only half the rule. The other half is that a narrowed
   // run still *says* so — a silent panel would satisfy every word ban
   // perfectly, and §4.3.2 requires narrowing to be visible.
-  final declarer = File(p.join(
-    webworkRoot,
-    'tom_webwork_core',
-    'lib/src/scripting/script_permissions.dart',
-  ));
+  final declarer = File(
+    p.join(
+      webworkRoot,
+      'tom_webwork_core',
+      'lib/src/scripting/script_permissions.dart',
+    ),
+  );
   final source = declarer.existsSync() ? declarer.readAsStringSync() : '';
   if (!source.contains('String? webworkDocumentNarrowingSummary(') ||
       !source.contains('withholds')) {
-    violations.add(const SeamViolation(
-      'D32-4.3.2',
-      'script_permissions.dart no longer declares '
-          'webworkDocumentNarrowingSummary returning a "withholds" sentence; '
-          'the narrowing notice has no producer, so the panel has nothing to '
-          'show and the ban above guards an empty surface.',
-    ));
+    violations.add(
+      const SeamViolation(
+        'D32-4.3.2',
+        'script_permissions.dart no longer declares '
+            'webworkDocumentNarrowingSummary returning a "withholds" sentence; '
+            'the narrowing notice has no producer, so the panel has nothing to '
+            'show and the ban above guards an empty surface.',
+      ),
+    );
   }
   return violations;
 }
@@ -1727,22 +1816,26 @@ List<SeamViolation> auditAnnotationBackendChoice(String webworkRoot) {
   // interface would empty a set and make the ban pass over a tree it no longer
   // reads.
   if (stores.length < 3) {
-    violations.add(SeamViolation(
-      'D11-5',
-      'only ${stores.length} concrete annotation store(s) found in '
-          'tom_webwork_core (expected at least the sidecar, KDBX and GitHub '
-          'Issues ones). The ban below now passes vacuously — check whether '
-          'WebworkAnnotationStoreBase was renamed.',
-    ));
+    violations.add(
+      SeamViolation(
+        'D11-5',
+        'only ${stores.length} concrete annotation store(s) found in '
+            'tom_webwork_core (expected at least the sidecar, KDBX and GitHub '
+            'Issues ones). The ban below now passes vacuously — check whether '
+            'WebworkAnnotationStoreBase was renamed.',
+      ),
+    );
   }
   if (codecs.length < 2) {
-    violations.add(SeamViolation(
-      'D11-5',
-      'only ${codecs.length} collaboration container codec(s) found in '
-          'tom_webwork_core (expected at least the plaintext and the encrypted '
-          'one). The ban below now passes vacuously — check whether '
-          'WebworkCollaborationContainerCodec was renamed.',
-    ));
+    violations.add(
+      SeamViolation(
+        'D11-5',
+        'only ${codecs.length} collaboration container codec(s) found in '
+            'tom_webwork_core (expected at least the plaintext and the encrypted '
+            'one). The ban below now passes vacuously — check whether '
+            'WebworkCollaborationContainerCodec was renamed.',
+      ),
+    );
   }
   if (violations.isNotEmpty) return violations;
 
@@ -1763,17 +1856,19 @@ List<SeamViolation> auditAnnotationBackendChoice(String webworkRoot) {
         offenders.add(match.group(1)!);
       }
       if (offenders.isEmpty) continue;
-      violations.add(SeamViolation(
-        'D11-5',
-        '$name/${p.relative(p.normalize(file.path), from: pubspec.directory)} '
-            'names ${offenders.join(', ')}. Choosing which backend holds a '
-            "folder's annotations, and which container they converge through, "
-            'is a composition-root decision (D11 §5, §2): the controller takes '
-            'a factory so that selection happens once and a backend that cannot '
-            'be built is *reported*, never silently replaced by the sidecar — '
-            'and a codec chosen anywhere else can converge a second file beside '
-            'the one the folder actually holds.',
-      ));
+      violations.add(
+        SeamViolation(
+          'D11-5',
+          '$name/${p.relative(p.normalize(file.path), from: pubspec.directory)} '
+              'names ${offenders.join(', ')}. Choosing which backend holds a '
+              "folder's annotations, and which container they converge through, "
+              'is a composition-root decision (D11 §5, §2): the controller takes '
+              'a factory so that selection happens once and a backend that cannot '
+              'be built is *reported*, never silently replaced by the sidecar — '
+              'and a codec chosen anywhere else can converge a second file beside '
+              'the one the folder actually holds.',
+        ),
+      );
     }
   }
   return violations;
@@ -1811,7 +1906,8 @@ List<SeamViolation> auditSingleWalk(String webworkRoot) {
   final violations = <SeamViolation>[];
   const walker = 'WebworkSerializeVisitor';
   final home = p.normalize(
-      p.join(webworkRoot, 'tom_webwork_core', 'lib/src/serialize'));
+    p.join(webworkRoot, 'tom_webwork_core', 'lib/src/serialize'),
+  );
 
   var homeNames = false;
   for (final pubspec in packagesIn(webworkRoot)) {
@@ -1827,14 +1923,16 @@ List<SeamViolation> auditSingleWalk(String webworkRoot) {
         homeNames = true;
         continue;
       }
-      violations.add(SeamViolation(
-        'S10',
-        '${pubspec.name}/${p.relative(path, from: pubspec.directory)} names '
-            '$walker. D5 §7: backends do not re-implement the walk, and a '
-            'backend that holds the walker is one edit from a second walk with '
-            'a second profile. Call `webworkRenderPrint` or '
-            '`webworkRenderClipboard` and consume the stream they return.',
-      ));
+      violations.add(
+        SeamViolation(
+          'S10',
+          '${pubspec.name}/${p.relative(path, from: pubspec.directory)} names '
+              '$walker. D5 §7: backends do not re-implement the walk, and a '
+              'backend that holds the walker is one edit from a second walk with '
+              'a second profile. Call `webworkRenderPrint` or '
+              '`webworkRenderClipboard` and consume the stream they return.',
+        ),
+      );
     }
   }
 
@@ -1842,12 +1940,14 @@ List<SeamViolation> auditSingleWalk(String webworkRoot) {
   // A rename would otherwise leave this passing perfectly over a tree in which
   // nothing is guarded.
   if (!homeNames) {
-    violations.add(SeamViolation(
-      'S10',
-      'No file under tom_webwork_core/lib/src/serialize/ names $walker; the '
-          'visitor has been renamed or moved, so the ban above now passes '
-          'vacuously.',
-    ));
+    violations.add(
+      SeamViolation(
+        'S10',
+        'No file under tom_webwork_core/lib/src/serialize/ names $walker; the '
+            'visitor has been renamed or moved, so the ban above now passes '
+            'vacuously.',
+      ),
+    );
   }
   return violations;
 }
@@ -1928,13 +2028,15 @@ List<SeamViolation> auditPasswordExclusion(String webworkRoot) {
         asked = true;
       }
       if (!comparison.hasMatch(source)) continue;
-      violations.add(SeamViolation(
-        'S9',
-        '${p.relative(file.path, from: webworkRoot)} compares a section type '
-            'against password. This tree produces content from a section, so '
-            'the question is whether the content is withheld: ask '
-            '`$predicate(section)`, which is the one place that is decided.',
-      ));
+      violations.add(
+        SeamViolation(
+          'S9',
+          '${p.relative(file.path, from: webworkRoot)} compares a section type '
+              'against password. This tree produces content from a section, so '
+              'the question is whether the content is withheld: ask '
+              '`$predicate(section)`, which is the one place that is decided.',
+        ),
+      );
     }
   }
 
@@ -1943,28 +2045,35 @@ List<SeamViolation> auditPasswordExclusion(String webworkRoot) {
   // it. Without the last, a tree that had stopped excluding anything would
   // pass.
   if (walked == 0) {
-    violations.add(SeamViolation(
-      'S9',
-      'no projecting tree was found under $webworkRoot, so the check proved '
-          'nothing.',
-    ));
+    violations.add(
+      SeamViolation(
+        'S9',
+        'no projecting tree was found under $webworkRoot, so the check proved '
+            'nothing.',
+      ),
+    );
   }
   final home = File(p.join(webworkRoot, passwordExclusionHome));
   if (!home.existsSync() ||
-      !stripDartComments(home.readAsStringSync())
-          .contains('bool $predicate(')) {
-    violations.add(SeamViolation(
-      'S9',
-      '$passwordExclusionHome does not declare $predicate; the predicate has '
-          'been renamed or moved, so the ban above now passes vacuously.',
-    ));
+      !stripDartComments(
+        home.readAsStringSync(),
+      ).contains('bool $predicate(')) {
+    violations.add(
+      SeamViolation(
+        'S9',
+        '$passwordExclusionHome does not declare $predicate; the predicate has '
+            'been renamed or moved, so the ban above now passes vacuously.',
+      ),
+    );
   }
   if (walked > 0 && !asked) {
-    violations.add(SeamViolation(
-      'S9',
-      'no file in a projecting tree asks $predicate, so nothing that '
-          'projects is withholding a password section by the one rule.',
-    ));
+    violations.add(
+      SeamViolation(
+        'S9',
+        'no file in a projecting tree asks $predicate, so nothing that '
+            'projects is withholding a password section by the one rule.',
+      ),
+    );
   }
   return violations;
 }
@@ -1983,18 +2092,21 @@ const String closedSetsHome =
 /// A member is `name('wire'` or `name(constant`, and a constant is resolved
 /// against the `const String … = '…'` declarations of the same file.
 Set<String> declaredWireNames(String source, String enumName) {
-  final body = RegExp('enum\\s+$enumName\\s*\\{(.*?);', dotAll: true)
-      .firstMatch(source)
-      ?.group(1);
+  final body = RegExp(
+    'enum\\s+$enumName\\s*\\{(.*?);',
+    dotAll: true,
+  ).firstMatch(source)?.group(1);
   if (body == null) return const {};
   final constants = {
-    for (final match
-        in RegExp(r"const\s+String\s+(\w+)\s*=\s*'([^']+)'").allMatches(source))
+    for (final match in RegExp(
+      r"const\s+String\s+(\w+)\s*=\s*'([^']+)'",
+    ).allMatches(source))
       match.group(1)!: match.group(2)!,
   };
   final names = <String>{};
-  for (final match
-      in RegExp(r"\b\w+\(\s*(?:'([^']+)'|(\w+))").allMatches(body)) {
+  for (final match in RegExp(
+    r"\b\w+\(\s*(?:'([^']+)'|(\w+))",
+  ).allMatches(body)) {
     final literal = match.group(1);
     final resolved = literal ?? constants[match.group(2)];
     if (resolved != null) names.add(resolved);
@@ -2030,29 +2142,34 @@ Set<String> declaredWireNames(String source, String enumName) {
 List<SeamViolation> auditClosedBlockSet(String webworkRoot) {
   final violations = <SeamViolation>[];
   final home = File(p.join(webworkRoot, closedSetsHome));
-  final homeSource =
-      home.existsSync() ? stripDartComments(home.readAsStringSync()) : '';
+  final homeSource = home.existsSync()
+      ? stripDartComments(home.readAsStringSync())
+      : '';
   final blocks = declaredWireNames(homeSource, 'WebworkBlockType');
   final attributes = declaredWireNames(homeSource, 'WebworkDeltaAttribute');
 
   // Anti-vacuity: with no set read, every ban below is a ban on nothing.
   if (blocks.isEmpty || attributes.isEmpty) {
-    violations.add(SeamViolation(
-      'S20',
-      '$closedSetsHome declares no WebworkBlockType or no '
-          'WebworkDeltaAttribute that could be read; the sets have been '
-          'renamed or moved, so the check proved nothing.',
-    ));
+    violations.add(
+      SeamViolation(
+        'S20',
+        '$closedSetsHome declares no WebworkBlockType or no '
+            'WebworkDeltaAttribute that could be read; the sets have been '
+            'renamed or moved, so the check proved nothing.',
+      ),
+    );
     return violations;
   }
   for (final name in {...blocks, ...attributes}) {
     if (name.contains('script')) {
-      violations.add(SeamViolation(
-        'S33',
-        '$closedSetsHome declares `$name`. There is no script block and no '
-            'script attribute: a script is a section, embedded through the '
-            'embed block.',
-      ));
+      violations.add(
+        SeamViolation(
+          'S33',
+          '$closedSetsHome declares `$name`. There is no script block and no '
+              'script attribute: a script is a section, embedded through the '
+              'embed block.',
+        ),
+      );
     }
   }
 
@@ -2070,12 +2187,13 @@ List<SeamViolation> auditClosedBlockSet(String webworkRoot) {
     "|(?:(?:toggleAttribute\\(|[aA]ttributes\\[)\\s*['\"]code['\"])",
   );
   final declaresBlock = RegExp(
-    r"(?:\bconst\s+(?:String\s+)?\w*[bB]lockType\w*\s*=\s*['" '"' r"])"
+    r"(?:\bconst\s+(?:String\s+)?\w*[bB]lockType\w*\s*=\s*['"
+    '"'
+    r"])"
     r'|(?:\bclass\s+\w*BlockKeys\b)',
   );
   final builder = RegExp(r'\bclass\s+\w+\s+extends\s+BlockComponentBuilder\b');
-  final namesTheSet =
-      RegExp(r'\bWebworkBlockType\.|\bwebworkEmbedBlockType\b');
+  final namesTheSet = RegExp(r'\bWebworkBlockType\.|\bwebworkEmbedBlockType\b');
 
   for (final pubspec in packagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
@@ -2093,29 +2211,35 @@ List<SeamViolation> auditClosedBlockSet(String webworkRoot) {
       // naming D6 members there would claim a relation that does not exist.
       if (source.contains("import 'package:markdown/")) continue;
       if (blockInTypePosition.hasMatch(source)) {
-        violations.add(SeamViolation(
-          'S20',
-          '$where writes a block type as a literal. The block set is declared '
-              'in $closedSetsHome: name the member, as '
-              '`WebworkBlockType.<member>.wire`.',
-        ));
+        violations.add(
+          SeamViolation(
+            'S20',
+            '$where writes a block type as a literal. The block set is declared '
+                'in $closedSetsHome: name the member, as '
+                '`WebworkBlockType.<member>.wire`.',
+          ),
+        );
       }
       if (attributeLiteral.hasMatch(source)) {
-        violations.add(SeamViolation(
-          'S20',
-          '$where writes an inline attribute as a literal. The attribute set '
-              'is declared in $closedSetsHome: name the member, as '
-              '`WebworkDeltaAttribute.<member>.wire`.',
-        ));
+        violations.add(
+          SeamViolation(
+            'S20',
+            '$where writes an inline attribute as a literal. The attribute set '
+                'is declared in $closedSetsHome: name the member, as '
+                '`WebworkDeltaAttribute.<member>.wire`.',
+          ),
+        );
       }
       if (declaresBlock.hasMatch(source) ||
           (builder.hasMatch(source) && !namesTheSet.hasMatch(source))) {
-        violations.add(SeamViolation(
-          'S20',
-          '$where declares a block of its own. D6 §2.2 is closed: a block is '
-              'a member of WebworkBlockType, added in $closedSetsHome by an '
-              'amendment to the specification.',
-        ));
+        violations.add(
+          SeamViolation(
+            'S20',
+            '$where declares a block of its own. D6 §2.2 is closed: a block is '
+                'a member of WebworkBlockType, added in $closedSetsHome by an '
+                'amendment to the specification.',
+          ),
+        );
       }
     }
   }
@@ -2171,12 +2295,14 @@ List<SeamViolation> auditTestSupportSharing(String webworkRoot) {
           final target = p.normalize(p.join(p.dirname(file.path), uri));
           if (p.isWithin(pubspec.directory, target)) continue;
           if (!p.split(target).contains('test')) continue;
-          violations.add(SeamViolation(
-            'TEST-SHARE',
-            '${p.relative(file.path, from: webworkRoot)} reaches into another '
-                "package's test tree (`$uri`). Move what it needs to "
-                '$testkitPackage and import it from there.',
-          ));
+          violations.add(
+            SeamViolation(
+              'TEST-SHARE',
+              '${p.relative(file.path, from: webworkRoot)} reaches into another '
+                  "package's test tree (`$uri`). Move what it needs to "
+                  '$testkitPackage and import it from there.',
+            ),
+          );
         }
       }
     }
@@ -2189,11 +2315,13 @@ List<SeamViolation> auditTestSupportSharing(String webworkRoot) {
     );
     final shipped = declared is YamlMap ? declared['dependencies'] : null;
     if (shipped is YamlMap && shipped.containsKey(testkitPackage)) {
-      violations.add(SeamViolation(
-        'TEST-SHARE',
-        '$name lists $testkitPackage under `dependencies:`. It is test '
-            'support: list it under `dev_dependencies:`.',
-      ));
+      violations.add(
+        SeamViolation(
+          'TEST-SHARE',
+          '$name lists $testkitPackage under `dependencies:`. It is test '
+              'support: list it under `dev_dependencies:`.',
+        ),
+      );
     }
     final lib = Directory(p.join(pubspec.directory, 'lib'));
     if (!lib.existsSync()) continue;
@@ -2201,20 +2329,24 @@ List<SeamViolation> auditTestSupportSharing(String webworkRoot) {
       if (!file.path.endsWith('.dart')) continue;
       final source = stripDartComments(file.readAsStringSync());
       if (source.contains('package:$testkitPackage/')) {
-        violations.add(SeamViolation(
-          'TEST-SHARE',
-          '${p.relative(file.path, from: webworkRoot)} imports '
-              '$testkitPackage. Nothing a product links depends on test '
-              'support.',
-        ));
+        violations.add(
+          SeamViolation(
+            'TEST-SHARE',
+            '${p.relative(file.path, from: webworkRoot)} imports '
+                '$testkitPackage. Nothing a product links depends on test '
+                'support.',
+          ),
+        );
       }
       if (source.contains(githubTestingLibrary)) {
-        violations.add(SeamViolation(
-          'TEST-SHARE',
-          '${p.relative(file.path, from: webworkRoot)} imports '
-              '$githubTestingLibrary, the in-memory GitHub. Nothing a '
-              'product links depends on a test double.',
-        ));
+        violations.add(
+          SeamViolation(
+            'TEST-SHARE',
+            '${p.relative(file.path, from: webworkRoot)} imports '
+                '$githubTestingLibrary, the in-memory GitHub. Nothing a '
+                'product links depends on a test double.',
+          ),
+        );
       }
     }
   }
@@ -2222,18 +2354,23 @@ List<SeamViolation> auditTestSupportSharing(String webworkRoot) {
   // Anti-vacuity: there were tests to read, and the package the rule sends a
   // reader to is there.
   if (scanned == 0) {
-    violations.add(SeamViolation(
-      'TEST-SHARE',
-      'no test files were found under any tom_webwork_* package, so the '
-          'check proved nothing.',
-    ));
-  } else if (!File(p.join(webworkRoot, testkitPackage, 'pubspec.yaml'))
-      .existsSync()) {
-    violations.add(SeamViolation(
-      'TEST-SHARE',
-      '$testkitPackage is not there, so this rule points at a remedy that '
-          'does not exist.',
-    ));
+    violations.add(
+      SeamViolation(
+        'TEST-SHARE',
+        'no test files were found under any tom_webwork_* package, so the '
+            'check proved nothing.',
+      ),
+    );
+  } else if (!File(
+    p.join(webworkRoot, testkitPackage, 'pubspec.yaml'),
+  ).existsSync()) {
+    violations.add(
+      SeamViolation(
+        'TEST-SHARE',
+        '$testkitPackage is not there, so this rule points at a remedy that '
+            'does not exist.',
+      ),
+    );
   }
   return violations;
 }
@@ -2291,8 +2428,7 @@ Set<String> contextReaders(String source) {
   var grew = true;
   while (grew) {
     grew = false;
-    final pattern = RegExp(
-        '\\b(?:${readers.map(RegExp.escape).join('|')})\\b');
+    final pattern = RegExp('\\b(?:${readers.map(RegExp.escape).join('|')})\\b');
     for (final entry in members.entries) {
       if (readers.contains(entry.key)) continue;
       if (readers.isNotEmpty && pattern.hasMatch(entry.value)) {
@@ -2316,8 +2452,9 @@ Set<String> contextReaders(String source) {
 /// a gap; a `StatelessWidget` is handed one and the lint sees that.
 List<({int firstLine, String body})> stateClassBodies(String source) {
   final out = <({int firstLine, String body})>[];
-  for (final match
-      in RegExp(r'\nclass \w+\s+extends\s+State<[^{]*\{').allMatches(source)) {
+  for (final match in RegExp(
+    r'\nclass \w+\s+extends\s+State<[^{]*\{',
+  ).allMatches(source)) {
     final end = source.indexOf('\n}', match.end);
     final body = source.substring(match.end, end < 0 ? source.length : end);
     final firstLine = '\n'.allMatches(source.substring(0, match.end)).length;
@@ -2330,11 +2467,13 @@ List<ContextGapFinding> contextGaps(String source) {
   final findings = <ContextGapFinding>[];
   for (final state in stateClassBodies(source)) {
     for (final found in _gapsIn(state.body)) {
-      findings.add(ContextGapFinding(
-        found.awaitLine + state.firstLine,
-        found.useLine + state.firstLine,
-        found.text,
-      ));
+      findings.add(
+        ContextGapFinding(
+          found.awaitLine + state.firstLine,
+          found.useLine + state.firstLine,
+          found.text,
+        ),
+      );
     }
   }
   return findings;
@@ -2414,30 +2553,36 @@ List<SeamViolation> auditContextAcrossAwait(String webworkRoot) {
         if (contextReaders(state.body).isNotEmpty) sawAGetterReader = true;
       }
       for (final found in contextGaps(source)) {
-        violations.add(SeamViolation(
-          'CONTEXT-GAP',
-          '${p.relative(file.path, from: webworkRoot)}:${found.useLine} reads '
-              'the context after the await on line ${found.awaitLine} — '
-              '`${found.text}`. Resolve what is needed before the await, or '
-              'check `mounted` first.',
-        ));
+        violations.add(
+          SeamViolation(
+            'CONTEXT-GAP',
+            '${p.relative(file.path, from: webworkRoot)}:${found.useLine} reads '
+                'the context after the await on line ${found.awaitLine} — '
+                '`${found.text}`. Resolve what is needed before the await, or '
+                'check `mounted` first.',
+          ),
+        );
       }
     }
   }
 
   if (scanned == 0) {
-    violations.add(SeamViolation(
-      'CONTEXT-GAP',
-      'no lib file holds a State that awaits anywhere under $webworkRoot, '
-          'so the check proved nothing.',
-    ));
+    violations.add(
+      SeamViolation(
+        'CONTEXT-GAP',
+        'no lib file holds a State that awaits anywhere under $webworkRoot, '
+            'so the check proved nothing.',
+      ),
+    );
   } else if (!sawAGetterReader) {
-    violations.add(SeamViolation(
-      'CONTEXT-GAP',
-      'no member reading `context` through a getter or a parameterless '
-          'method was found, so the half of this rule the lint cannot see '
-          'has nothing to look at — the reader detection has broken.',
-    ));
+    violations.add(
+      SeamViolation(
+        'CONTEXT-GAP',
+        'no member reading `context` through a getter or a parameterless '
+            'method was found, so the half of this rule the lint cannot see '
+            'has nothing to look at — the reader detection has broken.',
+      ),
+    );
   }
   return violations;
 }
@@ -2479,23 +2624,27 @@ List<SeamViolation> auditFormulaEngineHome(String webworkRoot) {
           homeDeclares = true;
           continue;
         }
-        violations.add(SeamViolation(
-          'S7',
-          '${pubspec.name} declares $symbol in ${p.basename(file.path)}; the '
-              'formula engine lives in $home because D5 §7 projects computed '
-              'values from a headless walk and S28 wants one catalog with '
-              'three callers.',
-        ));
+        violations.add(
+          SeamViolation(
+            'S7',
+            '${pubspec.name} declares $symbol in ${p.basename(file.path)}; the '
+                'formula engine lives in $home because D5 §7 projects computed '
+                'values from a headless walk and S28 wants one catalog with '
+                'three callers.',
+          ),
+        );
       }
     }
   }
 
   if (!homeDeclares) {
-    violations.add(SeamViolation(
-      'S7',
-      'no file in $home declares any of ${owned.join(', ')} — the walk found '
-          'nothing, so it proved nothing.',
-    ));
+    violations.add(
+      SeamViolation(
+        'S7',
+        'no file in $home declares any of ${owned.join(', ')} — the walk found '
+            'nothing, so it proved nothing.',
+      ),
+    );
   }
   return violations;
 }
@@ -2538,22 +2687,26 @@ List<SeamViolation> auditReferenceConstruction(String webworkRoot) {
       if (!file.path.endsWith('.dart')) continue;
       final source = stripDartComments(file.readAsStringSync());
       if (!literal.hasMatch(source)) continue;
-      violations.add(SeamViolation(
-        'S2',
-        '${pubspec.name} builds a reference from a literal field list in '
-            '${p.basename(file.path)}; use core\'s factory '
-            '(`WebworkRef.section`), so D26\'s third field is a diff in one '
-            'file rather than a survey of every package.',
-      ));
+      violations.add(
+        SeamViolation(
+          'S2',
+          '${pubspec.name} builds a reference from a literal field list in '
+              '${p.basename(file.path)}; use core\'s factory '
+              '(`WebworkRef.section`), so D26\'s third field is a diff in one '
+              'file rather than a survey of every package.',
+        ),
+      );
     }
   }
 
   if (scanned < 2) {
-    violations.add(SeamViolation(
-      'S2',
-      'fewer than two consumer packages were scanned — the walk found almost '
-          'nothing, so it proved nothing.',
-    ));
+    violations.add(
+      SeamViolation(
+        'S2',
+        'fewer than two consumer packages were scanned — the walk found almost '
+            'nothing, so it proved nothing.',
+      ),
+    );
   }
   return violations;
 }
@@ -2623,22 +2776,26 @@ List<SeamViolation> auditAnnotationAuthoringPath(String webworkRoot) {
       final source = stripDartComments(file.readAsStringSync());
       final match = call.firstMatch(source);
       if (match == null) continue;
-      violations.add(SeamViolation(
-        'S8-A',
-        '${pubspec.name} calls ${match.group(1)} directly in '
-            '${p.basename(file.path)}; a human-authored annotation write goes '
-            'through WebworkAnnotationEdit, which is what gives it an inverse '
-            'the shell history can hold (D11 §3, D2 §7).',
-      ));
+      violations.add(
+        SeamViolation(
+          'S8-A',
+          '${pubspec.name} calls ${match.group(1)} directly in '
+              '${p.basename(file.path)}; a human-authored annotation write goes '
+              'through WebworkAnnotationEdit, which is what gives it an inverse '
+              'the shell history can hold (D11 §3, D2 §7).',
+        ),
+      );
     }
   }
 
   if (scanned < 20) {
-    violations.add(SeamViolation(
-      'S8-A',
-      'only $scanned library files were scanned — the walk found almost '
-          'nothing, so it proved nothing.',
-    ));
+    violations.add(
+      SeamViolation(
+        'S8-A',
+        'only $scanned library files were scanned — the walk found almost '
+            'nothing, so it proved nothing.',
+      ),
+    );
   }
   return violations;
 }
@@ -2653,8 +2810,10 @@ List<SeamViolation> auditAnnotationAuthoringPath(String webworkRoot) {
 /// file-level match reports it, which is a seam crying wolf about correct code.
 Set<int> _storeBodyLines(List<String> lines) {
   final inside = <int>{};
-  final header = RegExp(r'^(abstract\s+)?(base\s+|final\s+|sealed\s+)*class\s+'
-      r'\w+[^{]*WebworkAnnotationStoreBase');
+  final header = RegExp(
+    r'^(abstract\s+)?(base\s+|final\s+|sealed\s+)*class\s+'
+    r'\w+[^{]*WebworkAnnotationStoreBase',
+  );
   for (var i = 0; i < lines.length; i++) {
     if (!header.hasMatch(lines[i])) continue;
     var depth = 0;
@@ -2695,8 +2854,9 @@ List<SeamViolation> auditStoreTransportHooks(String webworkRoot) {
   final violations = <SeamViolation>[];
   const hooks = ['loadAll', 'persist', 'retireSource'];
   final declaration = RegExp(
-      r'^\s*Future<void> (' + hooks.join('|') + r')\s*\(',
-      multiLine: true);
+    r'^\s*Future<void> (' + hooks.join('|') + r')\s*\(',
+    multiLine: true,
+  );
 
   var found = 0;
   for (final pubspec in packagesIn(webworkRoot)) {
@@ -2713,25 +2873,30 @@ List<SeamViolation> auditStoreTransportHooks(String webworkRoot) {
         if (!inStore.contains(i)) continue;
         if (!declaration.hasMatch(lines[i])) continue;
         found++;
-        final above =
-            lines.sublist(i - 3 < 0 ? 0 : i - 3, i).map((l) => l.trim());
+        final above = lines
+            .sublist(i - 3 < 0 ? 0 : i - 3, i)
+            .map((l) => l.trim());
         if (above.contains('@protected')) continue;
-        violations.add(SeamViolation(
-          'S11',
-          '${pubspec.name} declares ${lines[i].trim()} in '
-              '${p.basename(file.path)} without @protected; a transport hook '
-              'is reached through its entry point (load/flush/retire), which '
-              'owns the bookkeeping the hook has none of (D11 §3).',
-        ));
+        violations.add(
+          SeamViolation(
+            'S11',
+            '${pubspec.name} declares ${lines[i].trim()} in '
+                '${p.basename(file.path)} without @protected; a transport hook '
+                'is reached through its entry point (load/flush/retire), which '
+                'owns the bookkeeping the hook has none of (D11 §3).',
+          ),
+        );
       }
     }
   }
   if (found < 4) {
-    violations.add(SeamViolation(
-      'S11',
-      'only $found transport-hook declarations were found — the base plus '
-          'three backends is four at the least, so the walk proved nothing.',
-    ));
+    violations.add(
+      SeamViolation(
+        'S11',
+        'only $found transport-hook declarations were found — the base plus '
+            'three backends is four at the least, so the walk proved nothing.',
+      ),
+    );
   }
   return violations;
 }
@@ -2820,33 +2985,39 @@ List<SeamViolation> auditFormulaCatalogDispatch(String webworkRoot) {
       for (final name in formulaCatalogNames) {
         if (!RegExp("case\\s+'$name'").hasMatch(source)) continue;
         if (isHome) continue;
-        violations.add(SeamViolation(
-          'S28',
-          '${pubspec.name}/$relative branches on the catalog name "$name". '
-              'The 24 D7 §3.1 functions live once, in $formulaCatalogHome, and '
-              'every caller dispatches through webworkFormulaCatalog — a '
-              'second branch is the divergence D34 §4.4 exists to catch.',
-        ));
+        violations.add(
+          SeamViolation(
+            'S28',
+            '${pubspec.name}/$relative branches on the catalog name "$name". '
+                'The 24 D7 §3.1 functions live once, in $formulaCatalogHome, and '
+                'every caller dispatches through webworkFormulaCatalog — a '
+                'second branch is the divergence D34 §4.4 exists to catch.',
+          ),
+        );
       }
     }
   }
 
   if (scanned < 2) {
-    violations.add(SeamViolation(
-      'S28',
-      'only $scanned formula-machinery file(s) were found. At least the '
-          'catalog and the evaluator name one of '
-          '${formulaMachinerySymbols.join(", ")}, so a smaller number means '
-          'the scope collapsed and the check proved nothing.',
-    ));
+    violations.add(
+      SeamViolation(
+        'S28',
+        'only $scanned formula-machinery file(s) were found. At least the '
+            'catalog and the evaluator name one of '
+            '${formulaMachinerySymbols.join(", ")}, so a smaller number means '
+            'the scope collapsed and the check proved nothing.',
+      ),
+    );
   }
   if (!homeSeen) {
-    violations.add(SeamViolation(
-      'S28',
-      '$formulaCatalogHome was not found. The catalog moved or was renamed, so '
-          'the exemption above now names a file that does not exist and the '
-          'check would pass by exempting nothing.',
-    ));
+    violations.add(
+      SeamViolation(
+        'S28',
+        '$formulaCatalogHome was not found. The catalog moved or was renamed, so '
+            'the exemption above now names a file that does not exist and the '
+            'check would pass by exempting nothing.',
+      ),
+    );
   }
   return violations;
 }
@@ -2894,30 +3065,36 @@ List<SeamViolation> auditScriptToolSet(String webworkRoot) {
       final source = stripDartComments(file.readAsStringSync());
       if (source.contains(scriptToolSetSymbol)) derivedSeen = true;
       if (!RegExp('\\b$fullToolSetSymbol\\b').hasMatch(source)) continue;
-      violations.add(SeamViolation(
-        'D35-2',
-        '${pubspec.name}/$relative names $fullToolSetSymbol. A script\'s tool '
-            'set is $scriptToolSetSymbol — the registry filtered by '
-            'needsScriptExecution — so the agent → script → agent guard '
-            'follows the declaration rather than a second list.',
-      ));
+      violations.add(
+        SeamViolation(
+          'D35-2',
+          '${pubspec.name}/$relative names $fullToolSetSymbol. A script\'s tool '
+              'set is $scriptToolSetSymbol — the registry filtered by '
+              'needsScriptExecution — so the agent → script → agent guard '
+              'follows the declaration rather than a second list.',
+        ),
+      );
     }
   }
 
   if (scanned == 0) {
-    violations.add(SeamViolation(
-      'D35-2',
-      'no $interpreterHostPackage library files were found, so the check proved '
-          'nothing. The package moved or was renamed.',
-    ));
+    violations.add(
+      SeamViolation(
+        'D35-2',
+        'no $interpreterHostPackage library files were found, so the check proved '
+            'nothing. The package moved or was renamed.',
+      ),
+    );
   } else if (!derivedSeen) {
-    violations.add(SeamViolation(
-      'D35-2',
-      '$interpreterHostPackage names $scriptToolSetSymbol nowhere. Either the '
-          'script presentation stopped rendering the D35 registry, or the '
-          'derived set was renamed — and in both cases this check is passing '
-          'by having nothing to look at.',
-    ));
+    violations.add(
+      SeamViolation(
+        'D35-2',
+        '$interpreterHostPackage names $scriptToolSetSymbol nowhere. Either the '
+            'script presentation stopped rendering the D35 registry, or the '
+            'derived set was renamed — and in both cases this check is passing '
+            'by having nothing to look at.',
+      ),
+    );
   }
   return violations;
 }
@@ -2983,7 +3160,8 @@ List<SeamViolation> agentCollaborationViolations({
   final storeFiles = <String>{};
   final collaboration = Directory(collaborationDirectory);
   if (collaboration.existsSync()) {
-    for (final file in collaboration.listSync(recursive: true).whereType<File>()) {
+    for (final file
+        in collaboration.listSync(recursive: true).whereType<File>()) {
       if (!file.path.endsWith('.dart')) continue;
       storeFiles.add(p.normalize(p.absolute(file.path)));
       final source = stripDartComments(file.readAsStringSync());
@@ -2998,11 +3176,13 @@ List<SeamViolation> agentCollaborationViolations({
     }
   }
   if (storeNames.isEmpty) {
-    violations.add(const SeamViolation(
-      seam,
-      'no declaration was found under the collaboration store, so the check '
-      'proved nothing. The store moved or was renamed.',
-    ));
+    violations.add(
+      const SeamViolation(
+        seam,
+        'no declaration was found under the collaboration store, so the check '
+        'proved nothing. The store moved or was renamed.',
+      ),
+    );
   }
 
   var scanned = 0;
@@ -3019,38 +3199,45 @@ List<SeamViolation> agentCollaborationViolations({
         // Relative: exactly the store's own files.
         final reaches = uri.startsWith('package:tom_webwork_core/')
             ? !uri.startsWith('package:tom_webwork_core/src/') ||
-                uri.contains('/collaboration/')
+                  uri.contains('/collaboration/')
             : !uri.contains(':') &&
-                storeFiles.contains(p.normalize(
-                    p.absolute(p.join(p.dirname(file.path), uri))));
+                  storeFiles.contains(
+                    p.normalize(p.absolute(p.join(p.dirname(file.path), uri))),
+                  );
         if (!reaches) continue;
-        violations.add(SeamViolation(
-          seam,
-          'agents/$name imports $uri, which reaches the collaboration store. '
-              'An agent mutates document sections and performs no I/O on the '
-              'collaboration store (D31 §10, D13 §7).',
-        ));
+        violations.add(
+          SeamViolation(
+            seam,
+            'agents/$name imports $uri, which reaches the collaboration store. '
+            'An agent mutates document sections and performs no I/O on the '
+            'collaboration store (D31 §10, D13 §7).',
+          ),
+        );
       }
       final source = stripDartComments(text);
       for (final symbol in storeNames) {
         if (!RegExp('\\b${RegExp.escape(symbol)}\\b').hasMatch(source)) {
           continue;
         }
-        violations.add(SeamViolation(
-          seam,
-          'agents/$name names $symbol, which the collaboration store declares. '
-              'An agent mutates document sections and performs no I/O on the '
-              'collaboration store (D31 §10, D13 §7).',
-        ));
+        violations.add(
+          SeamViolation(
+            seam,
+            'agents/$name names $symbol, which the collaboration store declares. '
+            'An agent mutates document sections and performs no I/O on the '
+            'collaboration store (D31 §10, D13 §7).',
+          ),
+        );
       }
     }
   }
   if (scanned == 0) {
-    violations.add(const SeamViolation(
-      seam,
-      'no file was found under the agents tree, so the check proved nothing. '
-      'The agent surface moved or was renamed.',
-    ));
+    violations.add(
+      const SeamViolation(
+        seam,
+        'no file was found under the agents tree, so the check proved nothing. '
+        'The agent surface moved or was renamed.',
+      ),
+    );
   }
   return violations;
 }
@@ -3080,12 +3267,14 @@ final _pathCall = RegExp(
 );
 
 /// Climbing from the working directory without a literal at all.
-final _parentOfCurrent =
-    RegExp(r'Directory\s*\.\s*current(?:\s*\.\s*absolute)?\s*\.\s*parent\b');
+final _parentOfCurrent = RegExp(
+  r'Directory\s*\.\s*current(?:\s*\.\s*absolute)?\s*\.\s*parent\b',
+);
 
 /// An interpolated working directory with a climb after it.
-final _interpolatedClimb =
-    RegExp(r'''\$\{?\s*Directory\.current[^'"\n]*/\.\.(?:['"/])''');
+final _interpolatedClimb = RegExp(
+  r'''\$\{?\s*Directory\.current[^'"\n]*/\.\.(?:['"/])''',
+);
 
 final _directiveLine = RegExp(r'^\s*(?:import|export|part)\s');
 
@@ -3115,10 +3304,14 @@ List<UpwardDerivation> upwardPathDerivations(String source) {
     // A directive may wrap, so look back to the statement's first line.
     final statementStart = stripped.lastIndexOf(';', offset) + 1;
     final head = stripped.substring(
-        statementStart < start ? statementStart : start, offset);
-    return _directiveLine.hasMatch(head.trimLeft().isEmpty
-        ? stripped.substring(start, offset)
-        : '${head.trimLeft()} ');
+      statementStart < start ? statementStart : start,
+      offset,
+    );
+    return _directiveLine.hasMatch(
+      head.trimLeft().isEmpty
+          ? stripped.substring(start, offset)
+          : '${head.trimLeft()} ',
+    );
   }
 
   for (final call in _pathCall.allMatches(stripped)) {
@@ -3185,47 +3378,55 @@ List<SeamViolation> auditTestRootDerivation(String webworkRoot) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     final tests = Directory(p.join(pubspec.directory, 'test'));
     if (!tests.existsSync()) continue;
-    final files = tests
-        .listSync(recursive: true)
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.dart'))
-        .toList()
-      ..sort((a, b) => a.path.compareTo(b.path));
+    final files =
+        tests
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where((f) => f.path.endsWith('.dart'))
+            .toList()
+          ..sort((a, b) => a.path.compareTo(b.path));
     for (final file in files) {
       scanned++;
       final relative = p.relative(file.path, from: webworkRoot);
       for (final found in upwardPathDerivations(file.readAsStringSync())) {
-        violations.add(SeamViolation(
-          'TEST-ROOT',
-          '$relative:${found.line} derives a path by climbing — '
-              '`${found.text}`. A count is right at one depth; use '
-              'findWebworkRepoRoot() or findWorkspaceRoot() from '
-              'package:tom_webwork_testkit/workspace_roots.dart, which are '
-              'right at any.',
-        ));
+        violations.add(
+          SeamViolation(
+            'TEST-ROOT',
+            '$relative:${found.line} derives a path by climbing — '
+                '`${found.text}`. A count is right at one depth; use '
+                'findWebworkRepoRoot() or findWorkspaceRoot() from '
+                'package:tom_webwork_testkit/workspace_roots.dart, which are '
+                'right at any.',
+          ),
+        );
       }
     }
   }
 
   if (scanned == 0) {
-    violations.add(SeamViolation(
-      'TEST-ROOT',
-      'no test files were found under any tom_webwork_* package, so the '
-          'check proved nothing.',
-    ));
+    violations.add(
+      SeamViolation(
+        'TEST-ROOT',
+        'no test files were found under any tom_webwork_* package, so the '
+            'check proved nothing.',
+      ),
+    );
     return violations;
   }
 
-  final helper = File(p.join(webworkRoot, testkitPackage, 'lib',
-      'workspace_roots.dart'));
+  final helper = File(
+    p.join(webworkRoot, testkitPackage, 'lib', 'workspace_roots.dart'),
+  );
   if (!helper.existsSync() ||
       !helper.readAsStringSync().contains('findWebworkRepoRoot')) {
-    violations.add(SeamViolation(
-      'TEST-ROOT',
-      '\$testkitPackage/lib/workspace_roots.dart does not declare '
-          'findWebworkRepoRoot, so this rule forbids a shape and points at a '
-          'remedy that is not there.',
-    ));
+    violations.add(
+      SeamViolation(
+        'TEST-ROOT',
+        '\$testkitPackage/lib/workspace_roots.dart does not declare '
+            'findWebworkRepoRoot, so this rule forbids a shape and points at a '
+            'remedy that is not there.',
+      ),
+    );
   }
   return violations;
 }
@@ -3284,12 +3485,13 @@ List<SeamViolation> auditIndexContract(String webworkRoot) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     final lib = Directory(p.join(pubspec.directory, 'lib'));
     if (!lib.existsSync()) continue;
-    final files = lib
-        .listSync(recursive: true)
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.dart'))
-        .toList()
-      ..sort((a, b) => a.path.compareTo(b.path));
+    final files =
+        lib
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where((f) => f.path.endsWith('.dart'))
+            .toList()
+          ..sort((a, b) => a.path.compareTo(b.path));
     for (final file in files) {
       final source = stripDartComments(file.readAsStringSync());
       if (RegExp('interface class $indexContract<').hasMatch(source)) {
@@ -3301,50 +3503,58 @@ List<SeamViolation> auditIndexContract(String webworkRoot) {
         if (name == indexContract) continue;
         final clauses = match.group(2)!;
         declared.add(name);
-        final takesContract =
-            RegExp('\\b(?:$indexContractMixin|$indexContract)<')
-                .hasMatch(clauses);
+        final takesContract = RegExp(
+          '\\b(?:$indexContractMixin|$indexContract)<',
+        ).hasMatch(clauses);
         if (!takesContract) {
-          violations.add(SeamViolation(
-            'S5',
-            '$relative declares $name, which is not an instance of '
-                '$indexContract. A cross-cutting index takes the one '
-                'contract (`with $indexContractMixin<T>`), so that its '
-                'consumers can be moved to the index that replaces it.'
-                '${indexContractInstances.contains(name) ? ' D2 §6a names '
-                    '$name as one of the instances.' : ''}',
-          ));
+          violations.add(
+            SeamViolation(
+              'S5',
+              '$relative declares $name, which is not an instance of '
+                  '$indexContract. A cross-cutting index takes the one '
+                  'contract (`with $indexContractMixin<T>`), so that its '
+                  'consumers can be moved to the index that replaces it.'
+                  '${indexContractInstances.contains(name) ? ' D2 §6a names '
+                            '$name as one of the instances.' : ''}',
+            ),
+          );
           continue;
         }
         instances.add(name);
         if (!RegExp('factory $name\\.build\\(').hasMatch(source)) {
-          violations.add(SeamViolation(
-            'S5',
-            '$relative declares $name with no `build` factory. `build` is '
-                'the part of the contract an interface cannot carry.',
-          ));
+          violations.add(
+            SeamViolation(
+              'S5',
+              '$relative declares $name with no `build` factory. `build` is '
+                  'the part of the contract an interface cannot carry.',
+            ),
+          );
         }
       }
     }
   }
 
   if (!contractSeen) {
-    violations.add(SeamViolation(
-      'S5',
-      'no $indexContract contract was found under $webworkRoot, so the check '
-          'proved nothing. The contract moved or was renamed.',
-    ));
+    violations.add(
+      SeamViolation(
+        'S5',
+        'no $indexContract contract was found under $webworkRoot, so the check '
+            'proved nothing. The contract moved or was renamed.',
+      ),
+    );
   } else {
     for (final name in indexContractInstances) {
       // A declared one that left the contract is reported above, at its file.
       if (declared.contains(name)) continue;
-      violations.add(SeamViolation(
-        'S5',
-        'no tom_webwork_* lib/ declares $name, which D2 §6a names as an '
-            'instance of $indexContract. It was renamed, removed or moved out '
-            'of the walk; the contract has lost an instance or the audit its '
-            'subject.',
-      ));
+      violations.add(
+        SeamViolation(
+          'S5',
+          'no tom_webwork_* lib/ declares $name, which D2 §6a names as an '
+              'instance of $indexContract. It was renamed, removed or moved out '
+              'of the walk; the contract has lost an instance or the audit its '
+              'subject.',
+        ),
+      );
     }
   }
   return violations;
@@ -3383,9 +3593,12 @@ const _notAFunction = {'if', 'for', 'while', 'switch', 'return', 'await'};
 
 final _libraryTimeout = RegExp(r'^@Timeout\s*\(', multiLine: true);
 final _durationArguments = RegExp(r'(?:const\s+)?Duration\s*\(');
-final _durationPart =
-    RegExp(r'\b(hours|minutes|seconds|milliseconds)\s*:\s*(\d+)');
-final _innerLiteral = RegExp(r'\b\w*[sS]tartupTimeout\s*:\s*|\.timeout\s*\(\s*');
+final _durationPart = RegExp(
+  r'\b(hours|minutes|seconds|milliseconds)\s*:\s*(\d+)',
+);
+final _innerLiteral = RegExp(
+  r'\b\w*[sS]tartupTimeout\s*:\s*|\.timeout\s*\(\s*',
+);
 final _testCall = RegExp(r'\b(?:test|testWidgets)\s*\(');
 final _perTestTimeout = RegExp(r'\btimeout\s*:\s*(?:const\s+)?Timeout\s*\(');
 
@@ -3419,10 +3632,10 @@ Duration? _leadingDuration(String text) {
 /// none and errs in the direction that costs a one-line annotation rather
 /// than the one that misses a child.
 Set<String> _declaredNames(String stripped) => {
-      for (final match in _declaredClass.allMatches(stripped)) match.group(1)!,
-      for (final match in _declaredFunction.allMatches(stripped))
-        if (!_notAFunction.contains(match.group(1))) match.group(1)!,
-    };
+  for (final match in _declaredClass.allMatches(stripped)) match.group(1)!,
+  for (final match in _declaredFunction.allMatches(stripped))
+    if (!_notAFunction.contains(match.group(1))) match.group(1)!,
+};
 
 /// What one test file does about children, read from its source.
 class SpawningTestFile {
@@ -3493,15 +3706,16 @@ List<SpawningTestFile> spawningTestFiles(String webworkRoot) {
       final direct = _processSpawn.hasMatch(stripped);
       final through = naming == null
           ? const <String>[]
-          : ({for (final m in naming.allMatches(stripped)) m.group(1)!}
-              .toList()
-            ..sort());
+          : ({for (final m in naming.allMatches(stripped)) m.group(1)!}.toList()
+              ..sort());
       if (!direct && through.isEmpty) continue;
-      found.add(SpawningTestFile(
-        path: p.relative(file.path, from: webworkRoot).replaceAll(r'\', '/'),
-        direct: direct,
-        through: through,
-      ));
+      found.add(
+        SpawningTestFile(
+          path: p.relative(file.path, from: webworkRoot).replaceAll(r'\', '/'),
+          direct: direct,
+          through: through,
+        ),
+      );
     }
   }
   return found;
@@ -3580,11 +3794,13 @@ List<SeamViolation> auditSpawnDeadlines(String webworkRoot) {
     ];
   }
   if (spawning.every((file) => file.through.isEmpty)) {
-    violations.add(SeamViolation(
-      'TEST-DEADLINE',
-      'no test file was found to spawn through a declaration, only '
-          'directly — the indirect half of the detector matched nothing.',
-    ));
+    violations.add(
+      SeamViolation(
+        'TEST-DEADLINE',
+        'no test file was found to spawn through a declaration, only '
+            'directly — the indirect half of the detector matched nothing.',
+      ),
+    );
   }
 
   final constantsByPackage = <String, List<String>>{};
@@ -3618,53 +3834,60 @@ List<SeamViolation> auditSpawnDeadlines(String webworkRoot) {
         ? null
         : _leadingDuration(_argumentsFrom(stripped, annotation.end));
     if (library == null) {
-      violations.add(SeamViolation(
-        'TEST-DEADLINE',
-        '${file.path} $how and ${annotation == null ? 'declares no '
-                'library-level @Timeout' : 'declares a library-level '
-                '@Timeout that is not a Duration of literal parts'}. Add '
-            '`@Timeout(Duration(seconds: N))` above its `library;`, with N '
-            'at least $spawnDeadlineRatio times the longest wait it states.',
-      ));
+      violations.add(
+        SeamViolation(
+          'TEST-DEADLINE',
+          '${file.path} $how and ${annotation == null ? 'declares no '
+                        'library-level @Timeout' : 'declares a library-level '
+                        '@Timeout that is not a Duration of literal parts'}. Add '
+              '`@Timeout(Duration(seconds: N))` above its `library;`, with N '
+              'at least $spawnDeadlineRatio times the longest wait it states.',
+        ),
+      );
       continue;
     }
 
     final unread = <String>[];
     final largest = _largest(_innerBounds(stripped, constants, unread));
     for (final text in unread) {
-      violations.add(SeamViolation(
-        'TEST-DEADLINE',
-        '${file.path} states a wait the check cannot read — `$text`. Write '
-            'it as a Duration of literal parts, or as a constant declared as '
-            'one.',
-      ));
+      violations.add(
+        SeamViolation(
+          'TEST-DEADLINE',
+          '${file.path} states a wait the check cannot read — `$text`. Write '
+              'it as a Duration of literal parts, or as a constant declared as '
+              'one.',
+        ),
+      );
     }
     if (largest != null && library < largest * spawnDeadlineRatio) {
-      violations.add(SeamViolation(
-        'TEST-DEADLINE',
-        '${file.path}: its harness bound ${seconds(library)} is not '
-            '$spawnDeadlineRatio times its longest wait ${seconds(largest)}, '
-            'so that wait can never be the one that fires.',
-      ));
+      violations.add(
+        SeamViolation(
+          'TEST-DEADLINE',
+          '${file.path}: its harness bound ${seconds(library)} is not '
+              '$spawnDeadlineRatio times its longest wait ${seconds(largest)}, '
+              'so that wait can never be the one that fires.',
+        ),
+      );
     }
 
     for (final call in _testCall.allMatches(stripped)) {
       final arguments = _argumentsFrom(stripped, call.end);
       final own = _perTestTimeout.firstMatch(arguments);
       if (own == null) continue;
-      final bound =
-          _leadingDuration(_argumentsFrom(arguments, own.end));
+      final bound = _leadingDuration(_argumentsFrom(arguments, own.end));
       if (bound == null) continue;
       final inner = _largest(_innerBounds(arguments, constants, []));
       if (inner != null && bound < inner * spawnDeadlineRatio) {
         final line =
             '\n'.allMatches(stripped.substring(0, call.start)).length + 1;
-        violations.add(SeamViolation(
-          'TEST-DEADLINE',
-          '${file.path}:$line: the test\'s own timeout ${seconds(bound)} is '
-              'not $spawnDeadlineRatio times the wait ${seconds(inner)} it '
-              'states.',
-        ));
+        violations.add(
+          SeamViolation(
+            'TEST-DEADLINE',
+            '${file.path}:$line: the test\'s own timeout ${seconds(bound)} is '
+                'not $spawnDeadlineRatio times the wait ${seconds(inner)} it '
+                'states.',
+          ),
+        );
       }
     }
   }
@@ -3681,17 +3904,38 @@ final aiStateFolder = ['_', 'ai'].join();
 
 /// The folder named as a path segment or a bare word — not as part of an
 /// identifier such as a field called `_aiTransports`, nor of a package name.
-final _aiStateReference =
-    RegExp('(?<![A-Za-z0-9_])${RegExp.escape(aiStateFolder)}(?![A-Za-z0-9_])');
+final _aiStateReference = RegExp(
+  '(?<![A-Za-z0-9_])${RegExp.escape(aiStateFolder)}(?![A-Za-z0-9_])',
+);
 
 const _sourceExtensions = {
-  '.dart', '.yaml', '.yml', '.json', '.sh', '.ps1', '.js', '.mjs', '.cjs',
-  '.py', '.cc', '.cpp', '.h', '.swift', '.cmake', '.txt',
+  '.dart',
+  '.yaml',
+  '.yml',
+  '.json',
+  '.sh',
+  '.ps1',
+  '.js',
+  '.mjs',
+  '.cjs',
+  '.py',
+  '.cc',
+  '.cpp',
+  '.h',
+  '.swift',
+  '.cmake',
+  '.txt',
 };
 
 const _generatedDirectories = {
-  '.git', '.dart_tool', 'build', 'node_modules', 'ephemeral', '.idea',
-  'Pods', '.symlinks',
+  '.git',
+  '.dart_tool',
+  'build',
+  'node_modules',
+  'ephemeral',
+  '.idea',
+  'Pods',
+  '.symlinks',
 };
 
 /// No code, test, tool or build file in this repository names the workspace's
@@ -3734,13 +3978,15 @@ List<SeamViolation> auditAiStateIndependence(String webworkRoot) {
       final lines = text.split('\n');
       for (var i = 0; i < lines.length; i++) {
         if (!_aiStateReference.hasMatch(lines[i])) continue;
-        violations.add(SeamViolation(
-          'AI-STATE',
-          '${p.relative(entry.path, from: webworkRoot)}:${i + 1} names the '
-              'AI-state folder — `${lines[i].trim()}`. Nothing in this '
-              'repository reads, writes or points into that layer; a check '
-              'that needs it is a workspace script.',
-        ));
+        violations.add(
+          SeamViolation(
+            'AI-STATE',
+            '${p.relative(entry.path, from: webworkRoot)}:${i + 1} names the '
+                'AI-state folder — `${lines[i].trim()}`. Nothing in this '
+                'repository reads, writes or points into that layer; a check '
+                'that needs it is a workspace script.',
+          ),
+        );
       }
     }
   }
@@ -3748,11 +3994,13 @@ List<SeamViolation> auditAiStateIndependence(String webworkRoot) {
   final root = Directory(webworkRoot);
   if (root.existsSync()) walk(root);
   if (scanned == 0) {
-    violations.add(SeamViolation(
-      'AI-STATE',
-      'no source file was found under $webworkRoot, so the check proved '
-          'nothing.',
-    ));
+    violations.add(
+      SeamViolation(
+        'AI-STATE',
+        'no source file was found under $webworkRoot, so the check proved '
+            'nothing.',
+      ),
+    );
   }
   return violations;
 }
@@ -3805,8 +4053,11 @@ const prefixExemptions = <PrefixExemption>[
   // the parser and the AST are named by D34 §1.2, §4 and §5.3 and by D7 §2.1;
   // the shared function library is D34 §5.
   PrefixExemption('Formula', 'D34 §4, §5.3; D7 §2.1', family: true),
-  PrefixExemption('formula', 'D34 §5 (the shared function library)',
-      family: true),
+  PrefixExemption(
+    'formula',
+    'D34 §5 (the shared function library)',
+    family: true,
+  ),
   PrefixExemption('NativeFormulaBackend', 'D34 §4.2'),
   PrefixExemption('SheetEngine', 'D34 §1, D7 §4 (the recalculation engine)'),
   PrefixExemption('BinaryOp', 'D7 §2.1, D34 §1.2 (formula AST)'),
@@ -3841,8 +4092,8 @@ class PublicDeclaration {
   /// The declaring file.
   final String file;
 
-  bool get isType => const {'class', 'mixin', 'enum', 'extension', 'typedef'}
-      .contains(kind);
+  bool get isType =>
+      const {'class', 'mixin', 'enum', 'extension', 'typedef'}.contains(kind);
 }
 
 /// [source] with its comments removed and everything else — string literals
@@ -4023,7 +4274,8 @@ List<({String name, String kind})> topLevelDeclarations(String source) {
   // never span a `>` — so a return type's arguments are not read as the
   // function's and its type name as the function's name.
   final parameterList = RegExp(
-      r'([A-Za-z_$][\w$]*)\s*(?:<(?:[^()<>]|<[^()<>]*>)*>)?\s*\(');
+    r'([A-Za-z_$][\w$]*)\s*(?:<(?:[^()<>]|<[^()<>]*>)*>)?\s*\(',
+  );
 
   String withoutAnnotations(String header) {
     var h = header.trimLeft();
@@ -4062,8 +4314,8 @@ List<({String name, String kind})> topLevelDeclarations(String source) {
     RegExpMatch? call;
     for (final m in parameterList.allMatches(header)) {
       final before = header.substring(0, m.start);
-      final depth = '('.allMatches(before).length -
-          ')'.allMatches(before).length;
+      final depth =
+          '('.allMatches(before).length - ')'.allMatches(before).length;
       if (depth == 0 && m.group(1) != 'Function') {
         call = m;
         break;
@@ -4151,7 +4403,9 @@ Map<String, PublicDeclaration> exportedDeclarationsOf(String entryPoint) {
       for (final d in topLevelDeclarations(text)) {
         if (d.name.startsWith('_')) continue;
         names.putIfAbsent(
-            d.name, () => PublicDeclaration(d.name, d.kind, declaringFile));
+          d.name,
+          () => PublicDeclaration(d.name, d.kind, declaringFile),
+        );
       }
     }
 
@@ -4167,18 +4421,21 @@ Map<String, PublicDeclaration> exportedDeclarationsOf(String entryPoint) {
       String? target;
       final selfPrefix = context == null ? null : 'package:${context.name}/';
       if (selfPrefix != null && uri.startsWith(selfPrefix)) {
-        target = p.join(context!.libDirectory, uri.substring(selfPrefix.length));
+        target = p.join(
+          context!.libDirectory,
+          uri.substring(selfPrefix.length),
+        );
       } else if (!uri.contains(':')) {
         target = p.join(p.dirname(path), uri);
       }
       if (target == null) continue;
       var exported = namespaceOf(target);
       final combinators = export.group(3)!;
-      for (final c in RegExp(r'\b(show|hide)\b([^;]*?)(?=\b(?:show|hide)\b|$)')
-          .allMatches(combinators)) {
-        final listed = {
-          for (final n in c.group(2)!.split(',')) n.trim(),
-        }..remove('');
+      for (final c in RegExp(
+        r'\b(show|hide)\b([^;]*?)(?=\b(?:show|hide)\b|$)',
+      ).allMatches(combinators)) {
+        final listed = {for (final n in c.group(2)!.split(',')) n.trim()}
+          ..remove('');
         exported = {
           for (final e in exported.entries)
             if (listed.contains(e.key) == (c.group(1) == 'show'))
@@ -4217,11 +4474,13 @@ List<SeamViolation> auditPublicPrefix(String webworkRoot) {
   for (final entryPoint in prefixedEntryPoints) {
     final file = p.join(core, entryPoint);
     if (!File(file).existsSync()) {
-      violations.add(SeamViolation(
-        'PREFIX',
-        'tom_webwork_core: entry point $entryPoint does not exist, so its '
-            'exports were not checked.',
-      ));
+      violations.add(
+        SeamViolation(
+          'PREFIX',
+          'tom_webwork_core: entry point $entryPoint does not exist, so its '
+              'exports were not checked.',
+        ),
+      );
       continue;
     }
     for (final e in exportedDeclarationsOf(file).entries) {
@@ -4229,11 +4488,13 @@ List<SeamViolation> auditPublicPrefix(String webworkRoot) {
     }
   }
   if (declared.isEmpty) {
-    violations.add(SeamViolation(
-      'PREFIX',
-      'no public declaration was found behind core\'s entry points under '
-          '$webworkRoot, so the check proved nothing.',
-    ));
+    violations.add(
+      SeamViolation(
+        'PREFIX',
+        'no public declaration was found behind core\'s entry points under '
+            '$webworkRoot, so the check proved nothing.',
+      ),
+    );
     return violations;
   }
 
@@ -4243,28 +4504,31 @@ List<SeamViolation> auditPublicPrefix(String webworkRoot) {
     final d = declared[name]!;
     final prefix = d.isType ? 'Webwork' : 'webwork';
     if (name.startsWith(prefix)) continue;
-    final exemption =
-        prefixExemptions.where((e) => e.covers(name)).firstOrNull;
+    final exemption = prefixExemptions.where((e) => e.covers(name)).firstOrNull;
     if (exemption != null) {
       used.add(exemption);
       continue;
     }
-    violations.add(SeamViolation(
-      'PREFIX',
-      '${p.relative(d.file, from: webworkRoot)} exports the ${d.kind} $name '
-          'without the `$prefix` prefix. Every public name core exports '
-          'carries it (D2 §1.2); a name another specification fixes is listed '
-          'in prefixExemptions and in D2 §1.1.',
-    ));
+    violations.add(
+      SeamViolation(
+        'PREFIX',
+        '${p.relative(d.file, from: webworkRoot)} exports the ${d.kind} $name '
+            'without the `$prefix` prefix. Every public name core exports '
+            'carries it (D2 §1.2); a name another specification fixes is listed '
+            'in prefixExemptions and in D2 §1.1.',
+      ),
+    );
   }
   for (final exemption in prefixExemptions) {
     if (used.contains(exemption)) continue;
-    violations.add(SeamViolation(
-      'PREFIX',
-      'the exemption for ${exemption.name}${exemption.family ? '*' : ''} '
-          '(${exemption.source}) matches no unprefixed name core exports. '
-          'Remove it here and in D2 §1.1.',
-    ));
+    violations.add(
+      SeamViolation(
+        'PREFIX',
+        'the exemption for ${exemption.name}${exemption.family ? '*' : ''} '
+            '(${exemption.source}) matches no unprefixed name core exports. '
+            'Remove it here and in D2 §1.1.',
+      ),
+    );
   }
   return violations;
 }
@@ -4348,8 +4612,9 @@ List<SeamViolation> auditDomReach(String webworkRoot) {
   var scanned = 0;
   if (tree.existsSync()) {
     final directive = RegExp(
-        r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''',
-        multiLine: true);
+      r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''',
+      multiLine: true,
+    );
     for (final file in tree.listSync(recursive: true).whereType<File>()) {
       if (!file.path.endsWith('.dart')) continue;
       scanned++;
@@ -4371,44 +4636,52 @@ List<SeamViolation> auditDomReach(String webworkRoot) {
         final forbidden = reached == 'barrel'
             ? 'core\'s barrel, which re-exports both'
             : domForbiddenTrees
-                .where((t) => p.isWithin(t, reached!))
-                .map((t) => '$t/')
-                .firstOrNull;
+                  .where((t) => p.isWithin(t, reached!))
+                  .map((t) => '$t/')
+                  .firstOrNull;
         if (forbidden == null) continue;
-        violations.add(SeamViolation(
-          'S27',
-          '$relative imports $uri, which reaches $forbidden. The DOM is a '
-              'façade over the D2 mutation API: a store would let it persist '
-              'around the save path, a codec would let it decode a section '
-              'into existence (S27).',
-        ));
+        violations.add(
+          SeamViolation(
+            'S27',
+            '$relative imports $uri, which reaches $forbidden. The DOM is a '
+                'façade over the D2 mutation API: a store would let it persist '
+                'around the save path, a codec would let it decode a section '
+                'into existence (S27).',
+          ),
+        );
       }
       for (final name in internals) {
         if (!RegExp('\\.$name\\b').hasMatch(source)) continue;
-        violations.add(SeamViolation(
-          'S27',
-          '$relative uses $name, an @internal member of the model. It changes '
-              'state without recording an inverse; the DOM writes through the '
-              'D2 mutation API (S27).',
-        ));
+        violations.add(
+          SeamViolation(
+            'S27',
+            '$relative uses $name, an @internal member of the model. It changes '
+                'state without recording an inverse; the DOM writes through the '
+                'D2 mutation API (S27).',
+          ),
+        );
       }
     }
   }
 
   if (scanned < 5) {
-    violations.add(SeamViolation(
-      'S27',
-      'only $scanned file(s) were found under $scriptingTree — the tree moved '
-          'or was emptied, so the check proved nothing.',
-    ));
+    violations.add(
+      SeamViolation(
+        'S27',
+        'only $scanned file(s) were found under $scriptingTree — the tree moved '
+            'or was emptied, so the check proved nothing.',
+      ),
+    );
   }
   if (internals.length < 5) {
-    violations.add(SeamViolation(
-      'S27',
-      'only ${internals.length} @internal model member(s) were discovered in '
-          '${modelInternalHomes.join(', ')} — the discovery stopped finding '
-          'them, so the member half guards nothing.',
-    ));
+    violations.add(
+      SeamViolation(
+        'S27',
+        'only ${internals.length} @internal model member(s) were discovered in '
+            '${modelInternalHomes.join(', ')} — the discovery stopped finding '
+            'them, so the member half guards nothing.',
+      ),
+    );
   }
   return violations;
 }
@@ -4467,7 +4740,8 @@ List<SeamViolation> auditScriptConsent(String webworkRoot) {
 
   final memberRead = RegExp('([\\w)\\]]*)\\s*\\??\\.\\s*$consentFlag\\b');
   final keyedRead = RegExp(
-      "\\[\\s*(?:'$consentFlag'|\"$consentFlag\"|(?:\\w+\\.)?excludedKey)\\s*\\]");
+    "\\[\\s*(?:'$consentFlag'|\"$consentFlag\"|(?:\\w+\\.)?excludedKey)\\s*\\]",
+  );
   final literal = RegExp("['\"]$consentFlag['\"]");
   final mint = RegExp('\\.$consentFactory\\b');
 
@@ -4492,68 +4766,201 @@ List<SeamViolation> auditScriptConsent(String webworkRoot) {
           holderReads++;
           continue;
         }
-        violations.add(SeamViolation(
-          'D35-5.2',
-          '$relative reads $consentFlag from '
-              '${RegExp(r'^\w+$').hasMatch(receiver) ? '"$receiver"' : 'an expression'}. Consent '
-              'lives on the invocation, minted per user act; a preferences '
-              'group, a document or a settings object never holds it (D35 '
-              '§5.2, S30).',
-        ));
+        violations.add(
+          SeamViolation(
+            'D35-5.2',
+            '$relative reads $consentFlag from '
+                '${RegExp(r'^\w+$').hasMatch(receiver) ? '"$receiver"' : 'an expression'}. Consent '
+                'lives on the invocation, minted per user act; a preferences '
+                'group, a document or a settings object never holds it (D35 '
+                '§5.2, S30).',
+          ),
+        );
       }
       if (keyedRead.hasMatch(source)) {
-        violations.add(SeamViolation(
-          'D35-5.2',
-          '$relative reads $consentFlag out of a map. A mapping that carries '
-              'the key is rejected, never consulted (D35 §5.2, D-D32-10).',
-        ));
+        violations.add(
+          SeamViolation(
+            'D35-5.2',
+            '$relative reads $consentFlag out of a map. A mapping that carries '
+                'the key is rejected, never consulted (D35 §5.2, D-D32-10).',
+          ),
+        );
       }
       if (path != spelling && literal.hasMatch(source)) {
-        violations.add(SeamViolation(
-          'D35-5.2',
-          '$relative spells "$consentFlag" as a string. The key has one '
-              'spelling, WebworkPreferences.excludedKey, and it exists to be '
-              'rejected.',
-        ));
+        violations.add(
+          SeamViolation(
+            'D35-5.2',
+            '$relative spells "$consentFlag" as a string. The key has one '
+                'spelling, WebworkPreferences.excludedKey, and it exists to be '
+                'rejected.',
+          ),
+        );
       }
       if (mint.hasMatch(source)) {
         if (path == grantSite) {
           grantMints++;
         } else {
-          violations.add(SeamViolation(
-            'D35-5.2',
-            '$relative calls $consentFactory. A granted invocation is minted '
-                'by the grant dialog that shows the §5.4 statement and by '
-                'nothing else — no token, setting or origin has a path to it '
-                '(D35 §5.2, §6.7).',
-          ));
+          violations.add(
+            SeamViolation(
+              'D35-5.2',
+              '$relative calls $consentFactory. A granted invocation is minted '
+                  'by the grant dialog that shows the §5.4 statement and by '
+                  'nothing else — no token, setting or origin has a path to it '
+                  '(D35 §5.2, §6.7).',
+            ),
+          );
         }
       }
     }
   }
 
   if (scanned < 20) {
-    violations.add(SeamViolation(
-      'D35-5.2',
-      'only $scanned library file(s) were scanned — the walk found almost '
-          'nothing, so it proved nothing.',
-    ));
+    violations.add(
+      SeamViolation(
+        'D35-5.2',
+        'only $scanned library file(s) were scanned — the walk found almost '
+            'nothing, so it proved nothing.',
+      ),
+    );
   }
   if (holderReads == 0) {
-    violations.add(SeamViolation(
-      'D35-5.2',
-      'no read of $consentFlag from an invocation or a tool context was found. '
-          'The refusal stopped consulting the flag, or the flag was renamed — '
-          'either way this check is passing by having nothing to look at.',
-    ));
+    violations.add(
+      SeamViolation(
+        'D35-5.2',
+        'no read of $consentFlag from an invocation or a tool context was found. '
+            'The refusal stopped consulting the flag, or the flag was renamed — '
+            'either way this check is passing by having nothing to look at.',
+      ),
+    );
   }
   if (grantMints == 0) {
-    violations.add(SeamViolation(
-      'D35-5.2',
-      '$consentGrantSite does not call $consentFactory. The grant affordance '
-          'moved or stopped minting, so the call-site rule names a site that '
-          'does not grant.',
-    ));
+    violations.add(
+      SeamViolation(
+        'D35-5.2',
+        '$consentGrantSite does not call $consentFactory. The grant affordance '
+            'moved or stopped minting, so the call-site rule names a site that '
+            'does not grant.',
+      ),
+    );
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
+// Seam — a shared utility has one home (UTIL-HOME)
+// ---------------------------------------------------------------------------
+
+/// The folder of `tom_basics` that holds the utilities Webwork once declared
+/// itself: cancellation, content hash, slug, text codec, glob and gitignore,
+/// and the YAML emitters (wave-1 reusable components B.5).
+const sharedUtilitiesHome = 'tom_ai/basics/tom_basics/lib/src/utilities';
+
+final _tomDeclaration = RegExp(
+  r'^(?:abstract\s+|final\s+|sealed\s+|base\s+|interface\s+)*'
+  r'(?:class|enum|mixin|typedef|extension\s+type)\s+Tom(\w+)'
+  r'|^[\w<>?,\s]*?\btom(\w+)\s*\(',
+  multiLine: true,
+);
+
+/// The names `tom_basics` declares under [sharedUtilitiesHome], without their
+/// `Tom`/`tom` prefix: types (`CancellationToken`, `Glob`, …) and functions
+/// (`sha256Hex`, `slugify`, …), kept apart because a Webwork type may share a
+/// function's name without being a copy of it.
+({Set<String> types, Set<String> functions}) sharedUtilityNames(
+  String workspaceRoot,
+) {
+  final types = <String>{};
+  final functions = <String>{};
+  final dir = Directory(p.join(workspaceRoot, sharedUtilitiesHome));
+  if (dir.existsSync()) {
+    for (final file in dir.listSync().whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      final source = stripDartComments(file.readAsStringSync());
+      for (final match in _tomDeclaration.allMatches(source)) {
+        final type = match.group(1);
+        final function = match.group(2);
+        if (type != null) types.add(type);
+        if (function != null) {
+          functions.add(function[0].toLowerCase() + function.substring(1));
+        }
+      }
+    }
+  }
+  return (types: types, functions: functions);
+}
+
+/// UTIL-HOME: no `tom_webwork_*` library declares a utility again that moved
+/// to `package:tom_basics/utilities.dart`.
+///
+/// wonecmps4 moved Webwork's cancellation token, SHA-256 helpers, slug, text
+/// codec, glob and gitignore matcher and YAML emitters into `tom_basics` and
+/// deleted Webwork's copies, with no re-export left behind. The obligation is
+/// that the copy stays deleted: a second implementation is how two YAML
+/// writers came to disagree about which scalars need quotes. The rule is on
+/// **declarations** — importing the shared one is the design — and the names
+/// are read from `tom_basics` itself, so a utility added there is covered
+/// the day it is added. A Webwork name is the shared name, bare or with the
+/// `Webwork`/`webwork` prefix the package's public names carry.
+List<SeamViolation> auditSharedUtilityHome(
+  String webworkRoot,
+  String workspaceRoot,
+) {
+  final violations = <SeamViolation>[];
+  final names = sharedUtilityNames(workspaceRoot);
+  if (names.types.length + names.functions.length < 10) {
+    return [
+      SeamViolation(
+        'UTIL-HOME',
+        'only ${names.types.length + names.functions.length} name(s) '
+            'declared under $sharedUtilitiesHome — the utilities moved or '
+            'were renamed, so this check has nothing to compare against.',
+      ),
+    ];
+  }
+  String upper(String n) => n[0].toUpperCase() + n.substring(1);
+  String either(Iterable<String> base, String Function(String) webwork) => {
+    for (final n in base) ...{n, webwork(n)},
+  }.map(RegExp.escape).join('|');
+  final typeNames = either(names.types, (n) => 'Webwork$n');
+  final functionNames = either(names.functions, (n) => 'webwork${upper(n)}');
+  const modifiers = r'(?:abstract\s+|final\s+|sealed\s+|base\s+|interface\s+)*';
+  const keyword = r'(?:class|enum|mixin|typedef|extension\s+type)';
+  final declaration = RegExp(
+    '^$modifiers$keyword\\s+($typeNames)\\b'
+    '|^[\\w<>?,\\s]*?\\b($functionNames)\\s*\\(',
+    multiLine: true,
+  );
+
+  var scanned = 0;
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    final lib = Directory(p.join(pubspec.directory, 'lib'));
+    if (!lib.existsSync()) continue;
+    for (final file in lib.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      scanned++;
+      final source = stripDartComments(file.readAsStringSync());
+      for (final match in declaration.allMatches(source)) {
+        final name = match.group(1) ?? match.group(2)!;
+        violations.add(
+          SeamViolation(
+            'UTIL-HOME',
+            '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)} '
+                'declares $name; that utility lives in '
+                'package:tom_basics/utilities.dart and Webwork imports it.',
+          ),
+        );
+      }
+    }
+  }
+  if (scanned == 0) {
+    violations.add(
+      SeamViolation(
+        'UTIL-HOME',
+        'no tom_webwork_* library file was found under $webworkRoot — the walk '
+            'found nothing, so it proved nothing.',
+      ),
+    );
   }
   return violations;
 }
@@ -4598,7 +5005,8 @@ final List<SeamAudit> seamAudits = [
     run: (w, _) => auditFramingVocabulary(w),
   ),
   (
-    label: 'D11-5    only a composition root builds a store or a container '
+    label:
+        'D11-5    only a composition root builds a store or a container '
         'codec',
     run: (w, _) => auditAnnotationBackendChoice(w),
   ),
@@ -4659,12 +5067,14 @@ final List<SeamAudit> seamAudits = [
     run: (w, _) => auditClosedBlockSet(w),
   ),
   (
-    label: 'TEST-SHARE a shared test helper is in the testkit, and nothing '
+    label:
+        'TEST-SHARE a shared test helper is in the testkit, and nothing '
         'ships it',
     run: (w, _) => auditTestSupportSharing(w),
   ),
   (
-    label: 'CONTEXT-GAP a State reads no context across an await, even '
+    label:
+        'CONTEXT-GAP a State reads no context across an await, even '
         'through a getter',
     run: (w, _) => auditContextAcrossAwait(w),
   ),
@@ -4673,14 +5083,20 @@ final List<SeamAudit> seamAudits = [
     run: (w, _) => auditPublicPrefix(w),
   ),
   (
-    label: 'S27      the DOM reaches no store, no codec, no model-internal '
+    label:
+        'S27      the DOM reaches no store, no codec, no model-internal '
         'member',
     run: (w, _) => auditDomReach(w),
   ),
   (
-    label: 'D35-5.2  consent is minted by the grant and read from the '
+    label:
+        'D35-5.2  consent is minted by the grant and read from the '
         'invocation',
     run: (w, _) => auditScriptConsent(w),
+  ),
+  (
+    label: 'UTIL-HOME a shared utility is declared once, in tom_basics',
+    run: (w, ws) => auditSharedUtilityHome(w, ws),
   ),
 ];
 
@@ -4689,10 +5105,9 @@ final List<SeamAudit> seamAudits = [
 List<SeamViolation> auditAllSeams({
   required String webworkRoot,
   required String workspaceRoot,
-}) =>
-    [
-      for (final audit in seamAudits) ...audit.run(webworkRoot, workspaceRoot),
-    ];
+}) => [
+  for (final audit in seamAudits) ...audit.run(webworkRoot, workspaceRoot),
+];
 
 /// The `app_webwork` directory, resolved from a file inside `tom_webwork_core`.
 String resolveWebworkRoot(String fromDirectory) {

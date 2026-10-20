@@ -1,3 +1,4 @@
+import 'package:tom_basics/utilities.dart';
 import 'package:meta/meta.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
@@ -7,8 +8,6 @@ import '../model/ref.dart';
 import '../model/script.dart';
 import '../model/section.dart';
 import '../model/dataset.dart';
-import 'canonical_order.dart';
-import 'yaml_writer.dart';
 
 /// Section ↔ YAML fragment codec.
 ///
@@ -145,20 +144,20 @@ class WebworkSectionCodec {
       switch (section.type) {
         WebworkSectionType.dataset => _canonicalDatasetBody(section.content),
         WebworkSectionType.text =>
-          webworkOrderedMapping(section.content, const ['format', 'blocks']),
+          tomOrderedMapping(section.content, const ['format', 'blocks']),
         WebworkSectionType.spreadsheet =>
           _canonicalSpreadsheetBody(section.content),
-        WebworkSectionType.todo => webworkOrderedMapping(
+        WebworkSectionType.todo => tomOrderedMapping(
             section.content,
             const ['items'],
             nested: {'items': (v) => _orderedItems(v, _todoItemKeys)},
           ),
-        WebworkSectionType.kanban => webworkOrderedMapping(
+        WebworkSectionType.kanban => tomOrderedMapping(
             section.content,
             const ['sort', 'columns'],
             nested: {'columns': _canonicalKanbanColumns},
           ),
-        WebworkSectionType.calendar => webworkOrderedMapping(
+        WebworkSectionType.calendar => tomOrderedMapping(
             section.content,
             const ['appointments'],
             nested: {
@@ -168,7 +167,7 @@ class WebworkSectionCodec {
         // D33 §2.4 normalization is a writer's duty, and every writer in this
         // codebase does it; running it here as well makes "no `\r` survives
         // into a fragment" hold for a caller that built a body by hand.
-        WebworkSectionType.script => webworkOrderedMapping(
+        WebworkSectionType.script => tomOrderedMapping(
             webworkNormalizeScriptContent(section.content),
             const ['language', 'source']),
         WebworkSectionType.container ||
@@ -183,14 +182,14 @@ class WebworkSectionCodec {
   ///
   /// A `script` section's `content.source` is the one designated block-scalar
   /// key of §3.4 rule 4 and is written as a literal block scalar (D33 §2.3,
-  /// [webworkEmitLiteralBlock]); every other string follows rule 4.
+  /// [tomEmitLiteralBlock]); every other string follows rule 4.
   ///
   /// An opaque section (D6 §1) encodes to the fragment it was read from, byte
   /// for byte — the format-compatibility half of extensibility: a section of a
   /// type this build does not know survives a load and a save unchanged.
   String encode(WebworkSection section) => section.isOpaque
       ? section.opaqueFragment ?? ''
-      : webworkEmitYamlDocument(
+      : tomEmitYamlDocument(
         toMap(section),
         blockScalarPath: section.type == WebworkSectionType.script
             ? scriptSourcePath
@@ -291,7 +290,7 @@ class WebworkSectionCodec {
         typeName.isNotEmpty &&
         WebworkSectionType.tryParse(typeName) == null) {
       return _opaqueFromMap(
-          map, id, typeName, fragment ?? webworkEmitYamlDocument(map));
+          map, id, typeName, fragment ?? tomEmitYamlDocument(map));
     }
     try {
       return _fromMap(map, id);
@@ -500,7 +499,7 @@ Object? _orderedItems(Object? items, List<String> keys) {
   if (items is! List) return items;
   return [
     for (final item in items)
-      if (item is Map<Object?, Object?>) webworkOrderedMapping(item, keys) else item,
+      if (item is Map<Object?, Object?>) tomOrderedMapping(item, keys) else item,
   ];
 }
 
@@ -508,7 +507,7 @@ Object? _orderedItems(Object? items, List<String> keys) {
 /// [nested] applied to each value.
 Object? _sortedMapping(Object? value, {Object? Function(Object?)? nested}) {
   if (value is! Map<Object?, Object?>) return value;
-  return webworkOrderedMapping(
+  return tomOrderedMapping(
     value,
     const [],
     nested: nested == null
@@ -522,7 +521,7 @@ Object? _canonicalKanbanColumns(Object? columns) {
   return [
     for (final column in columns)
       if (column is Map<Object?, Object?>)
-        webworkOrderedMapping(
+        tomOrderedMapping(
           column,
           _kanbanColumnKeys,
           nested: {'match': (v) => _sortedMapping(v)},
@@ -536,7 +535,7 @@ Object? _canonicalKanbanColumns(Object? columns) {
 /// height`; `cells` is keyed by address and so sorts as an open mapping, and a
 /// cell holds exactly one of `value`, `formula`, `$ref`.
 Map<String, Object?> _canonicalSpreadsheetBody(Map<String, Object?> content) =>
-    webworkOrderedMapping(
+    tomOrderedMapping(
       content,
       const ['columns', 'rows', 'cells'],
       nested: {
@@ -545,7 +544,7 @@ Map<String, Object?> _canonicalSpreadsheetBody(Map<String, Object?> content) =>
         'cells': (v) => _sortedMapping(
               v,
               nested: (cell) => cell is Map<Object?, Object?>
-                  ? webworkOrderedMapping(cell, const ['value', 'formula', r'$ref'])
+                  ? tomOrderedMapping(cell, const ['value', 'formula', r'$ref'])
                   : cell,
             ),
       },
@@ -615,7 +614,7 @@ Map<String, Object?> _canonicalDatasetBody(Map<String, Object?> content) {
 
   Object? canonicalRecords(Object? records) {
     if (records is! List) return records;
-    return webworkSortedById([
+    return tomSortedById([
       for (final record in records)
         if (record is Map<Object?, Object?>)
           _orderedRow(record, names: names, computed: computed)
@@ -626,7 +625,7 @@ Map<String, Object?> _canonicalDatasetBody(Map<String, Object?> content) {
 
   Object? canonicalViews(Object? views) {
     if (views is! List) return views;
-    return webworkSortedById([
+    return tomSortedById([
       for (final view in views)
         if (view is Map<Object?, Object?>)
           WebworkDatasetView.canonicalMap(view)
@@ -645,7 +644,7 @@ Map<String, Object?> _canonicalDatasetBody(Map<String, Object?> content) {
   return {
     for (final key in declaredOrder)
       if (content.containsKey(key)) key: valueOf(key),
-    for (final key in webworkSortedRemainder(content.keys, declaredOrder))
+    for (final key in tomSortedRemainder(content.keys, declaredOrder))
       key: content[key],
   };
 }
@@ -669,7 +668,7 @@ Map<String, Object?> _orderedRow(
           : row['id'],
     for (final name in names)
       if (name != 'id' && row.containsKey(name)) name: row[name],
-    for (final key in webworkSortedRemainder(row.keys, ['id', ...names]))
+    for (final key in tomSortedRemainder(row.keys, ['id', ...names]))
       key: row[key],
   };
 }

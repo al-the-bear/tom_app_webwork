@@ -15,6 +15,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -498,7 +499,7 @@ void main() {
         expect(find.byKey(const Key('webwork-status-locked')), findsOneWidget);
         expect(
           text('webwork-status-section').data,
-          'Notes · text · …--${webworkShortId(_notes)}',
+          'Notes · text · …--${tomShortId(_notes)}',
         );
         expect(text('webwork-status-view-mode').data, 'rendered');
         expect(find.textContaining('docs ·'), findsNothing);

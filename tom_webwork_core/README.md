@@ -980,11 +980,11 @@ encrypted form). The encrypted container keeps each bucket's newest
 `webworkHistoryDepth` versions, recycled buckets included.
 
 `tool/check_package_seams.dart` is the command that runs the audit; it reports
-**twenty-seven** boundaries. They are one list, `seamAudits` in
+**twenty-eight** boundaries. They are one list, `seamAudits` in
 `tool/package_seams.dart`, which the command and `auditAllSeams` both iterate,
 and `test/woneqr58_conformance_audits_test.dart` reads that list from the
 source and fails on any audit no test calls — so an audit cannot again run only
-when somebody runs the command. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
+when somebody runs the command. **UTIL-HOME** keeps the shared utilities in one place: what Webwork takes from `package:tom_basics/utilities.dart` — the cancellation token, the SHA-256 helpers, the slug, the text codec, glob and gitignore matching, the YAML emitters — is declared in no `tom_webwork_*` library, bare or with the `Webwork` prefix, and the names are read from `tom_basics` itself, so a utility added there is covered the day it lands. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
 §3 collaboration store, whose nine mutators return `Future<void>` and so leave a
 direct caller with no way back — a human-authored annotation write goes through
 `WebworkAnnotationEdit`, the §8.1 annotation panel and the D8 §3.3 todo
@@ -1101,7 +1101,7 @@ README's packages table to the package directories
 (`_copilot_guidelines/readme_claims.md`).
 
 ```bash
-dart run tool/check_package_seams.dart           # the twenty-seven boundaries
+dart run tool/check_package_seams.dart           # the twenty-eight boundaries
 dart run tool/check_unreferenced_exports.dart    # every export has a consumer
 ```
 
@@ -1384,8 +1384,8 @@ reports it; its own type lets a host that claimed the file by name and bytes
 `WebworkSectionCodec.encode` writes every string by D1 §3.4 rule 4 — plain or
 double-quoted — except the one designated block-scalar key of format 1.0,
 `content.source` of a `script` section, which is a YAML literal block scalar
-(`webworkEmitYamlDocument(blockScalarPath: WebworkSectionCodec.scriptSourcePath)`,
-`webworkEmitLiteralBlock`):
+(`tomEmitYamlDocument(blockScalarPath: WebworkSectionCodec.scriptSourcePath)`,
+`tomEmitLiteralBlock`):
 
 - `|` when the source ends with a newline, `|-` when it does not; never `|+`.
 - Every content line, an empty one included, sits two spaces deeper than the
@@ -1588,7 +1588,7 @@ the pre-migration bytes in `.history/<uuid>/` (mode a) or the entry's history
 
 A document's embedded graphics live in `WebworkDocument.assets`, a
 `WebworkAssetStore` of content-addressed `WebworkAsset`s: the id is the
-lowercase hex SHA-256 of the exact bytes (`webworkSha256Hex`, the product's one
+lowercase hex SHA-256 of the exact bytes (`tomSha256Hex`, the product's one
 hash), so identical bytes are one asset however many `webwork_image` blocks
 name it. `ingest` takes the document's `WebworkObjectCeiling` as a required
 argument, because D21 §3.4 makes the per-asset ceiling a MUST **at ingest** —

@@ -7,6 +7,7 @@
 /// row opens its file with the todo selected.
 library;
 
+import 'package:tom_basics/utilities.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -15,7 +16,6 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import '../file_tree.dart';
 import '../filter.dart';
-import '../text/text_codec.dart';
 import '../workspace_host.dart';
 import 'todo_file.dart';
 
@@ -77,7 +77,7 @@ Stream<List<WebworkAggregateTodo>> webworkScanTodoFiles(
       try {
         final content = await tree.read(entry.path);
         final file =
-            WebworkTodoFile.parse(webworkDecodeTextBytes(content.bytes).text);
+            WebworkTodoFile.parse(tomDecodeTextBytes(content.bytes).text);
         for (final todo in file.todos) {
           found.add(WebworkAggregateTodo(
             todo: todo,
