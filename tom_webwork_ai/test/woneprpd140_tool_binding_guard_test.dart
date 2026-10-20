@@ -9,6 +9,7 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 import 'support/sessions.dart';
 
 class _Transport implements WebworkAiTransport {
@@ -21,7 +22,7 @@ class _Transport implements WebworkAiTransport {
   @override
   String get id => 'fixture';
   @override
-  WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
+  LlmCapabilities get capabilities => const LlmCapabilities(
     canComplete: true,
     canEmbed: false,
     canUseTools: false,
@@ -38,9 +39,11 @@ class _Transport implements WebworkAiTransport {
   @override
   Future<void> connect() async {}
   @override
-  Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) {
+  Stream<WebworkAiCompletionEvent> complete(
+    WebworkAiCompletionRequest request,
+  ) {
     completions++;
-    return Stream.value(const WebworkAiTrailed(WebworkAiTextDelta('answer')));
+    return Stream.value(const WebworkAiTrailed(LlmTextDelta('answer')));
   }
 
   @override
@@ -55,16 +58,22 @@ void main() {
       final selector = WebworkAiTransportSelector([transport]);
       await selector.initialize();
       addTearDown(selector.dispose);
-      final provider = AnthropicWebworkAiProvider(sessions: testSessions(inProcess: true), selector: selector);
+      final provider = AnthropicWebworkAiProvider(
+        sessions: testSessions(inProcess: true),
+        selector: selector,
+      );
       expect(provider.capabilities.canUseTools, isFalse);
 
-      final document = WebworkDocument.of(rootId: 'root', sections: [
-        WebworkSection(
-          id: 'root',
-          headline: 'Root',
-          type: WebworkSectionType.container,
-        ),
-      ]);
+      final document = WebworkDocument.of(
+        rootId: 'root',
+        sections: [
+          WebworkSection(
+            id: 'root',
+            headline: 'Root',
+            type: WebworkSectionType.container,
+          ),
+        ],
+      );
       final binding = WebworkAgentToolBinding(
         context: WebworkAgentToolContext(
           invocation: WebworkAgentInvocation.mint(),
@@ -81,9 +90,9 @@ void main() {
 
       expect(
         () => provider.complete(
-          WebworkAiRequest(
+          webworkAiRequest(
             task: WebworkAiTask.agent,
-            prompt: 'do things',
+            instruction: 'do things',
             toolBinding: binding,
           ),
         ),
@@ -93,14 +102,11 @@ void main() {
 
       // Without a binding the same provider answers as before.
       expect(
-        await provider
-            .complete(
-              const WebworkAiRequest(
-                task: WebworkAiTask.summarize,
-                prompt: 'x',
-              ),
-            )
-            .join(),
+        await llmAnswerText(
+          provider.run(
+            webworkAiRequest(task: WebworkAiTask.summarize, instruction: 'x'),
+          ),
+        ).join(),
         'answer',
       );
     },

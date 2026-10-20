@@ -726,90 +726,40 @@ nothing at all — no page, no marker — listing the section it left out in
 keep their markers. The assembler reports both kinds of absence in
 `WebworkAiContextMetadata`: `elidedSectionIds` (dropped for the budget) and
 `excludedSectionIds` (withheld), and a focus whose own document is withheld
-assembles to no text with the focus excluded. `WebworkAiRequest.contextMetadata`
-carries that record to the provider, and `webworkAiElisionNote` is the one
-sentence a provider appends so the model knows what the context leaves out —
-by section id only, since an excluded section's headline is content too.
-The metadata also lists `includedSectionIds`, the sections whose pages the
-text carries.
+assembles to no text with the focus excluded. `webworkAiRequest` — the one
+place an integration point builds a request — puts the assembled text in the
+model's system channel and `webworkAiElisionNote` after it, the one sentence
+that tells the model what the context leaves out, by section id only, since an
+excluded section's headline is content too. The metadata also lists
+`includedSectionIds`, the sections whose pages the text carries, and the
+request summarises all of it for the trail as `tom_core_llm`'s
+`LlmContextSummary`: the ids included, counts of what was elided and excluded,
+the length — never the text.
 
-**A run is a trail** (D13 §12.2–§12.3). `WebworkAiProvider.run` streams what a
-request does as `WebworkAiTrailEvent`s — a closed sealed type of fifteen
-events (`runStarted`, `userPrompt`, `systemInit`, thinking and text deltas, a
-tool call and its result, a retry, the usage, a stall, a notice, an error,
-`runEnded`, and the two session events), each convertible to and from a map of
-primitives so it can cross from a session isolate. `complete` is not a second
-request path: it is `webworkAiAnswerText` over `run`, the text deltas joined,
-failing with a `WebworkAiTransportException` where the run reports an error.
-`webworkAiRunPrelude` is the two events every run opens with, and its
-`userPrompt` names the context by section id and length — never its text, which
-a trail file would otherwise keep in plaintext. `WebworkAiTrailRecord` is the
-envelope a session sends an event in (`sessionId`, `runId`, `seq`, UTC `at`).
+**The provider port is `tom_core_llm`'s.** A provider is an `LlmProvider`, a
+request an `LlmRequest`, and a run a stream of the `LlmEvent` union — the same
+contract the brain's providers and the Agent SDK provider in
+`tom_core_agentic` implement, so Webwork declares no provider interface of its
+own. What Webwork adds is what a request is *for*: `WebworkAiTask`, which
+`webworkAiRequest` carries as the request's purpose (the prompt's role), so the
+provider and the session registry route on it without naming Webwork. The
+instruction is the user channel; the model and session the request names are
+its options; a request that draws on an encrypted document keeps its trail in
+memory. `WebworkAgentToolBinding` is an `LlmToolBinding` — the declarations
+and the call a tool-capable provider relays — and `WebworkBundleTrailMedium` and
+`webworkTrailLog` give `tom_core_llm`'s trail file writer Webwork's storage
+medium and its D3 §7 log.
 
-**Sessions** (D13 §12.1, §12.4). A request runs in a session:
-`webworkAiSessionFor` puts the agent run in `chat` and every other task in
-`default`, and a session runs one request at a time — a second is refused
-with `WebworkAiSessionBusyException`, whose `message` is the sentence the user
-is shown, and is never queued. The session itself runs in an isolate that
-`tom_webwork_ai` manages; what the main isolate keeps is `WebworkAiTrails`,
-the records of every session in one place, each session bounded to its
-newest twenty runs, with `records` and `changes` as synchronous broadcast
-streams for the trail view and the trail files. A provider exposes its
-trails as `trails`.
-
-**Sessions the user makes** (D13 §12.8). `WebworkAiSessionRegistry` holds
-the two built-ins and the user's sessions (`WebworkAiSessionInfo`: id, name,
-kind, and for a quest session its quest folder), which session the §5
-actions and the agent run in (`sessionFor`), and the stored form for the
-device key `aiSessions` (`encode`, `adopt`, `persist`). `webworkAiSessionIdFor`
-makes an id from a name by the §12.1 rule and never gives `default`, `chat`
-or `anthropic`. A request names its session in `WebworkAiRequest.sessionId`;
-null runs it in its task's built-in session. A quest session writes through
-the medium `WebworkAiTrailFileWriter.questTargetFor` returns for it: its
-`live-trail.<session>.md` in the quest folder, and per finished run a prompt
-and an answer entry in `history/<q>.<session>.prompts.md` / `.answers.md`, in
-the VS Code extension's format (`webworkSummaryTrailPrepend`).
-
-**What a reader sees** (D13 §12.5). `webworkAiTrailEntries` folds records into
-entries:
-
-- a run header with the instruction and the context summary;
-- thinking and text blocks, each continued while the same kind keeps arriving
-  in one run;
-- a tool call with its result attached;
-- notice lines for retries, stalls, notices, errors and session events;
-- a run summary carrying the usage.
-
-It keeps runs apart across an interleaving, so a view of every session groups
-as a view of one does. Each entry has a `kind` for filtering and a `plainText`
-for copying. The trail view and the trail file use this one fold.
-
-**The trail files** (D13 §12.6, §12.7). `WebworkAiTrailFileWriter` follows
-the trails and keeps one `live-trail.<session>.md` per session
-(`webworkLiveTrailFileName`) in a trail directory, through a
-`TomBundleMedium`, whose writes are atomic. The format is the VS Code
-extension's live-trail format. `WebworkLiveTrailText` restates that writer's
-operations over a string, and `WebworkLiveTrailSession` maps a session's
-records onto them, so the D36 quest view and the extension's panels read the
-file with the parser they have. A test holds it to fixtures written by the
-extension's own writer; `tool/live_trail_fixture/generate.js` regenerates them.
-The writer ends every write with a newline, so the session hands it streamed
-thinking and answer text **a line at a time** — a line as soon as a delta ends
-it, the rest when the kind changes or the run ends — and a word the model's
-stream split stays whole.
-
-The file:
-
-- keeps the newest five runs and at most 1 MiB, older runs dropped whole; a
-  run that alone outgrows the bound keeps its start, says so in a notice and
-  is still closed;
-- is written at most once per 250 ms while a run streams, and at once when it
-  ends;
-- is continued from what was found on disk.
-
-A failed write is logged once per episode and never reaches the run. A run
-whose request says `drawsOnEncryptedDocument` reaches no file unless
-`keepOnDisk` was called for its session. That choice is never stored.
+The run events, the sessions, the trails, the trail view's fold and the trail
+files are `tom_core_llm`'s too, documented in its README: `LlmTrails` keeps
+every session's records on the main isolate, `llmSessionFor` puts the agent
+run in `chat` and every other purpose in `default`, `LlmSessionRegistry` holds
+the sessions a user makes (stored under the device key `aiSessions`),
+`llmTrailEntries` folds records into what the trail view shows, and
+`LlmTrailFileWriter` keeps one `live-trail.<session>.md` per session in the VS
+Code extension's format, with a quest session's history entries in its quest
+folder. Every completed run carries the `LlmCallReport` it is attributed by,
+kept from the run's own events by an `LlmRunAccount`.
 
 This is also why the **sheet model and the formula engine live here** rather
 than in `tom_webwork_spreadsheets`: §7 requires a sheet to project computed
@@ -2244,7 +2194,7 @@ map is **data**: nothing is interpolated into a sentence on the way in.
 | `ai.request.refused` | info | the AI controller | A D13 request was refused because its session already had a run (§12.1): `task`, `session` |
 | `ai.run.started`, `ai.run.ended` | info | the AI session manager | A run's lifecycle in its session (§12.7 rule 4), never its text: `session`, `run`, and `task` and `transport` at the start, `outcome`, `toolCalls` and `durationMs` at the end |
 | `ai.session.failed` | warn | the AI session manager | A session's isolate stopped or failed without being asked to (§12.4): `session`, `reason` |
-| `ai.trail.write_failed` | warn | `WebworkAiTrailFileWriter` | A session's trail file could not be written (D13 §12.6), once per episode — the trail carries on in memory: `path`, `error` (its type) |
+| `ai.trail.write_failed` | warn | `LlmTrailFileWriter` (`tom_core_llm`), through `webworkTrailLog` | A session's trail file could not be written (D13 §12.6), once per episode — the trail carries on in memory: `path`, `error` (its type) |
 | `ai.unavailable` | warn | the AI controller | The §8 gate closed: `reason` |
 | `ai.transport.unmapped` | debug | the AI session manager | A far end sent a message type D13 §12.3 does not map, logged once per run by its type alone: `transport`, `type` |
 | `ai.node.resolved` | info / warn | the desktop root | The Node search the standalone transport runs on finished (woneqrb4): `executable` and `version` (null when none at or above the floor was found — then warn), `setting` (`ai.nodePath`, when set), `path` (the entries searched), `looked` (every place and its outcome), `report` (the gate's sentence fragment) |
@@ -2334,16 +2284,16 @@ The `ai` group (`WebworkAiSettings`) carries the D13 §9 keys: `hostedWorkspace`
 (the workspace pin), `enabled` (the master switch, default on), `folderEnabled`
 (per-location rules, longest prefix on a path boundary), `semanticSearch`
 (the §6 switch, default off) and `nodePath` (the Node.js the standalone AI
-server runs on; absent for "discover one" — `webworkDiscoverNode`, the search
+server runs on; absent for "discover one" — `tom_core_llm`'s `llmDiscoverNode`, the search
 over `PATH`, nvm, Homebrew and `/usr/local` that takes the first Node at or
-above `webworkRequiredNodeMajorVersion`, is in the default barrel behind the
-`WebworkNodeHost` port, and `WebworkProcessNodeHost` /
-`webworkNodeResolverFor` are the `dart:io` half behind `tom_webwork_io.dart`;
+above `llmRequiredNodeMajorVersion`, is in the default barrel behind the
+`LlmNodeHost` port, and `LlmProcessNodeHost` /
+`llmNodeResolverFor` are the `dart:io` half behind `tom_webwork_io.dart`;
 woneqrb4). `semanticSearch` is inert in wave 1 — no wave-1
 provider can embed, and the shell ANDs the setting with the provider's
 `canEmbed` — and is in the group so the first provider that can embed needs no
 settings migration. Only non-default values are written. A provider's
-`WebworkAiCapabilities.canUseTools` is false unless it claims it (D13 §2.1).
+`LlmCapabilities.canUseTools` is false unless it claims it (D13 §2.1).
 
 `WebworkSettingsGroups` is the reader-facing registry — a list of groups has to
 exist somewhere, and the seam's claim is only that the *store* is not that
@@ -2790,7 +2740,7 @@ after `agentTools.auditRetentionDays` (default 90).
 registry, so no presentation holds a tool list of its own:
 
 - `WebworkAgentToolBinding` is the per-request `{invocation, registry}` a
-  tool-capable provider receives on `WebworkAiRequest.toolBinding`. It renders
+  tool-capable provider receives on `LlmRequest.toolBinding`. It renders
   native declarations (`{name, description, input_schema}`) and dispatches the
   model's calls back through `WebworkAgentToolRegistry.invoke`. A refusal is
   answered to the model rather than thrown, each call is a numbered step, and a
@@ -2846,7 +2796,7 @@ library may reach and whose `io.dart`, `web.dart` and `cipher.dart` it may not:
 | `package:tom_webwork_core/tom_webwork_core.dart` | nothing beyond `yaml` / `archive` / `crypto` (pure Dart: the one SHA-256) | the model, the bundle store, search/TOC/merge — the plaintext path, **`kdbx`-free, network-free and `dart:io`-free** |
 | `package:tom_webwork_core/tom_webwork_kdbx.dart` | `kdbx` (GPL-3.0) | the KDBX container: `WebworkKdbxStore`, `TomKdbxKeyProvider` (the KDBX binding of the key port), the settings store |
 | `package:tom_webwork_core/tom_webwork_github.dart` | `tom_github_api` + an HTTP stack | issue-thread annotations (D11 §6); GitHub-backed storage is `tom_core_storage`'s `github.dart` |
-| `package:tom_webwork_core/tom_webwork_io.dart` | `dart:io` | the local filesystem over `tom_core_storage`'s `io.dart`: the directory save/load pair, the directory ↔ ZIP repackaging pair (`webworkZipFromDirectory`, `webworkDirectoryFromZip`) — and the machine as the Node search sees it, `WebworkProcessNodeHost` / `webworkNodeResolverFor` (woneqrb4) |
+| `package:tom_webwork_core/tom_webwork_io.dart` | `dart:io` | the local filesystem over `tom_core_storage`'s `io.dart`: the directory save/load pair, the directory ↔ ZIP repackaging pair (`webworkZipFromDirectory`, `webworkDirectoryFromZip`) |
 
 **Sharing a test helper between packages.** A package's `test/` directory
 cannot be imported from another package, so a helper two packages' suites need

@@ -123,6 +123,17 @@
     "outcome": "completed",
     "rounds": 2,
     "toolCalls": 1,
-    "durationMs": 6224
+    "durationMs": 6224,
+    "report": {
+      "providerId": "hosted",
+      "modelId": "claude-opus-5-5",
+      "anchorHash": "",
+      "promptHash": "",
+      "tokensIn": 4,
+      "tokensOut": 306,
+      "retries": 0,
+      "wallClockMs": 6224,
+      "cost": 0.011897000000000001
+    }
   }
 ]

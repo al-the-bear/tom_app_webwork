@@ -97,7 +97,7 @@ extension WebworkDeviceKeys on TomDeviceSettings {
   static const aiTrailAutoOpenKey = 'aiTrailAutoOpen';
 
   /// D13 §12.8: the AI sessions the user created on this device, a list of
-  /// `{id, name, kind, folder?}` (`WebworkAiSessionRegistry.encode`). Device
+  /// `{id, name, kind, folder?}` (`LlmSessionRegistry.encode`). Device
   /// scoped because a quest session names a folder on this machine.
   @visibleForTesting
   static const aiSessionsKey = 'aiSessions';

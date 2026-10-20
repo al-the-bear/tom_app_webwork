@@ -9,6 +9,7 @@ import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 const _plainRoot = '00000000-0000-4000-8000-0000000019a1';
 const _vaultRoot = '00000000-0000-4000-8000-0000000019b1';
@@ -95,16 +96,12 @@ void main() {
 
   test('WONETESTA19-U2: the flag travels into the trail on the run\'s prompt '
       '[1012]', () {
-    const request = WebworkAiRequest(
-      task: WebworkAiTask.summarize,
-      prompt: 'p',
-      drawsOnEncryptedDocument: true,
-    );
-    final prompt = WebworkAiUserPrompt.of(request);
+    final request = webworkAiRequest(task: WebworkAiTask.summarize, instruction: 'p', drawsOnEncryptedDocument: true);
+    final prompt = LlmUserPrompt.of(request);
     expect(prompt.drawsOnEncryptedDocument, isTrue);
-    final back = WebworkAiTrailEvent.fromMap(prompt.toMap());
-    expect((back as WebworkAiUserPrompt).drawsOnEncryptedDocument, isTrue);
-    expect(const WebworkAiUserPrompt(instruction: 'i').toMap(),
+    final back = LlmEvent.fromMap(prompt.toMap());
+    expect((back as LlmUserPrompt).drawsOnEncryptedDocument, isTrue);
+    expect(const LlmUserPrompt(instruction: 'i').toMap(),
         isNot(contains('drawsOnEncryptedDocument')));
   });
 }

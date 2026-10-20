@@ -1,5 +1,5 @@
 /// The context assembler (D13 §3). Given a focus section it produces the
-/// text a feature attaches to a [WebworkAiRequest], and says what it left out.
+/// text a feature attaches to a [LlmRequest], and says what it left out.
 ///
 /// It holds **no walk and no projection**. The text is the D5 §7 rendering —
 /// the same visitor and the same per-type projections that print and copy
@@ -22,7 +22,7 @@ import '../serialize/print_job.dart';
 /// the budget and say nothing about the material, while [excludedSectionIds]
 /// belong to a document whose effective AI state is off (§4.2) — the user
 /// decided they are not to be read. Both travel on the request
-/// ([WebworkAiRequest.contextMetadata]), and a provider tells the model about
+/// ([LlmRequest.contextMetadata]), and a provider tells the model about
 /// both ([webworkAiElisionNote]).
 class WebworkAiContextMetadata {
   /// Rough token estimate of the assembled text (chars / 4).

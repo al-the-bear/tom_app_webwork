@@ -17,8 +17,7 @@ library;
 import 'dart:io';
 
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
+import 'package:tom_core_llm/io.dart';
 
 Future<void> main(List<String> args) async {
   String? appData;
@@ -56,7 +55,9 @@ Future<void> main(List<String> args) async {
 
   final target =
       installDir ??
-      (appData == null ? null : WebworkAiServerInstaller.installDirFor(appData));
+      (appData == null
+          ? null
+          : WebworkAiServerInstaller.installDirFor(appData));
   if (target == null) {
     stderr.writeln('--app-data or --dest is required.\n\n$_usage');
     exit(2);
@@ -65,8 +66,8 @@ Future<void> main(List<String> args) async {
   // The same search the app runs, so what this installs is what the app
   // will run; `--node` is the explicit path, vouched for as `ai.nodePath` is.
   final resolution = node == null
-      ? await webworkNodeResolverFor()()
-      : WebworkNodeResolution.explicit(node);
+      ? await llmNodeResolverFor()()
+      : LlmNodeResolution.explicit(node);
   stdout.writeln('Node.js: ${resolution.report}');
   final installer = WebworkAiServerInstaller(
     sourceDir: source,

@@ -3,7 +3,7 @@
 ///
 /// The input is one of `test/fixtures/sdk_messages/<transport>_agent_run.json`
 /// (recorded by `wonetesta16_full_event_stream_live_test.dart`); the output is
-/// a JSON list of `WebworkAiTrailEvent.toMap()` maps, liveness dropped. The
+/// a JSON list of `LlmEvent.toMap()` maps, liveness dropped. The
 /// translation is the one a live run goes through (`SdkTrailTranslator`), so
 /// the replay is what the trail would have shown, not a paraphrase of it.
 ///
@@ -28,7 +28,7 @@ void main(List<String> args) {
     return;
   }
   final recording = jsonDecode(File(args[0]).readAsStringSync()) as List;
-  final translator = SdkTrailTranslator();
+  final translator = SdkTrailTranslator(providerId: 'hosted');
   final events = [
     for (final raw in recording)
       for (final event in translator.translate(

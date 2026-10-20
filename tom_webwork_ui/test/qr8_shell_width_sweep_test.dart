@@ -60,6 +60,7 @@ import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 // ── The sizes ──────────────────────────────────────────────────────────────
 
@@ -1511,7 +1512,7 @@ void main() {
           locator: longLocator,
           sectionId: idLeaf,
         ),
-        webworkAiChatSession,
+        llmChatSession,
       );
 
       for (final action in WebworkAiAction.values) {
@@ -1525,7 +1526,7 @@ void main() {
             sectionId: idLeaf,
             action: action,
           ),
-          webworkAiDefaultSession,
+          llmDefaultSession,
         );
       }
 
@@ -1958,26 +1959,24 @@ void main() {
         'showWebworkAiTrailSheet, a long instruction, tool and result',
         (context, app) => showWebworkAiTrailSheet(context, app.aiTrail),
         state: () {
-          final trails = WebworkAiTrails();
+          final trails = LlmTrails();
           const run = 'r';
           trails
-            ..record('chat', const WebworkAiRunStarted(
-                task: WebworkAiTask.agent, transportId: 'hosted-cli'),
+            ..record('chat', const LlmRunStarted(purpose: 'agent', providerId: 'hosted-cli'),
                 runId: run)
-            ..record('chat', WebworkAiUserPrompt(
+            ..record('chat', LlmUserPrompt(
                 instruction: [for (var n = 0; n < 12; n++) tallHeadline(n)]
                     .join(' ')), runId: run)
-            ..record('chat', WebworkAiToolCall(
+            ..record('chat', LlmToolCall(
                 callId: 'c',
                 name: 'webwork_update_section_with_a_very_long_tool_name',
                 arguments: {'headline': tallHeadline(3), 'sectionId': longLocator}),
                 runId: run)
-            ..record('chat', WebworkAiToolResult(
+            ..record('chat', LlmToolResult(
                 callId: 'c', isError: true, text: longLocator * 4,
                 fullLength: longLocator.length * 4), runId: run)
             // Ended: a running run's spinner never lets the sweep settle.
-            ..record('chat', const WebworkAiRunEnded(
-                WebworkAiRunOutcome.failed, toolCalls: 1), runId: run);
+            ..record('chat', LlmRunFailed(failure: _failure, outcome: LlmRunOutcome.failed, toolCalls: 1), runId: run);
           return buildState(aiTrail: WebworkAiTrailController(trails: trails));
         },
         reaches: () => find.byKey(const Key('webwork-ai-trail-sheet')),
@@ -2059,3 +2058,6 @@ WebworkICalImportPlan _noisyImportPlan() {
     target: target,
   );
 }
+
+
+const _failure = LlmFailure(classCode: 'failed', message: 'The run failed.');

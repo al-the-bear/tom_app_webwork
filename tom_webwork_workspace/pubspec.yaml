@@ -50,6 +50,8 @@ dependencies:
     path: ../tom_webwork_documents
 
 dev_dependencies:
+  tom_core_llm:
+    path: ../../tom_ai/core/tom_core_llm
   # KDBX storage: the record store, the settings container and its groups,
   # the KDBX key binding.
   tom_kdbx_store:

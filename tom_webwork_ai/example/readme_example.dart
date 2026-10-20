@@ -13,9 +13,9 @@ library;
 
 import 'dart:io';
 
+import 'package:tom_core_llm/io.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 
 const sectionId = '11111111-1111-4111-8111-111111111111';
 
@@ -51,7 +51,7 @@ Future<void> main() async {
   final selector = WebworkAiTransportSelector([
     HostedCliServerAiTransport(), // a running VS Code
     StandaloneNodeAiTransport(
-      node: webworkNodeResolverFor(), // PATH, nvm, Homebrew, /usr/local
+      node: llmNodeResolverFor(), // PATH, nvm, Homebrew, /usr/local
       apiKey: Platform.environment['ANTHROPIC_API_KEY'],
     ), // our own Node process
   ]);
@@ -64,11 +64,15 @@ Future<void> main() async {
   );
 
   if (provider.isAvailable) {
-    await for (final delta in provider.complete(WebworkAiRequest(
-      task: WebworkAiTask.summarize,
-      prompt: 'Summarize this section.',
-      context: context.text,
-    ))) {
+    await for (final delta in llmAnswerText(
+      provider.run(
+        webworkAiRequest(
+          task: WebworkAiTask.summarize,
+          instruction: 'Summarize this section.',
+          context: context.text,
+        ),
+      ),
+    )) {
       stdout.write(delta);
     }
   } else {

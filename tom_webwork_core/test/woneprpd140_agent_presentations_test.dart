@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 const idRoot = '00000000-0000-4000-8000-0000000014a0';
 const idNote = '00000000-0000-4000-8000-0000000014a1';
@@ -443,8 +444,8 @@ void main() {
               'sectionId': idNote,
               'headline': 'Half',
             });
-            throw const WebworkAiTransportException(
-              WebworkAiTransportErrorKind.timeout,
+            throw const LlmTransportException(
+              LlmErrorKind.timeout,
               'The model stopped answering.',
               transportId: 'fixture',
             );
@@ -452,7 +453,7 @@ void main() {
         );
         expect(outcome.status, WebworkAgentRunStatus.rolledBack);
         expect(outcome.failedStep, isNull);
-        expect(outcome.error, isA<WebworkAiTransportException>());
+        expect(outcome.error, isA<LlmTransportException>());
         expect(a.sections[idNote]!.headline, 'Release notes');
       },
     );

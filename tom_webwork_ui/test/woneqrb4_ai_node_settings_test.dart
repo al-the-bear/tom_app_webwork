@@ -15,6 +15,7 @@ import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 /// A host that offers no commands worth running but can put up the
 /// executable dialog — the capability the Choose button turns on.
@@ -49,14 +50,14 @@ class _PickingHost implements WebworkShellActions, WebworkExecutablePicker {
   }) async {}
 }
 
-const _found = WebworkNodeResolution(
+const _found = LlmNodeResolution(
   executable: '/Users/alexis/.nvm/versions/node/v25.6.1/bin/node',
   version: 'v25.6.1',
   looked: [
-    WebworkNodeCandidate(
+    LlmNodeCandidate(
       path: '/Users/alexis/.nvm/versions/node/v25.6.1/bin/node',
-      source: WebworkNodeSource.nvm,
-      outcome: WebworkNodeLookOutcome.accepted,
+      source: LlmNodeSource.nvm,
+      outcome: LlmNodeLookOutcome.accepted,
       version: 'v25.6.1',
       major: 25,
     ),
@@ -65,14 +66,14 @@ const _found = WebworkNodeResolution(
   pathEntries: ['/usr/bin'],
 );
 
-const _nothing = WebworkNodeResolution(
+const _nothing = LlmNodeResolution(
   executable: null,
   version: null,
   looked: [
-    WebworkNodeCandidate(
+    LlmNodeCandidate(
       path: '/usr/local/bin/node',
-      source: WebworkNodeSource.usrLocal,
-      outcome: WebworkNodeLookOutcome.tooOld,
+      source: LlmNodeSource.usrLocal,
+      outcome: LlmNodeLookOutcome.tooOld,
       version: 'v16.17.0',
       major: 16,
     ),
@@ -82,7 +83,7 @@ const _nothing = WebworkNodeResolution(
 );
 
 WebworkAppState _state({
-  Future<WebworkNodeResolution> Function(WebworkAiSettings)? discoverNode,
+  Future<LlmNodeResolution> Function(WebworkAiSettings)? discoverNode,
   Future<bool> Function(WebworkAiSettings)? persist,
   WebworkAiSettings settings = WebworkAiSettings.defaults,
   WebworkShellActions? actions,

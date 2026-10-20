@@ -42,6 +42,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 // lifecycle controller wants one whether or not this test opens a kdbx file.
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_testkit/fake_ai_run.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'support/ai_run_host.dart';
 
@@ -54,7 +55,10 @@ const locator = '/docs/handbook.webwork';
 
 /// A provider that records what it was asked, so "never a failing call" can be
 /// asserted as "never a call".
-class _FakeProvider extends WebworkAiProvider {
+class _FakeProvider extends LlmProvider {
+  @override
+  String get id => 'fake-provider';
+
   _FakeProvider({this.available = true});
 
   bool available;
@@ -70,7 +74,7 @@ class _FakeProvider extends WebworkAiProvider {
   /// transport does once a request is under way.
   Object? failWith;
 
-  final List<WebworkAiRequest> requests = [];
+  final List<LlmRequest> requests = [];
 
   @override
   bool get isAvailable => available;
@@ -83,7 +87,7 @@ class _FakeProvider extends WebworkAiProvider {
   String? get unavailableReason => available ? null : reason;
 
   @override
-  WebworkAiCapabilities get capabilities => WebworkAiCapabilities(
+  LlmCapabilities get capabilities => LlmCapabilities(
         canComplete: available,
         canEmbed: canEmbed,
         canUseTools: false,
@@ -94,22 +98,22 @@ class _FakeProvider extends WebworkAiProvider {
   /// transport; any other error is raised from the run itself — a provider
   /// that breaks the port's contract, which the shell must still survive.
   @override
-  Stream<WebworkAiTrailEvent> run(WebworkAiRequest request) {
+  Stream<LlmEvent> run(LlmRequest request) {
     final failure = failWith;
-    if (failure != null && failure is! WebworkAiTransportException) {
+    if (failure != null && failure is! LlmTransportException) {
       requests.add(request);
       return Stream.error(failure);
     }
     return fakeAiRun(
       request,
       _answer(request),
-      transportId: failure is WebworkAiTransportException
+      transportId: failure is LlmTransportException
           ? failure.transportId
           : 'fake',
     );
   }
 
-  Stream<String> _answer(WebworkAiRequest request) {
+  Stream<String> _answer(LlmRequest request) {
     requests.add(request);
     if (!available) {
       throw UnsupportedError('complete() on an unavailable provider');
@@ -409,8 +413,8 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    const stalled = WebworkAiTransportException(
-      WebworkAiTransportErrorKind.timeout,
+    const stalled = LlmTransportException(
+      LlmErrorKind.timeout,
       'The AI server accepted the request and then sent nothing for 120s.',
       transportId: 'standalone-node',
     );
@@ -425,7 +429,7 @@ void main() {
       final text = tester.widget<Text>(shown).data!;
       expect(text, stalled.message);
       for (final leak in [
-        'WebworkAiTransportException',
+        'LlmTransportException',
         'standalone-node',
         'timeout)',
         'Exception',
@@ -538,7 +542,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(h.provider.requests, hasLength(1));
-      final context = h.provider.requests.single.context;
+      final context = h.provider.requests.single.prompt.system;
       expect(context, contains('Router login'),
           reason: 'a headline is a label, not a secret — eliding it would '
               'misdescribe the shape of the document being summarized');
@@ -561,7 +565,7 @@ void main() {
       await tester.tap(find.byKey(const Key('webwork-ai-summarize')));
       await tester.pumpAndSettle();
 
-      expect(h.provider.requests.single.sessionId, 'research');
+      expect(h.provider.requests.single.options.sessionId, 'research');
       expect(
           tester.widget<Text>(find.byKey(const Key('webwork-ai-session-line'))).data,
           'Runs in the Research session.');
@@ -574,7 +578,7 @@ void main() {
       await _openMenu(tester);
       await tester.tap(find.byKey(const Key('webwork-ai-summarize')));
       await tester.pumpAndSettle();
-      expect(h.provider.requests.single.sessionId, 'default');
+      expect(h.provider.requests.single.options.sessionId, 'default');
     });
   });
 

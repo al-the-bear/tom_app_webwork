@@ -10,6 +10,7 @@ import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 void main() {
   testWidgets('WONETESTA19-S1: the row shows the directory with its rule, '
@@ -18,7 +19,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     final applied = <String?>[];
-    final trail = WebworkAiTrailController(trails: WebworkAiTrails())
+    final trail = WebworkAiTrailController(trails: LlmTrails())
       ..showDirectory(const WebworkAiTrailDirectoryInfo(
           path: '/home/u/notes', reason: 'the directory the app was opened from'));
     trail.applyDirectory = (path) async {

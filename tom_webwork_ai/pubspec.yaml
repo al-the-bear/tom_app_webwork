@@ -12,6 +12,8 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
+  tom_core_llm:
+    path: ../../tom_ai/core/tom_core_llm
   # The structured diagnostics port (package:tom_basics/diagnostics.dart) and,
   # in an io build, its rolling file sink.
   tom_basics:

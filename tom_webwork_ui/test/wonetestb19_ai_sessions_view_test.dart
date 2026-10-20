@@ -6,15 +6,15 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 Widget _view(WebworkAiTrailController controller) => MaterialApp(
       home: Scaffold(body: WebworkAiTrailView(controller: controller)),
     );
 
 WebworkAiTrailController _controller({List<String>? questFolders}) {
-  final controller = WebworkAiTrailController(trails: WebworkAiTrails());
+  final controller = WebworkAiTrailController(trails: LlmTrails());
   if (questFolders != null) {
     controller.questFolders = () async => questFolders;
   }
@@ -63,7 +63,7 @@ void main() {
     await _create(tester, 'Research notes');
 
     final session = c.registry.byId('research-notes')!;
-    expect(session.kind, WebworkAiSessionKind.internal);
+    expect(session.kind, LlmSessionKind.internal);
     expect(find.byKey(const Key('webwork-ai-trail-tab-research-notes')),
         findsOneWidget);
     expect(find.text('Research notes'), findsOneWidget);
@@ -78,7 +78,7 @@ void main() {
     await tester.pumpWidget(_view(c));
     await _create(tester, 'Garden', questFolder: '/w/quests/garden');
     final session = c.registry.byId('garden')!;
-    expect(session.kind, WebworkAiSessionKind.quest);
+    expect(session.kind, LlmSessionKind.quest);
     expect(session.questFolder, '/w/quests/garden');
 
     final none = _controller();
@@ -123,8 +123,7 @@ void main() {
     final c = _controller();
     addTearDown(c.dispose);
     c.trails!.record('default',
-        const WebworkAiRunStarted(
-            task: WebworkAiTask.summarize, transportId: 't'),
+        const LlmRunStarted(purpose: 'summarize', providerId: 't'),
         runId: 'r1');
     await tester.pumpWidget(_view(c));
     await _frames(tester);
@@ -141,11 +140,10 @@ void main() {
 
     await c.createSession('Busy');
     c.trails!.record('busy',
-        const WebworkAiRunStarted(
-            task: WebworkAiTask.summarize, transportId: 't'),
+        const LlmRunStarted(purpose: 'summarize', providerId: 't'),
         runId: 'r1');
     await expectLater(c.removeSession('busy'),
-        throwsA(isA<WebworkAiSessionException>()));
+        throwsA(isA<LlmSessionException>()));
     expect(c.registry.byId('busy'), isNotNull);
   });
 }

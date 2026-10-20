@@ -18,7 +18,7 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
+import 'package:tom_core_llm/io.dart';
 
 import '../example/readme_example.dart' as example;
 
@@ -53,7 +53,7 @@ void main() {
     // nothing.
     final responders = await discoverHostedAiWorkspaces();
     final standalone = await StandaloneNodeAiTransport(
-      node: webworkNodeResolverFor(),
+      node: llmNodeResolverFor(),
     ).probe();
     if (responders.isNotEmpty ||
         standalone ||

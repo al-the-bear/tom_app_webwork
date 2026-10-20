@@ -7,7 +7,7 @@
 /// `unreachable` with a bare message and nothing would notice.
 ///
 /// So the construction sites are FOUND, not listed: every
-/// `WebworkAiTransportException(WebworkAiTransportErrorKind.unreachable, …)` in
+/// `LlmTransportException(LlmErrorKind.unreachable, …)` in
 /// `lib/` is discovered by a source walk and must appear in [_sites], either as
 /// a remedy site — whose message, read out of the source, must contain the
 /// phrases that name the remedy — or as an exemption carrying its reason. A new
@@ -22,7 +22,7 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 /// How each discovered site is judged. Keyed by file and by the start of the
 /// message expression as it appears in source (whitespace collapsed).
@@ -113,13 +113,13 @@ List<_Found> _discover() {
   ).listSync(recursive: true).whereType<File>()) {
     if (!f.path.endsWith('.dart')) continue;
     final src = f.readAsStringSync();
-    const marker = 'WebworkAiTransportErrorKind.unreachable,';
+    const marker = 'LlmErrorKind.unreachable,';
     var at = src.indexOf(marker);
     while (at >= 0) {
       // The kind is the constructor's first argument, but comments may sit
       // between them — so: the nearest constructor before it, with no
       // statement ending in between (comments stripped before looking).
-      final ctor = src.lastIndexOf('WebworkAiTransportException(', at);
+      final ctor = src.lastIndexOf('LlmTransportException(', at);
       final between = ctor < 0
           ? ';'
           : src.substring(ctor, at).replaceAll(RegExp(r'//[^\n]*'), '');
@@ -253,7 +253,7 @@ void main() {
           );
         Process.runSync('chmod', ['755', node.path]);
         final transport = StandaloneNodeAiTransport(
-          node: webworkNodeAt(node.path),
+          node: llmNodeAt(node.path),
           serverScript: script.path,
           startupTimeout: const Duration(seconds: 10),
         );
@@ -263,9 +263,9 @@ void main() {
           (_) => null,
           onError: (Object e) => e,
         );
-        expect(error, isA<WebworkAiTransportException>());
-        final e = error! as WebworkAiTransportException;
-        expect(e.kind, WebworkAiTransportErrorKind.unreachable);
+        expect(error, isA<LlmTransportException>());
+        final e = error! as LlmTransportException;
+        expect(e.kind, LlmErrorKind.unreachable);
         expect(e.message, contains('exited with code 7'));
         expect(
           e.message,
@@ -286,7 +286,7 @@ void main() {
     // Both tests below make the ordering deterministic with a grandchild that
     // inherits the stderr pipe, so the pipe outlives the child.
 
-    Future<WebworkAiTransportException> earlyExit(String body) async {
+    Future<LlmTransportException> earlyExit(String body) async {
       final dir = Directory.systemTemp.createTempSync('woneprpd134');
       addTearDown(() => dir.deleteSync(recursive: true));
       final script = File('${dir.path}/server.mjs')..writeAsStringSync('');
@@ -299,7 +299,7 @@ void main() {
         );
       Process.runSync('chmod', ['755', node.path]);
       final transport = StandaloneNodeAiTransport(
-        node: webworkNodeAt(node.path),
+        node: llmNodeAt(node.path),
         serverScript: script.path,
         startupTimeout: const Duration(seconds: 10),
       );
@@ -308,7 +308,7 @@ void main() {
         (_) => null,
         onError: (Object e) => e,
       );
-      return error! as WebworkAiTransportException;
+      return error! as LlmTransportException;
     }
 
     test(
@@ -319,8 +319,11 @@ void main() {
           '(sleep 0.3; echo "Error: late cause" >&2) &\n',
         );
         expect(e.message, contains('exited with code 7'));
-        expect(e.message, contains('late cause'),
-            reason: 'the report was composed before stderr had drained');
+        expect(
+          e.message,
+          contains('late cause'),
+          reason: 'the report was composed before stderr had drained',
+        );
       },
       skip: Platform.isWindows
           ? 'a POSIX shell script stands in for node'
@@ -340,9 +343,12 @@ void main() {
         expect(e.message, contains('early cause'));
         expect(
           watch.elapsed,
-          lessThan(StandaloneNodeAiTransport.stderrDrainBound +
-              const Duration(seconds: 3)),
-          reason: 'the report must not wait for a pipe the child no longer '
+          lessThan(
+            StandaloneNodeAiTransport.stderrDrainBound +
+                const Duration(seconds: 3),
+          ),
+          reason:
+              'the report must not wait for a pipe the child no longer '
               'holds',
         );
       },

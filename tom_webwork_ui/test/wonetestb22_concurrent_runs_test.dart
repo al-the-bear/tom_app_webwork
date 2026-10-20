@@ -14,6 +14,7 @@ import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/fake_ai_run.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'support/ai_run_host.dart';
 
@@ -23,8 +24,11 @@ const idB = '00000000-0000-4000-8000-0000000b2202';
 const locator = '/docs/garden.webwork';
 
 /// A provider whose every request streams until the test ends it.
-class _LiveProvider extends WebworkAiProvider {
-  final List<WebworkAiRequest> requests = [];
+class _LiveProvider extends LlmProvider {
+  @override
+  String get id => 'live-provider';
+
+  final List<LlmRequest> requests = [];
 
   /// The open stream of each request, by session.
   final Map<String, StreamController<String>> live = {};
@@ -37,7 +41,7 @@ class _LiveProvider extends WebworkAiProvider {
   String? get unavailableReason => null;
 
   @override
-  WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
+  LlmCapabilities get capabilities => const LlmCapabilities(
         canComplete: true,
         canEmbed: false,
         canUseTools: true,
@@ -45,13 +49,13 @@ class _LiveProvider extends WebworkAiProvider {
       );
 
   @override
-  Stream<WebworkAiTrailEvent> run(WebworkAiRequest request) {
+  Stream<LlmEvent> run(LlmRequest request) {
     requests.add(request);
     late final StreamController<String> controller;
     controller = StreamController<String>(onCancel: () {
       if (!controller.isClosed) cancels++;
     });
-    live[request.sessionId ?? webworkAiSessionFor(request.task)] = controller;
+    live[request.options.sessionId ?? llmSessionFor(request.purpose)] = controller;
     return fakeAiRun(request, controller.stream);
   }
 
@@ -137,7 +141,7 @@ Future<void> _twoRuns(
 ) async {
   await _mount(tester, h.app);
   await _menu(tester, 'webwork-ai-summarize');
-  h.provider.live[webworkAiDefaultSession]!.add('Three beds');
+  h.provider.live[llmDefaultSession]!.add('Three beds');
   await _frames(tester);
 
   // The shell stays usable: another section opens, and its menu works.
@@ -160,20 +164,20 @@ void main() {
     addTearDown(h.app.dispose);
     await _twoRuns(tester, h);
 
-    expect(h.provider.requests.map((r) => r.sessionId),
-        [webworkAiDefaultSession, webworkAiChatSession]);
+    expect(h.provider.requests.map((r) => r.options.sessionId),
+        [llmDefaultSession, llmChatSession]);
     expect(h.provider.cancels, 0,
         reason: 'starting the second run left the first running');
     final trail = h.app.aiTrail;
-    expect(trail.isRunning(webworkAiDefaultSession), isTrue);
-    expect(trail.isRunning(webworkAiChatSession), isTrue);
+    expect(trail.isRunning(llmDefaultSession), isTrue);
+    expect(trail.isRunning(llmChatSession), isTrue);
     expect(find.byKey(const Key('webwork-ai-trail-running-default')),
         findsOneWidget);
     expect(find.byKey(const Key('webwork-ai-trail-running-chat')),
         findsOneWidget);
 
     // The first run still streams while the second works.
-    h.provider.live[webworkAiDefaultSession]!.add(', two paths.');
+    h.provider.live[llmDefaultSession]!.add(', two paths.');
     await _frames(tester);
     await tester.tap(find.byKey(const Key('webwork-ai-trail-tab-default')));
     await _frames(tester);
@@ -184,15 +188,15 @@ void main() {
 
     // Each ends on its own: the summary waits for a decision, marked on its
     // tab, while the agent is still working.
-    await h.provider.live[webworkAiDefaultSession]!.close();
+    await h.provider.live[llmDefaultSession]!.close();
     await _frames(tester);
-    expect(trail.needsDecision(webworkAiDefaultSession), isTrue);
+    expect(trail.needsDecision(llmDefaultSession), isTrue);
     expect(find.byKey(const Key('webwork-ai-trail-deciding-default')),
         findsOneWidget);
     expect(find.byKey(const Key('webwork-ai-result')), findsOneWidget);
-    expect(trail.isRunning(webworkAiChatSession), isTrue);
+    expect(trail.isRunning(llmChatSession), isTrue);
 
-    await h.provider.live[webworkAiChatSession]!.close();
+    await h.provider.live[llmChatSession]!.close();
     await _frames(tester);
     await tester.tap(find.byKey(const Key('webwork-ai-trail-tab-chat')));
     await _frames(tester);
@@ -210,7 +214,7 @@ void main() {
     expect(h.provider.requests, hasLength(1));
     expect(h.provider.cancels, 0);
     expect(find.textContaining('already has a run'), findsOneWidget);
-    expect(h.app.aiTrail.isRunning(webworkAiDefaultSession), isTrue);
+    expect(h.app.aiTrail.isRunning(llmDefaultSession), isTrue);
   });
 
   testWidgets('WONETESTB22-C3: switching tabs keeps a run as it is, and the '
@@ -234,7 +238,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('webwork-ai-trail-run-chat')));
     await _frames(tester);
-    expect(h.app.aiTrail.selected, webworkAiChatSession);
+    expect(h.app.aiTrail.selected, llmChatSession);
     expect(
       tester
           .widget<TextField>(
@@ -256,12 +260,12 @@ void main() {
     await h.app.aiTrail.setOpen(false);
     await _frames(tester);
     expect(h.provider.cancels, 0);
-    expect(h.app.aiTrail.isRunning(webworkAiDefaultSession), isTrue);
+    expect(h.app.aiTrail.isRunning(llmDefaultSession), isTrue);
 
     await tester.tap(find.byKey(const Key('webwork-ai-cancel')));
     await _frames(tester);
     expect(h.provider.cancels, 1);
-    expect(h.app.aiTrail.dockedRun(webworkAiDefaultSession), isNull);
+    expect(h.app.aiTrail.dockedRun(llmDefaultSession), isNull);
   });
 
   testWidgets('WONETESTB22-C5: a shell with no trail manager gains the trail '
@@ -308,12 +312,12 @@ void main() {
         findsOneWidget);
 
     // Closing the sheet leaves the run running.
-    h.provider.live[webworkAiDefaultSession]!.add('Partial');
+    h.provider.live[llmDefaultSession]!.add('Partial');
     await _frames(tester);
     await tester.tapAt(const Offset(195, 40));
     await _frames(tester);
     expect(find.byKey(const Key('webwork-ai-trail-sheet')), findsNothing);
     expect(h.provider.cancels, 0);
-    expect(h.app.aiTrail.isRunning(webworkAiDefaultSession), isTrue);
+    expect(h.app.aiTrail.isRunning(llmDefaultSession), isTrue);
   });
 }

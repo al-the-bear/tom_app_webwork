@@ -4,7 +4,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import '../shell/app_state.dart';
 import '../shell/notices.dart';
@@ -27,7 +27,7 @@ bool webworkDockAiRun(
       null;
   try {
     app.aiTrail.dock(run);
-  } on WebworkAiSessionException catch (e) {
+  } on LlmSessionException catch (e) {
     run.dispose();
     webworkShowNotice(messenger, kind: 'ai-session', message: e.message);
     return false;

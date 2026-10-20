@@ -28,6 +28,7 @@ import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 /// Where the screenshots of every flow go.
 final Directory uiFlowRoot = Directory('${Directory.current.path}/testlog/ui_flows');
@@ -251,7 +252,7 @@ class FakeAiTransport implements WebworkAiTransport {
   String get id => 'ui-flow-fake';
 
   @override
-  WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
+  LlmCapabilities get capabilities => const LlmCapabilities(
         canComplete: true,
         canEmbed: false,
         maxContextTokens: 100000,
@@ -278,7 +279,7 @@ class FakeAiTransport implements WebworkAiTransport {
   ) {
     received.add(request);
     final answer = answers.isEmpty ? 'An answer.' : answers.removeAt(0);
-    return Stream.value(WebworkAiTrailed(WebworkAiTextDelta(answer)));
+    return Stream.value(WebworkAiTrailed(LlmTextDelta(answer)));
   }
 
   @override

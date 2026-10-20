@@ -18,7 +18,7 @@ library;
 
 import 'dart:async';
 
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'transport/ai_transport.dart';
 
@@ -157,7 +157,7 @@ class WebworkAiTransportSelector {
       // Said even though no notice is emitted: a build that ships without AI
       // owes the user an explanation for the greyed-out control, and "nothing
       // was configured" is a different fact from "nothing answered".
-      _unavailableReason = webworkAiNotConfiguredReason;
+      _unavailableReason = llmNotConfiguredReason;
       _unavailableKind = WebworkAiUnavailableKind.notConfigured;
       _installable = null;
       return;
@@ -198,7 +198,7 @@ class WebworkAiTransportSelector {
         _installable = null;
         _announce(candidate);
         return;
-      } on WebworkAiTransportException catch (e) {
+      } on LlmTransportException catch (e) {
         failures[candidate.id] = e.message;
         kinds.add(WebworkAiUnavailableKind.unreachable);
       } on Object catch (e) {
@@ -209,12 +209,15 @@ class WebworkAiTransportSelector {
 
     _active = null;
     _installable = installable;
-    _unavailableKind = [
-      WebworkAiUnavailableKind.notInstalled,
-      WebworkAiUnavailableKind.noRuntime,
-      WebworkAiUnavailableKind.unreachable,
-    ].firstWhere(kinds.contains,
-        orElse: () => WebworkAiUnavailableKind.unreachable);
+    _unavailableKind =
+        [
+          WebworkAiUnavailableKind.notInstalled,
+          WebworkAiUnavailableKind.noRuntime,
+          WebworkAiUnavailableKind.unreachable,
+        ].firstWhere(
+          kinds.contains,
+          orElse: () => WebworkAiUnavailableKind.unreachable,
+        );
     _report(failures);
   }
 
@@ -230,11 +233,11 @@ class WebworkAiTransportSelector {
   /// Records that the active transport was lost mid-use.
   ///
   /// Called by the provider when a completion fails with
-  /// [WebworkAiTransportErrorKind.unreachable] — the one error kind that means
+  /// [LlmErrorKind.unreachable] — the one error kind that means
   /// "the backend is gone" rather than "this request failed". The gate closes
   /// and exactly one notice is emitted, so the next thousand keystrokes see a
   /// disabled button and no further noise.
-  void markLost(WebworkAiTransportException error) {
+  void markLost(LlmTransportException error) {
     if (_active == null) return;
     final id = _active!.id;
     _active = null;
@@ -302,8 +305,9 @@ class WebworkAiTransportSelector {
       final stop = RegExp(r'[.!?]$').hasMatch(reason) ? '' : '.';
       return '$lead: $reason$stop';
     }
-    final lines =
-        failures.entries.map((e) => '• ${e.key}: ${e.value}').join('\n');
+    final lines = failures.entries
+        .map((e) => '• ${e.key}: ${e.value}')
+        .join('\n');
     return '$lead:\n$lines';
   }
 }

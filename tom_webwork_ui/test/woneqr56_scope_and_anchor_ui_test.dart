@@ -12,6 +12,7 @@ import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_testkit/fake_ai_run.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'support/ai_run_host.dart';
 
@@ -20,7 +21,10 @@ const idText = '00000000-0000-4000-8000-0000000056d1';
 const idTodo = '00000000-0000-4000-8000-0000000056d2';
 const locator = '/docs/handbook.webwork';
 
-class _ToolProvider extends WebworkAiProvider {
+class _ToolProvider extends LlmProvider {
+  @override
+  String get id => 'tool-provider';
+
   List<(String, Map<String, Object?>)> calls = [];
   final List<WebworkAgentToolResult> answers = [];
 
@@ -31,7 +35,7 @@ class _ToolProvider extends WebworkAiProvider {
   String? get unavailableReason => null;
 
   @override
-  WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
+  LlmCapabilities get capabilities => const LlmCapabilities(
     canComplete: true,
     canEmbed: false,
     canUseTools: true,
@@ -39,11 +43,11 @@ class _ToolProvider extends WebworkAiProvider {
   );
 
   @override
-  Stream<WebworkAiTrailEvent> run(WebworkAiRequest request) =>
+  Stream<LlmEvent> run(LlmRequest request) =>
       fakeAiRun(request, _answer(request));
 
-  Stream<String> _answer(WebworkAiRequest request) async* {
-    final binding = request.toolBinding!;
+  Stream<String> _answer(LlmRequest request) async* {
+    final binding = request.toolBinding! as WebworkAgentToolBinding;
     for (final (name, input) in calls) {
       answers.add(await binding.dispatch(name, input));
     }

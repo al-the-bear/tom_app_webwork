@@ -19,6 +19,7 @@ import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/fake_ai_run.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 const _root = '00000000-0000-4000-8000-0000000022a1';
 const _text = '00000000-0000-4000-8000-0000000022a2';
@@ -27,7 +28,7 @@ const _locator = 'mem:/data/notices.webwork';
 /// Records [event] in [trails] when it is disposed — what the §5 dialog's
 /// cancellation does.
 class _RecordsOnDispose extends StatefulWidget {
-  final WebworkAiTrails trails;
+  final LlmTrails trails;
 
   const _RecordsOnDispose(this.trails);
 
@@ -40,7 +41,7 @@ class _RecordsOnDisposeState extends State<_RecordsOnDispose> {
   void dispose() {
     widget.trails.record(
       'default',
-      const WebworkAiRunEnded(WebworkAiRunOutcome.cancelled),
+      LlmRunFailed(failure: _failure, outcome: LlmRunOutcome.cancelled),
       runId: 'r1',
     );
     super.dispose();
@@ -50,7 +51,10 @@ class _RecordsOnDisposeState extends State<_RecordsOnDispose> {
   Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
-class _Unavailable extends WebworkAiProvider {
+class _Unavailable extends LlmProvider {
+  @override
+  String get id => 'unavailable';
+
   @override
   bool get isAvailable => false;
 
@@ -58,10 +62,10 @@ class _Unavailable extends WebworkAiProvider {
   String? get unavailableReason => 'the AI server is not installed yet';
 
   @override
-  WebworkAiCapabilities get capabilities => WebworkAiCapabilities.none;
+  LlmCapabilities get capabilities => LlmCapabilities.none;
 
   @override
-  Stream<WebworkAiTrailEvent> run(WebworkAiRequest request) =>
+  Stream<LlmEvent> run(LlmRequest request) =>
       fakeAiRun(request, Stream.value('unused'));
 
   @override
@@ -104,10 +108,9 @@ Widget _shell(WebworkAppState app) => MaterialApp(
 void main() {
   testWidgets('WONETESTA22-N1: a run ended while the tree is locked clears '
       'its running mark, with no error [1012]', (tester) async {
-    final trails = WebworkAiTrails()
+    final trails = LlmTrails()
       ..record('default',
-          const WebworkAiRunStarted(
-              task: WebworkAiTask.summarize, transportId: 'hosted'),
+          const LlmRunStarted(purpose: 'summarize', providerId: 'hosted'),
           runId: 'r1');
     final controller = WebworkAiTrailController(trails: trails);
     addTearDown(controller.dispose);
@@ -179,3 +182,6 @@ void main() {
     expect(find.byKey(const Key('webwork-ai-indicator')), findsOneWidget);
   });
 }
+
+
+const _failure = LlmFailure(classCode: 'failed', message: 'The run failed.');

@@ -385,7 +385,9 @@ void main() {
       expect(mine.envelope.author, identity.authorId);
       // The todo itself records who wrote it and when (D8 §2.1), as the
       // envelope does.
-      final now = DateTime.now();
+      // The UTC date the code stamps, so the test holds between midnight and
+      // the UTC day boundary too.
+      final now = DateTime.now().toUtc();
       expect(mine.todo.author, identity.authorId);
       expect(mine.todo.created, DateTime.utc(now.year, now.month, now.day));
 

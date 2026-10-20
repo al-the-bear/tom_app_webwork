@@ -483,7 +483,7 @@ more than one document at once:
   state is off. AI requests are never queued in the D3 §4 offline journal: no
   AI code names it, and a stale generation has no value. A **failed request**
   shows one sentence and never an exception:
-  `WebworkAiController.describeFailure` renders a `WebworkAiTransportException`
+  `WebworkAiController.describeFailure` renders a `LlmTransportException`
   as its `message` and anything else as a generic sentence, and the controller
   has already logged the failure to the D3 §7 port as `ai.request.failed` — the
   transport id and kind for a stated failure, only the runtime type for
@@ -1053,7 +1053,7 @@ the section's own source and are wrong for any name a spliced section supplies.
 ## The AI trail (D13 §12.5)
 
 `WebworkAiTrailController`, on `WebworkAppState.aiTrail`, holds the panel's
-state and reads the AI sessions' consolidated trails (`WebworkAiTrails`, core),
+state and reads the AI sessions' consolidated trails (`LlmTrails`, core),
 which the composition root hands in. A root with no AI transport hands in none,
 and then the panel, its splitter, its status-line chip and its row in Settings
 are all absent.
@@ -1077,7 +1077,7 @@ are all absent.
   sessions proceed together. A build with no trail manager still gains the
   panel once a run is docked. Closing a tab discards its run and clears that
   session's trail in memory; it touches no file. The
-  entries are core's fold (`webworkAiTrailEntries`):
+  entries are core's fold (`llmTrailEntries`):
   - a run header with the instruction;
   - thinking, collapsed and dimmed;
   - the answer as Markdown (`WebworkTrailMarkdown`, over `package:markdown`);
@@ -1108,9 +1108,9 @@ are all absent.
   under the Workspace roots, bound by a root that has a Workspace area. Each
   tab's menu says whether AI actions and the agent run there, and renames or
   removes a session the user made. The sessions are core's
-  `WebworkAiSessionRegistry` (`registry`), kept by the root in the device key
+  `LlmSessionRegistry` (`registry`), kept by the root in the device key
   `aiSessions`. Both request sites put the chosen session on the request
-  (`WebworkAiRequest.sessionId`); the agent run's picker chooses it — moving
+  (`LlmRequest.sessionId`); the agent run's picker chooses it — moving
   the run to that session's tab — and an action run says which it is.
 
 ## Agent runs (D35 §7.4)

@@ -37,7 +37,7 @@ import 'dart:async';
 
 import 'package:meta/meta.dart';
 import 'package:tom_vscode_scripting_api/tom_vscode_scripting_api.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'ai_transport.dart';
 import 'sdk_trail_translator.dart';
@@ -84,7 +84,7 @@ class CliServerAiChannel {
   /// themselves and a recording run must not need a second way to build one.
   @visibleForTesting
   static void Function(String transportId, Map<String, dynamic> raw)?
-      debugMessageTap;
+  debugMessageTap;
 
   /// Whether the underlying socket is connected.
   bool get isConnected => client.isConnected;
@@ -95,8 +95,8 @@ class CliServerAiChannel {
   /// the falsehood is what gets translated here.
   Future<void> connect() async {
     if (!await client.connect()) {
-      throw WebworkAiTransportException(
-        WebworkAiTransportErrorKind.unreachable,
+      throw LlmTransportException(
+        LlmErrorKind.unreachable,
         // Reached only after the server was found — the hosted scan saw it, or
         // the standalone child printed its ready line — so the likeliest cause
         // is that it went away in between. That is what the sentence says to
@@ -128,12 +128,14 @@ class CliServerAiChannel {
   /// asked for, precisely in the case that matters most: a long completion the
   /// user has changed their mind about — or one the provider's bound has just
   /// abandoned.
-  Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) {
+  Stream<WebworkAiCompletionEvent> complete(
+    WebworkAiCompletionRequest request,
+  ) {
     final controller = StreamController<WebworkAiCompletionEvent>();
     StreamSubscription<SdkMessage>? subscription;
 
     /// Ends the completion with [failure] and aborts the remote query.
-    void abandon(WebworkAiTransportException failure) {
+    void abandon(LlmTransportException failure) {
       if (controller.isClosed) return;
       final sub = subscription;
       subscription = null;
@@ -198,18 +200,19 @@ class CliServerAiChannel {
       );
 
       // D13 §12.3: every message as its trail events, the text included.
-      final translator = SdkTrailTranslator();
+      final translator = SdkTrailTranslator(providerId: transportId);
 
       subscription = query.listen(
         (message) {
           if (controller.isClosed) return;
           debugMessageTap?.call(transportId, message.raw);
-          if ((message is SdkSystemEvent && _isCredentialRejection(message.raw)) ||
+          if ((message is SdkSystemEvent &&
+                  _isCredentialRejection(message.raw)) ||
               (message is SdkAssistantMessage &&
                   message.error == 'authentication_failed')) {
             abandon(
-              WebworkAiTransportException(
-                WebworkAiTransportErrorKind.remote,
+              LlmTransportException(
+                LlmErrorKind.remote,
                 'The AI provider rejected the credential '
                 '(HTTP ${message.raw['error_status'] ?? 401}). Check the API key '
                 'or sign-in the AI server uses.',
@@ -221,8 +224,8 @@ class CliServerAiChannel {
           translator.translate(message).forEach(controller.add);
           if (message case SdkResultMessage(isError: true, :final result)) {
             controller.addError(
-              WebworkAiTransportException(
-                WebworkAiTransportErrorKind.remote,
+              LlmTransportException(
+                LlmErrorKind.remote,
                 result ?? 'The AI server reported a failed run.',
                 transportId: transportId,
               ),
@@ -326,15 +329,15 @@ class CliServerAiChannel {
 
   /// Maps an error raised by the Agent SDK layer onto the seam's error type.
   Object _translate(Object error) => switch (error) {
-    WebworkAiTransportException() => error,
-    AgentSdkQueryException() => WebworkAiTransportException(
-      WebworkAiTransportErrorKind.remote,
+    LlmTransportException() => error,
+    AgentSdkQueryException() => LlmTransportException(
+      LlmErrorKind.remote,
       error.message,
       transportId: transportId,
       cause: error,
     ),
-    _ => WebworkAiTransportException(
-      WebworkAiTransportErrorKind.protocol,
+    _ => LlmTransportException(
+      LlmErrorKind.protocol,
       'The AI server sent something the adapter could not read: $error',
       transportId: transportId,
       cause: error,

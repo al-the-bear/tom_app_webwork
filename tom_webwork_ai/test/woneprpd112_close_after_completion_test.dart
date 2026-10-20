@@ -17,6 +17,7 @@ import 'dart:async';
 import 'package:test/test.dart';
 import 'package:tom_vscode_scripting_api/tom_vscode_scripting_api.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'support/completion_events.dart';
@@ -58,9 +59,11 @@ void main() {
   ) async {
     final done = Completer<String>();
     zone.zone.run(() {
-      unawaited(textOf(
-        channel.complete(const WebworkAiCompletionRequest(prompt: 'hi')),
-      ).join().then(done.complete));
+      unawaited(
+        textOf(
+          channel.complete(const WebworkAiCompletionRequest(prompt: 'hi')),
+        ).join().then(done.complete),
+      );
     });
     while (!done.isCompleted) {
       zone.pump();
@@ -132,16 +135,20 @@ void main() {
     ]);
     await selector.initialize();
     expect(selector.isAvailable, isTrue);
-    final provider = AnthropicWebworkAiProvider(sessions: testSessions(inProcess: true), selector: selector);
+    final provider = AnthropicWebworkAiProvider(
+      sessions: testSessions(inProcess: true),
+      selector: selector,
+    );
     final zone = _PumpedZone();
     final done = Completer<String>();
     zone.zone.run(() {
-      unawaited(provider
-          .complete(
-            const WebworkAiRequest(task: WebworkAiTask.generate, prompt: 'hi'),
-          )
-          .join()
-          .then(done.complete));
+      unawaited(
+        llmAnswerText(
+          provider.run(
+            webworkAiRequest(task: WebworkAiTask.generate, instruction: 'hi'),
+          ),
+        ).join().then(done.complete),
+      );
     });
     while (!done.isCompleted) {
       zone.pump();

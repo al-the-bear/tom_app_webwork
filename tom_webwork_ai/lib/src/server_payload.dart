@@ -39,8 +39,8 @@ import 'package:meta/meta.dart';
 // For `webworkAiServerScriptName` and the Node floor. The producer, the
 // verifier and the consumer must name the same file, and one declaration is
 // how that stops being a thing anyone has to remember.
-import 'package:tom_webwork_core/tom_webwork_core.dart'
-    show WebworkNodeResolution;
+
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'transport/ai_transport.dart';
 import 'transport/standalone_transport.dart';
@@ -175,10 +175,7 @@ WebworkAgentSdkPlatformChoice chooseWebworkAgentSdkPlatform({
     );
   }
   final suffix = '$nodePlatform-$nodeArch';
-  final accepted = {
-    suffix,
-    if (nodePlatform == 'linux') '$suffix-musl',
-  };
+  final accepted = {suffix, if (nodePlatform == 'linux') '$suffix-musl'};
   if (shipped.any(accepted.contains)) {
     return WebworkAgentSdkPlatformChoice._(suffix, null);
   }
@@ -628,8 +625,7 @@ Future<int> runWebworkAiCommand(
     workingDirectory: workingDirectory,
     environment: environment,
     includeParentEnvironment: true,
-    runInShell:
-        Platform.isWindows && executable.toLowerCase().endsWith('.cmd'),
+    runInShell: Platform.isWindows && executable.toLowerCase().endsWith('.cmd'),
   );
   // stdin is never written; closing it keeps npm from waiting on a prompt.
   unawaited(process.stdin.close());
@@ -712,8 +708,8 @@ class WebworkAiServerInstaller {
     required this.installDir,
     List<String>? npmCommand,
     WebworkAiCommandRunner? runCommand,
-  })  : _npmCommand = npmCommand,
-        _run = runCommand ?? runWebworkAiCommand;
+  }) : _npmCommand = npmCommand,
+       _run = runCommand ?? runWebworkAiCommand;
 
   /// The `<app-data>/ai` directory for an app data directory.
   static String installDirFor(String appDataDirectory) =>
@@ -749,7 +745,7 @@ class WebworkAiServerInstaller {
   /// the same resolution — nothing found, not runnable, or below the floor —
   /// so the notice says the same thing whichever of the two looked first.
   Future<(WebworkNodeRuntime?, String?)> _probeNode(
-    WebworkNodeResolution node,
+    LlmNodeResolution node,
   ) async {
     final nodeExecutable = node.executable;
     if (nodeExecutable == null) return (null, webworkNodeMissingReason(node));
@@ -824,7 +820,7 @@ class WebworkAiServerInstaller {
   /// [onProgress] receives a line per step and every line npm writes, so the
   /// notice can show that a download of a quarter of a gigabyte is moving.
   Future<WebworkAiServerInstallResult> install({
-    required WebworkNodeResolution node,
+    required LlmNodeResolution node,
     void Function(String line)? onProgress,
   }) async {
     void say(String line) => onProgress?.call(line);
@@ -906,7 +902,9 @@ class WebworkAiServerInstaller {
         // The probed Node first on PATH: npm and the SDK's install scripts
         // spawn `node` by name, and it has to be this one.
         environment: {
-          'PATH': inherited.isEmpty ? nodeDir : '$nodeDir$pathSeparator$inherited',
+          'PATH': inherited.isEmpty
+              ? nodeDir
+              : '$nodeDir$pathSeparator$inherited',
         },
         onOutput: (line) {
           tail.add(line);

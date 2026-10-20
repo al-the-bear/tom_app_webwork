@@ -22,7 +22,7 @@ library;
 import 'dart:async';
 
 import 'package:meta/meta.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'transport/ai_transport.dart';
 
@@ -81,7 +81,7 @@ Future<WebworkAiProbe> probeWebworkAiModel(
   try {
     try {
       await transport.connect();
-    } on WebworkAiTransportException catch (e) {
+    } on LlmTransportException catch (e) {
       return WebworkAiProbe(
         WebworkAiProbeOutcome.unreachable,
         clock.elapsed,
@@ -95,11 +95,12 @@ Future<WebworkAiProbe> probeWebworkAiModel(
               prompt: 'Reply with the single word OK.',
             ),
           )
-          .map((event) => switch (event) {
-                WebworkAiTrailed(event: WebworkAiTextDelta(:final text)) =>
-                  text,
-                _ => '',
-              })
+          .map(
+            (event) => switch (event) {
+              WebworkAiTrailed(event: LlmTextDelta(:final text)) => text,
+              _ => '',
+            },
+          )
           .where((text) => text.trim().isNotEmpty)
           .first
           .timeout(bound);
@@ -125,8 +126,8 @@ Future<WebworkAiProbe> probeWebworkAiModel(
         'usually no Anthropic credential is available to it '
         '($_credentialHint)',
       );
-    } on WebworkAiTransportException catch (e) {
-      if (e.kind == WebworkAiTransportErrorKind.unreachable) {
+    } on LlmTransportException catch (e) {
+      if (e.kind == LlmErrorKind.unreachable) {
         return WebworkAiProbe(
           WebworkAiProbeOutcome.unreachable,
           clock.elapsed,

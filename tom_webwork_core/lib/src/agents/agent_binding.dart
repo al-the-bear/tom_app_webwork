@@ -2,8 +2,9 @@
 /// agent-facing presentations rendered from it, and the §7.4 multi-call run.
 ///
 /// **One registry, presentations that render it.** A provider sees the tool
-/// set either as native tool declarations ([WebworkAgentToolBinding.nativeDeclarations])
-/// or through the in-process MCP server ([WebworkInProcessMcpServer]). Both are
+/// set either as the contract's tool declarations
+/// ([WebworkAgentToolBinding.declarations], or their Anthropic shape
+/// [WebworkAgentToolBinding.nativeDeclarations]) or through the in-process MCP server ([WebworkInProcessMcpServer]). Both are
 /// generated from [WebworkAgentToolBinding.registry] on every call, and both
 /// dispatch back into it through [WebworkAgentToolRegistry.invoke] — so
 /// neither can declare a tool the registry does not hold, nor run one without
@@ -16,6 +17,9 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+
+import 'package:meta/meta.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import '../model/preview_then_apply.dart';
 import 'agent_audit.dart';
@@ -75,7 +79,7 @@ final class WebworkAgentToolResult {
 /// **Per request, never installed.** A provider receives a binding on the
 /// request that may use it and holds it for that request only, so an
 /// invocation's scope and consent cannot outlive the action that granted them.
-final class WebworkAgentToolBinding {
+final class WebworkAgentToolBinding implements LlmToolBinding {
   WebworkAgentToolBinding({
     required this.context,
     WebworkAgentToolRegistry? registry,
@@ -97,6 +101,30 @@ final class WebworkAgentToolBinding {
       if (step.error != null) return step;
     }
     return null;
+  }
+
+  /// The tool set as the contract declares tools — one descriptor per tool
+  /// in [registry], generated every time.
+  @override
+  List<ToolDescriptor> get declarations => [
+    for (final tool in registry.tools)
+      ToolDescriptor(
+        name: tool.name,
+        description: tool.summary,
+        parametersSchema: tool.arguments.toJsonSchema(),
+      ),
+  ];
+
+  /// Runs the call [name] with [arguments] through [dispatch] and answers what
+  /// the model is told — a refusal included, as an error answer.
+  @override
+  Future<LlmToolAnswer> call(
+    String name,
+    Map<String, Object?> arguments,
+  ) async {
+    final answer =
+        await _dispatch(name, arguments, WebworkAuditEntryPoint.agent);
+    return (isError: answer.isError, text: answer.toText());
   }
 
   /// The tool set as native provider tool declarations —
@@ -122,6 +150,10 @@ final class WebworkAgentToolBinding {
   ///
   /// The calls are recorded as arriving natively (`entry: agent`); the MCP
   /// server's own dispatch records its calls as `mcp` (D35 §6.2).
+  ///
+  /// The full result, where [call] answers the model only — the seam a test
+  /// drives a run through when it asserts on the result's value.
+  @visibleForTesting
   Future<WebworkAgentToolResult> dispatch(
     String name,
     Map<String, Object?> input,

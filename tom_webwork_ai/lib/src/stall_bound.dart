@@ -13,7 +13,7 @@ library;
 
 import 'dart:async';
 
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'transport/ai_transport.dart';
 
@@ -64,9 +64,9 @@ const defaultAiStallTimeout = Duration(seconds: 120);
 
 /// [events] as the run's trail (D13 §12.3): [prelude] first, then every
 /// [WebworkAiTrailed] event in order, ending in exactly one
-/// [WebworkAiRunEnded] — the far end's, `completed` when the stream ends
-/// without one, `failed` after a [WebworkAiRunError] when it fails, and
-/// `timeout` after a [WebworkAiStall] when nothing at all arrives for
+/// [LlmRunEnded] — the far end's, `completed` when the stream ends
+/// without one, `failed` after a [LlmRunError] when it fails, and
+/// `timeout` after a [LlmStall] when nothing at all arrives for
 /// [stallGap]. The stream itself never errors: a failure is part of the
 /// trail. [onFailure] observes a transport failure (the provider closes the
 /// §8 gate on `unreachable`); [onUnmapped] is told, once per run, of each
@@ -102,20 +102,23 @@ const defaultAiStallTimeout = Duration(seconds: 120);
 /// precisely when an `async*` generator is suspended at an `await` it cannot
 /// be resumed from. The abort on a stall is **not awaited**: a cancel that
 /// itself hung would reinstate exactly the hang this bound exists to end.
-Stream<WebworkAiTrailEvent> boundedAiRun(
+Stream<LlmEvent> boundedAiRun(
   Stream<WebworkAiCompletionEvent> events, {
   required Duration stallGap,
   required String transportId,
-  List<WebworkAiTrailEvent> prelude = const [],
-  void Function(WebworkAiTransportException failure)? onFailure,
+  List<LlmEvent> prelude = const [],
+  void Function(LlmTransportException failure)? onFailure,
   void Function(String messageType)? onUnmapped,
 }) {
-  final controller = StreamController<WebworkAiTrailEvent>();
+  final controller = StreamController<LlmEvent>();
   StreamSubscription<WebworkAiCompletionEvent>? subscription;
   Timer? stall;
   final clock = Stopwatch();
   final unmapped = <String>{};
-  var toolCalls = 0;
+  // The run's account, so the run it ends carries its report (and, failed,
+  // the reason) whichever way it ends.
+  final account = LlmRunAccount(providerId: transportId);
+  prelude.forEach(account.observe);
 
   void stopClock() {
     stall?.cancel();
@@ -125,7 +128,7 @@ Stream<WebworkAiTrailEvent> boundedAiRun(
   /// Ends the run with [events] and aborts the remote query by cancelling the
   /// transport's stream. Reported first, cancelled second: the caller already
   /// has its answer, and a cancel that itself hung would reinstate the hang.
-  void end(List<WebworkAiTrailEvent> events) {
+  void end(List<LlmEvent> events) {
     stopClock();
     if (controller.isClosed) return;
     events.forEach(controller.add);
@@ -135,22 +138,27 @@ Stream<WebworkAiTrailEvent> boundedAiRun(
     if (sub != null) unawaited(sub.cancel());
   }
 
-  WebworkAiRunEnded ended(WebworkAiRunOutcome outcome) => WebworkAiRunEnded(
-        outcome,
-        toolCalls: toolCalls,
-        duration: clock.elapsed,
-      );
+  LlmRunEnded ended(LlmRunOutcome outcome, {LlmRunError? error}) => account.end(
+    outcome,
+    duration: clock.elapsed,
+    failure: error == null
+        ? null
+        : LlmFailure(classCode: error.errorKind.name, message: error.message),
+  );
 
   /// Ends the run because nothing has arrived for [stallGap].
-  void abandonAsStalled() => end([
-        WebworkAiStall(stallGap),
-        WebworkAiRunError(
-          WebworkAiTransportErrorKind.timeout,
-          'The AI server accepted the request and then sent nothing for '
-          '${_describe(stallGap)}.',
-        ),
-        ended(WebworkAiRunOutcome.timeout),
-      ]);
+  void abandonAsStalled() {
+    final error = LlmRunError(
+      LlmErrorKind.timeout,
+      'The AI server accepted the request and then sent nothing for '
+      '${_describe(stallGap)}.',
+    );
+    end([
+      LlmStall(stallGap),
+      error,
+      ended(LlmRunOutcome.timeout, error: error),
+    ]);
+  }
 
   /// Restarts the silence clock. Called for **every** event, not only text.
   void noteLiveness() {
@@ -167,8 +175,8 @@ Stream<WebworkAiTrailEvent> boundedAiRun(
         noteLiveness();
         switch (event) {
           case WebworkAiTrailed(:final event):
-            if (event is WebworkAiToolCall) toolCalls++;
-            if (event is WebworkAiRunEnded) {
+            account.observe(event);
+            if (event is LlmRunEnded) {
               // The far end's own end, with its turn count; nothing follows.
               end([event]);
               return;
@@ -182,21 +190,19 @@ Stream<WebworkAiTrailEvent> boundedAiRun(
       },
       onError: (Object error, StackTrace stack) {
         if (controller.isClosed) return;
-        final failure = error is WebworkAiTransportException
+        final failure = error is LlmTransportException
             ? error
-            : WebworkAiTransportException(
-                WebworkAiTransportErrorKind.protocol,
+            : LlmTransportException(
+                LlmErrorKind.protocol,
                 'The AI transport failed (${error.runtimeType}).',
                 transportId: transportId,
                 cause: error,
               );
         onFailure?.call(failure);
-        end([
-          WebworkAiRunError(failure.kind, failure.message),
-          ended(WebworkAiRunOutcome.failed),
-        ]);
+        final reported = LlmRunError(failure.kind, failure.message);
+        end([reported, ended(LlmRunOutcome.failed, error: reported)]);
       },
-      onDone: () => end([ended(WebworkAiRunOutcome.completed)]),
+      onDone: () => end([ended(LlmRunOutcome.completed)]),
     );
     // Armed only once the transport's stream is being listened to, so the
     // clock measures the far end's silence rather than our own setup.
@@ -214,6 +220,5 @@ Stream<WebworkAiTrailEvent> boundedAiRun(
 }
 
 /// `120 s` for the production bound, `300 ms` for a test's.
-String _describe(Duration gap) => gap.inSeconds >= 1
-    ? '${gap.inSeconds} s'
-    : '${gap.inMilliseconds} ms';
+String _describe(Duration gap) =>
+    gap.inSeconds >= 1 ? '${gap.inSeconds} s' : '${gap.inMilliseconds} ms';

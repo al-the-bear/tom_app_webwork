@@ -25,8 +25,8 @@
 /// stdout; nothing is hard-coded and nothing collides with the 19900–19909
 /// range the VS Code server uses, so both can run at once.
 ///
-/// **Node.** The transport is handed a [WebworkNodeResolver] — a search of
-/// the machine (`webworkDiscoverNode`) or the one executable `ai.nodePath`
+/// **Node.** The transport is handed a [LlmNodeResolver] — a search of
+/// the machine (`llmDiscoverNode`) or the one executable `ai.nodePath`
 /// names — and never the bare name `node`: a desktop app launched from Finder
 /// gets `/usr/bin:/bin:/usr/sbin:/sbin` as its `PATH`, on which `node` is
 /// nowhere (woneqrb4). The resolution is made once, on the first probe, and
@@ -45,6 +45,7 @@ import 'dart:io';
 import 'package:meta/meta.dart';
 import 'package:tom_vscode_scripting_api/tom_vscode_scripting_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import '../server_payload.dart';
 import 'ai_transport.dart';
@@ -92,15 +93,15 @@ const webworkAiServerPayloadDir = 'ai';
 /// SDK's, which needs no separate defence: npm enforces the manifest at
 /// install time, so a runtime below it cannot install the payload at all.
 ///
-/// The number itself is core's `webworkRequiredNodeMajorVersion`, so the
+/// The number itself is core's `llmRequiredNodeMajorVersion`, so the
 /// discovery that picks a Node and the probe that checks one enforce the same
 /// floor.
-const requiredNodeMajorVersion = webworkRequiredNodeMajorVersion;
+const requiredNodeMajorVersion = llmRequiredNodeMajorVersion;
 
 /// Reaches Anthropic through a Node server Webwork starts and owns.
 class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
   /// Produces the Node this transport runs on: the app's search of the
-  /// machine, or a path the caller vouches for (`webworkNodeAt`).
+  /// machine, or a path the caller vouches for (`llmNodeAt`).
   ///
   /// Run on the first probe rather than at construction, because the search
   /// spawns `--version` runs and the selector is built before the settings
@@ -108,19 +109,19 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
   /// for the transport's lifetime; one that found none is run again on the
   /// next probe, so a user who installs Node and presses Retry is not told
   /// about the machine as it was.
-  final WebworkNodeResolver _resolveNode;
+  final LlmNodeResolver _resolveNode;
 
-  WebworkNodeResolution? _node;
+  LlmNodeResolution? _node;
 
   /// The resolution this transport is running on, once a probe has made it;
   /// null before that.
-  WebworkNodeResolution? get node => _node;
+  LlmNodeResolution? get node => _node;
 
   /// The executable the resolution named, or null before a probe or when it
   /// named none.
   String? get nodeExecutable => _node?.executable;
 
-  Future<WebworkNodeResolution> _resolved() async {
+  Future<LlmNodeResolution> _resolved() async {
     final kept = _node;
     if (kept != null && kept.found) return kept;
     return _node = await _resolveNode();
@@ -215,7 +216,7 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
   final void Function(String line)? onStderr;
 
   StandaloneNodeAiTransport({
-    required WebworkNodeResolver node,
+    required LlmNodeResolver node,
     String? serverScript,
     this.installer,
     this.apiKey,
@@ -223,12 +224,13 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
     this.startupTimeout = const Duration(seconds: 20),
     this.onStderr,
     CliServerAiChannel Function(int port)? channelFactory,
-  })  : _resolveNode = node,
-        _credentialIsolationRoot = credentialIsolationRoot,
-        serverScript = serverScript ??
-            installer?.serverScript ??
-            resolveDefaultServerScript(),
-        _channelFactory = channelFactory;
+  }) : _resolveNode = node,
+       _credentialIsolationRoot = credentialIsolationRoot,
+       serverScript =
+           serverScript ??
+           installer?.serverScript ??
+           resolveDefaultServerScript(),
+       _channelFactory = channelFactory;
 
   /// The transport a packaged app uses: the server installed under
   /// [appDataDirectory], from the source the app carries beside its
@@ -240,7 +242,7 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
   /// developer who points at a server has installed it already.
   factory StandaloneNodeAiTransport.forApp({
     required String appDataDirectory,
-    required WebworkNodeResolver node,
+    required LlmNodeResolver node,
     String? apiKey,
     void Function(String line)? onStderr,
   }) {
@@ -282,12 +284,12 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
   /// through the same Agent SDK. A user switching paths must not find that the
   /// feature set moved.
   @override
-  WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
-        canComplete: true,
-        canEmbed: false,
-        canUseTools: true,
-        maxContextTokens: 180000,
-      );
+  LlmCapabilities get capabilities => const LlmCapabilities(
+    canComplete: true,
+    canEmbed: false,
+    canUseTools: true,
+    maxContextTokens: 180000,
+  );
 
   @override
   bool get isConnected => _channel?.isConnected ?? false;
@@ -435,12 +437,12 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
     Duration startupTimeout,
   ) =>
       () => StandaloneNodeAiTransport(
-            node: () async => WebworkNodeResolution.explicit(executable),
-            serverScript: serverScript,
-            apiKey: apiKey,
-            credentialIsolationRoot: credentialIsolationRoot,
-            startupTimeout: startupTimeout,
-          );
+        node: () async => LlmNodeResolution.explicit(executable),
+        serverScript: serverScript,
+        apiKey: apiKey,
+        credentialIsolationRoot: credentialIsolationRoot,
+        startupTimeout: startupTimeout,
+      );
 
   @override
   Future<void> connect() async {
@@ -453,15 +455,15 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
 
     final installProblem = _installProblem();
     if (installProblem != null) {
-      throw WebworkAiTransportException(
-        WebworkAiTransportErrorKind.unreachable,
+      throw LlmTransportException(
+        LlmErrorKind.unreachable,
         'Could not start the standalone AI server: $installProblem.',
         transportId: id,
       );
     }
     if (!File(serverScript).existsSync()) {
-      throw WebworkAiTransportException(
-        WebworkAiTransportErrorKind.unreachable,
+      throw LlmTransportException(
+        LlmErrorKind.unreachable,
         'The standalone AI server script was not found at "$serverScript". '
         'Set $standaloneScriptEnvVar or configure the path in settings.',
         transportId: id,
@@ -474,11 +476,11 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
     final resolution = await _resolved();
     final nodeProblem = await webworkNodeProblemFor(resolution);
     if (nodeProblem != null) {
-      throw WebworkAiTransportException(
+      throw LlmTransportException(
         // Permanent until the machine changes, so closing the §8 gate is the
         // right consequence — unlike a stalled completion, which says nothing
         // about whether the backend can be reached.
-        WebworkAiTransportErrorKind.unreachable,
+        LlmErrorKind.unreachable,
         'Could not start the standalone AI server: $nodeProblem.',
         transportId: id,
       );
@@ -490,8 +492,8 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
     try {
       isolatedConfigDir = key == null ? null : _createIsolatedConfigDir();
     } on FileSystemException catch (e) {
-      throw WebworkAiTransportException(
-        WebworkAiTransportErrorKind.unreachable,
+      throw LlmTransportException(
+        LlmErrorKind.unreachable,
         'Could not start the standalone AI server: no private configuration '
         'directory could be made for the AI key '
         '(${e.osError?.message ?? e.message}). Check that the app\'s data '
@@ -524,8 +526,8 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
       );
     } on ProcessException catch (e) {
       _removeIsolatedConfigDir();
-      throw WebworkAiTransportException(
-        WebworkAiTransportErrorKind.unreachable,
+      throw LlmTransportException(
+        LlmErrorKind.unreachable,
         'Could not start the standalone AI server: "$nodeExecutable" is not '
         'runnable. Install Node.js or point the setting at it.',
         transportId: id,
@@ -539,15 +541,19 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
     _stderrSub = process.stderr
         .transform(utf8.decoder)
         .transform(const LineSplitter())
-        .listen((line) {
-      _stderrTail.add(line);
-      if (_stderrTail.length > _stderrTailLines) _stderrTail.removeAt(0);
-      onStderr?.call(line);
-    }, onDone: () {
-      if (!stderrDrained.isCompleted) stderrDrained.complete();
-    }, onError: (Object _) {
-      if (!stderrDrained.isCompleted) stderrDrained.complete();
-    });
+        .listen(
+          (line) {
+            _stderrTail.add(line);
+            if (_stderrTail.length > _stderrTailLines) _stderrTail.removeAt(0);
+            onStderr?.call(line);
+          },
+          onDone: () {
+            if (!stderrDrained.isCompleted) stderrDrained.complete();
+          },
+          onError: (Object _) {
+            if (!stderrDrained.isCompleted) stderrDrained.complete();
+          },
+        );
 
     final int port;
     try {
@@ -570,14 +576,18 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
   /// Returns the channel's stream **directly** — see the hosted transport for
   /// why a wrapping generator would break cancellation.
   @override
-  Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) {
+  Stream<WebworkAiCompletionEvent> complete(
+    WebworkAiCompletionRequest request,
+  ) {
     final channel = _channel;
     if (channel == null) {
-      return Stream.error(WebworkAiTransportException(
-        WebworkAiTransportErrorKind.unreachable,
-        'The standalone AI transport is not connected.',
-        transportId: id,
-      ));
+      return Stream.error(
+        LlmTransportException(
+          LlmErrorKind.unreachable,
+          'The standalone AI transport is not connected.',
+          transportId: id,
+        ),
+      );
     }
     return channel.complete(request);
   }
@@ -651,68 +661,77 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
         .transform(utf8.decoder)
         .transform(const LineSplitter())
         .listen((line) {
-      if (ready.isCompleted) return;
-      if (!line.startsWith(standaloneReadyPrefix)) {
-        onStderr?.call(line);
-        return;
-      }
-      try {
-        final payload =
-            jsonDecode(line.substring(standaloneReadyPrefix.length));
-        final port = (payload as Map)['port'];
-        if (port is int) {
-          ready.complete(port);
-        } else {
-          ready.completeError(WebworkAiTransportException(
-            WebworkAiTransportErrorKind.protocol,
-            'The standalone AI server announced no port.',
-            transportId: id,
-          ));
-        }
-      } on Object catch (e) {
-        ready.completeError(WebworkAiTransportException(
-          WebworkAiTransportErrorKind.protocol,
-          'The standalone AI server sent an unreadable ready line.',
-          transportId: id,
-          cause: e,
-        ));
-      }
-    });
+          if (ready.isCompleted) return;
+          if (!line.startsWith(standaloneReadyPrefix)) {
+            onStderr?.call(line);
+            return;
+          }
+          try {
+            final payload = jsonDecode(
+              line.substring(standaloneReadyPrefix.length),
+            );
+            final port = (payload as Map)['port'];
+            if (port is int) {
+              ready.complete(port);
+            } else {
+              ready.completeError(
+                LlmTransportException(
+                  LlmErrorKind.protocol,
+                  'The standalone AI server announced no port.',
+                  transportId: id,
+                ),
+              );
+            }
+          } on Object catch (e) {
+            ready.completeError(
+              LlmTransportException(
+                LlmErrorKind.protocol,
+                'The standalone AI server sent an unreadable ready line.',
+                transportId: id,
+                cause: e,
+              ),
+            );
+          }
+        });
 
-    unawaited(process.exitCode.then((code) async {
-      if (ready.isCompleted) return;
-      // The exit code and the child's last stderr lines travel on different
-      // pipes, and the exit routinely arrives first — measured: one run in
-      // twenty reported "wrote nothing to stderr" for a child that had written
-      // its cause. So the report waits for stderr to close, bounded, because a
-      // grandchild that inherited the pipe can hold it open after the child
-      // itself is gone.
-      await _stderrDrained?.future.timeout(
-        stderrDrainBound,
-        onTimeout: () {},
-      );
-      if (ready.isCompleted) return;
-      ready.completeError(WebworkAiTransportException(
-        WebworkAiTransportErrorKind.unreachable,
-        // Two exits, two different facts. A child that died on its own is a
-        // failure to start; a child we killed because someone closed the
-        // transport mid-start is not the child's doing at all, and saying so
-        // is the difference between a report that points at the cause and one
-        // that points at the corpse.
-        _closing
-            ? 'The standalone AI transport was closed while its server was '
-                'starting.'
-            : 'The standalone AI server exited with code $code before it was '
-                'ready.${_stderrTail.isEmpty ? ' It wrote nothing to stderr.' : ' Its last output: ${_stderrTail.join(' | ')}'}',
-        transportId: id,
-      ));
-    }));
+    unawaited(
+      process.exitCode.then((code) async {
+        if (ready.isCompleted) return;
+        // The exit code and the child's last stderr lines travel on different
+        // pipes, and the exit routinely arrives first — measured: one run in
+        // twenty reported "wrote nothing to stderr" for a child that had written
+        // its cause. So the report waits for stderr to close, bounded, because a
+        // grandchild that inherited the pipe can hold it open after the child
+        // itself is gone.
+        await _stderrDrained?.future.timeout(
+          stderrDrainBound,
+          onTimeout: () {},
+        );
+        if (ready.isCompleted) return;
+        ready.completeError(
+          LlmTransportException(
+            LlmErrorKind.unreachable,
+            // Two exits, two different facts. A child that died on its own is a
+            // failure to start; a child we killed because someone closed the
+            // transport mid-start is not the child's doing at all, and saying so
+            // is the difference between a report that points at the cause and one
+            // that points at the corpse.
+            _closing
+                ? 'The standalone AI transport was closed while its server was '
+                      'starting.'
+                : 'The standalone AI server exited with code $code before it was '
+                      'ready.${_stderrTail.isEmpty ? ' It wrote nothing to stderr.' : ' Its last output: ${_stderrTail.join(' | ')}'}',
+            transportId: id,
+          ),
+        );
+      }),
+    );
 
     try {
       return await ready.future.timeout(
         startupTimeout,
-        onTimeout: () => throw WebworkAiTransportException(
-          WebworkAiTransportErrorKind.timeout,
+        onTimeout: () => throw LlmTransportException(
+          LlmErrorKind.timeout,
           'The standalone AI server did not become ready within '
           '${startupTimeout.inSeconds}s.',
           transportId: id,
@@ -724,9 +743,9 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
   }
 
   CliServerAiChannel _buildChannel(int port) => CliServerAiChannel(
-        transportId: id,
-        client: VSCodeBridgeClient(host: '127.0.0.1', port: port),
-      );
+    transportId: id,
+    client: VSCodeBridgeClient(host: '127.0.0.1', port: port),
+  );
 }
 
 /// Why the Node [node] resolved cannot run the AI server, as a sentence naming
@@ -738,7 +757,7 @@ class StandaloneNodeAiTransport implements WebworkAiInstallableTransport {
 /// the three can never disagree about the same runtime, and the sentence a
 /// user sees in the §8 gate is the one they get if they force a connection or
 /// press Install anyway.
-Future<String?> webworkNodeProblemFor(WebworkNodeResolution node) async {
+Future<String?> webworkNodeProblemFor(LlmNodeResolution node) async {
   final executable = node.executable;
   if (executable == null) return webworkNodeMissingReason(node);
   return webworkNodeProblem(executable);
@@ -761,18 +780,17 @@ Future<String?> webworkNodeProblemFor(WebworkNodeResolution node) async {
 Future<String?> webworkNodeProblem(String nodeExecutable) async {
   final ProcessResult result;
   try {
-    result = await Process.run(
-      nodeExecutable,
-      const ['--version'],
-      runInShell: false,
-    );
+    result = await Process.run(nodeExecutable, const [
+      '--version',
+    ], runInShell: false);
   } on ProcessException {
     return webworkNodeNotRunnableReason(nodeExecutable);
   }
   if (result.exitCode != 0) return webworkNodeNotRunnableReason(nodeExecutable);
 
-  final match = RegExp(r'^v(\d+)\.\d+\.\d+')
-      .firstMatch('${result.stdout}${result.stderr}'.trim());
+  final match = RegExp(
+    r'^v(\d+)\.\d+\.\d+',
+  ).firstMatch('${result.stdout}${result.stderr}'.trim());
   final major = match == null ? null : int.tryParse(match.group(1)!);
   if (major != null && major < requiredNodeMajorVersion) {
     return webworkNodeTooOldReason(nodeExecutable, major);
@@ -788,7 +806,7 @@ Future<String?> webworkNodeProblem(String nodeExecutable) async {
 /// search is what makes the sentence answerable: "`/usr/local/bin/node` is
 /// v16.17.0, below 20" says to upgrade or to point the setting at the one
 /// that is new enough.
-String webworkNodeMissingReason(WebworkNodeResolution node) =>
+String webworkNodeMissingReason(LlmNodeResolution node) =>
     'no Node.js ${node.floor} or newer was found — ${node.report}. Install '
     'Node.js ${node.floor} or newer, or point the setting (Settings › AI › '
     'Node.js) at an existing installation';
@@ -842,9 +860,7 @@ String resolveServerScriptFor({required String executableDir}) {
 
 /// Every place a runnable server script is looked for, in order: source
 /// checkouts only.
-List<String> webworkAiServerScriptCandidates({
-  required String executableDir,
-}) =>
+List<String> webworkAiServerScriptCandidates({required String executableDir}) =>
     _sourceCandidates(webworkAiServerScriptName, Platform.pathSeparator);
 
 /// Every folder the server's **source** — the three files an install starts
@@ -991,13 +1007,13 @@ Map<String, String> webworkStandaloneChildEnvironment({
     // The variable as the parent spells it: Windows environments are
     // case-insensitive and commonly carry `Path`, and a second spelling would
     // be two variables to a map and one to the child.
-    final pathKey = environment.keys
-            .where((k) => k.toUpperCase() == 'PATH')
-            .firstOrNull ??
+    final pathKey =
+        environment.keys.where((k) => k.toUpperCase() == 'PATH').firstOrNull ??
         'PATH';
     final inherited = environment[pathKey] ?? '';
-    environment[pathKey] =
-        inherited.isEmpty ? nodeDir : '$nodeDir$separator$inherited';
+    environment[pathKey] = inherited.isEmpty
+        ? nodeDir
+        : '$nodeDir$separator$inherited';
   }
   return environment;
 }

@@ -16,7 +16,7 @@
 library;
 
 import 'package:tom_vscode_scripting_api/tom_vscode_scripting_api.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'ai_transport.dart';
 
@@ -44,51 +44,60 @@ class SdkTrailTranslator {
 
   int _toolCalls = 0;
 
+  /// The run's account, so the completed run it ends carries its report.
+  final LlmRunAccount _account;
+
+  /// A translator for one run of the transport [providerId].
+  SdkTrailTranslator({String providerId = ''})
+    : _account = LlmRunAccount(providerId: providerId);
+
   /// The tool calls the model has made in this run so far.
   int get toolCalls => _toolCalls;
 
   /// The events [message] means, in order.
-  List<WebworkAiCompletionEvent> translate(SdkMessage message) =>
+  List<WebworkAiCompletionEvent> translate(SdkMessage message) {
+    final events = _translate(message);
+    for (final event in events) {
+      if (event is WebworkAiTrailed) _account.observe(event.event);
+    }
+    return events;
+  }
+
+  List<WebworkAiCompletionEvent> _translate(SdkMessage message) =>
       switch (message) {
         SdkSystemMessage() when (message.subtype ?? 'init') == 'init' => [
-            WebworkAiTrailed(WebworkAiSystemInit(
+          WebworkAiTrailed(
+            LlmSystemInit(
               model: message.model,
               tools: [for (final t in message.tools) _toolName(t)],
-            )),
-          ],
+            ),
+          ),
+        ],
         SdkSystemMessage() => [
-            WebworkAiLiveness(
-              'system/${message.subtype}',
-              unmappedType: 'system/${message.subtype}',
-            ),
-          ],
+          WebworkAiLiveness(
+            'system/${message.subtype}',
+            unmappedType: 'system/${message.subtype}',
+          ),
+        ],
         SdkSystemEvent(subtype: 'api_retry') => [
-            WebworkAiTrailed(_retry(message.raw)),
-          ],
+          WebworkAiTrailed(_retry(message.raw)),
+        ],
         SdkSystemEvent() => [
-            WebworkAiLiveness(
-              'system/${message.subtype ?? 'event'}',
-              unmappedType: 'system/${message.subtype ?? 'event'}',
-            ),
-          ],
+          WebworkAiLiveness(
+            'system/${message.subtype ?? 'event'}',
+            unmappedType: 'system/${message.subtype ?? 'event'}',
+          ),
+        ],
         SdkPartialAssistantMessage() => _partial(message.event ?? const {}),
         SdkAssistantMessage() => _assistant(message),
         SdkUserMessage() => _user(message),
-        SdkResultMessage(isError: false) => [
-            WebworkAiTrailed(_usage(message)),
-            WebworkAiTrailed(WebworkAiRunEnded(
-              WebworkAiRunOutcome.completed,
-              rounds: message.numTurns,
-              toolCalls: _toolCalls,
-              duration: Duration(milliseconds: message.durationMs ?? 0),
-            )),
-          ],
+        SdkResultMessage(isError: false) => _completed(message),
         // A failed result's accounting is still the run's; the failure
         // itself is the channel's to raise, as the transport's one error type.
         SdkResultMessage() => [WebworkAiTrailed(_usage(message))],
         SdkUnknownMessage() => [
-            WebworkAiLiveness(message.type, unmappedType: message.type),
-          ],
+          WebworkAiLiveness(message.type, unmappedType: message.type),
+        ],
       };
 
   List<WebworkAiCompletionEvent> _partial(Map<String, dynamic> event) {
@@ -105,12 +114,12 @@ class SdkTrailTranslator {
             final text = delta['thinking'] as String? ?? '';
             if (text.isEmpty) break;
             _markStreamed();
-            return [WebworkAiTrailed(WebworkAiThinkingDelta(text))];
+            return [WebworkAiTrailed(LlmThinkingDelta(text))];
           case 'text_delta':
             final text = delta['text'] as String? ?? '';
             if (text.isEmpty) break;
             _markStreamed();
-            return [WebworkAiTrailed(WebworkAiTextDelta(_textPiece(text)))];
+            return [WebworkAiTrailed(LlmTextDelta(_textPiece(text)))];
         }
         return const [WebworkAiLiveness('stream_event')];
       default:
@@ -147,22 +156,27 @@ class SdkTrailTranslator {
     final events = <WebworkAiCompletionEvent>[];
     for (final block in message.content) {
       switch (block) {
-        case ThinkingBlock(:final thinking) when !streamed && thinking.isNotEmpty:
-          events.add(WebworkAiTrailed(WebworkAiThinkingDelta(thinking)));
+        case ThinkingBlock(:final thinking)
+            when !streamed && thinking.isNotEmpty:
+          events.add(WebworkAiTrailed(LlmThinkingDelta(thinking)));
         case TextBlock(:final text) when !streamed && text.isNotEmpty:
-          events.add(WebworkAiTrailed(WebworkAiTextDelta(_textPiece(text))));
+          events.add(WebworkAiTrailed(LlmTextDelta(_textPiece(text))));
         case ToolUseBlock():
           _toolCalls++;
           _toolCallSinceText = true;
-          events.add(WebworkAiTrailed(WebworkAiToolCall(
-            callId: block.id,
-            name: _toolName(block.name),
-            arguments: block.input.cast<String, Object?>(),
-          )));
+          events.add(
+            WebworkAiTrailed(
+              LlmToolCall(
+                callId: block.id,
+                name: _toolName(block.name),
+                arguments: block.input.cast<String, Object?>(),
+              ),
+            ),
+          );
         case ThinkingBlock() ||
-              TextBlock() ||
-              ToolResultBlock() ||
-              UnknownBlock():
+            TextBlock() ||
+            ToolResultBlock() ||
+            UnknownBlock():
           break;
       }
     }
@@ -175,25 +189,24 @@ class SdkTrailTranslator {
     if (message.isReplay) return const [WebworkAiLiveness('user')];
     final events = <WebworkAiCompletionEvent>[
       for (final block in message.content)
-        if (block is ToolResultBlock)
-          WebworkAiTrailed(_toolResult(block)),
+        if (block is ToolResultBlock) WebworkAiTrailed(_toolResult(block)),
     ];
     return events.isEmpty ? const [WebworkAiLiveness('user')] : events;
   }
 
-  static WebworkAiToolResult _toolResult(ToolResultBlock block) {
+  static LlmToolResult _toolResult(ToolResultBlock block) {
     final text = switch (block.content) {
       final String text => text,
       final List<Object?> parts => [
-          for (final part in parts)
-            if (part is Map && part['type'] == 'text')
-              part['text'] as String? ?? ''
-            else if (part is Map)
-              '[${part['type']}]',
-        ].join('\n'),
+        for (final part in parts)
+          if (part is Map && part['type'] == 'text')
+            part['text'] as String? ?? ''
+          else if (part is Map)
+            '[${part['type']}]',
+      ].join('\n'),
       _ => '',
     };
-    return WebworkAiToolResult(
+    return LlmToolResult(
       callId: block.toolUseId,
       isError: block.isError,
       text: text,
@@ -201,7 +214,7 @@ class SdkTrailTranslator {
     );
   }
 
-  static WebworkAiRetry _retry(Map<String, dynamic> raw) {
+  static LlmRetry _retry(Map<String, dynamic> raw) {
     final status = raw['error_status'];
     final error = raw['error'];
     final cause = [
@@ -209,20 +222,36 @@ class SdkTrailTranslator {
       if (error != null) '$error',
     ].join(': ');
     final delay = (raw['retry_delay_ms'] as num?)?.toInt();
-    return WebworkAiRetry(
+    return LlmRetry(
       attempt: (raw['attempt'] as num?)?.toInt(),
       delay: delay == null ? null : Duration(milliseconds: delay),
       cause: cause.isEmpty ? null : cause,
     );
   }
 
-  static WebworkAiUsage _usage(SdkResultMessage message) {
+  /// The successful result: its usage, then the run's end, accounted.
+  List<WebworkAiCompletionEvent> _completed(SdkResultMessage message) {
+    final usage = _usage(message);
+    _account.observe(usage);
+    return [
+      WebworkAiTrailed(usage),
+      WebworkAiTrailed(
+        _account.end(
+          LlmRunOutcome.completed,
+          rounds: message.numTurns,
+          duration: Duration(milliseconds: message.durationMs ?? 0),
+        ),
+      ),
+    ];
+  }
+
+  static LlmUsage _usage(SdkResultMessage message) {
     final usage = message.usage ?? const {};
     int? count(Map<String, dynamic> map, String key) =>
         (map[key] as num?)?.toInt();
     final models = (message.raw['modelUsage'] as Map?)?.cast<String, dynamic>();
     final apiMs = message.durationApiMs;
-    return WebworkAiUsage(
+    return LlmUsage(
       inputTokens: count(usage, 'input_tokens'),
       outputTokens: count(usage, 'output_tokens'),
       cacheReadTokens: count(usage, 'cache_read_input_tokens'),
@@ -233,17 +262,25 @@ class SdkTrailTranslator {
         if (models != null)
           for (final entry in models.entries)
             if (entry.value is Map)
-              WebworkAiModelUsage(
+              LlmModelUsage(
                 model: entry.key,
-                inputTokens: count(entry.value as Map<String, dynamic>, 'inputTokens'),
-                outputTokens:
-                    count(entry.value as Map<String, dynamic>, 'outputTokens'),
+                inputTokens: count(
+                  entry.value as Map<String, dynamic>,
+                  'inputTokens',
+                ),
+                outputTokens: count(
+                  entry.value as Map<String, dynamic>,
+                  'outputTokens',
+                ),
                 cacheReadTokens: count(
-                    entry.value as Map<String, dynamic>, 'cacheReadInputTokens'),
-                cacheWriteTokens: count(entry.value as Map<String, dynamic>,
-                    'cacheCreationInputTokens'),
-                costUsd:
-                    ((entry.value as Map)['costUSD'] as num?)?.toDouble(),
+                  entry.value as Map<String, dynamic>,
+                  'cacheReadInputTokens',
+                ),
+                cacheWriteTokens: count(
+                  entry.value as Map<String, dynamic>,
+                  'cacheCreationInputTokens',
+                ),
+                costUsd: ((entry.value as Map)['costUSD'] as num?)?.toDouble(),
               ),
       ],
     );

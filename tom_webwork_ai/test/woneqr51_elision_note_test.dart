@@ -12,6 +12,7 @@ import 'dart:async';
 import 'package:test/test.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 import 'support/sessions.dart';
 
 /// A transport that answers at once and keeps every request it was handed.
@@ -27,11 +28,11 @@ class _RecordingTransport implements WebworkAiTransport {
   String get id => 'recording';
 
   @override
-  WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
-        canComplete: true,
-        canEmbed: false,
-        maxContextTokens: 1000,
-      );
+  LlmCapabilities get capabilities => const LlmCapabilities(
+    canComplete: true,
+    canEmbed: false,
+    maxContextTokens: 1000,
+  );
 
   @override
   bool get isConnected => _connected;
@@ -49,9 +50,11 @@ class _RecordingTransport implements WebworkAiTransport {
   Future<void> connect() async => _connected = true;
 
   @override
-  Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) {
+  Stream<WebworkAiCompletionEvent> complete(
+    WebworkAiCompletionRequest request,
+  ) {
     received.add(request);
-    return Stream.value(const WebworkAiTrailed(WebworkAiTextDelta('ok')));
+    return Stream.value(const WebworkAiTrailed(LlmTextDelta('ok')));
   }
 
   @override
@@ -59,13 +62,16 @@ class _RecordingTransport implements WebworkAiTransport {
 }
 
 Future<({AnthropicWebworkAiProvider provider, _RecordingTransport transport})>
-    _provider() async {
+_provider() async {
   final transport = _RecordingTransport();
   final selector = WebworkAiTransportSelector([transport]);
   addTearDown(selector.dispose);
   await selector.initialize();
   return (
-    provider: AnthropicWebworkAiProvider(sessions: testSessions(inProcess: true), selector: selector),
+    provider: AnthropicWebworkAiProvider(
+      sessions: testSessions(inProcess: true),
+      selector: selector,
+    ),
     transport: transport,
   );
 }
@@ -74,10 +80,11 @@ void main() {
   test('WONEQR51-4d: elided and excluded sections reach the wire, after the '
       'context', () async {
     final p = await _provider();
-    await p.provider
-        .complete(const WebworkAiRequest(
+    await llmAnswerText(
+      p.provider.run(
+        webworkAiRequest(
           task: WebworkAiTask.summarize,
-          prompt: 'Summarize.',
+          instruction: 'Summarize.',
           context: '# Chapter\n\nBody.',
           contextMetadata: WebworkAiContextMetadata(
             approxTokens: 5,
@@ -85,12 +92,16 @@ void main() {
             elidedSectionIds: ['sib-1'],
             excludedSectionIds: ['off-1'],
           ),
-        ))
-        .drain<void>();
+        ),
+      ),
+    ).drain<void>();
 
     final sent = p.transport.received.single;
-    expect(sent.context, startsWith('# Chapter\n\nBody.\n\n'),
-        reason: 'the material first, the caveat about it second');
+    expect(
+      sent.context,
+      startsWith('# Chapter\n\nBody.\n\n'),
+      reason: 'the material first, the caveat about it second',
+    );
     expect(sent.wirePrompt, contains('sib-1'));
     expect(sent.wirePrompt, contains('off-1'));
     expect(sent.wirePrompt, contains('AI is switched off'));
@@ -98,31 +109,35 @@ void main() {
 
   test('WONEQR51-4e: a complete context goes out untouched', () async {
     final p = await _provider();
-    await p.provider
-        .complete(const WebworkAiRequest(
+    await llmAnswerText(
+      p.provider.run(
+        webworkAiRequest(
           task: WebworkAiTask.generate,
-          prompt: 'Go on.',
+          instruction: 'Go on.',
           context: '# Chapter\n\nBody.',
-        ))
-        .drain<void>();
+        ),
+      ),
+    ).drain<void>();
     expect(p.transport.received.single.context, '# Chapter\n\nBody.');
   });
 
-  test('WONEQR51-4f: a request whose only context is excluded still says so',
-      () {
-    // A focus whose own document opted out assembles to nothing; the model is
-    // told why there is nothing rather than handed an empty context.
-    final note = webworkContextForModel(const WebworkAiRequest(
-      task: WebworkAiTask.summarize,
-      prompt: 'Summarize.',
-      contextMetadata: WebworkAiContextMetadata(
-        approxTokens: 0,
-        truncated: false,
-        elidedSectionIds: [],
-        excludedSectionIds: ['focus'],
-      ),
-    ));
-    expect(note, startsWith('Note on this context'));
-    expect(note, contains('focus'));
-  });
+  test(
+    'WONEQR51-4f: a request whose only context is excluded still says so',
+    () {
+      // A focus whose own document opted out assembles to nothing; the model is
+      // told why there is nothing rather than handed an empty context.
+      final note = (webworkAiRequest(
+        task: WebworkAiTask.summarize,
+        instruction: 'Summarize.',
+        contextMetadata: WebworkAiContextMetadata(
+          approxTokens: 0,
+          truncated: false,
+          elidedSectionIds: [],
+          excludedSectionIds: ['focus'],
+        ),
+      )).prompt.system;
+      expect(note, startsWith('Note on this context'));
+      expect(note, contains('focus'));
+    },
+  );
 }

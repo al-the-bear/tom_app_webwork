@@ -28,6 +28,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_testkit/fake_ai_run.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'support/ai_run_host.dart';
 
@@ -41,11 +42,14 @@ const privateLocator = '/docs/private.webwork';
 
 /// A provider whose completion is driven by the test: each request gets a
 /// fresh stream the test feeds, and cancelling it is recorded.
-class _StreamingProvider extends WebworkAiProvider {
+class _StreamingProvider extends LlmProvider {
+  @override
+  String get id => 'streaming-provider';
+
   _StreamingProvider({this.canEmbed = false});
 
   final bool canEmbed;
-  final List<WebworkAiRequest> requests = [];
+  final List<LlmRequest> requests = [];
   StreamController<String>? live;
 
   /// Subscriptions ended before their stream closed.
@@ -64,17 +68,17 @@ class _StreamingProvider extends WebworkAiProvider {
   String? get unavailableReason => null;
 
   @override
-  WebworkAiCapabilities get capabilities => WebworkAiCapabilities(
+  LlmCapabilities get capabilities => LlmCapabilities(
         canComplete: true,
         canEmbed: canEmbed,
         maxContextTokens: 8000,
       );
 
   @override
-  Stream<WebworkAiTrailEvent> run(WebworkAiRequest request) =>
+  Stream<LlmEvent> run(LlmRequest request) =>
       fakeAiRun(request, _answer(request));
 
-  Stream<String> _answer(WebworkAiRequest request) {
+  Stream<String> _answer(LlmRequest request) {
     requests.add(request);
     final failure = failWith;
     if (failure != null) return Stream.error(failure);
@@ -312,12 +316,13 @@ void main() {
       await tester.pumpAndSettle();
 
       final request = h.provider.requests.single;
-      expect(request.context, contains('public body'),
+      expect(request.prompt.system, contains('public body'),
           reason: 'anti-vacuity: the walk did run over the handbook');
-      expect(request.context, isNot(contains('private-body-never-sent')));
-      expect(request.context, isNot(contains('Private chapter')));
-      expect(request.contextMetadata.excludedSectionIds, [idPrivateChapter],
+      expect(request.prompt.system, isNot(contains('private-body-never-sent')));
+      expect(request.prompt.system, isNot(contains('Private chapter')));
+      expect(request.context.excludedCount, 1,
           reason: 'WONEQR51-4: the request carries the elision metadata');
+      expect(request.prompt.system, contains(idPrivateChapter));
     });
 
     testWidgets('WONEQR51-2f: the same reference contributes when the '
@@ -333,8 +338,8 @@ void main() {
       await tester.pumpAndSettle();
 
       final request = h.provider.requests.single;
-      expect(request.context, contains('private-body-never-sent'));
-      expect(request.contextMetadata.excludedSectionIds, isEmpty);
+      expect(request.prompt.system, contains('private-body-never-sent'));
+      expect(request.context.excludedCount, 0);
     });
   });
 
@@ -367,7 +372,7 @@ void main() {
 
       await _start(tester, h.app, idText, 'webwork-ai-categorize');
       await tester.pumpAndSettle();
-      final prompt = h.provider.requests.single.prompt;
+      final prompt = h.provider.requests.single.prompt.user;
       expect(prompt, contains('Existing categories: from-sibling, handbook'));
       expect(prompt, isNot(contains('from-elsewhere')));
       expect(prompt, isNot(contains('from-opted-out')));
@@ -382,7 +387,7 @@ void main() {
       final document = h.app.workspace.documents[locator]!;
       await _start(tester, h.app, idTodo, 'webwork-ai-todo');
       await tester.pumpAndSettle();
-      expect(h.provider.requests.single.prompt,
+      expect(h.provider.requests.single.prompt.user,
           contains('Task: Draft the release note'));
 
       await tester.tap(find.byKey(const Key('webwork-ai-apply')));
@@ -429,8 +434,8 @@ void main() {
         sync: WebworkSyncController(scheduler: scheduler, journal: journal),
       );
 
-      h.provider.failWith = const WebworkAiTransportException(
-        WebworkAiTransportErrorKind.unreachable,
+      h.provider.failWith = const LlmTransportException(
+        LlmErrorKind.unreachable,
         'The AI server went away.',
         transportId: 'fixture',
       );

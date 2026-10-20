@@ -36,11 +36,11 @@
 @Timeout(Duration(seconds: 90))
 library;
 
-
 import 'package:test/test.dart';
 import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'support/fake_ai_server.dart';
 import 'support/spawn_timings.dart';
@@ -58,56 +58,67 @@ const _secretUser = 'admin-ZQ7-never-send-me';
 const _secretUrl = 'https://vault-ZQ7.example.invalid';
 const _secretNotes = 'recovery-code-ZQ7-9931';
 
-WebworkSection _text(String id, String headline, String body,
-        {List<WebworkChild>? children}) =>
-    WebworkSection(
-      id: id,
-      headline: headline,
-      type: WebworkSectionType.text,
-      children: children,
-      content: {
-        'blocks': [
-          {
-            'type': 'paragraph',
-            'data': {
-              'delta': [
-                {'insert': body},
-              ],
-            },
-          },
-        ],
+WebworkSection _text(
+  String id,
+  String headline,
+  String body, {
+  List<WebworkChild>? children,
+}) => WebworkSection(
+  id: id,
+  headline: headline,
+  type: WebworkSectionType.text,
+  children: children,
+  content: {
+    'blocks': [
+      {
+        'type': 'paragraph',
+        'data': {
+          'delta': [
+            {'insert': body},
+          ],
+        },
       },
-    );
+    ],
+  },
+);
 
 /// A document whose focus section has an ordinary child and a password child.
-WebworkDocument _documentWithASecret() => WebworkDocument.of(rootId: _idFocus, sections: [
-  _text(_idFocus, 'Release notes', 'Ship the thing.', children: [
-    WebworkChild(ref: WebworkRef(sectionId: _idNote)),
-    WebworkChild(ref: WebworkRef(sectionId: _idPassword)),
-  ]),
-  _text(_idNote, 'Checklist', 'Tag the release.'),
-  WebworkSection(
-    id: _idPassword,
-    headline: 'Deployment vault',
-    type: WebworkSectionType.password,
-    content: {
-      'username': _secretUser,
-      'password': TomProtectedValue.of(_secretPassword),
-      'url': _secretUrl,
-      'notes': _secretNotes,
-    },
-  ),
-]);
+WebworkDocument _documentWithASecret() => WebworkDocument.of(
+  rootId: _idFocus,
+  sections: [
+    _text(
+      _idFocus,
+      'Release notes',
+      'Ship the thing.',
+      children: [
+        WebworkChild(ref: WebworkRef(sectionId: _idNote)),
+        WebworkChild(ref: WebworkRef(sectionId: _idPassword)),
+      ],
+    ),
+    _text(_idNote, 'Checklist', 'Tag the release.'),
+    WebworkSection(
+      id: _idPassword,
+      headline: 'Deployment vault',
+      type: WebworkSectionType.password,
+      content: {
+        'username': _secretUser,
+        'password': TomProtectedValue.of(_secretPassword),
+        'url': _secretUrl,
+        'notes': _secretNotes,
+      },
+    ),
+  ],
+);
 
 /// The request a user would actually issue on a section that happens to have a
 /// password child.
-WebworkAiRequest _summarizeRequest() => WebworkAiRequest(
-      task: WebworkAiTask.summarize,
-      prompt: 'Summarize this section.',
-      context:
-          WebworkAiContextAssembler().assemble(_documentWithASecret(), _idFocus)
-              .text,
-    );
+LlmRequest _summarizeRequest() => webworkAiRequest(
+  task: WebworkAiTask.summarize,
+  instruction: 'Summarize this section.',
+  context: WebworkAiContextAssembler()
+      .assemble(_documentWithASecret(), _idFocus)
+      .text,
+);
 
 /// The assertions applied to whatever text is proven to have crossed the wire.
 void _expectSentButSecretless(String sent) {
@@ -126,13 +137,21 @@ void _expectSentButSecretless(String sent) {
 }
 
 Future<AnthropicWebworkAiProvider> _providerOver(
-    WebworkAiTransport transport) async {
+  WebworkAiTransport transport,
+) async {
   final selector = WebworkAiTransportSelector([transport]);
   await selector.initialize();
-  expect(selector.isAvailable, isTrue,
-      reason: 'the fixture transport must be reachable for this test to mean '
-          'anything');
-  return AnthropicWebworkAiProvider(sessions: testSessions(inProcess: true), selector: selector);
+  expect(
+    selector.isAvailable,
+    isTrue,
+    reason:
+        'the fixture transport must be reachable for this test to mean '
+        'anything',
+  );
+  return AnthropicWebworkAiProvider(
+    sessions: testSessions(inProcess: true),
+    selector: selector,
+  );
 }
 
 void main() {
@@ -148,30 +167,33 @@ void main() {
       final provider = await _providerOver(transport);
       addTearDown(transport.close);
 
-      await provider.complete(_summarizeRequest()).toList();
+      await llmAnswerText(provider.run(_summarizeRequest())).toList();
 
       _expectSentButSecretless(server.receivedText);
     });
 
     test('via the standalone transport, read off the child\'s echo', () async {
       final transport = StandaloneNodeAiTransport(
-        node: webworkNodeAt(standInExecutable),
+        node: llmNodeAt(standInExecutable),
         serverScript: 'test/support/echo_ai_server.dart',
         startupTimeout: spawnStartupTimeout,
       );
       final provider = await _providerOver(transport);
       addTearDown(transport.close);
 
-      final echoed =
-          (await provider.complete(_summarizeRequest()).toList()).join();
+      final echoed = (await llmAnswerText(
+        provider.run(_summarizeRequest()),
+      ).toList()).join();
 
       _expectSentButSecretless(echoed);
     });
 
     test('the assembler yields no secret even when the password section is '
         'itself the focus', () {
-      final context = WebworkAiContextAssembler()
-          .assemble(_documentWithASecret(), _idPassword);
+      final context = WebworkAiContextAssembler().assemble(
+        _documentWithASecret(),
+        _idPassword,
+      );
       expect(context.text, contains('Deployment vault'));
       expect(context.text, isNot(contains(_secretPassword)));
       expect(context.text, isNot(contains(_secretUser)));
@@ -225,8 +247,9 @@ void main() {
       await transport.connect();
       addTearDown(transport.close);
 
-      final stream = transport
-          .complete(const WebworkAiCompletionRequest(prompt: 'Explicit.'));
+      final stream = transport.complete(
+        const WebworkAiCompletionRequest(prompt: 'Explicit.'),
+      );
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(
         server.requests.where((r) => r['method'] == 'agentSdk.queryVce'),

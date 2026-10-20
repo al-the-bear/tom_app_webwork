@@ -15,7 +15,7 @@ import 'dart:isolate';
 
 import 'package:meta/meta.dart';
 import 'package:tom_basics/diagnostics.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import '../transport/ai_transport.dart';
 import 'session_worker.dart';
@@ -37,7 +37,7 @@ class WebworkAiSessionManager {
   final WebworkAiSessionHosting hosting;
 
   /// The consolidated trails (§12.4).
-  final WebworkAiTrails trails;
+  final LlmTrails trails;
 
   /// Where a run's lifecycle is logged (§12.7 rule 4) and an unmapped
   /// far-end message type is reported, never with any of its text.
@@ -52,10 +52,10 @@ class WebworkAiSessionManager {
 
   WebworkAiSessionManager({
     this.hosting = WebworkAiSessionHosting.isolate,
-    WebworkAiTrails? trails,
+    LlmTrails? trails,
     this.diagnostics = const TomNullDiagnostics(),
     this.cancelGrace = const Duration(seconds: 2),
-  }) : trails = trails ?? WebworkAiTrails();
+  }) : trails = trails ?? LlmTrails();
 
   /// Whether [sessionId] has a run in progress.
   @visibleForTesting
@@ -63,26 +63,26 @@ class WebworkAiSessionManager {
 
   /// Runs [request] in [sessionId] over [transport], under [stallGap].
   ///
-  /// Throws [WebworkAiSessionBusyException] when the session already has a
+  /// Throws [LlmSessionBusyException] when the session already has a
   /// run (§12.1). The stream carries [prelude] and then what the session
-  /// reports, ends with one [WebworkAiRunEnded], and does not error.
+  /// reports, ends with one [LlmRunEnded], and does not error.
   /// Cancelling it cancels the run. [onFailure] observes a transport failure
   /// (the provider closes the §8 gate on `unreachable`); [tools] answers the
   /// run's D35 tool calls, here, in the main isolate.
-  Stream<WebworkAiTrailEvent> run({
+  Stream<LlmEvent> run({
     required String sessionId,
     required WebworkAiTransport transport,
     required WebworkAiCompletionRequest request,
-    required List<WebworkAiTrailEvent> prelude,
+    required List<LlmEvent> prelude,
     required Duration stallGap,
-    void Function(WebworkAiTransportException failure)? onFailure,
+    void Function(LlmTransportException failure)? onFailure,
   }) {
     if (_disposed) throw StateError('The AI sessions were closed.');
     final session = _sessions.putIfAbsent(
       sessionId,
       () => _Session(sessionId, this),
     );
-    if (session.run != null) throw WebworkAiSessionBusyException(sessionId);
+    if (session.run != null) throw LlmSessionBusyException(sessionId);
     final run = _Run(
       id: 'r${++_nextRun}',
       request: request,
@@ -113,29 +113,38 @@ class WebworkAiSessionManager {
     trails.dispose();
   }
 
-  void _log(String operation, String sessionId, _Run run,
-          [Map<String, Object?> more = const {}]) =>
-      diagnostics.log(TomDiagnosticEvent(
-        operation: operation,
-        level: TomDiagnosticLevel.info,
-        fields: {'session': sessionId, 'run': run.id, ...more},
-      ));
+  void _log(
+    String operation,
+    String sessionId,
+    _Run run, [
+    Map<String, Object?> more = const {},
+  ]) => diagnostics.log(
+    TomDiagnosticEvent(
+      operation: operation,
+      level: TomDiagnosticLevel.info,
+      fields: {'session': sessionId, 'run': run.id, ...more},
+    ),
+  );
 }
 
 /// One run in flight.
 class _Run {
   final String id;
   final WebworkAiCompletionRequest request;
-  final List<WebworkAiTrailEvent> prelude;
+  final List<LlmEvent> prelude;
   final Duration stallGap;
   final String transportId;
-  final void Function(WebworkAiTransportException failure)? onFailure;
+  final void Function(LlmTransportException failure)? onFailure;
 
   /// Broadcast, as every controller here is (woneprpd20).
-  final StreamController<WebworkAiTrailEvent> controller =
-      StreamController<WebworkAiTrailEvent>.broadcast();
+  final StreamController<LlmEvent> controller =
+      StreamController<LlmEvent>.broadcast();
 
-  int toolCalls = 0;
+  /// The run's account, so however this side ends the run, the end carries
+  /// its report or its reason.
+  final LlmRunAccount account;
+
+  int get toolCalls => account.toolCalls;
   bool ended = false;
   bool cancelled = false;
   final Stopwatch clock = Stopwatch();
@@ -147,7 +156,9 @@ class _Run {
     required this.stallGap,
     required this.transportId,
     required this.onFailure,
-  });
+  }) : account = LlmRunAccount(providerId: transportId) {
+    prelude.forEach(account.observe);
+  }
 }
 
 /// One session, as the main isolate holds it.
@@ -178,16 +189,17 @@ class _Session {
   Timer? _cancelTimer;
   Future<void>? _starting;
 
-  WebworkAiTrails get _trails => manager.trails;
+  LlmTrails get _trails => manager.trails;
 
   Future<void> start(_Run run, WebworkAiTransport transport) async {
     run.clock.start();
-    manager._log(
-        'ai.run.started', id, run,
-        {'task': _task(run), 'transport': run.transportId});
+    manager._log('ai.run.started', id, run, {
+      'task': _task(run),
+      'transport': run.transportId,
+    });
     try {
       if (!identical(_transport, transport)) {
-        await close(reason: WebworkAiSessionCloseReason.closed);
+        await close(reason: LlmSessionCloseReason.closed);
       }
       await (_starting ??= _open(transport));
     } on Object catch (e) {
@@ -222,7 +234,7 @@ class _Session {
 
   String _task(_Run run) {
     for (final e in run.prelude) {
-      if (e is WebworkAiRunStarted) return e.task.name;
+      if (e is LlmRunStarted) return e.purpose;
     }
     return 'unknown';
   }
@@ -237,7 +249,8 @@ class _Session {
           (message) => scheduleMicrotask(() => _fromWorker(message)),
         );
         _local = worker;
-        _toWorker = (message) => scheduleMicrotask(() => worker.receive(message));
+        _toWorker = (message) =>
+            scheduleMicrotask(() => worker.receive(message));
       case WebworkAiSessionHosting.isolate:
         final copy = transport.sessionCopy;
         if (copy == null) {
@@ -260,10 +273,12 @@ class _Session {
           }
         });
         exits.listen((_) => _died('The $id AI session stopped.'));
-        errors.listen((error) => _died(
-              'The $id AI session failed '
-              '(${error is List && error.isNotEmpty ? _firstLine(error.first) : 'unknown error'}).',
-            ));
+        errors.listen(
+          (error) => _died(
+            'The $id AI session failed '
+            '(${error is List && error.isNotEmpty ? _firstLine(error.first) : 'unknown error'}).',
+          ),
+        );
         _isolate = await Isolate.spawn(
           aiSessionIsolateMain,
           [inbox.sendPort, copy],
@@ -277,10 +292,7 @@ class _Session {
     }
     _trails.record(
       id,
-      WebworkAiSessionOpened(
-        sessionId: id,
-        sessionKind: WebworkAiSessionKind.internal,
-      ),
+      LlmSessionOpened(sessionId: id, sessionKind: LlmSessionKind.internal),
     );
   }
 
@@ -296,22 +308,19 @@ class _Session {
         if (run == null || run.id != message['runId'] || run.ended) return;
         _deliver(
           run,
-          WebworkAiTrailEvent.fromMap(
-            (message['event']! as Map).cast<String, Object?>(),
-          ),
+          LlmEvent.fromMap((message['event']! as Map).cast<String, Object?>()),
         );
       case 'toolCall':
         if (run == null || run.id != message['runId']) return;
         unawaited(_answerTool(run, message));
       case 'unmapped':
-        manager.diagnostics.log(TomDiagnosticEvent(
-          operation: 'ai.transport.unmapped',
-          level: TomDiagnosticLevel.debug,
-          fields: {
-            'transport': _transport?.id,
-            'type': message['type'],
-          },
-        ));
+        manager.diagnostics.log(
+          TomDiagnosticEvent(
+            operation: 'ai.transport.unmapped',
+            level: TomDiagnosticLevel.debug,
+            fields: {'transport': _transport?.id, 'type': message['type']},
+          ),
+        );
       case 'done' || 'cancelled':
         if (run != null && run.id == message['runId']) _settle(run);
     }
@@ -319,7 +328,7 @@ class _Session {
 
   Future<void> _answerTool(_Run run, Map<String, Object?> message) async {
     final tools = run.request.tools;
-    WebworkAiToolAnswer answer;
+    LlmToolAnswer answer;
     if (tools == null) {
       answer = (isError: true, text: 'This run has no tools.');
     } else {
@@ -337,21 +346,23 @@ class _Session {
   }
 
   /// Hands [event] to the run's listener and records it.
-  void _deliver(_Run run, WebworkAiTrailEvent event) {
+  void _deliver(_Run run, LlmEvent event) {
     _trails.record(id, event, runId: run.id);
-    if (event is WebworkAiToolCall) run.toolCalls++;
-    if (event case WebworkAiRunError(
-      errorKind: WebworkAiTransportErrorKind.unreachable,
+    run.account.observe(event);
+    if (event case LlmRunError(
+      errorKind: LlmErrorKind.unreachable,
       :final message,
     )) {
-      run.onFailure?.call(WebworkAiTransportException(
-        WebworkAiTransportErrorKind.unreachable,
-        message,
-        transportId: run.transportId,
-      ));
+      run.onFailure?.call(
+        LlmTransportException(
+          LlmErrorKind.unreachable,
+          message,
+          transportId: run.transportId,
+        ),
+      );
     }
     if (!run.controller.isClosed) run.controller.add(event);
-    if (event is WebworkAiRunEnded) {
+    if (event is LlmRunEnded) {
       run.ended = true;
       // Free from the moment the caller's stream ends, not from the worker's
       // `done` a message later: a run started on the next line must not find
@@ -373,11 +384,8 @@ class _Session {
     if (!run.ended) {
       _deliver(
         run,
-        WebworkAiRunEnded(
-          run.cancelled
-              ? WebworkAiRunOutcome.cancelled
-              : WebworkAiRunOutcome.completed,
-          toolCalls: run.toolCalls,
+        run.account.end(
+          run.cancelled ? LlmRunOutcome.cancelled : LlmRunOutcome.completed,
           duration: run.clock.elapsed,
         ),
       );
@@ -388,17 +396,11 @@ class _Session {
   /// Ends [run] as failed with [message] and frees the session.
   void _fail(_Run run, String message) {
     if (!run.ended) {
+      _deliver(run, LlmRunError(LlmErrorKind.protocol, message));
       _deliver(
         run,
-        WebworkAiRunError(WebworkAiTransportErrorKind.protocol, message),
-      );
-      _deliver(
-        run,
-        WebworkAiRunEnded(
-          run.cancelled
-              ? WebworkAiRunOutcome.cancelled
-              : WebworkAiRunOutcome.failed,
-          toolCalls: run.toolCalls,
+        run.account.end(
+          run.cancelled ? LlmRunOutcome.cancelled : LlmRunOutcome.failed,
           duration: run.clock.elapsed,
         ),
       );
@@ -412,16 +414,12 @@ class _Session {
     run.cancelled = true;
     _trails.record(
       id,
-      WebworkAiRunEnded(
-        WebworkAiRunOutcome.cancelled,
-        toolCalls: run.toolCalls,
-        duration: run.clock.elapsed,
-      ),
+      run.account.end(LlmRunOutcome.cancelled, duration: run.clock.elapsed),
       runId: run.id,
     );
     run.ended = true;
     manager._log('ai.run.ended', id, run, {
-      'outcome': WebworkAiRunOutcome.cancelled.name,
+      'outcome': LlmRunOutcome.cancelled.name,
       'toolCalls': run.toolCalls,
       'durationMs': run.clock.elapsed.inMilliseconds,
     });
@@ -435,10 +433,9 @@ class _Session {
     _cancelTimer = Timer(manager.cancelGrace, () {
       // It did not stop: stop the session, as §12.4 requires, so the next run
       // starts on a fresh one.
-      unawaited(close(
-        reason: WebworkAiSessionCloseReason.failed,
-        message: 'stopped',
-      ));
+      unawaited(
+        close(reason: LlmSessionCloseReason.failed, message: 'stopped'),
+      );
     });
   }
 
@@ -452,19 +449,20 @@ class _Session {
     if (run != null) _fail(run, message);
     _trails.record(
       id,
-      WebworkAiSessionClosed(WebworkAiSessionCloseReason.failed,
-          message: message),
+      LlmSessionClosed(LlmSessionCloseReason.failed, message: message),
     );
-    manager.diagnostics.log(TomDiagnosticEvent(
-      operation: 'ai.session.failed',
-      level: TomDiagnosticLevel.warn,
-      fields: {'session': id, 'reason': message},
-    ));
+    manager.diagnostics.log(
+      TomDiagnosticEvent(
+        operation: 'ai.session.failed',
+        level: TomDiagnosticLevel.warn,
+        fields: {'session': id, 'reason': message},
+      ),
+    );
   }
 
   /// Stops the host. A run in flight ends; the trail records why.
   Future<void> close({
-    WebworkAiSessionCloseReason reason = WebworkAiSessionCloseReason.closed,
+    LlmSessionCloseReason reason = LlmSessionCloseReason.closed,
     String? message,
   }) async {
     _cancelTimer?.cancel();
@@ -476,7 +474,7 @@ class _Session {
     final run = this.run;
     _release();
     if (isolate != null) {
-      if (reason == WebworkAiSessionCloseReason.closed) {
+      if (reason == LlmSessionCloseReason.closed) {
         // Asked to stop: the worker closes its transport — which reaps a
         // standalone Node child — and then exits.
         send({'op': 'stop'});
@@ -494,10 +492,7 @@ class _Session {
         _fail(run, 'The $id AI session was closed.');
       }
     }
-    _trails.record(
-      id,
-      WebworkAiSessionClosed(reason, message: message),
-    );
+    _trails.record(id, LlmSessionClosed(reason, message: message));
   }
 
   void _release() {

@@ -20,7 +20,8 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart' show webworkNodeAt;
+
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'support/credential_ai_server.dart' show credentialReportPrefix;
 import 'support/spawn_timings.dart';
@@ -56,7 +57,7 @@ void main() {
       '[1013]', () async {
     final reported = <String>[];
     final transport = StandaloneNodeAiTransport(
-      node: webworkNodeAt(standInExecutable),
+      node: llmNodeAt(standInExecutable),
       serverScript: 'test/support/credential_ai_server.dart',
       apiKey: 'sk-ant-test-wonetestb14',
       credentialIsolationRoot: root.path,
@@ -73,8 +74,11 @@ void main() {
     expect(report['names'], ['ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR']);
 
     await transport.close();
-    expect(Directory(configDir).existsSync(), isFalse,
-        reason: 'the directory is the child\'s and goes with it');
+    expect(
+      Directory(configDir).existsSync(),
+      isFalse,
+      reason: 'the directory is the child\'s and goes with it',
+    );
   });
 
   test('WONETESTB14-4: two children never share a configuration directory '
@@ -83,7 +87,7 @@ void main() {
     for (var i = 0; i < 2; i++) {
       final reported = <String>[];
       final transport = StandaloneNodeAiTransport(
-        node: webworkNodeAt(standInExecutable),
+        node: llmNodeAt(standInExecutable),
         serverScript: 'test/support/credential_ai_server.dart',
         apiKey: 'sk-ant-test-wonetestb14',
         credentialIsolationRoot: root.path,
@@ -91,8 +95,9 @@ void main() {
         onStderr: reported.add,
       );
       addTearDown(transport.close);
-      dirs.add((await _connectAndReport(transport, reported))['configDir']!
-          as String);
+      dirs.add(
+        (await _connectAndReport(transport, reported))['configDir']! as String,
+      );
     }
     expect(dirs.toSet(), hasLength(2));
   });
@@ -101,7 +106,7 @@ void main() {
       'the parent\'s is kept [1013]', () async {
     final reported = <String>[];
     final transport = StandaloneNodeAiTransport(
-      node: webworkNodeAt(standInExecutable),
+      node: llmNodeAt(standInExecutable),
       serverScript: 'test/support/credential_ai_server.dart',
       credentialIsolationRoot: root.path,
       startupTimeout: spawnStartupTimeout,

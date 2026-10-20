@@ -6,22 +6,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 /// A provider whose every session is busy.
-class _BusyProvider extends WebworkAiProvider {
+class _BusyProvider extends LlmProvider {
+  @override
+  String get id => 'busy-provider';
+
   @override
   bool get isAvailable => true;
 
   @override
-  WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
+  LlmCapabilities get capabilities => const LlmCapabilities(
         canComplete: true,
         canEmbed: false,
         maxContextTokens: 1000,
       );
 
   @override
-  Stream<WebworkAiTrailEvent> run(WebworkAiRequest request) =>
-      throw WebworkAiSessionBusyException(webworkAiSessionFor(request.task));
+  Stream<LlmEvent> run(LlmRequest request) =>
+      throw LlmSessionBusyException(llmSessionFor(request.purpose));
 
   @override
   Future<List<double>> embed(String text) => throw UnsupportedError('no');
@@ -34,17 +38,14 @@ void main() {
     final ai = WebworkAiController(provider: _BusyProvider(), diagnostics: log);
     addTearDown(ai.dispose);
 
-    final completion = ai.start(const WebworkAiRequest(
-      task: WebworkAiTask.summarize,
-      prompt: 'Sum up.',
-    ));
+    final completion = ai.start(webworkAiRequest(task: WebworkAiTask.summarize, instruction: 'Sum up.'));
     Object? failure;
     try {
       await completion.done;
     } on Object catch (e) {
       failure = e;
     }
-    expect(failure, isA<WebworkAiSessionBusyException>());
+    expect(failure, isA<LlmSessionBusyException>());
     expect(ai.describeFailure(failure!), 'The default AI session is busy.');
     final event = log.events.single;
     expect(event.operation, 'ai.request.refused');

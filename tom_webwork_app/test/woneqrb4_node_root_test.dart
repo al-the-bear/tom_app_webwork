@@ -19,6 +19,7 @@ import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_app/src/local_file_actions.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 /// Stands in for a transport: records the settings it was built for.
 class _Built implements WebworkAiTransport {
@@ -36,7 +37,7 @@ class _Built implements WebworkAiTransport {
   String get id => 'built:${settings.nodePath ?? '<discover>'}';
 
   @override
-  WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
+  LlmCapabilities get capabilities => const LlmCapabilities(
     canComplete: true,
     canEmbed: false,
     maxContextTokens: 1000,
@@ -59,7 +60,7 @@ class _Built implements WebworkAiTransport {
 
   @override
   Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) =>
-      Stream.value(const WebworkAiTrailed(WebworkAiTextDelta('ok')));
+      Stream.value(const WebworkAiTrailed(LlmTextDelta('ok')));
 
   @override
   Future<void> close() async {

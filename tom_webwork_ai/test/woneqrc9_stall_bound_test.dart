@@ -16,6 +16,7 @@ import 'dart:async';
 import 'package:test/test.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 import 'support/sessions.dart';
 
 /// A transport with no wire behind it: [complete] returns whatever stream the
@@ -28,9 +29,8 @@ class _ScriptedTransport implements WebworkAiTransport {
   _ScriptedTransport(this.script);
 
   /// Builds the completion's stream; called once per [complete].
-  final Stream<WebworkAiCompletionEvent> Function(
-    void Function() onCancel,
-  ) script;
+  final Stream<WebworkAiCompletionEvent> Function(void Function() onCancel)
+  script;
 
   int cancels = 0;
   bool _connected = false;
@@ -39,11 +39,11 @@ class _ScriptedTransport implements WebworkAiTransport {
   String get id => 'scripted';
 
   @override
-  WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
-        canComplete: true,
-        canEmbed: false,
-        maxContextTokens: 1000,
-      );
+  LlmCapabilities get capabilities => const LlmCapabilities(
+    canComplete: true,
+    canEmbed: false,
+    maxContextTokens: 1000,
+  );
 
   @override
   bool get isConnected => _connected;
@@ -61,8 +61,9 @@ class _ScriptedTransport implements WebworkAiTransport {
   Future<void> connect() async => _connected = true;
 
   @override
-  Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) =>
-      script(() => cancels++);
+  Stream<WebworkAiCompletionEvent> complete(
+    WebworkAiCompletionRequest request,
+  ) => script(() => cancels++);
 
   @override
   Future<void> close() async => _connected = false;
@@ -114,35 +115,56 @@ Future<AnthropicWebworkAiProvider> _providerOver(
   await selector.initialize();
   expect(selector.isAvailable, isTrue);
   return stallGap == null
-      ? AnthropicWebworkAiProvider(sessions: testSessions(inProcess: true), selector: selector)
-      : AnthropicWebworkAiProvider(sessions: testSessions(inProcess: true), selector: selector, stallGap: stallGap);
+      ? AnthropicWebworkAiProvider(
+          sessions: testSessions(inProcess: true),
+          selector: selector,
+        )
+      : AnthropicWebworkAiProvider(
+          sessions: testSessions(inProcess: true),
+          selector: selector,
+          stallGap: stallGap,
+        );
 }
 
-const _request = WebworkAiRequest(task: WebworkAiTask.generate, prompt: 'x');
+final _request = webworkAiRequest(
+  task: WebworkAiTask.generate,
+  instruction: 'x',
+);
 
 void main() {
-  test('WONEQRC9-6: a transport that accepts and never speaks is abandoned '
-      'as timeout, with no channel anywhere, and the abort reaches it',
-      () async {
-    final transport = _ScriptedTransport(_silence);
-    final provider = await _providerOver(
-      transport,
-      stallGap: const Duration(milliseconds: 200),
-    );
+  test(
+    'WONEQRC9-6: a transport that accepts and never speaks is abandoned '
+    'as timeout, with no channel anywhere, and the abort reaches it',
+    () async {
+      final transport = _ScriptedTransport(_silence);
+      final provider = await _providerOver(
+        transport,
+        stallGap: const Duration(milliseconds: 200),
+      );
 
-    final started = DateTime.now();
-    await expectLater(
-      provider.complete(_request).toList(),
-      throwsA(isA<WebworkAiTransportException>()
-          .having((e) => e.kind, 'kind', WebworkAiTransportErrorKind.timeout)
-          .having((e) => e.transportId, 'transportId', 'scripted')
-          .having((e) => e.message, 'message', contains('200 ms'))),
-    );
-    expect(DateTime.now().difference(started), lessThan(const Duration(seconds: 2)));
-    expect(transport.cancels, 1,
-        reason: 'giving up locally must cancel the transport\'s stream — that '
-            'is how the seam aborts the remote completion');
-  });
+      final started = DateTime.now();
+      await expectLater(
+        llmAnswerText(provider.run(_request)).toList(),
+        throwsA(
+          isA<LlmTransportException>()
+              .having((e) => e.kind, 'kind', LlmErrorKind.timeout)
+              .having((e) => e.transportId, 'transportId', 'scripted')
+              .having((e) => e.message, 'message', contains('200 ms')),
+        ),
+      );
+      expect(
+        DateTime.now().difference(started),
+        lessThan(const Duration(seconds: 2)),
+      );
+      expect(
+        transport.cancels,
+        1,
+        reason:
+            'giving up locally must cancel the transport\'s stream — that '
+            'is how the seam aborts the remote completion',
+      );
+    },
+  );
 
   test('WONEQRC9-7: a stall leaves the §8 gate open', () async {
     final transport = _ScriptedTransport(_silence);
@@ -151,11 +173,17 @@ void main() {
       stallGap: const Duration(milliseconds: 100),
     );
 
-    await expectLater(provider.complete(_request).toList(),
-        throwsA(isA<WebworkAiTransportException>()));
-    expect(provider.isAvailable, isTrue,
-        reason: 'a stalled completion says nothing about the server; only '
-            '`unreachable` closes the gate (D13 §2.3, §8)');
+    await expectLater(
+      llmAnswerText(provider.run(_request)).toList(),
+      throwsA(isA<LlmTransportException>()),
+    );
+    expect(
+      provider.isAvailable,
+      isTrue,
+      reason:
+          'a stalled completion says nothing about the server; only '
+          '`unreachable` closes the gate (D13 §2.3, §8)',
+    );
     expect(provider.unavailableReason, isNull);
   });
 
@@ -163,48 +191,56 @@ void main() {
       'gap several times over', () async {
     // Five beats of thinking at 100 ms, then the answer: the run outlasts a
     // 250 ms gap three times, and no single silence reaches it.
-    final transport = _ScriptedTransport((onCancel) => _drip(
-          [
-            for (var i = 0; i < 5; i++) const WebworkAiLiveness('stream_event'),
-            const WebworkAiTrailed(WebworkAiTextDelta('thought it through.')),
-          ],
-          const Duration(milliseconds: 100),
-          onCancel,
-        ));
+    final transport = _ScriptedTransport(
+      (onCancel) => _drip(
+        [
+          for (var i = 0; i < 5; i++) const WebworkAiLiveness('stream_event'),
+          const WebworkAiTrailed(LlmTextDelta('thought it through.')),
+        ],
+        const Duration(milliseconds: 100),
+        onCancel,
+      ),
+    );
     final provider = await _providerOver(
       transport,
       stallGap: const Duration(milliseconds: 250),
     );
 
-    final deltas = await provider.complete(_request).toList();
-    expect(deltas, ['thought it through.'],
-        reason: 'liveness is counted and dropped; only text is delivered');
+    final deltas = await llmAnswerText(provider.run(_request)).toList();
+    expect(deltas, [
+      'thought it through.',
+    ], reason: 'liveness is counted and dropped; only text is delivered');
     expect(transport.cancels, 0);
   });
 
-  test('WONEQRC9-9: the bound measures the gap between events, not the run',
-      () async {
-    // Ten deltas at 100 ms: a whole run of ~1 s under a 300 ms bound. A total
-    // budget would cut it off; a gap bound never fires.
-    final transport = _ScriptedTransport((onCancel) => _drip(
-          [for (var i = 0; i < 10; i++) WebworkAiTrailed(WebworkAiTextDelta('$i '))],
+  test(
+    'WONEQRC9-9: the bound measures the gap between events, not the run',
+    () async {
+      // Ten deltas at 100 ms: a whole run of ~1 s under a 300 ms bound. A total
+      // budget would cut it off; a gap bound never fires.
+      final transport = _ScriptedTransport(
+        (onCancel) => _drip(
+          [for (var i = 0; i < 10; i++) WebworkAiTrailed(LlmTextDelta('$i '))],
           const Duration(milliseconds: 100),
           onCancel,
-        ));
-    final provider = await _providerOver(
-      transport,
-      stallGap: const Duration(milliseconds: 300),
-    );
+        ),
+      );
+      final provider = await _providerOver(
+        transport,
+        stallGap: const Duration(milliseconds: 300),
+      );
 
-    final deltas = await provider.complete(_request).toList();
-    expect(deltas.join().trim(), '0 1 2 3 4 5 6 7 8 9');
-  });
+      final deltas = await llmAnswerText(provider.run(_request)).toList();
+      expect(deltas.join().trim(), '0 1 2 3 4 5 6 7 8 9');
+    },
+  );
 
   test('WONEQRC9-10: a far end that goes quiet after speaking is abandoned, '
       'and what it said is kept', () async {
     final transport = _ScriptedTransport((onCancel) {
       final controller = StreamController<WebworkAiCompletionEvent>();
-      controller.onListen = () => controller.add(const WebworkAiTrailed(WebworkAiTextDelta('Hel')));
+      controller.onListen = () =>
+          controller.add(const WebworkAiTrailed(LlmTextDelta('Hel')));
       controller.onCancel = onCancel;
       return controller.stream;
     });
@@ -216,7 +252,7 @@ void main() {
     final deltas = <String>[];
     Object? failure;
     final done = Completer<void>();
-    provider.complete(_request).listen(
+    llmAnswerText(provider.run(_request)).listen(
       deltas.add,
       onError: (Object e) => failure = e,
       onDone: done.complete,
@@ -225,8 +261,11 @@ void main() {
     expect(deltas, ['Hel']);
     expect(
       failure,
-      isA<WebworkAiTransportException>()
-          .having((e) => e.kind, 'kind', WebworkAiTransportErrorKind.timeout),
+      isA<LlmTransportException>().having(
+        (e) => e.kind,
+        'kind',
+        LlmErrorKind.timeout,
+      ),
     );
     expect(transport.cancels, 1);
   });
@@ -240,8 +279,9 @@ void main() {
     );
 
     var errors = 0;
-    final subscription =
-        provider.complete(_request).listen((_) {}, onError: (_) => errors++);
+    final subscription = llmAnswerText(
+      provider.run(_request),
+    ).listen((_) {}, onError: (_) => errors++);
     await Future<void>.delayed(const Duration(milliseconds: 50));
     await subscription.cancel();
     expect(transport.cancels, 1);
@@ -253,10 +293,12 @@ void main() {
     expect(transport.cancels, 1);
   });
 
-  test('WONEQRC9-12: the provider\'s default gap is the measured constant',
-      () async {
-    final provider = await _providerOver(_ScriptedTransport(_silence));
-    expect(provider.stallGap, defaultAiStallTimeout);
-    expect(defaultAiStallTimeout, const Duration(seconds: 120));
-  });
+  test(
+    'WONEQRC9-12: the provider\'s default gap is the measured constant',
+    () async {
+      final provider = await _providerOver(_ScriptedTransport(_silence));
+      expect(provider.stallGap, defaultAiStallTimeout);
+      expect(defaultAiStallTimeout, const Duration(seconds: 120));
+    },
+  );
 }

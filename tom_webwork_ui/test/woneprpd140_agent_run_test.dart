@@ -13,6 +13,7 @@ import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_testkit/fake_ai_run.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'support/ai_run_host.dart';
 
@@ -25,12 +26,15 @@ const locator = '/docs/handbook.webwork';
 
 /// A provider that uses the tool binding the way a model would: it makes the
 /// scripted calls through it, then answers.
-class _ToolProvider extends WebworkAiProvider {
+class _ToolProvider extends LlmProvider {
+  @override
+  String get id => 'tool-provider';
+
   _ToolProvider({this.canUseTools = true});
 
   final bool canUseTools;
   List<(String, Map<String, Object?>)> calls = [];
-  final List<WebworkAiRequest> requests = [];
+  final List<LlmRequest> requests = [];
 
   @override
   bool get isAvailable => true;
@@ -39,7 +43,7 @@ class _ToolProvider extends WebworkAiProvider {
   String? get unavailableReason => null;
 
   @override
-  WebworkAiCapabilities get capabilities => WebworkAiCapabilities(
+  LlmCapabilities get capabilities => LlmCapabilities(
     canComplete: true,
     canEmbed: false,
     canUseTools: canUseTools,
@@ -47,12 +51,12 @@ class _ToolProvider extends WebworkAiProvider {
   );
 
   @override
-  Stream<WebworkAiTrailEvent> run(WebworkAiRequest request) =>
+  Stream<LlmEvent> run(LlmRequest request) =>
       fakeAiRun(request, _answer(request));
 
-  Stream<String> _answer(WebworkAiRequest request) async* {
+  Stream<String> _answer(LlmRequest request) async* {
     requests.add(request);
-    final binding = request.toolBinding!;
+    final binding = request.toolBinding! as WebworkAgentToolBinding;
     for (final (name, input) in calls) {
       await binding.dispatch(name, input);
     }
@@ -184,7 +188,7 @@ void main() {
       await _ask(tester, 'Rename the chapter');
 
       // The model was sent the binding, not asked to act on its own.
-      expect(h.provider.requests.single.task, WebworkAiTask.agent);
+      expect(h.provider.requests.single.purpose, WebworkAiTask.agent.name);
       expect(h.provider.requests.single.toolBinding, isNotNull);
       // Previewing: the write is visible while the user decides.
       expect(h.document.sections[idText]!.headline, 'Renamed');
@@ -210,7 +214,7 @@ void main() {
     h.provider.calls = [];
     await _mount(tester, h.app);
     await _ask(tester, 'Look around');
-    expect(h.provider.requests.single.sessionId, 'planning');
+    expect(h.provider.requests.single.options.sessionId, 'planning');
   });
 
   testWidgets('WONEPRPD140-U3: discarding is the compound rollback', (
@@ -280,7 +284,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('webwork-script-execution-allow')));
     await tester.pumpAndSettle();
-    final binding = h.provider.requests.single.toolBinding!;
+    final binding =
+        h.provider.requests.single.toolBinding! as WebworkAgentToolBinding;
     expect(binding.invocation.allowScriptExecution, isTrue);
     expect(binding.context, isA<WebworkHostedAgentToolContext>());
   });

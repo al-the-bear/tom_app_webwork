@@ -18,6 +18,7 @@ import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 /// Stands in for the hosted transport: records the workspace it was built
 /// for, whether it was probed, and whether it was closed. Never touches a
@@ -38,7 +39,7 @@ class _PinnedTransport implements WebworkAiTransport {
   String get id => 'pinned:${workspaceName ?? '<any>'}';
 
   @override
-  WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
+  LlmCapabilities get capabilities => const LlmCapabilities(
         canComplete: true,
         canEmbed: false,
         maxContextTokens: 1000,
@@ -64,7 +65,7 @@ class _PinnedTransport implements WebworkAiTransport {
 
   @override
   Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) =>
-      Stream.value(const WebworkAiTrailed(WebworkAiTextDelta('ok')));
+      Stream.value(const WebworkAiTrailed(LlmTextDelta('ok')));
 
   @override
   Future<void> close() async {

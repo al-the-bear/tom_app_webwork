@@ -13,6 +13,7 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 import 'support/sessions.dart';
 
 /// Stands in for a real transport: its capabilities are the real one's, and it
@@ -27,7 +28,7 @@ class _Recording implements WebworkAiTransport {
   @override
   final String id;
   @override
-  final WebworkAiCapabilities capabilities;
+  final LlmCapabilities capabilities;
 
   final List<WebworkAiCompletionRequest> sent = [];
 
@@ -42,9 +43,11 @@ class _Recording implements WebworkAiTransport {
   @override
   Future<void> connect() async {}
   @override
-  Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) {
+  Stream<WebworkAiCompletionEvent> complete(
+    WebworkAiCompletionRequest request,
+  ) {
     sent.add(request);
-    return Stream.value(const WebworkAiTrailed(WebworkAiTextDelta('answer')));
+    return Stream.value(const WebworkAiTrailed(LlmTextDelta('answer')));
   }
 
   @override
@@ -82,7 +85,7 @@ void main() {
   final transports = {
     'hosted': HostedCliServerAiTransport().capabilities,
     'standalone': StandaloneNodeAiTransport(
-      node: webworkNodeAt('unused'),
+      node: llmNodeAt('unused'),
       serverScript: 'unused.js',
     ).capabilities,
   };
@@ -97,7 +100,8 @@ void main() {
       addTearDown(selector.dispose);
 
       var enabled = false;
-      final provider = AnthropicWebworkAiProvider(sessions: testSessions(inProcess: true), 
+      final provider = AnthropicWebworkAiProvider(
+        sessions: testSessions(inProcess: true),
         selector: selector,
         agentToolsEnabled: () => enabled,
       );
@@ -109,9 +113,9 @@ void main() {
       );
       expect(
         () => provider.complete(
-          WebworkAiRequest(
+          webworkAiRequest(
             task: WebworkAiTask.agent,
-            prompt: 'do things',
+            instruction: 'do things',
             toolBinding: _binding(),
           ),
         ),
@@ -120,37 +124,42 @@ void main() {
       expect(transport.sent, isEmpty, reason: 'nothing was sent');
 
       // A plain completion still goes, and carries no tools.
-      await provider
-          .complete(
-            const WebworkAiRequest(task: WebworkAiTask.summarize, prompt: 'x'),
-          )
-          .join();
+      await llmAnswerText(
+        provider.run(
+          webworkAiRequest(task: WebworkAiTask.summarize, instruction: 'x'),
+        ),
+      ).join();
       expect(transport.sent.single.tools, isNull);
 
       // Read live: switching it on needs no new provider.
       enabled = true;
       expect(provider.capabilities.canUseTools, isTrue);
-      await provider
-          .complete(
-            WebworkAiRequest(
-              task: WebworkAiTask.agent,
-              prompt: 'do things',
-              toolBinding: _binding(),
-            ),
-          )
-          .join();
+      await llmAnswerText(
+        provider.run(
+          webworkAiRequest(
+            task: WebworkAiTask.agent,
+            instruction: 'do things',
+            toolBinding: _binding(),
+          ),
+        ),
+      ).join();
       expect(transport.sent.last.tools!.declarations, isNotEmpty);
     });
   }
 
-  test('WONEQR53-8-default: a provider built without the switch is on',
-      () async {
-    final selector = WebworkAiTransportSelector([
-      _Recording('hosted', transports['hosted']!),
-    ]);
-    await selector.initialize();
-    addTearDown(selector.dispose);
-    final provider = AnthropicWebworkAiProvider(sessions: testSessions(inProcess: true), selector: selector);
-    expect(provider.capabilities.canUseTools, isTrue);
-  });
+  test(
+    'WONEQR53-8-default: a provider built without the switch is on',
+    () async {
+      final selector = WebworkAiTransportSelector([
+        _Recording('hosted', transports['hosted']!),
+      ]);
+      await selector.initialize();
+      addTearDown(selector.dispose);
+      final provider = AnthropicWebworkAiProvider(
+        sessions: testSessions(inProcess: true),
+        selector: selector,
+      );
+      expect(provider.capabilities.canUseTools, isTrue);
+    },
+  );
 }

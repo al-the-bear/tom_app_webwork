@@ -1,7 +1,7 @@
 /// D13 §12.5: the AI trail panel's state — which session is shown, what the
 /// filter hides, whether the panel is open and how tall it is.
 ///
-/// The trails themselves are the session manager's (`WebworkAiTrails`, core),
+/// The trails themselves are the session manager's (`LlmTrails`, core),
 /// which the composition root hands in: the shell may not name
 /// `tom_webwork_ai` (S26). A root with no AI transport hands in none, and then
 /// there is no panel at all (D4 §2.2, amended) — [isAvailable] is false.
@@ -15,7 +15,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import '../../shell/after_build.dart';
 import 'docked_run.dart';
@@ -75,8 +75,8 @@ class WebworkAiTrailController extends ChangeNotifier {
   /// The smallest height the splitter allows.
   static const double minHeight = 96;
 
-  WebworkAiTrailController({this.trails, WebworkAiSessionRegistry? registry})
-      : registry = registry ?? WebworkAiSessionRegistry() {
+  WebworkAiTrailController({this.trails, LlmSessionRegistry? registry})
+      : registry = registry ?? LlmSessionRegistry() {
     final source = trails;
     if (source != null) {
       _records = source.records.listen(_onRecord);
@@ -87,7 +87,7 @@ class WebworkAiTrailController extends ChangeNotifier {
 
   /// The sessions: the two built-ins and those the user created (§12.1,
   /// §12.8), and which one an AI gesture runs in.
-  final WebworkAiSessionRegistry registry;
+  final LlmSessionRegistry registry;
 
   StreamSubscription<void>? _registryChanges;
 
@@ -99,7 +99,7 @@ class WebworkAiTrailController extends ChangeNotifier {
 
   /// Creates a session named [name] — a quest session when [questFolder] is
   /// given — and shows its tab.
-  Future<WebworkAiSessionInfo> createSession(
+  Future<LlmSessionInfo> createSession(
     String name, {
     String? questFolder,
   }) async {
@@ -116,7 +116,7 @@ class WebworkAiTrailController extends ChangeNotifier {
   /// The files it wrote stay where they are.
   Future<void> removeSession(String id) async {
     if (isBusy(id)) {
-      throw const WebworkAiSessionException(
+      throw const LlmSessionException(
           'A session cannot be removed while it has a run.');
     }
     await registry.remove(id);
@@ -128,9 +128,9 @@ class WebworkAiTrailController extends ChangeNotifier {
   String sessionName(String id) => registry.byId(id)?.name ?? id;
 
   /// The trails shown, or null on a root with no AI transport.
-  final WebworkAiTrails? trails;
+  final LlmTrails? trails;
 
-  StreamSubscription<WebworkAiTrailRecord>? _records;
+  StreamSubscription<LlmTrailRecord>? _records;
   StreamSubscription<String>? _changes;
 
   /// Whether this build has a trail panel: it has trails, or a run started
@@ -163,7 +163,7 @@ class WebworkAiTrailController extends ChangeNotifier {
   void dock(WebworkDockedAiRun run) {
     final id = run.sessionId;
     if (isBusy(id)) {
-      throw WebworkAiSessionException(
+      throw LlmSessionException(
           'The session "${sessionName(id)}" already has a run. Wait for it, '
           'or choose another session for this action from the session '
           'menu.');
@@ -181,7 +181,7 @@ class WebworkAiTrailController extends ChangeNotifier {
   void moveDocked(WebworkDockedAiRun run, String sessionId) {
     if (run.sessionId == sessionId) return;
     if (isBusy(sessionId)) {
-      throw WebworkAiSessionException(
+      throw LlmSessionException(
           'The session "${sessionName(sessionId)}" already has a run.');
     }
     if (_docked[run.sessionId] == run) _docked.remove(run.sessionId);
@@ -222,7 +222,7 @@ class WebworkAiTrailController extends ChangeNotifier {
   double _height = defaultHeight;
   bool _autoOpen = true;
   String? _selected;
-  final Set<WebworkAiTrailEntryKind> _hidden = {};
+  final Set<LlmTrailEntryKind> _hidden = {};
 
   /// Whether the panel is open.
   bool get isOpen => _open;
@@ -277,7 +277,7 @@ class WebworkAiTrailController extends ChangeNotifier {
   }
 
   /// The entry kinds the filter hides.
-  Set<WebworkAiTrailEntryKind> get hidden => Set.unmodifiable(_hidden);
+  Set<LlmTrailEntryKind> get hidden => Set.unmodifiable(_hidden);
 
   /// Takes the stored device state, without writing it back.
   void adopt({bool? open, double? height, bool? autoOpen}) {
@@ -351,13 +351,13 @@ class WebworkAiTrailController extends ChangeNotifier {
   }
 
   /// Shows or hides [kind] in the trail.
-  void toggleKind(WebworkAiTrailEntryKind kind) {
+  void toggleKind(LlmTrailEntryKind kind) {
     if (!_hidden.remove(kind)) _hidden.add(kind);
     notifyListeners();
   }
 
   /// The selected tab's entries, filtered.
-  List<WebworkAiTrailEntry> get entries {
+  List<LlmTrailEntry> get entries {
     final source = trails;
     if (source == null) return const [];
     final selected = _selected;
@@ -372,7 +372,7 @@ class WebworkAiTrailController extends ChangeNotifier {
       });
     }
     return [
-      for (final entry in webworkAiTrailEntries(records))
+      for (final entry in llmTrailEntries(records))
         if (!_hidden.contains(entry.kind)) entry,
     ];
   }
@@ -415,8 +415,8 @@ class WebworkAiTrailController extends ChangeNotifier {
     return trailFileFor?.call(selected);
   }
 
-  void _onRecord(WebworkAiTrailRecord record) {
-    if (record.event is WebworkAiRunStarted && _autoOpen && !_open) {
+  void _onRecord(LlmTrailRecord record) {
+    if (record.event is LlmRunStarted && _autoOpen && !_open) {
       unawaited(setOpen(true));
     }
     _changed();

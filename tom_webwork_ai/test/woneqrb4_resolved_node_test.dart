@@ -17,14 +17,9 @@ library;
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart'
-    show
-        WebworkNodeCandidate,
-        WebworkNodeLookOutcome,
-        WebworkNodeResolution,
-        WebworkNodeSource,
-        webworkNodeAt;
+
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'support/stand_in.dart';
 
@@ -49,24 +44,24 @@ String _source() {
 }
 
 /// The measured machine from Finder: a v16 in /usr/local, nothing else.
-const _nothingNew = WebworkNodeResolution(
+const _nothingNew = LlmNodeResolution(
   executable: null,
   version: null,
   looked: [
-    WebworkNodeCandidate(
+    LlmNodeCandidate(
       path: '/usr/bin/node',
-      source: WebworkNodeSource.path,
-      outcome: WebworkNodeLookOutcome.absent,
+      source: LlmNodeSource.path,
+      outcome: LlmNodeLookOutcome.absent,
     ),
-    WebworkNodeCandidate(
+    LlmNodeCandidate(
       path: '/Users/alexis/.nvm/versions/node/*/bin/node',
-      source: WebworkNodeSource.nvm,
-      outcome: WebworkNodeLookOutcome.absent,
+      source: LlmNodeSource.nvm,
+      outcome: LlmNodeLookOutcome.absent,
     ),
-    WebworkNodeCandidate(
+    LlmNodeCandidate(
       path: '/usr/local/bin/node',
-      source: WebworkNodeSource.usrLocal,
-      outcome: WebworkNodeLookOutcome.tooOld,
+      source: LlmNodeSource.usrLocal,
+      outcome: LlmNodeLookOutcome.tooOld,
       version: 'v16.17.0',
       major: 16,
     ),
@@ -108,12 +103,18 @@ void main() {
       expect(await transport.probe(), isFalse);
       expect(transport.unavailableKind, WebworkAiUnavailableKind.noRuntime);
       final reason = transport.unavailableReason!;
-      expect(reason, contains('"/usr/local/bin/node" is v16.17.0, below 20'),
-          reason: 'THE POINT: the v16 is named by its version');
+      expect(
+        reason,
+        contains('"/usr/local/bin/node" is v16.17.0, below 20'),
+        reason: 'THE POINT: the v16 is named by its version',
+      );
       expect(reason, contains('nothing under ~/.nvm/versions/node'));
       expect(reason, contains('no node on PATH (/usr/bin)'));
-      expect(reason, contains('point the setting'),
-          reason: 'the remedy the user can perform from the app');
+      expect(
+        reason,
+        contains('point the setting'),
+        reason: 'the remedy the user can perform from the app',
+      );
       expect(transport.nodeExecutable, isNull);
       expect(runs, 1);
     });
@@ -127,7 +128,7 @@ void main() {
         node: () async {
           runs++;
           return found
-              ? WebworkNodeResolution.explicit(standInExecutable)
+              ? LlmNodeResolution.explicit(standInExecutable)
               : _nothingNew;
         },
         serverScript: '${_source()}$_sep$webworkAiServerScriptName',
@@ -148,7 +149,7 @@ void main() {
     test('WONEQRB4-22: a vouched-for path that is not runnable is reported as '
         'such, naming the path — not as "not found"', () async {
       final transport = StandaloneNodeAiTransport(
-        node: webworkNodeAt('/nonexistent/webwork/node'),
+        node: llmNodeAt('/nonexistent/webwork/node'),
         serverScript: '${_source()}$_sep$webworkAiServerScriptName',
       );
       addTearDown(transport.close);
@@ -174,8 +175,11 @@ void main() {
       final result = await installer.install(node: _nothingNew);
       expect(result.ok, isFalse);
       expect(result.failure, webworkNodeMissingReason(_nothingNew));
-      expect(recorder.executables, isEmpty,
-          reason: 'nothing to probe, so nothing is spawned');
+      expect(
+        recorder.executables,
+        isEmpty,
+        reason: 'nothing to probe, so nothing is spawned',
+      );
     });
 
     test('WONEQRB4-24: the transport installs with the Node it resolved, so '
@@ -186,7 +190,7 @@ void main() {
       final transport = StandaloneNodeAiTransport(
         node: () async {
           runs++;
-          return WebworkNodeResolution.explicit(standInExecutable);
+          return LlmNodeResolution.explicit(standInExecutable);
         },
         installer: WebworkAiServerInstaller(
           sourceDir: _source(),
@@ -202,9 +206,13 @@ void main() {
 
       final outcome = await transport.install();
       expect(outcome.ok, isFalse, reason: 'the recorder refuses to run npm');
-      expect(recorder.executables, [standInExecutable],
-          reason: 'THE POINT: the installer probed the resolved executable, '
-              'not `node`');
+      expect(
+        recorder.executables,
+        [standInExecutable],
+        reason:
+            'THE POINT: the installer probed the resolved executable, '
+            'not `node`',
+      );
       expect(runs, 1, reason: 'one resolution, shared by probe and install');
     });
 
@@ -217,8 +225,11 @@ void main() {
       addTearDown(transport.close);
       expect(transport.installer, isNotNull);
       expect(await transport.probe(), isFalse);
-      expect(transport.unavailableKind, WebworkAiUnavailableKind.noRuntime,
-          reason: 'Node first: Install is not offered without one');
+      expect(
+        transport.unavailableKind,
+        WebworkAiUnavailableKind.noRuntime,
+        reason: 'Node first: Install is not offered without one',
+      );
       expect(transport.unavailableReason, contains('below 20'));
     });
 

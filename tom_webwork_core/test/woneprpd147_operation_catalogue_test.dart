@@ -34,6 +34,10 @@ const _interpolations = {r'${step.id}': '(open|create|save|convert)'};
 final _literal = RegExp(r"operation: '([^']+)'");
 final _constant = RegExp(r"const \w+Operation = '([^']+)'");
 final _helper = RegExp(r"_(?:log|report)\(\s*'([a-z][^']*)'");
+// A shared package that reports through a callback the composition root binds
+// to the diagnostics port (`LlmTrailLog`), naming the operation as the first
+// argument.
+final _callback = RegExp(r"log\?\.call\(\s*'([a-z][^']*)'");
 final _indirect = RegExp(r"operation: ([A-Za-z_]\w*)[,)]");
 
 void main() {
@@ -41,7 +45,7 @@ void main() {
 
   Set<String> producers() {
     final found = <String>{};
-    const shared = {'tom_core_storage', 'tom_core_sync'};
+    const shared = {'tom_core_storage', 'tom_core_sync', 'tom_core_llm'};
     final sharedDirs = [
       for (final name in shared)
         Directory('${repo.parent.path}/tom_ai/core/$name'),
@@ -65,10 +69,11 @@ void main() {
               .where((f) => f.path.endsWith('.dart'))) {
         final text = file.readAsStringSync();
         if (!text.contains('TomDiagnostic') &&
-            !text.contains('webworkLogScriptRun')) {
+            !text.contains('webworkLogScriptRun') &&
+            !text.contains('LlmTrailLog')) {
           continue;
         }
-        for (final re in [_literal, _constant, _helper]) {
+        for (final re in [_literal, _constant, _helper, _callback]) {
           for (final m in re.allMatches(text)) {
             found.add(m.group(1)!);
           }

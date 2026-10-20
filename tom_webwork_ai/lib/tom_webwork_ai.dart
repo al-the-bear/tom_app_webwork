@@ -16,11 +16,11 @@
 ///
 /// if (provider.isAvailable) {
 ///   final context = WebworkAiContextAssembler().assemble(document, sectionId);
-///   await for (final delta in provider.complete(WebworkAiRequest(
+///   await for (final delta in llmAnswerText(provider.run(webworkAiRequest(
 ///     task: WebworkAiTask.summarize,
-///     prompt: 'Summarize this section.',
+///     instruction: 'Summarize this section.',
 ///     context: context.text,
-///   ))) {
+///   )))) {
 ///     ...
 ///   }
 /// }

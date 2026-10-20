@@ -14,8 +14,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_testkit/fake_ai_run.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
-class _Provider extends WebworkAiProvider {
+class _Provider extends LlmProvider {
+  @override
+  String get id => 'provider';
+
   bool available = false;
 
   @override
@@ -26,7 +30,7 @@ class _Provider extends WebworkAiProvider {
       available ? null : 'the AI server is not installed yet';
 
   @override
-  WebworkAiCapabilities get capabilities => WebworkAiCapabilities(
+  LlmCapabilities get capabilities => LlmCapabilities(
     canComplete: available,
     canEmbed: false,
     canUseTools: false,
@@ -34,10 +38,10 @@ class _Provider extends WebworkAiProvider {
   );
 
   @override
-  Stream<WebworkAiTrailEvent> run(WebworkAiRequest request) =>
+  Stream<LlmEvent> run(LlmRequest request) =>
       fakeAiRun(request, _answer(request));
 
-  Stream<String> _answer(WebworkAiRequest request) => Stream.value('unused');
+  Stream<String> _answer(LlmRequest request) => Stream.value('unused');
 
   @override
   Future<List<double>> embed(String text) async => const [];

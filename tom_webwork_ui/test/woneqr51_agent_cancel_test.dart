@@ -18,6 +18,7 @@ import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_testkit/fake_ai_run.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'support/ai_run_host.dart';
 
@@ -27,7 +28,10 @@ const locator = '/docs/handbook.webwork';
 
 /// A tool-using provider that renames the chapter through the binding and
 /// then goes quiet, as a model thinking about its next call does.
-class _StallingToolProvider extends WebworkAiProvider {
+class _StallingToolProvider extends LlmProvider {
+  @override
+  String get id => 'stalling-tool-provider';
+
   int cancels = 0;
   int requests = 0;
 
@@ -38,7 +42,7 @@ class _StallingToolProvider extends WebworkAiProvider {
   String? get unavailableReason => null;
 
   @override
-  WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
+  LlmCapabilities get capabilities => const LlmCapabilities(
         canComplete: true,
         canEmbed: false,
         canUseTools: true,
@@ -46,12 +50,12 @@ class _StallingToolProvider extends WebworkAiProvider {
       );
 
   @override
-  Stream<WebworkAiTrailEvent> run(WebworkAiRequest request) =>
+  Stream<LlmEvent> run(LlmRequest request) =>
       fakeAiRun(request, _answer(request));
 
-  Stream<String> _answer(WebworkAiRequest request) {
+  Stream<String> _answer(LlmRequest request) {
     requests++;
-    final binding = request.toolBinding!;
+    final binding = request.toolBinding! as WebworkAgentToolBinding;
     late final StreamController<String> controller;
     controller = StreamController<String>(
       onListen: () => unawaited(binding.dispatch(

@@ -3,7 +3,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 /// A dropdown of every session (§12.1, §12.8); choosing one makes it the
 /// session the agent runs in when [agent], and the §5 actions' otherwise.
@@ -15,7 +15,7 @@ class WebworkAiSessionPicker extends StatelessWidget {
     this.onChanged,
   });
 
-  final WebworkAiSessionRegistry registry;
+  final LlmSessionRegistry registry;
   final bool agent;
 
   /// Called with the chosen session after the registry took it — the agent
@@ -40,7 +40,7 @@ class WebworkAiSessionPicker extends StatelessWidget {
                 DropdownMenuItem(
                   value: s.id,
                   child: Text(
-                    s.kind == WebworkAiSessionKind.quest
+                    s.kind == LlmSessionKind.quest
                         ? '${s.name} (quest)'
                         : s.name,
                     maxLines: 1,
@@ -59,10 +59,10 @@ class WebworkAiSessionPicker extends StatelessWidget {
 }
 
 /// The line a run's view shows to say which session it is in.
-String webworkAiSessionLine(WebworkAiSessionRegistry registry, String id) {
+String webworkAiSessionLine(LlmSessionRegistry registry, String id) {
   final session = registry.byId(id);
   final name = session?.name ?? id;
-  return session?.kind == WebworkAiSessionKind.quest
+  return session?.kind == LlmSessionKind.quest
       ? 'Runs in the $name session, written to its quest folder.'
       : 'Runs in the $name session.';
 }

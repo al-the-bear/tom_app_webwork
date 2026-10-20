@@ -4928,9 +4928,11 @@ const sharedUtilitiesHome = 'tom_ai/basics/tom_basics/lib/src/utilities';
 /// key port, secret store, device settings, identity and locations of
 /// `tom_core_settings` with the protected value of `tom_crypto` (B.3), and the
 /// keyed merge, conflict records, history stores and sync loop of
-/// `tom_core_sync` (B.2) follow the same rule — so a Webwork-prefixed copy of
-/// the engine, the scheduler or the merge cannot come back beside the shared
-/// one.
+/// `tom_core_sync` (B.2), and the provider contract, run events, sessions,
+/// trails and Node search of `tom_core_llm` (B.6, whose names carry the `Llm`
+/// prefix rather than `Tom`) follow the same rule — so a Webwork-prefixed copy
+/// of the engine, the scheduler, the merge or the provider port cannot come
+/// back beside the shared one.
 const sharedComponentHomes = <String>[
   sharedUtilitiesHome,
   'tom_ai/core/tom_core_storage/lib/src',
@@ -4938,12 +4940,13 @@ const sharedComponentHomes = <String>[
   'tom_ai/core/tom_core_sync/lib/src',
   'tom_ai/basics/tom_crypto/lib/src',
   'tom_ai/xternal/tom_kdbx_store/lib/src',
+  'tom_ai/core/tom_core_llm/lib/src',
 ];
 
 final _tomDeclaration = RegExp(
   r'^(?:abstract\s+|final\s+|sealed\s+|base\s+|interface\s+)*'
-  r'(?:class|enum|mixin|typedef|extension\s+type)\s+Tom(\w+)'
-  r'|^[\w<>?,\s]*?\btom(\w+)\s*\(',
+  r'(?:class|enum|mixin|typedef|extension\s+type)\s+(?:Tom|Llm)(\w+)'
+  r'|^[\w<>?,\s]*?\b(?:tom|llm)(\w+)\s*\(',
   multiLine: true,
 );
 

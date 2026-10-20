@@ -61,6 +61,7 @@ import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'support/pump_until.dart';
 
@@ -103,7 +104,7 @@ List<WebworkAiTransport> _transports() => [
       // ordinary. A key is passed through when one is set.
       if (_set(_liveVar))
         StandaloneNodeAiTransport(
-          node: webworkNodeAt(Platform.environment[_nodeVar] ?? 'node'),
+          node: llmNodeAt(Platform.environment[_nodeVar] ?? 'node'),
           apiKey: Platform.environment[_keyVar] ?? '',
           startupTimeout: const Duration(seconds: 60),
         ),
@@ -202,7 +203,7 @@ void main() {
     // timed the test out before the model was ever asked anything — a failure
     // that looks exactly like a dead backend and is not one.
     late WebworkAiTransportSelector selector;
-    late WebworkAiProvider provider;
+    late LlmProvider provider;
     late WebworkAiSessionManager sessions;
 
     /// Why the join cannot be exercised here, or null when a model answers.

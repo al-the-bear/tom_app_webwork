@@ -7,7 +7,7 @@
 /// class.
 ///
 /// **Privacy is structural here, not procedural** (spec_ai_integration §4).
-/// The provider receives a [WebworkAiRequest] whose `context` is a string the
+/// The provider receives an [LlmRequest] whose system channel is text the
 /// password-excluding [WebworkAiContextAssembler] produced. It has no reference
 /// to a document, no section accessor, and no way to obtain one — so there is
 /// no code path by which a password field could reach the wire, and the rule
@@ -16,10 +16,11 @@
 ///
 /// **Sending is explicit** (§4 rule 4). This class starts no timers, subscribes
 /// to no document stream, and performs no work that is not the direct result of
-/// a caller invoking [complete]. Connecting a transport writes nothing to the
+/// a caller invoking [run]. Connecting a transport writes nothing to the
 /// wire; only a completion does.
 library;
 
+import 'package:tom_core_llm/tom_core_llm.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'sessions/session_manager.dart';
@@ -28,7 +29,7 @@ import 'transport/ai_transport.dart';
 import 'transport_selector.dart';
 
 /// Anthropic, reached indirectly through whichever transport was selected.
-class AnthropicWebworkAiProvider extends WebworkAiProvider {
+class AnthropicWebworkAiProvider extends LlmProvider {
   /// Owns the availability verdict and the active transport.
   final WebworkAiTransportSelector selector;
 
@@ -52,7 +53,7 @@ class AnthropicWebworkAiProvider extends WebworkAiProvider {
 
   /// The D13 §2.3 liveness bound: the longest silence a completion may
   /// contain before it is abandoned as
-  /// [WebworkAiTransportErrorKind.timeout].
+  /// [LlmErrorKind.timeout].
   ///
   /// Held **here**, above the transport seam, because this is the one place
   /// every completion passes: a transport cannot escape it by not
@@ -76,9 +77,13 @@ class AnthropicWebworkAiProvider extends WebworkAiProvider {
   /// `chat`, the §5 actions in `default`, each in its own isolate.
   final WebworkAiSessionManager sessions;
 
+  /// The provider's name; a run's report names the transport that served it.
+  @override
+  String get id => 'anthropic';
+
   /// The sessions' consolidated trails, for the trail view.
   @override
-  WebworkAiTrails get trails => sessions.trails;
+  LlmTrails get trails => sessions.trails;
 
   /// The §8 gate, delegated to the selector. Free to read; see
   /// [WebworkAiTransportSelector].
@@ -89,18 +94,18 @@ class AnthropicWebworkAiProvider extends WebworkAiProvider {
   @override
   String? get unavailableReason => selector.unavailableReason;
 
-  /// The active transport's capabilities, or [WebworkAiCapabilities.none] when
+  /// The active transport's capabilities, or [LlmCapabilities.none] when
   /// there is none — so a UI that reads capabilities before checking
   /// availability still gets a correct "nothing is offered" answer.
   ///
   /// `canUseTools` is the transport's answer AND the `agentTools` switch.
   @override
-  WebworkAiCapabilities get capabilities {
-    final reached = selector.active?.capabilities ?? WebworkAiCapabilities.none;
+  LlmCapabilities get capabilities {
+    final reached = selector.active?.capabilities ?? LlmCapabilities.none;
     if (!reached.canUseTools || (agentToolsEnabled?.call() ?? true)) {
       return reached;
     }
-    return WebworkAiCapabilities(
+    return LlmCapabilities(
       canComplete: reached.canComplete,
       canEmbed: reached.canEmbed,
       maxContextTokens: reached.maxContextTokens,
@@ -109,11 +114,11 @@ class AnthropicWebworkAiProvider extends WebworkAiProvider {
 
   /// The run (D13 §12.3, §12.4): served from the request's session, where the
   /// transport's events are bounded by [stallGap] (see [boundedAiRun]) and
-  /// streamed back here. Throws [WebworkAiSessionBusyException] when that
+  /// streamed back here. Throws [LlmSessionBusyException] when that
   /// session already has a run. Cancelling the stream cancels the run.
   /// [complete] is derived from this.
   @override
-  Stream<WebworkAiTrailEvent> run(WebworkAiRequest request) {
+  Stream<LlmEvent> run(LlmRequest request) {
     // D35 §7.3: a provider that reports no tool use never sees a tool
     // declaration. Reaching here with one is a caller that skipped the
     // capability check, and sending the prompt without the tools would run an
@@ -135,10 +140,10 @@ class AnthropicWebworkAiProvider extends WebworkAiProvider {
 
     final binding = request.toolBinding;
     final completion = WebworkAiCompletionRequest(
-      prompt: request.prompt,
-      context: webworkContextForModel(request),
+      prompt: request.prompt.user,
+      context: request.prompt.system,
       systemPrompt: systemPrompt,
-      model: model ?? request.parameters['model'] as String?,
+      model: model ?? request.options.model,
       // D35 §7.3: the binding's registry, declared to the model for this
       // request only; each call is dispatched back into the binding.
       tools: binding == null ? null : WebworkAiToolSet.fromBinding(binding),
@@ -146,16 +151,16 @@ class AnthropicWebworkAiProvider extends WebworkAiProvider {
 
     // D13 §12.1/§12.4: in the request's session, which refuses when busy.
     return sessions.run(
-      sessionId: request.sessionId ?? webworkAiSessionFor(request.task),
+      sessionId: request.options.sessionId ?? llmSessionFor(request.purpose),
       transport: transport,
       request: completion,
-      prelude: webworkAiRunPrelude(request, transportId: transport.id),
+      prelude: llmRunPrelude(request, providerId: transport.id),
       stallGap: stallGap,
       // The backend is gone, not merely unhappy: close the gate and report
       // once, so the editor hides the affordance instead of failing again on
       // the next attempt.
       onFailure: (failure) {
-        if (failure.kind == WebworkAiTransportErrorKind.unreachable) {
+        if (failure.kind == LlmErrorKind.unreachable) {
           selector.markLost(failure);
         }
       },
@@ -167,23 +172,8 @@ class AnthropicWebworkAiProvider extends WebworkAiProvider {
   /// wave 1. Throwing [UnsupportedError] is the port's contract for a
   /// capability the provider does not have.
   @override
-  Future<List<double>> embed(String text) => throw UnsupportedError(
-        'The Anthropic provider offers no embeddings; semantic search '
-        'degrades to lexical search (spec_ai_integration §6, §8).',
-      );
-}
-
-/// The context as the model receives it: the assembled text, followed by
-/// D13 §3's note on what it leaves out ([webworkAiElisionNote]).
-///
-/// A context the budget truncated, or one a `$ref` into an opted-out document
-/// left a gap in, would otherwise read as the whole of what the request
-/// covers — and a summary written from it would say so with confidence. The
-/// note is after the text, so the model reads the material first and the
-/// caveat about it second, and it names sections by id only: the excluded
-/// ones belong to documents whose every word is withheld.
-String webworkContextForModel(WebworkAiRequest request) {
-  final note = webworkAiElisionNote(request.contextMetadata);
-  if (note == null) return request.context;
-  return request.context.isEmpty ? note : '${request.context}\n\n$note';
+  Future<List<double>> embed(String text) async => throw UnsupportedError(
+    'The Anthropic provider offers no embeddings; semantic search '
+    'degrades to lexical search (spec_ai_integration §6, §8).',
+  );
 }

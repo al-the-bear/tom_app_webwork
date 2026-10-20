@@ -24,6 +24,7 @@ import 'package:test/test.dart';
 import 'package:tom_webwork_ai/live_probe.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'support/node_runtime.dart';
 import 'support/sessions.dart';
@@ -63,20 +64,23 @@ bool _skipWithoutModel(WebworkAiProbe probe) {
   }
 }
 
-WebworkDocument _document() => WebworkDocument.of(rootId: _idRoot, sections: [
-      WebworkSection(
-        id: _idRoot,
-        headline: 'Handbook',
-        type: WebworkSectionType.container,
-        children: const [WebworkChild(ref: WebworkRef(sectionId: _idText))],
-      ),
-      WebworkSection(
-        id: _idText,
-        headline: 'Chapter 1',
-        type: WebworkSectionType.text,
-        content: {'format': webworkDocFormat, 'blocks': <Object?>[]},
-      ),
-    ]);
+WebworkDocument _document() => WebworkDocument.of(
+  rootId: _idRoot,
+  sections: [
+    WebworkSection(
+      id: _idRoot,
+      headline: 'Handbook',
+      type: WebworkSectionType.container,
+      children: const [WebworkChild(ref: WebworkRef(sectionId: _idText))],
+    ),
+    WebworkSection(
+      id: _idText,
+      headline: 'Chapter 1',
+      type: WebworkSectionType.text,
+      content: {'format': webworkDocFormat, 'blocks': <Object?>[]},
+    ),
+  ],
+);
 
 /// The `system/init` fields D13 §12.3 reads, and the ones that identify the
 /// message; the rest describe the recording machine's own setup (its
@@ -98,25 +102,26 @@ const _initKeys = {
 /// a fixture is committed, and the tracked-artifact check refuses a path under
 /// a user's home — written plainly or in the SDK's dashed project form.
 Object? _sanitize(Object? value, String home) => switch (value) {
-      Map() => {
-          for (final e in value.entries)
-            if (value['subtype'] != 'init' || _initKeys.contains('${e.key}'))
-              '${e.key}': switch ('${e.key}') {
-                'session_id' => 'session-fixture',
-                'uuid' => 'uuid-fixture',
-                'cwd' => '/work',
-                // The account's usage against its plan: not the run's, and
-                // not for a committed file.
-                'rate_limit_info' => {'status': 'allowed'},
-                _ => _sanitize(e.value, home),
-              },
+  Map() => {
+    for (final e in value.entries)
+      if (value['subtype'] != 'init' || _initKeys.contains('${e.key}'))
+        '${e.key}': switch ('${e.key}') {
+          'session_id' => 'session-fixture',
+          'uuid' => 'uuid-fixture',
+          'cwd' => '/work',
+          // The account's usage against its plan: not the run's, and
+          // not for a committed file.
+          'rate_limit_info' => {'status': 'allowed'},
+          _ => _sanitize(e.value, home),
         },
-      List() => [for (final v in value) _sanitize(v, home)],
-      String() when home.isNotEmpty => value
-          .replaceAll(home, '/home/user')
-          .replaceAll(home.replaceAll('/', '-'), '-home-user'),
-      _ => value,
-    };
+  },
+  List() => [for (final v in value) _sanitize(v, home)],
+  String() when home.isNotEmpty =>
+    value
+        .replaceAll(home, '/home/user')
+        .replaceAll(home.replaceAll('/', '-'), '-home-user'),
+  _ => value,
+};
 
 /// Runs one agent request through [transport] and checks that every D13
 /// §12.3 kind a tool-calling run produces arrived; records the SDK messages
@@ -126,7 +131,10 @@ Future<void> _expectFullTrail(WebworkAiTransport transport, String name) async {
   await selector.initialize();
   addTearDown(selector.dispose);
   expect(selector.isAvailable, isTrue);
-  final provider = AnthropicWebworkAiProvider(sessions: testSessions(), selector: selector);
+  final provider = AnthropicWebworkAiProvider(
+    sessions: testSessions(),
+    selector: selector,
+  );
 
   final recorded = <Map<String, dynamic>>[];
   CliServerAiChannel.debugMessageTap = (_, raw) => recorded.add(raw);
@@ -148,18 +156,22 @@ Future<void> _expectFullTrail(WebworkAiTransport transport, String name) async {
   );
 
   final events = await provider
-      .run(WebworkAiRequest(
-        task: WebworkAiTask.agent,
-        prompt: _instruction,
-        toolBinding: binding,
-      ))
+      .run(
+        webworkAiRequest(
+          task: WebworkAiTask.agent,
+          instruction: _instruction,
+          toolBinding: binding,
+        ),
+      )
       .toList();
 
   final kinds = [for (final e in events) e.kind];
   // ignore: avoid_print
-  print('WONETESTA16 $name: ${kinds.toSet()} '
-      '(${recorded.length} SDK messages, headline '
-      '"${document.sections[_idText]!.headline}")');
+  print(
+    'WONETESTA16 $name: ${kinds.toSet()} '
+    '(${recorded.length} SDK messages, headline '
+    '"${document.sections[_idText]!.headline}")',
+  );
 
   if (_enabled(_recordVar)) {
     final home = Platform.environment['HOME'] ?? '';
@@ -173,8 +185,7 @@ Future<void> _expectFullTrail(WebworkAiTransport transport, String name) async {
   expect(kinds.first, 'runStarted');
   expect(kinds[1], 'userPrompt');
   expect(kinds.last, 'runEnded');
-  expect((events.last as WebworkAiRunEnded).outcome,
-      WebworkAiRunOutcome.completed);
+  expect((events.last as LlmRunEnded).outcome, LlmRunOutcome.completed);
   for (final kind in [
     'systemInit',
     'thinkingDelta',
@@ -185,11 +196,13 @@ Future<void> _expectFullTrail(WebworkAiTransport transport, String name) async {
   ]) {
     expect(kinds, contains(kind), reason: 'no $kind in a real tool run');
   }
-  final call = events.whereType<WebworkAiToolCall>().first;
+  final call = events.whereType<LlmToolCall>().first;
   expect(call.name, 'webwork_update_section');
-  expect(events.whereType<WebworkAiToolResult>().map((r) => r.callId),
-      contains(call.callId));
-  expect(events.whereType<WebworkAiRunError>(), isEmpty);
+  expect(
+    events.whereType<LlmToolResult>().map((r) => r.callId),
+    contains(call.callId),
+  );
+  expect(events.whereType<LlmRunError>(), isEmpty);
   // The smallest prime above 380 whose digits sum to 13.
   expect(document.sections[_idText]!.headline, contains('409'));
 }
@@ -197,62 +210,61 @@ Future<void> _expectFullTrail(WebworkAiTransport transport, String name) async {
 void main() {
   group('standalone (own Node process)', () {
     if (!_enabled(_liveVar)) {
-      test('WONETESTA16-LIVE-STANDALONE: skipped — set $_liveVar [1012]', () {},
-          skip: 'set $_liveVar=1 to enable');
+      test(
+        'WONETESTA16-LIVE-STANDALONE: skipped — set $_liveVar [1012]',
+        () {},
+        skip: 'set $_liveVar=1 to enable',
+      );
       return;
     }
     final node = findNodeForTests();
     if (node == null) {
-      test('WONETESTA16-LIVE-STANDALONE: skipped — needs Node >= 20 [1012]',
-          () {},
-          skip: 'no Node >= 20 found');
+      test(
+        'WONETESTA16-LIVE-STANDALONE: skipped — needs Node >= 20 [1012]',
+        () {},
+        skip: 'no Node >= 20 found',
+      );
       return;
     }
     final script = resolveDefaultServerScript();
     StandaloneNodeAiTransport build() => StandaloneNodeAiTransport(
-          node: webworkNodeAt(node),
-          serverScript: script,
-          apiKey: Platform.environment[_keyVar],
-          startupTimeout: const Duration(seconds: 60),
-          onStderr: (line) => printOnFailure('[server] $line'),
-        );
+      node: llmNodeAt(node),
+      serverScript: script,
+      apiKey: Platform.environment[_keyVar],
+      startupTimeout: const Duration(seconds: 60),
+      onStderr: (line) => printOnFailure('[server] $line'),
+    );
 
     late final WebworkAiProbe probe;
     setUpAll(() async => probe = await probeWebworkAiModel(build()));
 
-    test(
-      'WONETESTA16-LIVE-STANDALONE: a real tool run arrives as its whole '
-      'trail [1012]',
-      () async {
-        if (_skipWithoutModel(probe)) return;
-        await _expectFullTrail(build(), 'standalone');
-      },
-      timeout: const Timeout(Duration(minutes: 3)),
-    );
+    test('WONETESTA16-LIVE-STANDALONE: a real tool run arrives as its whole '
+        'trail [1012]', () async {
+      if (_skipWithoutModel(probe)) return;
+      await _expectFullTrail(build(), 'standalone');
+    }, timeout: const Timeout(Duration(minutes: 3)));
   });
 
   group('hosted (VS Code CLI server)', () {
     if (!_enabled(_liveHostedVar)) {
-      test('WONETESTA16-LIVE-HOSTED: skipped — set $_liveHostedVar [1012]',
-          () {},
-          skip: 'set $_liveHostedVar=1 with VS Code running to enable');
+      test(
+        'WONETESTA16-LIVE-HOSTED: skipped — set $_liveHostedVar [1012]',
+        () {},
+        skip: 'set $_liveHostedVar=1 with VS Code running to enable',
+      );
       return;
     }
     HostedCliServerAiTransport build() => HostedCliServerAiTransport(
-          workspaceName: Platform.environment[_workspaceVar],
-        );
+      workspaceName: Platform.environment[_workspaceVar],
+    );
 
     late final WebworkAiProbe probe;
     setUpAll(() async => probe = await probeWebworkAiModel(build()));
 
-    test(
-      'WONETESTA16-LIVE-HOSTED: a real tool run arrives as its whole trail '
-      '[1012]',
-      () async {
-        if (_skipWithoutModel(probe)) return;
-        await _expectFullTrail(build(), 'hosted');
-      },
-      timeout: const Timeout(Duration(minutes: 3)),
-    );
+    test('WONETESTA16-LIVE-HOSTED: a real tool run arrives as its whole trail '
+        '[1012]', () async {
+      if (_skipWithoutModel(probe)) return;
+      await _expectFullTrail(build(), 'hosted');
+    }, timeout: const Timeout(Duration(minutes: 3)));
   });
 }

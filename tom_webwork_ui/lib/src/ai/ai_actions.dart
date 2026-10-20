@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:uuid/uuid.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import '../controller/workspace_controller.dart';
 import '../shell/app_state.dart';
@@ -263,7 +264,7 @@ void startWebworkAiAction(
     locator: locator,
     sectionId: sectionId,
     action: action,
-    sessionId: app.aiTrail.registry.sessionFor(action.task),
+    sessionId: app.aiTrail.registry.sessionFor(action.task.name),
   );
   if (webworkDockAiRun(context, app, run)) run.start();
 }
@@ -427,7 +428,7 @@ class WebworkAiActionRun extends WebworkDockedAiRun {
     await settled?.future;
   }
 
-  WebworkAiRequest _request(WebworkDocument document, WebworkSection section) {
+  LlmRequest _request(WebworkDocument document, WebworkSection section) {
     final assembled = webworkAssembleAiContext(app, document, section.id);
     var prompt = action.prompt(section);
     if (action == WebworkAiAction.todoExecution) {
@@ -440,18 +441,11 @@ class WebworkAiActionRun extends WebworkDockedAiRun {
         prompt = '$prompt\n\nExisting categories: ${vocabulary.join(', ')}';
       }
     }
-    return WebworkAiRequest(
-      task: action.task,
-      prompt: prompt,
-      context: assembled.text,
-      contextMetadata: assembled.metadata,
-      drawsOnEncryptedDocument: webworkDrawsOnEncryptedDocument(
+    return webworkAiRequest(task: action.task, instruction: prompt, context: assembled.text, contextMetadata: assembled.metadata, drawsOnEncryptedDocument: webworkDrawsOnEncryptedDocument(
         app,
         locator: locator,
         metadata: assembled.metadata,
-      ),
-      sessionId: sessionId,
-    );
+      ), sessionId: sessionId);
   }
 
   Future<void> _run() async {

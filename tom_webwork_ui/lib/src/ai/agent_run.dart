@@ -14,6 +14,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import '../shell/app_state.dart';
 import '../shell/notices.dart';
@@ -196,21 +197,13 @@ class WebworkDockedAgentRun extends WebworkDockedAiRun {
     notifyListeners();
 
     // Built before the run is awaited; the run drives it with its binding.
-    WebworkAiRequest request(WebworkAgentToolBinding binding) =>
-        WebworkAiRequest(
-          task: WebworkAiTask.agent,
-          prompt: text,
-          context: assembled.text,
-          contextMetadata: assembled.metadata,
-          toolBinding: binding,
-          drawsOnEncryptedDocument: webworkDrawsOnEncryptedDocument(
+    LlmRequest request(WebworkAgentToolBinding binding) =>
+        webworkAiRequest(task: WebworkAiTask.agent, instruction: text, context: assembled.text, contextMetadata: assembled.metadata, toolBinding: binding, drawsOnEncryptedDocument: webworkDrawsOnEncryptedDocument(
             app,
             locator: locator,
             metadata: assembled.metadata,
             toolScope: true,
-          ),
-          sessionId: sessionId,
-        );
+          ), sessionId: sessionId);
 
     final ended = await WebworkAgentRun.execute(
       binding: webworkAgentBindingFor(app, invocation),
@@ -445,7 +438,7 @@ class _AgentRunView extends StatelessWidget {
               onChanged: (id) {
                 try {
                   app.aiTrail.moveDocked(run, id);
-                } on WebworkAiSessionException catch (e) {
+                } on LlmSessionException catch (e) {
                   webworkShowNotice(ScaffoldMessenger.maybeOf(context),
                       kind: 'ai-session', message: e.message);
                 }

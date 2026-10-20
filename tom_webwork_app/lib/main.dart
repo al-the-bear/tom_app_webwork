@@ -11,7 +11,6 @@ import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
@@ -22,6 +21,7 @@ import 'src/audit_log.dart';
 import 'generated/summary_scopes.g.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
+import 'package:tom_core_llm/io.dart';
 import 'src/diagnostics_log.dart';
 import 'src/formula_backend.dart';
 import 'src/launch_arguments.dart';
@@ -107,11 +107,11 @@ typedef WebworkAiTransportsFor = List<WebworkAiTransport> Function(
 ///
 /// A top-level function rather than a method, so the wiring can be tested
 /// without booting the root over the production transports.
-WebworkNodeResolver webworkDesktopNodeResolver(
+LlmNodeResolver webworkDesktopNodeResolver(
   WebworkAiSettings settings, {
   required TomDiagnostics diagnostics,
 }) {
-  final search = webworkNodeResolverFor(nodePath: settings.nodePath);
+  final search = llmNodeResolverFor(nodePath: settings.nodePath);
   return () async {
     final resolution = await search();
     diagnostics.log(TomDiagnosticEvent(
@@ -325,7 +325,7 @@ class _WebworkAppState extends State<WebworkApp> {
 
   /// D13 §12.6: where the trail files go, and their writer.
   late WebworkAiTrailDirectory _trailDirectory;
-  late final WebworkAiTrailFileWriter _trailWriter;
+  late final LlmTrailFileWriter _trailWriter;
   late final WebworkAppState _app;
 
   /// D36: the Workspace browser — roots, filters and the tree.
@@ -527,12 +527,13 @@ class _WebworkAppState extends State<WebworkApp> {
     // now from what is known before the first frame, and again once the
     // device file is hydrated, should it name a directory.
     _trailDirectory = _resolveTrailDirectory(widget.device?.aiTrailDirectory);
-    _trailWriter = WebworkAiTrailFileWriter(
+    _trailWriter = LlmTrailFileWriter(
       trails: _aiSessions.trails,
-      medium: TomDirectoryBundleMedium(Directory(_trailDirectory.path)),
+      medium: WebworkBundleTrailMedium(
+          TomDirectoryBundleMedium(Directory(_trailDirectory.path))),
       directory: _trailDirectory.path,
       reason: _trailDirectory.rule.reason,
-      diagnostics: _diagnostics,
+      log: webworkTrailLog(_diagnostics),
     );
     // The D32 host. Built eagerly and cheaply: the worker isolate is spawned on
     // the first run, not here, so a session that never runs a script pays
@@ -965,14 +966,14 @@ class _WebworkAppState extends State<WebworkApp> {
     final trail = _app.aiTrail;
     if (!trail.isAvailable) return;
     final registry = trail.registry;
-    final media = <String, TomBundleMedium>{};
+    final media = <String, LlmTrailMedium>{};
     _trailWriter.questTargetFor = (session) {
       final folder = registry.byId(session)?.questFolder;
       if (folder == null) return null;
-      return WebworkAiQuestTarget(
+      return LlmQuestTarget(
         folder: folder,
-        medium: media.putIfAbsent(
-            folder, () => TomDirectoryBundleMedium(Directory(folder))),
+        medium: media.putIfAbsent(folder,
+            () => WebworkBundleTrailMedium(TomDirectoryBundleMedium(Directory(folder)))),
       );
     };
     trail.questFolders = () => webworkQuestFoldersUnder(
@@ -1009,7 +1010,8 @@ class _WebworkAppState extends State<WebworkApp> {
         directory.rule != _trailDirectory.rule) {
       _trailDirectory = directory;
       await _trailWriter.retarget(
-        medium: TomDirectoryBundleMedium(Directory(directory.path)),
+        medium:
+            WebworkBundleTrailMedium(TomDirectoryBundleMedium(Directory(directory.path))),
         directory: directory.path,
         reason: directory.rule.reason,
       );

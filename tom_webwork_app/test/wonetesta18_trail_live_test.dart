@@ -19,6 +19,7 @@ import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'ui_flows/support/ui_flow.dart' show settle, waitFor;
 
@@ -34,7 +35,7 @@ class _SteppedTransport implements WebworkAiTransport {
   String get id => 'stepped';
 
   @override
-  WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
+  LlmCapabilities get capabilities => const LlmCapabilities(
         canComplete: true,
         canEmbed: false,
         maxContextTokens: 100000,
@@ -97,10 +98,7 @@ void main() {
     expect(find.byKey(const Key('webwork-ai-trail-panel')), findsNothing);
 
     // A §5 action, through the shell's own controller.
-    final summary = app.ai.start(const WebworkAiRequest(
-      task: WebworkAiTask.summarize,
-      prompt: 'Summarize the notes.',
-    ));
+    final summary = app.ai.start(webworkAiRequest(task: WebworkAiTask.summarize, instruction: 'Summarize the notes.'));
     await waitFor(tester, () => transport.runs.length == 1,
         what: 'the run to reach the transport');
     final run = transport.runs.first;
@@ -110,12 +108,12 @@ void main() {
     expect(find.text('Summarize the notes.'), findsOneWidget);
 
     run.add(const WebworkAiTrailed(
-        WebworkAiThinkingDelta('Looking at the notes first.')));
+        LlmThinkingDelta('Looking at the notes first.')));
     await settle(tester);
     expect(find.text('Thinking'), findsOneWidget);
     expect(find.text('Looking at the notes first.'), findsOneWidget);
 
-    run.add(const WebworkAiTrailed(WebworkAiToolCall(
+    run.add(const WebworkAiTrailed(LlmToolCall(
       callId: 'c1',
       name: 'webwork_get_section',
       arguments: {'sectionId': 'notes'},
@@ -129,7 +127,7 @@ void main() {
             .data,
         'running');
 
-    run.add(const WebworkAiTrailed(WebworkAiToolResult(
+    run.add(const WebworkAiTrailed(LlmToolResult(
         callId: 'c1', isError: false, text: 'Three notes.', fullLength: 12)));
     await settle(tester);
     expect(
@@ -141,10 +139,7 @@ void main() {
     expect(find.text('Three notes.'), findsOneWidget);
 
     // While the default session is running, the chat session starts too.
-    final chat = app.ai.provider.run(const WebworkAiRequest(
-      task: WebworkAiTask.agent,
-      prompt: 'Tidy the headlines.',
-    ));
+    final chat = app.ai.provider.run(webworkAiRequest(task: WebworkAiTask.agent, instruction: 'Tidy the headlines.'));
     var chatEnded = false;
     unawaited(chat.toList().then((_) => chatEnded = true));
     await waitFor(tester, () => transport.runs.length == 2,
@@ -158,9 +153,9 @@ void main() {
         findsOneWidget);
     expect(app.aiTrail.runningCount, 2);
 
-    run.add(const WebworkAiTrailed(WebworkAiTextDelta('Three short notes.')));
+    run.add(const WebworkAiTrailed(LlmTextDelta('Three short notes.')));
     unawaited(run.close());
-    transport.runs[1].add(const WebworkAiTrailed(WebworkAiTextDelta('Done.')));
+    transport.runs[1].add(const WebworkAiTrailed(LlmTextDelta('Done.')));
     unawaited(transport.runs[1].close());
     var summaryEnded = false;
     unawaited(summary.done.then((_) => summaryEnded = true));

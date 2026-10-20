@@ -50,6 +50,7 @@ import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 import 'package:yaml/yaml.dart' as yaml;
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import '../goldens/support/golden_harness.dart' show loadGoldenFonts;
 import 'support/ui_flow.dart';
@@ -59,11 +60,11 @@ import 'support/ui_flow.dart';
 // ---------------------------------------------------------------------------
 
 /// The recorded hosted agent run, as trail events.
-List<WebworkAiTrailEvent> _recorded() => [
+List<LlmEvent> _recorded() => [
       for (final map in jsonDecode(File(
         'test/fixtures/trail_runs/hosted_agent_run.json',
       ).readAsStringSync()) as List)
-        WebworkAiTrailEvent.fromMap((map as Map).cast<String, Object?>()),
+        LlmEvent.fromMap((map as Map).cast<String, Object?>()),
     ];
 
 /// The TOC a composed tool call answers with — longer than the trail's
@@ -80,54 +81,49 @@ const String _notFound =
 /// a composed stretch — a TOC call with a long result, a call that fails, an
 /// API retry, a Markdown answer — and the recording's usage, with an end that
 /// counts the three calls.
-List<WebworkAiTrailEvent> _richRun() {
+List<LlmEvent> _richRun() {
   final recorded = _recorded();
   final upToResult =
-      recorded.indexWhere((e) => e is WebworkAiToolResult) + 1;
+      recorded.indexWhere((e) => e is LlmToolResult) + 1;
   return [
     ...recorded.take(upToResult),
     // Composed from here.
-    const WebworkAiToolCall(callId: 'replay-toc', name: 'webwork_get_toc'),
-    WebworkAiToolResult(
+    const LlmToolCall(callId: 'replay-toc', name: 'webwork_get_toc'),
+    LlmToolResult(
       callId: 'replay-toc',
       isError: false,
       text: _longToc,
       fullLength: _longToc.length,
     ),
-    const WebworkAiToolCall(
+    const LlmToolCall(
       callId: 'replay-missing',
       name: 'webwork_get_section',
       arguments: {'sectionId': 'missing-section'},
     ),
-    const WebworkAiToolResult(
+    const LlmToolResult(
       callId: 'replay-missing',
       isError: true,
       text: _notFound,
       fullLength: _notFound.length,
     ),
-    const WebworkAiRetry(
+    const LlmRetry(
       attempt: 2,
       delay: Duration(seconds: 2),
       cause: 'overloaded_error: the API is overloaded',
     ),
-    const WebworkAiTextDelta('The garden notes cover **two** beds:\n\n'),
-    const WebworkAiTextDelta(
+    const LlmTextDelta('The garden notes cover **two** beds:\n\n'),
+    const LlmTextDelta(
         '- the south bed, watered at dawn\n- the herbs, every second day'),
-    ...recorded.whereType<WebworkAiUsage>(),
-    const WebworkAiRunEnded(
-      WebworkAiRunOutcome.completed,
-      rounds: 4,
-      toolCalls: 3,
-      duration: Duration(milliseconds: 9400),
-    ),
+    ...recorded.whereType<LlmUsage>(),
+    LlmRunCompleted(report: _report, rounds: 4, toolCalls: 3, duration: Duration(milliseconds: 9400)),
   ];
 }
 
 /// A short summarize run, for the second, concurrent one.
-const List<WebworkAiTrailEvent> _shortRun = [
-  WebworkAiThinkingDelta('The kitchen list is short; one paragraph will do.'),
-  WebworkAiTextDelta('A short summary.'),
-  WebworkAiRunEnded(WebworkAiRunOutcome.completed, rounds: 1),
+const List<LlmEvent> _shortRun = [
+  LlmThinkingDelta('The kitchen list is short; one paragraph will do.'),
+  LlmTextDelta('A short summary.'),
+  LlmRunCompleted(report: _report, rounds: 1),
 ];
 
 /// One completion being replayed: the test releases its events.
@@ -139,7 +135,7 @@ class _Replay {
   }
 
   final WebworkAiCompletionRequest request;
-  final List<WebworkAiTrailEvent> events;
+  final List<LlmEvent> events;
   late final StreamController<WebworkAiCompletionEvent> _controller;
   int _next = 0;
 
@@ -159,7 +155,7 @@ class _Replay {
   }
 
   /// Sends events up to and including the first one [test] accepts.
-  void releaseThrough(bool Function(WebworkAiTrailEvent) test) {
+  void releaseThrough(bool Function(LlmEvent) test) {
     while (!done) {
       final event = events[_next];
       release();
@@ -172,7 +168,7 @@ class _Replay {
 
 /// A transport whose every completion replays the next queued script.
 class _ReplayTransport implements WebworkAiTransport {
-  final List<List<WebworkAiTrailEvent>> scripts = [];
+  final List<List<LlmEvent>> scripts = [];
   final List<_Replay> runs = [];
   bool _connected = false;
 
@@ -184,7 +180,7 @@ class _ReplayTransport implements WebworkAiTransport {
 
   @override
   // Tools, so the agent run is offered from the AI menu (wonetestb22).
-  WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
+  LlmCapabilities get capabilities => const LlmCapabilities(
         canComplete: true,
         canEmbed: false,
         canUseTools: true,
@@ -211,7 +207,7 @@ class _ReplayTransport implements WebworkAiTransport {
     final replay = _Replay(
       r,
       scripts.isEmpty
-          ? const [WebworkAiTextDelta('An answer.')]
+          ? const [LlmTextDelta('An answer.')]
           : scripts.removeAt(0),
     );
     runs.add(replay);
@@ -408,33 +404,33 @@ void main() {
         findsOneWidget);
     await flow.shot(tester, 'run_started');
 
-    rich.releaseThrough((e) => e is WebworkAiSystemInit);
+    rich.releaseThrough((e) => e is LlmSystemInit);
     rich.release(5);
     await settle(tester);
     expect(find.text('Thinking'), findsOneWidget);
     await flow.shot(tester, 'thinking');
 
-    rich.releaseThrough((e) => e is WebworkAiToolCall);
+    rich.releaseThrough((e) => e is LlmToolCall);
     await settle(tester);
-    final recordedCall = rich.events.whereType<WebworkAiToolCall>().first;
+    final recordedCall = rich.events.whereType<LlmToolCall>().first;
     expect(find.text('webwork_update_section'), findsOneWidget);
     expect(_toolStatus(tester, recordedCall.callId), 'running');
     await flow.shot(tester, 'tool_running');
 
-    rich.releaseThrough((e) => e is WebworkAiToolResult);
+    rich.releaseThrough((e) => e is LlmToolResult);
     await settle(tester);
     expect(_toolStatus(tester, recordedCall.callId), 'done');
     await flow.shot(tester, 'tool_done');
 
     rich.releaseThrough(
-        (e) => e is WebworkAiToolResult && e.callId == 'replay-toc');
+        (e) => e is LlmToolResult && e.callId == 'replay-toc');
     await settle(tester);
     expect(find.byKey(const Key('webwork-ai-trail-tool-expand-replay-toc')),
         findsOneWidget,
         reason: 'a result longer than the preview is cut with Expand');
     await flow.shot(tester, 'long_result');
 
-    rich.releaseThrough((e) => e is WebworkAiRetry);
+    rich.releaseThrough((e) => e is LlmRetry);
     await settle(tester);
     expect(find.textContaining('E_NOT_FOUND'), findsOneWidget);
     expect(find.textContaining('the API is overloaded'), findsOneWidget);
@@ -550,7 +546,7 @@ void main() {
     expect(app.aiTrail.selected, isNull);
     // Three runs, each closed by its summary (the list builds only what is
     // on screen, so they are counted in what it shows).
-    expect(app.aiTrail.entries.whereType<WebworkAiTrailSummaryEntry>(),
+    expect(app.aiTrail.entries.whereType<LlmTrailSummaryEntry>(),
         hasLength(3));
     await flow.shot(tester, 'tab_all');
 
@@ -614,18 +610,12 @@ void main() {
     await waitFor(tester, () => app.ai.isAvailable, what: 'AI');
 
     // One run in each session, so the folder holds the app's own trails.
-    final summary = app.ai.start(const WebworkAiRequest(
-      task: WebworkAiTask.summarize,
-      prompt: 'Summarize the garden notes.',
-    ));
+    final summary = app.ai.start(webworkAiRequest(task: WebworkAiTask.summarize, instruction: 'Summarize the garden notes.'));
     var summaryEnded = false;
     unawaited(summary.done.then((_) => summaryEnded = true));
     // One after the other, so each takes its own script.
     await waitFor(tester, () => ai.runs.length == 1, what: 'the summary run');
-    final agent = app.ai.provider.run(const WebworkAiRequest(
-      task: WebworkAiTask.agent,
-      prompt: 'Find the prime and write it as the headline.',
-    ));
+    final agent = app.ai.provider.run(webworkAiRequest(task: WebworkAiTask.agent, instruction: 'Find the prime and write it as the headline.'));
     var agentEnded = false;
     unawaited(agent.toList().then((_) => agentEnded = true));
     await waitFor(tester, () => ai.runs.length == 2, what: 'the agent run');
@@ -828,3 +818,14 @@ void main() {
     await flow.shot(tester, 'file_saved');
   });
 }
+
+const _report = LlmCallReport(
+  providerId: 'fake',
+  modelId: '',
+  anchorHash: '',
+  promptHash: '',
+  tokensIn: 0,
+  tokensOut: 0,
+  retries: 0,
+  wallClockMs: 0,
+);

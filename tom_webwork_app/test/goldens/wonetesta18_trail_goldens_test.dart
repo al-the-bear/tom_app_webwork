@@ -20,6 +20,7 @@ import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import '../ui_flows/support/ui_flow.dart' show FakeAiTransport, settle, waitFor;
 import 'support/golden_harness.dart';
@@ -35,7 +36,7 @@ final GlobalKey _boundary = GlobalKey();
 
 /// Records one finished run of every entry kind in [session].
 void _record(
-  WebworkAiTrails trails,
+  LlmTrails trails,
   String session,
   String run, {
   required WebworkAiTask task,
@@ -46,28 +47,28 @@ void _record(
 }) {
   trails
     ..record(session,
-        WebworkAiRunStarted(task: task, transportId: 'hosted-cli'),
+        LlmRunStarted(purpose: (task).name, providerId: 'hosted-cli'),
         runId: run)
     ..record(
         session,
-        WebworkAiUserPrompt(
+        LlmUserPrompt(
           instruction: instruction,
           contextSectionIds: const ['a', 'b'],
           contextLength: 1840,
           excludedCount: 1,
         ),
         runId: run)
-    ..record(session, const WebworkAiSystemInit(model: 'claude-sonnet-4-5'),
+    ..record(session, const LlmSystemInit(model: 'claude-sonnet-4-5'),
         runId: run)
     ..record(
         session,
-        const WebworkAiThinkingDelta(
+        const LlmThinkingDelta(
             'The notes have three headings. I should read the second section '
             'before I answer.\nThen summarize in three bullets.'),
         runId: run)
     ..record(
         session,
-        WebworkAiToolCall(
+        LlmToolCall(
           callId: '$run-1',
           name: 'webwork_get_section',
           arguments: const {'sectionId': '7f3c9e21', 'depth': 1},
@@ -75,7 +76,7 @@ void _record(
         runId: run)
     ..record(
         session,
-        WebworkAiToolResult(
+        LlmToolResult(
           callId: '$run-1',
           isError: false,
           text: '# Garden\nWater the south bed at dawn; the herbs every '
@@ -87,7 +88,7 @@ void _record(
     trails
       ..record(
           session,
-          WebworkAiToolCall(
+          LlmToolCall(
             callId: '$run-2',
             name: 'webwork_update_section',
             arguments: const {'sectionId': '0000', 'headline': 'Garden plan'},
@@ -95,7 +96,7 @@ void _record(
           runId: run)
       ..record(
           session,
-          WebworkAiToolResult(
+          LlmToolResult(
             callId: '$run-2',
             isError: true,
             text: 'E_NOT_FOUND: no section 0000 in this document.',
@@ -103,23 +104,20 @@ void _record(
           ),
           runId: run)
       ..record(session,
-          const WebworkAiRetry(attempt: 2, cause: 'the API is overloaded'),
+          const LlmRetry(attempt: 2, cause: 'the API is overloaded'),
           runId: run);
   }
-  trails.record(session, WebworkAiTextDelta(answer), runId: run);
+  trails.record(session, LlmTextDelta(answer), runId: run);
   if (!ended) return;
   trails
     ..record(
         session,
-        const WebworkAiUsage(
+        const LlmUsage(
             inputTokens: 2412, outputTokens: 318, costUsd: 0.0119),
         runId: run)
     ..record(
         session,
-        WebworkAiRunEnded(WebworkAiRunOutcome.completed,
-            rounds: 3,
-            toolCalls: failingTool ? 2 : 1,
-            duration: const Duration(milliseconds: 6400)),
+        LlmRunCompleted(report: _report, rounds: 3, toolCalls: failingTool ? 2 : 1, duration: const Duration(milliseconds: 6400)),
         runId: run);
 }
 
@@ -142,7 +140,7 @@ Future<WebworkAppState> _boot(
   addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
   // Local times, so the header reads the same on any machine.
   var minute = 0;
-  final trails = WebworkAiTrails(
+  final trails = LlmTrails(
     clock: () => DateTime(2026, 10, 12, 14, 30, minute++ ~/ 4),
   );
   await tester.pumpWidget(RepaintBoundary(
@@ -266,3 +264,14 @@ void main() {
     });
   }
 }
+
+const _report = LlmCallReport(
+  providerId: 'fake',
+  modelId: '',
+  anchorHash: '',
+  promptHash: '',
+  tokensIn: 0,
+  tokensOut: 0,
+  retries: 0,
+  wallClockMs: 0,
+);

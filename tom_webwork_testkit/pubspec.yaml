@@ -13,6 +13,8 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
+  tom_core_llm:
+    path: ../../tom_ai/core/tom_core_llm
   # The storage port, media, cache and offline journal.
   tom_core_storage:
     path: ../../tom_ai/core/tom_core_storage

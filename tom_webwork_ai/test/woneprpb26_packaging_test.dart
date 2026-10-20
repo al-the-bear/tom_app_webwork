@@ -32,9 +32,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart'
-    show WebworkAiTransportErrorKind, WebworkAiTransportException, webworkNodeAt;
+
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'support/node_runtime.dart';
 import 'support/sessions.dart';
@@ -63,8 +63,9 @@ String? _installedServerDir() {
   final appData = Platform.environment[_appDataVar] ?? '';
   if (appData.isEmpty) return null;
   final dir = WebworkAiServerInstaller.installDirFor(appData);
-  return File('$dir${Platform.pathSeparator}$webworkAiInstallMarkerName')
-          .existsSync()
+  return File(
+        '$dir${Platform.pathSeparator}$webworkAiInstallMarkerName',
+      ).existsSync()
       ? dir
       : null;
 }
@@ -177,7 +178,7 @@ void main() {
       ).writeAsStringSync('// present, but there is nothing to run it with');
 
       final transport = StandaloneNodeAiTransport(
-        node: webworkNodeAt(_absentNode),
+        node: llmNodeAt(_absentNode),
         serverScript:
             '${script.path}${Platform.pathSeparator}webwork_ai_server.js',
       );
@@ -196,7 +197,7 @@ void main() {
 
       final selector = WebworkAiTransportSelector([
         StandaloneNodeAiTransport(
-          node: webworkNodeAt(_absentNode),
+          node: llmNodeAt(_absentNode),
           serverScript:
               '${script.path}${Platform.pathSeparator}webwork_ai_server.js',
         ),
@@ -210,7 +211,10 @@ void main() {
       // The provider is the thing the editor asks, so assert the gate where
       // the editor reads it and not only where the selector holds it.
       expect(
-        AnthropicWebworkAiProvider(sessions: testSessions(inProcess: true), selector: selector).isAvailable,
+        AnthropicWebworkAiProvider(
+          sessions: testSessions(inProcess: true),
+          selector: selector,
+        ).isAvailable,
         isFalse,
       );
     });
@@ -222,7 +226,7 @@ void main() {
       ).writeAsStringSync('// present');
 
       final transport = StandaloneNodeAiTransport(
-        node: webworkNodeAt(_absentNode),
+        node: llmNodeAt(_absentNode),
         serverScript:
             '${script.path}${Platform.pathSeparator}webwork_ai_server.js',
         // A short timeout so a regression that *does* spawn something fails
@@ -243,7 +247,7 @@ void main() {
 
       final selector = WebworkAiTransportSelector([
         StandaloneNodeAiTransport(
-          node: webworkNodeAt(_absentNode),
+          node: llmNodeAt(_absentNode),
           serverScript:
               '${script.path}${Platform.pathSeparator}webwork_ai_server.js',
         ),
@@ -274,7 +278,7 @@ void main() {
         // fault is a broken build.
         final transport = StandaloneNodeAiTransport(
           // Absent too, and never reached: the script is checked first.
-          node: webworkNodeAt(_absentNode),
+          node: llmNodeAt(_absentNode),
           serverScript:
               '${_tempDir('webwork_ai_missing').path}'
               '${Platform.pathSeparator}absent.js',
@@ -301,7 +305,7 @@ void main() {
         ).writeAsStringSync('// present');
 
         final transport = StandaloneNodeAiTransport(
-          node: webworkNodeAt(_absentNode),
+          node: llmNodeAt(_absentNode),
           serverScript:
               '${script.path}${Platform.pathSeparator}webwork_ai_server.js',
         );
@@ -310,12 +314,8 @@ void main() {
         await expectLater(
           transport.connect(),
           throwsA(
-            isA<WebworkAiTransportException>()
-                .having(
-                  (e) => e.kind,
-                  'kind',
-                  WebworkAiTransportErrorKind.unreachable,
-                )
+            isA<LlmTransportException>()
+                .having((e) => e.kind, 'kind', LlmErrorKind.unreachable)
                 .having((e) => e.message, 'message', contains('Node')),
           ),
         );
@@ -348,10 +348,7 @@ void main() {
       final candidates = webworkAiServerSourceCandidates(
         executableDir: exeDir.path,
       );
-      expect(
-        candidates.first,
-        '${exeDir.path}$sep$webworkAiServerPayloadDir',
-      );
+      expect(candidates.first, '${exeDir.path}$sep$webworkAiServerPayloadDir');
     });
 
     test('the packaged folder is never RUN from: it holds no node_modules', () {
@@ -633,29 +630,28 @@ void main() {
       expect(result.problems.join(' | '), contains('executable'));
     }, skip: Platform.isWindows ? 'mode bits are a POSIX notion' : null);
 
-    test(
-      'WONEPRPC91-8: a real install verifies [1002]',
-      () {
-        // The other direction: the fixture proves the checker agrees with
-        // itself; only a tree `npm ci` actually produced can say the checker
-        // agrees with npm.
-        final installDir = _installedServerDir();
-        if (installDir == null) {
-          if (_payloadRequired) {
-            fail('$_requirePayloadVar is set, so this test may not skip — '
-                'and $_appDataVar names no installed AI server.');
-          }
-          markTestSkipped(_noInstall);
-          return;
+    test('WONEPRPC91-8: a real install verifies [1002]', () {
+      // The other direction: the fixture proves the checker agrees with
+      // itself; only a tree `npm ci` actually produced can say the checker
+      // agrees with npm.
+      final installDir = _installedServerDir();
+      if (installDir == null) {
+        if (_payloadRequired) {
+          fail(
+            '$_requirePayloadVar is set, so this test may not skip — '
+            'and $_appDataVar names no installed AI server.',
+          );
         }
-        final result = verifyWebworkAiPayloadFor(
-          payloadDir: installDir,
-          expectedPlatform: webworkHostAgentSdkPlatform,
-        );
-        expect(result.problems, isEmpty, reason: result.toString());
-        expect(result.cliPlatforms, contains(webworkHostAgentSdkPlatform));
-      },
-    );
+        markTestSkipped(_noInstall);
+        return;
+      }
+      final result = verifyWebworkAiPayloadFor(
+        payloadDir: installDir,
+        expectedPlatform: webworkHostAgentSdkPlatform,
+      );
+      expect(result.problems, isEmpty, reason: result.toString());
+      expect(result.cliPlatforms, contains(webworkHostAgentSdkPlatform));
+    });
   });
 
   group('the installed server runs', () {
@@ -710,7 +706,7 @@ void main() {
         // script: an install in the right place that the transport does not
         // recognise as installed is the failure under test.
         final transport = StandaloneNodeAiTransport(
-          node: webworkNodeAt(node),
+          node: llmNodeAt(node),
           installer: WebworkAiServerInstaller(
             sourceDir: source.path,
             installDir: installDir,
@@ -728,8 +724,11 @@ void main() {
           transport.serverScript,
           '$installDir$_sep$webworkAiServerScriptName',
         );
-        expect(await transport.probe(), isTrue,
-            reason: '${transport.unavailableReason}');
+        expect(
+          await transport.probe(),
+          isTrue,
+          reason: '${transport.unavailableReason}',
+        );
         expect(transport.unavailableKind, isNull);
 
         await transport.connect();
@@ -742,10 +741,10 @@ void main() {
               .complete(const WebworkAiCompletionRequest(prompt: 'ping'))
               .toList(),
           throwsA(
-            isA<WebworkAiTransportException>().having(
+            isA<LlmTransportException>().having(
               (e) => e.kind,
               'kind',
-              WebworkAiTransportErrorKind.remote,
+              LlmErrorKind.remote,
             ),
           ),
         );

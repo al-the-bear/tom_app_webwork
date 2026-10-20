@@ -1,19 +1,21 @@
 # tom_webwork_ai
 
 Webwork's **AI adapter** (D13): **one** provider over **one** transport seam
-with **two** implementations (§2.3). The `WebworkAiProvider` port, the request
-and task types, and the context assembler all live in `tom_webwork_core` —
-this package is only the Anthropic implementation of that port.
+with **two** implementations (§2.3). The provider port — `LlmProvider`,
+`LlmRequest` and the `LlmEvent` union — is `tom_core_llm`'s; the task, the
+request builder and the context assembler live in `tom_webwork_core`. This
+package is only the Anthropic implementation of that port.
 
 - **`AnthropicWebworkAiProvider`** — the single D13 §2 provider. It hands the
   transport's delta stream through untouched, and on a transport-level failure
   closes the availability gate once rather than failing again on the next
-  attempt. The context it sends is `webworkContextForModel(request)`: the
-  assembled text followed by core's `webworkAiElisionNote` whenever the
-  request's `contextMetadata` records sections left out — dropped for the
-  budget, or excluded because their document opted out of AI — so an
-  incomplete context never reads as complete. The note names sections by id
-  only.
+  attempt. It sends the request's two channels as they are: the user channel
+  is the instruction, and the system channel is the context `webworkAiRequest`
+  built — the assembled text followed by core's `webworkAiElisionNote`
+  whenever sections were left out, dropped for the budget or excluded because
+  their document opted out of AI, so an incomplete context never reads as
+  complete. The note names sections by id only. Every run it ends carries its
+  `LlmCallReport`, kept by an `LlmRunAccount` from the run's own events.
 - **The AI server: shipped as source, installed by the user** — a build
   carries `node/`'s three files (`webwork_ai_server.js`, `package.json`,
   `package-lock.json`) in `<app-executable-dir>/ai/` and **no `node_modules`**:
@@ -104,7 +106,7 @@ this package is only the Anthropic implementation of that port.
   with the request's prelude (what it is, and its instruction with a summary
   of its context — never the context text), carries every trail event the
   transport delivers, and ends in exactly one `runEnded`; a failure is a
-  `WebworkAiRunError` in the trail rather than a stream error, and
+  `LlmRunError` in the trail rather than a stream error, and
   `complete` — the answer text — is derived from the run. A run that hears
   nothing at all — no event, no liveness — for `defaultAiStallTimeout` ends as
   a stall, an error and a `timeout`, and its transport stream is cancelled,
@@ -146,7 +148,7 @@ this package is only the Anthropic implementation of that port.
   `selectionNotice` carries it on the same stream, which is why the type is
   `WebworkAiNotice` rather than an unavailability-only one.
 
-  There is exactly **one** branch on `WebworkAiTransportErrorKind` in the whole
+  There is exactly **one** branch on `LlmErrorKind` in the whole
   product — the §8 gate — so a host that is present and cannot serve (an
   under-floor Node, an unstarted CLI server) stays `unreachable` and the
   distinction a user needs lives in the message. Two transports, three causes,
@@ -167,7 +169,7 @@ this package is only the Anthropic implementation of that port.
   Composed without the wait, the report said "wrote nothing to stderr" once in
   twenty suite runs.
 
-  `WebworkAiTransportException` and its kind are **declared in
+  `LlmTransportException` and its kind are **declared in
   `tom_webwork_core`**, beside the provider port, not here. They are the one
   failure type a provider's stream carries, and the shell has to recognise
   them: a §5 surface shows a stated failure's `message` and nothing else, and
@@ -230,7 +232,7 @@ again; nothing else depends on it.
 **Which Node.js.** The app never spawns the bare name `node`: a macOS app
 started from Finder gets `/usr/bin:/bin:/usr/sbin:/sbin` as its `PATH`, on
 which `node` is nowhere, however many Nodes the machine has. Instead the
-standalone transport runs a search (`webworkDiscoverNode` in
+standalone transport runs a search (`llmDiscoverNode` in
 `tom_webwork_core`, behind `tom_webwork_io.dart`): every `PATH` entry, then
 `~/.nvm/versions/node/*/bin/node` newest first, then `/opt/homebrew/bin/node`
 and `/usr/local/bin/node` (on Windows `node.exe` on `PATH` and
@@ -298,7 +300,7 @@ same time, and a death, a hang or a cancel in one leaves the other running.
   starts its own Node child, because the server accepts one client. Having
   chosen, the selector closes the connection it verified with.
 - **One run per session.** A second run in a busy session throws
-  `WebworkAiSessionBusyException` at once. The session is free again when its
+  `LlmSessionBusyException` at once. The session is free again when its
   run's `runEnded` arrives.
 - **Cancel.** The caller's stream ends with `runEnded(cancelled)` at once. A
   session that has not acknowledged within `cancelGrace` (2 s) is killed, and
@@ -321,7 +323,7 @@ stand-in transport replays (`tom_webwork_app/test/fixtures/trail_runs/`).
 ## Document tools (D35 §7.3)
 
 Both transports report `canUseTools: true` and carry tool calls the same way,
-over the connection the query already uses. When a `WebworkAiRequest` carries a
+over the connection the query already uses. When a `LlmRequest` carries a
 `toolBinding`, `AnthropicWebworkAiProvider` hands the transport a
 `WebworkAiToolSet` — the registry's declarations and a function that answers a
 call with text — and `CliServerAiChannel` declares those tools on an in-process
@@ -364,9 +366,9 @@ without it is on.
 ```dart
 import 'dart:io';
 
+import 'package:tom_core_llm/io.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 
 const sectionId = '11111111-1111-4111-8111-111111111111';
 
@@ -402,7 +404,7 @@ Future<void> main() async {
   final selector = WebworkAiTransportSelector([
     HostedCliServerAiTransport(), // a running VS Code
     StandaloneNodeAiTransport(
-      node: webworkNodeResolverFor(), // PATH, nvm, Homebrew, /usr/local
+      node: llmNodeResolverFor(), // PATH, nvm, Homebrew, /usr/local
       apiKey: Platform.environment['ANTHROPIC_API_KEY'],
     ), // our own Node process
   ]);
@@ -415,11 +417,15 @@ Future<void> main() async {
   );
 
   if (provider.isAvailable) {
-    await for (final delta in provider.complete(WebworkAiRequest(
-      task: WebworkAiTask.summarize,
-      prompt: 'Summarize this section.',
-      context: context.text,
-    ))) {
+    await for (final delta in llmAnswerText(
+      provider.run(
+        webworkAiRequest(
+          task: WebworkAiTask.summarize,
+          instruction: 'Summarize this section.',
+          context: context.text,
+        ),
+      ),
+    )) {
       stdout.write(delta);
     }
   } else {

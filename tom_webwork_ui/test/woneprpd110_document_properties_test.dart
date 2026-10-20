@@ -16,28 +16,32 @@ import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_testkit/fake_ai_run.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 const _locator = '/docs/handbook.webwork';
 const _idRoot = '11111111-1111-4111-8111-111111111111';
 const _idText = '22222222-2222-4222-8222-222222222222';
 
-class _Available extends WebworkAiProvider {
+class _Available extends LlmProvider {
+  @override
+  String get id => 'available';
+
   @override
   bool get isAvailable => true;
   @override
   String? get unavailableReason => null;
   @override
-  WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
+  LlmCapabilities get capabilities => const LlmCapabilities(
         canComplete: true,
         canEmbed: false,
         canUseTools: false,
         maxContextTokens: 8000,
       );
   @override
-  Stream<WebworkAiTrailEvent> run(WebworkAiRequest request) =>
+  Stream<LlmEvent> run(LlmRequest request) =>
       fakeAiRun(request, _answer(request));
 
-  Stream<String> _answer(WebworkAiRequest request) => Stream.value('x');
+  Stream<String> _answer(LlmRequest request) => Stream.value('x');
   @override
   Future<List<double>> embed(String text) async => const [];
 }

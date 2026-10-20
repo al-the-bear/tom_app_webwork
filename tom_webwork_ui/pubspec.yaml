@@ -15,6 +15,8 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
+  tom_core_llm:
+    path: ../../tom_ai/core/tom_core_llm
   # Settings and secrets: the key port, the secret-store port, device settings,
   # identity and storage locations.
   tom_core_settings:

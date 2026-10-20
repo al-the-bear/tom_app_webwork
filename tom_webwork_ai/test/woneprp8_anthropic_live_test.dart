@@ -71,6 +71,7 @@ import 'package:tom_vscode_scripting_api/tom_vscode_scripting_api.dart';
 import 'package:tom_webwork_ai/live_probe.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'support/completion_events.dart';
 import 'support/fake_ai_server.dart';
@@ -127,86 +128,113 @@ bool _enabled(String name) {
 Future<void> _expectRealCompletion(WebworkAiTransport transport) async {
   final selector = WebworkAiTransportSelector([transport]);
   await selector.initialize();
-  expect(selector.isAvailable, isTrue,
-      reason: 'the live transport did not become available');
+  expect(
+    selector.isAvailable,
+    isTrue,
+    reason: 'the live transport did not become available',
+  );
 
-  final provider = AnthropicWebworkAiProvider(sessions: testSessions(), selector: selector);
+  final provider = AnthropicWebworkAiProvider(
+    sessions: testSessions(),
+    selector: selector,
+  );
   expect(provider.capabilities.canComplete, isTrue);
 
-  final deltas = await provider
-      .complete(const WebworkAiRequest(
-        task: WebworkAiTask.generate,
-        prompt: _prompt,
-      ))
-      .toList();
+  final deltas = await llmAnswerText(
+    provider.run(
+      webworkAiRequest(task: WebworkAiTask.generate, instruction: _prompt),
+    ),
+  ).toList();
 
   final answer = deltas.join().trim();
   expect(answer, isNotEmpty, reason: 'a live completion returned no text');
-  expect(answer.toUpperCase(), contains('WEBWORK'),
-      reason: 'the model answered "$answer", which suggests the prompt did not '
-          'arrive intact');
+  expect(
+    answer.toUpperCase(),
+    contains('WEBWORK'),
+    reason:
+        'the model answered "$answer", which suggests the prompt did not '
+        'arrive intact',
+  );
 
   await selector.dispose();
 }
 
 void main() {
-  group('woneprpd111 the probe tells a missing model from a missing server',
-      () {
+  group('woneprpd111 the probe tells a missing model from a missing server', () {
     final node = findNodeForTests();
     final script = resolveDefaultServerScript();
-    final installed =
-        Directory('${File(script).parent.path}/node_modules').existsSync();
+    final installed = Directory(
+      '${File(script).parent.path}/node_modules',
+    ).existsSync();
     if (node == null || !installed) {
-      test('WONEPRPD111-P1: skipped — needs Node >= 20 and `npm install` '
-          '[0930]', () {}, skip: 'no Node >= 20 or no npm install');
+      test(
+        'WONEPRPD111-P1: skipped — needs Node >= 20 and `npm install` '
+        '[0930]',
+        () {},
+        skip: 'no Node >= 20 or no npm install',
+      );
       return;
     }
 
     test(
-        'WONEPRPD111-P1: a reachable server with an unusable credential is '
-        '"no model" within the bound, not a two-minute timeout [0930]',
-        () async {
-      // An invalid key: the server starts, the transport connects, and the
-      // pinned Agent SDK retries the 401 silently — the exact shape of the
-      // 2026-09-22 run that waited out the stall bound. On a machine logged
-      // in to Claude Code this is also the wonetestb14 check: the explicit
-      // key is the only credential the child has, so the login cannot answer
-      // in its place.
-      const bound = Duration(seconds: 10);
-      final probe = await probeWebworkAiModel(
-        StandaloneNodeAiTransport(
-          node: webworkNodeAt(node),
-          serverScript: script,
-          apiKey: 'sk-ant-invalid-woneprpd111',
-          startupTimeout: const Duration(seconds: 60),
-        ),
-        bound: bound,
-      );
-      // ignore: avoid_print
-      print('WONEPRPD111-P1 probe: $probe');
-      expect(probe.outcome, WebworkAiProbeOutcome.noModel);
-      expect(probe.detail, contains('credential'));
-      expect(probe.elapsed, lessThan(bound + const Duration(seconds: 30)),
-          reason: 'startup plus the bound, and nothing like the stall bound');
-    }, timeout: const Timeout(Duration(minutes: 2)));
+      'WONEPRPD111-P1: a reachable server with an unusable credential is '
+      '"no model" within the bound, not a two-minute timeout [0930]',
+      () async {
+        // An invalid key: the server starts, the transport connects, and the
+        // pinned Agent SDK retries the 401 silently — the exact shape of the
+        // 2026-09-22 run that waited out the stall bound. On a machine logged
+        // in to Claude Code this is also the wonetestb14 check: the explicit
+        // key is the only credential the child has, so the login cannot answer
+        // in its place.
+        const bound = Duration(seconds: 10);
+        final probe = await probeWebworkAiModel(
+          StandaloneNodeAiTransport(
+            node: llmNodeAt(node),
+            serverScript: script,
+            apiKey: 'sk-ant-invalid-woneprpd111',
+            startupTimeout: const Duration(seconds: 60),
+          ),
+          bound: bound,
+        );
+        // ignore: avoid_print
+        print('WONEPRPD111-P1 probe: $probe');
+        expect(probe.outcome, WebworkAiProbeOutcome.noModel);
+        expect(probe.detail, contains('credential'));
+        expect(
+          probe.elapsed,
+          lessThan(bound + const Duration(seconds: 30)),
+          reason: 'startup plus the bound, and nothing like the stall bound',
+        );
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
 
-    test('WONEPRPD111-P2: an unreachable transport is not "no model" [0930]',
-        () async {
-      final probe = await probeWebworkAiModel(StandaloneNodeAiTransport(
-        node: webworkNodeAt(node),
-        serverScript: '${Directory.systemTemp.path}/no-such-server.js',
-      ));
-      expect(probe.outcome, WebworkAiProbeOutcome.unreachable,
-          reason: 'a live run asked for a reachable transport; not finding one '
-              'is a failure, never a skip');
-    });
+    test(
+      'WONEPRPD111-P2: an unreachable transport is not "no model" [0930]',
+      () async {
+        final probe = await probeWebworkAiModel(
+          StandaloneNodeAiTransport(
+            node: llmNodeAt(node),
+            serverScript: '${Directory.systemTemp.path}/no-such-server.js',
+          ),
+        );
+        expect(
+          probe.outcome,
+          WebworkAiProbeOutcome.unreachable,
+          reason:
+              'a live run asked for a reachable transport; not finding one '
+              'is a failure, never a skip',
+        );
+      },
+    );
   });
 
   group('the shipped server speaks the wire (no credential needed)', () {
     final node = findNodeForTests();
     final script = resolveDefaultServerScript();
-    final installed =
-        Directory('${File(script).parent.path}/node_modules').existsSync();
+    final installed = Directory(
+      '${File(script).parent.path}/node_modules',
+    ).existsSync();
 
     if (node == null || !installed) {
       test(
@@ -239,109 +267,134 @@ void main() {
     /// Getting this far exercises the whole transport path except the model's
     /// opinion: the server accepted the framed request, found the stream id,
     /// and stayed live enough to be cancelled on the right one.
-    test('starts, accepts a query, and terminates it rather than hanging',
-        () async {
-      final transport = StandaloneNodeAiTransport(
-        node: webworkNodeAt(node),
-        serverScript: script,
-        apiKey: 'sk-ant-invalid-key-for-a-wire-test',
-        startupTimeout: const Duration(seconds: 60),
-        onStderr: (line) => printOnFailure('[server] $line'),
-      );
+    test(
+      'starts, accepts a query, and terminates it rather than hanging',
+      () async {
+        final transport = StandaloneNodeAiTransport(
+          node: llmNodeAt(node),
+          serverScript: script,
+          apiKey: 'sk-ant-invalid-key-for-a-wire-test',
+          startupTimeout: const Duration(seconds: 60),
+          onStderr: (line) => printOnFailure('[server] $line'),
+        );
 
-      // Starting at all proves the ready line was printed in the agreed shape
-      // and parsed — a server that never announced a port could not connect.
-      await transport.connect();
-      addTearDown(transport.close);
-      expect(transport.isConnected, isTrue);
+        // Starting at all proves the ready line was printed in the agreed shape
+        // and parsed — a server that never announced a port could not connect.
+        await transport.connect();
+        addTearDown(transport.close);
+        expect(transport.isConnected, isTrue);
 
-      await expectLater(
-        // The provider's bound, short on purpose: the silence here is
-        // permanent, so waiting the production two minutes would only spend
-        // them learning that.
-        webworkAiAnswerText(boundedAiRun(
-          transport.complete(const WebworkAiCompletionRequest(prompt: 'ping')),
-          stallGap: _liveStallGap,
-          transportId: transport.id,
-          prelude: [
-            WebworkAiRunStarted(
-                task: WebworkAiTask.generate, transportId: transport.id),
-          ],
-        )).toList(),
-        throwsA(isA<WebworkAiTransportException>().having(
-          (e) => e.kind,
-          'kind',
-          WebworkAiTransportErrorKind.remote,
-        )),
-        reason: 'a rejected credential is the far end answering, so it is '
-            '`remote` — not a stream that never ends, not a `timeout` after '
-            'the stall bound, and not an empty but successful completion',
-      );
-    }, timeout: const Timeout(Duration(minutes: 2)));
+        await expectLater(
+          // The provider's bound, short on purpose: the silence here is
+          // permanent, so waiting the production two minutes would only spend
+          // them learning that.
+          llmAnswerText(
+            boundedAiRun(
+              transport.complete(
+                const WebworkAiCompletionRequest(prompt: 'ping'),
+              ),
+              stallGap: _liveStallGap,
+              transportId: transport.id,
+              prelude: [
+                LlmRunStarted(purpose: 'generate', providerId: transport.id),
+              ],
+            ),
+          ).toList(),
+          throwsA(
+            isA<LlmTransportException>().having(
+              (e) => e.kind,
+              'kind',
+              LlmErrorKind.remote,
+            ),
+          ),
+          reason:
+              'a rejected credential is the far end answering, so it is '
+              '`remote` — not a stream that never ends, not a `timeout` after '
+              'the stall bound, and not an empty but successful completion',
+        );
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
 
-    test('an invalid credential does not read as "backend unreachable"',
-        () async {
-      // The distinction is load-bearing: §8 closes the availability gate only
-      // for `unreachable`. If a rejected key were reported that way, one bad
-      // key would hide every AI affordance until restart, and the user would
-      // be told the server is down when it is running and answering.
-      //
-      // Under the pinned SDK it arrives as `remote` (see the test above); the
-      // line this test draws is the one §8 depends on — the server is up, and
-      // one failed completion must not close the gate on it.
-      final transport = StandaloneNodeAiTransport(
-        node: webworkNodeAt(node),
-        serverScript: script,
-        apiKey: 'sk-ant-invalid-key-for-a-wire-test',
-        startupTimeout: const Duration(seconds: 60),
-      );
-      await transport.connect();
-      addTearDown(transport.close);
+    test(
+      'an invalid credential does not read as "backend unreachable"',
+      () async {
+        // The distinction is load-bearing: §8 closes the availability gate only
+        // for `unreachable`. If a rejected key were reported that way, one bad
+        // key would hide every AI affordance until restart, and the user would
+        // be told the server is down when it is running and answering.
+        //
+        // Under the pinned SDK it arrives as `remote` (see the test above); the
+        // line this test draws is the one §8 depends on — the server is up, and
+        // one failed completion must not close the gate on it.
+        final transport = StandaloneNodeAiTransport(
+          node: llmNodeAt(node),
+          serverScript: script,
+          apiKey: 'sk-ant-invalid-key-for-a-wire-test',
+          startupTimeout: const Duration(seconds: 60),
+        );
+        await transport.connect();
+        addTearDown(transport.close);
 
-      try {
-        await webworkAiAnswerText(boundedAiRun(
-          transport.complete(const WebworkAiCompletionRequest(prompt: 'ping')),
-          stallGap: _liveStallGap,
-          transportId: transport.id,
-          prelude: [
-            WebworkAiRunStarted(
-                task: WebworkAiTask.generate, transportId: transport.id),
-          ],
-        )).toList();
-        fail('an invalid credential must not produce a successful completion');
-      } on WebworkAiTransportException catch (e) {
-        expect(e.kind, isNot(WebworkAiTransportErrorKind.unreachable));
-        expect(e.toString(), isNot(contains('sk-ant')),
-            reason: '§4 rule 3: the credential must not survive into a '
-                'diagnostic message');
-      }
-    }, timeout: const Timeout(Duration(minutes: 2)));
+        try {
+          await llmAnswerText(
+            boundedAiRun(
+              transport.complete(
+                const WebworkAiCompletionRequest(prompt: 'ping'),
+              ),
+              stallGap: _liveStallGap,
+              transportId: transport.id,
+              prelude: [
+                LlmRunStarted(purpose: 'generate', providerId: transport.id),
+              ],
+            ),
+          ).toList();
+          fail(
+            'an invalid credential must not produce a successful completion',
+          );
+        } on LlmTransportException catch (e) {
+          expect(e.kind, isNot(LlmErrorKind.unreachable));
+          expect(
+            e.toString(),
+            isNot(contains('sk-ant')),
+            reason:
+                '§4 rule 3: the credential must not survive into a '
+                'diagnostic message',
+          );
+        }
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
 
-    test('the credential never reaches the child\'s command line', () async {
-      // The key travels in the environment precisely so it cannot be read out
-      // of the process table by any local process. Asserting on the argument
-      // vector is the cheap, direct way to keep that true.
-      //
-      // A sentinel is used rather than a real key, and it belongs here rather
-      // than in the credentialled group for two reasons. The code path cannot
-      // tell the two apart — whatever string arrives as `apiKey` goes to the
-      // same place — so the sentinel proves the same property; and putting a
-      // *real* key into a machine's process table in order to check that it is
-      // not in the process table is precisely the exposure the rule forbids.
-      // Sitting here, it also runs on every machine that can run the server
-      // instead of only on one that has exported a key.
-      final transport = StandaloneNodeAiTransport(
-        node: webworkNodeAt(node),
-        serverScript: script,
-        apiKey: 'sk-ant-hygiene-sentinel-never-a-real-key',
-        startupTimeout: const Duration(seconds: 60),
-      );
-      await transport.connect();
-      addTearDown(transport.close);
+    test(
+      'the credential never reaches the child\'s command line',
+      () async {
+        // The key travels in the environment precisely so it cannot be read out
+        // of the process table by any local process. Asserting on the argument
+        // vector is the cheap, direct way to keep that true.
+        //
+        // A sentinel is used rather than a real key, and it belongs here rather
+        // than in the credentialled group for two reasons. The code path cannot
+        // tell the two apart — whatever string arrives as `apiKey` goes to the
+        // same place — so the sentinel proves the same property; and putting a
+        // *real* key into a machine's process table in order to check that it is
+        // not in the process table is precisely the exposure the rule forbids.
+        // Sitting here, it also runs on every machine that can run the server
+        // instead of only on one that has exported a key.
+        final transport = StandaloneNodeAiTransport(
+          node: llmNodeAt(node),
+          serverScript: script,
+          apiKey: 'sk-ant-hygiene-sentinel-never-a-real-key',
+          startupTimeout: const Duration(seconds: 60),
+        );
+        await transport.connect();
+        addTearDown(transport.close);
 
-      final ps = await Process.run('ps', ['-o', 'args=', '-ax']);
-      expect(ps.stdout.toString(), isNot(contains('sk-ant')));
-    }, timeout: const Timeout(Duration(minutes: 2)));
+        final ps = await Process.run('ps', ['-o', 'args=', '-ax']);
+        expect(ps.stdout.toString(), isNot(contains('sk-ant')));
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
   });
 
   group('standalone (own Node process)', () {
@@ -382,33 +435,45 @@ void main() {
     // waiting for a `timeout`.
     late final WebworkAiProbe probe;
     setUpAll(() async {
-      probe = await probeWebworkAiModel(StandaloneNodeAiTransport(
-        node: webworkNodeAt(node),
-        serverScript: script,
-        apiKey: Platform.environment[_keyVar],
-        startupTimeout: const Duration(seconds: 60),
-      ));
+      probe = await probeWebworkAiModel(
+        StandaloneNodeAiTransport(
+          node: llmNodeAt(node),
+          serverScript: script,
+          apiKey: Platform.environment[_keyVar],
+          startupTimeout: const Duration(seconds: 60),
+        ),
+      );
       // ignore: avoid_print
       print('WONEPRPD111 standalone probe: $probe');
     });
 
-    test('returns a real Anthropic completion', () async {
-      if (_skipWithoutModel(probe)) return;
-      expect(File(script).existsSync(), isTrue,
-          reason: 'the standalone server was not found at "$script"; run '
-              '`npm install` in tom_webwork_ai/node');
+    test(
+      'returns a real Anthropic completion',
+      () async {
+        if (_skipWithoutModel(probe)) return;
+        expect(
+          File(script).existsSync(),
+          isTrue,
+          reason:
+              'the standalone server was not found at "$script"; run '
+              '`npm install` in tom_webwork_ai/node',
+        );
 
-      await _expectRealCompletion(StandaloneNodeAiTransport(
-        node: webworkNodeAt(node),
-        serverScript: script,
-        // Null when no key is exported, which is not a hole: the child then
-        // inherits the environment and the SDK authenticates from the ambient
-        // Claude Code login.
-        apiKey: Platform.environment[_keyVar],
-        startupTimeout: const Duration(seconds: 60),
-        onStderr: (line) => printOnFailure('[server] $line'),
-      ));
-    }, timeout: const Timeout(Duration(minutes: 3)));
+        await _expectRealCompletion(
+          StandaloneNodeAiTransport(
+            node: llmNodeAt(node),
+            serverScript: script,
+            // Null when no key is exported, which is not a hole: the child then
+            // inherits the environment and the SDK authenticates from the ambient
+            // Claude Code login.
+            apiKey: Platform.environment[_keyVar],
+            startupTimeout: const Duration(seconds: 60),
+            onStderr: (line) => printOnFailure('[server] $line'),
+          ),
+        );
+      },
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
   });
 
   group('hosted (VS Code CLI server)', () {
@@ -425,33 +490,45 @@ void main() {
 
     late final WebworkAiProbe probe;
     setUpAll(() async {
-      probe = await probeWebworkAiModel(HostedCliServerAiTransport(
-        workspaceName: Platform.environment[_workspaceVar],
-      ));
+      probe = await probeWebworkAiModel(
+        HostedCliServerAiTransport(
+          workspaceName: Platform.environment[_workspaceVar],
+        ),
+      );
       // ignore: avoid_print
       print('WONEPRPD111 hosted probe: $probe');
     });
 
-    test('returns a real Anthropic completion', () async {
-      if (_skipWithoutModel(probe)) return;
-      await _expectRealCompletion(HostedCliServerAiTransport(
-        // Optional: pin the scan to one workspace when several VS Code windows
-        // are open, so the test does not talk to whichever answered first.
-        workspaceName: Platform.environment[_workspaceVar],
-      ));
-    }, timeout: const Timeout(Duration(minutes: 3)));
+    test(
+      'returns a real Anthropic completion',
+      () async {
+        if (_skipWithoutModel(probe)) return;
+        await _expectRealCompletion(
+          HostedCliServerAiTransport(
+            // Optional: pin the scan to one workspace when several VS Code windows
+            // are open, so the test does not talk to whichever answered first.
+            workspaceName: Platform.environment[_workspaceVar],
+          ),
+        );
+      },
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
 
-    test('Webwork never learns the hosted credential', () async {
-      // §2.3: on the hosted path the editor owns the key and Webwork must not
-      // copy it. The structural proof is that the transport has nowhere to put
-      // one — there is no apiKey to pass.
-      final transport = HostedCliServerAiTransport(
-        workspaceName: Platform.environment[_workspaceVar],
-      );
-      await transport.connect();
-      addTearDown(transport.close);
-      expect(transport.isConnected, isTrue);
-    }, timeout: const Timeout(Duration(minutes: 2)));
+    test(
+      'Webwork never learns the hosted credential',
+      () async {
+        // §2.3: on the hosted path the editor owns the key and Webwork must not
+        // copy it. The structural proof is that the transport has nowhere to put
+        // one — there is no apiKey to pass.
+        final transport = HostedCliServerAiTransport(
+          workspaceName: Platform.environment[_workspaceVar],
+        );
+        await transport.connect();
+        addTearDown(transport.close);
+        expect(transport.isConnected, isTrue);
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
   });
 
   group('hosted discovery with more than one server answering', () {
@@ -485,10 +562,14 @@ void main() {
 
     setUp(() async {
       final responders = await scanBridgePorts();
-      expect(responders, isNotEmpty,
-          reason: 'no VS Code CLI server is listening on '
-              '$defaultVSCodeBridgePort–$maxVSCodeBridgePort; start one with '
-              'the "Tom AI: Start CLI Server" command');
+      expect(
+        responders,
+        isNotEmpty,
+        reason:
+            'no VS Code CLI server is listening on '
+            '$defaultVSCodeBridgePort–$maxVSCodeBridgePort; start one with '
+            'the "Tom AI: Start CLI Server" command',
+      );
       realPort = (responders.keys.toList()..sort()).first;
       realName = normalizeWorkspaceName(responders[realPort]!);
 
@@ -507,67 +588,95 @@ void main() {
           continue;
         }
       }
-      expect(bound, isNotNull,
-          reason: 'no free port above $realPort in the scan range');
+      expect(
+        bound,
+        isNotNull,
+        reason: 'no free port above $realPort in the scan range',
+      );
       second = bound!;
     });
 
     tearDown(() => second.stop());
 
-    test('a pin selects by identity, not by port order', () async {
-      final transport =
-          HostedCliServerAiTransport(workspaceName: _secondWindowName);
-      await transport.connect();
-      addTearDown(transport.close);
+    test(
+      'a pin selects by identity, not by port order',
+      () async {
+        final transport = HostedCliServerAiTransport(
+          workspaceName: _secondWindowName,
+        );
+        await transport.connect();
+        addTearDown(transport.close);
 
-      final answer = (await textOf(
-        transport.complete(const WebworkAiCompletionRequest(prompt: 'ping')),
-      ).toList())
-          .join();
+        final answer = (await textOf(
+          transport.complete(const WebworkAiCompletionRequest(prompt: 'ping')),
+        ).toList()).join();
 
-      // The fixture's scripted reply is the evidence: only the second server
-      // could have produced it, so the scan reached it past the real one.
-      expect(answer, contains(_fixtureAnswer));
-      expect(second.requests.any((r) => r['method'] == 'agentSdk.queryVce'),
-          isTrue);
-    }, timeout: const Timeout(Duration(minutes: 2)));
+        // The fixture's scripted reply is the evidence: only the second server
+        // could have produced it, so the scan reached it past the real one.
+        expect(answer, contains(_fixtureAnswer));
+        expect(
+          second.requests.any((r) => r['method'] == 'agentSdk.queryVce'),
+          isTrue,
+        );
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
 
-    test('a pin on the editor still reaches the editor', () async {
-      // The mirror image, and not redundant: it would also pass if the pin were
-      // ignored, so it is asserted together with the case above rather than on
-      // its own. What it rules out is a pin that matches too eagerly.
-      await _expectRealCompletion(
-          HostedCliServerAiTransport(workspaceName: realName));
-    }, timeout: const Timeout(Duration(minutes: 3)));
+    test(
+      'a pin on the editor still reaches the editor',
+      () async {
+        // The mirror image, and not redundant: it would also pass if the pin were
+        // ignored, so it is asserted together with the case above rather than on
+        // its own. What it rules out is a pin that matches too eagerly.
+        await _expectRealCompletion(
+          HostedCliServerAiTransport(workspaceName: realName),
+        );
+      },
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
 
-    test('an unpinned scan takes the lowest responder', () async {
-      final transport = HostedCliServerAiTransport();
-      await transport.connect();
-      addTearDown(transport.close);
-      // Whatever the editor answers, it is not the fixture's line — and the
-      // fixture was never asked to run a query.
-      final answer = (await textOf(
-        transport.complete(const WebworkAiCompletionRequest(prompt: _prompt)),
-      ).toList())
-          .join();
-      expect(answer, isNot(contains(_fixtureAnswer)));
-      expect(second.requests.any((r) => r['method'] == 'agentSdk.queryVce'),
-          isFalse);
-    }, timeout: const Timeout(Duration(minutes: 3)));
+    test(
+      'an unpinned scan takes the lowest responder',
+      () async {
+        final transport = HostedCliServerAiTransport();
+        await transport.connect();
+        addTearDown(transport.close);
+        // Whatever the editor answers, it is not the fixture's line — and the
+        // fixture was never asked to run a query.
+        final answer = (await textOf(
+          transport.complete(const WebworkAiCompletionRequest(prompt: _prompt)),
+        ).toList()).join();
+        expect(answer, isNot(contains(_fixtureAnswer)));
+        expect(
+          second.requests.any((r) => r['method'] == 'agentSdk.queryVce'),
+          isFalse,
+        );
+      },
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
 
-    test('a pin that matches nothing is unreachable, not the first responder',
-        () async {
-      // The failure mode this forbids is the dangerous one: silently answering
-      // from *some* workspace when the requested one is absent. Two servers are
-      // answering, so a transport that fell back to the scan would connect.
-      final transport = HostedCliServerAiTransport(
-          workspaceName: 'no-window-is-called-this-woneprpb24');
-      await expectLater(
-        transport.connect(),
-        throwsA(isA<WebworkAiTransportException>().having(
-            (e) => e.kind, 'kind', WebworkAiTransportErrorKind.unreachable)),
-      );
-      expect(transport.isConnected, isFalse);
-    }, timeout: const Timeout(Duration(minutes: 2)));
+    test(
+      'a pin that matches nothing is unreachable, not the first responder',
+      () async {
+        // The failure mode this forbids is the dangerous one: silently answering
+        // from *some* workspace when the requested one is absent. Two servers are
+        // answering, so a transport that fell back to the scan would connect.
+        final transport = HostedCliServerAiTransport(
+          workspaceName: 'no-window-is-called-this-woneprpb24',
+        );
+        await expectLater(
+          transport.connect(),
+          throwsA(
+            isA<LlmTransportException>().having(
+              (e) => e.kind,
+              'kind',
+              LlmErrorKind.unreachable,
+            ),
+          ),
+        );
+        expect(transport.isConnected, isFalse);
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
   });
 }

@@ -19,12 +19,13 @@ import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 const _root = '00000000-0000-4000-8000-0000000018a1';
 const _locator = 'mem:/data/trail.webwork';
 
 void _run(
-  WebworkAiTrails trails,
+  LlmTrails trails,
   String session,
   String run, {
   WebworkAiTask task = WebworkAiTask.agent,
@@ -32,18 +33,18 @@ void _run(
   String answer = 'The answer has **bold** text.',
 }) {
   trails
-    ..record(session, WebworkAiRunStarted(task: task, transportId: 'hosted'),
+    ..record(session, LlmRunStarted(purpose: (task).name, providerId: 'hosted'),
         runId: run)
-    ..record(session, const WebworkAiUserPrompt(instruction: 'Rename it'),
+    ..record(session, const LlmUserPrompt(instruction: 'Rename it'),
         runId: run)
-    ..record(session, const WebworkAiSystemInit(model: 'claude-test'),
+    ..record(session, const LlmSystemInit(model: 'claude-test'),
         runId: run)
-    ..record(session, const WebworkAiThinkingDelta('First I look.\nThen I act.'),
+    ..record(session, const LlmThinkingDelta('First I look.\nThen I act.'),
         runId: run)
-    ..record(session, WebworkAiTextDelta(answer), runId: run)
+    ..record(session, LlmTextDelta(answer), runId: run)
     ..record(
       session,
-      WebworkAiToolCall(
+      LlmToolCall(
         callId: '$run-c1',
         name: 'webwork_get_section',
         arguments: const {'sectionId': 'abc'},
@@ -52,7 +53,7 @@ void _run(
     )
     ..record(
       session,
-      WebworkAiToolResult(
+      LlmToolResult(
         callId: '$run-c1',
         isError: false,
         text: 'Chapter 1',
@@ -62,12 +63,12 @@ void _run(
     )
     ..record(
       session,
-      WebworkAiToolCall(callId: '$run-c2', name: 'webwork_update_section'),
+      LlmToolCall(callId: '$run-c2', name: 'webwork_update_section'),
       runId: run,
     )
     ..record(
       session,
-      WebworkAiToolResult(
+      LlmToolResult(
         callId: '$run-c2',
         isError: true,
         text: 'E_NOT_FOUND',
@@ -75,15 +76,14 @@ void _run(
       ),
       runId: run,
     )
-    ..record(session, const WebworkAiRetry(attempt: 2, cause: 'overloaded'),
+    ..record(session, const LlmRetry(attempt: 2, cause: 'overloaded'),
         runId: run)
-    ..record(session, const WebworkAiUsage(
+    ..record(session, const LlmUsage(
         inputTokens: 120, outputTokens: 40, costUsd: 0.0021), runId: run);
   if (end) {
     trails.record(
       session,
-      const WebworkAiRunEnded(WebworkAiRunOutcome.completed,
-          toolCalls: 2, duration: Duration(milliseconds: 2300)),
+      LlmRunCompleted(report: _report, toolCalls: 2, duration: Duration(milliseconds: 2300)),
       runId: run,
     );
   }
@@ -146,11 +146,11 @@ void main() {
   testWidgets('WONETESTA18-V1: every entry kind renders: header, thinking, '
       'Markdown text, tool cards with status and result, notices and the '
       'summary [1012]', (tester) async {
-    final trails = WebworkAiTrails();
+    final trails = LlmTrails();
     final c = WebworkAiTrailController(trails: trails)..select('default');
     addTearDown(c.dispose);
     _run(trails, 'default', 'r1');
-    trails.record('default', const WebworkAiStall(Duration(seconds: 120)),
+    trails.record('default', const LlmStall(Duration(seconds: 120)),
         runId: 'r1');
     await tester.pumpWidget(_view(c));
 
@@ -206,7 +206,7 @@ void main() {
     tester.view.physicalSize = const Size(1200, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    final trails = WebworkAiTrails();
+    final trails = LlmTrails();
     final c = WebworkAiTrailController(trails: trails);
     addTearDown(c.dispose);
     await tester.pumpWidget(_view(c));
@@ -233,7 +233,7 @@ void main() {
     expect(find.text('Chat text.'), findsOneWidget);
     expect(find.text('Summary text.'), findsNothing);
 
-    trails.record('chat', const WebworkAiRunEnded(WebworkAiRunOutcome.completed),
+    trails.record('chat', LlmRunCompleted(report: _report),
         runId: 'b');
     await tester.pump();
     expect(find.byKey(const Key('webwork-ai-trail-running-chat')), findsNothing);
@@ -255,7 +255,7 @@ void main() {
     );
     addTearDown(() => tester.binding.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, null));
-    final trails = WebworkAiTrails();
+    final trails = LlmTrails();
     final c = WebworkAiTrailController(trails: trails);
     addTearDown(c.dispose);
     _run(trails, 'default', 'a');
@@ -267,7 +267,7 @@ void main() {
     await tester.tap(find.byKey(const Key('webwork-ai-trail-filter-tool')));
     await tester.pumpAndSettle();
     expect(find.text('webwork_get_section'), findsNothing);
-    expect(c.hidden, {WebworkAiTrailEntryKind.tool});
+    expect(c.hidden, {LlmTrailEntryKind.tool});
 
     await tester.tap(find.byKey(const Key('webwork-ai-trail-copy-all')));
     await tester.pump();
@@ -290,17 +290,16 @@ void main() {
 
   testWidgets('WONETESTA18-V4: thinking and a long tool result expand and '
       'collapse [1012]', (tester) async {
-    final trails = WebworkAiTrails();
+    final trails = LlmTrails();
     final c = WebworkAiTrailController(trails: trails)..select('default');
     addTearDown(c.dispose);
     trails
-      ..record('default', const WebworkAiRunStarted(
-          task: WebworkAiTask.agent, transportId: 't'), runId: 'r')
-      ..record('default', const WebworkAiThinkingDelta('Line one.\nLine two.'),
+      ..record('default', const LlmRunStarted(purpose: 'agent', providerId: 't'), runId: 'r')
+      ..record('default', const LlmThinkingDelta('Line one.\nLine two.'),
           runId: 'r')
-      ..record('default', const WebworkAiToolCall(callId: 'x', name: 'big'),
+      ..record('default', const LlmToolCall(callId: 'x', name: 'big'),
           runId: 'r')
-      ..record('default', WebworkAiToolResult(
+      ..record('default', LlmToolResult(
           callId: 'x', isError: false, text: 'y' * 1500, fullLength: 4000),
           runId: 'r');
     await tester.pumpWidget(_view(c));
@@ -326,7 +325,7 @@ void main() {
     tester.view.physicalSize = const Size(800, 300);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    final trails = WebworkAiTrails();
+    final trails = LlmTrails();
     final c = WebworkAiTrailController(trails: trails)..select('default');
     addTearDown(c.dispose);
     await tester.pumpWidget(_view(c));
@@ -357,7 +356,7 @@ void main() {
   testWidgets('WONETESTA18-V6: the header says where a session\'s trail is '
       'written, or that it is in memory, and asks before keeping a '
       'memory-only trail on disk [1012]', (tester) async {
-    final trails = WebworkAiTrails();
+    final trails = LlmTrails();
     var kept = false;
     final c = WebworkAiTrailController(trails: trails)
       ..trailFileFor = (session) => switch (session) {
@@ -410,7 +409,7 @@ void main() {
 
   testWidgets('WONETESTA18-P2: a starting run opens the panel and writes the '
       'state; with auto-open off it stays closed [1012]', (tester) async {
-    final trails = WebworkAiTrails();
+    final trails = LlmTrails();
     final writes = <(bool, double)>[];
     final c = WebworkAiTrailController(trails: trails)
       ..persistPanel = (open, height) async {
@@ -448,7 +447,7 @@ void main() {
   testWidgets('WONETESTA18-P3: dragging the splitter resizes the panel and '
       'writes the height once, when the drag ends [1012]', (tester) async {
     final writes = <(bool, double)>[];
-    final c = WebworkAiTrailController(trails: WebworkAiTrails())
+    final c = WebworkAiTrailController(trails: LlmTrails())
       ..adopt(open: true, height: 200)
       ..persistPanel = (open, height) async {
         writes.add((open, height));
@@ -470,7 +469,7 @@ void main() {
       'default height; the settings switch writes auto-open [1012]',
       (tester) async {
     final autoOpen = <bool>[];
-    final c = WebworkAiTrailController(trails: WebworkAiTrails())
+    final c = WebworkAiTrailController(trails: LlmTrails())
       ..adopt(open: true, height: 320)
       ..persistAutoOpen = (value) async {
         autoOpen.add(value);
@@ -505,7 +504,7 @@ void main() {
 
   testWidgets('WONETESTA18-P5: on the phone the chip counts running sessions '
       'and opens the trail as a bottom sheet [1012]', (tester) async {
-    final trails = WebworkAiTrails();
+    final trails = LlmTrails();
     final c = WebworkAiTrailController(trails: trails);
     await _shell(tester, trail: c, size: const Size(360, 800));
     _run(trails, 'default', 'a', end: false);
@@ -526,3 +525,14 @@ void main() {
     expect(find.byKey(const Key('webwork-ai-trail-sheet')), findsNothing);
   });
 }
+
+const _report = LlmCallReport(
+  providerId: 'fake',
+  modelId: '',
+  anchorHash: '',
+  promptHash: '',
+  tokensIn: 0,
+  tokensOut: 0,
+  retries: 0,
+  wallClockMs: 0,
+);

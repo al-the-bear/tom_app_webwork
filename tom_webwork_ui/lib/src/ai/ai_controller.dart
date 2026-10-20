@@ -3,11 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 /// The shell's half of D13: the one object every AI affordance reads its gate
 /// from, and the one place a model answer is asked for.
 ///
-/// It holds a [WebworkAiProvider] — the **core** port, not a concrete provider
+/// It holds a [LlmProvider] — the **core** port, not a concrete provider
 /// — so the shell consumes AI without naming `tom_webwork_ai`, exactly as it
 /// consumes content views, annotation stores and storage backends. The
 /// composition root supplies the implementation (S26).
@@ -62,7 +63,7 @@ class WebworkAiServerInstall {
 
 class WebworkAiController extends ChangeNotifier {
   WebworkAiController({
-    WebworkAiProvider? provider,
+    LlmProvider? provider,
     Stream<String>? notices,
     this.diagnostics = const TomNullDiagnostics(),
     this.discoverWorkspaces,
@@ -74,7 +75,7 @@ class WebworkAiController extends ChangeNotifier {
     WebworkAiSettings settings = WebworkAiSettings.defaults,
     WebworkAgentToolSettings agentToolSettings =
         WebworkAgentToolSettings.defaults,
-  }) : _provider = provider ?? const WebworkUnavailableAiProvider(),
+  }) : _provider = provider ?? const LlmUnavailableProvider(),
        _settings = settings,
        _agentToolSettings = agentToolSettings {
     if (notices != null) {
@@ -102,7 +103,7 @@ class WebworkAiController extends ChangeNotifier {
   /// app runs on is the composition root's decision. A function of the
   /// settings rather than of the stored ones, so the panel's Discover shows
   /// what the path the user just typed would do.
-  final Future<WebworkNodeResolution> Function(WebworkAiSettings settings)?
+  final Future<LlmNodeResolution> Function(WebworkAiSettings settings)?
   discoverNode;
 
   /// Writes the D3 §1.2 `ai` group, answering whether it landed.
@@ -219,7 +220,7 @@ class WebworkAiController extends ChangeNotifier {
   String? get statusReason {
     if (!switchFor(null).isOn) return null;
     final reason = unavailableReason;
-    if (reason == null || reason == webworkAiNotConfiguredReason) return null;
+    if (reason == null || reason == llmNotConfiguredReason) return null;
     return reason;
   }
 
@@ -248,19 +249,19 @@ class WebworkAiController extends ChangeNotifier {
   /// happened while nobody was watching the screen leaves no trace at all.
   final TomDiagnostics diagnostics;
 
-  WebworkAiProvider _provider;
+  LlmProvider _provider;
   String? _pendingNotice;
   StreamSubscription<String>? _noticeSubscription;
   WebworkAiSettings _settings;
   List<WebworkAiWorkspaceCandidate>? _candidates;
   bool _discovering = false;
-  WebworkNodeResolution? _nodeDiscovery;
+  LlmNodeResolution? _nodeDiscovery;
   bool _discoveringNode = false;
   bool? _settingsPersisted;
 
-  WebworkAiProvider get provider => _provider;
+  LlmProvider get provider => _provider;
 
-  set provider(WebworkAiProvider value) {
+  set provider(LlmProvider value) {
     if (identical(_provider, value)) return;
     _provider = value;
     notifyListeners();
@@ -493,7 +494,7 @@ class WebworkAiController extends ChangeNotifier {
   }
 
   /// What the last Node search found, or null when none has been run.
-  WebworkNodeResolution? get nodeDiscovery => _nodeDiscovery;
+  LlmNodeResolution? get nodeDiscovery => _nodeDiscovery;
 
   /// Whether a Node search is in flight.
   bool get isDiscoveringNode => _discoveringNode;
@@ -511,7 +512,7 @@ class WebworkAiController extends ChangeNotifier {
     try {
       _nodeDiscovery = await discover(_settings);
     } on Object {
-      _nodeDiscovery = WebworkNodeResolution(
+      _nodeDiscovery = LlmNodeResolution(
         executable: null,
         version: null,
         looked: const [],
@@ -580,18 +581,18 @@ class WebworkAiController extends ChangeNotifier {
   /// failure diagnosable have to go to the D3 §7 sink or they go nowhere. A
   /// cancellation is not a failure and is not logged as one.
   WebworkAiCompletion start(
-    WebworkAiRequest request, {
+    LlmRequest request, {
     void Function(String textSoFar)? onText,
   }) =>
       WebworkAiCompletion._(this, request, onText);
 
   /// Runs one request and joins its streamed answer — [start] for a caller
   /// that has nothing to show until it is complete.
-  Future<String> run(WebworkAiRequest request) => start(request).done;
+  Future<String> run(LlmRequest request) => start(request).done;
 
   /// The sentence a §5 surface shows for a failed request.
   ///
-  /// A [WebworkAiTransportException] is a failure the provider *stated*, and
+  /// A [LlmTransportException] is a failure the provider *stated*, and
   /// its `message` is written for a user (§4 rule 3 keeps it free of content
   /// and credentials). Anything else is a failure nobody described, and its
   /// `toString()` is neither safe nor meaningful to show — it names a runtime
@@ -601,25 +602,25 @@ class WebworkAiController extends ChangeNotifier {
   /// Neither is phrased as "AI is unavailable": this is one request failing,
   /// and §8 reserves unavailability for the gate.
   String describeFailure(Object error) => switch (error) {
-    WebworkAiTransportException(:final message) => message,
+    LlmTransportException(:final message) => message,
     // D13 §12.1: refused, never queued — the sentence names the session.
-    WebworkAiSessionBusyException(:final message) => message,
+    LlmSessionBusyException(:final message) => message,
     _ =>
       'The AI request failed. The details were written to the '
           'diagnostics log.',
   };
 
-  void _logFailure(WebworkAiRequest request, Object error) {
+  void _logFailure(LlmRequest request, Object error) {
     // Structural fields only. The transport's message is safe to log by the
     // same §4 rule-3 contract that makes it safe to show; an unexpected
     // error's text is not, so only its type is recorded.
     diagnostics.log(switch (error) {
-      WebworkAiSessionBusyException(:final sessionId) => TomDiagnosticEvent(
+      LlmSessionBusyException(:final sessionId) => TomDiagnosticEvent(
         operation: 'ai.request.refused',
         level: TomDiagnosticLevel.info,
-        fields: {'task': request.task.name, 'session': sessionId},
+        fields: {'task': request.purpose, 'session': sessionId},
       ),
-      WebworkAiTransportException(
+      LlmTransportException(
         :final kind,
         :final transportId,
         :final message,
@@ -628,7 +629,7 @@ class WebworkAiController extends ChangeNotifier {
           operation: 'ai.request.failed',
           level: TomDiagnosticLevel.warn,
           fields: {
-            'task': request.task.name,
+            'task': request.purpose,
             'transport': transportId,
             'kind': kind.name,
             'message': message,
@@ -638,18 +639,18 @@ class WebworkAiController extends ChangeNotifier {
         operation: 'ai.request.failed',
         level: TomDiagnosticLevel.error,
         fields: {
-          'task': request.task.name,
+          'task': request.purpose,
           'error': error.runtimeType.toString(),
         },
       ),
     });
   }
 
-  void _logCancelled(WebworkAiRequest request) => diagnostics.log(
+  void _logCancelled(LlmRequest request) => diagnostics.log(
     TomDiagnosticEvent(
       operation: 'ai.request.cancelled',
       level: TomDiagnosticLevel.info,
-      fields: {'task': request.task.name},
+      fields: {'task': request.purpose},
     ),
   );
 
@@ -706,7 +707,7 @@ class WebworkAiCompletion {
     // surface as unhandled.
     _done.future.ignore();
     try {
-      _subscription = controller.provider.complete(request).listen(
+      _subscription = llmAnswerText(controller.provider.run(request)).listen(
         (chunk) {
           _text.write(chunk);
           onText?.call(_text.toString());
@@ -725,7 +726,7 @@ class WebworkAiCompletion {
     _onCancel = () => controller._logCancelled(request);
   }
 
-  final WebworkAiRequest request;
+  final LlmRequest request;
   final StringBuffer _text = StringBuffer();
   final Completer<String> _done = Completer<String>();
   StreamSubscription<String>? _subscription;

@@ -26,6 +26,7 @@ import 'package:test/test.dart';
 import 'package:tom_webwork_ai/live_probe.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'support/node_runtime.dart';
 import 'support/sessions.dart';
@@ -67,20 +68,23 @@ bool _skipWithoutModel(WebworkAiProbe probe) {
   }
 }
 
-WebworkDocument _document() => WebworkDocument.of(rootId: _idRoot, sections: [
-  WebworkSection(
-    id: _idRoot,
-    headline: 'Handbook',
-    type: WebworkSectionType.container,
-    children: const [WebworkChild(ref: WebworkRef(sectionId: _idText))],
-  ),
-  WebworkSection(
-    id: _idText,
-    headline: 'Chapter 1',
-    type: WebworkSectionType.text,
-    content: {'format': webworkDocFormat, 'blocks': <Object?>[]},
-  ),
-]);
+WebworkDocument _document() => WebworkDocument.of(
+  rootId: _idRoot,
+  sections: [
+    WebworkSection(
+      id: _idRoot,
+      headline: 'Handbook',
+      type: WebworkSectionType.container,
+      children: const [WebworkChild(ref: WebworkRef(sectionId: _idText))],
+    ),
+    WebworkSection(
+      id: _idText,
+      headline: 'Chapter 1',
+      type: WebworkSectionType.text,
+      content: {'format': webworkDocFormat, 'blocks': <Object?>[]},
+    ),
+  ],
+);
 
 /// Drives one agent run through [transport] and checks the model read, then
 /// wrote, through the binding.
@@ -88,9 +92,15 @@ Future<void> _expectToolRun(WebworkAiTransport transport) async {
   final selector = WebworkAiTransportSelector([transport]);
   await selector.initialize();
   addTearDown(selector.dispose);
-  expect(selector.isAvailable, isTrue,
-      reason: 'the live transport did not become available');
-  final provider = AnthropicWebworkAiProvider(sessions: testSessions(), selector: selector);
+  expect(
+    selector.isAvailable,
+    isTrue,
+    reason: 'the live transport did not become available',
+  );
+  final provider = AnthropicWebworkAiProvider(
+    sessions: testSessions(),
+    selector: selector,
+  );
   expect(provider.capabilities.canUseTools, isTrue);
 
   final document = _document();
@@ -108,27 +118,38 @@ Future<void> _expectToolRun(WebworkAiTransport transport) async {
     ),
   );
 
-  final answer = await provider
-      .complete(
-        WebworkAiRequest(
-          task: WebworkAiTask.agent,
-          prompt: _instruction,
-          toolBinding: binding,
-        ),
-      )
-      .join();
+  final answer = await llmAnswerText(
+    provider.run(
+      webworkAiRequest(
+        task: WebworkAiTask.agent,
+        instruction: _instruction,
+        toolBinding: binding,
+      ),
+    ),
+  ).join();
 
   final calls = [for (final step in binding.steps) step.toolName];
   // ignore: avoid_print
   print('WONEQR27 ${transport.id}: calls=$calls answer="${answer.trim()}"');
-  expect(calls, contains('webwork_get_section'),
-      reason: 'the model never read the section through the relay');
-  expect(calls, contains('webwork_update_section'),
-      reason: 'the model never wrote through the relay');
-  expect(calls.indexOf('webwork_get_section'),
-      lessThan(calls.indexOf('webwork_update_section')));
-  expect(binding.failure, isNull,
-      reason: 'a call was refused: ${binding.failure?.error}');
+  expect(
+    calls,
+    contains('webwork_get_section'),
+    reason: 'the model never read the section through the relay',
+  );
+  expect(
+    calls,
+    contains('webwork_update_section'),
+    reason: 'the model never wrote through the relay',
+  );
+  expect(
+    calls.indexOf('webwork_get_section'),
+    lessThan(calls.indexOf('webwork_update_section')),
+  );
+  expect(
+    binding.failure,
+    isNull,
+    reason: 'a call was refused: ${binding.failure?.error}',
+  );
   expect(document.sections[_idText]!.headline, _newHeadline);
   expect(answer.toUpperCase(), contains('DONE'));
 }
@@ -155,12 +176,12 @@ void main() {
     }
     final script = resolveDefaultServerScript();
     StandaloneNodeAiTransport build() => StandaloneNodeAiTransport(
-          node: webworkNodeAt(node),
-          serverScript: script,
-          apiKey: Platform.environment[_keyVar],
-          startupTimeout: const Duration(seconds: 60),
-          onStderr: (line) => printOnFailure('[server] $line'),
-        );
+      node: llmNodeAt(node),
+      serverScript: script,
+      apiKey: Platform.environment[_keyVar],
+      startupTimeout: const Duration(seconds: 60),
+      onStderr: (line) => printOnFailure('[server] $line'),
+    );
 
     late final WebworkAiProbe probe;
     setUpAll(() async {
@@ -169,15 +190,11 @@ void main() {
       print('WONEQR27 standalone probe: $probe');
     });
 
-    test(
-      'WONEQR27-LIVE-STANDALONE: the model reads and writes through the '
-      'relayed document tools [1002]',
-      () async {
-        if (_skipWithoutModel(probe)) return;
-        await _expectToolRun(build());
-      },
-      timeout: const Timeout(Duration(minutes: 3)),
-    );
+    test('WONEQR27-LIVE-STANDALONE: the model reads and writes through the '
+        'relayed document tools [1002]', () async {
+      if (_skipWithoutModel(probe)) return;
+      await _expectToolRun(build());
+    }, timeout: const Timeout(Duration(minutes: 3)));
   });
 
   group('hosted (VS Code CLI server)', () {
@@ -192,8 +209,8 @@ void main() {
       return;
     }
     HostedCliServerAiTransport build() => HostedCliServerAiTransport(
-          workspaceName: Platform.environment[_workspaceVar],
-        );
+      workspaceName: Platform.environment[_workspaceVar],
+    );
 
     late final WebworkAiProbe probe;
     setUpAll(() async {
@@ -202,14 +219,10 @@ void main() {
       print('WONEQR27 hosted probe: $probe');
     });
 
-    test(
-      'WONEQR27-LIVE-HOSTED: the model reads and writes through the relayed '
-      'document tools [1002]',
-      () async {
-        if (_skipWithoutModel(probe)) return;
-        await _expectToolRun(build());
-      },
-      timeout: const Timeout(Duration(minutes: 3)),
-    );
+    test('WONEQR27-LIVE-HOSTED: the model reads and writes through the relayed '
+        'document tools [1002]', () async {
+      if (_skipWithoutModel(probe)) return;
+      await _expectToolRun(build());
+    }, timeout: const Timeout(Duration(minutes: 3)));
   });
 }

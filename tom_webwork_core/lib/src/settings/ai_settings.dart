@@ -17,7 +17,7 @@
 /// Beside it are the D13 §9 master switch (`enabled`), the per-location rules
 /// (`folderEnabled`), the §6 switch (`semanticSearch`) and the Node.js path
 /// the standalone transport runs on (`nodePath`, absent for "discover it" —
-/// see `webworkDiscoverNode`). A configurable provider (`ai.provider`) is not
+/// see `llmDiscoverNode`). A configurable provider (`ai.provider`) is not
 /// a key: wave 1 configures none.
 library;
 
@@ -69,7 +69,7 @@ class WebworkAiWorkspaceCandidate {
 /// boolean alone would make both of them "AI is unavailable".
 enum WebworkAiSwitch {
   /// Nothing has switched it off. Whether a backend answers is a separate
-  /// question, and [WebworkAiProvider.isAvailable] is the one that asks it.
+  /// question, and [LlmProvider.isAvailable] is the one that asks it.
   on,
 
   /// The D13 §9 global master switch is off.
@@ -206,7 +206,7 @@ class WebworkAiSettings {
   /// D13 §9 `ai.nodePath`: the Node.js executable the standalone transport
   /// runs the AI server on, or null for "discover one".
   ///
-  /// **Null is the ordinary value.** Discovery (`webworkDiscoverNode`) looks
+  /// **Null is the ordinary value.** Discovery (`llmDiscoverNode`) looks
   /// on `PATH`, under nvm, in Homebrew and in `/usr/local`, and takes the
   /// first Node at or above the floor — which finds the right one on every
   /// machine where the user did nothing special. The setting is for the

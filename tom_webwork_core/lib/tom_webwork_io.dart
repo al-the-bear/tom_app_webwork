@@ -5,8 +5,7 @@
 /// and a library that imports `dart:io` does not link under dart2js at all.
 /// Importing `package:tom_webwork_core/tom_webwork_core.dart` alone therefore
 /// keeps a consumer on a **platform-neutral** path: the model, the codecs, the
-/// merge engine, the sync engine, the storage port and the Node search all
-/// compile for web.
+/// merge engine, the sync engine and the storage port all compile for web.
 ///
 /// This is not a portability nicety, it is D3 §5 spelled in code. The platform
 /// matrix gives web **GitHub only** and states there is *no* local-FS backend
@@ -21,5 +20,4 @@
 /// shell nor the core chooses.
 library;
 
-export 'src/ai/node_discovery_io.dart';
 export 'src/store/bundle_repackage_io.dart';

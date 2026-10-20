@@ -11,7 +11,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import '../../shell/notices.dart';
 import 'docked_run.dart';
@@ -22,17 +22,17 @@ import 'trail_markdown.dart';
 const int webworkTrailResultPreview = 600;
 
 /// The words for each entry kind, in the filter menu.
-String webworkTrailKindLabel(WebworkAiTrailEntryKind kind) => switch (kind) {
-      WebworkAiTrailEntryKind.run => 'Run headers',
-      WebworkAiTrailEntryKind.thinking => 'Thinking',
-      WebworkAiTrailEntryKind.text => 'Answer text',
-      WebworkAiTrailEntryKind.tool => 'Tool calls',
-      WebworkAiTrailEntryKind.notice => 'Notices',
-      WebworkAiTrailEntryKind.summary => 'Run summaries',
+String webworkTrailKindLabel(LlmTrailEntryKind kind) => switch (kind) {
+      LlmTrailEntryKind.run => 'Run headers',
+      LlmTrailEntryKind.thinking => 'Thinking',
+      LlmTrailEntryKind.text => 'Answer text',
+      LlmTrailEntryKind.tool => 'Tool calls',
+      LlmTrailEntryKind.notice => 'Notices',
+      LlmTrailEntryKind.summary => 'Run summaries',
     };
 
 /// The key of [entry] for its expansion state and its widget.
-String webworkTrailEntryKey(WebworkAiTrailEntry entry) =>
+String webworkTrailEntryKey(LlmTrailEntry entry) =>
     '${entry.sessionId}/${entry.runId}/${entry.at.microsecondsSinceEpoch}/'
     '${entry.kind.name}';
 
@@ -220,7 +220,7 @@ class _Tabs extends StatelessWidget {
             icon: const Icon(Icons.add, size: 18),
             onPressed: () => _newSession(context, c),
           ),
-          PopupMenuButton<WebworkAiTrailEntryKind>(
+          PopupMenuButton<LlmTrailEntryKind>(
             key: const Key('webwork-ai-trail-filter'),
             tooltip: 'Filter by kind',
             icon: Icon(
@@ -229,7 +229,7 @@ class _Tabs extends StatelessWidget {
             ),
             onSelected: c.toggleKind,
             itemBuilder: (context) => [
-              for (final kind in WebworkAiTrailEntryKind.values)
+              for (final kind in LlmTrailEntryKind.values)
                 CheckedPopupMenuItem(
                   key: Key('webwork-ai-trail-filter-${kind.name}'),
                   value: kind,
@@ -515,7 +515,7 @@ Future<void> _copy(BuildContext context, String text, String done) async {
 
 /// One entry, with its session badge on the **All** tab and its *Copy*.
 class _Entry extends StatelessWidget {
-  final WebworkAiTrailEntry entry;
+  final LlmTrailEntry entry;
   final WebworkAiTrailController controller;
   final bool showSession;
 
@@ -531,24 +531,24 @@ class _Entry extends StatelessWidget {
     final theme = Theme.of(context);
     final key = webworkTrailEntryKey(entry);
     final body = switch (entry) {
-      final WebworkAiTrailRunEntry e => _RunHeader(entry: e),
-      final WebworkAiTrailThinkingEntry e => _Thinking(
+      final LlmTrailRunEntry e => _RunHeader(entry: e),
+      final LlmTrailThinkingEntry e => _Thinking(
           entry: e,
           expanded: controller.isExpanded(key),
           onToggle: () => controller.toggleExpanded(key),
         ),
-      final WebworkAiTrailTextEntry e => WebworkTrailMarkdown(e.text),
-      final WebworkAiTrailToolEntry e => _ToolCard(
+      final LlmTrailTextEntry e => WebworkTrailMarkdown(e.text),
+      final LlmTrailToolEntry e => _ToolCard(
           entry: e,
           expanded: controller.isExpanded(key),
           onToggle: () => controller.toggleExpanded(key),
         ),
-      final WebworkAiTrailNoticeEntry e => _Notice(entry: e),
-      final WebworkAiTrailSummaryEntry e => _Summary(entry: e),
+      final LlmTrailNoticeEntry e => _Notice(entry: e),
+      final LlmTrailSummaryEntry e => _Summary(entry: e),
     };
     return Padding(
       padding: EdgeInsets.only(
-        top: entry is WebworkAiTrailRunEntry ? 10 : 3,
+        top: entry is LlmTrailRunEntry ? 10 : 3,
         bottom: 3,
       ),
       child: Row(
@@ -591,7 +591,7 @@ String _time(DateTime at) {
 }
 
 class _RunHeader extends StatelessWidget {
-  final WebworkAiTrailRunEntry entry;
+  final LlmTrailRunEntry entry;
 
   const _RunHeader({required this.entry});
 
@@ -616,8 +616,8 @@ class _RunHeader extends StatelessWidget {
             Expanded(
               child: Text(
                 [
-                  entry.task.name,
-                  entry.transportId,
+                  entry.purpose,
+                  entry.providerId,
                   ?entry.model,
                   _time(entry.at),
                 ].join(' · '),
@@ -648,7 +648,7 @@ class _RunHeader extends StatelessWidget {
 }
 
 class _Thinking extends StatelessWidget {
-  final WebworkAiTrailThinkingEntry entry;
+  final LlmTrailThinkingEntry entry;
   final bool expanded;
   final VoidCallback onToggle;
 
@@ -699,7 +699,7 @@ class _Thinking extends StatelessWidget {
 }
 
 class _ToolCard extends StatelessWidget {
-  final WebworkAiTrailToolEntry entry;
+  final LlmTrailToolEntry entry;
   final bool expanded;
   final VoidCallback onToggle;
 
@@ -716,7 +716,7 @@ class _ToolCard extends StatelessWidget {
     final mono = theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace');
     final result = entry.result;
     final (statusIcon, statusLabel, statusColor) = switch (entry.status) {
-      WebworkAiToolStatus.running => (
+      LlmToolStatus.running => (
           const SizedBox(
             width: 12,
             height: 12,
@@ -725,12 +725,12 @@ class _ToolCard extends StatelessWidget {
           'running',
           scheme.onSurfaceVariant,
         ),
-      WebworkAiToolStatus.done => (
+      LlmToolStatus.done => (
           Icon(Icons.check_circle_outline, size: 14, color: scheme.primary),
           'done',
           scheme.primary,
         ),
-      WebworkAiToolStatus.failed => (
+      LlmToolStatus.failed => (
           Icon(Icons.error_outline, size: 14, color: scheme.error),
           'error',
           scheme.error,
@@ -747,7 +747,7 @@ class _ToolCard extends StatelessWidget {
       elevation: 0,
       shape: RoundedRectangleBorder(
         side: BorderSide(
-          color: entry.status == WebworkAiToolStatus.failed
+          color: entry.status == LlmToolStatus.failed
               ? scheme.error
               : scheme.outlineVariant,
         ),
@@ -823,7 +823,7 @@ class _ToolCard extends StatelessWidget {
 }
 
 class _Notice extends StatelessWidget {
-  final WebworkAiTrailNoticeEntry entry;
+  final LlmTrailNoticeEntry entry;
 
   const _Notice({required this.entry});
 
@@ -834,11 +834,11 @@ class _Notice extends StatelessWidget {
         ? theme.colorScheme.error
         : theme.colorScheme.onSurfaceVariant;
     final icon = switch (entry.noticeKind) {
-      WebworkAiTrailNoticeKind.session => Icons.circle_outlined,
-      WebworkAiTrailNoticeKind.retry => Icons.replay,
-      WebworkAiTrailNoticeKind.stall => Icons.hourglass_bottom,
-      WebworkAiTrailNoticeKind.notice => Icons.info_outline,
-      WebworkAiTrailNoticeKind.error => Icons.warning_amber_outlined,
+      LlmTrailNoticeKind.session => Icons.circle_outlined,
+      LlmTrailNoticeKind.retry => Icons.replay,
+      LlmTrailNoticeKind.stall => Icons.hourglass_bottom,
+      LlmTrailNoticeKind.notice => Icons.info_outline,
+      LlmTrailNoticeKind.error => Icons.warning_amber_outlined,
     };
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -857,24 +857,24 @@ class _Notice extends StatelessWidget {
 }
 
 class _Summary extends StatelessWidget {
-  final WebworkAiTrailSummaryEntry entry;
+  final LlmTrailSummaryEntry entry;
 
   const _Summary({required this.entry});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final failed = entry.outcome == WebworkAiRunOutcome.failed ||
-        entry.outcome == WebworkAiRunOutcome.timeout;
+    final failed = entry.outcome == LlmRunOutcome.failed ||
+        entry.outcome == LlmRunOutcome.timeout;
     final color = failed ? theme.colorScheme.error : theme.colorScheme.onSurfaceVariant;
     return Row(
       children: [
         Icon(
           switch (entry.outcome) {
-            WebworkAiRunOutcome.completed => Icons.check,
-            WebworkAiRunOutcome.cancelled => Icons.stop_circle_outlined,
-            WebworkAiRunOutcome.failed => Icons.error_outline,
-            WebworkAiRunOutcome.timeout => Icons.timer_off_outlined,
+            LlmRunOutcome.completed => Icons.check,
+            LlmRunOutcome.cancelled => Icons.stop_circle_outlined,
+            LlmRunOutcome.failed => Icons.error_outline,
+            LlmRunOutcome.timeout => Icons.timer_off_outlined,
           },
           size: 14,
           color: color,
@@ -1121,7 +1121,7 @@ Future<void> _sessionMenu(
     case 'remove':
       try {
         await c.removeSession(id);
-      } on WebworkAiSessionException catch (e) {
+      } on LlmSessionException catch (e) {
         if (context.mounted) {
           webworkShowNotice(ScaffoldMessenger.maybeOf(context),
               kind: 'ai-session', message: e.message);
@@ -1148,7 +1148,7 @@ Future<void> _newSession(
   if (result == null || !context.mounted) return;
   try {
     await c.createSession(result.$1, questFolder: result.$2);
-  } on WebworkAiSessionException catch (e) {
+  } on LlmSessionException catch (e) {
     if (context.mounted) {
       webworkShowNotice(ScaffoldMessenger.maybeOf(context),
           kind: 'ai-session', message: e.message);

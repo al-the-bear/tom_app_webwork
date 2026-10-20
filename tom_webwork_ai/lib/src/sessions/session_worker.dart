@@ -27,7 +27,7 @@ library;
 import 'dart:async';
 import 'dart:isolate';
 
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import '../stall_bound.dart';
 import '../transport/ai_transport.dart';
@@ -37,8 +37,8 @@ class AiSessionWorker {
   final WebworkAiTransport _transport;
   final void Function(Map<String, Object?> message) _send;
 
-  final Map<String, StreamSubscription<WebworkAiTrailEvent>> _runs = {};
-  final Map<int, Completer<WebworkAiToolAnswer>> _toolCalls = {};
+  final Map<String, StreamSubscription<LlmEvent>> _runs = {};
+  final Map<int, Completer<LlmToolAnswer>> _toolCalls = {};
   int _nextCall = 0;
 
   AiSessionWorker(this._transport, this._send);
@@ -75,8 +75,8 @@ class AiSessionWorker {
                   (
                     name: (d as Map)['name']! as String,
                     description: d['description']! as String,
-                    inputSchema:
-                        (d['inputSchema']! as Map).cast<String, Object?>(),
+                    inputSchema: (d['inputSchema']! as Map)
+                        .cast<String, Object?>(),
                   ),
               ],
               call: (name, arguments) => _askMain(runId, name, arguments),
@@ -84,22 +84,24 @@ class AiSessionWorker {
     );
     final prelude = [
       for (final e in (message['prelude'] as List? ?? const []))
-        WebworkAiTrailEvent.fromMap((e as Map).cast<String, Object?>()),
+        LlmEvent.fromMap((e as Map).cast<String, Object?>()),
     ];
 
-    _runs[runId] = boundedAiRun(
-      _connected(completion),
-      stallGap: Duration(milliseconds: message['stallGapMs']! as int),
-      transportId: _transport.id,
-      prelude: prelude,
-      onUnmapped: (type) => _send({'op': 'unmapped', 'type': type}),
-    ).listen(
-      (event) => _send({'op': 'event', 'runId': runId, 'event': event.toMap()}),
-      onDone: () {
-        _runs.remove(runId);
-        _send({'op': 'done', 'runId': runId});
-      },
-    );
+    _runs[runId] =
+        boundedAiRun(
+          _connected(completion),
+          stallGap: Duration(milliseconds: message['stallGapMs']! as int),
+          transportId: _transport.id,
+          prelude: prelude,
+          onUnmapped: (type) => _send({'op': 'unmapped', 'type': type}),
+        ).listen(
+          (event) =>
+              _send({'op': 'event', 'runId': runId, 'event': event.toMap()}),
+          onDone: () {
+            _runs.remove(runId);
+            _send({'op': 'done', 'runId': runId});
+          },
+        );
   }
 
   /// The transport's completion, connecting first when it is not connected —
@@ -108,8 +110,9 @@ class AiSessionWorker {
     WebworkAiCompletionRequest request,
   ) {
     if (_transport.isConnected) return _transport.complete(request);
-    return Stream.fromFuture(_transport.connect())
-        .asyncExpand((_) => _transport.complete(request));
+    return Stream.fromFuture(
+      _transport.connect(),
+    ).asyncExpand((_) => _transport.complete(request));
   }
 
   void _cancel(String runId) {
@@ -121,13 +124,13 @@ class AiSessionWorker {
     _send({'op': 'cancelled', 'runId': runId});
   }
 
-  Future<WebworkAiToolAnswer> _askMain(
+  Future<LlmToolAnswer> _askMain(
     String runId,
     String name,
     Map<String, Object?> arguments,
   ) {
     final serial = _nextCall++;
-    final answer = Completer<WebworkAiToolAnswer>();
+    final answer = Completer<LlmToolAnswer>();
     _toolCalls[serial] = answer;
     _send({
       'op': 'toolCall',

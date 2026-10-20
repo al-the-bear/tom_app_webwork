@@ -31,15 +31,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart'
-    show
-        WebworkAiCapabilities,
-        WebworkAiTransportErrorKind,
-        WebworkAiTextDelta,
-        WebworkAiTransportException,
-        WebworkNodeResolution,
-        webworkNodeAt;
+
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'support/stand_in.dart';
 import 'support/sessions.dart';
@@ -203,7 +197,7 @@ WebworkAiServerInstaller _installer({
 
 /// The installer's Node, as the transport would hand it over: a path the
 /// caller vouches for, probed through the fake runner like any other.
-const _node = WebworkNodeResolution.explicit('node');
+const _node = LlmNodeResolution.explicit('node');
 
 /// A transport whose install the test controls, for the selector's half.
 class _InstallableTransport implements WebworkAiInstallableTransport {
@@ -219,7 +213,7 @@ class _InstallableTransport implements WebworkAiInstallableTransport {
   String get id => 'installable';
 
   @override
-  WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
+  LlmCapabilities get capabilities => const LlmCapabilities(
     canComplete: true,
     canEmbed: false,
     canUseTools: false,
@@ -249,8 +243,9 @@ class _InstallableTransport implements WebworkAiInstallableTransport {
   Future<void> connect() async => _connected = true;
 
   @override
-  Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) =>
-      Stream.value(const WebworkAiTrailed(WebworkAiTextDelta('ok')));
+  Stream<WebworkAiCompletionEvent> complete(
+    WebworkAiCompletionRequest request,
+  ) => Stream.value(const WebworkAiTrailed(LlmTextDelta('ok')));
 
   @override
   Future<void> close() async => _connected = false;
@@ -368,7 +363,7 @@ void main() {
       final appData = _tempDir('webwork_app_data').path;
       final transport = StandaloneNodeAiTransport(
         // A runnable stand-in: Node is fine, only the install is missing.
-        node: webworkNodeAt(standInExecutable),
+        node: llmNodeAt(standInExecutable),
         installer: WebworkAiServerInstaller(
           sourceDir: _source(),
           installDir: WebworkAiServerInstaller.installDirFor(appData),
@@ -395,9 +390,8 @@ void main() {
       await expectLater(
         transport.connect(),
         throwsA(
-          isA<WebworkAiTransportException>()
-              .having((e) => e.kind, 'kind',
-                  WebworkAiTransportErrorKind.unreachable)
+          isA<LlmTransportException>()
+              .having((e) => e.kind, 'kind', LlmErrorKind.unreachable)
               .having((e) => e.message, 'message', contains('not installed')),
         ),
       );
@@ -408,7 +402,7 @@ void main() {
       final appData = _tempDir('webwork_app_data').path;
       final selector = WebworkAiTransportSelector([
         StandaloneNodeAiTransport(
-          node: webworkNodeAt(standInExecutable),
+          node: llmNodeAt(standInExecutable),
           installer: WebworkAiServerInstaller(
             sourceDir: _source(),
             installDir: WebworkAiServerInstaller.installDirFor(appData),
@@ -427,7 +421,10 @@ void main() {
       expect(selector.needsInstall, isTrue);
       expect(notices.single.message, contains(webworkAiInstallExplanationUrl));
       expect(
-        AnthropicWebworkAiProvider(sessions: testSessions(inProcess: true), selector: selector).unavailableReason,
+        AnthropicWebworkAiProvider(
+          sessions: testSessions(inProcess: true),
+          selector: selector,
+        ).unavailableReason,
         contains(webworkAiInstallExplanationUrl),
       );
     });
@@ -437,7 +434,7 @@ void main() {
       final appData = _tempDir('webwork_app_data').path;
       final selector = WebworkAiTransportSelector([
         StandaloneNodeAiTransport(
-          node: webworkNodeAt(_absentNode),
+          node: llmNodeAt(_absentNode),
           installer: WebworkAiServerInstaller(
             sourceDir: _source(),
             installDir: WebworkAiServerInstaller.installDirFor(appData),
@@ -453,100 +450,121 @@ void main() {
       expect(selector.unavailableReason, contains('Node.js'));
     });
 
-    test('WONEQR26-G4: a build that wired nothing is notConfigured [1002]',
-        () async {
-      final selector = WebworkAiTransportSelector(const []);
-      addTearDown(selector.dispose);
-      await selector.initialize();
-      expect(selector.unavailableKind, WebworkAiUnavailableKind.notConfigured);
-      expect(selector.needsInstall, isFalse);
-    });
+    test(
+      'WONEQR26-G4: a build that wired nothing is notConfigured [1002]',
+      () async {
+        final selector = WebworkAiTransportSelector(const []);
+        addTearDown(selector.dispose);
+        await selector.initialize();
+        expect(
+          selector.unavailableKind,
+          WebworkAiUnavailableKind.notConfigured,
+        );
+        expect(selector.needsInstall, isFalse);
+      },
+    );
 
-    test('WONEQR26-G5: selector.install installs, then retries — one action '
-        'opens the gate; a second install while one runs is refused [1002]',
-        () async {
-      final transport = _InstallableTransport();
-      final selector = WebworkAiTransportSelector([transport]);
-      addTearDown(selector.dispose);
-      await selector.initialize();
-      expect(selector.needsInstall, isTrue);
+    test(
+      'WONEQR26-G5: selector.install installs, then retries — one action '
+      'opens the gate; a second install while one runs is refused [1002]',
+      () async {
+        final transport = _InstallableTransport();
+        final selector = WebworkAiTransportSelector([transport]);
+        addTearDown(selector.dispose);
+        await selector.initialize();
+        expect(selector.needsInstall, isTrue);
 
-      transport.hold = Completer<void>();
-      final lines = <String>[];
-      final first = selector.install(onProgress: lines.add);
-      final second = await selector.install();
-      expect(second.ok, isFalse);
-      expect(second.failure, contains('already running'));
-      transport.hold!.complete();
-      final outcome = await first;
+        transport.hold = Completer<void>();
+        final lines = <String>[];
+        final first = selector.install(onProgress: lines.add);
+        final second = await selector.install();
+        expect(second.ok, isFalse);
+        expect(second.failure, contains('already running'));
+        transport.hold!.complete();
+        final outcome = await first;
 
-      expect(outcome.ok, isTrue);
-      expect(transport.installs, 1);
-      expect(lines, ['installing']);
-      expect(selector.isAvailable, isTrue);
-      expect(selector.unavailableKind, isNull);
-      expect(selector.needsInstall, isFalse);
-    });
+        expect(outcome.ok, isTrue);
+        expect(transport.installs, 1);
+        expect(lines, ['installing']);
+        expect(selector.isAvailable, isTrue);
+        expect(selector.unavailableKind, isNull);
+        expect(selector.needsInstall, isFalse);
+      },
+    );
   });
 
   group('the installer', () {
-    test('WONEQR26-I1: runs `npm ci --omit=dev` in a staging folder with the '
-        'probed Node first on PATH, then the transport resolves it [1002]',
-        () async {
-      final appData = _tempDir('webwork_app_data').path;
-      final installDir = WebworkAiServerInstaller.installDirFor(appData);
-      final commands = _FakeCommands();
-      final source = _source();
-      final installer = _installer(
-        source: source,
-        installDir: installDir,
-        commands: commands,
-      );
-      expect(installer.state, WebworkAiServerInstallState.notInstalled);
+    test(
+      'WONEQR26-I1: runs `npm ci --omit=dev` in a staging folder with the '
+      'probed Node first on PATH, then the transport resolves it [1002]',
+      () async {
+        final appData = _tempDir('webwork_app_data').path;
+        final installDir = WebworkAiServerInstaller.installDirFor(appData);
+        final commands = _FakeCommands();
+        final source = _source();
+        final installer = _installer(
+          source: source,
+          installDir: installDir,
+          commands: commands,
+        );
+        expect(installer.state, WebworkAiServerInstallState.notInstalled);
 
-      final progress = <String>[];
-      final result = await installer.install(node: _node, onProgress: progress.add);
+        final progress = <String>[];
+        final result = await installer.install(
+          node: _node,
+          onProgress: progress.add,
+        );
 
-      expect(result.ok, isTrue, reason: '$result');
-      expect(result.platform, 'darwin-arm64');
-      expect(result.sdkVersion, '0.3.286');
-      expect(result.verification?.ok, isTrue);
+        expect(result.ok, isTrue, reason: '$result');
+        expect(result.platform, 'darwin-arm64');
+        expect(result.sdkVersion, '0.3.286');
+        expect(result.verification?.ok, isTrue);
 
-      final npm = commands.calls.singleWhere((c) => c.arguments.contains('ci'));
-      expect(npm.arguments, containsAllInOrder(['ci', '--omit=dev']));
-      expect(npm.workingDirectory, '$installDir.installing');
-      expect(
-        npm.environment['PATH'],
-        startsWith(File(commands.execPath).parent.path),
-        reason: 'npm and the SDK spawn `node` by name; it must be this one',
-      );
-      expect(progress, contains('added 103 packages in 6s'));
+        final npm = commands.calls.singleWhere(
+          (c) => c.arguments.contains('ci'),
+        );
+        expect(npm.arguments, containsAllInOrder(['ci', '--omit=dev']));
+        expect(npm.workingDirectory, '$installDir.installing');
+        expect(
+          npm.environment['PATH'],
+          startsWith(File(commands.execPath).parent.path),
+          reason: 'npm and the SDK spawn `node` by name; it must be this one',
+        );
+        expect(progress, contains('added 103 packages in 6s'));
 
-      expect(installer.state, WebworkAiServerInstallState.installed);
-      expect(Directory('$installDir.installing').existsSync(), isFalse);
-      final marker = jsonDecode(
-        File('$installDir$_sep$webworkAiInstallMarkerName').readAsStringSync(),
-      ) as Map<String, Object?>;
-      expect(marker['platform'], 'darwin-arm64');
+        expect(installer.state, WebworkAiServerInstallState.installed);
+        expect(Directory('$installDir.installing').existsSync(), isFalse);
+        final marker =
+            jsonDecode(
+                  File(
+                    '$installDir$_sep$webworkAiInstallMarkerName',
+                  ).readAsStringSync(),
+                )
+                as Map<String, Object?>;
+        expect(marker['platform'], 'darwin-arm64');
 
-      // After the install, the transport sees a server and the post-install
-      // check passes on the tree where it now lives.
-      final transport = StandaloneNodeAiTransport(
-        node: webworkNodeAt(standInExecutable),
-        installer: installer,
-      );
-      addTearDown(transport.close);
-      expect(await transport.probe(), isTrue,
-          reason: '${transport.unavailableReason}');
-      expect(transport.unavailableKind, isNull);
-      expect(
-        verifyWebworkAiPayloadFor(
-          payloadDir: installDir,
-          expectedPlatform: 'darwin-arm64',
-        ).ok,
-        isTrue,
-      );
-    });
+        // After the install, the transport sees a server and the post-install
+        // check passes on the tree where it now lives.
+        final transport = StandaloneNodeAiTransport(
+          node: llmNodeAt(standInExecutable),
+          installer: installer,
+        );
+        addTearDown(transport.close);
+        expect(
+          await transport.probe(),
+          isTrue,
+          reason: '${transport.unavailableReason}',
+        );
+        expect(transport.unavailableKind, isNull);
+        expect(
+          verifyWebworkAiPayloadFor(
+            payloadDir: installDir,
+            expectedPlatform: 'darwin-arm64',
+          ).ok,
+          isTrue,
+        );
+      },
+    );
 
     test('WONEQR26-I2: an npm failure is reported with its last lines and '
         'leaves nothing behind [1002]', () async {
@@ -649,7 +667,7 @@ void main() {
       expect(installer.state, WebworkAiServerInstallState.outdated);
 
       final transport = StandaloneNodeAiTransport(
-        node: webworkNodeAt(standInExecutable),
+        node: llmNodeAt(standInExecutable),
         installer: installer,
       );
       addTearDown(transport.close);

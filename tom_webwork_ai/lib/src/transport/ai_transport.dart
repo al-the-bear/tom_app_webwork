@@ -32,12 +32,13 @@
 /// that never touches the CLI-server wire is bounded exactly as the two that
 /// do. What an implementation owes the bound is evidence: a transport that
 /// emits nothing for the gap is abandoned as
-/// [WebworkAiTransportErrorKind.timeout], so one whose far end thinks in
+/// [LlmErrorKind.timeout], so one whose far end thinks in
 /// silence must translate that silence into events, or it will be read as
 /// dead.
 library;
 
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 /// One completion request at the transport layer.
 ///
@@ -45,7 +46,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 /// transport receives text, never sections, so it structurally cannot reach a
 /// password field (spec_ai_integration §4 rule 1). Nothing in this class can
 /// hold a [WebworkSection]; that is the point of it existing rather than
-/// passing a [WebworkAiRequest] straight through.
+/// passing a [LlmRequest] straight through.
 class WebworkAiCompletionRequest {
   /// The feature-supplied instruction.
   final String prompt;
@@ -94,10 +95,6 @@ typedef WebworkAiToolDeclaration = ({
   Map<String, Object?> inputSchema,
 });
 
-/// What a tool call answers the model: the result or the §3.6 refusal, as
-/// text, and whether it is a refusal.
-typedef WebworkAiToolAnswer = ({bool isError, String text});
-
 /// The tools a request offers, reduced to what a transport needs to relay a
 /// call (D35 §7.3).
 final class WebworkAiToolSet {
@@ -106,31 +103,29 @@ final class WebworkAiToolSet {
 
   /// Runs the call [name] with [arguments] and answers the model. A refusal is
   /// an answer with `isError: true`, never a throw.
-  final Future<WebworkAiToolAnswer> Function(
+  final Future<LlmToolAnswer> Function(
     String name,
     Map<String, Object?> arguments,
-  ) call;
+  )
+  call;
 
   const WebworkAiToolSet({required this.declarations, required this.call});
 
-  /// The tool set of [binding]: its registry's declarations, each call
-  /// dispatched back into it — so the gates, the proxy, the §6 audit and the
-  /// §7.4 step record all apply, and nothing here can declare a tool the
-  /// registry does not hold.
-  factory WebworkAiToolSet.fromBinding(WebworkAgentToolBinding binding) =>
+  /// The tool set of [binding]: its declarations, each call dispatched back
+  /// into it — so for a Webwork agent binding the gates, the proxy, the §6
+  /// audit and the §7.4 step record all apply, and nothing here can declare a
+  /// tool the binding does not hold.
+  factory WebworkAiToolSet.fromBinding(LlmToolBinding binding) =>
       WebworkAiToolSet(
         declarations: [
-          for (final tool in binding.registry.tools)
+          for (final tool in binding.declarations)
             (
               name: tool.name,
-              description: tool.summary,
-              inputSchema: tool.arguments.toJsonSchema(),
+              description: tool.description,
+              inputSchema: tool.parametersSchema,
             ),
         ],
-        call: (name, arguments) async {
-          final answer = await binding.dispatch(name, arguments);
-          return (isError: answer.isError, text: answer.toText());
-        },
+        call: binding.call,
       );
 }
 
@@ -147,7 +142,7 @@ sealed class WebworkAiCompletionEvent {
 /// Something the run did, for its trail (D13 §12.3): the far end's start,
 /// thinking, text, a tool call or its result, a retry, the usage, the end.
 final class WebworkAiTrailed extends WebworkAiCompletionEvent {
-  final WebworkAiTrailEvent event;
+  final LlmEvent event;
 
   const WebworkAiTrailed(this.event);
 
@@ -187,7 +182,7 @@ abstract class WebworkAiTransport {
   /// round-trip: both wave-1 transports reach the same Anthropic models
   /// through the same Agent SDK, so the answer is known without asking, and a
   /// capability handshake would invent a question whose answer is fixed.
-  WebworkAiCapabilities get capabilities;
+  LlmCapabilities get capabilities;
 
   /// Whether a live connection is currently held.
   bool get isConnected;
@@ -234,15 +229,15 @@ abstract class WebworkAiTransport {
   /// transport serves sessions hosted in the main isolate only.
   WebworkAiTransport Function()? get sessionCopy => null;
 
-  /// Establishes the connection. Throws [WebworkAiTransportException] with
-  /// [WebworkAiTransportErrorKind.unreachable] when no server can be reached.
+  /// Establishes the connection. Throws [LlmTransportException] with
+  /// [LlmErrorKind.unreachable] when no server can be reached.
   Future<void> connect();
 
   /// Streams a completion. The stream emits a [WebworkAiTrailed] for every
-  /// D13 §12.3 event in order — text in [WebworkAiTextDelta]s — and a
+  /// D13 §12.3 event in order — text in [LlmTextDelta]s — and a
   /// [WebworkAiLiveness] whenever the far end is alive and says nothing the
-  /// trail records. It closes on completion, after [WebworkAiRunEnded] when the
-  /// far end reported its end, and emits a [WebworkAiTransportException] as its
+  /// trail records. It closes on completion, after [LlmRunEnded] when the
+  /// far end reported its end, and emits a [LlmTransportException] as its
   /// error.
   ///
   /// Cancelling the subscription aborts the remote completion. The transport

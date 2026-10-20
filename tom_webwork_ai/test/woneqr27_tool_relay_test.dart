@@ -18,6 +18,7 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'support/fake_ai_server.dart';
 import 'support/spawn_timings.dart';
@@ -28,20 +29,23 @@ const _idRoot = '00000000-0000-4000-8000-0000000027a0';
 const _idText = '00000000-0000-4000-8000-0000000027a1';
 const _idNever = '00000000-0000-4000-8000-0000000027af';
 
-WebworkDocument _document() => WebworkDocument.of(rootId: _idRoot, sections: [
-  WebworkSection(
-    id: _idRoot,
-    headline: 'Root',
-    type: WebworkSectionType.container,
-    children: const [WebworkChild(ref: WebworkRef(sectionId: _idText))],
-  ),
-  WebworkSection(
-    id: _idText,
-    headline: 'Chapter 1',
-    type: WebworkSectionType.text,
-    content: {'format': webworkDocFormat, 'blocks': <Object?>[]},
-  ),
-]);
+WebworkDocument _document() => WebworkDocument.of(
+  rootId: _idRoot,
+  sections: [
+    WebworkSection(
+      id: _idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+      children: const [WebworkChild(ref: WebworkRef(sectionId: _idText))],
+    ),
+    WebworkSection(
+      id: _idText,
+      headline: 'Chapter 1',
+      type: WebworkSectionType.text,
+      content: {'format': webworkDocFormat, 'blocks': <Object?>[]},
+    ),
+  ],
+);
 
 WebworkAgentToolBinding _binding(WebworkDocument document) =>
     WebworkAgentToolBinding(
@@ -65,7 +69,10 @@ Future<AnthropicWebworkAiProvider> _provider(FakeAiServer server) async {
   ]);
   await selector.initialize();
   addTearDown(selector.dispose);
-  return AnthropicWebworkAiProvider(sessions: testSessions(), selector: selector);
+  return AnthropicWebworkAiProvider(
+    sessions: testSessions(),
+    selector: selector,
+  );
 }
 
 /// The `options` the query carried on the wire.
@@ -104,15 +111,15 @@ void main() {
       final document = _document();
       final binding = _binding(document);
 
-      final answer = await provider
-          .complete(
-            WebworkAiRequest(
-              task: WebworkAiTask.agent,
-              prompt: 'Rename the chapter.',
-              toolBinding: binding,
-            ),
-          )
-          .join();
+      final answer = await llmAnswerText(
+        provider.run(
+          webworkAiRequest(
+            task: WebworkAiTask.agent,
+            instruction: 'Rename the chapter.',
+            toolBinding: binding,
+          ),
+        ),
+      ).join();
 
       // The text after a tool call is its own paragraph.
       expect(answer, 'Reading the chapter.\n\nRenamed it.');
@@ -124,19 +131,18 @@ void main() {
       expect(_answerText(server.toolAnswers[1]), contains('Renamed'));
       expect((server.toolAnswers[1]['result'] as Map)['isError'], isFalse);
       expect(document.sections[_idText]!.headline, 'Renamed');
-      expect([for (final s in binding.steps) s.toolName], [
-        'webwork_get_section',
-        'webwork_update_section',
-      ]);
+      expect(
+        [for (final s in binding.steps) s.toolName],
+        ['webwork_get_section', 'webwork_update_section'],
+      );
       expect(binding.failure, isNull);
 
       // The declaration is the registry, generated; the SDK's own tools are
       // off and only the document tools are allowed.
       final options = _queryOptions(server);
       final names = [for (final tool in binding.registry.tools) tool.name];
-      final declared =
-          ((options['mcpServers'] as Map)['webwork'] as Map)
-              .cast<String, dynamic>();
+      final declared = ((options['mcpServers'] as Map)['webwork'] as Map)
+          .cast<String, dynamic>();
       expect(declared['type'], 'sdk');
       expect([
         for (final tool in declared['tools'] as List) (tool as Map)['name'],
@@ -155,122 +161,110 @@ void main() {
     },
   );
 
-  test(
-    'WONEQR27-2: a tool the request did not declare is answered with an '
-    'error and never reaches the binding',
-    () async {
-      final server = await FakeAiServer.start(
-        behaviour: FakeAiServerBehaviour.callTools,
-        replies: const ['Trying.', 'Could not.'],
-      );
-      addTearDown(server.stop);
-      server.toolCalls = [
-        ('webwork', 'webwork_format_disk', {'sectionId': _idText}),
-      ];
-      final provider = await _provider(server);
-      final binding = _binding(_document());
+  test('WONEQR27-2: a tool the request did not declare is answered with an '
+      'error and never reaches the binding', () async {
+    final server = await FakeAiServer.start(
+      behaviour: FakeAiServerBehaviour.callTools,
+      replies: const ['Trying.', 'Could not.'],
+    );
+    addTearDown(server.stop);
+    server.toolCalls = [
+      ('webwork', 'webwork_format_disk', {'sectionId': _idText}),
+    ];
+    final provider = await _provider(server);
+    final binding = _binding(_document());
 
-      await provider
-          .complete(
-            WebworkAiRequest(
-              task: WebworkAiTask.agent,
-              prompt: 'x',
-              toolBinding: binding,
-            ),
-          )
-          .join();
-
-      expect(server.toolAnswers.single.containsKey('error'), isTrue);
-      expect(server.toolAnswers.single.containsKey('result'), isFalse);
-      expect(binding.steps, isEmpty);
-    },
-  );
-
-  test(
-    'WONEQR27-3: a refused call is answered with isError and the §3.6 code, '
-    'and is recorded as the failed step',
-    () async {
-      final server = await FakeAiServer.start(
-        behaviour: FakeAiServerBehaviour.callTools,
-        replies: const ['Updating.', 'That section does not exist.'],
-      );
-      addTearDown(server.stop);
-      server.toolCalls = [
-        (
-          'webwork',
-          'webwork_update_section',
-          {'sectionId': _idNever, 'headline': 'Nope'},
+    await llmAnswerText(
+      provider.run(
+        webworkAiRequest(
+          task: WebworkAiTask.agent,
+          instruction: 'x',
+          toolBinding: binding,
         ),
-      ];
-      final provider = await _provider(server);
-      final document = _document();
-      final binding = _binding(document);
+      ),
+    ).join();
 
-      final answer = await provider
-          .complete(
-            WebworkAiRequest(
-              task: WebworkAiTask.agent,
-              prompt: 'x',
-              toolBinding: binding,
-            ),
-          )
-          .join();
+    expect(server.toolAnswers.single.containsKey('error'), isTrue);
+    expect(server.toolAnswers.single.containsKey('result'), isFalse);
+    expect(binding.steps, isEmpty);
+  });
 
-      final result = server.toolAnswers.single['result'] as Map;
-      expect(result['isError'], isTrue);
-      expect(_answerText(server.toolAnswers.single), contains('E_NOT_FOUND'));
-      expect(binding.failure?.index, 1);
-      expect(binding.failure?.toolName, 'webwork_update_section');
-      expect(document.sections[_idText]!.headline, 'Chapter 1');
-      // A refusal is an answer: the run carries on to the model's reply.
-      expect(answer, contains('does not exist'));
-    },
-  );
+  test('WONEQR27-3: a refused call is answered with isError and the §3.6 code, '
+      'and is recorded as the failed step', () async {
+    final server = await FakeAiServer.start(
+      behaviour: FakeAiServerBehaviour.callTools,
+      replies: const ['Updating.', 'That section does not exist.'],
+    );
+    addTearDown(server.stop);
+    server.toolCalls = [
+      (
+        'webwork',
+        'webwork_update_section',
+        {'sectionId': _idNever, 'headline': 'Nope'},
+      ),
+    ];
+    final provider = await _provider(server);
+    final document = _document();
+    final binding = _binding(document);
 
-  test(
-    'WONEQR27-4: without a binding no tool is offered — no MCP server, '
-    'nothing allowed, one turn',
-    () async {
-      final server = await FakeAiServer.start(replies: const ['Plain.']);
-      addTearDown(server.stop);
-      final provider = await _provider(server);
+    final answer = await llmAnswerText(
+      provider.run(
+        webworkAiRequest(
+          task: WebworkAiTask.agent,
+          instruction: 'x',
+          toolBinding: binding,
+        ),
+      ),
+    ).join();
 
-      expect(
-        await provider
-            .complete(
-              const WebworkAiRequest(task: WebworkAiTask.summarize, prompt: 'x'),
-            )
-            .join(),
-        'Plain.',
-      );
+    final result = server.toolAnswers.single['result'] as Map;
+    expect(result['isError'], isTrue);
+    expect(_answerText(server.toolAnswers.single), contains('E_NOT_FOUND'));
+    expect(binding.failure?.index, 1);
+    expect(binding.failure?.toolName, 'webwork_update_section');
+    expect(document.sections[_idText]!.headline, 'Chapter 1');
+    // A refusal is an answer: the run carries on to the model's reply.
+    expect(answer, contains('does not exist'));
+  });
 
-      final options = _queryOptions(server);
-      expect(options.containsKey('mcpServers'), isFalse);
-      expect(options['tools'], isEmpty);
-      expect(options['allowedTools'], isEmpty);
-      expect(options.containsKey('strictMcpConfig'), isFalse);
-      expect(options['maxTurns'], 1);
-    },
-  );
+  test('WONEQR27-4: without a binding no tool is offered — no MCP server, '
+      'nothing allowed, one turn', () async {
+    final server = await FakeAiServer.start(replies: const ['Plain.']);
+    addTearDown(server.stop);
+    final provider = await _provider(server);
 
-  test(
-    'WONEQR27-5: both transports report canUseTools',
-    () async {
-      final server = await FakeAiServer.start();
-      addTearDown(server.stop);
-      final hosted = HostedCliServerAiTransport(
-        minPort: server.port,
-        maxPort: server.port,
-      );
-      final standalone = StandaloneNodeAiTransport(
-        node: webworkNodeAt(standInExecutable),
-        serverScript: 'test/support/fake_ai_server.dart',
-        startupTimeout: spawnStartupTimeout,
-      );
-      addTearDown(hosted.close);
-      addTearDown(standalone.close);
-      expect(hosted.capabilities.canUseTools, isTrue);
-      expect(standalone.capabilities.canUseTools, isTrue);
-    },
-  );
+    expect(
+      await llmAnswerText(
+        provider.run(
+          webworkAiRequest(task: WebworkAiTask.summarize, instruction: 'x'),
+        ),
+      ).join(),
+      'Plain.',
+    );
+
+    final options = _queryOptions(server);
+    expect(options.containsKey('mcpServers'), isFalse);
+    expect(options['tools'], isEmpty);
+    expect(options['allowedTools'], isEmpty);
+    expect(options.containsKey('strictMcpConfig'), isFalse);
+    expect(options['maxTurns'], 1);
+  });
+
+  test('WONEQR27-5: both transports report canUseTools', () async {
+    final server = await FakeAiServer.start();
+    addTearDown(server.stop);
+    final hosted = HostedCliServerAiTransport(
+      minPort: server.port,
+      maxPort: server.port,
+    );
+    final standalone = StandaloneNodeAiTransport(
+      node: llmNodeAt(standInExecutable),
+      serverScript: 'test/support/fake_ai_server.dart',
+      startupTimeout: spawnStartupTimeout,
+    );
+    addTearDown(hosted.close);
+    addTearDown(standalone.close);
+    expect(hosted.capabilities.canUseTools, isTrue);
+    expect(standalone.capabilities.canUseTools, isTrue);
+  });
 }

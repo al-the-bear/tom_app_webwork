@@ -43,6 +43,7 @@ library;
 
 import 'package:tom_vscode_scripting_api/tom_vscode_scripting_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'ai_transport.dart';
 import 'cli_server_channel.dart';
@@ -113,8 +114,13 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
   final CliServerAiChannel Function(String host, int port)? _channelFactory;
 
   /// Resolves the scan. Injected for the same reason as [_channelFactory].
-  final Future<HostedServerResolution> Function(String host, int minPort,
-      int maxPort, String? workspaceName) _resolve;
+  final Future<HostedServerResolution> Function(
+    String host,
+    int minPort,
+    int maxPort,
+    String? workspaceName,
+  )
+  _resolve;
 
   CliServerAiChannel? _channel;
   String? _unavailableReason;
@@ -131,9 +137,10 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
       int minPort,
       int maxPort,
       String? workspaceName,
-    )? resolve,
-  })  : _channelFactory = channelFactory,
-        _resolve = resolve ?? _defaultResolve {
+    )?
+    resolve,
+  }) : _channelFactory = channelFactory,
+       _resolve = resolve ?? _defaultResolve {
     if (!_loopbackHosts.contains(host)) {
       throw ArgumentError.value(
         host,
@@ -157,12 +164,12 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
   /// in-process MCP server the extension rebuilds, and each call comes back
   /// over this connection as `agentSdk.toolCall` (see [CliServerAiChannel]).
   @override
-  WebworkAiCapabilities get capabilities => const WebworkAiCapabilities(
-        canComplete: true,
-        canEmbed: false,
-        canUseTools: true,
-        maxContextTokens: 180000,
-      );
+  LlmCapabilities get capabilities => const LlmCapabilities(
+    canComplete: true,
+    canEmbed: false,
+    canUseTools: true,
+    maxContextTokens: 180000,
+  );
 
   @override
   bool get isConnected => _channel?.isConnected ?? false;
@@ -239,22 +246,22 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
   /// the server is not automatic.
   String get _noServerMessage => workspaceName == null
       ? 'VS Code is not serving AI on $host:$minPort–$maxPort. The CLI '
-          'server does not start with the editor, so this is the ordinary '
-          'state of a running VS Code: use the Tom extension\'s "Start CLI '
-          'Server" command in the window you want — or open a window first, '
-          'if none is running.'
+            'server does not start with the editor, so this is the ordinary '
+            'state of a running VS Code: use the Tom extension\'s "Start CLI '
+            'Server" command in the window you want — or open a window first, '
+            'if none is running.'
       : 'No VS Code CLI server on $host:$minPort–$maxPort reports the '
-          'workspace "$workspaceName". A window reports the name of its '
-          '.code-workspace file without the extension, which is often '
-          'not the name of its folder.';
+            'workspace "$workspaceName". A window reports the name of its '
+            '.code-workspace file without the extension, which is often '
+            'not the name of its folder.';
 
   @override
   Future<void> connect() async {
     if (isConnected) return;
     final port = (await _resolveAndRecord()).port;
     if (port == null) {
-      throw WebworkAiTransportException(
-        WebworkAiTransportErrorKind.unreachable,
+      throw LlmTransportException(
+        LlmErrorKind.unreachable,
         _noServerMessage,
         transportId: id,
       );
@@ -287,11 +294,11 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
     String? workspaceName,
   ) =>
       () => HostedCliServerAiTransport(
-            host: host,
-            workspaceName: workspaceName,
-            minPort: port,
-            maxPort: port,
-          );
+        host: host,
+        workspaceName: workspaceName,
+        minPort: port,
+        maxPort: port,
+      );
 
   /// Returns the channel's stream **directly**, rather than re-yielding it from
   /// a generator: a wrapping `async*` would swallow cancellation exactly when
@@ -299,14 +306,18 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
   /// worth anything. No stall bound is applied here; the provider applies the
   /// one bound every transport gets (`boundedAiRun`).
   @override
-  Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) {
+  Stream<WebworkAiCompletionEvent> complete(
+    WebworkAiCompletionRequest request,
+  ) {
     final channel = _channel;
     if (channel == null) {
-      return Stream.error(WebworkAiTransportException(
-        WebworkAiTransportErrorKind.unreachable,
-        'The hosted AI transport is not connected.',
-        transportId: id,
-      ));
+      return Stream.error(
+        LlmTransportException(
+          LlmErrorKind.unreachable,
+          'The hosted AI transport is not connected.',
+          transportId: id,
+        ),
+      );
     }
     return channel.complete(request);
   }
@@ -318,9 +329,9 @@ class HostedCliServerAiTransport implements WebworkAiTransport {
   }
 
   CliServerAiChannel _buildChannel(int port) => CliServerAiChannel(
-        transportId: id,
-        client: VSCodeBridgeClient(host: host, port: port),
-      );
+    transportId: id,
+    client: VSCodeBridgeClient(host: host, port: port),
+  );
 
   /// The default resolver: **one** upstream scan, either way.
   ///

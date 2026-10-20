@@ -21,20 +21,25 @@ import 'package:tom_vscode_scripting_api/tom_vscode_scripting_api.dart';
 import 'package:tom_webwork_ai/src/transport/sdk_trail_translator.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'support/fake_ai_server.dart';
 import 'support/spawn_timings.dart';
 import 'support/stand_in.dart';
 
 List<Map<String, dynamic>> _recording(String transport) => [
-      for (final message in jsonDecode(File(
-        'test/fixtures/sdk_messages/${transport}_agent_run.json',
-      ).readAsStringSync()) as List)
-        (message as Map).cast<String, dynamic>(),
-    ];
+  for (final message
+      in jsonDecode(
+            File(
+              'test/fixtures/sdk_messages/${transport}_agent_run.json',
+            ).readAsStringSync(),
+          )
+          as List)
+    (message as Map).cast<String, dynamic>(),
+];
 
 /// The trail events the translator makes of [messages], liveness dropped.
-List<WebworkAiTrailEvent> _translated(List<Map<String, dynamic>> messages) {
+List<LlmEvent> _translated(List<Map<String, dynamic>> messages) {
   final translator = SdkTrailTranslator();
   return [
     for (final raw in messages)
@@ -76,24 +81,24 @@ Future<AnthropicWebworkAiProvider> _provider(
   );
 }
 
-const _request = WebworkAiRequest(
+final _request = webworkAiRequest(
   task: WebworkAiTask.agent,
-  prompt: 'Find the prime and write it as the headline.',
+  instruction: 'Find the prime and write it as the headline.',
 );
 
 /// Checks the trail a provider produced from a recording.
 void _expectRecordedTrail(
-  List<WebworkAiTrailEvent> events,
+  List<LlmEvent> events,
   List<Map<String, dynamic>> recording,
   String transportId,
 ) {
   final kinds = [for (final e in events) e.kind];
   expect(kinds.take(2), ['runStarted', 'userPrompt']);
-  expect((events.first as WebworkAiRunStarted).transportId, transportId);
+  expect((events.first as LlmRunStarted).providerId, transportId);
   expect(kinds.where((k) => k == 'runEnded'), hasLength(1));
   expect(kinds.last, 'runEnded');
-  final end = events.last as WebworkAiRunEnded;
-  expect(end.outcome, WebworkAiRunOutcome.completed);
+  final end = events.last as LlmRunEnded;
+  expect(end.outcome, LlmRunOutcome.completed);
   expect(end.rounds, isNotNull, reason: 'the far end reported its turns');
   expect(end.toolCalls, 1);
   for (final kind in [
@@ -107,10 +112,13 @@ void _expectRecordedTrail(
     expect(kinds, contains(kind));
   }
   final answer = [
-    for (final e in events.whereType<WebworkAiTextDelta>()) e.text,
+    for (final e in events.whereType<LlmTextDelta>()) e.text,
   ].join();
-  expect(answer.replaceAll('\n\n', ''), _assembledText(recording),
-      reason: 'the deltas are the answer, once — not the assembled copy too');
+  expect(
+    answer.replaceAll('\n\n', ''),
+    _assembledText(recording),
+    reason: 'the deltas are the answer, once — not the assembled copy too',
+  );
 }
 
 void main() {
@@ -124,31 +132,41 @@ void main() {
         final kinds = [for (final e in events) e.kind];
         expect(kinds.first, 'systemInit');
         expect(kinds.last, 'runEnded');
-        expect(kinds.indexOf('toolCall'), lessThan(kinds.indexOf('toolResult')));
-        expect(kinds.indexOf('thinkingDelta'),
-            lessThan(kinds.indexOf('toolCall')));
-        expect(kinds.lastIndexOf('textDelta'),
-            greaterThan(kinds.indexOf('toolResult')));
+        expect(
+          kinds.indexOf('toolCall'),
+          lessThan(kinds.indexOf('toolResult')),
+        );
+        expect(
+          kinds.indexOf('thinkingDelta'),
+          lessThan(kinds.indexOf('toolCall')),
+        );
+        expect(
+          kinds.lastIndexOf('textDelta'),
+          greaterThan(kinds.indexOf('toolResult')),
+        );
         expect(kinds.where((k) => k == 'usage'), hasLength(1));
       });
 
       test('WONETESTA16-T2 ($transport): thinking and text arrive once, as '
           'they streamed [1012]', () {
-        final thinking = events.whereType<WebworkAiThinkingDelta>().toList();
-        expect(thinking.length, greaterThan(1),
-            reason: 'thinking streams as deltas, not as one assembled block');
+        final thinking = events.whereType<LlmThinkingDelta>().toList();
+        expect(
+          thinking.length,
+          greaterThan(1),
+          reason: 'thinking streams as deltas, not as one assembled block',
+        );
         final text = [
-          for (final e in events.whereType<WebworkAiTextDelta>()) e.text,
+          for (final e in events.whereType<LlmTextDelta>()) e.text,
         ].join();
         expect(text.replaceAll('\n\n', ''), _assembledText(recording));
       });
 
       test('WONETESTA16-T3 ($transport): the tool call names the D35 tool, '
           'carries its arguments, and its result follows [1012]', () {
-        final call = events.whereType<WebworkAiToolCall>().single;
+        final call = events.whereType<LlmToolCall>().single;
         expect(call.name, 'webwork_update_section');
         expect(call.arguments['headline'], '409');
-        final result = events.whereType<WebworkAiToolResult>().single;
+        final result = events.whereType<LlmToolResult>().single;
         expect(result.callId, call.callId);
         expect(result.isError, isFalse);
         expect(result.fullLength, result.text.length);
@@ -156,21 +174,23 @@ void main() {
 
       test('WONETESTA16-T4 ($transport): system/init names the model and the '
           'webwork tools without their server prefix [1012]', () {
-        final init = events.whereType<WebworkAiSystemInit>().single;
+        final init = events.whereType<LlmSystemInit>().single;
         expect(init.model, isNotEmpty);
         expect(init.tools, contains('webwork_update_section'));
-        expect(init.tools.where((t) => t.startsWith('mcp__webwork__')),
-            isEmpty);
+        expect(
+          init.tools.where((t) => t.startsWith('mcp__webwork__')),
+          isEmpty,
+        );
       });
 
       test('WONETESTA16-T5 ($transport): usage carries tokens, cost and the '
           'per-model share; the end carries the turns [1012]', () {
-        final usage = events.whereType<WebworkAiUsage>().single;
+        final usage = events.whereType<LlmUsage>().single;
         expect(usage.outputTokens, greaterThan(0));
         expect(usage.costUsd, greaterThan(0));
         expect(usage.models, isNotEmpty);
         expect(usage.apiDuration, isNotNull);
-        final end = events.whereType<WebworkAiRunEnded>().single;
+        final end = events.whereType<LlmRunEnded>().single;
         expect(end.rounds, greaterThanOrEqualTo(2));
         expect(end.toolCalls, 1);
       });
@@ -178,27 +198,31 @@ void main() {
   }
 
   group('WONETESTA16-U the translator, case by case', () {
-    Map<String, dynamic> partial(Map<String, dynamic> event) =>
-        {'type': 'stream_event', 'event': event};
-    Map<String, dynamic> assistant(String id, List<Map<String, dynamic>> content,
-            {String? error}) =>
-        {
-          'type': 'assistant',
-          'error': ?error,
-          'message': {'id': id, 'content': content},
-        };
+    Map<String, dynamic> partial(Map<String, dynamic> event) => {
+      'type': 'stream_event',
+      'event': event,
+    };
+    Map<String, dynamic> assistant(
+      String id,
+      List<Map<String, dynamic>> content, {
+      String? error,
+    }) => {
+      'type': 'assistant',
+      'error': ?error,
+      'message': {'id': id, 'content': content},
+    };
     List<WebworkAiCompletionEvent> run(List<Map<String, dynamic>> raws) {
       final translator = SdkTrailTranslator();
       return [
-        for (final raw in raws) ...translator.translate(SdkMessage.fromJson(raw)),
+        for (final raw in raws)
+          ...translator.translate(SdkMessage.fromJson(raw)),
       ];
     }
 
     String textOf(List<WebworkAiCompletionEvent> events) => [
-          for (final e in events)
-            if (e case WebworkAiTrailed(event: WebworkAiTextDelta(:final text)))
-              text,
-        ].join();
+      for (final e in events)
+        if (e case WebworkAiTrailed(event: LlmTextDelta(:final text))) text,
+    ].join();
 
     test('WONETESTA16-U1: a turn that never streamed is emitted from its '
         'assembled message [1012]', () {
@@ -209,16 +233,19 @@ void main() {
         ]),
       ]);
       expect(textOf(events), 'Hello.');
-      expect(
-        events.whereType<WebworkAiTrailed>().map((e) => e.event.kind),
-        ['thinkingDelta', 'textDelta'],
-      );
+      expect(events.whereType<WebworkAiTrailed>().map((e) => e.event.kind), [
+        'thinkingDelta',
+        'textDelta',
+      ]);
     });
 
     test('WONETESTA16-U2: text after a tool call starts a new paragraph '
         '[1012]', () {
       final events = run([
-        partial({'type': 'message_start', 'message': {'id': 'm1'}}),
+        partial({
+          'type': 'message_start',
+          'message': {'id': 'm1'},
+        }),
         partial({
           'type': 'content_block_delta',
           'delta': {'type': 'text_delta', 'text': 'Reading.'},
@@ -227,7 +254,10 @@ void main() {
           {'type': 'text', 'text': 'Reading.'},
           {'type': 'tool_use', 'id': 't1', 'name': 'x', 'input': {}},
         ]),
-        partial({'type': 'message_start', 'message': {'id': 'm2'}}),
+        partial({
+          'type': 'message_start',
+          'message': {'id': 'm2'},
+        }),
         partial({
           'type': 'content_block_delta',
           'delta': {'type': 'text_delta', 'text': 'Done'},
@@ -273,7 +303,7 @@ void main() {
           'usage': {'input_tokens': 3, 'output_tokens': 0},
         },
       ]).whereType<WebworkAiTrailed>().map((e) => e.event).toList();
-      final retry = events.first as WebworkAiRetry;
+      final retry = events.first as LlmRetry;
       expect(retry.attempt, 2);
       expect(retry.delay, const Duration(seconds: 4));
       expect(retry.cause, 'HTTP 529: server_error');
@@ -287,9 +317,10 @@ void main() {
         {'type': 'system', 'subtype': 'thinking_tokens'},
         partial({'type': 'content_block_stop'}),
       ]);
-      expect([
-        for (final e in events) (e as WebworkAiLiveness).unmappedType,
-      ], ['rate_limit_event', 'system/thinking_tokens', null]);
+      expect(
+        [for (final e in events) (e as WebworkAiLiveness).unmappedType],
+        ['rate_limit_event', 'system/thinking_tokens', null],
+      );
     });
 
     test('WONETESTA16-U6: a tool result given as content parts is joined; '
@@ -321,8 +352,7 @@ void main() {
           },
         },
       ]);
-      final result = (events.first as WebworkAiTrailed).event
-          as WebworkAiToolResult;
+      final result = (events.first as WebworkAiTrailed).event as LlmToolResult;
       expect(result.callId, 't1');
       expect(result.isError, isTrue);
       expect(result.text, 'E_NOT_FOUND\n[image]');
@@ -345,61 +375,62 @@ void main() {
       return controller.stream;
     }
 
-    const prelude = [
-      WebworkAiRunStarted(task: WebworkAiTask.generate, transportId: 'fake'),
-    ];
+    const prelude = [LlmRunStarted(purpose: 'generate', providerId: 'fake')];
 
     test('WONETESTA16-B1: a stream that ends without the far end\'s end gets '
         'one, counting the tool calls [1012]', () async {
       final trail = await boundedAiRun(
         events([
-          const WebworkAiTrailed(WebworkAiToolCall(callId: 'a', name: 'x')),
-          const WebworkAiTrailed(WebworkAiTextDelta('ok')),
+          const WebworkAiTrailed(LlmToolCall(callId: 'a', name: 'x')),
+          const WebworkAiTrailed(LlmTextDelta('ok')),
         ]),
         stallGap: const Duration(seconds: 5),
         transportId: 'fake',
         prelude: prelude,
       ).toList();
-      expect([for (final e in trail) e.kind],
-          ['runStarted', 'toolCall', 'textDelta', 'runEnded']);
-      final end = trail.last as WebworkAiRunEnded;
-      expect(end.outcome, WebworkAiRunOutcome.completed);
+      expect(
+        [for (final e in trail) e.kind],
+        ['runStarted', 'toolCall', 'textDelta', 'runEnded'],
+      );
+      final end = trail.last as LlmRunEnded;
+      expect(end.outcome, LlmRunOutcome.completed);
       expect(end.toolCalls, 1);
     });
 
-    test('WONETESTA16-B2: the far end\'s own end passes through, once [1012]',
-        () async {
-      final trail = await boundedAiRun(
-        events([
-          const WebworkAiTrailed(
-            WebworkAiRunEnded(WebworkAiRunOutcome.completed, rounds: 3),
-          ),
-        ]),
-        stallGap: const Duration(seconds: 5),
-        transportId: 'fake',
-      ).toList();
-      expect(trail.single, isA<WebworkAiRunEnded>());
-      expect((trail.single as WebworkAiRunEnded).rounds, 3);
-    });
+    test(
+      'WONETESTA16-B2: the far end\'s own end passes through, once [1012]',
+      () async {
+        final trail = await boundedAiRun(
+          events([
+            const WebworkAiTrailed(LlmRunCompleted(report: _report, rounds: 3)),
+          ]),
+          stallGap: const Duration(seconds: 5),
+          transportId: 'fake',
+        ).toList();
+        expect(trail.single, isA<LlmRunEnded>());
+        expect((trail.single as LlmRunEnded).rounds, 3);
+      },
+    );
 
     test('WONETESTA16-B3: a failure is in the trail and the stream does not '
         'error; the observer sees it [1012]', () async {
-      WebworkAiTransportException? seen;
+      LlmTransportException? seen;
       final trail = await boundedAiRun(
-        events(const [], error: const WebworkAiTransportException(
-          WebworkAiTransportErrorKind.unreachable,
-          'gone',
-          transportId: 'fake',
-        )),
+        events(
+          const [],
+          error: const LlmTransportException(
+            LlmErrorKind.unreachable,
+            'gone',
+            transportId: 'fake',
+          ),
+        ),
         stallGap: const Duration(seconds: 5),
         transportId: 'fake',
         onFailure: (failure) => seen = failure,
       ).toList();
       expect([for (final e in trail) e.kind], ['error', 'runEnded']);
-      expect((trail.first as WebworkAiRunError).errorKind,
-          WebworkAiTransportErrorKind.unreachable);
-      expect((trail.last as WebworkAiRunEnded).outcome,
-          WebworkAiRunOutcome.failed);
+      expect((trail.first as LlmRunError).errorKind, LlmErrorKind.unreachable);
+      expect((trail.last as LlmRunEnded).outcome, LlmRunOutcome.failed);
       expect(seen?.message, 'gone');
     });
 
@@ -411,8 +442,7 @@ void main() {
         transportId: 'fake',
       ).toList();
       expect([for (final e in trail) e.kind], ['stall', 'error', 'runEnded']);
-      expect((trail.last as WebworkAiRunEnded).outcome,
-          WebworkAiRunOutcome.timeout);
+      expect((trail.last as LlmRunEnded).outcome, LlmRunOutcome.timeout);
     });
 
     test('WONETESTA16-B5: an unmapped message type is reported once per run '
@@ -456,19 +486,24 @@ void main() {
           if (e.operation == 'ai.transport.unmapped') e.fields['type'],
       ];
       expect(unmapped, contains('system/thinking_tokens'));
-      expect(unmapped.toSet().length, unmapped.length,
-          reason: 'once per type per run');
+      expect(
+        unmapped.toSet().length,
+        unmapped.length,
+        reason: 'once per type per run',
+      );
       for (final e in log.events) {
-        expect(e.fields.values.whereType<String>().join(' '),
-            isNot(contains('409')),
-            reason: 'a log line carries a type, never content');
+        expect(
+          e.fields.values.whereType<String>().join(' '),
+          isNot(contains('409')),
+          reason: 'a log line carries a type, never content',
+        );
       }
     });
 
     test('WONETESTA16-W2: the standalone transport, through its spawned '
         'server, delivers the recorded run [1012]', () async {
       final transport = StandaloneNodeAiTransport(
-        node: webworkNodeAt(standInExecutable),
+        node: llmNodeAt(standInExecutable),
         serverScript: 'test/support/replay_ai_server.dart',
         startupTimeout: spawnStartupTimeout,
       );
@@ -478,22 +513,35 @@ void main() {
       _expectRecordedTrail(events, _recording('standalone'), transport.id);
     });
 
-    test('WONETESTA16-W3: complete is the run reduced to its text [1012]',
-        () async {
-      final recording = _recording('hosted');
-      final server = await FakeAiServer.start(
-        behaviour: FakeAiServerBehaviour.replay,
-        recorded: recording,
-      );
-      addTearDown(server.stop);
-      final transport = HostedCliServerAiTransport(
-        minPort: server.port,
-        maxPort: server.port,
-      );
-      addTearDown(transport.close);
-      final provider = await _provider(transport);
-      final answer = await provider.complete(_request).join();
-      expect(answer.replaceAll('\n\n', ''), _assembledText(recording));
-    });
+    test(
+      'WONETESTA16-W3: complete is the run reduced to its text [1012]',
+      () async {
+        final recording = _recording('hosted');
+        final server = await FakeAiServer.start(
+          behaviour: FakeAiServerBehaviour.replay,
+          recorded: recording,
+        );
+        addTearDown(server.stop);
+        final transport = HostedCliServerAiTransport(
+          minPort: server.port,
+          maxPort: server.port,
+        );
+        addTearDown(transport.close);
+        final provider = await _provider(transport);
+        final answer = await llmAnswerText(provider.run(_request)).join();
+        expect(answer.replaceAll('\n\n', ''), _assembledText(recording));
+      },
+    );
   });
 }
+
+const _report = LlmCallReport(
+  providerId: 'fake',
+  modelId: '',
+  anchorHash: '',
+  promptHash: '',
+  tokensIn: 0,
+  tokensOut: 0,
+  retries: 0,
+  wallClockMs: 0,
+);

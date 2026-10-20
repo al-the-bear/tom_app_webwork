@@ -67,13 +67,11 @@ void main() {
 
     var ended = 0;
     unawaited(app.ai
-        .start(const WebworkAiRequest(
-            task: WebworkAiTask.summarize, prompt: 'Summarize the notes.'))
+        .start(webworkAiRequest(task: WebworkAiTask.summarize, instruction: 'Summarize the notes.'))
         .done
         .then((_) => ended++));
     unawaited(app.ai.provider
-        .run(const WebworkAiRequest(
-            task: WebworkAiTask.agent, prompt: 'Tidy the headlines.'))
+        .run(webworkAiRequest(task: WebworkAiTask.agent, instruction: 'Tidy the headlines.'))
         .toList()
         .then((_) => ended++));
     final defaultFile = File('${quest.path}/live-trail.default.md');
@@ -120,8 +118,7 @@ void main() {
     transport.answers.add('Moved.');
     var movedEnded = false;
     unawaited(app.ai
-        .start(const WebworkAiRequest(
-            task: WebworkAiTask.summarize, prompt: 'Again.'))
+        .start(webworkAiRequest(task: WebworkAiTask.summarize, instruction: 'Again.'))
         .done
         .then((_) => movedEnded = true));
     final movedFile = File('${moved.path}/live-trail.default.md');

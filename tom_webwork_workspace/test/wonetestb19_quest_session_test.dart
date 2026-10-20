@@ -13,6 +13,7 @@ import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
 
 void main() {
   late Directory root;
@@ -29,29 +30,28 @@ void main() {
   test('WONETESTB19-Q1: a quest session writes where the quest view reads, '
       'and the selector lists it [1019]', () async {
     final garden = quest('quests/garden');
-    final trails = WebworkAiTrails();
-    final writer = WebworkAiTrailFileWriter(
+    final trails = LlmTrails();
+    final writer = LlmTrailFileWriter(
       trails: trails,
-      medium: TomMemoryBundleMedium(),
+      medium: WebworkBundleTrailMedium(TomMemoryBundleMedium()),
       directory: '/trails',
       reason: 'r',
       coalesce: const Duration(milliseconds: 10),
     )..questTargetFor = (session) => session == 'research'
-        ? WebworkAiQuestTarget(
+        ? LlmQuestTarget(
             folder: garden.path,
-            medium: TomDirectoryBundleMedium(garden),
+            medium: WebworkBundleTrailMedium(TomDirectoryBundleMedium(garden)),
           )
         : null;
     trails
       ..record('research',
-          const WebworkAiRunStarted(
-              task: WebworkAiTask.summarize, transportId: 't'),
+          const LlmRunStarted(purpose: 'summarize', providerId: 't'),
           runId: 'r1')
-      ..record('research', const WebworkAiUserPrompt(instruction: 'Plan it.'),
+      ..record('research', const LlmUserPrompt(instruction: 'Plan it.'),
           runId: 'r1')
-      ..record('research', const WebworkAiTextDelta('A plan.'), runId: 'r1')
+      ..record('research', const LlmTextDelta('A plan.'), runId: 'r1')
       ..record('research',
-          const WebworkAiRunEnded(WebworkAiRunOutcome.completed),
+          LlmRunCompleted(report: _report),
           runId: 'r1');
     await writer.dispose();
 
@@ -90,3 +90,14 @@ void main() {
     ]);
   });
 }
+
+const _report = LlmCallReport(
+  providerId: 'fake',
+  modelId: '',
+  anchorHash: '',
+  promptHash: '',
+  tokensIn: 0,
+  tokensOut: 0,
+  retries: 0,
+  wallClockMs: 0,
+);
