@@ -175,18 +175,18 @@ void main() {
             'keeper');
     expect(signIn.keepsBeyondSession, isFalse);
     expect(signIn.signedIn, isNull);
-    expect(find.byKey(const Key('webwork-sign-in')), findsOneWidget);
-    expect(find.byKey(const Key('webwork-signed-in')), findsNothing);
+    expect(find.byKey(const Key('tom-sign-in')), findsOneWidget);
+    expect(find.byKey(const Key('tom-signed-in')), findsNothing);
 
-    await tester.tap(find.byKey(const Key('webwork-sign-in')));
+    await tester.tap(find.byKey(const Key('tom-sign-in')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('webwork-token-prompt')), findsOneWidget);
+    expect(find.byKey(const Key('tom-token-prompt')), findsOneWidget);
     expect(find.text('Access token for github.com'), findsOneWidget);
     await tester.enterText(
-        find.byKey(const Key('webwork-token-secret')), 'ghp_session');
+        find.byKey(const Key('tom-token-secret')), 'ghp_session');
     await tester.enterText(
-        find.byKey(const Key('webwork-token-account')), 'octocat');
-    await tester.tap(find.byKey(const Key('webwork-token-confirm')));
+        find.byKey(const Key('tom-token-account')), 'octocat');
+    await tester.tap(find.byKey(const Key('tom-token-confirm')));
     await tester.pumpAndSettle();
 
     // In the session source — the one the backend reads — and recorded
@@ -205,9 +205,9 @@ void main() {
         .storageFor('github:owner/repo/doc.webwork') as TomGitHubStorage;
     await github.authenticate(); // from the session source, without asking
 
-    expect(find.byKey(const Key('webwork-signed-in')), findsOneWidget);
+    expect(find.byKey(const Key('tom-signed-in')), findsOneWidget);
     expect(find.text('octocat@github.com'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('webwork-signed-in')));
+    await tester.tap(find.byKey(const Key('tom-signed-in')));
     await tester.pumpAndSettle();
     expect(
       find.textContaining('Kept for this tab only; a reload signs you out.'),
@@ -225,13 +225,13 @@ void main() {
     await tester.pumpWidget(app(tokens: tokens));
     await tester.pump();
     final state = stateOf(tester);
-    expect(find.byKey(const Key('webwork-signed-in')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('webwork-signed-in')));
+    expect(find.byKey(const Key('tom-signed-in')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('tom-signed-in')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('webwork-sign-out')));
+    await tester.tap(find.byKey(const Key('tom-sign-out')));
     await tester.pumpAndSettle();
     expect(tokens.listings, isEmpty);
-    expect(find.byKey(const Key('webwork-sign-in')), findsOneWidget);
+    expect(find.byKey(const Key('tom-sign-in')), findsOneWidget);
     final github = state.lifecycle.store
         .storageFor('github:owner/repo/doc.webwork') as TomGitHubStorage;
     await expectLater(

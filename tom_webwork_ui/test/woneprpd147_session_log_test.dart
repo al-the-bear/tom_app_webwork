@@ -183,10 +183,10 @@ void main() {
       await tester.tap(find.byKey(const Key('d147-open')));
       await _settle(tester);
       await tester.enterText(
-        find.byKey(const Key('webwork-key-passphrase')),
+        find.byKey(const Key('tom-key-passphrase')),
         passphrase,
       );
-      await tester.tap(find.byKey(const Key('webwork-key-confirm')));
+      await tester.tap(find.byKey(const Key('tom-key-confirm')));
       await _settle(tester);
       expect(r.app.workspace.documents.keys, [locator]);
       expect(_operations(r).take(2), [

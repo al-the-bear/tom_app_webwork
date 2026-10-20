@@ -1,10 +1,10 @@
-/// The P8 key fields every KDBX dialog shares (D4 §4.1, §4.2, §4.4).
+/// The key fields every dialog asking for a container key shares.
 ///
-/// Three dialogs ask for a KDBX key — W10 creating an encrypted document, W11
-/// opening one, W14 converting to one — and they ask the same thing the same
-/// way: a passphrase, a key file, or both, and whether to remember it for this
-/// file. One widget, so a key file can be chosen wherever a passphrase can be
-/// typed, and "remember" means the same per-file override in all three.
+/// Creating an encrypted container, opening one and converting to one all ask
+/// the same thing the same way: a passphrase, a key file, or both, and
+/// whether to remember it for this file. One widget, so a key file can be
+/// chosen wherever a passphrase can be typed, and "remember" means the same
+/// per-file key everywhere.
 library;
 
 import 'dart:typed_data';
@@ -12,27 +12,25 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 
-import '../shell/app_state.dart';
-
-/// What a key prompt or a key step collected (spec_app_shell §4.2, W11).
-class WebworkKeyRequest {
+/// What a key prompt or a key step collected.
+class TomKeyRequest {
   final TomKeyMaterial material;
 
-  /// The "remember for this file" checkbox — persist the override (P8).
+  /// The "remember for this file" checkbox — keep it as this file's key.
   final bool remember;
 
-  const WebworkKeyRequest({required this.material, required this.remember});
+  const TomKeyRequest({required this.material, required this.remember});
 }
 
 /// A key file the host read for a key dialog.
-class WebworkKeyFile {
-  /// Where it lives (a D3 §2.2 locator, a path on the desktop). A remembered
-  /// override stores this, not the bytes, and reads it again next session.
+class TomKeyFile {
+  /// Where it lives (a storage locator, a path on the desktop). A remembered
+  /// key stores this, not the bytes, and reads it again next session.
   final String locator;
 
   final Uint8List bytes;
 
-  const WebworkKeyFile({required this.locator, required this.bytes});
+  const TomKeyFile({required this.locator, required this.bytes});
 
   /// The file's own name, for the field that shows it.
   String get name {
@@ -41,42 +39,33 @@ class WebworkKeyFile {
   }
 }
 
-/// The host's file picker for a KDBX key file.
+/// The host's file picker for a key file.
 ///
-/// Implemented by a composition root's [WebworkShellActions] when it can reach
-/// a file the shell cannot — the desktop root, through the platform's file
-/// dialog. A root with no KDBX codec (the browser) never shows a key dialog
-/// and implements nothing; without a picker the key-file row is not shown.
-abstract interface class WebworkKeyFilePicker {
+/// Implemented by an application that can reach a local file — through the
+/// platform's file dialog on the desktop. Without a picker the key-file row
+/// is not shown.
+abstract interface class TomKeyFilePicker {
   /// The chosen key file, read, or null when the user chose none.
-  Future<WebworkKeyFile?> pickKeyFile(BuildContext context);
+  Future<TomKeyFile?> pickKeyFile(BuildContext context);
 }
 
-/// The key-file picker the host behind [context] offers, if any.
-WebworkKeyFilePicker? webworkKeyFilePickerOf(BuildContext context) {
-  final actions = WebworkAppState.maybeOf(context)?.actions;
-  return actions is WebworkKeyFilePicker
-      ? actions as WebworkKeyFilePicker
-      : null;
-}
-
-/// The state behind [WebworkKeyFields] and [WebworkKeyStep].
+/// The state behind [TomKeyFields] and [TomKeyStep].
 ///
 /// A controller rather than widget state, because the dialog that hosts the
 /// fields owns the confirm button: it has to know whether the key is complete
 /// ([ready]) and read it ([request]) when it is pressed.
-class WebworkKeyStepController extends ChangeNotifier {
-  /// Whether the P8 default document key can be chosen. A key step offers it
-  /// and preselects it when there is one; the W11 prompt never does — it is
-  /// shown because the default key did not open the file.
+class TomKeyStepController extends ChangeNotifier {
+  /// Whether the default key can be chosen. A key step offers it and
+  /// preselects it when there is one; the key prompt never does — it is shown
+  /// because the default key did not open the file.
   final bool hasDefaultKey;
 
   late bool _useDefault = hasDefaultKey;
   final TextEditingController passphrase = TextEditingController();
-  WebworkKeyFile? _keyFile;
+  TomKeyFile? _keyFile;
   bool _remember = true;
 
-  WebworkKeyStepController({this.hasDefaultKey = false}) {
+  TomKeyStepController({this.hasDefaultKey = false}) {
     passphrase.addListener(notifyListeners);
   }
 
@@ -87,8 +76,8 @@ class WebworkKeyStepController extends ChangeNotifier {
     notifyListeners();
   }
 
-  WebworkKeyFile? get keyFile => _keyFile;
-  set keyFile(WebworkKeyFile? value) {
+  TomKeyFile? get keyFile => _keyFile;
+  set keyFile(TomKeyFile? value) {
     _keyFile = value;
     notifyListeners();
   }
@@ -101,9 +90,8 @@ class WebworkKeyStepController extends ChangeNotifier {
 
   /// Whether [repeat] is what was typed as the passphrase — the check a
   /// dialog that asks for it twice makes. Answered here, against the typed
-  /// text, so no shell surface has to read the material's secret accessor to
-  /// ask it (S15, WONEQR58-3e). An empty passphrase matches anything: there is
-  /// nothing to repeat.
+  /// text, so no surface has to read the material's secret to ask it. An empty
+  /// passphrase matches anything: there is nothing to repeat.
   bool repeatMatches(String repeat) =>
       passphrase.text.isEmpty || passphrase.text == repeat;
 
@@ -118,10 +106,10 @@ class WebworkKeyStepController extends ChangeNotifier {
   /// something — a passphrase, a key file, or both.
   bool get ready => _useDefault || material.isResolvable;
 
-  /// The file's own key, or null for the default document key.
-  WebworkKeyRequest? get request => _useDefault
+  /// The file's own key, or null for the default key.
+  TomKeyRequest? get request => _useDefault
       ? null
-      : WebworkKeyRequest(material: material, remember: _remember);
+      : TomKeyRequest(material: material, remember: _remember);
 
   @override
   void dispose() {
@@ -135,27 +123,27 @@ class WebworkKeyStepController extends ChangeNotifier {
 /// Widget keys are `<keyPrefix>-passphrase`, `<keyPrefix>-keyfile` (choose),
 /// `<keyPrefix>-keyfile-name`, `<keyPrefix>-keyfile-clear` and
 /// `<keyPrefix>-remember`.
-class WebworkKeyFields extends StatefulWidget {
-  final WebworkKeyStepController controller;
+class TomKeyFields extends StatefulWidget {
+  final TomKeyStepController controller;
   final String keyPrefix;
 
   /// The host's picker; the key-file row is shown only with one.
-  final WebworkKeyFilePicker? keyFiles;
+  final TomKeyFilePicker? keyFiles;
 
-  /// Runs the host's picker. The dialog's own context sits above the app
-  /// scope, so the picker is handed the context the dialog was opened from.
+  /// Runs the host's picker. A dialog's own context sits above whatever the
+  /// application installed below its root, so the picker is handed the
+  /// context the dialog was opened from.
   final BuildContext? pickerContext;
 
-  /// Whether the "Remember for this file" row is shown. The Settings area's
-  /// key editors (D4 §5) leave it out: what they set is kept by definition —
-  /// a default, or a per-file key edited where remembered keys are listed —
-  /// so the question would have one answer.
+  /// Whether the "Remember for this file" row is shown. A settings editor
+  /// leaves it out: what it sets is kept by definition, so the question would
+  /// have one answer.
   final bool offersRemember;
 
   final bool autofocus;
   final VoidCallback? onSubmitted;
 
-  const WebworkKeyFields({
+  const TomKeyFields({
     super.key,
     required this.controller,
     required this.keyPrefix,
@@ -167,10 +155,10 @@ class WebworkKeyFields extends StatefulWidget {
   });
 
   @override
-  State<WebworkKeyFields> createState() => _WebworkKeyFieldsState();
+  State<TomKeyFields> createState() => _TomKeyFieldsState();
 }
 
-class _WebworkKeyFieldsState extends State<WebworkKeyFields> {
+class _TomKeyFieldsState extends State<TomKeyFields> {
   bool _obscure = true;
 
   Future<void> _chooseKeyFile() async {
@@ -252,8 +240,9 @@ class _WebworkKeyFieldsState extends State<WebworkKeyFields> {
                 value: widget.controller.remember,
                 onChanged: (v) => widget.controller.remember = v ?? false,
                 title: const Text('Remember for this file'),
-                subtitle:
-                    const Text('Kept as a per-file key in your settings.'),
+                subtitle: const Text(
+                  'Kept as a per-file key in your settings.',
+                ),
               ),
           ],
         );
@@ -262,23 +251,31 @@ class _WebworkKeyFieldsState extends State<WebworkKeyFields> {
   }
 }
 
-/// The key step of W10 and W14: the P8 default document key, or a key for
-/// this file only ([WebworkKeyFields]).
+/// The key step of creating or converting an encrypted container: the
+/// default key, or a key for this file only ([TomKeyFields]).
 ///
 /// Widget keys are `<keyPrefix>-key-default` and `<keyPrefix>-key-own`, plus
-/// those of [WebworkKeyFields].
-class WebworkKeyStep extends StatelessWidget {
-  final WebworkKeyStepController controller;
+/// those of [TomKeyFields].
+class TomKeyStep extends StatelessWidget {
+  final TomKeyStepController controller;
   final String keyPrefix;
-  final WebworkKeyFilePicker? keyFiles;
+  final TomKeyFilePicker? keyFiles;
   final BuildContext? pickerContext;
 
-  const WebworkKeyStep({
+  /// What the default key is called — "My default document key".
+  final String defaultKeyLabel;
+
+  /// What is said when there is no default key.
+  final String noDefaultKeyLabel;
+
+  const TomKeyStep({
     super.key,
     required this.controller,
     required this.keyPrefix,
     this.keyFiles,
     this.pickerContext,
+    this.defaultKeyLabel = 'My default key',
+    this.noDefaultKeyLabel = 'No default key is set.',
   });
 
   @override
@@ -301,10 +298,10 @@ class WebworkKeyStep extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 value: true,
                 enabled: controller.hasDefaultKey,
-                title: const Text('My default document key'),
+                title: Text(defaultKeyLabel),
                 subtitle: controller.hasDefaultKey
                     ? null
-                    : const Text('No default document key is set.'),
+                    : Text(noDefaultKeyLabel),
               ),
               RadioListTile<bool>(
                 key: Key('$keyPrefix-key-own'),
@@ -317,7 +314,7 @@ class WebworkKeyStep extends StatelessWidget {
           ),
         ),
         if (!controller.useDefault)
-          WebworkKeyFields(
+          TomKeyFields(
             controller: controller,
             keyPrefix: keyPrefix,
             keyFiles: keyFiles,

@@ -1,37 +1,30 @@
 /// The access-token half of a storage command: ask for a token when the
-/// backend has none, or when it refused the one it had (D3 §1.2 `tokens`).
+/// backend has none, or when it refused the one it had.
 ///
-/// The P8 key flow's twin. A command that reaches a remote — opening a
-/// document on GitHub, creating one there, saving to it — meets
+/// The key prompt's twin. A command that reaches a remote meets
 /// [TomTokenRequiredException] when no token is held for the host and
 /// [TomTokenRejectedException] when the service refused the one held. Both
-/// have the same answer, which is to ask, keep the answer, and try again; a
-/// failure report would only tell the user that something they cannot fix
-/// from the report went wrong.
-///
-/// Where the token is kept is the composition root's business
-/// ([WebworkAppState.tokens]): the desktop root writes it into the settings
-/// container and keeps it for the session either way, the browser root keeps
-/// it for the session only. A root that binds no keeper gets no prompt, and
-/// the command reports the missing token as a refusal.
-///
-/// The same dialog sets or replaces a token from the Settings area's Tokens
-/// section (D4 §5), through [showWebworkTokenDialog].
+/// have the same answer — ask, keep the answer, try again — because a failure
+/// report would only tell the user that something they cannot fix from the
+/// report went wrong. The same dialog sets or replaces a token from a
+/// settings section ([showTomTokenDialog]).
 library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 
-import '../shell/app_state.dart';
+import 'token_keeper.dart';
 
 /// Runs [action], asking for a token and retrying while the backend needs one.
 ///
 /// Null when the user declined the prompt.
-Future<T?> withWebworkTokenFlow<T>(
-  BuildContext context,
-  Future<T> Function() action,
-) async {
-  final keeper = WebworkAppState.of(context).tokens;
+/// [keeper] is where an answer is kept; without one there is nowhere to keep
+/// a token, so the backend's refusal is passed on rather than asked about.
+Future<T?> withTomTokenFlow<T>(
+  BuildContext context, {
+  required TomTokenKeeper? keeper,
+  required Future<T> Function() action,
+}) async {
   while (true) {
     final String host;
     final bool rejected;
@@ -47,7 +40,7 @@ Future<T?> withWebworkTokenFlow<T>(
       rejected = true;
     }
     if (!context.mounted) return null;
-    final token = await showWebworkTokenDialog(
+    final token = await showTomTokenDialog(
       context,
       host: host,
       rejected: rejected,
@@ -60,9 +53,9 @@ Future<T?> withWebworkTokenFlow<T>(
 /// Asks for an access token, answering it or null when the user cancelled.
 ///
 /// [host] names the service the token is for; null asks for the host too —
-/// the Settings area's "Add a token". The field is empty whatever is held
-/// already: a replacement never shows the token it replaces (D4 §5).
-Future<TomToken?> showWebworkTokenDialog(
+/// a settings section's "Add a token". The field is empty whatever is held
+/// already: a replacement never shows the token it replaces.
+Future<TomToken?> showTomTokenDialog(
   BuildContext context, {
   String? host,
   bool rejected = false,
@@ -113,9 +106,9 @@ class _TokenPromptState extends State<_TokenPrompt> {
   Widget build(BuildContext context) {
     final host = widget.host;
     return AlertDialog(
-      key: const Key('webwork-token-prompt'),
+      key: const Key('tom-token-prompt'),
       // The explanation, the field and the buttons are taller than a phone
-      // in landscape; the dialog scrolls rather than overflows (woneqrc7).
+      // in landscape; the dialog scrolls rather than overflows.
       scrollable: true,
       title: Text(
         host == null
@@ -146,7 +139,7 @@ class _TokenPromptState extends State<_TokenPrompt> {
             const SizedBox(height: 12),
             if (host == null)
               TextField(
-                key: const Key('webwork-token-host'),
+                key: const Key('tom-token-host'),
                 controller: _host,
                 autofocus: true,
                 decoration: const InputDecoration(
@@ -156,7 +149,7 @@ class _TokenPromptState extends State<_TokenPrompt> {
                 onSubmitted: (_) => _submit(),
               ),
             TextField(
-              key: const Key('webwork-token-secret'),
+              key: const Key('tom-token-secret'),
               controller: _secret,
               autofocus: host != null,
               obscureText: true,
@@ -164,7 +157,7 @@ class _TokenPromptState extends State<_TokenPrompt> {
               onSubmitted: (_) => _submit(),
             ),
             TextField(
-              key: const Key('webwork-token-account'),
+              key: const Key('tom-token-account'),
               controller: _account,
               decoration: const InputDecoration(
                 labelText: 'Account (optional)',
@@ -176,12 +169,12 @@ class _TokenPromptState extends State<_TokenPrompt> {
       ),
       actions: [
         TextButton(
-          key: const Key('webwork-token-cancel'),
+          key: const Key('tom-token-cancel'),
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
         FilledButton(
-          key: const Key('webwork-token-confirm'),
+          key: const Key('tom-token-confirm'),
           onPressed: _submit,
           child: const Text('Use this token'),
         ),

@@ -7,6 +7,7 @@
 /// the root's store, and runs the command again.
 library;
 
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'dart:async';
 
 import 'dart:typed_data';
@@ -93,7 +94,7 @@ typedef _Rig = ({
 });
 
 /// Keeps a token in [tokens] and records it, as a root's keeper would.
-class _Keeper implements WebworkTokenKeeper {
+class _Keeper implements TomTokenKeeper {
   _Keeper(this.tokens, this.stored);
 
   final TomInMemoryTokenSource tokens;
@@ -158,8 +159,8 @@ Future<void> _open(WidgetTester tester) async {
 }
 
 Future<void> _answer(WidgetTester tester, String secret) async {
-  await tester.enterText(find.byKey(const Key('webwork-token-secret')), secret);
-  await tester.tap(find.byKey(const Key('webwork-token-confirm')));
+  await tester.enterText(find.byKey(const Key('tom-token-secret')), secret);
+  await tester.tap(find.byKey(const Key('tom-token-confirm')));
   await tester.pumpAndSettle();
 }
 
@@ -170,7 +171,7 @@ void main() {
     (tester) async {
       final r = await _rig(tester);
       await _open(tester);
-      expect(find.byKey(const Key('webwork-token-prompt')), findsOneWidget);
+      expect(find.byKey(const Key('tom-token-prompt')), findsOneWidget);
       expect(
         find.textContaining('Access token for github.com'),
         findsOneWidget,
@@ -202,7 +203,7 @@ void main() {
     (tester) async {
       final r = await _rig(tester);
       await _open(tester);
-      await tester.tap(find.byKey(const Key('webwork-token-cancel')));
+      await tester.tap(find.byKey(const Key('tom-token-cancel')));
       await tester.pumpAndSettle();
       expect(r.state.workspace.documents, isEmpty);
       expect(r.stored, isEmpty);

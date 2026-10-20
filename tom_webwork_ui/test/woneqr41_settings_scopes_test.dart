@@ -9,6 +9,7 @@
 /// section sets the collaboration default key apart from the document one.
 library;
 
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -76,7 +77,7 @@ class _Host implements WebworkShellActions, WebworkLocationBrowser {
 }
 
 /// A keeper over a session source, recording what it was asked.
-class _Keeper implements WebworkTokenKeeper {
+class _Keeper implements TomTokenKeeper {
   final source = TomInMemoryTokenSource([
     const TomToken(host: 'github.com', secret: _secret, account: 'me'),
   ]);
@@ -407,14 +408,14 @@ void main() {
         find.byKey(const Key('webwork-settings-token-replace-github.com')));
     expect(
       tester
-          .widget<TextField>(find.byKey(const Key('webwork-token-secret')))
+          .widget<TextField>(find.byKey(const Key('tom-token-secret')))
           .controller!
           .text,
       isEmpty,
     );
     await tester.enterText(
-        find.byKey(const Key('webwork-token-secret')), 'ghp_new');
-    await tester.tap(find.byKey(const Key('webwork-token-confirm')));
+        find.byKey(const Key('tom-token-secret')), 'ghp_new');
+    await tester.tap(find.byKey(const Key('tom-token-confirm')));
     await tester.pumpAndSettle();
     expect((await rig.keeper.source.tokenFor('github.com'))!.secret, 'ghp_new');
     expect(find.textContaining('ghp_new'), findsNothing);
@@ -423,10 +424,10 @@ void main() {
     await _tapVisible(
         tester, find.byKey(const Key('webwork-settings-token-add')));
     await tester.enterText(
-        find.byKey(const Key('webwork-token-host')), 'gitlab.com');
+        find.byKey(const Key('tom-token-host')), 'gitlab.com');
     await tester.enterText(
-        find.byKey(const Key('webwork-token-secret')), 'glp_x');
-    await tester.tap(find.byKey(const Key('webwork-token-confirm')));
+        find.byKey(const Key('tom-token-secret')), 'glp_x');
+    await tester.tap(find.byKey(const Key('tom-token-confirm')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('webwork-settings-token-gitlab.com')),
         findsOneWidget);

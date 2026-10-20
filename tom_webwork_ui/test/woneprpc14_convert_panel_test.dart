@@ -232,19 +232,19 @@ void main() {
     await tester.tap(find.byKey(const Key('webwork-convert-confirm')));
     await _pumpUntil(
       tester,
-      () => find.byKey(const Key('webwork-key-passphrase')).evaluate().isNotEmpty,
+      () => find.byKey(const Key('tom-key-passphrase')).evaluate().isNotEmpty,
     );
 
     // A folder that has never held an encrypted sidecar has no collaboration
     // key configured, so the *first* attempt at the encrypted form always
     // lands here. Sending the user off to the settings panel instead would
     // make the ordinary case the broken one.
-    expect(find.byKey(const Key('webwork-key-passphrase')), findsOneWidget);
+    expect(find.byKey(const Key('tom-key-passphrase')), findsOneWidget);
     await tester.enterText(
-      find.byKey(const Key('webwork-key-passphrase')),
+      find.byKey(const Key('tom-key-passphrase')),
       'open sesame',
     );
-    await tester.tap(find.byKey(const Key('webwork-key-confirm')));
+    await tester.tap(find.byKey(const Key('tom-key-confirm')));
     await _pumpUntil(tester, () => folder.requested.length > 1);
 
     expect(folder.requested,

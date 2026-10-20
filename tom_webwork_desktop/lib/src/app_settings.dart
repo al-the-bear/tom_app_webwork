@@ -28,6 +28,7 @@
 /// in-memory settings until [retryBootstrap] finds the store answering.
 library;
 
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
@@ -706,7 +707,7 @@ class WebworkAppSettings implements TomLocationRegistry {
 /// "no credential configured" — the same answer a container with no `tokens`
 /// entry gives.
 class WebworkAppTokenSource extends TomTokenSource
-    implements WebworkTokenKeeper {
+    implements TomTokenKeeper {
   final WebworkAppSettings? Function() _settings;
 
   /// Tokens entered this session, consulted before the settings container.

@@ -1,10 +1,10 @@
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../keys/key_controller.dart';
 import '../keys/key_prompt.dart';
-import '../keys/token_prompt.dart';
 import '../shell/app_state.dart';
 import '../shell/dialogs.dart';
 
@@ -161,7 +161,11 @@ Future<T?> runWebworkStorageStep<T>(
       return await withWebworkKeyFlow<T?>(
         context,
         locator,
-        () => withWebworkTokenFlow<T>(context, action),
+        () => withTomTokenFlow<T>(
+          context,
+          keeper: app.tokens,
+          action: action,
+        ),
       );
     } on Exception catch (e) {
       error = e;

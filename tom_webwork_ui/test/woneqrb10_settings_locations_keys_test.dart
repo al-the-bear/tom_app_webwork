@@ -5,12 +5,13 @@
 /// Add and Rename write through `WebworkLocationBrowser.registerLocation`,
 /// so the Explorer's LOCATIONS and the picker show the result at once; Add
 /// is offered only where the host is a `WebworkLocationPicker`. The Keys
-/// editors are `WebworkKeyFields`: a passphrase, a key file through the
-/// host's `WebworkKeyFilePicker`, or both; what is stored for the file is
+/// editors are `TomKeyFields`: a passphrase, a key file through the
+/// host's `TomKeyFilePicker`, or both; what is stored for the file is
 /// its path (D3 §1.3), and the key controller resolves it like any other
 /// material. Without a picker only the passphrase is offered.
 library;
 
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -28,7 +29,7 @@ const _home = '/Users/me/Documents/webwork';
 const _override = '$_home/plan.webwork.kdbx';
 const _keyFilePath = '/Volumes/stick/keys/master.keyx';
 
-final _keyFile = WebworkKeyFile(
+final _keyFile = TomKeyFile(
   locator: _keyFilePath,
   bytes: Uint8List.fromList([7, 7, 7, 7]),
 );
@@ -72,12 +73,12 @@ class _Host implements WebworkShellActions, WebworkLocationBrowser {
 
 /// A host that can also choose a place and a key file.
 class _PickingHost extends _Host
-    implements WebworkLocationPicker, WebworkKeyFilePicker {
+    implements WebworkLocationPicker, TomKeyFilePicker {
   _PickingHost(super.registry);
 
   TomStorageLocation? place;
   int placePicks = 0;
-  WebworkKeyFile? keyFile = _keyFile;
+  TomKeyFile? keyFile = _keyFile;
   int keyFilePicks = 0;
 
   @override
@@ -87,7 +88,7 @@ class _PickingHost extends _Host
   }
 
   @override
-  Future<WebworkKeyFile?> pickKeyFile(BuildContext context) async {
+  Future<TomKeyFile?> pickKeyFile(BuildContext context) async {
     keyFilePicks++;
     return keyFile;
   }

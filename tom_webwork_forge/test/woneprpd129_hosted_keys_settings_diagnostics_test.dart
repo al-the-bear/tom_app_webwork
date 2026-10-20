@@ -88,7 +88,7 @@ void main() {
           await Future<void>.delayed(const Duration(milliseconds: 500));
         });
         await tester.pumpAndSettle();
-        final field = find.byKey(const Key('webwork-key-passphrase'));
+        final field = find.byKey(const Key('tom-key-passphrase'));
         expect(
           field,
           findsOneWidget,
@@ -100,7 +100,7 @@ void main() {
           reason: 'a masked field — not Forge\'s clear-text input box',
         );
         await tester.enterText(field, _passphrase);
-        await tester.tap(find.byKey(const Key('webwork-key-confirm')));
+        await tester.tap(find.byKey(const Key('tom-key-confirm')));
         await tester.pumpAndSettle();
         final editor = await tester.runAsync(() => opening);
         expect(

@@ -105,7 +105,6 @@ export 'src/scripting/script_result_panel.dart';
 // shell keeps the *flow* (hydrate, prompt, remember) and names no `kdbx` type;
 // the KDBX binding is a composition root's to choose.
 export 'src/keys/key_controller.dart';
-export 'src/keys/key_fields.dart';
 export 'src/keys/key_prompt.dart';
 
 // Document lifecycle. `WebworkDocumentFormat` now lives in tom_webwork_core,
@@ -167,9 +166,5 @@ export 'src/shell/panels/device_settings_sections.dart';
 export 'src/shell/panels/location_settings_sections.dart';
 export 'src/shell/panels/account_settings_sections.dart';
 export 'src/shell/device_settings_controller.dart';
-export 'src/keys/token_keeper.dart';
-export 'src/keys/token_prompt.dart';
-export 'src/keys/sign_in.dart';
-export 'src/shell/sign_in_indicator.dart';
 export 'src/lifecycle/github_locations.dart';
 export 'src/shell/panels/toc_panel.dart';

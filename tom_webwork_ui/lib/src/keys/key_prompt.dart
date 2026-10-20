@@ -15,11 +15,21 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 import '../shell/app_state.dart';
-import '../shell/dialogs.dart';
 
-/// Shows the W11 key prompt for [locator] and registers what the user supplies.
+/// The key-file picker the host behind [context] offers, if any — the
+/// composition root's [WebworkShellActions] when it can reach a local file.
+/// A root with no KDBX codec (the browser) never shows a key dialog and
+/// implements nothing; without a picker the key-file row is not shown.
+TomKeyFilePicker? webworkKeyFilePickerOf(BuildContext context) {
+  final actions = WebworkAppState.maybeOf(context)?.actions;
+  return actions is TomKeyFilePicker ? actions as TomKeyFilePicker : null;
+}
+
+/// Shows the W11 key prompt (`tom_reusable_ui`'s [showTomKeyDialog]) for
+/// [locator] and registers what the user supplies.
 ///
 /// Returns whether a key was provided — a cancelled prompt is a decision, not a
 /// failure, and the caller has to be able to stop rather than loop.
@@ -29,10 +39,11 @@ Future<bool> promptWebworkKey(
   required String reason,
 }) async {
   final keys = WebworkAppState.of(context).keys;
-  final request = await showWebworkKeyDialog(
+  final request = await showTomKeyDialog(
     context,
     locator: locator,
     reason: reason,
+    keyFiles: webworkKeyFilePickerOf(context),
   );
   if (request == null) return false;
   await keys.registerOverride(

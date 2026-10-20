@@ -10,11 +10,12 @@
 /// overflows next is a property of the user's data, not of this file.
 library;
 
+import '../keys/key_prompt.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-import '../keys/key_fields.dart';
 import 'app_state.dart';
 import 'status_line.dart';
 
@@ -38,7 +39,7 @@ class WebworkCreateChoice {
 
   /// A KDBX document's own key, or null for the P8 default document key.
   /// Always null for a plaintext format.
-  final WebworkKeyRequest? key;
+  final TomKeyRequest? key;
 
   const WebworkCreateChoice({
     required this.title,
@@ -73,7 +74,7 @@ Future<WebworkCreateChoice?> showWebworkCreateDialog(
   required Set<WebworkDocumentFormat> formats,
   required Future<String?> Function(WebworkCreateRequest request) pickLocation,
   bool hasDefaultKey = false,
-  WebworkKeyFilePicker? keyFiles,
+  TomKeyFilePicker? keyFiles,
 }) {
   final pickers = keyFiles ?? webworkKeyFilePickerOf(context);
   return showDialog<WebworkCreateChoice>(
@@ -92,7 +93,7 @@ class _CreateDialog extends StatefulWidget {
   final Set<WebworkDocumentFormat> formats;
   final Future<String?> Function(WebworkCreateRequest request) pickLocation;
   final bool hasDefaultKey;
-  final WebworkKeyFilePicker? keyFiles;
+  final TomKeyFilePicker? keyFiles;
   final BuildContext pickerContext;
 
   const _CreateDialog({
@@ -109,7 +110,7 @@ class _CreateDialog extends StatefulWidget {
 
 class _CreateDialogState extends State<_CreateDialog> {
   final _title = TextEditingController(text: 'Untitled');
-  late final _key = WebworkKeyStepController(
+  late final _key = TomKeyStepController(
     hasDefaultKey: widget.hasDefaultKey,
   )..addListener(_changed);
   late WebworkDocumentFormat _format = _offered.first;
@@ -223,7 +224,9 @@ class _CreateDialogState extends State<_CreateDialog> {
               ],
             ),
             if (_format.isEncrypted)
-              WebworkKeyStep(
+              TomKeyStep(
+                defaultKeyLabel: 'My default document key',
+                noDefaultKeyLabel: 'No default document key is set.',
                 controller: _key,
                 keyPrefix: 'webwork-create',
                 keyFiles: widget.keyFiles,
@@ -262,152 +265,6 @@ class _CreateDialogState extends State<_CreateDialog> {
     WebworkDocumentFormat.zipBundle => 'ZIP bundle (.webwork.zip)',
     WebworkDocumentFormat.kdbx => 'Encrypted KDBX (.webwork.kdbx)',
   };
-}
-
-/// The last path segment of [locator] — the file a key prompt names.
-String webworkLocatorFileName(String locator) {
-  var path = locator;
-  while (path.endsWith('/') || path.endsWith(r'\')) {
-    path = path.substring(0, path.length - 1);
-  }
-  final cut = path.lastIndexOf(RegExp(r'[/\\:]'));
-  return cut < 0 ? path : path.substring(cut + 1);
-}
-
-/// The key-prompt dialog (W11, D4 §4.2): names the file and where it is, says
-/// why no configured key opened it, and takes a passphrase and/or a key file
-/// with "remember for this file".
-///
-/// [keyFiles] is the host's key-file picker, found from [context] when not
-/// given; without one the key-file row is not shown. Only a root with a KDBX
-/// codec ever reaches this dialog, so the browser root has no row to offer.
-Future<WebworkKeyRequest?> showWebworkKeyDialog(
-  BuildContext context, {
-  required String locator,
-  required String reason,
-  WebworkKeyFilePicker? keyFiles,
-}) {
-  final pickers = keyFiles ?? webworkKeyFilePickerOf(context);
-  return showDialog<WebworkKeyRequest>(
-    context: context,
-    builder: (_) => _KeyDialog(
-      locator: locator,
-      reason: reason,
-      keyFiles: pickers,
-      pickerContext: context,
-    ),
-  );
-}
-
-class _KeyDialog extends StatefulWidget {
-  final String locator;
-  final String reason;
-  final WebworkKeyFilePicker? keyFiles;
-  final BuildContext pickerContext;
-
-  const _KeyDialog({
-    required this.locator,
-    required this.reason,
-    required this.keyFiles,
-    required this.pickerContext,
-  });
-
-  @override
-  State<_KeyDialog> createState() => _KeyDialogState();
-}
-
-class _KeyDialogState extends State<_KeyDialog> {
-  final _key = WebworkKeyStepController();
-
-  @override
-  void initState() {
-    super.initState();
-    _key.addListener(_changed);
-  }
-
-  void _changed() => setState(() {});
-
-  @override
-  void dispose() {
-    _key.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final small = theme.textTheme.bodySmall;
-    return AlertDialog(
-      key: const Key('webwork-key-dialog'),
-      scrollable: true,
-      title: const Text('Key required'),
-      content: SizedBox(
-        width: 440,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              webworkLocatorFileName(widget.locator),
-              key: const Key('webwork-key-document'),
-              style: theme.textTheme.titleSmall,
-              overflow: TextOverflow.ellipsis,
-            ),
-            Text(
-              widget.locator,
-              key: const Key('webwork-key-locator'),
-              style: small,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 4),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.close, size: 16, color: theme.colorScheme.error),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    widget.reason,
-                    key: const Key('webwork-key-reason'),
-                    style: small,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            WebworkKeyFields(
-              controller: _key,
-              keyPrefix: 'webwork-key',
-              keyFiles: widget.keyFiles,
-              pickerContext: widget.pickerContext,
-              autofocus: true,
-              onSubmitted: () => _submit(context),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          key: const Key('webwork-key-cancel'),
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          key: const Key('webwork-key-confirm'),
-          // Always pressable, as Enter in the passphrase field is: nothing
-          // incomplete is submitted, and a disabled button would say less.
-          onPressed: () => _submit(context),
-          child: const Text('Unlock'),
-        ),
-      ],
-    );
-  }
-
-  void _submit(BuildContext context) {
-    final request = _key.request;
-    if (request == null || !_key.ready) return;
-    Navigator.pop(context, request);
-  }
 }
 
 /// Lists what the serializer reported **after** a save that has already

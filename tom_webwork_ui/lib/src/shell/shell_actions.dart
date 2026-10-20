@@ -131,7 +131,7 @@ abstract interface class WebworkLocationBrowser {
 /// A host that can put up its place picker for the Settings area's Add
 /// (D4 §5, W15): the same choosing New and Open run, stopped at the place.
 ///
-/// Its own interface, like `WebworkKeyFilePicker`, because the capability is
+/// Its own interface, like `TomKeyFilePicker`, because the capability is
 /// the host's and not every [WebworkLocationBrowser] has it — a test host
 /// lists places it cannot choose — and the Settings area offers Add only
 /// where the bound actions are one. The desktop root offers a folder on this
@@ -149,7 +149,7 @@ abstract interface class WebworkLocationPicker {
 /// Node.js the AI settings section lets a user point at (D13 §9
 /// `ai.nodePath`, woneqrb4).
 ///
-/// Its own interface, like `WebworkKeyFilePicker`, because the capability is
+/// Its own interface, like `TomKeyFilePicker`, because the capability is
 /// the host's and not every host has it — the browser root has no file
 /// dialog that yields a path — and the section offers the button only where
 /// the bound actions are one; the path stays typeable either way.

@@ -150,11 +150,11 @@ Future<void> _settle(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Finder get _prompt => find.byKey(const Key('webwork-key-passphrase'));
+Finder get _prompt => find.byKey(const Key('tom-key-passphrase'));
 
 Future<void> _answer(WidgetTester tester, String passphrase) async {
   await tester.enterText(_prompt, passphrase);
-  await tester.tap(find.byKey(const Key('webwork-key-confirm')));
+  await tester.tap(find.byKey(const Key('tom-key-confirm')));
   await _settle(tester);
 }
 

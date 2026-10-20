@@ -1,3 +1,4 @@
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -18,7 +19,6 @@ import 'panels/search_panel.dart';
 import 'panels/settings_panel.dart';
 import 'panels/toc_panel.dart';
 import 'section_editor.dart';
-import 'sign_in_indicator.dart';
 import 'status_line.dart';
 
 /// The phone shell (spec_app_shell §3.1, W6): the active section fills the
@@ -239,7 +239,7 @@ class _CompactStatus extends StatelessWidget {
             // this chip, which counts the running sessions.
             WebworkAiTrailChip(controller: app.aiTrail, phone: true),
             if (app.signIn case final signIn?)
-              WebworkSignInIndicator(controller: signIn, iconOnly: true),
+              TomSignInIndicator(controller: signIn, iconOnly: true),
             IconButton(
               key: const Key('webwork-compact-details'),
               tooltip: 'Details',

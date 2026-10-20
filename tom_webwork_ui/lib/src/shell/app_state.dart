@@ -21,8 +21,6 @@ import '../content/rich_text_commands.dart';
 import '../controller/workspace_controller.dart';
 import '../files/workspace_seam.dart';
 import '../keys/key_controller.dart';
-import '../keys/token_keeper.dart';
-import '../keys/sign_in.dart';
 import '../lifecycle/lifecycle_controller.dart';
 import '../lifecycle/referenced_documents.dart';
 import '../navigation/explorer_controller.dart';
@@ -203,14 +201,14 @@ class WebworkAppState extends ChangeNotifier {
   /// Null when the build binds no keeper — a storage command then reports the
   /// missing token instead of asking for it, and the section is absent.
   /// A root that binds [signIn] and no keeper gets the sign-in as its keeper.
-  final WebworkTokenKeeper? tokens;
+  final TomTokenKeeper? tokens;
 
   /// The status line's sign-in item (D4 §2.3): the host a session is signed
   /// into, on a root whose credential lives for the session — the browser
   /// root. Null on a root that binds none, and the item is absent: the
   /// desktop roots keep tokens in the settings container and surface them in
   /// the Settings area's Tokens section instead.
-  final WebworkSignIn? signIn;
+  final TomSignIn? signIn;
 
   /// The D3 §1.1 device scope as the Settings area's "This device" tab shows
   /// it: where the file is, or that the build keeps none, and the device
@@ -522,7 +520,7 @@ class WebworkAppState extends ChangeNotifier {
     this.diagnosticsLog,
     this.formulaBackend,
     this.settingsStorage,
-    WebworkTokenKeeper? tokens,
+    TomTokenKeeper? tokens,
     this.signIn,
     this.diagnostics = const TomNullDiagnostics(),
     this.cache,

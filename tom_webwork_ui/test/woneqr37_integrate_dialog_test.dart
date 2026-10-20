@@ -373,7 +373,7 @@ void main() {
       return locator;
     }
 
-    Finder prompt() => find.byKey(const Key('webwork-key-passphrase'));
+    Finder prompt() => find.byKey(const Key('tom-key-passphrase'));
 
     /// Lets the real KDBX work finish: waits until the row is no longer
     /// reading, or the key prompt is up.
@@ -424,7 +424,7 @@ void main() {
       await settleRead(tester);
       expect(prompt(), findsOneWidget);
       await tester.enterText(prompt(), passphrase);
-      await tester.tap(find.byKey(const Key('webwork-key-confirm')));
+      await tester.tap(find.byKey(const Key('tom-key-confirm')));
       await settleRead(tester);
 
       expect(prompt(), findsNothing);

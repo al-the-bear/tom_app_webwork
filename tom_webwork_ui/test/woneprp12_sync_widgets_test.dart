@@ -434,8 +434,8 @@ void main() {
     Future<void> answerKeyPrompt(WidgetTester tester, {bool grant = true}) async {
       if (grant) {
         await tester.enterText(
-            find.byKey(const Key('webwork-key-passphrase')), 'hunter2');
-        await tester.tap(find.byKey(const Key('webwork-key-confirm')));
+            find.byKey(const Key('tom-key-passphrase')), 'hunter2');
+        await tester.tap(find.byKey(const Key('tom-key-confirm')));
       } else {
         await tester.tap(find.text('Cancel'));
       }
@@ -443,7 +443,7 @@ void main() {
     }
 
     /// The open W11 dialog, identified by the one field it always has.
-    final keyPrompt = find.byKey(const Key('webwork-key-passphrase'));
+    final keyPrompt = find.byKey(const Key('tom-key-passphrase'));
 
     /// [text] *inside the dialog* — scoped because the shell also shows a
     /// locator on its tab, and "the prompt names this file" is a claim about

@@ -2,7 +2,8 @@
 ///
 /// Imports no `dart:io` and no `package:web`, so every platform can take it:
 /// the clipboard placement result and the place/print function shapes, the
-/// protected-value clipboard binding over Flutter's own clipboard, the
+/// protected-value clipboard binding over Flutter's own clipboard, the key,
+/// token and sign-in prompts, the
 /// three-way merge view, and the sync status presentation and indicator.
 ///
 /// Platform halves have entry points of their own:
@@ -15,6 +16,12 @@ library;
 export 'src/clipboard/clipboard_placement.dart';
 export 'src/clipboard/flutter_clipboard_port.dart';
 export 'src/print/print_html.dart';
+export 'src/credentials/key_dialog.dart';
+export 'src/credentials/key_fields.dart';
+export 'src/credentials/sign_in.dart';
+export 'src/credentials/sign_in_indicator.dart';
+export 'src/credentials/token_dialog.dart';
+export 'src/credentials/token_keeper.dart';
 export 'src/merge_view/merge_model.dart';
 export 'src/merge_view/merge_renderers.dart';
 export 'src/merge_view/merge_view.dart';

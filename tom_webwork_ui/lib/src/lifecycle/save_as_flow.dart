@@ -24,10 +24,11 @@
 ///   (D2 §7): an Undo pressed in one document never reaches into another.
 library;
 
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-import '../keys/key_fields.dart';
+import '../keys/key_prompt.dart';
 import '../shell/app_state.dart';
 import '../shell/dialogs.dart';
 import 'open_flow.dart';
@@ -46,7 +47,7 @@ class WebworkSaveAsRequest {
 
   /// A KDBX target's own key, or null to use the default document key (P8).
   /// Always null for a plaintext target.
-  final WebworkKeyRequest? key;
+  final TomKeyRequest? key;
 
   const WebworkSaveAsRequest({
     required this.name,
@@ -287,7 +288,7 @@ Future<void> showWebworkSaveAsRefused(BuildContext context, String reason) =>
 /// alternative to proceeding is leaving the document where it is, which the
 /// Cancel button already offers. [hasDefaultKey] decides whether the P8
 /// default document key can be chosen; [keyFiles] is the host's key-file
-/// picker (`WebworkKeyStep`).
+/// picker (`TomKeyStep`).
 Future<WebworkSaveAsRequest?> showWebworkSaveAsDialog(
   BuildContext context, {
   required String source,
@@ -295,7 +296,7 @@ Future<WebworkSaveAsRequest?> showWebworkSaveAsDialog(
   required int passwordSections,
   required int unreadableParts,
   required bool hasDefaultKey,
-  WebworkKeyFilePicker? keyFiles,
+  TomKeyFilePicker? keyFiles,
 }) =>
     showDialog<WebworkSaveAsRequest>(
       context: context,
@@ -316,7 +317,7 @@ class _SaveAsDialog extends StatefulWidget {
   final int passwordSections;
   final int unreadableParts;
   final bool hasDefaultKey;
-  final WebworkKeyFilePicker? keyFiles;
+  final TomKeyFilePicker? keyFiles;
   final BuildContext pickerContext;
 
   const _SaveAsDialog({
@@ -336,7 +337,7 @@ class _SaveAsDialog extends StatefulWidget {
 class _SaveAsDialogState extends State<_SaveAsDialog> {
   late final _name =
       TextEditingController(text: webworkDocumentNameOf(widget.source));
-  late final _key = WebworkKeyStepController(
+  late final _key = TomKeyStepController(
     hasDefaultKey: widget.hasDefaultKey,
   )..addListener(_changed);
   late WebworkDocumentFormat _format;
@@ -460,7 +461,9 @@ class _SaveAsDialogState extends State<_SaveAsDialog> {
                 ),
               ),
             if (_format.isEncrypted)
-              WebworkKeyStep(
+              TomKeyStep(
+                defaultKeyLabel: 'My default document key',
+                noDefaultKeyLabel: 'No default document key is set.',
                 controller: _key,
                 keyPrefix: 'webwork-save-as',
                 keyFiles: widget.keyFiles,

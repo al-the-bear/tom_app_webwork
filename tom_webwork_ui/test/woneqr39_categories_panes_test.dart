@@ -714,7 +714,7 @@ void main() {
 
       await tester.pumpWidget(shell(second.app));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('webwork-key-passphrase')), findsNothing,
+      expect(find.byKey(const Key('tom-key-passphrase')), findsNothing,
           reason: 'a restore never prompts');
       expect(find.byKey(const Key('webwork-app-notice')), findsWidgets);
       expect(pane(1), findsOneWidget);

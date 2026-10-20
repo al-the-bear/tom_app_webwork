@@ -45,10 +45,10 @@ class WebworkNativeFilePickers {
 
   /// A KDBX key file, read (D4 §4.2) — any file, since KeePass accepts any
   /// file as a key — or null.
-  Future<WebworkKeyFile?> keyFile() async {
+  Future<TomKeyFile?> keyFile() async {
     final file = await openFile();
     if (file == null) return null;
-    return WebworkKeyFile(locator: file.path, bytes: await file.readAsBytes());
+    return TomKeyFile(locator: file.path, bytes: await file.readAsBytes());
   }
 }
 
@@ -72,7 +72,7 @@ class WebworkLocalFileActions
         WebworkShellActions,
         WebworkLocationBrowser,
         WebworkLocationPicker,
-        WebworkKeyFilePicker,
+        TomKeyFilePicker,
         WebworkExecutablePicker {
   final WebworkAppState app;
   final Uuid _uuid;
@@ -142,7 +142,7 @@ class WebworkLocalFileActions
   /// D4 §4.1, §4.2 — the key file a KDBX key dialog offers beside the
   /// passphrase, through the platform's file dialog.
   @override
-  Future<WebworkKeyFile?> pickKeyFile(BuildContext context) =>
+  Future<TomKeyFile?> pickKeyFile(BuildContext context) =>
       pickers.keyFile();
 
   /// D13 §9 `ai.nodePath` — the node executable, through the platform's

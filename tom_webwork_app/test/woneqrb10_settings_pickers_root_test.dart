@@ -3,6 +3,7 @@
 /// picker behind the Keys editors.
 library;
 
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -36,7 +37,7 @@ class _Pickers extends WebworkNativeFilePickers {
       '/Users/me/Documents/Notes';
 
   @override
-  Future<WebworkKeyFile?> keyFile() async => WebworkKeyFile(
+  Future<TomKeyFile?> keyFile() async => TomKeyFile(
         locator: '/Users/me/keys/master.keyx',
         bytes: Uint8List.fromList([1, 2, 3]),
       );
@@ -63,7 +64,7 @@ void main() {
     final app = WebworkAppState.of(tester.element(shell));
     expect(app.actions, isA<WebworkLocationPicker>(),
         reason: 'so Settings offers Add on the desktop');
-    expect(app.actions, isA<WebworkKeyFilePicker>(),
+    expect(app.actions, isA<TomKeyFilePicker>(),
         reason: 'so the Keys editors offer a key file');
 
     app.workspace.setActivityArea(WebworkActivityArea.settings);

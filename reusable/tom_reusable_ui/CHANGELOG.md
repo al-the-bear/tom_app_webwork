@@ -18,3 +18,9 @@
 - The sync status (`TomSyncPresentation`, `TomSyncSummary`, `TomSyncTone`,
   `TomOfflineLocation`, `TomSyncIndicator`) over `tom_core_sync`'s status
   types. Adds `tom_core_storage` and `tom_core_sync` as dependencies.
+- The credential prompts (`TomKeyFields`, `TomKeyStep`, `TomKeyStepController`,
+  `TomKeyRequest`, `TomKeyFile`, `TomKeyFilePicker`, `showTomKeyDialog`,
+  `tomLocatorFileName`, `TomTokenKeeper`, `TomSessionTokenKeeper`,
+  `showTomTokenDialog`, `withTomTokenFlow`, `TomSignIn`,
+  `TomSignInIndicator`), so every application asks for a key or a token with
+  the same dialogs. Came from Webwork's `keys/` and its sign-in item.

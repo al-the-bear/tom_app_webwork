@@ -21,6 +21,7 @@
 ///   recover the sections.
 library;
 
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -77,10 +78,10 @@ WebworkDocument handbook({bool withPasswords = false}) => WebworkDocument.of(
 
 /// A host: its location picker answers [target], its key-file picker answers
 /// [keyFile]. Implements the key-file seam only when [offersKeyFiles].
-class _Actions implements WebworkShellActions, WebworkKeyFilePicker {
+class _Actions implements WebworkShellActions, TomKeyFilePicker {
   String? Function(WebworkCreateRequest request) target;
   final asked = <WebworkCreateRequest>[];
-  WebworkKeyFile? keyFile;
+  TomKeyFile? keyFile;
   int keyFilePicks = 0;
   final created = <String>[];
 
@@ -95,7 +96,7 @@ class _Actions implements WebworkShellActions, WebworkKeyFilePicker {
   }
 
   @override
-  Future<WebworkKeyFile?> pickKeyFile(BuildContext context) async {
+  Future<TomKeyFile?> pickKeyFile(BuildContext context) async {
     keyFilePicks++;
     return keyFile;
   }
@@ -325,7 +326,7 @@ void main() {
 
         expect(d.app.workspace.documents.keys, [kdbxLoc]);
         expect(
-          find.byKey(const Key('webwork-key-passphrase')),
+          find.byKey(const Key('tom-key-passphrase')),
           findsNothing,
           reason: 'the key step answered; no W11 prompt follows',
         );
@@ -383,7 +384,7 @@ void main() {
         wide(tester);
         final d = _Device();
         final actions = _Actions((_) => kdbxLoc)
-          ..keyFile = WebworkKeyFile(locator: keyFileLoc, bytes: keyFileBytes);
+          ..keyFile = TomKeyFile(locator: keyFileLoc, bytes: keyFileBytes);
         d.app.actions = actions;
         await tester.pumpWidget(host(d.app));
         unawaited(d.app.actions!.newDocument(shellContext(tester)));
@@ -471,32 +472,32 @@ void main() {
         await tester.tap(byKey('q41-open'));
         await settle(tester);
 
-        expect(byKey('webwork-key-dialog'), findsOneWidget);
+        expect(byKey('tom-key-dialog'), findsOneWidget);
         expect(find.text('Key required'), findsOneWidget);
         expect(
-          tester.widget<Text>(byKey('webwork-key-document')).data,
+          tester.widget<Text>(byKey('tom-key-document')).data,
           'handbook.webwork.kdbx',
         );
-        expect(tester.widget<Text>(byKey('webwork-key-locator')).data, kdbxLoc);
+        expect(tester.widget<Text>(byKey('tom-key-locator')).data, kdbxLoc);
         expect(
-          tester.widget<Text>(byKey('webwork-key-reason')).data,
+          tester.widget<Text>(byKey('tom-key-reason')).data,
           isNotEmpty,
         );
         expect(
-          byKey('webwork-key-keyfile'),
+          byKey('tom-key-keyfile'),
           findsNothing,
           reason: 'this host offers no key-file picker',
         );
 
         // Nothing entered: Unlock submits nothing.
-        await tester.tap(byKey('webwork-key-confirm'));
+        await tester.tap(byKey('tom-key-confirm'));
         await tester.pumpAndSettle();
-        expect(byKey('webwork-key-dialog'), findsOneWidget);
+        expect(byKey('tom-key-dialog'), findsOneWidget);
 
-        await tester.enterText(byKey('webwork-key-passphrase'), 'right');
-        await tester.tap(byKey('webwork-key-confirm'));
+        await tester.enterText(byKey('tom-key-passphrase'), 'right');
+        await tester.tap(byKey('tom-key-confirm'));
         await settle(tester);
-        expect(byKey('webwork-key-dialog'), findsNothing);
+        expect(byKey('tom-key-dialog'), findsNothing);
         expect(d.app.workspace.documents.keys, [kdbxLoc]);
         expect(
           (await d.keyStore.loadOverrides())[kdbxLoc]?.passphrase,
@@ -515,25 +516,25 @@ void main() {
         );
         final d = _Device(remote: remote);
         final actions = _Actions((_) => null)
-          ..keyFile = WebworkKeyFile(locator: keyFileLoc, bytes: keyFileBytes);
+          ..keyFile = TomKeyFile(locator: keyFileLoc, bytes: keyFileBytes);
         d.app.actions = actions;
         await tester.pumpWidget(host(d.app));
         await tester.tap(byKey('q41-open'));
         await settle(tester);
 
         expect(
-          tester.widget<Text>(byKey('webwork-key-keyfile-name')).data,
+          tester.widget<Text>(byKey('tom-key-keyfile-name')).data,
           'none',
         );
-        await tester.tap(byKey('webwork-key-keyfile'));
+        await tester.tap(byKey('tom-key-keyfile'));
         await tester.pumpAndSettle();
         expect(
-          tester.widget<Text>(byKey('webwork-key-keyfile-name')).data,
+          tester.widget<Text>(byKey('tom-key-keyfile-name')).data,
           'handbook.key',
         );
-        await tester.tap(byKey('webwork-key-remember'));
+        await tester.tap(byKey('tom-key-remember'));
         await tester.pump();
-        await tester.tap(byKey('webwork-key-confirm'));
+        await tester.tap(byKey('tom-key-confirm'));
         await settle(tester);
 
         expect(d.app.workspace.documents.keys, [kdbxLoc]);
@@ -559,20 +560,20 @@ void main() {
       );
       final d = _Device(remote: remote);
       d.app.actions = _Actions((_) => null)
-        ..keyFile = WebworkKeyFile(locator: keyFileLoc, bytes: keyFileBytes);
+        ..keyFile = TomKeyFile(locator: keyFileLoc, bytes: keyFileBytes);
       await tester.pumpWidget(host(d.app));
       await tester.tap(byKey('q41-open'));
       await settle(tester);
-      await tester.tap(byKey('webwork-key-keyfile'));
+      await tester.tap(byKey('tom-key-keyfile'));
       await tester.pumpAndSettle();
-      await tester.tap(byKey('webwork-key-keyfile-clear'));
+      await tester.tap(byKey('tom-key-keyfile-clear'));
       await tester.pumpAndSettle();
       expect(
-        tester.widget<Text>(byKey('webwork-key-keyfile-name')).data,
+        tester.widget<Text>(byKey('tom-key-keyfile-name')).data,
         'none',
       );
-      await tester.enterText(byKey('webwork-key-passphrase'), 'right');
-      await tester.tap(byKey('webwork-key-confirm'));
+      await tester.enterText(byKey('tom-key-passphrase'), 'right');
+      await tester.tap(byKey('tom-key-confirm'));
       await settle(tester);
       expect(d.app.workspace.documents.keys, [kdbxLoc]);
       final stored = (await d.keyStore.loadOverrides())[kdbxLoc]!;

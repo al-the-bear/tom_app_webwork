@@ -379,10 +379,10 @@ void main() {
       // Declined: no tab, no error.
       final declined = module.openDocument(_locator);
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('webwork-token-prompt')), findsOneWidget,
+      expect(find.byKey(const Key('tom-token-prompt')), findsOneWidget,
           reason: 'the shell\'s token prompt, on the host\'s navigator');
       expect(find.text('Access token for github.com'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('webwork-token-cancel')));
+      await tester.tap(find.byKey(const Key('tom-token-cancel')));
       await tester.pumpAndSettle();
       expect(await declined, isNull);
       expect(module.openEditors, isEmpty);
@@ -396,11 +396,11 @@ void main() {
       final run = module.openDocument(_locator);
       await tester.pumpAndSettle();
       await tester.enterText(
-        find.byKey(const Key('webwork-token-secret')),
+        find.byKey(const Key('tom-token-secret')),
         'ghp_test',
       );
       await tester.runAsync(
-        () => tester.tap(find.byKey(const Key('webwork-token-confirm'))),
+        () => tester.tap(find.byKey(const Key('tom-token-confirm'))),
       );
       await _until(
         tester,

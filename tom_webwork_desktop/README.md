@@ -99,7 +99,7 @@ implementation.
 - **`WebworkAppTokenSource`** — the `TomTokenSource` over the container,
   consulted lazily because the container opens after the backends are built;
   a token typed this session wins over the one on file. It is also the shell's
-  `WebworkTokenKeeper`: it lists the hosts held (session and container, no
+  `TomTokenKeeper`: it lists the hosts held (session and container, no
   secret), stores, and revokes in both places (`WebworkAppSettings.revokeToken`,
   `tokenListings`).
 - `WebworkAppSettings.local` takes the host's `TomDeviceSettings` (`tom_core_settings`) when it

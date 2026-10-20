@@ -70,7 +70,7 @@ be opened offline after a reload. The Settings panel has no cache section here.
 tab says at its top that nothing on it is kept, and offers no device theme; the
 layout reset still resets the live arrangement, and "Kept for each location"
 forgets what this tab holds for a repository. On "My settings", tokens come
-through a `WebworkSessionTokenKeeper` — listed, replaced and revoked for this
+through a `TomSessionTokenKeeper` — listed, replaced and revoked for this
 tab only — and the Keys section is absent, since this build opens no encrypted
 document.
 
@@ -79,7 +79,7 @@ line carries **Sign in**, which raises the shell's token dialog — the same one
 a `github:` open raises when no token is held — and afterwards the host and
 account the session is signed into, with the note that it is kept for this
 tab only and a reload signs it out; its popover offers *Replace the token…*
-and *Sign out*. The root binds one `WebworkSignIn` over the session keeper as
+and *Sign out*. The root binds one `TomSignIn` over the session keeper as
 both `WebworkAppState.signIn` and the token keeper, so the status line, the
 storage prompt and the Settings area's Tokens section write to the one
 in-memory source the GitHub backend reads — and the backend re-reads it on

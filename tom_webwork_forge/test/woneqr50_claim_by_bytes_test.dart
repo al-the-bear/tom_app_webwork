@@ -274,8 +274,8 @@ void main() {
       });
       await tester.pumpAndSettle();
       await tester.enterText(
-          find.byKey(const Key('webwork-key-passphrase')), _passphrase);
-      await tester.tap(find.byKey(const Key('webwork-key-confirm')));
+          find.byKey(const Key('tom-key-passphrase')), _passphrase);
+      await tester.tap(find.byKey(const Key('tom-key-confirm')));
       await tester.pumpAndSettle();
       expect(await tester.runAsync(() => opening), isNull);
       final inventory = (await tester.runAsync(h.module.keys.inventory))!;

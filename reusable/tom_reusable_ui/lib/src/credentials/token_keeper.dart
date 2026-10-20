@@ -1,20 +1,22 @@
-/// The D3 §1.2 `tokens` group as the shell reaches it.
+/// Where an application keeps access tokens.
 ///
-/// Where a token is kept is the composition root's decision: the desktop root
-/// writes it into the settings container and holds it for the session either
-/// way, the browser root holds it for the session only. Two surfaces use it —
-/// the token prompt a storage command raises (`withWebworkTokenFlow`) and the
-/// Settings area's Tokens section (D4 §5) — so it is one port with three
-/// operations rather than a store callback plus a second way in.
+/// Where a token is kept is the application's decision: in an encrypted
+/// settings container and for the session, or for the session only. Two
+/// surfaces use it — the token prompt a storage command raises
+/// ([withTomTokenFlow]) and a settings section that lists, replaces and
+/// revokes tokens — so it is one port with three operations rather than a
+/// store callback plus a second way in.
 ///
-/// **No operation returns a secret.** The section lists hosts and accounts and
-/// replaces a token without showing the one it replaces; the type of
-/// [listTokens] cannot carry one.
+/// **No operation returns a secret.** A settings section lists hosts and
+/// accounts and replaces a token without showing the one it replaces; the
+/// type of [TomTokenKeeper.listTokens] cannot carry one.
 library;
 
 import 'package:tom_core_storage/tom_core_storage.dart';
 
-abstract interface class WebworkTokenKeeper {
+import 'token_dialog.dart';
+
+abstract interface class TomTokenKeeper {
   /// Whether a token kept here outlives the session. False on a build with no
   /// settings container — the Tokens section then says so.
   bool get keepsBeyondSession;
@@ -31,15 +33,15 @@ abstract interface class WebworkTokenKeeper {
   Future<bool> revokeToken(String host);
 }
 
-/// A keeper that holds tokens for the session only — the browser root's, where
-/// there is no settings container to record one in (D3 §5).
+/// A keeper that holds tokens for the session only — for a build with no
+/// settings container to record one in, such as a browser.
 ///
 /// Every write answers false, because nothing was recorded beyond the
 /// session; the token is usable at once all the same.
-class WebworkSessionTokenKeeper implements WebworkTokenKeeper {
+class TomSessionTokenKeeper implements TomTokenKeeper {
   final TomInMemoryTokenSource source;
 
-  const WebworkSessionTokenKeeper(this.source);
+  const TomSessionTokenKeeper(this.source);
 
   @override
   bool get keepsBeyondSession => false;

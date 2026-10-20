@@ -7,15 +7,14 @@
 /// typed into an empty field; nothing here reads a secret back.
 library;
 
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../../keys/key_controller.dart';
-import '../../keys/key_fields.dart';
-import '../../keys/token_keeper.dart';
-import '../../keys/token_prompt.dart';
+import '../../keys/key_prompt.dart';
 import '../app_state.dart';
 import 'settings_scope.dart';
 
@@ -75,7 +74,7 @@ class WebworkTokensSettingsSection extends StatelessWidget {
 }
 
 class _TokenList extends StatefulWidget {
-  final WebworkTokenKeeper keeper;
+  final TomTokenKeeper keeper;
 
   const _TokenList({required this.keeper});
 
@@ -98,7 +97,7 @@ class _TokenListState extends State<_TokenList> {
   }
 
   Future<void> _set({String? host}) async {
-    final token = await showWebworkTokenDialog(context, host: host);
+    final token = await showTomTokenDialog(context, host: host);
     if (token == null) return;
     final landed = await widget.keeper.storeToken(token);
     if (!mounted) return;
@@ -228,9 +227,9 @@ class _TokenListState extends State<_TokenList> {
 /// collaboration file can use another key than the documents it annotates —
 /// and the files with a key of their own.
 ///
-/// Every editor here is `WebworkKeyFields`, the fields the W10/W11/W14 key
+/// Every editor here is `TomKeyFields`, the fields the W10/W11/W14 key
 /// dialogs share: a key may be a passphrase, a key file, or both, and the
-/// key file comes through the host's `WebworkKeyFilePicker` — where none is
+/// key file comes through the host's `TomKeyFilePicker` — where none is
 /// bound, only the passphrase is offered. What is stored for a key file is
 /// its path (D3 §1.3), which is also the one thing a row says about a held
 /// key beside the fact of it.
@@ -523,7 +522,7 @@ Future<TomKeyMaterial?> _showKeyDialog(
 class _KeyDialog extends StatefulWidget {
   final String title;
   final String explanation;
-  final WebworkKeyFilePicker? keyFiles;
+  final TomKeyFilePicker? keyFiles;
   final BuildContext pickerContext;
 
   const _KeyDialog({
@@ -538,7 +537,7 @@ class _KeyDialog extends StatefulWidget {
 }
 
 class _KeyDialogState extends State<_KeyDialog> {
-  final _fields = WebworkKeyStepController();
+  final _fields = TomKeyStepController();
   final _repeat = TextEditingController();
   String? _problem;
 
@@ -579,7 +578,7 @@ class _KeyDialogState extends State<_KeyDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(widget.explanation),
-          WebworkKeyFields(
+          TomKeyFields(
             controller: _fields,
             keyPrefix: 'webwork-settings-key',
             keyFiles: widget.keyFiles,

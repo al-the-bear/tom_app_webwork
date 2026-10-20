@@ -22,6 +22,7 @@
 @Timeout(Duration(minutes: 10))
 library;
 
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 import 'dart:io';
@@ -615,8 +616,9 @@ void main() {
 
     _case('WONETESTA7-D11', 'W11 key prompt', (tester) async {
       await _boot(tester);
-      await _raise(tester, showWebworkKeyDialog(
+      await _raise(tester, showTomKeyDialog(
         _context(tester),
+        keyFiles: webworkKeyFilePickerOf(_context(tester)),
         locator: '/Users/me/Documents/webwork/handbook.webwork.kdbx',
         reason: 'The default document key did not open this file.',
       ));
@@ -730,7 +732,7 @@ void main() {
     _case('WONETESTA7-DT', 'the access-token prompt, after a refusal',
         (tester) async {
       await _boot(tester);
-      await _raise(tester, showWebworkTokenDialog(
+      await _raise(tester, showTomTokenDialog(
         _context(tester),
         host: 'github.com',
         rejected: true,
@@ -907,8 +909,9 @@ void main() {
 
     _case('WONETESTA7-K3', 'the W11 key prompt', (tester) async {
       await _boot(tester, brightness: Brightness.dark);
-      await _raise(tester, showWebworkKeyDialog(
+      await _raise(tester, showTomKeyDialog(
         _context(tester),
+        keyFiles: webworkKeyFilePickerOf(_context(tester)),
         locator: '/Users/me/Documents/webwork/handbook.webwork.kdbx',
         reason: 'The default document key did not open this file.',
       ));

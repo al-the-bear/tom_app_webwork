@@ -44,6 +44,7 @@
 /// does not pump, so a dialog added to the package is swept or is a red test.
 library;
 
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 import 'dart:io';
@@ -318,7 +319,7 @@ class _LocatingActions extends _NoopActions implements WebworkLocationBrowser {
 }
 
 /// A token keeper holding a token for a long host and account.
-class _LongTokens implements WebworkTokenKeeper {
+class _LongTokens implements TomTokenKeeper {
   @override
   bool get keepsBeyondSession => true;
 
@@ -1271,7 +1272,7 @@ void main() {
       await tester.pumpWidget(
         launcher(
           state,
-          (context) => showWebworkKeyDialog(
+          (context) => showTomKeyDialog(
             context,
             locator: longLocator,
             reason:
@@ -1282,7 +1283,7 @@ void main() {
       );
       await tapLauncher(tester);
 
-      expect(find.byKey(const Key('webwork-key-confirm')), findsOneWidget);
+      expect(find.byKey(const Key('tom-key-confirm')), findsOneWidget);
     });
 
     sweep('QR8-15', 'the D4 §4.5 dirty-close dialog', (tester, size) async {
@@ -1933,8 +1934,8 @@ void main() {
 
       dialog(
         'WONEQRC7-37',
-        'showWebworkTokenDialog, rejected, for a long host',
-        (context, _) => showWebworkTokenDialog(
+        'showTomTokenDialog, rejected, for a long host',
+        (context, _) => showTomTokenDialog(
           context,
           host: 'git.a-very-long-enterprise-hostname.example.com',
           rejected: true,

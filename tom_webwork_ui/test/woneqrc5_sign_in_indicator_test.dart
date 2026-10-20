@@ -1,6 +1,6 @@
 /// woneqrc5 — the status line's sign-in item (D4 §2.3, D3 §5).
 ///
-/// A root whose credential lives for the session binds a [WebworkSignIn]; the
+/// A root whose credential lives for the session binds a [TomSignIn]; the
 /// status line then carries "Sign in", which raises the one token dialog
 /// outside any open, and afterwards the host the session is signed into with
 /// the root's note on how long that lasts. The sign-in is the root's token
@@ -8,6 +8,7 @@
 /// and the item follows it. A root that binds none has no item.
 library;
 
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -86,7 +87,7 @@ Future<Uint8List> _zip() async {
 typedef _Rig = ({
   WebworkAppState state,
   TomInMemoryTokenSource tokens,
-  WebworkSignIn? signIn,
+  TomSignIn? signIn,
 });
 
 Future<_Rig> _rig(
@@ -106,9 +107,9 @@ Future<_Rig> _rig(
     store: TomInMemoryKeyStore(),
   );
   final signIn = bindSignIn
-      ? WebworkSignIn(
+      ? TomSignIn(
           host: 'github.com',
-          keeper: WebworkSessionTokenKeeper(tokens),
+          keeper: TomSessionTokenKeeper(tokens),
           sessionNote: _note,
         )
       : null;
@@ -136,12 +137,12 @@ Future<_Rig> _rig(
 }
 
 Future<void> _answer(WidgetTester tester, String secret, {String? account}) async {
-  await tester.enterText(find.byKey(const Key('webwork-token-secret')), secret);
+  await tester.enterText(find.byKey(const Key('tom-token-secret')), secret);
   if (account != null) {
     await tester.enterText(
-        find.byKey(const Key('webwork-token-account')), account);
+        find.byKey(const Key('tom-token-account')), account);
   }
-  await tester.tap(find.byKey(const Key('webwork-token-confirm')));
+  await tester.tap(find.byKey(const Key('tom-token-confirm')));
   await tester.pumpAndSettle();
 }
 
@@ -150,8 +151,8 @@ void main() {
       'WONEQRC5-U1: a root that binds no sign-in has no item, and binding one '
       'binds it as the token keeper too [1006]', (tester) async {
     final none = await _rig(tester, bindSignIn: false);
-    expect(find.byKey(const Key('webwork-sign-in')), findsNothing);
-    expect(find.byKey(const Key('webwork-signed-in')), findsNothing);
+    expect(find.byKey(const Key('tom-sign-in')), findsNothing);
+    expect(find.byKey(const Key('tom-signed-in')), findsNothing);
     expect(none.state.tokens, isNull);
   });
 
@@ -162,31 +163,31 @@ void main() {
     final r = await _rig(tester);
     expect(identical(r.state.tokens, r.signIn), isTrue,
         reason: 'the sign-in is the keeper the prompt and Settings write to');
-    expect(find.byKey(const Key('webwork-sign-in')), findsOneWidget);
+    expect(find.byKey(const Key('tom-sign-in')), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
-    expect(find.byKey(const Key('webwork-signed-in')), findsNothing);
+    expect(find.byKey(const Key('tom-signed-in')), findsNothing);
 
-    await tester.tap(find.byKey(const Key('webwork-sign-in')));
+    await tester.tap(find.byKey(const Key('tom-sign-in')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('webwork-token-prompt')), findsOneWidget);
+    expect(find.byKey(const Key('tom-token-prompt')), findsOneWidget);
     // The host is the item's, not asked for: this is the storage prompt's
     // shape, not the Settings area's "Add a token".
     expect(find.text('Access token for github.com'), findsOneWidget);
-    expect(find.byKey(const Key('webwork-token-host')), findsNothing);
+    expect(find.byKey(const Key('tom-token-host')), findsNothing);
 
     await _answer(tester, 'ghp_pasted', account: 'octocat');
-    expect(find.byKey(const Key('webwork-token-prompt')), findsNothing);
+    expect(find.byKey(const Key('tom-token-prompt')), findsNothing);
     expect(r.tokens.listings,
         const [TomTokenListing(host: 'github.com', account: 'octocat')]);
-    expect(find.byKey(const Key('webwork-sign-in')), findsNothing);
-    expect(find.byKey(const Key('webwork-signed-in')), findsOneWidget);
+    expect(find.byKey(const Key('tom-sign-in')), findsNothing);
+    expect(find.byKey(const Key('tom-signed-in')), findsOneWidget);
     expect(find.text('octocat@github.com'), findsOneWidget);
     expect(r.signIn!.signedIn, isNotNull);
 
     // The popover carries the root's note on how long the credential lasts.
-    await tester.tap(find.byKey(const Key('webwork-signed-in')));
+    await tester.tap(find.byKey(const Key('tom-signed-in')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('webwork-signed-in-popover')), findsOneWidget);
+    expect(find.byKey(const Key('tom-signed-in-popover')), findsOneWidget);
     expect(find.textContaining(_note), findsOneWidget);
     // And nothing on screen is the secret.
     expect(find.textContaining('ghp_pasted'), findsNothing);
@@ -196,12 +197,12 @@ void main() {
       'WONEQRC5-U3: cancelling the dialog signs nobody in [1006]',
       (tester) async {
     final r = await _rig(tester);
-    await tester.tap(find.byKey(const Key('webwork-sign-in')));
+    await tester.tap(find.byKey(const Key('tom-sign-in')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('webwork-token-cancel')));
+    await tester.tap(find.byKey(const Key('tom-token-cancel')));
     await tester.pumpAndSettle();
     expect(r.tokens.listings, isEmpty);
-    expect(find.byKey(const Key('webwork-sign-in')), findsOneWidget);
+    expect(find.byKey(const Key('tom-sign-in')), findsOneWidget);
   });
 
   testWidgets(
@@ -213,10 +214,10 @@ void main() {
       pickLocator: (_) async => _locator,
     ));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('webwork-token-prompt')), findsOneWidget);
+    expect(find.byKey(const Key('tom-token-prompt')), findsOneWidget);
     await _answer(tester, 'ghp_from_open');
     expect(r.state.workspace.documents.keys, [_locator]);
-    expect(find.byKey(const Key('webwork-signed-in')), findsOneWidget);
+    expect(find.byKey(const Key('tom-signed-in')), findsOneWidget);
     expect(find.text('github.com'), findsWidgets);
     expect(r.signIn!.signedIn, const TomTokenListing(host: 'github.com'));
   });
@@ -230,13 +231,13 @@ void main() {
     );
     await tester.pump();
     // A root that starts with a credential starts signed in.
-    expect(find.byKey(const Key('webwork-signed-in')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('webwork-signed-in')));
+    expect(find.byKey(const Key('tom-signed-in')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('tom-signed-in')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('webwork-sign-out')));
+    await tester.tap(find.byKey(const Key('tom-sign-out')));
     await tester.pumpAndSettle();
     expect(r.tokens.listings, isEmpty);
-    expect(find.byKey(const Key('webwork-sign-in')), findsOneWidget);
+    expect(find.byKey(const Key('tom-sign-in')), findsOneWidget);
     await expectLater(
       r.state.lifecycle.open(_locator),
       throwsA(isA<TomTokenRequiredException>()),
@@ -248,13 +249,13 @@ void main() {
       (tester) async {
     final r = await _rig(tester, size: const Size(400, 800));
     expect(find.byType(WebworkPhoneShell), findsOneWidget);
-    expect(find.byKey(const Key('webwork-sign-in')), findsOneWidget);
-    expect(find.byKey(const Key('webwork-sign-in-label')), findsNothing);
-    await tester.tap(find.byKey(const Key('webwork-sign-in')));
+    expect(find.byKey(const Key('tom-sign-in')), findsOneWidget);
+    expect(find.byKey(const Key('tom-sign-in-label')), findsNothing);
+    await tester.tap(find.byKey(const Key('tom-sign-in')));
     await tester.pumpAndSettle();
     await _answer(tester, 'ghp_phone');
     expect(r.signIn!.signedIn, isNotNull);
-    expect(find.byKey(const Key('webwork-signed-in')), findsOneWidget);
-    expect(find.byKey(const Key('webwork-signed-in-label')), findsNothing);
+    expect(find.byKey(const Key('tom-signed-in')), findsOneWidget);
+    expect(find.byKey(const Key('tom-signed-in-label')), findsNothing);
   });
 }

@@ -2,10 +2,10 @@ name: tom_reusable_ui
 description: >-
   Reusable Flutter UI and host capabilities for Tom applications: the
   two-flavour (HTML + plain text) clipboard, the protected-value clipboard
-  binding, the platform keychain as a secret store, printing a self-contained
-  HTML document through the platform's own print dialog — on desktop and in
-  the browser — a three-way merge view and a sync status indicator.
-  License: BSD-3-Clause.
+  binding, the platform keychain as a secret store, the key, token and
+  sign-in prompts, printing a self-contained HTML document through the
+  platform's own print dialog — on desktop and in the browser — a three-way
+  merge view and a sync status indicator. License: BSD-3-Clause.
 publish_to: none
 version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork

@@ -565,9 +565,10 @@ more than one document at once:
   name is refused there) — and so is asking for an access token: the storage
   step every open, create and save runs through prompts for a missing or
   refused token and keeps it through `WebworkAppState.tokens`, the
-  `WebworkTokenKeeper` the root binds. A root whose credential lives for the
-  session binds a `WebworkSignIn` instead (`keys/sign_in.dart`): a keeper
-  over the root's own, plus the host it signs into and a note on how long the
+  `TomTokenKeeper` the root binds. A root whose credential lives for the
+  session binds a `TomSignIn` instead (`tom_reusable_ui`'s credentials
+  component, as are the token dialog and `withTomTokenFlow`): a keeper over
+  the root's own, plus the host it signs into and a note on how long the
   token lasts, which `WebworkAppState` takes as `tokens` when no other keeper
   is given — so the status line's **Sign in** item, the storage prompt and the
   Settings area's Tokens section keep a token through one object.
@@ -981,15 +982,15 @@ place; *Rename* on a row is the same dialog. Both write through
 shell through `locationsChanged`, so the Explorer's LOCATIONS and the picker
 show the result at once. Add is offered only where the bound actions are a
 `WebworkLocationPicker`; a write the registry did not persist shows "Applied,
-but not saved". **Tokens** come through `WebworkTokenKeeper` (`listTokens`,
+but not saved". **Tokens** come through `TomTokenKeeper` (`listTokens`,
 `storeToken`, `revokeToken`; a `TomTokenListing` names host and account
 and cannot carry a secret), are shown masked, replaced through an empty
-`showWebworkTokenDialog` and revoked after a question. **Keys** lists
+`showTomTokenDialog` and revoked after a question. **Keys** lists
 `WebworkKeyController.inventory()` — the *shape* (`WebworkKeyShape`) of the
 document default, the D11 §2.3 collaboration default and each file's own key:
 whether it is set, and the key file it names, if any — and edits all three
-through `WebworkKeyFields`, the fields the W10/W11/W14 key dialogs share: a
-passphrase (typed twice), a key file through the host's `WebworkKeyFilePicker`,
+through `TomKeyFields`, the fields the W10/W11/W14 key dialogs share: a
+passphrase (typed twice), a key file through the host's `TomKeyFilePicker`,
 or both, with no "remember" row (what is set here is kept by definition). A
 key file is stored as its path (D3 §1.3) and a row names the file, never its
 location or a value. Where no picker is bound only the passphrase is offered.
@@ -1332,7 +1333,7 @@ preselects one other than the source's, takes the new name (the source's,
 without its extension, by default), says how many password sections a
 plaintext target would strip, and for a KDBX target asks for the key: the P8
 default document key when one is set, or a key for this file only (the shared
-`WebworkKeyStep`, see *Creating a document and the key prompt*). Then the host
+`TomKeyStep`, see *Creating a document and the key prompt*). Then the host
 picks the place, W13 asks before
 anything is stripped, and the conversion runs through `runWebworkStorageStep`,
 so a refused write is reported like a refused save (`document.convert.failed`).
@@ -1416,7 +1417,7 @@ and format mode (`dir` / `zip` / `kdbx`), the key lock (closed for KDBX, open
 for plaintext), the section's headline, type and short id (`…--3f9a12bc`),
 the modified dot with the last-save time, and the view mode — then the
 undelivered-annotation and AI indicators, and, on a root that bound a
-`WebworkSignIn`, the sign-in item (`WebworkSignInIndicator`, D3 §5): **Sign
+`TomSignIn`, the sign-in item (`TomSignInIndicator`, D3 §5): **Sign
 in**, which raises the token dialog for the root's host outside any command,
 or the host and account the session is signed into, whose popover carries the
 root's note ("kept for this tab only; a reload signs you out"), *Replace the
@@ -1450,8 +1451,10 @@ tab to rendered. Disabled on a password section, with the reason as tooltip.
   one. Changing the format clears it, because a place carries its format's
   extension; a place whose extension names another offered format switches
   the format to it.
-- **Key** (KDBX only) — `WebworkKeyStep` (`keys/key_fields.dart`): the P8
-  default document key, preselected when one is set, or a key for this file
+- **Key** (KDBX only) — `TomKeyStep` (`tom_reusable_ui`'s credentials
+  component, with the key fields and the W11 prompt `showTomKeyDialog`; Webwork
+  keeps the key controller and the flow that registers what is entered): the
+  P8 default document key, preselected when one is set, or a key for this file
   only — a passphrase and/or a key file — with *Remember for this file*.
 
 A key for the file alone is registered for the session before the write and
@@ -1459,13 +1462,13 @@ persisted as a per-file override only once the document has landed; a create
 that does not land drops it again (`webworkForgetSessionKey`). Save as (W14)
 uses the same key step.
 
-The W11 key prompt (`showWebworkKeyDialog`, raised by `withWebworkKeyFlow`
+The W11 key prompt (`showTomKeyDialog`, raised by `withWebworkKeyFlow`
 on open, create and save, and by `resolveWebworkKeyBlocks` for sync) names the
 file and its locator, says why no configured key opened it, and takes a
 passphrase and/or a key file with *Remember for this file*
-(`WebworkKeyFields`; `offersRemember: false` leaves the checkbox out where
+(`TomKeyFields`; `offersRemember: false` leaves the checkbox out where
 the answer is given, as in the Settings editors). A key file comes from the
-host: a composition root whose actions implement `WebworkKeyFilePicker` gets a
+host: a composition root whose actions implement `TomKeyFilePicker` gets a
 *Key file* row — the desktop root through the platform's file dialog. A
 remembered override stores the key file's locator, not its bytes, and the
 settings container reads it again next session. The browser root has no KDBX

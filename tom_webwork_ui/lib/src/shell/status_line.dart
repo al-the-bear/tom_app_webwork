@@ -1,3 +1,4 @@
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -11,7 +12,6 @@ import '../sync/sync_status_binding.dart';
 import 'app_state.dart';
 import 'clipboard_clear_chip.dart';
 import 'section_editor.dart';
-import 'sign_in_indicator.dart';
 import 'webwork_shell.dart';
 
 /// The bottom status line (spec_app_shell §2.3, W4), left to right:
@@ -31,7 +31,7 @@ import 'webwork_shell.dart';
 /// the menu that changes it. Beside them sit the woneprpd106 background
 /// indicators — undelivered annotations (D11 §7.3) and AI (D13 §8) — each of
 /// which renders nothing while there is nothing to report, and, on a root that
-/// bound a [WebworkSignIn], the sign-in item (D3 §5): "Sign in", or the host
+/// bound a [TomSignIn], the sign-in item (D3 §5): "Sign in", or the host
 /// the session is signed into.
 ///
 /// The storage-state and merge-state fields of §2.3 are **one** widget here,
@@ -155,7 +155,7 @@ class WebworkStatusLine extends StatelessWidget {
           // the session. An affordance, not a report — it is there whether or
           // not anything is wrong — and absent on a root that bound none.
           if (app.signIn case final signIn?)
-            Flexible(child: WebworkSignInIndicator(controller: signIn)),
+            Flexible(child: TomSignInIndicator(controller: signIn)),
         ],
       ),
     );

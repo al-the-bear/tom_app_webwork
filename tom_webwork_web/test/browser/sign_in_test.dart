@@ -1,7 +1,7 @@
 /// woneqrc5 — the browser build opens a `github:` document after sign-in.
 ///
 /// The root's own tests drive the dialog on the VM (`web_root_test.dart`,
-/// WONEQRC5-1/-2) and prove `main.dart`'s wiring: one `WebworkSignIn` bound as
+/// WONEQRC5-1/-2) and prove `main.dart`'s wiring: one `TomSignIn` bound as
 /// both the status line's item and the token keeper, over the one in-memory
 /// source the backend reads. This is the same parts compiled for Chrome, where
 /// `dart:io` does not exist: the shell, the web root's `WebworkGitHubActions`
@@ -23,6 +23,7 @@
 @TestOn('browser')
 library;
 
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -104,9 +105,9 @@ void main() {
     // through the factory, the plaintext codec, the web actions.
     final recording = _Recording(server.client);
     final tokens = TomInMemoryTokenSource();
-    final signIn = WebworkSignIn(
+    final signIn = TomSignIn(
       host: TomGitHubStorage.host,
-      keeper: WebworkSessionTokenKeeper(tokens),
+      keeper: TomSessionTokenKeeper(tokens),
       sessionNote: 'Kept for this tab only; a reload signs you out.',
     );
     addTearDown(signIn.dispose);
@@ -155,14 +156,14 @@ void main() {
     await tester.pump();
 
     // Sign in from the status line.
-    expect(find.byKey(const Key('webwork-sign-in')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('webwork-sign-in')));
+    expect(find.byKey(const Key('tom-sign-in')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('tom-sign-in')));
     await tester.pumpAndSettle();
     await tester.enterText(
-        find.byKey(const Key('webwork-token-secret')), _secret);
-    await tester.tap(find.byKey(const Key('webwork-token-confirm')));
+        find.byKey(const Key('tom-token-secret')), _secret);
+    await tester.tap(find.byKey(const Key('tom-token-confirm')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('webwork-signed-in')), findsOneWidget);
+    expect(find.byKey(const Key('tom-signed-in')), findsOneWidget);
     expect(find.text('github.com'), findsWidgets);
 
     // Open through the root's own action: the locator dialog, then the
@@ -178,7 +179,7 @@ void main() {
     await opening;
 
     expect(app.workspace.documents.keys, [_locator]);
-    expect(find.byKey(const Key('webwork-token-prompt')), findsNothing,
+    expect(find.byKey(const Key('tom-token-prompt')), findsNothing,
         reason: 'the open did not have to ask: the sign-in had answered');
     expect(find.byKey(const Key('webwork-storage-failure')), findsNothing);
     expect(recording.authorizations, isNotEmpty);

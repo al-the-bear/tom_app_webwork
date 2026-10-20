@@ -138,7 +138,7 @@ class WebworkForgeHosting {
 
   /// The D3 §1.2 `tokens` group over the module's container, for the token
   /// prompt and the Settings area's Tokens section; null without a container.
-  final WebworkTokenKeeper? tokens;
+  final TomTokenKeeper? tokens;
 
   /// The D3 §3 cache's settings, for the Settings area's cache section — the
   /// session's device cache, which the GitHub tier reads through; null for a
@@ -960,7 +960,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
       } on TomKeyRequiredException catch (e) {
         final context = navigatorKey?.currentContext;
         if (context == null || !context.mounted) rethrow;
-        final request = await showWebworkKeyDialog(
+        final request = await showTomKeyDialog(
           context,
           locator: locator,
           reason: e.reason,
@@ -1001,7 +1001,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     required bool rejected,
   }) async {
     final token =
-        await showWebworkTokenDialog(context, host: host, rejected: rejected);
+        await showTomTokenDialog(context, host: host, rejected: rejected);
     if (token == null) return false;
     await _tokens.storeToken(token);
     return true;

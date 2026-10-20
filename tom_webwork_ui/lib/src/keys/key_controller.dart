@@ -237,10 +237,12 @@ class WebworkKeyController {
 class WebworkKeyShape {
   final bool hasPassphrase;
 
-  /// Where the key file lives, or null for a passphrase alone.
-  final String? keyFileLocator;
+  /// Where the key file lives, or null for a passphrase alone; shown only as
+  /// [keyFileName].
+  final String? _keyFileLocator;
 
-  const WebworkKeyShape({required this.hasPassphrase, this.keyFileLocator});
+  const WebworkKeyShape({required this.hasPassphrase, String? keyFileLocator})
+    : _keyFileLocator = keyFileLocator;
 
   /// The shape of [material], or null when it states nothing.
   static WebworkKeyShape? of(TomKeyMaterial? material) {
@@ -255,7 +257,7 @@ class WebworkKeyShape {
 
   /// The key file's own name, for a row that shows it.
   String? get keyFileName {
-    final locator = keyFileLocator;
+    final locator = _keyFileLocator;
     if (locator == null) return null;
     final cut = locator.lastIndexOf(RegExp(r'[/\\]'));
     return cut < 0 ? locator : locator.substring(cut + 1);

@@ -1,3 +1,4 @@
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 
@@ -129,7 +130,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
 
   /// The status line's sign-in over [_tokens], and the shell's token keeper:
   /// one object, so the item and the backend's credential cannot disagree.
-  late final WebworkSignIn _signIn;
+  late final TomSignIn _signIn;
   late final WebworkLifecycleController _lifecycle;
   late final TomSyncScheduler _scheduler;
 
@@ -182,9 +183,9 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     // D3 §5: the session's sign-in. The keeper beneath it holds the token in
     // [_tokens] and nowhere else — every write answers "not recorded", which
     // is true — and the note is what the status line says beside the host.
-    _signIn = WebworkSignIn(
+    _signIn = TomSignIn(
       host: TomGitHubStorage.host,
-      keeper: WebworkSessionTokenKeeper(_tokens),
+      keeper: TomSessionTokenKeeper(_tokens),
       sessionNote: 'Kept for this tab only; a reload signs you out.',
     );
     // One backend. Not "the desktop list minus one" — D3 §5's web row is a
