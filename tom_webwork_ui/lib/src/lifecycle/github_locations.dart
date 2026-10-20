@@ -9,6 +9,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// Asks for a `github:owner/repo[@branch]/path` locator; null when cancelled.
@@ -29,7 +30,7 @@ Future<String?> showWebworkGitHubLocatorDialog(
     hint: 'github:owner/repo@branch/path/doc.webwork',
     problem: (value) {
       try {
-        WebworkGitHubLocator.parse(value);
+        TomGitHubLocator.parse(value);
       } on FormatException catch (e) {
         return e.message;
       }
@@ -91,8 +92,8 @@ bool _namesDocument(String value) {
 /// group names places, and the branch is the storage backend's business.
 WebworkStorageLocation? webworkGitHubPlaceLocation(String place) {
   var text = place.trim();
-  if (!text.startsWith(WebworkGitHubLocator.scheme)) return null;
-  text = text.substring(WebworkGitHubLocator.scheme.length);
+  if (!text.startsWith(TomGitHubLocator.scheme)) return null;
+  text = text.substring(TomGitHubLocator.scheme.length);
   while (text.endsWith('/')) {
     text = text.substring(0, text.length - 1);
   }
@@ -118,9 +119,9 @@ WebworkStorageLocation? webworkGitHubPlaceLocation(String place) {
 /// for a locator that does not parse — the group is a convenience, and the
 /// command already succeeded or failed on its own terms.
 WebworkStorageLocation? webworkGitHubFolderLocation(String locator) {
-  final WebworkGitHubLocator parsed;
+  final TomGitHubLocator parsed;
   try {
-    parsed = WebworkGitHubLocator.parse(locator);
+    parsed = TomGitHubLocator.parse(locator);
   } on FormatException {
     return null;
   }

@@ -12,10 +12,10 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_core_storage/web.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_web/src/github_actions.dart';
@@ -37,7 +37,7 @@ Future<void> main() async {
       keys: keys,
       backends: const [],
       store: WebworkDocumentStore(
-        backends: [WebworkGitHubStorage(tokens: tokens)], // the only backend
+        backends: [TomGitHubStorage(tokens: tokens)], // the only backend
         codecs: const [WebworkBundleDocumentCodec()], // no KDBX codec
       ),
     ),

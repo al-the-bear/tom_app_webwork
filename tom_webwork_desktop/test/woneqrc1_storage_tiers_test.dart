@@ -13,11 +13,11 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_github_api/testing.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
@@ -40,8 +40,8 @@ void main() {
     expect(tiers.backends[0], isA<TomLocalFileSystemStorage>(),
         reason: 'the local filesystem resolves first');
     final gitHub = tiers.backends[1];
-    expect(gitHub, isA<WebworkGitHubStorage>());
-    expect((gitHub as WebworkGitHubStorage).cache, same(tiers.cache.cache),
+    expect(gitHub, isA<TomGitHubStorage>());
+    expect((gitHub as TomGitHubStorage).cache, same(tiers.cache.cache),
         reason: 'the GitHub tier reads through the device cache');
     expect(tiers.cache.controller.location,
         '${data.path}/${WebworkDeviceCache.directoryName}');

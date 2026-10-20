@@ -19,6 +19,7 @@
 library;
 
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -74,7 +75,7 @@ Future<WebworkAnnotationStore> _issueStore({
     );
   }
 
-  final token = await tokens.tokenFor(WebworkGitHubStorage.host);
+  final token = await tokens.tokenFor(TomGitHubStorage.host);
   if (token == null) {
     throw WebworkAnnotationBackendUnavailable(
       scope: scope,

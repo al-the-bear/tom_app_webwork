@@ -23,14 +23,14 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 
 import 'package:tom_github_api/testing.dart';
 import 'woneprpb36_secondary_backoff_test.dart' as b36;
 
 Future<TomRateLimitException> refused(
-  ({FakeGitHubServer server, WebworkGitHubStorage storage}) b,
+  ({FakeGitHubServer server, TomGitHubStorage storage}) b,
 ) async {
   try {
     await b.storage.headOf('github:al-the-bear/docs/a.webwork');

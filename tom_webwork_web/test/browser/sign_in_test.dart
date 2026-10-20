@@ -26,10 +26,10 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_github_api/testing.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_web/src/github_actions.dart';
@@ -83,7 +83,7 @@ void main() {
     // The document, written through a backend of its own.
     await tester.runAsync(() => WebworkDocumentStore(
           backends: [
-            WebworkGitHubStorage.withClient(_client(server.client, 'seed')),
+            TomGitHubStorage.withClient(_client(server.client, 'seed')),
           ],
           codecs: const [WebworkBundleDocumentCodec()],
         ).save(WebworkOpenDocument(
@@ -103,7 +103,7 @@ void main() {
     final recording = _Recording(server.client);
     final tokens = TomInMemoryTokenSource();
     final signIn = WebworkSignIn(
-      host: WebworkGitHubStorage.host,
+      host: TomGitHubStorage.host,
       keeper: WebworkSessionTokenKeeper(tokens),
       sessionNote: 'Kept for this tab only; a reload signs you out.',
     );
@@ -112,7 +112,7 @@ void main() {
       provider: WebworkMemoryKeyRegistry(),
       store: WebworkInMemoryKeyStore(),
     );
-    final github = WebworkGitHubStorage(
+    final github = TomGitHubStorage(
       tokens: tokens,
       clientFactory: (secret) => _client(recording, secret),
     );

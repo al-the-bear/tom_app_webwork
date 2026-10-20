@@ -79,7 +79,7 @@ List<TomToken> webworkSessionTokens(Map<String, String> environment) {
   ];
 }
 
-/// The host a GitHub token is held under — `WebworkGitHubStorage.host`,
+/// The host a GitHub token is held under — `TomGitHubStorage.host`,
 /// spelled here because the storage tier sits behind an entry point this
 /// file has no reason to name for one string.
 const webworkGitHubHost = 'github.com';

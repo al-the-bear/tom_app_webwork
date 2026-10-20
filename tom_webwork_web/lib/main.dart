@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_core_storage/web.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 // No `tom_webwork_kdbx.dart`. `package:kdbx` links under dart2js and then
 // throws on the first container it touches, so this root registers no KDBX
 // codec — and since the shell's P8 surface is typed on the `kdbx`-free
@@ -152,7 +152,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
 
   /// The session's D3 §3 cache and the one backend that fills it.
   late final TomStorageCache _cache;
-  late final WebworkGitHubStorage _github;
+  late final TomGitHubStorage _github;
 
   /// Browser-local storage — the D3 §4 commit journal and the D11 §7.3
   /// annotation queues both live in it.
@@ -181,7 +181,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     // [_tokens] and nowhere else — every write answers "not recorded", which
     // is true — and the note is what the status line says beside the host.
     _signIn = WebworkSignIn(
-      host: WebworkGitHubStorage.host,
+      host: TomGitHubStorage.host,
       keeper: WebworkSessionTokenKeeper(_tokens),
       sessionNote: 'Kept for this tab only; a reload signs you out.',
     );
@@ -205,11 +205,12 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       ),
       diagnostics: _diagnostics,
     );
-    _github = WebworkGitHubStorage(
+    _github = TomGitHubStorage(
       tokens: _tokens,
       clientFactory: widget.gitHubClient,
       diagnostics: _diagnostics,
       cache: _cache,
+      commitMessagePrefix: webworkCommitMessagePrefix,
     );
     _lifecycle = WebworkLifecycleController(
       keys: _keys,

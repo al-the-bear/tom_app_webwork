@@ -13,7 +13,7 @@
 library;
 
 import 'package:tom_basics/diagnostics.dart';
-import '../github/github_locator.dart';
+import 'package:tom_core_storage/tom_core_storage.dart';
 import '../model/annotation.dart';
 import 'annotation_store.dart';
 
@@ -65,11 +65,11 @@ class WebworkAnnotationBackendUnavailable
 
 /// Whether [scope] names a GitHub-hosted folder (D3 §2.3).
 bool webworkIsGitHubScope(WebworkAnnotationScope scope) =>
-    WebworkGitHubLocator.matches(scope.folder);
+    TomGitHubLocator.matches(scope.folder);
 
 /// The repository [scope] lives in, or null when it is not GitHub-hosted.
 ///
-/// Separate from [WebworkGitHubLocator.parse] because that parses a *document*
+/// Separate from [TomGitHubLocator.parse] because that parses a *document*
 /// locator and rightly insists on a non-empty path: `github:owner/repo` names no
 /// file. A scope is exactly that shape — the folder left after D11 §4.1 drops
 /// the document — so the issue backend, whose whole need is `owner`/`repo`, has
@@ -80,7 +80,7 @@ bool webworkIsGitHubScope(WebworkAnnotationScope scope) =>
   WebworkAnnotationScope scope,
 ) {
   if (!webworkIsGitHubScope(scope)) return null;
-  final rest = scope.folder.substring(WebworkGitHubLocator.scheme.length);
+  final rest = scope.folder.substring(TomGitHubLocator.scheme.length);
   final segments = rest.split('/').where((s) => s.isNotEmpty).toList();
   if (segments.length < 2) return null;
 
@@ -132,7 +132,7 @@ WebworkAnnotationBackend webworkResolveAnnotationBackend(
       requested: configured,
       reason: configured == WebworkAnnotationBackend.githubIssues
           ? 'the folder is not GitHub-hosted (its locator is not a '
-              '"${WebworkGitHubLocator.scheme}" locator)'
+              '"${TomGitHubLocator.scheme}" locator)'
           : 'no sidecar container is reachable',
     );
   }

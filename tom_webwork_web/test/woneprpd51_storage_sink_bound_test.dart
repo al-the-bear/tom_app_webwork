@@ -12,10 +12,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
-      'WONEPRPD51-R: every WebworkGitHubStorage this root builds is given the '
+      'WONEPRPD51-R: every TomGitHubStorage this root builds is given the '
       "root's diagnostics sink [0929]", () {
     final source = File('lib/main.dart').readAsStringSync();
-    final built = RegExp(r'WebworkGitHubStorage\(').allMatches(source).toList();
+    final built = RegExp(r'TomGitHubStorage\(').allMatches(source).toList();
     expect(built, isNotEmpty,
         reason: 'this root builds the GitHub tier; if it no longer does in '
             'lib/main.dart, point this test at the file that does');

@@ -28,10 +28,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 import 'package:tom_github_api/testing.dart';
@@ -119,12 +119,12 @@ WebworkDocument edited(
 /// A backend over the fake server, plus a store that speaks both formats.
 ({
   FakeGitHubServer server,
-  WebworkGitHubStorage storage,
+  TomGitHubStorage storage,
   WebworkDocumentStore store,
 }) harness({String defaultBranch = 'main', DateTime Function()? clock}) {
   final server = FakeGitHubServer();
   server.repo('al-the-bear/docs').defaultBranch = defaultBranch;
-  final storage = WebworkGitHubStorage.withClient(
+  final storage = TomGitHubStorage.withClient(
     GitHubApiClient(
       token: 'test-token',
       httpClient: server.client,
@@ -169,7 +169,7 @@ void main() {
     test(
         'WONEPRP5-01: a locator without @branch defers to the repository '
         'default rather than guessing "main" [0727]', () {
-      final loc = WebworkGitHubLocator.parse(
+      final loc = TomGitHubLocator.parse(
         'github:al-the-bear/docs/notes/handbook.webwork',
       );
       expect(loc.owner, 'al-the-bear');
@@ -185,12 +185,12 @@ void main() {
     test('WONEPRP5-02: an explicit branch round-trips through toString [0727]',
         () {
       const raw = 'github:al-the-bear/docs@release/handbook.webwork.kdbx';
-      final loc = WebworkGitHubLocator.parse(raw);
+      final loc = TomGitHubLocator.parse(raw);
       expect(loc.branch, 'release');
       expect(loc.refName, 'heads/release');
       expect(loc.repoKey, 'al-the-bear/docs@release');
       expect(loc.toString(), raw);
-      expect(WebworkGitHubLocator.parse(loc.toString()), loc);
+      expect(TomGitHubLocator.parse(loc.toString()), loc);
     });
 
     test('WONEPRP5-03: malformed locators are rejected, not guessed at [0727]',
@@ -205,7 +205,7 @@ void main() {
         'github:owner/repo@/x.webwork',
       ]) {
         expect(
-          () => WebworkGitHubLocator.parse(bad),
+          () => TomGitHubLocator.parse(bad),
           throwsA(isA<FormatException>()),
           reason: bad,
         );
@@ -250,13 +250,13 @@ void main() {
       final source = TomInMemoryTokenSource();
       // Constructing the backend must not require a credential — the app wires
       // storage up long before the user opens anything from GitHub.
-      final storage = WebworkGitHubStorage(tokens: source);
+      final storage = TomGitHubStorage(tokens: source);
       await expectLater(
         storage.headOf('github:a/b/x.webwork.kdbx'),
         throwsA(isA<TomTokenRequiredException>()),
       );
       expect(
-        source.tokenFor(WebworkGitHubStorage.host),
+        source.tokenFor(TomGitHubStorage.host),
         completion(isNull),
       );
     });
@@ -774,7 +774,7 @@ void main() {
       final server = FakeGitHubServer();
       server.repo('al-the-bear/docs');
       server.commitFiles('al-the-bear/docs', {'a.webwork.kdbx': 'x'});
-      final storage = WebworkGitHubStorage.withClient(GitHubApiClient(
+      final storage = TomGitHubStorage.withClient(GitHubApiClient(
         token: 'test-token',
         httpClient: server.client,
         baseUrl: FakeGitHubServer.baseUrl,
@@ -803,7 +803,7 @@ void main() {
       server.commitFiles('al-the-bear/docs', {'a.webwork.kdbx': 'x'});
 
       final slept = <Duration>[];
-      final storage = WebworkGitHubStorage.withClient(GitHubApiClient(
+      final storage = TomGitHubStorage.withClient(GitHubApiClient(
         token: 'test-token',
         httpClient: server.client,
         baseUrl: FakeGitHubServer.baseUrl,
@@ -832,7 +832,7 @@ void main() {
       server.commitFiles('al-the-bear/docs', {'a.webwork.kdbx': 'x'});
 
       final slept = <Duration>[];
-      final storage = WebworkGitHubStorage.withClient(GitHubApiClient(
+      final storage = TomGitHubStorage.withClient(GitHubApiClient(
         token: 'test-token',
         httpClient: server.client,
         baseUrl: FakeGitHubServer.baseUrl,
@@ -852,7 +852,7 @@ void main() {
         'the operation, not as a raw HTTP failure [0727]', () async {
       final server = FakeGitHubServer();
       server.repo('al-the-bear/docs');
-      final storage = WebworkGitHubStorage.withClient(GitHubApiClient(
+      final storage = TomGitHubStorage.withClient(GitHubApiClient(
         token: 'bad-token',
         httpClient: server.client,
         baseUrl: FakeGitHubServer.baseUrl,
@@ -880,7 +880,7 @@ void main() {
       // healthy and should be retried, a refused credential is not.
       final server = FakeGitHubServer();
       server.repo('al-the-bear/docs');
-      final storage = WebworkGitHubStorage.withClient(GitHubApiClient(
+      final storage = TomGitHubStorage.withClient(GitHubApiClient(
         token: 'test-token',
         httpClient: server.client,
         baseUrl: FakeGitHubServer.baseUrl,
@@ -1125,9 +1125,9 @@ void main() {
       });
     }
 
-    ({FakeGitHubServer server, WebworkGitHubStorage storage}) client() {
+    ({FakeGitHubServer server, TomGitHubStorage storage}) client() {
       final server = FakeGitHubServer();
-      final storage = WebworkGitHubStorage.withClient(GitHubApiClient(
+      final storage = TomGitHubStorage.withClient(GitHubApiClient(
         token: 'test-token',
         httpClient: server.client,
         baseUrl: FakeGitHubServer.baseUrl,
@@ -1289,7 +1289,7 @@ void main() {
       // That claim is only true while the window is shorter than the shortest
       // interval D28 will poll at — and nothing else in the codebase would
       // notice if someone raised one of the two numbers.
-      final window = WebworkGitHubStorage(tokens: TomInMemoryTokenSource())
+      final window = TomGitHubStorage(tokens: TomInMemoryTokenSource())
           .refReplicaWindow;
 
       expect(window, lessThan(WebworkSyncSettings.minPollInterval),

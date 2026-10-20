@@ -11,7 +11,7 @@
 ///    enforces its own head guard, which only ever confirms what we wrote into
 ///    it.
 /// 2. **Two independent clones converge.** Each device here has its **own**
-///    `WebworkGitHubStorage`, so it has its own ETag cache and its own tree
+///    `TomGitHubStorage`, so it has its own ETag cache and its own tree
 ///    snapshot — it learns about the other device the way a second machine
 ///    does, by asking the remote. A shared fake makes convergence trivially
 ///    true by construction.
@@ -61,10 +61,10 @@ library;
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 import 'support/github_live.dart';
@@ -223,7 +223,7 @@ class ProxyStorage extends TomStorage {
 /// owns its ETag cache and its tree snapshot. Two devices sharing one backend
 /// would converge because they were never apart.
 class Device {
-  final WebworkGitHubStorage github;
+  final TomGitHubStorage github;
   final ProxyStorage storage;
   final WebworkDocumentStore store;
 
@@ -246,7 +246,7 @@ class Device {
 
   factory Device(String token, {WebworkKeyProvider? keys}) {
     final http = CountingHttpClient();
-    final github = WebworkGitHubStorage.withClient(
+    final github = TomGitHubStorage.withClient(
       GitHubApiClient(token: token, httpClient: http.shared),
     );
     final storage = ProxyStorage(github);

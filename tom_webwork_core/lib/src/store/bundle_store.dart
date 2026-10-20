@@ -25,7 +25,7 @@ import '../yaml/section_codec.dart';
 /// lose versions in one direction and not the other.
 ///
 /// Twenty is a bound rather than a measurement, and the reason it is bounded at
-/// all is measured: `WebworkGitHubStorage.readBundle` fetches **every** blob
+/// all is measured: `TomGitHubStorage.readBundle` fetches **every** blob
 /// under the container, so on the D28 GitHub tier each retained snapshot is one
 /// request on **every open**. Unbounded history therefore makes opening a
 /// document cost a function of its *age* rather than of its size. Twenty keeps

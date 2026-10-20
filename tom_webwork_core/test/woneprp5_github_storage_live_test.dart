@@ -71,10 +71,10 @@ import 'dart:convert';
 
 import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 import 'support/github_live.dart';
@@ -184,7 +184,7 @@ void main() {
   // lock to go stale.
   var scratchBranchMade = false;
   late LiveGitHubLock lock;
-  late WebworkGitHubStorage storage;
+  late TomGitHubStorage storage;
   late WebworkDocumentStore store;
   late TomInMemoryDiagnostics decided;
 
@@ -207,9 +207,9 @@ void main() {
 
   setUp(() {
     decided = TomInMemoryDiagnostics();
-    storage = WebworkGitHubStorage(
+    storage = TomGitHubStorage(
       tokens: TomInMemoryTokenSource([
-        TomToken(host: WebworkGitHubStorage.host, secret: token),
+        TomToken(host: TomGitHubStorage.host, secret: token),
       ]),
       diagnostics: decided,
     );

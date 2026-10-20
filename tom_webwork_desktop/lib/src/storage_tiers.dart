@@ -19,11 +19,11 @@
 library;
 
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 
 import 'device_cache.dart';
 
@@ -63,7 +63,7 @@ class WebworkDesktopStorageTiers {
 /// [secrets] holds the cache's key when the device asks for a sealed cache.
 ///
 /// [gitHubClient] is a backend over an already-authenticated client
-/// ([WebworkGitHubStorage.withClient]) — a test's fake server; production
+/// ([TomGitHubStorage.withClient]) — a test's fake server; production
 /// hosts pass none and the backend builds its own from the token it is
 /// given.
 WebworkDesktopStorageTiers webworkDesktopStorageTiers({
@@ -81,15 +81,17 @@ WebworkDesktopStorageTiers webworkDesktopStorageTiers({
           diagnostics: diagnostics,
         );
   final gitHub = gitHubClient == null
-      ? WebworkGitHubStorage(
+      ? TomGitHubStorage(
           tokens: tokens,
           diagnostics: diagnostics,
           cache: cache.cache,
+          commitMessagePrefix: webworkCommitMessagePrefix,
         )
-      : WebworkGitHubStorage.withClient(
+      : TomGitHubStorage.withClient(
           gitHubClient,
           diagnostics: diagnostics,
           cache: cache.cache,
+          commitMessagePrefix: webworkCommitMessagePrefix,
         );
   return WebworkDesktopStorageTiers(
     backends: [const TomLocalFileSystemStorage(), gitHub],

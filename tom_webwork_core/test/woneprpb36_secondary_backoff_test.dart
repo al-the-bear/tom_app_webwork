@@ -2,7 +2,7 @@
 /// can actually act on.
 ///
 /// The chain that carries a refusal was already complete end to end:
-/// `WebworkGitHubStorage._wrap` → `TomRateLimitException.resetAt` →
+/// `TomGitHubStorage._wrap` → `TomRateLimitException.resetAt` →
 /// `WebworkSyncEngine._verdict` → `status.rateLimitedUntil` →
 /// `WebworkSyncScheduler._defer` → `_deferUntil` → the next tick's delay. Every
 /// link of it is driven by one value: **a time to wait until.** The primary
@@ -23,15 +23,15 @@
 ///   .retryAfter` is what GitHub *said*, and null when it said nothing. A
 ///   fabricated instruction is indistinguishable from a real one exactly where
 ///   it does the most harm.
-/// * `WebworkGitHubStorage` chooses. It is the layer that owns the loop's
+/// * `TomGitHubStorage` chooses. It is the layer that owns the loop's
 ///   cadence, so it is the layer entitled to decide how long the loop waits.
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 
 import 'package:tom_github_api/testing.dart';
 import 'support/section_fixtures.dart';
@@ -78,12 +78,12 @@ WebworkDocument seedDoc() {
 /// to reach the *storage* layer, so the HTTP layer must not absorb it first.
 /// [jitter] is pinned so a wait comes out exactly as the storage chose it —
 /// the spread is a separate claim, with its own test below.
-({FakeGitHubServer server, WebworkGitHubStorage storage}) backend({
+({FakeGitHubServer server, TomGitHubStorage storage}) backend({
   double jitter = 0,
 }) {
   final server = FakeGitHubServer();
   server.repo('al-the-bear/docs');
-  final storage = WebworkGitHubStorage.withClient(
+  final storage = TomGitHubStorage.withClient(
     GitHubApiClient(
       token: 'test-token',
       httpClient: server.client,
@@ -100,7 +100,7 @@ WebworkDocument seedDoc() {
 /// scheduler — the shape the deferral is a property of.
 class Workspace {
   final FakeGitHubServer server;
-  final WebworkGitHubStorage storage;
+  final TomGitHubStorage storage;
   final WebworkDocumentStore store;
   final WebworkSyncScheduler scheduler;
   final List<WebworkSyncEngine> engines;
@@ -158,7 +158,7 @@ Duration _wait(TomRateLimitException error) =>
     error.resetAt!.difference(now);
 
 Future<TomRateLimitException> refused(
-  ({FakeGitHubServer server, WebworkGitHubStorage storage}) b,
+  ({FakeGitHubServer server, TomGitHubStorage storage}) b,
 ) async {
   try {
     await b.storage.headOf('github:al-the-bear/docs/a.webwork');

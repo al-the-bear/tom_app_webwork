@@ -656,7 +656,7 @@ void main() {
   // the test's problem or the backend's. The answer is both halves of a split.
   //
   // The backend already refuses a ref answer it can **prove** is historical —
-  // but only for commits it made itself (`WebworkGitHubStorage._authoritative`,
+  // but only for commits it made itself (`TomGitHubStorage._authoritative`,
   // covered by the `wonecodeprpb5` group in the storage suite). A stale read of
   // *another* device's commit carries no such proof and must be believed. That
   // is not a defect to fix; it is what eventual consistency is, and the live

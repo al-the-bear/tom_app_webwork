@@ -12,10 +12,10 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_github_api/testing.dart';
 
 const docsLocation = 'github:al-the-bear/docs@main/notes';
@@ -146,7 +146,7 @@ void main() {
           cache: cache,
           journal: journal,
           backends: backends ??
-              [WebworkGitHubStorage(tokens: TomInMemoryTokenSource())],
+              [TomGitHubStorage(tokens: TomInMemoryTokenSource())],
         );
 
     setUp(() async {
@@ -245,7 +245,7 @@ void main() {
         'WONEQR36-B12: the GitHub backend answers its repository as the '
         'meta/ scope, a local backend none, and a Windows path continues a '
         'location at a backslash [1002]', () {
-      final github = WebworkGitHubStorage(tokens: TomInMemoryTokenSource());
+      final github = TomGitHubStorage(tokens: TomInMemoryTokenSource());
       expect(github.cacheMetaScope('github:o/r'), ['github', 'o', 'r']);
       expect(github.cacheMetaScope('github:o/r@dev/a/b'), ['github', 'o', 'r']);
       expect(github.cacheMetaScope('/Users/me/docs'), isNull);
@@ -263,7 +263,7 @@ void main() {
     server.repo('al-the-bear/other').defaultBranch = 'main';
     final medium = TomMemoryBundleMedium();
     final cache = TomStorageCache(medium: medium);
-    final storage = WebworkGitHubStorage.withClient(
+    final storage = TomGitHubStorage.withClient(
       GitHubApiClient(
         token: 'test-token',
         httpClient: _Passthrough(server.client),

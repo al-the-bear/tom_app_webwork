@@ -16,10 +16,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
-      'WONEPRPD51-R: every WebworkGitHubStorage the tier builder constructs '
+      'WONEPRPD51-R: every TomGitHubStorage the tier builder constructs '
       "is given the host's diagnostics sink [0929]", () {
     final source = File('lib/src/storage_tiers.dart').readAsStringSync();
-    final built = RegExp(r'WebworkGitHubStorage(?:\.withClient)?\(')
+    final built = RegExp(r'TomGitHubStorage(?:\.withClient)?\(')
         .allMatches(source)
         .toList();
     expect(built, hasLength(2),

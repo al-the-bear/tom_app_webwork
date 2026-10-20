@@ -370,6 +370,45 @@ void main() {
       await second.dispose();
     });
 
+    test('WONEPRP6-54: a transfer into a repository that already has the '
+        'family label keeps only that label, and the section label is still '
+        'restored [1020]', () async {
+      // GitHub keeps the labels the target repository defines. Once the
+      // family label exists there, a transferred issue arrives carrying it,
+      // the label walk finds it, and nothing else marks it as missing its
+      // section label (observed live on 2026-10-20).
+      final server = serverWithRepos([slug, archiveSlug]);
+      server.repo(archiveSlug).labels
+          .add(WebworkGitHubIssueAnnotationStore.familyLabel);
+      final first = storeOn(server);
+      await first.addTodo(idTasks, fullTodo());
+      await first.flush();
+      await first.dispose();
+
+      final mover = apiClient(server);
+      await mover.transferIssue(
+        owner: 'al-the-bear',
+        repo: 'docs',
+        number: onlyIssue(server).number,
+        targetRepoSlug: archiveSlug,
+      );
+      mover.close();
+      expect(
+        onlyIssue(server, archiveSlug).labels,
+        {WebworkGitHubIssueAnnotationStore.familyLabel},
+      );
+
+      final second = storeOn(server, repoSlug: archiveSlug);
+      await second.loadSection(idTasks);
+      expect(
+        onlyIssue(server, archiveSlug).labels,
+        contains(WebworkGitHubIssueAnnotationStore.sectionLabel(idTasks)),
+        reason: 'the label walk found the issue by its family label; its '
+            'section label is restored all the same',
+      );
+      await second.dispose();
+    });
+
     test('WONEPRP6-31: after the marker did the work, the next clone takes the '
         'cheap label path and issues no search [0727]', () async {
       final server = serverWithRepos([slug, archiveSlug]);

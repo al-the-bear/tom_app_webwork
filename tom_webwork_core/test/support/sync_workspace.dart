@@ -7,10 +7,10 @@
 /// the peer does.
 library;
 
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 
 import 'package:tom_github_api/testing.dart';
 
@@ -79,10 +79,10 @@ void editInPlace(WebworkOpenDocument open, String id, String body,
 /// conditional-read ETag and a record of "what I myself wrote" are all
 /// per-client state, and a test that shared them would be one device pretending
 /// to be two.
-({WebworkGitHubStorage storage, WebworkDocumentStore store}) device(
+({TomGitHubStorage storage, WebworkDocumentStore store}) device(
   FakeGitHubServer server,
 ) {
-  final storage = WebworkGitHubStorage.withClient(GitHubApiClient(
+  final storage = TomGitHubStorage.withClient(GitHubApiClient(
     token: 'test-token',
     httpClient: server.client,
     baseUrl: FakeGitHubServer.baseUrl,
@@ -112,8 +112,8 @@ extension SyncEngineDocument on WebworkSyncEngine {
 /// the workspace cannot be made from a fixture pinned at three.
 class Workspace {
   final FakeGitHubServer server;
-  final ({WebworkGitHubStorage storage, WebworkDocumentStore store}) a;
-  final ({WebworkGitHubStorage storage, WebworkDocumentStore store}) b;
+  final ({TomGitHubStorage storage, WebworkDocumentStore store}) a;
+  final ({TomGitHubStorage storage, WebworkDocumentStore store}) b;
   final WebworkSyncScheduler scheduler;
   final Map<String, WebworkSyncEngine> engines;
   final List<String> locators;

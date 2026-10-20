@@ -14,10 +14,10 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 
 import 'support/github_live.dart';
 
@@ -85,12 +85,12 @@ void main() {
   });
 
   /// One launch: a backend and a cache object, both new, over [medium].
-  ({WebworkGitHubStorage storage, WebworkDocumentStore store}) process(
+  ({TomGitHubStorage storage, WebworkDocumentStore store}) process(
     TomBundleMedium medium,
   ) {
-    final storage = WebworkGitHubStorage(
+    final storage = TomGitHubStorage(
       tokens: TomInMemoryTokenSource([
-        TomToken(host: WebworkGitHubStorage.host, secret: config.token),
+        TomToken(host: TomGitHubStorage.host, secret: config.token),
       ]),
       cache: TomStorageCache(medium: medium),
     );

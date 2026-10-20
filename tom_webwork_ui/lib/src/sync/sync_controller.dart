@@ -47,10 +47,10 @@ class WebworkDocumentConflicts {
 /// parse as GitHub falls back to the folder rule rather than failing: grouping
 /// is a presentation, and a status must never be lost to it.
 String webworkSyncLocationOf(String locator) {
-  if (WebworkGitHubLocator.matches(locator)) {
+  if (TomGitHubLocator.matches(locator)) {
     try {
-      final parsed = WebworkGitHubLocator.parse(locator);
-      return '${WebworkGitHubLocator.scheme}${parsed.owner}/${parsed.repo}';
+      final parsed = TomGitHubLocator.parse(locator);
+      return '${TomGitHubLocator.scheme}${parsed.owner}/${parsed.repo}';
     } on FormatException {
       // The folder rule below.
     }
@@ -63,8 +63,8 @@ String webworkSyncLocationOf(String locator) {
 /// How a storage location reads in a sentence: `owner/repo` for GitHub, the
 /// location itself otherwise.
 String webworkSyncLocationLabel(String location) =>
-    location.startsWith(WebworkGitHubLocator.scheme)
-        ? location.substring(WebworkGitHubLocator.scheme.length)
+    location.startsWith(TomGitHubLocator.scheme)
+        ? location.substring(TomGitHubLocator.scheme.length)
         : location;
 
 /// One storage location that is offline, and how much waits for it.

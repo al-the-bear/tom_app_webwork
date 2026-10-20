@@ -1695,7 +1695,10 @@ style expressions, unterminated tags), each also checked for idempotence.
 the on-disk cache and the commit journal below are **`tom_core_storage`'s**
 (`tom_ai/core/tom_core_storage`, BSD-3), which this package builds on; what is
 Webwork's is the document format above them — the bundle store, the codecs,
-the document store — and the GitHub backend. Four of the port's properties are
+the document store. The GitHub backend is `tom_core_storage`'s too
+(`github.dart`, `TomGitHubStorage`); Webwork's roots build it with
+`commitMessagePrefix: webworkCommitMessagePrefix`, so its commits read
+`webwork: save <name>`. Four of the port's properties are
 decisions rather than plumbing.
 
 **A `TomBundleMedium` carries bytes, and text is the convenience.** `readBytes` /
@@ -1821,7 +1824,7 @@ final cache = TomStorageCache(
   medium: TomDirectoryBundleMedium(Directory('$dataDirectory/cache')),
   policy: () async => TomCachePolicy(quotaBytes: 1 << 30, cipher: cipher),
 );
-final github = WebworkGitHubStorage(tokens: tokens, cache: cache);
+final github = TomGitHubStorage(tokens: tokens, cache: cache);
 ```
 
 **What the GitHub backend does with it.** A blob is read from the cache and
@@ -2020,7 +2023,7 @@ wait comes from `TomBackoffPolicy` — a throttle fallback, a block fallback
 and a percentage spread — carried by the `sync` group's `backoff` mapping and
 handed to every backend by the scheduler through `TomStorage.adoptBackoff`,
 a no-op for a backend that never chooses a wait. A refusal that states no
-instant still reads as a wait, until the next poll. `WebworkGitHubStorage`
+instant still reads as a wait, until the next poll. `TomGitHubStorage`
 reads time through an injected `clock`, so these waits are asserted as exact
 instants rather than tolerance windows.
 
@@ -2209,8 +2212,8 @@ map is **data**: nothing is interpolated into a sentence on the way in.
 | `cache.blob.write-failed`, `cache.meta.write-failed`, `cache.index.write-failed` | warn | `TomStorageCache` | A cache write was dropped (the cache is disposable): `error` |
 | `cache.scrub.list-failed` | warn | `TomStorageCache` | A D3 §6 forget could not list `meta/`, so its records stayed (the blobs were scrubbed): `error` |
 | `cache.key.unavailable` | warn | the desktop root | The cache cipher key could not be read: `error` |
-| `github.snapshot.evicted`, `github.snapshot.thrash`, `github.snapshot.served-offline` | debug, warn, info | `WebworkGitHubStorage` | The tree-snapshot cache: `branch`, `entries`, `goneForMs`, `error` |
-| `github.ref.behind-refused`, `github.ref.behind-believed` | info, warn | `WebworkGitHubStorage` | A ref answer older than this client's own write, refused inside the replica window or believed past it: `branch`, `ref`, `head`, `ageMs`, `windowMs` |
+| `github.snapshot.evicted`, `github.snapshot.thrash`, `github.snapshot.served-offline` | debug, warn, info | `TomGitHubStorage` | The tree-snapshot cache: `branch`, `entries`, `goneForMs`, `error` |
+| `github.ref.behind-refused`, `github.ref.behind-believed` | info, warn | `TomGitHubStorage` | A ref answer older than this client's own write, refused inside the replica window or believed past it: `branch`, `ref`, `head`, `ageMs`, `windowMs` |
 | `script.run` | by outcome | `webworkLogScriptRun` | A script run: the D32 §7.6 record, a `sourceHash` and never the program |
 | `script.run.refused` | info | the script controller | Run was refused: `documentLocator`, `sectionId`, `reason` |
 | `script.editor.unavailable` | warn | both roots | D33 §3's editor was not supplied: `reason` |
@@ -2815,7 +2818,7 @@ library may reach and whose `io.dart`, `web.dart` and `cipher.dart` it may not:
 | --- | --- | --- |
 | `package:tom_webwork_core/tom_webwork_core.dart` | nothing beyond `yaml` / `archive` / `crypto` (pure Dart: the one SHA-256) | the model, the bundle store, search/TOC/merge — the plaintext path, **`kdbx`-free, network-free and `dart:io`-free** |
 | `package:tom_webwork_core/tom_webwork_kdbx.dart` | `kdbx` (GPL-3.0) | the KDBX container: `WebworkKdbxStore`, `WebworkKeyProvider` (the KDBX binding of the key port), the settings store |
-| `package:tom_webwork_core/tom_webwork_github.dart` | `tom_github_api` + an HTTP stack | GitHub-backed storage (D3 §2.3) and issue-thread annotations (D11 §6) |
+| `package:tom_webwork_core/tom_webwork_github.dart` | `tom_github_api` + an HTTP stack | issue-thread annotations (D11 §6); GitHub-backed storage is `tom_core_storage`'s `github.dart` |
 | `package:tom_webwork_core/tom_webwork_io.dart` | `dart:io` | the local filesystem over `tom_core_storage`'s `io.dart`: the directory save/load pair, the directory ↔ ZIP repackaging pair (`webworkZipFromDirectory`, `webworkDirectoryFromZip`) — and the machine as the Node search sees it, `WebworkProcessNodeHost` / `webworkNodeResolverFor` (woneqrb4) |
 
 **Sharing a test helper between packages.** A package's `test/` directory
@@ -2966,7 +2969,7 @@ One caveat applies to the live GitHub suites when they *are* credentialed.
 GitHub serves ref reads from replicas and gives no read-after-write guarantee,
 so a poll issued moments after a push can still be answered with the pre-push
 sha. The backend handles this: an accepted ref write is compare-and-swapped
-against the primary, so `WebworkGitHubStorage` records what that write
+against the primary, so `TomGitHubStorage` records what that write
 established and, for a bounded `refReplicaWindow` after its last write,
 declines every answer it knows is behind — any commit it moved the branch past
 (the whole chain, so two quick writes do not leave the commit two behind

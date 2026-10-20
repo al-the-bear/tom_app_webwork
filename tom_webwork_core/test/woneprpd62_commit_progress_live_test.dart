@@ -67,9 +67,9 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 
 import 'support/github_live.dart';
 
@@ -103,7 +103,7 @@ void main() {
   late GitHubApiClient client;
   late GitHubLiveBranch branch;
   var branchMade = false;
-  late WebworkGitHubStorage storage;
+  late TomGitHubStorage storage;
   late LiveGitHubLock lock;
 
   setUpAll(() async {
@@ -115,7 +115,7 @@ void main() {
       suite: 'd62',
     );
     branchMade = true;
-    storage = WebworkGitHubStorage.withClient(client);
+    storage = TomGitHubStorage.withClient(client);
   });
 
   tearDownAll(() async {
@@ -201,7 +201,7 @@ void main() {
     'seconds apart — one naming it, one with nothing in flight [0930]',
     () async {
       const size = 39 * mib;
-      expect(size, lessThan(WebworkGitHubStorage.maxBlobBytes));
+      expect(size, lessThan(TomGitHubStorage.maxBlobBytes));
       final run = await commit('d62/asset.webwork.kdbx', {
         TomChangeset.containerPath: noise(size, 62),
       });

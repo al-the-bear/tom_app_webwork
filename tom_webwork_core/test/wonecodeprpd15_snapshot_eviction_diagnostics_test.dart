@@ -11,9 +11,9 @@ library;
 
 import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 
 import 'package:tom_github_api/testing.dart';
 
@@ -21,7 +21,7 @@ void main() {
   group('wonecodeprpd15 snapshot-cache diagnostics', () {
     late FakeGitHubServer server;
     late TomInMemoryDiagnostics log;
-    late WebworkGitHubStorage storage;
+    late TomGitHubStorage storage;
     late DateTime now;
 
     void repoOf(String slug, int files) {
@@ -38,7 +38,7 @@ void main() {
       server = FakeGitHubServer();
       log = TomInMemoryDiagnostics();
       now = DateTime.utc(2026, 9, 29, 12);
-      storage = WebworkGitHubStorage.withClient(
+      storage = TomGitHubStorage.withClient(
         GitHubApiClient(
           token: 'test-token',
           httpClient: server.client,
@@ -164,7 +164,7 @@ void main() {
 
     test('WONECODEPRPD15-8: with no sink bound, eviction behaves exactly as '
         'it did', () async {
-      final silent = WebworkGitHubStorage.withClient(GitHubApiClient(
+      final silent = TomGitHubStorage.withClient(GitHubApiClient(
         token: 'test-token',
         httpClient: server.client,
         baseUrl: FakeGitHubServer.baseUrl,

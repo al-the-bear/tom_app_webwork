@@ -12,9 +12,9 @@ library;
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_github_api/testing.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 
@@ -50,7 +50,7 @@ WebworkDocument seedDoc() {
 
 class Workspace {
   final FakeGitHubServer server;
-  final WebworkGitHubStorage storage;
+  final TomGitHubStorage storage;
   final WebworkSyncScheduler scheduler;
   final List<WebworkSyncEngine> engines;
 
@@ -59,7 +59,7 @@ class Workspace {
   static Future<Workspace> of(int documents, {TomCommitJournal? journal}) async {
     final server = FakeGitHubServer();
     server.repo('al-the-bear/docs');
-    final storage = WebworkGitHubStorage.withClient(
+    final storage = TomGitHubStorage.withClient(
       GitHubApiClient(
         token: 'test-token',
         httpClient: server.client,

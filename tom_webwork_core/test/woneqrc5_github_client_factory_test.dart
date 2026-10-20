@@ -10,10 +10,10 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_github_api/testing.dart';
 
 const _locator = 'github:acme/notes/plan.webwork';
@@ -23,7 +23,7 @@ void main() {
   late FakeGitHubServer server;
   late TomInMemoryTokenSource tokens;
   late List<String> built;
-  late WebworkGitHubStorage storage;
+  late TomGitHubStorage storage;
 
   setUp(() async {
     server = FakeGitHubServer();
@@ -32,7 +32,7 @@ void main() {
     // A document on the fake, written through a backend of its own.
     final seed = WebworkDocumentStore(
       backends: [
-        WebworkGitHubStorage.withClient(
+        TomGitHubStorage.withClient(
           GitHubApiClient(
             token: 'seed',
             httpClient: server.client,
@@ -54,7 +54,7 @@ void main() {
         ),
       ]),
     ));
-    storage = WebworkGitHubStorage(
+    storage = TomGitHubStorage(
       tokens: tokens,
       clientFactory: (secret) {
         built.add(secret);

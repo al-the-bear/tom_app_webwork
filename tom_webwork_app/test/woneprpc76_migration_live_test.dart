@@ -41,6 +41,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
@@ -110,7 +111,7 @@ Future<int> _countIn(
         if (found.isNotEmpty) seen++;
       case _Index.marker:
         final found = await client.searchIssues(
-          query: 'repo:$owner/$repo '
+          query: 'repo:$owner/$repo is:issue '
               '"${WebworkGitHubIssueAnnotationStore.sectionMarker(sectionId)}"'
               ' in:body',
           perPage: 1,
@@ -157,15 +158,15 @@ void main() {
           defaultKey: Credentials(ProtectedValue.fromString('woneprpc76')),
         ),
         tokens: TomInMemoryTokenSource([
-          TomToken(host: WebworkGitHubStorage.host, secret: config.token),
+          TomToken(host: TomGitHubStorage.host, secret: config.token),
         ]),
         journalMedium: TomMemoryBundleMedium(),
         storageBackends: [
           const TomLocalFileSystemStorage(),
-          WebworkGitHubStorage(
+          TomGitHubStorage(
             tokens: TomInMemoryTokenSource([
               TomToken(
-                  host: WebworkGitHubStorage.host, secret: config.token),
+                  host: TomGitHubStorage.host, secret: config.token),
             ]),
           ),
         ],
@@ -385,9 +386,9 @@ void main() {
 
     // The storage the factory itself resolves for this folder, held here
     // only to ASK the repository what it holds — never to write.
-    final storage = WebworkGitHubStorage(
+    final storage = TomGitHubStorage(
       tokens: TomInMemoryTokenSource([
-        TomToken(host: WebworkGitHubStorage.host, secret: config.token),
+        TomToken(host: TomGitHubStorage.host, secret: config.token),
       ]),
     );
     final container = WebworkCollaborationForm.kdbx.locatorIn(roundTripFolder);

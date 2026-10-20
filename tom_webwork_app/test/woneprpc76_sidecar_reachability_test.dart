@@ -40,11 +40,11 @@ library;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -99,7 +99,7 @@ void main() {
       webworkAnnotationStores(
         keys: WebworkKeyProvider(),
         tokens: TomInMemoryTokenSource([
-          TomToken(host: WebworkGitHubStorage.host, secret: 'x'),
+          TomToken(host: TomGitHubStorage.host, secret: 'x'),
         ]),
         journalMedium: TomMemoryBundleMedium(),
         storageBackends: backends,

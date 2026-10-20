@@ -12,9 +12,9 @@ import 'dart:async';
 
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 
 import 'package:tom_github_api/testing.dart';
 import 'woneprp5_github_storage_test.dart' as p5;
@@ -118,7 +118,7 @@ void main() {
         await client.hold();
       }
     });
-    final storage = WebworkGitHubStorage.withClient(GitHubApiClient(
+    final storage = TomGitHubStorage.withClient(GitHubApiClient(
       token: 't',
       httpClient: client,
       baseUrl: FakeGitHubServer.baseUrl,

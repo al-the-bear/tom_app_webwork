@@ -26,10 +26,10 @@ import 'dart:typed_data';
 import 'package:fake_async/fake_async.dart';
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 import 'package:tom_github_api/testing.dart';
@@ -204,7 +204,7 @@ void main() {
 
           final server = FakeGitHubServer()..repo(_slug);
           final requests = <String>[];
-          final storage = WebworkGitHubStorage.withClient(
+          final storage = TomGitHubStorage.withClient(
             GitHubApiClient(
               token: 'test-token',
               httpClient: _Tap(server.client, requests),
@@ -687,7 +687,7 @@ class _GitHubDevice {
     WebworkKeyProvider keys,
   ) {
     final http = CountingHttpClient(server.client);
-    final storage = WebworkGitHubStorage.withClient(
+    final storage = TomGitHubStorage.withClient(
       GitHubApiClient(
         token: token,
         httpClient: http.shared,

@@ -28,9 +28,9 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_web/main.dart';
@@ -169,7 +169,7 @@ void main() {
     await tester.pump();
     final state = stateOf(tester);
     final signIn = state.signIn!;
-    expect(signIn.host, WebworkGitHubStorage.host);
+    expect(signIn.host, TomGitHubStorage.host);
     expect(identical(state.tokens, signIn), isTrue,
         reason: 'the status line, the storage prompt and Settings share one '
             'keeper');
@@ -202,7 +202,7 @@ void main() {
     expect(state.settingsStorage!.state,
         WebworkSettingsStorageState.notPersisted);
     final github = state.lifecycle.store
-        .storageFor('github:owner/repo/doc.webwork') as WebworkGitHubStorage;
+        .storageFor('github:owner/repo/doc.webwork') as TomGitHubStorage;
     await github.authenticate(); // from the session source, without asking
 
     expect(find.byKey(const Key('webwork-signed-in')), findsOneWidget);
@@ -233,7 +233,7 @@ void main() {
     expect(tokens.listings, isEmpty);
     expect(find.byKey(const Key('webwork-sign-in')), findsOneWidget);
     final github = state.lifecycle.store
-        .storageFor('github:owner/repo/doc.webwork') as WebworkGitHubStorage;
+        .storageFor('github:owner/repo/doc.webwork') as TomGitHubStorage;
     await expectLater(
       github.authenticate(),
       throwsA(isA<TomTokenRequiredException>()),

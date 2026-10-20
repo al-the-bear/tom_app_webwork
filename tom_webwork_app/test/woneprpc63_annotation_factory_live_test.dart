@@ -26,7 +26,7 @@
 ///    believed they were filing issues.
 /// 3. **Disposing the store does not disturb storage.** The issue store owns
 ///    and closes its own `GitHubApiClient`; a separately registered
-///    `WebworkGitHubStorage` holds another. If the root ever shared one,
+///    `TomGitHubStorage` holds another. If the root ever shared one,
 ///    closing an annotation folder would break every subsequent document read —
 ///    and nothing below the composition root could see it, because each half is
 ///    correct on its own.
@@ -54,6 +54,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
@@ -95,7 +96,7 @@ void main() {
   /// §5 pin in the settings group, and the root's own factory underneath.
   WebworkAnnotationController controllerWith({
     Iterable<TomToken> tokens = const [
-      TomToken(host: WebworkGitHubStorage.host, secret: ''),
+      TomToken(host: TomGitHubStorage.host, secret: ''),
     ],
     WebworkAnnotationBackend backend = WebworkAnnotationBackend.githubIssues,
   }) {
@@ -113,7 +114,7 @@ void main() {
   }
 
   Iterable<TomToken> liveToken() => [
-        TomToken(host: WebworkGitHubStorage.host, secret: config.token),
+        TomToken(host: TomGitHubStorage.host, secret: config.token),
       ];
 
   tearDown(() async {
@@ -244,10 +245,10 @@ void main() {
       'WONEPRPC63-L3: disposing the annotation folder leaves a separately '
       'registered storage backend working [0921]', () async {
     // The issue store owns and closes its own client. A root that shared one
-    // with `WebworkGitHubStorage` would break every document read after the
+    // with `TomGitHubStorage` would break every document read after the
     // first folder closed — and each half would still be correct on its own,
     // which is why only a test at this level can see it.
-    final storage = WebworkGitHubStorage(
+    final storage = TomGitHubStorage(
       tokens: TomInMemoryTokenSource(liveToken()),
     );
     addTearDown(storage.close);

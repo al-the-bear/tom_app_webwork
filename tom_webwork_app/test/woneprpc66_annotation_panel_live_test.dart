@@ -46,6 +46,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
@@ -159,7 +160,7 @@ void main() {
             keys: WebworkKeyProvider(),
             tokens: TomInMemoryTokenSource([
               TomToken(
-                  host: WebworkGitHubStorage.host, secret: config.token),
+                  host: TomGitHubStorage.host, secret: config.token),
             ]),
             journalMedium: TomMemoryBundleMedium(),
             storageBackends: const [TomLocalFileSystemStorage()],

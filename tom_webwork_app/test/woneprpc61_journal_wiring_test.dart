@@ -15,6 +15,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
@@ -34,7 +35,7 @@ Future<WebworkGitHubIssueAnnotationStore> _issueStore(
   final factory = webworkAnnotationStores(
     keys: _keys(),
     tokens: TomInMemoryTokenSource(const [
-      TomToken(host: WebworkGitHubStorage.host, secret: 'ghp_x'),
+      TomToken(host: TomGitHubStorage.host, secret: 'ghp_x'),
     ]),
     journalMedium: medium,
     storageBackends: const [TomLocalFileSystemStorage()],

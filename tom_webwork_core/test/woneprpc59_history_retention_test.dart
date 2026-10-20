@@ -5,7 +5,7 @@
 /// policy, so `.history/`, `KdbxEntry.history` and the recycle bin grew for the
 /// life of a document.
 ///
-/// The bound is not a tidiness preference. `WebworkGitHubStorage.readBundle`
+/// The bound is not a tidiness preference. `TomGitHubStorage.readBundle`
 /// fetches **every** blob under the container — it has to, because the save
 /// diffs against what it read — so on the D28 GitHub tier each retained
 /// snapshot costs one request on **every open**. Unbounded history makes

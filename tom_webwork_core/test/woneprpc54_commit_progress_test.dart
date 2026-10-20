@@ -24,20 +24,20 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 
 import 'package:tom_github_api/testing.dart';
 
 Uint8List sized(int count) => Uint8List(count);
 
-({FakeGitHubServer server, WebworkGitHubStorage storage}) gitHub() {
+({FakeGitHubServer server, TomGitHubStorage storage}) gitHub() {
   final server = FakeGitHubServer();
   server.repo('al-the-bear/docs');
-  final storage = WebworkGitHubStorage.withClient(GitHubApiClient(
+  final storage = TomGitHubStorage.withClient(GitHubApiClient(
     token: 'test-token',
     httpClient: server.client,
     baseUrl: FakeGitHubServer.baseUrl,
@@ -123,13 +123,13 @@ void main() {
       final reached = storage.reachedObject.first;
       final commit = storage.commit(
         'yield:doc.webwork',
-        changesetOf({'assets/hero.png': WebworkGitHubStorage.maxBlobBytes}),
+        changesetOf({'assets/hero.png': TomGitHubStorage.maxBlobBytes}),
         onProgress: seen.add,
       );
       await reached;
 
       expect(seen.single.currentPath, 'assets/hero.png');
-      expect(seen.single.currentBytes, WebworkGitHubStorage.maxBlobBytes);
+      expect(seen.single.currentBytes, TomGitHubStorage.maxBlobBytes);
       expect(seen.single.fraction, 0.0);
       expect(seen.single.isUploading, isTrue);
 

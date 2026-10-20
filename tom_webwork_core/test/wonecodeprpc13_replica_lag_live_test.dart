@@ -1,7 +1,7 @@
 /// wonecodeprpc13 — measuring the ref-replica lag `refReplicaWindow` exists to
 /// cover, instead of arguing about it.
 ///
-/// `WebworkGitHubStorage.refReplicaWindow` is how long a landed write out-ranks
+/// `TomGitHubStorage.refReplicaWindow` is how long a landed write out-ranks
 /// a ref read that contradicts it. The number was reasoned to: "ten seconds is
 /// generously past the lag observed against a real repository". The only
 /// measured datum anywhere near it was the fake server's `indexLag` note —
@@ -94,9 +94,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 
 import 'support/github_live.dart';
 
@@ -419,7 +419,7 @@ void main() {
           reason: 'every sample timed out, which is a finding about the '
               'account or the network rather than about replica lag');
 
-      final window = WebworkGitHubStorage(tokens: TomInMemoryTokenSource())
+      final window = TomGitHubStorage(tokens: TomInMemoryTokenSource())
           .refReplicaWindow;
       // ignore: avoid_print
       print('WONECODEPRPC13 ref-replica lag, ${_fineStep.inMilliseconds}ms '

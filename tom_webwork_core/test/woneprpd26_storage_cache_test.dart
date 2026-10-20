@@ -17,11 +17,11 @@ import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_storage/cipher.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 import 'package:tom_github_api/testing.dart';
@@ -82,7 +82,7 @@ class Network extends http.BaseClient {
 /// One launch: a backend, its cache object and its client, all new.
 class Process {
   final Network network;
-  final WebworkGitHubStorage storage;
+  final TomGitHubStorage storage;
   final WebworkDocumentStore store;
   final TomStorageCache? cache;
 
@@ -98,7 +98,7 @@ class Process {
     final cache = medium == null
         ? null
         : TomStorageCache(medium: medium, policy: () async => policy);
-    final storage = WebworkGitHubStorage.withClient(
+    final storage = TomGitHubStorage.withClient(
       GitHubApiClient(
         token: 'test-token',
         httpClient: network,

@@ -20,7 +20,7 @@
 /// cheapest way to earn that is a burst of conditional head reads: they are
 /// answered `304` and cost no primary quota at all, and they create nothing.
 ///
-/// * **L1** earns the throttle through `WebworkGitHubStorage` itself and checks
+/// * **L1** earns the throttle through `TomGitHubStorage` itself and checks
 ///   the refusal reaches the loop as `TomRateLimitException` with a reset
 ///   instant, and that the scheduler's `deferredUntil` moves.
 /// * **L2** earns the block through the issues API, checks it is recognised as
@@ -71,10 +71,10 @@ library;
 import 'dart:async';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 
 import 'support/github_live.dart';
 
@@ -230,7 +230,7 @@ void main() {
   test(
       'WONEPRPC126-L1: a real throttle on the storage path reaches the loop '
       'as a wait and defers the backend [0928]', () async {
-    final storage = WebworkGitHubStorage.withClient(GitHubApiClient(
+    final storage = TomGitHubStorage.withClient(GitHubApiClient(
       token: token,
       retryPolicy: GitHubRetryPolicy.none,
     ));
@@ -369,7 +369,7 @@ void main() {
               'anything else means GitHub reworded it or changed the limit');
 
       // The finding this suite rests on: a git-data write goes through.
-      final storage = WebworkGitHubStorage.withClient(GitHubApiClient(
+      final storage = TomGitHubStorage.withClient(GitHubApiClient(
         token: token,
         retryPolicy: GitHubRetryPolicy.none,
       ));

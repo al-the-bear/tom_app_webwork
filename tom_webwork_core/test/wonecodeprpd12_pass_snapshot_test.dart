@@ -1,6 +1,6 @@
 /// wonecodeprpd12 — inside one scheduler pass, a branch is asked for once.
 ///
-/// `WebworkGitHubStorage` validates its cached tree with a conditional ref read
+/// `TomGitHubStorage` validates its cached tree with a conditional ref read
 /// on every call. That is right for a call that arrives on its own, and it was
 /// wasteful inside a tick: the batched head read validated the branch, and
 /// then every document the tick converged asked again, microseconds later, and

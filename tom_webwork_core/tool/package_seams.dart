@@ -618,11 +618,12 @@ const entryPointRules = <EntryPointRule>[
       'package:tom_basics/tom_basics.dart',
       'package:tom_basics/diagnostics_io.dart',
       // The storage port, media, cache and journal are tom_core_storage's
-      // platform-neutral entry point; its local filesystem, browser and
-      // cipher halves are not for the default barrel.
+      // platform-neutral entry point; its local filesystem, browser, cipher
+      // and GitHub halves are not for the default barrel.
       'package:tom_core_storage/io.dart',
       'package:tom_core_storage/web.dart',
       'package:tom_core_storage/cipher.dart',
+      'package:tom_core_storage/github.dart',
     },
   ),
   EntryPointRule(

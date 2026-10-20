@@ -25,7 +25,7 @@
 ///   poking the remote behind the engine's back.
 ///
 /// **The window is deliberately closed.** `refReplicaWindow` is the interval in
-/// which `WebworkGitHubStorage` refuses to believe a read that would retract
+/// which `TomGitHubStorage` refuses to believe a read that would retract
 /// *its own* landed write. A background poll cycle is the case where that
 /// window has always expired — minutes pass between ticks — so this suite sets
 /// it to zero and the only thing standing between a lagging replica and a

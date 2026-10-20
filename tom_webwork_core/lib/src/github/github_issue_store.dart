@@ -26,6 +26,7 @@ import 'package:tom_basics/utilities.dart';
 import 'dart:math' as math;
 
 import 'package:meta/meta.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:uuid/uuid.dart';
@@ -40,7 +41,6 @@ import '../model/appointment.dart';
 import '../model/collaboration.dart';
 import '../model/comment.dart';
 import '../model/ref.dart' show webworkIsUuid;
-import 'github_rate_limits.dart';
 
 /// Raised when GitHub answers, but not in a way the backend can act on.
 class WebworkGitHubAnnotationException
@@ -286,6 +286,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   void adoptBackoff(TomBackoffPolicy policy) => _backoff = policy;
 
   /// Samples the [backoff] jitter, in `[0, 1)`. Injectable for tests.
+  @visibleForTesting
   double Function() jitterSource = _defaultJitter;
 
   static final _random = math.Random();
@@ -424,11 +425,19 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
       if (sectionId == null) continue;
       _issueNumbers[sectionId] = issue.number;
       _absorbBody(sectionId, issue.body);
+      // A transfer keeps the labels the target repository already defines, so
+      // an issue can arrive with the family label and without its section
+      // label. The walk finds it all the same; the missing label is restored
+      // on its first resolution, as for an issue only the marker found.
+      if (!issue.labels.any((label) => label.name == sectionLabel(sectionId))) {
+        _needsLabelRestore.add(sectionId);
+      }
     }
 
-    // The label walk cannot see an issue that arrived by transfer, because
-    // GitHub drops the labels on the way in — which is the whole reason §6.1
-    // has a marker step at all. Enumerating the marker *here*, once, is what
+    // The label walk cannot see an issue that arrived by transfer into a
+    // repository without the family label, because GitHub drops the labels the
+    // target does not define — which is the whole reason §6.1 has a marker
+    // step at all. Enumerating the marker *here*, once, is what
     // lets every later resolution skip its own search.
     await _enumerateByMarker();
   }
@@ -498,7 +507,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
         '*',
         'enumerate the section markers',
         () => client.searchIssues(
-          query: 'repo:$owner/$repo "$_markerKey" in:body',
+          query: 'repo:$owner/$repo is:issue "$_markerKey" in:body',
           perPage: perPage,
           page: page,
         ),
@@ -738,7 +747,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   bool _pauseFor(WebworkGitHubAnnotationException error) {
     final cause = error.cause;
     if (cause == null) return false;
-    final wait = webworkGitHubWaitOf(
+    final wait = tomGitHubWaitOf(
       cause,
       backoff: _backoff,
       now: clock(),
@@ -1105,7 +1114,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
       sectionId,
       'search for the section marker',
       () => client.searchIssues(
-        query: 'repo:$owner/$repo "$_markerKey$sectionId" in:body',
+        query: 'repo:$owner/$repo is:issue "$_markerKey$sectionId" in:body',
         perPage: 100,
       ),
     );

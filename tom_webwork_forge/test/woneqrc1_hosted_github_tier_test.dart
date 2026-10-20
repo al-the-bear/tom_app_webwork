@@ -25,13 +25,13 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_editors_shared/tom_editors_shared.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
 import 'package:tom_github_api/testing.dart';
@@ -75,7 +75,7 @@ GitHubApiClient _client(FakeGitHubServer server) => GitHubApiClient(
 Future<FakeGitHubServer> _seeded() async {
   final server = FakeGitHubServer()..repo(_slug);
   final store = WebworkDocumentStore(
-    backends: [WebworkGitHubStorage.withClient(_client(server))],
+    backends: [TomGitHubStorage.withClient(_client(server))],
     codecs: const [WebworkBundleDocumentCodec()],
   );
   await store.save(WebworkOpenDocument(locator: _locator, document: _doc()));
@@ -103,8 +103,8 @@ class _TokenGate extends TomStorage {
   final TomStorage inner;
 
   Future<void> _guard() async {
-    if (await tokens.tokenFor(WebworkGitHubStorage.host) == null) {
-      throw const TomTokenRequiredException(WebworkGitHubStorage.host);
+    if (await tokens.tokenFor(TomGitHubStorage.host) == null) {
+      throw const TomTokenRequiredException(TomGitHubStorage.host);
     }
   }
 
@@ -227,10 +227,10 @@ void main() {
       final backends = module.storageBackends!;
       expect(backends, hasLength(2));
       expect(backends[0], isA<TomLocalFileSystemStorage>());
-      expect(backends[1], isA<WebworkGitHubStorage>());
+      expect(backends[1], isA<TomGitHubStorage>());
       expect(givenToFactory, same(backends),
           reason: 'one set for the documents and the sidecar (woneprpc76)');
-      expect((backends[1] as WebworkGitHubStorage).cache,
+      expect((backends[1] as TomGitHubStorage).cache,
           same(module.cache!.cache),
           reason: 'the GitHub tier reads through the session\'s cache');
       expect(module.cache!.controller.location,
@@ -321,7 +321,7 @@ void main() {
 
       // A fresh store over the same server reads the edit back.
       final reread = await tester.runAsync(() => WebworkDocumentStore(
-            backends: [WebworkGitHubStorage.withClient(_client(server))],
+            backends: [TomGitHubStorage.withClient(_client(server))],
             codecs: const [WebworkBundleDocumentCodec()],
           ).open(_locator));
       expect(reread!.document.sections[_idText]!.headline,

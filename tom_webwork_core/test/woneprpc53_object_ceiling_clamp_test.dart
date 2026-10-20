@@ -26,12 +26,12 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 
 import 'package:tom_github_api/testing.dart';
 
@@ -83,7 +83,7 @@ void main() {
         () {
       const ceiling = TomObjectCeiling(
         configured: tomDefaultObjectCeilingBytes,
-        backend: WebworkGitHubStorage.maxBlobBytes,
+        backend: TomGitHubStorage.maxBlobBytes,
       );
       expect(ceiling.effective, tomDefaultObjectCeilingBytes);
       expect(ceiling.boundBy, TomCeilingBound.configured);
@@ -123,7 +123,7 @@ void main() {
         'larger configured ceiling [0918]', () {
       const ceiling = TomObjectCeiling(
         configured: 50000000,
-        backend: WebworkGitHubStorage.maxBlobBytes,
+        backend: TomGitHubStorage.maxBlobBytes,
       );
       final error = _refusal(
           () => ceiling.enforce(44000000, locator: 'x', what: 'This asset'));
@@ -135,7 +135,7 @@ void main() {
               'the setting did nothing');
       expect(error.message, contains('cannot take effect'));
       expect(error.byteCount, 44000000);
-      expect(error.ceiling.effective, WebworkGitHubStorage.maxBlobBytes);
+      expect(error.ceiling.effective, TomGitHubStorage.maxBlobBytes);
     });
 
     test(
@@ -143,7 +143,7 @@ void main() {
         'invents no second number [0918]', () {
       const ceiling = TomObjectCeiling(
         configured: tomDefaultObjectCeilingBytes,
-        backend: WebworkGitHubStorage.maxBlobBytes,
+        backend: TomGitHubStorage.maxBlobBytes,
       );
       final error = _refusal(
           () => ceiling.enforce(30000000, locator: 'x', what: 'This asset'));
@@ -204,7 +204,7 @@ void main() {
       expect(store.objectCeilingFor('github:al-the-bear/docs/a.webwork')
           .effective, tomDefaultObjectCeilingBytes);
       expect(tomDefaultObjectCeilingBytes,
-          lessThan(WebworkGitHubStorage.maxBlobBytes),
+          lessThan(TomGitHubStorage.maxBlobBytes),
           reason: 'D21 §3.4.1 says the 25 MB default stands because it sits '
               'below the backend ceiling — a claim that would otherwise go '
               'stale silently if either number were edited');
@@ -227,7 +227,7 @@ void main() {
             writes: {
               'webwork.yaml': Uint8List.fromList(utf8.encode('version: "1.0"')),
               'assets/huge.png':
-                  sized(WebworkGitHubStorage.maxBlobBytes + 1),
+                  sized(TomGitHubStorage.maxBlobBytes + 1),
             },
             deletes: const {},
           ),
@@ -253,7 +253,7 @@ void main() {
         '${dir.path}/mydoc.webwork',
         TomChangeset(
           writes: {
-            'assets/huge.png': sized(WebworkGitHubStorage.maxBlobBytes + 1),
+            'assets/huge.png': sized(TomGitHubStorage.maxBlobBytes + 1),
           },
           deletes: const {},
         ),
@@ -263,7 +263,7 @@ void main() {
       expect(head, isNotEmpty);
       expect(
           File('${dir.path}/mydoc.webwork/assets/huge.png').lengthSync(),
-          WebworkGitHubStorage.maxBlobBytes + 1,
+          TomGitHubStorage.maxBlobBytes + 1,
           reason: 'not retro-refused and not truncated — the bytes are there');
     });
 
@@ -345,10 +345,10 @@ void main() {
   });
 }
 
-({FakeGitHubServer server, WebworkGitHubStorage storage}) gitHub() {
+({FakeGitHubServer server, TomGitHubStorage storage}) gitHub() {
   final server = FakeGitHubServer();
   server.repo('al-the-bear/docs');
-  final storage = WebworkGitHubStorage.withClient(GitHubApiClient(
+  final storage = TomGitHubStorage.withClient(GitHubApiClient(
     token: 'test-token',
     httpClient: server.client,
     baseUrl: FakeGitHubServer.baseUrl,

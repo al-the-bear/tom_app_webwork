@@ -1,6 +1,6 @@
 /// WONEPRPD51 — a read answered by a lagging replica says so.
 ///
-/// `WebworkGitHubStorage` decides on nearly every read whether to believe the
+/// `TomGitHubStorage` decides on nearly every read whether to believe the
 /// ref or to out-rank it with its own landed write. The decision used to be
 /// silent in both directions, so a document read back stale could not be told
 /// from a peer having reverted it. These cases pin the two events, their
@@ -9,9 +9,9 @@ library;
 
 import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 
 import 'package:tom_github_api/testing.dart';
 import 'woneprp5_github_storage_test.dart' as p5;
@@ -27,7 +27,7 @@ const believed = 'github.ref.behind-believed';
 
 typedef Rig = ({
   FakeGitHubServer server,
-  WebworkGitHubStorage storage,
+  TomGitHubStorage storage,
   WebworkDocumentStore store,
   TomInMemoryDiagnostics log,
 });
@@ -43,8 +43,8 @@ Rig harness(DateTime Function() clock, {bool bind = true}) {
     minMutativeInterval: Duration.zero,
   );
   final storage = bind
-      ? WebworkGitHubStorage.withClient(api, clock: clock, diagnostics: log)
-      : WebworkGitHubStorage.withClient(api, clock: clock);
+      ? TomGitHubStorage.withClient(api, clock: clock, diagnostics: log)
+      : TomGitHubStorage.withClient(api, clock: clock);
   addTearDown(storage.close);
   final store = WebworkDocumentStore(
     backends: [storage],

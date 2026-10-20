@@ -2,7 +2,7 @@
 ///
 /// `woneprpb15_object_ceiling_test.dart` pins the shape the decision took in
 /// code. This pins the decision's one empirical claim: that
-/// [WebworkGitHubStorage.maxBlobBytes] is genuinely the boundary, so a D21
+/// [TomGitHubStorage.maxBlobBytes] is genuinely the boundary, so a D21
 /// ingest clamp built on it refuses exactly what would have failed and accepts
 /// exactly what would have landed. A fake cannot establish that — it can only
 /// repeat the constant back.
@@ -60,9 +60,9 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
-import 'package:tom_webwork_core/tom_webwork_github.dart';
 
 import 'support/github_live.dart';
 
@@ -94,7 +94,7 @@ void main() {
   // must still reach the lock's release, or the next suite waits for the
   // lock to go stale.
   var branchMade = false;
-  late WebworkGitHubStorage storage;
+  late TomGitHubStorage storage;
 
   late LiveGitHubLock lock;
   setUpAll(() async {
@@ -106,7 +106,7 @@ void main() {
       suite: 'b15',
     );
     branchMade = true;
-    storage = WebworkGitHubStorage.withClient(client);
+    storage = TomGitHubStorage.withClient(client);
   });
 
   tearDownAll(() async {
@@ -125,7 +125,7 @@ void main() {
         locator,
         TomChangeset(writes: {
           TomChangeset.containerPath:
-              noise(WebworkGitHubStorage.maxBlobBytes, 1),
+              noise(TomGitHubStorage.maxBlobBytes, 1),
         }),
         message: 'b15: an object exactly at the published ceiling',
       );
@@ -171,7 +171,7 @@ void main() {
       };
       expect(
         writes.values.fold<int>(0, (sum, bytes) => sum + bytes.length),
-        greaterThan(WebworkGitHubStorage.maxBlobBytes),
+        greaterThan(TomGitHubStorage.maxBlobBytes),
         reason: 'the point of the test is a save larger than one object may be',
       );
       final head = await storage.commit(

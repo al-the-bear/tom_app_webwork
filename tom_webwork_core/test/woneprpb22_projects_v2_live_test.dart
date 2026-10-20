@@ -76,8 +76,9 @@ void main() {
   late _GitHub github;
   late String scopes;
 
-  /// Whether this credential can actually read the viewer's Projects, **asked
-  /// of GitHub** rather than inferred from a scope string (woneprpc79).
+  /// Whether this credential can actually read and create the viewer's
+  /// Projects, **asked of GitHub** rather than inferred from a scope string
+  /// (woneprpc79).
   late bool reachesProjects;
 
   /// GitHub's own words when it cannot, so a skip carries evidence.
@@ -111,6 +112,33 @@ void main() {
           .map((e) => (e as GitHubGraphQlError).toString())
           .join('; ');
     }
+    // Reading is not enough: every test below creates a Project. A
+    // fine-grained PAT on a personal account was observed on 2026-10-20 to
+    // read the viewer's Projects and then be refused `createProjectV2` with
+    // FORBIDDEN "Resource not accessible by personal access token", so the
+    // read probe alone sent the suite into six failures that were a
+    // credential's limit, not a finding. The create is asked too, and the
+    // throwaway Project deleted at once.
+    if (reachesProjects) {
+      final viewer = await github.graphql('{ viewer { id } }');
+      final ownerId = viewer.data!['viewer']['id'] as String;
+      final created = await github.graphql(
+        'mutation { createProjectV2(input: {ownerId: "$ownerId", '
+        'title: "woneprpb22 probe '
+        '${DateTime.now().toUtc().millisecondsSinceEpoch}"}) '
+        '{ projectV2 { id } } }',
+      );
+      final project = created.data?['createProjectV2']?['projectV2'];
+      if (project == null) {
+        reachesProjects = false;
+        refusal = created.errors.map((e) => e.toString()).join('; ');
+      } else {
+        await github.graphql(
+          'mutation { deleteProjectV2(input: {projectId: '
+          '"${project['id']}"}) { projectV2 { id } } }',
+        );
+      }
+    }
   });
 
   tearDownAll(() async {
@@ -135,11 +163,9 @@ void main() {
   bool hasProjectScope() {
     if (reachesProjects) return true;
     markTestSkipped(
-      'This token cannot read the viewer\'s Projects. It is '
+      'This token cannot read or create the viewer\'s Projects. It is '
       '${credentialKind()}, and GitHub refused with: $refusal\n'
-      'If that is a FINE-GRAINED PAT, this message is the answer to '
-      'research_github_projects.webwork.md §2.1 and D15 §11.4 — record it '
-      'there as a wire fact rather than leaving the question open.',
+      'The suite needs a classic PAT carrying `project`.',
     );
     return false;
   }
@@ -612,18 +638,32 @@ void main() {
         // which is why the connector is a wave-3 poll loop rather than a
         // wave-1 addition. The `issues` control is what makes a 422 mean
         // "this event", not "this token" or "this repository".
+        //
+        // The control runs FIRST, because a token that may not create hooks at
+        // all is refused 403 for both events: a fine-grained PAT without the
+        // Webhooks permission did exactly that on 2026-10-20, which says
+        // nothing about the event and is a skip, not a failure.
         final (owner, repo) = _splitSlug(config.repo);
-        final refused = await github.createHook(owner, repo, ['projects_v2_item']);
-        expect(refused.status, 422);
-        expect(refused.body, contains('projects_v2_item'));
-
         final control = await github.createHook(owner, repo, ['issues']);
+        if (control.status == 403) {
+          markTestSkipped(
+            'This token may not create repository webhooks (403 on the '
+            '`issues` control). It is ${credentialKind()}; GitHub said: '
+            '${control.body}',
+          );
+          return;
+        }
         expect(
           control.status,
           201,
           reason: 'the control proves the refusal is about the event',
         );
         addTearDown(() => github.deleteHook(owner, repo, control.hookId!));
+
+        final refused =
+            await github.createHook(owner, repo, ['projects_v2_item']);
+        expect(refused.status, 422);
+        expect(refused.body, contains('projects_v2_item'));
       },
     );
   });
