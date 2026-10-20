@@ -23,6 +23,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 
@@ -161,7 +162,7 @@ String main() {
     test('WONEPRPC111-8: a runtime frame logs its position and withholds its '
         'member [1002]', () async {
       // D3 §7.1: a line is a coordinate, a function name is program text.
-      final log = WebworkInMemoryDiagnostics();
+      final log = TomInMemoryDiagnostics();
       final logging = WebworkD4rtScriptHost(diagnostics: log);
       addTearDown(logging.dispose);
       final result = await logging.run(WebworkScriptRun(
@@ -216,7 +217,7 @@ String main() {
       expect(frame.toDiagnostics(), {'line': 4, 'column': 9});
       expect(frame.toMap()['member'], 'tidyUp');
 
-      final log = WebworkInMemoryDiagnostics();
+      final log = TomInMemoryDiagnostics();
       final logging = WebworkD4rtScriptHost(diagnostics: log);
       addTearDown(logging.dispose);
       await logging.run(WebworkScriptRun(

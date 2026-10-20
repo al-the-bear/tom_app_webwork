@@ -602,6 +602,11 @@ const entryPointRules = <EntryPointRule>[
       // `gitignore_matcher`, all of which import `dart:io`. Only
       // `tom_forge_undo.dart` may be reached from here.
       'package:tom_forge_core/tom_forge_core.dart',
+      // The structured diagnostics port is `tom_basics`' import-free
+      // `diagnostics.dart`. Its barrel reaches `http` and its io entry point
+      // `dart:io`, so only the port may be reached from here.
+      'package:tom_basics/tom_basics.dart',
+      'package:tom_basics/diagnostics_io.dart',
     },
   ),
   EntryPointRule(

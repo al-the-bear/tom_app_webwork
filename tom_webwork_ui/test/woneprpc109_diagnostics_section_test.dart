@@ -14,6 +14,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -34,13 +35,13 @@ class _Log implements WebworkDiagnosticsLog {
   Future<void> reveal() async => reveals++;
 
   @override
-  WebworkDiagnosticLevel level = WebworkDiagnosticLevel.info;
+  TomDiagnosticLevel level = TomDiagnosticLevel.info;
 
   /// What [setLevel] answers: whether the device file was written.
   bool recordable = true;
 
   @override
-  Future<bool> setLevel(WebworkDiagnosticLevel level) async {
+  Future<bool> setLevel(TomDiagnosticLevel level) async {
     this.level = level;
     return recordable;
   }
@@ -156,7 +157,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(log.level, WebworkDiagnosticLevel.debug);
+      expect(log.level, TomDiagnosticLevel.debug);
       expect(find.text('Everything, for troubleshooting'), findsOneWidget);
       expect(
         find.byKey(const Key('webwork-diagnostics-level-not-saved')),
@@ -182,7 +183,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(log.level, WebworkDiagnosticLevel.warn);
+      expect(log.level, TomDiagnosticLevel.warn);
       expect(
         find.byKey(const Key('webwork-diagnostics-level-not-saved')),
         findsOneWidget,

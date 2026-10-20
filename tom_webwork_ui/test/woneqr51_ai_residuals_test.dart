@@ -18,6 +18,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -161,7 +162,7 @@ void _optOut(WebworkDocument document) => document.updatePreferences(
     );
 
 ({WebworkAppState app, _StreamingProvider provider}) _harness({
-  WebworkDiagnostics diagnostics = const WebworkNullDiagnostics(),
+  TomDiagnostics diagnostics = const TomNullDiagnostics(),
   WebworkSyncController? sync,
   WebworkAiSettings settings = WebworkAiSettings.defaults,
   bool canEmbed = false,
@@ -253,7 +254,7 @@ void main() {
 
     testWidgets('WONEQR51-5b: Close cancels a request still in flight, writes '
         'nothing and logs no failure', (tester) async {
-      final log = WebworkInMemoryDiagnostics();
+      final log = TomInMemoryDiagnostics();
       final h = _harness(diagnostics: log);
       final document = h.app.workspace.documents[locator]!..markClean();
       await _start(tester, h.app, idText, 'webwork-ai-generate');

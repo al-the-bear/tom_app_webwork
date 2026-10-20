@@ -6,7 +6,7 @@ import 'dart:typed_data';
 import 'package:meta/meta.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 
-import '../diagnostics/diagnostics.dart';
+import 'package:tom_basics/diagnostics.dart';
 import '../store/bundle_medium.dart';
 import '../storage/backoff_policy.dart';
 import '../storage/document_format.dart';
@@ -179,7 +179,7 @@ class WebworkGitHubStorage extends WebworkStorage {
 
   /// Where cache evictions are reported (D3 §7). A discard unless a
   /// composition root binds one.
-  final WebworkDiagnostics diagnostics;
+  final TomDiagnostics diagnostics;
 
   /// How long a landed write out-ranks a ref read that contradicts it.
   ///
@@ -325,7 +325,7 @@ class WebworkGitHubStorage extends WebworkStorage {
     required WebworkTokenSource tokens,
     GitHubApiClient Function(String secret)? clientFactory,
     DateTime Function()? clock,
-    this.diagnostics = const WebworkNullDiagnostics(),
+    this.diagnostics = const TomNullDiagnostics(),
     this.cache,
   })  : _tokens = tokens,
         _clientFactory = clientFactory ?? _defaultClient,
@@ -336,7 +336,7 @@ class WebworkGitHubStorage extends WebworkStorage {
   WebworkGitHubStorage.withClient(
     GitHubApiClient client, {
     DateTime Function()? clock,
-    this.diagnostics = const WebworkNullDiagnostics(),
+    this.diagnostics = const TomNullDiagnostics(),
     this.cache,
   })  : _tokens = null,
         _clientFactory = null,
@@ -1069,9 +1069,9 @@ class WebworkGitHubStorage extends WebworkStorage {
         // that reaches here with a snapshot still fails: its first upload
         // meets the same silence, and the store journals it.
         if (cached == null) rethrow;
-        diagnostics.log(WebworkDiagnosticEvent(
+        diagnostics.log(TomDiagnosticEvent(
           operation: 'github.snapshot.served-offline',
-          level: WebworkDiagnosticLevel.info,
+          level: TomDiagnosticLevel.info,
           at: _clock(),
           fields: {
             'branch': loc.repoKey,
@@ -1232,9 +1232,9 @@ class WebworkGitHubStorage extends WebworkStorage {
       // Its authority is over, and so is the watch: one report per write.
       _authorities.remove(loc.repoKey);
       if (behind) {
-        diagnostics.log(WebworkDiagnosticEvent(
+        diagnostics.log(TomDiagnosticEvent(
           operation: 'github.ref.behind-believed',
-          level: WebworkDiagnosticLevel.warn,
+          level: TomDiagnosticLevel.warn,
           at: now,
           fields: fields(),
         ));
@@ -1242,9 +1242,9 @@ class WebworkGitHubStorage extends WebworkStorage {
       return null;
     }
     if (!behind) return null;
-    diagnostics.log(WebworkDiagnosticEvent(
+    diagnostics.log(TomDiagnosticEvent(
       operation: 'github.ref.behind-refused',
-      level: WebworkDiagnosticLevel.info,
+      level: TomDiagnosticLevel.info,
       at: now,
       fields: fields(),
     ));
@@ -1466,9 +1466,9 @@ class _SnapshotCache {
     if (evictedAt != null) {
       final goneFor = now.difference(evictedAt);
       if (goneFor < _owner.thrashWindow) {
-        _owner.diagnostics.log(WebworkDiagnosticEvent(
+        _owner.diagnostics.log(TomDiagnosticEvent(
           operation: 'github.snapshot.thrash',
-          level: WebworkDiagnosticLevel.warn,
+          level: TomDiagnosticLevel.warn,
           at: now,
           fields: {
             'branch': key,
@@ -1493,9 +1493,9 @@ class _SnapshotCache {
       (_, at) => now.difference(at) >= _owner.thrashWindow,
     );
     _evictedAt[key] = now;
-    _owner.diagnostics.log(WebworkDiagnosticEvent(
+    _owner.diagnostics.log(TomDiagnosticEvent(
       operation: 'github.snapshot.evicted',
-      level: WebworkDiagnosticLevel.debug,
+      level: TomDiagnosticLevel.debug,
       at: now,
       fields: {
         'branch': key,

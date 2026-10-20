@@ -1,3 +1,4 @@
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_forge_core/tom_forge_core.dart'
     show
         DiagnosticCategory,
@@ -6,7 +7,6 @@ import 'package:tom_forge_core/tom_forge_core.dart'
         ForgeSeverity,
         ForgeTextRange;
 import 'package:flutter/foundation.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// D12 §6: Webwork's D3 §7 diagnostics, surfaced in Forge's Problems panel.
 ///
@@ -19,7 +19,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 /// its fields name (`locator`) and otherwise under one `webwork:` entry. What is
 /// shown is the operation and the event's fields — the same redacted map a
 /// file sink writes, so the panel shows nothing the log would not.
-class WebworkForgeDiagnostics implements WebworkDiagnostics {
+class WebworkForgeDiagnostics implements TomDiagnostics {
   WebworkForgeDiagnostics(this.collection, {this.perDocument = 50});
 
   final ForgeDiagnosticCollection collection;
@@ -35,11 +35,11 @@ class WebworkForgeDiagnostics implements WebworkDiagnostics {
   final Map<Uri, List<ForgeDiagnostic>> _byUri = {};
 
   @override
-  void log(WebworkDiagnosticEvent event) {
+  void log(TomDiagnosticEvent event) {
     final severity = switch (event.level) {
-      WebworkDiagnosticLevel.error => ForgeSeverity.error,
-      WebworkDiagnosticLevel.warn => ForgeSeverity.warning,
-      WebworkDiagnosticLevel.info || WebworkDiagnosticLevel.debug => null,
+      TomDiagnosticLevel.error => ForgeSeverity.error,
+      TomDiagnosticLevel.warn => ForgeSeverity.warning,
+      TomDiagnosticLevel.info || TomDiagnosticLevel.debug => null,
     };
     if (severity == null) return;
     final uri = _uriOf(event.fields['locator']);
@@ -64,7 +64,7 @@ class WebworkForgeDiagnostics implements WebworkDiagnostics {
         : Uri.file(locator);
   }
 
-  static String _message(WebworkDiagnosticEvent event) {
+  static String _message(TomDiagnosticEvent event) {
     final details = [
       for (final entry in event.fields.entries)
         if (entry.key != 'locator') '${entry.key}: ${entry.value}',

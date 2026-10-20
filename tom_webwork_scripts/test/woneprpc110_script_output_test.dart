@@ -19,6 +19,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_d4rt/d4rt.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
@@ -311,7 +312,7 @@ int main() {
         // by definition — it is whatever the program chose to say. The rule holds
         // structurally: the transcript is on the *result*, and the log is written
         // from the *record*.
-        final log = WebworkInMemoryDiagnostics();
+        final log = TomInMemoryDiagnostics();
         final logging = WebworkD4rtScriptHost(diagnostics: log);
         addTearDown(logging.dispose);
 
@@ -353,7 +354,7 @@ int main() {
       // A count is not a line: "printed nothing" and "printed two thousand
       // lines and was truncated" are facts about the run, and without them a
       // silent run and a runaway look identical in the log.
-      final log = WebworkInMemoryDiagnostics();
+      final log = TomInMemoryDiagnostics();
       final logging = WebworkD4rtScriptHost(diagnostics: log);
       addTearDown(logging.dispose);
 

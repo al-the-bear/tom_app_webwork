@@ -16,6 +16,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -240,9 +241,9 @@ void main() {
       for (final event in events) {
         expect('$event', isNot(contains(secret)));
       }
-      final diagnostic = WebworkDiagnosticEvent(
+      final diagnostic = TomDiagnosticEvent(
         operation: 'test.leak',
-        level: WebworkDiagnosticLevel.info,
+        level: TomDiagnosticLevel.info,
         fields: {'content': document.sections[idLogin]!.content},
       );
       expect('$diagnostic', isNot(contains(secret)));

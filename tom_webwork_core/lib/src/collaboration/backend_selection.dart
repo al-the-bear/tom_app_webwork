@@ -12,7 +12,7 @@
 ///    apart from a genuine concurrent edit.
 library;
 
-import '../diagnostics/diagnostics.dart';
+import 'package:tom_basics/diagnostics.dart';
 import '../github/github_locator.dart';
 import '../model/annotation.dart';
 import 'annotation_store.dart';
@@ -43,7 +43,7 @@ enum WebworkAnnotationBackend {
 ///
 /// Deliberately an exception rather than a fallback: see the file header.
 class WebworkAnnotationBackendUnavailable
-    implements Exception, WebworkStructuredFailure {
+    implements Exception, TomStructuredFailure {
   final WebworkAnnotationScope scope;
   final WebworkAnnotationBackend requested;
   final String reason;

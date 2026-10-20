@@ -70,6 +70,7 @@ library;
 import 'dart:convert';
 
 import 'package:test/test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -184,7 +185,7 @@ void main() {
   late LiveGitHubLock lock;
   late WebworkGitHubStorage storage;
   late WebworkDocumentStore store;
-  late WebworkInMemoryDiagnostics decided;
+  late TomInMemoryDiagnostics decided;
 
   setUpAll(() async {
     lock = await LiveGitHubLock.acquire('woneprp5-storage');
@@ -204,7 +205,7 @@ void main() {
   });
 
   setUp(() {
-    decided = WebworkInMemoryDiagnostics();
+    decided = TomInMemoryDiagnostics();
     storage = WebworkGitHubStorage(
       tokens: WebworkInMemoryTokenSource([
         WebworkToken(host: WebworkGitHubStorage.host, secret: token),

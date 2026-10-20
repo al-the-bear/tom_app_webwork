@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../actions/action_focus.dart';
@@ -220,7 +221,7 @@ class WebworkAppState extends ChangeNotifier {
   /// not be opened is shown by the shell, so the shell is what has the event
   /// to log. Discards by default, so a root that binds nothing behaves the
   /// same and records nothing.
-  final WebworkDiagnostics diagnostics;
+  final TomDiagnostics diagnostics;
 
   /// The D11 collaboration registry, or null when the composition root wired no
   /// annotation backend.
@@ -251,16 +252,16 @@ class WebworkAppState extends ChangeNotifier {
   /// leaves the settings container unopenable, and the shell has no business
   /// knowing what a settings container is.
   ///
-  /// A [WebworkDiagnosticNotice] rather than a string, because a finding like
+  /// A [TomDiagnosticNotice] rather than a string, because a finding like
   /// this has to be **both shown and logged**: the root logs the event and
   /// hands over the same object carrying the sentence, so the two cannot drift.
   /// The shell consumes on display, which is what makes "once per launch" hold
   /// across rebuilds — a warning re-raised on every frame is one a user learns
   /// to dismiss unread.
-  List<WebworkDiagnosticNotice> get notices => List.unmodifiable(_notices);
-  final List<WebworkDiagnosticNotice> _notices = [];
+  List<TomDiagnosticNotice> get notices => List.unmodifiable(_notices);
+  final List<TomDiagnosticNotice> _notices = [];
 
-  void reportNotice(WebworkDiagnosticNotice notice) {
+  void reportNotice(TomDiagnosticNotice notice) {
     _notices.add(notice);
     notifyListeners();
   }
@@ -298,9 +299,9 @@ class WebworkAppState extends ChangeNotifier {
         : named.length <= 3
             ? ': ${named.join(', ')}'
             : ': ${named.take(3).join(', ')} and ${named.length - 3} more';
-    _notices.add(WebworkDiagnosticNotice(
+    _notices.add(TomDiagnosticNotice(
       operation: 'document.opened.incomplete',
-      level: WebworkDiagnosticLevel.info,
+      level: TomDiagnosticLevel.info,
       fields: {'locator': locator, 'sections': count},
       message: '"$locator" was saved without '
           '${count == 1 ? 'a password section' : '$count password sections'}'
@@ -327,7 +328,7 @@ class WebworkAppState extends ChangeNotifier {
     final errors = document.partLoadErrors;
     if (errors.isEmpty) return;
     final count = errors.length;
-    final notice = WebworkDiagnosticNotice(
+    final notice = TomDiagnosticNotice(
       operation: 'document.part.unreadable',
       fields: {
         'locator': locator,
@@ -351,9 +352,9 @@ class WebworkAppState extends ChangeNotifier {
   }
 
   /// Returns the pending notices and empties the queue.
-  List<WebworkDiagnosticNotice> takeNotices() {
+  List<TomDiagnosticNotice> takeNotices() {
     if (_notices.isEmpty) return const [];
-    final taken = List<WebworkDiagnosticNotice>.unmodifiable(_notices);
+    final taken = List<TomDiagnosticNotice>.unmodifiable(_notices);
     _notices.clear();
     return taken;
   }
@@ -520,7 +521,7 @@ class WebworkAppState extends ChangeNotifier {
     this.settingsStorage,
     WebworkTokenKeeper? tokens,
     this.signIn,
-    this.diagnostics = const WebworkNullDiagnostics(),
+    this.diagnostics = const TomNullDiagnostics(),
     this.cache,
     this.prefetchReferences = true,
     this.clock = WebworkClock.system,

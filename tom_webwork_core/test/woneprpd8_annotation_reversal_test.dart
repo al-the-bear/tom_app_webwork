@@ -8,6 +8,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const idRoot = 'a0000000-0000-4000-8000-000000000001';
@@ -40,7 +41,7 @@ final class _Store extends WebworkAnnotationStoreBase {
 void main() {
   late WebworkDocument doc;
   late _Store store;
-  late List<WebworkDiagnosticNotice> notices;
+  late List<TomDiagnosticNotice> notices;
   late WebworkUndoStack history;
 
   setUp(() async {
@@ -93,7 +94,7 @@ void main() {
 
     final notice = notices.single;
     expect(notice.operation, 'annotation.reverse');
-    expect(notice.level, WebworkDiagnosticLevel.error);
+    expect(notice.level, TomDiagnosticLevel.error);
     expect(notice.message, contains('Add comment'));
     expect(notice.message, contains(idText));
     expect(notice.message, contains('/folder'));

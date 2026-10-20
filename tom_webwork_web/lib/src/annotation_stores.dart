@@ -18,6 +18,7 @@
 /// going.
 library;
 
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -30,7 +31,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// is in-session (see the README on `package:kdbx` under dart2js), so an
 /// offline comment is the only user work that has somewhere to survive to.
 WebworkAnnotationStoreFactory webworkWebAnnotationStores({
-  WebworkDiagnostics diagnostics = const WebworkNullDiagnostics(),
+  TomDiagnostics diagnostics = const TomNullDiagnostics(),
   required WebworkTokenSource tokens,
   required WebworkBundleMedium journalMedium,
 }) =>
@@ -61,7 +62,7 @@ Future<WebworkAnnotationStore> _issueStore({
   required WebworkAnnotationScope scope,
   required WebworkTokenSource tokens,
   required WebworkBundleMedium journalMedium,
-  required WebworkDiagnostics diagnostics,
+  required TomDiagnostics diagnostics,
 }) async {
   final repo = webworkGitHubRepoOf(scope);
   if (repo == null) {

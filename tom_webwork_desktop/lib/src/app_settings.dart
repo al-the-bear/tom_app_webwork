@@ -29,6 +29,7 @@
 library;
 
 import 'package:flutter/services.dart' show PlatformException;
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -104,7 +105,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
 
   /// Where a malformed group is reported. A group this build cannot parse is a
   /// fact worth logging and never a reason to fail a launch.
-  final WebworkDiagnostics diagnostics;
+  final TomDiagnostics diagnostics;
 
   /// The D3 §1.4 bootstrap that mints or recovers the container's key, held
   /// so a secret store that failed can be asked again ([retryBootstrap]).
@@ -115,7 +116,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   WebworkAppSettings(
     this.container, {
     this.device,
-    this.diagnostics = const WebworkNullDiagnostics(),
+    this.diagnostics = const TomNullDiagnostics(),
     WebworkSettingsBootstrap? bootstrap,
   }) : _bootstrap = bootstrap;
 
@@ -155,7 +156,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
     required String directory,
     WebworkDeviceSettings? device,
     WebworkStorage storage = const WebworkLocalFileSystemStorage(),
-    WebworkDiagnostics diagnostics = const WebworkNullDiagnostics(),
+    TomDiagnostics diagnostics = const TomNullDiagnostics(),
   }) async {
     device ??= WebworkDeviceSettings(
       locator: '$directory/${WebworkDeviceSettings.fileName}',
@@ -210,7 +211,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
       return true;
     } on WebworkSecretStoreException catch (error) {
       final cause = error.cause;
-      final notice = WebworkDiagnosticNotice(
+      final notice = TomDiagnosticNotice(
         operation: 'settings.key.unavailable',
         fields: {
           'locator': container.locator,
@@ -295,9 +296,9 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   /// needs resetting; the fresh container simply makes the next write land.
   Future<String?> startFresh({required bool keepBackup}) async {
     final backup = await container.discardUnopenable(keepBackup: keepBackup);
-    diagnostics.log(WebworkDiagnosticEvent(
+    diagnostics.log(TomDiagnosticEvent(
       operation: 'settings.container.reset',
-      level: WebworkDiagnosticLevel.warn,
+      level: TomDiagnosticLevel.warn,
       fields: {
         'locator': container.locator,
         'backup': ?backup,
@@ -351,7 +352,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
       // its default, and a settings *reset* looks exactly like this. So it is
       // said out loud, because the recoverable case is the one where doing
       // nothing is right.
-      _report(WebworkDiagnosticNotice(
+      _report(TomDiagnosticNotice(
         operation: 'settings.container.locked',
         fields: {'locator': container.locator, 'reason': error.reason},
         message: 'Your settings could not be opened — this device\'s settings '
@@ -365,7 +366,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
       // this build's — and fail-closed like every unreadable state, so the
       // newer build's settings are never overwritten by this one's defaults.
       storageState = WebworkSettingsStorageState.unreadable;
-      _report(WebworkDiagnosticNotice(
+      _report(TomDiagnosticNotice(
         operation: 'settings.container.newer-version',
         fields: {
           'locator': container.locator,
@@ -382,7 +383,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
       // for: the two are indistinguishable from the user's seat — every
       // setting has reverted — and the one thing a person needs to know is the
       // same in both, that no document is involved.
-      _report(WebworkDiagnosticNotice(
+      _report(TomDiagnosticNotice(
         operation: 'settings.container.unreadable',
         fields: {'locator': container.locator, 'reason': '${error.runtimeType}'},
         message: 'Your settings could not be read from this device, so Webwork '
@@ -414,13 +415,13 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   /// is the shell's one-permanent-widget route. Held rather than pushed,
   /// because hydration runs before the first frame: a notice that went straight
   /// to a messenger would go to one that does not exist yet.
-  List<WebworkDiagnosticNotice> get notices => List.unmodifiable(_notices);
-  final List<WebworkDiagnosticNotice> _notices = [];
+  List<TomDiagnosticNotice> get notices => List.unmodifiable(_notices);
+  final List<TomDiagnosticNotice> _notices = [];
 
   /// Returns the pending notices and empties the queue.
-  List<WebworkDiagnosticNotice> takeNotices() {
+  List<TomDiagnosticNotice> takeNotices() {
     if (_notices.isEmpty) return const [];
-    final taken = List<WebworkDiagnosticNotice>.unmodifiable(_notices);
+    final taken = List<TomDiagnosticNotice>.unmodifiable(_notices);
     _notices.clear();
     return taken;
   }
@@ -429,7 +430,7 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   ///
   /// Both halves from one object, so the field map that reaches D3 §7 and the
   /// sentence that reaches the user cannot drift apart.
-  void _report(WebworkDiagnosticNotice notice) {
+  void _report(TomDiagnosticNotice notice) {
     diagnostics.log(notice.event);
     _notices.add(notice);
   }
@@ -437,9 +438,9 @@ class WebworkAppSettings implements WebworkLocationRegistry {
   /// Records a refused write. No notice: the caller already returns `false`,
   /// and the panel that asked for the write is what tells the user.
   void _log(String operation, String action, String reason) {
-    diagnostics.log(WebworkDiagnosticEvent(
+    diagnostics.log(TomDiagnosticEvent(
       operation: operation,
-      level: WebworkDiagnosticLevel.warn,
+      level: TomDiagnosticLevel.warn,
       fields: {
         'locator': container.locator,
         'action': action,
@@ -458,9 +459,9 @@ class WebworkAppSettings implements WebworkLocationRegistry {
     try {
       return read();
     } on WebworkFormatException catch (error) {
-      diagnostics.log(WebworkDiagnosticEvent(
+      diagnostics.log(TomDiagnosticEvent(
         operation: 'settings.group.unreadable',
-        level: WebworkDiagnosticLevel.warn,
+        level: TomDiagnosticLevel.warn,
         fields: {'group': name, 'reason': error.message},
       ));
       return fallback;

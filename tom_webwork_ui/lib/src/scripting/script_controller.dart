@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'script_result_presentation.dart';
@@ -28,7 +29,7 @@ import 'script_result_presentation.dart';
 class WebworkScriptController extends ChangeNotifier {
   WebworkScriptController({
     WebworkScriptHost? host,
-    this.diagnostics = const WebworkNullDiagnostics(),
+    this.diagnostics = const TomNullDiagnostics(),
     ScriptingPermissionSet settings = ScriptingPermissionSet.empty,
     this.persistSettings,
   })  : _host = host ?? const WebworkUnavailableScriptHost(),
@@ -45,7 +46,7 @@ class WebworkScriptController extends ChangeNotifier {
   /// `webworkLogScriptRun`, so this is not a second audit line. It is where the
   /// refusals go — the ones that never reach a host at all, because they were
   /// declined here.
-  final WebworkDiagnostics diagnostics;
+  final TomDiagnostics diagnostics;
 
   WebworkScriptHost _host;
   ScriptingPermissionSet _settings;
@@ -442,12 +443,12 @@ class WebworkScriptController extends ChangeNotifier {
     String reason,
   ) {
     _pendingNotice = message;
-    // Shown *and* recorded, which is what `WebworkDiagnosticNotice` exists for:
+    // Shown *and* recorded, which is what `TomDiagnosticNotice` exists for:
     // the snack bar is consumed on display, so a refusal that happened while
     // nobody was watching the screen would otherwise leave no trace. The fields
     // carry no source and no document content — a locator, a section id, and
     // why.
-    diagnostics.log(WebworkDiagnosticEvent(
+    diagnostics.log(TomDiagnosticEvent(
       operation: 'script.run.refused',
       fields: {
         'documentLocator': locator,

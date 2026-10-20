@@ -12,6 +12,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const idRoot = 'd8400000-0000-4000-8000-000000000001';
@@ -44,7 +45,7 @@ void mergeRemoves(WebworkDocument d, String id) =>
 
 void main() {
   late WebworkDocument d;
-  late List<WebworkDiagnosticNotice> notices;
+  late List<TomDiagnosticNotice> notices;
   late WebworkUndoStack history;
 
   setUp(() {
@@ -66,7 +67,7 @@ void main() {
     expect(history.canUndo, isTrue);
     final notice = notices.single;
     expect(notice.operation, 'document.reverse');
-    expect(notice.level, WebworkDiagnosticLevel.error);
+    expect(notice.level, TomDiagnosticLevel.error);
     expect(notice.message, contains('Rename'));
     expect(notice.message, contains('Nothing in the step was changed'));
     expect(notice.fields['error'], 'ArgumentError');

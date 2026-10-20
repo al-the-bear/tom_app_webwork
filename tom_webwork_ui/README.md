@@ -272,7 +272,7 @@ more than one document at once:
   other three belong to controllers the shell owns, while this one is for a
   finding a **composition root** made about a subsystem the shell may not name
   (S26) — the D3 §1.4 settings container that would not open is the first. It
-  carries a `WebworkDiagnosticNotice`, so the root logs and the shell shows the
+  carries a `TomDiagnosticNotice`, so the root logs and the shell shows the
   same object and the two cannot drift. Notices pending before the shell mounts
   are drained when it attaches; errors are not, because raising a modal out of
   `didChangeDependencies` would build a route while the tree that owns the
@@ -294,7 +294,7 @@ more than one document at once:
   group's is — D3 §1.3 permits no plaintext settings copy, so before a P8 key
   exists the identity is live and will not survive a restart.
 - **Findings are recorded as well as shown (D3 §7.1)** — the controller takes a
-  `WebworkDiagnostics`, defaulting to core's const discard and bound by the
+  `TomDiagnostics`, defaulting to `tom_basics`' const discard and bound by the
   composition root. Every transient surface this controller drives had exactly
   one destination and every one of them was a widget that goes away: a §4.1
   finding is a consumed snack bar, an unopenable folder a dismissed dialog, a
@@ -384,8 +384,8 @@ more than one document at once:
   shows; a controller refusal is rendered as its own `message` (not
   `Bad state: …`), and a **backend's** exception — which this package may not
   name (S26) — gets the step's sentence and a pointer to the D3 §7 log, where
-  the failure is recorded as structure (`webworkFailureFields`: its type and
-  what it reports through `WebworkStructuredFailure`, such as an HTTP status).
+  the failure is recorded as structure (`tomFailureFields`: its type and
+  what it reports through `TomStructuredFailure`, such as an HTTP status).
   Its raw text is never shown or logged: a sidecar parse error can quote the
   file it failed on. The "Annotations are unavailable" dialog and the §5
   source probe follow the same rule.

@@ -18,7 +18,7 @@ library;
 
 import 'dart:async';
 
-import '../diagnostics/diagnostics.dart';
+import 'package:tom_basics/diagnostics.dart';
 import '../model/conflict.dart';
 import '../storage/document_store.dart';
 import '../storage/commit_progress.dart';
@@ -86,7 +86,7 @@ class WebworkSyncEngine {
 
   /// Where each cycle's outcome is recorded (D3 §7.1) — `sync.cycle`, one
   /// event per cycle, with what it pulled, pushed and met.
-  final WebworkDiagnostics diagnostics;
+  final TomDiagnostics diagnostics;
 
   final DateTime Function() _clock;
 
@@ -123,7 +123,7 @@ class WebworkSyncEngine {
     required this.journal,
     Duration pollInterval = defaultPollInterval,
     this.direction = WebworkSyncDirection.twoWay,
-    this.diagnostics = const WebworkNullDiagnostics(),
+    this.diagnostics = const TomNullDiagnostics(),
     DateTime Function()? clock,
   }) : pollInterval = pollInterval < minPollInterval
            ? minPollInterval
@@ -581,13 +581,13 @@ class WebworkSyncEngine {
     final newConflicts = _conflicts.length - record.conflictsBefore;
     final moved = record.pulled || record.pushed || record.drained;
     final level = outcome != 'synced' || newConflicts > 0
-        ? WebworkDiagnosticLevel.warn
+        ? TomDiagnosticLevel.warn
         : moved
-        ? WebworkDiagnosticLevel.info
-        : WebworkDiagnosticLevel.debug;
+        ? TomDiagnosticLevel.info
+        : TomDiagnosticLevel.debug;
     final until = _rateLimitedUntil;
     diagnostics.log(
-      WebworkDiagnosticEvent(
+      TomDiagnosticEvent(
         operation: 'sync.cycle',
         level: level,
         fields: {

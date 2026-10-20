@@ -13,6 +13,10 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
+  # The structured diagnostics port (package:tom_basics/diagnostics.dart) and,
+  # in an io build, its rolling file sink.
+  tom_basics:
+    path: ../../tom_ai/basics/tom_basics
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8

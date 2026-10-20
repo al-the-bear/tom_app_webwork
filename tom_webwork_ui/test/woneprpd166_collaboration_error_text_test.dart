@@ -10,6 +10,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -19,7 +20,7 @@ const _quotedComment = 'Alice: the Q3 numbers are wrong, do not ship';
 
 /// A failure that can describe itself structurally, as the GitHub store's
 /// exception does.
-class _StatusFailure implements Exception, WebworkStructuredFailure {
+class _StatusFailure implements Exception, TomStructuredFailure {
   @override
   Map<String, Object> get diagnosticFields => const {'status': 404};
 
@@ -45,7 +46,7 @@ final class _QuietStore extends WebworkAnnotationStoreBase {
 
 WebworkAnnotationController _controllerFailingWith(
   Object failure,
-  WebworkDiagnostics diagnostics,
+  TomDiagnostics diagnostics,
 ) => WebworkAnnotationController(
   settings: WebworkCollaborationSettings(),
   diagnostics: diagnostics,
@@ -90,7 +91,7 @@ void main() {
       (tester) async {
         final controller = _controllerFailingWith(
           StateError('the folder is already being converted'),
-          WebworkInMemoryDiagnostics(),
+          TomInMemoryDiagnostics(),
         );
         addTearDown(controller.dispose);
         await controller.retain('/docs/one.webwork.kdbx');
@@ -110,7 +111,7 @@ void main() {
       (tester) async {
         final controller = _controllerFailingWith(
           FormatException('could not parse YAML near "$_quotedComment"'),
-          WebworkInMemoryDiagnostics(),
+          TomInMemoryDiagnostics(),
         );
         addTearDown(controller.dispose);
         await controller.retain('/docs/one.webwork.kdbx');
@@ -130,7 +131,7 @@ void main() {
       'WONEPRPD166-3: a failure whose message quotes content logs none of it '
       '[1001]',
       () async {
-        final diagnostics = WebworkInMemoryDiagnostics();
+        final diagnostics = TomInMemoryDiagnostics();
         final controller = _controllerFailingWith(
           FormatException('could not parse YAML near "$_quotedComment"'),
           diagnostics,
@@ -149,7 +150,7 @@ void main() {
 
     test('WONEPRPD166-4: what a failure says about itself structurally is '
         'logged, and its text is not [1001]', () async {
-      final diagnostics = WebworkInMemoryDiagnostics();
+      final diagnostics = TomInMemoryDiagnostics();
       final controller = _controllerFailingWith(_StatusFailure(), diagnostics);
       addTearDown(controller.dispose);
       await controller.retain('github:al-the-bear/docs/one.webwork.kdbx');
@@ -164,7 +165,7 @@ void main() {
 
     test('WONEPRPD166-5: a source probe that could not ask logs what failed as '
         'structure [1001]', () async {
-      final diagnostics = WebworkInMemoryDiagnostics();
+      final diagnostics = TomInMemoryDiagnostics();
       // The first store opened is the folder's live one; every other backend
       // the probe asks fails with a message that quotes content.
       WebworkAnnotationBackend? live;

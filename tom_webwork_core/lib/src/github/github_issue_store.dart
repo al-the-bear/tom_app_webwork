@@ -32,7 +32,7 @@ import 'package:yaml/yaml.dart' as yaml;
 import '../collaboration/annotation_journal.dart';
 import '../collaboration/annotation_merge.dart';
 import '../collaboration/annotation_store.dart';
-import '../diagnostics/diagnostics.dart';
+import 'package:tom_basics/diagnostics.dart';
 import '../model/annotation.dart';
 import '../model/appointment.dart';
 import '../model/collaboration.dart';
@@ -45,7 +45,7 @@ import '../yaml/yaml_writer.dart';
 
 /// Raised when GitHub answers, but not in a way the backend can act on.
 class WebworkGitHubAnnotationException
-    implements Exception, WebworkStructuredFailure {
+    implements Exception, TomStructuredFailure {
   final String sectionId;
   final String operation;
   final Object? cause;
@@ -275,7 +275,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// that crosses GitHub's search ceiling gets a create-flush 100× more
   /// expensive per section with nothing said, and the first sign is a bulk
   /// import drawing throttles for no visible reason.
-  final WebworkDiagnostics diagnostics;
+  final TomDiagnostics diagnostics;
 
   WebworkBackoffPolicy _backoff = WebworkBackoffPolicy.defaults;
 
@@ -319,7 +319,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
     DateTime Function()? clock,
     this.headlineOf,
     this.listConsistencyWindow = defaultListConsistencyWindow,
-    this.diagnostics = const WebworkNullDiagnostics(),
+    this.diagnostics = const TomNullDiagnostics(),
   })  : journal = journal ?? WebworkMemoryAnnotationJournal(),
         clock = clock ?? (() => DateTime.now().toUtc());
 
@@ -594,9 +594,9 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
     required int reportedTotal,
     required int page,
   }) {
-    diagnostics.log(WebworkDiagnosticEvent(
+    diagnostics.log(TomDiagnosticEvent(
       operation: 'annotation.marker-index.incomplete',
-      level: WebworkDiagnosticLevel.warn,
+      level: TomDiagnosticLevel.warn,
       at: clock(),
       fields: {
         'repository': '$owner/$repo',
@@ -747,9 +747,9 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
     );
     if (wait == null) return false;
     _pause = WebworkAnnotationPause(kind: wait.kind, until: wait.until);
-    diagnostics.log(WebworkDiagnosticEvent(
+    diagnostics.log(TomDiagnosticEvent(
       operation: 'annotation.paused',
-      level: WebworkDiagnosticLevel.warn,
+      level: TomDiagnosticLevel.warn,
       at: clock(),
       fields: {
         'repository': '$owner/$repo',

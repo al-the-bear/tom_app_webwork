@@ -14,6 +14,7 @@ import 'dart:async';
 import 'dart:isolate';
 
 import 'package:meta/meta.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../transport/ai_transport.dart';
@@ -40,7 +41,7 @@ class WebworkAiSessionManager {
 
   /// Where a run's lifecycle is logged (§12.7 rule 4) and an unmapped
   /// far-end message type is reported, never with any of its text.
-  final WebworkDiagnostics diagnostics;
+  final TomDiagnostics diagnostics;
 
   /// How long a cancelled run may take to stop before its isolate is.
   final Duration cancelGrace;
@@ -52,7 +53,7 @@ class WebworkAiSessionManager {
   WebworkAiSessionManager({
     this.hosting = WebworkAiSessionHosting.isolate,
     WebworkAiTrails? trails,
-    this.diagnostics = const WebworkNullDiagnostics(),
+    this.diagnostics = const TomNullDiagnostics(),
     this.cancelGrace = const Duration(seconds: 2),
   }) : trails = trails ?? WebworkAiTrails();
 
@@ -114,9 +115,9 @@ class WebworkAiSessionManager {
 
   void _log(String operation, String sessionId, _Run run,
           [Map<String, Object?> more = const {}]) =>
-      diagnostics.log(WebworkDiagnosticEvent(
+      diagnostics.log(TomDiagnosticEvent(
         operation: operation,
-        level: WebworkDiagnosticLevel.info,
+        level: TomDiagnosticLevel.info,
         fields: {'session': sessionId, 'run': run.id, ...more},
       ));
 }
@@ -303,9 +304,9 @@ class _Session {
         if (run == null || run.id != message['runId']) return;
         unawaited(_answerTool(run, message));
       case 'unmapped':
-        manager.diagnostics.log(WebworkDiagnosticEvent(
+        manager.diagnostics.log(TomDiagnosticEvent(
           operation: 'ai.transport.unmapped',
-          level: WebworkDiagnosticLevel.debug,
+          level: TomDiagnosticLevel.debug,
           fields: {
             'transport': _transport?.id,
             'type': message['type'],
@@ -454,9 +455,9 @@ class _Session {
       WebworkAiSessionClosed(WebworkAiSessionCloseReason.failed,
           message: message),
     );
-    manager.diagnostics.log(WebworkDiagnosticEvent(
+    manager.diagnostics.log(TomDiagnosticEvent(
       operation: 'ai.session.failed',
-      level: WebworkDiagnosticLevel.warn,
+      level: TomDiagnosticLevel.warn,
       fields: {'session': id, 'reason': message},
     ));
   }

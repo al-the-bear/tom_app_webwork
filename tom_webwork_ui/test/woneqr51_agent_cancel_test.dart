@@ -11,6 +11,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -71,10 +72,10 @@ class _StallingToolProvider extends WebworkAiProvider {
   WebworkAppState app,
   _StallingToolProvider provider,
   WebworkDocument document,
-  WebworkInMemoryDiagnostics log,
+  TomInMemoryDiagnostics log,
 }) _harness() {
   final provider = _StallingToolProvider();
-  final log = WebworkInMemoryDiagnostics();
+  final log = TomInMemoryDiagnostics();
   final keys = WebworkKeyController(
     provider: WebworkKeyProvider(),
     store: WebworkInMemoryKeyStore(),

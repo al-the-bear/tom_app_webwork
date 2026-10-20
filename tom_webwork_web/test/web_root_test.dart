@@ -27,6 +27,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -73,7 +74,7 @@ void main() {
       await tester.pump();
       final state = stateOf(tester);
       expect(state.scriptSourceEditor, isNull);
-      final logged = (state.diagnostics as WebworkInMemoryDiagnostics).events
+      final logged = (state.diagnostics as TomInMemoryDiagnostics).events
           .where((e) => e.operation == 'script.editor.unavailable');
       expect(logged.single.fields['reason'], 'no summaries here');
     },

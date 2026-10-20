@@ -12,6 +12,10 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
+  # The structured diagnostics port (package:tom_basics/diagnostics.dart) and,
+  # in an io build, its rolling file sink.
+  tom_basics:
+    path: ../../tom_ai/basics/tom_basics
   # `@visibleForTesting`: the test seams this package declares (the
   # unreferenced-export audit, `tom_webwork_core/tool/check_unreferenced_exports.dart`).
   meta: ^1.15.0

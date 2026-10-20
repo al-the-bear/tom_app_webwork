@@ -14,6 +14,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -24,8 +25,8 @@ const _locator = '/docs/handbook.webwork.kdbx';
 const _warning = 'Folder /docs holds both collaboration files.';
 
 /// A §4.1-shaped finding: a sentence to show and a payload to log.
-WebworkDiagnosticNotice _finding([String message = _warning]) =>
-    WebworkDiagnosticNotice(
+TomDiagnosticNotice _finding([String message = _warning]) =>
+    TomDiagnosticNotice(
       operation: webworkCollaborationDiscoveryOperation,
       fields: const {'folder': '/docs', 'using': 'kdbx'},
       message: message,
@@ -59,12 +60,12 @@ WebworkDocument _doc() {
 }
 
 WebworkAnnotationController _controller({
-  List<WebworkDiagnosticNotice> warnings = const [],
-  WebworkDiagnostics? diagnostics,
+  List<TomDiagnosticNotice> warnings = const [],
+  TomDiagnostics? diagnostics,
 }) =>
     WebworkAnnotationController(
       settings: WebworkCollaborationSettings(),
-      diagnostics: diagnostics ?? const WebworkNullDiagnostics(),
+      diagnostics: diagnostics ?? const TomNullDiagnostics(),
       createStore: (scope, backend, form) =>
           WebworkAnnotationStoreResult(_EmptyStore(scope), warnings: warnings),
     );

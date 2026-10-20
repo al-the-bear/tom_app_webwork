@@ -647,7 +647,7 @@ projection that has something to report now has somewhere to report it:
 `WebworkProjectionContext` carries a `warn` sink wired to the same `warnings`
 list the visitor's own exclusions use, so a §8 flow has one list to surface. It
 defaults to a const no-op rather than being nullable, for the reason
-`WebworkNullDiagnostics` does.
+`TomNullDiagnostics` does.
 
 The dataset projection is what that sink is for, and the line it reports across
 is **stored vs computed** — D25 §3.1's own line, not a wave boundary. A body
@@ -1356,7 +1356,7 @@ changes a close would discard.
 
 **A refused lifecycle command is one notice.** `webworkStorageFailureNotice`
 turns whatever an open, a create or a save met into a
-`WebworkDiagnosticNotice`: the storage layer's own sentence to show, and
+`TomDiagnosticNotice`: the storage layer's own sentence to show, and
 fields to log that carry the locator and the failure's type and never the
 sentence. A format refusal (`WebworkVersionException`,
 `WebworkNameCollisionException`, `WebworkMergeRefusedException`) is shown in
@@ -2101,22 +2101,25 @@ A frame's `member` is on the frame and deliberately absent from its log form,
 for the same reason: a line number is a coordinate, a function name is a
 fragment of the program.
 
-Beneath it sits the **D3 §7 diagnostics port**: `WebworkDiagnostics` with the
-four §7.1 levels, and `WebworkDiagnosticEvent` carrying a UTC timestamp, a
+Beneath it sits the **D3 §7 diagnostics port**, which core depends on rather
+than defines: `tom_basics`' `package:tom_basics/diagnostics.dart`, an entry
+point that imports nothing (the `tom_basics` barrel reaches `http`, so S26 bans
+it here). `TomDiagnostics` has the
+four §7.1 levels, and `TomDiagnosticEvent` carrying a UTC timestamp, a
 dotted operation name and a **structured** field map — structured rather than
 pre-formatted, because §7.1 makes redaction structural and a string that has
 already interpolated its arguments can no longer tell a locator from a password.
-Two sinks ship: `WebworkNullDiagnostics`, a const discard that is the *default*
+Two sinks need no platform: `TomNullDiagnostics`, a const discard that is the *default*
 rather than a nullable field (so no build carries a null check at a log site,
 and forgetting to bind a sink cannot change what a program does), and a bounded
-oldest-out `WebworkInMemoryDiagnostics` ring, since a diagnostics sink that grows
+oldest-out `TomInMemoryDiagnostics` ring, since a diagnostics sink that grows
 without limit is a memory leak wearing a useful name. `webworkLogScriptRun` is
 the one script-run emitter: its level follows the *outcome* and never the
 narrowing, and it carries a `sourceHash` rather than the program, so a run stays
 identifiable in a log that can still be attached to a bug report.
 
 The §7.1 **rolling device-local file** is the third sink,
-`WebworkFileDiagnostics`, and it is behind `tom_webwork_io.dart` because it
+`TomFileDiagnostics`, in `package:tom_basics/diagnostics_io.dart` because it
 needs `dart:io` and the default barrel must still link under dart2js. Four
 things about it are decisions rather than plumbing. It writes **one JSON object
 per line** from the event's own map, so the payload is still data when it
@@ -2139,7 +2142,7 @@ excluded by default, since a debug line is written for somebody who is looking
 — is one device setting away rather than a rebuild. A value that names no level
 states nothing.
 
-Beside the event sits `WebworkDiagnosticNotice`, for a finding that has to be
+Beside the event sits `TomDiagnosticNotice`, for a finding that has to be
 **both shown and logged**. Some findings are addressed to a person as well as to
 a log — the D11 §4.1 both-present case is the first — and a person needs a
 sentence. Handing the sink that sentence would defeat the structural-redaction
@@ -2165,8 +2168,8 @@ Two rules hold at every producer. **Locators and classes, never contents**: a
 line names a document by locator and a section by UUID, and an error by its
 type — not a headline, a body, an undo label (which is the user's words), a
 password field or a key. A failure enters as its type and whatever it says
-about itself structurally — `webworkFailureFields`, over the
-`WebworkStructuredFailure` a failure implements to report an HTTP status, an
+about itself structurally — `tomFailureFields`, over the
+`TomStructuredFailure` a failure implements to report an HTTP status, an
 operation or a locator — and **never as its text**, which a producer outside
 this codebase wrote and which can quote the file it failed on. And the field
 map is **data**: nothing is interpolated into a sentence on the way in.
@@ -2806,7 +2809,7 @@ Five libraries, split by what they force a consumer to link:
 | `package:tom_webwork_core/tom_webwork_kdbx.dart` | `kdbx` (GPL-3.0) | the KDBX container: `WebworkKdbxStore`, `WebworkKeyProvider` (the KDBX binding of the key port), the settings store |
 | `package:tom_webwork_core/tom_webwork_github.dart` | `tom_github_api` + an HTTP stack | GitHub-backed storage (D3 §2.3) and issue-thread annotations (D11 §6) |
 | `package:tom_webwork_core/tom_webwork_cipher.dart` | `pointycastle` | D3 §3.2's cache encryption: `WebworkAesGcmCacheCipher` |
-| `package:tom_webwork_core/tom_webwork_io.dart` | `dart:io` | the local filesystem: `WebworkLocalFileSystemStorage`, `WebworkDirectoryBundleMedium`, the directory save/load pair, the directory ↔ ZIP repackaging pair (`webworkZipFromDirectory`, `webworkDirectoryFromZip`) — the D3 §7.1 rolling log, `WebworkFileDiagnostics` — and the machine as the Node search sees it, `WebworkProcessNodeHost` / `webworkNodeResolverFor` (woneqrb4) |
+| `package:tom_webwork_core/tom_webwork_io.dart` | `dart:io` | the local filesystem: `WebworkLocalFileSystemStorage`, `WebworkDirectoryBundleMedium`, the directory save/load pair, the directory ↔ ZIP repackaging pair (`webworkZipFromDirectory`, `webworkDirectoryFromZip`) — and the machine as the Node search sees it, `WebworkProcessNodeHost` / `webworkNodeResolverFor` (woneqrb4) |
 
 **Sharing a test helper between packages.** A package's `test/` directory
 cannot be imported from another package, so a helper two packages' suites need

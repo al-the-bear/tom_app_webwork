@@ -35,7 +35,7 @@ import 'dart:async';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
-import '../diagnostics/diagnostics.dart';
+import 'package:tom_basics/diagnostics.dart';
 import '../store/bundle_medium.dart';
 import 'ai_sessions.dart';
 import 'live_trail.dart';
@@ -54,7 +54,7 @@ class WebworkAiQuestTarget {
 /// Writes the sessions' trail files.
 class WebworkAiTrailFileWriter {
   final WebworkAiTrails trails;
-  final WebworkDiagnostics diagnostics;
+  final TomDiagnostics diagnostics;
 
   /// How long a streaming run's changes wait before they are written: 250 ms
   /// (§12.6), shorter only in a test.
@@ -83,7 +83,7 @@ class WebworkAiTrailFileWriter {
     required WebworkBundleMedium medium,
     required String directory,
     required String reason,
-    this.diagnostics = const WebworkNullDiagnostics(),
+    this.diagnostics = const TomNullDiagnostics(),
     this.coalesce = const Duration(milliseconds: 250),
     this.maxBytes = 1 << 20,
   })  : _medium = medium,
@@ -276,9 +276,9 @@ class WebworkAiTrailFileWriter {
         _failing.remove('$sessionId/history');
       } on Object catch (error) {
         if (_failing.add('$sessionId/history')) {
-          diagnostics.log(WebworkDiagnosticEvent(
+          diagnostics.log(TomDiagnosticEvent(
             operation: 'ai.trail.write_failed',
-            level: WebworkDiagnosticLevel.warn,
+            level: TomDiagnosticLevel.warn,
             fields: {
               'path': p.join(target.folder, 'history'),
               'error': error.runtimeType.toString(),
@@ -317,9 +317,9 @@ class WebworkAiTrailFileWriter {
         // Once per episode: a directory that cannot be written refuses every
         // write, and a line per write would bury everything else in the log.
         if (_failing.add(sessionId)) {
-          diagnostics.log(WebworkDiagnosticEvent(
+          diagnostics.log(TomDiagnosticEvent(
             operation: 'ai.trail.write_failed',
-            level: WebworkDiagnosticLevel.warn,
+            level: TomDiagnosticLevel.warn,
             fields: {'path': path, 'error': error.runtimeType.toString()},
           ));
         }

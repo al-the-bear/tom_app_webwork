@@ -53,7 +53,7 @@ void main() {
               .whereType<File>()
               .where((f) => f.path.endsWith('.dart'))) {
         final text = file.readAsStringSync();
-        if (!text.contains('WebworkDiagnostic') &&
+        if (!text.contains('TomDiagnostic') &&
             !text.contains('webworkLogScriptRun')) {
           continue;
         }

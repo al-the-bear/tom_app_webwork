@@ -35,6 +35,7 @@
 /// states, and the reassurance has to be true of the one that actually failed.
 library;
 
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// A human name for a D11 §5 backend.
@@ -129,7 +130,7 @@ String webworkSourceProbeFailureMessage(
 /// Never the failure's own text: a `toString()` was written for a developer
 /// (a `StateError` prints `Bad state: …`), and a sidecar parse error quotes
 /// the file it failed on, which is where people's comments are. What the
-/// failure was is in the D3 §7 log as structure ([webworkFailureFields]); the
+/// failure was is in the D3 §7 log as structure ([tomFailureFields]); the
 /// dialog says what it means and points there.
 String webworkAnnotationOpenFailureMessage(Object error) {
   if (error is WebworkAnnotationBackendUnavailable) {
@@ -143,7 +144,7 @@ String webworkAnnotationOpenFailureMessage(Object error) {
   // The controller's own refusals: written for a reader, and only the
   // `Bad state: ` prefix is a developer's.
   if (error is StateError) return error.message;
-  if (error is WebworkStructuredFailure) {
+  if (error is TomStructuredFailure) {
     final status = error.diagnosticFields['status'];
     if (status != null) {
       return 'The service that holds them answered with an error '

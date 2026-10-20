@@ -43,7 +43,7 @@ class WebworkProjectionContext {
   /// the next.
   ///
   /// A const no-op default rather than a nullable field, for the reason
-  /// `WebworkNullDiagnostics` is one: no projection should carry a null check
+  /// `TomNullDiagnostics` is one: no projection should carry a null check
   /// at a report site, and forgetting to bind a sink must not change what the
   /// program does.
   final void Function(String message) warn;

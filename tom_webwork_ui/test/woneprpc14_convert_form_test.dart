@@ -16,6 +16,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -117,11 +118,11 @@ class _Folder {
 WebworkAnnotationController _controller(
   _Folder folder, {
   bool withConverter = true,
-  WebworkDiagnostics? diagnostics,
+  TomDiagnostics? diagnostics,
 }) =>
     WebworkAnnotationController(
       settings: WebworkCollaborationSettings(),
-      diagnostics: diagnostics ?? const WebworkNullDiagnostics(),
+      diagnostics: diagnostics ?? const TomNullDiagnostics(),
       createStore: folder.store,
       convertContainer: withConverter ? folder.convert : null,
     );
@@ -162,7 +163,7 @@ void main() {
     });
 
     test('WONEPRPC14-12: records what it did [0918]', () async {
-      final sink = WebworkInMemoryDiagnostics();
+      final sink = TomInMemoryDiagnostics();
       final folder = _Folder();
       final controller = _controller(folder, diagnostics: sink);
       await controller.retain(_locator);

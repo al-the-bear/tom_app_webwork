@@ -31,7 +31,7 @@ import 'dart:typed_data';
 import 'package:meta/meta.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
-import '../diagnostics/diagnostics.dart';
+import 'package:tom_basics/diagnostics.dart';
 import '../storage/storage.dart';
 import '../yaml/section_codec.dart';
 import '../yaml/yaml_writer.dart';
@@ -260,15 +260,15 @@ class WebworkDeviceSettings {
   /// D3 §7.1: the log's level, or null when this device states none and the
   /// default (`info`) applies. A value that names no level states nothing,
   /// rather than failing the whole file over one hand-edited key.
-  WebworkDiagnosticLevel? get diagnosticsLogLevel {
+  TomDiagnosticLevel? get diagnosticsLogLevel {
     final value = _values[diagnosticsLogLevelKey];
-    for (final level in WebworkDiagnosticLevel.values) {
+    for (final level in TomDiagnosticLevel.values) {
       if (level.name == value) return level;
     }
     return null;
   }
 
-  set diagnosticsLogLevel(WebworkDiagnosticLevel? level) =>
+  set diagnosticsLogLevel(TomDiagnosticLevel? level) =>
       this[diagnosticsLogLevelKey] = level?.name;
 
   /// D3 §3.1: the cache quota, or null when this device states none and the

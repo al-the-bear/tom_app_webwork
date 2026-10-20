@@ -29,6 +29,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../sync/sync_controller.dart';
@@ -106,12 +107,12 @@ class WebworkAnnotationStoreResult {
 
   /// Findings from building this store — each one a sentence to show and a
   /// payload to log (D3 §7.1).
-  final List<WebworkDiagnosticNotice> warnings;
+  final List<TomDiagnosticNotice> warnings;
 
   WebworkAnnotationStoreResult(
     this.store, {
     this.container,
-    List<WebworkDiagnosticNotice> warnings = const [],
+    List<TomDiagnosticNotice> warnings = const [],
   }) : warnings = List.unmodifiable(warnings);
 
   @override
@@ -132,7 +133,7 @@ class WebworkAnnotationNotice {
   final WebworkAnnotationScope scope;
 
   /// The finding, both halves of it.
-  final WebworkDiagnosticNotice finding;
+  final TomDiagnosticNotice finding;
 
   const WebworkAnnotationNotice({required this.scope, required this.finding});
 
@@ -559,7 +560,7 @@ class WebworkAnnotationController extends ChangeNotifier {
   /// that logs nowhere behaves identically to one that logs, which is what
   /// makes forgetting to bind a sink a loss of records and never a change of
   /// behaviour.
-  final WebworkDiagnostics diagnostics;
+  final TomDiagnostics diagnostics;
 
   final WebworkCollaborationConverter? _convert;
 
@@ -578,7 +579,7 @@ class WebworkAnnotationController extends ChangeNotifier {
     WebworkCollaborationConverter? convertContainer,
     WebworkCollaborationSyncUnitFactory? syncUnits,
     this.sync,
-    this.diagnostics = const WebworkNullDiagnostics(),
+    this.diagnostics = const TomNullDiagnostics(),
     this.persistSettings,
     this.persistIdentity,
     this.identity = WebworkIdentity.unknown,
@@ -661,7 +662,7 @@ class WebworkAnnotationController extends ChangeNotifier {
   /// recorded here therefore outlives the snack bar that showed it.
   void _record(
     WebworkAnnotationScope scope,
-    List<WebworkDiagnosticNotice> findings, {
+    List<TomDiagnosticNotice> findings, {
     bool display = true,
   }) {
     for (final finding in findings) {
@@ -689,7 +690,7 @@ class WebworkAnnotationController extends ChangeNotifier {
   /// shown at whatever unrelated moment happened to notify next.
   void reportDeliveryFailure(
     WebworkAnnotationScope scope,
-    WebworkDiagnosticNotice finding,
+    TomDiagnosticNotice finding,
   ) {
     _record(scope, [finding]);
     if (!_disposed) notifyListeners();
@@ -812,14 +813,14 @@ class WebworkAnnotationController extends ChangeNotifier {
       // which is D3 §7.1's rule stated as the shape of the map rather than as
       // care taken at the call site — and the failure enters it as its type
       // and what it says about itself structurally, never as its text.
-      diagnostics.log(WebworkDiagnosticEvent(
+      diagnostics.log(TomDiagnosticEvent(
         operation: 'collaboration.open.failed',
-        level: WebworkDiagnosticLevel.error,
+        level: TomDiagnosticLevel.error,
         fields: {
           'folder': scope.folder,
           // Structure only (D3 §7.1): the failure's text can quote the file
           // it failed on.
-          ...webworkFailureFields(error),
+          ...tomFailureFields(error),
         },
       ));
     } finally {
@@ -1044,13 +1045,13 @@ class WebworkAnnotationController extends ChangeNotifier {
         unreachable[backend] = error;
         // The panel says only that the check could not be made; what failed is
         // recorded here, as structure (D3 §7.1).
-        diagnostics.log(WebworkDiagnosticEvent(
+        diagnostics.log(TomDiagnosticEvent(
           operation: 'collaboration.probe.failed',
-          level: WebworkDiagnosticLevel.warn,
+          level: TomDiagnosticLevel.warn,
           fields: {
             'folder': scope.folder,
             'backend': backend.wire,
-            ...webworkFailureFields(error),
+            ...tomFailureFields(error),
           },
         ));
       }
@@ -1318,7 +1319,7 @@ class WebworkAnnotationController extends ChangeNotifier {
 
     try {
       final reached = await convert(scope, target);
-      diagnostics.log(WebworkDiagnosticEvent(
+      diagnostics.log(TomDiagnosticEvent(
         operation: 'collaboration.convert',
         fields: {
           'folder': scope.folder,
@@ -1332,14 +1333,14 @@ class WebworkAnnotationController extends ChangeNotifier {
         to: reached,
       );
     } catch (error) {
-      diagnostics.log(WebworkDiagnosticEvent(
+      diagnostics.log(TomDiagnosticEvent(
         operation: 'collaboration.convert.failed',
-        level: WebworkDiagnosticLevel.error,
+        level: TomDiagnosticLevel.error,
         fields: {
           'folder': scope.folder,
           'from': from.name,
           'to': target.name,
-          ...webworkFailureFields(error),
+          ...tomFailureFields(error),
         },
       ));
       rethrow;
@@ -1390,14 +1391,14 @@ class WebworkAnnotationController extends ChangeNotifier {
       _errors.add(
         WebworkAnnotationError(scope: scope, error: error, stackTrace: stack),
       );
-      diagnostics.log(WebworkDiagnosticEvent(
+      diagnostics.log(TomDiagnosticEvent(
         operation: 'collaboration.open.failed',
-        level: WebworkDiagnosticLevel.error,
+        level: TomDiagnosticLevel.error,
         fields: {
           'folder': scope.folder,
           // Structure only (D3 §7.1): the failure's text can quote the file
           // it failed on.
-          ...webworkFailureFields(error),
+          ...tomFailureFields(error),
         },
       ));
     }

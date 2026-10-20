@@ -162,7 +162,7 @@ See the D3 §5 amendment recorded in `wave1.spec_technical_design.webwork.md`.
   annotation controller. `ai` is omitted, so the controller's default provider
   reports unavailable — truthful, since both D13 §2.3 transports are local
   processes a tab cannot start. The annotation controller is given a bounded
-  in-memory `WebworkDiagnostics`, and unlike the desktop root that is where it
+  in-memory `TomDiagnostics`, and unlike the desktop root that is where it
   **stays**: §7.1's device-local rolling file wants a filesystem, which a tab
   does not have, so this is the browser's answer rather than a placeholder. It
   is given **no** `convertContainer`, for the reason it registers no KDBX codec

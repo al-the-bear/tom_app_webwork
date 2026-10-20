@@ -19,6 +19,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -77,7 +78,7 @@ void main() {
       // that is deliberate (a restored keychain must still recover) — so the
       // bootstrap mints a *new* secret under the *same* handle, and the
       // existing file no longer opens.
-      final log = WebworkInMemoryDiagnostics();
+      final log = TomInMemoryDiagnostics();
       final settings = await WebworkAppSettings.local(
         keys: WebworkKeyProvider(),
         secrets: WipedSecretStore(),
@@ -92,7 +93,7 @@ void main() {
           .toList();
       expect(locked, hasLength(1));
       expect(locked.single.fields['locator'], containerPath());
-      expect(locked.single.level, WebworkDiagnosticLevel.warn);
+      expect(locked.single.level, TomDiagnosticLevel.warn);
 
       // (b) The container is byte-identical. `_persist` fails closed, so a
       // session running on defaults never writes those defaults back over the
@@ -113,7 +114,7 @@ void main() {
         keys: WebworkKeyProvider(),
         secrets: WipedSecretStore(),
         directory: dir.path,
-        diagnostics: WebworkInMemoryDiagnostics(),
+        diagnostics: TomInMemoryDiagnostics(),
       );
       await settings.hydrate();
 
@@ -147,7 +148,7 @@ void main() {
           locator: '${dir.path}/${WebworkDeviceSettings.fileName}',
           storage: const WebworkLocalFileSystemStorage(),
         ),
-        diagnostics: WebworkInMemoryDiagnostics(),
+        diagnostics: TomInMemoryDiagnostics(),
       );
       await settings.hydrate();
 
@@ -162,7 +163,7 @@ void main() {
       final secrets = WebworkInMemorySecretStore();
       final before = await seedContainer(secrets);
 
-      final log = WebworkInMemoryDiagnostics();
+      final log = TomInMemoryDiagnostics();
       final settings = await WebworkAppSettings.local(
         keys: WebworkKeyProvider(),
         secrets: WipedSecretStore(),
@@ -263,7 +264,7 @@ void main() {
       );
       addTearDown(app.dispose);
 
-      app.reportNotice(WebworkDiagnosticNotice(
+      app.reportNotice(TomDiagnosticNotice(
         operation: 'settings.container.locked',
         fields: const {'locator': 'settings.webwork.kdbx'},
         message: 'Your settings could not be opened. '

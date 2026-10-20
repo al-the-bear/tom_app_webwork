@@ -20,7 +20,7 @@ library;
 
 import '../collaboration/annotation_edit.dart';
 import '../collaboration/annotation_store.dart';
-import '../diagnostics/diagnostics.dart';
+import 'package:tom_basics/diagnostics.dart';
 import '../formula/formula_rewrite.dart';
 import '../model/comment.dart';
 import '../model/ref.dart';
@@ -222,16 +222,16 @@ Future<WebworkAnnotationFollow> webworkFollowInline(
 /// still on the section they were on — kept, not lost, and shown there at
 /// section level (D2 §4.2). Carries locators and a class name, never an
 /// annotation's content (D3 §7.1).
-WebworkDiagnosticNotice webworkAnnotationFollowNotice({
+TomDiagnosticNotice webworkAnnotationFollowNotice({
   required String scope,
   required String sectionId,
   required String label,
   required int moved,
   required Object error,
 }) =>
-    WebworkDiagnosticNotice(
+    TomDiagnosticNotice(
       operation: 'annotation.follow',
-      level: WebworkDiagnosticLevel.error,
+      level: TomDiagnosticLevel.error,
       fields: {
         'scope': scope,
         'section': sectionId,

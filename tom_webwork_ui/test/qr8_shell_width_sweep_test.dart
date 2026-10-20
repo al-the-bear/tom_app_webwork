@@ -50,6 +50,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -287,10 +288,10 @@ class _StoppedLog implements WebworkDiagnosticsLog {
   Future<void> reveal() async {}
 
   @override
-  WebworkDiagnosticLevel get level => WebworkDiagnosticLevel.info;
+  TomDiagnosticLevel get level => TomDiagnosticLevel.info;
 
   @override
-  Future<bool> setLevel(WebworkDiagnosticLevel level) async => false;
+  Future<bool> setLevel(TomDiagnosticLevel level) async => false;
 }
 
 /// The location browser D4 §5's Locations sections list: two long places.
@@ -1901,11 +1902,11 @@ void main() {
         'showWebworkStorageFailure',
         (context, _) => showWebworkStorageFailure(
           context,
-          notice: WebworkDiagnosticNotice(
+          notice: TomDiagnosticNotice(
             operation: 'storage.save',
             fields: {'path': longLocator, 'cause': longReason},
             message: longReason,
-            level: WebworkDiagnosticLevel.error,
+            level: TomDiagnosticLevel.error,
           ),
           locator: longLocator,
           step: WebworkStorageStep.save,

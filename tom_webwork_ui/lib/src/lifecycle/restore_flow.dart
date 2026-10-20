@@ -1,6 +1,7 @@
 /// D4 §2.2: the pane and tab arrangement "restore[s] on start".
 library;
 
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../controller/workspace_controller.dart';
@@ -45,7 +46,7 @@ Future<void> restoreWebworkWorkspace(
       } on StateError catch (error) {
         why = _sentence(locator, error);
       }
-      final notice = WebworkDiagnosticNotice(
+      final notice = TomDiagnosticNotice(
         operation: 'workspace.restore.skipped',
         fields: {'locator': locator},
         message: '"$locator" was not reopened. $why',

@@ -14,6 +14,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 // The KDBX binding: this root opens encrypted documents, so it links the
@@ -39,7 +40,7 @@ WebworkAppState buildDesktopRoot() {
   //    `dart:io` backend that swaps in at this one binding. Every producer
   //    takes the port rather than reaching for a logger, which is what makes
   //    that a one-line change.
-  final diagnostics = WebworkInMemoryDiagnostics();
+  final diagnostics = TomInMemoryDiagnostics();
   // 1. Which key store (P8). It starts in-session and is replaced with the D3
   //    §1.2 `keys` group once the settings container is open — that group lives
   //    *inside* `settings.webwork.kdbx`, so there is nothing to bind until the

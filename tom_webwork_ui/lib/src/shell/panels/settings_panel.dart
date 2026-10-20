@@ -27,6 +27,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../../ai/ai_controller.dart';
@@ -1882,11 +1883,11 @@ class WebworkDiagnosticsSettingsSection extends StatefulWidget {
 }
 
 /// What each level keeps, in the words the section uses.
-String _logLevelLabel(WebworkDiagnosticLevel level) => switch (level) {
-  WebworkDiagnosticLevel.error => 'Errors only',
-  WebworkDiagnosticLevel.warn => 'Errors and warnings',
-  WebworkDiagnosticLevel.info => 'Operations (default)',
-  WebworkDiagnosticLevel.debug => 'Everything, for troubleshooting',
+String _logLevelLabel(TomDiagnosticLevel level) => switch (level) {
+  TomDiagnosticLevel.error => 'Errors only',
+  TomDiagnosticLevel.warn => 'Errors and warnings',
+  TomDiagnosticLevel.info => 'Operations (default)',
+  TomDiagnosticLevel.debug => 'Everything, for troubleshooting',
 };
 
 class _DiagnosticsSettingsSectionState
@@ -1896,7 +1897,7 @@ class _DiagnosticsSettingsSectionState
 
   Future<void> _setLevel(
     WebworkDiagnosticsLog log,
-    WebworkDiagnosticLevel level,
+    TomDiagnosticLevel level,
   ) async {
     final saved = await log.setLevel(level);
     if (!mounted) return;
@@ -1936,7 +1937,7 @@ class _DiagnosticsSettingsSectionState
             ),
           ],
           const SizedBox(height: 6),
-          DropdownButton<WebworkDiagnosticLevel>(
+          DropdownButton<TomDiagnosticLevel>(
             key: const Key('webwork-diagnostics-level'),
             // The panel's width, so a label never runs past a phone's edge.
             isExpanded: true,
@@ -1945,7 +1946,7 @@ class _DiagnosticsSettingsSectionState
               if (level != null) unawaited(_setLevel(log, level));
             },
             items: [
-              for (final level in WebworkDiagnosticLevel.values)
+              for (final level in TomDiagnosticLevel.values)
                 DropdownMenuItem(
                   key: Key('webwork-diagnostics-level-${level.name}'),
                   value: level,

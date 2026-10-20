@@ -1,7 +1,7 @@
 /// The `dart:io` half of the Node search: the machine as `webworkDiscoverNode`
 /// sees it (spec_ai_integration §2.3, woneqrb4).
 ///
-/// Behind `tom_webwork_io.dart` for the reason `WebworkFileDiagnostics` is:
+/// Behind `tom_webwork_io.dart` for the reason `TomFileDiagnostics` is:
 /// the search itself is platform-neutral and lives in the default barrel; the
 /// `PATH` read, the `stat`s and the `--version` run are not, and a library
 /// that imports `dart:io` does not link under dart2js at all (seam S26).

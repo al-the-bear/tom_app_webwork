@@ -44,6 +44,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../keys/key_prompt.dart';
@@ -698,13 +699,13 @@ class _WebworkBackendMigrationPanelState
     // other acts are this panel's, so it records them — as structure, since
     // the sentence below deliberately does not carry the failure's text.
     if (step != WebworkMigrationStep.convert) {
-      widget.controller.diagnostics.log(WebworkDiagnosticEvent(
+      widget.controller.diagnostics.log(TomDiagnosticEvent(
         operation: 'collaboration.migrate.failed',
-        level: WebworkDiagnosticLevel.error,
+        level: TomDiagnosticLevel.error,
         fields: {
           'folder': widget.scope.folder,
           'step': step.name,
-          ...webworkFailureFields(error),
+          ...tomFailureFields(error),
         },
       ));
     }

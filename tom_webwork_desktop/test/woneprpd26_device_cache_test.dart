@@ -9,6 +9,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_cipher.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
@@ -157,7 +158,7 @@ void main() {
   test(
       'WONEPRPD26-A5: a sealed cache with no keychain to keep its key in is '
       'no cache — and never a plaintext one [0929]', () async {
-    final log = WebworkInMemoryDiagnostics();
+    final log = TomInMemoryDiagnostics();
     final owner = WebworkDeviceCache(
       dataDirectory: data.path,
       secrets: BrokenSecretStore(),

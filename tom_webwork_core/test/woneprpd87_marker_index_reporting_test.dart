@@ -13,6 +13,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_github_api/testing.dart';
@@ -22,7 +23,7 @@ import 'woneprpc70_marker_enumeration_test.dart' show sectionIds;
 
 WebworkGitHubIssueAnnotationStore storeWith(
   FakeGitHubServer server,
-  WebworkInMemoryDiagnostics log,
+  TomInMemoryDiagnostics log,
 ) {
   final parts = h.slug.split('/');
   return WebworkGitHubIssueAnnotationStore(
@@ -49,7 +50,7 @@ Future<FakeGitHubServer> repositoryOf(int n) async {
   return server;
 }
 
-List<WebworkDiagnosticEvent> findings(WebworkInMemoryDiagnostics log) => log
+List<TomDiagnosticEvent> findings(TomInMemoryDiagnostics log) => log
     .events
     .where((e) => e.operation == 'annotation.marker-index.incomplete')
     .toList();
@@ -57,7 +58,7 @@ List<WebworkDiagnosticEvent> findings(WebworkInMemoryDiagnostics log) => log
 void main() {
   test('D87-01: a complete enumeration reports nothing [0930]', () async {
     final server = await repositoryOf(5);
-    final log = WebworkInMemoryDiagnostics();
+    final log = TomInMemoryDiagnostics();
     final store = storeWith(server, log);
     addTearDown(store.dispose);
 
@@ -70,7 +71,7 @@ void main() {
   test('D87-02: `incomplete_results` is reported once, as that cause [0930]',
       () async {
     final server = await repositoryOf(5)..searchIncomplete = true;
-    final log = WebworkInMemoryDiagnostics();
+    final log = TomInMemoryDiagnostics();
     final store = storeWith(server, log);
     addTearDown(store.dispose);
 
@@ -78,7 +79,7 @@ void main() {
 
     expect(store.markerIndexComplete, isFalse);
     final finding = findings(log).single;
-    expect(finding.level, WebworkDiagnosticLevel.warn);
+    expect(finding.level, TomDiagnosticLevel.warn);
     expect(finding.fields['cause'],
         WebworkGitHubIssueAnnotationStore.markerEnumerationIncompleteResults);
     expect(finding.fields['repository'], h.slug);
@@ -94,7 +95,7 @@ void main() {
     // with one still to come, which is the shape of a repository past the
     // 1000-result ceiling without a thousand issues.
     final server = await repositoryOf(11)..pageSizeOverride = 1;
-    final log = WebworkInMemoryDiagnostics();
+    final log = TomInMemoryDiagnostics();
     final store = storeWith(server, log);
     addTearDown(store.dispose);
 
@@ -114,7 +115,7 @@ void main() {
     // Two issues the search index has not absorbed (a transfer, a burst).
     final numbers = server.repo(h.slug).issues.keys.toList()..sort();
     server.searchIndexExcludes.addAll(numbers.take(2));
-    final log = WebworkInMemoryDiagnostics();
+    final log = TomInMemoryDiagnostics();
     final store = storeWith(server, log);
     addTearDown(store.dispose);
 

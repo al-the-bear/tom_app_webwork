@@ -14,6 +14,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 
@@ -43,7 +44,7 @@ WebworkDocument sampleDoc() {
 }
 
 Future<WebworkScriptResult> runWith(
-  WebworkDiagnostics sink,
+  TomDiagnostics sink,
   WebworkDocument document,
   String source, {
   ScriptProfile profile = ScriptProfile.full,
@@ -60,12 +61,12 @@ void main() {
   group('woneprpb30 — the host audits its own runs', () {
     test('WONEPRPB30-10: a successful run writes one script.run line [0905]',
         () {
-      final sink = WebworkInMemoryDiagnostics();
+      final sink = TomInMemoryDiagnostics();
       return runWith(sink, sampleDoc(), 'int main() => 7;').then((result) {
         expect(result.status, ScriptRunStatus.ok);
         expect(sink.events, hasLength(1));
         expect(sink.events.single.operation, webworkScriptRunOperation);
-        expect(sink.events.single.level, WebworkDiagnosticLevel.info);
+        expect(sink.events.single.level, TomDiagnosticLevel.info);
         // The line identifies *this* run, so a reader with a panel in front of
         // them can find the record behind what the panel says.
         expect(sink.events.single.fields['runId'], result.record.runId);
@@ -76,12 +77,12 @@ void main() {
     test(
         'WONEPRPB30-11: a failing run writes one too, at error level — the '
         'ending nobody would have remembered to log [0905]', () async {
-      final sink = WebworkInMemoryDiagnostics();
+      final sink = TomInMemoryDiagnostics();
       final result = await runWith(sink, sampleDoc(), 'int main() => nope;');
 
       expect(result.status, isNot(ScriptRunStatus.ok));
       expect(sink.events, hasLength(1));
-      expect(sink.events.single.level, WebworkDiagnosticLevel.error);
+      expect(sink.events.single.level, TomDiagnosticLevel.error);
       expect(sink.events.single.fields['status'], result.record.status.name);
     });
 
@@ -95,12 +96,12 @@ void main() {
         'full': {'dcliBridges': false},
       });
 
-      final sink = WebworkInMemoryDiagnostics();
+      final sink = TomInMemoryDiagnostics();
       final result = await runWith(sink, doc, 'int main() => 1;');
 
       expect(result.record.documentWithheld, contains('dcliBridges'));
       expect(sink.events.single.fields['documentNarrowed'], isTrue);
-      expect(sink.events.single.level, WebworkDiagnosticLevel.info);
+      expect(sink.events.single.level, TomDiagnosticLevel.info);
       expect(sink.events.single.fields['documentWithheld'], ['dcliBridges']);
     });
 
@@ -115,7 +116,7 @@ int main() {
   return apiKey.length;
 }
 ''';
-      final sink = WebworkInMemoryDiagnostics();
+      final sink = TomInMemoryDiagnostics();
       await runWith(sink, sampleDoc(), source);
 
       final wire = sink.events.single.toMap().toString();
@@ -134,7 +135,7 @@ int main() {
         document: sampleDoc(),
         source: WebworkScriptSource(source: 'int main() => 7;'),
       ));
-      final sink = WebworkInMemoryDiagnostics();
+      final sink = TomInMemoryDiagnostics();
       final loud = await runWith(sink, sampleDoc(), 'int main() => 7;');
 
       expect(quiet.status, loud.status);

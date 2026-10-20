@@ -25,7 +25,7 @@ import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 
-import '../diagnostics/diagnostics.dart';
+import 'package:tom_basics/diagnostics.dart';
 import '../settings/location_prefix.dart';
 import '../store/bundle_medium.dart';
 
@@ -148,7 +148,7 @@ class WebworkStorageCache {
   static const _useGranularity = Duration(minutes: 1);
 
   final WebworkBundleMedium medium;
-  final WebworkDiagnostics diagnostics;
+  final TomDiagnostics diagnostics;
   final DateTime Function() _clock;
   final Future<WebworkCachePolicy> Function()? _resolvePolicy;
 
@@ -166,7 +166,7 @@ class WebworkStorageCache {
   WebworkStorageCache({
     required this.medium,
     Future<WebworkCachePolicy> Function()? policy,
-    this.diagnostics = const WebworkNullDiagnostics(),
+    this.diagnostics = const TomNullDiagnostics(),
     DateTime Function()? clock,
   }) : _resolvePolicy = policy,
        _clock = clock ?? (() => DateTime.now().toUtc());
@@ -543,9 +543,9 @@ class WebworkStorageCache {
     }
     if (evicted > 0) {
       diagnostics.log(
-        WebworkDiagnosticEvent(
+        TomDiagnosticEvent(
           operation: 'cache.blob.evicted',
-          level: WebworkDiagnosticLevel.debug,
+          level: TomDiagnosticLevel.debug,
           at: _clock(),
           fields: {
             'evicted': evicted,
@@ -575,9 +575,9 @@ class WebworkStorageCache {
 
   void _report(String operation, Object error) {
     diagnostics.log(
-      WebworkDiagnosticEvent(
+      TomDiagnosticEvent(
         operation: operation,
-        level: WebworkDiagnosticLevel.warn,
+        level: TomDiagnosticLevel.warn,
         at: _clock(),
         // The error's class and never its text: a path in a message is a
         // headline slug, and the log is what gets attached to a bug report.

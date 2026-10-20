@@ -12,6 +12,7 @@ library;
 import 'dart:convert';
 
 import 'package:test/test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
 
@@ -36,7 +37,7 @@ class _Device {
 
 Future<_Device> _device(
   MemoryRemote remote,
-  WebworkDiagnostics log, {
+  TomDiagnostics log, {
   bool seed = false,
 }) async {
   final storage = MemoryStorage(remote);
@@ -56,16 +57,16 @@ Future<_Device> _device(
   return _Device(storage, store, open, engine);
 }
 
-WebworkDiagnosticEvent _last(WebworkInMemoryDiagnostics log, String op) =>
+TomDiagnosticEvent _last(TomInMemoryDiagnostics log, String op) =>
     log.events.lastWhere((e) => e.operation == op);
 
 void main() {
   late MemoryRemote remote;
-  late WebworkInMemoryDiagnostics log;
+  late TomInMemoryDiagnostics log;
 
   setUp(() {
     remote = MemoryRemote();
-    log = WebworkInMemoryDiagnostics();
+    log = TomInMemoryDiagnostics();
   });
 
   group('the document store', () {
@@ -88,7 +89,7 @@ void main() {
         'sections': seedDoc().sections.length,
       });
       final save = _last(log, 'document.save');
-      expect(save.level, WebworkDiagnosticLevel.info);
+      expect(save.level, TomDiagnosticLevel.info);
       expect(save.fields['locator'], locator);
       expect(save.fields['attempts'], 1);
       expect(save.fields['conflicts'], 0);
@@ -105,7 +106,7 @@ void main() {
       await b.store.save(b.open);
 
       final save = _last(log, 'document.save');
-      expect(save.level, WebworkDiagnosticLevel.warn);
+      expect(save.level, TomDiagnosticLevel.warn);
       expect(save.fields['attempts'], 2);
       expect(save.fields['conflicts'], 1);
       expect(save.fields['conflictSections'], [idIntro]);
@@ -121,20 +122,20 @@ void main() {
       await a.engine.syncNow();
       final pushed = _last(log, 'sync.cycle');
       expect(pushed.fields['pushed'], isTrue);
-      expect(pushed.level, WebworkDiagnosticLevel.info);
+      expect(pushed.level, TomDiagnosticLevel.info);
 
       await b.engine.syncNow();
       final pulled = _last(log, 'sync.cycle');
       expect(pulled.fields['outcome'], 'synced');
       expect(pulled.fields['pulled'], isTrue);
       expect(pulled.fields['pushed'], isFalse);
-      expect(pulled.level, WebworkDiagnosticLevel.info);
+      expect(pulled.level, TomDiagnosticLevel.info);
 
       await b.engine.syncNow();
       final idle = _last(log, 'sync.cycle');
       expect(idle.fields['pulled'], isFalse);
       expect(idle.fields['pushed'], isFalse);
-      expect(idle.level, WebworkDiagnosticLevel.debug);
+      expect(idle.level, TomDiagnosticLevel.debug);
     });
 
     test('WONEPRPD147-S4: a push the transport refused is journaled, and says '
@@ -144,7 +145,7 @@ void main() {
       a.edit(idIntro, 'MARKER');
       await a.engine.syncNow();
       final cycle = _last(log, 'sync.cycle');
-      expect(cycle.level, WebworkDiagnosticLevel.warn);
+      expect(cycle.level, TomDiagnosticLevel.warn);
       expect(cycle.fields['locator'], locator);
       expect(cycle.fields['outcome'], 'journaled');
       expect(cycle.fields['pending'], 1);
@@ -161,7 +162,7 @@ void main() {
       a.edit(idIntro, 'MARKER');
       await a.engine.syncNow();
       final cycle = _last(log, 'sync.cycle');
-      expect(cycle.level, WebworkDiagnosticLevel.warn);
+      expect(cycle.level, TomDiagnosticLevel.warn);
       expect(cycle.fields['outcome'], 'rate-limited');
       expect(cycle.fields['kind'], 'quota');
       expect(cycle.fields['until'], until.toIso8601String());
@@ -177,7 +178,7 @@ void main() {
       a.storage
         ..readsFail = false
         ..keyRequiredReason = 'the per-file key was rejected';
-      await _device(remote, WebworkNullDiagnostics(), seed: true).then((
+      await _device(remote, TomNullDiagnostics(), seed: true).then((
         other,
       ) async {
         other.edit(idIntro, 'MARKER moved');
@@ -198,7 +199,7 @@ void main() {
       b.edit(idIntro, 'MARKER from b');
       await b.engine.syncNow();
       final cycle = _last(log, 'sync.cycle');
-      expect(cycle.level, WebworkDiagnosticLevel.warn);
+      expect(cycle.level, TomDiagnosticLevel.warn);
       expect(cycle.fields['conflicts'], greaterThan(0));
     });
   });
@@ -215,7 +216,7 @@ void main() {
       await scheduler.syncAll();
       final unreachable = _last(log, 'sync.heads.unreachable');
       expect(unreachable.fields['locators'], [locator]);
-      expect(unreachable.level, WebworkDiagnosticLevel.warn);
+      expect(unreachable.level, TomDiagnosticLevel.warn);
 
       a.storage
         ..readsFail = false
@@ -269,7 +270,7 @@ void main() {
       );
       expect(n.fields['retryable'], isTrue);
       expect(n.fields['cause'], 'WebworkUnreachableException');
-      expect(n.level, WebworkDiagnosticLevel.warn);
+      expect(n.level, TomDiagnosticLevel.warn);
       expect(n.message, 'No answer');
     });
 
@@ -289,7 +290,7 @@ void main() {
         error: failed(const WebworkContainerNotFoundException(locator)),
       );
       expect(missing.fields['retryable'], isFalse);
-      expect(missing.level, WebworkDiagnosticLevel.error);
+      expect(missing.level, TomDiagnosticLevel.error);
     });
   });
 }

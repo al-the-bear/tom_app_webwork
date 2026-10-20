@@ -12,6 +12,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:uuid/uuid.dart';
 
@@ -313,7 +314,7 @@ Future<T> _withAnnotations<T>(
 
   final (result, followed) =
       history == null ? await run() : await history.group(label, run);
-  void report(WebworkDiagnosticNotice notice) {
+  void report(TomDiagnosticNotice notice) {
     if (history != null) {
       history.onFailure(notice);
     } else {

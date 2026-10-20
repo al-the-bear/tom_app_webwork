@@ -15,6 +15,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -61,7 +62,7 @@ class _Rig {
 
   final WebworkAppState app;
   final MemoryStorage storage;
-  final WebworkInMemoryDiagnostics log;
+  final TomInMemoryDiagnostics log;
   final MemoryRemote remote;
 }
 
@@ -87,7 +88,7 @@ Future<MemoryRemote> _vault() async {
 /// A device wired as a desktop root wires one — the store, the scheduler and
 /// the shell sharing one sink — which holds no key for the vault.
 _Rig _device(MemoryRemote remote) {
-  final log = WebworkInMemoryDiagnostics();
+  final log = TomInMemoryDiagnostics();
   final storage = MemoryStorage(remote);
   final provider = WebworkKeyProvider();
   final keys = WebworkKeyController(
@@ -152,7 +153,7 @@ Future<void> _settle(WidgetTester tester) async {
 
 List<String> _operations(_Rig r) => [for (final e in r.log.events) e.operation];
 
-WebworkDiagnosticEvent _last(_Rig r, String operation) =>
+TomDiagnosticEvent _last(_Rig r, String operation) =>
     r.log.events.lastWhere((e) => e.operation == operation);
 
 void main() {
@@ -197,7 +198,7 @@ void main() {
       final save = _last(r, 'document.save');
       expect(save.fields['locator'], locator);
       expect(save.fields['conflicts'], 0);
-      expect(save.level, WebworkDiagnosticLevel.info);
+      expect(save.level, TomDiagnosticLevel.info);
 
       // The loop pushes the next edit.
       document.updateHeadline(idNote, 'Notes $contentMarker, synced');
@@ -223,7 +224,7 @@ void main() {
                 e.fields['locator'] == locator ||
                 (e.fields['locators'] as List?)?.contains(locator) == true,
           );
-      expect(refused.level, WebworkDiagnosticLevel.warn);
+      expect(refused.level, TomDiagnosticLevel.warn);
       expect(refused.fields['kind'], 'throttle');
 
       // A save the backend refuses is a line too, with its locator — the
@@ -240,7 +241,7 @@ void main() {
       // document: a warning, and "Try again" is offered.
       expect(failed.fields['cause'], 'WebworkUnreachableException');
       expect(failed.fields['retryable'], isTrue);
-      expect(failed.level, WebworkDiagnosticLevel.warn);
+      expect(failed.level, TomDiagnosticLevel.warn);
       expect(
         find.byKey(const Key('webwork-storage-failure-retry')),
         findsOneWidget,

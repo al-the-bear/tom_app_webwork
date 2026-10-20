@@ -18,6 +18,7 @@
 /// cache because a local file is already where a cached copy of it would be.
 library;
 
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -68,7 +69,7 @@ WebworkDesktopStorageTiers webworkDesktopStorageTiers({
   required WebworkTokenSource tokens,
   required WebworkSecretStore secrets,
   String? dataDirectory,
-  WebworkDiagnostics diagnostics = const WebworkNullDiagnostics(),
+  TomDiagnostics diagnostics = const TomNullDiagnostics(),
   GitHubApiClient? gitHubClient,
 }) {
   final cache = dataDirectory == null

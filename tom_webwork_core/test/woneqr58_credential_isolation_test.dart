@@ -25,6 +25,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
@@ -165,13 +166,13 @@ void main() {
           rejected.toString(),
           const WebworkTokenRequiredException('github.com').toString(),
           jsonEncode(
-            WebworkDiagnosticEvent(
+            TomDiagnosticEvent(
               operation: 'sync.commit',
-              level: WebworkDiagnosticLevel.error,
-              fields: webworkFailureFields(rejected),
+              level: TomDiagnosticLevel.error,
+              fields: tomFailureFields(rejected),
             ).toMap(),
           ),
-          jsonEncode(webworkFailureFields(token)),
+          jsonEncode(tomFailureFields(token)),
           WebworkKeyMaterial(passphrase: sentinel).toString(),
         ];
         for (final line in logged) {

@@ -2,7 +2,7 @@
 library;
 
 import '../scripting/script_host_contract.dart';
-import 'diagnostics.dart';
+import 'package:tom_basics/diagnostics.dart';
 
 /// The operation name every script run logs under.
 const webworkScriptRunOperation = 'script.run';
@@ -22,12 +22,12 @@ const webworkScriptRunOperation = 'script.run';
 /// `error` someone may have to explain. A narrowed run is **not** promoted —
 /// the document withholding a path is a choice its author made, not a fault,
 /// and logging it as one would train the reader to ignore the level.
-void webworkLogScriptRun(WebworkDiagnostics sink, WebworkScriptResult result) {
-  sink.log(WebworkDiagnosticEvent(
+void webworkLogScriptRun(TomDiagnostics sink, WebworkScriptResult result) {
+  sink.log(TomDiagnosticEvent(
     operation: webworkScriptRunOperation,
     level: result.ok
-        ? WebworkDiagnosticLevel.info
-        : WebworkDiagnosticLevel.error,
+        ? TomDiagnosticLevel.info
+        : TomDiagnosticLevel.error,
     fields: result.toDiagnostics(),
   ));
 }

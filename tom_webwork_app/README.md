@@ -51,7 +51,7 @@ and the Dart half of the clipboard — comes from
   host is an injectable parameter of `WebworkApp` alongside the AI transports
   and the secret store. A build that passed no host would show every D33 §5.1
   affordance as **absent** rather than disabled (D32 §1.2, seam S25).
-- **The D3 §7.1 diagnostics log** — a `WebworkFileDiagnostics` under
+- **The D3 §7.1 diagnostics log** — a `TomFileDiagnostics` under
   `<dataDirectory>/logs/webwork.log`, bound at **one field** and handed to every
   producer. That single binding is the whole reason each of them takes the port
   rather than reaching for a logger. §7.1 puts the *location* in device
@@ -520,6 +520,7 @@ A different root (web, Forge) changes these lines and nothing below them.
 
 ```dart
 import 'package:flutter/material.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 // The KDBX binding: this root opens encrypted documents, so it links the
@@ -545,7 +546,7 @@ WebworkAppState buildDesktopRoot() {
   //    `dart:io` backend that swaps in at this one binding. Every producer
   //    takes the port rather than reaching for a logger, which is what makes
   //    that a one-line change.
-  final diagnostics = WebworkInMemoryDiagnostics();
+  final diagnostics = TomInMemoryDiagnostics();
   // 1. Which key store (P8). It starts in-session and is replaced with the D3
   //    §1.2 `keys` group once the settings container is open — that group lives
   //    *inside* `settings.webwork.kdbx`, so there is nothing to bind until the

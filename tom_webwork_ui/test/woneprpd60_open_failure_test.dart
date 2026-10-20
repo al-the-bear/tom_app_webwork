@@ -12,6 +12,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -67,7 +68,7 @@ class _StubStorage extends WebworkStorage {
 typedef Rig = ({
   WebworkAppState state,
   _StubStorage storage,
-  WebworkInMemoryDiagnostics log,
+  TomInMemoryDiagnostics log,
 });
 
 Future<Rig> rig(WidgetTester tester) async {
@@ -86,7 +87,7 @@ Future<Rig> rig(WidgetTester tester) async {
     provider: WebworkKeyProvider(),
     store: WebworkInMemoryKeyStore(),
   );
-  final log = WebworkInMemoryDiagnostics();
+  final log = TomInMemoryDiagnostics();
   final state = WebworkAppState(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(keys: keys, backends: [storage]),

@@ -13,6 +13,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
 
@@ -52,7 +53,7 @@ void main() {
       final remote = MemoryRemote();
       final medium = _FillableMedium();
       final journal = WebworkMediumCommitJournal(medium: medium);
-      final log = WebworkInMemoryDiagnostics();
+      final log = TomInMemoryDiagnostics();
       await seedRemote(remote);
       final b = await joinRemote(remote, journal: journal);
       final engine = WebworkSyncEngine(
@@ -99,7 +100,7 @@ void main() {
     final remote = MemoryRemote();
     final medium = _FillableMedium();
     final journal = WebworkMediumCommitJournal(medium: medium);
-    final log = WebworkInMemoryDiagnostics();
+    final log = TomInMemoryDiagnostics();
     await seedRemote(remote);
     final b = await joinRemote(remote, journal: journal);
     final engine = WebworkSyncEngine(
@@ -127,7 +128,7 @@ void main() {
   test('WONEPRPD157-3: a batch head read that throws something else is '
       'reported, and the tick completes [1001]', () async {
     final remote = MemoryRemote();
-    final log = WebworkInMemoryDiagnostics();
+    final log = TomInMemoryDiagnostics();
     final a = await seedRemote(remote);
     final storage = _ThrowingHeads(remote);
     final store = WebworkDocumentStore(backends: [storage]);

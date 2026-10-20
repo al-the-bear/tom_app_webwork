@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:tom_basics/diagnostics_io.dart';
+import 'package:tom_basics/tom_basics.dart' show TomDiagnosticsLogOutput, TomLogOutput, tomLog;
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -102,16 +104,16 @@ typedef WebworkAiTransportsFor = List<WebworkAiTransport> Function(
 /// without booting the root over the production transports.
 WebworkNodeResolver webworkDesktopNodeResolver(
   WebworkAiSettings settings, {
-  required WebworkDiagnostics diagnostics,
+  required TomDiagnostics diagnostics,
 }) {
   final search = webworkNodeResolverFor(nodePath: settings.nodePath);
   return () async {
     final resolution = await search();
-    diagnostics.log(WebworkDiagnosticEvent(
+    diagnostics.log(TomDiagnosticEvent(
       operation: 'ai.node.resolved',
       level: resolution.found
-          ? WebworkDiagnosticLevel.info
-          : WebworkDiagnosticLevel.warn,
+          ? TomDiagnosticLevel.info
+          : TomDiagnosticLevel.warn,
       fields: {
         'executable': resolution.executable,
         'version': resolution.version,
@@ -340,7 +342,10 @@ class _WebworkAppState extends State<WebworkApp> {
   ///
   /// `late` rather than an initialiser because the path is under
   /// [WebworkApp.dataDirectory], which only exists once the widget does.
-  late final WebworkFileDiagnostics _diagnostics;
+  late final TomFileDiagnostics _diagnostics;
+
+  /// What `tomLog` wrote to before this root bound it, restored on dispose.
+  late final TomLogOutput _previousTomLogOutput;
   late final WebworkDesktopDiagnosticsLog _diagnosticsLog;
 
   /// D3 §1.3/§1.4 — whether the settings container can be written this
@@ -422,15 +427,19 @@ class _WebworkAppState extends State<WebworkApp> {
     // publishes this path there (making it discoverable, which is the point of
     // §7.1 naming that file) and repoints the sink if the device already states
     // another.
-    _diagnostics = WebworkFileDiagnostics(
+    _diagnostics = TomFileDiagnostics(
       path: '${widget.dataDirectory}/logs/webwork.log',
     );
     _diagnosticsLog = WebworkDesktopDiagnosticsLog(_diagnostics);
+    // One log, whichever surface a producer uses: a `tomLog` line from any
+    // dependency lands in the same file as the structured events.
+    _previousTomLogOutput = tomLog.logOutput;
+    tomLog.logOutput = TomDiagnosticsLogOutput(_diagnostics);
     // A token the launch carried is held for the session, ahead of the
     // container — the host is logged, never the secret (D3 §1.3).
     for (final token in widget.sessionTokens) {
       _tokens.holdForSession(token);
-      _diagnostics.log(WebworkDiagnosticEvent(
+      _diagnostics.log(TomDiagnosticEvent(
         operation: 'token.session',
         fields: {'host': token.host, 'source': 'environment'},
       ));
@@ -706,9 +715,9 @@ class _WebworkAppState extends State<WebworkApp> {
     _app.scriptSourceEditor = opening?.editor;
     final reason = opening?.unavailableReason;
     if (reason != null) {
-      _diagnostics.log(WebworkDiagnosticEvent(
+      _diagnostics.log(TomDiagnosticEvent(
         operation: 'script.editor.unavailable',
-        level: WebworkDiagnosticLevel.warn,
+        level: TomDiagnosticLevel.warn,
         fields: {'reason': reason},
       ));
     }
@@ -865,7 +874,7 @@ class _WebworkAppState extends State<WebworkApp> {
         why = _openFailure(locator, error);
       }
       if (open == null) {
-        final notice = WebworkDiagnosticNotice(
+        final notice = TomDiagnosticNotice(
           operation: 'launch.open.failed',
           fields: {'locator': locator},
           message: '"$locator" was not opened at launch. $why',
@@ -878,7 +887,7 @@ class _WebworkAppState extends State<WebworkApp> {
       final actions = _app.actions;
       if (actions is WebworkLocalFileActions) await actions.remember(locator);
       _app.workspace.openDocument(open);
-      _diagnostics.log(WebworkDiagnosticEvent(
+      _diagnostics.log(TomDiagnosticEvent(
         operation: 'launch.open',
         fields: {'locator': locator},
       ));
@@ -1149,7 +1158,7 @@ class _WebworkAppState extends State<WebworkApp> {
     if (device == null) return;
     _diagnosticsLog.device = device;
     _diagnostics.minimumLevel =
-        device.diagnosticsLogLevel ?? WebworkDiagnosticLevel.info;
+        device.diagnosticsLogLevel ?? TomDiagnosticLevel.info;
     final stated = device.diagnosticsLogPath;
     if (stated != null) {
       _diagnostics.path = stated;
@@ -1275,6 +1284,7 @@ class _WebworkAppState extends State<WebworkApp> {
     _workspaceBrowser.dispose();
     _app.dispose();
     _settingsStorage.dispose();
+    tomLog.logOutput = _previousTomLogOutput;
     super.dispose();
   }
 

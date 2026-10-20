@@ -26,6 +26,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/widgets.dart';
+import 'package:tom_basics/diagnostics_io.dart';
+import 'package:tom_basics/tom_basics.dart' show tomLog;
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_app/src/diagnostics_log.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -92,7 +95,7 @@ void main() {
     final dir = _scratch();
     addTearDown(() => dir.deleteSync(recursive: true));
     final path = '${dir.path}/logs/webwork.log';
-    final sink = WebworkFileDiagnostics(path: path);
+    final sink = TomFileDiagnostics(path: path);
     final host = WebworkD4rtScriptHost(diagnostics: sink);
     addTearDown(host.dispose);
 
@@ -159,6 +162,35 @@ void main() {
     expect(device.diagnosticsLogPath, log);
   });
 
+  testWidgets('WONECMPS3-A1: a tomLog line from anywhere lands in the same '
+      'file, and unmounting the root gives tomLog back [1020]',
+      (tester) async {
+    final dir = _scratch();
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final before = tomLog.logOutput;
+
+    await tester.pumpWidget(WebworkApp(
+      auditLog: WebworkMemoryAuditLog(),
+      aiTransports: (_) => const [],
+      secrets: WebworkInMemorySecretStore(),
+      dataDirectory: dir.path,
+    ));
+    await tester.pumpAndSettle();
+    tomLog.warn('from a dependency');
+
+    final lines = File('${dir.path}/logs/webwork.log')
+        .readAsLinesSync()
+        .map((l) => jsonDecode(l) as Map<String, Object?>)
+        .where((e) => e['operation'] == 'log')
+        .toList();
+    expect(lines, hasLength(1));
+    expect(lines.single['message'], 'from a dependency');
+    expect(lines.single['level'], 'warn');
+
+    await tester.pumpWidget(const SizedBox());
+    expect(identical(tomLog.logOutput, before), isTrue);
+  });
+
   testWidgets('WONEPRPC109-A2b: a location already stated wins over the '
       'default [0923]', (tester) async {
     // The honouring direction, driven through the real root. Stating a path is
@@ -217,10 +249,10 @@ void main() {
     expect(reread.diagnosticsLogPath, chosen);
 
     // And the sink follows it, keeping nothing from where it was.
-    final sink = WebworkFileDiagnostics(path: '${dir.path}/logs/webwork.log');
-    sink.log(WebworkDiagnosticEvent(operation: 'before', fields: const {}));
+    final sink = TomFileDiagnostics(path: '${dir.path}/logs/webwork.log');
+    sink.log(TomDiagnosticEvent(operation: 'before', fields: const {}));
     sink.path = reread.diagnosticsLogPath!;
-    sink.log(WebworkDiagnosticEvent(operation: 'after', fields: const {}));
+    sink.log(TomDiagnosticEvent(operation: 'after', fields: const {}));
 
     expect(File(chosen).readAsStringSync(), contains('"operation":"after"'));
     expect(File(chosen).readAsStringSync(), isNot(contains('before')));
@@ -230,7 +262,7 @@ void main() {
       'failure [0923]', () async {
     final dir = _scratch();
     addTearDown(() => dir.deleteSync(recursive: true));
-    final sink = WebworkFileDiagnostics(path: '${dir.path}/logs/webwork.log');
+    final sink = TomFileDiagnostics(path: '${dir.path}/logs/webwork.log');
     final WebworkDiagnosticsLog log = WebworkDesktopDiagnosticsLog(sink);
 
     expect(log.path, sink.path);
@@ -242,7 +274,7 @@ void main() {
     expect(log.path, '${dir.path}/moved.log');
 
     sink.path = '${dir.path}/nope/../';
-    sink.log(WebworkDiagnosticEvent(operation: 'a', fields: const {}));
+    sink.log(TomDiagnosticEvent(operation: 'a', fields: const {}));
     expect(log.failure, isNotNull);
     expect(log.failure, isNot(startsWith('FileSystemException')),
         reason: 'the message, not the exception\'s `toString()` — a reader has '

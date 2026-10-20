@@ -1,3 +1,4 @@
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../keys/key_controller.dart';
@@ -36,7 +37,7 @@ class WebworkLifecycleController {
     required List<WebworkStorage> backends,
     List<WebworkDocumentCodec> codecs = const [],
     WebworkDocumentStore? store,
-    WebworkDiagnostics diagnostics = const WebworkNullDiagnostics(),
+    TomDiagnostics diagnostics = const TomNullDiagnostics(),
   }) : store = store ??
             WebworkDocumentStore(
               backends: backends,

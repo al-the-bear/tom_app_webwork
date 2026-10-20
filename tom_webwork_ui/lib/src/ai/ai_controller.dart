@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// The shell's half of D13: the one object every AI affordance reads its gate
@@ -63,7 +64,7 @@ class WebworkAiController extends ChangeNotifier {
   WebworkAiController({
     WebworkAiProvider? provider,
     Stream<String>? notices,
-    this.diagnostics = const WebworkNullDiagnostics(),
+    this.diagnostics = const TomNullDiagnostics(),
     this.discoverWorkspaces,
     this.discoverNode,
     this.persistSettings,
@@ -189,11 +190,11 @@ class WebworkAiController extends ChangeNotifier {
     _installFailure = failure;
     _installSucceeded = failure == null;
     diagnostics.log(
-      WebworkDiagnosticEvent(
+      TomDiagnosticEvent(
         operation: failure == null ? 'ai.install.succeeded' : 'ai.install.failed',
         level: failure == null
-            ? WebworkDiagnosticLevel.info
-            : WebworkDiagnosticLevel.warn,
+            ? TomDiagnosticLevel.info
+            : TomDiagnosticLevel.warn,
         fields: {'reason': ?failure},
       ),
     );
@@ -245,7 +246,7 @@ class WebworkAiController extends ChangeNotifier {
   ///
   /// The notice itself is consumed on display, so without this an episode that
   /// happened while nobody was watching the screen leaves no trace at all.
-  final WebworkDiagnostics diagnostics;
+  final TomDiagnostics diagnostics;
 
   WebworkAiProvider _provider;
   String? _pendingNotice;
@@ -613,9 +614,9 @@ class WebworkAiController extends ChangeNotifier {
     // same §4 rule-3 contract that makes it safe to show; an unexpected
     // error's text is not, so only its type is recorded.
     diagnostics.log(switch (error) {
-      WebworkAiSessionBusyException(:final sessionId) => WebworkDiagnosticEvent(
+      WebworkAiSessionBusyException(:final sessionId) => TomDiagnosticEvent(
         operation: 'ai.request.refused',
-        level: WebworkDiagnosticLevel.info,
+        level: TomDiagnosticLevel.info,
         fields: {'task': request.task.name, 'session': sessionId},
       ),
       WebworkAiTransportException(
@@ -623,9 +624,9 @@ class WebworkAiController extends ChangeNotifier {
         :final transportId,
         :final message,
       ) =>
-        WebworkDiagnosticEvent(
+        TomDiagnosticEvent(
           operation: 'ai.request.failed',
-          level: WebworkDiagnosticLevel.warn,
+          level: TomDiagnosticLevel.warn,
           fields: {
             'task': request.task.name,
             'transport': transportId,
@@ -633,9 +634,9 @@ class WebworkAiController extends ChangeNotifier {
             'message': message,
           },
         ),
-      _ => WebworkDiagnosticEvent(
+      _ => TomDiagnosticEvent(
         operation: 'ai.request.failed',
-        level: WebworkDiagnosticLevel.error,
+        level: TomDiagnosticLevel.error,
         fields: {
           'task': request.task.name,
           'error': error.runtimeType.toString(),
@@ -645,9 +646,9 @@ class WebworkAiController extends ChangeNotifier {
   }
 
   void _logCancelled(WebworkAiRequest request) => diagnostics.log(
-    WebworkDiagnosticEvent(
+    TomDiagnosticEvent(
       operation: 'ai.request.cancelled',
-      level: WebworkDiagnosticLevel.info,
+      level: TomDiagnosticLevel.info,
       fields: {'task': request.task.name},
     ),
   );
@@ -663,9 +664,9 @@ class WebworkAiController extends ChangeNotifier {
     // could interpolate — the hosted one never sees a key and the standalone
     // child inherits it from the environment.
     diagnostics.log(
-      WebworkDiagnosticEvent(
+      TomDiagnosticEvent(
         operation: 'ai.unavailable',
-        level: WebworkDiagnosticLevel.warn,
+        level: TomDiagnosticLevel.warn,
         fields: {'reason': message},
       ),
     );

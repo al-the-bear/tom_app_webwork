@@ -16,6 +16,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_vscode_scripting_api/tom_vscode_scripting_api.dart';
 import 'package:tom_webwork_ai/src/transport/sdk_trail_translator.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
@@ -60,7 +61,7 @@ String _assembledText(List<Map<String, dynamic>> messages) {
 Future<AnthropicWebworkAiProvider> _provider(
   WebworkAiTransport transport, {
   Duration stallGap = const Duration(seconds: 30),
-  WebworkDiagnostics diagnostics = const WebworkNullDiagnostics(),
+  TomDiagnostics diagnostics = const TomNullDiagnostics(),
 }) async {
   final selector = WebworkAiTransportSelector([transport]);
   await selector.initialize();
@@ -446,7 +447,7 @@ void main() {
         maxPort: server.port,
       );
       addTearDown(transport.close);
-      final log = WebworkInMemoryDiagnostics();
+      final log = TomInMemoryDiagnostics();
       final provider = await _provider(transport, diagnostics: log);
       final events = await provider.run(_request).toList();
       _expectRecordedTrail(events, recording, transport.id);

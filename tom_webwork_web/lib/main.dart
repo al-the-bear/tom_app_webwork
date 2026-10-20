@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -139,7 +140,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
   /// `WebworkAppState.diagnosticsLog` is correspondingly **not** bound below,
   /// so the Settings area's Diagnostics section is absent rather than offering
   /// to reveal a file that cannot exist.
-  final WebworkDiagnostics _diagnostics = WebworkInMemoryDiagnostics();
+  final TomDiagnostics _diagnostics = TomInMemoryDiagnostics();
 
   /// D3 §1.3 — never writable in a browser build: the Settings area's banner.
   final WebworkSettingsStorageStatus _settingsStorage =
@@ -303,9 +304,9 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     _app.scriptSourceEditor = widget.scriptEditor?.editor;
     final editorReason = widget.scriptEditor?.unavailableReason;
     if (editorReason != null) {
-      _diagnostics.log(WebworkDiagnosticEvent(
+      _diagnostics.log(TomDiagnosticEvent(
         operation: 'script.editor.unavailable',
-        level: WebworkDiagnosticLevel.warn,
+        level: TomDiagnosticLevel.warn,
         fields: {'reason': editorReason},
       ));
     }

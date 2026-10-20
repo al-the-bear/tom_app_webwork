@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'package:meta/meta.dart';
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/error/error.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:uuid/uuid.dart';
 
@@ -66,7 +67,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
   ///
   /// Defaults to the discard sink, so a build that binds no diagnostics needs no
   /// null check here and no ceremony at its call sites.
-  final WebworkDiagnostics diagnostics;
+  final TomDiagnostics diagnostics;
 
   final Uuid _uuid;
 
@@ -105,7 +106,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
 
   WebworkD4rtScriptHost({
     this.mutationBudget = 100000,
-    this.diagnostics = const WebworkNullDiagnostics(),
+    this.diagnostics = const TomNullDiagnostics(),
     Uuid? uuid,
   }) : _uuid = uuid ?? const Uuid();
 

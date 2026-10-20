@@ -146,6 +146,7 @@ original authors published.
 | `yaml` | <https://pub.dev/packages/yaml>, the Dart project authors and Kirill Simonov | MIT | `tom_webwork_core`, `_documents`, `_spreadsheets`, `_workspace`; `tom_webwork_build`, which is CI tooling and is not shipped |
 | `tom_build_base` | <https://pub.dev/packages/tom_build_base>, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_build`, which is CI tooling and is not shipped — the workspace's command-line framework |
 | `tom_d4rt_dcli` | <https://github.com/al-the-bear/tom_d4rt>, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_scripts` |
+| `tom_basics` | <https://pub.dev/packages/tom_basics>, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_ai`, `_app`, `_desktop`, `_forge`, `_scripts`, `_ui`, `_web` — the structured diagnostics port and its file sink |
 | `tom_github_api` | Tom workspace, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_app`, `_web` |
 | `tom_vscode_scripting_api` | Tom workspace, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_ai` |
 | `tom_forge_core` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `tom_webwork_forge` |

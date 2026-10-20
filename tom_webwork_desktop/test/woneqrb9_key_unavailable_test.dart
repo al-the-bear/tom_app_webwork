@@ -22,6 +22,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
@@ -75,13 +76,13 @@ void main() {
 
   late _Keychain keychain;
   late Directory dir;
-  late WebworkInMemoryDiagnostics log;
+  late TomInMemoryDiagnostics log;
 
   setUp(() {
     keychain = _Keychain();
     messenger.setMockMethodCallHandler(_secureChannel, keychain.handle);
     dir = Directory.systemTemp.createTempSync('woneqrb9-');
-    log = WebworkInMemoryDiagnostics();
+    log = TomInMemoryDiagnostics();
   });
   tearDown(() {
     messenger.setMockMethodCallHandler(_secureChannel, null);
@@ -101,7 +102,7 @@ void main() {
     return settings;
   }
 
-  List<WebworkDiagnosticEvent> unavailable() => [
+  List<TomDiagnosticEvent> unavailable() => [
         for (final e in log.events)
           if (e.operation == 'settings.key.unavailable') e,
       ];
@@ -122,7 +123,7 @@ void main() {
     expect(settings.storageState, WebworkSettingsStorageState.keyUnavailable);
     final events = unavailable();
     expect(events, hasLength(1));
-    expect(events.single.level, WebworkDiagnosticLevel.warn);
+    expect(events.single.level, TomDiagnosticLevel.warn);
     expect(events.single.fields, {
       'locator': '${dir.path}/${WebworkSettingsContainer.fileName}',
       'step': 'read',

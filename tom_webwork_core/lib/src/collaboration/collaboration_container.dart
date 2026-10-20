@@ -8,7 +8,7 @@
 /// being unable to name the situation at all.
 library;
 
-import '../diagnostics/diagnostics.dart';
+import 'package:tom_basics/diagnostics.dart';
 import '../model/annotation.dart';
 import '../storage/storage.dart';
 
@@ -112,12 +112,12 @@ class WebworkCollaborationDiscovery {
   /// D3 §7.1 findings — the log form and the sentence, from one producer.
   ///
   /// Both halves, because this is read by two things that must not disagree: a
-  /// snack bar shows [WebworkDiagnosticNotice.message] and a diagnostics sink
-  /// keeps [WebworkDiagnosticNotice.fields]. Handing the sink the sentence
+  /// snack bar shows [TomDiagnosticNotice.message] and a diagnostics sink
+  /// keeps [TomDiagnosticNotice.fields]. Handing the sink the sentence
   /// instead would put a rendered string where §7.1 requires data.
-  List<WebworkDiagnosticNotice> get warnings => bothPresent
+  List<TomDiagnosticNotice> get warnings => bothPresent
       ? [
-          WebworkDiagnosticNotice(
+          TomDiagnosticNotice(
             operation: webworkCollaborationDiscoveryOperation,
             fields: {
               'folder': scope.folder,
@@ -216,7 +216,7 @@ class WebworkCollaborationChoice {
 
   /// D3 §7.1 findings for this folder — see
   /// [WebworkCollaborationDiscovery.warnings].
-  List<WebworkDiagnosticNotice> get warnings => discovery.warnings;
+  List<TomDiagnosticNotice> get warnings => discovery.warnings;
 
   @override
   String toString() => 'WebworkCollaborationChoice(${form.name}, $discovery)';

@@ -10,6 +10,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -19,7 +20,7 @@ import 'package:tom_github_api/testing.dart';
 void main() {
   group('wonecodeprpd15 snapshot-cache diagnostics', () {
     late FakeGitHubServer server;
-    late WebworkInMemoryDiagnostics log;
+    late TomInMemoryDiagnostics log;
     late WebworkGitHubStorage storage;
     late DateTime now;
 
@@ -30,12 +31,12 @@ void main() {
       });
     }
 
-    List<WebworkDiagnosticEvent> named(String operation) =>
+    List<TomDiagnosticEvent> named(String operation) =>
         log.events.where((e) => e.operation == operation).toList();
 
     setUp(() {
       server = FakeGitHubServer();
-      log = WebworkInMemoryDiagnostics();
+      log = TomInMemoryDiagnostics();
       now = DateTime.utc(2026, 9, 29, 12);
       storage = WebworkGitHubStorage.withClient(
         GitHubApiClient(
@@ -63,7 +64,7 @@ void main() {
       await storage.headOf('github:o/c/f0.txt');
 
       final evicted = named('github.snapshot.evicted').single;
-      expect(evicted.level, WebworkDiagnosticLevel.debug);
+      expect(evicted.level, TomDiagnosticLevel.debug);
       expect(evicted.fields, {
         'branch': 'o/a@main',
         'entries': 10,
@@ -84,7 +85,7 @@ void main() {
       await storage.headOf('github:o/a/f0.txt'); // wanted again; evicts b
 
       final thrash = named('github.snapshot.thrash').single;
-      expect(thrash.level, WebworkDiagnosticLevel.warn);
+      expect(thrash.level, TomDiagnosticLevel.warn);
       expect(thrash.fields, {
         'branch': 'o/a@main',
         'entries': 10,

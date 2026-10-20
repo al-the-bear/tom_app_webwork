@@ -3,6 +3,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -29,7 +30,7 @@ class _BusyProvider extends WebworkAiProvider {
 void main() {
   test('WONETESTA17-U1: the refusal reaches the user as its sentence and the '
       'log as a refusal [1012]', () async {
-    final log = WebworkInMemoryDiagnostics();
+    final log = TomInMemoryDiagnostics();
     final ai = WebworkAiController(provider: _BusyProvider(), diagnostics: log);
     addTearDown(ai.dispose);
 
@@ -47,7 +48,7 @@ void main() {
     expect(ai.describeFailure(failure!), 'The default AI session is busy.');
     final event = log.events.single;
     expect(event.operation, 'ai.request.refused');
-    expect(event.level, WebworkDiagnosticLevel.info);
+    expect(event.level, TomDiagnosticLevel.info);
     expect(event.fields, {'task': 'summarize', 'session': 'default'});
   });
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../keys/key_controller.dart';
@@ -141,7 +142,7 @@ Set<WebworkDocumentFormat> webworkWritableFormats(WebworkDocumentStore store) =>
 /// [webworkStorageFailureIsRetryable]. It repeats [action], so a rate limit
 /// that has passed or a network that has returned ends in the document.
 ///
-/// Shown and logged from one [WebworkDiagnosticNotice]. An exception that is a
+/// Shown and logged from one [TomDiagnosticNotice]. An exception that is a
 /// defect and not an outcome — anything that is not an [Exception] or a
 /// [StateError] — is not caught.
 Future<T?> runWebworkStorageStep<T>(
@@ -191,7 +192,7 @@ Future<T?> runWebworkStorageStep<T>(
 /// whether the user asked to try again.
 Future<bool> showWebworkStorageFailure(
   BuildContext context, {
-  required WebworkDiagnosticNotice notice,
+  required TomDiagnosticNotice notice,
   required String locator,
   required WebworkStorageStep step,
   required bool retryable,

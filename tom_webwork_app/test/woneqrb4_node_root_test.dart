@@ -12,6 +12,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_app/src/local_file_actions.dart';
@@ -83,7 +84,7 @@ void main() {
 
   test('WONEQRB4-40: the root\'s resolver honours ai.nodePath and logs where '
       'it looked', () async {
-    final log = WebworkInMemoryDiagnostics();
+    final log = TomInMemoryDiagnostics();
     final resolve = webworkDesktopNodeResolver(
       const WebworkAiSettings(nodePath: '/nonexistent/webwork/node'),
       diagnostics: log,
@@ -97,7 +98,7 @@ void main() {
 
     final event = log.events.single;
     expect(event.operation, 'ai.node.resolved');
-    expect(event.level, WebworkDiagnosticLevel.warn);
+    expect(event.level, TomDiagnosticLevel.warn);
     expect(event.fields['executable'], isNull);
     expect(event.fields['setting'], '/nonexistent/webwork/node');
     expect(event.fields['report'], resolution.report);
@@ -109,7 +110,7 @@ void main() {
 
   test('WONEQRB4-41: without a setting the resolver searches this machine, '
       'and says so at info when it finds one', () async {
-    final log = WebworkInMemoryDiagnostics();
+    final log = TomInMemoryDiagnostics();
     final resolution = await webworkDesktopNodeResolver(
       WebworkAiSettings.defaults,
       diagnostics: log,
@@ -120,8 +121,8 @@ void main() {
     // Whether this machine has a Node 20 is the machine's business; what the
     // root promises is that the answer and its account are logged.
     expect(event.level, resolution.found
-        ? WebworkDiagnosticLevel.info
-        : WebworkDiagnosticLevel.warn);
+        ? TomDiagnosticLevel.info
+        : TomDiagnosticLevel.warn);
     expect(event.fields['executable'], resolution.executable);
   });
 

@@ -1,7 +1,7 @@
 import 'dart:io';
 
+import 'package:tom_basics/diagnostics_io.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 /// The desktop root's D3 §7.1 log, as the shell sees it.
@@ -13,24 +13,24 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 class WebworkDesktopDiagnosticsLog implements WebworkDiagnosticsLog {
   WebworkDesktopDiagnosticsLog(this._sink);
 
-  final WebworkFileDiagnostics _sink;
+  final TomFileDiagnostics _sink;
 
   /// This device's settings file, once the root has read it. Until then a
   /// level can be applied and not recorded, which is what [setLevel] answers.
   WebworkDeviceSettings? device;
 
   @override
-  WebworkDiagnosticLevel get level => _sink.minimumLevel;
+  TomDiagnosticLevel get level => _sink.minimumLevel;
 
   /// Records `info` as nothing, so an unconfigured machine and one set back
   /// to the default have the same file.
   @override
-  Future<bool> setLevel(WebworkDiagnosticLevel level) async {
+  Future<bool> setLevel(TomDiagnosticLevel level) async {
     _sink.minimumLevel = level;
     final settings = device;
     if (settings == null) return false;
     settings.diagnosticsLogLevel =
-        level == WebworkDiagnosticLevel.info ? null : level;
+        level == TomDiagnosticLevel.info ? null : level;
     try {
       await settings.save(message: 'Set the Webwork diagnostics log level');
       return true;

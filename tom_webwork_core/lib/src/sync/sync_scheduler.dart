@@ -18,7 +18,7 @@ import 'dart:async';
 
 import 'package:meta/meta.dart';
 
-import '../diagnostics/diagnostics.dart';
+import 'package:tom_basics/diagnostics.dart';
 import '../storage/backoff_policy.dart';
 import '../storage/storage.dart';
 import 'sync_engine.dart';
@@ -107,12 +107,12 @@ class WebworkSyncScheduler {
   /// The batch is logged here because it is the one place the refusal is met:
   /// the engines are told about it (`recordRateLimit`, `recordUnreachable`) but
   /// do not cycle, so no `sync.cycle` event would ever say it happened.
-  final WebworkDiagnostics diagnostics;
+  final TomDiagnostics diagnostics;
 
   WebworkSyncScheduler({
     WebworkSyncSettings? settings,
     DateTime Function()? clock,
-    this.diagnostics = const WebworkNullDiagnostics(),
+    this.diagnostics = const TomNullDiagnostics(),
   })  : _settings = settings ?? WebworkSyncSettings.defaults,
         _clock = clock ?? (() => DateTime.now().toUtc());
 
@@ -535,9 +535,9 @@ class WebworkSyncScheduler {
         _defer(group.key, error.resetAt, error.kind);
         _lastError = error;
         final until = _deferrals[group.key]?.until;
-        diagnostics.log(WebworkDiagnosticEvent(
+        diagnostics.log(TomDiagnosticEvent(
           operation: 'sync.heads.refused',
-          level: WebworkDiagnosticLevel.warn,
+          level: TomDiagnosticLevel.warn,
           fields: {
             'backend': group.key.runtimeType.toString(),
             'locators': group.value,
@@ -559,9 +559,9 @@ class WebworkSyncScheduler {
         // fails its own request, and journals its commit (D3 §4) — which is
         // the reason not to skip it, on either path.
         _lastError = error;
-        diagnostics.log(WebworkDiagnosticEvent(
+        diagnostics.log(TomDiagnosticEvent(
           operation: 'sync.heads.unreachable',
-          level: WebworkDiagnosticLevel.warn,
+          level: TomDiagnosticLevel.warn,
           fields: {
             'backend': group.key.runtimeType.toString(),
             'locators': group.value,
@@ -599,9 +599,9 @@ class WebworkSyncScheduler {
         // An unreadable journal leaves the count unknown, which `needsCycle`
         // reads as nothing queued; the cycle below reports the failure itself
         // if it meets it.
-        diagnostics.log(WebworkDiagnosticEvent(
+        diagnostics.log(TomDiagnosticEvent(
           operation: 'sync.journal.unreadable',
-          level: WebworkDiagnosticLevel.warn,
+          level: TomDiagnosticLevel.warn,
           fields: {'locator': locator, 'error': error.runtimeType.toString()},
         ));
       }

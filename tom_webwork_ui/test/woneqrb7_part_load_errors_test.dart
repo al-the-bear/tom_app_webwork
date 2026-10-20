@@ -21,6 +21,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -70,7 +71,7 @@ class _Device {
   final remote = MemoryRemote();
   final provider = WebworkKeyProvider()
     ..registerKeyFor(kdbxLoc, const WebworkKeyMaterial(passphrase: passphrase));
-  final log = WebworkInMemoryDiagnostics();
+  final log = TomInMemoryDiagnostics();
   final kdbxStore = WebworkKdbxStore();
   late final keys =
       WebworkKeyController(provider: provider, store: WebworkInMemoryKeyStore());
@@ -126,7 +127,7 @@ class _Device {
     return (part: part, line: lineOfTab(handBroken));
   }
 
-  List<WebworkDiagnosticEvent> get unreadable =>
+  List<TomDiagnosticEvent> get unreadable =>
       log.events.where((e) => e.operation == 'document.part.unreadable').toList();
 }
 
@@ -198,7 +199,7 @@ void main() {
       expect(shown, contains('fix the part and reopen the document'));
       expect(d.app.notices, isEmpty, reason: 'shown, so consumed');
       final event = d.unreadable.single;
-      expect(event.level, WebworkDiagnosticLevel.warn);
+      expect(event.level, TomDiagnosticLevel.warn);
       expect(event.fields['locator'], locator);
       expect(event.fields['parts'], [
         {'section': idScript, 'line': line},

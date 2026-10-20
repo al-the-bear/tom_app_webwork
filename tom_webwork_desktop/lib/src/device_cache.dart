@@ -15,6 +15,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_cipher.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
@@ -34,7 +35,7 @@ class WebworkDeviceCache {
   final WebworkStorageCache cache;
   final WebworkCacheController controller;
   final WebworkSecretStore secrets;
-  final WebworkDiagnostics diagnostics;
+  final TomDiagnostics diagnostics;
 
   final Completer<WebworkCachePolicy> _initial;
   WebworkDeviceSettings? _device;
@@ -51,7 +52,7 @@ class WebworkDeviceCache {
   factory WebworkDeviceCache({
     required String dataDirectory,
     required WebworkSecretStore secrets,
-    WebworkDiagnostics diagnostics = const WebworkNullDiagnostics(),
+    TomDiagnostics diagnostics = const TomNullDiagnostics(),
   }) =>
       WebworkDeviceCache._over(
         WebworkDirectoryBundleMedium(
@@ -68,7 +69,7 @@ class WebworkDeviceCache {
   /// it again.
   factory WebworkDeviceCache.inMemory({
     required WebworkSecretStore secrets,
-    WebworkDiagnostics diagnostics = const WebworkNullDiagnostics(),
+    TomDiagnostics diagnostics = const TomNullDiagnostics(),
   }) =>
       WebworkDeviceCache._over(
         WebworkMemoryBundleMedium(),
@@ -81,7 +82,7 @@ class WebworkDeviceCache {
     WebworkBundleMedium medium, {
     required String? location,
     required WebworkSecretStore secrets,
-    required WebworkDiagnostics diagnostics,
+    required TomDiagnostics diagnostics,
   }) {
     final initial = Completer<WebworkCachePolicy>();
     final cache = WebworkStorageCache(
@@ -152,9 +153,9 @@ class WebworkDeviceCache {
     } on Object catch (error) {
       // The keychain would not give up or take a key. The device asked for a
       // sealed cache, so the answer is no cache — never a plaintext one.
-      diagnostics.log(WebworkDiagnosticEvent(
+      diagnostics.log(TomDiagnosticEvent(
         operation: 'cache.key.unavailable',
-        level: WebworkDiagnosticLevel.warn,
+        level: TomDiagnosticLevel.warn,
         fields: {'error': error.runtimeType.toString()},
       ));
       cipher = const _NoKey();

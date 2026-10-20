@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_forge_core/tom_forge_core.dart'
     show
         EditorListChangeEvent,
@@ -32,7 +33,7 @@ import 'forge_webwork_editor.dart';
 /// cannot be opened is a problem in Forge's Problems panel.
 typedef WebworkForgeSettingsOpener = Future<WebworkAppSettings> Function(
   WebworkKeyProvider keys,
-  WebworkDiagnostics diagnostics,
+  TomDiagnostics diagnostics,
 );
 
 /// The production [WebworkForgeSettingsOpener]: the container in [directory],
@@ -94,7 +95,7 @@ class WebworkForgeHosting {
         store: WebworkInMemoryKeyStore(),
       ),
       keyProvider: provider,
-      diagnostics: const WebworkNullDiagnostics(),
+      diagnostics: const TomNullDiagnostics(),
       backends: backends,
       documents: documents,
       sync: WebworkSyncController.unsynced(documentStore: documents),
@@ -107,7 +108,7 @@ class WebworkForgeHosting {
 
   /// The KDBX binding [keys] resolves through, which the KDBX codec needs.
   final WebworkKeyProvider keyProvider;
-  final WebworkDiagnostics diagnostics;
+  final TomDiagnostics diagnostics;
 
   /// The storage backends this host resolves locators through — the set
   /// [documents] was built over: both wave-1 tiers for a module session
@@ -498,7 +499,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   );
 
   /// The §6 binding, created on [activate] from the shell's diagnostics.
-  WebworkDiagnostics _diagnostics = const WebworkNullDiagnostics();
+  TomDiagnostics _diagnostics = const TomNullDiagnostics();
   ForgeDiagnosticCollection? _collection;
   ForgeShellApi? _shell;
   final Map<String, ForgeWebworkEditor> _open = {};
@@ -577,7 +578,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     _session = null;
     _collection?.dispose();
     _collection = null;
-    _diagnostics = const WebworkNullDiagnostics();
+    _diagnostics = const TomNullDiagnostics();
     _shellActions = null;
     _shell = null;
   }
@@ -619,9 +620,9 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
         // that cannot be read or written — and it is reported rather than
         // absorbed, under the catalogued name for a container that would not
         // open (D3 §7); the bootstrap itself failed, so there may be no file.
-        _diagnostics.log(WebworkDiagnosticEvent(
+        _diagnostics.log(TomDiagnosticEvent(
           operation: 'settings.container.unreadable',
-          level: WebworkDiagnosticLevel.warn,
+          level: TomDiagnosticLevel.warn,
           fields: {
             'locator': ?settingsLocation,
             'reason': '${error.runtimeType}',
@@ -1531,7 +1532,7 @@ class WebworkForgeStorage {
   /// Where the cache lives, or null for a cache kept in memory.
   final String? dataDirectory;
 
-  final WebworkDiagnostics diagnostics;
+  final TomDiagnostics diagnostics;
 }
 
 /// Builds the module's storage tiers. The desktop ones unless a test says
@@ -1579,7 +1580,7 @@ class WebworkForgeCollaboration {
   /// The same set the documents resolve through (woneprpc76).
   final List<WebworkStorage> storageBackends;
 
-  final WebworkDiagnostics diagnostics;
+  final TomDiagnostics diagnostics;
 }
 
 /// Builds the module's D11 store factory. The desktop one unless a test says

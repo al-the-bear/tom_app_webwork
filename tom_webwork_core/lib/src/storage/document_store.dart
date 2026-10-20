@@ -1,4 +1,4 @@
-import '../diagnostics/diagnostics.dart';
+import 'package:tom_basics/diagnostics.dart';
 import '../model/asset.dart';
 import '../model/conflict.dart';
 import '../model/document.dart';
@@ -194,12 +194,12 @@ class WebworkDocumentStore {
   /// it means depends on who asked (the shell reports a storage failure to a
   /// person, the sync engine journals the same exception and retries), so it is
   /// logged where that decision is made.
-  final WebworkDiagnostics diagnostics;
+  final TomDiagnostics diagnostics;
 
   WebworkDocumentStore({
     required this.backends,
     List<WebworkDocumentCodec> codecs = const [],
-    this.diagnostics = const WebworkNullDiagnostics(),
+    this.diagnostics = const TomNullDiagnostics(),
   }) : codecs = codecs.isEmpty
             ? const [WebworkBundleDocumentCodec()]
             : List.unmodifiable(codecs);
@@ -258,7 +258,7 @@ class WebworkDocumentStore {
       locator,
       () => codecFor(locator).read(storage, locator),
     );
-    diagnostics.log(WebworkDiagnosticEvent(
+    diagnostics.log(TomDiagnosticEvent(
       operation: 'document.open',
       fields: {
         'locator': locator,
@@ -333,13 +333,13 @@ class WebworkDocumentStore {
         // What we just committed is what the container now holds, so it is
         // the ancestor the *next* save merges against.
         open.base = open.document.clone();
-        diagnostics.log(WebworkDiagnosticEvent(
+        diagnostics.log(TomDiagnosticEvent(
           operation: 'document.${step.id}',
           // A save that had to settle conflicts is one somebody should look
           // at: D1 §8.4 recorded them, and the merge view is waiting.
           level: conflicts.isEmpty
-              ? WebworkDiagnosticLevel.info
-              : WebworkDiagnosticLevel.warn,
+              ? TomDiagnosticLevel.info
+              : TomDiagnosticLevel.warn,
           fields: {
             'locator': open.locator,
             'version': change.version,
@@ -387,7 +387,7 @@ class WebworkDocumentStore {
     try {
       return await read();
     } on WebworkKeyRequiredException {
-      diagnostics.log(WebworkDiagnosticEvent(
+      diagnostics.log(TomDiagnosticEvent(
         operation: 'document.key.required',
         fields: {'locator': locator, 'step': step.id},
       ));
@@ -612,7 +612,7 @@ class WebworkDocumentStore {
         'was replaced; choose another name or place',
       );
     }
-    diagnostics.log(WebworkDiagnosticEvent(
+    diagnostics.log(TomDiagnosticEvent(
       operation: 'document.convert',
       fields: {
         'locator': source.locator,

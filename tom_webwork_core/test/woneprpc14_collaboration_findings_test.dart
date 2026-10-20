@@ -14,6 +14,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const _folder = '/docs';
@@ -29,7 +30,7 @@ void main() {
     expect(findings, hasLength(1));
     final finding = findings.single;
 
-    expect(finding.level, WebworkDiagnosticLevel.warn,
+    expect(finding.level, TomDiagnosticLevel.warn,
         reason: 'the folder works; one of its two files is being ignored');
     expect(finding.operation, webworkCollaborationDiscoveryOperation);
     expect(finding.message, contains(WebworkCollaborationFiles.kdbx));
@@ -55,7 +56,7 @@ void main() {
     expect(finding.event.fields.values, isNot(contains(finding.message)));
     expect(finding.event.toMap()['operation'],
         webworkCollaborationDiscoveryOperation);
-    expect(finding.event.level, WebworkDiagnosticLevel.warn);
+    expect(finding.event.level, TomDiagnosticLevel.warn);
   });
 
   test('WONEPRPC14-3: a folder holding one file, or none, reports nothing '
@@ -87,7 +88,7 @@ void main() {
 
   test('WONEPRPC14-5: the in-memory sink keeps what a snack bar would lose, '
       'and stays bounded [0918]', () {
-    final sink = WebworkInMemoryDiagnostics(capacity: 2);
+    final sink = TomInMemoryDiagnostics(capacity: 2);
     final finding = _found(WebworkCollaborationForm.values.toSet())
         .warnings
         .single;

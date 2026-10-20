@@ -14,6 +14,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
 
@@ -70,7 +71,7 @@ void main() {
     final layout = device.save(message: 'layout');
     device.cacheQuotaBytes = 1 << 20;
     final cache = device.save(message: 'cache');
-    device.diagnosticsLogLevel = WebworkDiagnosticLevel.debug;
+    device.diagnosticsLogLevel = TomDiagnosticLevel.debug;
     final log = device.save(message: 'log');
 
     final heads = await Future.wait([layout, cache, log]);

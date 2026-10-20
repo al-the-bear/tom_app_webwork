@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import '../diagnostics/diagnostics.dart';
+import 'package:tom_basics/diagnostics.dart';
 import '../store/bundle_medium.dart';
 import 'backoff_policy.dart';
 import 'commit_progress.dart';
@@ -81,7 +81,7 @@ class WebworkChangeset {
 }
 
 /// A storage operation that could not be carried out.
-class WebworkStorageException implements Exception, WebworkStructuredFailure {
+class WebworkStorageException implements Exception, TomStructuredFailure {
   final String locator;
   final String message;
   final Object? cause;

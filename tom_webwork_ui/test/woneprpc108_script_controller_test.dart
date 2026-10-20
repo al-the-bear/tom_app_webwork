@@ -22,6 +22,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -253,7 +254,7 @@ void main() {
       // A queue would run the program twice, the second time against a document
       // the first run had already changed.
       final host = FakeScriptHost();
-      final log = WebworkInMemoryDiagnostics();
+      final log = TomInMemoryDiagnostics();
       final scripts =
           WebworkScriptController(host: host, diagnostics: log);
       addTearDown(scripts.dispose);
@@ -287,7 +288,7 @@ void main() {
     });
 
     test('WONEPRPC108-6: refusals when the gate is shut [0923]', () async {
-      final log = WebworkInMemoryDiagnostics();
+      final log = TomInMemoryDiagnostics();
       final scripts = WebworkScriptController(diagnostics: log);
       addTearDown(scripts.dispose);
       final document = doc();

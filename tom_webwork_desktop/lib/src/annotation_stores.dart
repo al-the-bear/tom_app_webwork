@@ -25,6 +25,7 @@ library;
 
 import 'dart:io';
 
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -60,7 +61,7 @@ WebworkAnnotationStoreFactory webworkAnnotationStores({
   required WebworkTokenSource tokens,
   required WebworkBundleMedium journalMedium,
   required List<WebworkStorage> storageBackends,
-  WebworkDiagnostics diagnostics = const WebworkNullDiagnostics(),
+  TomDiagnostics diagnostics = const TomNullDiagnostics(),
 }) =>
     (scope, backend, form) async {
       switch (backend) {
@@ -127,7 +128,7 @@ Future<WebworkAnnotationStore> _issueStore({
   required WebworkAnnotationScope scope,
   required WebworkTokenSource tokens,
   required WebworkBundleMedium journalMedium,
-  required WebworkDiagnostics diagnostics,
+  required TomDiagnostics diagnostics,
 }) async {
   final repo = webworkGitHubRepoOf(scope);
   if (repo == null) {

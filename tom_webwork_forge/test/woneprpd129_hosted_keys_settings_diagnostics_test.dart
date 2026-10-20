@@ -10,6 +10,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
@@ -235,9 +236,9 @@ void main() {
       addTearDown(h.module.deactivate);
       final collection = h.shell.diagnostics.createCollection('probe');
       final sink = WebworkForgeDiagnostics(collection, perDocument: 2);
-      for (final level in WebworkDiagnosticLevel.values) {
+      for (final level in TomDiagnosticLevel.values) {
         sink.log(
-          WebworkDiagnosticEvent(
+          TomDiagnosticEvent(
             level: level,
             operation: 'probe.${level.name}',
             fields: const {'locator': '/w/a.webwork.zip'},
@@ -245,8 +246,8 @@ void main() {
         );
       }
       sink.log(
-        WebworkDiagnosticEvent(
-          level: WebworkDiagnosticLevel.warn,
+        TomDiagnosticEvent(
+          level: TomDiagnosticLevel.warn,
           operation: 'probe.nowhere',
           fields: const {},
         ),
@@ -264,8 +265,8 @@ void main() {
 
       for (var i = 0; i < 3; i++) {
         sink.log(
-          WebworkDiagnosticEvent(
-            level: WebworkDiagnosticLevel.error,
+          TomDiagnosticEvent(
+            level: TomDiagnosticLevel.error,
             operation: 'probe.more$i',
             fields: const {'locator': '/w/a.webwork.zip'},
           ),

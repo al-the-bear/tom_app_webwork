@@ -5,8 +5,8 @@ library;
 import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:tom_basics/diagnostics_io.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
 
@@ -23,14 +23,14 @@ void main() {
     await device.load();
     expect(device.diagnosticsLogLevel, isNull);
 
-    device.diagnosticsLogLevel = WebworkDiagnosticLevel.debug;
+    device.diagnosticsLogLevel = TomDiagnosticLevel.debug;
     await device.save();
     final reread = WebworkDeviceSettings(
       locator: _locator,
       storage: MemoryStorage(remote),
     );
     await reread.load();
-    expect(reread.diagnosticsLogLevel, WebworkDiagnosticLevel.debug);
+    expect(reread.diagnosticsLogLevel, TomDiagnosticLevel.debug);
 
     reread.diagnosticsLogLevel = null;
     expect(reread.keys, isNot(contains('diagnosticsLogLevel')));
@@ -55,16 +55,16 @@ void main() {
       ..createSync(recursive: true);
     final dir = scratch.createTempSync('core-');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final sink = WebworkFileDiagnostics(path: '${dir.path}/webwork.log');
-    expect(sink.minimumLevel, WebworkDiagnosticLevel.info);
+    final sink = TomFileDiagnostics(path: '${dir.path}/webwork.log');
+    expect(sink.minimumLevel, TomDiagnosticLevel.info);
 
-    WebworkDiagnosticEvent debug(String op) => WebworkDiagnosticEvent(
+    TomDiagnosticEvent debug(String op) => TomDiagnosticEvent(
       operation: op,
-      level: WebworkDiagnosticLevel.debug,
+      level: TomDiagnosticLevel.debug,
       fields: const {},
     );
     sink.log(debug('before'));
-    sink.minimumLevel = WebworkDiagnosticLevel.debug;
+    sink.minimumLevel = TomDiagnosticLevel.debug;
     sink.log(debug('after'));
 
     final raw = File(sink.path).readAsStringSync();

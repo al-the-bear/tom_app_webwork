@@ -3,12 +3,13 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const locator = 'github:owner/repo/notes.webwork';
 final now = DateTime.utc(2026, 9, 30, 9);
 
-WebworkDiagnosticNotice notice(Object error, {String? explained}) =>
+TomDiagnosticNotice notice(Object error, {String? explained}) =>
     webworkStorageFailureNotice(
       step: WebworkStorageStep.open,
       locator: locator,
@@ -22,7 +23,7 @@ void main() {
     final n = notice(const WebworkContainerNotFoundException(locator));
     expect(n.message, contains('There is no document at this location'));
     expect(n.operation, 'document.open.failed');
-    expect(n.level, WebworkDiagnosticLevel.error);
+    expect(n.level, TomDiagnosticLevel.error);
     expect(n.fields, {
       'locator': locator,
       'step': 'open',
@@ -38,7 +39,7 @@ void main() {
       resetAt: now.add(const Duration(minutes: 4, seconds: 10)),
     ));
     expect(n.message, contains('about 5 minutes'));
-    expect(n.level, WebworkDiagnosticLevel.warn);
+    expect(n.level, TomDiagnosticLevel.warn);
     expect(n.fields['retryable'], isTrue);
     expect(n.fields['retryAfterMs'], 250000);
     expect(n.fields['kind'], WebworkRateLimitKind.values.first.name);

@@ -20,6 +20,7 @@ library;
 
 import 'dart:convert';
 import 'package:test/test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
@@ -506,7 +507,7 @@ void main() {
   });
 
   test('WONEQR38-14: the conversion is logged with both locators', () async {
-    final events = <WebworkDiagnosticEvent>[];
+    final events = <TomDiagnosticEvent>[];
     final remote = MemoryRemote();
     final store = WebworkDocumentStore(
       backends: [MemoryStorage(remote)],
@@ -522,10 +523,10 @@ void main() {
   });
 }
 
-class _Sink implements WebworkDiagnostics {
-  final List<WebworkDiagnosticEvent> events;
+class _Sink implements TomDiagnostics {
+  final List<TomDiagnosticEvent> events;
   _Sink(this.events);
 
   @override
-  void log(WebworkDiagnosticEvent event) => events.add(event);
+  void log(TomDiagnosticEvent event) => events.add(event);
 }

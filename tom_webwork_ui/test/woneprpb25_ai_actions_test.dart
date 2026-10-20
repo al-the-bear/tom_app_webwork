@@ -32,6 +32,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 // The key controller is built over the kdbx-side `WebworkKeyProvider`; the
@@ -172,7 +173,7 @@ WebworkDocument _doc() {
   bool available = true,
   Stream<String>? notices,
   Future<bool> Function(WebworkAiSettings)? persistAi,
-  WebworkDiagnostics diagnostics = const WebworkNullDiagnostics(),
+  TomDiagnostics diagnostics = const TomNullDiagnostics(),
 }) {
   final provider = _FakeProvider(available: available);
   final keys = WebworkKeyController(
@@ -435,14 +436,14 @@ void main() {
 
     testWidgets('WONEPRPC138-2: the transport id and kind reach diagnostics',
         (tester) async {
-      final log = WebworkInMemoryDiagnostics();
+      final log = TomInMemoryDiagnostics();
       final h = _harness(diagnostics: log);
       await summarizeFailing(tester, h, stalled);
 
       final events =
           log.events.where((e) => e.operation == 'ai.request.failed').toList();
       expect(events, hasLength(1));
-      expect(events.single.level, WebworkDiagnosticLevel.warn);
+      expect(events.single.level, TomDiagnosticLevel.warn);
       expect(events.single.fields, {
         'task': WebworkAiTask.summarize.name,
         'transport': 'standalone-node',
@@ -453,7 +454,7 @@ void main() {
 
     testWidgets('WONEPRPC138-3: an unexpected error shows a generic sentence '
         'and logs only its type', (tester) async {
-      final log = WebworkInMemoryDiagnostics();
+      final log = TomInMemoryDiagnostics();
       final h = _harness(diagnostics: log);
       // A toString that carries content, as an arbitrary error may.
       await summarizeFailing(
@@ -467,7 +468,7 @@ void main() {
 
       final event = log.events
           .singleWhere((e) => e.operation == 'ai.request.failed');
-      expect(event.level, WebworkDiagnosticLevel.error);
+      expect(event.level, TomDiagnosticLevel.error);
       expect(event.fields, {
         'task': WebworkAiTask.summarize.name,
         'error': 'StateError',

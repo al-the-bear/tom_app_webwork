@@ -12,6 +12,7 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
@@ -52,9 +53,9 @@ Future<void> _boot(WidgetTester tester, Directory dir) async {
 WebworkAppState _app(WidgetTester tester) =>
     WebworkAppState.of(tester.element(find.byType(WebworkShell)));
 
-WebworkDiagnosticEvent _debug(String operation) => WebworkDiagnosticEvent(
+TomDiagnosticEvent _debug(String operation) => TomDiagnosticEvent(
   operation: operation,
-  level: WebworkDiagnosticLevel.debug,
+  level: TomDiagnosticLevel.debug,
   fields: const {},
 );
 
@@ -68,10 +69,10 @@ void main() {
       await _boot(tester, dir);
       final app = _app(tester);
 
-      expect(app.diagnosticsLog!.level, WebworkDiagnosticLevel.info);
+      expect(app.diagnosticsLog!.level, TomDiagnosticLevel.info);
       app.diagnostics.log(_debug('d148.unconfigured'));
       app.diagnostics.log(
-        WebworkDiagnosticEvent(operation: 'd148.info', fields: const {}),
+        TomDiagnosticEvent(operation: 'd148.info', fields: const {}),
       );
       final raw = File(app.diagnosticsLog!.path).readAsStringSync();
       expect(raw, contains('d148.info'));
@@ -100,7 +101,7 @@ void main() {
 
       await _boot(tester, dir);
       final app = _app(tester);
-      expect(app.diagnosticsLog!.level, WebworkDiagnosticLevel.debug);
+      expect(app.diagnosticsLog!.level, TomDiagnosticLevel.debug);
       app.diagnostics.log(_debug('d148.stated'));
       expect(
         File(app.diagnosticsLog!.path).readAsStringSync(),
@@ -119,22 +120,22 @@ void main() {
 
       final saved = await tester.runAsync(
         () =>
-            _app(tester).diagnosticsLog!.setLevel(WebworkDiagnosticLevel.debug),
+            _app(tester).diagnosticsLog!.setLevel(TomDiagnosticLevel.debug),
       );
       expect(saved, isTrue);
       expect(
         _app(tester).diagnosticsLog!.level,
-        WebworkDiagnosticLevel.debug,
+        TomDiagnosticLevel.debug,
         reason: 'applied at once, not at the next start',
       );
 
       // A restart: a new root over the same data directory.
       await _boot(tester, dir);
-      expect(_app(tester).diagnosticsLog!.level, WebworkDiagnosticLevel.debug);
+      expect(_app(tester).diagnosticsLog!.level, TomDiagnosticLevel.debug);
 
       await tester.runAsync(
         () =>
-            _app(tester).diagnosticsLog!.setLevel(WebworkDiagnosticLevel.info),
+            _app(tester).diagnosticsLog!.setLevel(TomDiagnosticLevel.info),
       );
       final device = _device(dir);
       await tester.runAsync(device.load);

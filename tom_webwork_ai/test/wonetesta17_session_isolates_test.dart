@@ -13,6 +13,7 @@ library;
 import 'dart:async';
 
 import 'package:test/test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -380,7 +381,7 @@ void main() {
     ]);
     await selector.initialize();
     addTearDown(selector.dispose);
-    final log = WebworkInMemoryDiagnostics();
+    final log = TomInMemoryDiagnostics();
     final sessions = WebworkAiSessionManager(diagnostics: log);
     addTearDown(sessions.dispose);
     final provider =

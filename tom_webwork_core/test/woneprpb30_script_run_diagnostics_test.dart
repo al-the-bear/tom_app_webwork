@@ -17,6 +17,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 void main() {
@@ -61,7 +62,7 @@ void main() {
     test(
         'WONEPRPB30-1: a finished run logs one script.run event carrying the '
         "record's fields [0905]", () {
-      final sink = WebworkInMemoryDiagnostics();
+      final sink = TomInMemoryDiagnostics();
       webworkLogScriptRun(sink, resultOf(narrowed(), value: 42));
 
       expect(sink.events, hasLength(1));
@@ -99,7 +100,7 @@ void main() {
       // someone who wanted better diagnostics, and a call-site check would not
       // see it. The needle is a string no hash could contain.
       const secret = 'final apiKey = "hunter2-in-the-script-body";';
-      final sink = WebworkInMemoryDiagnostics();
+      final sink = TomInMemoryDiagnostics();
       webworkLogScriptRun(
         sink,
         resultOf(
@@ -128,7 +129,7 @@ void main() {
 
     test('WONEPRPB30-3: the level follows the outcome, not the narrowing [0905]',
         () {
-      final sink = WebworkInMemoryDiagnostics();
+      final sink = TomInMemoryDiagnostics();
 
       webworkLogScriptRun(sink, resultOf(wideOpen()));
       webworkLogScriptRun(sink, resultOf(narrowed()));
@@ -141,17 +142,17 @@ void main() {
         // Narrowed or not, a run that did what it was asked is info. D-D32-5:
         // the document's choice is not a fault, and promoting it would make
         // the level a thing readers filter out.
-        WebworkDiagnosticLevel.info,
-        WebworkDiagnosticLevel.info,
-        WebworkDiagnosticLevel.error,
-        WebworkDiagnosticLevel.error,
+        TomDiagnosticLevel.info,
+        TomDiagnosticLevel.info,
+        TomDiagnosticLevel.error,
+        TomDiagnosticLevel.error,
       ]);
     });
 
     test(
         'WONEPRPB30-4: narrowing is readable back off the event, from the '
         'field the record wrote [0905]', () {
-      final sink = WebworkInMemoryDiagnostics();
+      final sink = TomInMemoryDiagnostics();
       webworkLogScriptRun(sink, resultOf(narrowed()));
       webworkLogScriptRun(sink, resultOf(wideOpen()));
 
@@ -197,11 +198,11 @@ void main() {
       // A diagnostics sink that grows without limit is a memory leak wearing a
       // useful name. Bounded, and oldest-out: the interesting event in a
       // runaway loop is the most recent one.
-      final sink = WebworkInMemoryDiagnostics(capacity: 3);
+      final sink = TomInMemoryDiagnostics(capacity: 3);
       for (var i = 0; i < 5; i++) {
-        sink.log(WebworkDiagnosticEvent(
+        sink.log(TomDiagnosticEvent(
           operation: 'script.run',
-          level: WebworkDiagnosticLevel.info,
+          level: TomDiagnosticLevel.info,
           fields: {'n': i},
         ));
       }
@@ -216,7 +217,7 @@ void main() {
     test(
         'WONEPRPB30-9: the null sink discards without ceremony, so a build '
         'that binds no diagnostics needs no null checks [0905]', () {
-      const sink = WebworkNullDiagnostics();
+      const sink = TomNullDiagnostics();
       expect(
         () => webworkLogScriptRun(sink, resultOf(narrowed())),
         returnsNormally,

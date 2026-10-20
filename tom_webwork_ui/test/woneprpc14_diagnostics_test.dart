@@ -16,6 +16,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -38,20 +39,20 @@ final class _Store extends WebworkAnnotationStoreBase {
   Future<void> retireSource() async {}
 }
 
-WebworkDiagnosticNotice _finding([String message = 'both files are here']) =>
-    WebworkDiagnosticNotice(
+TomDiagnosticNotice _finding([String message = 'both files are here']) =>
+    TomDiagnosticNotice(
       operation: webworkCollaborationDiscoveryOperation,
       fields: const {'folder': _folder, 'using': 'kdbx'},
       message: message,
     );
 
-List<WebworkDiagnosticEvent> _of(WebworkInMemoryDiagnostics sink, String op) =>
+List<TomDiagnosticEvent> _of(TomInMemoryDiagnostics sink, String op) =>
     sink.events.where((event) => event.operation == op).toList();
 
 void main() {
-  late WebworkInMemoryDiagnostics sink;
+  late TomInMemoryDiagnostics sink;
 
-  setUp(() => sink = WebworkInMemoryDiagnostics());
+  setUp(() => sink = TomInMemoryDiagnostics());
 
   group('woneprpc14 a finding is shown once and recorded once', () {
     test('WONEPRPC14-6: it reaches BOTH destinations, and the record outlives '
@@ -69,7 +70,7 @@ void main() {
       expect(controller.notices, hasLength(1));
       final logged = _of(sink, webworkCollaborationDiscoveryOperation);
       expect(logged, hasLength(1));
-      expect(logged.single.level, WebworkDiagnosticLevel.warn);
+      expect(logged.single.level, TomDiagnosticLevel.warn);
       expect(logged.single.fields['folder'], _folder);
 
       // The asymmetry. Showing it empties the queue and touches nothing else.
@@ -113,7 +114,7 @@ void main() {
       expect(controller.errors, hasLength(1));
       final logged = _of(sink, 'collaboration.open.failed');
       expect(logged, hasLength(1));
-      expect(logged.single.level, WebworkDiagnosticLevel.error);
+      expect(logged.single.level, TomDiagnosticLevel.error);
       expect(logged.single.fields['folder'], _folder);
       expect(logged.single.fields['error'],
           'WebworkAnnotationBackendUnavailable');
@@ -178,7 +179,7 @@ void main() {
 
       final logged = _of(sink, 'ai.unavailable');
       expect(logged, hasLength(1));
-      expect(logged.single.level, WebworkDiagnosticLevel.warn);
+      expect(logged.single.level, TomDiagnosticLevel.warn);
       expect('${logged.single.fields['reason']}', contains('AI server'));
       controller.dispose();
     });

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:tom_forge_core/tom_forge_undo.dart';
 
 import '../collaboration/annotation_edit.dart';
-import '../diagnostics/diagnostics.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'document.dart';
 import 'mutation.dart';
 
@@ -103,7 +103,7 @@ class WebworkUndoStack implements WebworkMutationRecorder {
   /// The default **discards** rather than rethrows, on the D3 §7 rule the
   /// diagnostics port follows: forgetting to bind a sink must change what a
   /// build *reports*, never what it does.
-  final void Function(WebworkDiagnosticNotice notice) onFailure;
+  final void Function(TomDiagnosticNotice notice) onFailure;
 
   WebworkUndoStack(
     this.document, {
@@ -337,7 +337,7 @@ class _Reversible {
 /// the edit itself performs.
 class _ReversibleAnnotation {
   WebworkAnnotationEdit _current;
-  final void Function(WebworkDiagnosticNotice) _onDeliveryFailure;
+  final void Function(TomDiagnosticNotice) _onDeliveryFailure;
 
   _ReversibleAnnotation(this._current, this._onDeliveryFailure);
 
@@ -373,14 +373,14 @@ class _ReversibleAnnotation {
   }
 }
 
-void _discardFailure(WebworkDiagnosticNotice notice) {}
+void _discardFailure(TomDiagnosticNotice notice) {}
 
 /// A reversal the store or the document **refused**, carrying the finding the
 /// stack reports. Thrown out of an entry so the manager keeps it and a
 /// composite puts back what it had already reversed; never seen by a caller
 /// of [WebworkUndoStack.undo], which catches it.
 class WebworkReversalRefused implements Exception {
-  final WebworkDiagnosticNotice notice;
+  final TomDiagnosticNotice notice;
 
   const WebworkReversalRefused(this.notice);
 
@@ -398,13 +398,13 @@ class WebworkReversalRefused implements Exception {
 /// step did in the user's words (`Run "<headline>"`, an agent's instruction),
 /// which is document content, and D3 §7.1 keeps the log to locators and
 /// classes. The same holds for the two annotation notices below.
-WebworkDiagnosticNotice webworkDocumentReversalNotice({
+TomDiagnosticNotice webworkDocumentReversalNotice({
   required String label,
   required Object error,
 }) =>
-    WebworkDiagnosticNotice(
+    TomDiagnosticNotice(
       operation: 'document.reverse',
-      level: WebworkDiagnosticLevel.error,
+      level: TomDiagnosticLevel.error,
       fields: {
         'error': error.runtimeType.toString(),
       },
@@ -420,15 +420,15 @@ WebworkDiagnosticNotice webworkDocumentReversalNotice({
 /// history entry may span a document and an annotation (a board drop on an
 /// anchored card, an import), so the sentence says which half moved — a user
 /// who pressed Undo once has to be told when they got half of it.
-WebworkDiagnosticNotice webworkAnnotationReversalNotice({
+TomDiagnosticNotice webworkAnnotationReversalNotice({
   required String scope,
   required String sectionId,
   required String label,
   required Object error,
 }) =>
-    WebworkDiagnosticNotice(
+    TomDiagnosticNotice(
       operation: 'annotation.reverse',
-      level: WebworkDiagnosticLevel.error,
+      level: TomDiagnosticLevel.error,
       fields: {
         'scope': scope,
         'section': sectionId,
@@ -451,15 +451,15 @@ WebworkDiagnosticNotice webworkAnnotationReversalNotice({
 /// Carries locators and a class name, never the annotation's content: §7.1
 /// forbids putting what a person wrote into a log that may be attached to a
 /// bug report.
-WebworkDiagnosticNotice webworkAnnotationDeliveryNotice({
+TomDiagnosticNotice webworkAnnotationDeliveryNotice({
   required String scope,
   required String sectionId,
   required String label,
   required Object error,
 }) =>
-    WebworkDiagnosticNotice(
+    TomDiagnosticNotice(
       operation: 'annotation.deliver',
-      level: WebworkDiagnosticLevel.error,
+      level: TomDiagnosticLevel.error,
       fields: {
         'scope': scope,
         'section': sectionId,

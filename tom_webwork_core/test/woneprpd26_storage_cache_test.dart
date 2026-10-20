@@ -15,6 +15,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_cipher.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -340,7 +341,7 @@ void main() {
     test(
         'WONEPRPD26-07: a medium that refuses writes costs the cache, never '
         'the caller — and it is logged without the path [0929]', () async {
-      final log = WebworkInMemoryDiagnostics();
+      final log = TomInMemoryDiagnostics();
       final cache =
           WebworkStorageCache(medium: RefusingMedium(), diagnostics: log);
 

@@ -21,7 +21,7 @@ level rather than at the pubspec, if that ever stops being true.
   `import 'package:dcli/dcli.dart'` fails at load rather than at first use.
 - **The worker isolate** (`script_worker.dart`) — the far side of §6.2.
 - **The §7.6 audit line** — the host takes a `diagnostics:` sink (a core
-  `WebworkDiagnostics`) defaulting to the **discard** sink rather than being
+  `TomDiagnostics`) defaulting to the **discard** sink rather than being
   nullable, so there is no null check at the log site and no build in which
   forgetting to bind diagnostics changes what a script does. §7.6 calls the
   record an audit, and an audit written when the caller remembers to call the

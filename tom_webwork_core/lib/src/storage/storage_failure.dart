@@ -4,11 +4,11 @@
 /// The storage layer already says what happened: every refusal is a
 /// [WebworkStorageException] whose `message` names the path, the cause and,
 /// where there is one, the remedy. This turns one into a
-/// [WebworkDiagnosticNotice], so the sentence a person reads and the event the
+/// [TomDiagnosticNotice], so the sentence a person reads and the event the
 /// log keeps come from one producer and cannot drift.
 library;
 
-import '../diagnostics/diagnostics.dart';
+import 'package:tom_basics/diagnostics.dart';
 import '../model/errors.dart';
 import 'document_store.dart';
 import 'lfs_pointer.dart';
@@ -62,7 +62,7 @@ bool webworkStorageFailureIsRetryable(Object error) {
 /// The fields carry the locator and the failure's type, never its message: a
 /// message can quote a path inside a container, and D3 §7.1 keeps the log to
 /// locators.
-WebworkDiagnosticNotice webworkStorageFailureNotice({
+TomDiagnosticNotice webworkStorageFailureNotice({
   required WebworkStorageStep step,
   required String locator,
   required Object error,
@@ -86,9 +86,9 @@ WebworkDiagnosticNotice webworkStorageFailureNotice({
   }
   if (error is WebworkLfsObjectException) fields['path'] = error.path;
 
-  return WebworkDiagnosticNotice(
+  return TomDiagnosticNotice(
     operation: 'document.${step.id}.failed',
-    level: retryable ? WebworkDiagnosticLevel.warn : WebworkDiagnosticLevel.error,
+    level: retryable ? TomDiagnosticLevel.warn : TomDiagnosticLevel.error,
     fields: fields,
     message: explained ?? _sentence(step, error, now),
   );

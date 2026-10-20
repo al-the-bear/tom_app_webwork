@@ -249,7 +249,7 @@ void main() {
     test('WONEPRPC21-12: the default sink is a no-op, not a null check [0918]',
         () {
       // A context built without a sink must behave exactly like one built with
-      // a discarding sink — the `WebworkNullDiagnostics` rule, one layer over.
+      // a discarding sink — the `TomNullDiagnostics` rule, one layer over.
       final context = WebworkProjectionContext(
         section: dataset(const {'records': []}),
         document: documentWith([dataset(const {'records': []})]),

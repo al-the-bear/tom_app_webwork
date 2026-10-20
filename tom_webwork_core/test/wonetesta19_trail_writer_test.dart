@@ -7,6 +7,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// A memory medium that counts writes and can be made to refuse them.
@@ -41,7 +42,7 @@ void _end(WebworkAiTrails trails, String session, String run) => trails.record(
     runId: run);
 
 WebworkAiTrailFileWriter _writer(WebworkAiTrails trails, _Medium medium,
-        {WebworkDiagnostics diagnostics = const WebworkNullDiagnostics()}) =>
+        {TomDiagnostics diagnostics = const TomNullDiagnostics()}) =>
     WebworkAiTrailFileWriter(
       trails: trails,
       medium: medium,
@@ -167,7 +168,7 @@ void main() {
       () async {
     final trails = WebworkAiTrails();
     final medium = _Medium()..refuse = true;
-    final log = WebworkInMemoryDiagnostics();
+    final log = TomInMemoryDiagnostics();
     final writer = _writer(trails, medium, diagnostics: log);
     addTearDown(writer.dispose);
 

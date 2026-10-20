@@ -8,6 +8,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
@@ -28,13 +29,13 @@ typedef Rig = ({
   FakeGitHubServer server,
   WebworkGitHubStorage storage,
   WebworkDocumentStore store,
-  WebworkInMemoryDiagnostics log,
+  TomInMemoryDiagnostics log,
 });
 
 Rig harness(DateTime Function() clock, {bool bind = true}) {
   final server = FakeGitHubServer();
   server.repo('al-the-bear/docs');
-  final log = WebworkInMemoryDiagnostics();
+  final log = TomInMemoryDiagnostics();
   final api = GitHubApiClient(
     token: 't',
     httpClient: server.client,
@@ -61,7 +62,7 @@ void replicaServes(FakeGitHubServer server, String? sha, {int reads = 1}) {
 String headOf(FakeGitHubServer server) =>
     server.repo('al-the-bear/docs').refs[branchRef]!;
 
-List<WebworkDiagnosticEvent> named(Rig h, String operation) =>
+List<TomDiagnosticEvent> named(Rig h, String operation) =>
     h.log.events.where((e) => e.operation == operation).toList();
 
 void main() {
@@ -102,7 +103,7 @@ void main() {
 
     expect(heads.values, everyElement(isNotNull));
     final event = named(h, refused).single;
-    expect(event.level, WebworkDiagnosticLevel.info,
+    expect(event.level, TomDiagnosticLevel.info,
         reason: 'the guard working is not a fault');
     expect(event.fields, {
       'branch': branch,
@@ -132,7 +133,7 @@ void main() {
     expect(heads[two], isNull,
         reason: 'past the window the replica is believed (WONEPRPC134-3)');
     final event = named(h, believed).single;
-    expect(event.level, WebworkDiagnosticLevel.warn);
+    expect(event.level, TomDiagnosticLevel.warn);
     expect(event.fields, {
       'branch': branch,
       'ref': c1,
