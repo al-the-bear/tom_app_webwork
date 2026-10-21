@@ -19,6 +19,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_build_base/seams.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 
@@ -147,9 +148,10 @@ class X {}
     }
 
     test('6: the browser root does not reach package:kdbx [0929]', () {
-      final closure = workspaceImportClosureOf(
+      final closure = siblingImportClosureOf(
         at('tom_webwork_web', p.join('lib', 'main.dart')),
         root,
+        followPrefix: 'tom_webwork_',
       );
       // Anti-vacuity: the walk crossed into the shell and into core, and
       // reached the key controller this change retyped.
@@ -178,7 +180,9 @@ class X {}
       ]) {
         final barrel = at(package, p.join('lib', '$package.dart'));
         expect(File(barrel).existsSync(), isTrue, reason: '$package has moved');
-        final reach = kdbxReach(workspaceImportClosureOf(barrel, root));
+        final reach = kdbxReach(
+          siblingImportClosureOf(barrel, root, followPrefix: 'tom_webwork_'),
+        );
         expect(reach.files, isEmpty, reason: '$package links the KDBX side');
         expect(reach.leaves, isEmpty, reason: '$package links package:kdbx');
       }
@@ -187,9 +191,10 @@ class X {}
     test('8: the desktop root does — the walk can see a KDBX link [0929]', () {
       // The control for 6 and 7: a walk that could not find `kdbx` anywhere
       // would pass them by blindness.
-      final reach = kdbxReach(workspaceImportClosureOf(
+      final reach = kdbxReach(siblingImportClosureOf(
         at('tom_webwork_app', p.join('lib', 'main.dart')),
         root,
+        followPrefix: 'tom_webwork_',
       ));
       expect(reach.files, isNotEmpty);
       expect(reach.leaves, isNotEmpty);

@@ -26,14 +26,14 @@ import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_build_base/seams.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-import '../tool/package_seams.dart'
-    show packagesIn, resolveWebworkRoot, stripDartComments;
+import '../tool/package_seams.dart' show resolveWebworkRoot;
 
 const sentinel = 'S15-sentinel-7f3a9c';
 

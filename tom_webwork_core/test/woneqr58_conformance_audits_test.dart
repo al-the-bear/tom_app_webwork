@@ -17,6 +17,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_build_base/seams.dart';
 
 import '../tool/package_seams.dart';
 
@@ -526,7 +527,8 @@ bool c(settings) => settings.agentTools().allowExecution;
       final cli = File(
         p.join(webworkRoot, 'tom_webwork_core/tool/check_package_seams.dart'),
       ).readAsStringSync();
-      expect(cli, contains('for (final audit in seamAudits)'));
+      expect(cli, contains('audits: seamAudits'),
+          reason: 'the command hands the shared list to the engine runner');
       expect(
         cli,
         isNot(contains(RegExp(r'audit[A-Z]\w*\('))),
@@ -547,6 +549,7 @@ bool c(settings) => settings.agentTools().allowExecution;
         36: 'thirty-six',
         37: 'thirty-seven',
         38: 'thirty-eight',
+        39: 'thirty-nine',
       };
       expect(
         cli,

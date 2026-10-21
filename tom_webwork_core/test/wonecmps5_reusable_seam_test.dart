@@ -11,6 +11,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_build_base/seams.dart';
 
 import '../tool/package_seams.dart';
 

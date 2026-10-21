@@ -5,7 +5,7 @@ description: >-
   repository by a person, with every package's full log kept. Tooling; not
   part of any shipped root. License: GPL-3.0-or-later.
 publish_to: none
-version: 0.2.0
+version: 0.3.0
 repository: https://github.com/al-the-bear/tom_app_webwork
 
 environment:
@@ -13,8 +13,9 @@ environment:
 
 dependencies:
   # The workspace rule for CLI tools: argument parsing, --help/--version and
-  # command resolution come from tom_build_base, not from this package.
-  tom_build_base: ^2.16.0
+  # command resolution come from tom_build_base, and so do the CI run, the
+  # lock, the logs and the summary line (ci.dart).
+  tom_build_base: ^2.17.0
   path: ^1.9.0
   yaml: ^3.1.3
 

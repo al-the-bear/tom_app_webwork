@@ -48,20 +48,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:tom_build_base/seams.dart';
 import 'package:yaml/yaml.dart';
-
-/// One boundary crossing, named by the seam it belongs to.
-class SeamViolation {
-  const SeamViolation(this.seam, this.message);
-
-  /// The seam identifier used in test names and CI output (`S26`, `ARC5-CT`,
-  /// `ARC5-R4`, `D12-CI-1`…).
-  final String seam;
-  final String message;
-
-  @override
-  String toString() => '[$seam] $message';
-}
 
 /// The six content-type packages of the arc §5 row. Listed rather than
 /// discovered, so that a package added under a *new* name is a spec decision
@@ -246,359 +234,8 @@ const nonRecordingWriteAllowList = <String, Set<String>>{
 };
 
 // ---------------------------------------------------------------------------
-// Primitives
-// ---------------------------------------------------------------------------
-
-final _directive = RegExp(r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''');
-
-/// Every `import` / `export` URI in [source], directives only.
-///
-/// Comment-aware, and it stops at the first real declaration — a `dart:io`
-/// named in a doc comment or a string literal is not a dependency, and a rule
-/// that counted one would be unfixable without rewording prose.
-///
-/// It deliberately stops at the URI itself: `show` / `hide` clauses and the
-/// trailing `as` alias are irrelevant to every question asked here, and a
-/// stricter pattern that silently matched nothing would make each caller pass
-/// for the wrong reason.
-Iterable<String> directiveUris(String source) sync* {
-  var inBlockComment = false;
-  for (final rawLine in const LineSplitter().convert(source)) {
-    var line = rawLine;
-    if (inBlockComment) {
-      final end = line.indexOf('*/');
-      if (end < 0) continue;
-      inBlockComment = false;
-      line = line.substring(end + 2);
-    }
-    final blockStart = line.indexOf('/*');
-    if (blockStart >= 0 && !line.substring(blockStart).contains('*/')) {
-      inBlockComment = true;
-      line = line.substring(0, blockStart);
-    }
-    final trimmed = line.trim();
-    if (trimmed.isEmpty || trimmed.startsWith('//')) continue;
-    final match = _directive.firstMatch(line);
-    if (match != null) {
-      yield match.group(1)!;
-      continue;
-    }
-    if (trimmed.startsWith('library') ||
-        trimmed.startsWith('part') ||
-        trimmed.startsWith('@')) {
-      continue;
-    }
-    // The continuation lines of a directive. A conditional import puts its
-    // alternative on a line of its own — `if (dart.library.io) 'x.dart'` — and
-    // that alternative is linked on the platform it names, so it is a
-    // dependency like any other. Treating the line as "the first declaration"
-    // ended the scan there and dropped every directive after it.
-    final conditional = _conditionalUri.firstMatch(trimmed);
-    if (conditional != null) {
-      yield conditional.group(1)!;
-      continue;
-    }
-    if (_directiveContinuation.hasMatch(trimmed)) continue;
-    return; // first real declaration — directives are done
-  }
-}
-
-final _conditionalUri = RegExp(r"""^if\s*\([^)]*\)\s*['"]([^'"]+)['"]""");
-final _directiveContinuation = RegExp(
-  r'^(?:show|hide|as|deferred)\b|^[A-Za-z_$][\w$]*\s*[,;]',
-);
-
-/// The import closure of [entryPoint] **across the Webwork packages**: every
-/// file reached, mapped to the URIs it names that the walk did not follow.
-///
-/// [importClosureOf] stops at its own package, which is the right question for
-/// an entry point's own seams. This one answers the question a composition
-/// root poses — *what does this build link?* — so a `package:tom_webwork_*`
-/// URI is followed into the sibling package under [webworkRoot], and only
-/// `dart:` URIs and packages outside the product are leaves.
-Map<String, Set<String>> workspaceImportClosureOf(
-  String entryPoint,
-  String webworkRoot,
-) {
-  final closure = <String, Set<String>>{};
-  final queue = <String>[p.normalize(p.absolute(entryPoint))];
-  while (queue.isNotEmpty) {
-    final file = queue.removeLast();
-    if (closure.containsKey(file)) continue;
-    final handle = File(file);
-    if (!handle.existsSync()) continue;
-    final leaves = <String>{};
-    for (final uri in directiveUris(handle.readAsStringSync())) {
-      if (uri.startsWith('package:tom_webwork_')) {
-        final slash = uri.indexOf('/');
-        final package = uri.substring('package:'.length, slash);
-        queue.add(
-          p.normalize(
-            p.join(webworkRoot, package, 'lib', uri.substring(slash + 1)),
-          ),
-        );
-      } else if (uri.startsWith('dart:') || uri.startsWith('package:')) {
-        leaves.add(uri);
-      } else if (!uri.contains(':')) {
-        queue.add(p.normalize(p.join(p.dirname(file), uri)));
-      }
-    }
-    closure[file] = leaves;
-  }
-  return closure;
-}
-
-/// The import closure of [entryPoint] **within its own package**: every file
-/// reached, mapped to the `dart:` and `package:` URIs it directly names.
-///
-/// This is the one walk the whole audit is built on, and the reason it is here
-/// rather than in a test: it had already been written three times — once for
-/// the woneprp5 entry-point seams, once for the wonecodeprpb3 web-safety guard,
-/// and once more for this audit — and three copies of a boundary check drift
-/// exactly the way the boundaries they check do.
-///
-/// Traversal follows relative directives **and** self-referential
-/// `package:<own package>/…` ones, so a barrel that imports itself by package
-/// URI does not silently end the walk. Every other `package:` URI is a leaf:
-/// what a package pulls in from outside itself is precisely the boundary in
-/// question. A third-party package's own transitive `dart:io` is a dependency
-/// decision rather than a slip, and is caught by a real compile instead.
-Map<String, Set<String>> importClosureOf(String entryPoint) {
-  final context = _PackageContext.of(entryPoint);
-  final closure = <String, Set<String>>{};
-  final queue = <String>[p.normalize(p.absolute(entryPoint))];
-  while (queue.isNotEmpty) {
-    final file = queue.removeLast();
-    if (closure.containsKey(file)) continue;
-    final handle = File(file);
-    if (!handle.existsSync()) continue;
-    final external = <String>{};
-    for (final uri in directiveUris(handle.readAsStringSync())) {
-      final selfPrefix = context == null ? null : 'package:${context.name}/';
-      if (selfPrefix != null && uri.startsWith(selfPrefix)) {
-        queue.add(
-          p.normalize(
-            p.join(context!.libDirectory, uri.substring(selfPrefix.length)),
-          ),
-        );
-      } else if (uri.startsWith('dart:') || uri.startsWith('package:')) {
-        external.add(uri);
-      } else if (!uri.contains(':')) {
-        queue.add(p.normalize(p.join(p.dirname(file), uri)));
-      }
-    }
-    closure[file] = external;
-  }
-  return closure;
-}
-
-/// The union of [importClosureOf] — what [entryPoint] links, in one set.
-Set<String> externalImportsOf(String entryPoint) =>
-    importClosureOf(entryPoint).values.expand((uris) => uris).toSet();
-
-/// The package a source file belongs to, found by the nearest `pubspec.yaml`.
-class _PackageContext {
-  const _PackageContext(this.name, this.root);
-
-  final String name;
-  final String root;
-
-  String get libDirectory => p.join(root, 'lib');
-
-  static _PackageContext? of(String file) {
-    var dir = p.dirname(p.normalize(p.absolute(file)));
-    while (true) {
-      final pubspec = File(p.join(dir, 'pubspec.yaml'));
-      if (pubspec.existsSync()) {
-        final doc = loadYaml(pubspec.readAsStringSync());
-        if (doc is YamlMap && doc['name'] != null) {
-          return _PackageContext(doc['name'].toString(), dir);
-        }
-        return null;
-      }
-      final parent = p.dirname(dir);
-      if (parent == dir) return null;
-      dir = parent;
-    }
-  }
-}
-
-/// The package name of a `package:` URI (`package:kdbx/kdbx.dart` → `kdbx`).
-String packageOf(String uri) => uri.substring('package:'.length).split('/')[0];
-
-/// What [entryPoint] links, named the way a rule names it: a package name for
-/// `package:` URIs, the bare library for `dart:` ones (`dart:io`).
-///
-/// The two live in one set because a seam rule does not care which kind of
-/// boundary it is guarding — `dart:io` and `tom_github_api` are both "something
-/// this entry point must not reach", and splitting them would mean two rule
-/// fields that are always written together.
-Set<String> reachableNamesOf(String entryPoint) => {
-  for (final uri in externalImportsOf(entryPoint))
-    uri.startsWith('dart:') ? uri.split('/')[0] : packageOf(uri),
-};
-
-/// Every `package:` import appearing anywhere under [directory], mapped to the
-/// files that carry it.
-///
-/// Unlike [externalImportsOf] this walks files rather than the reachable
-/// closure — which is the stricter question, and the one that matters for a
-/// rule about what a *package* may touch. woneprp5 learnt the difference the
-/// expensive way: a barrel walk only proves that nothing exported today
-/// reaches the banned dependency, and says nothing about a file that is clean
-/// by accident because no one has exported it yet.
-Map<String, List<String>> packageImportsUnder(String directory) {
-  final byPackage = <String, List<String>>{};
-  final dir = Directory(directory);
-  if (!dir.existsSync()) return byPackage;
-  for (final entity in dir.listSync(recursive: true).whereType<File>()) {
-    if (!entity.path.endsWith('.dart')) continue;
-    for (final line in const LineSplitter().convert(
-      entity.readAsStringSync(),
-    )) {
-      final match = _directive.firstMatch(line);
-      if (match == null) continue;
-      final uri = match.group(1)!;
-      if (!uri.startsWith('package:')) continue;
-      byPackage.putIfAbsent(packageOf(uri), () => []).add(entity.path);
-    }
-  }
-  return byPackage;
-}
-
-/// A parsed `pubspec.yaml`: the package name plus every declared dependency,
-/// across all three blocks.
-class Pubspec {
-  Pubspec._(
-    this.name,
-    this.directory,
-    this.dependencies,
-    this.pathDependencies,
-    this.runtimeDependencies,
-    this.sdkDependencies,
-  );
-
-  final String name;
-  final String directory;
-
-  /// Names declared under `dependencies`, `dev_dependencies` **and**
-  /// `dependency_overrides`. D12 §8 names all three: an override is as much a
-  /// licence edge as a dependency.
-  final Set<String> dependencies;
-
-  /// The subset declared with a `path:`, mapped to the absolute directory —
-  /// the edges a transitive walk can actually follow without a resolved
-  /// package graph.
-  final Map<String, String> pathDependencies;
-
-  /// Names declared under `dependencies` alone: the edges a package brings
-  /// into somebody *else's* resolved graph. A hosted package's dev
-  /// dependencies are never resolved for its consumers, so a walk through a
-  /// hosted package follows only these.
-  final Set<String> runtimeDependencies;
-
-  /// The subset declared with an `sdk:` (`flutter`, `flutter_test`, …) —
-  /// resolved by the SDK rather than by pub, and so never "unresolved".
-  final Set<String> sdkDependencies;
-
-  static Pubspec? read(String packageDir) {
-    final file = File(p.join(packageDir, 'pubspec.yaml'));
-    if (!file.existsSync()) return null;
-    final doc = loadYaml(file.readAsStringSync());
-    if (doc is! YamlMap) return null;
-    final names = <String>{};
-    final runtime = <String>{};
-    final sdk = <String>{};
-    final paths = <String, String>{};
-    for (final block in const [
-      'dependencies',
-      'dev_dependencies',
-      'dependency_overrides',
-    ]) {
-      final section = doc[block];
-      if (section is! YamlMap) continue;
-      for (final entry in section.entries) {
-        final name = entry.key.toString();
-        names.add(name);
-        if (block == 'dependencies') runtime.add(name);
-        final spec = entry.value;
-        if (spec is YamlMap && spec['path'] != null) {
-          paths[name] = p.normalize(
-            p.join(packageDir, spec['path'].toString()),
-          );
-        }
-        if (spec is YamlMap && spec['sdk'] != null) sdk.add(name);
-      }
-    }
-    return Pubspec._(
-      doc['name'].toString(),
-      packageDir,
-      names,
-      paths,
-      runtime,
-      sdk,
-    );
-  }
-}
-
-/// Every package directory directly under [root] that carries a `pubspec.yaml`.
-List<Pubspec> packagesIn(String root) {
-  final dir = Directory(root);
-  if (!dir.existsSync()) return const [];
-  final found = <Pubspec>[];
-  for (final entity in dir.listSync().whereType<Directory>()) {
-    final pubspec = Pubspec.read(entity.path);
-    if (pubspec != null) found.add(pubspec);
-  }
-  found.sort((a, b) => a.name.compareTo(b.name));
-  return found;
-}
-
-// ---------------------------------------------------------------------------
 // Seam 1 — entry-point confinement (arc §5, obligation S26)
 // ---------------------------------------------------------------------------
-
-/// What a single entry point may **not** reach.
-class EntryPointRule {
-  const EntryPointRule({
-    required this.package,
-    required this.entryPoint,
-    required this.banned,
-    this.bannedUris = const {},
-    this.required = const {},
-  });
-
-  final String package;
-
-  /// Path of the entry point relative to the package directory.
-  final String entryPoint;
-
-  /// Packages the closure must not contain.
-  final Set<String> banned;
-
-  /// Individual library URIs the closure must not contain, where the *package*
-  /// is legitimate but one of its entry points is not.
-  ///
-  /// [banned] cannot express this, because it collapses a URI to its package
-  /// name. `tom_forge_core` is the case that needed it: D2 §7 makes core reuse
-  /// Forge's undo contract, so the package is a required dependency — but
-  /// Forge's default barrel exports three libraries that import `dart:io`, and
-  /// the closure walk stops at the package boundary, so the resulting web
-  /// breakage would be invisible to the `dart:io` ban one line above.
-  ///
-  /// Nothing else would catch it either. dart2js **accepts** `dart:io`,
-  /// linking web stubs that throw when called, so the breakage arrives as a
-  /// runtime crash in a browser rather than a failed build. This check is the
-  /// only place it surfaces early.
-  final Set<String> bannedUris;
-
-  /// Packages the closure **must** contain.
-  ///
-  /// This half is not decoration. Deleting the GitHub backend outright would
-  /// satisfy every ban perfectly, so a rule that only bans is a rule that
-  /// passes hardest when the feature is gone.
-  final Set<String> required;
-}
 
 /// The declared entry-point confinements of the arc §5 table.
 ///
@@ -669,61 +306,8 @@ const entryPointRules = <EntryPointRule>[
 ];
 
 /// Checks every rule in [entryPointRules] against the tree at [webworkRoot].
-List<SeamViolation> auditEntryPoints(String webworkRoot) {
-  final violations = <SeamViolation>[];
-  for (final rule in entryPointRules) {
-    final file = p.join(webworkRoot, rule.package, rule.entryPoint);
-    if (!File(file).existsSync()) {
-      // A renamed or deleted entry point must fail here rather than pass by
-      // having nothing to walk.
-      violations.add(
-        SeamViolation(
-          'S26',
-          '${rule.package}: declared entry point ${rule.entryPoint} does not '
-              'exist — the rule cannot be checked, so it is a violation.',
-        ),
-      );
-      continue;
-    }
-    final uris = externalImportsOf(file);
-    for (final banned in rule.bannedUris) {
-      if (uris.contains(banned)) {
-        violations.add(
-          SeamViolation(
-            'S26',
-            '${rule.package}/${rule.entryPoint} reaches "$banned". The package '
-                'is permitted; that entry point of it is not.',
-          ),
-        );
-      }
-    }
-    final names = reachableNamesOf(file);
-    for (final banned in rule.banned) {
-      if (names.contains(banned)) {
-        violations.add(
-          SeamViolation(
-            'S26',
-            '${rule.package}/${rule.entryPoint} reaches "$banned", which that '
-                'entry point must not link.',
-          ),
-        );
-      }
-    }
-    for (final needed in rule.required) {
-      if (!names.contains(needed)) {
-        violations.add(
-          SeamViolation(
-            'S26',
-            '${rule.package}/${rule.entryPoint} no longer reaches "$needed" — '
-                'the seam it exists to expose is gone, so the matching ban '
-                'elsewhere now passes vacuously.',
-          ),
-        );
-      }
-    }
-  }
-  return violations;
-}
+List<SeamViolation> auditEntryPoints(String webworkRoot) =>
+    auditEntryPointRules(webworkRoot, entryPointRules, seam: 'S26');
 
 // ---------------------------------------------------------------------------
 // Seam 2 — content types depend on core, never on each other (arc §5)
@@ -977,45 +561,9 @@ List<SeamViolation> auditAgentSdkConfinement(String webworkRoot) {
 // Seam 4 — the licence direction (D12 §8, quest constraint 3)
 // ---------------------------------------------------------------------------
 
-/// Every package named [prefix]`*` under [workspaceRoot], searched to a
-/// shallow depth so a moved repository is found without walking the whole
-/// workspace.
-List<Pubspec> _prefixedPackagesIn(
-  String workspaceRoot,
-  String prefix, {
-  int maxDepth = 3,
-}) {
-  final found = <Pubspec>[];
-  void walk(Directory dir, int depth) {
-    if (depth > maxDepth) return;
-    List<FileSystemEntity> children;
-    try {
-      children = dir.listSync();
-    } on FileSystemException {
-      return;
-    }
-    for (final entity in children.whereType<Directory>()) {
-      final name = p.basename(entity.path);
-      if (name.startsWith('.') || name == 'node_modules') continue;
-      if (name.startsWith(prefix)) {
-        final pubspec = Pubspec.read(entity.path);
-        if (pubspec != null) {
-          found.add(pubspec);
-          continue;
-        }
-      }
-      walk(entity, depth + 1);
-    }
-  }
-
-  walk(Directory(workspaceRoot), 0);
-  found.sort((a, b) => a.name.compareTo(b.name));
-  return found;
-}
-
 /// Every `tom_forge_*` package under [workspaceRoot].
 List<Pubspec> forgePackagesIn(String workspaceRoot, {int maxDepth = 3}) =>
-    _prefixedPackagesIn(workspaceRoot, 'tom_forge_', maxDepth: maxDepth);
+    prefixedPackagesIn(workspaceRoot, 'tom_forge_', maxDepth: maxDepth);
 
 /// Every **Forge root package**: each package directly inside a directory
 /// that holds a `tom_forge_*` package — the Forge repository's root, whatever
@@ -1037,34 +585,6 @@ List<Pubspec> forgeRootPackagesIn(String workspaceRoot) {
       for (final pubspec in packagesIn(repository)) pubspec.directory: pubspec,
   };
   return byDirectory.values.toList()..sort((a, b) => a.name.compareTo(b.name));
-}
-
-/// Package name → its root directory in the graph `pub get` resolved for the
-/// package at [packageDir], read from `.dart_tool/package_config.json`. Null
-/// when the package has not been resolved.
-///
-/// This is how D12-CI-3 follows **hosted** dependencies: a pubspec names a
-/// hosted package by version constraint only, and only the resolution says
-/// which copy — in the pub cache — is the one a build links, so it is that
-/// copy's pubspec the walk reads.
-Map<String, String>? resolvedPackagesOf(String packageDir) {
-  final config = File(p.join(packageDir, '.dart_tool', 'package_config.json'));
-  if (!config.existsSync()) return null;
-  final Object? decoded;
-  try {
-    decoded = jsonDecode(config.readAsStringSync());
-  } on FormatException {
-    return null;
-  }
-  if (decoded is! Map || decoded['packages'] is! List) return null;
-  final base = Uri.file(config.path);
-  return {
-    for (final entry in decoded['packages'] as List)
-      if (entry is Map && entry['name'] is String && entry['rootUri'] is String)
-        entry['name'] as String: p.normalize(
-          base.resolve(entry['rootUri'] as String).toFilePath(),
-        ),
-  };
 }
 
 /// D12 §8 checks CI-1, CI-2 and CI-3, in one pass over the Forge packages.
@@ -1128,7 +648,7 @@ List<SeamViolation> auditLicenceDirection(String workspaceRoot) {
       }
     }
     // CI-2 — no Forge package declares an adapter symbol.
-    for (final symbol in _declaredSymbolsUnder(
+    for (final symbol in declaredTypeNamesUnder(
       p.join(pubspec.directory, 'lib'),
     ).intersection(forgeAdapterSymbols)) {
       violations.add(
@@ -1141,7 +661,11 @@ List<SeamViolation> auditLicenceDirection(String workspaceRoot) {
     }
     // CI-3 — neither copyleft dependency is transitively reachable, through
     // path dependencies or hosted ones.
-    final reach = _copyleftReachableFrom(pubspec, pubspecs);
+    final reach = dependencyReach(
+      pubspec,
+      isBanned: copyleftPackages.contains,
+      pubspecs: pubspecs,
+    );
     for (final entry in reach.reached.entries) {
       violations.add(
         SeamViolation(
@@ -1225,7 +749,7 @@ List<SeamViolation> auditSharedBsdPackages(String workspaceRoot) {
 /// and no other `tom_webwork_*` package declares one.
 List<SeamViolation> _auditAdapterPlacement(String workspaceRoot) {
   final violations = <SeamViolation>[];
-  final webwork = _prefixedPackagesIn(workspaceRoot, 'tom_webwork_');
+  final webwork = prefixedPackagesIn(workspaceRoot, 'tom_webwork_');
   final adapter = webwork.where((w) => w.name == 'tom_webwork_forge').toList();
   if (adapter.isEmpty) {
     return [
@@ -1237,7 +761,7 @@ List<SeamViolation> _auditAdapterPlacement(String workspaceRoot) {
       ),
     ];
   }
-  final declared = _declaredSymbolsUnder(
+  final declared = declaredTypeNamesUnder(
     p.join(adapter.single.directory, 'lib'),
   );
   for (final symbol in (forgeAdapterSymbols.toList()..sort())) {
@@ -1253,7 +777,7 @@ List<SeamViolation> _auditAdapterPlacement(String workspaceRoot) {
   }
   for (final pubspec in webwork) {
     if (pubspec.name == 'tom_webwork_forge') continue;
-    for (final symbol in _declaredSymbolsUnder(
+    for (final symbol in declaredTypeNamesUnder(
       p.join(pubspec.directory, 'lib'),
     ).intersection(forgeAdapterSymbols)) {
       violations.add(
@@ -1266,73 +790,6 @@ List<SeamViolation> _auditAdapterPlacement(String workspaceRoot) {
     }
   }
   return violations;
-}
-
-Set<String> _declaredSymbolsUnder(String directory) {
-  final declaration = RegExp(
-    r'^\s*(?:abstract\s+|base\s+|final\s+|sealed\s+|mixin\s+)*'
-    r'(?:class|mixin|enum|extension|typedef)\s+(\w+)',
-  );
-  final symbols = <String>{};
-  final dir = Directory(directory);
-  if (!dir.existsSync()) return symbols;
-  for (final entity in dir.listSync(recursive: true).whereType<File>()) {
-    if (!entity.path.endsWith('.dart')) continue;
-    for (final line in const LineSplitter().convert(
-      entity.readAsStringSync(),
-    )) {
-      final match = declaration.firstMatch(line);
-      if (match != null) symbols.add(match.group(1)!);
-    }
-  }
-  return symbols;
-}
-
-/// The copyleft packages [root] reaches — each with the dependency chain that
-/// reaches it — and the hosted dependencies the walk could not follow
-/// because [root] was never resolved.
-///
-/// [root] and every path package are followed through all three declared
-/// blocks, as before; a hosted package through its runtime `dependencies`
-/// only, read from the copy [root]'s resolution names. [pubspecs] caches the
-/// reads across roots, which share most of their graph.
-({Map<String, List<String>> reached, Set<String> unresolved})
-_copyleftReachableFrom(Pubspec root, Map<String, Pubspec?> pubspecs) {
-  final reached = <String, List<String>>{};
-  final unresolved = <String>{};
-  final resolved = resolvedPackagesOf(root.directory);
-  final seen = <String>{};
-  void walk(Pubspec node, List<String> chain, {required bool declared}) {
-    if (!seen.add(node.directory)) return;
-    final edges = declared ? node.dependencies : node.runtimeDependencies;
-    for (final dependency in edges) {
-      if (copyleftPackages.contains(dependency)) {
-        reached.putIfAbsent(dependency, () => [...chain, node.name]);
-        continue;
-      }
-      final path = node.pathDependencies[dependency];
-      final directory = path ?? resolved?[dependency];
-      if (directory == null) {
-        // Unresolved: an SDK package answers for itself, and a name missing
-        // from a resolution that exists is a dev dependency of a non-root
-        // package — never part of the graph.
-        if (resolved == null && !node.sdkDependencies.contains(dependency)) {
-          unresolved.add(dependency);
-        }
-        continue;
-      }
-      final next = pubspecs.putIfAbsent(
-        directory,
-        () => Pubspec.read(directory),
-      );
-      if (next != null) {
-        walk(next, [...chain, node.name], declared: path != null);
-      }
-    }
-  }
-
-  walk(root, const [], declared: true);
-  return (reached: reached, unresolved: unresolved);
 }
 
 // ---------------------------------------------------------------------------
@@ -1769,76 +1226,6 @@ const residualRiskPhrases = <String>[
 const framingScopeExtras = <String>{
   'tom_webwork_core/lib/src/model/preferences.dart',
 };
-
-/// [source] with comments removed and line breaks preserved.
-///
-/// The distinction between prose and product is the whole rule here. Every
-/// legitimate use of [containmentVocabulary] in this tree is an explanation of
-/// why the mechanism is *not* containment — the seam names above talk about
-/// confining *packages*, and the D32 doc comments quote the banned words in
-/// order to ban them. A scan that could not tell a doc comment from a message
-/// would be unfixable without rewording the design notes that justify it.
-///
-/// The scanner tracks string literals rather than cutting at the first `//`,
-/// because `'https://…'` is not a comment.
-String stripDartComments(String source) {
-  final out = StringBuffer();
-  var i = 0;
-  while (i < source.length) {
-    final c = source[i];
-
-    if (c == '/' && i + 1 < source.length) {
-      final next = source[i + 1];
-      if (next == '/') {
-        while (i < source.length && source[i] != '\n') {
-          i++;
-        }
-        continue;
-      }
-      if (next == '*') {
-        i += 2;
-        while (i < source.length &&
-            !(source[i] == '*' &&
-                i + 1 < source.length &&
-                source[i + 1] == '/')) {
-          // Newlines survive, so a violation's line number still points at the
-          // line it is on.
-          if (source[i] == '\n') out.write('\n');
-          i++;
-        }
-        i += 2;
-        continue;
-      }
-    }
-
-    if (c == "'" || c == '"') {
-      final triple = source.startsWith(c * 3, i);
-      final terminator = triple ? c * 3 : c;
-      // A raw string has no escapes, so a trailing backslash must not swallow
-      // its closing quote.
-      final raw = i > 0 && (source[i - 1] == 'r' || source[i - 1] == 'R');
-      out.write(terminator);
-      i += terminator.length;
-      while (i < source.length && !source.startsWith(terminator, i)) {
-        if (!raw && source[i] == r'\' && i + 1 < source.length) {
-          out.write(source[i]);
-          i++;
-        }
-        out.write(source[i]);
-        i++;
-      }
-      if (i < source.length) {
-        out.write(terminator);
-        i += terminator.length;
-      }
-      continue;
-    }
-
-    out.write(c);
-    i++;
-  }
-  return out.toString();
-}
 
 /// Checks that no scripting **code or string** describes a preference as
 /// containment (D32 §4.3.2, D-D32-5).
@@ -3575,8 +2962,9 @@ List<SeamViolation> auditUiHelperHome(
       // tomShowNotice -> webworkShowNotice; expectTomGolden ->
       // expectWebworkGolden.
       (name.startsWith('tom')
-          ? 'webwork${name.substring(3)}'
-          : name.replaceFirst('Tom', 'Webwork')): name,
+              ? 'webwork${name.substring(3)}'
+              : name.replaceFirst('Tom', 'Webwork')):
+          name,
     },
   };
   String alternatives(Iterable<String> names) =>
@@ -3749,8 +3137,9 @@ List<SeamViolation> auditTestSupportHome(
       // tomDartCli -> webworkDartCli; requireTomDartCli ->
       // requireWebworkDartCli.
       (name.startsWith('tom')
-          ? 'webwork${name.substring(3)}'
-          : name.replaceFirst('Tom', 'Webwork')): name,
+              ? 'webwork${name.substring(3)}'
+              : name.replaceFirst('Tom', 'Webwork')):
+          name,
     },
     for (final entry in formerOf.entries)
       if (owned.functions.contains(entry.value)) entry.key: entry.value,
@@ -3797,6 +3186,127 @@ List<SeamViolation> auditTestSupportHome(
         'TESTSUPPORT-HOME',
         'no tom_webwork_* library or test file was found under $webworkRoot — '
             'the walk found nothing, so it proved nothing.',
+      ),
+    );
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
+// Seam — the tooling's home (TOOLING-HOME)
+// ---------------------------------------------------------------------------
+
+/// Where the CI framework, the seam engine and the unreferenced-export audit
+/// live, relative to the workspace root.
+const toolingHomes = <String>[
+  'tom_ai/basics/tom_build_base/lib/src/ci',
+  'tom_ai/basics/tom_build_base/lib/src/seams',
+  'tom_ai/basics/tom_build_kit/lib/src/unreferenced',
+];
+
+/// What Webwork's own copies were called, mapped to the shared name that
+/// replaced them, where neither the bare name nor its `Webwork` form says so.
+const toolingFormerNames = <String, String>{
+  'parseWebworkTestCounts': 'parseCiTestCounts',
+  'formatWebworkCiDuration': 'formatCiDuration',
+  'resolveWebworkCiStages': 'resolveCiStages',
+  'workspaceImportClosureOf': 'siblingImportClosureOf',
+};
+
+/// The public type and function names [toolingHomes] declare, read from their
+/// source with the engine's own declaration scanner.
+({Set<String> types, Set<String> functions}) toolingNames(
+  String workspaceRoot,
+) {
+  final types = <String>{};
+  final functions = <String>{};
+  for (final home in toolingHomes) {
+    final dir = Directory(p.join(workspaceRoot, home));
+    if (!dir.existsSync()) continue;
+    for (final file in dir.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      for (final d in topLevelDeclarations(file.readAsStringSync())) {
+        if (d.name.startsWith('_')) continue;
+        if (const {'class', 'mixin', 'enum', 'typedef'}.contains(d.kind)) {
+          types.add(d.name);
+        } else if (d.kind == 'function') {
+          functions.add(d.name);
+        }
+      }
+    }
+  }
+  return (types: types, functions: functions);
+}
+
+/// TOOLING-HOME: the CI framework (`package:tom_build_base/ci.dart`), the seam
+/// engine (`package:tom_build_base/seams.dart`) and the unreferenced-export
+/// audit (`tom_build_kit`'s `:unreferenced`) are declared in no
+/// `tom_webwork_*` library, tool **or test** again.
+///
+/// They moved there with their tests and Webwork's copies were deleted, with
+/// no re-export left behind; Webwork keeps its stage list and its rules. A
+/// seam engine lives in a `tool/` folder and its fixtures in tests, so the
+/// walk covers `lib/`, `tool/` and `test/`. The names are read from the homes
+/// with the engine's own declaration scanner; a Webwork name is the shared
+/// name bare, with `Webwork` in front (`WebworkCiLock`, `webworkCiSummaryLine`),
+/// or one of [toolingFormerNames].
+List<SeamViolation> auditToolingHome(String webworkRoot, String workspaceRoot) {
+  final owned = toolingNames(workspaceRoot);
+  const anchors = {'CiRun', 'SeamViolation', 'UnreferencedExportReport'};
+  if (!owned.types.containsAll(anchors)) {
+    return [
+      SeamViolation(
+        'TOOLING-HOME',
+        '${toolingHomes.join(', ')} declare none of ${anchors.join(', ')} — '
+            'the tooling moved or was renamed, so the walk would prove '
+            'nothing.',
+      ),
+    ];
+  }
+  String capitalized(String name) =>
+      name.isEmpty ? name : name[0].toUpperCase() + name.substring(1);
+  final sharedOf = <String, String>{
+    for (final name in owned.types) ...{name: name, 'Webwork$name': name},
+    for (final name in owned.functions) ...{
+      name: name,
+      'webwork${capitalized(name)}': name,
+    },
+    for (final entry in toolingFormerNames.entries)
+      if (owned.types.contains(entry.value) ||
+          owned.functions.contains(entry.value))
+        entry.key: entry.value,
+  };
+  final violations = <SeamViolation>[];
+  var scanned = 0;
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    for (final tree in ['lib', 'tool', 'test']) {
+      final dir = Directory(p.join(pubspec.directory, tree));
+      if (!dir.existsSync()) continue;
+      for (final file in dir.listSync(recursive: true).whereType<File>()) {
+        if (!file.path.endsWith('.dart')) continue;
+        scanned++;
+        for (final d in topLevelDeclarations(file.readAsStringSync())) {
+          final shared = sharedOf[d.name];
+          if (shared == null) continue;
+          violations.add(
+            SeamViolation(
+              'TOOLING-HOME',
+              '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)} '
+                  'declares ${d.name}; the tooling has it as $shared, and '
+                  'Webwork uses it.',
+            ),
+          );
+        }
+      }
+    }
+  }
+  if (scanned == 0) {
+    violations.add(
+      SeamViolation(
+        'TOOLING-HOME',
+        'no tom_webwork_* library, tool or test file was found under '
+            '$webworkRoot — the walk found nothing, so it proved nothing.',
       ),
     );
   }
@@ -4409,119 +3919,6 @@ List<SeamViolation> agentCollaborationViolations({
 // Seam 16 — a test finds its roots by landmark, not by counting (TEST-ROOT)
 // ---------------------------------------------------------------------------
 
-/// One place a source derives a directory by climbing.
-class UpwardDerivation {
-  const UpwardDerivation(this.line, this.text);
-
-  /// One-based.
-  final int line;
-  final String text;
-}
-
-/// A quoted literal that climbs: `..` alone, or as a path segment.
-final _climbingLiteral = RegExp(
-  r'''r?(['"])(?:\.\.|\.\./(?:(?!\1).)*|(?:(?!\1).)*/\.\.(?:/(?:(?!\1).)*)?)\1''',
-);
-
-/// The calls whose argument is a path on this machine.
-final _pathCall = RegExp(
-  r'\b(?:File|Directory|Link|join|joinAll|normalize|canonicalize|absolute)'
-  r'\s*\(',
-);
-
-/// Climbing from the working directory without a literal at all.
-final _parentOfCurrent = RegExp(
-  r'Directory\s*\.\s*current(?:\s*\.\s*absolute)?\s*\.\s*parent\b',
-);
-
-/// An interpolated working directory with a climb after it.
-final _interpolatedClimb = RegExp(
-  r'''\$\{?\s*Directory\.current[^'"\n]*/\.\.(?:['"/])''',
-);
-
-final _directiveLine = RegExp(r'^\s*(?:import|export|part)\s');
-
-/// Every place [source] derives a real directory by climbing a fixed number
-/// of levels.
-///
-/// **What is matched is the shape, not the characters.** The two dots appear
-/// legitimately all over a test suite — in a directive, which the compiler
-/// resolves against the file; in a locator inside a document under test,
-/// which is data; in a cascade and a spread. The defect is narrower: a path
-/// *on this machine*, built by counting. So a finding is a climbing literal
-/// **inside the arguments of a call that takes a path** (`File`, `Directory`,
-/// `join`, `normalize` and their kin), or a climb from `Directory.current` by
-/// `.parent` or by interpolation.
-///
-/// Comments are stripped first, so a doc comment may still spell the rule out.
-List<UpwardDerivation> upwardPathDerivations(String source) {
-  final stripped = stripDartComments(source);
-  final found = <int, String>{};
-
-  int lineOf(int offset) =>
-      '\n'.allMatches(stripped.substring(0, offset)).length + 1;
-  String textOf(int line) => stripped.split('\n')[line - 1].trim();
-
-  bool inDirective(int offset) {
-    final start = stripped.lastIndexOf('\n', offset == 0 ? 0 : offset - 1) + 1;
-    // A directive may wrap, so look back to the statement's first line.
-    final statementStart = stripped.lastIndexOf(';', offset) + 1;
-    final head = stripped.substring(
-      statementStart < start ? statementStart : start,
-      offset,
-    );
-    return _directiveLine.hasMatch(
-      head.trimLeft().isEmpty
-          ? stripped.substring(start, offset)
-          : '${head.trimLeft()} ',
-    );
-  }
-
-  for (final call in _pathCall.allMatches(stripped)) {
-    final arguments = _argumentsFrom(stripped, call.end);
-    for (final literal in _climbingLiteral.allMatches(arguments)) {
-      final line = lineOf(call.end + literal.start);
-      found[line] = textOf(line);
-    }
-  }
-  for (final pattern in [_parentOfCurrent, _interpolatedClimb]) {
-    for (final match in pattern.allMatches(stripped)) {
-      if (inDirective(match.start)) continue;
-      final line = lineOf(match.start);
-      found[line] = textOf(line);
-    }
-  }
-
-  final lines = found.keys.toList()..sort();
-  return [for (final line in lines) UpwardDerivation(line, found[line]!)];
-}
-
-/// The text between the parenthesis that ends at [open] and its match.
-///
-/// Counts parentheses and steps over string literals, so a `)` inside a path
-/// does not end the call early. Returns what is left of the source when the
-/// call never closes — a syntax error is the analyzer's to report.
-String _argumentsFrom(String source, int open) {
-  var depth = 1;
-  var i = open;
-  while (i < source.length && depth > 0) {
-    final c = source[i];
-    if (c == "'" || c == '"') {
-      i++;
-      while (i < source.length && source[i] != c) {
-        if (source[i] == r'\') i++;
-        i++;
-      }
-    } else if (c == '(') {
-      depth++;
-    } else if (c == ')') {
-      depth--;
-    }
-    i++;
-  }
-  return source.substring(open, i > source.length ? source.length : i);
-}
-
 /// No test under any `tom_webwork_*` package derives a root by counting.
 ///
 /// `tom_test_support`'s `roots.dart` finds the repository and the workspace by
@@ -4806,7 +4203,7 @@ Duration? _leadingDuration(String text) {
   final head = _durationArguments.matchAsPrefix(text.trimLeft());
   if (head == null) return null;
   final trimmed = text.trimLeft();
-  final arguments = _argumentsFrom(trimmed, head.end);
+  final arguments = callArgumentsFrom(trimmed, head.end);
   var total = Duration.zero;
   var parts = 0;
   for (final part in _durationPart.allMatches(arguments)) {
@@ -5056,7 +4453,7 @@ List<SeamViolation> auditSpawnDeadlines(String webworkRoot) {
     final annotation = _libraryTimeout.firstMatch(stripped);
     final library = annotation == null
         ? null
-        : _leadingDuration(_argumentsFrom(stripped, annotation.end));
+        : _leadingDuration(callArgumentsFrom(stripped, annotation.end));
     if (library == null) {
       violations.add(
         SeamViolation(
@@ -5095,10 +4492,10 @@ List<SeamViolation> auditSpawnDeadlines(String webworkRoot) {
     }
 
     for (final call in _testCall.allMatches(stripped)) {
-      final arguments = _argumentsFrom(stripped, call.end);
+      final arguments = callArgumentsFrom(stripped, call.end);
       final own = _perTestTimeout.firstMatch(arguments);
       if (own == null) continue;
-      final bound = _leadingDuration(_argumentsFrom(arguments, own.end));
+      final bound = _leadingDuration(callArgumentsFrom(arguments, own.end));
       if (bound == null) continue;
       final inner = _largest(_innerBounds(arguments, constants, []));
       if (inner != null && bound < inner * spawnDeadlineRatio) {
@@ -5266,380 +4663,6 @@ const prefixExemptions = <PrefixExemption>[
   PrefixExemption('ScriptRunStatus', 'D32 §4.5'),
   PrefixExemption('ScriptRunRecord', 'D32 §4.5, §7.6'),
 ];
-
-/// One public top-level declaration in an entry point's export namespace.
-class PublicDeclaration {
-  const PublicDeclaration(this.name, this.kind, this.file);
-
-  final String name;
-
-  /// `class`, `mixin`, `enum`, `extension`, `typedef`, `function`, `getter`
-  /// or `setter`.
-  final String kind;
-
-  /// The declaring file.
-  final String file;
-
-  bool get isType =>
-      const {'class', 'mixin', 'enum', 'extension', 'typedef'}.contains(kind);
-}
-
-/// [source] with its comments removed and everything else — string literals
-/// included — kept, newlines and all.
-///
-/// [stripDartComments] reads a string as running to the next quote of its
-/// kind, which is right for the prose scans it serves and wrong for a
-/// structural one: `'"${v.replaceAll('"', '""')}"'` ends early there, and
-/// every comment after it is read as code. This one follows an
-/// interpolation's braces, so a quote inside `${…}` does not end the string.
-String dartCodeWithoutComments(String source) {
-  final s = source;
-  final out = StringBuffer();
-  late final int Function(int, bool) code;
-
-  int string(int i) {
-    final raw = i > 0 && (s[i - 1] == 'r' || s[i - 1] == 'R');
-    final quote = s[i];
-    final terminator = s.startsWith(quote * 3, i) ? quote * 3 : quote;
-    out.write(terminator);
-    i += terminator.length;
-    while (i < s.length && !s.startsWith(terminator, i)) {
-      if (!raw && s[i] == r'\' && i + 1 < s.length) {
-        out.write(s.substring(i, i + 2));
-        i += 2;
-        continue;
-      }
-      if (!raw && s.startsWith(r'${', i)) {
-        out.write(r'${');
-        i = code(i + 2, true);
-        continue;
-      }
-      out.write(s[i]);
-      i++;
-    }
-    if (i < s.length) out.write(terminator);
-    return i + terminator.length;
-  }
-
-  code = (int i, bool untilBrace) {
-    var depth = 0;
-    while (i < s.length) {
-      final c = s[i];
-      if (s.startsWith('//', i)) {
-        while (i < s.length && s[i] != '\n') {
-          i++;
-        }
-        continue;
-      }
-      if (s.startsWith('/*', i)) {
-        var nesting = 0;
-        while (i < s.length) {
-          if (s.startsWith('/*', i)) {
-            nesting++;
-            i += 2;
-          } else if (s.startsWith('*/', i)) {
-            i += 2;
-            if (--nesting == 0) break;
-          } else {
-            if (s[i] == '\n') out.write('\n');
-            i++;
-          }
-        }
-        continue;
-      }
-      if (c == "'" || c == '"') {
-        i = string(i);
-        continue;
-      }
-      if (untilBrace) {
-        if (c == '{') depth++;
-        if (c == '}') {
-          if (depth == 0) {
-            out.write('}');
-            return i + 1;
-          }
-          depth--;
-        }
-      }
-      out.write(c);
-      i++;
-    }
-    return i;
-  };
-
-  code(0, false);
-  return out.toString();
-}
-
-/// The top-level declarations of [source], public and private, in order.
-///
-/// A scanner rather than a line pattern, because the declarations a line
-/// pattern misses are exactly the awkward ones: a return type on the line
-/// above its function, a record return type, a named-parameter brace that is
-/// not a body, a brace inside a string. Comments go first; strings, including
-/// interpolations, are skipped as units; a body is skipped by balance; what is
-/// left at the top level is a header, classified by its keyword.
-List<({String name, String kind})> topLevelDeclarations(String source) {
-  final s = dartCodeWithoutComments(source);
-  final found = <({String name, String kind})>[];
-
-  // Index just past the bracket that closes the one opening at its argument;
-  // declared first because a string's interpolation and a bracket's string
-  // each skip the other.
-  late final int Function(int) skipBalanced;
-
-  // Index just past the string literal opening at [i].
-  int skipString(int i) {
-    final raw = i > 0 && (s[i - 1] == 'r' || s[i - 1] == 'R');
-    final quote = s[i];
-    final triple = s.startsWith(quote * 3, i);
-    final terminator = triple ? quote * 3 : quote;
-    i += terminator.length;
-    while (i < s.length && !s.startsWith(terminator, i)) {
-      if (!raw && s[i] == r'\') {
-        i += 2;
-        continue;
-      }
-      if (!raw && s.startsWith(r'${', i)) {
-        i = skipBalanced(i + 1);
-        continue;
-      }
-      i++;
-    }
-    return i + terminator.length;
-  }
-
-  skipBalanced = (int i) {
-    var depth = 0;
-    while (i < s.length) {
-      final c = s[i];
-      if (c == "'" || c == '"') {
-        i = skipString(i);
-        continue;
-      }
-      if (c == '{' || c == '(' || c == '[') depth++;
-      if (c == '}' || c == ')' || c == ']') {
-        depth--;
-        if (depth == 0) return i + 1;
-      }
-      i++;
-    }
-    return i;
-  };
-
-  // Index just past the `;` that ends the expression starting at [i].
-  int skipToSemicolon(int i) {
-    while (i < s.length) {
-      final c = s[i];
-      if (c == "'" || c == '"') {
-        i = skipString(i);
-      } else if (c == '{' || c == '(' || c == '[') {
-        i = skipBalanced(i);
-      } else if (c == ';') {
-        return i + 1;
-      } else {
-        i++;
-      }
-    }
-    return i;
-  }
-
-  final typeHeader = RegExp(
-    r'^(?:(?:abstract|base|final|sealed|interface|mixin)\s+)*class\s+(\w+)'
-    r'|^(?:base\s+)?mixin\s+(\w+)'
-    r'|^enum\s+(\w+)'
-    r'|^extension\s+type\s+(?:const\s+)?(\w+)'
-    r'|^extension\s+(?!on\b)(\w+)'
-    r'|^typedef\s+(\w+)',
-  );
-  const typeKinds = [
-    'class', 'mixin', 'enum', 'extension', 'extension', 'typedef', //
-  ];
-  final directive = RegExp(r'^(?:library|import|export|part)\b');
-  final accessor = RegExp(r'\b(get|set)\s+(\w+)\s*$');
-  // A generic function's own type parameters sit between its name and the
-  // list: `List<T> merge<T>(`. They may nest one level (`<K, List<V>>`) and
-  // never span a `>` — so a return type's arguments are not read as the
-  // function's and its type name as the function's name.
-  final parameterList = RegExp(
-    r'([A-Za-z_$][\w$]*)\s*(?:<(?:[^()<>]|<[^()<>]*>)*>)?\s*\(',
-  );
-
-  String withoutAnnotations(String header) {
-    var h = header.trimLeft();
-    while (h.startsWith('@')) {
-      final name = RegExp(r'^@[\w.]+').firstMatch(h)!;
-      h = h.substring(name.end).trimLeft();
-      if (h.startsWith('(')) {
-        var depth = 0;
-        var j = 0;
-        for (; j < h.length; j++) {
-          if (h[j] == '(') depth++;
-          if (h[j] == ')' && --depth == 0) break;
-        }
-        h = h.substring(j + 1).trimLeft();
-      }
-    }
-    return h.replaceAll(RegExp(r'\s+'), ' ').trim();
-  }
-
-  void classify(String rawHeader, {required bool initializer}) {
-    final header = withoutAnnotations(rawHeader);
-    if (header.isEmpty || directive.hasMatch(header)) return;
-    final type = typeHeader.firstMatch(header);
-    if (type != null) {
-      for (var g = 1; g <= typeKinds.length; g++) {
-        final name = type.group(g);
-        if (name != null) {
-          found.add((name: name, kind: typeKinds[g - 1]));
-          return;
-        }
-      }
-    }
-    if (initializer) return; // a variable
-    // The parameter list is the first `name(` at bracket depth 0 that is not
-    // a function type — a record return type opens with a parenthesis too.
-    RegExpMatch? call;
-    for (final m in parameterList.allMatches(header)) {
-      final before = header.substring(0, m.start);
-      final depth =
-          '('.allMatches(before).length - ')'.allMatches(before).length;
-      if (depth == 0 && m.group(1) != 'Function') {
-        call = m;
-        break;
-      }
-    }
-    final signature = call == null
-        ? header
-        : header.substring(0, call.start + call.group(1)!.length);
-    final asAccessor = accessor.firstMatch(signature);
-    if (asAccessor != null) {
-      found.add((
-        name: asAccessor.group(2)!,
-        kind: asAccessor.group(1) == 'get' ? 'getter' : 'setter',
-      ));
-      return;
-    }
-    if (call != null) found.add((name: call.group(1)!, kind: 'function'));
-  }
-
-  final header = StringBuffer();
-  var i = 0;
-  while (i < s.length) {
-    final c = s[i];
-    if (c == "'" || c == '"') {
-      final end = skipString(i);
-      header.write(s.substring(i, end));
-      i = end;
-    } else if (c == '(' || c == '[') {
-      final end = skipBalanced(i);
-      header.write(s.substring(i, end));
-      i = end;
-    } else if (c == '{') {
-      classify(header.toString(), initializer: false);
-      header.clear();
-      i = skipBalanced(i);
-    } else if (c == ';') {
-      classify(header.toString(), initializer: false);
-      header.clear();
-      i++;
-    } else if (s.startsWith('=>', i)) {
-      classify(header.toString(), initializer: false);
-      header.clear();
-      i = skipToSemicolon(i + 2);
-    } else if (c == '=') {
-      classify(header.toString(), initializer: true);
-      header.clear();
-      i = skipToSemicolon(i + 1);
-    } else {
-      header.write(c);
-      i++;
-    }
-  }
-  return found;
-}
-
-final _exportDirective = RegExp(
-  r'''^\s*export\s+(['"])([^'"]+)\1([^;]*);''',
-  multiLine: true,
-);
-final _partDirective = RegExp(
-  r'''^\s*part\s+(['"])([^'"]+)\1\s*;''',
-  multiLine: true,
-);
-
-/// The public declarations [entryPoint] exports, keyed by name: its own,
-/// its parts', and those of every file it re-exports within its package,
-/// with `show` / `hide` applied.
-///
-/// A `package:` export of another package is not followed. Those names are
-/// that package's — `tom_webwork_kdbx.dart` re-exports `kdbx`'s `KdbxFile`
-/// so that a consumer does not import the library directly — and cannot be
-/// renamed here.
-Map<String, PublicDeclaration> exportedDeclarationsOf(String entryPoint) {
-  final context = _PackageContext.of(entryPoint);
-  final visiting = <String>{};
-
-  Map<String, PublicDeclaration> namespaceOf(String file) {
-    final path = p.normalize(p.absolute(file));
-    final handle = File(path);
-    if (!handle.existsSync() || !visiting.add(path)) return const {};
-    final source = handle.readAsStringSync();
-    final stripped = dartCodeWithoutComments(source);
-    final names = <String, PublicDeclaration>{};
-    void declareFrom(String declaringFile, String text) {
-      for (final d in topLevelDeclarations(text)) {
-        if (d.name.startsWith('_')) continue;
-        names.putIfAbsent(
-          d.name,
-          () => PublicDeclaration(d.name, d.kind, declaringFile),
-        );
-      }
-    }
-
-    declareFrom(path, source);
-    for (final part in _partDirective.allMatches(stripped)) {
-      final partFile = p.normalize(p.join(p.dirname(path), part.group(2)!));
-      if (File(partFile).existsSync()) {
-        declareFrom(partFile, File(partFile).readAsStringSync());
-      }
-    }
-    for (final export in _exportDirective.allMatches(stripped)) {
-      final uri = export.group(2)!;
-      String? target;
-      final selfPrefix = context == null ? null : 'package:${context.name}/';
-      if (selfPrefix != null && uri.startsWith(selfPrefix)) {
-        target = p.join(
-          context!.libDirectory,
-          uri.substring(selfPrefix.length),
-        );
-      } else if (!uri.contains(':')) {
-        target = p.join(p.dirname(path), uri);
-      }
-      if (target == null) continue;
-      var exported = namespaceOf(target);
-      final combinators = export.group(3)!;
-      for (final c in RegExp(
-        r'\b(show|hide)\b([^;]*?)(?=\b(?:show|hide)\b|$)',
-      ).allMatches(combinators)) {
-        final listed = {for (final n in c.group(2)!.split(',')) n.trim()}
-          ..remove('');
-        exported = {
-          for (final e in exported.entries)
-            if (listed.contains(e.key) == (c.group(1) == 'show'))
-              e.key: e.value,
-        };
-      }
-      for (final e in exported.entries) {
-        names.putIfAbsent(e.key, () => e.value);
-      }
-    }
-    visiting.remove(path);
-    return names;
-  }
-
-  return namespaceOf(entryPoint);
-}
 
 /// Every public top-level declaration core exports carries the `Webwork`
 /// prefix — `Webwork` on a type, `webwork` on a function — unless another
@@ -6398,12 +5421,6 @@ String? _packageOfUri(String uri) =>
 // Driver
 // ---------------------------------------------------------------------------
 
-/// One audit the command runs: its CLI label and the walk.
-typedef SeamAudit = ({
-  String label,
-  List<SeamViolation> Function(String webworkRoot, String workspaceRoot) run,
-});
-
 /// Every audit, in the order the command prints them — the **one** list.
 ///
 /// `check_package_seams.dart` and [auditAllSeams] both iterate it, and
@@ -6470,6 +5487,12 @@ final List<SeamAudit> seamAudits = [
   (
     label: 'TESTSUPPORT-HOME shared test support lives beside what it supports',
     run: (w, ws) => auditTestSupportHome(w, ws),
+  ),
+  (
+    label:
+        'TOOLING-HOME the CI framework and the audit engines live in '
+        'tom_build_base and tom_build_kit',
+    run: (w, ws) => auditToolingHome(w, ws),
   ),
   (
     label: 'CAL-HOME the calendar model lives in tom_core_calendar',
@@ -6590,18 +5613,4 @@ String resolveWebworkRoot(String fromDirectory) {
     dir = parent;
   }
   return p.dirname(dir);
-}
-
-/// The workspace container: the nearest ancestor of [webworkRoot] holding a
-/// `.tom_metadata` directory, which is what makes it the workspace.
-String resolveWorkspaceRoot(String webworkRoot) {
-  var dir = p.normalize(p.absolute(webworkRoot));
-  while (!Directory(p.join(dir, '.tom_metadata')).existsSync()) {
-    final parent = p.dirname(dir);
-    if (parent == dir) {
-      throw StateError('no .tom_metadata above $webworkRoot');
-    }
-    dir = parent;
-  }
-  return dir;
 }

@@ -11,6 +11,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_build_base/seams.dart';
 import 'package:tom_core_query/tom_core_query.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 

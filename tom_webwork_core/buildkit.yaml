@@ -1,0 +1,75 @@
+# buildkit configuration for tom_webwork_core.
+#
+# `unreferenced:` configures `buildkit -p . :unreferenced`, the audit of every
+# public symbol a tom_webwork_* package exports that no lib/ or bin/ file
+# names (the CI's :seams stage runs it). The packages it audits are every
+# tom_webwork_* package of this repository except the testkit, which exists
+# for the suites; the Forge repository's packages are consumers too.
+#
+# The allowlist is the one list of symbols unreferenced by design. Three kinds
+# of reason, and only three: release tooling a packaging command calls; a
+# package's documented API its compiled README example calls; and a surface a
+# wave-1 specification requires for a consumer it does not ship, the reason
+# citing the section. A test seam is not listed here: it is marked
+# @visibleForTesting where it is declared. An entry that stops matching a
+# finding fails the audit, so the list cannot outlive what it excuses.
+unreferenced:
+  root: ..
+  package-prefix: tom_webwork_
+  exclude: [tom_webwork_testkit]
+  consumer-repositories: [../../tom_forge]
+  allow:
+    - package: tom_webwork_ui
+      symbol: WebworkAiController.canEmbed
+      reason: "D13 §6: the gate of the semantic-search affordance; no transport embeds, so no surface offers the affordance and only tests read it"
+    - package: tom_webwork_core
+      symbol: WebworkTocGeneratorKind.shipped
+      reason: "D2 §6 amendment woneqr35 item 4: which declared generator kinds this build implements; only the headline generator ships, so nothing chooses"
+    - package: tom_webwork_core
+      symbol: WebworkBacklinkIndex
+      reason: "D26 wave-1 slice (D2 §2, conformance D26): the derived reverse index is built now; its reader, the backlinks panel and graph view, is wave 2"
+    - package: tom_webwork_core
+      symbol: WebworkDocument.resolveRecordRef
+      reason: "D25 rule 3 (conformance): a `#<uuid>` record reference resolves beside `resolveRef`; the dataset views that follow one are a later wave"
+    - package: tom_webwork_core
+      symbol: WebworkDatasetView.groupBy
+      reason: "D25 §8.3: a view descriptor key read and written back verbatim; the board and chart renderers that group by it are a later wave"
+    - package: tom_webwork_core
+      symbol: WebworkEventIndex.eventsOn
+      reason: "D9 §4.2/§5 states the index's question as `eventsOn(day)` per UTC day; the calendar view asks the day in its clock's frame, `eventsOnDayIn`"
+    - package: tom_webwork_core
+      symbol: webworkIngestGroup
+      reason: "D1 seam S18 / D17: the reusable ingest operation the mail, message and web anchors of later waves create sections through"
+    - package: tom_webwork_core
+      symbol: webworkSectionConflict
+      reason: "D5 seam S13: the merge view takes a conflict any caller holds, not only one the merge produced; no wave-1 caller has one of its own"
+    - package: tom_webwork_core
+      symbol: webworkRenderBackendStream
+      reason: "D29 seam S21: the published IR for the office and HTML-site backends, whose writers are a later wave"
+    - package: tom_webwork_core
+      symbol: webworkPublishRootRefusal
+      reason: "D29 rule 19: the check the wave-4 publish flow asks before it starts"
+    - package: tom_webwork_core
+      symbol: WebworkExportBackendAvailability.forBackends
+      reason: "D29 seam S22: programmatic availability of the later-wave backends; the print flow reads `forPrint`, this half has no surface until they ship"
+    - package: tom_webwork_core
+      symbol: webworkSlideList
+      reason: "D22 (D5 §8.1, \"built in wave 1\"): the slide-list IR; the presentation surface that shows it is wave 2"
+    - package: tom_webwork_core
+      symbol: webworkRenderPresentation
+      reason: "D22 (D5 §8.1, \"built in wave 1\"): the presentation rendering of the slide list; the surface that shows it is wave 2"
+    - package: tom_webwork_core
+      symbol: WebworkDocumentStore.objectCeilingFor
+      reason: "D21 §3.4/§4.3: the per-document ceiling an asset ingest is handed; the asset store is a wave-1 reservation and its ingestion pipeline wave 2"
+    - package: tom_webwork_core
+      symbol: webworkZipFromDirectory
+      reason: "format spec §9.2 (conformance row 30): the bundle conversion, byte for byte; no wave-1 surface offers it"
+    - package: tom_webwork_core
+      symbol: webworkDirectoryFromZip
+      reason: "format spec §9.2 (conformance row 30): the bundle conversion, byte for byte; no wave-1 surface offers it"
+    - package: tom_webwork_core
+      symbol: WebworkRoamingPreferences.canonicalTocGenerators
+      reason: "D2 §6 amendment woneqr35 item 4: the `tocGenerators` preference is kept and written back; only the headline generator ships, so nothing in this build has a choice to read"
+    - package: tom_webwork_core
+      symbol: WebworkSettingsGroups.publishingSettings
+      reason: "D3 §1.2 `publishing` group (D29 §9.3), a reserved store: wave-1 renders sanitize against webworkDefaultEmbedHosts and no surface authors an embed; its first reader is the wave-4 publish and authoring flow (wfourprp15), which passes the value to the renders"

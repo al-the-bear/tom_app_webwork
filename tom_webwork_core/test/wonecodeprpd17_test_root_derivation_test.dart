@@ -9,13 +9,16 @@
 ///
 /// The helper made the right thing available. It did not make the wrong thing
 /// fail, which is what this does — as a seam in the package audit, so it is
-/// part of the command CI already runs.
+/// part of the command CI already runs. The detector itself,
+/// `upwardPathDerivations`, is `package:tom_build_base/seams.dart`'s and is
+/// tested there; this file holds the seam over this repository.
 library;
 
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_build_base/seams.dart';
 
 import '../tool/package_seams.dart';
 import 'package:tom_test_support/roots.dart';
@@ -30,81 +33,6 @@ String snippet(String withPlaceholder) => withPlaceholder
     .replaceAll('CWD', 'Directory.current');
 
 void main() {
-  group('wonecodeprpd17 the detector', () {
-    test('WONECODEPRPD17-1: a directory or file built from an upward literal '
-        'is reported', () {
-      for (final source in [
-        "final root = Directory('UP');",
-        "final f = File('UP/tom_webwork_core/pubspec.yaml');",
-        "final d = Directory(\"UP/tom_webwork_core/lib\").listSync();",
-        "final f = File(\n    'UP/UP/notes/x.md',\n);",
-      ]) {
-        expect(upwardPathDerivations(snippet(source)), isNotEmpty,
-            reason: snippet(source));
-      }
-    });
-
-    test('WONECODEPRPD17-2: a join or normalize that climbs is reported, '
-        'wherever in the arguments the climb is', () {
-      for (final source in [
-        "final root = p.join(Directory.current.path, 'UP', 'UP');",
-        "final root = p.normalize(p.join(here, 'UP/UP/notes'));",
-        "final f = File(p.join(Directory.current.path, 'UP', 'x.yaml'));",
-        "final root = p.canonicalize('UP');",
-      ]) {
-        expect(upwardPathDerivations(snippet(source)), isNotEmpty,
-            reason: snippet(source));
-      }
-    });
-
-    test('WONECODEPRPD17-3: climbing from the working directory by `.parent` '
-        'or by interpolation is the same count, and is reported', () {
-      for (final source in [
-        'final root = CWD.parent.parent;',
-        'final root = CWD.absolute.parent;',
-        r"final root = '${CWD.path}/UP/UP';",
-      ]) {
-        expect(upwardPathDerivations(snippet(source)), isNotEmpty,
-            reason: snippet(source));
-      }
-    });
-
-    test('WONECODEPRPD17-4: what is not a derivation is left alone', () {
-      for (final source in [
-        // A directive is resolved by the compiler against the file, not
-        // against where the run was started.
-        "import 'UP/tool/package_seams.dart';",
-        "export 'UP/UP/UP/tom_webwork_core/test/support/memory_remote.dart';",
-        // A locator inside a document under test is data.
-        "const locatorB = 'UP/library.webwork';",
-        "final ref = WebworkRef.parse('UP/handbook.webwork#\$id');",
-        "externalDocs: {'UP/library.webwork': doc}",
-        "expect(WebworkHtmlEmitter.isSafeHref('UP/other.html'), isTrue);",
-        "paths: {'tom_webwork_ui': 'UP/tom_webwork_ui'},",
-        // A comment may explain the rule.
-        "// never write Directory('UP') here\nfinal x = 1;",
-        "/// `p.join(root, 'UP')` is the shape this forbids.\nfinal x = 1;",
-        // A landmark walk climbs by asking, not by counting.
-        'final root = tomFindRepositoryRoot();',
-        "final f = File(p.join(tomFindRepositoryRoot().path, 'a', 'b.dart'));",
-        "final d = Directory('lib');",
-        // A spread and a cascade are not a path.
-        'final all = [...first, ...second];',
-        'buffer..write(1)..write(2);',
-      ]) {
-        expect(upwardPathDerivations(snippet(source)), isEmpty,
-            reason: snippet(source));
-      }
-    });
-
-    test('WONECODEPRPD17-5: a finding names the line it is on', () {
-      final found = upwardPathDerivations(
-          snippet("void main() {\n  final x = 1;\n  Directory('UP');\n}\n"));
-      expect(found.single.line, 3);
-      expect(found.single.text, contains('Directory('));
-    });
-  });
-
   group('wonecodeprpd17 the seam', () {
     final webworkRoot = tomFindRepositoryRoot().path;
 

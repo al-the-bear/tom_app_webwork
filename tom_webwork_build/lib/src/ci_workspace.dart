@@ -13,34 +13,10 @@ library;
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:tom_build_base/ci.dart';
+import 'package:tom_build_base/seams.dart'
+    show resolveRepositoryRoot, resolveWorkspaceRoot;
 import 'package:yaml/yaml.dart';
-
-/// One package the stages run over.
-class WebworkCiPackage {
-  const WebworkCiPackage({
-    required this.name,
-    required this.directory,
-    required this.isFlutter,
-  });
-
-  /// The path relative to the repository root, `/`-separated
-  /// (`tom_webwork_core`, `tom_webwork_forge/example`). Also the name its log
-  /// carries, with `/` replaced by `.`.
-  final String name;
-
-  /// Absolute directory of the package.
-  final String directory;
-
-  /// Whether the package depends on the Flutter SDK, so is analysed and
-  /// tested with `flutter` rather than `dart`.
-  final bool isFlutter;
-
-  /// The file-name form of [name].
-  String get logName => name.replaceAll('/', '.');
-
-  @override
-  String toString() => name;
-}
 
 /// The repository and the workspace around it.
 /// The test tags `:ui` runs and `:test` leaves to it: pixel comparisons
@@ -54,25 +30,23 @@ class WebworkCiWorkspace {
   /// Finds the repository from [from] (default: the current directory) by its
   /// `tom_repository.yaml` landmark, and the workspace by `.tom_metadata`.
   factory WebworkCiWorkspace.find({String? from}) {
-    final start = Directory(from ?? Directory.current.path).absolute;
-    final repo = _walkUp(
-      start,
-      (d) => File(p.join(d.path, 'tom_repository.yaml')).existsSync(),
-    );
-    if (repo == null) {
+    final start = Directory(from ?? Directory.current.path).absolute.path;
+    final String repo;
+    try {
+      repo = resolveRepositoryRoot(start);
+    } on StateError {
       throw StateError(
-        'No tom_repository.yaml above ${start.path}: this is not inside the '
+        'No tom_repository.yaml above $start: this is not inside the '
         'app_webwork repository, so there is nothing to verify.',
       );
     }
-    final workspace = _walkUp(
-      repo,
-      (d) => Directory(p.join(d.path, '.tom_metadata')).existsSync(),
-    );
-    return WebworkCiWorkspace(
-      repoRoot: repo.path,
-      workspaceRoot: workspace?.path,
-    );
+    String? workspace;
+    try {
+      workspace = resolveWorkspaceRoot(repo);
+    } on StateError {
+      workspace = null;
+    }
+    return WebworkCiWorkspace(repoRoot: repo, workspaceRoot: workspace);
   }
 
   /// Absolute path of the app_webwork repository root.
@@ -85,9 +59,9 @@ class WebworkCiWorkspace {
   /// This package's own directory.
   String get buildPackageDir => p.join(repoRoot, 'tom_webwork_build');
 
-  /// Every package, sorted by [WebworkCiPackage.name].
-  List<WebworkCiPackage> discoverPackages() {
-    final found = <WebworkCiPackage>[];
+  /// Every package, sorted by [CiPackage.name].
+  List<CiPackage> discoverPackages() {
+    final found = <CiPackage>[];
     for (final entity in Directory(repoRoot).listSync()) {
       if (entity is! Directory) continue;
       final base = p.basename(entity.path);
@@ -119,7 +93,7 @@ class WebworkCiWorkspace {
   }
 
   /// The package at [name] (`tom_webwork_core`), which must exist.
-  WebworkCiPackage package(String name) {
+  CiPackage package(String name) {
     final dir = p.join(repoRoot, name);
     if (!File(p.join(dir, 'pubspec.yaml')).existsSync()) {
       throw StateError('$name has no pubspec.yaml under $repoRoot');
@@ -157,7 +131,7 @@ class WebworkCiWorkspace {
   String _forgeRepoDir() => p.dirname(forgeCoreDir());
 
   /// Every package of the Forge repository (directories with a pubspec).
-  List<WebworkCiPackage> forgePackages() {
+  List<CiPackage> forgePackages() {
     final forge = _forgeRepoDir();
     return [
       for (final entity in Directory(
@@ -165,10 +139,10 @@ class WebworkCiWorkspace {
       ).listSync()..sort((a, b) => a.path.compareTo(b.path)))
         if (entity is Directory &&
             File(p.join(entity.path, 'pubspec.yaml')).existsSync())
-          WebworkCiPackage(
+          CiPackage(
             name: p.basename(entity.path),
             directory: entity.path,
-            isFlutter: _isFlutter(entity.path),
+            isFlutter: ciIsFlutterPackage(entity.path),
           ),
     ];
   }
@@ -176,66 +150,25 @@ class WebworkCiWorkspace {
   /// The workspace lock every flutter-invoking session takes: `TOM_FLUTTER_LOCK`
   /// when set, else `<workspace>/ztmp/flutter.lock`, else (repository checked
   /// out on its own) `<repo>/ztmp/flutter.lock`.
-  String flutterLockPath({Map<String, String>? environment}) {
-    final env = environment ?? Platform.environment;
-    final override = env['TOM_FLUTTER_LOCK'];
-    if (override != null && override.isNotEmpty) return override;
-    return p.join(workspaceRoot ?? repoRoot, 'ztmp', 'flutter.lock');
-  }
+  String flutterLockPath({Map<String, String>? environment}) =>
+      ciFlutterLockPath(
+        repositoryRoot: repoRoot,
+        workspaceRoot: workspaceRoot,
+        environment: environment,
+      );
 
   /// The UI tags [pkg]'s suite uses — those of [webworkCiUiTags] that some
   /// test file under its `test/` declares in an `@Tags([...])` annotation.
-  ///
-  /// Read from the files, not from `dart_test.yaml`: a tag declared there and
-  /// used by no test would make `:ui` run an empty selection and call it
-  /// green. Empty for a package with no such tests.
-  List<String> uiTagsOf(WebworkCiPackage pkg) {
-    final tests = Directory(p.join(pkg.directory, 'test'));
-    if (!tests.existsSync()) return const [];
-    final found = <String>{};
-    // An annotation starts its line; the same text inside a string (a test
-    // of this very scan) is not one.
-    final annotation = RegExp(r'^@Tags\(\s*\[([^\]]*)\]', multiLine: true);
-    for (final file in tests.listSync(recursive: true)) {
-      if (file is! File || !file.path.endsWith('.dart')) continue;
-      for (final m in annotation.allMatches(file.readAsStringSync())) {
-        for (final tag in webworkCiUiTags) {
-          if (m.group(1)!.contains("'$tag'") ||
-              m.group(1)!.contains('"$tag"')) {
-            found.add(tag);
-          }
-        }
-      }
-    }
-    return [
-      for (final tag in webworkCiUiTags)
-        if (found.contains(tag)) tag,
-    ];
-  }
+  /// Empty for a package with no such tests.
+  List<String> uiTagsOf(CiPackage pkg) =>
+      ciTestTagsOf(pkg.directory, webworkCiUiTags);
 
   /// Every package whose suite has UI tests, with the tags it uses.
-  Map<WebworkCiPackage, List<String>> uiPackages() => {
+  Map<CiPackage, List<String>> uiPackages() => {
     for (final pkg in discoverPackages())
       if (uiTagsOf(pkg) case final tags when tags.isNotEmpty) pkg: tags,
   };
 
-  WebworkCiPackage _package(String name, String dir) =>
-      WebworkCiPackage(name: name, directory: dir, isFlutter: _isFlutter(dir));
-}
-
-bool _isFlutter(String dir) {
-  final yaml = loadYaml(File(p.join(dir, 'pubspec.yaml')).readAsStringSync());
-  if (yaml is! YamlMap) return false;
-  final flutter = (yaml['dependencies'] as YamlMap?)?['flutter'];
-  return flutter is YamlMap && flutter['sdk'] == 'flutter';
-}
-
-Directory? _walkUp(Directory start, bool Function(Directory) landmark) {
-  var dir = start.absolute;
-  while (true) {
-    if (landmark(dir)) return dir;
-    final parent = dir.parent;
-    if (parent.path == dir.path) return null;
-    dir = parent;
-  }
+  CiPackage _package(String name, String dir) =>
+      CiPackage(name: name, directory: dir, isFlutter: ciIsFlutterPackage(dir));
 }

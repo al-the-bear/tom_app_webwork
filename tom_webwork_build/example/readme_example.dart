@@ -6,6 +6,7 @@
 /// ```
 library;
 
+import 'package:tom_build_base/ci.dart';
 import 'package:tom_webwork_build/tom_webwork_build.dart';
 
 void main() {
@@ -15,5 +16,10 @@ void main() {
   }
   print('forge core: ${workspace.forgeCoreDir()}');
   print('lock: ${workspace.flutterLockPath()}');
-  print('stages: ${resolveWebworkCiStages(['all']).join(' ')}');
+  final stages = resolveCiStages(
+    ['all'],
+    stages: webworkCiStages,
+    inAll: webworkCiInAll(),
+  );
+  print('stages: ${stages.join(' ')}');
 }

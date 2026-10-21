@@ -1,10 +1,12 @@
-/// The stage list, the command surface, and the one summary line.
+/// The stage list and the command surface. The run, the lock, the logs and
+/// the summary line are `package:tom_build_base/ci.dart`'s, tested there.
 library;
 
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_build_base/ci.dart';
 import 'package:tom_webwork_build/tom_webwork_build.dart';
 
 void main() {
@@ -12,17 +14,20 @@ void main() {
     test(
       'WONEQRC4-15: all expands in order; order and repeats are kept/dropped',
       () {
+        List<String> resolve(List<String> names, {String? host}) =>
+            resolveCiStages(
+              names,
+              stages: webworkCiStages,
+              inAll: webworkCiInAll(host: host),
+            );
+        expect(resolve(['all'], host: 'macos'), webworkCiStages);
+        expect(resolve(['web', 'test', 'web']), ['web', 'test']);
+        expect(resolve(['forge', 'all']).first, 'forge');
         expect(
-          resolveWebworkCiStages(['all'], host: 'macos'),
-          webworkCiStages,
-        );
-        expect(resolveWebworkCiStages(['web', 'test', 'web']), ['web', 'test']);
-        expect(resolveWebworkCiStages(['forge', 'all']).first, 'forge');
-        expect(
-          resolveWebworkCiStages(['forge', 'all'], host: 'macos'),
+          resolve(['forge', 'all'], host: 'macos'),
           hasLength(webworkCiStages.length),
         );
-        expect(() => resolveWebworkCiStages(['nope']), throwsArgumentError);
+        expect(() => resolve(['nope']), throwsArgumentError);
       },
     );
 
@@ -80,74 +85,6 @@ void main() {
         contains('bin/tom_webwork_build.dart'),
       );
       expect(File('ci.cmd').readAsStringSync(), contains('ci.ps1'));
-    });
-  });
-
-  group('WONEQRC4 the summary line', () {
-    WebworkCiOutcome o(String stage, String subject, bool ok) =>
-        WebworkCiOutcome(
-          stage: stage,
-          subject: subject,
-          ok: ok,
-          logPath: p.join(
-            '/r',
-            'tom_webwork_build',
-            'testlog',
-            't',
-            '$subject.log',
-          ),
-        );
-
-    test('WONEQRC4-20: green names the stages, the steps and the logs', () {
-      final line = webworkCiSummaryLine(
-        stages: ['analyze', 'test'],
-        outcomes: [o('analyze', 'a', true), o('test', 'a', true)],
-        elapsed: const Duration(minutes: 14, seconds: 2),
-        runDir: p.join('/r', 'tom_webwork_build', 'testlog', 't'),
-        relativeTo: '/r',
-      );
-      expect(line, startsWith('CI GREEN: analyze test — 2 steps, 0 red'));
-      expect(line, contains('14m02s'));
-      expect(line, contains(p.join('tom_webwork_build', 'testlog', 't')));
-      expect(line, isNot(contains('\n')));
-    });
-
-    test('WONEQRC4-21: red names every red step and its log, on one line', () {
-      final line = webworkCiSummaryLine(
-        stages: ['test', 'web'],
-        outcomes: [
-          o('test', 'tom_webwork_ai', false),
-          o('test', 'tom_webwork_ui', true),
-          o('web', 'web', false),
-        ],
-        elapsed: const Duration(seconds: 9),
-        runDir: '/r/x',
-        relativeTo: '/r',
-      );
-      expect(line, startsWith('CI RED: 2 of 3 steps red'));
-      expect(
-        line,
-        contains(
-          'test tom_webwork_ai ('
-          '${p.join('tom_webwork_build', 'testlog', 't', 'tom_webwork_ai.log')})',
-        ),
-      );
-      expect(line, contains('web ('));
-      expect(line, isNot(contains('tom_webwork_ui')));
-      expect(line, isNot(contains('\n')));
-    });
-
-    test('WONEQRC4-22: a run in which nothing ran is red', () {
-      expect(
-        webworkCiSummaryLine(
-          stages: ['test'],
-          outcomes: const [],
-          elapsed: Duration.zero,
-          runDir: '/r/x',
-          relativeTo: '/r',
-        ),
-        startsWith('CI RED'),
-      );
     });
   });
 }

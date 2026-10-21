@@ -123,6 +123,12 @@ dependencies:
     path: ../../tom_worktracker/tom_worktracker_core
 
 dev_dependencies:
+  # The seam engine the audit's rules are written in (tool/package_seams.dart).
+  tom_build_base: ^2.17.0
+  # The unreferenced-export audit the real-tree test runs over buildkit.yaml's
+  # `unreferenced:` section, and the `buildkit :unreferenced` the CI runs.
+  tom_build_kit:
+    path: ../../tom_ai/basics/tom_build_kit
   # tool/future_expectations.dart reads the suites with their types resolved:
   # whether an `expect` was handed a Future is a type question.
   analyzer: ^14.0.0

@@ -6,7 +6,7 @@ License: GPL-3.0-or-later.
 Quest context: `_ai/quests/webwork/` (`specification.webwork.md`, conformance:
 how the gates are run).
 
-Status: 0.2.0 — every stage runs on macOS; the Linux and Windows entry
+Status: 0.3.0 — every stage runs on macOS; the Linux and Windows entry
 scripts exist and parse, and have not yet been run on a Linux or Windows host.
 
 ## Why it is shaped like this
@@ -53,7 +53,7 @@ red: a verification run that stops at the first red hides the second.
 | --- | --- | --- |
 | `:analyze` | in every package: `pub get`, then `flutter analyze` (Flutter packages) or `dart analyze --fatal-infos` (Dart packages) — infos are fatal in both | `analyze.<package>.log` |
 | `:test` | in every package: `flutter test` or `dart test`, the package's default suite **less its UI tests** (`--exclude-tags "golden \|\| ui-flow"` where the package has them) | `<package>.log` |
-| `:seams` | `flutter pub get` in every Tom Forge package (the licence-direction audit follows their resolved graphs, and reports an unresolved one as unverifiable), then `tom_webwork_core`'s `tool/check_package_seams.dart` — the package boundaries, including the D12 Webwork → Forge licence direction — and `tool/check_unreferenced_exports.dart` | `seams.forge-pub-get.log`, `seams.log`, `unreferenced_exports.log` |
+| `:seams` | `flutter pub get` in every Tom Forge package (the licence-direction audit follows their resolved graphs, and reports an unresolved one as unverifiable), then `tom_webwork_core`'s `tool/check_package_seams.dart` — the package boundaries, including the D12 Webwork → Forge licence direction — and `buildkit -p . :unreferenced` in `tom_webwork_core` (the unreferenced-export audit `tom_build_kit` runs over the `unreferenced:` section of core's `buildkit.yaml`) | `seams.forge-pub-get.log`, `seams.log`, `unreferenced_exports.log` |
 | `:licences` | the licence tests by name: core's `wonecodeprpd10_third_party_test.dart` (`THIRD_PARTY.md` against every pubspec) and `wonecodeprpb4_package_readme_test.dart` (the GPL line and text in every package), and the app's `woneqr49_editor_licence_path_test.dart` (the script editor's path is permissively licensed). A listed file that no longer exists turns the stage red | `licences.<package>.log` |
 | `:ui` | **macOS only.** In every package whose tests declare `@Tags(['golden'])` or `@Tags(['ui-flow'])`: `flutter test --tags "golden \|\| ui-flow"` — the pixel comparisons and the UI flows. After each package it names where a failed golden's diff images are (`<package>/testlog/goldens/`, cleared before the run) and where the flows' screenshots are (`<package>/testlog/ui_flows/`). On another host it is a named skip | `ui.<package>.log` |
 | `:web` | `flutter build web --release` in `tom_webwork_web`, and a check that `build/web/main.dart.js` was written | `web.log` |
@@ -188,13 +188,18 @@ from a defect. So:
 ## Entry point
 
 The scripts above are the entry. The library behind them, for a tool or test
-that wants the stage list, the package discovery or the lock:
+that wants the stage list or the package discovery:
 
 - `package:tom_webwork_build/tom_webwork_build.dart` — `WebworkCiWorkspace`
   (the repository, its packages, Forge's core, the lock path),
-  `WebworkCiLock`, `WebworkCiProcessRunner` (a child's output streamed whole
-  into its log), `webworkCiStages`, `WebworkCiRun`, `webworkCiSummaryLine`
-  and `webworkCiRunner` (the `tom_build_base` runner the binary starts).
+  `webworkCiStages` with `webworkCiInAll`, `WebworkCiStages` (what each stage
+  does), `webworkCiRun` and `webworkCiRunner` (the runner the binary starts).
+
+The run itself is `package:tom_build_base/ci.dart`'s — `CiRun` (stages in
+order past any red, one log per step, `summary.txt`), `CiLock` (the flutter
+lock), `CiProcessRunner` (a child's output streamed whole into its log),
+`ciSummaryLine` and `ciToolRunner` — so another repository's hand-run CI is
+the same machinery with its own stage list.
 
 ## Example
 
@@ -202,6 +207,7 @@ What a run would cover, without running anything — the packages, Forge's core
 and the lock:
 
 ```dart
+import 'package:tom_build_base/ci.dart';
 import 'package:tom_webwork_build/tom_webwork_build.dart';
 
 void main() {
@@ -211,7 +217,12 @@ void main() {
   }
   print('forge core: ${workspace.forgeCoreDir()}');
   print('lock: ${workspace.flutterLockPath()}');
-  print('stages: ${resolveWebworkCiStages(['all']).join(' ')}');
+  final stages = resolveCiStages(
+    ['all'],
+    stages: webworkCiStages,
+    inAll: webworkCiInAll(),
+  );
+  print('stages: ${stages.join(' ')}');
 }
 ```
 

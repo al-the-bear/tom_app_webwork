@@ -21,7 +21,8 @@ dependencies:
   tom_basics:
     path: ../../tom_ai/basics/tom_basics
   # `@visibleForTesting`: the test seams this package declares (the
-  # unreferenced-export audit, `tom_webwork_core/tool/check_unreferenced_exports.dart`).
+  # unreferenced-export audit, `buildkit :unreferenced` over core's
+  # buildkit.yaml).
   meta: ^1.15.0
   # `ScriptHost.analyze`'s syntactic gate (`parseString`). Already a transitive
   # dependency through `tom_d4rt`, named directly because this package calls it.

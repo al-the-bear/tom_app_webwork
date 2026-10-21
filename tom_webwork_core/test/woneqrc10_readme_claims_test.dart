@@ -56,9 +56,9 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_build_base/seams.dart';
 import 'package:tom_test_support/roots.dart';
 
-import '../tool/package_seams.dart' show Pubspec, stripDartComments;
 
 // ---------------------------------------------------------------------------
 // The name rule

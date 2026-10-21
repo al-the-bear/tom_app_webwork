@@ -20,6 +20,7 @@ import 'dart:io';
 import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_build_base/seams.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_test_support/roots.dart';
 import 'package:tom_worktracker_core/todo.dart';
