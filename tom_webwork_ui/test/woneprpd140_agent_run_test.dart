@@ -7,6 +7,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
@@ -56,7 +57,7 @@ class _ToolProvider extends LlmProvider {
 
   Stream<String> _answer(LlmRequest request) async* {
     requests.add(request);
-    final binding = request.toolBinding! as WebworkAgentToolBinding;
+    final binding = request.toolBinding! as AgentToolBinding;
     for (final (name, input) in calls) {
       await binding.dispatch(name, input);
     }
@@ -67,20 +68,23 @@ class _ToolProvider extends LlmProvider {
   Future<List<double>> embed(String text) => throw UnsupportedError('no');
 }
 
-WebworkDocument _doc() => WebworkDocument.of(rootId: idRoot, sections: [
-  WebworkSection(
-    id: idRoot,
-    headline: 'Root',
-    type: WebworkSectionType.container,
-    children: const [WebworkChild(ref: WebworkRef(sectionId: idText))],
-  ),
-  WebworkSection(
-    id: idText,
-    headline: 'Chapter 1',
-    type: WebworkSectionType.text,
-    content: {'format': webworkDocFormat, 'blocks': <Object?>[]},
-  ),
-]);
+WebworkDocument _doc() => WebworkDocument.of(
+  rootId: idRoot,
+  sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+      children: const [WebworkChild(ref: WebworkRef(sectionId: idText))],
+    ),
+    WebworkSection(
+      id: idText,
+      headline: 'Chapter 1',
+      type: WebworkSectionType.text,
+      content: {'format': webworkDocFormat, 'blocks': <Object?>[]},
+    ),
+  ],
+);
 
 ({WebworkAppState app, _ToolProvider provider, WebworkDocument document})
 _harness({bool canUseTools = true, WebworkScriptHost? host}) {
@@ -140,7 +144,8 @@ Future<void> _ask(
   if (scripts) {
     // The run is docked in the trail view, whose view scrolls.
     await tester.ensureVisible(
-        find.byKey(const Key('webwork-agent-run-allow-scripts')));
+      find.byKey(const Key('webwork-agent-run-allow-scripts')),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('webwork-agent-run-allow-scripts')));
     await tester.pumpAndSettle();
@@ -201,7 +206,7 @@ void main() {
       expect(h.document.sections[idText]!.headline, 'Renamed');
       expect(h.app.undoFor(locator)!.undoCount, 1);
       expect(h.app.audit.entries.single.op, 'updateHeadline');
-      expect(h.app.audit.entries.single.outcome, WebworkAuditOutcome.applied);
+      expect(h.app.audit.entries.single.outcome, AgentAuditOutcome.applied);
     },
   );
 
@@ -233,7 +238,7 @@ void main() {
     expect(h.document.sections[idText]!.headline, 'Chapter 1');
     expect(h.app.undoFor(locator)!.canUndo, isFalse);
     expect(find.textContaining('Discarded'), findsOneWidget);
-    expect(h.app.audit.entries.single.outcome, WebworkAuditOutcome.rolledBack);
+    expect(h.app.audit.entries.single.outcome, AgentAuditOutcome.rolledBack);
   });
 
   testWidgets(
@@ -284,9 +289,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('webwork-script-execution-allow')));
     await tester.pumpAndSettle();
-    final binding =
-        h.provider.requests.single.toolBinding! as WebworkAgentToolBinding;
-    expect(binding.invocation.allowScriptExecution, isTrue);
+    final binding = h.provider.requests.single.toolBinding! as AgentToolBinding;
+    expect(binding.invocation.allowExecution, isTrue);
     expect(binding.context, isA<WebworkHostedAgentToolContext>());
   });
 }

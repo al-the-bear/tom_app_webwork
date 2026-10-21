@@ -134,21 +134,12 @@ const unreferencedExportAllowlist = <AllowedUnreferencedExport>[
       'D36 §2.2: the revision a write is checked against is compared by '
       '`==`, which reads it; the file tree never needs the hash on its own'),
   // ── Required by a wave-1 specification for a consumer it does not ship ──
-  AllowedUnreferencedExport('tom_webwork_core',
-      'WebworkAgentToolBinding.nativeDeclarations',
-      'D35 §7: the registry\'s native-tool-call presentation; both wave-1 '
-      'transports speak the Agent SDK, which takes the MCP form instead'),
   AllowedUnreferencedExport('tom_webwork_ui', 'WebworkAiController.canEmbed',
       'D13 §6: the gate of the semantic-search affordance; no transport '
       'embeds, so no surface offers the affordance and only tests read it'),
   AllowedUnreferencedExport('tom_webwork_core', 'WebworkTocGeneratorKind.shipped',
       'D2 §6 amendment woneqr35 item 4: which declared generator kinds this '
       'build implements; only the headline generator ships, so nothing chooses'),
-  AllowedUnreferencedExport('tom_webwork_core', 'WebworkInProcessMcpServer',
-      'D35 §7: the in-process MCP presentation of the registry; the Agent SDK '
-      'transports declare the tools through the SDK\'s own in-process server '
-      '(`AgentSdkToolSet.fromBinding`), so no wave-1 transport sends it a '
-      'JSON-RPC message'),
   AllowedUnreferencedExport('tom_webwork_core', 'WebworkBacklinkIndex',
       'D26 wave-1 slice (D2 §2, conformance D26): the derived reverse index '
       'is built now; its reader, the backlinks panel and graph view, is wave 2'),

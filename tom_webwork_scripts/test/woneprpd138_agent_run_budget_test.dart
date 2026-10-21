@@ -8,6 +8,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 
@@ -16,41 +17,44 @@ const idNote = '00000000-0000-4000-8000-000000001391';
 const idScript = '00000000-0000-4000-8000-000000001392';
 
 WebworkDocument documentWith(String source) {
-  final doc = WebworkDocument.of(rootId: idRoot, sections: [
-    WebworkSection(
-      id: idRoot,
-      headline: 'Root',
-      type: WebworkSectionType.container,
-      children: const [
-        WebworkChild(ref: WebworkRef(sectionId: idNote)),
-        WebworkChild(ref: WebworkRef(sectionId: idScript)),
-      ],
-    ),
-    WebworkSection(
-      id: idNote,
-      headline: 'Note',
-      type: WebworkSectionType.text,
-      content: const {'blocks': []},
-    ),
-    WebworkSection(
-      id: idScript,
-      headline: 'Tidy',
-      type: WebworkSectionType.script,
-      content: {'language': 'dart', 'source': source},
-    ),
-  ]);
+  final doc = WebworkDocument.of(
+    rootId: idRoot,
+    sections: [
+      WebworkSection(
+        id: idRoot,
+        headline: 'Root',
+        type: WebworkSectionType.container,
+        children: const [
+          WebworkChild(ref: WebworkRef(sectionId: idNote)),
+          WebworkChild(ref: WebworkRef(sectionId: idScript)),
+        ],
+      ),
+      WebworkSection(
+        id: idNote,
+        headline: 'Note',
+        type: WebworkSectionType.text,
+        content: const {'blocks': []},
+      ),
+      WebworkSection(
+        id: idScript,
+        headline: 'Tidy',
+        type: WebworkSectionType.script,
+        content: {'language': 'dart', 'source': source},
+      ),
+    ],
+  );
   doc.markClean();
   return doc;
 }
 
 Future<Object?> runAsAgent(
   WebworkDocument doc,
-  WebworkAgentInvocation invocation,
+  AgentInvocation invocation,
   WebworkD4rtScriptHost host,
 ) async {
   final context = WebworkHostedAgentToolContext(
     maxResultTokens: 180000,
-    audit: WebworkMemoryAuditLog(),
+    audit: AgentMemoryAuditLog(),
     invocation: invocation,
     host: host,
     documents: [
@@ -66,8 +70,8 @@ Future<Object?> runAsAgent(
   });
 }
 
-WebworkAgentInvocation granted(WebworkAgentToolSettings settings) =>
-    WebworkAgentInvocation.withScriptExecution(
+AgentInvocation granted(WebworkAgentToolSettings settings) =>
+    webworkAgentInvocationWithScriptExecution(
       residualRiskShown: webworkAgentResidualRiskStatement,
       settings: settings,
     );
@@ -116,10 +120,10 @@ void main() {
         host,
       ),
       throwsA(
-        isA<WebworkAgentToolException>().having(
+        isA<AgentToolException>().having(
           (e) => e.code,
           'code',
-          WebworkAgentErrorCode.scriptFailed,
+          WebworkAgentErrorCodes.scriptFailed,
         ),
       ),
     );
@@ -152,10 +156,10 @@ void main() {
         host,
       ),
       throwsA(
-        isA<WebworkAgentToolException>().having(
+        isA<AgentToolException>().having(
           (e) => e.code,
           'code',
-          WebworkAgentErrorCode.scriptFailed,
+          WebworkAgentErrorCodes.scriptFailed,
         ),
       ),
     );
@@ -173,12 +177,12 @@ void main() {
     () async {
       final doc = documentWith(threeWrites);
       await expectLater(
-        runAsAgent(doc, WebworkAgentInvocation.mint(), host),
+        runAsAgent(doc, webworkAgentInvocation(), host),
         throwsA(
-          isA<WebworkAgentToolException>().having(
+          isA<AgentToolException>().having(
             (e) => e.code,
             'code',
-            WebworkAgentErrorCode.scriptExecutionDisabled,
+            WebworkAgentErrorCodes.scriptExecutionDisabled,
           ),
         ),
       );

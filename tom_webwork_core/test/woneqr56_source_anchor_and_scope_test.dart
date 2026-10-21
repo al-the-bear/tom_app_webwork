@@ -5,7 +5,7 @@
 ///   a scheme and text, never on a password section, emitted after
 ///   `template`, round-tripped verbatim, published in the schema — and the
 ///   reusable ingest group, `webworkIngestGroup`.
-/// - (2) D31 §2.1: `WebworkScope {allowedIds?, allowedTypes, allowWrite}` on
+/// - (2) D31 §2.1: `AgentScope {allowedIds?, allowedTypes, allowWrite}` on
 ///   the invocation.
 /// - (3) D31 §2.2: one guard, gates 1 → 5 in the fixed order on reads and
 ///   writes alike, each denial naming its gate in the audit; gates 3 and 4
@@ -24,6 +24,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_basics/utilities.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
@@ -50,55 +51,58 @@ final t0 = DateTime.utc(2026, 10, 5, 9);
 const codec = WebworkSectionCodec();
 
 WebworkDocument sampleDoc() => WebworkDocument.of(
-      rootId: idRoot,
-      sections: [
-        WebworkSection(
-          id: idRoot,
-          headline: 'Handbook',
-          type: WebworkSectionType.container,
-          children: const [
-            WebworkChild(ref: WebworkRef(sectionId: idNote)),
-            WebworkChild(ref: WebworkRef(sectionId: idTodo)),
-            WebworkChild(ref: WebworkRef(sectionId: idVault)),
-            WebworkChild(ref: WebworkRef(sectionId: idScript)),
-            WebworkChild(ref: WebworkRef(sectionId: idFolder)),
-          ],
-        ),
-        WebworkSection(
-          id: idNote,
-          headline: 'Release notes',
-          type: WebworkSectionType.text,
-        ),
-        WebworkSection(
-          id: idTodo,
-          headline: 'Chores',
-          type: WebworkSectionType.todo,
-        ),
-        WebworkSection(
-          id: idVault,
-          headline: 'Router login',
-          type: WebworkSectionType.password,
-          content: {'username': 'admin', 'password': TomProtectedValue.of('hunter2')},
-        ),
-        WebworkSection(
-          id: idScript,
-          headline: 'Tidy',
-          type: WebworkSectionType.script,
-          content: const {'language': 'dart', 'source': 'void main() {}'},
-        ),
-        WebworkSection(
-          id: idFolder,
-          headline: 'Archive',
-          type: WebworkSectionType.container,
-          children: const [WebworkChild(ref: WebworkRef(sectionId: idInFolder))],
-        ),
-        WebworkSection(
-          id: idInFolder,
-          headline: 'Old notes',
-          type: WebworkSectionType.text,
-        ),
+  rootId: idRoot,
+  sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Handbook',
+      type: WebworkSectionType.container,
+      children: const [
+        WebworkChild(ref: WebworkRef(sectionId: idNote)),
+        WebworkChild(ref: WebworkRef(sectionId: idTodo)),
+        WebworkChild(ref: WebworkRef(sectionId: idVault)),
+        WebworkChild(ref: WebworkRef(sectionId: idScript)),
+        WebworkChild(ref: WebworkRef(sectionId: idFolder)),
       ],
-    );
+    ),
+    WebworkSection(
+      id: idNote,
+      headline: 'Release notes',
+      type: WebworkSectionType.text,
+    ),
+    WebworkSection(
+      id: idTodo,
+      headline: 'Chores',
+      type: WebworkSectionType.todo,
+    ),
+    WebworkSection(
+      id: idVault,
+      headline: 'Router login',
+      type: WebworkSectionType.password,
+      content: {
+        'username': 'admin',
+        'password': TomProtectedValue.of('hunter2'),
+      },
+    ),
+    WebworkSection(
+      id: idScript,
+      headline: 'Tidy',
+      type: WebworkSectionType.script,
+      content: const {'language': 'dart', 'source': 'void main() {}'},
+    ),
+    WebworkSection(
+      id: idFolder,
+      headline: 'Archive',
+      type: WebworkSectionType.container,
+      children: const [WebworkChild(ref: WebworkRef(sectionId: idInFolder))],
+    ),
+    WebworkSection(
+      id: idInFolder,
+      headline: 'Old notes',
+      type: WebworkSectionType.text,
+    ),
+  ],
+);
 
 /// A DOM sink that refuses its [failAt]th command (1-based), as a model
 /// refusal mid-call would.
@@ -124,21 +128,22 @@ class _FailingSink implements WebworkDomSink {
 ({
   WebworkAgentToolContext context,
   WebworkDocument document,
-  WebworkMemoryAuditLog audit,
-}) harness({WebworkScope? scope, int? failAt, bool scripts = false}) {
+  AgentMemoryAuditLog audit,
+})
+harness({AgentScope? scope, int? failAt, bool scripts = false}) {
   final document = sampleDoc();
-  final audit = WebworkMemoryAuditLog();
+  final audit = AgentMemoryAuditLog();
   final WebworkDomSink local = WebworkLocalDomSink(document);
   final sink = failAt == null ? local : _FailingSink(local, failAt);
   return (
     context: WebworkAgentToolContext(
       audit: audit,
       invocation: scripts
-          ? WebworkAgentInvocation.withScriptExecution(
+          ? webworkAgentInvocationWithScriptExecution(
               residualRiskShown: webworkAgentResidualRiskStatement,
               scope: scope,
             )
-          : WebworkAgentInvocation.mint(scope: scope),
+          : webworkAgentInvocation(scope: scope),
       documents: [
         WebworkAgentDocument(
           locator: locator,
@@ -152,43 +157,45 @@ class _FailingSink implements WebworkDomSink {
   );
 }
 
-Future<WebworkAgentToolException> refusal(
+Future<AgentToolException> refusal(
   WebworkAgentToolContext context,
   String tool,
   Map<String, Object?> arguments,
 ) async {
   try {
     await webworkAgentTools.invoke(context, tool, arguments);
-  } on WebworkAgentToolException catch (e) {
+  } on AgentToolException catch (e) {
     return e;
   }
   fail('$tool was expected to be refused');
 }
 
-WebworkAuditEntry lastEntry(WebworkMemoryAuditLog audit) => audit.entries.last;
+AgentAuditEntry lastEntry(AgentMemoryAuditLog audit) => audit.entries.last;
 
 void main() {
   // ── (1) field 11 ──────────────────────────────────────────────────────────
 
   group('WONEQR56-1 the source anchor, §3.1 field 11 (S18)', () {
-    WebworkSection sourced(String? source,
-            {WebworkSectionType type = WebworkSectionType.text}) =>
-        WebworkSection(
-          id: idNote,
-          headline: 'Imported',
-          type: type,
-          created: t0,
-          modified: t0,
-          template: type != WebworkSectionType.password,
-          source: source,
-        );
+    WebworkSection sourced(
+      String? source, {
+      WebworkSectionType type = WebworkSectionType.text,
+    }) => WebworkSection(
+      id: idNote,
+      headline: 'Imported',
+      type: type,
+      created: t0,
+      modified: t0,
+      template: type != WebworkSectionType.password,
+      source: source,
+    );
 
     test('WONEQR56-1a: field 11 is emitted after template and read back '
         'verbatim, whatever the scheme', () {
       expect(WebworkSectionCodec.fieldOrder.last, 'source');
       expect(
-        WebworkSectionCodec.fieldOrder
-            .sublist(WebworkSectionCodec.fieldOrder.length - 2),
+        WebworkSectionCodec.fieldOrder.sublist(
+          WebworkSectionCodec.fieldOrder.length - 2,
+        ),
         ['template', 'source'],
       );
       for (final anchor in [
@@ -216,16 +223,25 @@ void main() {
         expect(() => sourced(bad), throwsArgumentError, reason: bad);
         final fragment = codec
             .encode(sourced(null))
-            .replaceFirst('template: true\n', 'template: true\nsource: "$bad"\n');
-        expect(() => codec.decode(fragment),
-            throwsA(isA<WebworkFormatException>()), reason: bad);
+            .replaceFirst(
+              'template: true\n',
+              'template: true\nsource: "$bad"\n',
+            );
+        expect(
+          () => codec.decode(fragment),
+          throwsA(isA<WebworkFormatException>()),
+          reason: bad,
+        );
         final instance = tomYamlToPlain(codec.decodeMap(fragment));
         expect(sectionSchema.validate(instance).isValid, isFalse, reason: bad);
       }
       final number = codec
           .encode(sourced(null))
           .replaceFirst('template: true\n', 'template: true\nsource: 42\n');
-      expect(() => codec.decode(number), throwsA(isA<WebworkFormatException>()));
+      expect(
+        () => codec.decode(number),
+        throwsA(isA<WebworkFormatException>()),
+      );
       // Absent is the ordinary case and emits nothing.
       expect(codec.toMap(sourced(null)).containsKey('source'), isFalse);
     });
@@ -246,7 +262,10 @@ void main() {
         isFalse,
       );
       final doc = sampleDoc();
-      expect(() => doc.updateSource(idVault, 'mail:a/b/1'), throwsArgumentError);
+      expect(
+        () => doc.updateSource(idVault, 'mail:a/b/1'),
+        throwsArgumentError,
+      );
       expect(doc.sections[idVault]!.source, isNull);
     });
 
@@ -262,7 +281,9 @@ void main() {
       final key = Credentials(ProtectedValue.fromString('woneqr56'));
       final store = WebworkKdbxStore();
       final file = await store.load(
-          await store.saveBytes(store.create(doc, key)), key);
+        await store.saveBytes(store.create(doc, key)),
+        key,
+      );
       final fromKdbx = store.read(file);
       expect(fromKdbx.sections[idNote]!.source, 'mail:acct/INBOX/7');
       expect(
@@ -282,8 +303,11 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(doc.sections[idNote]!.source, 'web:https://example.org/');
       expect(kinds, [WebworkChangeKind.metaChanged]);
-      expect(doc.updateSource(idNote, 'web:https://example.org/'), isNull,
-          reason: 'no change, no entry');
+      expect(
+        doc.updateSource(idNote, 'web:https://example.org/'),
+        isNull,
+        reason: 'no change, no entry',
+      );
       expect(() => doc.updateSource(idNote, 'no scheme'), throwsArgumentError);
       doc.updateSource(idNote, null);
       expect(doc.sections[idNote]!.source, isNull);
@@ -371,37 +395,41 @@ void main() {
       expect(undo.undoCount, 0);
     });
 
-    test('WONEQR56-1h: inside an enclosing group the ingest is a step of it',
-        () async {
-      final doc = sampleDoc();
-      final undo = WebworkUndoStack(doc);
-      doc.runGroup('Triage', () {
-        doc.updateHeadline(idNote, 'Triaged');
-        webworkIngestGroup(doc, const [
-          WebworkIngestItem(
-            id: idNew1,
-            type: WebworkSectionType.todo,
-            source: 'mail:acct/INBOX/9',
-            parentId: idRoot,
-          ),
-        ]);
-      });
-      expect(undo.undoCount, 1);
-      await undo.undo();
-      expect(doc.sections[idNote]!.headline, 'Release notes');
-      expect(doc.sections.containsKey(idNew1), isFalse);
-    });
+    test(
+      'WONEQR56-1h: inside an enclosing group the ingest is a step of it',
+      () async {
+        final doc = sampleDoc();
+        final undo = WebworkUndoStack(doc);
+        doc.runGroup('Triage', () {
+          doc.updateHeadline(idNote, 'Triaged');
+          webworkIngestGroup(doc, const [
+            WebworkIngestItem(
+              id: idNew1,
+              type: WebworkSectionType.todo,
+              source: 'mail:acct/INBOX/9',
+              parentId: idRoot,
+            ),
+          ]);
+        });
+        expect(undo.undoCount, 1);
+        await undo.undo();
+        expect(doc.sections[idNote]!.headline, 'Release notes');
+        expect(doc.sections.containsKey(idNew1), isFalse);
+      },
+    );
 
     test('WONEQR56-1i: a stamped template copy carries no anchor — an anchor '
         'names one external object', () {
       final doc = sampleDoc()
-        ..attachSection(WebworkSection(
-          id: idTemplate,
-          headline: 'Meeting',
-          type: WebworkSectionType.text,
-          template: true,
-          source: 'ical:meeting-uid@example.org',
-        ));
+        ..attachSection(
+          WebworkSection(
+            id: idTemplate,
+            headline: 'Meeting',
+            type: WebworkSectionType.text,
+            template: true,
+            source: 'ical:meeting-uid@example.org',
+          ),
+        );
       final copy = webworkInstantiateTemplate(
         document: doc,
         templateId: idTemplate,
@@ -415,49 +443,48 @@ void main() {
 
   // ── (2) the scope ─────────────────────────────────────────────────────────
 
-  group('WONEQR56-2 WebworkScope on the invocation (D31 §2.1)', () {
+  group('WONEQR56-2 AgentScope on the invocation (D31 §2.1)', () {
     test('WONEQR56-2a: immutable, unbounded by default, password '
         'inexpressible', () {
-      final scope = WebworkScope();
+      final scope = webworkScope();
       expect(scope.allowedIds, isNull);
-      expect(scope.allowedTypes, webworkScopeTypes);
+      expect(webworkScopeTypesOf(scope), webworkScopeTypes);
       expect(scope.allowWrite, isTrue);
-      expect(scope.coversWholeHandle, isTrue);
+      expect(webworkScopeCoversWholeHandle(scope), isTrue);
       expect(webworkScopeTypes, isNot(contains(WebworkSectionType.password)));
       expect(webworkScopeTypes, contains(WebworkSectionType.unknown));
       expect(
-        () => WebworkScope(allowedTypes: {WebworkSectionType.password}),
+        () => webworkScope(allowedTypes: {WebworkSectionType.password}),
         throwsArgumentError,
       );
       final ids = {idNote};
-      final narrowed = WebworkScope(allowedIds: ids);
+      final narrowed = webworkScope(allowedIds: ids);
       ids.add(idTodo);
       expect(narrowed.allowedIds, {idNote}, reason: 'copied when minted');
       expect(() => narrowed.allowedIds!.add(idTodo), throwsUnsupportedError);
-      expect(() => narrowed.allowedTypes.clear(), throwsUnsupportedError);
-      expect(narrowed.coversWholeHandle, isFalse);
+      expect(() => narrowed.allowedKinds!.clear(), throwsUnsupportedError);
+      expect(webworkScopeCoversWholeHandle(narrowed), isFalse);
     });
 
     test('WONEQR56-2b: the invocation carries the scope it was minted with, '
         'or the default scope with any id', () {
-      final explicit = WebworkScope(allowedIds: {idNote}, allowWrite: false);
-      expect(WebworkAgentInvocation.mint(scope: explicit).scope,
-          same(explicit));
+      final explicit = webworkScope(allowedIds: {idNote}, allowWrite: false);
+      expect(webworkAgentInvocation(scope: explicit).scope, same(explicit));
       const settings = WebworkAgentToolSettings(
         defaultScope: WebworkAgentDefaultScope(
           allowWrite: false,
           allowedTypes: {WebworkSectionType.text},
         ),
       );
-      final minted = WebworkAgentInvocation.mint(settings: settings).scope;
+      final minted = webworkAgentInvocation(settings: settings).scope;
       expect(minted.allowWrite, isFalse);
-      expect(minted.allowedTypes, {WebworkSectionType.text});
+      expect(webworkScopeTypesOf(minted), {WebworkSectionType.text});
       expect(minted.allowedIds, isNull);
-      final granted = WebworkAgentInvocation.withScriptExecution(
+      final granted = webworkAgentInvocationWithScriptExecution(
         residualRiskShown: webworkAgentResidualRiskStatement,
         settings: settings,
       ).scope;
-      expect(granted.allowedTypes, {WebworkSectionType.text});
+      expect(webworkScopeTypesOf(granted), {WebworkSectionType.text});
     });
   });
 
@@ -467,99 +494,114 @@ void main() {
     WebworkSection section(String id) => sampleDoc().sections[id]!;
 
     test('WONEQR56-3a: the pure guard — each gate in its place', () {
-      final vault = WebworkGuardTarget.section(section(idVault));
-      final note = WebworkGuardTarget.section(section(idNote));
-      final todo = WebworkGuardTarget.section(section(idTodo));
-      final everything = WebworkScope(
+      final vault = webworkGuardTarget(section(idVault));
+      final note = webworkGuardTarget(section(idNote));
+      final todo = webworkGuardTarget(section(idTodo));
+      final everything = webworkScope(
         allowedIds: {idVault, idNote},
         allowWrite: false,
       );
       // Gate 1 before any grant, even one that names the id; reads too.
-      expect(webworkGuard(everything, vault, write: false),
-          WebworkScopeGate.passwordExclusion);
-      expect(webworkGuard(everything, vault, write: true),
-          WebworkScopeGate.passwordExclusion);
+      expect(
+        agentGuard(everything, vault, write: false),
+        AgentScopeGate.excluded,
+      );
+      expect(
+        agentGuard(everything, vault, write: true),
+        AgentScopeGate.excluded,
+      );
       // Gate 2 for writes only.
-      expect(webworkGuard(everything, note, write: true),
-          WebworkScopeGate.write);
-      expect(webworkGuard(everything, note, write: false), isNull);
+      expect(agentGuard(everything, note, write: true), AgentScopeGate.write);
+      expect(agentGuard(everything, note, write: false), isNull);
       // Gate 3 before gate 4: a target outside both reports the type.
-      final textOnly = WebworkScope(
+      final textOnly = webworkScope(
         allowedIds: {idNote},
         allowedTypes: {WebworkSectionType.text},
       );
-      expect(webworkGuard(textOnly, todo, write: false), WebworkScopeGate.type);
+      expect(agentGuard(textOnly, todo, write: false), AgentScopeGate.kind);
       // Gate 2 before gate 3.
-      final readTextOnly = WebworkScope(
+      final readTextOnly = webworkScope(
         allowedTypes: {WebworkSectionType.text},
         allowWrite: false,
       );
-      expect(webworkGuard(readTextOnly, todo, write: true),
-          WebworkScopeGate.write);
+      expect(agentGuard(readTextOnly, todo, write: true), AgentScopeGate.write);
       // Gate 4.
-      final noteOnly = WebworkScope(allowedIds: {idNote});
-      expect(webworkGuard(noteOnly, WebworkGuardTarget.section(
-              section(idInFolder)), write: false),
-          WebworkScopeGate.id);
+      final noteOnly = webworkScope(allowedIds: {idNote});
+      expect(
+        agentGuard(
+          noteOnly,
+          webworkGuardTarget(section(idInFolder)),
+          write: false,
+        ),
+        AgentScopeGate.id,
+      );
       // Gate 5.
-      expect(webworkGuard(noteOnly, note, write: true), isNull);
+      expect(agentGuard(noteOnly, note, write: true), isNull);
       // A new section is admitted through its parent.
       expect(
-        webworkGuard(noteOnly,
-            WebworkGuardTarget.creating(WebworkSectionType.text,
-                parentId: idNote),
-            write: true),
+        agentGuard(
+          noteOnly,
+          webworkCreatingTarget(WebworkSectionType.text, parentId: idNote),
+          write: true,
+        ),
         isNull,
       );
       expect(
-        webworkGuard(noteOnly,
-            WebworkGuardTarget.creating(WebworkSectionType.text),
-            write: true),
-        WebworkScopeGate.id,
+        agentGuard(
+          noteOnly,
+          webworkCreatingTarget(WebworkSectionType.text),
+          write: true,
+        ),
+        AgentScopeGate.id,
       );
-      expect(
-        [for (final g in WebworkScopeGate.values) g.number],
-        [1, 2, 3, 4],
-      );
+      expect([for (final g in AgentScopeGate.values) g.number], [1, 2, 3, 4]);
     });
 
     test('WONEQR56-3b: gate 1 before gate 2 — a read-only write naming a '
         'password section is refused as absent, not as read-only', () async {
-      final h = harness(scope: WebworkScope(allowWrite: false));
-      final e = await refusal(h.context, 'webwork_delete_section',
-          {'sectionId': idVault});
-      expect(e.code, WebworkAgentErrorCode.notFound);
-      expect(e.toMap(), {'code': 'E_NOT_FOUND', 'message': 'No such section.'},
-          reason: 'identical to an unknown id (D35 §4.3)');
+      final h = harness(scope: webworkScope(allowWrite: false));
+      final e = await refusal(h.context, 'webwork_delete_section', {
+        'sectionId': idVault,
+      });
+      expect(e.code, AgentToolErrorCode.notFound);
+      expect(e.toMap(), {
+        'code': 'E_NOT_FOUND',
+        'message': 'No such section.',
+      }, reason: 'identical to an unknown id (D35 §4.3)');
       expect(lastEntry(h.audit).gate, 1);
       expect(lastEntry(h.audit).denyReason, webworkAuditPasswordExcluded);
       expect(h.document.sections.containsKey(idVault), isTrue);
 
-      final unknown = await refusal(h.context, 'webwork_delete_section',
-          {'sectionId': idMissing});
+      final unknown = await refusal(h.context, 'webwork_delete_section', {
+        'sectionId': idMissing,
+      });
       expect(unknown.toMap(), e.toMap());
-      expect(lastEntry(h.audit).gate, isNull,
-          reason: 'an unknown id is no gate\'s refusal');
+      expect(
+        lastEntry(h.audit).gate,
+        isNull,
+        reason: 'an unknown id is no gate\'s refusal',
+      );
     });
 
     test('WONEQR56-3c: gate 1 holds for a read even when the scope names the '
         'id', () async {
-      final h = harness(scope: WebworkScope(allowedIds: {idVault, idRoot}));
-      final e = await refusal(
-          h.context, 'webwork_get_section', {'sectionId': idVault});
-      expect(e.code, WebworkAgentErrorCode.notFound);
+      final h = harness(scope: webworkScope(allowedIds: {idVault, idRoot}));
+      final e = await refusal(h.context, 'webwork_get_section', {
+        'sectionId': idVault,
+      });
+      expect(e.code, AgentToolErrorCode.notFound);
       expect(lastEntry(h.audit).gate, 1);
     });
 
     test('WONEQR56-3d: gate 2 — every write tool refuses under a read-only '
         'scope, reads do not', () async {
-      final h = harness(scope: WebworkScope(allowWrite: false));
+      final h = harness(scope: webworkScope(allowWrite: false));
       for (final (tool, args) in [
         ('webwork_update_section', {'sectionId': idNote, 'headline': 'x'}),
         ('webwork_delete_section', {'sectionId': idNote}),
         (
           'webwork_create_section',
-          {'type': 'text', 'headline': 'x', 'parentId': idRoot}
+          {'type': 'text', 'headline': 'x', 'parentId': idRoot},
         ),
         ('webwork_create_section', {'type': 'text', 'headline': 'x'}),
         (
@@ -569,42 +611,45 @@ void main() {
             'fromParentId': idFolder,
             'toParentId': idRoot,
             'toIndex': 0,
-          }
+          },
         ),
         (
           'webwork_create_script_section',
-          {'headline': 'x', 'source': 'void main() {}'}
+          {'headline': 'x', 'source': 'void main() {}'},
         ),
       ]) {
         final e = await refusal(h.context, tool, args);
-        expect(e.code, WebworkAgentErrorCode.readOnly, reason: tool);
+        expect(e.code, AgentToolErrorCode.readOnly, reason: tool);
         expect(lastEntry(h.audit).gate, 2, reason: tool);
         expect(lastEntry(h.audit).denyReason, 'read-only');
       }
       expect(h.document.sections[idNote]!.headline, 'Release notes');
       final read = await webworkAgentTools.invoke(
-          h.context, 'webwork_get_section', {'sectionId': idNote});
+        h.context,
+        'webwork_get_section',
+        {'sectionId': idNote},
+      );
       expect((read! as Map)['headline'], 'Release notes');
     });
 
     test('WONEQR56-3e: gate 3 — a type outside the scope is E_OUT_OF_SCOPE '
         'naming the gate and never the type, on reads and writes', () async {
       final h = harness(
-          scope: WebworkScope(allowedTypes: {
-        WebworkSectionType.container,
-        WebworkSectionType.text,
-      }));
+        scope: webworkScope(
+          allowedTypes: {WebworkSectionType.container, WebworkSectionType.text},
+        ),
+      );
       for (final (tool, args) in [
         ('webwork_get_section', {'sectionId': idTodo}),
         ('webwork_update_section', {'sectionId': idTodo, 'headline': 'x'}),
         ('webwork_delete_section', {'sectionId': idTodo}),
         (
           'webwork_create_section',
-          {'type': 'kanban', 'headline': 'x', 'parentId': idRoot}
+          {'type': 'kanban', 'headline': 'x', 'parentId': idRoot},
         ),
       ]) {
         final e = await refusal(h.context, tool, args);
-        expect(e.code, WebworkAgentErrorCode.outOfScope, reason: tool);
+        expect(e.code, AgentToolErrorCode.outOfScope, reason: tool);
         expect(e.message, contains('gate 3'));
         for (final type in WebworkSectionType.values) {
           expect(e.message, isNot(contains(type.name)), reason: '$tool §3.6');
@@ -613,21 +658,23 @@ void main() {
         expect(lastEntry(h.audit).denyReason, 'type-out-of-scope');
       }
       expect(h.document.sections[idTodo]!.headline, 'Chores');
-      await webworkAgentTools.invoke(h.context, 'webwork_update_section',
-          {'sectionId': idNote, 'headline': 'In scope'});
+      await webworkAgentTools.invoke(h.context, 'webwork_update_section', {
+        'sectionId': idNote,
+        'headline': 'In scope',
+      });
       expect(h.document.sections[idNote]!.headline, 'In scope');
     });
 
     test('WONEQR56-3f: gate 4 — an id outside the scope is E_OUT_OF_SCOPE; a '
         'new section is admitted through an admitted parent only', () async {
-      final h = harness(scope: WebworkScope(allowedIds: {idNote, idFolder}));
+      final h = harness(scope: webworkScope(allowedIds: {idNote, idFolder}));
       for (final (tool, args) in [
         ('webwork_get_section', {'sectionId': idTodo}),
         ('webwork_update_section', {'sectionId': idTodo, 'headline': 'x'}),
         ('webwork_create_section', {'type': 'text', 'headline': 'x'}),
         (
           'webwork_create_section',
-          {'type': 'text', 'headline': 'x', 'parentId': idRoot}
+          {'type': 'text', 'headline': 'x', 'parentId': idRoot},
         ),
         // A move writes three targets: the section and both child lists.
         (
@@ -637,77 +684,93 @@ void main() {
             'fromParentId': idFolder,
             'toParentId': idNote,
             'toIndex': 0,
-          }
+          },
         ),
       ]) {
         final e = await refusal(h.context, tool, args);
-        expect(e.code, WebworkAgentErrorCode.outOfScope, reason: tool);
+        expect(e.code, AgentToolErrorCode.outOfScope, reason: tool);
         expect(e.message, contains('gate 4'));
         expect(lastEntry(h.audit).gate, 4, reason: tool);
         expect(lastEntry(h.audit).denyReason, 'id-out-of-scope');
       }
-      final made = await webworkAgentTools.invoke(h.context,
-          'webwork_create_section', {
-        'type': 'text',
-        'headline': 'Under the folder',
-        'parentId': idFolder,
-      });
+      final made = await webworkAgentTools.invoke(
+        h.context,
+        'webwork_create_section',
+        {'type': 'text', 'headline': 'Under the folder', 'parentId': idFolder},
+      );
       final id = (made! as Map)['sectionId'] as String;
       expect(h.document.sections[idFolder]!.children.last.ref.sectionId, id);
     });
 
     test('WONEQR56-3g: enumerating reads leave out what the guard refuses — '
         'search and the table of contents', () async {
-      final h = harness(scope: WebworkScope(allowedIds: {
-        idRoot,
-        idFolder,
-        idInFolder,
-      }));
+      final h = harness(
+        scope: webworkScope(allowedIds: {idRoot, idFolder, idInFolder}),
+      );
       final found = await webworkAgentTools.invoke(
-          h.context, 'webwork_find_sections', {'query': 'notes'});
-      expect([for (final e in found! as List) (e as Map)['sectionId']],
-          [idInFolder],
-          reason: '"Release notes" is out of scope; "Old notes" is not');
+        h.context,
+        'webwork_find_sections',
+        {'query': 'notes'},
+      );
+      expect(
+        [for (final e in found! as List) (e as Map)['sectionId']],
+        [idInFolder],
+        reason: '"Release notes" is out of scope; "Old notes" is not',
+      );
       final toc = await webworkAgentTools.invoke(
-          h.context, 'webwork_get_toc', const <String, Object?>{});
+        h.context,
+        'webwork_get_toc',
+        const <String, Object?>{},
+      );
       expect(
         {for (final e in toc! as List) (e as Map)['sectionId']},
         {idRoot, idFolder, idInFolder},
       );
-      final e = await refusal(
-          h.context, 'webwork_get_toc', {'rootId': idNote});
-      expect(e.code, WebworkAgentErrorCode.outOfScope);
+      final e = await refusal(h.context, 'webwork_get_toc', {'rootId': idNote});
+      expect(e.code, AgentToolErrorCode.outOfScope);
       expect(lastEntry(h.audit).gate, 4);
 
       final typed = harness(
-          scope: WebworkScope(allowedTypes: {WebworkSectionType.container}));
+        scope: webworkScope(allowedTypes: {WebworkSectionType.container}),
+      );
       final none = await webworkAgentTools.invoke(
-          typed.context, 'webwork_find_sections', {'query': 'notes'});
+        typed.context,
+        'webwork_find_sections',
+        {'query': 'notes'},
+      );
       expect(none, isEmpty);
     });
 
     test('WONEQR56-3h: a script run reaches the whole handle, so a narrowed '
         'scope refuses it at the gate it narrows — before consent', () async {
       final byType = harness(
-        scope: WebworkScope(allowedTypes: {WebworkSectionType.script}),
+        scope: webworkScope(allowedTypes: {WebworkSectionType.script}),
       );
-      var e = await refusal(
-          byType.context, 'webwork_run_script', {'sectionId': idScript});
-      expect(e.code, WebworkAgentErrorCode.outOfScope);
+      var e = await refusal(byType.context, 'webwork_run_script', {
+        'sectionId': idScript,
+      });
+      expect(e.code, AgentToolErrorCode.outOfScope);
       expect(lastEntry(byType.audit).gate, 3);
-      e = await refusal(byType.context, 'webwork_create_script_section',
-          {'headline': 'x', 'source': 'void main() {}', 'run': true});
-      expect(e.code, WebworkAgentErrorCode.outOfScope,
-          reason: 'not E_SCRIPT_EXECUTION_DISABLED: the scope is asked first');
+      e = await refusal(byType.context, 'webwork_create_script_section', {
+        'headline': 'x',
+        'source': 'void main() {}',
+        'run': true,
+      });
+      expect(
+        e.code,
+        AgentToolErrorCode.outOfScope,
+        reason: 'not E_SCRIPT_EXECUTION_DISABLED: the scope is asked first',
+      );
       expect(lastEntry(byType.audit).gate, 3);
 
       final byId = harness(
-        scope: WebworkScope(allowedIds: {idScript}),
+        scope: webworkScope(allowedIds: {idScript}),
         scripts: true,
       );
-      e = await refusal(
-          byId.context, 'webwork_run_script', {'sectionId': idScript});
-      expect(e.code, WebworkAgentErrorCode.outOfScope);
+      e = await refusal(byId.context, 'webwork_run_script', {
+        'sectionId': idScript,
+      });
+      expect(e.code, AgentToolErrorCode.outOfScope);
       expect(lastEntry(byId.audit).gate, 4);
       expect(byId.document.sections.length, sampleDoc().sections.length);
     });
@@ -722,13 +785,21 @@ void main() {
     test('WONEQR56-4a: the real tree holds, and the check looked at '
         'something', () {
       expect(auditAgentCollaborationReach(webworkRoot), isEmpty);
-      expect(auditAllSeams(
-        webworkRoot: webworkRoot,
-        workspaceRoot: resolveWorkspaceRoot(webworkRoot),
-      ).where((v) => v.seam == 'D31-16'), isEmpty);
-      final store = File(p.join(webworkRoot, 'tom_webwork_core',
-              collaborationTree, 'annotation_store.dart'))
-          .readAsStringSync();
+      expect(
+        auditAllSeams(
+          webworkRoot: webworkRoot,
+          workspaceRoot: resolveWorkspaceRoot(webworkRoot),
+        ).where((v) => v.seam == 'D31-16'),
+        isEmpty,
+      );
+      final store = File(
+        p.join(
+          webworkRoot,
+          'tom_webwork_core',
+          collaborationTree,
+          'annotation_store.dart',
+        ),
+      ).readAsStringSync();
       expect(store, contains('class WebworkAnnotationStore'));
     });
 
@@ -772,10 +843,15 @@ void main() {
         collaborationDirectory: collaboration,
       );
       expect({for (final v in violations) v.seam}, {'D31-16'});
-      expect(violations, hasLength(4),
-          reason: 'two imports and two names, each reported');
-      expect(violations.every((v) => v.message.contains('crossing.dart')),
-          isTrue);
+      expect(
+        violations,
+        hasLength(4),
+        reason: 'two imports and two names, each reported',
+      );
+      expect(
+        violations.every((v) => v.message.contains('crossing.dart')),
+        isTrue,
+      );
     });
   });
 
@@ -790,10 +866,7 @@ void main() {
       await webworkAgentTools.invoke(h.context, 'webwork_update_section', {
         'sectionId': idNote,
         'headline': 'New',
-        'content': {
-          'format': 'appflowy-doc/1',
-          'blocks': <Object?>[],
-        },
+        'content': {'format': 'appflowy-doc/1', 'blocks': <Object?>[]},
         'categories': ['+release'],
       });
       expect(undo.undoCount, 1);
@@ -833,8 +906,8 @@ void main() {
       final replica = sampleDoc();
       final forwarded = <WebworkDomCommand>[];
       final context = WebworkAgentToolContext(
-        audit: WebworkMemoryAuditLog(),
-        invocation: WebworkAgentInvocation.mint(),
+        audit: AgentMemoryAuditLog(),
+        invocation: webworkAgentInvocation(),
         documents: [
           WebworkAgentDocument(
             locator: locator,
@@ -854,8 +927,11 @@ void main() {
         'categories': ['+a'],
       });
       expect(forwarded, hasLength(2));
-      expect(undo.undoCount, 2,
-          reason: 'no call group on a replica: each write stands alone there');
+      expect(
+        undo.undoCount,
+        2,
+        reason: 'no call group on a replica: each write stands alone there',
+      );
     });
   });
 
@@ -870,8 +946,10 @@ void main() {
           allowedTypes: {WebworkSectionType.todo, WebworkSectionType.text},
         ),
       );
-      expect(narrowed.encode(),
-          'defaultScope:\n  allowedTypes:\n    - text\n    - todo\n');
+      expect(
+        narrowed.encode(),
+        'defaultScope:\n  allowedTypes:\n    - text\n    - todo\n',
+      );
       expect(WebworkAgentToolSettings.decode(narrowed.encode()), narrowed);
       expect(WebworkAgentToolSettings.defaults.toMap(), isEmpty);
       for (final bad in [
@@ -881,21 +959,28 @@ void main() {
         'defaultScope: {allowedTypes: text}',
         'defaultScope: {allowedTypes: [1]}',
       ]) {
-        expect(() => WebworkAgentToolSettings.decode(bad),
-            throwsA(isA<WebworkFormatException>()), reason: bad);
+        expect(
+          () => WebworkAgentToolSettings.decode(bad),
+          throwsA(isA<WebworkFormatException>()),
+          reason: bad,
+        );
       }
-      expect(WebworkAgentDefaultScope.nameableTypes,
-          isNot(contains(WebworkSectionType.password)));
-      expect(WebworkAgentDefaultScope.nameableTypes,
-          isNot(contains(WebworkSectionType.unknown)));
+      expect(
+        WebworkAgentDefaultScope.nameableTypes,
+        isNot(contains(WebworkSectionType.password)),
+      );
+      expect(
+        WebworkAgentDefaultScope.nameableTypes,
+        isNot(contains(WebworkSectionType.unknown)),
+      );
     });
 
     test('WONEQR56-6b: the setting reaches gate 3 through a minted '
         'invocation', () async {
       final document = sampleDoc();
       final context = WebworkAgentToolContext(
-        audit: WebworkMemoryAuditLog(),
-        invocation: WebworkAgentInvocation.mint(
+        audit: AgentMemoryAuditLog(),
+        invocation: webworkAgentInvocation(
           settings: const WebworkAgentToolSettings(
             defaultScope: WebworkAgentDefaultScope(
               allowedTypes: {WebworkSectionType.text},
@@ -910,11 +995,15 @@ void main() {
           ),
         ],
       );
-      final e = await refusal(context, 'webwork_update_section',
-          {'sectionId': idTodo, 'headline': 'x'});
-      expect(e.code, WebworkAgentErrorCode.outOfScope);
-      await webworkAgentTools.invoke(context, 'webwork_update_section',
-          {'sectionId': idNote, 'headline': 'ok'});
+      final e = await refusal(context, 'webwork_update_section', {
+        'sectionId': idTodo,
+        'headline': 'x',
+      });
+      expect(e.code, AgentToolErrorCode.outOfScope);
+      await webworkAgentTools.invoke(context, 'webwork_update_section', {
+        'sectionId': idNote,
+        'headline': 'ok',
+      });
       expect(document.sections[idNote]!.headline, 'ok');
     });
 
@@ -927,17 +1016,20 @@ void main() {
         'headline': 'Half',
         'categories': ['+half'],
       });
-      expect(e.code, WebworkAgentErrorCode.transactionFailed);
+      expect(e.code, AgentToolErrorCode.transactionFailed);
       expect(e.step, 2);
       expect(e.message, contains('Step 2'));
       expect(e.toMap()['step'], 2);
-      expect(h.document.sections[idNote]!.headline, 'Release notes',
-          reason: 'step 1 was rolled back with the call');
+      expect(
+        h.document.sections[idNote]!.headline,
+        'Release notes',
+        reason: 'step 1 was rolled back with the call',
+      );
       expect(undo.undoCount, 0);
       final entries = h.audit.entries;
       expect(entries.first.op, 'updateHeadline');
-      expect(entries.first.outcome, WebworkAuditOutcome.rolledBack);
-      expect(entries.last.outcome, WebworkAuditOutcome.failed);
+      expect(entries.first.outcome, AgentAuditOutcome.rolledBack);
+      expect(entries.last.outcome, AgentAuditOutcome.failed);
     });
   });
 }

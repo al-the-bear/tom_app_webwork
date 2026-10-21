@@ -20,6 +20,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
@@ -38,8 +39,7 @@ class WipedSecretStore implements TomSecretStore {
   Future<String?> read(String handle) async => null;
 
   @override
-  Future<void> write(String handle, String secret) async =>
-      written.add(handle);
+  Future<void> write(String handle, String secret) async => written.add(handle);
 
   @override
   Future<void> delete(String handle) async {}
@@ -51,8 +51,7 @@ void main() {
   setUp(() => dir = Directory.systemTemp.createTempSync('webwork-locked-'));
   tearDown(() => dir.deleteSync(recursive: true));
 
-  String containerPath() =>
-      '${dir.path}/$webworkSettingsFileName';
+  String containerPath() => '${dir.path}/$webworkSettingsFileName';
 
   /// Writes a real container with a real setting in it, then returns its bytes.
   Future<List<int>> seedContainer(TomInMemorySecretStore secrets) async {
@@ -63,7 +62,8 @@ void main() {
     );
     expect(
       await settings.persistIdentity(
-          const TomIdentity(displayName: 'Ada L', authorId: 'ada')),
+        const TomIdentity(displayName: 'Ada L', authorId: 'ada'),
+      ),
       isTrue,
     );
     return File(containerPath()).readAsBytesSync();
@@ -136,16 +136,16 @@ void main() {
       // locked case: from the user's seat the two are the same event — every
       // setting has reverted — and the operation is what tells them apart in
       // the log.
-      final locator = '${dir.path}/nope/'
+      final locator =
+          '${dir.path}/nope/'
           '$webworkSettingsFileName';
       final settings = WebworkAppSettings(
         TomKdbxSettingsContainer(
           locator: locator,
           storage: const _RefusingStorage(),
           keys: TomKdbxKeyProvider()
-            ..setKeyFor(
-                locator, Credentials(ProtectedValue.fromString('x'))),
-                  namespace: webworkSettingsNamespace,
+            ..setKeyFor(locator, Credentials(ProtectedValue.fromString('x'))),
+          namespace: webworkSettingsNamespace,
         ),
         device: TomDeviceSettings(
           locator: '${dir.path}/${WebworkDeviceKeys.fileName}',
@@ -195,12 +195,14 @@ void main() {
       final secrets = TomInMemorySecretStore();
       await seedContainer(secrets);
 
-      await tester.pumpWidget(WebworkApp(
-        auditLog: WebworkMemoryAuditLog(),
-        aiTransports: (_) => const [],
-        secrets: WipedSecretStore(),
-        dataDirectory: dir.path,
-      ));
+      await tester.pumpWidget(
+        WebworkApp(
+          auditLog: AgentMemoryAuditLog(),
+          aiTransports: (_) => const [],
+          secrets: WipedSecretStore(),
+          dataDirectory: dir.path,
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('webwork-app-notice')), findsOneWidget);
@@ -224,19 +226,22 @@ void main() {
       final secrets = TomInMemorySecretStore();
       await seedContainer(secrets);
 
-      await tester.pumpWidget(WebworkApp(
-        auditLog: WebworkMemoryAuditLog(),
-        aiTransports: (_) => const [],
-        secrets: WipedSecretStore(),
-        dataDirectory: dir.path,
-      ));
+      await tester.pumpWidget(
+        WebworkApp(
+          auditLog: AgentMemoryAuditLog(),
+          aiTransports: (_) => const [],
+          secrets: WipedSecretStore(),
+          dataDirectory: dir.path,
+        ),
+      );
       await tester.pumpAndSettle();
 
       final logFile = File('${dir.path}/logs/webwork.log');
       expect(logFile.existsSync(), isTrue);
       final operations = [
         for (final line in const LineSplitter().convert(
-            logFile.readAsStringSync()))
+          logFile.readAsStringSync(),
+        ))
           if (line.trim().isNotEmpty)
             (jsonDecode(line) as Map<String, Object?>)['operation'],
       ];
@@ -267,19 +272,24 @@ void main() {
       );
       addTearDown(app.dispose);
 
-      app.reportNotice(TomDiagnosticNotice(
-        operation: 'settings.container.locked',
-        fields: const {'locator': 'settings.webwork.kdbx'},
-        message: 'Your settings could not be opened. '
-            'Your documents are unaffected.',
-      ));
-
-      await tester.pumpWidget(MaterialApp(
-        home: WebworkAppScope(
-          state: app,
-          child: const Scaffold(body: SafeArea(child: WebworkShell())),
+      app.reportNotice(
+        TomDiagnosticNotice(
+          operation: 'settings.container.locked',
+          fields: const {'locator': 'settings.webwork.kdbx'},
+          message:
+              'Your settings could not be opened. '
+              'Your documents are unaffected.',
         ),
-      ));
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WebworkAppScope(
+            state: app,
+            child: const Scaffold(body: SafeArea(child: WebworkShell())),
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('webwork-app-notice')), findsOneWidget);
@@ -294,12 +304,14 @@ void main() {
       final secrets = TomInMemorySecretStore();
       await seedContainer(secrets);
 
-      await tester.pumpWidget(WebworkApp(
-        auditLog: WebworkMemoryAuditLog(),
-        aiTransports: (_) => const [],
-        secrets: secrets,
-        dataDirectory: dir.path,
-      ));
+      await tester.pumpWidget(
+        WebworkApp(
+          auditLog: AgentMemoryAuditLog(),
+          aiTransports: (_) => const [],
+          secrets: secrets,
+          dataDirectory: dir.path,
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('webwork-app-notice')), findsNothing);
@@ -318,5 +330,7 @@ class _RefusingStorage implements TomStorage {
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw const TomStorageException(
-          'settings', 'the location is unreachable');
+        'settings',
+        'the location is unreachable',
+      );
 }

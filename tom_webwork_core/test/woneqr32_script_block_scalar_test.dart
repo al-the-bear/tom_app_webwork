@@ -15,6 +15,7 @@ import 'dart:convert';
 
 import 'package:test/test.dart';
 import 'package:tom_basics/utilities.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -41,26 +42,30 @@ WebworkSection scriptSection(String source, {String id = idScript}) =>
 
 WebworkDocument docWith(String source) {
   final doc = WebworkDocument(rootId: idRoot);
-  doc.attachSection(WebworkSection(
-    id: idRoot,
-    headline: 'Root',
-    type: WebworkSectionType.container,
-    created: t0,
-    modified: t0,
-    children: [
-      WebworkChild(ref: WebworkRef(sectionId: idScript)),
-      WebworkChild(ref: WebworkRef(sectionId: idOther)),
-    ],
-  ));
+  doc.attachSection(
+    WebworkSection(
+      id: idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+      created: t0,
+      modified: t0,
+      children: [
+        WebworkChild(ref: WebworkRef(sectionId: idScript)),
+        WebworkChild(ref: WebworkRef(sectionId: idOther)),
+      ],
+    ),
+  );
   doc.attachSection(scriptSection(source));
-  doc.attachSection(WebworkSection(
-    id: idOther,
-    headline: 'Notes',
-    type: WebworkSectionType.text,
-    created: t0,
-    modified: t0,
-    content: {'text': 'untouched'},
-  ));
+  doc.attachSection(
+    WebworkSection(
+      id: idOther,
+      headline: 'Notes',
+      type: WebworkSectionType.text,
+      created: t0,
+      modified: t0,
+      content: {'text': 'untouched'},
+    ),
+  );
   doc.markClean();
   return doc;
 }
@@ -80,7 +85,8 @@ final List<Fixture> fixtures = [
   (
     name: 'leading-space first line, trailing newline',
     source: '  indented();\nfoo();\n',
-    content: 'content:\n  language: dart\n  source: |2\n'
+    content:
+        'content:\n  language: dart\n  source: |2\n'
         '      indented();\n    foo();\n',
   ),
   (
@@ -111,19 +117,22 @@ final List<Fixture> fixtures = [
   (
     name: 'lines that look like YAML',
     source: '---\n...\n# x\nkey: value\n- item\n',
-    content: 'content:\n  language: dart\n  source: |\n'
+    content:
+        'content:\n  language: dart\n  source: |\n'
         '    ---\n    ...\n    # x\n    key: value\n    - item\n',
   ),
   (
     name: 'embedded blank lines',
     source: 'a();\n\n\nb();\n',
-    content: 'content:\n  language: dart\n  source: |\n'
+    content:
+        'content:\n  language: dart\n  source: |\n'
         '    a();\n    \n    \n    b();\n',
   ),
   (
     name: 'non-leading tabs',
     source: "var s = 'a\tb';\t// c\n",
-    content: "content:\n  language: dart\n  source: |\n"
+    content:
+        "content:\n  language: dart\n  source: |\n"
         "    var s = 'a\tb';\t// c\n",
   ),
 ];
@@ -136,7 +145,8 @@ String fragmentIn(KdbxFile file, String id) =>
 
 String bundleFragment(TomMemoryBundleMedium medium) {
   final name = medium.files.keys.singleWhere(
-      (f) => f.startsWith('script--') && f.endsWith('.webwork.yaml'));
+    (f) => f.startsWith('script--') && f.endsWith('.webwork.yaml'),
+  );
   return utf8.decode(medium.files[name]!);
 }
 
@@ -148,22 +158,29 @@ void main() {
 
   group('woneqr32 the canonical emission (D33 §2.3)', () {
     for (final fixture in fixtures) {
-      test('WONEQR32-1 ${fixture.name}: emitted as D33 §2.3 fixes it [1002]',
-          () {
-        final fragment = codec.encode(scriptSection(fixture.source));
-        expect(contentOf(fragment), fixture.content);
-        expect(fragment, isNot(contains('|+')));
-        expect(codec.decode(fragment).content['source'], fixture.source,
-            reason: 'the fragment decodes to the source it was made from');
-        expect(codec.encode(codec.decode(fragment)), fragment,
-            reason: 'a canonical fragment re-encodes byte-for-byte');
-      });
+      test(
+        'WONEQR32-1 ${fixture.name}: emitted as D33 §2.3 fixes it [1002]',
+        () {
+          final fragment = codec.encode(scriptSection(fixture.source));
+          expect(contentOf(fragment), fixture.content);
+          expect(fragment, isNot(contains('|+')));
+          expect(
+            codec.decode(fragment).content['source'],
+            fixture.source,
+            reason: 'the fragment decodes to the source it was made from',
+          );
+          expect(
+            codec.encode(codec.decode(fragment)),
+            fragment,
+            reason: 'a canonical fragment re-encodes byte-for-byte',
+          );
+        },
+      );
     }
 
     test('WONEQR32-2: a whitespace-only source is written as "" [1002]', () {
       final fragment = codec.encode(scriptSection('   \n\t\n  '));
-      expect(contentOf(fragment),
-          'content:\n  language: dart\n  source: ""\n');
+      expect(contentOf(fragment), 'content:\n  language: dart\n  source: ""\n');
       expect(webworkNormalizeScriptSource('   \n\t\n  '), '');
     });
 
@@ -175,8 +192,11 @@ void main() {
       expect(tomEmitLiteralBlock('a  \nb', 2), isNull);
       expect(tomEmitLiteralBlock('\ta', 2), isNull);
       expect(tomEmitLiteralBlock('a\u0007', 2), isNull);
-      expect(tomEmitYamlDocument({'source': 'x\ny'}), 'source: "x\\ny"\n',
-          reason: 'no designation, no block scalar');
+      expect(
+        tomEmitYamlDocument({'source': 'x\ny'}),
+        'source: "x\\ny"\n',
+        reason: 'no designation, no block scalar',
+      );
     });
 
     test('WONEQR32-4: only content.source of a script section is a block '
@@ -212,9 +232,11 @@ void main() {
         expect(reread.sections[idScript]!.content['source'], fixture.source);
         await store.save(reread, medium);
         expect(bundleFragment(medium), inBundle);
-        expect(medium.files.keys.where((f) => f.startsWith('.history/')),
-            isEmpty,
-            reason: 'an unchanged section is not rewritten');
+        expect(
+          medium.files.keys.where((f) => f.startsWith('.history/')),
+          isEmpty,
+          reason: 'an unchanged section is not rewritten',
+        );
 
         final fromKdbx = kdbx.read(file);
         kdbx.writeInto(fromKdbx, file);
@@ -240,7 +262,9 @@ void main() {
         final file = bundleFileOf(medium);
         final canonical = utf8.decode(medium.files[file]!);
         final handWritten = canonical.replaceFirst(
-            '  source: |\n    placeholder();\n', sourceLines);
+          '  source: |\n    placeholder();\n',
+          sourceLines,
+        );
         expect(handWritten, isNot(canonical));
         medium.files[file] = utf8.encode(handWritten);
 
@@ -249,21 +273,25 @@ void main() {
         expect(doc.sections[idScript]!.content['source'], 'a();\n\nb();\n');
 
         await store.save(doc, medium);
-        expect(contentOf(bundleFragment(medium)),
-            'content:\n  language: dart\n  source: |\n'
-            '    a();\n    \n    b();\n');
+        expect(
+          contentOf(bundleFragment(medium)),
+          'content:\n  language: dart\n  source: |\n'
+          '    a();\n    \n    b();\n',
+        );
       });
     });
   });
 
   group('woneqr32 ingest normalization (D33 §2.4)', () {
     test('WONEQR32-7: the four rules, and idempotence [1002]', () {
-      const raw = 'void main() {   \r\n'
+      const raw =
+          'void main() {   \r\n'
           '\tif (x) {\t\r'
           '\t\treturn \'a\tb\';\n'
           '  \t}  \n'
           '}\n\n\n';
-      const expected = 'void main() {\n'
+      const expected =
+          'void main() {\n'
           '  if (x) {\n'
           "    return 'a\tb';\n"
           '    }\n'
@@ -274,8 +302,11 @@ void main() {
       expect(webworkNormalizeScriptSource('a'), 'a');
       expect(webworkNormalizeScriptSource(''), '');
       for (final fixture in fixtures) {
-        expect(webworkNormalizeScriptSource(fixture.source), fixture.source,
-            reason: '${fixture.name} is already normalized');
+        expect(
+          webworkNormalizeScriptSource(fixture.source),
+          fixture.source,
+          reason: '${fixture.name} is already normalized',
+        );
       }
     });
 
@@ -284,7 +315,9 @@ void main() {
       final section = scriptSection('');
       docWith('').putSection(section);
       const WebworkScriptCodec().storeScriptInSection(
-          section, const WebworkScript(source: 'a();  \r\n\tb();\r\n\r\n'));
+        section,
+        const WebworkScript(source: 'a();  \r\n\tb();\r\n\r\n'),
+      );
       expect(section.content['source'], 'a();\n  b();\n');
     });
 
@@ -307,8 +340,7 @@ void main() {
       );
     });
 
-    test('WONEQR32-10: the D32 ScriptView and setContent normalize [1002]',
-        () {
+    test('WONEQR32-10: the D32 ScriptView and setContent normalize [1002]', () {
       final doc = docWith('a();\n');
       final dom = WebworkDom(doc, WebworkLocalDomSink(doc));
       final handle = dom.currentDocument.require(idScript);
@@ -334,7 +366,7 @@ void main() {
     test('WONEQR32-11: the D35 agent tools normalize [1002]', () async {
       final doc = docWith('a();\n');
       final context = WebworkAgentToolContext(
-        audit: WebworkMemoryAuditLog(),
+        audit: AgentMemoryAuditLog(),
         documents: [
           WebworkAgentDocument(
             locator: 'doc.webwork',
@@ -342,24 +374,33 @@ void main() {
             document: doc,
           ),
         ],
-        invocation: WebworkAgentInvocation.mint(),
+        invocation: webworkAgentInvocation(),
       );
-      final created = await webworkAgentTools
-          .require('webwork_create_script_section')
-          .call(context, const {
-        'headline': 'S',
-        'source': '\tmain();  \r\n\r\n',
-      }) as Map;
-      expect(doc.sections[created['sectionId']]!.content['source'],
-          '  main();\n');
+      final created =
+          await webworkAgentTools.require('webwork_create_script_section').call(
+                context,
+                const {'headline': 'S', 'source': '\tmain();  \r\n\r\n'},
+              )
+              as Map;
+      expect(
+        doc.sections[created['sectionId']]!.content['source'],
+        '  main();\n',
+      );
 
-      final viaGeneric = await webworkAgentTools.require('webwork_create_section').call(context, {
-        'type': 'script',
-        'headline': 'T',
-        'content': {'language': 'dart', 'source': 'x();\r\n'},
-      }) as Map;
-      expect(doc.sections[viaGeneric['sectionId']]!.content['source'],
-          'x();\n');
+      final viaGeneric =
+          await webworkAgentTools.require('webwork_create_section').call(
+                context,
+                {
+                  'type': 'script',
+                  'headline': 'T',
+                  'content': {'language': 'dart', 'source': 'x();\r\n'},
+                },
+              )
+              as Map;
+      expect(
+        doc.sections[viaGeneric['sectionId']]!.content['source'],
+        'x();\n',
+      );
 
       await webworkAgentTools.require('webwork_update_section').call(context, {
         'sectionId': idScript,
@@ -375,7 +416,8 @@ void main() {
     });
 
     test('WONEQR32-13: reading never normalizes [1002]', () {
-      const fragment = 'id: $idScript\n'
+      const fragment =
+          'id: $idScript\n'
           'type: script\n'
           'headline: Script\n'
           'created: 2026-10-02T09:00:00.000Z\n'
@@ -398,12 +440,19 @@ void main() {
           fragment.split('\n').indexWhere((l) => l.startsWith('\t')) + 1;
       expect(
         () => codec.decode(fragment),
-        throwsA(isA<WebworkBlockScalarTabException>()
-            .having((e) => e.line, 'line', line)),
+        throwsA(
+          isA<WebworkBlockScalarTabException>().having(
+            (e) => e.line,
+            'line',
+            line,
+          ),
+        ),
       );
-      expect(WebworkBlockScalarTabException.cause,
-          'tab character in block-scalar indentation; Webwork writes spaces '
-          'only (D33 §2.4)');
+      expect(
+        WebworkBlockScalarTabException.cause,
+        'tab character in block-scalar indentation; Webwork writes spaces '
+        'only (D33 §2.4)',
+      );
       // A tab after the indentation is content, and legal.
       expect(webworkBlockScalarTabLine('a: |\n    x\n    \ty\n'), isNull);
       expect(webworkBlockScalarTabLine('a: |\n    x\n  \ty\n'), 3);
@@ -430,29 +479,45 @@ void main() {
       expect(error.part, file);
       expect(error.sectionId, idScript);
       expect(error.line, line);
-      expect(error.message,
-          'mydoc.webwork: $file, line $line: ${WebworkBlockScalarTabException.cause}');
+      expect(
+        error.message,
+        'mydoc.webwork: $file, line $line: ${WebworkBlockScalarTabException.cause}',
+      );
 
       doc.updateHeadline(idOther, 'Notes, edited');
       await store.save(doc, medium);
-      expect(utf8.decode(medium.files[file]!), handBroken,
-          reason: 'not rewritten, not deleted');
-      expect(utf8.decode(medium.files['webwork.yaml']!), contains(file),
-          reason: 'the manifest still binds it');
-      expect(medium.files.keys.where((f) => f.startsWith('.history/$idScript')),
-          isEmpty);
-      expect((await store.load(medium)).partLoadErrors.single.sectionId,
-          idScript);
+      expect(
+        utf8.decode(medium.files[file]!),
+        handBroken,
+        reason: 'not rewritten, not deleted',
+      );
+      expect(
+        utf8.decode(medium.files['webwork.yaml']!),
+        contains(file),
+        reason: 'the manifest still binds it',
+      );
+      expect(
+        medium.files.keys.where((f) => f.startsWith('.history/$idScript')),
+        isEmpty,
+      );
+      expect(
+        (await store.load(medium)).partLoadErrors.single.sectionId,
+        idScript,
+      );
     });
 
     test('WONEQR32-16 KDBX: the entry fails, the rest loads, and a write '
         'keeps the entry [1002]', () {
       final kdbx = WebworkKdbxStore();
       final file = kdbx.create(docWith('a();\n'), credentials);
-      final handBroken = fragmentIn(file, idScript)
-          .replaceFirst('  source: |\n    a();\n', broken);
-      entryOf(file, idScript)
-          .setString(WebworkKdbxStore.keyContent, PlainValue(handBroken));
+      final handBroken = fragmentIn(
+        file,
+        idScript,
+      ).replaceFirst('  source: |\n    a();\n', broken);
+      entryOf(
+        file,
+        idScript,
+      ).setString(WebworkKdbxStore.keyContent, PlainValue(handBroken));
 
       final doc = kdbx.read(file, locator: 'mydoc.webwork.kdbx');
       expect(doc.sections.containsKey(idScript), isFalse);
@@ -460,12 +525,17 @@ void main() {
       final error = doc.partLoadErrors.single;
       expect(error.part, idScript, reason: 'mode b names the entry UUID');
       expect(error.container, 'mydoc.webwork.kdbx');
-      expect(error.line,
-          handBroken.split('\n').indexWhere((l) => l.startsWith('\t')) + 1);
+      expect(
+        error.line,
+        handBroken.split('\n').indexWhere((l) => l.startsWith('\t')) + 1,
+      );
 
       kdbx.writeInto(doc, file);
-      expect(fragmentIn(file, idScript), handBroken,
-          reason: 'still a live entry in the root group, untouched');
+      expect(
+        fragmentIn(file, idScript),
+        handBroken,
+        reason: 'still a live entry in the root group, untouched',
+      );
     });
   });
 }

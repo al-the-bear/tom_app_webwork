@@ -8,6 +8,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const idRoot = '00000000-0000-4000-8000-000000001370';
@@ -77,8 +78,8 @@ WebworkDocument sampleDoc() => WebworkDocument(rootId: idRoot)
   final document = sampleDoc();
   return (
     context: WebworkAgentToolContext(
-      audit: WebworkMemoryAuditLog(),
-      invocation: WebworkAgentInvocation.mint(),
+      audit: AgentMemoryAuditLog(),
+      invocation: webworkAgentInvocation(),
       documents: [
         WebworkAgentDocument(
           locator: 'handbook.webwork',
@@ -97,13 +98,13 @@ Object? call(
   Map<String, Object?> arguments = const {},
 ]) => webworkAgentTools.require(name).call(context, arguments);
 
-WebworkAgentToolException refusal(void Function() body) {
+AgentToolException refusal(void Function() body) {
   try {
     body();
-  } on WebworkAgentToolException catch (e) {
+  } on AgentToolException catch (e) {
     return e;
   }
-  fail('expected a WebworkAgentToolException');
+  fail('expected a AgentToolException');
 }
 
 void main() {
@@ -112,7 +113,10 @@ void main() {
       'WONEPRPD137-1: a password section is not enumerated or addressable',
       () {
         final d = sampleDoc();
-        final scoped = WebworkScopedDom(d, WebworkLocalDomSink(d)).currentDocument;
+        final scoped = WebworkScopedDom(
+          d,
+          WebworkLocalDomSink(d),
+        ).currentDocument;
         expect(
           [for (final s in scoped.sections) s.id]..sort(),
           [idRoot, idNote, idFolder, idInner]..sort(),
@@ -136,7 +140,10 @@ void main() {
       'WONEPRPD137-2: find never returns one — not by headline, not by type',
       () {
         final d = sampleDoc();
-        final scoped = WebworkScopedDom(d, WebworkLocalDomSink(d)).currentDocument;
+        final scoped = WebworkScopedDom(
+          d,
+          WebworkLocalDomSink(d),
+        ).currentDocument;
         expect(scoped.find({'type': 'password'}), isEmpty);
         expect(
           scoped.find(const {}).map((s) => s.id),
@@ -238,7 +245,7 @@ void main() {
         final unknown = refusal(
           () => call(h.context, 'webwork_get_section', {'sectionId': idNever}),
         );
-        expect(absent.code, WebworkAgentErrorCode.notFound);
+        expect(absent.code, AgentToolErrorCode.notFound);
         expect(absent.code, unknown.code);
         expect(absent.message, unknown.message);
       },
@@ -302,7 +309,7 @@ void main() {
         }),
       );
       for (final e in [delete, move]) {
-        expect(e.code, WebworkAgentErrorCode.subtreeNotFullyVisible);
+        expect(e.code, WebworkAgentErrorCodes.subtreeNotFullyVisible);
         expect(e.message.toLowerCase(), isNot(contains('password')));
       }
       expect(h.document.sections, contains(idFolder));

@@ -15,9 +15,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_app/main.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
@@ -142,19 +142,21 @@ Future<WebworkAppState> _boot(
   addTearDown(tester.view.reset);
   tester.platformDispatcher.platformBrightnessTestValue = brightness;
   addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-  await tester.pumpWidget(RepaintBoundary(
-    key: _boundary,
-    child: WebworkApp(
-      dataDirectory: _data.path,
-      auditLog: WebworkMemoryAuditLog(),
-      secrets: TomInMemorySecretStore(),
-      // The stand-in transport's state is the test's, so its sessions run here.
-      aiSessions: AgentSdkSessionManager(
-        hosting: AgentSdkSessionHosting.inProcess,
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: _boundary,
+      child: WebworkApp(
+        dataDirectory: _data.path,
+        auditLog: AgentMemoryAuditLog(),
+        secrets: TomInMemorySecretStore(),
+        // The stand-in transport's state is the test's, so its sessions run here.
+        aiSessions: AgentSdkSessionManager(
+          hosting: AgentSdkSessionHosting.inProcess,
+        ),
+        aiTransports: (_) => [FakeAiTransport()],
       ),
-      aiTransports: (_) => [FakeAiTransport()],
     ),
-  ));
+  );
   await _real(tester);
   final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));
   final browser = (app.workspaceHost! as WebworkLocalWorkspaceHost).browser;
@@ -165,8 +167,10 @@ Future<WebworkAppState> _boot(
     browser.toggle(folder);
   }
   await tester.tap(find.byKey(const Key('webwork-activity-workspace')));
-  app.workspace
-      .openFile(root: _root.path, path: 'garden/todos.garden.todo.yaml');
+  app.workspace.openFile(
+    root: _root.path,
+    path: 'garden/todos.garden.todo.yaml',
+  );
   await _real(tester);
   return app;
 }
@@ -174,7 +178,11 @@ Future<WebworkAppState> _boot(
 Future<void> _shot(WidgetTester tester, String name) async {
   await settle(tester);
   expect(tester.takeException(), isNull);
-  await expectGolden(tester, find.byKey(_boundary), 'macos/todo_file_$name.png');
+  await expectGolden(
+    tester,
+    find.byKey(_boundary),
+    'macos/todo_file_$name.png',
+  );
 }
 
 Finder _row(String id) =>
@@ -184,41 +192,55 @@ void _case(
   String id,
   String description,
   Future<void> Function(WidgetTester) body,
-) =>
-    testWidgets(
-      '$id: $description [1011]',
-      (tester) async {
-        if (goldenSkipReason case final reason?) {
-          markTestSkipped(reason);
-          return;
-        }
-        await body(tester);
-      },
-      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-    );
+) => testWidgets(
+  '$id: $description [1011]',
+  (tester) async {
+    if (goldenSkipReason case final reason?) {
+      markTestSkipped(reason);
+      return;
+    }
+    await body(tester);
+  },
+  variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+);
 
 void main() {
   setUpAll(() async {
     await loadGoldenFonts();
-    useTestlogComparator('test/goldens/wonetesta11_todo_file_goldens_test.dart');
+    useTestlogComparator(
+      'test/goldens/wonetesta11_todo_file_goldens_test.dart',
+    );
   });
 
-  _case('WONETESTA11-G1', 'the list: the header, the validity and every '
-      'todo as the D8 row', (tester) async {
-    await _boot(tester);
-    expect(find.byKey(const Key('webwork-todo-file-editor')), findsOneWidget);
-    for (final id in ['gx1_ajka-plant', 'gx3_ajka-compost', 'gx5_ajka-order']) {
-      expect(_row(id), findsOneWidget);
-    }
-    expect(find.text('Valid'), findsOneWidget);
-    await _shot(tester, 'list');
-  });
+  _case(
+    'WONETESTA11-G1',
+    'the list: the header, the validity and every '
+        'todo as the D8 row',
+    (tester) async {
+      await _boot(tester);
+      expect(find.byKey(const Key('webwork-todo-file-editor')), findsOneWidget);
+      for (final id in [
+        'gx1_ajka-plant',
+        'gx3_ajka-compost',
+        'gx5_ajka-order',
+      ]) {
+        expect(_row(id), findsOneWidget);
+      }
+      expect(find.text('Valid'), findsOneWidget);
+      await _shot(tester, 'list');
+    },
+  );
 
-  _case('WONETESTA11-G2', 'the details editor over a todo of the file',
-      (tester) async {
+  _case('WONETESTA11-G2', 'the details editor over a todo of the file', (
+    tester,
+  ) async {
     await _boot(tester);
-    await tester.tap(find.descendant(
-        of: _row('gx3_ajka-compost'), matching: find.byIcon(Icons.more_horiz)));
+    await tester.tap(
+      find.descendant(
+        of: _row('gx3_ajka-compost'),
+        matching: find.byIcon(Icons.more_horiz),
+      ),
+    );
     await settle(tester);
     await tester.tap(find.byKey(const Key('webwork-todo-details')));
     await settle(tester);
@@ -226,12 +248,16 @@ void main() {
     await _shot(tester, 'details');
   });
 
-  _case('WONETESTA11-G3', 'the board over the file, a column per status',
-      (tester) async {
+  _case('WONETESTA11-G3', 'the board over the file, a column per status', (
+    tester,
+  ) async {
     await _boot(tester);
-    await tester.tap(find.descendant(
+    await tester.tap(
+      find.descendant(
         of: find.byKey(const Key('webwork-todo-file-view')),
-        matching: find.text('Board')));
+        matching: find.text('Board'),
+      ),
+    );
     await _real(tester);
     expect(find.text('To do'), findsOneWidget);
     expect(find.text('Decision needed'), findsWidgets);
@@ -239,18 +265,26 @@ void main() {
     await _shot(tester, 'board');
   });
 
-  _case('WONETESTA11-G4', 'the aggregate over every todo file under the root',
-      (tester) async {
+  _case('WONETESTA11-G4', 'the aggregate over every todo file under the root', (
+    tester,
+  ) async {
     await _boot(tester);
-    await tester.tap(find.descendant(
+    await tester.tap(
+      find.descendant(
         of: find.byKey(const Key('webwork-todo-file-view')),
-        matching: find.text('All files')));
+        matching: find.text('All files'),
+      ),
+    );
     await _real(tester);
     await _real(tester);
-    expect(find.byKey(const Key('webwork-todo-aggregate-row-kx1_ajka-shelf')),
-        findsOneWidget);
-    expect(find.byKey(const Key('webwork-todo-aggregate-row-sx1_ajka-ask')),
-        findsOneWidget);
+    expect(
+      find.byKey(const Key('webwork-todo-aggregate-row-kx1_ajka-shelf')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('webwork-todo-aggregate-row-sx1_ajka-ask')),
+      findsOneWidget,
+    );
     await _shot(tester, 'aggregate');
   });
 

@@ -5,6 +5,7 @@ import 'package:meta/meta.dart';
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/error/error.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:uuid/uuid.dart';
 
@@ -213,8 +214,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
       value: value,
       error: error,
       output: output,
-      sheetShifts:
-          status == ScriptRunStatus.ok ? sink.sheetShifts : const [],
+      sheetShifts: status == ScriptRunStatus.ok ? sink.sheetShifts : const [],
       // A run that did not survive was rolled back by its group, the tool
       // calls' writes with it (§6.3 keeps the record of the attempt).
       agentAudit: status == ScriptRunStatus.ok
@@ -251,8 +251,9 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
 
   static String _undoLabel(WebworkScriptRun run) {
     final sectionId = run.source.sectionId;
-    final headline =
-        sectionId == null ? null : run.document.sections[sectionId]?.headline;
+    final headline = sectionId == null
+        ? null
+        : run.document.sections[sectionId]?.headline;
     return headline == null || headline.isEmpty
         ? 'Script run'
         : 'Run "$headline"';
@@ -285,50 +286,56 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
       // group's body and the port listener is not: it was registered when the
       // worker was spawned, which may have been several runs ago.
       _current = _CurrentRun(
-          runId,
-          sink,
-          // D35 §4.4: an agent-initiated run's writes are checked again on the
-          // real document before they apply, not trusted because the worker's
-          // proxy accepted them.
-          run.profile == ScriptProfile.agent
-              ? WebworkScopedDomSink(run.document, sink)
-              : sink,
-          done,
-          run.onOutput,
-          transcript,
-          Zone.current);
-      worker.requests.send(WebworkScriptRequest(
-        runId: runId,
-        // Encoded through `WebworkSectionCodec`, which withholds a password
-        // section's body (format §7.6) — so no password content crosses into
-        // the interpreter's isolate at all. §5's exclusion holds here by the
-        // shape of the snapshot, not by a check the worker could skip.
-        snapshot: webworkEncodeDocumentSnapshot(run.document),
-        source: run.source.source,
-        sourceHash: run.source.sourceHash,
-        // D3 §1.2: the machine's settings group sizes the §6.1 cache.
-        astCacheCapacity: run.settings.effectiveAstCacheCapacity,
-        entryPoint: run.source.entryPoint,
-        arguments: run.arguments,
-        dcliBridges: permissions.dcliBridges,
-        agentsApi: permissions.agentsApi,
-        documentLocator: run.documentLocator,
-        budget: _stepBudget(run),
-        scopedDocument: run.profile == ScriptProfile.agent,
-        // D32 §4.2 — the rest of the script's context.
-        sectionId: run.source.sectionId,
-        currentSheetId: run.currentSheetId,
-        openDocuments: run.openDocuments,
-        allowSave: permissions.allowSave,
-        saveBound: run.save != null,
-        profile: run.profile,
-        timeoutMs: _timeBudget(run, permissions).inMilliseconds,
-      ).toMap());
+        runId,
+        sink,
+        // D35 §4.4: an agent-initiated run's writes are checked again on the
+        // real document before they apply, not trusted because the worker's
+        // proxy accepted them.
+        run.profile == ScriptProfile.agent
+            ? WebworkScopedDomSink(run.document, sink)
+            : sink,
+        done,
+        run.onOutput,
+        transcript,
+        Zone.current,
+      );
+      worker.requests.send(
+        WebworkScriptRequest(
+          runId: runId,
+          // Encoded through `WebworkSectionCodec`, which withholds a password
+          // section's body (format §7.6) — so no password content crosses into
+          // the interpreter's isolate at all. §5's exclusion holds here by the
+          // shape of the snapshot, not by a check the worker could skip.
+          snapshot: webworkEncodeDocumentSnapshot(run.document),
+          source: run.source.source,
+          sourceHash: run.source.sourceHash,
+          // D3 §1.2: the machine's settings group sizes the §6.1 cache.
+          astCacheCapacity: run.settings.effectiveAstCacheCapacity,
+          entryPoint: run.source.entryPoint,
+          arguments: run.arguments,
+          dcliBridges: permissions.dcliBridges,
+          agentsApi: permissions.agentsApi,
+          documentLocator: run.documentLocator,
+          budget: _stepBudget(run),
+          scopedDocument: run.profile == ScriptProfile.agent,
+          // D32 §4.2 — the rest of the script's context.
+          sectionId: run.source.sectionId,
+          currentSheetId: run.currentSheetId,
+          openDocuments: run.openDocuments,
+          allowSave: permissions.allowSave,
+          saveBound: run.save != null,
+          profile: run.profile,
+          timeoutMs: _timeBudget(run, permissions).inMilliseconds,
+        ).toMap(),
+      );
 
       final cancellation = run.cancellation.whenCancelled.then((reason) {
-        _fail(runId, ScriptRunStatus.cancelled,
-            WebworkScriptError(reason, kind: 'cancelled'),
-            abandonsWorker: true);
+        _fail(
+          runId,
+          ScriptRunStatus.cancelled,
+          WebworkScriptError(reason, kind: 'cancelled'),
+          abandonsWorker: true,
+        );
       });
       unawaited(cancellation);
 
@@ -348,8 +355,9 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
         );
         transcript.dropped = (outcome['droppedLines'] as int?) ?? 0;
         if (outcome['parsed'] == true) _programParseCount++;
-        final status = ScriptRunStatus.values
-            .firstWhere((s) => s.name == outcome['status']);
+        final status = ScriptRunStatus.values.firstWhere(
+          (s) => s.name == outcome['status'],
+        );
         if (status != ScriptRunStatus.ok) {
           final raw = outcome['error'] as Map?;
           final kind = raw?['kind'] as String?;
@@ -413,8 +421,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
   /// look at, and everything after it is a consequence.
   Future<List<WebworkScriptFrame>> _parseFrames(
     WebworkScriptSource source,
-  ) async =>
-      (await analyze(source)).errors.map((e) => e.frames.first).toList();
+  ) async => (await analyze(source)).errors.map((e) => e.frames.first).toList();
 
   /// The resident worker, spawned on first use.
   Future<_Worker> _worker() async {
@@ -454,8 +461,11 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
           try {
             // In the run's context, so the write joins the run's undo group
             // and not whatever else has a group open on this document.
-            current.context.run(() => current.applier
-                .apply(WebworkDomCommand.fromMap(parts[2]! as Map)));
+            current.context.run(
+              () => current.applier.apply(
+                WebworkDomCommand.fromMap(parts[2]! as Map),
+              ),
+            );
           } catch (e) {
             // The owner rejected a write the replica accepted. That is a bug in
             // one of the two, not a script error — but it is still a failed run,
@@ -477,7 +487,7 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
           if (current == null || current.runId != parts[1]) return;
           current.transcript.audit.addAll([
             for (final raw in parts[2]! as List)
-              WebworkAuditEntry.fromMap(raw as Map),
+              AgentAuditEntry.fromMap(raw as Map),
           ]);
         case WebworkScriptMessage.output:
           final current = _current;
@@ -530,7 +540,8 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
       );
       if (!ready.isCompleted) {
         ready.completeError(
-            StateError('The script isolate exited before reporting ready.'));
+          StateError('The script isolate exited before reporting ready.'),
+        );
       }
     });
 
@@ -568,18 +579,26 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
   }
 
   /// Fails [runId] if it is still the run in flight.
-  void _fail(String runId, ScriptRunStatus status, WebworkScriptError error,
-      {bool abandonsWorker = false}) {
+  void _fail(
+    String runId,
+    ScriptRunStatus status,
+    WebworkScriptError error, {
+    bool abandonsWorker = false,
+  }) {
     final current = _current;
     if (current == null || current.runId != runId) return;
     if (!current.done.isCompleted) {
       current.done.completeError(
-          _ScriptFailure(status, error, abandonsWorker: abandonsWorker));
+        _ScriptFailure(status, error, abandonsWorker: abandonsWorker),
+      );
     }
   }
 
-  void _failCurrent(ScriptRunStatus status, WebworkScriptError error,
-      {bool abandonsWorker = false}) {
+  void _failCurrent(
+    ScriptRunStatus status,
+    WebworkScriptError error, {
+    bool abandonsWorker = false,
+  }) {
     final current = _current;
     if (current != null) {
       _fail(current.runId, status, error, abandonsWorker: abandonsWorker);
@@ -631,8 +650,9 @@ class WebworkD4rtScriptHost implements WebworkScriptHost {
             frames: [
               WebworkScriptFrame(
                 line: parsed.lineInfo.getLocation(diagnostic.offset).lineNumber,
-                column:
-                    parsed.lineInfo.getLocation(diagnostic.offset).columnNumber,
+                column: parsed.lineInfo
+                    .getLocation(diagnostic.offset)
+                    .columnNumber,
               ),
             ],
             kind: diagnostic.diagnosticCode.lowerCaseName,
@@ -672,8 +692,13 @@ class _ScriptFailure implements Exception {
 
 /// The resident worker and the ports that reach it.
 class _Worker {
-  _Worker(this.isolate, this.requests, this._fromWorker, this._onError,
-      this._onExit);
+  _Worker(
+    this.isolate,
+    this.requests,
+    this._fromWorker,
+    this._onError,
+    this._onExit,
+  );
 
   final Isolate isolate;
 
@@ -694,8 +719,15 @@ class _Worker {
 
 /// The run the port listener is currently serving.
 class _CurrentRun {
-  _CurrentRun(this.runId, this.sink, this.applier, this.done, this.onOutput,
-      this.transcript, this.context);
+  _CurrentRun(
+    this.runId,
+    this.sink,
+    this.applier,
+    this.done,
+    this.onOutput,
+    this.transcript,
+    this.context,
+  );
 
   /// The zone the run's group body is running in.
   final Zone context;
@@ -721,13 +753,13 @@ class _Transcript {
   final List<WebworkScriptOutput> lines = [];
 
   /// The D35 §6 entries of the agent tool calls the script made.
-  final List<WebworkAuditEntry> audit = [];
+  final List<AgentAuditEntry> audit = [];
 
   /// How many lines the worker produced and did not send.
   int dropped = 0;
 
   WebworkScriptTranscript settle() => WebworkScriptTranscript(
-        lines: List.unmodifiable(lines),
-        droppedLines: dropped,
-      );
+    lines: List.unmodifiable(lines),
+    droppedLines: dropped,
+  );
 }

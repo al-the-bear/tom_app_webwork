@@ -11,6 +11,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
@@ -26,47 +27,54 @@ void main() {
   setUp(() => dir = Directory.systemTemp.createTempSync('webwork-boot-'));
   tearDown(() => dir.deleteSync(recursive: true));
 
-  testWidgets('B31-28: a first launch mints a key and records only its handle',
-      (tester) async {
-    final secrets = TomInMemorySecretStore();
+  testWidgets(
+    'B31-28: a first launch mints a key and records only its handle',
+    (tester) async {
+      final secrets = TomInMemorySecretStore();
 
-    await tester.pumpWidget(WebworkApp(
-      auditLog: WebworkMemoryAuditLog(),
-      aiTransports: (_) => const [],
-      secrets: secrets,
-      dataDirectory: dir.path,
-    ));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        WebworkApp(
+          auditLog: AgentMemoryAuditLog(),
+          aiTransports: (_) => const [],
+          secrets: secrets,
+          dataDirectory: dir.path,
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    // The shell came up regardless — settings are advisory, so a launch never
-    // waits on them.
-    expect(find.text('Open or create a document to begin.'), findsOneWidget);
+      // The shell came up regardless — settings are advisory, so a launch never
+      // waits on them.
+      expect(find.text('Open or create a document to begin.'), findsOneWidget);
 
-    // The plaintext device file exists, because the handle is what a launch
-    // has to remember. The container does **not** yet: nothing has been
-    // written to it, and minting a key is not a reason to write a file. A
-    // bootstrap that created an empty container on every fresh install would
-    // also be the bootstrap that overwrites a real one whose key was lost.
-    expect(
+      // The plaintext device file exists, because the handle is what a launch
+      // has to remember. The container does **not** yet: nothing has been
+      // written to it, and minting a key is not a reason to write a file. A
+      // bootstrap that created an empty container on every fresh install would
+      // also be the bootstrap that overwrites a real one whose key was lost.
+      expect(
         File('${dir.path}/${WebworkDeviceKeys.fileName}').existsSync(),
-        isTrue);
-    expect(
+        isTrue,
+      );
+      expect(
         File('${dir.path}/$webworkSettingsFileName').existsSync(),
-        isFalse);
+        isFalse,
+      );
 
-    // And the minted key is in the platform store, not in the plaintext file.
-    final device = TomDeviceSettings(
+      // And the minted key is in the platform store, not in the plaintext file.
+      final device = TomDeviceSettings(
         locator: '${dir.path}/${WebworkDeviceKeys.fileName}',
-        storage: const TomLocalFileSystemStorage());
-    await device.load();
-    final handle = device.settingsKeyHandle;
-    expect(handle, isNotNull);
-    expect(await secrets.read(handle!), isNotNull);
-    expect(
-        File('${dir.path}/${WebworkDeviceKeys.fileName}')
-            .readAsStringSync(),
-        isNot(contains((await secrets.read(handle))!)));
-  });
+        storage: const TomLocalFileSystemStorage(),
+      );
+      await device.load();
+      final handle = device.settingsKeyHandle;
+      expect(handle, isNotNull);
+      expect(await secrets.read(handle!), isNotNull);
+      expect(
+        File('${dir.path}/${WebworkDeviceKeys.fileName}').readAsStringSync(),
+        isNot(contains((await secrets.read(handle))!)),
+      );
+    },
+  );
 
   testWidgets('B31-29: a second launch reuses the key rather than replacing '
       'the file', (tester) async {
@@ -78,17 +86,22 @@ void main() {
       secrets: secrets,
       directory: dir.path,
     );
-    expect(await first.persistIdentity(
-        const TomIdentity(displayName: 'Ada', authorId: 'ada')),
-        isTrue);
+    expect(
+      await first.persistIdentity(
+        const TomIdentity(displayName: 'Ada', authorId: 'ada'),
+      ),
+      isTrue,
+    );
 
     // Second launch, through the widget this time.
-    await tester.pumpWidget(WebworkApp(
-      auditLog: WebworkMemoryAuditLog(),
-      aiTransports: (_) => const [],
-      secrets: secrets,
-      dataDirectory: dir.path,
-    ));
+    await tester.pumpWidget(
+      WebworkApp(
+        auditLog: AgentMemoryAuditLog(),
+        aiTransports: (_) => const [],
+        secrets: secrets,
+        dataDirectory: dir.path,
+      ),
+    );
     await tester.pumpAndSettle();
 
     // The identity survived, which is only possible if the second run opened
@@ -102,8 +115,9 @@ void main() {
     expect(second.identity.authorId, 'ada');
   });
 
-  testWidgets('B31-30: the key store binds only after the container is open',
-      (tester) async {
+  testWidgets('B31-30: the key store binds only after the container is open', (
+    tester,
+  ) async {
     final secrets = TomInMemorySecretStore();
     final settings = await WebworkAppSettings.local(
       keys: TomKdbxKeyProvider(),
@@ -122,9 +136,13 @@ void main() {
 
     // And it is a real round-trip, not merely a non-null object.
     await store!.saveOverride(
-        '/docs/x.webwork.kdbx', const TomKeyMaterial(passphrase: 'file'));
-    expect((await store.loadOverrides())['/docs/x.webwork.kdbx']!.passphrase,
-        'file');
+      '/docs/x.webwork.kdbx',
+      const TomKeyMaterial(passphrase: 'file'),
+    );
+    expect(
+      (await store.loadOverrides())['/docs/x.webwork.kdbx']!.passphrase,
+      'file',
+    );
   });
 
   testWidgets('WONEPRPC18-17: the persisted identity reaches the annotation '
@@ -137,16 +155,19 @@ void main() {
     );
     expect(
       await first.persistIdentity(
-          const TomIdentity(displayName: 'Ada L', authorId: 'ada')),
+        const TomIdentity(displayName: 'Ada L', authorId: 'ada'),
+      ),
       isTrue,
     );
 
-    await tester.pumpWidget(WebworkApp(
-      auditLog: WebworkMemoryAuditLog(),
-      aiTransports: (_) => const [],
-      secrets: secrets,
-      dataDirectory: dir.path,
-    ));
+    await tester.pumpWidget(
+      WebworkApp(
+        auditLog: AgentMemoryAuditLog(),
+        aiTransports: (_) => const [],
+        secrets: secrets,
+        dataDirectory: dir.path,
+      ),
+    );
     await tester.pumpAndSettle();
 
     // B31-29 proves the container round-trips the group. What it cannot see is
@@ -157,7 +178,10 @@ void main() {
     final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));
     expect(app.annotations!.identity.authorId, 'ada');
     expect(app.annotations!.identity.displayName, 'Ada L');
-    expect(app.annotations!.author, 'ada',
-        reason: 'the id is what an envelope carries, never the display name');
+    expect(
+      app.annotations!.author,
+      'ada',
+      reason: 'the id is what an envelope carries, never the display name',
+    );
   });
 }

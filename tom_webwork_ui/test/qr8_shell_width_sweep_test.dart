@@ -44,6 +44,7 @@
 /// does not pump, so a dialog added to the package is swept or is a red test.
 library;
 
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
@@ -230,10 +231,7 @@ TomMergeConflict<WebworkSection> conflict({String sectionId = idChapter}) =>
 /// the indicator renders at all.
 class _LoudSyncController extends WebworkSyncController {
   _LoudSyncController()
-    : super(
-        scheduler: TomSyncScheduler(),
-        journal: TomMemoryCommitJournal(),
-      );
+    : super(scheduler: TomSyncScheduler(), journal: TomMemoryCommitJournal());
 
   @override
   TomSyncStatus? statusFor(String locator) => TomSyncStatus(
@@ -352,9 +350,7 @@ WebworkAppState buildState({
   final keys = WebworkKeyController(provider: provider, store: keyStore);
   if (settingsFull) {
     // The Keys section at its tallest: both defaults and a long override.
-    unawaited(
-      keyStore.saveDefaultKey(const TomKeyMaterial(passphrase: 'a')),
-    );
+    unawaited(keyStore.saveDefaultKey(const TomKeyMaterial(passphrase: 'a')));
     unawaited(
       keyStore.saveCollaborationDefaultKey(
         const TomKeyMaterial(passphrase: 'b'),
@@ -801,9 +797,11 @@ void main() {
         // with the same key, and tapping it is the whole point.
         // Desktop shows the document's own indicator (one document open, so no
         // rollup); the phone strip, with no tab open, shows the workspace one.
-        final indicator = find.byWidgetPredicate((w) =>
-            w.key == Key('webwork-sync-indicator-$longLocator') ||
-            w.key == const Key('webwork-sync-indicator'));
+        final indicator = find.byWidgetPredicate(
+          (w) =>
+              w.key == Key('webwork-sync-indicator-$longLocator') ||
+              w.key == const Key('webwork-sync-indicator'),
+        );
         expect(indicator, findsWidgets);
         await tester.tap(indicator.first, warnIfMissed: false);
         await tester.pumpAndSettle();
@@ -1467,32 +1465,34 @@ void main() {
         sweep(id, name, (tester, size) async {
           final app = buildState();
           addTearDown(app.dispose);
-          await tester.pumpWidget(MaterialApp(
-            builder: scaled,
-            home: WebworkAppScope(
-              state: app,
-              child: Scaffold(
-                body: Builder(
-                  builder: (context) => Column(
-                    children: [
-                      Expanded(
-                        child: Center(
-                          child: ElevatedButton(
-                            key: const Key('qr8-launch'),
-                            onPressed: () => start(context),
-                            child: const Text('open'),
+          await tester.pumpWidget(
+            MaterialApp(
+              builder: scaled,
+              home: WebworkAppScope(
+                state: app,
+                child: Scaffold(
+                  body: Builder(
+                    builder: (context) => Column(
+                      children: [
+                        Expanded(
+                          child: Center(
+                            child: ElevatedButton(
+                              key: const Key('qr8-launch'),
+                              onPressed: () => start(context),
+                              child: const Text('open'),
+                            ),
                           ),
                         ),
-                      ),
-                      Expanded(
-                        child: WebworkAiTrailView(controller: app.aiTrail),
-                      ),
-                    ],
+                        Expanded(
+                          child: WebworkAiTrailView(controller: app.aiTrail),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ));
+          );
           populate(app);
           await tester.pump();
           await tapLauncher(tester);
@@ -1572,19 +1572,19 @@ void main() {
         prepare: (tester, app) async {
           app.audit.append([
             for (var i = 0; i < 12; i++)
-              WebworkAuditEntry(
+              AgentAuditEntry(
                 op: i.isEven ? 'replaceSection' : 'webwork_run_script',
                 targetId: tallId(i),
-                documentLocator: longLocator,
-                entry: WebworkAuditEntryPoint.values[i % 3],
+                locator: longLocator,
+                entry: AgentAuditEntryPoint.values[i % 3],
                 scopeId: 'scope-with-a-long-name-$i',
                 allowed: i % 3 != 0,
                 denyReason: i % 3 == 0 ? longReason : null,
                 appliedAt: DateTime.utc(2026, 9, 30, 9, i),
                 toolName: 'webwork_update_section_with_a_long_tool_name',
-                scriptSectionId: i.isOdd ? tallId(i) : null,
-                scriptSourceSha256: i.isOdd ? 'a' * 64 : null,
-                outcome: WebworkAuditOutcome.values[i % 3],
+                programId: i.isOdd ? tallId(i) : null,
+                programSha256: i.isOdd ? 'a' * 64 : null,
+                outcome: AgentAuditOutcome.values[i % 3],
                 mutationCount: i,
               ),
           ]);
@@ -1815,10 +1815,7 @@ void main() {
         (context, _) => showWebworkLocationPicker(
           context,
           locations: const [
-            TomStorageLocation(
-              displayName: longHeadline,
-              locator: longLocator,
-            ),
+            TomStorageLocation(displayName: longHeadline, locator: longLocator),
             TomStorageLocation(displayName: '', locator: otherLocator),
             TomStorageLocation(
               displayName: 'Local',
@@ -1962,21 +1959,52 @@ void main() {
           final trails = LlmTrails();
           const run = 'r';
           trails
-            ..record('chat', const LlmRunStarted(purpose: 'agent', providerId: 'hosted-cli'),
-                runId: run)
-            ..record('chat', LlmUserPrompt(
-                instruction: [for (var n = 0; n < 12; n++) tallHeadline(n)]
-                    .join(' ')), runId: run)
-            ..record('chat', LlmToolCall(
+            ..record(
+              'chat',
+              const LlmRunStarted(purpose: 'agent', providerId: 'hosted-cli'),
+              runId: run,
+            )
+            ..record(
+              'chat',
+              LlmUserPrompt(
+                instruction: [
+                  for (var n = 0; n < 12; n++) tallHeadline(n),
+                ].join(' '),
+              ),
+              runId: run,
+            )
+            ..record(
+              'chat',
+              LlmToolCall(
                 callId: 'c',
                 name: 'webwork_update_section_with_a_very_long_tool_name',
-                arguments: {'headline': tallHeadline(3), 'sectionId': longLocator}),
-                runId: run)
-            ..record('chat', LlmToolResult(
-                callId: 'c', isError: true, text: longLocator * 4,
-                fullLength: longLocator.length * 4), runId: run)
+                arguments: {
+                  'headline': tallHeadline(3),
+                  'sectionId': longLocator,
+                },
+              ),
+              runId: run,
+            )
+            ..record(
+              'chat',
+              LlmToolResult(
+                callId: 'c',
+                isError: true,
+                text: longLocator * 4,
+                fullLength: longLocator.length * 4,
+              ),
+              runId: run,
+            )
             // Ended: a running run's spinner never lets the sweep settle.
-            ..record('chat', LlmRunFailed(failure: _failure, outcome: LlmRunOutcome.failed, toolCalls: 1), runId: run);
+            ..record(
+              'chat',
+              LlmRunFailed(
+                failure: _failure,
+                outcome: LlmRunOutcome.failed,
+                toolCalls: 1,
+              ),
+              runId: run,
+            );
           return buildState(aiTrail: WebworkAiTrailController(trails: trails));
         },
         reaches: () => find.byKey(const Key('webwork-ai-trail-sheet')),
@@ -2058,6 +2086,5 @@ WebworkICalImportPlan _noisyImportPlan() {
     target: target,
   );
 }
-
 
 const _failure = LlmFailure(classCode: 'failed', message: 'The run failed.');

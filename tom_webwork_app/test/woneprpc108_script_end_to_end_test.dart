@@ -27,6 +27,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
@@ -43,23 +44,26 @@ const _idNote = '00000000-0000-4000-8000-0000000c1093';
 
 /// A document whose script renames a sibling **twice**, so "one undo entry" is
 /// a claim worth checking rather than a tautology.
-WebworkDocument _document() => WebworkDocument.of(rootId: _idRoot, sections: [
-  WebworkSection(
-    id: _idRoot,
-    headline: 'Handbook',
-    type: WebworkSectionType.container,
-    children: const [
-      WebworkChild(ref: WebworkRef(sectionId: _idScript)),
-      WebworkChild(ref: WebworkRef(sectionId: _idNote)),
-    ],
-  ),
-  WebworkSection(
+WebworkDocument _document() => WebworkDocument.of(
+  rootId: _idRoot,
+  sections: [
+    WebworkSection(
+      id: _idRoot,
+      headline: 'Handbook',
+      type: WebworkSectionType.container,
+      children: const [
+        WebworkChild(ref: WebworkRef(sectionId: _idScript)),
+        WebworkChild(ref: WebworkRef(sectionId: _idNote)),
+      ],
+    ),
+    WebworkSection(
       id: _idScript,
       headline: 'Tidy up',
       type: WebworkSectionType.script,
       content: const {
         'language': 'dart',
-        'source': '''
+        'source':
+            '''
   import 'package:webwork/webwork.dart';
 
   int main() {
@@ -71,10 +75,13 @@ WebworkDocument _document() => WebworkDocument.of(rootId: _idRoot, sections: [
   ''',
       },
     ),
-  WebworkSection(
-  id: _idNote, headline: 'Notes', type: WebworkSectionType.text),
-])
-  ..markClean();
+    WebworkSection(
+      id: _idNote,
+      headline: 'Notes',
+      type: WebworkSectionType.text,
+    ),
+  ],
+)..markClean();
 
 /// A host that accepts a run and never answers.
 ///
@@ -129,14 +136,14 @@ class _StalledScriptHost implements WebworkScriptHost {
 }
 
 Widget _host(WebworkAppState state) => MaterialApp(
-      home: WebworkAppScope(
-        state: state,
-        child: const Scaffold(body: SafeArea(child: WebworkShell())),
-      ),
-    );
+  home: WebworkAppScope(
+    state: state,
+    child: const Scaffold(body: SafeArea(child: WebworkShell())),
+  ),
+);
 
 Future<({WebworkAppState app, WebworkD4rtScriptHost host, WebworkDocument doc})>
-    _open(WidgetTester tester) async {
+_open(WidgetTester tester) async {
   tester.view.physicalSize = const Size(1600, 1000);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
@@ -146,10 +153,10 @@ Future<({WebworkAppState app, WebworkD4rtScriptHost host, WebworkDocument doc})>
   addTearDown(built.host.dispose);
   final doc = _document();
   await tester.pumpWidget(_host(built.app));
-  built.app.workspace
-      .openDocument(WebworkOpenDocument(locator: _locator, document: doc));
-  built.app.workspace
-      .openSection(locator: _locator, sectionId: _idScript);
+  built.app.workspace.openDocument(
+    WebworkOpenDocument(locator: _locator, document: doc),
+  );
+  built.app.workspace.openSection(locator: _locator, sectionId: _idScript);
   await tester.pumpAndSettle();
   return (app: built.app, host: built.host, doc: doc);
 }
@@ -167,10 +174,16 @@ void main() {
       'undo entry [0923]', (tester) async {
     final open = await _open(tester);
 
-    expect(open.app.scripts.isAvailable, isTrue,
-        reason: 'the root linked a host, so the D32 §1.2 gate is open');
-    expect(find.byKey(const Key('webwork-script-source')), findsOneWidget,
-        reason: 'and the root registered a body for the type');
+    expect(
+      open.app.scripts.isAvailable,
+      isTrue,
+      reason: 'the root linked a host, so the D32 §1.2 gate is open',
+    );
+    expect(
+      find.byKey(const Key('webwork-script-source')),
+      findsOneWidget,
+      reason: 'and the root registered a body for the type',
+    );
 
     // Started **inside** `runAsync`. A future created in `testWidgets`'
     // fake-async zone cannot complete while real isolate work is in flight, so
@@ -179,11 +192,13 @@ void main() {
     // is a property of the harness and not of the product, so the tap gets its
     // own test below and this one takes the route that can finish. The two
     // joined — a press that finishes a real run — are the integration test's.
-    final result = await tester.runAsync(() => open.app.scripts.run(
-          document: open.doc,
-          locator: _locator,
-          section: open.doc.sections[_idScript]!,
-        ));
+    final result = await tester.runAsync(
+      () => open.app.scripts.run(
+        document: open.doc,
+        locator: _locator,
+        section: open.doc.sections[_idScript]!,
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(result, isNotNull, reason: 'the run finished');
@@ -195,12 +210,19 @@ void main() {
 
     // Join 3 — the shell's own history, not one the test built.
     final undo = open.app.undoFor(_locator)!;
-    expect(undo.undoCount, 1,
-        reason: 'two writes, one entry: the host opens exactly one group and '
-            'nothing in the shell wraps it in a second');
+    expect(
+      undo.undoCount,
+      1,
+      reason:
+          'two writes, one entry: the host opens exactly one group and '
+          'nothing in the shell wraps it in a second',
+    );
     await undo.undo();
-    expect(open.doc.sections[_idNote]!.headline, 'Notes',
-        reason: 'and a single Undo reverses everything the script did (§5.6)');
+    expect(
+      open.doc.sections[_idNote]!.headline,
+      'Notes',
+      reason: 'and a single Undo reverses everything the script did (§5.6)',
+    );
   }, timeout: const Timeout(Duration(seconds: 120)));
 
   testWidgets('WONEPRPC108-E1b: pressing Run in the frame bar reaches the '
@@ -239,8 +261,9 @@ void main() {
 
     final doc = _document();
     await tester.pumpWidget(_host(app));
-    app.workspace
-        .openDocument(WebworkOpenDocument(locator: _locator, document: doc));
+    app.workspace.openDocument(
+      WebworkOpenDocument(locator: _locator, document: doc),
+    );
     app.workspace.openSection(locator: _locator, sectionId: _idScript);
     await tester.pumpAndSettle();
 
@@ -249,48 +272,59 @@ void main() {
 
     expect(app.scripts.isRunning(_locator, _idScript), isTrue);
     expect(host.runs, hasLength(1));
-    expect(host.runs.single.source.sectionId, _idScript,
-        reason: 'the press acted on the section the frame bar is over');
+    expect(
+      host.runs.single.source.sectionId,
+      _idScript,
+      reason: 'the press acted on the section the frame bar is over',
+    );
     expect(host.runs.single.documentLocator, _locator);
   });
 
   _teardownTests();
 
-  test('WONEPRPC108-E2: the run is labelled with the section headline [0923]',
-      () async {
-    // D33 §5.6 — "one undo entry, **labelled with the script section's
-    // headline**". The label is what a person reads in a history, so it names
-    // the thing they ran; the run id stays on the record, where a log can use
-    // it.
-    //
-    // Read through a recorder of its own, because `DefaultUndoManager` exposes
-    // counts and no entry list — which is `woneprpd130`, and is why this is the
-    // only way to see the label at all today.
-    final doc = _document();
-    final labels = <String>[];
-    doc.recorder = _LabelRecorder(labels);
-    final host = WebworkD4rtScriptHost();
-    addTearDown(host.dispose);
+  test(
+    'WONEPRPC108-E2: the run is labelled with the section headline [0923]',
+    () async {
+      // D33 §5.6 — "one undo entry, **labelled with the script section's
+      // headline**". The label is what a person reads in a history, so it names
+      // the thing they ran; the run id stays on the record, where a log can use
+      // it.
+      //
+      // Read through a recorder of its own, because `DefaultUndoManager` exposes
+      // counts and no entry list — which is `woneprpd130`, and is why this is the
+      // only way to see the label at all today.
+      final doc = _document();
+      final labels = <String>[];
+      doc.recorder = _LabelRecorder(labels);
+      final host = WebworkD4rtScriptHost();
+      addTearDown(host.dispose);
 
-    final result = await host.run(WebworkScriptRun(
-      document: doc,
-      documentLocator: _locator,
-      source: WebworkScriptSource(
-        source: const WebworkScriptCodec()
-            .scriptFromSection(doc.sections[_idScript]!)
-            .source,
-        sectionId: _idScript,
-      ),
-    ));
+      final result = await host.run(
+        WebworkScriptRun(
+          document: doc,
+          documentLocator: _locator,
+          source: WebworkScriptSource(
+            source: const WebworkScriptCodec()
+                .scriptFromSection(doc.sections[_idScript]!)
+                .source,
+            sectionId: _idScript,
+          ),
+        ),
+      );
 
-    expect(result.error?.message, isNull);
-    expect(labels, ['Run "Tidy up"']);
-    expect(result.record.runId, isNot('Run "Tidy up"'),
-        reason: 'the id is a separate fact, not the label');
-    // The shell cannot compute a hash (S26), so the host filled it in — and
-    // the §7.6 record identifies the program either way.
-    expect(result.record.sourceHash, hasLength(64));
-  }, timeout: const Timeout(Duration(seconds: 120)));
+      expect(result.error?.message, isNull);
+      expect(labels, ['Run "Tidy up"']);
+      expect(
+        result.record.runId,
+        isNot('Run "Tidy up"'),
+        reason: 'the id is a separate fact, not the label',
+      );
+      // The shell cannot compute a hash (S26), so the host filled it in — and
+      // the §7.6 record identifies the program either way.
+      expect(result.record.sourceHash, hasLength(64));
+    },
+    timeout: const Timeout(Duration(seconds: 120)),
+  );
 
   testWidgets('WONEPRPC108-E3: a build with no host offers nothing, and the '
       'section is still editable [0923]', (tester) async {
@@ -318,8 +352,9 @@ void main() {
 
     final doc = _document();
     await tester.pumpWidget(_host(app));
-    app.workspace
-        .openDocument(WebworkOpenDocument(locator: _locator, document: doc));
+    app.workspace.openDocument(
+      WebworkOpenDocument(locator: _locator, document: doc),
+    );
     app.workspace.openSection(locator: _locator, sectionId: _idScript);
     await tester.pumpAndSettle();
 
@@ -333,12 +368,14 @@ void main() {
     );
     await tester.pump();
     expect(
-        const WebworkScriptCodec()
-            .scriptFromSection(doc.sections[_idScript]!)
-            .source,
-        'int main() => 0;',
-        reason: '§3.7 — the fallback is an editor, not an outage: editing and '
-            'saving never depended on being able to run');
+      const WebworkScriptCodec()
+          .scriptFromSection(doc.sections[_idScript]!)
+          .source,
+      'int main() => 0;',
+      reason:
+          '§3.7 — the fallback is an editor, not an outage: editing and '
+          'saving never depended on being able to run',
+    );
   });
 }
 
@@ -355,13 +392,15 @@ void _teardownTests() {
     addTearDown(() => dir.deleteSync(recursive: true));
     final host = WebworkD4rtScriptHost();
 
-    await tester.pumpWidget(WebworkApp(
-      auditLog: WebworkMemoryAuditLog(),
-      aiTransports: (_) => const [],
-      secrets: TomInMemorySecretStore(),
-      dataDirectory: dir.path,
-      scriptHost: host,
-    ));
+    await tester.pumpWidget(
+      WebworkApp(
+        auditLog: AgentMemoryAuditLog(),
+        aiTransports: (_) => const [],
+        secrets: TomInMemorySecretStore(),
+        dataDirectory: dir.path,
+        scriptHost: host,
+      ),
+    );
     await tester.pumpAndSettle();
     expect(host.isDisposed, isFalse);
 

@@ -12,6 +12,7 @@ library;
 
 import 'package:test/test.dart';
 import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
@@ -53,7 +54,7 @@ class _Recording implements AgentSdkServerTransport {
   Future<void> close() async {}
 }
 
-WebworkAgentToolBinding _binding() {
+AgentToolBinding<WebworkAgentToolContext> _binding() {
   final document = WebworkDocument.of(
     rootId: 'root',
     sections: [
@@ -64,10 +65,10 @@ WebworkAgentToolBinding _binding() {
       ),
     ],
   );
-  return WebworkAgentToolBinding(
+  return AgentToolBinding(
     context: WebworkAgentToolContext(
-      invocation: WebworkAgentInvocation.mint(),
-      audit: WebworkMemoryAuditLog(),
+      invocation: webworkAgentInvocation(),
+      audit: AgentMemoryAuditLog(),
       documents: [
         WebworkAgentDocument(
           locator: 'doc.webwork',
@@ -76,6 +77,7 @@ WebworkAgentToolBinding _binding() {
         ),
       ],
     ),
+    registry: webworkAgentTools,
   );
 }
 

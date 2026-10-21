@@ -10,6 +10,7 @@ library;
 
 import 'dart:async';
 
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_d4rt/d4rt.dart';
 import 'package:tom_d4rt_dcli/d4rt_bridges.b.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -199,17 +200,17 @@ final List<WebworkScriptGlobal> webworkScriptGlobals = [
   WebworkScriptGlobal('dom', 'Dom', (scope) => scope().context.dom),
   // D32 §4.2 — the invoking section, the sheet a sheet-scoped run is bound
   // to, and the arguments. The first two are null when the run has none.
-  WebworkScriptGlobal('section', 'Section?', (scope) => scope().context.section),
+  WebworkScriptGlobal(
+    'section',
+    'Section?',
+    (scope) => scope().context.section,
+  ),
   WebworkScriptGlobal(
     'currentSheet',
     'SheetView?',
     (scope) => scope().context.currentSheet,
   ),
-  WebworkScriptGlobal(
-    'args',
-    'List<Object?>',
-    (scope) => scope().context.args,
-  ),
+  WebworkScriptGlobal('args', 'List<Object?>', (scope) => scope().context.args),
   WebworkScriptGlobal(
     'formula',
     'Formula',
@@ -251,9 +252,9 @@ final List<WebworkScriptGlobal> webworkAgentGlobals = [
 /// the day the two disagreed, the bridge's would be the one nobody checked
 /// against D35 §3.
 List<BridgedClass> webworkAgentBridges() => [
-      _agentToolboxBridge(),
-      _agentToolExceptionBridge(),
-    ];
+  _agentToolboxBridge(),
+  _agentToolExceptionBridge(),
+];
 
 /// The `agents` global — a rendering of the D35 registry, nothing more.
 ///
@@ -281,30 +282,26 @@ class WebworkScriptAgentToolbox {
   /// suite is where that is asserted, because that is where the declarations
   /// live.
   ///
-  /// Through [WebworkAgentToolRegistry.invoke], so a call naming a tool this
+  /// Through [AgentToolRegistry<WebworkAgentToolContext>.invoke], so a call naming a tool this
   /// presentation does not offer is recorded as well as refused (D35 §6.3).
-  Object? invoke(String name, [Object? arguments]) =>
-      webworkScriptAgentTools.invoke(
-        _scope().agents,
-        name,
-        _plainMap(arguments) ?? const {},
-      );
+  Object? invoke(String name, [Object? arguments]) => webworkScriptAgentTools
+      .invoke(_scope().agents, name, _plainMap(arguments) ?? const {});
 }
 
 BridgedClass _agentToolboxBridge() => BridgedClass(
-      nativeType: WebworkScriptAgentToolbox,
-      name: 'AgentTools',
-      getters: {
-        'tools': (_, target) => (target as WebworkScriptAgentToolbox).tools,
-      },
-      methods: {
-        'invoke': (_, target, positional, named, typeArgs) =>
-            (target as WebworkScriptAgentToolbox).invoke(
+  nativeType: WebworkScriptAgentToolbox,
+  name: 'AgentTools',
+  getters: {
+    'tools': (_, target) => (target as WebworkScriptAgentToolbox).tools,
+  },
+  methods: {
+    'invoke': (_, target, positional, named, typeArgs) =>
+        (target as WebworkScriptAgentToolbox).invoke(
           positional[0]! as String,
           positional.length > 1 ? positional[1] : null,
         ),
-      },
-    );
+  },
+);
 
 /// The refusal, as something a script can catch and read.
 ///
@@ -312,21 +309,18 @@ BridgedClass _agentToolboxBridge() => BridgedClass(
 /// surface whose refusals are only a string is one a caller can react to only
 /// by matching prose.
 BridgedClass _agentToolExceptionBridge() => BridgedClass(
-      nativeType: WebworkAgentToolException,
-      name: 'AgentToolError',
-      getters: {
-        'code': (_, target) =>
-            (target as WebworkAgentToolException).code.wire,
-        'message': (_, target) =>
-            (target as WebworkAgentToolException).message,
-        'argument': (_, target) =>
-            (target as WebworkAgentToolException).argument,
-      },
-      methods: {
-        'toString': (_, target, positional, named, typeArgs) =>
-            (target as WebworkAgentToolException).toString(),
-      },
-    );
+  nativeType: AgentToolException,
+  name: 'AgentToolError',
+  getters: {
+    'code': (_, target) => (target as AgentToolException).code.wire,
+    'message': (_, target) => (target as AgentToolException).message,
+    'argument': (_, target) => (target as AgentToolException).argument,
+  },
+  methods: {
+    'toString': (_, target, positional, named, typeArgs) =>
+        (target as AgentToolException).toString(),
+  },
+);
 
 /// The §2 DOM bridge set: the four structural classes plus the §2.4 typed
 /// content views.
@@ -343,39 +337,39 @@ BridgedClass _agentToolExceptionBridge() => BridgedClass(
 /// does not resolve — which is a worse answer than a view that truthfully
 /// offers nothing.
 List<BridgedClass> webworkDomBridges() => [
-      _domBridge(),
-      _documentBridge(),
-      _documentMetadataBridge(),
-      _sectionBridge(),
-      _sectionPathBridge(),
-      _childListBridge(),
-      _childSlotBridge(),
-      _refBridge(),
-      // §2.4 — one per section type, plus the two cell handles the sheet view
-      // hands out and the read-only text block.
-      _contentViewBridge(),
-      _textViewBridge(),
-      _textBlockBridge(),
-      _sheetViewBridge(),
-      _cellHandleBridge(),
-      _rangeHandleBridge(),
-      _todoViewBridge(),
-      _todoItemBridge(),
-      _kanbanViewBridge(),
-      _calendarViewBridge(),
-      _appointmentBridge(),
-      _passwordViewBridge(),
-      _scriptViewBridge(),
-      _datasetViewBridge(),
-      _bodylessViewBridge(),
-      // D34 §5.4 — the formula namespace, and the two things it hands a
-      // script that are not plain values.
-      _formulaNamespaceBridge(),
-      _formulaErrorBridge(),
-      _formulaSheetBridge(),
-      // D33 §5.4 — the two output sinks.
-      _outputSinkBridge(),
-    ];
+  _domBridge(),
+  _documentBridge(),
+  _documentMetadataBridge(),
+  _sectionBridge(),
+  _sectionPathBridge(),
+  _childListBridge(),
+  _childSlotBridge(),
+  _refBridge(),
+  // §2.4 — one per section type, plus the two cell handles the sheet view
+  // hands out and the read-only text block.
+  _contentViewBridge(),
+  _textViewBridge(),
+  _textBlockBridge(),
+  _sheetViewBridge(),
+  _cellHandleBridge(),
+  _rangeHandleBridge(),
+  _todoViewBridge(),
+  _todoItemBridge(),
+  _kanbanViewBridge(),
+  _calendarViewBridge(),
+  _appointmentBridge(),
+  _passwordViewBridge(),
+  _scriptViewBridge(),
+  _datasetViewBridge(),
+  _bodylessViewBridge(),
+  // D34 §5.4 — the formula namespace, and the two things it hands a
+  // script that are not plain values.
+  _formulaNamespaceBridge(),
+  _formulaErrorBridge(),
+  _formulaSheetBridge(),
+  // D33 §5.4 — the two output sinks.
+  _outputSinkBridge(),
+];
 
 /// The `stdout` / `stderr` a script writes to (D32 §4.1, D33 §5.4).
 ///
@@ -409,70 +403,70 @@ class WebworkScriptOutputSink {
 }
 
 BridgedClass _outputSinkBridge() => BridgedClass(
-      nativeType: WebworkScriptOutputSink,
-      name: 'OutputSink',
-      getters: {
-        'stream': (_, target) =>
-            (target as WebworkScriptOutputSink).stream.name,
-      },
-      methods: {
-        'write': (_, target, positional, named, typeArgs) =>
-            (target as WebworkScriptOutputSink).write(positional[0]),
-        'writeln': (_, target, positional, named, typeArgs) =>
-            (target as WebworkScriptOutputSink)
-                .writeln(positional.isEmpty ? '' : positional[0]),
-        'writeAll': (_, target, positional, named, typeArgs) =>
-            (target as WebworkScriptOutputSink).writeAll(
+  nativeType: WebworkScriptOutputSink,
+  name: 'OutputSink',
+  getters: {
+    'stream': (_, target) => (target as WebworkScriptOutputSink).stream.name,
+  },
+  methods: {
+    'write': (_, target, positional, named, typeArgs) =>
+        (target as WebworkScriptOutputSink).write(positional[0]),
+    'writeln': (_, target, positional, named, typeArgs) =>
+        (target as WebworkScriptOutputSink).writeln(
+          positional.isEmpty ? '' : positional[0],
+        ),
+    'writeAll': (_, target, positional, named, typeArgs) =>
+        (target as WebworkScriptOutputSink).writeAll(
           (positional[0]! as Iterable).cast<Object?>(),
           positional.length > 1 ? positional[1]! as String : '',
         ),
-      },
-    );
+  },
+);
 
 /// D32 §2.1 — the entry point. Inside a run it lists what the owner said is
 /// open and reaches the run's own document only (`document(other)` refuses);
 /// `parseRef` is the one reference parser.
 BridgedClass _domBridge() => BridgedClass(
-      nativeType: WebworkDom,
-      name: 'Dom',
-      getters: {
-        'documents': (_, target) => (target as WebworkDom).documents,
-        'currentDocument': (_, target) => (target as WebworkDom).currentDocument,
-      },
-      methods: {
-        'document': (_, target, positional, named, typeArgs) =>
-            (target as WebworkDom).document(
+  nativeType: WebworkDom,
+  name: 'Dom',
+  getters: {
+    'documents': (_, target) => (target as WebworkDom).documents,
+    'currentDocument': (_, target) => (target as WebworkDom).currentDocument,
+  },
+  methods: {
+    'document': (_, target, positional, named, typeArgs) =>
+        (target as WebworkDom).document(
           positional[0]! as String,
           openIfNeeded: named['openIfNeeded'] as bool? ?? false,
         ),
-        'parseRef': (_, target, positional, named, typeArgs) =>
-            (target as WebworkDom).parseRef(positional[0]! as String),
-      },
-    );
+    'parseRef': (_, target, positional, named, typeArgs) =>
+        (target as WebworkDom).parseRef(positional[0]! as String),
+  },
+);
 
 BridgedClass _documentBridge() => BridgedClass(
-      nativeType: WebworkDocumentHandle,
-      name: 'Document',
-      getters: {
-        'locator': (_, target) => (target as WebworkDocumentHandle).locator,
-        'version': (_, target) => (target as WebworkDocumentHandle).version,
-        'metadata': (_, target) => (target as WebworkDocumentHandle).metadata,
-        'rootId': (_, target) => (target as WebworkDocumentHandle).rootId,
-        'root': (_, target) => (target as WebworkDocumentHandle).root,
-        'sections': (_, target) => (target as WebworkDocumentHandle).sections,
-      },
-      methods: {
-        'section': (_, target, positional, named, typeArgs) =>
-            (target as WebworkDocumentHandle).section(positional[0]! as String),
-        'require': (_, target, positional, named, typeArgs) =>
-            (target as WebworkDocumentHandle).require(positional[0]! as String),
-        'find': (_, target, positional, named, typeArgs) =>
-            (target as WebworkDocumentHandle).find(
+  nativeType: WebworkDocumentHandle,
+  name: 'Document',
+  getters: {
+    'locator': (_, target) => (target as WebworkDocumentHandle).locator,
+    'version': (_, target) => (target as WebworkDocumentHandle).version,
+    'metadata': (_, target) => (target as WebworkDocumentHandle).metadata,
+    'rootId': (_, target) => (target as WebworkDocumentHandle).rootId,
+    'root': (_, target) => (target as WebworkDocumentHandle).root,
+    'sections': (_, target) => (target as WebworkDocumentHandle).sections,
+  },
+  methods: {
+    'section': (_, target, positional, named, typeArgs) =>
+        (target as WebworkDocumentHandle).section(positional[0]! as String),
+    'require': (_, target, positional, named, typeArgs) =>
+        (target as WebworkDocumentHandle).require(positional[0]! as String),
+    'find': (_, target, positional, named, typeArgs) =>
+        (target as WebworkDocumentHandle).find(
           _plainMap(positional[0]) ?? const {},
           sort: _plainStringList(named['sort']),
         ),
-        'createSection': (_, target, positional, named, typeArgs) =>
-            (target as WebworkDocumentHandle).createSection(
+    'createSection': (_, target, positional, named, typeArgs) =>
+        (target as WebworkDocumentHandle).createSection(
           id: _requiredString(named, positional, 'id', 0),
           type: WebworkSectionType.parse(
             _requiredString(named, positional, 'type', 1),
@@ -485,82 +479,82 @@ BridgedClass _documentBridge() => BridgedClass(
           embedded: named['embedded'] as bool? ?? false,
           alias: named['alias'] as String?,
         ),
-        'deleteSection': (_, target, positional, named, typeArgs) =>
-            (target as WebworkDocumentHandle)
-                .deleteSection(positional[0]! as String),
-        // D32 §2.2. Inside a run the save is the owner's, performed once the
-        // run has kept its writes, so there is no outcome to hand back here —
-        // it is on the run's result. Refused unless `allowSave`.
-        'save': (_, target, positional, named, typeArgs) {
-          unawaited((target as WebworkDocumentHandle).save());
-          return null;
-        },
-        'instantiateTemplate': (_, target, positional, named, typeArgs) =>
-            (target as WebworkDocumentHandle).instantiateTemplate(
+    'deleteSection': (_, target, positional, named, typeArgs) =>
+        (target as WebworkDocumentHandle).deleteSection(
+          positional[0]! as String,
+        ),
+    // D32 §2.2. Inside a run the save is the owner's, performed once the
+    // run has kept its writes, so there is no outcome to hand back here —
+    // it is on the run's result. Refused unless `allowSave`.
+    'save': (_, target, positional, named, typeArgs) {
+      unawaited((target as WebworkDocumentHandle).save());
+      return null;
+    },
+    'instantiateTemplate': (_, target, positional, named, typeArgs) =>
+        (target as WebworkDocumentHandle).instantiateTemplate(
           _requiredString(named, positional, 'templateId', 0),
           parentId: named['parentId']! as String,
           index: named['index'] as int?,
           clearTemplateFlag: named['clearTemplateFlag'] as bool? ?? true,
         ),
-      },
-    );
+  },
+);
 
 /// D32 §2.2's read-only metadata. The container form is its D1 name
 /// (`folderBundle`, `zipBundle`, `kdbx`) or null, as `type` is a string.
 BridgedClass _documentMetadataBridge() => BridgedClass(
-      nativeType: WebworkDocumentMetadata,
-      name: 'DocumentMetadata',
-      getters: {
-        'formatVersion': (_, target) =>
-            (target as WebworkDocumentMetadata).formatVersion,
-        'rootId': (_, target) => (target as WebworkDocumentMetadata).rootId,
-        'containerForm': (_, target) =>
-            (target as WebworkDocumentMetadata).containerForm?.name,
-        'dirty': (_, target) => (target as WebworkDocumentMetadata).dirty,
-        'lifecycleState': (_, target) =>
-            (target as WebworkDocumentMetadata).lifecycleState,
-        'migratedFrom': (_, target) =>
-            (target as WebworkDocumentMetadata).migratedFrom,
-      },
-    );
+  nativeType: WebworkDocumentMetadata,
+  name: 'DocumentMetadata',
+  getters: {
+    'formatVersion': (_, target) =>
+        (target as WebworkDocumentMetadata).formatVersion,
+    'rootId': (_, target) => (target as WebworkDocumentMetadata).rootId,
+    'containerForm': (_, target) =>
+        (target as WebworkDocumentMetadata).containerForm?.name,
+    'dirty': (_, target) => (target as WebworkDocumentMetadata).dirty,
+    'lifecycleState': (_, target) =>
+        (target as WebworkDocumentMetadata).lifecycleState,
+    'migratedFrom': (_, target) =>
+        (target as WebworkDocumentMetadata).migratedFrom,
+  },
+);
 
 /// D32 §2.3's `path` — a start section and its `(parent, index)` hops, each
 /// hop as `{parentId, index}`.
 BridgedClass _sectionPathBridge() => BridgedClass(
-      nativeType: WebworkTreePath,
-      name: 'SectionPath',
-      getters: {
-        'startId': (_, target) => (target as WebworkTreePath).startId,
-        'depth': (_, target) => (target as WebworkTreePath).depth,
-        'hops': (_, target) => [
-              for (final hop in (target as WebworkTreePath).hops)
-                {'parentId': hop.parentId, 'index': hop.index},
-            ],
-      },
-      methods: {
-        'toString': (_, target, positional, named, typeArgs) =>
-            target.toString(),
-      },
-    );
+  nativeType: WebworkTreePath,
+  name: 'SectionPath',
+  getters: {
+    'startId': (_, target) => (target as WebworkTreePath).startId,
+    'depth': (_, target) => (target as WebworkTreePath).depth,
+    'hops': (_, target) => [
+      for (final hop in (target as WebworkTreePath).hops)
+        {'parentId': hop.parentId, 'index': hop.index},
+    ],
+  },
+  methods: {
+    'toString': (_, target, positional, named, typeArgs) => target.toString(),
+  },
+);
 
 /// A section reference (format §4.1) — what `dom.parseRef` returns and a
 /// child slot's `ref` is. `encode()` gives back the string the document
 /// stores.
 BridgedClass _refBridge() => BridgedClass(
-      nativeType: WebworkRef,
-      name: 'Ref',
-      getters: {
-        'documentLocator': (_, target) => (target as WebworkRef).documentLocator,
-        'sectionId': (_, target) => (target as WebworkRef).sectionId,
-        'isInternal': (_, target) => (target as WebworkRef).isInternal,
-      },
-      methods: {
-        'encode': (_, target, positional, named, typeArgs) =>
-            (target as WebworkRef).encode(),
-        'toString': (_, target, positional, named, typeArgs) =>
-            (target as WebworkRef).encode(),
-      },
-    );
+  nativeType: WebworkRef,
+  name: 'Ref',
+  getters: {
+    'documentLocator': (_, target) => (target as WebworkRef).documentLocator,
+    'sectionId': (_, target) => (target as WebworkRef).sectionId,
+    'isInternal': (_, target) => (target as WebworkRef).isInternal,
+  },
+  methods: {
+    'encode': (_, target, positional, named, typeArgs) =>
+        (target as WebworkRef).encode(),
+    'toString': (_, target, positional, named, typeArgs) =>
+        (target as WebworkRef).encode(),
+  },
+);
 
 /// The bridged names of the §2.4 views `contentAs<T>()` accepts, each with the
 /// test that says whether a view is one.
@@ -602,306 +596,307 @@ WebworkContentView _contentAs(
 }
 
 BridgedClass _sectionBridge() => BridgedClass(
-      nativeType: WebworkSectionHandle,
-      name: 'Section',
-      getters: {
-        'id': (_, target) => (target as WebworkSectionHandle).id,
-        'headline': (_, target) => (target as WebworkSectionHandle).headline,
-        // A **string**, not a bridged enum. `WebworkSectionType` is a closed
-        // core enum, and bridging it would put a second name for every section
-        // type into the script surface — one the D1 §3.1 `type:` key already
-        // names. `section.type == 'todo'` reads the way the document does.
-        'type': (_, target) => (target as WebworkSectionHandle).type.name,
-        'categories': (_, target) =>
-            List<String>.of((target as WebworkSectionHandle).categories),
-        // D32 §2.3 — resolved for the path this handle was reached by.
-        'effectiveCategories': (_, target) =>
-            (target as WebworkSectionHandle).effectiveCategories,
-        'path': (_, target) => (target as WebworkSectionHandle).path,
-        'parent': (_, target) => (target as WebworkSectionHandle).parent,
-        'content': (_, target) =>
-            Map<String, Object?>.of((target as WebworkSectionHandle).content),
-        'template': (_, target) => (target as WebworkSectionHandle).template,
-        'created': (_, target) => (target as WebworkSectionHandle).created,
-        'modified': (_, target) => (target as WebworkSectionHandle).modified,
-        'children': (_, target) => (target as WebworkSectionHandle).children,
-        // §2.4 — the typed reading of this section's body. One getter rather
-        // than a per-type family, because a script that has a section has not
-        // yet chosen a type, and `section.view` is where it finds out.
-        'view': (_, target) => (target as WebworkSectionHandle).view,
-      },
-      setters: {
-        'headline': (_, target, value) =>
-            (target as WebworkSectionHandle).headline = value! as String,
-        'type': (_, target, value) => (target as WebworkSectionHandle).type =
-            WebworkSectionType.parse(value! as String),
-        'template': (_, target, value) =>
-            (target as WebworkSectionHandle).template = value! as bool,
-      },
-      methods: {
-        'setContent': (_, target, positional, named, typeArgs) =>
-            (target as WebworkSectionHandle)
-                .setContent(_plainMap(positional[0]) ?? const {}),
-        'setCategories': (_, target, positional, named, typeArgs) =>
-            (target as WebworkSectionHandle)
-                .setCategories(_plainStringList(positional[0]) ?? const []),
-        'delete': (_, target, positional, named, typeArgs) =>
-            (target as WebworkSectionHandle).delete(),
-        'contentAs': (_, target, positional, named, typeArgs) =>
-            _contentAs(target as WebworkSectionHandle, typeArgs),
-        'toString': (_, target, positional, named, typeArgs) =>
-            target.toString(),
-      },
-    );
+  nativeType: WebworkSectionHandle,
+  name: 'Section',
+  getters: {
+    'id': (_, target) => (target as WebworkSectionHandle).id,
+    'headline': (_, target) => (target as WebworkSectionHandle).headline,
+    // A **string**, not a bridged enum. `WebworkSectionType` is a closed
+    // core enum, and bridging it would put a second name for every section
+    // type into the script surface — one the D1 §3.1 `type:` key already
+    // names. `section.type == 'todo'` reads the way the document does.
+    'type': (_, target) => (target as WebworkSectionHandle).type.name,
+    'categories': (_, target) =>
+        List<String>.of((target as WebworkSectionHandle).categories),
+    // D32 §2.3 — resolved for the path this handle was reached by.
+    'effectiveCategories': (_, target) =>
+        (target as WebworkSectionHandle).effectiveCategories,
+    'path': (_, target) => (target as WebworkSectionHandle).path,
+    'parent': (_, target) => (target as WebworkSectionHandle).parent,
+    'content': (_, target) =>
+        Map<String, Object?>.of((target as WebworkSectionHandle).content),
+    'template': (_, target) => (target as WebworkSectionHandle).template,
+    'created': (_, target) => (target as WebworkSectionHandle).created,
+    'modified': (_, target) => (target as WebworkSectionHandle).modified,
+    'children': (_, target) => (target as WebworkSectionHandle).children,
+    // §2.4 — the typed reading of this section's body. One getter rather
+    // than a per-type family, because a script that has a section has not
+    // yet chosen a type, and `section.view` is where it finds out.
+    'view': (_, target) => (target as WebworkSectionHandle).view,
+  },
+  setters: {
+    'headline': (_, target, value) =>
+        (target as WebworkSectionHandle).headline = value! as String,
+    'type': (_, target, value) => (target as WebworkSectionHandle).type =
+        WebworkSectionType.parse(value! as String),
+    'template': (_, target, value) =>
+        (target as WebworkSectionHandle).template = value! as bool,
+  },
+  methods: {
+    'setContent': (_, target, positional, named, typeArgs) =>
+        (target as WebworkSectionHandle).setContent(
+          _plainMap(positional[0]) ?? const {},
+        ),
+    'setCategories': (_, target, positional, named, typeArgs) =>
+        (target as WebworkSectionHandle).setCategories(
+          _plainStringList(positional[0]) ?? const [],
+        ),
+    'delete': (_, target, positional, named, typeArgs) =>
+        (target as WebworkSectionHandle).delete(),
+    'contentAs': (_, target, positional, named, typeArgs) =>
+        _contentAs(target as WebworkSectionHandle, typeArgs),
+    'toString': (_, target, positional, named, typeArgs) => target.toString(),
+  },
+);
 
 BridgedClass _childListBridge() => BridgedClass(
-      nativeType: WebworkChildList,
-      name: 'ChildList',
-      getters: {
-        'length': (_, target) => (target as WebworkChildList).length,
-        'isEmpty': (_, target) => (target as WebworkChildList).isEmpty,
-        'isNotEmpty': (_, target) => (target as WebworkChildList).isNotEmpty,
-      },
-      methods: {
-        // Both spellings of the same access. `[]` is what a script author
-        // writes; `at` is what survives a context where the operator does not
-        // resolve. They share one implementation, so they cannot disagree.
-        '[]': (_, target, positional, named, typeArgs) =>
-            (target as WebworkChildList)[positional[0]! as int],
-        'at': (_, target, positional, named, typeArgs) =>
-            (target as WebworkChildList)[positional[0]! as int],
-        'toList': (_, target, positional, named, typeArgs) =>
-            (target as WebworkChildList).toList(),
-        'insert': (_, target, positional, named, typeArgs) =>
-            (target as WebworkChildList).insert(
+  nativeType: WebworkChildList,
+  name: 'ChildList',
+  getters: {
+    'length': (_, target) => (target as WebworkChildList).length,
+    'isEmpty': (_, target) => (target as WebworkChildList).isEmpty,
+    'isNotEmpty': (_, target) => (target as WebworkChildList).isNotEmpty,
+  },
+  methods: {
+    // Both spellings of the same access. `[]` is what a script author
+    // writes; `at` is what survives a context where the operator does not
+    // resolve. They share one implementation, so they cannot disagree.
+    '[]': (_, target, positional, named, typeArgs) =>
+        (target as WebworkChildList)[positional[0]! as int],
+    'at': (_, target, positional, named, typeArgs) =>
+        (target as WebworkChildList)[positional[0]! as int],
+    'toList': (_, target, positional, named, typeArgs) =>
+        (target as WebworkChildList).toList(),
+    'insert': (_, target, positional, named, typeArgs) =>
+        (target as WebworkChildList).insert(
           _requiredString(named, positional, 'sectionId', 0),
           index: named['index'] as int?,
           documentLocator: named['documentLocator'] as String?,
           embedded: named['embedded'] as bool? ?? false,
           alias: named['alias'] as String?,
         ),
-        'removeAt': (_, target, positional, named, typeArgs) =>
-            (target as WebworkChildList).removeAt(positional[0]! as int),
-        'move': (_, target, positional, named, typeArgs) =>
-            (target as WebworkChildList).move(
+    'removeAt': (_, target, positional, named, typeArgs) =>
+        (target as WebworkChildList).removeAt(positional[0]! as int),
+    'move': (_, target, positional, named, typeArgs) =>
+        (target as WebworkChildList).move(
           positional[0]! as int,
           positional[1]! as int,
           toParentId: named['toParentId'] as String?,
         ),
-      },
-    );
+  },
+);
 
 BridgedClass _childSlotBridge() => BridgedClass(
-      nativeType: WebworkChildSlot,
-      name: 'ChildSlot',
-      getters: {
-        'index': (_, target) => (target as WebworkChildSlot).index,
-        // D35 §4.2: a slot holding what the handle does not carry. Its other
-        // members refuse; its index is true.
-        'isOpaque': (_, target) => (target as WebworkChildSlot).isOpaque,
-        'embedded': (_, target) => (target as WebworkChildSlot).embedded,
-        'alias': (_, target) => (target as WebworkChildSlot).alias,
-        'target': (_, target) => (target as WebworkChildSlot).target,
-        // The reference as stored — kept intact when it resolves to nothing.
-        'ref': (_, target) => (target as WebworkChildSlot).ref,
-        'sectionId': (_, target) => (target as WebworkChildSlot).ref.sectionId,
-        'documentLocator': (_, target) =>
-            (target as WebworkChildSlot).ref.documentLocator,
-      },
-      methods: {
-        'remove': (_, target, positional, named, typeArgs) =>
-            (target as WebworkChildSlot).remove(),
-      },
-    );
-
+  nativeType: WebworkChildSlot,
+  name: 'ChildSlot',
+  getters: {
+    'index': (_, target) => (target as WebworkChildSlot).index,
+    // D35 §4.2: a slot holding what the handle does not carry. Its other
+    // members refuse; its index is true.
+    'isOpaque': (_, target) => (target as WebworkChildSlot).isOpaque,
+    'embedded': (_, target) => (target as WebworkChildSlot).embedded,
+    'alias': (_, target) => (target as WebworkChildSlot).alias,
+    'target': (_, target) => (target as WebworkChildSlot).target,
+    // The reference as stored — kept intact when it resolves to nothing.
+    'ref': (_, target) => (target as WebworkChildSlot).ref,
+    'sectionId': (_, target) => (target as WebworkChildSlot).ref.sectionId,
+    'documentLocator': (_, target) =>
+        (target as WebworkChildSlot).ref.documentLocator,
+  },
+  methods: {
+    'remove': (_, target, positional, named, typeArgs) =>
+        (target as WebworkChildSlot).remove(),
+  },
+);
 
 // ── §2.4 typed content views ────────────────────────────────────────────────
 
 /// The common base. Registered so `plainText` resolves on a view a script has
 /// not narrowed to a type — which is the one thing every view can answer.
 BridgedClass _contentViewBridge() => BridgedClass(
-      nativeType: WebworkContentView,
-      name: 'ContentView',
-      getters: {
-        'section': (_, target) => (target as WebworkContentView).section,
-        'plainText': (_, target) => (target as WebworkContentView).plainText,
-      },
-      methods: {
-        'toString': (_, target, positional, named, typeArgs) =>
-            target.toString(),
-      },
-    );
+  nativeType: WebworkContentView,
+  name: 'ContentView',
+  getters: {
+    'section': (_, target) => (target as WebworkContentView).section,
+    'plainText': (_, target) => (target as WebworkContentView).plainText,
+  },
+  methods: {
+    'toString': (_, target, positional, named, typeArgs) => target.toString(),
+  },
+);
 
 /// `container`, and `dataset`'s absent write half. It answers the base surface
 /// and nothing else, which is the truthful shape for a body a script has no
 /// typed way to edit.
 BridgedClass _bodylessViewBridge() => BridgedClass(
-      nativeType: WebworkBodylessContentView,
-      name: 'BodylessView',
-      getters: {
-        'section': (_, target) => (target as WebworkContentView).section,
-        'plainText': (_, target) => (target as WebworkContentView).plainText,
-      },
-    );
+  nativeType: WebworkBodylessContentView,
+  name: 'BodylessView',
+  getters: {
+    'section': (_, target) => (target as WebworkContentView).section,
+    'plainText': (_, target) => (target as WebworkContentView).plainText,
+  },
+);
 
 BridgedClass _textViewBridge() => BridgedClass(
-      nativeType: WebworkTextContentView,
-      name: 'TextView',
-      getters: {
-        'section': (_, target) => (target as WebworkTextContentView).section,
-        'plainText': (_, target) => (target as WebworkTextContentView).plainText,
-        'blocks': (_, target) => (target as WebworkTextContentView).blocks,
-        // The D32 §2.5 read: the words, one entry per block, and the two
-        // joined. Both come from the D5 §7 projection, so a script reads the
-        // body the same way a print does.
-        'lines': (_, target) => (target as WebworkTextContentView).lines,
-        'text': (_, target) => (target as WebworkTextContentView).text,
-        'expandedLines': (_, target) =>
-            (target as WebworkTextContentView).expandedLines,
-        'expandedText': (_, target) =>
-            (target as WebworkTextContentView).expandedText,
-      },
-      methods: {
-        'appendParagraph': (_, target, positional, named, typeArgs) =>
-            (target as WebworkTextContentView)
-                .appendParagraph(positional[0]! as String),
-        'setBlockText': (_, target, positional, named, typeArgs) =>
-            (target as WebworkTextContentView).setBlockText(
+  nativeType: WebworkTextContentView,
+  name: 'TextView',
+  getters: {
+    'section': (_, target) => (target as WebworkTextContentView).section,
+    'plainText': (_, target) => (target as WebworkTextContentView).plainText,
+    'blocks': (_, target) => (target as WebworkTextContentView).blocks,
+    // The D32 §2.5 read: the words, one entry per block, and the two
+    // joined. Both come from the D5 §7 projection, so a script reads the
+    // body the same way a print does.
+    'lines': (_, target) => (target as WebworkTextContentView).lines,
+    'text': (_, target) => (target as WebworkTextContentView).text,
+    'expandedLines': (_, target) =>
+        (target as WebworkTextContentView).expandedLines,
+    'expandedText': (_, target) =>
+        (target as WebworkTextContentView).expandedText,
+  },
+  methods: {
+    'appendParagraph': (_, target, positional, named, typeArgs) =>
+        (target as WebworkTextContentView).appendParagraph(
+          positional[0]! as String,
+        ),
+    'setBlockText': (_, target, positional, named, typeArgs) =>
+        (target as WebworkTextContentView).setBlockText(
           positional[0]! as int,
           positional[1]! as String,
         ),
-        'insertBlock': (_, target, positional, named, typeArgs) =>
-            (target as WebworkTextContentView).insertBlock(
+    'insertBlock': (_, target, positional, named, typeArgs) =>
+        (target as WebworkTextContentView).insertBlock(
           (named['index'] ?? positional[0])! as int,
           _requiredString(named, positional, 'type', 1),
           attributes: _plainMap(named['attributes']),
           text: named['text'] as String?,
         ),
-        'removeBlock': (_, target, positional, named, typeArgs) =>
-            (target as WebworkTextContentView).removeBlock(positional[0]! as int),
-        'embedSection': (_, target, positional, named, typeArgs) =>
-            (target as WebworkTextContentView).embedSection(
+    'removeBlock': (_, target, positional, named, typeArgs) =>
+        (target as WebworkTextContentView).removeBlock(positional[0]! as int),
+    'embedSection': (_, target, positional, named, typeArgs) =>
+        (target as WebworkTextContentView).embedSection(
           positional[0]! as int,
           WebworkRef.parse(positional[1]! as String),
         ),
-      },
-    );
+  },
+);
 
 BridgedClass _textBlockBridge() => BridgedClass(
-      nativeType: WebworkTextBlock,
-      name: 'TextBlock',
-      getters: {
-        'index': (_, target) => (target as WebworkTextBlock).index,
-        'type': (_, target) => (target as WebworkTextBlock).type,
-        'id': (_, target) => (target as WebworkTextBlock).id,
-        'text': (_, target) => (target as WebworkTextBlock).text,
-        'attributes': (_, target) =>
-            Map<String, Object?>.of((target as WebworkTextBlock).attributes),
-      },
-    );
+  nativeType: WebworkTextBlock,
+  name: 'TextBlock',
+  getters: {
+    'index': (_, target) => (target as WebworkTextBlock).index,
+    'type': (_, target) => (target as WebworkTextBlock).type,
+    'id': (_, target) => (target as WebworkTextBlock).id,
+    'text': (_, target) => (target as WebworkTextBlock).text,
+    'attributes': (_, target) =>
+        Map<String, Object?>.of((target as WebworkTextBlock).attributes),
+  },
+);
 
 BridgedClass _sheetViewBridge() => BridgedClass(
-      nativeType: WebworkSheetContentView,
-      name: 'SheetView',
-      getters: {
-        'section': (_, target) => (target as WebworkSheetContentView).section,
-        'plainText': (_, target) => (target as WebworkSheetContentView).plainText,
-        'rowCount': (_, target) => (target as WebworkSheetContentView).rowCount,
-        'columnCount': (_, target) => (target as WebworkSheetContentView).columnCount,
-        'addresses': (_, target) => (target as WebworkSheetContentView).addresses,
-      },
-      methods: {
-        'cell': (_, target, positional, named, typeArgs) =>
-            (target as WebworkSheetContentView).cell(positional[0]! as String),
-        'cellAt': (_, target, positional, named, typeArgs) =>
-            (target as WebworkSheetContentView)
-                .cellAt(positional[0]! as int, positional[1]! as int),
-        'range': (_, target, positional, named, typeArgs) =>
-            (target as WebworkSheetContentView).range(
+  nativeType: WebworkSheetContentView,
+  name: 'SheetView',
+  getters: {
+    'section': (_, target) => (target as WebworkSheetContentView).section,
+    'plainText': (_, target) => (target as WebworkSheetContentView).plainText,
+    'rowCount': (_, target) => (target as WebworkSheetContentView).rowCount,
+    'columnCount': (_, target) =>
+        (target as WebworkSheetContentView).columnCount,
+    'addresses': (_, target) => (target as WebworkSheetContentView).addresses,
+  },
+  methods: {
+    'cell': (_, target, positional, named, typeArgs) =>
+        (target as WebworkSheetContentView).cell(positional[0]! as String),
+    'cellAt': (_, target, positional, named, typeArgs) =>
+        (target as WebworkSheetContentView).cellAt(
+          positional[0]! as int,
+          positional[1]! as int,
+        ),
+    'range': (_, target, positional, named, typeArgs) =>
+        (target as WebworkSheetContentView).range(
           positional[0]! as int,
           positional[1]! as int,
           positional[2]! as int,
           positional[3]! as int,
         ),
-        'valueOf': (_, target, positional, named, typeArgs) =>
-            (target as WebworkSheetContentView).valueOf(positional[0]! as String),
-        'setValue': (_, target, positional, named, typeArgs) =>
-            (target as WebworkSheetContentView)
-                .setValue(positional[0]! as String, positional[1]),
-        'setFormula': (_, target, positional, named, typeArgs) =>
-            (target as WebworkSheetContentView).setFormula(
+    'valueOf': (_, target, positional, named, typeArgs) =>
+        (target as WebworkSheetContentView).valueOf(positional[0]! as String),
+    'setValue': (_, target, positional, named, typeArgs) =>
+        (target as WebworkSheetContentView).setValue(
+          positional[0]! as String,
+          positional[1],
+        ),
+    'setFormula': (_, target, positional, named, typeArgs) =>
+        (target as WebworkSheetContentView).setFormula(
           positional[0]! as String,
           positional[1]! as String,
         ),
-        'embedSection': (_, target, positional, named, typeArgs) =>
-            (target as WebworkSheetContentView).embedSection(
+    'embedSection': (_, target, positional, named, typeArgs) =>
+        (target as WebworkSheetContentView).embedSection(
           positional[0]! as String,
           WebworkRef.parse(positional[1]! as String),
         ),
-        'clearCell': (_, target, positional, named, typeArgs) =>
-            (target as WebworkSheetContentView).clearCell(positional[0]! as String),
-        'insertRow': (_, target, positional, named, typeArgs) =>
-            (target as WebworkSheetContentView).insertRow(positional[0]! as int),
-        'deleteRow': (_, target, positional, named, typeArgs) =>
-            (target as WebworkSheetContentView).deleteRow(positional[0]! as int),
-        'insertColumn': (_, target, positional, named, typeArgs) =>
-            (target as WebworkSheetContentView)
-                .insertColumn(positional[0]! as int),
-        'deleteColumn': (_, target, positional, named, typeArgs) =>
-            (target as WebworkSheetContentView)
-                .deleteColumn(positional[0]! as int),
-      },
-    );
+    'clearCell': (_, target, positional, named, typeArgs) =>
+        (target as WebworkSheetContentView).clearCell(positional[0]! as String),
+    'insertRow': (_, target, positional, named, typeArgs) =>
+        (target as WebworkSheetContentView).insertRow(positional[0]! as int),
+    'deleteRow': (_, target, positional, named, typeArgs) =>
+        (target as WebworkSheetContentView).deleteRow(positional[0]! as int),
+    'insertColumn': (_, target, positional, named, typeArgs) =>
+        (target as WebworkSheetContentView).insertColumn(positional[0]! as int),
+    'deleteColumn': (_, target, positional, named, typeArgs) =>
+        (target as WebworkSheetContentView).deleteColumn(positional[0]! as int),
+  },
+);
 
 BridgedClass _cellHandleBridge() => BridgedClass(
-      nativeType: WebworkCellHandle,
-      name: 'CellHandle',
-      getters: {
-        'address': (_, target) => (target as WebworkCellHandle).address,
-        'raw': (_, target) => (target as WebworkCellHandle).raw,
-        'value': (_, target) => (target as WebworkCellHandle).value,
-        'formula': (_, target) => (target as WebworkCellHandle).formula,
-        // The encoded reference rather than a bridged `WebworkRef`: a script
-        // passes a ref back as the string it read, and `#uuid` is the form the
-        // document itself stores.
-        'ref': (_, target) => (target as WebworkCellHandle).ref?.encode(),
-        'error': (_, target) => (target as WebworkCellHandle).error,
-      },
-      methods: {
-        'toString': (_, target, positional, named, typeArgs) =>
-            target.toString(),
-      },
-    );
+  nativeType: WebworkCellHandle,
+  name: 'CellHandle',
+  getters: {
+    'address': (_, target) => (target as WebworkCellHandle).address,
+    'raw': (_, target) => (target as WebworkCellHandle).raw,
+    'value': (_, target) => (target as WebworkCellHandle).value,
+    'formula': (_, target) => (target as WebworkCellHandle).formula,
+    // The encoded reference rather than a bridged `WebworkRef`: a script
+    // passes a ref back as the string it read, and `#uuid` is the form the
+    // document itself stores.
+    'ref': (_, target) => (target as WebworkCellHandle).ref?.encode(),
+    'error': (_, target) => (target as WebworkCellHandle).error,
+  },
+  methods: {
+    'toString': (_, target, positional, named, typeArgs) => target.toString(),
+  },
+);
 
 BridgedClass _rangeHandleBridge() => BridgedClass(
-      nativeType: WebworkRangeHandle,
-      name: 'RangeHandle',
-      getters: {
-        'rowCount': (_, target) => (target as WebworkRangeHandle).rowCount,
-        'columnCount': (_, target) =>
-            (target as WebworkRangeHandle).columnCount,
-        'values': (_, target) => (target as WebworkRangeHandle).values,
-        'length': (_, target) => (target as WebworkRangeHandle).length,
-      },
-      methods: {
-        'toList': (_, target, positional, named, typeArgs) =>
-            (target as WebworkRangeHandle).toList(),
-      },
-    );
+  nativeType: WebworkRangeHandle,
+  name: 'RangeHandle',
+  getters: {
+    'rowCount': (_, target) => (target as WebworkRangeHandle).rowCount,
+    'columnCount': (_, target) => (target as WebworkRangeHandle).columnCount,
+    'values': (_, target) => (target as WebworkRangeHandle).values,
+    'length': (_, target) => (target as WebworkRangeHandle).length,
+  },
+  methods: {
+    'toList': (_, target, positional, named, typeArgs) =>
+        (target as WebworkRangeHandle).toList(),
+  },
+);
 
 BridgedClass _todoViewBridge() => BridgedClass(
-      nativeType: WebworkTodoContentView,
-      name: 'TodoView',
-      getters: {
-        'section': (_, target) => (target as WebworkTodoContentView).section,
-        'plainText': (_, target) => (target as WebworkTodoContentView).plainText,
-        'items': (_, target) => (target as WebworkTodoContentView).items,
-      },
-      methods: {
-        'item': (_, target, positional, named, typeArgs) =>
-            (target as WebworkTodoContentView).item(positional[0]! as String),
-        'add': (_, target, positional, named, typeArgs) =>
-            (target as WebworkTodoContentView).add(
+  nativeType: WebworkTodoContentView,
+  name: 'TodoView',
+  getters: {
+    'section': (_, target) => (target as WebworkTodoContentView).section,
+    'plainText': (_, target) => (target as WebworkTodoContentView).plainText,
+    'items': (_, target) => (target as WebworkTodoContentView).items,
+  },
+  methods: {
+    'item': (_, target, positional, named, typeArgs) =>
+        (target as WebworkTodoContentView).item(positional[0]! as String),
+    'add': (_, target, positional, named, typeArgs) =>
+        (target as WebworkTodoContentView).add(
           id: _requiredString(named, positional, 'id', 0),
           title: _requiredString(named, positional, 'title', 1),
           description: named['description'] as String?,
@@ -912,15 +907,15 @@ BridgedClass _todoViewBridge() => BridgedClass(
           tags: _plainStringList(named['tags']) ?? const [],
           index: named['index'] as int?,
         ),
-        'complete': (_, target, positional, named, typeArgs) =>
-            (target as WebworkTodoContentView).complete(positional[0]! as String),
-        'setStatus': (_, target, positional, named, typeArgs) =>
-            (target as WebworkTodoContentView).setStatus(
+    'complete': (_, target, positional, named, typeArgs) =>
+        (target as WebworkTodoContentView).complete(positional[0]! as String),
+    'setStatus': (_, target, positional, named, typeArgs) =>
+        (target as WebworkTodoContentView).setStatus(
           positional[0]! as String,
           positional[1]! as String,
         ),
-        'update': (_, target, positional, named, typeArgs) =>
-            (target as WebworkTodoContentView).update(
+    'update': (_, target, positional, named, typeArgs) =>
+        (target as WebworkTodoContentView).update(
           _requiredString(named, positional, 'id', 0),
           title: named['title'] as String?,
           description: named['description'] as String?,
@@ -930,13 +925,15 @@ BridgedClass _todoViewBridge() => BridgedClass(
           estimate: named['estimate'] as String?,
           tags: _plainStringList(named['tags']),
         ),
-        'remove': (_, target, positional, named, typeArgs) =>
-            (target as WebworkTodoContentView).remove(positional[0]! as String),
-        'reorder': (_, target, positional, named, typeArgs) =>
-            (target as WebworkTodoContentView)
-                .reorder(positional[0]! as int, positional[1]! as int),
-      },
-    );
+    'remove': (_, target, positional, named, typeArgs) =>
+        (target as WebworkTodoContentView).remove(positional[0]! as String),
+    'reorder': (_, target, positional, named, typeArgs) =>
+        (target as WebworkTodoContentView).reorder(
+          positional[0]! as int,
+          positional[1]! as int,
+        ),
+  },
+);
 
 /// A todo item, read-only through the bridge.
 ///
@@ -945,74 +942,77 @@ BridgedClass _todoViewBridge() => BridgedClass(
 /// it had. Edits go through `view.update(id, …)`, which is the one path that
 /// reaches the body.
 BridgedClass _todoItemBridge() => BridgedClass(
-      nativeType: WebworkTodo,
-      name: 'TodoItem',
-      getters: {
-        'id': (_, target) => (target as WebworkTodo).id,
-        'title': (_, target) => (target as WebworkTodo).title,
-        'description': (_, target) => (target as WebworkTodo).description,
-        // The wire string the document stores, for the reason `Section.type` is
-        // one: bridging the enum would add a second name for every status.
-        'status': (_, target) => (target as WebworkTodo).status.wire,
-        'priority': (_, target) => (target as WebworkTodo).priority?.wire,
-        'due': (_, target) => (target as WebworkTodo).due,
-        'estimate': (_, target) => (target as WebworkTodo).estimate,
-        'tags': (_, target) => List<String>.of((target as WebworkTodo).tags),
-        'dependencies': (_, target) =>
-            List<String>.of((target as WebworkTodo).dependencies),
-        'isDone': (_, target) => (target as WebworkTodo).isDone,
-      },
-    );
+  nativeType: WebworkTodo,
+  name: 'TodoItem',
+  getters: {
+    'id': (_, target) => (target as WebworkTodo).id,
+    'title': (_, target) => (target as WebworkTodo).title,
+    'description': (_, target) => (target as WebworkTodo).description,
+    // The wire string the document stores, for the reason `Section.type` is
+    // one: bridging the enum would add a second name for every status.
+    'status': (_, target) => (target as WebworkTodo).status.wire,
+    'priority': (_, target) => (target as WebworkTodo).priority?.wire,
+    'due': (_, target) => (target as WebworkTodo).due,
+    'estimate': (_, target) => (target as WebworkTodo).estimate,
+    'tags': (_, target) => List<String>.of((target as WebworkTodo).tags),
+    'dependencies': (_, target) =>
+        List<String>.of((target as WebworkTodo).dependencies),
+    'isDone': (_, target) => (target as WebworkTodo).isDone,
+  },
+);
 
 BridgedClass _kanbanViewBridge() => BridgedClass(
-      nativeType: WebworkKanbanContentView,
-      name: 'KanbanView',
-      getters: {
-        'section': (_, target) => (target as WebworkKanbanContentView).section,
-        'plainText': (_, target) => (target as WebworkKanbanContentView).plainText,
-        'columnNames': (_, target) =>
-            (target as WebworkKanbanContentView).columnNames,
-        'columnCount': (_, target) =>
-            (target as WebworkKanbanContentView).columnCount,
-      },
-      methods: {
-        'isManualColumn': (_, target, positional, named, typeArgs) =>
-            (target as WebworkKanbanContentView)
-                .isManualColumn(positional[0]! as int),
-        'matchOf': (_, target, positional, named, typeArgs) =>
-            (target as WebworkKanbanContentView).matchOf(positional[0]! as int),
-        'orderOf': (_, target, positional, named, typeArgs) =>
-            (target as WebworkKanbanContentView).orderOf(positional[0]! as int),
-        'renameColumn': (_, target, positional, named, typeArgs) =>
-            (target as WebworkKanbanContentView).renameColumn(
+  nativeType: WebworkKanbanContentView,
+  name: 'KanbanView',
+  getters: {
+    'section': (_, target) => (target as WebworkKanbanContentView).section,
+    'plainText': (_, target) => (target as WebworkKanbanContentView).plainText,
+    'columnNames': (_, target) =>
+        (target as WebworkKanbanContentView).columnNames,
+    'columnCount': (_, target) =>
+        (target as WebworkKanbanContentView).columnCount,
+  },
+  methods: {
+    'isManualColumn': (_, target, positional, named, typeArgs) =>
+        (target as WebworkKanbanContentView).isManualColumn(
+          positional[0]! as int,
+        ),
+    'matchOf': (_, target, positional, named, typeArgs) =>
+        (target as WebworkKanbanContentView).matchOf(positional[0]! as int),
+    'orderOf': (_, target, positional, named, typeArgs) =>
+        (target as WebworkKanbanContentView).orderOf(positional[0]! as int),
+    'renameColumn': (_, target, positional, named, typeArgs) =>
+        (target as WebworkKanbanContentView).renameColumn(
           positional[0]! as int,
           positional[1]! as String,
         ),
-        'moveCard': (_, target, positional, named, typeArgs) =>
-            (target as WebworkKanbanContentView).moveCard(
+    'moveCard': (_, target, positional, named, typeArgs) =>
+        (target as WebworkKanbanContentView).moveCard(
           fromColumn: (named['fromColumn'] ?? positional[0])! as int,
           fromIndex: (named['fromIndex'] ?? positional[1])! as int,
           toColumn: (named['toColumn'] ?? positional[2])! as int,
           toIndex: (named['toIndex'] ?? positional[3])! as int,
         ),
-      },
-    );
+  },
+);
 
 BridgedClass _calendarViewBridge() => BridgedClass(
-      nativeType: WebworkCalendarContentView,
-      name: 'CalendarView',
-      getters: {
-        'section': (_, target) => (target as WebworkCalendarContentView).section,
-        'plainText': (_, target) => (target as WebworkCalendarContentView).plainText,
-        'appointments': (_, target) =>
-            (target as WebworkCalendarContentView).appointments,
-      },
-      methods: {
-        'appointment': (_, target, positional, named, typeArgs) =>
-            (target as WebworkCalendarContentView)
-                .appointment(positional[0]! as String),
-        'add': (_, target, positional, named, typeArgs) =>
-            (target as WebworkCalendarContentView).add(
+  nativeType: WebworkCalendarContentView,
+  name: 'CalendarView',
+  getters: {
+    'section': (_, target) => (target as WebworkCalendarContentView).section,
+    'plainText': (_, target) =>
+        (target as WebworkCalendarContentView).plainText,
+    'appointments': (_, target) =>
+        (target as WebworkCalendarContentView).appointments,
+  },
+  methods: {
+    'appointment': (_, target, positional, named, typeArgs) =>
+        (target as WebworkCalendarContentView).appointment(
+          positional[0]! as String,
+        ),
+    'add': (_, target, positional, named, typeArgs) =>
+        (target as WebworkCalendarContentView).add(
           id: _requiredString(named, positional, 'id', 0),
           title: _requiredString(named, positional, 'title', 1),
           start: (named['start'] ?? positional[2])! as DateTime,
@@ -1021,8 +1021,8 @@ BridgedClass _calendarViewBridge() => BridgedClass(
           description: named['description'] as String?,
           location: named['location'] as String?,
         ),
-        'update': (_, target, positional, named, typeArgs) =>
-            (target as WebworkCalendarContentView).update(
+    'update': (_, target, positional, named, typeArgs) =>
+        (target as WebworkCalendarContentView).update(
           _requiredString(named, positional, 'id', 0),
           title: named['title'] as String?,
           description: named['description'] as String?,
@@ -1030,27 +1030,27 @@ BridgedClass _calendarViewBridge() => BridgedClass(
           start: named['start'] as DateTime?,
           end: named['end'] as DateTime?,
         ),
-        'remove': (_, target, positional, named, typeArgs) =>
-            (target as WebworkCalendarContentView).remove(positional[0]! as String),
-      },
-    );
+    'remove': (_, target, positional, named, typeArgs) =>
+        (target as WebworkCalendarContentView).remove(positional[0]! as String),
+  },
+);
 
 BridgedClass _appointmentBridge() => BridgedClass(
-      nativeType: WebworkAppointment,
-      name: 'Appointment',
-      getters: {
-        'id': (_, target) => (target as WebworkAppointment).id,
-        'title': (_, target) => (target as WebworkAppointment).title,
-        'description': (_, target) => (target as WebworkAppointment).description,
-        'location': (_, target) => (target as WebworkAppointment).location,
-        // UTC, as stored (D9 §3.2). The local-display conversion is a UI
-        // boundary and is not one a script crosses.
-        'start': (_, target) => (target as WebworkAppointment).start,
-        'end': (_, target) => (target as WebworkAppointment).end,
-        'allDay': (_, target) => (target as WebworkAppointment).allDay,
-        'recurrence': (_, target) => (target as WebworkAppointment).recurrence,
-      },
-    );
+  nativeType: WebworkAppointment,
+  name: 'Appointment',
+  getters: {
+    'id': (_, target) => (target as WebworkAppointment).id,
+    'title': (_, target) => (target as WebworkAppointment).title,
+    'description': (_, target) => (target as WebworkAppointment).description,
+    'location': (_, target) => (target as WebworkAppointment).location,
+    // UTC, as stored (D9 §3.2). The local-display conversion is a UI
+    // boundary and is not one a script crosses.
+    'start': (_, target) => (target as WebworkAppointment).start,
+    'end': (_, target) => (target as WebworkAppointment).end,
+    'allDay': (_, target) => (target as WebworkAppointment).allDay,
+    'recurrence': (_, target) => (target as WebworkAppointment).recurrence,
+  },
+);
 
 /// `password` — the one view whose shape is the point.
 ///
@@ -1059,49 +1059,50 @@ BridgedClass _appointmentBridge() => BridgedClass(
 /// empty inside a run. Registered rather than omitted so that a script asking
 /// gets the honest thin answer instead of an unresolvable type.
 BridgedClass _passwordViewBridge() => BridgedClass(
-      nativeType: WebworkPasswordContentView,
-      name: 'PasswordView',
-      getters: {
-        'section': (_, target) => (target as WebworkPasswordContentView).section,
-        'plainText': (_, target) => (target as WebworkPasswordContentView).plainText,
-        'title': (_, target) => (target as WebworkPasswordContentView).title,
-        'fieldNames': (_, target) =>
-            (target as WebworkPasswordContentView).fieldNames.toList()..sort(),
-        'isProtected': (_, target) =>
-            (target as WebworkPasswordContentView).isProtected,
-      },
-    );
+  nativeType: WebworkPasswordContentView,
+  name: 'PasswordView',
+  getters: {
+    'section': (_, target) => (target as WebworkPasswordContentView).section,
+    'plainText': (_, target) =>
+        (target as WebworkPasswordContentView).plainText,
+    'title': (_, target) => (target as WebworkPasswordContentView).title,
+    'fieldNames': (_, target) =>
+        (target as WebworkPasswordContentView).fieldNames.toList()..sort(),
+    'isProtected': (_, target) =>
+        (target as WebworkPasswordContentView).isProtected,
+  },
+);
 
 BridgedClass _scriptViewBridge() => BridgedClass(
-      nativeType: WebworkScriptContentView,
-      name: 'ScriptView',
-      getters: {
-        'section': (_, target) => (target as WebworkScriptContentView).section,
-        'plainText': (_, target) => (target as WebworkScriptContentView).plainText,
-        'source': (_, target) => (target as WebworkScriptContentView).source,
-        'language': (_, target) => (target as WebworkScriptContentView).language,
-      },
-      setters: {
-        'source': (_, target, value) =>
-            (target as WebworkScriptContentView).source = value! as String,
-      },
-    );
+  nativeType: WebworkScriptContentView,
+  name: 'ScriptView',
+  getters: {
+    'section': (_, target) => (target as WebworkScriptContentView).section,
+    'plainText': (_, target) => (target as WebworkScriptContentView).plainText,
+    'source': (_, target) => (target as WebworkScriptContentView).source,
+    'language': (_, target) => (target as WebworkScriptContentView).language,
+  },
+  setters: {
+    'source': (_, target, value) =>
+        (target as WebworkScriptContentView).source = value! as String,
+  },
+);
 
 BridgedClass _datasetViewBridge() => BridgedClass(
-      nativeType: WebworkDatasetContentView,
-      name: 'DatasetView',
-      getters: {
-        'section': (_, target) => (target as WebworkDatasetContentView).section,
-        'plainText': (_, target) => (target as WebworkDatasetContentView).plainText,
-        'columnNames': (_, target) =>
-            (target as WebworkDatasetContentView).columnNames,
-        'rows': (_, target) => (target as WebworkDatasetContentView).rows,
-        'wellFormed': (_, target) => (target as WebworkDatasetContentView).wellFormed,
-        'sectionBacked': (_, target) =>
-            (target as WebworkDatasetContentView).sectionBacked,
-      },
-    );
-
+  nativeType: WebworkDatasetContentView,
+  name: 'DatasetView',
+  getters: {
+    'section': (_, target) => (target as WebworkDatasetContentView).section,
+    'plainText': (_, target) => (target as WebworkDatasetContentView).plainText,
+    'columnNames': (_, target) =>
+        (target as WebworkDatasetContentView).columnNames,
+    'rows': (_, target) => (target as WebworkDatasetContentView).rows,
+    'wellFormed': (_, target) =>
+        (target as WebworkDatasetContentView).wellFormed,
+    'sectionBacked': (_, target) =>
+        (target as WebworkDatasetContentView).sectionBacked,
+  },
+);
 
 // ── D34 §5.4 the `formula` namespace ────────────────────────────────────────
 
@@ -1119,22 +1120,19 @@ BridgedClass _datasetViewBridge() => BridgedClass(
 /// values — which is exactly what an aggregate expects and what the grid hands
 /// its own functions for a range argument.
 BridgedClass _formulaNamespaceBridge() => BridgedClass(
-      nativeType: WebworkFormulaNamespace,
-      name: 'Formula',
-      methods: {
-        for (final member in WebworkFormulaNamespace.memberNames)
-          member: (_, target, positional, named, typeArgs) =>
-              formulaValueToDart(
-            (target as WebworkFormulaNamespace).invoke(
-              member,
-              [for (final value in positional) _formulaArgument(value)],
-            ),
-          ),
-        'sheet': (_, target, positional, named, typeArgs) =>
-            (target as WebworkFormulaNamespace)
-                .sheet(positional[0]! as String),
-      },
-    );
+  nativeType: WebworkFormulaNamespace,
+  name: 'Formula',
+  methods: {
+    for (final member in WebworkFormulaNamespace.memberNames)
+      member: (_, target, positional, named, typeArgs) => formulaValueToDart(
+        (target as WebworkFormulaNamespace).invoke(member, [
+          for (final value in positional) _formulaArgument(value),
+        ]),
+      ),
+    'sheet': (_, target, positional, named, typeArgs) =>
+        (target as WebworkFormulaNamespace).sheet(positional[0]! as String),
+  },
+);
 
 /// A `#REF!` and its siblings, as a script holds them (D7 §4.3).
 ///
@@ -1143,39 +1141,40 @@ BridgedClass _formulaNamespaceBridge() => BridgedClass(
 /// succeed where it must propagate. So a script holds the value itself, can
 /// ask for its token, and can hand it back as an argument.
 BridgedClass _formulaErrorBridge() => BridgedClass(
-      nativeType: FormulaError,
-      name: 'FormulaError',
-      getters: {
-        'token': (_, target) => (target as FormulaError).token,
-        'code': (_, target) => (target as FormulaError).code.name,
-      },
-      methods: {
-        'toString': (_, target, positional, named, typeArgs) =>
-            (target as FormulaError).token,
-      },
-    );
+  nativeType: FormulaError,
+  name: 'FormulaError',
+  getters: {
+    'token': (_, target) => (target as FormulaError).token,
+    'code': (_, target) => (target as FormulaError).code.name,
+  },
+  methods: {
+    'toString': (_, target, positional, named, typeArgs) =>
+        (target as FormulaError).token,
+  },
+);
 
 /// The D34 §5.2 cross-section sheet — `formula.sheet(ref)`. Its cells come back
 /// as plain Dart, its ranges as lists, the same as every other result.
 BridgedClass _formulaSheetBridge() => BridgedClass(
-      nativeType: WebworkFormulaSheetReference,
-      name: 'FormulaSheet',
-      methods: {
-        'cell': (_, target, positional, named, typeArgs) => formulaValueToDart(
-              (target as WebworkFormulaSheetReference)
-                  .cell(positional[0]! as int, positional[1]! as int),
-            ),
-        'range': (_, target, positional, named, typeArgs) =>
-            formulaValueToDart(
-              (target as WebworkFormulaSheetReference).range(
-                positional[0]! as int,
-                positional[1]! as int,
-                positional[2]! as int,
-                positional[3]! as int,
-              ),
-            ),
-      },
-    );
+  nativeType: WebworkFormulaSheetReference,
+  name: 'FormulaSheet',
+  methods: {
+    'cell': (_, target, positional, named, typeArgs) => formulaValueToDart(
+      (target as WebworkFormulaSheetReference).cell(
+        positional[0]! as int,
+        positional[1]! as int,
+      ),
+    ),
+    'range': (_, target, positional, named, typeArgs) => formulaValueToDart(
+      (target as WebworkFormulaSheetReference).range(
+        positional[0]! as int,
+        positional[1]! as int,
+        positional[2]! as int,
+        positional[3]! as int,
+      ),
+    ),
+  },
+);
 
 /// One formula argument, as the library expects it.
 ///
@@ -1209,7 +1208,8 @@ String _requiredString(
   String name,
   int index,
 ) {
-  final value = named[name] ?? (positional.length > index ? positional[index] : null);
+  final value =
+      named[name] ?? (positional.length > index ? positional[index] : null);
   if (value is String) return value;
   throw ArgumentError.value(value, name, 'must be a String');
 }

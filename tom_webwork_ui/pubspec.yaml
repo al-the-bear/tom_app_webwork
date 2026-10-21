@@ -15,6 +15,9 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
+  # The agent tool framework: tools, scope, invocation, audit, presentations.
+  tom_core_agent_tools:
+    path: ../../tom_ai/core/tom_core_agent_tools
   tom_core_llm:
     path: ../../tom_ai/core/tom_core_llm
   # Settings and secrets: the key port, the secret-store port, device settings,

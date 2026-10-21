@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:uuid/uuid.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
@@ -284,7 +285,7 @@ enum WebworkAiActionPhase {
   failed,
 }
 
-/// One §5 action run: D13 §7's [WebworkPreviewThenApply] over one request.
+/// One §5 action run: D13 §7's [AgentPreviewThenApply] over one request.
 ///
 /// The completion is the proposal: it streams in as it arrives (§2.1), the
 /// user decides on the whole of it, and an accepted answer is written inside
@@ -353,12 +354,12 @@ class WebworkAiActionRun extends WebworkDockedAiRun {
 
   @override
   String get statusLine => switch (_phase) {
-        WebworkAiActionPhase.working => '$title: the answer is arriving.',
-        WebworkAiActionPhase.deciding =>
-          '$title: the answer waits for your decision.',
-        WebworkAiActionPhase.applied => '$title: kept.',
-        WebworkAiActionPhase.failed => '$title: ${error ?? 'failed'}',
-      };
+    WebworkAiActionPhase.working => '$title: the answer is arriving.',
+    WebworkAiActionPhase.deciding =>
+      '$title: the answer waits for your decision.',
+    WebworkAiActionPhase.applied => '$title: kept.',
+    WebworkAiActionPhase.failed => '$title: ${error ?? 'failed'}',
+  };
 
   WebworkSection? get section =>
       app.workspace.documents[locator]?.sections[sectionId];
@@ -441,11 +442,18 @@ class WebworkAiActionRun extends WebworkDockedAiRun {
         prompt = '$prompt\n\nExisting categories: ${vocabulary.join(', ')}';
       }
     }
-    return webworkAiRequest(task: action.task, instruction: prompt, context: assembled.text, contextMetadata: assembled.metadata, drawsOnEncryptedDocument: webworkDrawsOnEncryptedDocument(
+    return webworkAiRequest(
+      task: action.task,
+      instruction: prompt,
+      context: assembled.text,
+      contextMetadata: assembled.metadata,
+      drawsOnEncryptedDocument: webworkDrawsOnEncryptedDocument(
         app,
         locator: locator,
         metadata: assembled.metadata,
-      ), sessionId: sessionId);
+      ),
+      sessionId: sessionId,
+    );
   }
 
   Future<void> _run() async {
@@ -488,7 +496,7 @@ class WebworkAiActionRun extends WebworkDockedAiRun {
       return decision.future;
     }
 
-    final outcome = await WebworkPreviewThenApply.run<String>(
+    final outcome = await AgentPreviewThenApply.run<String>(
       atomically: webworkAtomicOver([document]),
       label: action.undoLabel,
       propose: propose,
@@ -498,11 +506,11 @@ class WebworkAiActionRun extends WebworkDockedAiRun {
     if (!settled.isCompleted) settled.complete();
     if (!current()) return;
     switch (outcome.status) {
-      case WebworkProposalStatus.accepted:
+      case AgentProposalStatus.accepted:
         _phase = WebworkAiActionPhase.applied;
-      case WebworkProposalStatus.rejected:
+      case AgentProposalStatus.rejected:
         return;
-      case WebworkProposalStatus.failed:
+      case AgentProposalStatus.failed:
         final failure = outcome.error;
         if (failure is WebworkAiRequestCancelled) return;
         _completion = null;
@@ -640,10 +648,9 @@ class _AiActionRunView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: run,
-        builder: (context, _) =>
-            actions ? _buttons(context) : _build(context),
-      );
+    listenable: run,
+    builder: (context, _) => actions ? _buttons(context) : _build(context),
+  );
 
   Widget _buttons(BuildContext context) {
     final answer = run.answer;
@@ -755,7 +762,7 @@ class _AiActionRunView extends StatelessWidget {
       message: section == null
           ? 'Created ${webworkQuotedHeadline(created)}.'
           : 'Created ${webworkQuotedHeadline(created)} after '
-              '${webworkQuotedHeadline(section)}.',
+                '${webworkQuotedHeadline(section)}.',
     );
   }
 
@@ -777,16 +784,16 @@ class _AiActionRunView extends StatelessWidget {
   /// The suggestions as toggles rather than a block of text: §5.3 returns
   /// candidates, not a decision.
   Widget _categoryChips(String answer) => Wrap(
-        key: const Key('webwork-ai-result'),
-        spacing: 6,
-        children: [
-          for (final name in webworkParseCategories(answer))
-            FilterChip(
-              key: Key('webwork-ai-category-$name'),
-              label: Text(name),
-              selected: run.acceptedCategories.contains(name),
-              onSelected: (on) => run.toggleCategory(name, on),
-            ),
-        ],
-      );
+    key: const Key('webwork-ai-result'),
+    spacing: 6,
+    children: [
+      for (final name in webworkParseCategories(answer))
+        FilterChip(
+          key: Key('webwork-ai-category-$name'),
+          label: Text(name),
+          selected: run.acceptedCategories.contains(name),
+          onSelected: (on) => run.toggleCategory(name, on),
+        ),
+    ],
+  );
 }

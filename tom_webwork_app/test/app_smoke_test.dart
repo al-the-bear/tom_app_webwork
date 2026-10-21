@@ -5,9 +5,9 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_app/main.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 void main() {
   testWidgets('WebworkApp boots into the shell welcome pane', (tester) async {
@@ -21,12 +21,14 @@ void main() {
     final dir = Directory.systemTemp.createTempSync('webwork-smoke-');
     addTearDown(() => dir.deleteSync(recursive: true));
 
-    await tester.pumpWidget(WebworkApp(
-      auditLog: WebworkMemoryAuditLog(),
-      aiTransports: (_) => const [],
-      secrets: TomInMemorySecretStore(),
-      dataDirectory: dir.path,
-    ));
+    await tester.pumpWidget(
+      WebworkApp(
+        auditLog: AgentMemoryAuditLog(),
+        aiTransports: (_) => const [],
+        secrets: TomInMemorySecretStore(),
+        dataDirectory: dir.path,
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Open or create a document to begin.'), findsOneWidget);
   });

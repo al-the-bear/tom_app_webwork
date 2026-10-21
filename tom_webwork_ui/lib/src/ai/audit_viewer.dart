@@ -10,12 +10,12 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 
 /// Opens the viewer over [audit].
 Future<void> showWebworkAuditViewer(
   BuildContext context,
-  WebworkAuditLog audit,
+  AgentAuditLog audit,
 ) => showDialog<void>(
   context: context,
   builder: (context) => Dialog(
@@ -30,17 +30,17 @@ Future<void> showWebworkAuditViewer(
 class WebworkAuditViewer extends StatefulWidget {
   const WebworkAuditViewer({super.key, required this.audit});
 
-  final WebworkAuditLog audit;
+  final AgentAuditLog audit;
 
   @override
   State<WebworkAuditViewer> createState() => _WebworkAuditViewerState();
 }
 
 class _WebworkAuditViewerState extends State<WebworkAuditViewer> {
-  StreamSubscription<List<WebworkAuditEntry>>? _appended;
+  StreamSubscription<List<AgentAuditEntry>>? _appended;
   String? _scopeId;
   String? _document;
-  WebworkAuditOutcome? _outcome;
+  AgentAuditOutcome? _outcome;
 
   @override
   void initState() {
@@ -64,12 +64,12 @@ class _WebworkAuditViewerState extends State<WebworkAuditViewer> {
     final scopes = <String>{for (final e in all) e.scopeId};
     final documents = <String>{
       for (final e in all)
-        if (e.documentLocator != null) e.documentLocator!,
+        if (e.locator != null) e.locator!,
     };
-    final shown = webworkFilterAudit(
+    final shown = agentFilterAudit(
       all,
       scopeId: _scopeId,
-      documentLocator: _document,
+      locator: _document,
       outcome: _outcome,
     ).reversed.toList();
     final theme = Theme.of(context);
@@ -102,11 +102,11 @@ class _WebworkAuditViewerState extends State<WebworkAuditViewer> {
               options: {for (final d in documents) d: d},
               onChanged: (v) => setState(() => _document = v),
             ),
-            _Filter<WebworkAuditOutcome>(
+            _Filter<AgentAuditOutcome>(
               key: const Key('webwork-audit-filter-outcome'),
               label: 'Outcome',
               value: _outcome,
-              options: {for (final o in WebworkAuditOutcome.values) o: o.wire},
+              options: {for (final o in AgentAuditOutcome.values) o: o.wire},
               onChanged: (v) => setState(() => _outcome = v),
             ),
           ],
@@ -217,7 +217,7 @@ class _Filter<T> extends StatelessWidget {
 class _Row extends StatelessWidget {
   const _Row({required this.entry});
 
-  final WebworkAuditEntry entry;
+  final AgentAuditEntry entry;
 
   @override
   Widget build(BuildContext context) {
@@ -232,8 +232,7 @@ class _Row extends StatelessWidget {
       if (entry.denyReason != null) entry.denyReason!,
       if (entry.gate != null) 'gate ${entry.gate}',
       if (entry.undoRef >= 0) 'undo #${entry.undoRef}',
-      if (entry.scriptSourceSha256 != null)
-        'source ${_short(entry.scriptSourceSha256!)}',
+      if (entry.programSha256 != null) 'source ${_short(entry.programSha256!)}',
       if (entry.mutationCount != null) '${entry.mutationCount} changes',
       if (entry.logBytes != null) '${entry.logBytes} bytes of output',
       'invocation ${_short(entry.scopeId)}',
@@ -243,12 +242,12 @@ class _Row extends StatelessWidget {
       dense: true,
       leading: Icon(
         switch (entry.outcome) {
-          WebworkAuditOutcome.applied => Icons.check,
-          WebworkAuditOutcome.denied => Icons.block,
-          WebworkAuditOutcome.rolledBack => Icons.undo,
-          WebworkAuditOutcome.failed => Icons.error_outline,
+          AgentAuditOutcome.applied => Icons.check,
+          AgentAuditOutcome.denied => Icons.block,
+          AgentAuditOutcome.rolledBack => Icons.undo,
+          AgentAuditOutcome.failed => Icons.error_outline,
         },
-        color: entry.outcome == WebworkAuditOutcome.applied
+        color: entry.outcome == AgentAuditOutcome.applied
             ? null
             : theme.colorScheme.error,
       ),

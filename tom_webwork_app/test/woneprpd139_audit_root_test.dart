@@ -5,21 +5,21 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_app/src/audit_log.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-WebworkAuditEntry _entry(String op) => WebworkAuditEntry(
+AgentAuditEntry _entry(String op) => AgentAuditEntry(
   op: op,
   targetId: null,
-  entry: WebworkAuditEntryPoint.agent,
+  entry: AgentAuditEntryPoint.agent,
   scopeId: 'invocation',
   allowed: true,
   appliedAt: DateTime.now().toUtc(),
   toolName: 'webwork_list_documents',
-  outcome: WebworkAuditOutcome.applied,
+  outcome: AgentAuditOutcome.applied,
 );
 
 void main() {
@@ -29,7 +29,7 @@ void main() {
     addTearDown(() => dir.deleteSync(recursive: true));
 
     final first = await openWebworkAuditLog(dir.path);
-    expect(first, isA<WebworkMediumAuditLog>());
+    expect(first, isA<AgentFileAuditLog>());
     first.append([_entry('one')]);
     await first.flush();
     expect(
@@ -48,7 +48,7 @@ void main() {
   ) async {
     final dir = Directory.systemTemp.createTempSync('webwork-audit-root-');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final log = WebworkMemoryAuditLog();
+    final log = AgentMemoryAuditLog();
 
     await tester.pumpWidget(
       WebworkApp(

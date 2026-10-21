@@ -1,4 +1,4 @@
-/// The command that audits the thirty package-boundary seams
+/// The command that audits the thirty-one package-boundary seams
 /// (woneprpb16, woneprpb27, woneprpb30, woneprpc8, woneprpc13, woneqr34,
 /// woneqr56, woneqr58, wonecmps4, wonecmps5). The seams are [seamAudits], the one list this command
 /// and the test suite share.
@@ -55,5 +55,5 @@ void main(List<String> arguments) {
     stderr.writeln('\n$failed package-boundary violation(s).');
     exit(1);
   }
-  if (!quiet) stdout.writeln('\nAll thirty package boundaries hold.');
+  if (!quiet) stdout.writeln('\nAll thirty-one package boundaries hold.');
 }

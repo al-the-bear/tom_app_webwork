@@ -8,7 +8,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// The in-process MCP server Webwork's agent tools are declared on; the model
 /// sees each as `mcp__webwork__<tool>`.
-const webworkAiToolServerName = 'webwork';
+const webworkAiToolServerName = webworkAgentServerName;
 
 /// The app's own environment variables the standalone server child must not
 /// inherit: the GitHub session token a desktop root may have been launched

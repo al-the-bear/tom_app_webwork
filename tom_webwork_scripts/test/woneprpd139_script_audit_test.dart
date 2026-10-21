@@ -12,6 +12,7 @@ import 'dart:convert';
 
 import 'package:test/test.dart';
 import 'package:tom_basics/utilities.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 
@@ -24,36 +25,39 @@ const idSecret = '00000000-0000-4000-8000-0000000013a3';
 const sourceMarker = 'SOURCE-MARKER-d139';
 
 WebworkDocument documentWith(String source) {
-  final doc = WebworkDocument.of(rootId: idRoot, sections: [
-    WebworkSection(
-      id: idRoot,
-      headline: 'Root',
-      type: WebworkSectionType.container,
-      children: const [
-        WebworkChild(ref: WebworkRef(sectionId: idNote)),
-        WebworkChild(ref: WebworkRef(sectionId: idScript)),
-        WebworkChild(ref: WebworkRef(sectionId: idSecret)),
-      ],
-    ),
-    WebworkSection(
-      id: idNote,
-      headline: 'Note',
-      type: WebworkSectionType.text,
-      content: const {'blocks': []},
-    ),
-    WebworkSection(
-      id: idScript,
-      headline: 'Tidy',
-      type: WebworkSectionType.script,
-      content: {'language': 'dart', 'source': source},
-    ),
-    WebworkSection(
-      id: idSecret,
-      headline: 'Bank login',
-      type: WebworkSectionType.password,
-      content: const {'UserName': 'alexis', 'Password': 'hunter2'},
-    ),
-  ]);
+  final doc = WebworkDocument.of(
+    rootId: idRoot,
+    sections: [
+      WebworkSection(
+        id: idRoot,
+        headline: 'Root',
+        type: WebworkSectionType.container,
+        children: const [
+          WebworkChild(ref: WebworkRef(sectionId: idNote)),
+          WebworkChild(ref: WebworkRef(sectionId: idScript)),
+          WebworkChild(ref: WebworkRef(sectionId: idSecret)),
+        ],
+      ),
+      WebworkSection(
+        id: idNote,
+        headline: 'Note',
+        type: WebworkSectionType.text,
+        content: const {'blocks': []},
+      ),
+      WebworkSection(
+        id: idScript,
+        headline: 'Tidy',
+        type: WebworkSectionType.script,
+        content: {'language': 'dart', 'source': source},
+      ),
+      WebworkSection(
+        id: idSecret,
+        headline: 'Bank login',
+        type: WebworkSectionType.password,
+        content: const {'UserName': 'alexis', 'Password': 'hunter2'},
+      ),
+    ],
+  );
   doc.markClean();
   return doc;
 }
@@ -61,11 +65,11 @@ WebworkDocument documentWith(String source) {
 WebworkHostedAgentToolContext contextFor(
   WebworkDocument doc,
   WebworkD4rtScriptHost host,
-  WebworkAuditLog audit,
+  AgentAuditLog audit,
 ) => WebworkHostedAgentToolContext(
   maxResultTokens: 180000,
   audit: audit,
-  invocation: WebworkAgentInvocation.withScriptExecution(
+  invocation: webworkAgentInvocationWithScriptExecution(
     residualRiskShown: webworkAgentResidualRiskStatement,
   ),
   host: host,
@@ -99,7 +103,7 @@ void main() {
   test('WONEPRPD139-S1: a run is the run, one entry per mutation, and the '
       'terminal outcome — by UUID and digest, never source', () async {
     final doc = documentWith(twoWrites);
-    final audit = WebworkMemoryAuditLog();
+    final audit = AgentMemoryAuditLog();
     await webworkAgentTools.invoke(
       contextFor(doc, host, audit),
       'webwork_run_script',
@@ -118,18 +122,15 @@ void main() {
     );
     final opening = entries.first;
     final terminal = entries.last;
-    expect(opening.scriptSectionId, idScript);
-    expect(
-      opening.scriptSourceSha256,
-      tomSha256OfText(twoWrites),
-    );
-    expect(opening.outcome, WebworkAuditOutcome.applied);
+    expect(opening.programId, idScript);
+    expect(opening.programSha256, tomSha256OfText(twoWrites));
+    expect(opening.outcome, AgentAuditOutcome.applied);
     expect(entries[1].undoRef, 0);
     expect(entries[2].undoRef, 1);
     expect(entries[1].targetId, idNote);
     expect(terminal.mutationCount, 2);
     expect(terminal.logBytes, utf8.encode('renamed twice').length);
-    expect(entries.every((e) => e.documentLocator == 'doc.webwork'), isTrue);
+    expect(entries.every((e) => e.locator == 'doc.webwork'), isTrue);
 
     final trail = jsonEncode([for (final e in entries) e.toMap()]);
     expect(trail, isNot(contains(sourceMarker)));
@@ -151,7 +152,7 @@ void main() {
   throw StateError('after one write');
 }
 ''');
-    final audit = WebworkMemoryAuditLog();
+    final audit = AgentMemoryAuditLog();
     await expectLater(
       webworkAgentTools.invoke(
         contextFor(doc, host, audit),
@@ -159,10 +160,10 @@ void main() {
         {'sectionId': idScript},
       ),
       throwsA(
-        isA<WebworkAgentToolException>().having(
+        isA<AgentToolException>().having(
           (e) => e.code,
           'code',
-          WebworkAgentErrorCode.scriptFailed,
+          WebworkAgentErrorCodes.scriptFailed,
         ),
       ),
     );
@@ -171,9 +172,9 @@ void main() {
     expect(
       [for (final e in entries) e.outcome],
       [
-        WebworkAuditOutcome.rolledBack,
-        WebworkAuditOutcome.rolledBack,
-        WebworkAuditOutcome.rolledBack,
+        AgentAuditOutcome.rolledBack,
+        AgentAuditOutcome.rolledBack,
+        AgentAuditOutcome.rolledBack,
       ],
     );
     expect(entries[1].op, 'updateHeadline');
@@ -187,7 +188,7 @@ void main() {
     'WONEPRPD139-S3: running a password section is password-excluded',
     () async {
       final doc = documentWith(twoWrites);
-      final audit = WebworkMemoryAuditLog();
+      final audit = AgentMemoryAuditLog();
       await expectLater(
         Future.sync(
           () => webworkAgentTools.invoke(
@@ -197,10 +198,10 @@ void main() {
           ),
         ),
         throwsA(
-          isA<WebworkAgentToolException>().having(
+          isA<AgentToolException>().having(
             (e) => e.code,
             'code',
-            WebworkAgentErrorCode.notFound,
+            AgentToolErrorCode.notFound,
           ),
         ),
       );
@@ -251,6 +252,6 @@ void main() {
   throw StateError('then failed');
 ''');
     expect(failed.ok, isFalse);
-    expect(failed.agentAudit.single.outcome, WebworkAuditOutcome.rolledBack);
+    expect(failed.agentAudit.single.outcome, AgentAuditOutcome.rolledBack);
   }, timeout: const Timeout(Duration(seconds: 60)));
 }

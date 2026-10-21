@@ -1,3 +1,4 @@
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 import 'dart:io';
@@ -5,7 +6,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:tom_basics/diagnostics_io.dart';
-import 'package:tom_basics/tom_basics.dart' show TomDiagnosticsLogOutput, TomLogOutput, tomLog;
+import 'package:tom_basics/tom_basics.dart'
+    show TomDiagnosticsLogOutput, TomLogOutput, tomLog;
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
@@ -59,22 +61,24 @@ Future<void> main(List<String> arguments) async {
   // D34 §4.1: one formula backend per process, chosen here — before any sheet
   // can be evaluated — from what this device's settings state.
   final formulaBackend = selectWebworkFormulaBackend(device);
-  runApp(WebworkApp(
-    dataDirectory: data.path,
-    device: device,
-    auditLog: audit,
-    scriptEditor: scriptEditor,
-    formulaBackend: formulaBackend,
-    // woneqrb8: `--open <locator>` on the command line, and a session GitHub
-    // token in the environment. Read here, in the one place that has a
-    // command line, and handed down as values.
-    openOnLaunch: webworkLaunchLocators(arguments),
-    sessionTokens: webworkSessionTokens(Platform.environment),
-    // D13 §12.6: the trail directory may come from the command line, or be
-    // the directory the app was opened from.
-    trailDirectory: webworkLaunchTrailDirectory(arguments),
-    workingDirectory: Directory.current.path,
-  ));
+  runApp(
+    WebworkApp(
+      dataDirectory: data.path,
+      device: device,
+      auditLog: audit,
+      scriptEditor: scriptEditor,
+      formulaBackend: formulaBackend,
+      // woneqrb8: `--open <locator>` on the command line, and a session GitHub
+      // token in the environment. Read here, in the one place that has a
+      // command line, and handed down as values.
+      openOnLaunch: webworkLaunchLocators(arguments),
+      sessionTokens: webworkSessionTokens(Platform.environment),
+      // D13 §12.6: the trail directory may come from the command line, or be
+      // the directory the app was opened from.
+      trailDirectory: webworkLaunchTrailDirectory(arguments),
+      workingDirectory: Directory.current.path,
+    ),
+  );
 }
 
 /// The Webwork standalone application: builds the composition root
@@ -96,9 +100,8 @@ Future<void> main(List<String> arguments) async {
 /// `ai.hostedWorkspace` names (§9), the standalone one runs on the Node
 /// `ai.nodePath` names or the search finds, and a list built before the
 /// settings container is read could only ever be unpinned and undirected.
-typedef WebworkAiTransportsFor = List<AgentSdkServerTransport> Function(
-  WebworkAiSettings settings,
-);
+typedef WebworkAiTransportsFor =
+    List<AgentSdkServerTransport> Function(WebworkAiSettings settings);
 
 /// The Node search this desktop root hands its standalone transport and its
 /// settings section (D13 §2.3, §9; woneqrb4): the machine as this process
@@ -115,24 +118,26 @@ LlmNodeResolver webworkDesktopNodeResolver(
   final search = llmNodeResolverFor(nodePath: settings.nodePath);
   return () async {
     final resolution = await search();
-    diagnostics.log(TomDiagnosticEvent(
-      operation: 'ai.node.resolved',
-      level: resolution.found
-          ? TomDiagnosticLevel.info
-          : TomDiagnosticLevel.warn,
-      fields: {
-        'executable': resolution.executable,
-        'version': resolution.version,
-        'setting': resolution.setting,
-        'path': resolution.pathEntries,
-        'looked': [
-          for (final c in resolution.looked)
-            '${c.source.name}: ${c.path} → ${c.outcome.name}'
-                '${c.version == null ? '' : ' ${c.version}'}',
-        ],
-        'report': resolution.report,
-      },
-    ));
+    diagnostics.log(
+      TomDiagnosticEvent(
+        operation: 'ai.node.resolved',
+        level: resolution.found
+            ? TomDiagnosticLevel.info
+            : TomDiagnosticLevel.warn,
+        fields: {
+          'executable': resolution.executable,
+          'version': resolution.version,
+          'setting': resolution.setting,
+          'path': resolution.pathEntries,
+          'looked': [
+            for (final c in resolution.looked)
+              '${c.source.name}: ${c.path} → ${c.outcome.name}'
+                  '${c.version == null ? '' : ' ${c.version}'}',
+          ],
+          'report': resolution.report,
+        },
+      ),
+    );
     return resolution;
   };
 }
@@ -208,7 +213,7 @@ class WebworkApp extends StatefulWidget {
   /// only default a widget could write is the in-memory log, and a root that
   /// quietly kept its accountability record in memory would fail the one
   /// property the record exists for, in the configuration nobody wrote down.
-  final WebworkAuditLog auditLog;
+  final AgentAuditLog auditLog;
 
   /// D34 §4.5's backend choice, as [main] selected it, or null for a build
   /// that offers none — the Settings area then has no section for it. A
@@ -274,6 +279,7 @@ class _WebworkAppState extends State<WebworkApp> {
   late final TomKdbxKeyProvider _documentKeys;
   late final TomKdbxKeyProvider _collaborationKeys;
   late final WebworkAppTokenSource _tokens;
+
   /// The storage backends this build offers, resolved by locator — both
   /// wave-1 tiers, built by the desktop builder both desktop hosts call.
   late final WebworkDesktopStorageTiers _storage;
@@ -290,6 +296,7 @@ class _WebworkAppState extends State<WebworkApp> {
   /// launch does not fetch it again and so a launch with no network can still
   /// open it.
   WebworkDeviceCache get _cache => _storage.cache;
+
   /// The D13 §2.3 selector, rebuilt whenever the `ai.hostedWorkspace` pin
   /// or the `ai.nodePath` changes ([_onAiSettings]).
   late AgentSdkTransportSelector _aiTransports;
@@ -359,12 +366,11 @@ class _WebworkAppState extends State<WebworkApp> {
   /// tried; the container decides after that.
   late final WebworkSettingsStorageStatus _settingsStorage =
       WebworkSettingsStorageStatus(
-    state: WebworkSettingsStorageState.keyPending,
-    location:
-        '${widget.dataDirectory}/$webworkSettingsFileName',
-    onStartFresh: _startFreshSettings,
-    onRetry: _retrySettings,
-  );
+        state: WebworkSettingsStorageState.keyPending,
+        location: '${widget.dataDirectory}/$webworkSettingsFileName',
+        onStartFresh: _startFreshSettings,
+        onRetry: _retrySettings,
+      );
 
   /// The banner's "Try again" over a secret store that could not be asked
   /// (woneqrb9): the §1.4 bootstrap again and, if the store now answers, the
@@ -445,10 +451,12 @@ class _WebworkAppState extends State<WebworkApp> {
     // container — the host is logged, never the secret (D3 §1.3).
     for (final token in widget.sessionTokens) {
       _tokens.holdForSession(token);
-      _diagnostics.log(TomDiagnosticEvent(
-        operation: 'token.session',
-        fields: {'host': token.host, 'source': 'environment'},
-      ));
+      _diagnostics.log(
+        TomDiagnosticEvent(
+          operation: 'token.session',
+          fields: {'host': token.host, 'source': 'environment'},
+        ),
+      );
     }
     // The composition root — not the shell — decides which storage backends
     // exist (D3 §5). This is a desktop build, so it registers both wave-1
@@ -522,8 +530,8 @@ class _WebworkAppState extends State<WebworkApp> {
     _aiTransports = _selectorFor(WebworkAiSettings.defaults);
     // D13 §12.4: a session's isolate is spawned by its first run, so building
     // the manager costs nothing until then.
-    _aiSessions = widget.aiSessions ??
-        AgentSdkSessionManager(diagnostics: _diagnostics);
+    _aiSessions =
+        widget.aiSessions ?? AgentSdkSessionManager(diagnostics: _diagnostics);
     // D13 §12.6: the main isolate writes each session's trail file. Resolved
     // now from what is known before the first frame, and again once the
     // device file is hydrated, should it name a directory.
@@ -531,7 +539,8 @@ class _WebworkAppState extends State<WebworkApp> {
     _trailWriter = LlmTrailFileWriter(
       trails: _aiSessions.trails,
       medium: WebworkBundleTrailMedium(
-          TomDirectoryBundleMedium(Directory(_trailDirectory.path))),
+        TomDirectoryBundleMedium(Directory(_trailDirectory.path)),
+      ),
       directory: _trailDirectory.path,
       reason: _trailDirectory.rule.reason,
       log: webworkTrailLog(_diagnostics),
@@ -540,8 +549,8 @@ class _WebworkAppState extends State<WebworkApp> {
     // the first run, not here, so a session that never runs a script pays
     // nothing — while `isAvailable` is true from the first frame, which is what
     // §1.2 needs to decide whether the affordance exists at all.
-    _scriptHost = widget.scriptHost ??
-        WebworkD4rtScriptHost(diagnostics: _diagnostics);
+    _scriptHost =
+        widget.scriptHost ?? WebworkD4rtScriptHost(diagnostics: _diagnostics);
     // Hoisted out of the `WebworkAppState` literal because the annotation
     // controller takes it: D28 §9 drives a document and a folder's
     // collaboration sidecar through **one** loop as independent units, so the
@@ -722,11 +731,13 @@ class _WebworkAppState extends State<WebworkApp> {
     _app.scriptSourceEditor = opening?.editor;
     final reason = opening?.unavailableReason;
     if (reason != null) {
-      _diagnostics.log(TomDiagnosticEvent(
-        operation: 'script.editor.unavailable',
-        level: TomDiagnosticLevel.warn,
-        fields: {'reason': reason},
-      ));
+      _diagnostics.log(
+        TomDiagnosticEvent(
+          operation: 'script.editor.unavailable',
+          level: TomDiagnosticLevel.warn,
+          fields: {'reason': reason},
+        ),
+      );
     }
     // Register the production content-type editors (documents / spreadsheets /
     // calendars) into the shell's content-view registry (swd21).
@@ -870,10 +881,12 @@ class _WebworkAppState extends State<WebworkApp> {
       try {
         open = await _app.lifecycle.open(locator);
       } on TomKeyRequiredException {
-        why = 'It needs its key, and a launch does not ask for one; open it '
+        why =
+            'It needs its key, and a launch does not ask for one; open it '
             'to enter the key.';
       } on TomTokenRequiredException {
-        why = 'It needs an access token, and a launch does not ask for one; '
+        why =
+            'It needs an access token, and a launch does not ask for one; '
             'open it to enter the token.';
       } on Exception catch (error) {
         why = _openFailure(locator, error);
@@ -894,10 +907,12 @@ class _WebworkAppState extends State<WebworkApp> {
       final actions = _app.actions;
       if (actions is WebworkLocalFileActions) await actions.remember(locator);
       _app.workspace.openDocument(open);
-      _diagnostics.log(TomDiagnosticEvent(
-        operation: 'launch.open',
-        fields: {'locator': locator},
-      ));
+      _diagnostics.log(
+        TomDiagnosticEvent(
+          operation: 'launch.open',
+          fields: {'locator': locator},
+        ),
+      );
     }
   }
 
@@ -973,12 +988,17 @@ class _WebworkAppState extends State<WebworkApp> {
       if (folder == null) return null;
       return LlmQuestTarget(
         folder: folder,
-        medium: media.putIfAbsent(folder,
-            () => WebworkBundleTrailMedium(TomDirectoryBundleMedium(Directory(folder)))),
+        medium: media.putIfAbsent(
+          folder,
+          () => WebworkBundleTrailMedium(
+            TomDirectoryBundleMedium(Directory(folder)),
+          ),
+        ),
       );
     };
-    trail.questFolders = () => webworkQuestFoldersUnder(
-        [for (final root in _workspaceBrowser.settings.roots) root.path]);
+    trail.questFolders = () => webworkQuestFoldersUnder([
+      for (final root in _workspaceBrowser.settings.roots) root.path,
+    ]);
     if (device == null) return;
     registry
       ..adopt(device.aiSessions)
@@ -1011,17 +1031,20 @@ class _WebworkAppState extends State<WebworkApp> {
         directory.rule != _trailDirectory.rule) {
       _trailDirectory = directory;
       await _trailWriter.retarget(
-        medium:
-            WebworkBundleTrailMedium(TomDirectoryBundleMedium(Directory(directory.path))),
+        medium: WebworkBundleTrailMedium(
+          TomDirectoryBundleMedium(Directory(directory.path)),
+        ),
         directory: directory.path,
         reason: directory.rule.reason,
       );
     }
-    _app.aiTrail.showDirectory(WebworkAiTrailDirectoryInfo(
-      path: directory.path,
-      reason: directory.rule.reason,
-      setting: setting,
-    ));
+    _app.aiTrail.showDirectory(
+      WebworkAiTrailDirectoryInfo(
+        path: directory.path,
+        reason: directory.rule.reason,
+        setting: setting,
+      ),
+    );
   }
 
   /// D13 §12.6 / §12.7: the header's trail file per session, the memory-only
@@ -1038,10 +1061,11 @@ class _WebworkAppState extends State<WebworkApp> {
           reason: memoryOnly
               ? "this session's latest run drew on an encrypted document."
               : trail.registry.byId(session)?.questFolder != null
-                  ? "the session's quest folder"
-                  : _trailWriter.reason,
-          keepOnDisk:
-              memoryOnly ? () => _trailWriter.keepOnDisk(session) : null,
+              ? "the session's quest folder"
+              : _trailWriter.reason,
+          keepOnDisk: memoryOnly
+              ? () => _trailWriter.keepOnDisk(session)
+              : null,
         );
       }
       ..applyDirectory = (path) async {
@@ -1085,13 +1109,15 @@ class _WebworkAppState extends State<WebworkApp> {
         return false;
       }
     };
-    await _workspaceBrowser.adopt(WebworkWorkspaceSettings.decode(
-      roots: device.workspaceRoots,
-      lastRoot: device.workspaceLastRoot,
-      filters: device.workspaceFilters,
-      presets: device.workspacePresets,
-      boards: device.workspaceBoards,
-    ));
+    await _workspaceBrowser.adopt(
+      WebworkWorkspaceSettings.decode(
+        roots: device.workspaceRoots,
+        lastRoot: device.workspaceLastRoot,
+        filters: device.workspaceFilters,
+        presets: device.workspacePresets,
+        boards: device.workspaceBoards,
+      ),
+    );
   }
 
   /// D4 §2.1/§2.2/§3.2: the side panel's width, the pane and tab arrangement
@@ -1181,7 +1207,6 @@ class _WebworkAppState extends State<WebworkApp> {
     }
   }
 
-
   /// Selects a transport, then tells the controller the verdict changed.
   ///
   /// The second half is not optional: the §8 gate reads the provider live, so
@@ -1251,10 +1276,12 @@ class _WebworkAppState extends State<WebworkApp> {
     _aiTransports = next;
     // Notifies, and lands back here with the pin already current.
     _app.ai.provider = _aiProvider(next);
-    unawaited(_enqueueAi(() async {
-      await previous.dispose();
-      await next.initialize();
-    }));
+    unawaited(
+      _enqueueAi(() async {
+        await previous.dispose();
+        await next.initialize();
+      }),
+    );
   }
 
   /// Runs [step] after the selector work already asked for, then tells the
@@ -1276,15 +1303,17 @@ class _WebworkAppState extends State<WebworkApp> {
     final selector = _aiTransports;
     final forward = _aiNoticeForward;
     if (forward != null) unawaited(forward.cancel());
-    unawaited(_aiQueue.then((_) async {
-      // The sessions first: each holds a connection to what the selector
-      // started, and a standalone session holds a Node child of its own.
-      // The trail writer before them: it flushes what the runs left.
-      await _trailWriter.dispose();
-      await _aiSessions.dispose();
-      await selector.dispose();
-      await _aiNotices.close();
-    }));
+    unawaited(
+      _aiQueue.then((_) async {
+        // The sessions first: each holds a connection to what the selector
+        // started, and a standalone session holds a Node child of its own.
+        // The trail writer before them: it flushes what the runs left.
+        await _trailWriter.dispose();
+        await _aiSessions.dispose();
+        await selector.dispose();
+        await _aiNotices.close();
+      }),
+    );
     // Before the app state, which holds the controller that points at it: the
     // host owns a resident isolate and nothing else in the process will free
     // it.

@@ -10,6 +10,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_web/main.dart';
@@ -17,7 +18,7 @@ import 'package:tom_webwork_web/main.dart';
 void main() {
   testWidgets('WONEPRPC114-W1: a theme chosen here applies, and reports '
       'itself unsaved [0923]', (tester) async {
-    await tester.pumpWidget(WebworkWebApp(auditLog: WebworkMemoryAuditLog()));
+    await tester.pumpWidget(WebworkWebApp(auditLog: AgentMemoryAuditLog()));
     await tester.pumpAndSettle();
 
     final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));

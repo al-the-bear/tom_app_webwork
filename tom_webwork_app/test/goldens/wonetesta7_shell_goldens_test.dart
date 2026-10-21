@@ -22,6 +22,7 @@
 @Timeout(Duration(minutes: 10))
 library;
 
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
@@ -92,19 +93,21 @@ Future<WebworkAppState> _boot(
   if (_data.existsSync()) _data.deleteSync(recursive: true);
   _data.createSync(recursive: true);
   _window(tester, size: size, brightness: brightness, textScale: textScale);
-  await tester.pumpWidget(RepaintBoundary(
-    key: _boundary,
-    child: WebworkApp(
-      dataDirectory: _data.path,
-      auditLog: WebworkMemoryAuditLog(),
-      secrets: TomInMemorySecretStore(),
-      // The stand-in transport's state is the test's, so its sessions run here.
-      aiSessions: AgentSdkSessionManager(
-        hosting: AgentSdkSessionHosting.inProcess,
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: _boundary,
+      child: WebworkApp(
+        dataDirectory: _data.path,
+        auditLog: AgentMemoryAuditLog(),
+        secrets: TomInMemorySecretStore(),
+        // The stand-in transport's state is the test's, so its sessions run here.
+        aiSessions: AgentSdkSessionManager(
+          hosting: AgentSdkSessionHosting.inProcess,
+        ),
+        aiTransports: (_) => ai ?? [FakeAiTransport()],
       ),
-      aiTransports: (_) => ai ?? [FakeAiTransport()],
     ),
-  ));
+  );
   await _realSettle(tester);
   final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));
   if (section != null) {
@@ -149,18 +152,13 @@ void _case(
   String description,
   Future<void> Function(WidgetTester) body, {
   TargetPlatform platform = TargetPlatform.macOS,
-}) =>
-    testWidgets(
-      '$id: $description [1011]',
-      (tester) async {
-        if (goldenSkipReason case final reason?) {
-          markTestSkipped(reason);
-          return;
-        }
-        await body(tester);
-      },
-      variant: TargetPlatformVariant.only(platform),
-    );
+}) => testWidgets('$id: $description [1011]', (tester) async {
+  if (goldenSkipReason case final reason?) {
+    markTestSkipped(reason);
+    return;
+  }
+  await body(tester);
+}, variant: TargetPlatformVariant.only(platform));
 
 // ── Fixtures beyond the golden document ──────────────────────────────────
 
@@ -210,8 +208,7 @@ class _DeadStorage extends TomStorage {
     String? expectedHead,
     String? message,
     TomCommitProgressSink? onProgress,
-  }) async =>
-      throw _no(locator);
+  }) async => throw _no(locator);
 
   @override
   Future<void> delete(String locator) async {}
@@ -227,13 +224,11 @@ class _KeyBlockedStorage extends _DeadStorage {
 
   @override
   Future<Uint8List> readBytes(String locator) async =>
-      throw TomKeyRequiredException(
-          locator, 'the default key was rejected');
+      throw TomKeyRequiredException(locator, 'the default key was rejected');
 
   @override
   Future<TomBundleMedium> readBundle(String locator) async =>
-      throw TomKeyRequiredException(
-          locator, 'the default key was rejected');
+      throw TomKeyRequiredException(locator, 'the default key was rejected');
 }
 
 /// Where the golden fixture is opened from: a realistic folder, so the
@@ -279,47 +274,51 @@ Future<WebworkAppState> _composedShell(
   );
   registerWebworkContentViews(state);
   addTearDown(state.dispose);
-  await tester.pumpWidget(RepaintBoundary(
-    key: _boundary,
-    child: MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: webworkLightTheme(),
-      home: WebworkAppScope(
-        state: state,
-        child: const Scaffold(body: SafeArea(child: WebworkShell())),
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: _boundary,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: webworkLightTheme(),
+        home: WebworkAppScope(
+          state: state,
+          child: const Scaffold(body: SafeArea(child: WebworkShell())),
+        ),
       ),
     ),
-  ));
-  state.workspace.openDocument(WebworkOpenDocument(
-    locator: locator,
-    document: goldenDocument(),
-    head: 'h0',
-  ));
+  );
+  state.workspace.openDocument(
+    WebworkOpenDocument(
+      locator: locator,
+      document: goldenDocument(),
+      head: 'h0',
+    ),
+  );
   state.workspace.openSection(locator: locator, sectionId: idText);
   await settle(tester);
   return state;
 }
 
 WebworkSection _textVariant(String body) => WebworkSection(
-      id: idText,
-      headline: 'Plan',
-      type: WebworkSectionType.text,
-      // Fixed: the merge view lists a side's modification time.
-      created: DateTime.utc(2026, 3, 18, 9),
-      modified: DateTime.utc(2026, 3, 18, 9),
-      content: {
-        'blocks': [
-          {
-            'type': 'paragraph',
-            'data': {
-              'delta': [
-                {'insert': body},
-              ],
-            },
-          },
-        ],
+  id: idText,
+  headline: 'Plan',
+  type: WebworkSectionType.text,
+  // Fixed: the merge view lists a side's modification time.
+  created: DateTime.utc(2026, 3, 18, 9),
+  modified: DateTime.utc(2026, 3, 18, 9),
+  content: {
+    'blocks': [
+      {
+        'type': 'paragraph',
+        'data': {
+          'delta': [
+            {'insert': body},
+          ],
+        },
       },
-    );
+    ],
+  },
+);
 
 // The integrate dialog's (W12) two documents: a host referencing two
 // sections of a library.
@@ -330,16 +329,16 @@ const _idPricing = '07000000-0000-4000-9000-0000000000a1';
 const _idDetail = '07000000-0000-4000-9000-0000000000a2';
 const _idTerms = '07000000-0000-4000-9000-0000000000a3';
 
-WebworkSection _container(String id, String headline,
-        [List<String> refs = const []]) =>
-    WebworkSection(
-      id: id,
-      headline: headline,
-      type: WebworkSectionType.container,
-      children: [
-        for (final ref in refs) WebworkChild(ref: WebworkRef.parse(ref)),
-      ],
-    );
+WebworkSection _container(
+  String id,
+  String headline, [
+  List<String> refs = const [],
+]) => WebworkSection(
+  id: id,
+  headline: headline,
+  type: WebworkSectionType.container,
+  children: [for (final ref in refs) WebworkChild(ref: WebworkRef.parse(ref))],
+);
 
 // ── Script result panel states ───────────────────────────────────────────
 
@@ -348,40 +347,41 @@ WebworkScriptResult _scriptResult(
   bool narrowed = false,
   Object? value,
   WebworkScriptError? error,
-}) =>
-    WebworkScriptResult(
-      record: ScriptRunRecord.fromResolution(
-        webworkResolveScriptPermissions(
-          profile: ScriptProfile.full,
-          document: narrowed
-              ? ScriptingPermissionSet.fromMap({
-                  'full': {'dcliBridges': false},
-                })
-              : ScriptingPermissionSet.empty,
-        ),
-        runId: 'run-1',
-        startedAt: DateTime.utc(2026, 3, 18, 12),
-        sourceHash: 'sha256:abc',
-        status: status,
-        elapsed: const Duration(milliseconds: 240),
-        mutationCount: 0,
-      ),
-      value: value,
-      error: error,
-    );
+}) => WebworkScriptResult(
+  record: ScriptRunRecord.fromResolution(
+    webworkResolveScriptPermissions(
+      profile: ScriptProfile.full,
+      document: narrowed
+          ? ScriptingPermissionSet.fromMap({
+              'full': {'dcliBridges': false},
+            })
+          : ScriptingPermissionSet.empty,
+    ),
+    runId: 'run-1',
+    startedAt: DateTime.utc(2026, 3, 18, 12),
+    sourceHash: 'sha256:abc',
+    status: status,
+    elapsed: const Duration(milliseconds: 240),
+    mutationCount: 0,
+  ),
+  value: value,
+  error: error,
+);
 
-final _transcript = WebworkScriptTranscript(lines: [
-  WebworkScriptOutput(
-    stream: WebworkScriptStream.stdout,
-    text: 'sections: 14',
-    at: DateTime.utc(2026, 3, 18, 12),
-  ),
-  WebworkScriptOutput(
-    stream: WebworkScriptStream.stderr,
-    text: 'warning: Budget has a #REF! cell',
-    at: DateTime.utc(2026, 3, 18, 12),
-  ),
-]);
+final _transcript = WebworkScriptTranscript(
+  lines: [
+    WebworkScriptOutput(
+      stream: WebworkScriptStream.stdout,
+      text: 'sections: 14',
+      at: DateTime.utc(2026, 3, 18, 12),
+    ),
+    WebworkScriptOutput(
+      stream: WebworkScriptStream.stderr,
+      text: 'warning: Budget has a #REF! cell',
+      at: DateTime.utc(2026, 3, 18, 12),
+    ),
+  ],
+);
 
 Future<void> _scriptPanel(
   WidgetTester tester,
@@ -390,29 +390,31 @@ Future<void> _scriptPanel(
   WebworkScriptTranscript output = WebworkScriptTranscript.empty,
 }) async {
   _window(tester, size: const Size(800, 420));
-  await tester.pumpWidget(RepaintBoundary(
-    key: _boundary,
-    child: MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: webworkLightTheme(),
-      home: Scaffold(
-        body: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: WebworkScriptResultPanel(
-              state: state,
-              result: result,
-              output: output,
-              elapsed: () => const Duration(seconds: 3),
-              onCancel: () {},
-              onExpandedChanged: (_) {},
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: _boundary,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: webworkLightTheme(),
+        home: Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: WebworkScriptResultPanel(
+                state: state,
+                result: result,
+                output: output,
+                elapsed: () => const Duration(seconds: 3),
+                onCancel: () {},
+                onExpandedChanged: (_) {},
+              ),
             ),
           ),
         ),
       ),
     ),
-  ));
+  );
   // A running panel shows a progress indicator, which never settles.
   await tester.pump(const Duration(milliseconds: 100));
 }
@@ -424,21 +426,31 @@ void main() {
   });
 
   group('the activity areas (W1, W2, W15, W16)', () {
-    _case('WONETESTA7-A1', 'the Explorer with the tree, the TOC and '
-        'locations, a text section open', (tester) async {
-      await _boot(tester);
-      expect(find.byKey(const Key('webwork-activity-explorer')), findsOneWidget);
-      expect(find.text('TOC'), findsOneWidget);
-      expect(find.text('LOCATIONS'), findsOneWidget);
-      await _shot(tester, 'explorer');
-    });
+    _case(
+      'WONETESTA7-A1',
+      'the Explorer with the tree, the TOC and '
+          'locations, a text section open',
+      (tester) async {
+        await _boot(tester);
+        expect(
+          find.byKey(const Key('webwork-activity-explorer')),
+          findsOneWidget,
+        );
+        expect(find.text('TOC'), findsOneWidget);
+        expect(find.text('LOCATIONS'), findsOneWidget);
+        await _shot(tester, 'explorer');
+      },
+    );
 
-    _case('WONETESTA7-A2', 'Search with a query and its results',
-        (tester) async {
+    _case('WONETESTA7-A2', 'Search with a query and its results', (
+      tester,
+    ) async {
       await _boot(tester);
       await _area(tester, WebworkActivityArea.search);
       await tester.enterText(
-          find.byKey(const Key('webwork-search-field')), 'launch');
+        find.byKey(const Key('webwork-search-field')),
+        'launch',
+      );
       await _realSettle(tester);
       expect(find.textContaining('Launch'), findsWidgets);
       await _shot(tester, 'search');
@@ -450,8 +462,9 @@ void main() {
       await _shot(tester, 'categories');
     });
 
-    _case('WONETESTA7-A4', 'Boards: every board and todo of the open set',
-        (tester) async {
+    _case('WONETESTA7-A4', 'Boards: every board and todo of the open set', (
+      tester,
+    ) async {
       await _boot(tester);
       await _area(tester, WebworkActivityArea.boards);
       expect(find.textContaining('Launch board'), findsWidgets);
@@ -467,17 +480,22 @@ void main() {
       await _shot(tester, 'boards');
     });
 
-    _case('WONETESTA7-A5', 'Collaboration with the section annotation panel',
-        (tester) async {
+    _case('WONETESTA7-A5', 'Collaboration with the section annotation panel', (
+      tester,
+    ) async {
       await _boot(tester);
       await _area(tester, WebworkActivityArea.collaboration);
       // The title names the section and is whole beside its actions; what a
       // new annotation anchors on is a line of its own (wonetestb13).
       expectTextWhole(
-          tester, find.byKey(const Key('webwork-annotation-title')));
+        tester,
+        find.byKey(const Key('webwork-annotation-title')),
+      );
       expectTextWhole(
-          tester, find.byKey(const Key('webwork-annotation-anchor')),
-          maxLines: 3);
+        tester,
+        find.byKey(const Key('webwork-annotation-anchor')),
+        maxLines: 3,
+      );
       await _shot(tester, 'collaboration');
     });
 
@@ -485,35 +503,52 @@ void main() {
       ('device', 'webwork-settings-tab-device'),
       ('user', 'webwork-settings-tab-user'),
     ]) {
-      _case('WONETESTA7-A6/$tab', 'Settings, the "$tab" tab with every '
-          'section, in a window tall enough to show them all', (tester) async {
-        await _boot(tester, size: const Size(1280, 4400));
-        await _area(tester, WebworkActivityArea.settings);
-        await tester.tap(find.byKey(Key(key)));
-        await _realSettle(tester);
-        expect(find.byKey(const Key('webwork-settings-panel')), findsOneWidget);
-        await _shot(tester, 'settings_$tab');
-      });
+      _case(
+        'WONETESTA7-A6/$tab',
+        'Settings, the "$tab" tab with every '
+            'section, in a window tall enough to show them all',
+        (tester) async {
+          await _boot(tester, size: const Size(1280, 4400));
+          await _area(tester, WebworkActivityArea.settings);
+          await tester.tap(find.byKey(Key(key)));
+          await _realSettle(tester);
+          expect(
+            find.byKey(const Key('webwork-settings-panel')),
+            findsOneWidget,
+          );
+          await _shot(tester, 'settings_$tab');
+        },
+      );
     }
   });
 
   group('the status line (W4)', () {
-    _case('WONETESTA7-S1', 'a saved local document reads synced, with no '
-        'document open first', (tester) async {
-      await _boot(tester, section: null);
-      expect(find.text('No active section'), findsOneWidget);
-      await _shot(tester, 'status_no_document');
-    });
+    _case(
+      'WONETESTA7-S1',
+      'a saved local document reads synced, with no '
+          'document open first',
+      (tester) async {
+        await _boot(tester, section: null);
+        expect(find.text('No active section'), findsOneWidget);
+        await _shot(tester, 'status_no_document');
+      },
+    );
 
-    _case('WONETESTA7-S2', 'an edited document: the modified dot and '
-        'unsynced changes', (tester) async {
-      final app = await _boot(tester);
-      app.workspace.documents[_locator]!
-          .updateHeadline(idText, 'Plan (edited)');
-      await _realSettle(tester);
-      expect(find.text('modified'), findsWidgets);
-      await _shot(tester, 'status_modified');
-    });
+    _case(
+      'WONETESTA7-S2',
+      'an edited document: the modified dot and '
+          'unsynced changes',
+      (tester) async {
+        final app = await _boot(tester);
+        app.workspace.documents[_locator]!.updateHeadline(
+          idText,
+          'Plan (edited)',
+        );
+        await _realSettle(tester);
+        expect(find.text('modified'), findsWidgets);
+        await _shot(tester, 'status_modified');
+      },
+    );
 
     _case('WONETESTA7-S3', 'two conflicts after a lost race', (tester) async {
       final app = await _boot(tester);
@@ -552,13 +587,23 @@ void main() {
       await _shot(tester, 'status_offline_pending');
     });
 
-    _case('WONETESTA7-S5', 'an encrypted remote whose key is missing',
-        (tester) async {
+    _case('WONETESTA7-S5', 'an encrypted remote whose key is missing', (
+      tester,
+    ) async {
       final state = await _composedShell(
-          tester, locator: _memVault, keyBlocked: true);
+        tester,
+        locator: _memVault,
+        keyBlocked: true,
+      );
       await tester.runAsync(() => state.sync.syncNow(locator: _memVault));
       await settle(tester);
-      expect(find.textContaining(RegExp('key', caseSensitive: false), findRichText: true), findsWidgets);
+      expect(
+        find.textContaining(
+          RegExp('key', caseSensitive: false),
+          findRichText: true,
+        ),
+        findsWidgets,
+      );
       await _shot(tester, 'status_key_required');
     });
 
@@ -573,206 +618,262 @@ void main() {
   });
 
   group('the icon bar (W5)', () {
-    _case('WONETESTA7-I1', 'a text body focused: the formatting group is '
-        'live', (tester) async {
-      final app = await _boot(tester);
-      await tester.tap(find.textContaining('This paragraph has', findRichText: true));
-      await _realSettle(tester);
-      expect(
-        tester
-            .widget<IconButton>(find.byKey(const Key('webwork-format-bold')))
-            .onPressed,
-        isNotNull,
-      );
-      expect(app.workspace.activeTab?.sectionId, idText);
-      await _shot(tester, 'iconbar_text_focused');
-    });
+    _case(
+      'WONETESTA7-I1',
+      'a text body focused: the formatting group is '
+          'live',
+      (tester) async {
+        final app = await _boot(tester);
+        await tester.tap(
+          find.textContaining('This paragraph has', findRichText: true),
+        );
+        await _realSettle(tester);
+        expect(
+          tester
+              .widget<IconButton>(find.byKey(const Key('webwork-format-bold')))
+              .onPressed,
+          isNotNull,
+        );
+        expect(app.workspace.activeTab?.sectionId, idText);
+        await _shot(tester, 'iconbar_text_focused');
+      },
+    );
 
-    _case('WONETESTA7-I2', 'a spreadsheet open: formatting off, structure '
-        'on', (tester) async {
-      await _boot(tester, section: idSheet);
-      expect(
-        tester
-            .widget<IconButton>(find.byKey(const Key('webwork-format-bold')))
-            .onPressed,
-        isNull,
-      );
-      await _shot(tester, 'iconbar_sheet');
-    });
+    _case(
+      'WONETESTA7-I2',
+      'a spreadsheet open: formatting off, structure '
+          'on',
+      (tester) async {
+        await _boot(tester, section: idSheet);
+        expect(
+          tester
+              .widget<IconButton>(find.byKey(const Key('webwork-format-bold')))
+              .onPressed,
+          isNull,
+        );
+        await _shot(tester, 'iconbar_sheet');
+      },
+    );
   });
 
   group('the dialogs (W10–W17 and the rest of the shell)', () {
     _case('WONETESTA7-D10', 'W10 create document', (tester) async {
       await _boot(tester);
-      await _raise(tester, showWebworkCreateDialog(
-        _context(tester),
-        formats: WebworkDocumentFormat.values.toSet(),
-        pickLocation: (_) async => null,
-        hasDefaultKey: true,
-      ));
+      await _raise(
+        tester,
+        showWebworkCreateDialog(
+          _context(tester),
+          formats: WebworkDocumentFormat.values.toSet(),
+          pickLocation: (_) async => null,
+          hasDefaultKey: true,
+        ),
+      );
       expect(find.byType(Dialog), findsOneWidget);
       await _shot(tester, 'dialog_w10_create');
     });
 
     _case('WONETESTA7-D11', 'W11 key prompt', (tester) async {
       await _boot(tester);
-      await _raise(tester, showTomKeyDialog(
-        _context(tester),
-        keyFiles: webworkKeyFilePickerOf(_context(tester)),
-        locator: '/Users/me/Documents/webwork/handbook.webwork.kdbx',
-        reason: 'The default document key did not open this file.',
-      ));
+      await _raise(
+        tester,
+        showTomKeyDialog(
+          _context(tester),
+          keyFiles: webworkKeyFilePickerOf(_context(tester)),
+          locator: '/Users/me/Documents/webwork/handbook.webwork.kdbx',
+          reason: 'The default document key did not open this file.',
+        ),
+      );
       expect(find.byType(Dialog), findsOneWidget);
       await _shot(tester, 'dialog_w11_key');
     });
 
     _case('WONETESTA7-D12', 'W12 integrate on save', (tester) async {
       await _boot(tester);
-      final library = WebworkDocument.of(rootId: _idLib, sections: [
-        _container(_idLib, 'Library', ['#$_idPricing', '#$_idTerms']),
-        _container(_idPricing, 'Pricing', ['#$_idDetail']),
-        _container(_idDetail, 'Pricing detail'),
-        _container(_idTerms, 'Terms'),
-      ]);
-      final host = WebworkDocument.of(rootId: _idHost, sections: [
-        _container(_idHost, 'Notes', [
-          '#$_idNote',
-          'lib.webwork#$_idPricing',
-          'lib.webwork#$_idTerms',
-        ]),
-        _container(_idNote, 'Note'),
-      ]);
-      final resolver = WebworkOpenDocuments(
-          {'/w/host.webwork': host, '/w/lib.webwork': library});
-      await _raise(tester, showWebworkIntegrateDialog(
-        _context(tester),
-        host: host,
-        sources: webworkIntegrationSources(host, resolver: resolver),
-        resolver: resolver,
-        hostEncrypted: false,
-      ));
+      final library = WebworkDocument.of(
+        rootId: _idLib,
+        sections: [
+          _container(_idLib, 'Library', ['#$_idPricing', '#$_idTerms']),
+          _container(_idPricing, 'Pricing', ['#$_idDetail']),
+          _container(_idDetail, 'Pricing detail'),
+          _container(_idTerms, 'Terms'),
+        ],
+      );
+      final host = WebworkDocument.of(
+        rootId: _idHost,
+        sections: [
+          _container(_idHost, 'Notes', [
+            '#$_idNote',
+            'lib.webwork#$_idPricing',
+            'lib.webwork#$_idTerms',
+          ]),
+          _container(_idNote, 'Note'),
+        ],
+      );
+      final resolver = WebworkOpenDocuments({
+        '/w/host.webwork': host,
+        '/w/lib.webwork': library,
+      });
+      await _raise(
+        tester,
+        showWebworkIntegrateDialog(
+          _context(tester),
+          host: host,
+          sources: webworkIntegrationSources(host, resolver: resolver),
+          resolver: resolver,
+          hostEncrypted: false,
+        ),
+      );
       expect(find.textContaining('Pricing', findRichText: true), findsWidgets);
       await _shot(tester, 'dialog_w12_integrate');
     });
 
     _case('WONETESTA7-D13', 'W13 password-strip warning', (tester) async {
       await _boot(tester);
-      await _raise(tester, showWebworkStripWarning(
-        _context(tester),
-        const [
-          WebworkStrippedSection(
+      await _raise(
+        tester,
+        showWebworkStripWarning(
+          _context(tester),
+          const [
+            WebworkStrippedSection(
               id: '77aa01b2-0000-4000-8000-000000000001',
-              headline: 'GitHub token'),
-          WebworkStrippedSection(
+              headline: 'GitHub token',
+            ),
+            WebworkStrippedSection(
               id: 'e3f00c1d-0000-4000-8000-000000000002',
-              headline: 'Server root'),
-        ],
-        target: 'notes.webwork.zip',
-        originalKeepsThem: true,
-      ));
-      expect(find.textContaining('GitHub token', findRichText: true), findsWidgets);
+              headline: 'Server root',
+            ),
+          ],
+          target: 'notes.webwork.zip',
+          originalKeepsThem: true,
+        ),
+      );
+      expect(
+        find.textContaining('GitHub token', findRichText: true),
+        findsWidgets,
+      );
       await _shot(tester, 'dialog_w13_strip');
     });
 
     _case('WONETESTA7-D14', 'W14 save as (format conversion)', (tester) async {
       await _boot(tester);
-      await _raise(tester, showWebworkSaveAsDialog(
-        _context(tester),
-        source: '/Users/me/Documents/webwork/handbook.webwork.kdbx',
-        formats: WebworkDocumentFormat.values.toSet(),
-        passwordSections: 2,
-        unreadableParts: 0,
-        hasDefaultKey: true,
-      ));
+      await _raise(
+        tester,
+        showWebworkSaveAsDialog(
+          _context(tester),
+          source: '/Users/me/Documents/webwork/handbook.webwork.kdbx',
+          formats: WebworkDocumentFormat.values.toSet(),
+          passwordSections: 2,
+          unreadableParts: 0,
+          hasDefaultKey: true,
+        ),
+      );
       expect(find.byType(Dialog), findsOneWidget);
       await _shot(tester, 'dialog_w14_save_as');
     });
 
     _case('WONETESTA7-D17', 'W17 print or export', (tester) async {
       await _boot(tester);
-      await _raise(tester, showWebworkPrintDialog(
-        _context(tester),
-        sectionHeadline: 'Plan',
-        available: WebworkPrintTarget.values.toSet(),
-      ));
+      await _raise(
+        tester,
+        showWebworkPrintDialog(
+          _context(tester),
+          sectionHeadline: 'Plan',
+          available: WebworkPrintTarget.values.toSet(),
+        ),
+      );
       expect(find.byType(Dialog), findsOneWidget);
       await _shot(tester, 'dialog_w17_print');
     });
 
     _case('WONETESTA7-DN', 'new section', (tester) async {
       await _boot(tester);
-      await _raise(tester, showWebworkNewSectionDialog(
-        _context(tester),
-        kdbx: false,
-      ));
+      await _raise(
+        tester,
+        showWebworkNewSectionDialog(_context(tester), kdbx: false),
+      );
       await _shot(tester, 'dialog_new_section');
     });
 
     _case('WONETESTA7-DL', 'the open/create location picker', (tester) async {
       await _boot(tester);
-      await _raise(tester, showWebworkLocationPicker(
-        _context(tester),
-        locations: const [
-          TomStorageLocation(
-            displayName: 'webwork',
-            locator: '/Users/me/Documents/webwork',
-          ),
-          TomStorageLocation(
-            displayName: 'notes',
-            locator: 'github:me/notes@main',
-          ),
-        ],
-        onForget: (_, _) async => false,
-        tiers: WebworkStorageTier.values,
-      ));
+      await _raise(
+        tester,
+        showWebworkLocationPicker(
+          _context(tester),
+          locations: const [
+            TomStorageLocation(
+              displayName: 'webwork',
+              locator: '/Users/me/Documents/webwork',
+            ),
+            TomStorageLocation(
+              displayName: 'notes',
+              locator: 'github:me/notes@main',
+            ),
+          ],
+          onForget: (_, _) async => false,
+          tiers: WebworkStorageTier.values,
+        ),
+      );
       expect(find.text('notes'), findsWidgets);
       await _shot(tester, 'dialog_location_picker');
     });
 
-    _case('WONETESTA7-DT', 'the access-token prompt, after a refusal',
-        (tester) async {
+    _case('WONETESTA7-DT', 'the access-token prompt, after a refusal', (
+      tester,
+    ) async {
       await _boot(tester);
-      await _raise(tester, showTomTokenDialog(
-        _context(tester),
-        host: 'github.com',
-        rejected: true,
-      ));
+      await _raise(
+        tester,
+        showTomTokenDialog(
+          _context(tester),
+          host: 'github.com',
+          rejected: true,
+        ),
+      );
       await _shot(tester, 'dialog_token');
     });
 
     _case('WONETESTA7-DD', 'unsaved changes on close', (tester) async {
       await _boot(tester);
-      await _raise(tester, showWebworkDirtyDialog(
-        _context(tester),
-        _locator,
-        unsavedSections: const ['Plan', 'Budget'],
-      ));
+      await _raise(
+        tester,
+        showWebworkDirtyDialog(
+          _context(tester),
+          _locator,
+          unsavedSections: const ['Plan', 'Budget'],
+        ),
+      );
       await _shot(tester, 'dialog_dirty');
     });
 
     _case('WONETESTA7-DP', 'work not yet delivered on quit', (tester) async {
       await _boot(tester);
-      await _raise(tester, showWebworkPendingOnExitDialog(
-        _context(tester),
-        pendingCommits: 2,
-        undeliveredAnnotations: 1,
-      ));
+      await _raise(
+        tester,
+        showWebworkPendingOnExitDialog(
+          _context(tester),
+          pendingCommits: 2,
+          undeliveredAnnotations: 1,
+        ),
+      );
       await _shot(tester, 'dialog_pending_on_exit');
     });
 
     _case('WONETESTA7-DR', 'document properties', (tester) async {
       final app = await _boot(tester);
-      await _raise(tester, showWebworkDocumentProperties(
-        _context(tester),
-        app,
-        _locator,
-      ));
+      await _raise(
+        tester,
+        showWebworkDocumentProperties(_context(tester), app, _locator),
+      );
       await _shot(tester, 'dialog_document_properties');
     });
   });
 
   group('the merge view (D5 §5)', () {
-    for (final (name, withBase) in [('three_panes', true), ('two_panes', false)]) {
+    for (final (name, withBase) in [
+      ('three_panes', true),
+      ('two_panes', false),
+    ]) {
       _case('WONETESTA7-M/$name', 'one conflict in $name', (tester) async {
         final app = await _boot(tester);
         app.sync.recordConflicts(_locator, [
@@ -785,12 +886,16 @@ void main() {
           ),
         ]);
         await _realSettle(tester);
-        await _raise(tester,
-            showWebworkMergeView(_context(tester), locator: _locator));
+        await _raise(
+          tester,
+          showWebworkMergeView(_context(tester), locator: _locator),
+        );
         await _realSettle(tester);
         expect(find.byType(WebworkMergeView), findsOneWidget);
-        expect(find.textContaining('as I wrote it', findRichText: true),
-            findsWidgets);
+        expect(
+          find.textContaining('as I wrote it', findRichText: true),
+          findsWidgets,
+        );
         await _shot(tester, 'merge_$name');
       });
     }
@@ -798,58 +903,85 @@ void main() {
 
   group('the script result panel (D33 §5.4)', () {
     _case('WONETESTA7-R1', 'running, with live output', (tester) async {
-      await _scriptPanel(tester, WebworkScriptRunState.running,
-          output: _transcript);
-      expect(find.textContaining('sections: 14', findRichText: true), findsWidgets);
-      await expectGolden(tester, find.byKey(_boundary), 'macos/shell_script_running.png');
+      await _scriptPanel(
+        tester,
+        WebworkScriptRunState.running,
+        output: _transcript,
+      );
+      expect(
+        find.textContaining('sections: 14', findRichText: true),
+        findsWidgets,
+      );
+      await expectGolden(
+        tester,
+        find.byKey(_boundary),
+        'macos/shell_script_running.png',
+      );
     });
 
-    _case('WONETESTA7-R2', 'succeeded, with output and a result',
-        (tester) async {
-      await _scriptPanel(tester, WebworkScriptRunState.idle,
-          result: _scriptResult(ScriptRunStatus.ok, value: 14),
-          output: _transcript);
+    _case('WONETESTA7-R2', 'succeeded, with output and a result', (
+      tester,
+    ) async {
+      await _scriptPanel(
+        tester,
+        WebworkScriptRunState.idle,
+        result: _scriptResult(ScriptRunStatus.ok, value: 14),
+        output: _transcript,
+      );
       expect(find.textContaining('Succeeded'), findsOneWidget);
       await _shot(tester, 'script_succeeded');
     });
 
-    _case('WONETESTA7-R3', 'failed, with the frames of the script',
-        (tester) async {
-      await _scriptPanel(tester, WebworkScriptRunState.idle,
-          result: _scriptResult(
-            ScriptRunStatus.failed,
-            error: const WebworkScriptError(
-              'Undefined name "sectoins"',
-              frames: [
-                WebworkScriptFrame(line: 4, column: 9, member: 'main'),
-              ],
-            ),
-          ));
+    _case('WONETESTA7-R3', 'failed, with the frames of the script', (
+      tester,
+    ) async {
+      await _scriptPanel(
+        tester,
+        WebworkScriptRunState.idle,
+        result: _scriptResult(
+          ScriptRunStatus.failed,
+          error: const WebworkScriptError(
+            'Undefined name "sectoins"',
+            frames: [WebworkScriptFrame(line: 4, column: 9, member: 'main')],
+          ),
+        ),
+      );
       expect(find.textContaining('Failed'), findsOneWidget);
       await _shot(tester, 'script_failed');
     });
 
-    _case('WONETESTA7-R4', 'succeeded under a narrowing document',
-        (tester) async {
-      await _scriptPanel(tester, WebworkScriptRunState.idle,
-          result: _scriptResult(ScriptRunStatus.ok, narrowed: true, value: 7));
+    _case('WONETESTA7-R4', 'succeeded under a narrowing document', (
+      tester,
+    ) async {
+      await _scriptPanel(
+        tester,
+        WebworkScriptRunState.idle,
+        result: _scriptResult(ScriptRunStatus.ok, narrowed: true, value: 7),
+      );
       await _shot(tester, 'script_narrowed');
     });
 
     _case('WONETESTA7-R5', 'timed out', (tester) async {
-      await _scriptPanel(tester, WebworkScriptRunState.idle,
-          result: _scriptResult(ScriptRunStatus.timedOut));
+      await _scriptPanel(
+        tester,
+        WebworkScriptRunState.idle,
+        result: _scriptResult(ScriptRunStatus.timedOut),
+      );
       await _shot(tester, 'script_timed_out');
     });
   });
 
   group('the phone (W6–W9)', () {
-    _case('WONETESTA7-P6', 'W6 the phone shell with the compact status',
-        (tester) async {
-      await _boot(tester, size: goldenPhoneSize);
-      expect(find.byKey(const Key('webwork-compact-status')), findsOneWidget);
-      await _shot(tester, 'phone_text');
-    }, platform: TargetPlatform.iOS);
+    _case(
+      'WONETESTA7-P6',
+      'W6 the phone shell with the compact status',
+      (tester) async {
+        await _boot(tester, size: goldenPhoneSize);
+        expect(find.byKey(const Key('webwork-compact-status')), findsOneWidget);
+        await _shot(tester, 'phone_text');
+      },
+      platform: TargetPlatform.iOS,
+    );
 
     _case('WONETESTA7-P7', 'W7 the status details sheet', (tester) async {
       await _boot(tester, size: goldenPhoneSize);
@@ -859,17 +991,23 @@ void main() {
       await _shot(tester, 'phone_details');
     }, platform: TargetPlatform.iOS);
 
-    _case('WONETESTA7-P8', 'W8 the overlay cluster turned into a row by a '
-        'long hold', (tester) async {
-      await _boot(tester, size: goldenPhoneSize);
-      final gesture = await tester.startGesture(tester.getCenter(
-          find.byKey(const Key('webwork-overlay-menu'))),
-          kind: PointerDeviceKind.touch);
-      await tester.pump(const Duration(milliseconds: 2500));
-      await gesture.up();
-      await _realSettle(tester);
-      await _shot(tester, 'phone_cluster_after_hold');
-    }, platform: TargetPlatform.iOS);
+    _case(
+      'WONETESTA7-P8',
+      'W8 the overlay cluster turned into a row by a '
+          'long hold',
+      (tester) async {
+        await _boot(tester, size: goldenPhoneSize);
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.byKey(const Key('webwork-overlay-menu'))),
+          kind: PointerDeviceKind.touch,
+        );
+        await tester.pump(const Duration(milliseconds: 2500));
+        await gesture.up();
+        await _realSettle(tester);
+        await _shot(tester, 'phone_cluster_after_hold');
+      },
+      platform: TargetPlatform.iOS,
+    );
 
     _case('WONETESTA7-P9', 'W9 the document switcher', (tester) async {
       await _boot(tester, size: goldenPhoneSize);
@@ -901,20 +1039,26 @@ void main() {
     });
 
     _case('WONETESTA7-K2', 'Settings, "My settings"', (tester) async {
-      await _boot(tester,
-          brightness: Brightness.dark, size: const Size(1280, 4400));
+      await _boot(
+        tester,
+        brightness: Brightness.dark,
+        size: const Size(1280, 4400),
+      );
       await _area(tester, WebworkActivityArea.settings);
       await _shot(tester, 'settings_user_dark');
     });
 
     _case('WONETESTA7-K3', 'the W11 key prompt', (tester) async {
       await _boot(tester, brightness: Brightness.dark);
-      await _raise(tester, showTomKeyDialog(
-        _context(tester),
-        keyFiles: webworkKeyFilePickerOf(_context(tester)),
-        locator: '/Users/me/Documents/webwork/handbook.webwork.kdbx',
-        reason: 'The default document key did not open this file.',
-      ));
+      await _raise(
+        tester,
+        showTomKeyDialog(
+          _context(tester),
+          keyFiles: webworkKeyFilePickerOf(_context(tester)),
+          locator: '/Users/me/Documents/webwork/handbook.webwork.kdbx',
+          reason: 'The default document key did not open this file.',
+        ),
+      );
       await _shot(tester, 'dialog_w11_key_dark');
     });
 
@@ -932,12 +1076,15 @@ void main() {
 
     _case('WONETESTA7-X2', 'the W10 create dialog', (tester) async {
       await _boot(tester, textScale: 2.0);
-      await _raise(tester, showWebworkCreateDialog(
-        _context(tester),
-        formats: WebworkDocumentFormat.values.toSet(),
-        pickLocation: (_) async => null,
-        hasDefaultKey: true,
-      ));
+      await _raise(
+        tester,
+        showWebworkCreateDialog(
+          _context(tester),
+          formats: WebworkDocumentFormat.values.toSet(),
+          pickLocation: (_) async => null,
+          hasDefaultKey: true,
+        ),
+      );
       await _shot(tester, 'dialog_w10_create_scale2');
     });
 
@@ -954,13 +1101,20 @@ void main() {
 
     // D4 §5 on a phone (wonetestb12): the drawer's Settings contents open
     // the page full screen. Drawn tall, so every section is in the shot.
-    _case('WONETESTA7-X5', 'Settings on the phone, "My settings"',
-        (tester) async {
-      final app = await _boot(tester,
-          textScale: 2.0, size: const Size(390, 6000));
-      app.workspace.openSettings();
-      await _realSettle(tester);
-      await _shot(tester, 'settings_phone_scale2');
-    }, platform: TargetPlatform.iOS);
+    _case(
+      'WONETESTA7-X5',
+      'Settings on the phone, "My settings"',
+      (tester) async {
+        final app = await _boot(
+          tester,
+          textScale: 2.0,
+          size: const Size(390, 6000),
+        );
+        app.workspace.openSettings();
+        await _realSettle(tester);
+        await _shot(tester, 'settings_phone_scale2');
+      },
+      platform: TargetPlatform.iOS,
+    );
   });
 }

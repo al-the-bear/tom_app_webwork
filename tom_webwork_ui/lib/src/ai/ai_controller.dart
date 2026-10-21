@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 
@@ -192,7 +193,9 @@ class WebworkAiController extends ChangeNotifier {
     _installSucceeded = failure == null;
     diagnostics.log(
       TomDiagnosticEvent(
-        operation: failure == null ? 'ai.install.succeeded' : 'ai.install.failed',
+        operation: failure == null
+            ? 'ai.install.succeeded'
+            : 'ai.install.failed',
         level: failure == null
             ? TomDiagnosticLevel.info
             : TomDiagnosticLevel.warn,
@@ -348,15 +351,17 @@ class WebworkAiController extends ChangeNotifier {
   /// D13 §4.2 AND with `agentTools.enabled` conjoined (never an exception to
   /// it).
   @visibleForTesting
-  WebworkAiSwitch agentSwitchFor(WebworkDocument? document, {String? locator}) =>
-      webworkAiSwitchFor(
-        settings: _settings,
-        folder: locator == null
-            ? null
-            : WebworkAnnotationScope.forDocument(locator).folder,
-        preferences: document?.preferences,
-        agentTools: _agentToolSettings,
-      );
+  WebworkAiSwitch agentSwitchFor(
+    WebworkDocument? document, {
+    String? locator,
+  }) => webworkAiSwitchFor(
+    settings: _settings,
+    folder: locator == null
+        ? null
+        : WebworkAnnotationScope.forDocument(locator).folder,
+    preferences: document?.preferences,
+    agentTools: _agentToolSettings,
+  );
 
   /// Whether the agent action exists at all (D35 §7.3, §10): the provider can
   /// use tools and `agentTools.enabled` is on. Absent rather than disabled
@@ -412,10 +417,12 @@ class WebworkAiController extends ChangeNotifier {
       _agentToolSettingsPersisted = false;
       return;
     }
-    unawaited(persist(settings).then((ok) {
-      _agentToolSettingsPersisted = ok;
-      notifyListeners();
-    }));
+    unawaited(
+      persist(settings).then((ok) {
+        _agentToolSettingsPersisted = ok;
+        notifyListeners();
+      }),
+    );
   }
 
   /// A D35 §5.1 invocation **without** script execution, under the current
@@ -425,11 +432,8 @@ class WebworkAiController extends ChangeNotifier {
   /// [scope] replaces the default scope whole — D31 §2.1's
   /// `{allowedIds, allowedTypes, allowWrite}` — for an action that knows
   /// better than the setting (a run over one selected section).
-  WebworkAgentInvocation mintInvocation({WebworkScope? scope}) =>
-      WebworkAgentInvocation.mint(
-        settings: _agentToolSettings,
-        scope: scope,
-      );
+  AgentInvocation mintInvocation({AgentScope? scope}) =>
+      webworkAgentInvocation(settings: _agentToolSettings, scope: scope);
 
   /// Adopts settings read at startup, without writing them back.
   ///
@@ -456,10 +460,12 @@ class WebworkAiController extends ChangeNotifier {
       _settingsPersisted = false;
       return;
     }
-    unawaited(persist(settings).then((ok) {
-      _settingsPersisted = ok;
-      notifyListeners();
-    }));
+    unawaited(
+      persist(settings).then((ok) {
+        _settingsPersisted = ok;
+        notifyListeners();
+      }),
+    );
   }
 
   /// The servers found by the last scan, or null when none has been run.
@@ -583,8 +589,7 @@ class WebworkAiController extends ChangeNotifier {
   WebworkAiCompletion start(
     LlmRequest request, {
     void Function(String textSoFar)? onText,
-  }) =>
-      WebworkAiCompletion._(this, request, onText);
+  }) => WebworkAiCompletion._(this, request, onText);
 
   /// Runs one request and joins its streamed answer — [start] for a caller
   /// that has nothing to show until it is complete.
@@ -620,11 +625,7 @@ class WebworkAiController extends ChangeNotifier {
         level: TomDiagnosticLevel.info,
         fields: {'task': request.purpose, 'session': sessionId},
       ),
-      LlmTransportException(
-        :final kind,
-        :final transportId,
-        :final message,
-      ) =>
+      LlmTransportException(:final kind, :final transportId, :final message) =>
         TomDiagnosticEvent(
           operation: 'ai.request.failed',
           level: TomDiagnosticLevel.warn,

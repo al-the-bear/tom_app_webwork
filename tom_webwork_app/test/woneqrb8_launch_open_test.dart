@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_app/main.dart';
@@ -48,8 +49,10 @@ void main() {
       expect(tokens.single.host, 'github.com');
       expect(tokens.single.secret, 'ghp_session');
       expect(tokens.single.toString(), isNot(contains('ghp_session')));
-      expect(webworkSessionTokens({webworkGitHubSessionTokenEnvVar: ''}),
-          isEmpty);
+      expect(
+        webworkSessionTokens({webworkGitHubSessionTokenEnvVar: ''}),
+        isEmpty,
+      );
       expect(webworkSessionTokens({'GITHUB_TOKEN': 'ghp_other'}), isEmpty);
     });
   });
@@ -67,41 +70,48 @@ void main() {
       );
       await store.create(
         locator,
-        WebworkDocument.of(rootId: _rootId, sections: [
-          WebworkSection(
-            id: _rootId,
-            headline: headline,
-            type: WebworkSectionType.container,
-          ),
-        ]),
+        WebworkDocument.of(
+          rootId: _rootId,
+          sections: [
+            WebworkSection(
+              id: _rootId,
+              headline: headline,
+              type: WebworkSectionType.container,
+            ),
+          ],
+        ),
       );
       store.close();
       return locator;
     }
 
     List<Map<String, Object?>> logged(String operation) => [
-          for (final line
-              in File('${dir.path}/logs/webwork.log').readAsLinesSync())
-            if (line.contains('"operation":"$operation"'))
-              jsonDecode(line) as Map<String, Object?>,
-        ];
+      for (final line in File('${dir.path}/logs/webwork.log').readAsLinesSync())
+        if (line.contains('"operation":"$operation"'))
+          jsonDecode(line) as Map<String, Object?>,
+    ];
 
     testWidgets('WONEQRB8-4: a document named by --open is open after the '
         'start, logged as launch.open, and written into the remembered '
         'layout so the next start restores it [1005]', (tester) async {
       final locator = await bundle('launched', 'Launched at start');
 
-      await tester.pumpWidget(WebworkApp(
-        auditLog: WebworkMemoryAuditLog(),
-        aiTransports: (_) => const [],
-        secrets: TomInMemorySecretStore(),
-        dataDirectory: dir.path,
-        openOnLaunch: [locator],
-      ));
+      await tester.pumpWidget(
+        WebworkApp(
+          auditLog: AgentMemoryAuditLog(),
+          aiTransports: (_) => const [],
+          secrets: TomInMemorySecretStore(),
+          dataDirectory: dir.path,
+          openOnLaunch: [locator],
+        ),
+      );
       await tester.pumpAndSettle();
 
-      expect(find.text('Open or create a document to begin.'), findsNothing,
-          reason: 'the welcome pane gives way to the opened document');
+      expect(
+        find.text('Open or create a document to begin.'),
+        findsNothing,
+        reason: 'the welcome pane gives way to the opened document',
+      );
       expect(find.text('Launched at start'), findsWidgets);
       expect(logged('launch.open').map((e) => e['locator']), [locator]);
       expect(logged('launch.open.failed'), isEmpty);
@@ -124,13 +134,15 @@ void main() {
       final good = await bundle('good', 'The one that opens');
       final missing = '${dir.path}/missing.webwork';
 
-      await tester.pumpWidget(WebworkApp(
-        auditLog: WebworkMemoryAuditLog(),
-        aiTransports: (_) => const [],
-        secrets: TomInMemorySecretStore(),
-        dataDirectory: dir.path,
-        openOnLaunch: [missing, good],
-      ));
+      await tester.pumpWidget(
+        WebworkApp(
+          auditLog: AgentMemoryAuditLog(),
+          aiTransports: (_) => const [],
+          secrets: TomInMemorySecretStore(),
+          dataDirectory: dir.path,
+          openOnLaunch: [missing, good],
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('The one that opens'), findsWidgets);

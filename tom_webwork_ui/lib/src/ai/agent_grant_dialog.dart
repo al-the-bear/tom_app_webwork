@@ -3,6 +3,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'ai_controller.dart';
@@ -14,12 +15,12 @@ import 'ai_controller.dart';
 /// A dialog every time, never a remembered answer: §5.2 makes consent a
 /// per-invocation act, and a checkbox that remembered it would be the standing
 /// grant D35 refuses to create. The statement is the core constant itself,
-/// handed back to [WebworkAgentInvocation.withScriptExecution] as the proof it
+/// handed back to [AgentInvocation.withScriptExecution] as the proof it
 /// was shown — so there is no second copy of it to soften.
-Future<WebworkAgentInvocation?> showWebworkScriptExecutionGrant(
+Future<AgentInvocation?> showWebworkScriptExecutionGrant(
   BuildContext context,
   WebworkAiController ai, {
-  WebworkScope? scope,
+  AgentScope? scope,
 }) async {
   final allowed = await showDialog<bool>(
     context: context,
@@ -51,7 +52,7 @@ Future<WebworkAgentInvocation?> showWebworkScriptExecutionGrant(
     ),
   );
   if (allowed != true) return null;
-  return WebworkAgentInvocation.withScriptExecution(
+  return webworkAgentInvocationWithScriptExecution(
     residualRiskShown: webworkAgentResidualRiskStatement,
     settings: ai.agentToolSettings,
     scope: scope,

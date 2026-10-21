@@ -11,6 +11,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
@@ -40,10 +41,10 @@ class _PinnedTransport implements AgentSdkServerTransport {
 
   @override
   LlmCapabilities get capabilities => const LlmCapabilities(
-        canComplete: true,
-        canEmbed: false,
-        maxContextTokens: 1000,
-      );
+    canComplete: true,
+    canEmbed: false,
+    maxContextTokens: 1000,
+  );
 
   @override
   bool get isConnected => _connected;
@@ -87,16 +88,18 @@ void main() {
     TomSecretStore secrets,
   ) async {
     final built = <_PinnedTransport>[];
-    await tester.pumpWidget(WebworkApp(
-      auditLog: WebworkMemoryAuditLog(),
-      aiTransports: (settings) {
-        final transport = _PinnedTransport(settings.hostedWorkspace);
-        built.add(transport);
-        return [transport];
-      },
-      secrets: secrets,
-      dataDirectory: dir.path,
-    ));
+    await tester.pumpWidget(
+      WebworkApp(
+        auditLog: AgentMemoryAuditLog(),
+        aiTransports: (settings) {
+          final transport = _PinnedTransport(settings.hostedWorkspace);
+          built.add(transport);
+          return [transport];
+        },
+        secrets: secrets,
+        dataDirectory: dir.path,
+      ),
+    );
     await tester.pumpAndSettle();
     final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));
     return (app: app, built: built);
@@ -129,21 +132,34 @@ void main() {
     await tester.pump();
 
     expect(run.app.ai.settings.hostedWorkspace, 'webwork');
-    expect([for (final t in run.built) t.workspaceName], [null, 'webwork'],
-        reason: 'built unpinned for the first frame, rebuilt pinned when the '
-            'container was read');
-    expect(run.built.first.closed, isTrue,
-        reason: 'the unpinned selector is disposed, not left connected');
+    expect(
+      [for (final t in run.built) t.workspaceName],
+      [null, 'webwork'],
+      reason:
+          'built unpinned for the first frame, rebuilt pinned when the '
+          'container was read',
+    );
+    expect(
+      run.built.first.closed,
+      isTrue,
+      reason: 'the unpinned selector is disposed, not left connected',
+    );
     expect(run.built.last.probes, 1);
-    expect(run.app.ai.isAvailable, isTrue,
-        reason: 'the provider the shell reads is the rebuilt one');
+    expect(
+      run.app.ai.isAvailable,
+      isTrue,
+      reason: 'the provider the shell reads is the rebuilt one',
+    );
   });
 
   testWidgets('WONEQR51-1b: changing the pin rebuilds the selector over the '
       'new workspace; a change that is not the pin does not', (tester) async {
     final run = await launch(tester, TomInMemorySecretStore());
-    expect([for (final t in run.built) t.workspaceName], [null],
-        reason: 'nothing stored: no rebuild at load');
+    expect(
+      [for (final t in run.built) t.workspaceName],
+      [null],
+      reason: 'nothing stored: no rebuild at load',
+    );
 
     run.app.ai.applySettings(
       run.app.ai.settings.copyWith(hostedWorkspace: 'other-window'),
@@ -154,8 +170,10 @@ void main() {
       }
     });
     await tester.pump();
-    expect([for (final t in run.built) t.workspaceName],
-        [null, 'other-window']);
+    expect(
+      [for (final t in run.built) t.workspaceName],
+      [null, 'other-window'],
+    );
     expect(run.built.first.closed, isTrue);
     expect(run.built.last.probes, 1);
 
@@ -164,15 +182,20 @@ void main() {
       run.app.ai.settings.copyWith(folderEnabled: {'/docs': false}),
     );
     await tester.pump();
-    expect(run.built, hasLength(2),
-        reason: 'only the pin is a property of the transport');
+    expect(
+      run.built,
+      hasLength(2),
+      reason: 'only the pin is a property of the transport',
+    );
 
     run.app.ai.applySettings(
       run.app.ai.settings.copyWith(hostedWorkspace: null),
     );
     await tester.pump();
-    expect([for (final t in run.built) t.workspaceName],
-        [null, 'other-window', null],
-        reason: 'unpinning is a change of pin too');
+    expect(
+      [for (final t in run.built) t.workspaceName],
+      [null, 'other-window', null],
+      reason: 'unpinning is a change of pin too',
+    );
   });
 }

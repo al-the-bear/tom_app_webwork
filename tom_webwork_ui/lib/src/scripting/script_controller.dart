@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_basics/utilities.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'script_result_presentation.dart';
@@ -33,8 +34,8 @@ class WebworkScriptController extends ChangeNotifier {
     this.diagnostics = const TomNullDiagnostics(),
     ScriptingPermissionSet settings = ScriptingPermissionSet.empty,
     this.persistSettings,
-  })  : _host = host ?? const WebworkUnavailableScriptHost(),
-        _settings = settings;
+  }) : _host = host ?? const WebworkUnavailableScriptHost(),
+       _settings = settings;
 
   /// Writes the D3 §1.2 `scripting` group, answering whether it landed. A
   /// callback because the shell does not decide where settings live (D3 §1.1);
@@ -62,7 +63,7 @@ class WebworkScriptController extends ChangeNotifier {
 
   /// Where the agent tool calls a script made through the agents corpus are
   /// recorded (D35 §6.3). The shell binds its log.
-  WebworkAuditLog audit = WebworkMemoryAuditLog();
+  AgentAuditLog audit = AgentMemoryAuditLog();
 
   /// The save a script's `document.save()` reaches (D32 §2.2): the shell
   /// binds the lifecycle's, the D3 path its own Save takes. The host performs
@@ -127,10 +128,12 @@ class WebworkScriptController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    unawaited(persist(value).then((ok) {
-      _settingsPersisted = ok;
-      notifyListeners();
-    }));
+    unawaited(
+      persist(value).then((ok) {
+        _settingsPersisted = ok;
+        notifyListeners();
+      }),
+    );
   }
 
   /// The D32 §1.2 gate, and the only one.
@@ -155,8 +158,9 @@ class WebworkScriptController extends ChangeNotifier {
     if (section.type != WebworkSectionType.script) {
       return 'Only a script section can be run.';
     }
-    final language =
-        const WebworkScriptCodec().scriptFromContent(section.content).language;
+    final language = const WebworkScriptCodec()
+        .scriptFromContent(section.content)
+        .language;
     if (language != WebworkScript.defaultLanguage) {
       // §5.1 — disabled rather than absent: the language is a body field, so
       // editing it is exactly the thing that turns this back on.
@@ -229,16 +233,24 @@ class WebworkScriptController extends ChangeNotifier {
       return null;
     }
     if (!isAvailable) {
-      _refuse(locator, section.id, 'Scripting is not available in this build.',
-          'unavailable');
+      _refuse(
+        locator,
+        section.id,
+        'Scripting is not available in this build.',
+        'unavailable',
+      );
       return null;
     }
     if (isRunning(locator, section.id)) {
       // §5.5 — refused with a notice rather than queued. A queue would make a
       // double press run the program twice, the second time against a document
       // the first run had already changed.
-      _refuse(locator, section.id, 'That script is already running.',
-          'already-running');
+      _refuse(
+        locator,
+        section.id,
+        'That script is already running.',
+        'already-running',
+      );
       return null;
     }
 
@@ -259,31 +271,33 @@ class WebworkScriptController extends ChangeNotifier {
 
     final WebworkScriptResult result;
     try {
-      result = await _host.run(WebworkScriptRun(
-        document: document,
-        documentLocator: locator,
-        source: WebworkScriptSource(source: source, sectionId: section.id),
-        settings: _settings,
-        save: saveDocument,
-        openDocuments: [
-          for (final open in openDocuments())
-            if (open != locator) open,
-        ],
-        cancellation: run.cancellation.token,
-        // §5.4 asks the panel to stream *while the run is in flight*, so the
-        // lines arrive as they happen rather than with the verdict. Notifying
-        // per line is not per rebuild: Flutter marks dirty and repaints once a
-        // frame however many times it is told, so a chatty run costs one
-        // rebuild per frame and not one per `print`.
-        onOutput: (line) {
-          // A run whose entry has been dropped — a closed tab — has nowhere to
-          // put a line, and re-creating the entry would put a transcript back
-          // on a section nobody is looking at.
-          if (!identical(_runFor(locator, section.id), run)) return;
-          run.output.add(line);
-          notifyListeners();
-        },
-      ));
+      result = await _host.run(
+        WebworkScriptRun(
+          document: document,
+          documentLocator: locator,
+          source: WebworkScriptSource(source: source, sectionId: section.id),
+          settings: _settings,
+          save: saveDocument,
+          openDocuments: [
+            for (final open in openDocuments())
+              if (open != locator) open,
+          ],
+          cancellation: run.cancellation.token,
+          // §5.4 asks the panel to stream *while the run is in flight*, so the
+          // lines arrive as they happen rather than with the verdict. Notifying
+          // per line is not per rebuild: Flutter marks dirty and repaints once a
+          // frame however many times it is told, so a chatty run costs one
+          // rebuild per frame and not one per `print`.
+          onOutput: (line) {
+            // A run whose entry has been dropped — a closed tab — has nowhere to
+            // put a line, and re-creating the entry would put a transcript back
+            // on a section nobody is looking at.
+            if (!identical(_runFor(locator, section.id), run)) return;
+            run.output.add(line);
+            notifyListeners();
+          },
+        ),
+      );
     } finally {
       run.watch.stop();
     }
@@ -325,12 +339,13 @@ class WebworkScriptController extends ChangeNotifier {
             switch (spliced.origin(frame.line)) {
               null => frame,
               final origin => WebworkScriptFrame(
-                  line: origin.line,
-                  column: frame.column,
-                  member: frame.member,
-                  sectionId:
-                      origin.sectionId == sectionId ? null : origin.sectionId,
-                ),
+                line: origin.line,
+                column: frame.column,
+                member: frame.member,
+                sectionId: origin.sectionId == sectionId
+                    ? null
+                    : origin.sectionId,
+              ),
             },
         ],
       ),
@@ -449,14 +464,16 @@ class WebworkScriptController extends ChangeNotifier {
     // nobody was watching the screen would otherwise leave no trace. The fields
     // carry no source and no document content — a locator, a section id, and
     // why.
-    diagnostics.log(TomDiagnosticEvent(
-      operation: 'script.run.refused',
-      fields: {
-        'documentLocator': locator,
-        'sectionId': sectionId,
-        'reason': reason,
-      },
-    ));
+    diagnostics.log(
+      TomDiagnosticEvent(
+        operation: 'script.run.refused',
+        fields: {
+          'documentLocator': locator,
+          'sectionId': sectionId,
+          'reason': reason,
+        },
+      ),
+    );
     notifyListeners();
   }
 

@@ -3,7 +3,7 @@
 ///
 /// Offered only when the provider reports `canUseTools` (§7.3) — absent
 /// otherwise, never a control that fails when pressed. The run is core's
-/// [WebworkAgentRun]: every call the model makes lands in one group per
+/// [AgentRun]: every call the model makes lands in one group per
 /// document, the user sees the result in place while deciding, accepting keeps
 /// one undo entry per document written, and rejecting — or any call being
 /// refused — is the compound rollback. Nothing is modal: the shell stays
@@ -13,6 +13,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 
@@ -32,11 +33,11 @@ import 'trail/session_picker.dart';
 /// resolver the prompt is assembled through — extended by `agentTools.enabled`
 /// (D35 §10) — whether a document's AI state is on: one it is off for is not
 /// listed or searched, and a call naming it is told why rather than told it
-/// does not exist. Calls record into a staging log that [WebworkAgentRun]
+/// does not exist. Calls record into a staging log that [AgentRun]
 /// commits to [WebworkAppState.audit] when the run ends.
-WebworkAgentToolBinding webworkAgentBindingFor(
+AgentToolBinding<WebworkAgentToolContext> webworkAgentBindingFor(
   WebworkAppState app,
-  WebworkAgentInvocation invocation,
+  AgentInvocation invocation,
 ) {
   final documents = [
     for (final entry in app.workspace.documents.entries)
@@ -50,7 +51,7 @@ WebworkAgentToolBinding webworkAgentBindingFor(
       ),
   ];
   final withholding = app.ai.agentContextResolver(app.resolver);
-  final staging = WebworkMemoryAuditLog();
+  final staging = AgentMemoryAuditLog();
   final context = app.scripts.isAvailable
       ? WebworkHostedAgentToolContext(
           documents: documents,
@@ -67,7 +68,7 @@ WebworkAgentToolBinding webworkAgentBindingFor(
           audit: staging,
           withholding: withholding,
         );
-  return WebworkAgentToolBinding(context: context);
+  return AgentToolBinding(context: context, registry: webworkAgentTools);
 }
 
 /// Docks a new agent run over the section [sectionId] of [locator] in the
@@ -127,7 +128,7 @@ class WebworkDockedAgentRun extends WebworkDockedAiRun {
   WebworkAgentRunPhase get phase => _phase;
 
   /// The run's outcome while previewing, and once it has ended.
-  WebworkAgentRunOutcome? outcome;
+  AgentRunOutcome? outcome;
 
   /// What happened, once the run has ended.
   String? result;
@@ -151,12 +152,12 @@ class WebworkDockedAgentRun extends WebworkDockedAiRun {
 
   @override
   String get statusLine => switch (_phase) {
-        WebworkAgentRunPhase.asking => 'Agent: waiting for an instruction.',
-        WebworkAgentRunPhase.running => 'Agent: working.',
-        WebworkAgentRunPhase.previewing =>
-          'Agent: its changes wait for your decision.',
-        WebworkAgentRunPhase.finished => 'Agent: ${result ?? 'finished'}',
-      };
+    WebworkAgentRunPhase.asking => 'Agent: waiting for an instruction.',
+    WebworkAgentRunPhase.running => 'Agent: working.',
+    WebworkAgentRunPhase.previewing =>
+      'Agent: its changes wait for your decision.',
+    WebworkAgentRunPhase.finished => 'Agent: ${result ?? 'finished'}',
+  };
 
   void setAllowScripts(bool value) {
     allowScripts = value;
@@ -175,7 +176,7 @@ class WebworkDockedAgentRun extends WebworkDockedAiRun {
   }
 
   /// Stops the model request. The run's drive then fails with
-  /// [WebworkAiRequestCancelled], so `WebworkAgentRun` rolls its groups back
+  /// [WebworkAiRequestCancelled], so `AgentRun` rolls its groups back
   /// newest-first — the rollback a refused step gets — and the controller
   /// logs `ai.request.cancelled`, not a failure.
   void cancel() {
@@ -186,7 +187,7 @@ class WebworkDockedAgentRun extends WebworkDockedAiRun {
 
   /// Starts the run with [invocation] — minted plainly, or granted script
   /// execution by the §5.2 dialog the view raised.
-  Future<void> start(WebworkAgentInvocation invocation) async {
+  Future<void> start(AgentInvocation invocation) async {
     final text = instruction.text.trim();
     if (text.isEmpty) return;
     final document = app.workspace.documents[locator];
@@ -197,15 +198,23 @@ class WebworkDockedAgentRun extends WebworkDockedAiRun {
     notifyListeners();
 
     // Built before the run is awaited; the run drives it with its binding.
-    LlmRequest request(WebworkAgentToolBinding binding) =>
-        webworkAiRequest(task: WebworkAiTask.agent, instruction: text, context: assembled.text, contextMetadata: assembled.metadata, toolBinding: binding, drawsOnEncryptedDocument: webworkDrawsOnEncryptedDocument(
+    LlmRequest request(AgentToolBinding<WebworkAgentToolContext> binding) =>
+        webworkAiRequest(
+          task: WebworkAiTask.agent,
+          instruction: text,
+          context: assembled.text,
+          contextMetadata: assembled.metadata,
+          toolBinding: binding,
+          drawsOnEncryptedDocument: webworkDrawsOnEncryptedDocument(
             app,
             locator: locator,
             metadata: assembled.metadata,
             toolScope: true,
-          ), sessionId: sessionId);
+          ),
+          sessionId: sessionId,
+        );
 
-    final ended = await WebworkAgentRun.execute(
+    final ended = await AgentRun.execute(
       binding: webworkAgentBindingFor(app, invocation),
       audit: app.audit,
       label: 'Agent: ${_short(text)}',
@@ -233,16 +242,16 @@ class WebworkDockedAgentRun extends WebworkDockedAiRun {
     notifyListeners();
   }
 
-  String _describe(WebworkAgentRunOutcome outcome) {
+  String _describe(AgentRunOutcome outcome) {
     switch (outcome.status) {
-      case WebworkAgentRunStatus.accepted:
+      case AgentRunStatus.accepted:
         return outcome.steps.isEmpty
             ? 'The agent made no changes.'
             : 'Kept. Each document the agent changed has one undo step for '
                   'the whole run.';
-      case WebworkAgentRunStatus.rejected:
+      case AgentRunStatus.rejected:
         return 'Discarded. Nothing the agent did was kept.';
-      case WebworkAgentRunStatus.rolledBack:
+      case AgentRunStatus.rolledBack:
         final failed = outcome.failedStep;
         if (failed != null) {
           final step = outcome.steps[failed - 1];
@@ -296,33 +305,35 @@ class _AgentRunView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: run,
-        builder: (context, _) => actions
-            ? Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 8,
-                runSpacing: 4,
-                children: _actions(context),
-              )
-            : Column(
-                key: const Key('webwork-agent-run'),
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('Ask the agent',
-                      style: Theme.of(context).textTheme.titleSmall),
-                  const SizedBox(height: 4),
-                  _body(context),
-                ],
+    listenable: run,
+    builder: (context, _) => actions
+        ? Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 8,
+            runSpacing: 4,
+            children: _actions(context),
+          )
+        : Column(
+            key: const Key('webwork-agent-run'),
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Ask the agent',
+                style: Theme.of(context).textTheme.titleSmall,
               ),
-      );
+              const SizedBox(height: 4),
+              _body(context),
+            ],
+          ),
+  );
 
   void _close() => run.app.aiTrail.undock(run.sessionId);
 
   Future<void> _start(BuildContext context) async {
     if (run.instruction.text.trim().isEmpty) return;
     final app = run.app;
-    final WebworkAgentInvocation invocation;
+    final AgentInvocation invocation;
     if (run.allowScripts) {
       // §5.2: consent is a per-invocation act, asked for here, every time.
       final granted = await showWebworkScriptExecutionGrant(context, app.ai);
@@ -335,51 +346,51 @@ class _AgentRunView extends StatelessWidget {
   }
 
   List<Widget> _actions(BuildContext context) => switch (run.phase) {
-        WebworkAgentRunPhase.asking => [
-          TextButton(
-            key: const Key('webwork-agent-run-cancel'),
-            onPressed: _close,
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const Key('webwork-agent-run-start'),
-            onPressed: () => _start(context),
-            child: const Text('Run'),
-          ),
-        ],
-        // §7.4: a run can be stopped while the model works; what it wrote so
-        // far is rolled back.
-        WebworkAgentRunPhase.running => [
-          TextButton(
-            key: const Key('webwork-agent-run-stop'),
-            onPressed: run.cancel,
-            child: const Text('Cancel'),
-          ),
-        ],
-        WebworkAgentRunPhase.previewing => [
-          TextButton(
-            key: const Key('webwork-agent-run-reject'),
-            onPressed: () => run.decide(false),
-            child: const Text('Discard'),
-          ),
-          FilledButton(
-            key: const Key('webwork-agent-run-accept'),
-            onPressed: () => run.decide(true),
-            child: const Text('Keep changes'),
-          ),
-        ],
-        WebworkAgentRunPhase.finished => [
-          FilledButton(
-            key: const Key('webwork-agent-run-close'),
-            onPressed: _close,
-            child: const Text('Close'),
-          ),
-        ],
-      };
+    WebworkAgentRunPhase.asking => [
+      TextButton(
+        key: const Key('webwork-agent-run-cancel'),
+        onPressed: _close,
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        key: const Key('webwork-agent-run-start'),
+        onPressed: () => _start(context),
+        child: const Text('Run'),
+      ),
+    ],
+    // §7.4: a run can be stopped while the model works; what it wrote so
+    // far is rolled back.
+    WebworkAgentRunPhase.running => [
+      TextButton(
+        key: const Key('webwork-agent-run-stop'),
+        onPressed: run.cancel,
+        child: const Text('Cancel'),
+      ),
+    ],
+    WebworkAgentRunPhase.previewing => [
+      TextButton(
+        key: const Key('webwork-agent-run-reject'),
+        onPressed: () => run.decide(false),
+        child: const Text('Discard'),
+      ),
+      FilledButton(
+        key: const Key('webwork-agent-run-accept'),
+        onPressed: () => run.decide(true),
+        child: const Text('Keep changes'),
+      ),
+    ],
+    WebworkAgentRunPhase.finished => [
+      FilledButton(
+        key: const Key('webwork-agent-run-close'),
+        onPressed: _close,
+        child: const Text('Close'),
+      ),
+    ],
+  };
 
   /// D35 §7.4 / D31 §3.2: how many calls the dry run would refuse, said
   /// before the user decides.
-  static String _dryRunSummary(WebworkAgentRunOutcome outcome) {
+  static String _dryRunSummary(AgentRunOutcome outcome) {
     final refused = outcome.dryRun.where((s) => s.error != null).length;
     final unchecked = outcome.dryRun.where((s) => s.notSimulated).length;
     final parts = [
@@ -396,7 +407,7 @@ class _AgentRunView extends StatelessWidget {
 
   /// The line under one step: its own refusal, or — while previewing — what
   /// the dry run says about it when that is not plain success.
-  Widget? _stepNote(WebworkAgentRunOutcome outcome, WebworkAgentRunStep step) {
+  Widget? _stepNote(AgentRunOutcome outcome, AgentRunStep step) {
     final error = step.error;
     if (error != null) return Text('${error.code.wire}: ${error.message}');
     if (run.phase != WebworkAgentRunPhase.previewing) return null;
@@ -439,8 +450,11 @@ class _AgentRunView extends StatelessWidget {
                 try {
                   app.aiTrail.moveDocked(run, id);
                 } on LlmSessionException catch (e) {
-                  webworkShowNotice(ScaffoldMessenger.maybeOf(context),
-                      kind: 'ai-session', message: e.message);
+                  webworkShowNotice(
+                    ScaffoldMessenger.maybeOf(context),
+                    kind: 'ai-session',
+                    message: e.message,
+                  );
                 }
               },
             ),
@@ -456,9 +470,7 @@ class _AgentRunView extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 8),
-            const Text(
-              'You will see what it changed before anything is kept.',
-            ),
+            const Text('You will see what it changed before anything is kept.'),
           ],
         );
       case WebworkAgentRunPhase.running:
@@ -476,10 +488,7 @@ class _AgentRunView extends StatelessWidget {
             if (run.result case final result?)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  result,
-                  key: const Key('webwork-agent-run-result'),
-                ),
+                child: Text(result, key: const Key('webwork-agent-run-result')),
               ),
             if (outcome.answer.isNotEmpty) ...[
               Text(outcome.answer, key: const Key('webwork-agent-run-answer')),

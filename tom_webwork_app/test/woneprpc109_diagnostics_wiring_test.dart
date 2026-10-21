@@ -29,6 +29,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/widgets.dart';
 import 'package:tom_basics/diagnostics_io.dart';
 import 'package:tom_basics/tom_basics.dart' show tomLog;
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_app/main.dart';
@@ -46,23 +47,26 @@ const _idNote = '00000000-0000-4000-8000-0000000c1096';
 /// finding it anywhere in the log is proof that a body reached the file.
 const _canary = 'CANARY_SOURCE_MUST_NOT_BE_LOGGED';
 
-WebworkDocument _document() => WebworkDocument.of(rootId: _idRoot, sections: [
-  WebworkSection(
-    id: _idRoot,
-    headline: 'Handbook',
-    type: WebworkSectionType.container,
-    children: const [
-      WebworkChild(ref: WebworkRef(sectionId: _idScript)),
-      WebworkChild(ref: WebworkRef(sectionId: _idNote)),
-    ],
-  ),
-  WebworkSection(
+WebworkDocument _document() => WebworkDocument.of(
+  rootId: _idRoot,
+  sections: [
+    WebworkSection(
+      id: _idRoot,
+      headline: 'Handbook',
+      type: WebworkSectionType.container,
+      children: const [
+        WebworkChild(ref: WebworkRef(sectionId: _idScript)),
+        WebworkChild(ref: WebworkRef(sectionId: _idNote)),
+      ],
+    ),
+    WebworkSection(
       id: _idScript,
       headline: 'Tidy up',
       type: WebworkSectionType.script,
       content: const {
         'language': 'dart',
-        'source': '''
+        'source':
+            '''
   import 'package:webwork/webwork.dart';
 
   String main() {
@@ -73,21 +77,26 @@ WebworkDocument _document() => WebworkDocument.of(rootId: _idRoot, sections: [
   ''',
       },
     ),
-  WebworkSection(
-  id: _idNote, headline: 'Notes', type: WebworkSectionType.text),
-])
-  ..markClean();
+    WebworkSection(
+      id: _idNote,
+      headline: 'Notes',
+      type: WebworkSectionType.text,
+    ),
+  ],
+)..markClean();
 
 Directory _scratch() {
   var dir = Directory.current;
   while (!Directory('${dir.path}/ztmp').existsSync()) {
     final parent = dir.parent;
-    if (parent.path == dir.path) fail('no ztmp above ${Directory.current.path}');
+    if (parent.path == dir.path) {
+      fail('no ztmp above ${Directory.current.path}');
+    }
     dir = parent;
   }
-  return (Directory('${dir.path}/ztmp/woneprpc109')
-        ..createSync(recursive: true))
-      .createTempSync('app-');
+  return (Directory(
+    '${dir.path}/ztmp/woneprpc109',
+  )..createSync(recursive: true)).createTempSync('app-');
 }
 
 void main() {
@@ -101,16 +110,18 @@ void main() {
     addTearDown(host.dispose);
 
     final doc = _document();
-    final result = await host.run(WebworkScriptRun(
-      document: doc,
-      documentLocator: _locator,
-      source: WebworkScriptSource(
-        source: const WebworkScriptCodec()
-            .scriptFromSection(doc.sections[_idScript]!)
-            .source,
-        sectionId: _idScript,
+    final result = await host.run(
+      WebworkScriptRun(
+        document: doc,
+        documentLocator: _locator,
+        source: WebworkScriptSource(
+          source: const WebworkScriptCodec()
+              .scriptFromSection(doc.sections[_idScript]!)
+              .source,
+          sectionId: _idScript,
+        ),
       ),
-    ));
+    );
     expect(result.error?.message, isNull);
 
     final raw = File(path).readAsStringSync();
@@ -124,12 +135,20 @@ void main() {
     expect(run['mutationCount'], 1);
 
     // The one property a log can violate silently.
-    expect(raw, isNot(contains(_canary)),
-        reason: 'neither the script source nor the value it returned nor the '
-            'headline it wrote may reach the file (§7.1)');
-    expect(raw, contains(result.record.sourceHash),
-        reason: 'the record identifies *which* program by hash, which is what '
-            'makes carrying no source possible rather than merely tidy');
+    expect(
+      raw,
+      isNot(contains(_canary)),
+      reason:
+          'neither the script source nor the value it returned nor the '
+          'headline it wrote may reach the file (§7.1)',
+    );
+    expect(
+      raw,
+      contains(result.record.sourceHash),
+      reason:
+          'the record identifies *which* program by hash, which is what '
+          'makes carrying no source possible rather than merely tidy',
+    );
   }, timeout: const Timeout(Duration(seconds: 120)));
 
   testWidgets('WONEPRPC109-A2: the shipped root logs to a file under its data '
@@ -140,12 +159,14 @@ void main() {
     final dir = _scratch();
     addTearDown(() => dir.deleteSync(recursive: true));
 
-    await tester.pumpWidget(WebworkApp(
-      auditLog: WebworkMemoryAuditLog(),
-      aiTransports: (_) => const [],
-      secrets: TomInMemorySecretStore(),
-      dataDirectory: dir.path,
-    ));
+    await tester.pumpWidget(
+      WebworkApp(
+        auditLog: AgentMemoryAuditLog(),
+        aiTransports: (_) => const [],
+        secrets: TomInMemorySecretStore(),
+        dataDirectory: dir.path,
+      ),
+    );
     await tester.pumpAndSettle();
 
     final log = '${dir.path}/logs/webwork.log';
@@ -164,18 +185,19 @@ void main() {
   });
 
   testWidgets('WONECMPS3-A1: a tomLog line from anywhere lands in the same '
-      'file, and unmounting the root gives tomLog back [1020]',
-      (tester) async {
+      'file, and unmounting the root gives tomLog back [1020]', (tester) async {
     final dir = _scratch();
     addTearDown(() => dir.deleteSync(recursive: true));
     final before = tomLog.logOutput;
 
-    await tester.pumpWidget(WebworkApp(
-      auditLog: WebworkMemoryAuditLog(),
-      aiTransports: (_) => const [],
-      secrets: TomInMemorySecretStore(),
-      dataDirectory: dir.path,
-    ));
+    await tester.pumpWidget(
+      WebworkApp(
+        auditLog: AgentMemoryAuditLog(),
+        aiTransports: (_) => const [],
+        secrets: TomInMemorySecretStore(),
+        dataDirectory: dir.path,
+      ),
+    );
     await tester.pumpAndSettle();
     tomLog.warn('from a dependency');
 
@@ -211,53 +233,60 @@ void main() {
     seed.diagnosticsLogPath = chosen;
     await seed.save();
 
-    await tester.pumpWidget(WebworkApp(
-      auditLog: WebworkMemoryAuditLog(),
-      aiTransports: (_) => const [],
-      secrets: TomInMemorySecretStore(),
-      dataDirectory: dir.path,
-    ));
+    await tester.pumpWidget(
+      WebworkApp(
+        auditLog: AgentMemoryAuditLog(),
+        aiTransports: (_) => const [],
+        secrets: TomInMemorySecretStore(),
+        dataDirectory: dir.path,
+      ),
+    );
     await tester.pumpAndSettle();
 
-    expect(_logPath(tester), chosen,
-        reason: 'the device file decides, not the root\'s default');
+    expect(
+      _logPath(tester),
+      chosen,
+      reason: 'the device file decides, not the root\'s default',
+    );
   });
 
-  test('WONEPRPC109-A3: a device file that states a location wins [0923]',
-      () async {
-    // The other direction of the same sentence. Stating a path is the only way
-    // a user has to move the log, so a root that only ever published its own
-    // default would make the setting decorative.
-    final dir = _scratch();
-    addTearDown(() => dir.deleteSync(recursive: true));
-    final chosen = '${dir.path}/elsewhere/mine.log';
+  test(
+    'WONEPRPC109-A3: a device file that states a location wins [0923]',
+    () async {
+      // The other direction of the same sentence. Stating a path is the only way
+      // a user has to move the log, so a root that only ever published its own
+      // default would make the setting decorative.
+      final dir = _scratch();
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final chosen = '${dir.path}/elsewhere/mine.log';
 
-    final device = TomDeviceSettings(
-      locator: '${dir.path}/${WebworkDeviceKeys.fileName}',
-      storage: const TomLocalFileSystemStorage(),
-    );
-    await device.load();
-    device.diagnosticsLogPath = chosen;
-    await device.save();
+      final device = TomDeviceSettings(
+        locator: '${dir.path}/${WebworkDeviceKeys.fileName}',
+        storage: const TomLocalFileSystemStorage(),
+      );
+      await device.load();
+      device.diagnosticsLogPath = chosen;
+      await device.save();
 
-    // Re-read the way the root does, and check the value survives a round trip
-    // through the §3.4-deterministic YAML the file is.
-    final reread = TomDeviceSettings(
-      locator: '${dir.path}/${WebworkDeviceKeys.fileName}',
-      storage: const TomLocalFileSystemStorage(),
-    );
-    await reread.load();
-    expect(reread.diagnosticsLogPath, chosen);
+      // Re-read the way the root does, and check the value survives a round trip
+      // through the §3.4-deterministic YAML the file is.
+      final reread = TomDeviceSettings(
+        locator: '${dir.path}/${WebworkDeviceKeys.fileName}',
+        storage: const TomLocalFileSystemStorage(),
+      );
+      await reread.load();
+      expect(reread.diagnosticsLogPath, chosen);
 
-    // And the sink follows it, keeping nothing from where it was.
-    final sink = TomFileDiagnostics(path: '${dir.path}/logs/webwork.log');
-    sink.log(TomDiagnosticEvent(operation: 'before', fields: const {}));
-    sink.path = reread.diagnosticsLogPath!;
-    sink.log(TomDiagnosticEvent(operation: 'after', fields: const {}));
+      // And the sink follows it, keeping nothing from where it was.
+      final sink = TomFileDiagnostics(path: '${dir.path}/logs/webwork.log');
+      sink.log(TomDiagnosticEvent(operation: 'before', fields: const {}));
+      sink.path = reread.diagnosticsLogPath!;
+      sink.log(TomDiagnosticEvent(operation: 'after', fields: const {}));
 
-    expect(File(chosen).readAsStringSync(), contains('"operation":"after"'));
-    expect(File(chosen).readAsStringSync(), isNot(contains('before')));
-  });
+      expect(File(chosen).readAsStringSync(), contains('"operation":"after"'));
+      expect(File(chosen).readAsStringSync(), isNot(contains('before')));
+    },
+  );
 
   test('WONEPRPC109-A4: the shell-facing log reports the live path and a '
       'failure [0923]', () async {
@@ -277,15 +306,18 @@ void main() {
     sink.path = '${dir.path}/nope/../';
     sink.log(TomDiagnosticEvent(operation: 'a', fields: const {}));
     expect(log.failure, isNotNull);
-    expect(log.failure, isNot(startsWith('FileSystemException')),
-        reason: 'the message, not the exception\'s `toString()` — a reader has '
-            'no use for the Dart type name');
+    expect(
+      log.failure,
+      isNot(startsWith('FileSystemException')),
+      reason:
+          'the message, not the exception\'s `toString()` — a reader has '
+          'no use for the Dart type name',
+    );
   });
 }
 
 /// The log location the running shell reports — the same value the Settings
 /// area's Diagnostics section shows.
-String? _logPath(WidgetTester tester) =>
-    WebworkAppState.of(tester.element(find.byType(WebworkShell)))
-        .diagnosticsLog
-        ?.path;
+String? _logPath(WidgetTester tester) => WebworkAppState.of(
+  tester.element(find.byType(WebworkShell)),
+).diagnosticsLog?.path;

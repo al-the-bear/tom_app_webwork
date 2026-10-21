@@ -23,6 +23,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 import 'package:tom_webwork_app/main.dart';
@@ -31,13 +32,15 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 
 /// Where the screenshots of every flow go.
-final Directory uiFlowRoot = Directory('${Directory.current.path}/testlog/ui_flows');
+final Directory uiFlowRoot = Directory(
+  '${Directory.current.path}/testlog/ui_flows',
+);
 
 /// One flow: its booted app, its data directory and its numbered screenshots.
 class UiFlow {
   UiFlow(this.name)
-      : _dir = Directory('${uiFlowRoot.path}/$name'),
-        data = Directory.systemTemp.createTempSync('webwork_flow_$name');
+    : _dir = Directory('${uiFlowRoot.path}/$name'),
+      data = Directory.systemTemp.createTempSync('webwork_flow_$name');
 
   final String name;
   final Directory _dir;
@@ -70,20 +73,22 @@ class UiFlow {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(RepaintBoundary(
-      key: _boundary,
-      child: WebworkApp(
-        dataDirectory: data.path,
-        auditLog: WebworkMemoryAuditLog(),
-        secrets: TomInMemorySecretStore(),
-        // The stand-in transport's state is the test's, so its sessions run here.
-        aiSessions: AgentSdkSessionManager(
-          hosting: AgentSdkSessionHosting.inProcess,
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: _boundary,
+        child: WebworkApp(
+          dataDirectory: data.path,
+          auditLog: AgentMemoryAuditLog(),
+          secrets: TomInMemorySecretStore(),
+          // The stand-in transport's state is the test's, so its sessions run here.
+          aiSessions: AgentSdkSessionManager(
+            hosting: AgentSdkSessionHosting.inProcess,
+          ),
+          aiTransports: (_) => [transport ?? ai],
+          trailDirectory: trailDirectory,
         ),
-        aiTransports: (_) => [transport ?? ai],
-        trailDirectory: trailDirectory,
       ),
-    ));
+    );
     await settle(tester);
     return WebworkAppState.of(tester.element(find.byType(WebworkShell)));
   }
@@ -253,10 +258,10 @@ class FakeAiTransport implements AgentSdkServerTransport {
 
   @override
   LlmCapabilities get capabilities => const LlmCapabilities(
-        canComplete: true,
-        canEmbed: false,
-        maxContextTokens: 100000,
-      );
+    canComplete: true,
+    canEmbed: false,
+    maxContextTokens: 100000,
+  );
 
   @override
   bool get isConnected => _connected;
@@ -274,9 +279,7 @@ class FakeAiTransport implements AgentSdkServerTransport {
   Future<void> connect() async => _connected = true;
 
   @override
-  Stream<AgentSdkCompletionEvent> complete(
-    AgentSdkCompletionRequest request,
-  ) {
+  Stream<AgentSdkCompletionEvent> complete(AgentSdkCompletionRequest request) {
     received.add(request);
     final answer = answers.isEmpty ? 'An answer.' : answers.removeAt(0);
     return Stream.value(AgentSdkTrailed(LlmTextDelta(answer)));

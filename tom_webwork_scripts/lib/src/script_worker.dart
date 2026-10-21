@@ -63,6 +63,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:meta/meta.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_d4rt/d4rt.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -89,7 +90,7 @@ abstract final class WebworkScriptMessage {
   static const output = 'output';
 
   /// One batch of D35 §6 audit entries, from an agent tool call the script
-  /// made (`WebworkAuditEntry.toMap()` each). Sent as the call ends rather than
+  /// made (`AgentAuditEntry.toMap()` each). Sent as the call ends rather than
   /// gathered into `done`, so a run the owner abandons still reports the calls
   /// it had completed.
   static const audit = 'audit';
@@ -217,26 +218,26 @@ class WebworkScriptRequest {
   (bool, bool) get bridgeSet => (dcliBridges, agentsApi);
 
   Map<String, Object?> toMap() => {
-        'runId': runId,
-        'snapshot': snapshot,
-        'source': source,
-        'sourceHash': sourceHash,
-        'astCacheCapacity': astCacheCapacity,
-        'entryPoint': entryPoint,
-        'arguments': arguments,
-        'dcliBridges': dcliBridges,
-        'agentsApi': agentsApi,
-        'documentLocator': documentLocator,
-        'budget': budget,
-        'scopedDocument': scopedDocument,
-        'sectionId': sectionId,
-        'currentSheetId': currentSheetId,
-        'openDocuments': openDocuments,
-        'allowSave': allowSave,
-        'saveBound': saveBound,
-        'profile': profile.name,
-        'timeoutMs': timeoutMs,
-      };
+    'runId': runId,
+    'snapshot': snapshot,
+    'source': source,
+    'sourceHash': sourceHash,
+    'astCacheCapacity': astCacheCapacity,
+    'entryPoint': entryPoint,
+    'arguments': arguments,
+    'dcliBridges': dcliBridges,
+    'agentsApi': agentsApi,
+    'documentLocator': documentLocator,
+    'budget': budget,
+    'scopedDocument': scopedDocument,
+    'sectionId': sectionId,
+    'currentSheetId': currentSheetId,
+    'openDocuments': openDocuments,
+    'allowSave': allowSave,
+    'saveBound': saveBound,
+    'profile': profile.name,
+    'timeoutMs': timeoutMs,
+  };
 
   static WebworkScriptRequest fromMap(Map<Object?, Object?> map) =>
       WebworkScriptRequest(
@@ -337,7 +338,9 @@ class WebworkResidentScriptWorker {
   ///
   /// Returns whether this call parsed, so the `done` message can say so.
   (D4rtProgram, bool) _program(D4rt interpreter, WebworkScriptRequest request) {
-    final capacity = request.astCacheCapacity < 1 ? 1 : request.astCacheCapacity;
+    final capacity = request.astCacheCapacity < 1
+        ? 1
+        : request.astCacheCapacity;
     final hit = _programs.remove(request.sourceHash);
     if (hit != null) {
       // Re-inserted at the end: a `LinkedHashMap` iterates in insertion order,
@@ -399,8 +402,12 @@ class WebworkResidentScriptWorker {
         allowSave: request.allowSave,
         save: request.saveBound
             ? (_) {
-                sink.apply(const WebworkDomCommand(
-                    WebworkDomCommandKind.save, <String, Object?>{}));
+                sink.apply(
+                  const WebworkDomCommand(
+                    WebworkDomCommandKind.save,
+                    <String, Object?>{},
+                  ),
+                );
                 return Future<WebworkSaveResult?>.value();
               }
             : null,
@@ -472,12 +479,14 @@ class WebworkResidentScriptWorker {
 
       // Every tool call the script makes is recorded (D35 §6.3); the owner
       // holds the log, so each batch goes back as it is made.
-      final audit = WebworkMemoryAuditLog();
-      audit.appended.listen((batch) => _send([
-            WebworkScriptMessage.audit,
-            request.runId,
-            [for (final entry in batch) entry.toMap()],
-          ]));
+      final audit = AgentMemoryAuditLog();
+      audit.appended.listen(
+        (batch) => _send([
+          WebworkScriptMessage.audit,
+          request.runId,
+          [for (final entry in batch) entry.toMap()],
+        ]),
+      );
       _current = WebworkScriptRunScope(
         output: emit,
         context: scriptContext,
@@ -485,8 +494,7 @@ class WebworkResidentScriptWorker {
           audit: audit,
           documents: [
             WebworkAgentDocument(
-              locator: request.documentLocator ??
-                  webworkCurrentDocumentLocator,
+              locator: request.documentLocator ?? webworkCurrentDocumentLocator,
               dom: scoped,
               document: replica,
               // Its writes are forwarded as they are made; the run's one
@@ -499,7 +507,7 @@ class WebworkResidentScriptWorker {
           // the §2 recursion guard — the first is that `webwork_run_script` is
           // not in the script presentation at all — and it is what refuses
           // `webwork_create_script_section` with `run: true`.
-          invocation: WebworkAgentInvocation.mint(),
+          invocation: webworkAgentInvocation(),
         ),
       );
 
@@ -542,21 +550,25 @@ class WebworkResidentScriptWorker {
       // through `IOOverrides`, which is what those getters consult: the host
       // grants `dart:io`, and a line written there would otherwise go to a
       // console nobody using the app can see.
-      value = _sendableValue(IOOverrides.runZoned(
-        () => runZoned(
-          () => furnished.executeProgram(
-            program,
-            name: request.entryPoint,
-            positionalArgs: request.arguments,
+      value = _sendableValue(
+        IOOverrides.runZoned(
+          () => runZoned(
+            () => furnished.executeProgram(
+              program,
+              name: request.entryPoint,
+              positionalArgs: request.arguments,
+            ),
+            zoneSpecification: ZoneSpecification(
+              print: (self, parent, zone, line) =>
+                  emit(WebworkScriptStream.stdout, line),
+            ),
           ),
-          zoneSpecification: ZoneSpecification(
-            print: (self, parent, zone, line) =>
-                emit(WebworkScriptStream.stdout, line),
-          ),
+          stdout: () =>
+              WebworkTranscriptStdout(WebworkScriptStream.stdout, emit),
+          stderr: () =>
+              WebworkTranscriptStdout(WebworkScriptStream.stderr, emit),
         ),
-        stdout: () => WebworkTranscriptStdout(WebworkScriptStream.stdout, emit),
-        stderr: () => WebworkTranscriptStdout(WebworkScriptStream.stderr, emit),
-      ));
+      );
     } on WebworkDomBudgetException catch (e) {
       // The direct path: the sink raised it into Dart code. Reachable when the
       // sink is driven from outside an interpreted frame; a script's own writes
@@ -639,9 +651,9 @@ Object? _sendableValue(Object? value) {
 /// used to scrape `line N` out of the message with a regular expression, which
 /// would equally have found one a user had written into their own error text.
 Map<String, Object?> _errorMap(Object error, StackTrace stack) => {
-      'message': error.toString(),
-      'kind': error.runtimeType.toString(),
-    };
+  'message': error.toString(),
+  'kind': error.runtimeType.toString(),
+};
 
 /// The D33 §5.4 frames of the error that just left [interpreter], innermost
 /// first, as port-ready maps — or null when it reported none.

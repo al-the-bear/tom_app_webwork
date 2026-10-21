@@ -745,7 +745,7 @@ own. What Webwork adds is what a request is *for*: `WebworkAiTask`, which
 provider and the session registry route on it without naming Webwork. The
 instruction is the user channel; the model and session the request names are
 its options; a request that draws on an encrypted document keeps its trail in
-memory. `WebworkAgentToolBinding` is an `LlmToolBinding` — the declarations
+memory. `AgentToolBinding` is an `LlmToolBinding` — the declarations
 and the call a tool-capable provider relays — and `WebworkBundleTrailMedium` and
 `webworkTrailLog` give `tom_core_llm`'s trail file writer Webwork's storage
 medium and its D3 §7 log.
@@ -942,11 +942,11 @@ encrypted form). The encrypted container keeps each bucket's newest
 `tomHistoryDepth` versions, recycled buckets included.
 
 `tool/check_package_seams.dart` is the command that runs the audit; it reports
-**thirty** boundaries. They are one list, `seamAudits` in
+**thirty-one** boundaries. They are one list, `seamAudits` in
 `tool/package_seams.dart`, which the command and `auditAllSeams` both iterate,
 and `test/woneqr58_conformance_audits_test.dart` reads that list from the
 source and fails on any audit no test calls — so an audit cannot again run only
-when somebody runs the command. **UTIL-HOME** keeps the shared utilities in one place: what Webwork takes from `package:tom_basics/utilities.dart` — the cancellation token, the SHA-256 helpers, the slug, the text codec, glob and gitignore matching, the YAML emitters — is declared in no `tom_webwork_*` library, bare or with the `Webwork` prefix, and the names are read from `tom_basics` itself, so a utility added there is covered the day it lands; the same holds for the shared stores, sync, settings, `tom_core_llm` and the `AgentSdk` names of `tom_core_agent_sdk`. **AGENT-SDK** keeps the AI transports behind Webwork's wiring: only `tom_webwork_ai` and the composition roots declare or import `tom_core_agent_sdk`, and every other package reaches AI through the `tom_core_llm` provider port. **REUSABLE** keeps the packages under `reusable/` movable: each names no `tom_webwork_*` package and neither `kdbx` nor `appflowy_editor`, imports nothing outside itself, carries a BSD 3-Clause `LICENSE`, and its default entry point reaches neither `dart:io` nor `package:web`. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
+when somebody runs the command. **UTIL-HOME** keeps the shared utilities in one place: what Webwork takes from `package:tom_basics/utilities.dart` — the cancellation token, the SHA-256 helpers, the slug, the text codec, glob and gitignore matching, the YAML emitters — is declared in no `tom_webwork_*` library, bare or with the `Webwork` prefix, and the names are read from `tom_basics` itself, so a utility added there is covered the day it lands; the same holds for the shared stores, sync, settings, `tom_core_llm` and the `AgentSdk` names of `tom_core_agent_sdk`. **D35-2R** keeps the D35 tool set closed: `tom_core_agent_tools` lets anyone construct an `AgentToolRegistry`, so Webwork constructs one, in `lib/src/agents/agent_tool_set.dart`, and derives every other set from it with `where`. **AGENT-SDK** keeps the AI transports behind Webwork's wiring: only `tom_webwork_ai` and the composition roots declare or import `tom_core_agent_sdk`, and every other package reaches AI through the `tom_core_llm` provider port. **REUSABLE** keeps the packages under `reusable/` movable: each names no `tom_webwork_*` package and neither `kdbx` nor `appflowy_editor`, imports nothing outside itself, carries a BSD 3-Clause `LICENSE`, and its default entry point reaches neither `dart:io` nor `package:web`. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
 §3 collaboration store, whose nine mutators return `Future<void>` and so leave a
 direct caller with no way back — a human-authored annotation write goes through
 `WebworkAnnotationEdit`, the §8.1 annotation panel and the D8 §3.3 todo
@@ -965,7 +965,7 @@ store's transport hooks (`loadAll`, `persist`, `retireSource`) are
 `@protected` on the base *and on every override* — a caller reaching one gets
 the transport without the bookkeeping its entry point owns — **D35-2**, the
 rule that `tom_webwork_scripts` may not name the *full* D35 tool registry
-(a script's set is that registry filtered by `needsScriptExecution`, so the
+(a script's set is that registry filtered by `needsExecution`, so the
 agent → script → agent guard follows the declaration rather than a second
 list) — **D31-16**, the rule that nothing under `lib/src/agents/` imports a
 file of the collaboration store (or a barrel that re-exports it) or names a
@@ -1033,7 +1033,7 @@ and the scripting settings group's codec is `lib/src/settings/scripting_settings
 `allowScriptExecution` is read only from an invocation or the tool context that
 holds one, never by member or by key from a preferences group, a document or a
 settings object, and has one spelling (`WebworkPreferences.excludedKey`, which
-exists to be rejected); and `WebworkAgentInvocation.withScriptExecution` is
+exists to be rejected); and `AgentInvocation.withScriptExecution` is
 called from `tom_webwork_ui`'s grant dialog and nowhere else, so no token,
 setting or origin has a call site to arrive through (D35 §5.2, §6.7) —
 and the scripting framing vocabulary described next. `specification.webwork.md` §6.8
@@ -1063,7 +1063,7 @@ README's packages table to the package directories
 (`_copilot_guidelines/readme_claims.md`).
 
 ```bash
-dart run tool/check_package_seams.dart           # the thirty boundaries
+dart run tool/check_package_seams.dart           # the thirty-one boundaries
 dart run tool/check_unreferenced_exports.dart    # every export has a consumer
 ```
 
@@ -2610,9 +2610,9 @@ Three properties carry the design.
 **One registry, several presentations.** A presentation renders the registry; it
 never extends it (§7.1). Two exist: the script-facing bridge corpus
 `tom_webwork_scripts` registers under `agentsApi`, and the agent-facing one §7
-describes. Both call the same `WebworkAgentTool` objects with the same
+describes. Both call the same `AgentTool<WebworkAgentToolContext>` objects with the same
 `WebworkAgentToolContext` shape, which is what makes "not two definitions"
-structural. The registry is **closed by type**: `WebworkAgentToolRegistry` has
+structural. The registry is **closed by type**: `AgentToolRegistry<WebworkAgentToolContext>` has
 no public constructor, so the only values are `webworkAgentTools` and the
 subsets `where` filters out of it, and a presentation cannot be handed a tool
 the closed set does not hold.
@@ -2620,7 +2620,7 @@ the closed set does not hold.
 **The recursion guard is derived, not listed.** §2 forbids a script from
 reaching the execution half of the surface, because a script that could call
 `webwork_run_script` would make the agent → script → agent call graph unbounded.
-That is expressed once, as `needsScriptExecution` on a tool, and consumed once,
+That is expressed once, as `needsExecution` on a tool, and consumed once,
 as `webworkScriptAgentTools` — the registry filtered by it. An eleventh tool
 that runs a program is excluded from scripts by the declaration §5 already
 requires it to carry, and seam **D35-2** fails the build if a presentation
@@ -2650,16 +2650,16 @@ unlinking a subtree that holds one — as a `WebworkDomVisibilityException`, whi
 a tool reports as `E_SUBTREE_NOT_FULLY_VISIBLE` and which never says why. The
 user's own handle (`WebworkDom`) is untouched.
 
-**Every call carries a D35 §5.1 invocation record** (`WebworkAgentInvocation`),
+**Every call carries a D35 §5.1 invocation record** (`AgentInvocation`),
 which the context takes as a required argument and reads its two grants from —
 the D31 §2.1 `scope` and `allowScriptExecution` — so neither can be set any
 other way. The record is immutable, and its `origin` is a closed enum whose one
-value is `local-agent`. The scope is a `WebworkScope {allowedIds?,
+value is `local-agent`. The scope is a `AgentScope {allowedIds?,
 allowedTypes, allowWrite}`, immutable, with `password` inexpressible in it;
 unless the minting action passes one, it is `agentTools.defaultScope`'s write
 and type grants with any id (`webworkDefaultScopeOf`).
 
-**One guard, five gates, one order** (D31 §2.2). `webworkGuard(scope, target,
+**One guard, five gates, one order** (D31 §2.2). `agentGuard(scope, target,
 write:)` answers the gate that refuses a target, or null: **1** structural
 password exclusion — asked of the proxy's own predicate, before any grant, so a
 password section is refused under every scope, one naming its id included; **2**
@@ -2687,7 +2687,7 @@ written. `E_TRANSACTION_FAILED` names that step — one past the mutations the
 call applied, on the handle's meter — in the message and as `step`. A document
 over a replica (`replica: true`, a script's agents corpus in the worker) opens
 no group: its writes are forwarded as they are made, and the run's group on
-the owner is what rolls them back. `WebworkAgentInvocation.mint` cannot grant script execution;
+the owner is what rolls them back. `AgentInvocation.mint` cannot grant script execution;
 `withScriptExecution` grants it only when handed the §5.4 residual-risk
 statement verbatim, as proof it was shown. That statement is written once, as
 `webworkAgentResidualRiskStatement`, and the framing audit fails if it is
@@ -2713,14 +2713,14 @@ one past the mutations it applied — in the message and as `step` on the
 refusal. `webwork_create_script_section` with `run: true` runs the create and
 the run as one D2 group: one undo entry, or nothing left if the run fails.
 
-**Every call is recorded in the D35 §6 audit trail** (`WebworkAuditLog`, which
-every context requires). The entry is D31 §4's shape (`WebworkAuditEntry`), and
-it is made inside `WebworkAgentTool.call` around validation, the gates and the
+**Every call is recorded in the D35 §6 audit trail** (`AgentAuditLog`, which
+every context requires). The entry is D31 §4's shape (`AgentAuditEntry`), and
+it is made inside `AgentTool<WebworkAgentToolContext>.call` around validation, the gates and the
 body. The body is private to the tool, so no presentation can run a tool
-without recording it. `WebworkAgentToolRegistry.invoke` records a call naming a
+without recording it. `AgentToolRegistry<WebworkAgentToolContext>.invoke` records a call naming a
 tool that does not exist as well. The entry's `entry` field is stamped by the
-presentation (`webworkAuditEntering`): a native call records `agent`, and
-`WebworkInProcessMcpServer` stamps `mcp` on its own calls whatever context the
+presentation (`agentAuditEntering`): a native call records `agent`, and
+`AgentInProcessMcpServer` stamps `mcp` on its own calls whatever context the
 binding was built with.
 
 Writes are seen where every DOM write happens, `webworkApplyDomCommand`, through
@@ -2732,47 +2732,47 @@ an `E_NOT_FOUND` — through an audit-only field of the exception that the
 caller's refusal never renders. An entry holds operations, ids, digests and
 sizes, and has no field that could hold content.
 
-`WebworkMediumAuditLog` persists the trail on the device: one file per batch
+`AgentFileAuditLog` persists the trail on the device: one file per batch
 under the UTC day it was written, never rewritten, with whole days deleted
 after `agentTools.auditRetentionDays` (default 90).
 
 **The agent-facing presentations (D35 §7)** are generated from the same
 registry, so no presentation holds a tool list of its own:
 
-- `WebworkAgentToolBinding` is the per-request `{invocation, registry}` a
+- `AgentToolBinding` is the per-request `{invocation, registry}` a
   tool-capable provider receives on `LlmRequest.toolBinding`. It renders
   native declarations (`{name, description, input_schema}`) and dispatches the
-  model's calls back through `WebworkAgentToolRegistry.invoke`. A refusal is
+  model's calls back through `AgentToolRegistry<WebworkAgentToolContext>.invoke`. A refusal is
   answered to the model rather than thrown, each call is a numbered step, and a
   call after a failed one is refused rather than performed.
-- `WebworkInProcessMcpServer` is the MCP presentation. It is a JSON-RPC handler
+- `AgentInProcessMcpServer` is the MCP presentation. It is a JSON-RPC handler
   called directly (`initialize`, `ping`, `tools/list`, `tools/call`) and binds
   nothing.
-- `WebworkAgentRun.execute` is the §7.4 multi-call run, a proposal under
-  `WebworkPreviewThenApply` (below). The model runs inside one D2 group per
+- `AgentRun.execute` is the §7.4 multi-call run, a proposal under
+  `AgentPreviewThenApply` (below). The model runs inside one D2 group per
   offered document (`runAtomically`), so a failed call or an unreachable model
   rolls everything back and names the 1-based step. A successful run is
   previewed in place while the groups are open, and keeping it leaves one undo
   entry per document written; the audit is staged and committed once the run's
   fate is known.
-- `WebworkAgentRun.dryRun` performs planned steps on clones. A run's preview
-  carries the same dry run of its own calls (`WebworkAgentRunOutcome.dryRun`),
+- `AgentRun.dryRun` performs planned steps on clones. A run's preview
+  carries the same dry run of its own calls (`AgentRunOutcome.dryRun`),
   replayed from clones taken before the first call, with every id the run
   minted followed to the id its replay minted — so the preview can say which
   calls the guard would refuse, and which depended on a script step a dry run
   does not perform.
 
 **Preview-then-apply is one mechanism** (D13 §7, seam S16).
-`WebworkPreviewThenApply.run` takes a proposal through propose → refuse →
-confirm → apply inside a `WebworkAtomicScope` — one D2 group per document it may
+`AgentPreviewThenApply.run` takes a proposal through propose → refuse →
+confirm → apply inside a `AgentAtomicScope` — one D2 group per document it may
 write (`webworkAtomicOver`, or the agent context's `runAtomically`). A proposal
 that writes while it is made (an agent run) writes into those groups; one that
 is text until accepted (a §5 completion) writes in `apply`, inside the same
 groups. Rejecting, a refusal and any failure are the groups' newest-first
 rollback with nothing recorded; acceptance is one undo entry per document. The
-outcome (`WebworkProposalOutcome`: accepted, rejected or failed, with the
+outcome (`AgentProposalOutcome`: accepted, rejected or failed, with the
 proposal, the refusal or the error) is returned, never thrown. The shell's §5
-actions and `WebworkAgentRun` both go through it; neither keeps a second one.
+actions and `AgentRun` both go through it; neither keeps a second one.
 
 A document whose effective AI state is off (D13 §4 rule 2) is decided by the
 context's `withholding` resolver — the same `WebworkWithholdingResolver` the

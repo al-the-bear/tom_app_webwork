@@ -361,23 +361,23 @@ class WebworkDocument {
       ...filler('tom_webwork_core', 20),
       // The record may do anything with its own flag.
       consentHome:
-          'class Inv { final bool allowScriptExecution = false; '
-          "Inv.withScriptExecution(); Object m = {'allowScriptExecution': "
-          '1}; }\n',
+          'class Inv { final bool allowExecution = false; '
+          'Object g() => AgentInvocation.withExecution(); '
+          "Object m = {'allowScriptExecution': 1}; }\n",
       consentKeySpelling:
           "class P { static const excludedKey = 'allowScriptExecution'; }\n",
       consentGrantSite:
           'Object grant() => '
-          'WebworkAgentInvocation.withScriptExecution(residualRiskShown: '
+          'webworkAgentInvocationWithScriptExecution(residualRiskShown: '
           "'');\n",
       'tom_webwork_core/lib/src/agents/tool.dart': '''
 bool gate(context, invocation, raw, key) {
-  if (!context.allowScriptExecution) return false;
+  if (!context.allowExecution) return false;
   final toolContext = context;
   if (raw.containsKey(WebworkPreferences.excludedKey)) return false;
   if (key == WebworkPreferences.excludedKey) return false;
-  // prefs.allowScriptExecution would be a read; this comment is not one
-  return invocation.allowScriptExecution && toolContext.allowScriptExecution;
+  // prefs.allowExecution would be a read; this comment is not one
+  return invocation.allowExecution && toolContext.allowExecution;
 }
 ''',
       for (final entry in extra.entries) entry.key: entry.value,
@@ -396,9 +396,9 @@ bool gate(context, invocation, raw, key) {
       final root = fixture(
         tree({
           'tom_webwork_ui/lib/src/run.dart': '''
-bool a(prefs) => prefs.scripting.allowScriptExecution;
-bool b(document) => document.allowScriptExecution;
-bool c(settings) => settings.agentTools().allowScriptExecution;
+bool a(prefs) => prefs.scripting.allowExecution;
+bool b(document) => document.allowExecution;
+bool c(settings) => settings.agentTools().allowExecution;
 ''',
           'tom_webwork_core/lib/src/doc_read.dart':
               "Object? d(doc) => doc.preferences['scripting']?['allowScriptExecution'];\n",
@@ -412,7 +412,7 @@ bool c(settings) => settings.agentTools().allowScriptExecution;
       expect(
         messages,
         contains(
-          'run.dart reads allowScriptExecution from '
+          'run.dart reads allowExecution from '
           '"scripting"',
         ),
       );
@@ -440,22 +440,39 @@ bool c(settings) => settings.agentTools().allowScriptExecution;
       expect(violations, hasLength(6), reason: messages);
     });
 
-    test('WONEQR58-6a: withScriptExecution called anywhere but the grant '
-        'dialog fires, a tear-off included', () {
+    test('WONEQR58-6a: the Webwork mint called anywhere but the grant '
+        'dialog, or the framework constructor anywhere but the home, fires — '
+        'a tear-off included', () {
       final root = fixture(
         tree({
           'tom_webwork_ui/lib/src/token_login.dart':
-              'Object f() => WebworkAgentInvocation.withScriptExecution('
+              'Object f() => webworkAgentInvocationWithScriptExecution('
               "residualRiskShown: '');\n",
           'tom_webwork_core/lib/src/remote.dart':
-              'final mint = WebworkAgentInvocation.withScriptExecution;\n',
+              'final mint = AgentInvocation.withExecution;\n',
+          'tom_webwork_core/lib/src/tear_off.dart':
+              'final mint = webworkAgentInvocationWithScriptExecution;\n',
         }),
       );
       final messages = auditScriptConsent(
         root,
       ).map((v) => v.message).join('\n');
-      expect(messages, contains('token_login.dart calls withScriptExecution'));
-      expect(messages, contains('remote.dart calls withScriptExecution'));
+      expect(
+        messages,
+        contains(
+          'token_login.dart calls webworkAgentInvocationWithScriptExecution',
+        ),
+      );
+      expect(
+        messages,
+        contains(
+          'tear_off.dart calls webworkAgentInvocationWithScriptExecution',
+        ),
+      );
+      expect(
+        messages,
+        contains('remote.dart calls AgentInvocation.withExecution'),
+      );
     });
 
     test('WONEQR58-6b: a grant site that stopped granting, or no holder read '
@@ -466,8 +483,11 @@ bool c(settings) => settings.agentTools().allowScriptExecution;
       final messages = auditScriptConsent(
         fixture(files),
       ).map((v) => v.message).join('\n');
-      expect(messages, contains('does not call withScriptExecution'));
-      expect(messages, contains('no read of allowScriptExecution'));
+      expect(
+        messages,
+        contains('does not call webworkAgentInvocationWithScriptExecution'),
+      );
+      expect(messages, contains('no read of allowExecution'));
     });
   });
 
@@ -518,6 +538,7 @@ bool c(settings) => settings.agentTools().allowScriptExecution;
         28: 'twenty-eight',
         29: 'twenty-nine',
         30: 'thirty',
+        31: 'thirty-one',
       };
       expect(
         cli,

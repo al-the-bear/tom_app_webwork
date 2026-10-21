@@ -127,7 +127,7 @@ void main() {
         ['webwork_list_documents', 'webwork_find_sections'],
       );
       expect(
-        app.audit.entries.map((e) => e.documentLocator),
+        app.audit.entries.map((e) => e.locator),
         everyElement(isNull),
       );
     },

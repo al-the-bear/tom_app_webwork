@@ -13,6 +13,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 import 'package:tom_webwork_app/main.dart';
@@ -95,8 +96,10 @@ void main() {
 
     expect(resolution.found, isFalse);
     expect(resolution.setting, '/nonexistent/webwork/node');
-    expect(resolution.report,
-        '"/nonexistent/webwork/node" does not exist (the Node.js path setting)');
+    expect(
+      resolution.report,
+      '"/nonexistent/webwork/node" does not exist (the Node.js path setting)',
+    );
 
     final event = log.events.single;
     expect(event.operation, 'ai.node.resolved');
@@ -104,10 +107,16 @@ void main() {
     expect(event.fields['executable'], isNull);
     expect(event.fields['setting'], '/nonexistent/webwork/node');
     expect(event.fields['report'], resolution.report);
-    expect(event.fields['looked'], ['setting: /nonexistent/webwork/node → absent']);
-    expect(event.fields['path'], isA<List<String>>(),
-        reason: 'the PATH the process got is in the log, which is the whole '
-            'point for an app started from Finder');
+    expect(event.fields['looked'], [
+      'setting: /nonexistent/webwork/node → absent',
+    ]);
+    expect(
+      event.fields['path'],
+      isA<List<String>>(),
+      reason:
+          'the PATH the process got is in the log, which is the whole '
+          'point for an app started from Finder',
+    );
   });
 
   test('WONEQRB4-41: without a setting the resolver searches this machine, '
@@ -122,26 +131,30 @@ void main() {
     expect(resolution.looked, isNotEmpty, reason: 'it looked somewhere');
     // Whether this machine has a Node 20 is the machine's business; what the
     // root promises is that the answer and its account are logged.
-    expect(event.level, resolution.found
-        ? TomDiagnosticLevel.info
-        : TomDiagnosticLevel.warn);
+    expect(
+      event.level,
+      resolution.found ? TomDiagnosticLevel.info : TomDiagnosticLevel.warn,
+    );
     expect(event.fields['executable'], resolution.executable);
   });
 
   testWidgets('WONEQRB4-42: a changed ai.nodePath rebuilds the selector over '
-      'the new path; a change that is neither pin nor path does not',
-      (tester) async {
+      'the new path; a change that is neither pin nor path does not', (
+    tester,
+  ) async {
     final built = <_Built>[];
-    await tester.pumpWidget(WebworkApp(
-      auditLog: WebworkMemoryAuditLog(),
-      aiTransports: (settings) {
-        final transport = _Built(settings);
-        built.add(transport);
-        return [transport];
-      },
-      secrets: TomInMemorySecretStore(),
-      dataDirectory: dir.path,
-    ));
+    await tester.pumpWidget(
+      WebworkApp(
+        auditLog: AgentMemoryAuditLog(),
+        aiTransports: (settings) {
+          final transport = _Built(settings);
+          built.add(transport);
+          return [transport];
+        },
+        secrets: TomInMemorySecretStore(),
+        dataDirectory: dir.path,
+      ),
+    );
     await tester.pumpAndSettle();
     final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));
     expect([for (final t in built) t.settings.nodePath], [null]);
@@ -157,9 +170,13 @@ void main() {
       }
     });
     await tester.pump();
-    expect([for (final t in built) t.settings.nodePath], [null, '/x/node'],
-        reason: 'THE POINT: the transport keeps the Node it resolved, so a '
-            'new path is a new transport');
+    expect(
+      [for (final t in built) t.settings.nodePath],
+      [null, '/x/node'],
+      reason:
+          'THE POINT: the transport keeps the Node it resolved, so a '
+          'new path is a new transport',
+    );
     expect(built.first.closed, isTrue);
 
     app.ai.applySettings(app.ai.settings.copyWith(nodePath: null));
@@ -169,22 +186,30 @@ void main() {
       }
     });
     await tester.pump();
-    expect([for (final t in built) t.settings.nodePath],
-        [null, '/x/node', null], reason: 'back to discovery is a rebuild too');
+    expect(
+      [for (final t in built) t.settings.nodePath],
+      [null, '/x/node', null],
+      reason: 'back to discovery is a rebuild too',
+    );
   });
 
   testWidgets('WONEQRB4-43: the desktop actions offer the executable dialog, '
       'through the platform pickers', (tester) async {
-    await tester.pumpWidget(WebworkApp(
-      auditLog: WebworkMemoryAuditLog(),
-      aiTransports: (_) => const [],
-      secrets: TomInMemorySecretStore(),
-      dataDirectory: dir.path,
-    ));
+    await tester.pumpWidget(
+      WebworkApp(
+        auditLog: AgentMemoryAuditLog(),
+        aiTransports: (_) => const [],
+        secrets: TomInMemorySecretStore(),
+        dataDirectory: dir.path,
+      ),
+    );
     await tester.pumpAndSettle();
     final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));
-    expect(app.actions, isA<WebworkExecutablePicker>(),
-        reason: 'so the settings section offers Choose on the desktop');
+    expect(
+      app.actions,
+      isA<WebworkExecutablePicker>(),
+      reason: 'so the settings section offers Choose on the desktop',
+    );
 
     final actions = WebworkLocalFileActions(
       app,

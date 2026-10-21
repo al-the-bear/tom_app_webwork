@@ -16,9 +16,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_app/main.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
@@ -102,19 +102,21 @@ Future<(WebworkAppState, WebworkWorkspaceBrowser)> _boot(
   tester.view.physicalSize = goldenDesktopSize;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(RepaintBoundary(
-    key: _boundary,
-    child: WebworkApp(
-      dataDirectory: _data.path,
-      auditLog: WebworkMemoryAuditLog(),
-      secrets: TomInMemorySecretStore(),
-      // The stand-in transport's state is the test's, so its sessions run here.
-      aiSessions: AgentSdkSessionManager(
-        hosting: AgentSdkSessionHosting.inProcess,
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: _boundary,
+      child: WebworkApp(
+        dataDirectory: _data.path,
+        auditLog: AgentMemoryAuditLog(),
+        secrets: TomInMemorySecretStore(),
+        // The stand-in transport's state is the test's, so its sessions run here.
+        aiSessions: AgentSdkSessionManager(
+          hosting: AgentSdkSessionHosting.inProcess,
+        ),
+        aiTransports: (_) => [FakeAiTransport()],
       ),
-      aiTransports: (_) => [FakeAiTransport()],
     ),
-  ));
+  );
   await _real(tester);
   final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));
   final browser = (app.workspaceHost! as WebworkLocalWorkspaceHost).browser;
@@ -125,7 +127,9 @@ Future<(WebworkAppState, WebworkWorkspaceBrowser)> _boot(
     await browser.selectPreset(preset);
   });
   for (final folder in ['garden', 'scripts']) {
-    if ((browser.model?.children[''] ?? const []).any((n) => n.path == folder)) {
+    if ((browser.model?.children[''] ?? const []).any(
+      (n) => n.path == folder,
+    )) {
       browser.toggle(folder);
     }
   }
@@ -137,7 +141,11 @@ Future<(WebworkAppState, WebworkWorkspaceBrowser)> _boot(
 Future<void> _shot(WidgetTester tester, String name) async {
   await settle(tester);
   expect(tester.takeException(), isNull);
-  await expectGolden(tester, find.byKey(_boundary), 'macos/workspace_$name.png');
+  await expectGolden(
+    tester,
+    find.byKey(_boundary),
+    'macos/workspace_$name.png',
+  );
 }
 
 bool _row(String path) =>
@@ -147,38 +155,44 @@ void _case(
   String id,
   String description,
   Future<void> Function(WidgetTester) body,
-) =>
-    testWidgets(
-      '$id: $description [1011]',
-      (tester) async {
-        if (goldenSkipReason case final reason?) {
-          markTestSkipped(reason);
-          return;
-        }
-        await body(tester);
-      },
-      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-    );
+) => testWidgets(
+  '$id: $description [1011]',
+  (tester) async {
+    if (goldenSkipReason case final reason?) {
+      markTestSkipped(reason);
+      return;
+    }
+    await body(tester);
+  },
+  variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+);
 
 void main() {
   setUpAll(() async {
     await loadGoldenFonts();
-    useTestlogComparator('test/goldens/wonetesta10_workspace_goldens_test.dart');
+    useTestlogComparator(
+      'test/goldens/wonetesta10_workspace_goldens_test.dart',
+    );
   });
 
-  _case('WONETESTA10-G1', 'All files: everything but hidden and gitignored '
-      'entries, the todo siblings shown and badged', (tester) async {
-    await _boot(tester, preset: 'All files');
-    expect(_row('garden/todos-archived.garden.todo.yaml'), isTrue);
-    expect(_row('scripts/data.bin'), isTrue);
-    expect(_row('build'), isFalse);
-    expect(_row('.hidden'), isFalse);
-    expect(find.byKey(const Key('webwork-workspace-hidden')), findsOneWidget);
-    await _shot(tester, 'all_files');
-  });
+  _case(
+    'WONETESTA10-G1',
+    'All files: everything but hidden and gitignored '
+        'entries, the todo siblings shown and badged',
+    (tester) async {
+      await _boot(tester, preset: 'All files');
+      expect(_row('garden/todos-archived.garden.todo.yaml'), isTrue);
+      expect(_row('scripts/data.bin'), isTrue);
+      expect(_row('build'), isFalse);
+      expect(_row('.hidden'), isFalse);
+      expect(find.byKey(const Key('webwork-workspace-hidden')), findsOneWidget);
+      await _shot(tester, 'all_files');
+    },
+  );
 
-  _case('WONETESTA10-G2', 'Text files: binaries and images gone, text kept',
-      (tester) async {
+  _case('WONETESTA10-G2', 'Text files: binaries and images gone, text kept', (
+    tester,
+  ) async {
     await _boot(tester, preset: 'Text files');
     expect(_row('scripts/sync.sh'), isTrue);
     expect(_row('scripts/data.bin'), isFalse);
@@ -186,39 +200,52 @@ void main() {
     await _shot(tester, 'text_files');
   });
 
-  _case('WONETESTA10-G3', 'Tom quest folder: quest documents, todo files and '
-      'YAML, with siblings and history hidden', (tester) async {
-    await _boot(tester, preset: 'Tom quest folder');
-    expect(_row('garden/overview.garden.md'), isTrue);
-    expect(_row('garden/todos.garden.todo.yaml'), isTrue);
-    expect(_row('garden/session-todo.mbp.garden.todo.yaml'), isTrue);
-    expect(_row('garden/todos-archived.garden.todo.yaml'), isFalse);
-    expect(_row('garden/history'), isFalse);
-    expect(_row('scripts'), isFalse);
-    await _shot(tester, 'quest_folder');
-  });
+  _case(
+    'WONETESTA10-G3',
+    'Tom quest folder: quest documents, todo files and '
+        'YAML, with siblings and history hidden',
+    (tester) async {
+      await _boot(tester, preset: 'Tom quest folder');
+      expect(_row('garden/overview.garden.md'), isTrue);
+      expect(_row('garden/todos.garden.todo.yaml'), isTrue);
+      expect(_row('garden/session-todo.mbp.garden.todo.yaml'), isTrue);
+      expect(_row('garden/todos-archived.garden.todo.yaml'), isFalse);
+      expect(_row('garden/history'), isFalse);
+      expect(_row('scripts'), isFalse);
+      await _shot(tester, 'quest_folder');
+    },
+  );
 
-  _case('WONETESTA10-G4', 'the list of hidden entries, each with its reason',
-      (tester) async {
+  _case('WONETESTA10-G4', 'the list of hidden entries, each with its reason', (
+    tester,
+  ) async {
     await _boot(tester, preset: 'Tom quest folder');
     await tester.tap(find.byKey(const Key('webwork-workspace-hidden')));
     await _real(tester);
-    expect(find.byKey(const Key('webwork-workspace-hidden-list')),
-        findsOneWidget);
+    expect(
+      find.byKey(const Key('webwork-workspace-hidden-list')),
+      findsOneWidget,
+    );
     await _shot(tester, 'hidden_list');
   });
 
-  _case('WONETESTA10-G5', 'a plain text file opened from the tree, in the '
-      'text editor with its format named', (tester) async {
-    final (app, _) = await _boot(tester, preset: 'All files');
-    await tester
-        .tap(find.byKey(const Key('webwork-workspace-row-scripts/sync.sh')));
-    await _real(tester);
-    expect(app.workspace.activeItem, isA<WebworkFileTab>());
-    expect(find.byKey(const Key('webwork-text-editor')), findsOneWidget);
-    expect(
+  _case(
+    'WONETESTA10-G5',
+    'a plain text file opened from the tree, in the '
+        'text editor with its format named',
+    (tester) async {
+      final (app, _) = await _boot(tester, preset: 'All files');
+      await tester.tap(
+        find.byKey(const Key('webwork-workspace-row-scripts/sync.sh')),
+      );
+      await _real(tester);
+      expect(app.workspace.activeItem, isA<WebworkFileTab>());
+      expect(find.byKey(const Key('webwork-text-editor')), findsOneWidget);
+      expect(
         tester.widget<Text>(find.byKey(const Key('webwork-text-format'))).data,
-        'UTF-8 · LF');
-    await _shot(tester, 'file_tab');
-  });
+        'UTF-8 · LF',
+      );
+      await _shot(tester, 'file_tab');
+    },
+  );
 }

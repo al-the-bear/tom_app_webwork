@@ -6,6 +6,7 @@ library;
 import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 
@@ -78,23 +79,23 @@ WebworkWithholdingResolver aiOff(
   admits: (_, locator) => !off.contains(locator),
 );
 
-WebworkAgentToolBinding bind(
+AgentToolBinding<WebworkAgentToolContext> bind(
   List<WebworkAgentDocument> documents, {
-  WebworkAgentToolRegistry? registry,
-  WebworkAuditLog? audit,
+  AgentToolRegistry<WebworkAgentToolContext>? registry,
+  AgentAuditLog? audit,
   WebworkWithholdingResolver? withholding,
-}) => WebworkAgentToolBinding(
-  registry: registry,
+}) => AgentToolBinding(
+  registry: registry ?? webworkAgentTools,
   context: WebworkAgentToolContext(
     documents: documents,
-    invocation: WebworkAgentInvocation.mint(),
-    audit: audit ?? WebworkMemoryAuditLog(),
+    invocation: webworkAgentInvocation(),
+    audit: audit ?? AgentMemoryAuditLog(),
     withholding: withholding,
   ),
 );
 
 /// A model that makes these calls, in order, then answers [answer].
-Future<String> Function(WebworkAgentToolBinding) script(
+Future<String> Function(AgentToolBinding<WebworkAgentToolContext>) script(
   List<(String, Map<String, Object?>)> calls, {
   String answer = 'done',
 }) => (binding) async {
@@ -112,10 +113,12 @@ void main() {
         tool['name']! as String,
     ];
 
-    Future<Map<String, Object?>?> list(WebworkAgentToolBinding binding) =>
-        WebworkInProcessMcpServer(
-          binding,
-        ).handle({'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list'});
+    Future<Map<String, Object?>?> list(
+      AgentToolBinding<WebworkAgentToolContext> binding,
+    ) => AgentInProcessMcpServer(
+      binding,
+      serverName: webworkAgentServerName,
+    ).handle({'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list'});
 
     test(
       'WONEPRPD140-1: both render the ten registry tools, and nothing else',
@@ -143,12 +146,16 @@ void main() {
         for (final d in binding.nativeDeclarations()) d['name'],
       ], isNot(contains('webwork_get_toc')));
       expect(mcpNames(await list(binding)), registry.names);
-      final called = await WebworkInProcessMcpServer(binding).handle({
-        'jsonrpc': '2.0',
-        'id': 2,
-        'method': 'tools/call',
-        'params': {'name': 'webwork_get_toc', 'arguments': {}},
-      });
+      final called =
+          await AgentInProcessMcpServer(
+            binding,
+            serverName: webworkAgentServerName,
+          ).handle({
+            'jsonrpc': '2.0',
+            'id': 2,
+            'method': 'tools/call',
+            'params': {'name': 'webwork_get_toc', 'arguments': {}},
+          });
       final result = called!['result']! as Map;
       expect(result['isError'], isTrue);
       expect(
@@ -175,7 +182,10 @@ void main() {
 
   group('WONEPRPD140 the in-process MCP server (§7.2)', () {
     test('WONEPRPD140-4: initialize, ping, notifications, errors', () async {
-      final server = WebworkInProcessMcpServer(bind([offer('a', docA())]));
+      final server = AgentInProcessMcpServer(
+        bind([offer('a', docA())]),
+        serverName: webworkAgentServerName,
+      );
       final init = await server.handle({
         'jsonrpc': '2.0',
         'id': 1,
@@ -184,7 +194,7 @@ void main() {
       });
       expect(
         (init!['result']! as Map)['protocolVersion'],
-        WebworkInProcessMcpServer.protocolVersion,
+        AgentInProcessMcpServer.protocolVersion,
       );
       expect(
         await server.handle({
@@ -219,9 +229,10 @@ void main() {
     test('WONEPRPD140-5: tools/call runs the registry tool, a refusal is an '
         'isError result, and the call is audited as mcp', () async {
       final document = docA();
-      final audit = WebworkMemoryAuditLog();
-      final server = WebworkInProcessMcpServer(
+      final audit = AgentMemoryAuditLog();
+      final server = AgentInProcessMcpServer(
         bind([offer('a.webwork', document)], audit: audit),
+        serverName: webworkAgentServerName,
       );
       final ok = await server.handle({
         'jsonrpc': '2.0',
@@ -252,7 +263,7 @@ void main() {
       expect(text, isNot(contains('password')));
 
       expect(
-        audit.entries.every((e) => e.entry == WebworkAuditEntryPoint.mcp),
+        audit.entries.every((e) => e.entry == AgentAuditEntryPoint.mcp),
         isTrue,
       );
       expect(audit.entries.last.denyReason, webworkAuditPasswordExcluded);
@@ -294,10 +305,10 @@ void main() {
       final b = docB();
       final undoA = WebworkUndoStack(a);
       final undoB = WebworkUndoStack(b);
-      final audit = WebworkMemoryAuditLog();
+      final audit = AgentMemoryAuditLog();
       final binding = bind([offer('a.webwork', a), offer('b.webwork', b)]);
 
-      final outcome = await WebworkAgentRun.execute(
+      final outcome = await AgentRun.execute(
         binding: binding,
         audit: audit,
         drive: script([
@@ -327,7 +338,7 @@ void main() {
         },
       );
 
-      expect(outcome.status, WebworkAgentRunStatus.accepted);
+      expect(outcome.status, AgentRunStatus.accepted);
       expect(outcome.answer, 'done');
       expect(a.sections[idNote]!.headline, 'A1');
       expect(b.sections[idNoteB]!.headline, 'B1');
@@ -342,7 +353,7 @@ void main() {
       expect(undoA.canUndo, isFalse);
       expect(audit.entries, hasLength(3));
       expect(
-        audit.entries.every((e) => e.outcome == WebworkAuditOutcome.applied),
+        audit.entries.every((e) => e.outcome == AgentAuditOutcome.applied),
         isTrue,
       );
     });
@@ -352,11 +363,11 @@ void main() {
       final a = docA();
       final b = docB();
       final undoA = WebworkUndoStack(a);
-      final audit = WebworkMemoryAuditLog();
+      final audit = AgentMemoryAuditLog();
       final binding = bind([offer('a.webwork', a), offer('b.webwork', b)]);
       var asked = false;
 
-      final outcome = await WebworkAgentRun.execute(
+      final outcome = await AgentRun.execute(
         binding: binding,
         audit: audit,
         drive: script([
@@ -384,7 +395,7 @@ void main() {
         confirm: (_) async => asked = true,
       );
 
-      expect(outcome.status, WebworkAgentRunStatus.rolledBack);
+      expect(outcome.status, AgentRunStatus.rolledBack);
       expect(outcome.failedStep, 2);
       expect(asked, isFalse, reason: 'a failed run is never offered');
       expect(b.sections[idNoteB]!.headline, 'Monday');
@@ -395,12 +406,12 @@ void main() {
       );
       expect(
         outcome.steps[2].error!.code,
-        WebworkAgentErrorCode.transactionFailed,
+        AgentToolErrorCode.transactionFailed,
       );
       expect(undoA.canUndo, isFalse);
       // The record of the attempt is kept, as rolled back.
       expect(audit.entries.first.op, 'updateHeadline');
-      expect(audit.entries.first.outcome, WebworkAuditOutcome.rolledBack);
+      expect(audit.entries.first.outcome, AgentAuditOutcome.rolledBack);
       expect(audit.entries, hasLength(3));
     });
 
@@ -409,8 +420,8 @@ void main() {
       () async {
         final a = docA();
         final undoA = WebworkUndoStack(a);
-        final audit = WebworkMemoryAuditLog();
-        final outcome = await WebworkAgentRun.execute(
+        final audit = AgentMemoryAuditLog();
+        final outcome = await AgentRun.execute(
           binding: bind([offer('a.webwork', a)]),
           audit: audit,
           drive: script([
@@ -421,13 +432,13 @@ void main() {
           ]),
           confirm: (_) async => false,
         );
-        expect(outcome.status, WebworkAgentRunStatus.rejected);
+        expect(outcome.status, AgentRunStatus.rejected);
         expect(a.sections, hasLength(3));
         expect(a.sections[idRoot]!.children, hasLength(2));
         expect(undoA.canUndo, isFalse);
         expect(
           audit.entries.where((e) => e.op == 'createSection').single.outcome,
-          WebworkAuditOutcome.rolledBack,
+          AgentAuditOutcome.rolledBack,
         );
       },
     );
@@ -436,9 +447,9 @@ void main() {
       'WONEPRPD140-10: a model that cannot be reached rolls back too',
       () async {
         final a = docA();
-        final outcome = await WebworkAgentRun.execute(
+        final outcome = await AgentRun.execute(
           binding: bind([offer('a.webwork', a)]),
-          audit: WebworkMemoryAuditLog(),
+          audit: AgentMemoryAuditLog(),
           drive: (binding) async {
             await binding.dispatch('webwork_update_section', {
               'sectionId': idNote,
@@ -451,7 +462,7 @@ void main() {
             );
           },
         );
-        expect(outcome.status, WebworkAgentRunStatus.rolledBack);
+        expect(outcome.status, AgentRunStatus.rolledBack);
         expect(outcome.failedStep, isNull);
         expect(outcome.error, isA<LlmTransportException>());
         expect(a.sections[idNote]!.headline, 'Release notes');
@@ -459,9 +470,9 @@ void main() {
     );
 
     test('WONEPRPD140-11: the run commits its audit from a staging log', () {
-      final audit = WebworkMemoryAuditLog();
+      final audit = AgentMemoryAuditLog();
       expect(
-        () => WebworkAgentRun.execute(
+        () => AgentRun.execute(
           binding: bind([offer('a.webwork', docA())], audit: audit),
           audit: audit,
           drive: script(const []),
@@ -474,7 +485,7 @@ void main() {
         'copies, without writing or running code', () async {
       final a = docA();
       final binding = bind([offer('a.webwork', a)]);
-      final report = await WebworkAgentRun.dryRun(binding, [
+      final report = await AgentRun.dryRun(binding, [
         (
           name: 'webwork_update_section',
           arguments: {'sectionId': idNote, 'headline': 'Planned'},
@@ -483,7 +494,7 @@ void main() {
         (name: 'webwork_run_script', arguments: {'sectionId': idNote}),
       ]);
       expect([for (final s in report) s.ok], [true, false, false]);
-      expect(report[1].error!.code, WebworkAgentErrorCode.notFound);
+      expect(report[1].error!.code, AgentToolErrorCode.notFound);
       expect(report[2].notSimulated, isTrue);
       expect(a.sections[idNote]!.headline, 'Release notes');
       expect(
@@ -499,10 +510,9 @@ void main() {
       'WONEPRPD140-13: a document with AI off is refused, and says so',
       () async {
         final a = docA();
-        final binding = bind(
-          [offer('a.webwork', a)],
-          withholding: aiOff({'a.webwork': a}, {'a.webwork'}),
-        );
+        final binding = bind([
+          offer('a.webwork', a),
+        ], withholding: aiOff({'a.webwork': a}, {'a.webwork'}));
         final answer = await binding.dispatch('webwork_get_section', {
           'sectionId': idNote,
         });

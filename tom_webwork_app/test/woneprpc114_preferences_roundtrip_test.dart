@@ -16,6 +16,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_app/main.dart';
@@ -33,12 +34,14 @@ void main() {
     WidgetTester tester,
     TomSecretStore secrets,
   ) async {
-    await tester.pumpWidget(WebworkApp(
-      auditLog: WebworkMemoryAuditLog(),
-      aiTransports: (_) => const [],
-      secrets: secrets,
-      dataDirectory: dir.path,
-    ));
+    await tester.pumpWidget(
+      WebworkApp(
+        auditLog: AgentMemoryAuditLog(),
+        aiTransports: (_) => const [],
+        secrets: secrets,
+        dataDirectory: dir.path,
+      ),
+    );
     await tester.pumpAndSettle();
     return WebworkAppState.of(tester.element(find.byType(WebworkShell)));
   }
@@ -48,17 +51,24 @@ void main() {
     final secrets = TomInMemorySecretStore();
 
     final app = await launch(tester, secrets);
-    expect(app.preferences.preferences.themeMode, WebworkThemeMode.system,
-        reason: 'the defaults, which are what a workspace with no container '
-            'does');
+    expect(
+      app.preferences.preferences.themeMode,
+      WebworkThemeMode.system,
+      reason:
+          'the defaults, which are what a workspace with no container '
+          'does',
+    );
 
     expect(
-      await app.preferences.apply(const WebworkRoamingPreferences(
-        themeMode: WebworkThemeMode.dark,
-        defaultCategories: ['zeta', 'alpha'],
-      )),
+      await app.preferences.apply(
+        const WebworkRoamingPreferences(
+          themeMode: WebworkThemeMode.dark,
+          defaultCategories: ['zeta', 'alpha'],
+        ),
+      ),
       isTrue,
-      reason: 'the write path is bound by this root — a false here would mean '
+      reason:
+          'the write path is bound by this root — a false here would mean '
           'the panel reported "applied, but not saved" on a build that can '
           'save perfectly well',
     );
@@ -84,12 +94,15 @@ void main() {
       directory: dir.path,
     );
     expect(
-      await seed.persistPreferences(const WebworkRoamingPreferences(
-          themeMode: WebworkThemeMode.light, defaultCategories: ['docs'])),
+      await seed.persistPreferences(
+        const WebworkRoamingPreferences(
+          themeMode: WebworkThemeMode.light,
+          defaultCategories: ['docs'],
+        ),
+      ),
       isTrue,
     );
-    final container =
-        File('${dir.path}/$webworkSettingsFileName');
+    final container = File('${dir.path}/$webworkSettingsFileName');
     final before = container.readAsBytesSync();
 
     final app = await launch(tester, secrets);
@@ -103,20 +116,26 @@ void main() {
     expect(container.readAsBytesSync(), before);
   });
 
-  testWidgets('WONEPRPC114-R3: the MaterialApp follows the controller [0923]',
-      (tester) async {
+  testWidgets('WONEPRPC114-R3: the MaterialApp follows the controller [0923]', (
+    tester,
+  ) async {
     // The join the section suite cannot see. Before this the root held its own
     // field, so a panel that changed the controller would have been correct
     // and the screen would not have moved.
     final app = await launch(tester, TomInMemorySecretStore());
-    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
-        ThemeMode.system);
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+      ThemeMode.system,
+    );
 
-    await app.preferences
-        .apply(const WebworkRoamingPreferences(themeMode: WebworkThemeMode.dark));
+    await app.preferences.apply(
+      const WebworkRoamingPreferences(themeMode: WebworkThemeMode.dark),
+    );
     await tester.pumpAndSettle();
 
-    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
-        ThemeMode.dark);
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+      ThemeMode.dark,
+    );
   });
 }

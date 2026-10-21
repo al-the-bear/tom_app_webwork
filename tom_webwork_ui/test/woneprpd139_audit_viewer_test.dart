@@ -5,6 +5,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
@@ -17,17 +18,17 @@ const idRoot = '00000000-0000-4000-8000-0000000013b0';
 const idScript = '00000000-0000-4000-8000-0000000013b1';
 const idNote = '00000000-0000-4000-8000-0000000013b2';
 
-WebworkAuditEntry entry(
+AgentAuditEntry entry(
   String op, {
   String scope = 'invocation-one',
   String document = 'a.webwork',
-  WebworkAuditOutcome outcome = WebworkAuditOutcome.applied,
+  AgentAuditOutcome outcome = AgentAuditOutcome.applied,
   String? denyReason,
-}) => WebworkAuditEntry(
+}) => AgentAuditEntry(
   op: op,
   targetId: idNote,
-  documentLocator: document,
-  entry: WebworkAuditEntryPoint.agent,
+  locator: document,
+  entry: AgentAuditEntryPoint.agent,
   scopeId: scope,
   allowed: denyReason == null,
   denyReason: denyReason,
@@ -48,7 +49,7 @@ class _AuditingHost extends FakeScriptHost {
   }
 }
 
-WebworkAppState _state({WebworkScriptHost? host, WebworkAuditLog? audit}) {
+WebworkAppState _state({WebworkScriptHost? host, AgentAuditLog? audit}) {
   final keys = WebworkKeyController(
     provider: TomKdbxKeyProvider(),
     store: TomInMemoryKeyStore(),
@@ -71,20 +72,23 @@ void main() {
     () async {
       final state = _state(host: _AuditingHost());
       addTearDown(state.dispose);
-      final document = WebworkDocument.of(rootId: idRoot, sections: [
-        WebworkSection(
-          id: idRoot,
-          headline: 'Root',
-          type: WebworkSectionType.container,
-          children: const [WebworkChild(ref: WebworkRef.section(idScript))],
-        ),
-        WebworkSection(
-          id: idScript,
-          headline: 'Tidy',
-          type: WebworkSectionType.script,
-          content: const {'language': 'dart', 'source': 'void main() {}'},
-        ),
-      ]);
+      final document = WebworkDocument.of(
+        rootId: idRoot,
+        sections: [
+          WebworkSection(
+            id: idRoot,
+            headline: 'Root',
+            type: WebworkSectionType.container,
+            children: const [WebworkChild(ref: WebworkRef.section(idScript))],
+          ),
+          WebworkSection(
+            id: idScript,
+            headline: 'Tidy',
+            type: WebworkSectionType.script,
+            content: const {'language': 'dart', 'source': 'void main() {}'},
+          ),
+        ],
+      );
 
       await state.scripts.run(
         document: document,
@@ -115,13 +119,13 @@ void main() {
   });
 
   group('WONEPRPD139 the viewer (§6.3)', () {
-    Future<WebworkMemoryAuditLog> show(WidgetTester tester) async {
-      final audit = WebworkMemoryAuditLog()
+    Future<AgentMemoryAuditLog> show(WidgetTester tester) async {
+      final audit = AgentMemoryAuditLog()
         ..append([
           entry('updateHeadline'),
           entry(
             'webwork_get_section',
-            outcome: WebworkAuditOutcome.denied,
+            outcome: AgentAuditOutcome.denied,
             denyReason: webworkAuditPasswordExcluded,
           ),
         ])

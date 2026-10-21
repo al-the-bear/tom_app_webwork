@@ -4,6 +4,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
@@ -37,7 +38,7 @@ class _Asker extends StatelessWidget {
   const _Asker({required this.ai, required this.answers});
 
   final WebworkAiController ai;
-  final List<WebworkAgentInvocation?> answers;
+  final List<AgentInvocation?> answers;
 
   @override
   Widget build(BuildContext context) => TextButton(
@@ -49,12 +50,12 @@ class _Asker extends StatelessWidget {
 
 void main() {
   group('WONEPRPD138 the grant', () {
-    Future<List<WebworkAgentInvocation?>> ask(
+    Future<List<AgentInvocation?>> ask(
       WidgetTester tester,
       WebworkAiController ai,
       Key choice,
     ) async {
-      final answers = <WebworkAgentInvocation?>[];
+      final answers = <AgentInvocation?>[];
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -94,11 +95,11 @@ void main() {
         const Key('webwork-script-execution-allow'),
       );
       final granted = answers.single!;
-      expect(granted.allowScriptExecution, isTrue);
+      expect(granted.allowExecution, isTrue);
       expect(granted.stepBudget, 9);
 
       // The next ordinary entry is not granted: nothing was remembered.
-      expect(ai.mintInvocation().allowScriptExecution, isFalse);
+      expect(ai.mintInvocation().allowExecution, isFalse);
     });
 
     testWidgets('WONEPRPD138-U2: declining mints nothing', (tester) async {
@@ -131,7 +132,9 @@ void main() {
     }
 
     testWidgets('WONEPRPD138-U3: the budgets are absent with no script host '
-        '(the section stays, for its master switch — woneqr53)', (tester) async {
+        '(the section stays, for its master switch — woneqr53)', (
+      tester,
+    ) async {
       final state = _state();
       addTearDown(state.dispose);
       await show(tester, state);

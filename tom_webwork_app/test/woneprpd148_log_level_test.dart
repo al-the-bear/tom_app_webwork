@@ -13,6 +13,7 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_app/main.dart';
@@ -42,7 +43,7 @@ Future<void> _boot(WidgetTester tester, Directory dir) async {
   await tester.pumpWidget(
     WebworkApp(
       key: UniqueKey(),
-      auditLog: WebworkMemoryAuditLog(),
+      auditLog: AgentMemoryAuditLog(),
       aiTransports: (_) => const [],
       secrets: TomInMemorySecretStore(),
       dataDirectory: dir.path,
@@ -120,8 +121,7 @@ void main() {
       await _boot(tester, dir);
 
       final saved = await tester.runAsync(
-        () =>
-            _app(tester).diagnosticsLog!.setLevel(TomDiagnosticLevel.debug),
+        () => _app(tester).diagnosticsLog!.setLevel(TomDiagnosticLevel.debug),
       );
       expect(saved, isTrue);
       expect(
@@ -135,8 +135,7 @@ void main() {
       expect(_app(tester).diagnosticsLog!.level, TomDiagnosticLevel.debug);
 
       await tester.runAsync(
-        () =>
-            _app(tester).diagnosticsLog!.setLevel(TomDiagnosticLevel.info),
+        () => _app(tester).diagnosticsLog!.setLevel(TomDiagnosticLevel.info),
       );
       final device = _device(dir);
       await tester.runAsync(device.load);

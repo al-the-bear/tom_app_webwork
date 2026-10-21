@@ -13,6 +13,9 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
+  # The agent tool framework: tools, scope, invocation, audit, presentations.
+  tom_core_agent_tools:
+    path: ../../tom_ai/core/tom_core_agent_tools
   # The structured diagnostics port (package:tom_basics/diagnostics.dart) and,
   # in an io build, its rolling file sink.
   tom_basics:

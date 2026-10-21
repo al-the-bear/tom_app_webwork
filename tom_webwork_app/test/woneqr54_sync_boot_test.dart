@@ -10,6 +10,7 @@
 ///   the clock afterwards.
 library;
 
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -29,30 +30,34 @@ const _idIntro = '0e54a000-0000-4a5b-8c6d-000000000002';
 
 final _t0 = DateTime.utc(2026, 10, 5, 9);
 
-WebworkDocument _seed() => WebworkDocument.of(rootId: _idRoot, sections: [
-      WebworkSection(
-        id: _idRoot,
-        headline: 'Plan',
-        type: WebworkSectionType.container,
-        created: _t0,
-        modified: _t0,
-        children: [WebworkChild(ref: WebworkRef(sectionId: _idIntro))],
-      ),
-      WebworkSection(
-        id: _idIntro,
-        headline: 'Introduction',
-        type: WebworkSectionType.text,
-        created: _t0,
-        modified: _t0,
-        content: {'text': 'original'},
-      ),
-    ]);
+WebworkDocument _seed() => WebworkDocument.of(
+  rootId: _idRoot,
+  sections: [
+    WebworkSection(
+      id: _idRoot,
+      headline: 'Plan',
+      type: WebworkSectionType.container,
+      created: _t0,
+      modified: _t0,
+      children: [WebworkChild(ref: WebworkRef(sectionId: _idIntro))],
+    ),
+    WebworkSection(
+      id: _idIntro,
+      headline: 'Introduction',
+      type: WebworkSectionType.text,
+      created: _t0,
+      modified: _t0,
+      content: {'text': 'original'},
+    ),
+  ],
+);
 
 /// One edit, the same on both sides: a body edit and a preference.
 void _edit(WebworkDocument doc) {
   doc.updateContent(_idIntro, {'text': 'edited on the desktop'});
-  doc.updatePreferences(
-      WebworkPreferences.aiGroup, {WebworkPreferences.aiEnabledKey: false});
+  doc.updatePreferences(WebworkPreferences.aiGroup, {
+    WebworkPreferences.aiEnabledKey: false,
+  });
 }
 
 /// Every file under [root], path → content, with the two wall-clock stamps a
@@ -63,17 +68,13 @@ Map<String, String> _tree(Directory root) {
   final modified = RegExp(r'modified: .*');
   return {
     for (final file in root.listSync(recursive: true).whereType<File>())
-      file.path
-              .substring(root.path.length)
-              .replaceAll(stamp, '<stamp>'):
-          latin1
-              .decode(file.readAsBytesSync())
-              .replaceAll(modified, 'modified: <now>'),
+      file.path.substring(root.path.length).replaceAll(stamp, '<stamp>'): latin1
+          .decode(file.readAsBytesSync())
+          .replaceAll(modified, 'modified: <now>'),
   };
 }
 
-Future<WebworkAppSettings> _settings(
-        Directory dir, TomSecretStore secrets) =>
+Future<WebworkAppSettings> _settings(Directory dir, TomSecretStore secrets) =>
     WebworkAppSettings.local(
       keys: TomKdbxKeyProvider(),
       secrets: secrets,
@@ -81,13 +82,18 @@ Future<WebworkAppSettings> _settings(
     );
 
 Future<WebworkAppState> _boot(
-    WidgetTester tester, Directory dir, TomSecretStore secrets) async {
-  await tester.pumpWidget(WebworkApp(
-    auditLog: WebworkMemoryAuditLog(),
-    aiTransports: (_) => const [],
-    secrets: secrets,
-    dataDirectory: dir.path,
-  ));
+  WidgetTester tester,
+  Directory dir,
+  TomSecretStore secrets,
+) async {
+  await tester.pumpWidget(
+    WebworkApp(
+      auditLog: AgentMemoryAuditLog(),
+      aiTransports: (_) => const [],
+      secrets: secrets,
+      dataDirectory: dir.path,
+    ),
+  );
   await tester.pumpAndSettle();
   return WebworkAppState.of(tester.element(find.byType(WebworkShell)));
 }
@@ -98,46 +104,61 @@ void main() {
   setUp(() => dir = Directory.systemTemp.createTempSync('webwork-woneqr54-'));
   tearDown(() => dir.deleteSync(recursive: true));
 
-  testWidgets('WONEQR54-7: the stored sync group reaches the controller and the '
-      'scheduler at boot [1005]', (tester) async {
-    final secrets = TomInMemorySecretStore();
-    final stored = WebworkSyncSettings(
-      enabled: false,
-      pollInterval: const Duration(seconds: 900),
-      targets: const {'github:acme/docs/'},
-      directions: const {
-        'github:acme/docs/plan.webwork': TomSyncDirection.pullOnly,
-      },
-      backoff: const TomBackoffPolicy(
-        throttleFallback: Duration(seconds: 90),
-        blockFallback: Duration(minutes: 40),
-        jitterPercent: 10,
-      ),
-    );
-    expect(stored.encode(), isNot(WebworkSyncSettings.defaults.encode()),
-        reason: 'a group equal to the defaults would arrive whether or not '
-            'boot read it');
-    expect(await (await _settings(dir, secrets)).persistSync(stored), isTrue);
+  testWidgets(
+    'WONEQR54-7: the stored sync group reaches the controller and the '
+    'scheduler at boot [1005]',
+    (tester) async {
+      final secrets = TomInMemorySecretStore();
+      final stored = WebworkSyncSettings(
+        enabled: false,
+        pollInterval: const Duration(seconds: 900),
+        targets: const {'github:acme/docs/'},
+        directions: const {
+          'github:acme/docs/plan.webwork': TomSyncDirection.pullOnly,
+        },
+        backoff: const TomBackoffPolicy(
+          throttleFallback: Duration(seconds: 90),
+          blockFallback: Duration(minutes: 40),
+          jitterPercent: 10,
+        ),
+      );
+      expect(
+        stored.encode(),
+        isNot(WebworkSyncSettings.defaults.encode()),
+        reason:
+            'a group equal to the defaults would arrive whether or not '
+            'boot read it',
+      );
+      expect(await (await _settings(dir, secrets)).persistSync(stored), isTrue);
 
-    final app = await _boot(tester, dir, secrets);
+      final app = await _boot(tester, dir, secrets);
 
-    expect(app.sync.settings.encode(), stored.encode(),
-        reason: 'the controller holds what the container holds');
-    final scheduler = app.sync.scheduler!;
-    expect(scheduler.policy.enabled, isFalse);
-    expect(scheduler.pollInterval, const Duration(seconds: 900));
-    expect(scheduler.policy.backoff, stored.backoff);
-    expect(scheduler.policy.directionFor('github:acme/docs/plan.webwork'),
-        TomSyncDirection.pullOnly);
-  });
+      expect(
+        app.sync.settings.encode(),
+        stored.encode(),
+        reason: 'the controller holds what the container holds',
+      );
+      final scheduler = app.sync.scheduler!;
+      expect(scheduler.policy.enabled, isFalse);
+      expect(scheduler.pollInterval, const Duration(seconds: 900));
+      expect(scheduler.policy.backoff, stored.backoff);
+      expect(
+        scheduler.policy.directionFor('github:acme/docs/plan.webwork'),
+        TomSyncDirection.pullOnly,
+      );
+    },
+  );
 
   testWidgets('WONEQR54-3: with sync.enabled false a local document opens and '
-      'saves exactly as without sync, and nothing runs afterwards [1005]',
-      (tester) async {
+      'saves exactly as without sync, and nothing runs afterwards [1005]', (
+    tester,
+  ) async {
     final secrets = TomInMemorySecretStore();
     expect(
-      await (await _settings(dir, secrets))
-          .persistSync(WebworkSyncSettings(enabled: false)),
+      await (await _settings(
+        dir,
+        secrets,
+      )).persistSync(WebworkSyncSettings(enabled: false)),
       isTrue,
     );
     final synced = Directory('${dir.path}/root')..createSync();
@@ -148,11 +169,13 @@ void main() {
     // The same seed in two places, written the same way.
     await tester.runAsync(() async {
       final seeder = WebworkDocumentStore(
-          backends: const [TomLocalFileSystemStorage()]);
+        backends: const [TomLocalFileSystemStorage()],
+      );
       for (final locator in [rootLocator, plainLocator]) {
         await seeder.save(
-            WebworkOpenDocument(locator: locator, document: _seed()),
-            now: _t0);
+          WebworkOpenDocument(locator: locator, document: _seed()),
+          now: _t0,
+        );
       }
     });
     final seedTree = _tree(plain);
@@ -163,16 +186,23 @@ void main() {
 
     // Through the root: its lifecycle's store, into its workspace — which is
     // what tracks the document on the sync loop.
-    final opened = (await tester.runAsync(() => app.lifecycle.open(rootLocator)))!;
+    final opened = (await tester.runAsync(
+      () => app.lifecycle.open(rootLocator),
+    ))!;
     app.workspace.openDocument(opened);
     await tester.pump();
-    expect(app.sync.isTracked(rootLocator), isTrue,
-        reason: 'the loop is present and holds the document — switched off, '
-            'not absent');
+    expect(
+      app.sync.isTracked(rootLocator),
+      isTrue,
+      reason:
+          'the loop is present and holds the document — switched off, '
+          'not absent',
+    );
 
     // Without sync: a bare store over the same backend, nothing else.
     final bare = WebworkDocumentStore(
-        backends: const [TomLocalFileSystemStorage()]);
+      backends: const [TomLocalFileSystemStorage()],
+    );
     final reference = (await tester.runAsync(() => bare.open(plainLocator)))!;
     expect(
       const WebworkSectionCodec().toMap(opened.document.sections[_idIntro]!),
@@ -190,10 +220,16 @@ void main() {
 
     expect(saved.conflicts, isEmpty);
     expect(saved.warnings, plainSaved.warnings);
-    expect(_tree(synced), _tree(plain),
-        reason: 'invariant 8: the same bytes as a save with no sync at all');
-    expect(_tree(plain), isNot(seedTree),
-        reason: 'the save wrote something, or the comparison is vacuous');
+    expect(
+      _tree(synced),
+      _tree(plain),
+      reason: 'invariant 8: the same bytes as a save with no sync at all',
+    );
+    expect(
+      _tree(plain),
+      isNot(seedTree),
+      reason: 'the save wrote something, or the comparison is vacuous',
+    );
 
     // Switched off means switched off: no poll is armed, no cycle has run,
     // and the clock passing a whole default interval writes nothing.
@@ -201,8 +237,11 @@ void main() {
     expect(scheduler.isPolling, isFalse);
     final before = _tree(synced);
     await tester.pump(TomSyncEngine.defaultPollInterval * 2);
-    expect(app.sync.statusFor(rootLocator)?.lastSyncedAt, isNull,
-        reason: 'no cycle ran');
+    expect(
+      app.sync.statusFor(rootLocator)?.lastSyncedAt,
+      isNull,
+      reason: 'no cycle ran',
+    );
     expect(_tree(synced), before);
 
     app.workspace.closeDocument(rootLocator);

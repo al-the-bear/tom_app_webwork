@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
@@ -34,7 +35,7 @@ class _ToolProvider extends LlmProvider {
   String get id => 'tool-provider';
 
   List<(String, Map<String, Object?>)> calls = [];
-  final List<WebworkAgentToolResult> answers = [];
+  final List<AgentToolResult> answers = [];
   final List<LlmRequest> requests = [];
 
   @override
@@ -57,7 +58,7 @@ class _ToolProvider extends LlmProvider {
 
   Stream<String> _answer(LlmRequest request) async* {
     requests.add(request);
-    final binding = request.toolBinding! as WebworkAgentToolBinding;
+    final binding = request.toolBinding! as AgentToolBinding;
     for (final (name, input) in calls) {
       answers.add(await binding.dispatch(name, input));
     }
@@ -212,7 +213,8 @@ Future<void> _ask(
   if (scripts) {
     // The run is docked in the trail view, whose view scrolls.
     await tester.ensureVisible(
-        find.byKey(const Key('webwork-agent-run-allow-scripts')));
+      find.byKey(const Key('webwork-agent-run-allow-scripts')),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('webwork-agent-run-allow-scripts')));
     await tester.pumpAndSettle();
@@ -278,10 +280,7 @@ void main() {
         'calls. 1 ran a script, which a dry run does not do.',
       );
       expect(find.byKey(const Key('webwork-agent-run-dry-1')), findsNothing);
-      expect(
-        find.byKey(const Key('webwork-agent-run-dry-2')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const Key('webwork-agent-run-dry-2')), findsOneWidget);
       expect(
         tester
             .widget<Text>(find.byKey(const Key('webwork-agent-run-dry-3')))
@@ -347,7 +346,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('webwork-agent-tools-allow-write')));
+      await tester.tap(
+        find.byKey(const Key('webwork-agent-tools-allow-write')),
+      );
       await tester.pumpAndSettle();
       expect(h.app.ai.agentToolSettings.defaultScope.allowWrite, isFalse);
       expect(h.app.ai.mintInvocation().scope.allowWrite, isFalse);

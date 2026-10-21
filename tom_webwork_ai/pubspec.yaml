@@ -22,6 +22,9 @@ dependencies:
     path: ../tom_webwork_core
 
 dev_dependencies:
+  # The agent tool framework: tools, scope, invocation, audit, presentations.
+  tom_core_agent_tools:
+    path: ../../tom_ai/core/tom_core_agent_tools
   # The protected value a password is held in.
   tom_crypto:
     path: ../../tom_ai/basics/tom_crypto

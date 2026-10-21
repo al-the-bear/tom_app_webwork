@@ -15,6 +15,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
@@ -593,10 +594,10 @@ void main() {
     //    in place, and kept or rolled back by the decision.
     WebworkDocument doc() => single(idRoot, idLocal, 'Chapter', 'body');
 
-    Future<WebworkProposalOutcome<String>> deferred(
+    Future<AgentProposalOutcome<String>> deferred(
       WebworkDocument d, {
       required bool keep,
-    }) => WebworkPreviewThenApply.run<String>(
+    }) => AgentPreviewThenApply.run<String>(
       atomically: webworkAtomicOver([d]),
       label: 'Generate content',
       propose: () async => 'generated paragraph',
@@ -609,10 +610,10 @@ void main() {
           webworkApplyGeneratedText(d.sections[idLocal]!, proposal),
     );
 
-    Future<WebworkProposalOutcome<String>> staged(
+    Future<AgentProposalOutcome<String>> staged(
       WebworkDocument d, {
       required bool keep,
-    }) => WebworkPreviewThenApply.run<String>(
+    }) => AgentPreviewThenApply.run<String>(
       atomically: webworkAtomicOver([d]),
       label: 'Agent run',
       propose: () async {
@@ -633,7 +634,7 @@ void main() {
       final d = doc();
       final undo = WebworkUndoStack(d);
       final outcome = await deferred(d, keep: true);
-      expect(outcome.status, WebworkProposalStatus.accepted);
+      expect(outcome.status, AgentProposalStatus.accepted);
       expect(d.sections[idLocal]!.content['blocks'], hasLength(2));
       expect(undo.undoCount, 1);
       await undo.undo();
@@ -646,7 +647,7 @@ void main() {
         final d = doc()..markClean();
         final undo = WebworkUndoStack(d);
         final outcome = await deferred(d, keep: false);
-        expect(outcome.status, WebworkProposalStatus.rejected);
+        expect(outcome.status, AgentProposalStatus.rejected);
         expect(outcome.proposal, 'generated paragraph');
         expect(d.sections[idLocal]!.content['blocks'], hasLength(1));
         expect(undo.undoCount, 0);
@@ -659,7 +660,7 @@ void main() {
       final d = doc();
       final undo = WebworkUndoStack(d);
       final outcome = await staged(d, keep: true);
-      expect(outcome.status, WebworkProposalStatus.accepted);
+      expect(outcome.status, AgentProposalStatus.accepted);
       expect(d.sections[idLocal]!.categories, ['drafted']);
       expect(d.sections[idLocal]!.headline, 'Chapter, revised');
       expect(undo.undoCount, 1, reason: 'two writes, one decision, one entry');
@@ -673,7 +674,7 @@ void main() {
       final d = doc();
       final undo = WebworkUndoStack(d);
       final outcome = await staged(d, keep: false);
-      expect(outcome.status, WebworkProposalStatus.rejected);
+      expect(outcome.status, AgentProposalStatus.rejected);
       expect(d.sections[idLocal]!.categories, isEmpty);
       expect(d.sections[idLocal]!.headline, 'Chapter');
       expect(undo.undoCount, 0);
@@ -684,7 +685,7 @@ void main() {
       () async {
         final d = doc();
         var asked = false;
-        final outcome = await WebworkPreviewThenApply.run<String>(
+        final outcome = await AgentPreviewThenApply.run<String>(
           atomically: webworkAtomicOver([d]),
           label: 'Agent run',
           propose: () async {
@@ -694,7 +695,7 @@ void main() {
           refuse: (_) => 'step 2 was refused',
           confirm: (_) async => asked = true,
         );
-        expect(outcome.status, WebworkProposalStatus.failed);
+        expect(outcome.status, AgentProposalStatus.failed);
         expect(outcome.refusal, 'step 2 was refused');
         expect(outcome.error, isNull);
         expect(asked, isFalse);
@@ -706,13 +707,13 @@ void main() {
       'WONEQR51-10f: a proposal that fails is reported, never thrown',
       () async {
         final d = doc();
-        final outcome = await WebworkPreviewThenApply.run<String>(
+        final outcome = await AgentPreviewThenApply.run<String>(
           atomically: webworkAtomicOver([d]),
           label: 'Generate content',
           propose: () => Future.error(StateError('no answer')),
           confirm: (_) async => true,
         );
-        expect(outcome.status, WebworkProposalStatus.failed);
+        expect(outcome.status, AgentProposalStatus.failed);
         expect(outcome.error, isA<StateError>());
         expect(outcome.proposal, isNull);
       },
@@ -720,20 +721,23 @@ void main() {
 
     test('WONEQR51-10g: the agent run and the shell\'s AI actions both go '
         'through the mechanism, and neither keeps a second one', () {
+      // The agent run is tom_core_agent_tools' AgentRun, itself a proposal
+      // under AgentPreviewThenApply; the shell drives it and opens no group of
+      // its own beside it.
       final agent = File(
-        'lib/src/agents/agent_binding.dart',
+        '${findWebworkRepoRoot().path}/tom_webwork_ui/lib/src/ai/agent_run.dart',
       ).readAsStringSync();
-      expect(agent, contains('WebworkPreviewThenApply.run'));
+      expect(agent, contains('AgentRun.execute'));
       expect(
         agent,
-        isNot(contains('runAtomically(label')),
+        isNot(contains('runGroup')),
         reason: 'the run opens no group of its own beside the mechanism',
       );
       final actions = File(
         '${findWebworkRepoRoot().path}/tom_webwork_ui/lib/'
         'src/ai/ai_actions.dart',
       ).readAsStringSync();
-      expect(actions, contains('WebworkPreviewThenApply.run'));
+      expect(actions, contains('AgentPreviewThenApply.run'));
       expect(
         actions,
         isNot(contains('runGroup(')),

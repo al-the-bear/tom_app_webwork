@@ -14,6 +14,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 import 'package:tom_webwork_app/main.dart';
@@ -36,10 +37,10 @@ class _SteppedTransport implements AgentSdkServerTransport {
 
   @override
   LlmCapabilities get capabilities => const LlmCapabilities(
-        canComplete: true,
-        canEmbed: false,
-        maxContextTokens: 100000,
-      );
+    canComplete: true,
+    canEmbed: false,
+    maxContextTokens: 100000,
+  );
 
   @override
   bool get isConnected => _connected;
@@ -72,7 +73,8 @@ void main() {
       'second session shows in a second tab; the panel state is written to '
       'the device file [1012]', (tester) async {
     final data = Directory(
-        '${Directory.current.path}/testlog/wonetesta18_trail_live_data');
+      '${Directory.current.path}/testlog/wonetesta18_trail_live_data',
+    );
     if (data.existsSync()) data.deleteSync(recursive: true);
     data.createSync(recursive: true);
     addTearDown(() {
@@ -83,74 +85,118 @@ void main() {
     addTearDown(tester.view.reset);
 
     final transport = _SteppedTransport();
-    await tester.pumpWidget(WebworkApp(
-      dataDirectory: data.path,
-      auditLog: WebworkMemoryAuditLog(),
-      secrets: TomInMemorySecretStore(),
-      aiSessions: AgentSdkSessionManager(
-        hosting: AgentSdkSessionHosting.inProcess,
+    await tester.pumpWidget(
+      WebworkApp(
+        dataDirectory: data.path,
+        auditLog: AgentMemoryAuditLog(),
+        secrets: TomInMemorySecretStore(),
+        aiSessions: AgentSdkSessionManager(
+          hosting: AgentSdkSessionHosting.inProcess,
+        ),
+        aiTransports: (_) => [transport],
       ),
-      aiTransports: (_) => [transport],
-    ));
+    );
     final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));
-    await waitFor(tester, () => app.ai.isAvailable && app.aiTrail.isAvailable,
-        what: 'AI to be available');
+    await waitFor(
+      tester,
+      () => app.ai.isAvailable && app.aiTrail.isAvailable,
+      what: 'AI to be available',
+    );
     expect(find.byKey(const Key('webwork-ai-trail-panel')), findsNothing);
 
     // A §5 action, through the shell's own controller.
-    final summary = app.ai.start(webworkAiRequest(task: WebworkAiTask.summarize, instruction: 'Summarize the notes.'));
-    await waitFor(tester, () => transport.runs.length == 1,
-        what: 'the run to reach the transport');
+    final summary = app.ai.start(
+      webworkAiRequest(
+        task: WebworkAiTask.summarize,
+        instruction: 'Summarize the notes.',
+      ),
+    );
+    await waitFor(
+      tester,
+      () => transport.runs.length == 1,
+      what: 'the run to reach the transport',
+    );
     final run = transport.runs.first;
 
     // Opened by the run starting (auto-open is on by default).
     expect(find.byKey(const Key('webwork-ai-trail-panel')), findsOneWidget);
     expect(find.text('Summarize the notes.'), findsOneWidget);
 
-    run.add(const AgentSdkTrailed(
-        LlmThinkingDelta('Looking at the notes first.')));
+    run.add(
+      const AgentSdkTrailed(LlmThinkingDelta('Looking at the notes first.')),
+    );
     await settle(tester);
     expect(find.text('Thinking'), findsOneWidget);
     expect(find.text('Looking at the notes first.'), findsOneWidget);
 
-    run.add(const AgentSdkTrailed(LlmToolCall(
-      callId: 'c1',
-      name: 'webwork_get_section',
-      arguments: {'sectionId': 'notes'},
-    )));
+    run.add(
+      const AgentSdkTrailed(
+        LlmToolCall(
+          callId: 'c1',
+          name: 'webwork_get_section',
+          arguments: {'sectionId': 'notes'},
+        ),
+      ),
+    );
     await settle(tester);
     expect(find.text('webwork_get_section'), findsOneWidget);
     expect(
-        tester
-            .widget<Text>(
-                find.byKey(const Key('webwork-ai-trail-tool-status-c1')))
-            .data,
-        'running');
+      tester
+          .widget<Text>(
+            find.byKey(const Key('webwork-ai-trail-tool-status-c1')),
+          )
+          .data,
+      'running',
+    );
 
-    run.add(const AgentSdkTrailed(LlmToolResult(
-        callId: 'c1', isError: false, text: 'Three notes.', fullLength: 12)));
+    run.add(
+      const AgentSdkTrailed(
+        LlmToolResult(
+          callId: 'c1',
+          isError: false,
+          text: 'Three notes.',
+          fullLength: 12,
+        ),
+      ),
+    );
     await settle(tester);
     expect(
-        tester
-            .widget<Text>(
-                find.byKey(const Key('webwork-ai-trail-tool-status-c1')))
-            .data,
-        'done');
+      tester
+          .widget<Text>(
+            find.byKey(const Key('webwork-ai-trail-tool-status-c1')),
+          )
+          .data,
+      'done',
+    );
     expect(find.text('Three notes.'), findsOneWidget);
 
     // While the default session is running, the chat session starts too.
-    final chat = app.ai.provider.run(webworkAiRequest(task: WebworkAiTask.agent, instruction: 'Tidy the headlines.'));
+    final chat = app.ai.provider.run(
+      webworkAiRequest(
+        task: WebworkAiTask.agent,
+        instruction: 'Tidy the headlines.',
+      ),
+    );
     var chatEnded = false;
     unawaited(chat.toList().then((_) => chatEnded = true));
-    await waitFor(tester, () => transport.runs.length == 2,
-        what: 'the chat run to reach the transport');
-    expect(find.byKey(const Key('webwork-ai-trail-tab-default')),
-        findsOneWidget);
+    await waitFor(
+      tester,
+      () => transport.runs.length == 2,
+      what: 'the chat run to reach the transport',
+    );
+    expect(
+      find.byKey(const Key('webwork-ai-trail-tab-default')),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('webwork-ai-trail-tab-chat')), findsOneWidget);
-    expect(find.byKey(const Key('webwork-ai-trail-running-default')),
-        findsOneWidget);
-    expect(find.byKey(const Key('webwork-ai-trail-running-chat')),
-        findsOneWidget);
+    expect(
+      find.byKey(const Key('webwork-ai-trail-running-default')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('webwork-ai-trail-running-chat')),
+      findsOneWidget,
+    );
     expect(app.aiTrail.runningCount, 2);
 
     run.add(const AgentSdkTrailed(LlmTextDelta('Three short notes.')));
@@ -159,23 +205,24 @@ void main() {
     unawaited(transport.runs[1].close());
     var summaryEnded = false;
     unawaited(summary.done.then((_) => summaryEnded = true));
-    await waitFor(tester, () => summaryEnded && chatEnded,
-        what: 'both runs to end');
+    await waitFor(
+      tester,
+      () => summaryEnded && chatEnded,
+      what: 'both runs to end',
+    );
     await settle(tester);
-    expect(find.byKey(const Key('webwork-ai-trail-running-default')),
-        findsNothing);
+    expect(
+      find.byKey(const Key('webwork-ai-trail-running-default')),
+      findsNothing,
+    );
     expect(find.text('Three short notes.'), findsOneWidget);
     expect(find.byKey(const Key('webwork-ai-trail-summary')), findsNWidgets(2));
 
     // The panel's open state reached the device file.
-    await waitFor(
-      tester,
-      () {
-        final file = File('${data.path}/${WebworkDeviceKeys.fileName}');
-        return file.existsSync() &&
-            file.readAsStringSync().contains('aiTrailPanel');
-      },
-      what: 'the panel state to be written',
-    );
+    await waitFor(tester, () {
+      final file = File('${data.path}/${WebworkDeviceKeys.fileName}');
+      return file.existsSync() &&
+          file.readAsStringSync().contains('aiTrailPanel');
+    }, what: 'the panel state to be written');
   });
 }

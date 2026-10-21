@@ -1,3 +1,4 @@
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
@@ -29,8 +30,9 @@ Future<void> main() async {
   // The D35 §6 trail, opened before the first frame for the journal's reason:
   // a call made in the first frames must land in the persisted stream. A
   // namespace of its own, because opening the stream lists its medium.
-  final audit =
-      await WebworkMediumAuditLog.open(tomOpenBrowserMedium('webwork.audit'));
+  final audit = await webworkOpenAuditLog(
+    tomOpenBrowserMedium('webwork.audit'),
+  );
   // D33 §3.3: this root's summary scope, registered once and proved to
   // analyse — in memory, which is the only way a browser can — before any
   // script section is offered the editor.
@@ -99,7 +101,7 @@ class WebworkWebApp extends StatefulWidget {
   /// The D35 §6 audit trail — IndexedDB in [main], and required for the
   /// reason the desktop root's is: the only default a widget could write is
   /// the in-memory log, which is not a record.
-  final WebworkAuditLog auditLog;
+  final AgentAuditLog auditLog;
 
   /// D33 §3's analyzer-backed script editor, as [main] opened it, or null for
   /// a session without one: `script` sections then keep the §3.7 editor. No
@@ -149,8 +151,8 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
   /// D3 §1.3 — never writable in a browser build: the Settings area's banner.
   final WebworkSettingsStorageStatus _settingsStorage =
       WebworkSettingsStorageStatus(
-    state: WebworkSettingsStorageState.notPersisted,
-  );
+        state: WebworkSettingsStorageState.notPersisted,
+      );
   late final TomCommitJournal _journal;
 
   /// The session's D3 §3 cache and the one backend that fills it.
@@ -203,9 +205,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     // in it. Held in a field because D3 §6's forget scrubs it.
     _cache = TomStorageCache(
       medium: TomMemoryBundleMedium(),
-      policy: () async => const TomCachePolicy(
-        quotaBytes: _sessionCacheBytes,
-      ),
+      policy: () async => const TomCachePolicy(quotaBytes: _sessionCacheBytes),
       diagnostics: _diagnostics,
     );
     _github = TomGitHubStorage(
@@ -230,7 +230,8 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     // the next visit. IndexedDB, whose quota is a share of the disk; a write
     // it still refuses is reported by the sync engine rather than dropped
     // (woneprpd157) — see `tom_core_storage`'s browser medium.
-    _deviceMedium = widget.journalMedium ?? tomOpenBrowserMedium('webwork.journal');
+    _deviceMedium =
+        widget.journalMedium ?? tomOpenBrowserMedium('webwork.journal');
     _journal = TomMediumCommitJournal(medium: _deviceMedium);
     _app = WebworkAppState(
       audit: widget.auditLog,
@@ -309,11 +310,13 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     _app.scriptSourceEditor = widget.scriptEditor?.editor;
     final editorReason = widget.scriptEditor?.unavailableReason;
     if (editorReason != null) {
-      _diagnostics.log(TomDiagnosticEvent(
-        operation: 'script.editor.unavailable',
-        level: TomDiagnosticLevel.warn,
-        fields: {'reason': editorReason},
-      ));
+      _diagnostics.log(
+        TomDiagnosticEvent(
+          operation: 'script.editor.unavailable',
+          level: TomDiagnosticLevel.warn,
+          fields: {'reason': editorReason},
+        ),
+      );
     }
     _scheduler.start();
     _removeUnloadGuard = installUnloadGuard(() => webworkWorkAtRisk(_app));
@@ -331,29 +334,29 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: _app.preferences,
-        builder: (context, _) => MaterialApp(
-          // The debug ribbon sits on the icon bar's last buttons.
-          debugShowCheckedModeBanner: false,
-          title: 'Webwork',
-          theme: webworkLightTheme(),
-          darkTheme: webworkDarkTheme(),
-          // The D3 §1.2 roaming `preferences` group, for **this session only**.
-          // There is no container to read it from or write it to here (D3 §5),
-          // so the controller starts at its defaults and the settings panel
-          // reports every write as "applied, but not saved" — which is exactly
-          // true, and only stays true because the root honours the applied
-          // value. A hardcoded `system` here would have made the panel's
-          // "in effect now" a lie on this platform alone.
-          themeMode: switch (_app.preferences.preferences.themeMode) {
-            WebworkThemeMode.system => ThemeMode.system,
-            WebworkThemeMode.light => ThemeMode.light,
-            WebworkThemeMode.dark => ThemeMode.dark,
-          },
-          home: WebworkAppScope(
-            state: _app,
-            child: const Scaffold(body: SafeArea(child: WebworkShell())),
-          ),
-        ),
-      );
+    listenable: _app.preferences,
+    builder: (context, _) => MaterialApp(
+      // The debug ribbon sits on the icon bar's last buttons.
+      debugShowCheckedModeBanner: false,
+      title: 'Webwork',
+      theme: webworkLightTheme(),
+      darkTheme: webworkDarkTheme(),
+      // The D3 §1.2 roaming `preferences` group, for **this session only**.
+      // There is no container to read it from or write it to here (D3 §5),
+      // so the controller starts at its defaults and the settings panel
+      // reports every write as "applied, but not saved" — which is exactly
+      // true, and only stays true because the root honours the applied
+      // value. A hardcoded `system` here would have made the panel's
+      // "in effect now" a lie on this platform alone.
+      themeMode: switch (_app.preferences.preferences.themeMode) {
+        WebworkThemeMode.system => ThemeMode.system,
+        WebworkThemeMode.light => ThemeMode.light,
+        WebworkThemeMode.dark => ThemeMode.dark,
+      },
+      home: WebworkAppScope(
+        state: _app,
+        child: const Scaffold(body: SafeArea(child: WebworkShell())),
+      ),
+    ),
+  );
 }

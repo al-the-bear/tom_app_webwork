@@ -25,6 +25,7 @@ import 'dart:io';
 import 'package:test/test.dart';
 import 'package:tom_core_agent_sdk/live_probe.dart';
 import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
@@ -105,10 +106,10 @@ Future<void> _expectToolRun(AgentSdkServerTransport transport) async {
   expect(provider.capabilities.canUseTools, isTrue);
 
   final document = _document();
-  final binding = WebworkAgentToolBinding(
+  final binding = AgentToolBinding(
     context: WebworkAgentToolContext(
-      invocation: WebworkAgentInvocation.mint(),
-      audit: WebworkMemoryAuditLog(),
+      invocation: webworkAgentInvocation(),
+      audit: AgentMemoryAuditLog(),
       documents: [
         WebworkAgentDocument(
           locator: 'handbook.webwork',
@@ -117,6 +118,7 @@ Future<void> _expectToolRun(AgentSdkServerTransport transport) async {
         ),
       ],
     ),
+    registry: webworkAgentTools,
   );
 
   final answer = await llmAnswerText(

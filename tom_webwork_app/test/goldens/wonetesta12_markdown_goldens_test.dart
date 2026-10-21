@@ -17,9 +17,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_app/main.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_documents/tom_webwork_documents.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
@@ -123,19 +123,21 @@ Future<WebworkAppState> _boot(
   addTearDown(tester.view.reset);
   tester.platformDispatcher.platformBrightnessTestValue = brightness;
   addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-  await tester.pumpWidget(RepaintBoundary(
-    key: _boundary,
-    child: WebworkApp(
-      dataDirectory: _data.path,
-      auditLog: WebworkMemoryAuditLog(),
-      secrets: TomInMemorySecretStore(),
-      // The stand-in transport's state is the test's, so its sessions run here.
-      aiSessions: AgentSdkSessionManager(
-        hosting: AgentSdkSessionHosting.inProcess,
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: _boundary,
+      child: WebworkApp(
+        dataDirectory: _data.path,
+        auditLog: AgentMemoryAuditLog(),
+        secrets: TomInMemorySecretStore(),
+        // The stand-in transport's state is the test's, so its sessions run here.
+        aiSessions: AgentSdkSessionManager(
+          hosting: AgentSdkSessionHosting.inProcess,
+        ),
+        aiTransports: (_) => [FakeAiTransport()],
       ),
-      aiTransports: (_) => [FakeAiTransport()],
     ),
-  ));
+  );
   await _real(tester);
   final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));
   final browser = (app.workspaceHost! as WebworkLocalWorkspaceHost).browser;
@@ -161,18 +163,17 @@ void _case(
   String id,
   String description,
   Future<void> Function(WidgetTester) body,
-) =>
-    testWidgets(
-      '$id: $description [1011]',
-      (tester) async {
-        if (goldenSkipReason case final reason?) {
-          markTestSkipped(reason);
-          return;
-        }
-        await body(tester);
-      },
-      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-    );
+) => testWidgets(
+  '$id: $description [1011]',
+  (tester) async {
+    if (goldenSkipReason case final reason?) {
+      markTestSkipped(reason);
+      return;
+    }
+    await body(tester);
+  },
+  variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+);
 
 const _overview = 'garden/overview.garden.md';
 
@@ -182,23 +183,34 @@ void main() {
     useTestlogComparator('test/goldens/wonetesta12_markdown_goldens_test.dart');
   });
 
-  _case('WONETESTA12-G1', 'a quest document in its editable rendered view: '
-      'front matter and the docspec comment kept as written, the table, the '
-      'code [1019]', (tester) async {
-    await _boot(tester, path: _overview);
-    expect(find.byType(WebworkMarkdownWysiwyg), findsOneWidget);
-    expect(find.byKey(const Key('webwork-markdown-readonly')), findsNothing);
-    expect(find.byKey(const Key('webwork-markdown-verbatim')), findsNWidgets(2));
-    await _shot(tester, 'rendered');
-  });
+  _case(
+    'WONETESTA12-G1',
+    'a quest document in its editable rendered view: '
+        'front matter and the docspec comment kept as written, the table, the '
+        'code [1019]',
+    (tester) async {
+      await _boot(tester, path: _overview);
+      expect(find.byType(WebworkMarkdownWysiwyg), findsOneWidget);
+      expect(find.byKey(const Key('webwork-markdown-readonly')), findsNothing);
+      expect(
+        find.byKey(const Key('webwork-markdown-verbatim')),
+        findsNWidgets(2),
+      );
+      await _shot(tester, 'rendered');
+    },
+  );
 
-  _case('WONETESTA12-G2', 'the same document in source, with line numbers '
-      'and highlighting', (tester) async {
-    await _boot(tester, path: _overview, mode: WebworkViewMode.source);
-    expect(find.byKey(const Key('webwork-text-gutter')), findsOneWidget);
-    expect(find.byKey(const Key('webwork-text-source')), findsOneWidget);
-    await _shot(tester, 'source');
-  });
+  _case(
+    'WONETESTA12-G2',
+    'the same document in source, with line numbers '
+        'and highlighting',
+    (tester) async {
+      await _boot(tester, path: _overview, mode: WebworkViewMode.source);
+      expect(find.byKey(const Key('webwork-text-gutter')), findsOneWidget);
+      expect(find.byKey(const Key('webwork-text-source')), findsOneWidget);
+      await _shot(tester, 'source');
+    },
+  );
 
   _case('WONETESTA12-G3', 'the same document in split', (tester) async {
     await _boot(tester, path: _overview, mode: WebworkViewMode.split);
@@ -207,31 +219,44 @@ void main() {
     await _shot(tester, 'split');
   });
 
-  _case('WONETESTA12-G4', 'a plain note edited in its rendered view',
-      (tester) async {
+  _case('WONETESTA12-G4', 'a plain note edited in its rendered view', (
+    tester,
+  ) async {
     await _boot(tester, path: 'garden/notes.md');
     expect(find.byType(WebworkMarkdownWysiwyg), findsOneWidget);
     expect(find.byKey(const Key('webwork-markdown-readonly')), findsNothing);
     await _shot(tester, 'wysiwyg');
   });
 
-  _case('WONETESTA12-G5', 'the quest document rendered in the dark theme',
-      (tester) async {
+  _case('WONETESTA12-G5', 'the quest document rendered in the dark theme', (
+    tester,
+  ) async {
     await _boot(tester, path: _overview, brightness: Brightness.dark);
     expect(find.byType(WebworkMarkdownWysiwyg), findsOneWidget);
-    expect(find.byKey(const Key('webwork-markdown-verbatim')), findsNWidgets(2));
+    expect(
+      find.byKey(const Key('webwork-markdown-verbatim')),
+      findsNWidgets(2),
+    );
     await _shot(tester, 'rendered_dark');
   });
 
-  _case('WONETESTA12-G6', 'a file the round trip refuses — Windows line '
-      'endings — in the read-only reader with its reason [1019]',
-      (tester) async {
-    await _boot(tester, path: 'garden/windows.md');
-    expect(find.byKey(const Key('webwork-markdown-front-matter')),
-        findsOneWidget);
-    expect(find.byKey(const Key('webwork-markdown-table-0')), findsOneWidget);
-    expect(find.byKey(const Key('webwork-markdown-readonly')), findsOneWidget);
-    expect(find.textContaining('Windows line endings'), findsOneWidget);
-    await _shot(tester, 'rendered_readonly');
-  });
+  _case(
+    'WONETESTA12-G6',
+    'a file the round trip refuses — Windows line '
+        'endings — in the read-only reader with its reason [1019]',
+    (tester) async {
+      await _boot(tester, path: 'garden/windows.md');
+      expect(
+        find.byKey(const Key('webwork-markdown-front-matter')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('webwork-markdown-table-0')), findsOneWidget);
+      expect(
+        find.byKey(const Key('webwork-markdown-readonly')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Windows line endings'), findsOneWidget);
+      await _shot(tester, 'rendered_readonly');
+    },
+  );
 }

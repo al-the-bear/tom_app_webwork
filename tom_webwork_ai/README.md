@@ -37,7 +37,7 @@ holds that line: only this package and the composition roots declare or import
   standalone one against a child that echoes the prompt it received).
 - **The tool relay** (`woneqr27_tool_relay_test.dart`, D35 §7.3): a tool call
   made by the far end comes back over the query's own connection and is
-  dispatched through `WebworkAgentToolBinding.dispatch` — the registry's gates,
+  dispatched through `AgentToolBinding.dispatch` — the registry's gates,
   the password-excluding proxy, the §6 audit — on both transports.
 - **The binding guard** (`woneprpd140_tool_binding_guard_test.dart`): a binding
   handed to a provider that reports no tool use is refused before anything is

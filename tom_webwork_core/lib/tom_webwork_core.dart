@@ -35,7 +35,6 @@
 library;
 
 export 'src/agents/agent_audit.dart';
-export 'src/agents/agent_binding.dart';
 export 'src/agents/agent_invocation.dart';
 export 'src/agents/agent_scope.dart';
 export 'src/agents/agent_tool.dart';
@@ -87,7 +86,6 @@ export 'src/model/password.dart';
 export 'src/model/password_exclusion.dart';
 export 'src/model/password_fields.dart';
 export 'src/model/preferences.dart';
-export 'src/model/preview_then_apply.dart';
 export 'src/model/recurrence.dart';
 export 'src/model/locator.dart';
 export 'src/model/ref.dart';

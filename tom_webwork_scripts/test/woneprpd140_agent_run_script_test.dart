@@ -4,6 +4,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 
@@ -11,38 +12,41 @@ const idRoot = '00000000-0000-4000-8000-0000000014d0';
 const idNote = '00000000-0000-4000-8000-0000000014d1';
 const idScript = '00000000-0000-4000-8000-0000000014d2';
 
-WebworkDocument documentWith(String source) => WebworkDocument.of(rootId: idRoot, sections: [
-  WebworkSection(
-    id: idRoot,
-    headline: 'Root',
-    type: WebworkSectionType.container,
-    children: const [
-      WebworkChild(ref: WebworkRef(sectionId: idNote)),
-      WebworkChild(ref: WebworkRef(sectionId: idScript)),
-    ],
-  ),
-  WebworkSection(
-    id: idNote,
-    headline: 'Note',
-    type: WebworkSectionType.text,
-    content: const {'blocks': []},
-  ),
-  WebworkSection(
-    id: idScript,
-    headline: 'Tidy',
-    type: WebworkSectionType.script,
-    content: {'language': 'dart', 'source': source},
-  ),
-]);
+WebworkDocument documentWith(String source) => WebworkDocument.of(
+  rootId: idRoot,
+  sections: [
+    WebworkSection(
+      id: idRoot,
+      headline: 'Root',
+      type: WebworkSectionType.container,
+      children: const [
+        WebworkChild(ref: WebworkRef(sectionId: idNote)),
+        WebworkChild(ref: WebworkRef(sectionId: idScript)),
+      ],
+    ),
+    WebworkSection(
+      id: idNote,
+      headline: 'Note',
+      type: WebworkSectionType.text,
+      content: const {'blocks': []},
+    ),
+    WebworkSection(
+      id: idScript,
+      headline: 'Tidy',
+      type: WebworkSectionType.script,
+      content: {'language': 'dart', 'source': source},
+    ),
+  ],
+);
 
-WebworkAgentToolBinding bindingFor(
+AgentToolBinding<WebworkAgentToolContext> bindingFor(
   WebworkDocument doc,
   WebworkD4rtScriptHost host,
-) => WebworkAgentToolBinding(
+) => AgentToolBinding(
   context: WebworkHostedAgentToolContext(
     maxResultTokens: 8000,
-    audit: WebworkMemoryAuditLog(),
-    invocation: WebworkAgentInvocation.withScriptExecution(
+    audit: AgentMemoryAuditLog(),
+    invocation: webworkAgentInvocationWithScriptExecution(
       residualRiskShown: webworkAgentResidualRiskStatement,
     ),
     host: host,
@@ -54,13 +58,17 @@ WebworkAgentToolBinding bindingFor(
       ),
     ],
   ),
+  registry: webworkAgentTools,
 );
 
 /// Drives the run the way an MCP client does: through `tools/call`.
-Future<String> Function(WebworkAgentToolBinding) overMcp(
+Future<String> Function(AgentToolBinding<WebworkAgentToolContext>) overMcp(
   List<(String, Map<String, Object?>)> calls,
 ) => (binding) async {
-  final server = WebworkInProcessMcpServer(binding);
+  final server = AgentInProcessMcpServer(
+    binding,
+    serverName: webworkAgentServerName,
+  );
   var id = 0;
   for (final (name, arguments) in calls) {
     await server.handle({
@@ -90,19 +98,19 @@ String main() {
 }
 ''');
       final undo = WebworkUndoStack(doc);
-      final audit = WebworkMemoryAuditLog();
-      final outcome = await WebworkAgentRun.execute(
+      final audit = AgentMemoryAuditLog();
+      final outcome = await AgentRun.execute(
         binding: bindingFor(doc, host),
         audit: audit,
         drive: overMcp([
           ('webwork_run_script', {'sectionId': idScript}),
         ]),
       );
-      expect(outcome.status, WebworkAgentRunStatus.accepted);
+      expect(outcome.status, AgentRunStatus.accepted);
       expect(doc.sections[idNote]!.headline, 'Tidied');
       expect(undo.undoCount, 1);
       expect(
-        audit.entries.every((e) => e.entry == WebworkAuditEntryPoint.mcp),
+        audit.entries.every((e) => e.entry == AgentAuditEntryPoint.mcp),
         isTrue,
       );
     },
@@ -120,8 +128,8 @@ void main() {
 }
 ''');
     final undo = WebworkUndoStack(doc);
-    final audit = WebworkMemoryAuditLog();
-    final outcome = await WebworkAgentRun.execute(
+    final audit = AgentMemoryAuditLog();
+    final outcome = await AgentRun.execute(
       binding: bindingFor(doc, host),
       audit: audit,
       drive: overMcp([
@@ -132,9 +140,9 @@ void main() {
         ('webwork_run_script', {'sectionId': idScript}),
       ]),
     );
-    expect(outcome.status, WebworkAgentRunStatus.rolledBack);
+    expect(outcome.status, AgentRunStatus.rolledBack);
     expect(outcome.failedStep, 2);
-    expect(outcome.steps[1].error!.code, WebworkAgentErrorCode.scriptFailed);
+    expect(outcome.steps[1].error!.code, WebworkAgentErrorCodes.scriptFailed);
     expect(doc.sections, hasLength(3), reason: 'the created section is gone');
     expect(doc.sections[idRoot]!.children, hasLength(2));
     expect(doc.sections[idNote]!.headline, 'Note');
@@ -142,7 +150,7 @@ void main() {
     expect(
       audit.entries
           .where((e) => e.op == 'createSection' || e.op == 'updateHeadline')
-          .every((e) => e.outcome == WebworkAuditOutcome.rolledBack),
+          .every((e) => e.outcome == AgentAuditOutcome.rolledBack),
       isTrue,
     );
   }, timeout: const Timeout(Duration(seconds: 60)));

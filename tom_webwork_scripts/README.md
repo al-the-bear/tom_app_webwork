@@ -524,7 +524,7 @@ achieve.
 
 **A script cannot start another script**, and that is structural twice over.
 `webwork_run_script` is not in this presentation at all — `webworkScriptAgentTools`
-is the registry filtered by `needsScriptExecution`, and seam **D35-2** fails the
+is the registry filtered by `needsExecution`, and seam **D35-2** fails the
 build if this package reaches for the unfiltered set — so calling it is
 `E_INVALID_ARGUMENT: No tool named …`, indistinguishable from a typo, as §3.6
 requires. And the tool context grants no execution consent, so

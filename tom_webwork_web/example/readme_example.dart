@@ -32,7 +32,7 @@ Future<void> main() async {
 
   final app = WebworkAppState(
     // D35 §6: the agent audit trail, in its own IndexedDB namespace.
-    audit: await WebworkMediumAuditLog.open(tomOpenBrowserMedium('webwork.audit')),
+    audit: await webworkOpenAuditLog(tomOpenBrowserMedium('webwork.audit')),
     workspace: WebworkWorkspaceController(),
     keys: keys,
     lifecycle: WebworkLifecycleController(

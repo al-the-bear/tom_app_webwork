@@ -11,8 +11,6 @@
 /// document the user is editing.
 library;
 
-import 'dart:async';
-
 import 'package:uuid/uuid.dart';
 
 import '../model/errors.dart';
@@ -22,6 +20,8 @@ import '../model/section.dart';
 import '../scripting/dom.dart';
 import '../search/search.dart';
 import '../yaml/section_codec.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
+
 import 'agent_audit.dart';
 import 'agent_tool.dart';
 
@@ -40,138 +40,59 @@ final List<String> webworkAgentCreatableTypes = [
     if (!webworkTypeWithholdsContent(type)) type.name,
 ];
 
+/// One D35 §3 tool, typed on the context Webwork's tools run against.
+typedef _Tool = AgentTool<WebworkAgentToolContext>;
+
 /// The closed wave-1 registry (D35 §3).
-final WebworkAgentToolRegistry webworkAgentTools = WebworkAgentToolRegistry._([
-  _listDocuments,
-  _getSection,
-  _findSections,
-  _getToc,
-  _createSection,
-  _updateSection,
-  _moveSection,
-  _deleteSection,
-  _createScriptSection,
-  _runScript,
-]);
+///
+/// **Closed by construction** (§3.1, §7.1): this is the one registry Webwork
+/// builds, and every other set is derived from it by
+/// [AgentToolRegistry.where], which can only remove. The package seam audit
+/// (D35-2) refuses an `AgentToolRegistry` constructed anywhere else in
+/// Webwork, so a presentation cannot be handed a set holding a tool this one
+/// does not.
+final AgentToolRegistry<WebworkAgentToolContext> webworkAgentTools =
+    AgentToolRegistry([
+      _listDocuments,
+      _getSection,
+      _findSections,
+      _getToc,
+      _createSection,
+      _updateSection,
+      _moveSection,
+      _deleteSection,
+      _createScriptSection,
+      _runScript,
+    ]);
 
 /// The tools a **script** may call — the registry minus everything that runs a
 /// program (D35 §2, D32 §4.3.1).
 ///
 /// Derived rather than listed, which is what makes the agent → script → agent
 /// guard structural: a later tool that executes something declares
-/// `needsScriptExecution` because §5 requires it to, and is excluded from
+/// `needsExecution` because §5 requires it to, and is excluded from
 /// scripts by that same declaration rather than by somebody remembering.
 ///
 /// `webwork_create_script_section` stays in — authoring a script is not running
 /// one, and D35 §3.4's whole point is that the two are separate steps. Its
 /// `run: true` is refused by the consent gate, which a script context never
 /// grants.
-final WebworkAgentToolRegistry webworkScriptAgentTools =
-    webworkAgentTools.where((tool) => !tool.needsScriptExecution);
-
-/// The closed D35 §3 registry, or a subset of it — the set of tools a
-/// presentation renders.
-///
-/// **Closed by type** (§3.1, §7.1). The constructor is private to this
-/// library, so the only registries that exist are [webworkAgentTools] and what
-/// [where] filters out of it. A presentation therefore cannot be handed a
-/// registry with a tool the closed set does not hold: there is no value of
-/// this type that holds one. `WebworkAgentToolBinding` takes this type, so
-/// "renders the registry, never extends it" is a property of a signature
-/// rather than of every caller.
-final class WebworkAgentToolRegistry {
-  final List<WebworkAgentTool> tools;
-
-  WebworkAgentToolRegistry._(List<WebworkAgentTool> tools)
-      : tools = List.unmodifiable(tools);
-
-  List<String> get names => [for (final tool in tools) tool.name];
-
-  WebworkAgentTool? operator [](String name) {
-    for (final tool in tools) {
-      if (tool.name == name) return tool;
-    }
-    return null;
-  }
-
-  /// [name]'s tool, or a refusal.
-  ///
-  /// A tool the *registry* holds but this presentation does not is
-  /// indistinguishable from a typo, and deliberately so: §3.6 forbids an error
-  /// that tells a caller which call would have worked.
-  WebworkAgentTool require(String name) =>
-      this[name] ??
-      (throw WebworkAgentToolException(
-        WebworkAgentErrorCode.invalidArgument,
-        'No tool named "$name".',
-        argument: 'name',
-      ));
-
-  /// Calls the tool [name] names with [arguments] — **the** entry a
-  /// presentation uses.
-  ///
-  /// A name this registry does not hold is refused exactly as [require]
-  /// refuses it, and that refusal is recorded too: a call naming a tool that
-  /// does not exist is still a call (D35 §6.3), and it is the likeliest shape
-  /// of an agent probing the surface.
-  FutureOr<Object?> invoke(
-    WebworkAgentToolContext context,
-    String name,
-    Map<String, Object?> arguments,
-  ) {
-    final tool = this[name];
-    if (tool != null) return tool.call(context, arguments);
-    return refuse(context, name, arguments, () => require(name));
-  }
-
-  /// Refuses a call to [name] with whatever [refusal] throws, **recording**
-  /// the refusal as a call — for a presentation that must turn a call away
-  /// without running any tool (an unknown name, a run that has already
-  /// failed), and must not let it vanish from the §6 trail.
-  static FutureOr<Object?> refuse(
-    WebworkAgentToolContext context,
-    String name,
-    Map<String, Object?> arguments,
-    Object? Function() refusal,
-  ) {
-    // Bounded: the name is the caller's string, and the trail records
-    // identifiers, not whatever a caller chose to send in their place.
-    final recorded = name.length <= 64 ? name : '${name.substring(0, 64)}…';
-    return WebworkAuditRecording.run(
-      WebworkAgentTool(
-        name: recorded,
-        summary: '',
-        result: '',
-        invoke: (_, _) => null,
-      ),
-      context,
-      arguments,
-      refusal,
-    );
-  }
-
-  /// The subset of this registry [test] keeps — the only way to derive a
-  /// presentation's tool set (D35-2), and one that can only remove.
-  WebworkAgentToolRegistry where(bool Function(WebworkAgentTool) test) =>
-      WebworkAgentToolRegistry._([
-        for (final tool in tools)
-          if (test(tool)) tool,
-      ]);
-}
+final AgentToolRegistry<WebworkAgentToolContext> webworkScriptAgentTools =
+    webworkAgentTools.where((tool) => !tool.needsExecution);
 
 // ---------------------------------------------------------------------------
 // shared argument declarations
 // ---------------------------------------------------------------------------
 
-const _documentLocator = WebworkToolArgument(
+const _documentLocator = AgentToolArgument(
   'documentLocator',
-  WebworkToolValueType.string,
+  AgentToolValueType.string,
   description: 'Which open document. May be omitted when only one is open.',
 );
 
-const _sectionId = WebworkToolArgument(
+const _sectionId = AgentToolArgument(
   'sectionId',
-  WebworkToolValueType.string,
+  AgentToolValueType.string,
   required: true,
   description: 'UUID of the section.',
 );
@@ -180,7 +101,7 @@ const _sectionId = WebworkToolArgument(
 // §3.2 read tools
 // ---------------------------------------------------------------------------
 
-final _listDocuments = WebworkAgentTool(
+final _listDocuments = _Tool(
   name: 'webwork_list_documents',
   summary: 'List the documents this invocation can reach.',
   result: 'A list of {documentLocator, title, sectionCount, writable}.',
@@ -198,23 +119,26 @@ final _listDocuments = WebworkAgentTool(
   ],
 );
 
-final _getSection = WebworkAgentTool(
+final _getSection = _Tool(
   name: 'webwork_get_section',
   summary: 'Read one section as its D1 fragment.',
-  arguments: const WebworkToolSchema([
+  arguments: const AgentToolSchema([
     _documentLocator,
     _sectionId,
-    WebworkToolArgument(
+    AgentToolArgument(
       'includeChildren',
-      WebworkToolValueType.boolean,
+      AgentToolValueType.boolean,
       description: 'Include the child-slot list. Default true.',
     ),
   ]),
   result: 'The D1 §3.1 section fragment.',
   invoke: (context, arguments) {
     final document = context.resolve(arguments['documentLocator'] as String?);
-    final handle =
-        _admitted(context, document, arguments['sectionId']! as String);
+    final handle = _admitted(
+      context,
+      document,
+      arguments['sectionId']! as String,
+    );
     // The one fragment producer, which withholds a password section's body at
     // source (format §7.6). Nothing here re-decides that.
     final fragment = _scopedFragment(handle);
@@ -223,45 +147,46 @@ final _getSection = WebworkAgentTool(
   },
 );
 
-final _findSections = WebworkAgentTool(
+final _findSections = _Tool(
   name: 'webwork_find_sections',
   summary: 'Search the D2 §5 index across the reachable documents.',
-  arguments: const WebworkToolSchema([
-    WebworkToolArgument(
+  arguments: const AgentToolSchema([
+    AgentToolArgument(
       'query',
-      WebworkToolValueType.string,
+      AgentToolValueType.string,
       required: true,
       description: 'Free text; all tokens must match.',
     ),
-    WebworkToolArgument(
+    AgentToolArgument(
       'type',
-      WebworkToolValueType.string,
+      AgentToolValueType.string,
       description: 'Restrict to one section type.',
     ),
-    WebworkToolArgument(
+    AgentToolArgument(
       'category',
-      WebworkToolValueType.string,
+      AgentToolValueType.string,
       description: 'Restrict to a category and its descendants.',
     ),
-    WebworkToolArgument(
+    AgentToolArgument(
       'scope',
-      WebworkToolValueType.array,
+      AgentToolValueType.array,
       description: 'Document locators to search; default all reachable.',
     ),
-    WebworkToolArgument(
+    AgentToolArgument(
       'limit',
-      WebworkToolValueType.integer,
+      AgentToolValueType.integer,
       description: 'Maximum number of entries returned.',
     ),
   ]),
   result: 'Ranked D2 §5 index entries.',
   invoke: (context, arguments) {
     final typeName = arguments['type'] as String?;
-    final type =
-        typeName == null ? null : WebworkSectionType.tryParse(typeName);
+    final type = typeName == null
+        ? null
+        : WebworkSectionType.tryParse(typeName);
     if (typeName != null && type == null) {
-      throw WebworkAgentToolException(
-        WebworkAgentErrorCode.invalidArgument,
+      throw AgentToolException(
+        AgentToolErrorCode.invalidArgument,
         'Argument "type" names no section type: "$typeName".',
         argument: 'type',
       );
@@ -269,8 +194,8 @@ final _findSections = WebworkAgentTool(
     final scope = arguments['scope'] as List?;
     final limit = arguments['limit'] as int?;
     if (limit != null && limit <= 0) {
-      throw const WebworkAgentToolException(
-        WebworkAgentErrorCode.invalidArgument,
+      throw const AgentToolException(
+        AgentToolErrorCode.invalidArgument,
         'Argument "limit" must be positive.',
         argument: 'limit',
       );
@@ -283,8 +208,8 @@ final _findSections = WebworkAgentTool(
       locators = {};
       for (final raw in scope) {
         if (raw is! String) {
-          throw WebworkAgentToolException(
-            WebworkAgentErrorCode.invalidArgument,
+          throw AgentToolException(
+            AgentToolErrorCode.invalidArgument,
             'Argument "scope" holds a ${raw.runtimeType}; it is a list of '
             'document locators.',
             argument: 'scope',
@@ -293,12 +218,14 @@ final _findSections = WebworkAgentTool(
         locators.add(context.resolve(raw).locator);
       }
     }
-    final entries = context.search(WebworkSearchQuery(
-      text: arguments['query']! as String,
-      type: type,
-      category: arguments['category'] as String?,
-      scopeLocators: locators,
-    ));
+    final entries = context.search(
+      WebworkSearchQuery(
+        text: arguments['query']! as String,
+        type: type,
+        category: arguments['category'] as String?,
+        scopeLocators: locators,
+      ),
+    );
     final capped = limit == null || limit >= entries.length
         ? entries
         : entries.sublist(0, limit);
@@ -316,19 +243,19 @@ final _findSections = WebworkAgentTool(
   },
 );
 
-final _getToc = WebworkAgentTool(
+final _getToc = _Tool(
   name: 'webwork_get_toc',
   summary: 'The D2 §6 headline table of contents.',
-  arguments: const WebworkToolSchema([
+  arguments: const AgentToolSchema([
     _documentLocator,
-    WebworkToolArgument(
+    AgentToolArgument(
       'rootId',
-      WebworkToolValueType.string,
+      AgentToolValueType.string,
       description: 'Start at this section instead of the document root.',
     ),
-    WebworkToolArgument(
+    AgentToolArgument(
       'depth',
-      WebworkToolValueType.integer,
+      AgentToolValueType.integer,
       description: 'Maximum depth below the start, 0 = the start alone.',
     ),
   ]),
@@ -338,8 +265,8 @@ final _getToc = WebworkAgentTool(
     final rootId = arguments['rootId'] as String?;
     final depth = arguments['depth'] as int?;
     if (depth != null && depth < 0) {
-      throw const WebworkAgentToolException(
-        WebworkAgentErrorCode.invalidArgument,
+      throw const AgentToolException(
+        AgentToolErrorCode.invalidArgument,
         'Argument "depth" must not be negative.',
         argument: 'depth',
       );
@@ -353,7 +280,7 @@ final _getToc = WebworkAgentTool(
     // entry the proxy does not carry is.
     final entries = [
       for (final entry in document.toc())
-        if (context.shows(document, entry.sectionId)) entry,
+        if (context.showsSection(document, entry.sectionId)) entry,
     ];
     final out = <Map<String, Object?>>[];
     var matched = false;
@@ -382,8 +309,8 @@ final _getToc = WebworkAgentTool(
     }
     if (rootId != null && !matched) {
       // Not "an empty table of contents": the start point is not in the tree.
-      throw const WebworkAgentToolException(
-        WebworkAgentErrorCode.notFound,
+      throw const AgentToolException(
+        AgentToolErrorCode.notFound,
         'No such section.',
       );
     }
@@ -395,38 +322,38 @@ final _getToc = WebworkAgentTool(
 // §3.3 write tools
 // ---------------------------------------------------------------------------
 
-final _createSection = WebworkAgentTool(
+final _createSection = _Tool(
   name: 'webwork_create_section',
   summary: 'Create a section, optionally slotting it under a parent.',
   isWrite: true,
-  arguments: WebworkToolSchema([
+  arguments: AgentToolSchema([
     _documentLocator,
-    WebworkToolArgument(
+    AgentToolArgument(
       'type',
-      WebworkToolValueType.string,
+      AgentToolValueType.string,
       required: true,
       description: 'Section type.',
       allowed: webworkAgentCreatableTypes,
     ),
-    const WebworkToolArgument(
+    const AgentToolArgument(
       'headline',
-      WebworkToolValueType.string,
+      AgentToolValueType.string,
       required: true,
       description: 'The section headline.',
     ),
-    const WebworkToolArgument(
+    const AgentToolArgument(
       'parentId',
-      WebworkToolValueType.string,
+      AgentToolValueType.string,
       description: 'Slot the new section under this section.',
     ),
-    const WebworkToolArgument(
+    const AgentToolArgument(
       'index',
-      WebworkToolValueType.integer,
+      AgentToolValueType.integer,
       description: 'Position among the parent\'s children; append when absent.',
     ),
-    const WebworkToolArgument(
+    const AgentToolArgument(
       'content',
-      WebworkToolValueType.object,
+      AgentToolValueType.object,
       description: 'Initial body.',
     ),
   ]),
@@ -438,41 +365,47 @@ final _createSection = WebworkAgentTool(
     if (parentId != null) _admitted(context, document, parentId);
     context.admitCreating(type, parentId: parentId);
     final id = _uuid.v4();
-    _write(document, 'Agent: create section',
-        () => document.dom.currentDocument.createSection(
-          id: id,
-          type: type,
-          headline: arguments['headline']! as String,
-          content: _bodyOf(arguments['content']),
-          parentId: parentId,
-          index: arguments['index'] as int?,
-        ));
+    _write(
+      document,
+      'Agent: create section',
+      () => document.dom.currentDocument.createSection(
+        id: id,
+        type: type,
+        headline: arguments['headline']! as String,
+        content: _bodyOf(arguments['content']),
+        parentId: parentId,
+        index: arguments['index'] as int?,
+      ),
+    );
     return {'sectionId': id};
   },
 );
 
-final _updateSection = WebworkAgentTool(
+final _updateSection = _Tool(
   name: 'webwork_update_section',
   summary: 'Change a section\'s headline, body or categories.',
   isWrite: true,
-  arguments: const WebworkToolSchema([
+  arguments: const AgentToolSchema([
     _documentLocator,
     _sectionId,
-    WebworkToolArgument('headline', WebworkToolValueType.string),
-    WebworkToolArgument('content', WebworkToolValueType.object),
-    WebworkToolArgument('categories', WebworkToolValueType.array),
+    AgentToolArgument('headline', AgentToolValueType.string),
+    AgentToolArgument('content', AgentToolValueType.object),
+    AgentToolArgument('categories', AgentToolValueType.array),
   ]),
   result: 'The updated D1 §3.1 fragment.',
   invoke: (context, arguments) {
     final document = context.resolve(arguments['documentLocator'] as String?);
-    final handle =
-        _admitted(context, document, arguments['sectionId']! as String);
+    final handle = _admitted(
+      context,
+      document,
+      arguments['sectionId']! as String,
+    );
     final headline = arguments['headline'] as String?;
     final content = arguments['content'];
     final categories = arguments['categories'] as List?;
     if (headline == null && content == null && categories == null) {
-      throw const WebworkAgentToolException(
-        WebworkAgentErrorCode.invalidArgument,
+      throw const AgentToolException(
+        AgentToolErrorCode.invalidArgument,
         'State at least one of "headline", "content" or "categories".',
       );
     }
@@ -480,8 +413,8 @@ final _updateSection = WebworkAgentTool(
     // items, and a cast that failed after the headline had landed would leave
     // half a call applied behind an error that names no argument.
     if (categories != null && categories.any((c) => c is! String)) {
-      throw const WebworkAgentToolException(
-        WebworkAgentErrorCode.invalidArgument,
+      throw const AgentToolException(
+        AgentToolErrorCode.invalidArgument,
         'Argument "categories" must be a list of strings.',
         argument: 'categories',
       );
@@ -490,9 +423,7 @@ final _updateSection = WebworkAgentTool(
       if (headline != null) handle.headline = headline;
       if (content != null) handle.setContent(_bodyOf(content)!);
       if (categories != null) {
-        handle.setCategories([
-          for (final raw in categories) raw! as String,
-        ]);
+        handle.setCategories([for (final raw in categories) raw! as String]);
       }
     });
     // The same handle, deliberately not re-resolved. `WebworkDom`'s contract
@@ -506,19 +437,20 @@ final _updateSection = WebworkAgentTool(
   },
 );
 
-final _moveSection = WebworkAgentTool(
+final _moveSection = _Tool(
   name: 'webwork_move_section',
   summary: 'Move a section\'s child slot to another parent or position.',
   isWrite: true,
-  arguments: const WebworkToolSchema([
+  arguments: const AgentToolSchema([
     _documentLocator,
     _sectionId,
-    WebworkToolArgument('fromParentId', WebworkToolValueType.string,
-        required: true),
-    WebworkToolArgument('toParentId', WebworkToolValueType.string,
-        required: true),
-    WebworkToolArgument('toIndex', WebworkToolValueType.integer,
-        required: true),
+    AgentToolArgument(
+      'fromParentId',
+      AgentToolValueType.string,
+      required: true,
+    ),
+    AgentToolArgument('toParentId', AgentToolValueType.string, required: true),
+    AgentToolArgument('toIndex', AgentToolValueType.integer, required: true),
   ]),
   result: '{}',
   invoke: (context, arguments) {
@@ -527,47 +459,59 @@ final _moveSection = WebworkAgentTool(
     // Three targets, each written: the section moved, and the two child
     // lists it leaves and joins.
     context.admit(document, sectionId);
-    final from =
-        _admitted(context, document, arguments['fromParentId']! as String);
+    final from = _admitted(
+      context,
+      document,
+      arguments['fromParentId']! as String,
+    );
     _admitted(context, document, arguments['toParentId']! as String);
     final fromIndex = _slotOf(document, from, sectionId);
-    _write(document, 'Agent: move section', () => from.children.move(
-          fromIndex,
-          arguments['toIndex']! as int,
-          toParentId: arguments['toParentId']! as String,
-        ));
+    _write(
+      document,
+      'Agent: move section',
+      () => from.children.move(
+        fromIndex,
+        arguments['toIndex']! as int,
+        toParentId: arguments['toParentId']! as String,
+      ),
+    );
     return const <String, Object?>{};
   },
 );
 
-final _deleteSection = WebworkAgentTool(
+final _deleteSection = _Tool(
   name: 'webwork_delete_section',
   summary: 'Delete a section and the child slots that referenced it.',
   isWrite: true,
-  arguments: const WebworkToolSchema([_documentLocator, _sectionId]),
+  arguments: const AgentToolSchema([_documentLocator, _sectionId]),
   result: '{}',
   invoke: (context, arguments) {
     final document = context.resolve(arguments['documentLocator'] as String?);
-    final handle =
-        _admitted(context, document, arguments['sectionId']! as String);
+    final handle = _admitted(
+      context,
+      document,
+      arguments['sectionId']! as String,
+    );
     _write(document, 'Agent: delete section', handle.delete);
     return const <String, Object?>{};
   },
 );
 
-final _createScriptSection = WebworkAgentTool(
+final _createScriptSection = _Tool(
   name: 'webwork_create_script_section',
   summary: 'Create a D33 script section holding source, optionally running it.',
   isWrite: true,
-  arguments: const WebworkToolSchema([
+  arguments: const AgentToolSchema([
     _documentLocator,
-    WebworkToolArgument('headline', WebworkToolValueType.string,
-        required: true),
-    WebworkToolArgument('source', WebworkToolValueType.string, required: true),
-    WebworkToolArgument('parentId', WebworkToolValueType.string),
-    WebworkToolArgument('index', WebworkToolValueType.integer),
-    WebworkToolArgument('run', WebworkToolValueType.boolean,
-        description: 'Run the section once it exists.'),
+    AgentToolArgument('headline', AgentToolValueType.string, required: true),
+    AgentToolArgument('source', AgentToolValueType.string, required: true),
+    AgentToolArgument('parentId', AgentToolValueType.string),
+    AgentToolArgument('index', AgentToolValueType.integer),
+    AgentToolArgument(
+      'run',
+      AgentToolValueType.boolean,
+      description: 'Run the section once it exists.',
+    ),
   ]),
   result: '{sectionId, runResult?}',
   invoke: (context, arguments) {
@@ -581,24 +525,27 @@ final _createScriptSection = WebworkAgentTool(
     if (parentId != null) _admitted(context, document, parentId);
     context.admitCreating(WebworkSectionType.script, parentId: parentId);
     if (wantsRun) context.admitWholeHandle();
-    if (wantsRun && !context.allowScriptExecution) {
-      throw const WebworkAgentToolException(
-        WebworkAgentErrorCode.scriptExecutionDisabled,
+    if (wantsRun && !context.allowExecution) {
+      throw const AgentToolException(
+        WebworkAgentErrorCodes.scriptExecutionDisabled,
         'Script execution is not enabled for this invocation.',
       );
     }
     final id = _uuid.v4();
-    void create() => _write(document, 'Agent: create script section',
-        () => document.dom.currentDocument.createSection(
-          id: id,
-          type: WebworkSectionType.script,
-          headline: arguments['headline']! as String,
-          content: const WebworkScriptCodec().contentFromScript(
-            WebworkScript(source: arguments['source']! as String),
-          ),
-          parentId: parentId,
-          index: arguments['index'] as int?,
-        ));
+    void create() => _write(
+      document,
+      'Agent: create script section',
+      () => document.dom.currentDocument.createSection(
+        id: id,
+        type: WebworkSectionType.script,
+        headline: arguments['headline']! as String,
+        content: const WebworkScriptCodec().contentFromScript(
+          WebworkScript(source: arguments['source']! as String),
+        ),
+        parentId: parentId,
+        index: arguments['index'] as int?,
+      ),
+    );
     if (!wantsRun) {
       // Not `async`: a tool that declares `needsScriptExecution: false` is one
       // a script may call, and a script bridge is synchronous because
@@ -610,7 +557,7 @@ final _createScriptSection = WebworkAgentTool(
     // §3.3: the run's writes join the create's group — one undo entry for the
     // call, or nothing at all if the run fails. A section the run did not
     // survive is not left behind to look like a finished artefact.
-    webworkAuditCallIsOneGroup();
+    agentAuditCallIsOneGroup();
     return document.runAsOneGroup('Create and run script', () async {
       create();
       final run = await context.runScriptSection(document, id, const []);
@@ -619,15 +566,15 @@ final _createScriptSection = WebworkAgentTool(
   },
 );
 
-final _runScript = WebworkAgentTool(
+final _runScript = _Tool(
   name: 'webwork_run_script',
   summary: 'Run an existing D33 script section.',
   isWrite: true,
-  needsScriptExecution: true,
-  arguments: const WebworkToolSchema([
+  needsExecution: true,
+  arguments: const AgentToolSchema([
     _documentLocator,
     _sectionId,
-    WebworkToolArgument('arguments', WebworkToolValueType.array),
+    AgentToolArgument('arguments', AgentToolValueType.array),
   ]),
   result: '{outcome, returnValue?, log[], mutationCount}',
   invoke: (context, arguments) {
@@ -637,17 +584,17 @@ final _runScript = WebworkAgentTool(
     // §3.4: the target is a section, never inline source — so a target of the
     // wrong type is a malformed call rather than something to coerce.
     if (handle.type != WebworkSectionType.script) {
-      throw const WebworkAgentToolException(
-        WebworkAgentErrorCode.invalidArgument,
+      throw const AgentToolException(
+        AgentToolErrorCode.invalidArgument,
         'The target section is not a script section.',
         argument: 'sectionId',
       );
     }
     // The run reaches the whole proxy, not only the section it runs.
     context.admitWholeHandle();
-    if (!context.allowScriptExecution) {
-      throw const WebworkAgentToolException(
-        WebworkAgentErrorCode.scriptExecutionDisabled,
+    if (!context.allowExecution) {
+      throw const AgentToolException(
+        WebworkAgentErrorCodes.scriptExecutionDisabled,
         'Script execution is not enabled for this invocation.',
       );
     }
@@ -684,8 +631,8 @@ WebworkSectionHandle _requireSection(
   String id,
 ) =>
     document.dom.currentDocument.section(id) ??
-    (throw WebworkAgentToolException(
-      WebworkAgentErrorCode.notFound,
+    (throw AgentToolException(
+      AgentToolErrorCode.notFound,
       'No such section.',
       // The caller is told the same thing either way; the §6 trail is told
       // the truth (§4.3).
@@ -718,11 +665,12 @@ int _slotOf(
     if (children[i].isOpaque) continue;
     if (children[i].ref.sectionId == sectionId) return i;
   }
-  throw WebworkAgentToolException(
-    WebworkAgentErrorCode.notFound,
+  throw AgentToolException(
+    AgentToolErrorCode.notFound,
     'No such section.',
-    auditReason:
-        document.hides(sectionId) ? webworkAuditPasswordExcluded : null,
+    auditReason: document.hides(sectionId)
+        ? webworkAuditPasswordExcluded
+        : null,
   );
 }
 
@@ -754,17 +702,17 @@ T _write<T>(WebworkAgentDocument document, String label, T Function() body) {
   int step() => document.dom.mutationCount - before + 1;
   // When the group rolls back, the §6 trail marks what the call wrote as
   // rolled back rather than applied.
-  if (!document.replica) webworkAuditCallIsOneGroup();
+  if (!document.replica) agentAuditCallIsOneGroup();
   try {
     return document.runCallGroup(label, body);
-  } on WebworkAgentToolException {
+  } on AgentToolException {
     rethrow;
   } on WebworkDomBudgetException {
     rethrow;
   } on WebworkDomVisibilityException catch (e) {
     // §4.4: the refusal names visibility, never what is not visible.
-    throw WebworkAgentToolException(
-      WebworkAgentErrorCode.subtreeNotFullyVisible,
+    throw AgentToolException(
+      WebworkAgentErrorCodes.subtreeNotFullyVisible,
       e.message,
       // Wave 1 hides exactly one kind of section, so this is the truth.
       auditReason: webworkAuditPasswordExcluded,
@@ -774,8 +722,8 @@ T _write<T>(WebworkAgentDocument document, String label, T Function() body) {
   } on WebworkFormatException catch (e) {
     throw _transactionFailed(step(), e.message);
   } on RangeError catch (e) {
-    throw WebworkAgentToolException(
-      WebworkAgentErrorCode.invalidArgument,
+    throw AgentToolException(
+      AgentToolErrorCode.invalidArgument,
       e.message?.toString() ?? 'Index out of range.',
       argument: 'toIndex',
     );
@@ -786,9 +734,9 @@ T _write<T>(WebworkAgentDocument document, String label, T Function() body) {
   }
 }
 
-WebworkAgentToolException _transactionFailed(int step, String cause) =>
-    WebworkAgentToolException(
-      WebworkAgentErrorCode.transactionFailed,
+AgentToolException _transactionFailed(int step, String cause) =>
+    AgentToolException(
+      AgentToolErrorCode.transactionFailed,
       'Step $step failed and the call was rolled back: $cause',
       step: step,
     );

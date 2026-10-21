@@ -1,3 +1,4 @@
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 
@@ -57,26 +58,29 @@ class WebworkAppState extends ChangeNotifier {
   /// D3 §2.4 — documents loaded because a reference reached for them, held
   /// **hidden**: they resolve, and they add no tab, tree, sync unit or search
   /// entry. See [WebworkReferencedDocuments] for why.
-  late final WebworkReferencedDocuments referenced =
-      WebworkReferencedDocuments(open: lifecycle.open);
+  late final WebworkReferencedDocuments referenced = WebworkReferencedDocuments(
+    open: lifecycle.open,
+  );
 
   /// The one resolver every reader of a `$ref` uses: the open set first — it
   /// carries unsaved edits — and the hidden referenced documents under it.
-  late final WebworkDocumentResolver resolver =
-      WebworkLayeredDocuments(workspace.resolver, referenced);
+  late final WebworkDocumentResolver resolver = WebworkLayeredDocuments(
+    workspace.resolver,
+    referenced,
+  );
 
   /// The D7 §2.3 engine registry over the open documents: one engine per
   /// spreadsheet section, fed by each document's §8.2 stream, so an edit in
   /// one sheet recalculates the dependents in every open sheet that reads it.
   /// Spreadsheet bodies take their engines from it through the render scope.
-  late final WebworkSheetEngines sheetEngines =
-      WebworkSheetEngines(resolver: resolver);
+  late final WebworkSheetEngines sheetEngines = WebworkSheetEngines(
+    resolver: resolver,
+  );
 
   /// The D3 §1.2 identity's author id — who what this user writes is
   /// attributed to — or [TomIdentity.unknownAuthorId] when no identity
   /// is set or no annotation controller is bound.
-  String get authorId =>
-      annotations?.author ?? TomIdentity.unknownAuthorId;
+  String get authorId => annotations?.author ?? TomIdentity.unknownAuthorId;
 
   /// What "now" is and whose days the calendar surfaces read (D9 §3.2,
   /// §3.5): the calendar body opens on [WebworkClock.today], and the
@@ -147,8 +151,7 @@ class WebworkAppState extends ChangeNotifier {
   /// value concealed where the platform can; the default compares text over
   /// Flutter's `Clipboard`. The password field's copy (D10) consumes it; no
   /// surface copies a protected value any other way.
-  late final TomProtectedClipboard protectedClipboard =
-      TomProtectedClipboard(
+  late final TomProtectedClipboard protectedClipboard = TomProtectedClipboard(
     port: _clipboardPort,
     clearAfter: () => preferences.preferences.clipboardClearAfter,
   );
@@ -298,17 +301,20 @@ class WebworkAppState extends ChangeNotifier {
     final which = named.isEmpty
         ? ''
         : named.length <= 3
-            ? ': ${named.join(', ')}'
-            : ': ${named.take(3).join(', ')} and ${named.length - 3} more';
-    _notices.add(TomDiagnosticNotice(
-      operation: 'document.opened.incomplete',
-      level: TomDiagnosticLevel.info,
-      fields: {'locator': locator, 'sections': count},
-      message: '"$locator" was saved without '
-          '${count == 1 ? 'a password section' : '$count password sections'}'
-          '$which. A plaintext document cannot hold them, so they are not '
-          'in it. The encrypted document they were saved from still is.',
-    ));
+        ? ': ${named.join(', ')}'
+        : ': ${named.take(3).join(', ')} and ${named.length - 3} more';
+    _notices.add(
+      TomDiagnosticNotice(
+        operation: 'document.opened.incomplete',
+        level: TomDiagnosticLevel.info,
+        fields: {'locator': locator, 'sections': count},
+        message:
+            '"$locator" was saved without '
+            '${count == 1 ? 'a password section' : '$count password sections'}'
+            '$which. A plaintext document cannot hold them, so they are not '
+            'in it. The encrypted document they were saved from still is.',
+      ),
+    );
     // No `notifyListeners`: this runs inside the pass a workspace change
     // started, and that pass ends in one.
   }
@@ -338,12 +344,13 @@ class WebworkAppState extends ChangeNotifier {
             {'section': error.sectionId, 'line': error.line},
         ],
       },
-      message: '${count == 1 ? 'A part' : '$count parts'} of "$locator" could '
+      message:
+          '${count == 1 ? 'A part' : '$count parts'} of "$locator" could '
           'not be read, so ${count == 1 ? 'its section is' : 'their sections '
-              'are'} not shown: '
+                    'are'} not shown: '
           '${errors.map((e) => e.detail).join('; ')}. '
           '${count == 1 ? 'It is' : 'They are'} left as ${count == 1 ? 'it '
-              'is' : 'they are'} when the document is saved here; fix the '
+                    'is' : 'they are'} when the document is saved here; fix the '
           '${count == 1 ? 'part' : 'parts'} and reopen the document.',
     );
     diagnostics.log(notice.event);
@@ -440,7 +447,9 @@ class WebworkAppState extends ChangeNotifier {
     final category = _categoryFilter;
     if (category == null) return null;
     for (final entry in search.entries) {
-      if (entry.categoriesEffective.any((c) => webworkCoversPath(category, c))) {
+      if (entry.categoriesEffective.any(
+        (c) => webworkCoversPath(category, c),
+      )) {
         return category;
       }
     }
@@ -536,22 +545,22 @@ class WebworkAppState extends ChangeNotifier {
     WebworkAiController? ai,
     WebworkAiTrailController? aiTrail,
     WebworkScriptController? scripts,
-    WebworkAuditLog? audit,
+    AgentAuditLog? audit,
     TomClipboardPort clipboardPort = const TomFlutterClipboardPort(),
-  })  : audit = audit ?? WebworkMemoryAuditLog(),
-        tokens = tokens ?? signIn,
-        _clipboardPort = clipboardPort,
-        registry = registry ?? WebworkContentViewRegistry(),
-        annotationEditors =
-            annotationEditors ?? WebworkAnnotationEditorRegistry(),
-        search = search ?? WebworkSearch(),
-        treeBuilder = treeBuilder ?? const WebworkTreeBuilder(),
-        sync = sync ?? WebworkSyncController.unsynced(),
-        ai = ai ?? WebworkAiController(),
-        aiTrail = aiTrail ?? WebworkAiTrailController(),
-        scripts = scripts ?? WebworkScriptController(),
-        preferences = preferences ?? WebworkPreferencesController(),
-        device = device ?? WebworkDeviceSettingsController() {
+  }) : audit = audit ?? AgentMemoryAuditLog(),
+       tokens = tokens ?? signIn,
+       _clipboardPort = clipboardPort,
+       registry = registry ?? WebworkContentViewRegistry(),
+       annotationEditors =
+           annotationEditors ?? WebworkAnnotationEditorRegistry(),
+       search = search ?? WebworkSearch(),
+       treeBuilder = treeBuilder ?? const WebworkTreeBuilder(),
+       sync = sync ?? WebworkSyncController.unsynced(),
+       ai = ai ?? WebworkAiController(),
+       aiTrail = aiTrail ?? WebworkAiTrailController(),
+       scripts = scripts ?? WebworkScriptController(),
+       preferences = preferences ?? WebworkPreferencesController(),
+       device = device ?? WebworkDeviceSettingsController() {
     _followedDefaults = categoryDefaults;
     workspace.addListener(_onWorkspaceChanged);
     this.preferences.addListener(_onPreferencesChanged);
@@ -577,7 +586,7 @@ class WebworkAppState extends ChangeNotifier {
   /// Built by the composition root over a device-local stream; the default is
   /// the in-memory log, which a root must not ship with — each root's own
   /// suite asserts it binds the persisted one.
-  final WebworkAuditLog audit;
+  final AgentAuditLog audit;
 
   /// Keeps the trail's retention on the `agentTools` setting (D35 §10),
   /// however that setting arrived — hydrated at startup or edited in the panel.
@@ -759,10 +768,10 @@ class WebworkAppState extends ChangeNotifier {
   /// documents. Hidden documents — resolved for a reference, never opened —
   /// do not count: nobody opened them as part of this folder.
   Set<String> sectionIdsOpenIn(WebworkAnnotationScope scope) => {
-        for (final entry in workspace.openDocuments.entries)
-          if (WebworkAnnotationScope.forDocument(entry.key) == scope)
-            ...entry.value.document.sections.keys,
-      };
+    for (final entry in workspace.openDocuments.entries)
+      if (WebworkAnnotationScope.forDocument(entry.key) == scope)
+        ...entry.value.document.sections.keys,
+  };
 
   /// Reports the block a content-type editor has selected, or clears the
   /// selection with null.
@@ -913,11 +922,13 @@ class WebworkAppState extends ChangeNotifier {
       for (final locator in opened) {
         final document = workspace.documents[locator];
         if (document == null) continue;
-        unawaited(referenced.prefetch(
-          locator,
-          document,
-          isOpen: (other) => workspace.handleFor(other) != null,
-        ));
+        unawaited(
+          referenced.prefetch(
+            locator,
+            document,
+            isOpen: (other) => workspace.handleFor(other) != null,
+          ),
+        );
       }
     });
   }
@@ -956,8 +967,9 @@ class WebworkAppState extends ChangeNotifier {
             // failures use — the folder the document is in *now*, which a
             // Save as may have changed since the stack was made.
             onFailure: (notice) {
-              final store = annotations
-                  ?.storeFor(workspace.locatorOf(document) ?? locator);
+              final store = annotations?.storeFor(
+                workspace.locatorOf(document) ?? locator,
+              );
               if (store == null) return;
               annotations!.reportDeliveryFailure(store.scope, notice);
             },
@@ -978,8 +990,11 @@ class WebworkAppState extends ChangeNotifier {
   /// (Re-)opens [locator]'s search subscription against [_followedDefaults].
   void _follow(String locator, WebworkDocument document) {
     unawaited(_indexFeeds.remove(locator)?.cancel());
-    _indexFeeds[locator] =
-        search.follow(locator, document, documentDefaults: _followedDefaults);
+    _indexFeeds[locator] = search.follow(
+      locator,
+      document,
+      documentDefaults: _followedDefaults,
+    );
   }
 
   /// A `preferences` change: re-resolve every open document when the default
@@ -1005,11 +1020,13 @@ class WebworkAppState extends ChangeNotifier {
       a.length == b.length && a.containsAll(b);
 
   /// Builds the D9 §5 workspace event index for [locator].
-  WebworkEventIndex _buildEventIndex(String locator, WebworkDocument document) =>
-      WebworkEventIndex.build(
-        sections: document.sections.values.toList(),
-        annotations: annotationsFor(locator),
-      );
+  WebworkEventIndex _buildEventIndex(
+    String locator,
+    WebworkDocument document,
+  ) => WebworkEventIndex.build(
+    sections: document.sections.values.toList(),
+    annotations: annotationsFor(locator),
+  );
 
   /// Builds the D8 §3.3 index for [locator] against the folder's store.
   WebworkTodoIndex _buildTodoIndex(String locator, WebworkDocument document) =>
@@ -1033,7 +1050,8 @@ class WebworkAppState extends ChangeNotifier {
       final store = annotationsFor(locator);
       final todos = _todoIndexes[locator]!;
       final events = _eventIndexes[locator];
-      final matches = identical(todos.annotationStore, store) &&
+      final matches =
+          identical(todos.annotationStore, store) &&
           (events == null || identical(events.annotationStore, store));
       if (matches) {
         todos.refreshAnnotations();
@@ -1108,7 +1126,8 @@ class WebworkAppState extends ChangeNotifier {
   void _retireDroppedRecords(String locator, WebworkDocument document) {
     final flagged = sync.statusFor(locator)?.conflicts;
     if (flagged == null) return;
-    for (final record in flagged.whereType<TomConflictRecord<WebworkSection>>().toList()) {
+    for (final record
+        in flagged.whereType<TomConflictRecord<WebworkSection>>().toList()) {
       if (document.conflictFor(record.key) == null) {
         sync.resolvedRecord(locator, record);
       }
@@ -1175,8 +1194,8 @@ class WebworkAppState extends ChangeNotifier {
 
   /// Looks up the nearest [WebworkAppState] from the widget tree.
   static WebworkAppState of(BuildContext context) {
-    final scope =
-        context.dependOnInheritedWidgetOfExactType<_WebworkAppScope>();
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<_WebworkAppScope>();
     assert(scope != null, 'No WebworkAppScope found in the widget tree.');
     return scope!.state;
   }
@@ -1192,9 +1211,9 @@ class WebworkAppScope extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: state,
-        builder: (context, _) => _WebworkAppScope(state: state, child: child),
-      );
+    listenable: state,
+    builder: (context, _) => _WebworkAppScope(state: state, child: child),
+  );
 }
 
 class _WebworkAppScope extends InheritedWidget {

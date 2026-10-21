@@ -9,6 +9,7 @@ library;
 import 'dart:convert';
 
 import 'package:test/test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -71,16 +72,17 @@ WebworkDocument sampleDoc() => WebworkDocument(rootId: idRoot)
 ({
   WebworkAgentToolContext context,
   WebworkDocument document,
-  WebworkMemoryAuditLog audit,
+  AgentMemoryAuditLog audit,
 })
 harness({bool readOnly = false}) {
   final document = sampleDoc();
-  final audit = WebworkMemoryAuditLog();
+  final audit = AgentMemoryAuditLog();
   return (
     context: WebworkAgentToolContext(
       audit: audit,
-      invocation: WebworkAgentInvocation.mint(
-          scope: WebworkScope(allowWrite: !readOnly)),
+      invocation: webworkAgentInvocation(
+        scope: webworkScope(allowWrite: !readOnly),
+      ),
       documents: [
         WebworkAgentDocument(
           locator: 'handbook.webwork',
@@ -100,10 +102,10 @@ Object? call(
   Map<String, Object?> arguments = const {},
 ]) => webworkAgentTools.invoke(context, name, arguments);
 
-WebworkAgentToolException refusal(void Function() body) {
+AgentToolException refusal(void Function() body) {
   try {
     body();
-  } on WebworkAgentToolException catch (e) {
+  } on AgentToolException catch (e) {
     return e;
   }
   fail('expected a refusal');
@@ -127,13 +129,13 @@ void main() {
             reason: 'a non-mutating call is named by its tool',
           );
           expect(entry.targetId, idNote);
-          expect(entry.documentLocator, 'handbook.webwork');
-          expect(entry.entry, WebworkAuditEntryPoint.agent);
+          expect(entry.locator, 'handbook.webwork');
+          expect(entry.entry, AgentAuditEntryPoint.agent);
           expect(entry.scopeId, h.context.invocation.invocationId);
           expect(entry.allowed, isTrue);
           expect(entry.denyReason, isNull);
           expect(entry.undoRef, -1);
-          expect(entry.outcome, WebworkAuditOutcome.applied);
+          expect(entry.outcome, AgentAuditOutcome.applied);
           expect(entry.opId, 1);
           // The D31 §4 fields, each present by name.
           expect(
@@ -193,11 +195,11 @@ void main() {
               'sectionId': idNote,
             }),
           );
-          expect(e.code, WebworkAgentErrorCode.readOnly);
+          expect(e.code, AgentToolErrorCode.readOnly);
 
           final entry = h.audit.entries.single;
           expect(entry.allowed, isFalse);
-          expect(entry.outcome, WebworkAuditOutcome.denied);
+          expect(entry.outcome, AgentAuditOutcome.denied);
           expect(entry.denyReason, 'read-only');
           expect(entry.undoRef, -1);
           expect(entry.targetId, idNote);
@@ -248,7 +250,7 @@ void main() {
         () =>
             call(h.context, 'webwork_delete_section', {'sectionId': idFolder}),
       );
-      expect(e.code, WebworkAgentErrorCode.subtreeNotFullyVisible);
+      expect(e.code, WebworkAgentErrorCodes.subtreeNotFullyVisible);
       expect(e.message.toLowerCase(), isNot(contains('password')));
 
       expect(h.audit.entries.single.denyReason, webworkAuditPasswordExcluded);
@@ -265,7 +267,7 @@ void main() {
         try {
           // Malformed for every tool: an argument no schema declares.
           call(h.context, tool.name, {'__undeclared': true});
-        } on WebworkAgentToolException {
+        } on AgentToolException {
           // expected
         }
         expect(h.audit.entries.length, before + 1, reason: tool.name);
@@ -291,13 +293,14 @@ void main() {
     test('WONEPRPD139-9: a call that fails part-way keeps what it applied, '
         'then says it failed — as a failure, not a denial', () {
       final h = harness();
-      final brittle = WebworkAgentTool(
+      final brittle = AgentTool<WebworkAgentToolContext>(
         name: 'webwork_brittle',
         summary: 'Writes, then fails.',
         result: '{}',
         isWrite: true,
         invoke: (context, _) {
-          context.resolve(null).dom.currentDocument.require(idNote).headline = 'W';
+          context.resolve(null).dom.currentDocument.require(idNote).headline =
+              'W';
           throw StateError('after one write');
         },
       );
@@ -308,9 +311,9 @@ void main() {
         [for (final e in entries) e.op],
         ['updateHeadline', 'webwork_brittle'],
       );
-      expect(entries.first.outcome, WebworkAuditOutcome.applied);
+      expect(entries.first.outcome, AgentAuditOutcome.applied);
       expect(entries.first.undoRef, 0);
-      expect(entries.last.outcome, WebworkAuditOutcome.failed);
+      expect(entries.last.outcome, AgentAuditOutcome.failed);
       expect(
         entries.last.allowed,
         isTrue,
@@ -379,15 +382,15 @@ void main() {
   });
 
   group('WONEPRPD139 the device-local stream (§6.1)', () {
-    WebworkAuditEntry entryAt(DateTime at, String op) => WebworkAuditEntry(
+    AgentAuditEntry entryAt(DateTime at, String op) => AgentAuditEntry(
       op: op,
       targetId: idNote,
-      entry: WebworkAuditEntryPoint.agent,
+      entry: AgentAuditEntryPoint.agent,
       scopeId: 'scope',
       allowed: true,
       appliedAt: at,
       toolName: 'webwork_get_section',
-      outcome: WebworkAuditOutcome.applied,
+      outcome: AgentAuditOutcome.applied,
     );
 
     test(
@@ -397,7 +400,7 @@ void main() {
         var now = DateTime.utc(2026, 9, 30, 12);
         DateTime clock() => now;
 
-        final first = await WebworkMediumAuditLog.open(medium, clock: clock);
+        final first = await webworkOpenAuditLog(medium, clock: clock);
         first.append([entryAt(now, 'one'), entryAt(now, 'two')]);
         first.append([entryAt(now, 'three')]);
         await first.flush();
@@ -408,7 +411,7 @@ void main() {
         );
 
         now = now.add(const Duration(minutes: 5));
-        final second = await WebworkMediumAuditLog.open(medium, clock: clock);
+        final second = await webworkOpenAuditLog(medium, clock: clock);
         expect([for (final e in second.entries) e.op], ['one', 'two', 'three']);
         final added = second.append([entryAt(now, 'four')]);
         expect(added.single.opId, 4);
@@ -421,7 +424,7 @@ void main() {
         final medium = TomMemoryBundleMedium();
         var now = DateTime.utc(2026, 7, 1, 12);
         DateTime clock() => now;
-        final log = await WebworkMediumAuditLog.open(
+        final log = await webworkOpenAuditLog(
           medium,
           clock: clock,
           retention: const Duration(days: 30),
@@ -430,7 +433,7 @@ void main() {
         await log.flush();
 
         now = DateTime.utc(2026, 9, 30, 12);
-        final later = await WebworkMediumAuditLog.open(
+        final later = await webworkOpenAuditLog(
           medium,
           clock: clock,
           retention: const Duration(days: 30),
@@ -447,7 +450,7 @@ void main() {
     test('WONEPRPD139-13: an unreadable file is skipped, not fatal', () async {
       final medium = TomMemoryBundleMedium();
       await medium.writeString('2026-09-30/torn.json', '{"version": 1, "ent');
-      final log = await WebworkMediumAuditLog.open(
+      final log = await webworkOpenAuditLog(
         medium,
         clock: () => DateTime.utc(2026, 9, 30, 12),
       );
@@ -455,23 +458,23 @@ void main() {
     });
 
     test('WONEPRPD139-14: an entry round-trips through its map', () {
-      final entry = WebworkAuditEntry(
+      final entry = AgentAuditEntry(
         opId: 7,
         op: 'webwork_run_script',
         targetId: idNote,
-        documentLocator: 'handbook.webwork',
-        entry: WebworkAuditEntryPoint.mcp,
+        locator: 'handbook.webwork',
+        entry: AgentAuditEntryPoint.mcp,
         scopeId: 'inv',
         allowed: true,
         appliedAt: DateTime.utc(2026, 9, 30),
         toolName: 'webwork_run_script',
-        scriptSectionId: idNote,
-        scriptSourceSha256: 'ab' * 32,
-        outcome: WebworkAuditOutcome.rolledBack,
+        programId: idNote,
+        programSha256: 'ab' * 32,
+        outcome: AgentAuditOutcome.rolledBack,
         mutationCount: 3,
         logBytes: 12,
       );
-      final back = WebworkAuditEntry.fromMap(
+      final back = AgentAuditEntry.fromMap(
         jsonDecode(jsonEncode(entry.toMap())) as Map,
       );
       expect(back.toMap(), entry.toMap());

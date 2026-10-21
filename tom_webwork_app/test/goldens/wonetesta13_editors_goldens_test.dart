@@ -16,9 +16,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_app/main.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
@@ -110,19 +110,21 @@ Future<WebworkAppState> _boot(
   addTearDown(tester.view.reset);
   tester.platformDispatcher.platformBrightnessTestValue = brightness;
   addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-  await tester.pumpWidget(RepaintBoundary(
-    key: _boundary,
-    child: WebworkApp(
-      dataDirectory: _data.path,
-      auditLog: WebworkMemoryAuditLog(),
-      secrets: TomInMemorySecretStore(),
-      // The stand-in transport's state is the test's, so its sessions run here.
-      aiSessions: AgentSdkSessionManager(
-        hosting: AgentSdkSessionHosting.inProcess,
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: _boundary,
+      child: WebworkApp(
+        dataDirectory: _data.path,
+        auditLog: AgentMemoryAuditLog(),
+        secrets: TomInMemorySecretStore(),
+        // The stand-in transport's state is the test's, so its sessions run here.
+        aiSessions: AgentSdkSessionManager(
+          hosting: AgentSdkSessionHosting.inProcess,
+        ),
+        aiTransports: (_) => [FakeAiTransport()],
       ),
-      aiTransports: (_) => [FakeAiTransport()],
     ),
-  ));
+  );
   await _real(tester);
   final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));
   final browser = (app.workspaceHost! as WebworkLocalWorkspaceHost).browser;
@@ -146,18 +148,17 @@ void _case(
   String id,
   String description,
   Future<void> Function(WidgetTester) body,
-) =>
-    testWidgets(
-      '$id: $description [1012]',
-      (tester) async {
-        if (goldenSkipReason case final reason?) {
-          markTestSkipped(reason);
-          return;
-        }
-        await body(tester);
-      },
-      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-    );
+) => testWidgets(
+  '$id: $description [1012]',
+  (tester) async {
+    if (goldenSkipReason case final reason?) {
+      markTestSkipped(reason);
+      return;
+    }
+    await body(tester);
+  },
+  variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+);
 
 /// The secrets of `service.env`, which no shot may show.
 const List<String> _secrets = [
@@ -186,43 +187,60 @@ void main() {
     useTestlogComparator('test/goldens/wonetesta13_editors_goldens_test.dart');
   });
 
-  _case('WONETESTA13-G1', 'a shell script in the text editor: line numbers, '
-      'its encoding and line endings named', (tester) async {
-    await _boot(tester, path: 'garden/water.sh');
-    expect(find.byKey(const Key('webwork-text-editor')), findsOneWidget);
-    expect(find.byKey(const Key('webwork-text-gutter')), findsOneWidget);
-    await _shot(tester, 'text');
-  });
+  _case(
+    'WONETESTA13-G1',
+    'a shell script in the text editor: line numbers, '
+        'its encoding and line endings named',
+    (tester) async {
+      await _boot(tester, path: 'garden/water.sh');
+      expect(find.byKey(const Key('webwork-text-editor')), findsOneWidget);
+      expect(find.byKey(const Key('webwork-text-gutter')), findsOneWidget);
+      await _shot(tester, 'text');
+    },
+  );
 
-  _case('WONETESTA13-G2', 'a .env file as its table: sections as headings, a '
-      'commented-out entry told apart, every value hidden', (tester) async {
-    await _boot(tester, path: 'garden/service.env');
-    expect(find.byKey(const Key('webwork-env-table')), findsOneWidget);
-    expect(
+  _case(
+    'WONETESTA13-G2',
+    'a .env file as its table: sections as headings, a '
+        'commented-out entry told apart, every value hidden',
+    (tester) async {
+      await _boot(tester, path: 'garden/service.env');
+      expect(find.byKey(const Key('webwork-env-table')), findsOneWidget);
+      expect(
         tester
             .widget<Switch>(find.byKey(const Key('webwork-env-show-values')))
             .value,
-        isFalse);
-    _noSecretOnScreen(tester);
-    await _shot(tester, 'env_table');
-  });
+        isFalse,
+      );
+      _noSecretOnScreen(tester);
+      await _shot(tester, 'env_table');
+    },
+  );
 
-  _case('WONETESTA13-G3', 'the same .env file raw: masked and read-only while '
-      'values are hidden', (tester) async {
-    await _boot(tester, path: 'garden/service.env');
-    await tester.tap(find.text('Raw'));
-    await _real(tester);
-    expect(find.byKey(const Key('webwork-text-source')), findsOneWidget);
-    _noSecretOnScreen(tester);
-    await _shot(tester, 'env_raw_masked');
-  });
+  _case(
+    'WONETESTA13-G3',
+    'the same .env file raw: masked and read-only while '
+        'values are hidden',
+    (tester) async {
+      await _boot(tester, path: 'garden/service.env');
+      await tester.tap(find.text('Raw'));
+      await _real(tester);
+      expect(find.byKey(const Key('webwork-text-source')), findsOneWidget);
+      _noSecretOnScreen(tester);
+      await _shot(tester, 'env_raw_masked');
+    },
+  );
 
-  _case('WONETESTA13-G4', 'a YAML file as its tree beside its source, with '
-      'the schema finding at its line', (tester) async {
-    await _boot(tester, path: 'garden/service.yaml');
-    expect(find.byKey(const Key('webwork-yaml-tree')), findsOneWidget);
-    expect(find.byKey(const Key('webwork-yaml-issues')), findsOneWidget);
-    expect(find.text('1 problem'), findsOneWidget);
-    await _shot(tester, 'yaml');
-  });
+  _case(
+    'WONETESTA13-G4',
+    'a YAML file as its tree beside its source, with '
+        'the schema finding at its line',
+    (tester) async {
+      await _boot(tester, path: 'garden/service.yaml');
+      expect(find.byKey(const Key('webwork-yaml-tree')), findsOneWidget);
+      expect(find.byKey(const Key('webwork-yaml-issues')), findsOneWidget);
+      expect(find.text('1 problem'), findsOneWidget);
+      await _shot(tester, 'yaml');
+    },
+  );
 }

@@ -12,6 +12,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_dart_editor/tom_dart_editor.dart';
@@ -26,24 +27,26 @@ const _locator = '/docs/handbook.webwork';
 const _idRoot = '00000000-0000-4000-8000-0000000d1431';
 const _idScript = '00000000-0000-4000-8000-0000000d1432';
 
-WebworkDocument _document() => WebworkDocument.of(rootId: _idRoot, sections: [
-  WebworkSection(
-    id: _idRoot,
-    headline: 'Handbook',
-    type: WebworkSectionType.container,
-    children: const [WebworkChild(ref: WebworkRef(sectionId: _idScript))],
-  ),
-  WebworkSection(
-    id: _idScript,
-    headline: 'Tidy up',
-    type: WebworkSectionType.script,
-    content: const {
-      'language': 'dart',
-      'source': 'int main() => document.sections.length;',
-    },
-  ),
-])
-  ..markClean();
+WebworkDocument _document() => WebworkDocument.of(
+  rootId: _idRoot,
+  sections: [
+    WebworkSection(
+      id: _idRoot,
+      headline: 'Handbook',
+      type: WebworkSectionType.container,
+      children: const [WebworkChild(ref: WebworkRef(sectionId: _idScript))],
+    ),
+    WebworkSection(
+      id: _idScript,
+      headline: 'Tidy up',
+      type: WebworkSectionType.script,
+      content: const {
+        'language': 'dart',
+        'source': 'int main() => document.sections.length;',
+      },
+    ),
+  ],
+)..markClean();
 
 /// A host that records a run and answers at once.
 class _RecordingHost implements WebworkScriptHost {
@@ -199,7 +202,7 @@ void main() {
       addTearDown(() => dir.deleteSync(recursive: true));
       await tester.pumpWidget(
         WebworkApp(
-          auditLog: WebworkMemoryAuditLog(),
+          auditLog: AgentMemoryAuditLog(),
           aiTransports: (_) => const [],
           secrets: TomInMemorySecretStore(),
           dataDirectory: dir.path,

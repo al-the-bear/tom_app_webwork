@@ -22,6 +22,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -102,17 +103,13 @@ void main() {
         ),
       ];
       for (final settings in accepted) {
-        for (final scope in [null, WebworkScope(allowWrite: true)]) {
-          final invocation = WebworkAgentInvocation.mint(
+        for (final scope in [null, webworkScope(allowWrite: true)]) {
+          final invocation = webworkAgentInvocation(
             settings: settings,
             scope: scope,
           );
-          expect(
-            invocation.allowScriptExecution,
-            isFalse,
-            reason: settings.encode(),
-          );
-          expect(invocation.origin, WebworkAgentOrigin.localAgent);
+          expect(invocation.allowExecution, isFalse, reason: settings.encode());
+          expect(invocation.origin, AgentOrigin.localAgent);
         }
       }
     });
@@ -126,7 +123,7 @@ void main() {
       ];
       for (final token in tokens) {
         expect(
-          () => WebworkAgentInvocation.withScriptExecution(
+          () => webworkAgentInvocationWithScriptExecution(
             residualRiskShown: token.secret,
           ),
           throwsArgumentError,
@@ -135,24 +132,32 @@ void main() {
       }
     });
 
-    test('WONEQR58-6g: neither factory takes a credential, an origin or the '
-        'flag, and the only constructor that sets them is private', () {
+    test('WONEQR58-6g: neither Webwork factory takes a credential, an origin '
+        'or the flag', () {
+      // The framework's own invariant — its constructor is private and its
+      // factories take no origin — is held by tom_core_agent_tools' tests.
       final source = stripDartComments(
         File(p.join(webworkRoot, consentHome)).readAsStringSync(),
       );
       final factories =
-          RegExp(r'factory\s+WebworkAgentInvocation\.(\w+)\s*\(\{([^}]*)\}\)')
+          RegExp(
+                r'AgentInvocation\s+(webworkAgentInvocation\w*)\s*\(\{([^}]*)\}\)',
+              )
               .allMatches(source)
               .map((m) => (name: m.group(1)!, params: m.group(2)!))
               .toList();
-      expect(factories.map((f) => f.name), ['mint', 'withScriptExecution']);
+      expect(factories.map((f) => f.name), [
+        'webworkAgentInvocation',
+        'webworkAgentInvocationWithScriptExecution',
+      ]);
       for (final factory in factories) {
         expect(
           factory.params,
           isNot(
             contains(
               RegExp(
-                r'Token|origin|Origin|allowScriptExecution|secret|credential',
+                r'Token|origin|Origin|allowExecution|allowScriptExecution|'
+                r'secret|credential',
                 caseSensitive: false,
               ),
             ),
@@ -160,16 +165,6 @@ void main() {
           reason: factory.name,
         );
       }
-      // Every other way to build one is the private constructor.
-      expect(
-        RegExp(
-          r'^\s*(?:const\s+)?WebworkAgentInvocation\s*\(',
-          multiLine: true,
-        ).hasMatch(source),
-        isFalse,
-        reason: 'no public unnamed constructor',
-      );
-      expect(source, contains('const WebworkAgentInvocation._({'));
     });
 
     test('WONEQR58-6h: no remote origin is constructible', () {
@@ -183,12 +178,12 @@ void main() {
         ' local-agent',
       ]) {
         expect(
-          () => WebworkAgentOrigin.parse(wire),
+          () => AgentOrigin.parse(wire),
           throwsArgumentError,
           reason: wire,
         );
       }
-      expect(WebworkAgentOrigin.values, [WebworkAgentOrigin.localAgent]);
+      expect(AgentOrigin.values, [AgentOrigin.localAgent]);
     });
   });
 }

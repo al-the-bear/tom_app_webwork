@@ -15,10 +15,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 import 'package:tom_webwork_app/main.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 
@@ -79,7 +79,8 @@ const Map<String, String> _files = {
       '# Garden quest\n\nPlan the beds, water them, and keep the herbs alive.\n',
   'quests/garden/progress.garden.md':
       '## 2026-10-12\n\n- Watered the south bed.\n- Moved the herbs.\n\n## 2026-10-11\n\n- Planned the beds.\n',
-  'quests/garden/quest-notes.garden.md': '# Notes\n\nAsk about the north bed.\n',
+  'quests/garden/quest-notes.garden.md':
+      '# Notes\n\nAsk about the north bed.\n',
   'quests/garden/quest_refresh.garden.md':
       '# Quest refresh\n\nNothing urgent; the herbs need repotting.\n',
   'quests/garden/quest_documentation_update.garden.md':
@@ -147,18 +148,20 @@ Future<void> _boot(
   addTearDown(tester.view.reset);
   tester.platformDispatcher.platformBrightnessTestValue = brightness;
   addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-  await tester.pumpWidget(RepaintBoundary(
-    key: _boundary,
-    child: WebworkApp(
-      dataDirectory: _data.path,
-      auditLog: WebworkMemoryAuditLog(),
-      secrets: TomInMemorySecretStore(),
-      aiSessions: AgentSdkSessionManager(
-        hosting: AgentSdkSessionHosting.inProcess,
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: _boundary,
+      child: WebworkApp(
+        dataDirectory: _data.path,
+        auditLog: AgentMemoryAuditLog(),
+        secrets: TomInMemorySecretStore(),
+        aiSessions: AgentSdkSessionManager(
+          hosting: AgentSdkSessionHosting.inProcess,
+        ),
+        aiTransports: (_) => [FakeAiTransport()],
       ),
-      aiTransports: (_) => [FakeAiTransport()],
     ),
-  ));
+  );
   await _real(tester);
   final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));
   final browser = (app.workspaceHost! as WebworkLocalWorkspaceHost).browser;
@@ -170,7 +173,10 @@ Future<void> _boot(
     ..toggle('quests/garden');
   await tester.tap(find.byKey(const Key('webwork-activity-workspace')));
   app.workspace.openView(
-      viewId: webworkQuestViewId, root: _ws.path, path: 'quests/garden');
+    viewId: webworkQuestViewId,
+    root: _ws.path,
+    path: 'quests/garden',
+  );
   await _real(tester);
 }
 
@@ -199,18 +205,17 @@ void _case(
   String id,
   String description,
   Future<void> Function(WidgetTester) body,
-) =>
-    testWidgets(
-      '$id: $description [1012]',
-      (tester) async {
-        if (goldenSkipReason case final reason?) {
-          markTestSkipped(reason);
-          return;
-        }
-        await body(tester);
-      },
-      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-    );
+) => testWidgets(
+  '$id: $description [1012]',
+  (tester) async {
+    if (goldenSkipReason case final reason?) {
+      markTestSkipped(reason);
+      return;
+    }
+    await body(tester);
+  },
+  variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+);
 
 /// What each file sub-tab must show before its shot is taken.
 const Map<WebworkQuestLogTab, String> _markers = {
@@ -230,31 +235,45 @@ const Map<WebworkQuestLogTab, String> _markers = {
 void main() {
   setUpAll(() async {
     await loadGoldenFonts();
-    useTestlogComparator('test/goldens/wonetesta20_quest_view_goldens_test.dart');
+    useTestlogComparator(
+      'test/goldens/wonetesta20_quest_view_goldens_test.dart',
+    );
   });
 
   for (final brightness in Brightness.values) {
     final dark = brightness == Brightness.dark;
     final suffix = dark ? '_dark' : '';
-    _case('WONETESTA20-G${dark ? 2 : 1}',
-        'MD Trail: the default session\'s live trail rendered '
-        '(${brightness.name})', (tester) async {
-      await _boot(tester, brightness: brightness);
-      expect(find.byKey(const Key('webwork-markdown-rendered')), findsOneWidget);
-      expect(find.textContaining('Garden plan', findRichText: true),
-          findsWidgets);
-      await _shot(tester, 'md_trail$suffix');
-    });
+    _case(
+      'WONETESTA20-G${dark ? 2 : 1}',
+      'MD Trail: the default session\'s live trail rendered '
+          '(${brightness.name})',
+      (tester) async {
+        await _boot(tester, brightness: brightness);
+        expect(
+          find.byKey(const Key('webwork-markdown-rendered')),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Garden plan', findRichText: true),
+          findsWidgets,
+        );
+        await _shot(tester, 'md_trail$suffix');
+      },
+    );
 
-    _case('WONETESTA20-G${dark ? 4 : 3}',
-        'Todos: the aggregate over the quest folder (${brightness.name})',
-        (tester) async {
-      await _boot(tester, brightness: brightness);
-      await _tab(tester, WebworkQuestLogTab.todos);
-      expect(find.textContaining('Order compost for the raised beds'),
-          findsWidgets);
-      await _shot(tester, 'todos$suffix');
-    });
+    _case(
+      'WONETESTA20-G${dark ? 4 : 3}',
+      'Todos: the aggregate over the quest folder (${brightness.name})',
+      (tester) async {
+        await _boot(tester, brightness: brightness);
+        await _tab(tester, WebworkQuestLogTab.todos);
+        expect(
+          find.textContaining('Order compost for the raised beds'),
+          findsWidgets,
+        );
+        await _shot(tester, 'todos$suffix');
+      },
+    );
   }
 
   var n = 5;
@@ -274,17 +293,24 @@ void main() {
     });
   }
 
-  _case('WONETESTA20-G${n++}', 'Questions: a missing file said, its sub-tab '
-      'kept', (tester) async {
-    await _boot(tester);
-    await _tab(tester, WebworkQuestLogTab.questions);
-    expect(find.text('questions.garden.md does not exist yet.'),
-        findsOneWidget);
-    await _shot(tester, 'questions_missing');
-  });
+  _case(
+    'WONETESTA20-G${n++}',
+    'Questions: a missing file said, its sub-tab '
+        'kept',
+    (tester) async {
+      await _boot(tester);
+      await _tab(tester, WebworkQuestLogTab.questions);
+      expect(
+        find.text('questions.garden.md does not exist yet.'),
+        findsOneWidget,
+      );
+      await _shot(tester, 'questions_missing');
+    },
+  );
 
-  _case('WONETESTA20-G$n', 'the session selector open over the trail',
-      (tester) async {
+  _case('WONETESTA20-G$n', 'the session selector open over the trail', (
+    tester,
+  ) async {
     await _boot(tester);
     await _tab(tester, WebworkQuestLogTab.trail);
     await tester.tap(find.byKey(const Key('webwork-quest-session')));

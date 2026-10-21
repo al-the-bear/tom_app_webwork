@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../tool/package_seams.dart';
@@ -129,8 +130,8 @@ void main() {
       off = {'b.webwork'};
       context = WebworkAgentToolContext(
         documents: [offer('a.webwork', a), offer('b.webwork', b)],
-        invocation: WebworkAgentInvocation.mint(),
-        audit: WebworkMemoryAuditLog(),
+        invocation: webworkAgentInvocation(),
+        audit: AgentMemoryAuditLog(),
         // The woneqr51 rule, reused: the shell's D13 §4.2 resolver.
         withholding: WebworkWithholdingResolver(
           WebworkOpenDocuments({'a.webwork': a, 'b.webwork': b}),
@@ -172,10 +173,10 @@ void main() {
           'scope': ['a.webwork', 'b.webwork'],
         }),
         throwsA(
-          isA<WebworkAgentToolException>().having(
+          isA<AgentToolException>().having(
             (e) => e.code,
             'code',
-            WebworkAgentErrorCode.aiDisabled,
+            WebworkAgentErrorCodes.aiDisabled,
           ),
         ),
       );
@@ -196,8 +197,8 @@ void main() {
         'a script\'s own corpus', () async {
       final plain = WebworkAgentToolContext(
         documents: [offer('a.webwork', a)],
-        invocation: WebworkAgentInvocation.mint(),
-        audit: WebworkMemoryAuditLog(),
+        invocation: webworkAgentInvocation(),
+        audit: AgentMemoryAuditLog(),
       );
       final listed =
           await webworkAgentTools.invoke(
@@ -215,10 +216,10 @@ void main() {
         WebworkHostedAgentToolContext(
           maxResultTokens: 8000,
           documents: [offer('a.webwork', docA())],
-          invocation: WebworkAgentInvocation.withScriptExecution(
+          invocation: webworkAgentInvocationWithScriptExecution(
             residualRiskShown: webworkAgentResidualRiskStatement,
           ),
-          audit: WebworkMemoryAuditLog(),
+          audit: AgentMemoryAuditLog(),
           host: host,
         );
 
@@ -227,15 +228,15 @@ void main() {
       final context = hosted(
         _FakeHost(status: ScriptRunStatus.failed, mutationCount: 2),
       );
-      WebworkAgentToolException? refusal;
+      AgentToolException? refusal;
       try {
         await webworkAgentTools.invoke(context, 'webwork_run_script', {
           'sectionId': idScriptA,
         });
-      } on WebworkAgentToolException catch (e) {
+      } on AgentToolException catch (e) {
         refusal = e;
       }
-      expect(refusal!.code, WebworkAgentErrorCode.scriptFailed);
+      expect(refusal!.code, WebworkAgentErrorCodes.scriptFailed);
       expect(refusal.step, 3);
       expect(refusal.message, contains('step 3'));
       expect(refusal.toMap()['step'], 3);
@@ -244,8 +245,9 @@ void main() {
 
     test('WONEQR53-2b: a run that failed before writing failed at step 1, '
         'and the agent sees it on the wire', () async {
-      final binding = WebworkAgentToolBinding(
+      final binding = AgentToolBinding(
         context: hosted(const WebworkUnavailableScriptHost()),
+        registry: webworkAgentTools,
       );
       final answer = await binding.dispatch('webwork_run_script', {
         'sectionId': idScriptA,
@@ -256,8 +258,8 @@ void main() {
     });
 
     test('WONEQR53-2c: no other refusal carries a step', () {
-      const refusal = WebworkAgentToolException(
-        WebworkAgentErrorCode.notFound,
+      const refusal = AgentToolException(
+        AgentToolErrorCode.notFound,
         'No such section.',
       );
       expect(refusal.toMap().containsKey('step'), isFalse);
@@ -268,19 +270,23 @@ void main() {
     test('WONEQR53-5: one binding, two presentations — each call records '
         'the surface it arrived on, whatever the context says', () async {
       final document = docA();
-      final audit = WebworkMemoryAuditLog();
-      final binding = WebworkAgentToolBinding(
+      final audit = AgentMemoryAuditLog();
+      final binding = AgentToolBinding(
         context: WebworkAgentToolContext(
           documents: [offer('a.webwork', document)],
-          invocation: WebworkAgentInvocation.mint(),
+          invocation: webworkAgentInvocation(),
           audit: audit,
         ),
+        registry: webworkAgentTools,
       );
       await binding.dispatch('webwork_update_section', {
         'sectionId': idNoteA,
         'headline': 'Native',
       });
-      await WebworkInProcessMcpServer(binding).handle({
+      await AgentInProcessMcpServer(
+        binding,
+        serverName: webworkAgentServerName,
+      ).handle({
         'jsonrpc': '2.0',
         'id': 1,
         'method': 'tools/call',
@@ -290,17 +296,23 @@ void main() {
         },
       });
       // A refusal and an unknown tool are calls too (§6.3).
-      await WebworkInProcessMcpServer(binding).handle({
+      await AgentInProcessMcpServer(
+        binding,
+        serverName: webworkAgentServerName,
+      ).handle({
         'jsonrpc': '2.0',
         'id': 2,
         'method': 'tools/call',
         'params': {'name': 'webwork_no_such_tool', 'arguments': {}},
       });
-      expect([for (final e in audit.entries) e.entry], [
-        WebworkAuditEntryPoint.agent,
-        WebworkAuditEntryPoint.mcp,
-        WebworkAuditEntryPoint.mcp,
-      ]);
+      expect(
+        [for (final e in audit.entries) e.entry],
+        [
+          AgentAuditEntryPoint.agent,
+          AgentAuditEntryPoint.mcp,
+          AgentAuditEntryPoint.mcp,
+        ],
+      );
       expect(document.sections[idNoteA]!.headline, 'Over MCP');
     });
   });
@@ -309,135 +321,145 @@ void main() {
     test('WONEQR53-6a: a registry can only be the closed set or a subset of '
         'it, and its list cannot be extended afterwards', () {
       final subset = webworkAgentTools.where((t) => !t.isWrite);
-      expect(subset, isA<WebworkAgentToolRegistry>());
+      expect(subset, isA<AgentToolRegistry<WebworkAgentToolContext>>());
       expect(subset.names, everyElement(isIn(webworkAgentTools.names)));
       expect(
         () => webworkAgentTools.tools.add(webworkAgentTools.tools.first),
         throwsUnsupportedError,
       );
       expect(
-        WebworkAgentToolBinding(
+        AgentToolBinding(
           context: WebworkAgentToolContext(
             documents: const [],
-            invocation: WebworkAgentInvocation.mint(),
-            audit: WebworkMemoryAuditLog(),
+            invocation: webworkAgentInvocation(),
+            audit: AgentMemoryAuditLog(),
           ),
+          registry: webworkAgentTools,
         ).registry,
         same(webworkAgentTools),
       );
     });
 
-    test('WONEQR53-6b: STATIC — the registry has no public constructor, so '
-        'no other value of the type can exist', () {
+    test('WONEQR53-6b: the registry is constructed once, in '
+        'agent_tool_set.dart, and every other set is derived from it — the '
+        'D35-2R seam over the real tree', () {
+      expect(
+        auditToolRegistryClosure(resolveWebworkRoot(Directory.current.path)),
+        isEmpty,
+      );
       final source = File(
         'lib/src/agents/agent_tool_set.dart',
       ).readAsStringSync();
-      expect(source, contains('WebworkAgentToolRegistry._('));
-      final constructors = RegExp(
-        r'^\s*(const\s+)?WebworkAgentToolRegistry(\.\w+)?\(',
-        multiLine: true,
-      ).allMatches(source).map((m) => m.group(2)).toSet();
-      expect(constructors, {'._'});
-      for (final file in Directory('lib').listSync(recursive: true)) {
-        if (file is! File || !file.path.endsWith('.dart')) continue;
-        if (file.path.endsWith('agent_tool_set.dart')) continue;
-        expect(
-          file.readAsStringSync(),
-          isNot(contains('WebworkAgentToolRegistry._(')),
-          reason: file.path,
-        );
-      }
+      expect(
+        RegExp(r'\bAgentToolRegistry\s*(<[^>]*>)?\s*\(').allMatches(source),
+        hasLength(1),
+        reason: 'one construction: the closed set',
+      );
     });
   });
 
-  group('WONEQR53-7 the preview carries the run\'s dry run (§7.4, D31 §3.2)', () {
-    test('WONEQR53-7a: replayed from where the run started, a section the '
-        'run created is followed by its new id', () async {
-      final a = docA();
-      WebworkAgentRunOutcome? preview;
-      await WebworkAgentRun.execute(
-        binding: WebworkAgentToolBinding(
-          context: WebworkAgentToolContext(
-            documents: [offer('a.webwork', a)],
-            invocation: WebworkAgentInvocation.mint(),
-            audit: WebworkMemoryAuditLog(),
+  group(
+    'WONEQR53-7 the preview carries the run\'s dry run (§7.4, D31 §3.2)',
+    () {
+      test('WONEQR53-7a: replayed from where the run started, a section the '
+          'run created is followed by its new id', () async {
+        final a = docA();
+        AgentRunOutcome? preview;
+        await AgentRun.execute(
+          binding: AgentToolBinding(
+            context: WebworkAgentToolContext(
+              documents: [offer('a.webwork', a)],
+              invocation: webworkAgentInvocation(),
+              audit: AgentMemoryAuditLog(),
+            ),
+            registry: webworkAgentTools,
           ),
-        ),
-        audit: WebworkMemoryAuditLog(),
-        drive: (binding) async {
-          final made = await binding.dispatch('webwork_create_section', {
-            'type': 'text',
-            'headline': 'New',
-            'parentId': idRootA,
-          });
-          await binding.dispatch('webwork_update_section', {
-            'sectionId': (made.value! as Map)['sectionId'],
-            'headline': 'Renamed',
-          });
-          return 'done';
-        },
-        confirm: (outcome) async {
-          preview = outcome;
-          return true;
-        },
-      );
-      expect(preview!.dryRun, hasLength(2));
-      expect([for (final s in preview!.dryRun) s.ok], [true, true]);
-      expect(preview!.dryRunOf(2)!.toolName, 'webwork_update_section');
-      expect(a.sections.values.where((s) => s.headline == 'Renamed'), hasLength(1));
-    });
+          audit: AgentMemoryAuditLog(),
+          drive: (binding) async {
+            final made = await binding.dispatch('webwork_create_section', {
+              'type': 'text',
+              'headline': 'New',
+              'parentId': idRootA,
+            });
+            await binding.dispatch('webwork_update_section', {
+              'sectionId': (made.value! as Map)['sectionId'],
+              'headline': 'Renamed',
+            });
+            return 'done';
+          },
+          confirm: (outcome) async {
+            preview = outcome;
+            return true;
+          },
+        );
+        expect(preview!.dryRun, hasLength(2));
+        expect([for (final s in preview!.dryRun) s.ok], [true, true]);
+        expect(preview!.dryRunOf(2)!.toolName, 'webwork_update_section');
+        expect(
+          a.sections.values.where((s) => s.headline == 'Renamed'),
+          hasLength(1),
+        );
+      });
 
-    test('WONEQR53-7b: a call that worked only because a script wrote first '
+      test(
+        'WONEQR53-7b: a call that worked only because a script wrote first '
         'is one the dry run refuses — the script step is not simulated',
         () async {
-      final a = docA();
-      WebworkAgentRunOutcome? preview;
-      final outcome = await WebworkAgentRun.execute(
-        binding: WebworkAgentToolBinding(
-          context: WebworkHostedAgentToolContext(
-            maxResultTokens: 8000,
-            documents: [offer('a.webwork', a)],
-            invocation: WebworkAgentInvocation.withScriptExecution(
-              residualRiskShown: webworkAgentResidualRiskStatement,
-            ),
-            audit: WebworkMemoryAuditLog(),
-            host: _FakeHost(
-              onRun: (run) => run.document.createSection(
-                id: idMadeByScript,
-                type: WebworkSectionType.text,
-                headline: 'Made by the script',
-                parentId: idRootA,
+          final a = docA();
+          AgentRunOutcome? preview;
+          final outcome = await AgentRun.execute(
+            binding: AgentToolBinding(
+              context: WebworkHostedAgentToolContext(
+                maxResultTokens: 8000,
+                documents: [offer('a.webwork', a)],
+                invocation: webworkAgentInvocationWithScriptExecution(
+                  residualRiskShown: webworkAgentResidualRiskStatement,
+                ),
+                audit: AgentMemoryAuditLog(),
+                host: _FakeHost(
+                  onRun: (run) => run.document.createSection(
+                    id: idMadeByScript,
+                    type: WebworkSectionType.text,
+                    headline: 'Made by the script',
+                    parentId: idRootA,
+                  ),
+                ),
               ),
+              registry: webworkAgentTools,
             ),
-          ),
-        ),
-        audit: WebworkMemoryAuditLog(),
-        drive: (binding) async {
-          await binding.dispatch('webwork_get_toc', const {});
-          await binding.dispatch('webwork_run_script', {
-            'sectionId': idScriptA,
-          });
-          await binding.dispatch('webwork_update_section', {
-            'sectionId': idMadeByScript,
-            'headline': 'Edited',
-          });
-          return 'done';
-        },
-        confirm: (outcome) async {
-          preview = outcome;
-          return false;
+            audit: AgentMemoryAuditLog(),
+            drive: (binding) async {
+              await binding.dispatch('webwork_get_toc', const {});
+              await binding.dispatch('webwork_run_script', {
+                'sectionId': idScriptA,
+              });
+              await binding.dispatch('webwork_update_section', {
+                'sectionId': idMadeByScript,
+                'headline': 'Edited',
+              });
+              return 'done';
+            },
+            confirm: (outcome) async {
+              preview = outcome;
+              return false;
+            },
+          );
+          expect([for (final s in preview!.steps) s.ok], [true, true, true]);
+          final dry = preview!.dryRun;
+          expect(dry[0].ok, isTrue);
+          expect(dry[1].notSimulated, isTrue);
+          expect(dry[2].error!.code, AgentToolErrorCode.notFound);
+          expect(outcome.status, AgentRunStatus.rejected);
+          expect(
+            outcome.dryRun,
+            isEmpty,
+            reason: 'only the preview carries it',
+          );
+          expect(a.sections.containsKey(idMadeByScript), isFalse);
         },
       );
-      expect([for (final s in preview!.steps) s.ok], [true, true, true]);
-      final dry = preview!.dryRun;
-      expect(dry[0].ok, isTrue);
-      expect(dry[1].notSimulated, isTrue);
-      expect(dry[2].error!.code, WebworkAgentErrorCode.notFound);
-      expect(outcome.status, WebworkAgentRunStatus.rejected);
-      expect(outcome.dryRun, isEmpty, reason: 'only the preview carries it');
-      expect(a.sections.containsKey(idMadeByScript), isFalse);
-    });
-  });
+    },
+  );
 
   group('WONEQR53-8 agentTools.enabled and agentTools.defaultScope (§10)', () {
     test('WONEQR53-8a: both default on, round-trip, and an untouched group '
@@ -491,24 +513,25 @@ void main() {
         defaultScope: WebworkAgentDefaultScope(allowWrite: false),
       );
       expect(
-          WebworkAgentInvocation.mint(settings: readOnly).scope.allowWrite,
-          isFalse);
+        webworkAgentInvocation(settings: readOnly).scope.allowWrite,
+        isFalse,
+      );
       expect(
-        WebworkAgentInvocation.mint(
+        webworkAgentInvocation(
           settings: readOnly,
-          scope: WebworkScope(),
+          scope: webworkScope(),
         ).scope.allowWrite,
         isTrue,
         reason: 'the action that mints it may still say otherwise',
       );
       expect(
-        WebworkAgentInvocation.withScriptExecution(
+        webworkAgentInvocationWithScriptExecution(
           residualRiskShown: webworkAgentResidualRiskStatement,
           settings: readOnly,
         ).scope.allowWrite,
         isFalse,
       );
-      expect(WebworkAgentInvocation.mint().scope.allowWrite, isTrue);
+      expect(webworkAgentInvocation().scope.allowWrite, isTrue);
     });
 
     test('WONEQR53-8d: the effective state conjoins the switch, after the '
@@ -560,9 +583,7 @@ void main() {
     test('WONEQR53-10b: and it would notice — a fixture naming the full '
         'registry is a D35-2 violation', () {
       final workspaceRoot = resolveWorkspaceRoot(webworkRoot);
-      final root = Directory(
-        p.join(workspaceRoot, 'ztmp', 'woneqr53', 'tree'),
-      );
+      final root = Directory(p.join(workspaceRoot, 'ztmp', 'woneqr53', 'tree'));
       if (root.existsSync()) root.deleteSync(recursive: true);
       addTearDown(() {
         if (root.existsSync()) root.deleteSync(recursive: true);

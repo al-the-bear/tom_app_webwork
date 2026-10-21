@@ -4,7 +4,7 @@
 // ends in `host.dart` loads as the harness and every importer reads
 // `undefined` (woneqrc5; `tom_webwork_web/test/woneqrc5_no_host_dart_libraries_test.dart`).
 import 'package:tom_basics/utilities.dart';
-import '../agents/agent_audit.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'dart:async';
 
 import '../model/document.dart';
@@ -211,17 +211,17 @@ class WebworkScriptFrame {
   });
 
   Map<String, Object?> toMap() => {
-        if (sectionId != null) 'sectionId': sectionId,
-        'line': line,
-        if (column != null) 'column': column,
-        if (member != null) 'member': member,
-      };
+    if (sectionId != null) 'sectionId': sectionId,
+    'line': line,
+    if (column != null) 'column': column,
+    if (member != null) 'member': member,
+  };
 
   /// The log form — positions only. See [member].
   Map<String, Object?> toDiagnostics() => {
-        'line': line,
-        if (column != null) 'column': column,
-      };
+    'line': line,
+    if (column != null) 'column': column,
+  };
 
   static WebworkScriptFrame fromMap(Map<Object?, Object?> map) =>
       WebworkScriptFrame(
@@ -262,11 +262,7 @@ class WebworkScriptError {
   /// distinguish a syntax error from a runtime one without parsing prose.
   final String? kind;
 
-  const WebworkScriptError(
-    this.message, {
-    this.frames = const [],
-    this.kind,
-  });
+  const WebworkScriptError(this.message, {this.frames = const [], this.kind});
 
   /// The innermost line, or null.
   ///
@@ -296,15 +292,14 @@ class WebworkScriptError {
   }
 
   Map<String, Object?> toDiagnostics() => {
-        'message': logMessage,
-        if (frames.isNotEmpty)
-          'frames': [for (final frame in frames) frame.toDiagnostics()],
-        if (kind != null) 'kind': kind,
-      };
+    'message': logMessage,
+    if (frames.isNotEmpty)
+      'frames': [for (final frame in frames) frame.toDiagnostics()],
+    if (kind != null) 'kind': kind,
+  };
 
   @override
-  String toString() =>
-      frames.isEmpty ? message : '$message (${frames.first})';
+  String toString() => frames.isEmpty ? message : '$message (${frames.first})';
 }
 
 /// The outcome of a run (D32 §4.5).
@@ -345,8 +340,8 @@ class WebworkScriptResult {
   /// its audit log, which renumbers them. A run that did not survive reports
   /// its applied mutations as rolled back, since the owner reversed them.
   ///
-  /// [append]: WebworkAuditLog.append
-  final List<WebworkAuditEntry> agentAudit;
+  /// [append]: AgentAuditLog.append
+  final List<AgentAuditEntry> agentAudit;
 
   /// What the owner's save answered, when the script called `save()` and the
   /// run kept its writes (D32 §2.2). Null when no save was asked for, when
@@ -373,9 +368,9 @@ class WebworkScriptResult {
   bool get ok => record.status == ScriptRunStatus.ok;
 
   Map<String, Object?> toDiagnostics() => {
-        ...record.toDiagnostics(),
-        if (error != null) 'error': error!.toDiagnostics(),
-      };
+    ...record.toDiagnostics(),
+    if (error != null) 'error': error!.toDiagnostics(),
+  };
 }
 
 /// A static check of a program, without running it (D32 §4.5).

@@ -12,6 +12,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
@@ -43,11 +44,11 @@ class _StallingToolProvider extends LlmProvider {
 
   @override
   LlmCapabilities get capabilities => const LlmCapabilities(
-        canComplete: true,
-        canEmbed: false,
-        canUseTools: true,
-        maxContextTokens: 8000,
-      );
+    canComplete: true,
+    canEmbed: false,
+    canUseTools: true,
+    maxContextTokens: 8000,
+  );
 
   @override
   Stream<LlmEvent> run(LlmRequest request) =>
@@ -55,13 +56,15 @@ class _StallingToolProvider extends LlmProvider {
 
   Stream<String> _answer(LlmRequest request) {
     requests++;
-    final binding = request.toolBinding! as WebworkAgentToolBinding;
+    final binding = request.toolBinding! as AgentToolBinding;
     late final StreamController<String> controller;
     controller = StreamController<String>(
-      onListen: () => unawaited(binding.dispatch(
-        'webwork_update_section',
-        {'sectionId': idText, 'headline': 'Renamed'},
-      )),
+      onListen: () => unawaited(
+        binding.dispatch('webwork_update_section', {
+          'sectionId': idText,
+          'headline': 'Renamed',
+        }),
+      ),
       onCancel: () {
         if (!controller.isClosed) cancels++;
       },
@@ -78,7 +81,8 @@ class _StallingToolProvider extends LlmProvider {
   _StallingToolProvider provider,
   WebworkDocument document,
   TomInMemoryDiagnostics log,
-}) _harness() {
+})
+_harness() {
   final provider = _StallingToolProvider();
   final log = TomInMemoryDiagnostics();
   final keys = WebworkKeyController(
@@ -94,21 +98,23 @@ class _StallingToolProvider extends LlmProvider {
     keys: keys,
     ai: WebworkAiController(provider: provider, diagnostics: log),
   );
-  final document = WebworkDocument.of(rootId: idRoot, sections: [
-    WebworkSection(
-      id: idRoot,
-      headline: 'Root',
-      type: WebworkSectionType.container,
-      children: const [WebworkChild(ref: WebworkRef(sectionId: idText))],
-    ),
-    WebworkSection(
-      id: idText,
-      headline: 'Chapter 1',
-      type: WebworkSectionType.text,
-      content: {'format': webworkDocFormat, 'blocks': <Object?>[]},
-    ),
-  ])
-    ..markClean();
+  final document = WebworkDocument.of(
+    rootId: idRoot,
+    sections: [
+      WebworkSection(
+        id: idRoot,
+        headline: 'Root',
+        type: WebworkSectionType.container,
+        children: const [WebworkChild(ref: WebworkRef(sectionId: idText))],
+      ),
+      WebworkSection(
+        id: idText,
+        headline: 'Chapter 1',
+        type: WebworkSectionType.text,
+        content: {'format': webworkDocFormat, 'blocks': <Object?>[]},
+      ),
+    ],
+  )..markClean();
   app.workspace.openDocument(
     WebworkOpenDocument(locator: locator, document: document),
   );
@@ -118,16 +124,15 @@ class _StallingToolProvider extends LlmProvider {
 
 /// Mounts, asks the agent, and leaves the run with the model still working
 /// and its write already in the document.
-Future<void> _startRun(
-  WidgetTester tester,
-  WebworkAppState app,
-) async {
-  await tester.pumpWidget(MaterialApp(
-    home: WebworkAppScope(
-      state: app,
-      child: const Scaffold(body: SafeArea(child: AiRunHost())),
+Future<void> _startRun(WidgetTester tester, WebworkAppState app) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      home: WebworkAppScope(
+        state: app,
+        child: const Scaffold(body: SafeArea(child: AiRunHost())),
+      ),
     ),
-  ));
+  );
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const Key('webwork-action-ai')));
   await tester.pumpAndSettle();
@@ -149,19 +154,27 @@ void main() {
     final h = _harness();
     addTearDown(h.app.dispose);
     await _startRun(tester, h.app);
-    expect(h.document.sections[idText]!.headline, 'Renamed',
-        reason: 'anti-vacuity: the run had written before it was cancelled');
+    expect(
+      h.document.sections[idText]!.headline,
+      'Renamed',
+      reason: 'anti-vacuity: the run had written before it was cancelled',
+    );
 
     await tester.tap(find.byKey(const Key('webwork-agent-run-stop')));
     await tester.pumpAndSettle();
 
     expect(h.provider.cancels, 1);
     expect(h.document.sections[idText]!.headline, 'Chapter 1');
-    expect(h.app.undoFor(locator)!.canUndo, isFalse,
-        reason: 'the same rollback a refused step gets: nothing recorded');
-    expect(find.text('Cancelled. Nothing the agent did was kept.'),
-        findsOneWidget);
-    expect(h.app.audit.entries.single.outcome, WebworkAuditOutcome.rolledBack);
+    expect(
+      h.app.undoFor(locator)!.canUndo,
+      isFalse,
+      reason: 'the same rollback a refused step gets: nothing recorded',
+    );
+    expect(
+      find.text('Cancelled. Nothing the agent did was kept.'),
+      findsOneWidget,
+    );
+    expect(h.app.audit.entries.single.outcome, AgentAuditOutcome.rolledBack);
     final operations = [for (final e in h.log.events) e.operation];
     expect(operations, contains('ai.request.cancelled'));
     expect(operations, isNot(contains('ai.request.failed')));

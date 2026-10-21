@@ -1,21 +1,16 @@
-/// The D31 §2.1 permission scope and the §2.2 guard — the one choke point
-/// every agent tool target passes, read or write, in the fixed gate order.
+/// The D31 §2.1 permission scope over Webwork sections, and the targets the
+/// §2.2 guard is asked about.
 ///
-/// **One function, five gates, one order** (D31 §2.2):
-///
-/// 1. **Structural password exclusion**, unconditional, before any scope
-///    grant is consulted — asked of the D35 §4 proxy's own predicate
-///    ([WebworkDomScope.hides], which asks the one S9 predicate), so the
-///    guard and the handle cannot disagree about what is absent;
-/// 2. the **write gate** — a write under a scope that does not allow one;
-/// 3. the **type gate** — a target type outside [WebworkScope.allowedTypes];
-/// 4. the **id gate** — a target id outside [WebworkScope.allowedIds];
-/// 5. otherwise **allow**.
-///
-/// Reads face the same function: gate 2 cannot fire for them, and gates 1, 3
-/// and 4 can. A denial names the gate that refused it ([WebworkScopeGate]),
-/// which is what the D35 §6 trail records beside the reason.
+/// The scope and the guard are `tom_core_agent_tools`' ([AgentScope],
+/// [agentGuard]): five gates in one fixed order. What is Webwork's is how a
+/// section becomes a target: its kind is its section type's name, and gate 1
+/// — the **structural password exclusion** — is the D35 §4 proxy's own
+/// predicate ([WebworkDomScope.hides], which asks the one S9 predicate), so the
+/// guard and the handle cannot disagree about what is absent.
 library;
+
+import 'package:meta/meta.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 
 import '../model/password_exclusion.dart';
 import '../model/section.dart';
@@ -31,117 +26,71 @@ final Set<WebworkSectionType> webworkScopeTypes = Set.unmodifiable({
     if (!webworkTypeWithholdsContent(type)) type,
 });
 
-/// D31 §2.1 — what an invocation may touch. Immutable once minted;
-/// least-privilege by construction.
-final class WebworkScope {
-  /// Null admits any id (still bounded by [allowedTypes] and [allowWrite]);
-  /// otherwise exactly these section ids.
-  final Set<String>? allowedIds;
+/// The kind names of [webworkScopeTypes] — what [AgentScope.covers] is asked
+/// about for an operation that reaches the whole proxy.
+final Set<String> webworkScopeKinds = Set.unmodifiable({
+  for (final type in webworkScopeTypes) type.name,
+});
 
-  /// Which section types may be touched. Never holds a type whose content is
-  /// withheld: the constructor refuses one.
-  final Set<WebworkSectionType> allowedTypes;
-
-  /// False is a read-only scope: every write tool is refused at gate 2.
-  final bool allowWrite;
-
-  WebworkScope({
-    Set<String>? allowedIds,
-    Set<WebworkSectionType>? allowedTypes,
-    this.allowWrite = true,
-  })  : allowedIds = allowedIds == null ? null : Set.unmodifiable(allowedIds),
-        allowedTypes = Set.unmodifiable(allowedTypes ?? webworkScopeTypes) {
-    for (final type in this.allowedTypes) {
-      if (webworkTypeWithholdsContent(type)) {
-        throw ArgumentError.value(
-          type.name,
-          'allowedTypes',
-          'is not expressible in a scope: its sections are excluded before '
-          'any scope is consulted',
-        );
-      }
+/// D31 §2.1 — what an invocation may touch, over Webwork sections: any id or
+/// exactly [allowedIds], the section types in [allowedTypes] (every scope
+/// type when null), and writes when [allowWrite].
+///
+/// Refuses a type whose content is withheld: its sections are excluded
+/// before any scope is consulted, so naming it would state a grant that can
+/// never take effect.
+AgentScope webworkScope({
+  Set<String>? allowedIds,
+  Set<WebworkSectionType>? allowedTypes,
+  bool allowWrite = true,
+}) {
+  final types = allowedTypes ?? webworkScopeTypes;
+  for (final type in types) {
+    if (webworkTypeWithholdsContent(type)) {
+      throw ArgumentError.value(
+        type.name,
+        'allowedTypes',
+        'is not expressible in a scope: its sections are excluded before '
+            'any scope is consulted',
+      );
     }
   }
-
-  /// Whether this scope admits every section the D35 §4 proxy carries: any
-  /// id and every type. A script run reaches the whole proxy, so it is
-  /// admitted only under such a scope.
-  bool get coversWholeHandle =>
-      allowedIds == null && allowedTypes.containsAll(webworkScopeTypes);
-
-  @override
-  String toString() => 'WebworkScope(ids: '
-      '${allowedIds == null ? 'any' : allowedIds!.length}, types: '
-      '${[for (final t in allowedTypes) t.name].join(',')}, '
-      'write: $allowWrite)';
+  return AgentScope(
+    allowedIds: allowedIds,
+    allowedKinds: {for (final type in types) type.name},
+    allowWrite: allowWrite,
+  );
 }
 
-/// The gate a guard denial names (D31 §2.2) — its number, and the reason the
-/// D35 §6 trail records.
-enum WebworkScopeGate {
-  passwordExclusion(1, 'password-excluded'),
-  write(2, 'read-only'),
-  type(3, 'type-out-of-scope'),
-  id(4, 'id-out-of-scope');
+/// The section types [scope] admits — how a test reads a scope back in the
+/// terms it was minted in.
+@visibleForTesting
+Set<WebworkSectionType> webworkScopeTypesOf(AgentScope scope) => {
+  for (final type in webworkScopeTypes)
+    if (scope.admitsKind(type.name)) type,
+};
 
-  const WebworkScopeGate(this.number, this.auditReason);
+/// Whether [scope] admits every section the D35 §4 proxy carries: any id and
+/// every type. A script run reaches the whole proxy, so it is admitted only
+/// under such a scope.
+bool webworkScopeCoversWholeHandle(AgentScope scope) =>
+    scope.covers(webworkScopeKinds);
 
-  /// 1–4, the position in the fixed order. Gate 5 is "allow" and is never a
-  /// denial.
-  final int number;
+/// The guard target for an existing [section]: its type's name as the kind,
+/// and gate 1's fact from the proxy's predicate.
+AgentGuardTarget webworkGuardTarget(WebworkSection section) => AgentGuardTarget(
+  id: section.id,
+  kind: section.type.name,
+  excluded: const WebworkDomScope().hides(section),
+);
 
-  final String auditReason;
-}
-
-/// What a guard is asked about: one section a call reads or writes, or one it
-/// is about to create.
-final class WebworkGuardTarget {
-  /// The section's id; null for a section being created, which has no id a
-  /// scope could have named when it was minted.
-  final String? id;
-
-  final WebworkSectionType type;
-
-  /// Gate 1's fact, taken from the proxy's predicate.
-  final bool withheld;
-
-  /// For a section being created: where it is slotted. Gate 4 admits a new
-  /// section through its parent, because the parent is the scope's grant.
-  final String? parentId;
-
-  WebworkGuardTarget.section(WebworkSection section)
-      : id = section.id,
-        type = section.type,
-        withheld = const WebworkDomScope().hides(section),
-        parentId = null;
-
-  WebworkGuardTarget.creating(this.type, {this.parentId})
-      : id = null,
-        withheld = webworkTypeWithholdsContent(type);
-}
-
-/// D31 §2.2 `guard(scope, mutation)`: the gate that denies [target], or null
-/// when it is allowed (gate 5). [write] says whether the call writes it.
-///
-/// The order is the specification's and is the whole point: gate 1 is asked
-/// before any grant is consulted, so a password target is refused as a
-/// password target under every scope, including a read-only one and one whose
-/// id set names it.
-WebworkScopeGate? webworkGuard(
-  WebworkScope scope,
-  WebworkGuardTarget target, {
-  required bool write,
-}) {
-  if (target.withheld) return WebworkScopeGate.passwordExclusion;
-  if (write && !scope.allowWrite) return WebworkScopeGate.write;
-  if (!scope.allowedTypes.contains(target.type)) return WebworkScopeGate.type;
-  final ids = scope.allowedIds;
-  if (ids != null) {
-    final id = target.id;
-    final parentId = target.parentId;
-    final admitted =
-        id != null ? ids.contains(id) : parentId != null && ids.contains(parentId);
-    if (!admitted) return WebworkScopeGate.id;
-  }
-  return null;
-}
+/// The guard target for a section about to be created as [type] under
+/// [parentId]. Gate 4 admits it through its parent.
+AgentGuardTarget webworkCreatingTarget(
+  WebworkSectionType type, {
+  String? parentId,
+}) => AgentGuardTarget.creating(
+  type.name,
+  parentId: parentId,
+  excluded: webworkTypeWithholdsContent(type),
+);

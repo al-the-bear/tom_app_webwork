@@ -6,6 +6,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
@@ -26,7 +27,7 @@ class _ToolProvider extends LlmProvider {
   String get id => 'tool-provider';
 
   List<(String, Map<String, Object?>)> calls = [];
-  final List<WebworkAgentToolResult> answers = [];
+  final List<AgentToolResult> answers = [];
 
   @override
   bool get isAvailable => true;
@@ -47,7 +48,7 @@ class _ToolProvider extends LlmProvider {
       fakeAiRun(request, _answer(request));
 
   Stream<String> _answer(LlmRequest request) async* {
-    final binding = request.toolBinding! as WebworkAgentToolBinding;
+    final binding = request.toolBinding! as AgentToolBinding;
     for (final (name, input) in calls) {
       answers.add(await binding.dispatch(name, input));
     }
@@ -199,7 +200,7 @@ void main() {
       expect(narrowed, isNot(contains(WebworkSectionType.todo)));
       expect(narrowed, contains(WebworkSectionType.text));
       expect(
-        h.app.ai.mintInvocation().scope.allowedTypes,
+        webworkScopeTypesOf(h.app.ai.mintInvocation().scope),
         isNot(contains(WebworkSectionType.todo)),
       );
       expect(chip(tester, WebworkSectionType.todo).selected, isFalse);
@@ -207,7 +208,10 @@ void main() {
       await tester.tap(find.byKey(const Key('webwork-agent-scope-type-todo')));
       await tester.pumpAndSettle();
       expect(h.app.ai.agentToolSettings.defaultScope.allowedTypes, isNull);
-      expect(h.app.ai.mintInvocation().scope.coversWholeHandle, isTrue);
+      expect(
+        webworkScopeCoversWholeHandle(h.app.ai.mintInvocation().scope),
+        isTrue,
+      );
     });
 
     testWidgets('WONEQR56-6-Ub: the last kind left cannot be unticked', (

@@ -5,6 +5,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 
@@ -46,11 +47,11 @@ WebworkDocument sample() {
 WebworkHostedAgentToolContext contextFor(
   WebworkDocument doc,
   WebworkD4rtScriptHost host,
-  WebworkAuditLog audit,
+  AgentAuditLog audit,
 ) => WebworkHostedAgentToolContext(
   maxResultTokens: 8000,
   audit: audit,
-  invocation: WebworkAgentInvocation.withScriptExecution(
+  invocation: webworkAgentInvocationWithScriptExecution(
     residualRiskShown: webworkAgentResidualRiskStatement,
   ),
   host: host,
@@ -63,7 +64,8 @@ WebworkHostedAgentToolContext contextFor(
   ],
 );
 
-const renameNote = '''
+const renameNote =
+    '''
 import 'package:webwork/webwork.dart';
 
 String main() {
@@ -72,7 +74,8 @@ String main() {
 }
 ''';
 
-const renameThenThrow = '''
+const renameThenThrow =
+    '''
 import 'package:webwork/webwork.dart';
 
 void main() {
@@ -94,7 +97,7 @@ void main() {
     () async {
       final doc = sample();
       final undo = WebworkUndoStack(doc);
-      final audit = WebworkMemoryAuditLog();
+      final audit = AgentMemoryAuditLog();
       final result =
           await webworkAgentTools.invoke(
                 contextFor(doc, host, audit),
@@ -129,75 +132,74 @@ void main() {
     timeout: timeout,
   );
 
-  test(
-    'WONEQR53-3b: a run that fails takes the create with it, and names its '
-    'step — the real host (WONEQR53-2)',
-    () async {
-      final doc = sample();
-      final undo = WebworkUndoStack(doc);
-      final audit = WebworkMemoryAuditLog();
-      WebworkAgentToolException? refusal;
-      try {
-        await webworkAgentTools.invoke(
-          contextFor(doc, host, audit),
-          'webwork_create_script_section',
-          {
-            'headline': 'Broken',
-            'source': renameThenThrow,
-            'parentId': idRoot,
-            'run': true,
-          },
-        );
-      } on WebworkAgentToolException catch (e) {
-        refusal = e;
-      }
-      expect(refusal!.code, WebworkAgentErrorCode.scriptFailed);
-      expect(refusal.step, 2, reason: 'one write applied, the second step failed');
-      expect(doc.sections, hasLength(3), reason: 'the section went too');
-      expect(doc.sections[idNote]!.headline, 'Note');
-      expect(doc.dirty, isFalse);
-      expect(undo.canUndo, isFalse);
-      final create = audit.entries.firstWhere((e) => e.op == 'createSection');
-      expect(create.outcome, WebworkAuditOutcome.rolledBack);
-    },
-    timeout: timeout,
-  );
-
-  test(
-    'WONEQR53-3c: an agent runs a section it created itself, in one run, '
-    'kept as one undo entry',
-    () async {
-      final doc = sample();
-      final undo = WebworkUndoStack(doc);
-      final binding = WebworkAgentToolBinding(
-        context: contextFor(doc, host, WebworkMemoryAuditLog()),
-      );
-      final outcome = await WebworkAgentRun.execute(
-        binding: binding,
-        audit: WebworkMemoryAuditLog(),
-        drive: (binding) async {
-          final made = await binding.dispatch(
-            'webwork_create_script_section',
-            {'headline': 'Rename', 'source': renameNote, 'parentId': idRoot},
-          );
-          final id = (made.value! as Map)['sectionId']! as String;
-          final ran = await binding.dispatch('webwork_run_script', {
-            'sectionId': id,
-          });
-          expect(ran.isError, isFalse, reason: ran.toText());
-          return 'done';
+  test('WONEQR53-3b: a run that fails takes the create with it, and names its '
+      'step — the real host (WONEQR53-2)', () async {
+    final doc = sample();
+    final undo = WebworkUndoStack(doc);
+    final audit = AgentMemoryAuditLog();
+    AgentToolException? refusal;
+    try {
+      await webworkAgentTools.invoke(
+        contextFor(doc, host, audit),
+        'webwork_create_script_section',
+        {
+          'headline': 'Broken',
+          'source': renameThenThrow,
+          'parentId': idRoot,
+          'run': true,
         },
       );
-      expect(outcome.status, WebworkAgentRunStatus.accepted);
-      expect(doc.sections[idNote]!.headline, 'Renamed by script');
-      expect(doc.sections, hasLength(4));
-      expect(undo.undoCount, 1);
-    },
-    timeout: timeout,
-  );
+    } on AgentToolException catch (e) {
+      refusal = e;
+    }
+    expect(refusal!.code, WebworkAgentErrorCodes.scriptFailed);
+    expect(
+      refusal.step,
+      2,
+      reason: 'one write applied, the second step failed',
+    );
+    expect(doc.sections, hasLength(3), reason: 'the section went too');
+    expect(doc.sections[idNote]!.headline, 'Note');
+    expect(doc.dirty, isFalse);
+    expect(undo.canUndo, isFalse);
+    final create = audit.entries.firstWhere((e) => e.op == 'createSection');
+    expect(create.outcome, AgentAuditOutcome.rolledBack);
+  }, timeout: timeout);
+
+  test('WONEQR53-3c: an agent runs a section it created itself, in one run, '
+      'kept as one undo entry', () async {
+    final doc = sample();
+    final undo = WebworkUndoStack(doc);
+    final binding = AgentToolBinding(
+      context: contextFor(doc, host, AgentMemoryAuditLog()),
+      registry: webworkAgentTools,
+    );
+    final outcome = await AgentRun.execute(
+      binding: binding,
+      audit: AgentMemoryAuditLog(),
+      drive: (binding) async {
+        final made = await binding.dispatch('webwork_create_script_section', {
+          'headline': 'Rename',
+          'source': renameNote,
+          'parentId': idRoot,
+        });
+        final id = (made.value! as Map)['sectionId']! as String;
+        final ran = await binding.dispatch('webwork_run_script', {
+          'sectionId': id,
+        });
+        expect(ran.isError, isFalse, reason: ran.toText());
+        return 'done';
+      },
+    );
+    expect(outcome.status, AgentRunStatus.accepted);
+    expect(doc.sections[idNote]!.headline, 'Renamed by script');
+    expect(doc.sections, hasLength(4));
+    expect(undo.undoCount, 1);
+  }, timeout: timeout);
 
   group('WONEQR53-4 the owner re-checks on the real document (§4.4)', () {
-    const deleteFolder = '''
+    const deleteFolder =
+        '''
 import 'package:webwork/webwork.dart';
 
 void main() {

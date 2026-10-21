@@ -15,6 +15,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_crypto/protected_value.dart';
@@ -51,45 +52,51 @@ WebworkSection _password(String id, String headline, String secret) =>
     );
 
 /// A password section beside a text section.
-WebworkDocument _mixed() => WebworkDocument.of(rootId: _idRoot, sections: [
-      WebworkSection(
-        id: _idRoot,
-        headline: 'Handbook',
-        type: WebworkSectionType.container,
-        created: _t0,
-        modified: _t0,
-        children: const [
-          WebworkChild(ref: WebworkRef(sectionId: _idNote)),
-          WebworkChild(ref: WebworkRef(sectionId: _idBank)),
-        ],
-      ),
-      WebworkSection(
-        id: _idNote,
-        headline: 'Introduction',
-        type: WebworkSectionType.text,
-        created: _t0,
-        modified: _t0,
-        content: const {'text': 'plain content beside a password'},
-      ),
-      _password(_idBank, 'bank', _secretBank),
-    ]);
+WebworkDocument _mixed() => WebworkDocument.of(
+  rootId: _idRoot,
+  sections: [
+    WebworkSection(
+      id: _idRoot,
+      headline: 'Handbook',
+      type: WebworkSectionType.container,
+      created: _t0,
+      modified: _t0,
+      children: const [
+        WebworkChild(ref: WebworkRef(sectionId: _idNote)),
+        WebworkChild(ref: WebworkRef(sectionId: _idBank)),
+      ],
+    ),
+    WebworkSection(
+      id: _idNote,
+      headline: 'Introduction',
+      type: WebworkSectionType.text,
+      created: _t0,
+      modified: _t0,
+      content: const {'text': 'plain content beside a password'},
+    ),
+    _password(_idBank, 'bank', _secretBank),
+  ],
+);
 
 /// Every section a password, under the container root.
-WebworkDocument _vault() => WebworkDocument.of(rootId: _idRoot, sections: [
-      WebworkSection(
-        id: _idRoot,
-        headline: 'Vault',
-        type: WebworkSectionType.container,
-        created: _t0,
-        modified: _t0,
-        children: const [
-          WebworkChild(ref: WebworkRef(sectionId: _idBank)),
-          WebworkChild(ref: WebworkRef(sectionId: _idMail)),
-        ],
-      ),
-      _password(_idBank, 'bank', _secretBank),
-      _password(_idMail, 'mail', _secretMail),
-    ]);
+WebworkDocument _vault() => WebworkDocument.of(
+  rootId: _idRoot,
+  sections: [
+    WebworkSection(
+      id: _idRoot,
+      headline: 'Vault',
+      type: WebworkSectionType.container,
+      created: _t0,
+      modified: _t0,
+      children: const [
+        WebworkChild(ref: WebworkRef(sectionId: _idBank)),
+        WebworkChild(ref: WebworkRef(sectionId: _idMail)),
+      ],
+    ),
+    _password(_idBank, 'bank', _secretBank),
+    _password(_idMail, 'mail', _secretMail),
+  ],
+);
 
 Future<void> _seed(String locator, WebworkDocument document) async {
   final store = WebworkDocumentStore(
@@ -108,12 +115,14 @@ Future<WebworkAppState> _boot(WidgetTester tester, Directory dir) async {
   tester.view.physicalSize = const Size(1600, 1000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(WebworkApp(
-    auditLog: WebworkMemoryAuditLog(),
-    aiTransports: (_) => const [],
-    secrets: TomInMemorySecretStore(),
-    dataDirectory: dir.path,
-  ));
+  await tester.pumpWidget(
+    WebworkApp(
+      auditLog: AgentMemoryAuditLog(),
+      aiTransports: (_) => const [],
+      secrets: TomInMemorySecretStore(),
+      dataDirectory: dir.path,
+    ),
+  );
   await tester.pumpAndSettle();
   return WebworkAppState.of(tester.element(find.byType(WebworkShell)));
 }
@@ -139,12 +148,13 @@ Future<WebworkOpenDocument> _open(
 }
 
 String _allText(WidgetTester tester) => [
-      for (final w in tester.widgetList<Text>(find.byType(Text)))
-        w.data ?? w.textSpan?.toPlainText() ?? '',
-      for (final w
-          in tester.widgetList<SelectableText>(find.byType(SelectableText)))
-        w.data ?? w.textSpan?.toPlainText() ?? '',
-    ].join('\n');
+  for (final w in tester.widgetList<Text>(find.byType(Text)))
+    w.data ?? w.textSpan?.toPlainText() ?? '',
+  for (final w in tester.widgetList<SelectableText>(
+    find.byType(SelectableText),
+  ))
+    w.data ?? w.textSpan?.toPlainText() ?? '',
+].join('\n');
 
 void main() {
   late Directory dir;
@@ -164,8 +174,10 @@ void main() {
     final bank = opened.document.sections[_idBank]!;
     expect(bank.content['password'], isA<TomProtectedValue>());
     expect(bank.content['password'], TomProtectedValue.of(_secretBank));
-    expect(opened.document.sections[_idNote]!.content['text'],
-        'plain content beside a password');
+    expect(
+      opened.document.sections[_idNote]!.content['text'],
+      'plain content beside a password',
+    );
 
     app.workspace.openSection(locator: locator, sectionId: _idBank);
     await tester.pumpAndSettle();
@@ -185,8 +197,11 @@ void main() {
     app.workspace.openSection(locator: locator, sectionId: _idNote);
     await tester.pumpAndSettle();
     expect(find.byType(WebworkPasswordSectionBody), findsNothing);
-    expect(_allText(tester), isNot(contains(_secretBank)),
-        reason: 'leaving the tab masks: the body was disposed');
+    expect(
+      _allText(tester),
+      isNot(contains(_secretBank)),
+      reason: 'leaving the tab masks: the body was disposed',
+    );
   });
 
   testWidgets('WONEQRC3-A2: a .webwork.kdbx whose sections are all passwords '
@@ -203,8 +218,10 @@ void main() {
           .toSet(),
       {WebworkSectionType.password},
     );
-    expect(opened.document.sections[_idRoot]!.children.map((c) => c.ref.sectionId),
-        [_idBank, _idMail]);
+    expect(
+      opened.document.sections[_idRoot]!.children.map((c) => c.ref.sectionId),
+      [_idBank, _idMail],
+    );
 
     for (final (id, user, secret) in [
       (_idBank, 'ada@bank', _secretBank),
@@ -221,8 +238,9 @@ void main() {
   });
 
   testWidgets('WONEQRC3-A3: a plain KeePass database is not a Webwork '
-      'document and is refused as foreign, not opened empty [1006]',
-      (tester) async {
+      'document and is refused as foreign, not opened empty [1006]', (
+    tester,
+  ) async {
     final locator = '${dir.path}/plain.webwork.kdbx';
     await tester.runAsync(() async {
       final store = WebworkKdbxStore();
@@ -231,7 +249,9 @@ void main() {
         ..setString(KdbxKeyCommon.TITLE, PlainValue('Bank'))
         ..setString(KdbxKeyCommon.USER_NAME, PlainValue('ada'))
         ..setString(
-            KdbxKeyCommon.PASSWORD, ProtectedValue.fromString(_secretBank));
+          KdbxKeyCommon.PASSWORD,
+          ProtectedValue.fromString(_secretBank),
+        );
       file.body.rootGroup.addEntry(entry);
       File(locator).writeAsBytesSync(await store.saveBytes(file));
     });

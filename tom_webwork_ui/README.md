@@ -466,7 +466,7 @@ more than one document at once:
   or closing the tab cancels a request still in flight**, which is how a
   transport aborts the remote completion (logged as `ai.request.cancelled`,
   never as a failure). Closing the panel or switching tabs does not touch a
-  run. Each request is a proposal under core's `WebworkPreviewThenApply`, the
+  run. Each request is a proposal under core's `AgentPreviewThenApply`, the
   mechanism the agent run uses too: an accepted answer is written inside the
   proposal's group, so it is one undo entry, and a discarded run is a rejected
   proposal that writes nothing. Every write goes
@@ -1126,8 +1126,8 @@ the context's withholding resolver set to `WebworkAiController.agentContextResol
 — the D13 §4.2 resolver the prompt is assembled through, with
 `agentTools.enabled` conjoined (`agentSwitchFor`) — so a document with AI off
 is neither listed nor searched, and a call naming it is `E_AI_DISABLED`. It
-runs through core's `WebworkAgentRun` — a
-proposal under the same `WebworkPreviewThenApply` the §5 actions use, with the
+runs through core's `AgentRun` — a
+proposal under the same `AgentPreviewThenApply` the §5 actions use, with the
 same `webworkAssembleAiContext` context. The user sees the changes in place and
 the list of tool calls, and chooses **Keep changes** (one undo entry per
 document written) or **Discard** (nothing kept). A run with a refused call is

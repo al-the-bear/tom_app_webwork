@@ -10,6 +10,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 import 'package:tom_webwork_app/main.dart';
@@ -23,8 +24,10 @@ void main() {
   test('WONETESTA19-A1: --trail-dir names the trail directory, the last one '
       'winning [1012]', () {
     expect(webworkLaunchTrailDirectory(['--trail-dir', '/q']), '/q');
-    expect(webworkLaunchTrailDirectory(['--trail-dir=/a', '--trail-dir', '/b']),
-        '/b');
+    expect(
+      webworkLaunchTrailDirectory(['--trail-dir=/a', '--trail-dir', '/b']),
+      '/b',
+    );
     expect(webworkLaunchTrailDirectory(['--open', 'x', '--trail-dir']), isNull);
     expect(webworkLaunchTrailDirectory([]), isNull);
   });
@@ -33,7 +36,8 @@ void main() {
       'quest folder; the header names the file; Settings moves the directory '
       '[1012]', (tester) async {
     final base = Directory(
-        '${Directory.current.path}/testlog/wonetesta19_trail_files');
+      '${Directory.current.path}/testlog/wonetesta19_trail_files',
+    );
     if (base.existsSync()) base.deleteSync(recursive: true);
     addTearDown(() {
       if (base.existsSync()) base.deleteSync(recursive: true);
@@ -50,30 +54,49 @@ void main() {
     addTearDown(tester.view.reset);
     final transport = FakeAiTransport()
       ..answers.addAll(['A summary.', 'Headlines tidied.']);
-    await tester.pumpWidget(WebworkApp(
-      dataDirectory: data.path,
-      auditLog: WebworkMemoryAuditLog(),
-      secrets: TomInMemorySecretStore(),
-      aiSessions: AgentSdkSessionManager(
-        hosting: AgentSdkSessionHosting.inProcess,
+    await tester.pumpWidget(
+      WebworkApp(
+        dataDirectory: data.path,
+        auditLog: AgentMemoryAuditLog(),
+        secrets: TomInMemorySecretStore(),
+        aiSessions: AgentSdkSessionManager(
+          hosting: AgentSdkSessionHosting.inProcess,
+        ),
+        aiTransports: (_) => [transport],
+        trailDirectory: quest.path,
       ),
-      aiTransports: (_) => [transport],
-      trailDirectory: quest.path,
-    ));
+    );
     final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));
-    await waitFor(tester, () => app.ai.isAvailable && app.aiTrail.directory != null,
-        what: 'AI and the trail directory');
+    await waitFor(
+      tester,
+      () => app.ai.isAvailable && app.aiTrail.directory != null,
+      what: 'AI and the trail directory',
+    );
     expect(app.aiTrail.directory!.reason, 'from the command line');
 
     var ended = 0;
-    unawaited(app.ai
-        .start(webworkAiRequest(task: WebworkAiTask.summarize, instruction: 'Summarize the notes.'))
-        .done
-        .then((_) => ended++));
-    unawaited(app.ai.provider
-        .run(webworkAiRequest(task: WebworkAiTask.agent, instruction: 'Tidy the headlines.'))
-        .toList()
-        .then((_) => ended++));
+    unawaited(
+      app.ai
+          .start(
+            webworkAiRequest(
+              task: WebworkAiTask.summarize,
+              instruction: 'Summarize the notes.',
+            ),
+          )
+          .done
+          .then((_) => ended++),
+    );
+    unawaited(
+      app.ai.provider
+          .run(
+            webworkAiRequest(
+              task: WebworkAiTask.agent,
+              instruction: 'Tidy the headlines.',
+            ),
+          )
+          .toList()
+          .then((_) => ended++),
+    );
     final defaultFile = File('${quest.path}/live-trail.default.md');
     final chatFile = File('${quest.path}/live-trail.chat.md');
     await waitFor(
@@ -87,7 +110,10 @@ void main() {
       what: 'both trail files',
     );
     final defaultText = defaultFile.readAsStringSync();
-    expect(defaultText, startsWith('<!-- tom-ai live-trail -->\n\n## 🚀 PROMPT '));
+    expect(
+      defaultText,
+      startsWith('<!-- tom-ai live-trail -->\n\n## 🚀 PROMPT '),
+    );
     expect(defaultText, contains('[ui-flow-fake / summarize]'));
     expect(defaultText, contains('> User: Summarize the notes.'));
     // Which answer reached which session is the stand-in's order, not ours.
@@ -102,10 +128,9 @@ void main() {
     app.aiTrail.select('chat');
     await tester.pump();
     expect(
-        tester
-            .widget<Text>(find.byKey(const Key('webwork-ai-trail-file')))
-            .data,
-        'Written to ${chatFile.path} (from the command line).');
+      tester.widget<Text>(find.byKey(const Key('webwork-ai-trail-file'))).data,
+      'Written to ${chatFile.path} (from the command line).',
+    );
 
     // The Settings row: a directory set on this device wins over the command
     // line, and later runs are written there.
@@ -117,10 +142,17 @@ void main() {
     expect(app.aiTrail.directory!.reason, 'set in settings');
     transport.answers.add('Moved.');
     var movedEnded = false;
-    unawaited(app.ai
-        .start(webworkAiRequest(task: WebworkAiTask.summarize, instruction: 'Again.'))
-        .done
-        .then((_) => movedEnded = true));
+    unawaited(
+      app.ai
+          .start(
+            webworkAiRequest(
+              task: WebworkAiTask.summarize,
+              instruction: 'Again.',
+            ),
+          )
+          .done
+          .then((_) => movedEnded = true),
+    );
     final movedFile = File('${moved.path}/live-trail.default.md');
     await waitFor(
       tester,
@@ -132,8 +164,8 @@ void main() {
     );
     expect(defaultFile.readAsStringSync(), isNot(contains('Again.')));
     expect(
-        File('${data.path}/${WebworkDeviceKeys.fileName}')
-            .readAsStringSync(),
-        contains('aiTrailDirectory'));
+      File('${data.path}/${WebworkDeviceKeys.fileName}').readAsStringSync(),
+      contains('aiTrailDirectory'),
+    );
   });
 }

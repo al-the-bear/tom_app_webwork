@@ -15,6 +15,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../../ai/ai_controller.dart';
@@ -47,7 +48,7 @@ class _AgentToolFields extends StatefulWidget {
   });
 
   final WebworkAiController ai;
-  final WebworkAuditLog audit;
+  final AgentAuditLog audit;
 
   /// Whether a script host is linked, and the budgets govern anything.
   final bool scripts;
@@ -191,7 +192,8 @@ class _AgentToolFieldsState extends State<_AgentToolFields> {
                   selected: _shownTypes.contains(type),
                   // The last kind left stays: a scope that admits nothing
                   // would refuse every call the agent makes.
-                  onSelected: _settings.enabled &&
+                  onSelected:
+                      _settings.enabled &&
                           !(_shownTypes.length == 1 &&
                               _shownTypes.contains(type))
                       ? (on) => _toggleType(type, on)

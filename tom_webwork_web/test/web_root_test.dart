@@ -28,6 +28,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -38,11 +39,11 @@ import 'package:tom_webwork_web/src/github_actions.dart';
 
 /// The app under test, with the two things a browser supplies replaced.
 Widget app({
-  WebworkAuditLog? auditLog,
+  AgentAuditLog? auditLog,
   WebworkScriptEditorOpening? scriptEditor,
   TomInMemoryTokenSource? tokens,
 }) => WebworkWebApp(
-  auditLog: auditLog ?? WebworkMemoryAuditLog(),
+  auditLog: auditLog ?? AgentMemoryAuditLog(),
   scriptEditor: scriptEditor,
   tokens: tokens,
 );
@@ -75,8 +76,9 @@ void main() {
       await tester.pump();
       final state = stateOf(tester);
       expect(state.scriptSourceEditor, isNull);
-      final logged = (state.diagnostics as TomInMemoryDiagnostics).events
-          .where((e) => e.operation == 'script.editor.unavailable');
+      final logged = (state.diagnostics as TomInMemoryDiagnostics).events.where(
+        (e) => e.operation == 'script.editor.unavailable',
+      );
       expect(logged.single.fields['reason'], 'no summaries here');
     },
   );
@@ -84,7 +86,7 @@ void main() {
   testWidgets('WONEPRPD139-W1: the root binds the audit trail it was given', (
     tester,
   ) async {
-    final log = WebworkMemoryAuditLog();
+    final log = AgentMemoryAuditLog();
     await tester.pumpWidget(app(auditLog: log));
     await tester.pump();
     final state = stateOf(tester);
@@ -160,85 +162,103 @@ void main() {
   });
 
   testWidgets(
-      'WONEQRC5-1: the root boots signed out with "Sign in" on the status '
-      'line; the dialog driven puts the token in the session source and '
-      'nowhere else, and the line says who is signed in and for how long '
-      '[1006]', (tester) async {
-    final tokens = TomInMemoryTokenSource();
-    await tester.pumpWidget(app(tokens: tokens));
-    await tester.pump();
-    final state = stateOf(tester);
-    final signIn = state.signIn!;
-    expect(signIn.host, TomGitHubStorage.host);
-    expect(identical(state.tokens, signIn), isTrue,
-        reason: 'the status line, the storage prompt and Settings share one '
-            'keeper');
-    expect(signIn.keepsBeyondSession, isFalse);
-    expect(signIn.signedIn, isNull);
-    expect(find.byKey(const Key('tom-sign-in')), findsOneWidget);
-    expect(find.byKey(const Key('tom-signed-in')), findsNothing);
+    'WONEQRC5-1: the root boots signed out with "Sign in" on the status '
+    'line; the dialog driven puts the token in the session source and '
+    'nowhere else, and the line says who is signed in and for how long '
+    '[1006]',
+    (tester) async {
+      final tokens = TomInMemoryTokenSource();
+      await tester.pumpWidget(app(tokens: tokens));
+      await tester.pump();
+      final state = stateOf(tester);
+      final signIn = state.signIn!;
+      expect(signIn.host, TomGitHubStorage.host);
+      expect(
+        identical(state.tokens, signIn),
+        isTrue,
+        reason:
+            'the status line, the storage prompt and Settings share one '
+            'keeper',
+      );
+      expect(signIn.keepsBeyondSession, isFalse);
+      expect(signIn.signedIn, isNull);
+      expect(find.byKey(const Key('tom-sign-in')), findsOneWidget);
+      expect(find.byKey(const Key('tom-signed-in')), findsNothing);
 
-    await tester.tap(find.byKey(const Key('tom-sign-in')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('tom-token-prompt')), findsOneWidget);
-    expect(find.text('Access token for github.com'), findsOneWidget);
-    await tester.enterText(
-        find.byKey(const Key('tom-token-secret')), 'ghp_session');
-    await tester.enterText(
-        find.byKey(const Key('tom-token-account')), 'octocat');
-    await tester.tap(find.byKey(const Key('tom-token-confirm')));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('tom-sign-in')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('tom-token-prompt')), findsOneWidget);
+      expect(find.text('Access token for github.com'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const Key('tom-token-secret')),
+        'ghp_session',
+      );
+      await tester.enterText(
+        find.byKey(const Key('tom-token-account')),
+        'octocat',
+      );
+      await tester.tap(find.byKey(const Key('tom-token-confirm')));
+      await tester.pumpAndSettle();
 
-    // In the session source — the one the backend reads — and recorded
-    // nowhere: the keeper answers false, and the only settings posture this
-    // root has is "not persisted".
-    expect(tokens.listings,
-        const [TomTokenListing(host: 'github.com', account: 'octocat')]);
-    expect(
-      await signIn.storeToken(
-          const TomToken(host: 'github.com', secret: 'ghp_session')),
-      isFalse,
-    );
-    expect(state.settingsStorage!.state,
-        WebworkSettingsStorageState.notPersisted);
-    final github = state.lifecycle.store
-        .storageFor('github:owner/repo/doc.webwork') as TomGitHubStorage;
-    await github.authenticate(); // from the session source, without asking
+      // In the session source — the one the backend reads — and recorded
+      // nowhere: the keeper answers false, and the only settings posture this
+      // root has is "not persisted".
+      expect(tokens.listings, const [
+        TomTokenListing(host: 'github.com', account: 'octocat'),
+      ]);
+      expect(
+        await signIn.storeToken(
+          const TomToken(host: 'github.com', secret: 'ghp_session'),
+        ),
+        isFalse,
+      );
+      expect(
+        state.settingsStorage!.state,
+        WebworkSettingsStorageState.notPersisted,
+      );
+      final github =
+          state.lifecycle.store.storageFor('github:owner/repo/doc.webwork')
+              as TomGitHubStorage;
+      await github.authenticate(); // from the session source, without asking
 
-    expect(find.byKey(const Key('tom-signed-in')), findsOneWidget);
-    expect(find.text('octocat@github.com'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('tom-signed-in')));
-    await tester.pumpAndSettle();
-    expect(
-      find.textContaining('Kept for this tab only; a reload signs you out.'),
-      findsOneWidget,
-    );
-    expect(find.textContaining('ghp_session'), findsNothing);
-  });
+      expect(find.byKey(const Key('tom-signed-in')), findsOneWidget);
+      expect(find.text('octocat@github.com'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('tom-signed-in')));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Kept for this tab only; a reload signs you out.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('ghp_session'), findsNothing);
+    },
+  );
 
   testWidgets(
-      'WONEQRC5-2: "Sign out" empties the session source, the line reads '
-      '"Sign in" again, and a github: locator needs a token again [1006]',
-      (tester) async {
-    final tokens = TomInMemoryTokenSource(
-        const [TomToken(host: 'github.com', secret: 'ghp_held')]);
-    await tester.pumpWidget(app(tokens: tokens));
-    await tester.pump();
-    final state = stateOf(tester);
-    expect(find.byKey(const Key('tom-signed-in')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('tom-signed-in')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('tom-sign-out')));
-    await tester.pumpAndSettle();
-    expect(tokens.listings, isEmpty);
-    expect(find.byKey(const Key('tom-sign-in')), findsOneWidget);
-    final github = state.lifecycle.store
-        .storageFor('github:owner/repo/doc.webwork') as TomGitHubStorage;
-    await expectLater(
-      github.authenticate(),
-      throwsA(isA<TomTokenRequiredException>()),
-    );
-  });
+    'WONEQRC5-2: "Sign out" empties the session source, the line reads '
+    '"Sign in" again, and a github: locator needs a token again [1006]',
+    (tester) async {
+      final tokens = TomInMemoryTokenSource(const [
+        TomToken(host: 'github.com', secret: 'ghp_held'),
+      ]);
+      await tester.pumpWidget(app(tokens: tokens));
+      await tester.pump();
+      final state = stateOf(tester);
+      expect(find.byKey(const Key('tom-signed-in')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('tom-signed-in')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('tom-sign-out')));
+      await tester.pumpAndSettle();
+      expect(tokens.listings, isEmpty);
+      expect(find.byKey(const Key('tom-sign-in')), findsOneWidget);
+      final github =
+          state.lifecycle.store.storageFor('github:owner/repo/doc.webwork')
+              as TomGitHubStorage;
+      await expectLater(
+        github.authenticate(),
+        throwsA(isA<TomTokenRequiredException>()),
+      );
+    },
+  );
 
   test('WONECODEPRPC6-4: the supported-format set is the plaintext pair, and '
       'says so in one place [0917]', () {

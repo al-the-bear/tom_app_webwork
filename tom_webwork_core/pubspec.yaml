@@ -17,6 +17,9 @@ dependencies:
     path: ../../tom_ai/xternal/tom_kdbx_store
   # Settings and secrets: the key port, the secret-store port, device settings,
   # identity and storage locations.
+  # The agent tool framework: tools, scope, invocation, audit, presentations.
+  tom_core_agent_tools:
+    path: ../../tom_ai/core/tom_core_agent_tools
   tom_core_llm:
     path: ../../tom_ai/core/tom_core_llm
   tom_core_settings:

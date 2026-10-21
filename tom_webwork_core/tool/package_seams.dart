@@ -24,6 +24,7 @@
 /// | [auditSingleWalk] | Only the §7 visitor's own directory starts a serialize walk | S10, D5 §7 |
 /// | [auditFormulaCatalogDispatch] | No second dispatch on a catalog name | S28, D34 §5 |
 /// | [auditScriptToolSet] | A script's tool set is derived, not listed | D35 §2, D32 §4.3.1 |
+/// | [auditToolRegistryClosure] | The D35 registry is constructed once and only narrowed | D35 §3.1, §7.1 |
 /// | [auditDomReach] | The scripting tree imports no store or codec and uses no model-internal member | S27 |
 /// | [auditScriptConsent] | Consent is read from the invocation and minted only by the grant dialog | D35 §5.2, §6.7, S30 |
 ///
@@ -123,6 +124,12 @@ const interpreterPackages = <String>{'tom_d4rt', 'tom_d4rt_dcli', 'dcli'};
 /// reach for the wrong one without anybody noticing.
 const fullToolSetSymbol = 'webworkAgentTools';
 const scriptToolSetSymbol = 'webworkScriptAgentTools';
+
+/// The one file that constructs an `AgentToolRegistry` — the closed D35 §3
+/// set — relative to the Webwork root. `tom_core_agent_tools` lets anyone
+/// construct a registry; Webwork's surface is closed because nothing but this
+/// file does, and every other set is derived from it with `where`.
+const toolRegistryHome = 'tom_webwork_core/lib/src/agents/agent_tool_set.dart';
 
 /// The GPL/AGPL dependencies that must stay on the Webwork side of the licence
 /// boundary (D12 §8 check CI-3): the two upstream ones, and `tom_kdbx_store`,
@@ -3168,7 +3175,7 @@ List<SeamViolation> auditFormulaCatalogDispatch(String webworkRoot) {
 /// *only* thing the missing `agentsApi` registration is claimed to achieve —
 /// so the guard is the whole reason the flag exists.
 ///
-/// The guard is expressed once, as `needsScriptExecution` on a tool, and
+/// The guard is expressed once, as `needsExecution` on a tool, and
 /// consumed once, as the filter that builds [scriptToolSetSymbol]. This audit
 /// keeps the consumption single: the package that registers the script bridges
 /// — the one place a script's tool set is chosen — may not name the **full**
@@ -3207,7 +3214,7 @@ List<SeamViolation> auditScriptToolSet(String webworkRoot) {
           'D35-2',
           '${pubspec.name}/$relative names $fullToolSetSymbol. A script\'s tool '
               'set is $scriptToolSetSymbol — the registry filtered by '
-              'needsScriptExecution — so the agent → script → agent guard '
+              'needsExecution — so the agent → script → agent guard '
               'follows the declaration rather than a second list.',
         ),
       );
@@ -4854,10 +4861,19 @@ List<SeamViolation> auditDomReach(String webworkRoot) {
 // ---------------------------------------------------------------------------
 
 /// The flag D35 §5.2 makes per-invocation.
-const consentFlag = 'allowScriptExecution';
+const consentFlag = 'allowExecution';
 
-/// The factory that mints a granted invocation.
-const consentFactory = 'withScriptExecution';
+/// The document preference key that would carry consent if anything stored it
+/// — `WebworkPreferences.excludedKey`, which exists to be rejected.
+const consentKey = 'allowScriptExecution';
+
+/// Webwork's factory that mints a granted invocation.
+const consentFactory = 'webworkAgentInvocationWithScriptExecution';
+
+/// `tom_core_agent_tools`' constructor behind [consentFactory]: called in
+/// [consentHome] and nowhere else, so the Webwork factory — and the §5.4
+/// statement it checks — is the only way to it.
+const consentConstructor = 'withExecution';
 
 /// The file that declares the invocation record, relative to [webworkRoot].
 const consentHome = 'tom_webwork_core/lib/src/agents/agent_invocation.dart';
@@ -4873,23 +4889,76 @@ const consentKeySpelling = 'tom_webwork_core/lib/src/model/preferences.dart';
 /// or the tool context that holds one and reads it through.
 final _consentHolder = RegExp(r'(?:invocation|context)$', caseSensitive: false);
 
+/// **D35-2R — the D35 registry is built once and only narrowed.**
+///
+/// `tom_core_agent_tools` lets any caller construct an `AgentToolRegistry`;
+/// Webwork's tool surface is closed (D35 §3.1, §7.1) because nothing but
+/// [toolRegistryHome] constructs one, and every other set — the script
+/// presentation's among them — is derived from it with `where`, which can only
+/// remove. A presentation handed a registry built elsewhere could hold a tool
+/// the closed set does not.
+List<SeamViolation> auditToolRegistryClosure(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  // The registry is closed: one construction, in [toolRegistryHome].
+  final construction = RegExp(r'\bAgentToolRegistry\s*(?:<[^>]*>)?\s*\(');
+  final home = p.normalize(p.join(webworkRoot, toolRegistryHome));
+  var homeConstructs = false;
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    final lib = Directory(p.join(pubspec.directory, 'lib'));
+    if (!lib.existsSync()) continue;
+    for (final file in lib.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      final source = stripDartComments(file.readAsStringSync());
+      if (!construction.hasMatch(source)) continue;
+      if (p.normalize(file.path) == home) {
+        homeConstructs = true;
+        continue;
+      }
+      violations.add(
+        SeamViolation(
+          'D35-2R',
+          '${p.relative(file.path, from: webworkRoot)} constructs an '
+              'AgentToolRegistry. The D35 §3 set is closed: it is built once, in '
+              '$toolRegistryHome, and every other set is derived from it with '
+              '`where`, which can only remove.',
+        ),
+      );
+    }
+  }
+  if (!homeConstructs) {
+    violations.add(
+      const SeamViolation(
+        'D35-2R',
+        '$toolRegistryHome constructs no AgentToolRegistry. The closed set '
+            'moved, so the rule that nothing else constructs one checks '
+            'nothing.',
+      ),
+    );
+  }
+
+  return violations;
+}
+
 /// **D35 §5.2 / §6.7 — consent is minted by the grant and read from the
 /// invocation, never from stored data.**
 ///
 /// Two halves, one obligation:
 ///
-/// * **Read (S30, D35 §5.2).** Outside [consentHome], `allowScriptExecution`
-///   is read only from an invocation or from the tool context that carries
-///   one. A member read on any other receiver — a preferences group, a
-///   document, a settings object — fails, as does a map read keyed by the flag
+/// * **Read (S30, D35 §5.2).** Outside [consentHome], `allowExecution` is
+///   read only from an invocation or from the tool context that carries one. A
+///   member read on any other receiver — a preferences group, a document, a
+///   settings object — fails, as does a map read keyed by the document key
 ///   (`['allowScriptExecution']`, `[excludedKey]`) and a second spelling of the
 ///   key as a string literal. `excludedKey` itself stays legal where it is
 ///   compared or tested for (`containsKey`, `==`): that is the rejection the
 ///   rule *requires*, not a read of a value.
-/// * **Mint (§6.7).** `withScriptExecution` is called from
-///   [consentGrantSite] and nowhere else, so the only path to a granted
-///   invocation is the dialog that shows the §5.4 statement. A token, a
-///   settings value or a remote origin has no call site to arrive through.
+/// * **Mint (§6.7).** [consentFactory] is called from [consentGrantSite] and
+///   nowhere else, and the framework constructor behind it
+///   (`AgentInvocation.withExecution`) from [consentHome] and nowhere else, so
+///   the only path to a granted invocation is the dialog that shows the §5.4
+///   statement. A token, a settings value or a remote origin has no call site
+///   to arrive through.
 ///
 /// The receiver rule is an allow-list rather than a list of the forbidden
 /// holders, because the forbidden set is open: a new settings group or a new
@@ -4902,10 +4971,11 @@ List<SeamViolation> auditScriptConsent(String webworkRoot) {
 
   final memberRead = RegExp('([\\w)\\]]*)\\s*\\??\\.\\s*$consentFlag\\b');
   final keyedRead = RegExp(
-    "\\[\\s*(?:'$consentFlag'|\"$consentFlag\"|(?:\\w+\\.)?excludedKey)\\s*\\]",
+    "\\[\\s*(?:'$consentKey'|\"$consentKey\"|(?:\\w+\\.)?excludedKey)\\s*\\]",
   );
-  final literal = RegExp("['\"]$consentFlag['\"]");
-  final mint = RegExp('\\.$consentFactory\\b');
+  final literal = RegExp("['\"]$consentKey['\"]");
+  final mint = RegExp('\\b$consentFactory\\b');
+  final construct = RegExp('\\.$consentConstructor\\b');
 
   var scanned = 0;
   var holderReads = 0;
@@ -4943,7 +5013,7 @@ List<SeamViolation> auditScriptConsent(String webworkRoot) {
         violations.add(
           SeamViolation(
             'D35-5.2',
-            '$relative reads $consentFlag out of a map. A mapping that carries '
+            '$relative reads $consentKey out of a map. A mapping that carries '
                 'the key is rejected, never consulted (D35 §5.2, D-D32-10).',
           ),
         );
@@ -4952,9 +5022,19 @@ List<SeamViolation> auditScriptConsent(String webworkRoot) {
         violations.add(
           SeamViolation(
             'D35-5.2',
-            '$relative spells "$consentFlag" as a string. The key has one '
+            '$relative spells "$consentKey" as a string. The key has one '
                 'spelling, WebworkPreferences.excludedKey, and it exists to be '
                 'rejected.',
+          ),
+        );
+      }
+      if (construct.hasMatch(source)) {
+        violations.add(
+          SeamViolation(
+            'D35-5.2',
+            '$relative calls AgentInvocation.$consentConstructor. Webwork '
+                'mints a granted invocation through $consentFactory, which '
+                'checks the §5.4 statement, and nowhere else.',
           ),
         );
       }
@@ -5026,7 +5106,9 @@ const sharedUtilitiesHome = 'tom_ai/basics/tom_basics/lib/src/utilities';
 /// `tom_core_sync` (B.2), and the provider contract, run events, sessions,
 /// trails and Node search of `tom_core_llm` (B.6, whose names carry the `Llm`
 /// prefix rather than `Tom`), and the transports, sessions and server install
-/// of `tom_core_agent_sdk` (B.6, prefix `AgentSdk`) follow the same rule — so a Webwork-prefixed copy
+/// of `tom_core_agent_sdk` (B.6, prefix `AgentSdk`), and the tool framework,
+/// scope, invocation, audit trail and preview-then-apply of
+/// `tom_core_agent_tools` (B.6, prefix `Agent`) follow the same rule — so a Webwork-prefixed copy
 /// of the engine, the scheduler, the merge or the provider port cannot come
 /// back beside the shared one.
 const sharedComponentHomes = <String>[
@@ -5038,12 +5120,13 @@ const sharedComponentHomes = <String>[
   'tom_ai/xternal/tom_kdbx_store/lib/src',
   'tom_ai/core/tom_core_llm/lib/src',
   'tom_ai/core/tom_core_agent_sdk/lib/src',
+  'tom_ai/core/tom_core_agent_tools/lib/src',
 ];
 
 final _tomDeclaration = RegExp(
   r'^(?:abstract\s+|final\s+|sealed\s+|base\s+|interface\s+)*'
-  r'(?:class|enum|mixin|typedef|extension\s+type)\s+(?:Tom|Llm|AgentSdk)(\w+)'
-  r'|^[\w<>?,\s]*?\b(?:tom|llm|agentSdk)(\w+)\s*\(',
+  r'(?:class|enum|mixin|typedef|extension\s+type)\s+(?:Tom|Llm|AgentSdk|Agent)(\w+)'
+  r'|^[\w<>?,\s]*?\b(?:tom|llm|agentSdk|agent)(\w+)\s*\(',
   multiLine: true,
 );
 
@@ -5347,6 +5430,10 @@ final List<SeamAudit> seamAudits = [
   (
     label: 'D35-2    a script\'s tool set is derived, not listed',
     run: (w, _) => auditScriptToolSet(w),
+  ),
+  (
+    label: 'D35-2R   the D35 registry is built once and only narrowed',
+    run: (w, _) => auditToolRegistryClosure(w),
   ),
   (
     label: 'D31-16   an agent never reaches the collaboration store',

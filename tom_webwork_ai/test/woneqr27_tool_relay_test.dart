@@ -17,6 +17,7 @@ library;
 
 import 'package:test/test.dart';
 import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
@@ -47,11 +48,11 @@ WebworkDocument _document() => WebworkDocument.of(
   ],
 );
 
-WebworkAgentToolBinding _binding(WebworkDocument document) =>
-    WebworkAgentToolBinding(
+AgentToolBinding<WebworkAgentToolContext> _binding(WebworkDocument document) =>
+    AgentToolBinding(
       context: WebworkAgentToolContext(
-        invocation: WebworkAgentInvocation.mint(),
-        audit: WebworkMemoryAuditLog(),
+        invocation: webworkAgentInvocation(),
+        audit: AgentMemoryAuditLog(),
         documents: [
           WebworkAgentDocument(
             locator: 'doc.webwork',
@@ -60,6 +61,7 @@ WebworkAgentToolBinding _binding(WebworkDocument document) =>
           ),
         ],
       ),
+      registry: webworkAgentTools,
     );
 
 /// A provider over the hosted transport, aimed at [server] alone.

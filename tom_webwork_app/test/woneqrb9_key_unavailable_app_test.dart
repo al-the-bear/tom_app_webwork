@@ -19,6 +19,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_app/main.dart';
@@ -34,8 +35,9 @@ class _LockableSecretStore implements TomSecretStore {
   void _check() {
     if (locked) {
       throw PlatformException(
-          code: 'errSecInteractionNotAllowed',
-          message: 'User interaction is not allowed.');
+        code: 'errSecInteractionNotAllowed',
+        message: 'User interaction is not allowed.',
+      );
     }
   }
 
@@ -66,7 +68,7 @@ Future<void> _boot(
   await tester.pumpWidget(
     WebworkApp(
       key: UniqueKey(),
-      auditLog: WebworkMemoryAuditLog(),
+      auditLog: AgentMemoryAuditLog(),
       aiTransports: (_) => const [],
       secrets: secrets,
       dataDirectory: dir.path,
@@ -91,10 +93,12 @@ WebworkSettingsStorageStatus _status(WidgetTester tester) =>
 Future<T> _pumping<T>(WidgetTester tester, Future<T> Function() run) async {
   T? result;
   var done = false;
-  unawaited(run().then((value) {
-    result = value;
-    done = true;
-  }));
+  unawaited(
+    run().then((value) {
+      result = value;
+      done = true;
+    }),
+  );
   for (var i = 0; i < 1200 && !done; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
@@ -124,8 +128,7 @@ void main() {
       expect(find.textContaining('secret store'), findsOneWidget);
       expect(find.textContaining('documents are unaffected'), findsOneWidget);
       expect(_app(tester).notices, isEmpty, reason: 'consumed on display');
-      expect(_status(tester).state,
-          WebworkSettingsStorageState.keyUnavailable);
+      expect(_status(tester).state, WebworkSettingsStorageState.keyUnavailable);
       expect(_status(tester).canRetry, isTrue);
 
       // Once per episode, not per rebuild: gone after its own duration, which
@@ -141,8 +144,10 @@ void main() {
         find.byKey(const Key('webwork-settings-storage-keyUnavailable')),
         findsOneWidget,
       );
-      expect(find.byKey(const Key('webwork-settings-retry-key')),
-          findsOneWidget);
+      expect(
+        find.byKey(const Key('webwork-settings-retry-key')),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('webwork-app-notice')), findsNothing);
 
       // And the §7.1 device log has the line a support reader would find,
@@ -150,12 +155,14 @@ void main() {
       final logFile = File('${dir.path}/logs/webwork.log');
       expect(logFile.existsSync(), isTrue);
       final lines = [
-        for (final line
-            in const LineSplitter().convert(logFile.readAsStringSync()))
+        for (final line in const LineSplitter().convert(
+          logFile.readAsStringSync(),
+        ))
           if (line.trim().isNotEmpty) jsonDecode(line) as Map<String, Object?>,
       ];
       final event = lines.singleWhere(
-          (l) => l['operation'] == 'settings.key.unavailable');
+        (l) => l['operation'] == 'settings.key.unavailable',
+      );
       expect(event['level'], 'warn');
       expect(event['step'], 'read');
       expect(event['error'], 'PlatformException');
@@ -171,8 +178,7 @@ void main() {
     (tester) async {
       final secrets = _LockableSecretStore();
       await _boot(tester, dir, secrets);
-      expect(_status(tester).state,
-          WebworkSettingsStorageState.keyUnavailable);
+      expect(_status(tester).state, WebworkSettingsStorageState.keyUnavailable);
       // The launch's one notice, gone before the retries below, so that a
       // notice found afterwards would be theirs.
       await tester.pump(_noticeDuration(tester));
@@ -184,13 +190,13 @@ void main() {
       const vault = '/docs/vault.webwork.kdbx';
       const material = TomKeyMaterial(passphrase: 'correct horse');
       await tester.runAsync(
-          () => _app(tester).keys.registerOverride(vault, material));
+        () => _app(tester).keys.registerOverride(vault, material),
+      );
 
       // Still locked: nothing changes, and nothing new is said.
       await _pumping(tester, () => _status(tester).retry());
       await tester.pumpAndSettle();
-      expect(_status(tester).state,
-          WebworkSettingsStorageState.keyUnavailable);
+      expect(_status(tester).state, WebworkSettingsStorageState.keyUnavailable);
       expect(_app(tester).notices, isEmpty);
       expect(find.byKey(const Key('webwork-app-notice')), findsNothing);
 
@@ -205,10 +211,11 @@ void main() {
       // A write lands now.
       expect(
         await _pumping(
-            tester,
-            () => _app(tester).preferences.apply(
-                const WebworkRoamingPreferences(
-                    themeMode: WebworkThemeMode.dark))),
+          tester,
+          () => _app(tester).preferences.apply(
+            const WebworkRoamingPreferences(themeMode: WebworkThemeMode.dark),
+          ),
+        ),
         isTrue,
       );
 
