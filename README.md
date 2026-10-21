@@ -28,6 +28,14 @@ serialized two ways over **one** in-memory model: a plaintext YAML bundle
 | [`tom_webwork_testkit`](tom_webwork_testkit/) | Webwork's own test fixtures that more than one package's suite needs — the script-editor summary check both roots run. Shared test support that is not Webwork's lives in `tom_ai/devops/tom_test_support` and in the `testing.dart` of the package it stands in for. A dev dependency only; nothing shipped depends on it | — |
 | [`tom_webwork_forge`](tom_webwork_forge/) | The **Tom Forge** adapter — `ForgeWebworkEditor` and `WebworkForgeModule`, on the Webwork side of the licence boundary because it depends on both shells. Hosted documents keep their settings and remembered keys in Webwork's own container, and print, copy with formatting and export iCalendar through the desktop capabilities. Its `example/` is the runnable **Forge-hosted Webwork application**, a project separate from `tom_webwork_app` | D12 |
 
+Beside them, [`reusable/tom_reusable_ui`](reusable/tom_reusable_ui/) holds the
+Flutter UI and host capabilities Webwork extracted for any Tom application —
+the clipboard and print path, the platform keychain, the merge view, the sync
+indicator, the key, token and sign-in prompts, the AI trail view, the date,
+time and repeat fields, the todo row, the file editors, the notice queue and
+the golden harness. It names no `tom_webwork_*` package and is BSD-3-Clause,
+so it can leave this repository.
+
 Still to be built: `tom_kdbx_inspect` (D14), and
 `tom_webwork_fileformats` (D23) in wave 2. The password type's editing half —
 field editing, the generator, creation — is a separate todo (`wtwoprp32`).
@@ -72,6 +80,9 @@ constraint, not a default: the dependency arrow therefore runs **Webwork →
 Tom Forge and never the reverse**, so that Tom Forge stays
 BSD-3-Clause/proprietary. The Forge integration lives in a Webwork-side
 package (`tom_webwork_forge`), not inside `tom_forge_ui`.
+`reusable/tom_reusable_ui` is the exception inside this repository: it is
+BSD-3-Clause, depends on no `tom_webwork_*` package and carries its own
+`LICENSE`.
 
 The full text is in [`LICENSE`](LICENSE), and every package carries the same
 text beside its own README, so a package taken out of this repository still
