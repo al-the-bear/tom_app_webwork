@@ -4,24 +4,24 @@
 /// MCP server (a descriptor the far end rebuilds), and each call the model
 /// makes arrives as the server→client request `agentSdk.toolCall` on the
 /// socket the query is already using. The fixture plays the far end — the VS
-/// Code extension's `AgentSdkBridge` or `webwork_ai_server.js`, which speak
+/// Code extension's `AgentSdkBridge` or `agent_sdk_server.js`, which speak
 /// the same request — and records what crossed the socket in both directions,
 /// so these tests check the wire, not what the provider meant to send.
 ///
 /// Both transports share `CliServerAiChannel`, so the relay is exercised
 /// through the hosted one, whose fixture runs in-process and can be scripted;
-/// the standalone path's own half (`webwork_ai_server.js`) is exercised by the
+/// the standalone path's own half (`agent_sdk_server.js`) is exercised by the
 /// live suite.
 @Timeout(Duration(seconds: 90))
 library;
 
 import 'package:test/test.dart';
-import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 
-import 'support/fake_ai_server.dart';
-import 'support/spawn_timings.dart';
+import 'package:tom_core_agent_sdk/testing.dart';
 import 'support/stand_in.dart';
 import 'support/sessions.dart';
 
@@ -63,16 +63,13 @@ WebworkAgentToolBinding _binding(WebworkDocument document) =>
     );
 
 /// A provider over the hosted transport, aimed at [server] alone.
-Future<AnthropicWebworkAiProvider> _provider(FakeAiServer server) async {
-  final selector = WebworkAiTransportSelector([
+Future<AgentSdkSessionProvider> _provider(FakeAiServer server) async {
+  final selector = AgentSdkTransportSelector([
     HostedCliServerAiTransport(minPort: server.port, maxPort: server.port),
   ]);
   await selector.initialize();
   addTearDown(selector.dispose);
-  return AnthropicWebworkAiProvider(
-    sessions: testSessions(),
-    selector: selector,
-  );
+  return webworkAiProvider(sessions: testSessions(), selector: selector);
 }
 
 /// The `options` the query carried on the wire.
@@ -259,7 +256,7 @@ void main() {
     );
     final standalone = StandaloneNodeAiTransport(
       node: llmNodeAt(standInExecutable),
-      serverScript: 'test/support/fake_ai_server.dart',
+      serverScript: agentSdkFixtureScript('fake_ai_server'),
       startupTimeout: spawnStartupTimeout,
     );
     addTearDown(hosted.close);

@@ -24,7 +24,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
-import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -62,7 +62,7 @@ class UiFlow {
   Future<WebworkAppState> boot(
     WidgetTester tester, {
     Size size = const Size(1440, 900),
-    WebworkAiTransport? transport,
+    AgentSdkServerTransport? transport,
     String? trailDirectory,
   }) async {
     if (_step == 0 && _dir.existsSync()) _dir.deleteSync(recursive: true);
@@ -77,8 +77,8 @@ class UiFlow {
         auditLog: WebworkMemoryAuditLog(),
         secrets: TomInMemorySecretStore(),
         // The stand-in transport's state is the test's, so its sessions run here.
-        aiSessions: WebworkAiSessionManager(
-          hosting: WebworkAiSessionHosting.inProcess,
+        aiSessions: AgentSdkSessionManager(
+          hosting: AgentSdkSessionHosting.inProcess,
         ),
         aiTransports: (_) => [transport ?? ai],
         trailDirectory: trailDirectory,
@@ -239,13 +239,13 @@ Future<String> newSection(
 }
 
 /// A scripted AI transport: answers each completion with the next answer.
-class FakeAiTransport implements WebworkAiTransport {
+class FakeAiTransport implements AgentSdkServerTransport {
   /// Lives only where it was made: its state is the test's.
   @override
-  WebworkAiTransport Function()? get sessionCopy => null;
+  AgentSdkServerTransport Function()? get sessionCopy => null;
 
   final List<String> answers = [];
-  final List<WebworkAiCompletionRequest> received = [];
+  final List<AgentSdkCompletionRequest> received = [];
   bool _connected = false;
 
   @override
@@ -274,12 +274,12 @@ class FakeAiTransport implements WebworkAiTransport {
   Future<void> connect() async => _connected = true;
 
   @override
-  Stream<WebworkAiCompletionEvent> complete(
-    WebworkAiCompletionRequest request,
+  Stream<AgentSdkCompletionEvent> complete(
+    AgentSdkCompletionRequest request,
   ) {
     received.add(request);
     final answer = answers.isEmpty ? 'An answer.' : answers.removeAt(0);
-    return Stream.value(WebworkAiTrailed(LlmTextDelta(answer)));
+    return Stream.value(AgentSdkTrailed(LlmTextDelta(answer)));
   }
 
   @override

@@ -38,12 +38,12 @@ library;
 
 import 'package:test/test.dart';
 import 'package:tom_crypto/protected_value.dart';
-import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 
-import 'support/fake_ai_server.dart';
-import 'support/spawn_timings.dart';
+import 'package:tom_core_agent_sdk/testing.dart';
 import 'support/stand_in.dart';
 import 'support/sessions.dart';
 
@@ -136,10 +136,10 @@ void _expectSentButSecretless(String sent) {
   expect(sent, isNot(contains(_secretNotes)));
 }
 
-Future<AnthropicWebworkAiProvider> _providerOver(
-  WebworkAiTransport transport,
+Future<AgentSdkSessionProvider> _providerOver(
+  AgentSdkServerTransport transport,
 ) async {
-  final selector = WebworkAiTransportSelector([transport]);
+  final selector = AgentSdkTransportSelector([transport]);
   await selector.initialize();
   expect(
     selector.isAvailable,
@@ -148,7 +148,7 @@ Future<AnthropicWebworkAiProvider> _providerOver(
         'the fixture transport must be reachable for this test to mean '
         'anything',
   );
-  return AnthropicWebworkAiProvider(
+  return webworkAiProvider(
     sessions: testSessions(inProcess: true),
     selector: selector,
   );
@@ -175,7 +175,7 @@ void main() {
     test('via the standalone transport, read off the child\'s echo', () async {
       final transport = StandaloneNodeAiTransport(
         node: llmNodeAt(standInExecutable),
-        serverScript: 'test/support/echo_ai_server.dart',
+        serverScript: agentSdkFixtureScript('echo_ai_server'),
         startupTimeout: spawnStartupTimeout,
       );
       final provider = await _providerOver(transport);
@@ -207,7 +207,7 @@ void main() {
       // through which a section — password or otherwise — could be read. The
       // rule is enforced by the shape of the type, not by a check somebody has
       // to remember to write.
-      const request = WebworkAiCompletionRequest(prompt: 'p', context: 'c');
+      const request = AgentSdkCompletionRequest(prompt: 'p', context: 'c');
       expect(request.wirePrompt, 'p\n\n---\n\nc');
     });
   });
@@ -248,7 +248,7 @@ void main() {
       addTearDown(transport.close);
 
       final stream = transport.complete(
-        const WebworkAiCompletionRequest(prompt: 'Explicit.'),
+        const AgentSdkCompletionRequest(prompt: 'Explicit.'),
       );
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(

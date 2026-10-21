@@ -33,6 +33,18 @@ import 'package:tom_webwork_testkit/workspace_roots.dart';
 
 final Directory _repoRoot = findWebworkRepoRoot();
 
+/// The AI server's tracked source, `tom_core_agent_sdk/node`, found through the
+/// `path:` dependency `tom_webwork_ai` declares on its package.
+String _serverNodeDir() {
+  final wiring = p.join(_repoRoot.path, 'tom_webwork_ai');
+  final yaml =
+      loadYaml(File(p.join(wiring, 'pubspec.yaml')).readAsStringSync())
+          as YamlMap;
+  final spec =
+      (yaml['dependencies'] as YamlMap)['tom_core_agent_sdk'] as YamlMap;
+  return p.normalize(p.join(wiring, spec['path'] as String, 'node'));
+}
+
 /// `name -> packages that declare it`, over every package in the repository.
 Map<String, List<String>> _directDependencies() {
   final found = <String, List<String>>{};
@@ -188,12 +200,7 @@ void main() {
       final manifest =
           jsonDecode(
                 File(
-                  p.join(
-                    _repoRoot.path,
-                    'tom_webwork_ai',
-                    'node',
-                    'package.json',
-                  ),
+                  p.join(_serverNodeDir(), 'package.json'),
                 ).readAsStringSync(),
               )
               as Map<String, dynamic>;
@@ -214,12 +221,7 @@ void main() {
       final lock =
           jsonDecode(
                 File(
-                  p.join(
-                    _repoRoot.path,
-                    'tom_webwork_ai',
-                    'node',
-                    'package-lock.json',
-                  ),
+                  p.join(_serverNodeDir(), 'package-lock.json'),
                 ).readAsStringSync(),
               )
               as Map<String, dynamic>;
@@ -251,16 +253,24 @@ void main() {
 
     test('WONEQR49-2c: the script editor\'s path packages that no '
         'Webwork package declares are listed, and only they', () {
-      final section =
-          _section(file.readAsStringSync(), "On the script editor's path");
-      expect(section, isNotEmpty,
-          reason: "THIRD_PARTY.md has no \"On the script editor's path\" "
-              'section');
+      final section = _section(
+        file.readAsStringSync(),
+        "On the script editor's path",
+      );
+      expect(
+        section,
+        isNotEmpty,
+        reason:
+            "THIRD_PARTY.md has no \"On the script editor's path\" "
+            'section',
+      );
       final direct = _directDependencies().keys.toSet();
       final reached = _editorPathPackages();
       // Anti-vacuity: the walk reached the editor and the fork below it.
-      expect(reached.keys,
-          containsAll(['tom_dart_editor', 'flutter_inappwebview']));
+      expect(
+        reached.keys,
+        containsAll(['tom_dart_editor', 'flutter_inappwebview']),
+      );
       final undeclared = {
         for (final name in reached.keys)
           if (!direct.contains(name) && !name.startsWith('tom_webwork_')) name,
@@ -272,17 +282,25 @@ void main() {
         for (final name in undeclared)
           if (!section.contains('`$name`')) name,
       ];
-      expect(missing, isEmpty,
-          reason: 'the script editor reaches ${missing.join(', ')} by path '
-              "and THIRD_PARTY.md's editor-path section does not name it");
+      expect(
+        missing,
+        isEmpty,
+        reason:
+            'the script editor reaches ${missing.join(', ')} by path '
+            "and THIRD_PARTY.md's editor-path section does not name it",
+      );
 
       // And every row is one of them.
       final rows = _row.allMatches(section).map((m) => m.group(1)!).toSet();
       expect(rows, isNotEmpty);
-      expect(rows.difference(undeclared), isEmpty,
-          reason: 'rows that the script editor does not reach by path, or '
-              'that a Webwork package declares directly and the table above '
-              'already lists');
+      expect(
+        rows.difference(undeclared),
+        isEmpty,
+        reason:
+            'rows that the script editor does not reach by path, or '
+            'that a Webwork package declares directly and the table above '
+            'already lists',
+      );
     });
   });
 }

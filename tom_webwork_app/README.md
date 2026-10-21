@@ -295,7 +295,7 @@ A launch can name documents and carry a session credential
 - **`WEBWORK_GITHUB_TOKEN`** holds a GitHub token for **this session only**:
   consulted ahead of the settings container, listed under Settings › Tokens,
   never written to the container, and scrubbed from the standalone AI server's
-  environment (`webworkStandaloneChildEnvironment` in `tom_webwork_ai`) — the
+  environment (`webworkAiScrubbedVariables` in `tom_webwork_ai`) — the
   same terms as the `ANTHROPIC_API_KEY` that transport inherits. On macOS:
   `open <app> --env WEBWORK_GITHUB_TOKEN=… --args --open
   github:owner/repo@branch/doc.webwork`. The log records `token.session`
@@ -320,8 +320,8 @@ dart run tool/package_app.dart --verify # check a build, change nothing
 ```
 
 The step runs the Flutter build and then stages the D13 §2.3 AI server's
-**source** — `webwork_ai_server.js`, `package.json` and `package-lock.json` —
-into `<app-executable-dir>/ai/`. Pass `--no-flutter-build` to refresh only that
+**source** — `agent_sdk_server.js`, `package.json` and `package-lock.json`,
+from `tom_core_agent_sdk/node` — into `<app-executable-dir>/ai/`. Pass `--no-flutter-build` to refresh only that
 folder. A previous run's staged folder is removed **before** the build: on
 macOS it sits in `Contents/MacOS`, which codesign treats as code, and a
 `flutter build` over a bundle that still carries it fails at CodeSign.
@@ -342,8 +342,8 @@ the container path.
 **The build ships no `node_modules` and nothing of the Agent SDK.** Anthropic's
 Claude Agent SDK is proprietary; the user installs it under Anthropic's terms
 by pressing Install in the §8 notice, which runs `npm ci` from the shipped
-lockfile into the app's data folder (`<app-data>/ai/`). See `tom_webwork_ai`'s
-README, "Installing the AI server" — the page the notice links to.
+lockfile into the app's data folder (`<app-data>/ai/`). See `tom_core_agent_sdk`'s
+README, "Installing the server" — the page the notice links to.
 
 **Nothing forces a release to use this step**, so the step checks its own
 output and `--verify` runs the same check against an existing build without
@@ -418,7 +418,7 @@ saved, with `.env` values hidden throughout; and files changed outside the app
 while open, a save, a relaunch and the reopened tabs. Three are about the AI
 trail, the quest view and todo transfer, over a stand-in transport that replays
 a recorded Agent SDK run (`test/fixtures/trail_runs/`, written from the
-recording by `tom_webwork_ai/tool/write_trail_replay.dart`) one event at a
+recording by `tom_core_agent_sdk/tool/write_trail_replay.dart`) one event at a
 time — a summarize run filling the trail, an agent run and a second summarize
 run at once in two session tabs, one cancelled by closing its dialog, the panel
 resized, closed and reopened; the quest view opened from the Workspace tree

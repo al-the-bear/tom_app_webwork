@@ -14,7 +14,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
-import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_app/src/local_file_actions.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -22,10 +22,10 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 
 /// Stands in for a transport: records the settings it was built for.
-class _Built implements WebworkAiTransport {
+class _Built implements AgentSdkServerTransport {
   /// Lives only where it was made: its state is the test's.
   @override
-  WebworkAiTransport Function()? get sessionCopy => null;
+  AgentSdkServerTransport Function()? get sessionCopy => null;
 
   _Built(this.settings);
 
@@ -59,8 +59,8 @@ class _Built implements WebworkAiTransport {
   Future<void> connect() async => _connected = true;
 
   @override
-  Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) =>
-      Stream.value(const WebworkAiTrailed(LlmTextDelta('ok')));
+  Stream<AgentSdkCompletionEvent> complete(AgentSdkCompletionRequest request) =>
+      Stream.value(const AgentSdkTrailed(LlmTextDelta('ok')));
 
   @override
   Future<void> close() async {

@@ -35,7 +35,7 @@ import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
-import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -87,7 +87,7 @@ Future<WebworkAppState> _boot(
   Brightness brightness = Brightness.light,
   double textScale = 1.0,
   String? section = idText,
-  List<WebworkAiTransport>? ai,
+  List<AgentSdkServerTransport>? ai,
 }) async {
   if (_data.existsSync()) _data.deleteSync(recursive: true);
   _data.createSync(recursive: true);
@@ -99,8 +99,8 @@ Future<WebworkAppState> _boot(
       auditLog: WebworkMemoryAuditLog(),
       secrets: TomInMemorySecretStore(),
       // The stand-in transport's state is the test's, so its sessions run here.
-      aiSessions: WebworkAiSessionManager(
-        hosting: WebworkAiSessionHosting.inProcess,
+      aiSessions: AgentSdkSessionManager(
+        hosting: AgentSdkSessionHosting.inProcess,
       ),
       aiTransports: (_) => ai ?? [FakeAiTransport()],
     ),

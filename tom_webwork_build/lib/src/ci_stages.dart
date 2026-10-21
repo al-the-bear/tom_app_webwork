@@ -247,7 +247,11 @@ class WebworkCiRun {
     final body = StringBuffer();
     for (final o in outcomes) {
       body.writeln(
-        '${o.skipped ? 'skip ' : o.ok ? 'green' : 'RED  '}  ${o.label}  '
+        '${o.skipped
+            ? 'skip '
+            : o.ok
+            ? 'green'
+            : 'RED  '}  ${o.label}  '
         '${formatWebworkCiDuration(o.elapsed)}  ${o.detail}  '
         '${p.relative(o.logPath, from: workspace.repoRoot)}',
       );
@@ -278,10 +282,14 @@ class WebworkCiRun {
             '${pkg.logName}.log',
             [
               // The web build is `:web`'s, so the suite does not build it twice.
-              _tool(pkg, [
-                'test',
-                if (ui.isNotEmpty) ...['--exclude-tags', ui.join(' || ')],
-              ], env: const {'TOM_SKIP_WEB_BUILD': '1'}),
+              _tool(
+                pkg,
+                [
+                  'test',
+                  if (ui.isNotEmpty) ...['--exclude-tags', ui.join(' || ')],
+                ],
+                env: const {'TOM_SKIP_WEB_BUILD': '1'},
+              ),
             ],
             needsFlutter: pkg.isFlutter,
             counts: true,
@@ -384,7 +392,11 @@ class WebworkCiRun {
             '--verify',
           ], workingDirectory: app.directory),
         ]);
-        final ai = workspace.package('tom_webwork_ai');
+        final agentSdk = WebworkCiPackage(
+          name: 'tom_core_agent_sdk',
+          directory: workspace.agentSdkDir(),
+          isFlutter: false,
+        );
         final appData = Directory(
           p.join(workspace.buildPackageDir, 'ztmp', 'ai-app-data'),
         );
@@ -397,22 +409,22 @@ class WebworkCiRun {
           [
             WebworkCiCommand(dart, [
               'run',
-              'tom_webwork_ai:install_ai_server',
+              'tom_core_agent_sdk:install_agent_sdk_server',
               '--app-data',
               appData.path,
-            ], workingDirectory: ai.directory),
+            ], workingDirectory: agentSdk.directory),
             WebworkCiCommand(
               dart,
               [
                 'test',
-                'test/woneprpb26_packaging_test.dart',
-                'test/woneqr26_ai_server_install_test.dart',
+                'test/server_packaging_test.dart',
+                'test/server_install_test.dart',
               ],
-              workingDirectory: ai.directory,
+              workingDirectory: agentSdk.directory,
               environment: {
                 // Turns "no install found" from a skip into a failure.
-                'WEBWORK_REQUIRE_PAYLOAD': '1',
-                'WEBWORK_AI_APP_DATA': appData.path,
+                'AGENT_SDK_REQUIRE_PAYLOAD': '1',
+                'AGENT_SDK_APP_DATA': appData.path,
               },
             ),
           ],

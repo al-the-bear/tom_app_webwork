@@ -5,7 +5,8 @@
 /// needs to know what the names are. The list lives in this package's README
 /// ("What the log records"); this test reads every `tom_webwork_*` package's
 /// `lib/`, and those of `tom_core_storage`, whose cache logs into the same
-/// sink, and `tom_core_sync`, whose engine and scheduler do, and holds the two to each other in both directions — a name logged
+/// sink, `tom_core_sync`, whose engine and scheduler do, and
+/// `tom_core_llm` and `tom_core_agent_sdk`, whose AI sessions do, and holds the two to each other in both directions — a name logged
 /// and not listed, and a name listed that nothing logs any more, both fail.
 ///
 /// A producer is recognised in the four shapes the code uses: an
@@ -45,7 +46,12 @@ void main() {
 
   Set<String> producers() {
     final found = <String>{};
-    const shared = {'tom_core_storage', 'tom_core_sync', 'tom_core_llm'};
+    const shared = {
+      'tom_core_storage',
+      'tom_core_sync',
+      'tom_core_llm',
+      'tom_core_agent_sdk',
+    };
     final sharedDirs = [
       for (final name in shared)
         Directory('${repo.parent.path}/tom_ai/core/$name'),

@@ -147,13 +147,13 @@ original authors published.
 | `tom_basics` | <https://pub.dev/packages/tom_basics>, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_ai`, `_app`, `_calendars`, `_desktop`, `_documents`, `_forge`, `_passwords`, `_scripts`, `_spreadsheets`, `_ui`, `_web`, `_workspace`; `tom_reusable_ui` — the structured diagnostics port and its file sink, and the small utilities (cancellation, hashing, YAML, globs, the protected clipboard) |
 | `tom_reusable_ui` | this repository, `reusable/tom_reusable_ui`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_ui`, `_app`, `_desktop`, `_forge`, `_web` — the two-flavour clipboard, the protected-clipboard bindings, the print path and the platform keychain (over `flutter_secure_storage`) |
 | `tom_core_llm` | Tom workspace, `tom_ai/core/tom_core_llm`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_ai`, `_app`, `_testkit`, `_ui` — the provider contract, the run-event union with its run account, the AI sessions and trails, the live-trail and summary-trail formats with their file writer, and the Node search |
+| `tom_core_agent_sdk` | Tom workspace, `tom_ai/core/tom_core_agent_sdk`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_ai`, `_app` — the Agent SDK transports (the VS Code CLI server, through `tom_vscode_scripting_api`, and the standalone Node child), the session isolates, the availability gate, and the AI server with its install |
 | `tom_core_storage` | Tom workspace, `tom_ai/core/tom_core_storage`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_app`, `_desktop`, `_forge`, `_testkit`, `_ui`, `_web` — the storage port, media, on-disk cache and offline commit journal, the local filesystem, the GitHub backend, the IndexedDB medium and the cache cipher |
 | `tom_core_sync` | Tom workspace, `tom_ai/core/tom_core_sync`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_app`, `_forge`, `_ui`, `_web` — the keyed three-way merge, conflict records, the history port and its file-medium store, and the sync engine and scheduler |
 | `tom_core_settings` | Tom workspace, `tom_ai/core/tom_core_settings`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_app`, `_desktop`, `_forge`, `_todos`, `_ui`, `_views`, `_web`, `_workspace` — the key port, the secret-store port, the device settings file and the settings-key bootstrap, identity and storage locations |
 | `tom_kdbx_store` | Tom workspace, `tom_ai/xternal/tom_kdbx_store`, Peter Nicolai Alexis Kyaw | GPL-3.0 | `tom_webwork_core`, `_app`, `_desktop`, `_forge` — the KDBX record store, entry history behind the sync history port, the assets entry, the encrypted settings container with its key, token, location and identity groups, and the KDBX key binding |
 | `tom_crypto` | <https://pub.dev/packages/tom_crypto>, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_passwords` — the protected value a password is held in |
 | `tom_github_api` | Tom workspace, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_app`, `_web` |
-| `tom_vscode_scripting_api` | Tom workspace, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_ai` |
 | `tom_forge_core` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `tom_webwork_forge` |
 | `tom_forge_ui` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_forge` |
 | `tom_editors_shared` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_forge` |
@@ -199,9 +199,10 @@ listed: their notices travel in the built application.
 ## The AI server payload
 
 The desktop application carries a Node.js program beside its executable,
-under `ai/`: `webwork_ai_server.js`, its `package.json` and its
-`package-lock.json`. These three files are Webwork's own, **GPL-3.0-or-later**,
-and they are all the application ships of the AI server. It runs as a separate
+under `ai/`: `agent_sdk_server.js`, its `package.json` and its
+`package-lock.json`, from `tom_core_agent_sdk/node`. These three files are the
+Tom workspace's own, **BSD-3-Clause**, and they are all the application ships
+of the AI server. It runs as a separate
 process and is absent from the browser build.
 
 **The packages below are not shipped.** They are what the server loads, and
@@ -210,7 +211,7 @@ from the shipped lockfile into the app's data folder — obtaining them from the
 npm registry under their publishers' terms. The Claude Agent SDK and the Claude
 Code CLI in particular are installed by the user **under Anthropic's terms**;
 Webwork neither distributes them nor relicenses them. See
-`tom_webwork_ai/README.md`, "Installing the AI server".
+`tom_core_agent_sdk/README.md`, "Installing the server".
 
 | Package | Upstream | Licence |
 | --- | --- | --- |
@@ -222,5 +223,5 @@ Webwork neither distributes them nor relicenses them. See
 
 The rest of the installed tree is what those packages depend on, under MIT,
 ISC, BSD-2-Clause, BSD-3-Clause or Unlicense terms, each installed with the
-licence files its publisher shipped. The Claude Agent SDK is neither covered by Webwork's GPL-3.0 licence
-nor relicensed by it.
+licence files its publisher shipped. The Claude Agent SDK is neither covered by the server's BSD-3-Clause
+licence nor by Webwork's GPL-3.0 licence, nor relicensed by either.

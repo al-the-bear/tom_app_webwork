@@ -1,9 +1,9 @@
 name: tom_webwork_ai
 description: >-
-  Webwork AI adapter: the single D13 provider (Anthropic, reached indirectly)
-  over one `WebworkAiTransport` seam with two implementations — the VS Code
-  CLI server and a standalone Node process speaking the same wire.
-  License: GPL-3.0-or-later.
+  Webwork AI wiring: the Agent SDK provider and standalone transport of
+  tom_core_agent_sdk configured for Webwork — its agent tools on the `webwork`
+  in-process MCP server, and its session tokens kept out of the AI server's
+  environment. License: GPL-3.0-or-later.
 publish_to: none
 version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork
@@ -12,24 +12,14 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
+  # The Agent SDK provider, its transports, sessions and server install.
+  tom_core_agent_sdk:
+    path: ../../tom_ai/core/tom_core_agent_sdk
   tom_core_llm:
     path: ../../tom_ai/core/tom_core_llm
-  # The structured diagnostics port (package:tom_basics/diagnostics.dart) and,
-  # in an io build, its rolling file sink.
-  tom_basics:
-    path: ../../tom_ai/basics/tom_basics
-  # `@visibleForTesting`: the test seams this package declares (the
-  # unreferenced-export audit, `tom_webwork_core/tool/check_unreferenced_exports.dart`).
-  meta: ^1.15.0
+  # The session-token variable the standalone child must not inherit.
   tom_webwork_core:
     path: ../tom_webwork_core
-  # The CLI-server wire, its 19900–19909 discovery scan, and the Agent SDK
-  # message mirror. Workspace path dependency for the same reason
-  # `tom_webwork_core` takes one on `tom_github_api`: the behaviour is owned
-  # upstream and must not be reimplemented downstream. BSD-3-Clause, which is
-  # one-way compatible into this GPL package.
-  tom_vscode_scripting_api:
-    path: ../../tom_ai/vscode/tom_vscode_scripting_api
 
 dev_dependencies:
   # The protected value a password is held in.

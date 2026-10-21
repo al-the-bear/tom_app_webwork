@@ -942,11 +942,11 @@ encrypted form). The encrypted container keeps each bucket's newest
 `tomHistoryDepth` versions, recycled buckets included.
 
 `tool/check_package_seams.dart` is the command that runs the audit; it reports
-**twenty-nine** boundaries. They are one list, `seamAudits` in
+**thirty** boundaries. They are one list, `seamAudits` in
 `tool/package_seams.dart`, which the command and `auditAllSeams` both iterate,
 and `test/woneqr58_conformance_audits_test.dart` reads that list from the
 source and fails on any audit no test calls — so an audit cannot again run only
-when somebody runs the command. **UTIL-HOME** keeps the shared utilities in one place: what Webwork takes from `package:tom_basics/utilities.dart` — the cancellation token, the SHA-256 helpers, the slug, the text codec, glob and gitignore matching, the YAML emitters — is declared in no `tom_webwork_*` library, bare or with the `Webwork` prefix, and the names are read from `tom_basics` itself, so a utility added there is covered the day it lands. **REUSABLE** keeps the packages under `reusable/` movable: each names no `tom_webwork_*` package and neither `kdbx` nor `appflowy_editor`, imports nothing outside itself, carries a BSD 3-Clause `LICENSE`, and its default entry point reaches neither `dart:io` nor `package:web`. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
+when somebody runs the command. **UTIL-HOME** keeps the shared utilities in one place: what Webwork takes from `package:tom_basics/utilities.dart` — the cancellation token, the SHA-256 helpers, the slug, the text codec, glob and gitignore matching, the YAML emitters — is declared in no `tom_webwork_*` library, bare or with the `Webwork` prefix, and the names are read from `tom_basics` itself, so a utility added there is covered the day it lands; the same holds for the shared stores, sync, settings, `tom_core_llm` and the `AgentSdk` names of `tom_core_agent_sdk`. **AGENT-SDK** keeps the AI transports behind Webwork's wiring: only `tom_webwork_ai` and the composition roots declare or import `tom_core_agent_sdk`, and every other package reaches AI through the `tom_core_llm` provider port. **REUSABLE** keeps the packages under `reusable/` movable: each names no `tom_webwork_*` package and neither `kdbx` nor `appflowy_editor`, imports nothing outside itself, carries a BSD 3-Clause `LICENSE`, and its default entry point reaches neither `dart:io` nor `package:web`. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
 §3 collaboration store, whose nine mutators return `Future<void>` and so leave a
 direct caller with no way back — a human-authored annotation write goes through
 `WebworkAnnotationEdit`, the §8.1 annotation panel and the D8 §3.3 todo
@@ -1063,7 +1063,7 @@ README's packages table to the package directories
 (`_copilot_guidelines/readme_claims.md`).
 
 ```bash
-dart run tool/check_package_seams.dart           # the twenty-nine boundaries
+dart run tool/check_package_seams.dart           # the thirty boundaries
 dart run tool/check_unreferenced_exports.dart    # every export has a consumer
 ```
 
@@ -2192,7 +2192,7 @@ map is **data**: nothing is interpolated into a sentence on the way in.
 | `ai.request.failed` | warn, error | the AI controller | A D13 request failed: `task`, `transport`, `kind`, `message` (the transport's own, safe to show), or `error` |
 | `ai.request.cancelled` | info | the AI controller | A D13 request was cancelled before it ended — its dialog was closed: `task` |
 | `ai.request.refused` | info | the AI controller | A D13 request was refused because its session already had a run (§12.1): `task`, `session` |
-| `ai.run.started`, `ai.run.ended` | info | the AI session manager | A run's lifecycle in its session (§12.7 rule 4), never its text: `session`, `run`, and `task` and `transport` at the start, `outcome`, `toolCalls` and `durationMs` at the end |
+| `ai.run.started`, `ai.run.ended` | info | the AI session manager (`tom_core_agent_sdk`) | A run's lifecycle in its session (§12.7 rule 4), never its text: `session`, `run`, and `task` and `transport` at the start, `outcome`, `toolCalls` and `durationMs` at the end |
 | `ai.session.failed` | warn | the AI session manager | A session's isolate stopped or failed without being asked to (§12.4): `session`, `reason` |
 | `ai.trail.write_failed` | warn | `LlmTrailFileWriter` (`tom_core_llm`), through `webworkTrailLog` | A session's trail file could not be written (D13 §12.6), once per episode — the trail carries on in memory: `path`, `error` (its type) |
 | `ai.unavailable` | warn | the AI controller | The §8 gate closed: `reason` |

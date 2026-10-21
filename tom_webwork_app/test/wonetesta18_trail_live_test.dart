@@ -15,7 +15,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
-import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -24,12 +24,12 @@ import 'package:tom_core_llm/tom_core_llm.dart';
 import 'ui_flows/support/ui_flow.dart' show settle, waitFor;
 
 /// A transport whose every completion is a stream the test feeds.
-class _SteppedTransport implements WebworkAiTransport {
-  final List<StreamController<WebworkAiCompletionEvent>> runs = [];
+class _SteppedTransport implements AgentSdkServerTransport {
+  final List<StreamController<AgentSdkCompletionEvent>> runs = [];
   bool _connected = false;
 
   @override
-  WebworkAiTransport Function()? get sessionCopy => null;
+  AgentSdkServerTransport Function()? get sessionCopy => null;
 
   @override
   String get id => 'stepped';
@@ -57,8 +57,8 @@ class _SteppedTransport implements WebworkAiTransport {
   Future<void> connect() async => _connected = true;
 
   @override
-  Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest r) {
-    final run = StreamController<WebworkAiCompletionEvent>();
+  Stream<AgentSdkCompletionEvent> complete(AgentSdkCompletionRequest r) {
+    final run = StreamController<AgentSdkCompletionEvent>();
     runs.add(run);
     return run.stream;
   }
@@ -87,8 +87,8 @@ void main() {
       dataDirectory: data.path,
       auditLog: WebworkMemoryAuditLog(),
       secrets: TomInMemorySecretStore(),
-      aiSessions: WebworkAiSessionManager(
-        hosting: WebworkAiSessionHosting.inProcess,
+      aiSessions: AgentSdkSessionManager(
+        hosting: AgentSdkSessionHosting.inProcess,
       ),
       aiTransports: (_) => [transport],
     ));
@@ -107,13 +107,13 @@ void main() {
     expect(find.byKey(const Key('webwork-ai-trail-panel')), findsOneWidget);
     expect(find.text('Summarize the notes.'), findsOneWidget);
 
-    run.add(const WebworkAiTrailed(
+    run.add(const AgentSdkTrailed(
         LlmThinkingDelta('Looking at the notes first.')));
     await settle(tester);
     expect(find.text('Thinking'), findsOneWidget);
     expect(find.text('Looking at the notes first.'), findsOneWidget);
 
-    run.add(const WebworkAiTrailed(LlmToolCall(
+    run.add(const AgentSdkTrailed(LlmToolCall(
       callId: 'c1',
       name: 'webwork_get_section',
       arguments: {'sectionId': 'notes'},
@@ -127,7 +127,7 @@ void main() {
             .data,
         'running');
 
-    run.add(const WebworkAiTrailed(LlmToolResult(
+    run.add(const AgentSdkTrailed(LlmToolResult(
         callId: 'c1', isError: false, text: 'Three notes.', fullLength: 12)));
     await settle(tester);
     expect(
@@ -153,9 +153,9 @@ void main() {
         findsOneWidget);
     expect(app.aiTrail.runningCount, 2);
 
-    run.add(const WebworkAiTrailed(LlmTextDelta('Three short notes.')));
+    run.add(const AgentSdkTrailed(LlmTextDelta('Three short notes.')));
     unawaited(run.close());
-    transport.runs[1].add(const WebworkAiTrailed(LlmTextDelta('Done.')));
+    transport.runs[1].add(const AgentSdkTrailed(LlmTextDelta('Done.')));
     unawaited(transport.runs[1].close());
     var summaryEnded = false;
     unawaited(summary.done.then((_) => summaryEnded = true));

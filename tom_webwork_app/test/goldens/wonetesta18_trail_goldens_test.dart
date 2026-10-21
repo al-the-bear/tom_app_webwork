@@ -16,7 +16,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
-import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -149,8 +149,8 @@ Future<WebworkAppState> _boot(
       dataDirectory: _data.path,
       auditLog: WebworkMemoryAuditLog(),
       secrets: TomInMemorySecretStore(),
-      aiSessions: WebworkAiSessionManager(
-        hosting: WebworkAiSessionHosting.inProcess,
+      aiSessions: AgentSdkSessionManager(
+        hosting: AgentSdkSessionHosting.inProcess,
         trails: trails,
       ),
       aiTransports: (_) => [FakeAiTransport()],

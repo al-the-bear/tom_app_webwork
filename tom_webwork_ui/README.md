@@ -447,7 +447,7 @@ more than one document at once:
   history.
 - **AI surface (D13 §5)** — `WebworkAiController` holds the provider the
   composition root injected, because S26 forbids this package to name
-  `tom_webwork_ai`; `WebworkAiActionButton` puts the four shipped points (§5.1
+  `tom_webwork_ai` or `tom_core_agent_sdk`; `WebworkAiActionButton` puts the four shipped points (§5.1
   generate, §5.2 todo execution, §5.3 categorize, §5.5 summarize) on the section
   frame bar, which is what §5 literally describes and what `WebworkActivityArea`
   being a closed D4 §2.1 enum forbids being an area. Two kinds of "not offered"

@@ -7,8 +7,8 @@
 /// exactly what a machine with no Node looks like — so build time is the only
 /// moment it is detectable, and only if something asks.
 ///
-/// `tom_webwork_ai`'s packaging suite covers the *check*
-/// (`verifyWebworkAiPayloadFor`, WONEPRPC91-1..8). This covers the **gate**: that
+/// `tom_core_agent_sdk`'s packaging suite covers the *check*
+/// (`verifyAgentSdkPayloadFor`, WONEPRPC91-1..8). This covers the **gate**: that
 /// the command exits non-zero, which is the whole difference between a check
 /// and a thing that stops a build. The two were nearly not the same — a flag
 /// in first position parsed as a platform name, so `--verify` exited 2 with
@@ -24,6 +24,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 import 'package:tom_webwork_testkit/dart_cli.dart';
 
 void main() {
@@ -110,7 +111,7 @@ void main() {
         .map((e) => e.path.substring(ai.length + 1))
         .toList()
       ..sort();
-    expect(shipped, ['package-lock.json', 'package.json', 'webwork_ai_server.js']);
+    expect(shipped, ['agent_sdk_server.js', 'package-lock.json', 'package.json']);
 
     expect(verify(buildRoot).exitCode, 0);
   }, timeout: const Timeout(Duration(minutes: 3)));
@@ -148,18 +149,9 @@ String _executableDirIn(String root, String sep) => switch (
       _ => throw UnsupportedError(Platform.operatingSystem),
     };
 
-/// The repository's own `tom_webwork_ai/node`, or null when it is not found.
+/// The tracked server source, `tom_core_agent_sdk/node`, or null when it is
+/// not found.
 Directory? _sourceNodeDir() {
-  final sep = Platform.pathSeparator;
-  var dir = Directory.current;
-  for (var i = 0; i < 6; i++) {
-    final nested = Directory('${dir.path}${sep}tom_webwork_ai${sep}node');
-    if (File('${nested.path}${sep}webwork_ai_server.js').existsSync()) {
-      return nested;
-    }
-    final parent = dir.parent;
-    if (parent.path == dir.path) break;
-    dir = parent;
-  }
-  return null;
+  final scripts = agentSdkServerScriptCandidates(executableDir: '');
+  return scripts.isEmpty ? null : File(scripts.first).parent;
 }

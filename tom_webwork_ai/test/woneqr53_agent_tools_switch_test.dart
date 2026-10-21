@@ -11,17 +11,18 @@
 library;
 
 import 'package:test/test.dart';
-import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 import 'support/sessions.dart';
 
 /// Stands in for a real transport: its capabilities are the real one's, and it
 /// records what it was handed instead of putting it on a wire.
-class _Recording implements WebworkAiTransport {
+class _Recording implements AgentSdkServerTransport {
   /// Lives only where it was made: its state is the test's.
   @override
-  WebworkAiTransport Function()? get sessionCopy => null;
+  AgentSdkServerTransport Function()? get sessionCopy => null;
 
   _Recording(this.id, this.capabilities);
 
@@ -30,7 +31,7 @@ class _Recording implements WebworkAiTransport {
   @override
   final LlmCapabilities capabilities;
 
-  final List<WebworkAiCompletionRequest> sent = [];
+  final List<AgentSdkCompletionRequest> sent = [];
 
   @override
   bool get isConnected => true;
@@ -43,11 +44,9 @@ class _Recording implements WebworkAiTransport {
   @override
   Future<void> connect() async {}
   @override
-  Stream<WebworkAiCompletionEvent> complete(
-    WebworkAiCompletionRequest request,
-  ) {
+  Stream<AgentSdkCompletionEvent> complete(AgentSdkCompletionRequest request) {
     sent.add(request);
-    return Stream.value(const WebworkAiTrailed(LlmTextDelta('answer')));
+    return Stream.value(const AgentSdkTrailed(LlmTextDelta('answer')));
   }
 
   @override
@@ -95,12 +94,12 @@ void main() {
         'tools over the $name transport; on, it does', () async {
       expect(capabilities.canUseTools, isTrue);
       final transport = _Recording(name, capabilities);
-      final selector = WebworkAiTransportSelector([transport]);
+      final selector = AgentSdkTransportSelector([transport]);
       await selector.initialize();
       addTearDown(selector.dispose);
 
       var enabled = false;
-      final provider = AnthropicWebworkAiProvider(
+      final provider = webworkAiProvider(
         sessions: testSessions(inProcess: true),
         selector: selector,
         agentToolsEnabled: () => enabled,
@@ -150,12 +149,12 @@ void main() {
   test(
     'WONEQR53-8-default: a provider built without the switch is on',
     () async {
-      final selector = WebworkAiTransportSelector([
+      final selector = AgentSdkTransportSelector([
         _Recording('hosted', transports['hosted']!),
       ]);
       await selector.initialize();
       addTearDown(selector.dispose);
-      final provider = AnthropicWebworkAiProvider(
+      final provider = webworkAiProvider(
         sessions: testSessions(inProcess: true),
         selector: selector,
       );

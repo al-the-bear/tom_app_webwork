@@ -90,7 +90,7 @@ const githubTokenVar = 'GITHUB_TEST_TOKEN';
 ///
 /// A plain `dart test` with the token and without this reports every live
 /// suite as an immediate, legible skip naming both variables. The same shape
-/// as `WEBWORK_AI_LIVE` for the Anthropic suite, and as the scale and
+/// as `AGENT_SDK_LIVE` for the Anthropic suites, and as the scale and
 /// secondary-limit opt-ins: consent to a permission is not consent to spend
 /// the time.
 const webworkLiveVar = 'WEBWORK_LIVE';

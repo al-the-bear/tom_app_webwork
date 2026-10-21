@@ -1,6 +1,6 @@
 # Source unification, not an API workaround.
 #
-# `tom_webwork_ai` takes `tom_vscode_scripting_api` as a **path** dependency —
+# `tom_core_agent_sdk` takes `tom_vscode_scripting_api` as a **path** dependency —
 # it drives the VS Code CLI server through it, and the workspace copy is the
 # development source. `tom_webwork_scripts` reaches the same package as
 # **hosted**, through `tom_d4rt_dcli`'s `tom_vscode_scripting_api >=1.1.0`. Pub

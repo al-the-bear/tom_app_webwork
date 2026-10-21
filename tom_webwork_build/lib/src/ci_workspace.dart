@@ -130,20 +130,26 @@ class WebworkCiWorkspace {
   /// `tom_forge_core`'s directory, read from the `path:` dependency
   /// `tom_webwork_core` declares on it — so the suite run is the one core
   /// links, wherever the workspace puts Forge.
-  String forgeCoreDir() {
-    final core = p.join(repoRoot, 'tom_webwork_core');
-    final yaml = loadYaml(
-      File(p.join(core, 'pubspec.yaml')).readAsStringSync(),
-    );
+  String forgeCoreDir() =>
+      _pathDependencyDir('tom_webwork_core', 'tom_forge_core');
+
+  /// `tom_core_agent_sdk`'s directory, read from the `path:` dependency
+  /// `tom_webwork_ai` declares on it — the package that carries the AI server
+  /// the desktop build stages and installs.
+  String agentSdkDir() =>
+      _pathDependencyDir('tom_webwork_ai', 'tom_core_agent_sdk');
+
+  /// The directory of [dependency], read from the `path:` dependency the
+  /// package [package] of this repository declares on it.
+  String _pathDependencyDir(String package, String dependency) {
+    final dir = p.join(repoRoot, package);
+    final yaml = loadYaml(File(p.join(dir, 'pubspec.yaml')).readAsStringSync());
     final dependencies = yaml is YamlMap ? yaml['dependencies'] : null;
-    final spec = dependencies is YamlMap
-        ? dependencies['tom_forge_core']
-        : null;
+    final spec = dependencies is YamlMap ? dependencies[dependency] : null;
     final path = spec is YamlMap ? spec['path'] : null;
-    if (path is String) return p.normalize(p.join(core, path));
+    if (path is String) return p.normalize(p.join(dir, path));
     throw StateError(
-      'tom_webwork_core/pubspec.yaml declares no path dependency on '
-      'tom_forge_core, so there is no Forge core suite to run.',
+      '$package/pubspec.yaml declares no path dependency on $dependency.',
     );
   }
 
@@ -189,10 +195,7 @@ class WebworkCiWorkspace {
     final found = <String>{};
     // An annotation starts its line; the same text inside a string (a test
     // of this very scan) is not one.
-    final annotation = RegExp(
-      r'^@Tags\(\s*\[([^\]]*)\]',
-      multiLine: true,
-    );
+    final annotation = RegExp(r'^@Tags\(\s*\[([^\]]*)\]', multiLine: true);
     for (final file in tests.listSync(recursive: true)) {
       if (file is! File || !file.path.endsWith('.dart')) continue;
       for (final m in annotation.allMatches(file.readAsStringSync())) {

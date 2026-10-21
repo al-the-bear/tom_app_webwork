@@ -18,8 +18,8 @@ import 'package:tom_core_llm/tom_core_llm.dart';
 /// truthfully, whereas a nullable controller would only push a null check into
 /// every call site on the way to the same answer.
 ///
-/// **Notices arrive as plain strings.** `WebworkAiNotice` lives in
-/// `tom_webwork_ai`, which the shell may not name, and it carries nothing but
+/// **Notices arrive as plain strings.** `AgentSdkNotice` lives in
+/// `tom_core_agent_sdk`, which the shell may not name, and it carries nothing but
 /// its sentence — every transport's reason is already in it. The composition
 /// root therefore maps the selector's stream down to that message. The stream is already deduplicated to one notice per episode by the
 /// selector, so the shell shows what arrives rather than deciding when an
@@ -657,7 +657,7 @@ class WebworkAiController extends ChangeNotifier {
   void _onNotice(String message) {
     // The message is carried as a field rather than decomposed, and that is the
     // one place this path differs from the D11 findings, which carry structured
-    // payloads from their producer. A `WebworkAiNotice` is a sentence and
+    // payloads from their producer. An `AgentSdkNotice` is a sentence and
     // nothing else — the selector writes each transport's reason into it —
     // so there is no structure to restore here. §7.1's redaction rule still holds by
     // construction rather than by care: the sentence is about transport

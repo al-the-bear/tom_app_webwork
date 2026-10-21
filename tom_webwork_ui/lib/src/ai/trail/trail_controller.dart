@@ -115,7 +115,7 @@ class WebworkAiTrailController extends ChangeNotifier {
   /// Removes the user's session [id] and its tab. Refused while it has a run.
   /// The files it wrote stay where they are.
   Future<void> removeSession(String id) async {
-    if (isBusy(id)) {
+    if (_isBusy(id)) {
       throw const LlmSessionException(
           'A session cannot be removed while it has a run.');
     }
@@ -152,7 +152,7 @@ class WebworkAiTrailController extends ChangeNotifier {
 
   /// Whether [sessionId] cannot take another run now: a run is streaming in
   /// it, or one docked there is still being set up or decided.
-  bool isBusy(String sessionId) =>
+  bool _isBusy(String sessionId) =>
       isRunning(sessionId) || (_docked[sessionId]?.isActive ?? false);
 
   /// Docks [run] in its session's tab, shows that tab and opens the panel.
@@ -162,7 +162,7 @@ class WebworkAiTrailController extends ChangeNotifier {
   /// that has ended in that tab is replaced.
   void dock(WebworkDockedAiRun run) {
     final id = run.sessionId;
-    if (isBusy(id)) {
+    if (_isBusy(id)) {
       throw LlmSessionException(
           'The session "${sessionName(id)}" already has a run. Wait for it, '
           'or choose another session for this action from the session '
@@ -180,7 +180,7 @@ class WebworkAiTrailController extends ChangeNotifier {
   /// agent run's session picker. Refused when that session is busy.
   void moveDocked(WebworkDockedAiRun run, String sessionId) {
     if (run.sessionId == sessionId) return;
-    if (isBusy(sessionId)) {
+    if (_isBusy(sessionId)) {
       throw LlmSessionException(
           'The session "${sessionName(sessionId)}" already has a run.');
     }

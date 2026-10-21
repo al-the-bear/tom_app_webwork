@@ -1,43 +1,31 @@
-/// Webwork's AI adapter: **one** D13 provider over **one** transport seam with
-/// **two** implementations (spec_ai_integration §2.3).
+/// Webwork's AI, wired: the Agent SDK provider and the standalone transport
+/// with what is Webwork's own.
+///
+/// The provider, the transports, the sessions and the server install are
+/// `tom_core_agent_sdk`'s. What this package adds is the two things that make
+/// them Webwork's (D13 §2.3, D35 §7.3):
+///
+/// - Webwork's agent tools are declared on the in-process MCP server
+///   [webworkAiToolServerName], so the model sees them as
+///   `mcp__webwork__<tool>`;
+/// - the standalone server child never inherits the GitHub session token a
+///   desktop root may have been launched with
+///   (`webworkGitHubSessionTokenEnvVar`), because the child runs a
+///   tool-running SDK and a credential in its environment is one a tool can
+///   read.
 ///
 /// ```dart
-/// final selector = WebworkAiTransportSelector([
-///   HostedCliServerAiTransport(),                 // a running VS Code
-///   StandaloneNodeAiTransport(                    // our own Node process,
-///     node: webworkNodeResolverFor(),             // on a Node the app found
-///     apiKey: token,
+/// final selector = AgentSdkTransportSelector([
+///   HostedCliServerAiTransport(),
+///   webworkStandaloneAiTransport(
+///     appDataDirectory: dataDir,
+///     node: llmNodeResolverFor(),
 ///   ),
 /// ]);
-/// await selector.initialize();                    // never throws
-/// final sessions = WebworkAiSessionManager(); // one isolate per session
+/// await selector.initialize();
 /// final provider =
-///     AnthropicWebworkAiProvider(selector: selector, sessions: sessions);
-///
-/// if (provider.isAvailable) {
-///   final context = WebworkAiContextAssembler().assemble(document, sectionId);
-///   await for (final delta in llmAnswerText(provider.run(webworkAiRequest(
-///     task: WebworkAiTask.summarize,
-///     instruction: 'Summarize this section.',
-///     context: context.text,
-///   )))) {
-///     ...
-///   }
-/// }
+///     webworkAiProvider(selector: selector, sessions: AgentSdkSessionManager());
 /// ```
-///
-/// The package deliberately holds no HTTP client and no credential store. The
-/// far end owns the Anthropic key in both paths; Webwork either never sees it
-/// (hosted) or hands it straight to a child process's environment and forgets
-/// it (standalone).
 library;
 
-export 'src/anthropic_provider.dart';
-export 'src/server_payload.dart';
-export 'src/sessions/session_manager.dart';
-export 'src/stall_bound.dart';
-export 'src/transport/ai_transport.dart';
-export 'src/transport/cli_server_channel.dart';
-export 'src/transport/hosted_transport.dart';
-export 'src/transport/standalone_transport.dart';
-export 'src/transport_selector.dart';
+export 'src/wiring.dart';

@@ -10,18 +10,19 @@ library;
 import 'dart:async';
 
 import 'package:test/test.dart';
-import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 import 'support/sessions.dart';
 
 /// A transport that answers at once and keeps every request it was handed.
-class _RecordingTransport implements WebworkAiTransport {
+class _RecordingTransport implements AgentSdkServerTransport {
   /// Lives only where it was made: its state is the test's.
   @override
-  WebworkAiTransport Function()? get sessionCopy => null;
+  AgentSdkServerTransport Function()? get sessionCopy => null;
 
-  final List<WebworkAiCompletionRequest> received = [];
+  final List<AgentSdkCompletionRequest> received = [];
   bool _connected = false;
 
   @override
@@ -50,25 +51,23 @@ class _RecordingTransport implements WebworkAiTransport {
   Future<void> connect() async => _connected = true;
 
   @override
-  Stream<WebworkAiCompletionEvent> complete(
-    WebworkAiCompletionRequest request,
-  ) {
+  Stream<AgentSdkCompletionEvent> complete(AgentSdkCompletionRequest request) {
     received.add(request);
-    return Stream.value(const WebworkAiTrailed(LlmTextDelta('ok')));
+    return Stream.value(const AgentSdkTrailed(LlmTextDelta('ok')));
   }
 
   @override
   Future<void> close() async => _connected = false;
 }
 
-Future<({AnthropicWebworkAiProvider provider, _RecordingTransport transport})>
+Future<({AgentSdkSessionProvider provider, _RecordingTransport transport})>
 _provider() async {
   final transport = _RecordingTransport();
-  final selector = WebworkAiTransportSelector([transport]);
+  final selector = AgentSdkTransportSelector([transport]);
   addTearDown(selector.dispose);
   await selector.initialize();
   return (
-    provider: AnthropicWebworkAiProvider(
+    provider: webworkAiProvider(
       sessions: testSessions(inProcess: true),
       selector: selector,
     ),

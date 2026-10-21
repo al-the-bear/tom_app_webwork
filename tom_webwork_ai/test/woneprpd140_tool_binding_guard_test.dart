@@ -7,15 +7,16 @@
 library;
 
 import 'package:test/test.dart';
-import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 import 'support/sessions.dart';
 
-class _Transport implements WebworkAiTransport {
+class _Transport implements AgentSdkServerTransport {
   /// Lives only where it was made: its state is the test's.
   @override
-  WebworkAiTransport Function()? get sessionCopy => null;
+  AgentSdkServerTransport Function()? get sessionCopy => null;
 
   int completions = 0;
 
@@ -39,11 +40,9 @@ class _Transport implements WebworkAiTransport {
   @override
   Future<void> connect() async {}
   @override
-  Stream<WebworkAiCompletionEvent> complete(
-    WebworkAiCompletionRequest request,
-  ) {
+  Stream<AgentSdkCompletionEvent> complete(AgentSdkCompletionRequest request) {
     completions++;
-    return Stream.value(const WebworkAiTrailed(LlmTextDelta('answer')));
+    return Stream.value(const AgentSdkTrailed(LlmTextDelta('answer')));
   }
 
   @override
@@ -55,10 +54,10 @@ void main() {
     'WONEPRPD140-A1: a binding on a provider without tools is refused',
     () async {
       final transport = _Transport();
-      final selector = WebworkAiTransportSelector([transport]);
+      final selector = AgentSdkTransportSelector([transport]);
       await selector.initialize();
       addTearDown(selector.dispose);
-      final provider = AnthropicWebworkAiProvider(
+      final provider = webworkAiProvider(
         sessions: testSessions(inProcess: true),
         selector: selector,
       );

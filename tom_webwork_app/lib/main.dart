@@ -12,6 +12,7 @@ import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
@@ -95,7 +96,7 @@ Future<void> main(List<String> arguments) async {
 /// `ai.hostedWorkspace` names (§9), the standalone one runs on the Node
 /// `ai.nodePath` names or the search finds, and a list built before the
 /// settings container is read could only ever be unpinned and undirected.
-typedef WebworkAiTransportsFor = List<WebworkAiTransport> Function(
+typedef WebworkAiTransportsFor = List<AgentSdkServerTransport> Function(
   WebworkAiSettings settings,
 );
 
@@ -179,9 +180,9 @@ class WebworkApp extends StatefulWidget {
   /// A parameter for the reason [scriptHost] is: a session owns an isolate,
   /// and a suite that drives the AI through a stand-in transport whose state it
   /// reads hands in sessions hosted in the main isolate
-  /// ([WebworkAiSessionHosting.inProcess]). The root disposes whichever it
+  /// ([AgentSdkSessionHosting.inProcess]). The root disposes whichever it
   /// runs.
-  final WebworkAiSessionManager? aiSessions;
+  final AgentSdkSessionManager? aiSessions;
 
   /// The D32 host, or null for the production one.
   ///
@@ -291,7 +292,7 @@ class _WebworkAppState extends State<WebworkApp> {
   WebworkDeviceCache get _cache => _storage.cache;
   /// The D13 §2.3 selector, rebuilt whenever the `ai.hostedWorkspace` pin
   /// or the `ai.nodePath` changes ([_onAiSettings]).
-  late WebworkAiTransportSelector _aiTransports;
+  late AgentSdkTransportSelector _aiTransports;
 
   /// The pin and the Node path [_aiTransports] was built with.
   (String?, String?) _aiPin = (null, null);
@@ -300,7 +301,7 @@ class _WebworkAppState extends State<WebworkApp> {
   /// The controller subscribes once; a rebuilt selector is forwarded here.
   final StreamController<String> _aiNotices =
       StreamController<String>.broadcast();
-  StreamSubscription<WebworkAiNotice>? _aiNoticeForward;
+  StreamSubscription<AgentSdkNotice>? _aiNoticeForward;
 
   /// Selector work — probing, disposing — in the order it was asked for, so a
   /// selector being replaced is never initialized after it was disposed and
@@ -321,7 +322,7 @@ class _WebworkAppState extends State<WebworkApp> {
   /// The AI sessions every provider this root builds runs on — one set for
   /// the root's lifetime, so a selector rebuilt by a settings change does not
   /// strand the isolates of the sessions it replaced.
-  late final WebworkAiSessionManager _aiSessions;
+  late final AgentSdkSessionManager _aiSessions;
 
   /// D13 §12.6: where the trail files go, and their writer.
   late WebworkAiTrailDirectory _trailDirectory;
@@ -522,7 +523,7 @@ class _WebworkAppState extends State<WebworkApp> {
     // D13 §12.4: a session's isolate is spawned by its first run, so building
     // the manager costs nothing until then.
     _aiSessions = widget.aiSessions ??
-        WebworkAiSessionManager(diagnostics: _diagnostics);
+        AgentSdkSessionManager(diagnostics: _diagnostics);
     // D13 §12.6: the main isolate writes each session's trail file. Resolved
     // now from what is known before the first frame, and again once the
     // device file is hydrated, should it name a directory.
@@ -635,7 +636,7 @@ class _WebworkAppState extends State<WebworkApp> {
       ),
       // D13: the shell gets the provider and a plain message stream. The
       // notice type and its per-transport diagnostics stay in
-      // `tom_webwork_ai`, which the shell may not name (S26) — mapping it down
+      // `tom_core_agent_sdk`, which the shell may not name (S26) — mapping it down
       // to the sentence the user is shown is this root's job, and it is the
       // only place that can do it.
       // D13 §12.5: the trail panel shows the sessions' trails. A root that
@@ -652,9 +653,9 @@ class _WebworkAppState extends State<WebworkApp> {
         // `.code-workspace` without the extension, which is regularly not the
         // folder name a user would guess. The scan lives in
         // `tom_vscode_scripting_api`; the shell may name neither it nor
-        // `tom_webwork_ai` (S26), so this root performs it and hands back the
+        // `tom_core_agent_sdk` (S26), so this root performs it and hands back the
         // plain result.
-        discoverWorkspaces: discoverHostedAiWorkspaces,
+        discoverWorkspaces: webworkDiscoverHostedAiWorkspaces,
         // D13 §9 `ai.nodePath` (woneqrb4): the same search the standalone
         // transport runs, so what the panel's Discover shows is what the
         // transport will do.
@@ -674,7 +675,7 @@ class _WebworkAppState extends State<WebworkApp> {
         // told either way because the gate is read live.
         serverInstall: WebworkAiServerInstall(
           isNeeded: () => _aiTransports.needsInstall,
-          explanationUrl: webworkAiInstallExplanationUrl,
+          explanationUrl: agentSdkInstallExplanationUrl,
           run: (onProgress) async {
             final outcome = await _aiTransports.install(onProgress: onProgress);
             if (mounted) _app.ai.refresh();
@@ -1193,7 +1194,7 @@ class _WebworkAppState extends State<WebworkApp> {
 
   /// The transports for [settings]: the injected ones, or the production pair
   /// with the hosted transport pinned to `ai.hostedWorkspace`.
-  List<WebworkAiTransport> _transportsFor(WebworkAiSettings settings) =>
+  List<AgentSdkServerTransport> _transportsFor(WebworkAiSettings settings) =>
       widget.aiTransports?.call(settings) ??
       [
         HostedCliServerAiTransport(workspaceName: settings.hostedWorkspace),
@@ -1201,7 +1202,7 @@ class _WebworkAppState extends State<WebworkApp> {
         // put it — the build ships its source, never the Agent SDK. woneqrb4:
         // on the Node the search finds or `ai.nodePath` names, never a bare
         // `node` — a Finder-launched app has no Node on its PATH.
-        StandaloneNodeAiTransport.forApp(
+        webworkStandaloneAiTransport(
           appDataDirectory: widget.dataDirectory,
           node: webworkDesktopNodeResolver(settings, diagnostics: _diagnostics),
         ),
@@ -1209,8 +1210,8 @@ class _WebworkAppState extends State<WebworkApp> {
 
   /// A selector over [settings]' transports, its notices forwarded to the
   /// shell's one stream.
-  WebworkAiTransportSelector _selectorFor(WebworkAiSettings settings) {
-    final selector = WebworkAiTransportSelector(_transportsFor(settings));
+  AgentSdkTransportSelector _selectorFor(WebworkAiSettings settings) {
+    final selector = AgentSdkTransportSelector(_transportsFor(settings));
     _aiPin = (settings.hostedWorkspace, settings.nodePath);
     unawaited(_aiNoticeForward?.cancel());
     _aiNoticeForward = selector.notices.listen((notice) {
@@ -1234,8 +1235,8 @@ class _WebworkAppState extends State<WebworkApp> {
   /// switch: off, it reports no tool use and neither transport is handed a
   /// tool declaration. Read live, so a switch flipped in the settings panel
   /// takes effect on the next request.
-  AnthropicWebworkAiProvider _aiProvider(WebworkAiTransportSelector selector) =>
-      AnthropicWebworkAiProvider(
+  AgentSdkSessionProvider _aiProvider(AgentSdkTransportSelector selector) =>
+      webworkAiProvider(
         selector: selector,
         sessions: _aiSessions,
         agentToolsEnabled: () => _app.ai.agentToolSettings.enabled,

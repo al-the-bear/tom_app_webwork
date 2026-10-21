@@ -6,8 +6,8 @@
 /// ```
 ///
 /// **What it adds to the build, and what it never adds.** The build carries the
-/// AI server's three source files — `webwork_ai_server.js`, `package.json` and
-/// `package-lock.json`, all ours, GPL-3.0-or-later — in
+/// AI server's three source files — `agent_sdk_server.js`, `package.json` and
+/// `package-lock.json`, all ours, BSD-3-Clause, from `tom_core_agent_sdk` — in
 /// `<app-executable-dir>/ai/`. It carries **no `node_modules`** and nothing of
 /// Anthropic's Claude Agent SDK: the SDK is proprietary, and the user installs
 /// it under Anthropic's terms by pressing Install in the D13 §8 notice, which
@@ -29,7 +29,7 @@ library;
 
 import 'dart:io';
 
-import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 
 /// The platforms this root is scaffolded for (`macos/`, `linux/`, `windows/`).
 const _platforms = {'macos', 'linux', 'windows'};
@@ -39,8 +39,9 @@ Future<void> main(List<String> args) async {
   // `--no-flutter-build` before it) parse as a platform name, so the two forms
   // that take no platform were the two forms that did not work.
   final positional = args.where((a) => !a.startsWith('-')).toList();
-  final platform =
-      positional.isEmpty ? Platform.operatingSystem : positional.first;
+  final platform = positional.isEmpty
+      ? Platform.operatingSystem
+      : positional.first;
   if (args.contains('-h') || args.contains('--help')) {
     stdout.writeln(_usage);
     return;
@@ -72,7 +73,7 @@ Future<void> main(List<String> args) async {
     final previous = _executableDirFor(platform);
     if (previous != null) {
       final staged = Directory(
-        '$previous${Platform.pathSeparator}$webworkAiServerPayloadDir',
+        '$previous${Platform.pathSeparator}$agentSdkServerPayloadDir',
       );
       if (staged.existsSync()) {
         stdout.writeln('Removing the previous build\'s ${staged.path}');
@@ -80,11 +81,11 @@ Future<void> main(List<String> args) async {
       }
     }
     stdout.writeln('flutter build $platform --release');
-    final build = await Process.start(
-      'flutter',
-      ['build', platform, '--release'],
-      mode: ProcessStartMode.inheritStdio,
-    );
+    final build = await Process.start('flutter', [
+      'build',
+      platform,
+      '--release',
+    ], mode: ProcessStartMode.inheritStdio);
     final code = await build.exitCode;
     if (code != 0) exit(code);
   }
@@ -99,16 +100,16 @@ Future<void> main(List<String> args) async {
   }
 
   final payloadDir =
-      '$executableDir${Platform.pathSeparator}$webworkAiServerPayloadDir';
+      '$executableDir${Platform.pathSeparator}$agentSdkServerPayloadDir';
 
   if (!verifyOnly) {
     try {
-      final report = stageWebworkAiServer(
+      final report = stageAgentSdkServer(
         nodeSourceDir: _nodeSourceDir(),
         destination: payloadDir,
       );
       stdout.writeln('AI server source: $report');
-    } on WebworkAiStagingException catch (e) {
+    } on AgentSdkStagingException catch (e) {
       stderr.writeln(e.message);
       exit(1);
     }
@@ -116,7 +117,7 @@ Future<void> main(List<String> args) async {
 
   // Always, not only under `--verify`: staging reports what it copied, and
   // the check is what says the build carries exactly the source — no more.
-  final verification = verifyWebworkAiServerSource(sourceDir: payloadDir);
+  final verification = verifyAgentSdkServerSource(sourceDir: payloadDir);
   if (!verification.ok) {
     stderr.writeln('This build is not shippable:\n$verification');
     exit(1);
@@ -148,8 +149,9 @@ String? _executableDirFor(String platform) {
 
   switch (platform) {
     case 'macos':
-      final products =
-          Directory('build${sep}macos${sep}Build${sep}Products${sep}Release');
+      final products = Directory(
+        'build${sep}macos${sep}Build${sep}Products${sep}Release',
+      );
       if (!products.existsSync()) return null;
       for (final entity in products.listSync()) {
         if (entity is Directory && entity.path.endsWith('.app')) {
@@ -182,20 +184,17 @@ String? _firstExisting(Directory parent, String Function(Directory) layout) {
   return null;
 }
 
-/// This workspace's `tom_webwork_ai/node`.
-///
-/// Resolved from this script's own location rather than the working directory,
-/// so the step behaves the same whether a CI job runs it from the package or
-/// from the repository root.
+/// `tom_core_agent_sdk/node`, the server's tracked source: found through this
+/// program's package configuration (`dart run` from this package), so it is the
+/// copy the app links, wherever the workspace puts it.
 String _nodeSourceDir() {
-  final sep = Platform.pathSeparator;
-  final relative = 'tom_webwork_ai${sep}node';
-  final script = Platform.script;
-  if (script.isScheme('file')) {
-    // …/tom_webwork_app/tool/package_app.dart → …/tom_webwork_ai/node
-    final sibling = File.fromUri(script).parent.parent.parent.path;
-    final candidate = '$sibling$sep$relative';
-    if (Directory(candidate).existsSync()) return candidate;
+  final scripts = agentSdkServerScriptCandidates(executableDir: '');
+  if (scripts.isEmpty) {
+    stderr.writeln(
+      'tom_core_agent_sdk/node not found: run this from tom_webwork_app with '
+      '`dart run tool/package_app.dart`.',
+    );
+    exit(1);
   }
-  return '..$sep$relative';
+  return File(scripts.first).parent.path;
 }

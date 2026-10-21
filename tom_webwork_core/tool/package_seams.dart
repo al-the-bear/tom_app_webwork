@@ -15,6 +15,7 @@
 /// | [auditEntryPoints] | An entry point reaches only what its role permits | §5 + S26 |
 /// | [auditContentTypeIndependence] | Content types depend on core, never on each other | §5 |
 /// | [auditInterpreterConfinement] | `tom_d4rt` is reachable from exactly one package | §5 rule 4 |
+/// | [auditAgentSdkConfinement] | `tom_core_agent_sdk` is reached through `tom_webwork_ai` and the roots | D13 §2, S26 |
 /// | [auditLicenceDirection] | No `tom_forge_*` → `tom_webwork_*` edge | D12 §8 |
 /// | [auditWritePath] | Only the mutation API writes a section field | S8, D2 §2.3 |
 /// | [auditReversalPath] | Only the document's recorder receives an inverse | S8, D2 §7 |
@@ -815,6 +816,74 @@ List<SeamViolation> auditInterpreterConfinement(String webworkRoot) {
         'tom_webwork_core imports package:$banned in '
             '${importers.toSet().map(p.basename).join(', ')}; core declares the '
             'port, it never reaches the interpreter.',
+      ),
+    );
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
+// Seam — the AI transports are reached through Webwork's wiring (AGENT-SDK)
+// ---------------------------------------------------------------------------
+
+/// The package that holds the Agent SDK transports, sessions and server
+/// install (`tom_ai/core/tom_core_agent_sdk`).
+const agentSdkPackage = 'tom_core_agent_sdk';
+
+/// The Webwork package that configures [agentSdkPackage] for Webwork: the
+/// tool-server name, the scrubbed environment, the workspace-candidate
+/// mapping.
+const agentSdkWiringPackage = 'tom_webwork_ai';
+
+/// AGENT-SDK: only [agentSdkWiringPackage] and the composition roots declare
+/// or import [agentSdkPackage].
+///
+/// The transports start processes, scan ports and read credentials, and the
+/// D13 §2 provider port in `tom_core_llm` is what every other package talks
+/// to. A shell or content package that named the transports would hold a
+/// second route to the server beside the provider, and the S26 rule that the
+/// shell names no AI implementation would stop at Webwork's own package while
+/// the implementation sat one package further. Declarations are read from
+/// `dependencies:` only — a test may drive a transport double — and imports
+/// from `lib/`.
+List<SeamViolation> auditAgentSdkConfinement(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  const permitted = {agentSdkWiringPackage, ...compositionRootPackages};
+  var wiringDeclares = false;
+  for (final pubspec in packagesIn(webworkRoot)) {
+    final declares = pubspec.runtimeDependencies.contains(agentSdkPackage);
+    if (pubspec.name == agentSdkWiringPackage) wiringDeclares = declares;
+    if (permitted.contains(pubspec.name)) continue;
+    if (declares) {
+      violations.add(
+        SeamViolation(
+          'AGENT-SDK',
+          '${pubspec.name} declares $agentSdkPackage; only '
+              '$agentSdkWiringPackage and a composition root reach the AI '
+              'transports. Everything else talks to the tom_core_llm provider '
+              'port.',
+        ),
+      );
+    }
+    final importers = packageImportsUnder(
+      p.join(webworkRoot, pubspec.name, 'lib'),
+    )[agentSdkPackage];
+    if (importers != null) {
+      violations.add(
+        SeamViolation(
+          'AGENT-SDK',
+          '${pubspec.name}/lib imports package:$agentSdkPackage in '
+              '${importers.toSet().map(p.basename).join(', ')}.',
+        ),
+      );
+    }
+  }
+  if (!wiringDeclares) {
+    violations.add(
+      const SeamViolation(
+        'AGENT-SDK',
+        '$agentSdkWiringPackage does not declare $agentSdkPackage — the AI '
+            'transports moved, so the rule confines nothing.',
       ),
     );
   }
@@ -3723,6 +3792,24 @@ class SpawningTestFile {
   final List<String> through;
 }
 
+/// The `lib/` folders of the packages a `tom_webwork_*` package takes by
+/// `path:` from outside [webworkRoot] — the shared packages Webwork code moved
+/// into, whose declarations a Webwork test still calls.
+List<String> externalPathLibraries(String webworkRoot) {
+  final root = p.normalize(p.absolute(webworkRoot));
+  final found = <String>{};
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    for (final path in pubspec.pathDependencies.values) {
+      final dir = p.normalize(p.absolute(p.join(pubspec.directory, path)));
+      if (p.isWithin(root, dir)) continue;
+      final lib = p.join(dir, 'lib');
+      if (Directory(lib).existsSync()) found.add(lib);
+    }
+  }
+  return found.toList()..sort();
+}
+
 /// Every test file under a `tom_webwork_*` package that starts a child —
 /// itself, or by naming something that does.
 ///
@@ -3750,16 +3837,20 @@ List<SpawningTestFile> spawningTestFiles(String webworkRoot) {
   }
 
   final spawners = <String>{};
-  for (final package in packages) {
-    for (final file in [
+  final sources = [
+    for (final package in packages) ...[
       ...dartFilesIn(p.join(package.directory, 'lib')),
       ...dartFilesIn(p.join(package.directory, 'test')),
-    ]) {
-      if (file.path.endsWith('_test.dart')) continue;
-      final stripped = stripDartComments(file.readAsStringSync());
-      if (_processSpawn.hasMatch(stripped)) {
-        spawners.addAll(_declaredNames(stripped));
-      }
+    ],
+    // A transport that moved to a shared package still spawns for the
+    // Webwork test that builds it.
+    for (final dir in externalPathLibraries(webworkRoot)) ...dartFilesIn(dir),
+  ];
+  for (final file in sources) {
+    if (file.path.endsWith('_test.dart')) continue;
+    final stripped = stripDartComments(file.readAsStringSync());
+    if (_processSpawn.hasMatch(stripped)) {
+      spawners.addAll(_declaredNames(stripped));
     }
   }
   final naming = spawners.isEmpty
@@ -3875,8 +3966,12 @@ List<SeamViolation> auditSpawnDeadlines(String webworkRoot) {
   List<String> constantsFor(String package) =>
       constantsByPackage.putIfAbsent(package, () {
         final sources = <String>[];
-        for (final sub in const ['test', 'lib']) {
-          final dir = Directory(p.join(webworkRoot, package, sub));
+        for (final sub in [
+          p.join(webworkRoot, package, 'test'),
+          p.join(webworkRoot, package, 'lib'),
+          ...externalPathLibraries(webworkRoot),
+        ]) {
+          final dir = Directory(sub);
           if (!dir.existsSync()) continue;
           for (final file in dir.listSync(recursive: true).whereType<File>()) {
             if (file.path.endsWith('.dart')) {
@@ -4930,7 +5025,8 @@ const sharedUtilitiesHome = 'tom_ai/basics/tom_basics/lib/src/utilities';
 /// keyed merge, conflict records, history stores and sync loop of
 /// `tom_core_sync` (B.2), and the provider contract, run events, sessions,
 /// trails and Node search of `tom_core_llm` (B.6, whose names carry the `Llm`
-/// prefix rather than `Tom`) follow the same rule — so a Webwork-prefixed copy
+/// prefix rather than `Tom`), and the transports, sessions and server install
+/// of `tom_core_agent_sdk` (B.6, prefix `AgentSdk`) follow the same rule — so a Webwork-prefixed copy
 /// of the engine, the scheduler, the merge or the provider port cannot come
 /// back beside the shared one.
 const sharedComponentHomes = <String>[
@@ -4941,12 +5037,13 @@ const sharedComponentHomes = <String>[
   'tom_ai/basics/tom_crypto/lib/src',
   'tom_ai/xternal/tom_kdbx_store/lib/src',
   'tom_ai/core/tom_core_llm/lib/src',
+  'tom_ai/core/tom_core_agent_sdk/lib/src',
 ];
 
 final _tomDeclaration = RegExp(
   r'^(?:abstract\s+|final\s+|sealed\s+|base\s+|interface\s+)*'
-  r'(?:class|enum|mixin|typedef|extension\s+type)\s+(?:Tom|Llm)(\w+)'
-  r'|^[\w<>?,\s]*?\b(?:tom|llm)(\w+)\s*\(',
+  r'(?:class|enum|mixin|typedef|extension\s+type)\s+(?:Tom|Llm|AgentSdk)(\w+)'
+  r'|^[\w<>?,\s]*?\b(?:tom|llm|agentSdk)(\w+)\s*\(',
   multiLine: true,
 );
 
@@ -5202,6 +5299,10 @@ final List<SeamAudit> seamAudits = [
   (
     label: 'ARC5-R4  interpreter confinement',
     run: (w, _) => auditInterpreterConfinement(w),
+  ),
+  (
+    label: 'AGENT-SDK the AI transports are reached through the wiring',
+    run: (w, _) => auditAgentSdkConfinement(w),
   ),
   (
     label: 'D12-CI   licence direction',

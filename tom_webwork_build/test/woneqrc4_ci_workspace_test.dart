@@ -33,9 +33,9 @@ void main() {
       writeFile(root, 'other/pubspec.yaml', _dartPubspec);
       // A reusable package, and a reusable directory with no pubspec.
       writeFile(root, 'reusable/tom_kit/pubspec.yaml', _dartPubspec);
-      Directory(p.join(root.path, 'reusable', 'notes')).createSync(
-        recursive: true,
-      );
+      Directory(
+        p.join(root.path, 'reusable', 'notes'),
+      ).createSync(recursive: true);
       Directory(p.join(root.path, 'tom_webwork_empty')).createSync();
     });
 
@@ -113,6 +113,16 @@ void main() {
       expect(p.basename(dir), 'tom_forge_core');
       expect(File(p.join(dir, 'pubspec.yaml')).existsSync(), isTrue);
       expect(ws.forgePackages().map((x) => x.name), contains('tom_forge_core'));
+    });
+
+    test('WONEQRC4-5b: the AI server package is found through '
+        'tom_webwork_ai\'s path dependency', () {
+      final dir = ws.agentSdkDir();
+      expect(p.basename(dir), 'tom_core_agent_sdk');
+      expect(
+        File(p.join(dir, 'node', 'package-lock.json')).existsSync(),
+        isTrue,
+      );
     });
 
     test('WONEQRC4-6: the workspace lock is the container ztmp one', () {

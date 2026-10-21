@@ -13,7 +13,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
-import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
@@ -23,10 +23,10 @@ import 'package:tom_core_llm/tom_core_llm.dart';
 /// Stands in for the hosted transport: records the workspace it was built
 /// for, whether it was probed, and whether it was closed. Never touches a
 /// socket.
-class _PinnedTransport implements WebworkAiTransport {
+class _PinnedTransport implements AgentSdkServerTransport {
   /// Lives only where it was made: its state is the test's.
   @override
-  WebworkAiTransport Function()? get sessionCopy => null;
+  AgentSdkServerTransport Function()? get sessionCopy => null;
 
   _PinnedTransport(this.workspaceName);
 
@@ -64,8 +64,8 @@ class _PinnedTransport implements WebworkAiTransport {
   Future<void> connect() async => _connected = true;
 
   @override
-  Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest request) =>
-      Stream.value(const WebworkAiTrailed(LlmTextDelta('ok')));
+  Stream<AgentSdkCompletionEvent> complete(AgentSdkCompletionRequest request) =>
+      Stream.value(const AgentSdkTrailed(LlmTextDelta('ok')));
 
   @override
   Future<void> close() async {

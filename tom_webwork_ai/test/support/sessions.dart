@@ -6,13 +6,13 @@
 library;
 
 import 'package:test/test.dart';
-import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 
-WebworkAiSessionManager testSessions({bool inProcess = false}) {
-  final sessions = WebworkAiSessionManager(
+AgentSdkSessionManager testSessions({bool inProcess = false}) {
+  final sessions = AgentSdkSessionManager(
     hosting: inProcess
-        ? WebworkAiSessionHosting.inProcess
-        : WebworkAiSessionHosting.isolate,
+        ? AgentSdkSessionHosting.inProcess
+        : AgentSdkSessionHosting.isolate,
   );
   addTearDown(sessions.dispose);
   return sessions;

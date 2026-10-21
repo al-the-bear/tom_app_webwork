@@ -5,16 +5,16 @@
 /// against a fixture that sends the tool calls we scripted. This proves the
 /// assumptions a fixture can only encode: that the far end really does rebuild
 /// the declared tools into an SDK MCP server the model can see — the VS Code
-/// extension's `AgentSdkBridge` on the hosted path, `webwork_ai_server.js` on
+/// extension's `AgentSdkBridge` on the hosted path, `agent_sdk_server.js` on
 /// the standalone one — that the model's calls really do arrive as
 /// `agentSdk.toolCall` on the socket the query uses, and that the answers
 /// really do reach the model so the run can continue to a write.
 ///
 /// Gated exactly as `woneprp8_anthropic_live_test.dart` is, and for the same
-/// reasons: `WEBWORK_AI_LIVE=1` for the standalone half (Node ≥ 20, `npm ci`
+/// reasons: `AGENT_SDK_LIVE=1` for the standalone half (Node ≥ 20, `npm ci`
 /// in `node/`, and `ANTHROPIC_API_KEY` or the ambient Claude Code login),
-/// `WEBWORK_AI_LIVE_HOSTED=1` for the hosted half (a VS Code window running
-/// the Tom extension's CLI server; `WEBWORK_AI_LIVE_WORKSPACE` optionally pins
+/// `AGENT_SDK_LIVE_HOSTED=1` for the hosted half (a VS Code window running
+/// the Tom extension's CLI server; `AGENT_SDK_LIVE_WORKSPACE` optionally pins
 /// it). Each half probes first (woneprpd111): a transport with no model
 /// behind it SKIPS naming the credential, an unreachable one FAILS.
 @Timeout(Duration(minutes: 4))
@@ -23,18 +23,19 @@ library;
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:tom_webwork_ai/live_probe.dart';
-import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_core_agent_sdk/live_probe.dart';
+import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 
-import 'support/node_runtime.dart';
+import 'package:tom_core_agent_sdk/testing.dart';
 import 'support/sessions.dart';
 
-const _liveVar = 'WEBWORK_AI_LIVE';
-const _liveHostedVar = 'WEBWORK_AI_LIVE_HOSTED';
+const _liveVar = 'AGENT_SDK_LIVE';
+const _liveHostedVar = 'AGENT_SDK_LIVE_HOSTED';
 const _keyVar = 'ANTHROPIC_API_KEY';
-const _workspaceVar = 'WEBWORK_AI_LIVE_WORKSPACE';
+const _workspaceVar = 'AGENT_SDK_LIVE_WORKSPACE';
 
 const _idRoot = '00000000-0000-4000-8000-0000000027b0';
 const _idText = '00000000-0000-4000-8000-0000000027b1';
@@ -56,14 +57,14 @@ bool _enabled(String name) {
 
 /// Run when a model answered, SKIP naming the credential when none did, FAIL
 /// when the transport was unreachable (woneprpd111).
-bool _skipWithoutModel(WebworkAiProbe probe) {
+bool _skipWithoutModel(AgentSdkProbe probe) {
   switch (probe.outcome) {
-    case WebworkAiProbeOutcome.answered:
+    case AgentSdkProbeOutcome.answered:
       return false;
-    case WebworkAiProbeOutcome.noModel:
+    case AgentSdkProbeOutcome.noModel:
       markTestSkipped(probe.detail);
       return true;
-    case WebworkAiProbeOutcome.unreachable:
+    case AgentSdkProbeOutcome.unreachable:
       fail('the live transport could not be reached: ${probe.detail}');
   }
 }
@@ -88,8 +89,8 @@ WebworkDocument _document() => WebworkDocument.of(
 
 /// Drives one agent run through [transport] and checks the model read, then
 /// wrote, through the binding.
-Future<void> _expectToolRun(WebworkAiTransport transport) async {
-  final selector = WebworkAiTransportSelector([transport]);
+Future<void> _expectToolRun(AgentSdkServerTransport transport) async {
+  final selector = AgentSdkTransportSelector([transport]);
   await selector.initialize();
   addTearDown(selector.dispose);
   expect(
@@ -97,7 +98,7 @@ Future<void> _expectToolRun(WebworkAiTransport transport) async {
     isTrue,
     reason: 'the live transport did not become available',
   );
-  final provider = AnthropicWebworkAiProvider(
+  final provider = webworkAiProvider(
     sessions: testSessions(),
     selector: selector,
   );
@@ -183,9 +184,9 @@ void main() {
       onStderr: (line) => printOnFailure('[server] $line'),
     );
 
-    late final WebworkAiProbe probe;
+    late final AgentSdkProbe probe;
     setUpAll(() async {
-      probe = await probeWebworkAiModel(build());
+      probe = await probeAgentSdkModel(build());
       // ignore: avoid_print
       print('WONEQR27 standalone probe: $probe');
     });
@@ -212,9 +213,9 @@ void main() {
       workspaceName: Platform.environment[_workspaceVar],
     );
 
-    late final WebworkAiProbe probe;
+    late final AgentSdkProbe probe;
     setUpAll(() async {
-      probe = await probeWebworkAiModel(build());
+      probe = await probeAgentSdkModel(build());
       // ignore: avoid_print
       print('WONEQR27 hosted probe: $probe');
     });

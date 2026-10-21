@@ -6,7 +6,7 @@
 /// test, so a step can look at the trail between two events. The replayed run
 /// is a real one: `test/fixtures/trail_runs/hosted_agent_run.json` is the
 /// recorded hosted Agent SDK run (wonetesta16), translated by the transports'
-/// own translator (`tom_webwork_ai/tool/write_trail_replay.dart`). The §5
+/// own translator (`tom_core_agent_sdk/tool/write_trail_replay.dart`). The §5
 /// summarize run extends it with what a single recording cannot supply on
 /// demand — two more tool calls, one of them failing, a result longer than
 /// the trail's preview, and an API retry — composed in [_richRun] and named as
@@ -44,7 +44,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -129,27 +129,27 @@ const List<LlmEvent> _shortRun = [
 /// One completion being replayed: the test releases its events.
 class _Replay {
   _Replay(this.request, this.events) {
-    _controller = StreamController<WebworkAiCompletionEvent>(
+    _controller = StreamController<AgentSdkCompletionEvent>(
       onCancel: () => cancelled = true,
     );
   }
 
-  final WebworkAiCompletionRequest request;
+  final AgentSdkCompletionRequest request;
   final List<LlmEvent> events;
-  late final StreamController<WebworkAiCompletionEvent> _controller;
+  late final StreamController<AgentSdkCompletionEvent> _controller;
   int _next = 0;
 
   /// The caller stopped listening — the run was cancelled.
   bool cancelled = false;
 
-  Stream<WebworkAiCompletionEvent> get stream => _controller.stream;
+  Stream<AgentSdkCompletionEvent> get stream => _controller.stream;
 
   bool get done => _next >= events.length;
 
   /// Sends the next [n] events.
   void release([int n = 1]) {
     for (var i = 0; i < n && !done; i++) {
-      _controller.add(WebworkAiTrailed(events[_next++]));
+      _controller.add(AgentSdkTrailed(events[_next++]));
     }
     if (done) unawaited(_controller.close());
   }
@@ -167,13 +167,13 @@ class _Replay {
 }
 
 /// A transport whose every completion replays the next queued script.
-class _ReplayTransport implements WebworkAiTransport {
+class _ReplayTransport implements AgentSdkServerTransport {
   final List<List<LlmEvent>> scripts = [];
   final List<_Replay> runs = [];
   bool _connected = false;
 
   @override
-  WebworkAiTransport Function()? get sessionCopy => null;
+  AgentSdkServerTransport Function()? get sessionCopy => null;
 
   @override
   String get id => 'replay';
@@ -203,7 +203,7 @@ class _ReplayTransport implements WebworkAiTransport {
   Future<void> connect() async => _connected = true;
 
   @override
-  Stream<WebworkAiCompletionEvent> complete(WebworkAiCompletionRequest r) {
+  Stream<AgentSdkCompletionEvent> complete(AgentSdkCompletionRequest r) {
     final replay = _Replay(
       r,
       scripts.isEmpty

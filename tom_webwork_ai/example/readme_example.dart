@@ -14,8 +14,9 @@ library;
 import 'dart:io';
 
 import 'package:tom_core_llm/io.dart';
-import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 
 const sectionId = '11111111-1111-4111-8111-111111111111';
 
@@ -48,20 +49,17 @@ Future<void> main() async {
   //
   // The formula engine now recalculates transitively.
 
-  final selector = WebworkAiTransportSelector([
+  final selector = AgentSdkTransportSelector([
     HostedCliServerAiTransport(), // a running VS Code
-    StandaloneNodeAiTransport(
+    webworkStandaloneAiTransport(
+      appDataDirectory: Directory.systemTemp.path, // where Install put it
       node: llmNodeResolverFor(), // PATH, nvm, Homebrew, /usr/local
-      apiKey: Platform.environment['ANTHROPIC_API_KEY'],
     ), // our own Node process
   ]);
   await selector.initialize(); // never throws
   // Every run is served from a session in its own isolate (D13 §12.4).
-  final sessions = WebworkAiSessionManager();
-  final provider = AnthropicWebworkAiProvider(
-    selector: selector,
-    sessions: sessions,
-  );
+  final sessions = AgentSdkSessionManager();
+  final provider = webworkAiProvider(selector: selector, sessions: sessions);
 
   if (provider.isAvailable) {
     await for (final delta in llmAnswerText(

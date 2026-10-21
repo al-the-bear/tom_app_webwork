@@ -127,7 +127,7 @@ await flow.shot(tester, 'todo_added');
 **Watching an AI run.** A flow that looks at the trail between two events
 gives the root a transport that releases events when the test says so
 (`_ReplayTransport` in the wonetesta22 flows). Replay a recorded run rather
-than invent one: `tom_webwork_ai/tool/write_trail_replay.dart` turns an Agent
+than invent one: `tom_core_agent_sdk/tool/write_trail_replay.dart` turns an Agent
 SDK recording into the trail events the transports make of it. Whatever the
 recording cannot supply on demand — a failing tool, a retry — is composed
 beside it and named as composed. The trail list builds only the rows on

@@ -10,7 +10,7 @@
 ///
 /// This is the join, and it lives in `tom_webwork_app` because that is the one
 /// package allowed to name both halves: seam S26 keeps `tom_webwork_ui` off
-/// `tom_webwork_ai`, so a live AI test cannot be written in the shell's own
+/// the AI transports, so a live AI test cannot be written in the shell's own
 /// package. The composition root is also where the join genuinely is.
 ///
 /// **§5.3 is the valuable one, and the reason is parsing.** Generation appends
@@ -23,21 +23,21 @@
 /// ```bash
 /// # Hosted — VS Code running, with the Tom extension's CLI server started.
 /// # The credential is the editor's; Webwork never sees one.
-/// export WEBWORK_AI_LIVE_HOSTED=1
+/// export AGENT_SDK_LIVE_HOSTED=1
 /// flutter test test/woneprpc88_ai_join_live_test.dart
 ///
 /// # Standalone — a Node >= 20. No key needed: the Agent SDK accepts the
-/// # ambient Claude Code login. `WEBWORK_AI_NODE` points at an interpreter
+/// # ambient Claude Code login. `AGENT_SDK_NODE` points at an interpreter
 /// # when PATH's `node` is older than the shipped engine floor.
-/// export WEBWORK_AI_LIVE=1
-/// export WEBWORK_AI_NODE=~/.nvm/versions/node/v20.19.6/bin/node
+/// export AGENT_SDK_LIVE=1
+/// export AGENT_SDK_NODE=~/.nvm/versions/node/v20.19.6/bin/node
 /// flutter test test/woneprpc88_ai_join_live_test.dart
 /// ```
 ///
 /// **A satisfied gate is not a credentialed backend.** Both variables mean "a
 /// transport should be reachable", and a reachable transport can still have no
-/// model behind it. So the group probes first (`probeWebworkAiModel`,
-/// `package:tom_webwork_ai/live_probe.dart`, where the rule is stated once): a
+/// model behind it. So the group probes first (`probeAgentSdkModel`,
+/// `package:tom_core_agent_sdk/live_probe.dart`, where the rule is stated once): a
 /// model answering runs the tests; a transport that connects and has no model
 /// behind it SKIPS them with a sentence naming the credential; a transport that
 /// cannot be reached still fails. Measured 2026-09-30: +2.6 s credentialed, and
@@ -56,7 +56,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
-import 'package:tom_webwork_ai/live_probe.dart';
+import 'package:tom_core_agent_sdk/live_probe.dart';
+import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -65,19 +66,19 @@ import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'support/pump_until.dart';
 
-const _liveVar = 'WEBWORK_AI_LIVE';
-const _liveHostedVar = 'WEBWORK_AI_LIVE_HOSTED';
+const _liveVar = 'AGENT_SDK_LIVE';
+const _liveHostedVar = 'AGENT_SDK_LIVE_HOSTED';
 const _keyVar = 'ANTHROPIC_API_KEY';
-const _workspaceVar = 'WEBWORK_AI_LIVE_WORKSPACE';
+const _workspaceVar = 'AGENT_SDK_LIVE_WORKSPACE';
 
 /// The interpreter to hand the standalone server, for a machine whose PATH
 /// `node` is older than the shipped engine floor.
 ///
-/// A parameter rather than a rediscovery: `tom_webwork_ai`'s own suite resolves
+/// A parameter rather than a rediscovery: `tom_core_agent_sdk`'s own suite resolves
 /// one with a test-support helper this package cannot import (`woneprpd77`),
 /// and copying that helper to reach it would be the fifth copy of a thing this
 /// quest already tracks as a problem.
-const _nodeVar = 'WEBWORK_AI_NODE';
+const _nodeVar = 'AGENT_SDK_NODE';
 
 const locator = 'c88.webwork';
 const idRoot = 'c8800000-0000-4000-8000-000000000001';
@@ -93,7 +94,7 @@ bool _set(String name) {
 /// Built from the same variables `woneprp8` uses rather than from a second
 /// convention: a developer who has exported one of them expects every live AI
 /// suite to wake up, not a subset that depends on which file they ran.
-List<WebworkAiTransport> _transports() => [
+List<AgentSdkServerTransport> _transports() => [
       if (_set(_liveHostedVar))
         HostedCliServerAiTransport(
           workspaceName: Platform.environment[_workspaceVar],
@@ -202,9 +203,9 @@ void main() {
     // seconds; doing that per test spent the budget twice and the framework
     // timed the test out before the model was ever asked anything — a failure
     // that looks exactly like a dead backend and is not one.
-    late WebworkAiTransportSelector selector;
+    late AgentSdkTransportSelector selector;
     late LlmProvider provider;
-    late WebworkAiSessionManager sessions;
+    late AgentSdkSessionManager sessions;
 
     /// Why the join cannot be exercised here, or null when a model answers.
     ///
@@ -218,22 +219,19 @@ void main() {
 
     setUpAll(() async {
       for (final transport in _transports()) {
-        final probe = await probeWebworkAiModel(transport);
+        final probe = await probeAgentSdkModel(transport);
         // ignore: avoid_print
         print('WONEPRPD111 probe: $probe');
-        if (probe.outcome == WebworkAiProbeOutcome.unreachable) continue;
-        if (probe.outcome == WebworkAiProbeOutcome.noModel) {
+        if (probe.outcome == AgentSdkProbeOutcome.unreachable) continue;
+        if (probe.outcome == AgentSdkProbeOutcome.noModel) {
           noModel = probe.detail;
         }
         break;
       }
-      selector = WebworkAiTransportSelector(_transports());
+      selector = AgentSdkTransportSelector(_transports());
       await selector.initialize();
-      sessions = WebworkAiSessionManager();
-      provider = AnthropicWebworkAiProvider(
-        selector: selector,
-        sessions: sessions,
-      );
+      sessions = AgentSdkSessionManager();
+      provider = webworkAiProvider(selector: selector, sessions: sessions);
     });
 
     WebworkAiController controller() {
