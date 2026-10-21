@@ -16,6 +16,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -63,8 +64,8 @@ class ScriptedHost implements WebworkScriptHost {
 
   Completer<WebworkScriptResult>? _done;
 
-  void emit(WebworkScriptStream stream, String text) =>
-      current!.onOutput!(WebworkScriptOutput(stream: stream, text: text));
+  void emit(TomOutputStream stream, String text) =>
+      current!.onOutput!(TomOutputLine(stream: stream, text: text));
 
   void finish({
     ScriptRunStatus status = ScriptRunStatus.ok,
@@ -85,7 +86,7 @@ class ScriptedHost implements WebworkScriptHost {
           elapsed: const Duration(milliseconds: 3),
         ),
         value: value,
-        output: WebworkScriptTranscript(droppedLines: droppedLines),
+        output: TomOutputTranscript(droppedLines: droppedLines),
       ));
 
   @override
@@ -110,8 +111,8 @@ void main() {
         locator: 'a.webwork',
         section: document.sections[idScript]!,
       );
-      host.emit(WebworkScriptStream.stdout, 'one');
-      host.emit(WebworkScriptStream.stderr, 'two');
+      host.emit(TomOutputStream.stdout, 'one');
+      host.emit(TomOutputStream.stderr, 'two');
 
       final live = scripts.transcriptFor('a.webwork', idScript);
       expect([for (final l in live.lines) '${l.stream.name}:${l.text}'],
@@ -147,7 +148,7 @@ void main() {
         locator: 'a.webwork',
         section: document.sections[idScript]!,
       );
-      host.emit(WebworkScriptStream.stdout, 'from the first run');
+      host.emit(TomOutputStream.stdout, 'from the first run');
       host.finish();
       await first;
       expect(scripts.transcriptFor('a.webwork', idScript).lines, hasLength(1));
@@ -176,9 +177,9 @@ void main() {
         locator: 'a.webwork',
         section: document.sections[idScript]!,
       );
-      host.emit(WebworkScriptStream.stdout, 'before the close');
+      host.emit(TomOutputStream.stdout, 'before the close');
       scripts.forgetDocument('a.webwork');
-      host.emit(WebworkScriptStream.stdout, 'after the close');
+      host.emit(TomOutputStream.stdout, 'after the close');
 
       expect(scripts.transcriptFor('a.webwork', idScript).isEmpty, isTrue);
       host.finish();
@@ -199,11 +200,11 @@ void main() {
         // The previous run's result, deliberately present: the panel keeps it
         // so the layout does not jump, and must not *show* it.
         result: null,
-        output: WebworkScriptTranscript(lines: [
-          WebworkScriptOutput(
-              stream: WebworkScriptStream.stdout, text: 'first line'),
-          WebworkScriptOutput(
-              stream: WebworkScriptStream.stderr, text: 'a warning'),
+        output: TomOutputTranscript(lines: [
+          TomOutputLine(
+              stream: TomOutputStream.stdout, text: 'first line'),
+          TomOutputLine(
+              stream: TomOutputStream.stderr, text: 'a warning'),
         ]),
       )));
 
@@ -219,11 +220,11 @@ void main() {
         'without counting sides [0923]', (tester) async {
       await tester.pumpWidget(host(WebworkScriptResultPanel(
         state: WebworkScriptRunState.running,
-        output: WebworkScriptTranscript(lines: [
-          WebworkScriptOutput(
-              stream: WebworkScriptStream.stdout, text: 'out'),
-          WebworkScriptOutput(
-              stream: WebworkScriptStream.stderr, text: 'err'),
+        output: TomOutputTranscript(lines: [
+          TomOutputLine(
+              stream: TomOutputStream.stdout, text: 'out'),
+          TomOutputLine(
+              stream: TomOutputStream.stderr, text: 'err'),
         ]),
       )));
 
@@ -240,10 +241,10 @@ void main() {
         (tester) async {
       await tester.pumpWidget(host(WebworkScriptResultPanel(
         state: WebworkScriptRunState.finished,
-        output: WebworkScriptTranscript(
+        output: TomOutputTranscript(
           lines: [
-            WebworkScriptOutput(
-                stream: WebworkScriptStream.stdout, text: 'kept'),
+            TomOutputLine(
+                stream: TomOutputStream.stdout, text: 'kept'),
           ],
           droppedLines: 42,
         ),
@@ -261,10 +262,10 @@ void main() {
       // rule, because a panel is watched to see what is happening now.
       await tester.pumpWidget(host(WebworkScriptResultPanel(
         state: WebworkScriptRunState.running,
-        output: WebworkScriptTranscript(lines: [
+        output: TomOutputTranscript(lines: [
           for (var i = 0; i < 260; i++)
-            WebworkScriptOutput(
-                stream: WebworkScriptStream.stdout, text: 'line $i'),
+            TomOutputLine(
+                stream: TomOutputStream.stdout, text: 'line $i'),
         ]),
       )));
 
@@ -308,10 +309,10 @@ void main() {
                 width: 500,
                 child: WebworkScriptResultPanel(
                   state: WebworkScriptRunState.running,
-                  output: WebworkScriptTranscript(lines: [
+                  output: TomOutputTranscript(lines: [
                     for (var i = 0; i < count; i++)
-                      WebworkScriptOutput(
-                          stream: WebworkScriptStream.stdout, text: 'line $i'),
+                      TomOutputLine(
+                          stream: TomOutputStream.stdout, text: 'line $i'),
                   ]),
                 ),
               ),

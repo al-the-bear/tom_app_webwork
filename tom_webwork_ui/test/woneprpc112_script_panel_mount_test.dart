@@ -26,6 +26,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
@@ -240,8 +241,8 @@ void main() {
       await pumpShell(tester);
       await startRun(tester);
 
-      host.runs.single.onOutput!(WebworkScriptOutput(
-        stream: WebworkScriptStream.stdout,
+      host.runs.single.onOutput!(TomOutputLine(
+        stream: TomOutputStream.stdout,
         text: 'halfway through',
       ));
       await tester.pump();

@@ -1,7 +1,7 @@
 /// The D33 §5.4 result panel: the collapsible surface below a `script`
 /// section's editor that reports what a run did.
 ///
-/// It renders a [WebworkScriptResult] and a [WebworkScriptTranscript], and
+/// It renders a [WebworkScriptResult] and a [TomOutputTranscript], and
 /// nothing else. That is a deliberate boundary: everything on this panel is a
 /// claim about a run that has a record, so a reader can always ask "which run
 /// said that?" and the answer is the `runId` in the D3 §7 log. It is also
@@ -27,6 +27,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'script_result_presentation.dart';
@@ -66,7 +67,7 @@ class WebworkScriptResultPanel extends StatelessWidget {
   /// two have different lifetimes on purpose: the verdict is hidden during a
   /// re-run, and the transcript is the one thing that must keep arriving while
   /// there is no verdict to show.
-  final WebworkScriptTranscript output;
+  final TomOutputTranscript output;
 
   /// Moves the caret in the editor above to a frame's line (D33 §5.4).
   ///
@@ -87,7 +88,7 @@ class WebworkScriptResultPanel extends StatelessWidget {
     this.result,
     this.elapsed,
     this.onCancel,
-    this.output = WebworkScriptTranscript.empty,
+    this.output = TomOutputTranscript.empty,
     this.onFrameSelected,
     this.expanded = true,
     this.onExpandedChanged,
@@ -309,7 +310,7 @@ class WebworkScriptResultPanel extends StatelessWidget {
 class _Transcript extends StatefulWidget {
   const _Transcript({required this.output});
 
-  final WebworkScriptTranscript output;
+  final TomOutputTranscript output;
 
   /// A ceiling on what is laid out at once.
   ///
@@ -407,10 +408,10 @@ class _TranscriptState extends State<_Transcript> {
                 TextSpan(children: [
                   for (var i = 0; i < lines.length; i++) ...[
                     TextSpan(
-                      text: '${lines[i].stream == WebworkScriptStream.stderr
+                      text: '${lines[i].stream == TomOutputStream.stderr
                           ? '!'
                           : ' '} ${lines[i].text}',
-                      style: lines[i].stream == WebworkScriptStream.stderr
+                      style: lines[i].stream == TomOutputStream.stderr
                           ? mono?.copyWith(color: theme.colorScheme.error)
                           : mono,
                     ),

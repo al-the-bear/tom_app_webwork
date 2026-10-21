@@ -46,6 +46,11 @@ dependencies:
   # `dcliBridges`, which is what makes that flag a fact about a program rather
   # than about a data structure.
   tom_d4rt_dcli: ^1.5.0
+  # The resident worker isolate, one interpreter per bridge set, the parsed-
+  # program cache and output capture. Webwork keeps its bridges, the DOM and
+  # the permission resolution, and sends its writes on the worker's channel.
+  tom_d4rt_host:
+    path: ../../tom_ai/d4rt/tom_d4rt_host
   tom_webwork_core:
     path: ../tom_webwork_core
   # The formula engine: grammar, function library, recalculation, lowering.

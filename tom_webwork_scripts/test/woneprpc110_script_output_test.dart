@@ -20,6 +20,7 @@ library;
 
 import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_d4rt/d4rt.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
@@ -48,7 +49,7 @@ WebworkDocument doc() {
 Future<WebworkScriptResult> run(
   WebworkD4rtScriptHost host,
   String source, {
-  void Function(WebworkScriptOutput)? onOutput,
+  void Function(TomOutputLine)? onOutput,
   WebworkDocument? document,
 }) => host.run(
   WebworkScriptRun(
@@ -59,7 +60,7 @@ Future<WebworkScriptResult> run(
 );
 
 /// `[stream]:[text]`, which is what every assertion below compares.
-List<String> tagged(Iterable<WebworkScriptOutput> lines) => [
+List<String> tagged(Iterable<TomOutputLine> lines) => [
   for (final line in lines) '${line.stream.name}:${line.text}',
 ];
 
@@ -252,7 +253,7 @@ int main() {
 import 'package:webwork/webwork.dart';
 
 int main() {
-  for (var i = 0; i < ${WebworkScriptTranscript.maxLines + 25}; i++) {
+  for (var i = 0; i < ${TomOutputTranscript.maxLines + 25}; i++) {
     print('spam \$i');
   }
   return 0;
@@ -262,7 +263,7 @@ int main() {
         expect(result.error?.message, isNull);
         expect(
           result.output.lines,
-          hasLength(WebworkScriptTranscript.maxLines),
+          hasLength(TomOutputTranscript.maxLines),
         );
         expect(result.output.droppedLines, 25);
         expect(result.output.truncated, isTrue);
@@ -271,7 +272,7 @@ int main() {
         expect(result.output.lines.first.text, 'spam 0');
         expect(
           result.output.lines.last.text,
-          'spam ${WebworkScriptTranscript.maxLines - 1}',
+          'spam ${TomOutputTranscript.maxLines - 1}',
         );
       },
       timeout: const Timeout(Duration(seconds: 120)),
@@ -285,7 +286,7 @@ int main() {
 import 'package:webwork/webwork.dart';
 
 int main() {
-  print('x' * ${WebworkScriptTranscript.maxLineLength + 130});
+  print('x' * ${TomOutputTranscript.maxLineLength + 130});
   return 0;
 }
 ''');
@@ -299,7 +300,7 @@ int main() {
             'the clipping is stated in the line, so a suspiciously round '
             'length is explained rather than guessed at',
       );
-      expect(line.length, lessThan(WebworkScriptTranscript.maxLineLength + 60));
+      expect(line.length, lessThan(TomOutputTranscript.maxLineLength + 60));
     }, timeout: const Timeout(Duration(seconds: 90)));
   });
 
@@ -393,7 +394,7 @@ $body
       expect(chatty['droppedOutputLines'], 0);
       expect('$chatty', isNot(contains('SECRET_TRANSCRIPT_LINE')));
 
-      final total = WebworkScriptTranscript.maxLines + 500;
+      final total = TomOutputTranscript.maxLines + 500;
       final runaway = await logged("""
   for (var i = 0; i < $total; i++) {
     print('SECRET_TRANSCRIPT_LINE \$i');

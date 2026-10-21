@@ -103,8 +103,16 @@ const storeBuildingPackages = <String>{
 /// The one package permitted to depend on an interpreter (arc §5 rule 4).
 const interpreterHostPackage = 'tom_webwork_scripts';
 
-/// Packages that *are* the interpreter — an implementation, never a contract.
-const interpreterPackages = <String>{'tom_d4rt', 'tom_d4rt_dcli', 'dcli'};
+/// Packages that *are* the interpreter, or host it — an implementation, never
+/// a contract. `tom_d4rt_host` is here because it depends on `tom_d4rt`: a
+/// package declaring it reaches the interpreter as surely as one declaring
+/// `tom_d4rt` itself.
+const interpreterPackages = <String>{
+  'tom_d4rt',
+  'tom_d4rt_dcli',
+  'tom_d4rt_host',
+  'dcli',
+};
 
 /// The whole D35 registry, and the set a script presentation is filtered down
 /// to (D35 §2). Named here rather than inside the audit so the two spellings
@@ -3314,6 +3322,138 @@ List<SeamViolation> auditToolingHome(String webworkRoot, String workspaceRoot) {
 }
 
 // ---------------------------------------------------------------------------
+// Seam — the script worker's home (D4RT-HOST-HOME)
+// ---------------------------------------------------------------------------
+
+/// Where the resident script worker and the output transcript live, relative
+/// to the workspace root: a directory, or one file of a package that holds
+/// other things too.
+const d4rtHostHomes = <String>[
+  'tom_ai/d4rt/tom_d4rt_host/lib/src',
+  'tom_ai/basics/tom_basics/lib/src/utilities/output_transcript.dart',
+];
+
+/// What Webwork's own copies were called, mapped to the shared name that
+/// replaced them.
+const d4rtHostFormerNames = <String, String>{
+  'WebworkResidentScriptWorker': 'D4rtWorker',
+  'WebworkScriptRequest': 'D4rtRunRequest',
+  'WebworkScriptMessage': 'D4rtWorkerMessage',
+  'webworkScriptWorkerMain': 'd4rtWorkerMain',
+  'WebworkTranscriptStdout': 'D4rtCapturedStdout',
+  'WebworkScriptOutput': 'TomOutputLine',
+  'WebworkScriptStream': 'TomOutputStream',
+  'WebworkScriptTranscript': 'TomOutputTranscript',
+};
+
+/// The public type and function names [d4rtHostHomes] declare.
+({Set<String> types, Set<String> functions}) d4rtHostNames(
+  String workspaceRoot,
+) {
+  final types = <String>{};
+  final functions = <String>{};
+  for (final home in d4rtHostHomes) {
+    final path = p.join(workspaceRoot, home);
+    final files = FileSystemEntity.isDirectorySync(path)
+        ? Directory(path).listSync(recursive: true).whereType<File>()
+        : [if (File(path).existsSync()) File(path)];
+    for (final file in files) {
+      if (!file.path.endsWith('.dart')) continue;
+      for (final d in topLevelDeclarations(file.readAsStringSync())) {
+        if (d.name.startsWith('_')) continue;
+        if (const {'class', 'mixin', 'enum', 'typedef'}.contains(d.kind)) {
+          types.add(d.name);
+        } else if (d.kind == 'function') {
+          functions.add(d.name);
+        }
+      }
+    }
+  }
+  return (types: types, functions: functions);
+}
+
+/// D4RT-HOST-HOME: the resident script worker — the worker and its host, the
+/// interpreter pool, the parsed-program cache, output capture
+/// (`tom_d4rt_host`) — and the output transcript (`tom_basics`) are declared
+/// in no `tom_webwork_*` library or test again.
+///
+/// They moved there with their tests and Webwork's copies were deleted, with
+/// no re-export left behind; Webwork keeps its bridges, the DOM, the
+/// permission resolution and its channel. A Webwork name is the shared name
+/// bare, with `Webwork` in front, with `Webwork` in place of `D4rt`
+/// (`WebworkProgramCache`), or one of [d4rtHostFormerNames].
+List<SeamViolation> auditD4rtHostHome(
+  String webworkRoot,
+  String workspaceRoot,
+) {
+  final owned = d4rtHostNames(workspaceRoot);
+  const anchors = {'D4rtHost', 'D4rtWorker', 'TomOutputTranscript'};
+  if (!owned.types.containsAll(anchors)) {
+    return [
+      SeamViolation(
+        'D4RT-HOST-HOME',
+        '${d4rtHostHomes.join(', ')} declare none of ${anchors.join(', ')} — '
+            'the worker moved or was renamed, so the walk would prove '
+            'nothing.',
+      ),
+    ];
+  }
+  String capitalized(String name) =>
+      name.isEmpty ? name : name[0].toUpperCase() + name.substring(1);
+  final sharedOf = <String, String>{
+    for (final name in owned.types) ...{
+      name: name,
+      'Webwork$name': name,
+      if (name.startsWith('D4rt')) 'Webwork${name.substring(4)}': name,
+    },
+    for (final name in owned.functions) ...{
+      name: name,
+      'webwork${capitalized(name)}': name,
+      if (name.startsWith('d4rt')) 'webwork${name.substring(4)}': name,
+    },
+    for (final entry in d4rtHostFormerNames.entries)
+      if (owned.types.contains(entry.value) ||
+          owned.functions.contains(entry.value))
+        entry.key: entry.value,
+  };
+  final violations = <SeamViolation>[];
+  var scanned = 0;
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    for (final tree in ['lib', 'test']) {
+      final dir = Directory(p.join(pubspec.directory, tree));
+      if (!dir.existsSync()) continue;
+      for (final file in dir.listSync(recursive: true).whereType<File>()) {
+        if (!file.path.endsWith('.dart')) continue;
+        scanned++;
+        for (final d in topLevelDeclarations(file.readAsStringSync())) {
+          final shared = sharedOf[d.name];
+          if (shared == null) continue;
+          violations.add(
+            SeamViolation(
+              'D4RT-HOST-HOME',
+              '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)} '
+                  'declares ${d.name}; the shared packages have it as '
+                  '$shared, and Webwork uses it.',
+            ),
+          );
+        }
+      }
+    }
+  }
+  if (scanned == 0) {
+    violations.add(
+      SeamViolation(
+        'D4RT-HOST-HOME',
+        'no tom_webwork_* library or test file was found under '
+            '$webworkRoot — the walk found nothing, so it proved nothing.',
+      ),
+    );
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
 // Seam 11 — reference construction is centralized (S2)
 // ---------------------------------------------------------------------------
 
@@ -5493,6 +5633,12 @@ final List<SeamAudit> seamAudits = [
         'TOOLING-HOME the CI framework and the audit engines live in '
         'tom_build_base and tom_build_kit',
     run: (w, ws) => auditToolingHome(w, ws),
+  ),
+  (
+    label:
+        'D4RT-HOST-HOME the script worker lives in tom_d4rt_host, the '
+        'transcript in tom_basics',
+    run: (w, ws) => auditD4rtHostHome(w, ws),
   ),
   (
     label: 'CAL-HOME the calendar model lives in tom_core_calendar',

@@ -8,6 +8,7 @@
 /// tree — the DOM and its host — reaches no codec (S27).
 library;
 
+import 'package:meta/meta.dart';
 import 'package:tom_basics/utilities.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
@@ -42,13 +43,16 @@ class ScriptingPermissionSet {
   /// 32 programs: a document with a few dozen script sections and lowered
   /// formulas re-runs each without re-parsing, and a parsed unit of a few kB of
   /// source is a few hundred kB of AST at most, so the bound is small next to
-  /// the documents themselves.
+  /// the documents themselves. Read through [effectiveAstCacheCapacity].
+  @visibleForTesting
   static const defaultAstCacheCapacity = 32;
 
   final Map<ScriptProfile, WebworkScriptPermissionsNarrowing> _byProfile;
 
   /// How many parsed programs the §6.1 cache may hold, or null when this group
-  /// states nothing — [effectiveAstCacheCapacity] resolves that to the default.
+  /// states nothing — [effectiveAstCacheCapacity] resolves that to the default
+  /// and is what a run reads.
+  @visibleForTesting
   final int? astCacheCapacity;
 
   const ScriptingPermissionSet._(this._byProfile, {this.astCacheCapacity});

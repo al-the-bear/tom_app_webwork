@@ -19,7 +19,9 @@ level rather than at the pubspec, if that ever stops being true.
   `dcliBridges: false` a fact about a *program* rather than about a data
   structure: an unregistered library does not resolve, so
   `import 'package:dcli/dcli.dart'` fails at load rather than at first use.
-- **The worker isolate** (`script_worker.dart`) — the far side of §6.2.
+- **`WebworkScriptWorkerDelegate`** (`script_worker.dart`) — Webwork's part of
+  the far side of §6.2: the replica, the DOM and the command channel, inside
+  `tom_d4rt_host`'s resident worker.
 - **The §7.6 audit line** — the host takes a `diagnostics:` sink (a core
   `TomDiagnostics`) defaulting to the **discard** sink rather than being
   nullable, so there is no null check at the log site and no build in which
@@ -95,29 +97,20 @@ below.
 
 ## The AST cache (D32 §6.1)
 
-`D4rt.parse` returns a `D4rtProgram` holding only syntax, and
-`D4rt.executeProgram` runs one without parsing again. The resident worker keeps
-a **bounded LRU** of them keyed by `ScriptSource.sourceHash`, which the host
-sends with each request, so re-running an unmodified script — or re-evaluating
-a lowered formula whose source has not changed — does not re-parse. Measured on
-a 6.4 kB script the parse is about 2.2 ms of a 6.7–9 ms run.
+The cache is `tom_d4rt_host`'s `D4rtProgramCache`, kept by the resident worker:
+a bounded LRU of parsed `D4rtProgram`s, so re-running an unmodified script — or
+re-evaluating a lowered formula whose source has not changed — does not
+re-parse. Measured on a 6.4 kB script the parse is about 2.2 ms of a 6.7–9 ms
+run. What Webwork decides is the key and the bound:
 
-- **Keyed by content.** An edit changes the hash, so it invalidates exactly the
-  edited script.
-- **Bounded.** The capacity is the D3 §1.2 `scripting` settings group's
-  `astCacheCapacity` (default 32), carried on every request; a smaller value
-  evicts at once. A document's own `preferences.scripting` group may not carry
-  the key: the cache is the machine's, not the document's.
-- **Process-local, never persisted.** The cache dies with the worker, so a
-  timeout, a cancellation, an isolate death or `dispose` empties it.
-- **One program, any interpreter, no shared state.** A program holds no
-  interpreter state, so one entry serves all four bridge-set interpreters, and
-  `executeProgram` rebuilds declarations and environment for every run.
-- **A source that will not parse is not cached.**
-- **Observable as a count.** `WebworkResidentScriptWorker.parseCount` counts
-  calls to `parse`, every `done` says whether its run parsed, and
-  `WebworkD4rtScriptHost.programParseCount` sums them: three runs of one source
-  report 1.
+- **Keyed by `ScriptSource.sourceHash`**, the same value the run record names,
+  so an edit invalidates exactly the edited script.
+- **Sized by the machine.** The capacity is the D3 §1.2 `scripting` settings
+  group's `astCacheCapacity` (default 32), carried on every request; a smaller
+  value evicts at once. A document's own `preferences.scripting` group may not
+  carry the key: the cache is the machine's, not the document's.
+- **Observable as a count.** `WebworkD4rtScriptHost.programParseCount` sums
+  what the worker reports per run: three runs of one source report 1.
 
 ## The analysis stub (`script_api/`)
 
@@ -141,45 +134,32 @@ scope in both composition roots, as their `buildkit.yaml` says.
 
 ## The worker is resident
 
-The isolate outlives a run and serves many. It was spawned per run, which threw
-away everything d4rt had built the moment a run ended — and the *spawn* was
-never what that cost. Measured on a 6.4 kB script, in one process, alternating:
+The worker isolate, its residency and the run queue are `tom_d4rt_host`'s
+`D4rtHost` (its README has the measurements: about half of a run was d4rt
+re-furnishing an interpreter it had already furnished). What Webwork supplies
+is `WebworkScriptWorkerDelegate`, built inside the worker by
+`webworkScriptWorkerDelegate`:
 
-| | per-run isolate | resident | |
-| --- | --- | --- | --- |
-| `agent` profile | 6 509 µs / 4 186 µs | 3 391 µs / 2 296 µs | **≈ 47 % less** |
-| `full` profile | 3 211 µs / 3 288 µs | 1 719 µs / 1 322 µs | **≈ 50 % less** |
+- **The interpreter key is the bridge set** — `(dcliBridges, agentsApi)`, so
+  four interpreters at most. An `agent` run reaches an interpreter into which
+  neither corpus was ever registered, so §4.3.1 is a fact about a program; a key
+  on one flag would hand a run the other corpus because an earlier run with the
+  same key had registered it.
+- **The DOM is supplied, not captured.** The bridges are registered once and
+  read the current run's scope, which the delegate fills from each request's
+  `WebworkScriptPayload` and empties when the run ends. A captured `WebworkDom`
+  would have made every run after the first read the first run's document.
+- **Writes and audit entries travel on the run's channel**
+  (`WebworkScriptChannel.command`, `.audit`). The host applies each command in
+  the run's zone, so it joins the run's undo group, and a command the document
+  refuses fails the run and discards the worker, because the script is still
+  running and nobody can describe its state.
+- **The §6.2 budget is recognised by name.** A script's overrun reaches the
+  worker wrapped by d4rt; the delegate finds `WebworkDomBudgetException` in it
+  and reports `kind: 'budget'`, the one §6.2 failure a user can act on.
 
-A bare `Isolate.spawn` + round trip + kill is 0.2–0.6 ms of that. The rest was
-d4rt re-furnishing an interpreter it had already furnished.
-
-Residency costs three things, and each is answered rather than hoped for:
-
-- **One interpreter per bridge set.** A registered corpus cannot be
-  unregistered, so the worker keeps one `D4rt` per *set* of them — the dcli
-  corpus and the D35 agents corpus, so four at most. An `agent` run reaches an
-  interpreter into which neither was ever registered, so §4.3.1 is still a fact
-  about a program. The key is the whole set rather than one flag: two gated
-  corpora make four interpreters, and keying on one would have handed a run the
-  other corpus because an earlier run with the same key had registered it.
-- **The DOM is supplied, not captured.** The registration happens once; the slot
-  it reads is repointed at each run's replica. A captured `WebworkDom` would
-  have made every run after the first read the first run's document — silently,
-  and with the right shape.
-- **Each run releases what the interpreter retained.** A resident `D4rt` pins
-  its last run's parsed unit, visitor and script-declared environment for the
-  life of the instance — the retention d4rt's own `dispose` exists to release,
-  and the one residency would otherwise have introduced. It keeps the
-  process-global pool, the warm parent and the bound module environments, so it
-  costs nothing residency is for, and it leaves the AST cache alone: `dispose`
-  releases the module loader's parsed units, while a cached `D4rtProgram`
-  holds its own unit outside the loader.
-- **An abandoned run discards the worker.** `D4rt.execute` is synchronous, so a
-  runaway script cannot be asked to stop and the isolate must be killed. A
-  timeout, a cancellation, a rejected write and an isolate death are all treated
-  that way. A script that merely *failed* is not: its exception came back
-  through a clean `done`, the worker is idle and correct, and respawning would
-  charge a full restart for a typo.
+A timeout, a cancellation, a refused write and an isolate death discard the
+worker; a script that merely *failed* keeps it.
 
 ## Where a run failed (D33 §5.4)
 
@@ -195,7 +175,8 @@ Residency costs three things, and each is answered rather than hoped for:
   with the script function's name and the 1-based line and column of the
   statement it was running. The worker keeps the main program's frames (an
   imported library's lines are somebody else's file) and carries them over the
-  port as `WebworkScriptFrame(line, column, member)`. A `throw` three calls
+  port as `D4rtFrame`s, which the host maps to
+  `WebworkScriptFrame(line, column, member)`. A `throw` three calls
   deep reports three frames. The UI controller maps a spliced line back to the
   section it was written in.
 
@@ -215,34 +196,18 @@ and D3 §7.1 logs locators, never contents.
 
 ## What a run prints (D33 §5.4)
 
-Two facts about the interpreter decided the shape, and both were measured
-rather than assumed.
+`tom_d4rt_host` captures everything a run prints — `print` through the run's
+zone, `dart:io`'s `stdout` and `stderr` through `IOOverrides` (the host grants
+`dart:io`, and left alone those lines would go to a console nobody using the app
+sees), and D32 §4.1's `stdout` and `stderr` sinks in the webwork library, which
+call the same emitter — so both streams arrive in one order, and the
+interleaving is a fact rather than a reconstruction. The transcript is
+`tom_basics`' `TomOutputTranscript`, **bounded in the worker**, with the drop
+count stated.
 
-**`print` reaches the enclosing zone.** d4rt's `print` is a `NativeFunction`
-that calls Dart's, which routes through `Zone.current.print` — so the worker
-wraps `execute` in a zone and captures it. Only `execute` is wrapped, so the
-worker's own diagnostics are not swallowed into somebody's transcript.
-
-**`dart:io`'s streams are redirected into the transcript.** The host grants
-`dart:io`, so a script can write to its `stdout` and `stderr` as well as to
-D32 §4.1's sinks in the webwork library — and left alone those lines would go to
-a console nobody using the app sees. The worker installs
-`WebworkTranscriptStdout` for both through `IOOverrides`, which is what
-`dart:io`'s getters consult, and it follows the transcript's rule: `write` and
-`writeln` are one line each, and bytes are decoded and split into lines. Every
-producer — `print`, the sinks, `dart:io` — calls the same emitter, which buys
-the property §5.4 actually wants: both streams arrive through one call, in one
-order, over a port that preserves it, so the interleaving is a fact rather than
-a reconstruction.
-
-The transcript is **bounded in the worker** — a host-side cap would still have
-paid the port for every line of a runaway — and the drop count travels back
-with the verdict, because the owner cannot tell "the script stopped printing"
-from "the worker stopped sending". It is on the **result** and never on the
-record: `webworkLogScriptRun` writes the record to the D3 §7 log, and §7.1 logs
-locators and never contents.
-
-A caller receives lines live through `WebworkScriptRun.onOutput`, a sink passed
+It is on the **result** and never on the record: `webworkLogScriptRun` writes
+the record to the D3 §7 log, and §7.1 logs locators and never contents. A
+caller receives lines live through `WebworkScriptRun.onOutput`, a sink passed
 *in* rather than a `Stream` handed back — a stream obtained after `run()`
 returns has already missed whatever the program printed first, and the first
 line is the one a debugging session is usually about.

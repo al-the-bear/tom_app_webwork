@@ -22,6 +22,7 @@
 @Timeout(Duration(minutes: 10))
 library;
 
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_reusable_ui/testing.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
@@ -368,15 +369,15 @@ WebworkScriptResult _scriptResult(
   error: error,
 );
 
-final _transcript = WebworkScriptTranscript(
+final _transcript = TomOutputTranscript(
   lines: [
-    WebworkScriptOutput(
-      stream: WebworkScriptStream.stdout,
+    TomOutputLine(
+      stream: TomOutputStream.stdout,
       text: 'sections: 14',
       at: DateTime.utc(2026, 3, 18, 12),
     ),
-    WebworkScriptOutput(
-      stream: WebworkScriptStream.stderr,
+    TomOutputLine(
+      stream: TomOutputStream.stderr,
       text: 'warning: Budget has a #REF! cell',
       at: DateTime.utc(2026, 3, 18, 12),
     ),
@@ -387,7 +388,7 @@ Future<void> _scriptPanel(
   WidgetTester tester,
   WebworkScriptRunState state, {
   WebworkScriptResult? result,
-  WebworkScriptTranscript output = WebworkScriptTranscript.empty,
+  TomOutputTranscript output = TomOutputTranscript.empty,
 }) async {
   _window(tester, size: const Size(800, 420));
   await tester.pumpWidget(

@@ -955,14 +955,14 @@ encrypted form). The encrypted container keeps each bucket's newest
 `tomHistoryDepth` versions, recycled buckets included.
 
 `tool/check_package_seams.dart` is the command that runs the audit; it reports
-**thirty-nine** boundaries. They are one list, `seamAudits` in
+**forty** boundaries. They are one list, `seamAudits` in
 `tool/package_seams.dart`, which the command hands to the engine's
 `runSeamAudits` and `auditAllSeams` iterates. The rules are Webwork's; the
 engine they are written in — import and package graphs, entry-point rules,
 source reading, the runner — is `package:tom_build_base/seams.dart`.
 `test/woneqr58_conformance_audits_test.dart` reads that list from the
 source and fails on any audit no test calls — so an audit cannot again run only
-when somebody runs the command. **UTIL-HOME** keeps the shared utilities in one place: what Webwork takes from `package:tom_basics/utilities.dart` — the cancellation token, the SHA-256 helpers, the slug, the text codec, glob and gitignore matching, the YAML emitters — is declared in no `tom_webwork_*` library, bare or with the `Webwork` prefix, and the names are read from `tom_basics` itself, so a utility added there is covered the day it lands; the same holds for the shared stores, sync, settings, `tom_core_llm`, the `AgentSdk` names of `tom_core_agent_sdk`, the `Agent` names of `tom_core_agent_tools` and the query names of `tom_core_query`; a Webwork type that extends or implements the shared type it is named after (`WebworkBacklinkIndex extends TomBacklinkIndex`) is an instance of it, not a copy. **CAL-HOME** keeps the calendar model in `tom_core_calendar`: the appointment, the recurrence subset, the occurrence transforms, the time frames, times in words, tasks and the RFC 5545 codec are declared in no `tom_webwork_*` library — bare, `Webwork`-prefixed, or with `Webwork` in place of `Calendar` — and the names are read from the package; a type that names the shared one it is called after builds on it, which is how `WebworkICalendarCodec` is Webwork's dialect over `ICalendarCodec`. **FILES-HOME** keeps the file system in Tom Forge: the file-system contract and its implementations are `tom_forge_core`'s, and the editing session, the tree filter and the `.env` codec `tom_forge_files`'s; they are declared in no `tom_webwork_*` library — bare, with `Webwork` in place of `Forge`, or under a name Webwork's own copy had — and the names are read from the two packages. **EDITORS-HOME** keeps the file editors in `tom_reusable_ui`: the text, `.env`, YAML and Markdown editors, the host interface they reach the application through, the source editor and the schema cache are declared in no `tom_webwork_*` library, bare or with `Webwork` in place of `Tom`; Webwork's host and its rich Markdown editing implement the shared interfaces, which is the design. **UI-HOME** keeps the notice queue and the golden harness in `tom_reusable_ui`: `tomShowNotice` and the harness's fonts, comparator, known-red skipping and content, contrast, path and text-fit checks are declared in no `tom_webwork_*` library **or test**, bare or with `Webwork` in place of `Tom`, since the harness used to live in a test tree. **TOOLING-HOME** keeps the CI framework and the seam engine in `tom_build_base` (`ci.dart`, `seams.dart`) and the unreferenced-export audit in `tom_build_kit`: no `tom_webwork_*` library, tool or test declares one of their names again — bare, with `Webwork` in front, or under the name Webwork's own copy had (`parseWebworkTestCounts`, `workspaceImportClosureOf`, …); the names are read with the engine's own declaration scanner. **TESTSUPPORT-HOME** keeps the shared test support beside what it supports: the roots, the Dart CLI resolver, the network wait and the live-GitHub contract in `tom_test_support`, the in-memory remote in `tom_core_storage`'s `testing.dart`, the fake provider run in `tom_core_llm`'s and the `WidgetTester` wait in `tom_reusable_ui`'s are declared in no `tom_webwork_*` library or test — bare, with `Webwork` in place of `Tom`, or under the name Webwork's own copy had (`findWebworkRepoRoot`, `MemoryStorage`, `GitHubLiveConfig`, …). **D35-2R** keeps the D35 tool set closed: `tom_core_agent_tools` lets anyone construct an `AgentToolRegistry`, so Webwork constructs one, in `lib/src/agents/agent_tool_set.dart`, and derives every other set from it with `where`. **AGENT-SDK** keeps the AI transports behind Webwork's wiring: only `tom_webwork_ai` and the composition roots declare or import `tom_core_agent_sdk`, and every other package reaches AI through the `tom_core_llm` provider port. **REUSABLE** keeps the packages under `reusable/` movable: each names no `tom_webwork_*` package and neither `kdbx` nor `appflowy_editor`, imports nothing outside itself, carries a BSD 3-Clause `LICENSE`, and its default entry point reaches neither `dart:io` nor `package:web`. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
+when somebody runs the command. **UTIL-HOME** keeps the shared utilities in one place: what Webwork takes from `package:tom_basics/utilities.dart` — the cancellation token, the SHA-256 helpers, the slug, the text codec, glob and gitignore matching, the YAML emitters — is declared in no `tom_webwork_*` library, bare or with the `Webwork` prefix, and the names are read from `tom_basics` itself, so a utility added there is covered the day it lands; the same holds for the shared stores, sync, settings, `tom_core_llm`, the `AgentSdk` names of `tom_core_agent_sdk`, the `Agent` names of `tom_core_agent_tools` and the query names of `tom_core_query`; a Webwork type that extends or implements the shared type it is named after (`WebworkBacklinkIndex extends TomBacklinkIndex`) is an instance of it, not a copy. **CAL-HOME** keeps the calendar model in `tom_core_calendar`: the appointment, the recurrence subset, the occurrence transforms, the time frames, times in words, tasks and the RFC 5545 codec are declared in no `tom_webwork_*` library — bare, `Webwork`-prefixed, or with `Webwork` in place of `Calendar` — and the names are read from the package; a type that names the shared one it is called after builds on it, which is how `WebworkICalendarCodec` is Webwork's dialect over `ICalendarCodec`. **FILES-HOME** keeps the file system in Tom Forge: the file-system contract and its implementations are `tom_forge_core`'s, and the editing session, the tree filter and the `.env` codec `tom_forge_files`'s; they are declared in no `tom_webwork_*` library — bare, with `Webwork` in place of `Forge`, or under a name Webwork's own copy had — and the names are read from the two packages. **EDITORS-HOME** keeps the file editors in `tom_reusable_ui`: the text, `.env`, YAML and Markdown editors, the host interface they reach the application through, the source editor and the schema cache are declared in no `tom_webwork_*` library, bare or with `Webwork` in place of `Tom`; Webwork's host and its rich Markdown editing implement the shared interfaces, which is the design. **UI-HOME** keeps the notice queue and the golden harness in `tom_reusable_ui`: `tomShowNotice` and the harness's fonts, comparator, known-red skipping and content, contrast, path and text-fit checks are declared in no `tom_webwork_*` library **or test**, bare or with `Webwork` in place of `Tom`, since the harness used to live in a test tree. **TOOLING-HOME** keeps the CI framework and the seam engine in `tom_build_base` (`ci.dart`, `seams.dart`) and the unreferenced-export audit in `tom_build_kit`: no `tom_webwork_*` library, tool or test declares one of their names again — bare, with `Webwork` in front, or under the name Webwork's own copy had (`parseWebworkTestCounts`, `workspaceImportClosureOf`, …); the names are read with the engine's own declaration scanner. **D4RT-HOST-HOME** keeps the resident script worker in `tom_d4rt_host` and the output transcript in `tom_basics`: the worker and its host, the interpreter pool, the parsed-program cache and output capture, and `TomOutputLine`, `TomOutputStream` and `TomOutputTranscript`, are declared in no `tom_webwork_*` library or test — bare, with `Webwork` in front, with `Webwork` in place of `D4rt`, or under the name Webwork's own copy had; and **ARC5-R4** counts `tom_d4rt_host` as an interpreter package, since it depends on `tom_d4rt`, so only `tom_webwork_scripts` may declare it. **TESTSUPPORT-HOME** keeps the shared test support beside what it supports: the roots, the Dart CLI resolver, the network wait and the live-GitHub contract in `tom_test_support`, the in-memory remote in `tom_core_storage`'s `testing.dart`, the fake provider run in `tom_core_llm`'s and the `WidgetTester` wait in `tom_reusable_ui`'s are declared in no `tom_webwork_*` library or test — bare, with `Webwork` in place of `Tom`, or under the name Webwork's own copy had (`findWebworkRepoRoot`, `MemoryStorage`, `GitHubLiveConfig`, …). **D35-2R** keeps the D35 tool set closed: `tom_core_agent_tools` lets anyone construct an `AgentToolRegistry`, so Webwork constructs one, in `lib/src/agents/agent_tool_set.dart`, and derives every other set from it with `where`. **AGENT-SDK** keeps the AI transports behind Webwork's wiring: only `tom_webwork_ai` and the composition roots declare or import `tom_core_agent_sdk`, and every other package reaches AI through the `tom_core_llm` provider port. **REUSABLE** keeps the packages under `reusable/` movable: each names no `tom_webwork_*` package and neither `kdbx` nor `appflowy_editor`, imports nothing outside itself, carries a BSD 3-Clause `LICENSE`, and its default entry point reaches neither `dart:io` nor `package:web`. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
 §3 collaboration store, whose nine mutators return `Future<void>` and so leave a
 direct caller with no way back — a human-authored annotation write goes through
 `WebworkAnnotationEdit`, the §8.1 annotation panel and the D8 §3.3 todo
@@ -1085,7 +1085,7 @@ README's packages table to the package directories
 (`_copilot_guidelines/readme_claims.md`).
 
 ```bash
-dart run tool/check_package_seams.dart           # the thirty-nine boundaries
+dart run tool/check_package_seams.dart           # the forty boundaries
 dart run tom_build_kit:buildkit -p . :unreferenced   # every export has a consumer
 ```
 
@@ -2074,25 +2074,24 @@ scoped by discovery to scripting surfaces rather than product-wide, and carries
 two anti-vacuity guards — a word ban is satisfied perfectly by a scope that
 found no files, and more perfectly still by a panel that says nothing at all.
 
-Core also declares **what a run prints** — `WebworkScriptOutput`, the
-two-member `WebworkScriptStream` and the bounded `WebworkScriptTranscript`
-(D33 §5.4). A list of tagged lines rather than two buffers, because
-interleaving reconstructed from two sequences is a guess about which write came
-first and the order is the whole point; bounded because a runaway loop that
-prints is both the case a transcript must not turn into an out-of-memory *and*
-the commonest reason somebody is reading one, so the cap is a fact the reader is
-told rather than a silent truncation. It rides on `WebworkScriptResult` and
-deliberately not on `ScriptRunRecord`: the record is what the D3 §7 log is
-written from, and §7.1 logs locators and never contents.
+**What a run prints** is `tom_basics`' bounded output transcript —
+`TomOutputLine`, the two-member `TomOutputStream` and `TomOutputTranscript`
+(D33 §5.4) — which core's port carries on `WebworkScriptResult` and in
+`WebworkScriptRun.onOutput`. A list of tagged lines rather than two buffers,
+because interleaving reconstructed from two sequences is a guess about which
+write came first and the order is the whole point; bounded because a runaway
+loop that prints is both the case a transcript must not turn into an
+out-of-memory *and* the commonest reason somebody is reading one, so the cap is
+a fact the reader is told rather than a silent truncation. It rides on the
+result and deliberately not on `ScriptRunRecord`: the record is what the D3 §7
+log is written from, and §7.1 logs locators and never contents.
 
 Core also declares **where a run failed** — `WebworkScriptError` and
-`WebworkScriptFrame` (D33 §5.4). There is no interpreted call stack to map: a
-script `throw` reaches the host as the thrown value carrying the
-*interpreter's* Dart trace, and no `tom_d4rt` exception type carries an AST
-node, an offset or a line. Only a **parse** failure states a position, so the
-frame list has exactly one honest producer — the syntactic analyzer already
-sitting in front of a run — and everything else carries no frames at all, which
-is §5.4's "degrade to the message alone" reached by there being nothing to show
+`WebworkScriptFrame` (D33 §5.4). A parse failure's frames are the syntactic
+analyzer's exact offsets; a runtime failure's are the interpreter's own call
+stack (`D4rt.lastErrorTrace`, one frame per interpreted call in the program
+that was run). Neither is ever read out of the message, and a failure whose
+producer stated nothing degrades to the message by having nothing to show
 rather than by a check. `line` is **derived** from the first frame rather than
 stored beside it, because two answers to one question is how a panel comes to
 show one position and jump to another.

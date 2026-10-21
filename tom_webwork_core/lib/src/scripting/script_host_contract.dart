@@ -12,7 +12,6 @@ import '../ops/sheet_structure.dart';
 import '../storage/document_store.dart' show WebworkSaveResult;
 import 'content_views.dart';
 import 'dom.dart';
-import 'script_output.dart';
 import 'script_permissions.dart';
 import 'script_run_record.dart';
 import '../settings/scripting_settings.dart';
@@ -90,7 +89,7 @@ class WebworkScriptRun {
   ///
   /// Null when the caller does not want the lines live; the settled transcript
   /// is on the result either way.
-  final void Function(WebworkScriptOutput line)? onOutput;
+  final void Function(TomOutputLine line)? onOutput;
 
   /// A **tool-driven** run's own budgets (D35 §3.5, §10): at most this many
   /// document mutations, and at most this long. Null leaves the host's own.
@@ -325,7 +324,7 @@ class WebworkScriptResult {
   /// never contents. A transcript is content — it is whatever the program chose
   /// to say — so putting it on the record would put document text in a log file
   /// by the shortest possible route.
-  final WebworkScriptTranscript output;
+  final TomOutputTranscript output;
 
   /// The D7 §6 row/column operations the run applied and **kept** — empty for
   /// a run that rolled back, whose shifts no longer exist.
@@ -357,7 +356,7 @@ class WebworkScriptResult {
     required this.record,
     this.value,
     this.error,
-    this.output = WebworkScriptTranscript.empty,
+    this.output = TomOutputTranscript.empty,
     this.sheetShifts = const [],
     this.agentAudit = const [],
     this.saved,

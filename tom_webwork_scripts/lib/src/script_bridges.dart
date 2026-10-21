@@ -10,6 +10,7 @@ library;
 
 import 'dart:async';
 
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
@@ -63,7 +64,7 @@ class WebworkScriptRunScope {
   /// Per run, like everything else here: the interpreter is resident and the
   /// transcript is not, so a sink captured at registration would send every
   /// later run's output to the first run's panel.
-  final void Function(WebworkScriptStream stream, String text) output;
+  final void Function(TomOutputStream stream, String text) output;
 
   /// The D35 §3 context this run's tool calls execute against. Built even when
   /// `agentsApi` is withheld — the *registration* is what the flag gates, and
@@ -189,8 +190,8 @@ final class WebworkScriptGlobal {
 /// `stderr` are D32 §4.1's sinks and D33 §5.4's two streams, so a script that
 /// imports only `package:webwork` can write to both. `dart:io`'s own `stdout`
 /// and `stderr` land in the same transcript: the worker redirects them with
-/// `IOOverrides` (see `WebworkTranscriptStdout`). `print` is not here; the
-/// worker's zone captures it.
+/// `IOOverrides` (`tom_d4rt_host`'s `d4rtRunCapturing`). `print` is not here;
+/// the worker's zone captures it.
 final List<WebworkScriptGlobal> webworkScriptGlobals = [
   WebworkScriptGlobal(
     'document',
@@ -232,12 +233,12 @@ final List<WebworkScriptGlobal> webworkScriptGlobals = [
   WebworkScriptGlobal(
     'stdout',
     'OutputSink',
-    (scope) => WebworkScriptOutputSink(WebworkScriptStream.stdout, scope),
+    (scope) => WebworkScriptOutputSink(TomOutputStream.stdout, scope),
   ),
   WebworkScriptGlobal(
     'stderr',
     'OutputSink',
-    (scope) => WebworkScriptOutputSink(WebworkScriptStream.stderr, scope),
+    (scope) => WebworkScriptOutputSink(TomOutputStream.stderr, scope),
   ),
 ];
 
@@ -390,7 +391,7 @@ List<BridgedClass> webworkDomBridges() => [
 class WebworkScriptOutputSink {
   WebworkScriptOutputSink(this.stream, this._scope);
 
-  final WebworkScriptStream stream;
+  final TomOutputStream stream;
   final WebworkScriptRunScope Function() _scope;
 
   /// Writes [object] as one line.

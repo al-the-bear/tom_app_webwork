@@ -32,7 +32,7 @@ export 'src/script_bridges.dart'
         webworkScriptLibrary;
 export 'src/script_worker.dart'
     show
-        WebworkResidentScriptWorker,
-        WebworkScriptMessage,
-        WebworkScriptRequest,
-        webworkScriptWorkerMain;
+        WebworkScriptChannel,
+        WebworkScriptPayload,
+        WebworkScriptWorkerDelegate,
+        webworkScriptWorkerDelegate;

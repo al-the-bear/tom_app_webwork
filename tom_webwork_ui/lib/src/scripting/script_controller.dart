@@ -193,10 +193,10 @@ class WebworkScriptController extends ChangeNotifier {
   /// place: the lines are appended as they arrive and the drop count comes from
   /// the finished result, so there is no moment at which a caller has to decide
   /// which of two transcripts is the current one.
-  WebworkScriptTranscript transcriptFor(String locator, String sectionId) {
+  TomOutputTranscript transcriptFor(String locator, String sectionId) {
     final run = _runFor(locator, sectionId);
-    if (run == null) return WebworkScriptTranscript.empty;
-    return WebworkScriptTranscript(
+    if (run == null) return TomOutputTranscript.empty;
+    return TomOutputTranscript(
       lines: List.unmodifiable(run.output),
       droppedLines: run.result?.output.droppedLines ?? 0,
     );
@@ -504,7 +504,7 @@ class _Run {
 
   /// The D33 §5.4 lines, in arrival order. Bounded by the worker, which is the
   /// only end that can stop a runaway before it reaches the port.
-  final List<WebworkScriptOutput> output = [];
+  final List<TomOutputLine> output = [];
   WebworkScriptRunState state = WebworkScriptRunState.running;
   WebworkScriptResult? result;
 }

@@ -117,7 +117,6 @@ export 'src/scripting/content_views.dart';
 export 'src/scripting/dom.dart';
 export 'src/scripting/dom_command.dart';
 export 'src/scripting/script_host_contract.dart';
-export 'src/scripting/script_output.dart';
 export 'src/scripting/script_permissions.dart';
 export 'src/scripting/script_run_record.dart';
 export 'src/scripting/script_splice.dart';
