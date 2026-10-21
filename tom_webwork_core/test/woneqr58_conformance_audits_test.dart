@@ -148,24 +148,25 @@ class WebworkBackendMigration {
   });
 
   // ─────────────────────────────────────────────────────────────────────────
-  group('WONEQR58-2c S28 — one formula catalog, three callers', () {
-    final home = 'tom_webwork_core/$formulaCatalogHome';
+  group('WONEQR58-2c S28 — one formula catalog, several callers', () {
+    const home = formulaCatalogHome;
     final catalog = {
       'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
       home:
-          "final webworkFormulaCatalog = {};\n"
+          "final formulaCatalog = {};\n"
           "num call(String n) { switch (n) { case 'SUM': return 1; } "
           "return 0; }\n",
-      'tom_webwork_core/lib/src/formula/formula_engine.dart':
+      'tom_ai/core/tom_core_formula/lib/src/formula_engine.dart':
           'class FunctionCall {}\n',
     };
 
     test('WONEQR58-2c1: the real tree holds', () {
-      expect(auditFormulaCatalogDispatch(webworkRoot), isEmpty);
+      expect(auditFormulaCatalogDispatch(webworkRoot, workspaceRoot), isEmpty);
     });
 
     test('WONEQR58-2c2: the catalog alone may branch on a name', () {
-      expect(auditFormulaCatalogDispatch(fixture(catalog)), isEmpty);
+      final root = fixture(catalog);
+      expect(auditFormulaCatalogDispatch(root, root), isEmpty);
     });
 
     test('WONEQR58-2c3: a planted case \'SUM\' in a formula file fires; an '
@@ -184,7 +185,7 @@ class WebworkBackendMigration {
             "int f(String k) { switch (k) { case 'COUNT': return 1; } "
             "return 0; }\n",
       });
-      final violations = auditFormulaCatalogDispatch(root);
+      final violations = auditFormulaCatalogDispatch(root, root);
       expect(violations, hasLength(1));
       expect(violations.single.seam, 'S28');
       expect(violations.single.message, contains('grid_eval.dart'));
@@ -196,7 +197,7 @@ class WebworkBackendMigration {
         'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
         home: catalog[home]!,
       });
-      final violations = auditFormulaCatalogDispatch(root);
+      final violations = auditFormulaCatalogDispatch(root, root);
       expect(violations, hasLength(1));
       expect(violations.single.message, contains('scope collapsed'));
     });
@@ -204,12 +205,12 @@ class WebworkBackendMigration {
     test('WONEQR58-2c5: a missing home file is reported', () {
       final root = fixture({
         'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
-        'tom_webwork_core/lib/src/formula/formula_engine.dart':
+        'tom_ai/core/tom_core_formula/lib/src/formula_engine.dart':
             'class FunctionCall {}\n',
-        'tom_webwork_core/lib/src/formula/catalog_moved.dart':
-            'final webworkFormulaCatalog = {};\n',
+        'tom_ai/core/tom_core_formula/lib/src/catalog_moved.dart':
+            'final formulaCatalog = {};\n',
       });
-      final violations = auditFormulaCatalogDispatch(root);
+      final violations = auditFormulaCatalogDispatch(root, root);
       expect(violations, hasLength(1));
       expect(violations.single.message, contains('was not found'));
     });

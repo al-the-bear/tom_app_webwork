@@ -47,6 +47,9 @@ dependencies:
   tom_d4rt_dcli: ^1.5.0
   tom_webwork_core:
     path: ../tom_webwork_core
+  # The formula engine: grammar, function library, recalculation, lowering.
+  tom_core_formula:
+    path: ../../tom_ai/core/tom_core_formula
 
 dev_dependencies:
   # The protected value a password is held in.

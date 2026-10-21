@@ -104,6 +104,9 @@ dependencies:
   # compatibility promise, so the analyzer is pinned to an exact version and
   # moved only as a deliberate, tested change — never as a transitive float.
   analyzer: 10.2.0
+  # The formula engine: grammar, function library, recalculation, lowering.
+  tom_core_formula:
+    path: ../../tom_ai/core/tom_core_formula
 
 dev_dependencies:
   # The protected value a password is held in.

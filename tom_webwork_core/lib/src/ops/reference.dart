@@ -5,6 +5,7 @@
 /// section transitively embed itself is refused before it is written.
 library;
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import '../model/rich_text_sets.dart';
 import '../model/ref.dart';
 import '../model/ref_resolver.dart';
@@ -223,7 +224,7 @@ void webworkInsertReference({
             'another cell.',
           );
         }
-        sheet.cells[cell] = WebworkSheetCell.section(ref);
+        sheet.cells[cell] = FormulaCell.embedded(ref);
         content = {...host.content, ...codec.contentFromSheet(sheet)};
       case WebworkSectionType.script:
         if (line == null) break;

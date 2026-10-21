@@ -5,6 +5,7 @@ library;
 
 import 'dart:io';
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
@@ -36,7 +37,7 @@ Future<TomDeviceSettings> _device(Directory dir) async {
 }
 
 void main() {
-  tearDown(() => webworkUseFormulaBackend(const NativeFormulaBackend()));
+  tearDown(() => useFormulaBackend(const NativeFormulaBackend()));
 
   test('WONEQR15-A1: a device that states nothing evaluates natively',
       () async {
@@ -45,7 +46,7 @@ void main() {
     final choice = selectWebworkFormulaBackend(await _device(dir));
     expect(choice.active, 'native');
     expect(choice.selected, 'native');
-    expect(webworkFormulaBackend, isA<NativeFormulaBackend>());
+    expect(formulaBackend, isA<NativeFormulaBackend>());
   });
 
   test('WONEQR15-A2: a recorded choice takes effect at the next start',
@@ -55,11 +56,11 @@ void main() {
     final first = selectWebworkFormulaBackend(await _device(dir));
     expect(await first.select('d4rt'), isTrue);
     expect(first.active, 'native', reason: 'not applied to this process');
-    expect(webworkFormulaBackend, isA<NativeFormulaBackend>());
+    expect(formulaBackend, isA<NativeFormulaBackend>());
 
     final second = selectWebworkFormulaBackend(await _device(dir));
     expect(second.active, 'd4rt');
-    expect(webworkFormulaBackend, isA<D4rtFormulaBackend>());
+    expect(formulaBackend, isA<D4rtFormulaBackend>());
 
     // Back to the default is recorded as nothing.
     expect(await second.select('native'), isTrue);

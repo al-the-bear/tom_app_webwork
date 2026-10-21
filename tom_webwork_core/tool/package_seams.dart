@@ -2811,26 +2811,68 @@ List<SeamViolation> auditContextAcrossAwait(String webworkRoot) {
 // Seam 10 — the formula engine's home (S7)
 // ---------------------------------------------------------------------------
 
-/// S7: the formula parser and evaluator live in `tom_webwork_core`, and
-/// `tom_webwork_spreadsheets` is a **consumer, not the owner**.
+/// Where the formula engine lives, relative to the workspace root.
+const formulaEngineHome = 'tom_ai/core/tom_core_formula/lib';
+
+/// The public type names [formulaEngineHome] declares, read from its source.
+Set<String> formulaEngineTypeNames(String workspaceRoot) {
+  final dir = Directory(p.join(workspaceRoot, formulaEngineHome));
+  if (!dir.existsSync()) return const {};
+  final declaration = RegExp(
+    r'^(?:abstract\s+|final\s+|sealed\s+|base\s+|interface\s+)*'
+    r'(?:class|enum|mixin|typedef|extension\s+type)\s+([A-Z]\w*)',
+    multiLine: true,
+  );
+  return {
+    for (final file in dir.listSync(recursive: true).whereType<File>())
+      if (file.path.endsWith('.dart'))
+        for (final match in declaration.allMatches(
+          stripDartComments(file.readAsStringSync()),
+        ))
+          match.group(1)!,
+  };
+}
+
+/// S7: the formula engine lives in `tom_core_formula`, and every Webwork
+/// package is a **consumer, not an owner**.
 ///
-/// The obligation exists because of who else needs the engine. D5 §7 requires
-/// a sheet to project its *computed* values, and the serialize visitor runs
+/// The obligation exists because of who needs the engine. D5 §7 requires a
+/// sheet to project its *computed* values, and the serialize visitor runs
 /// headless — in export backends, print jobs and the D35 agent tools, none of
 /// which can reach a Flutter package. S28 then requires **one** function
-/// library with three callers, and a catalog that lived in the grid package
-/// could not have two of them.
+/// library with several callers, and a catalog copied into a Webwork package
+/// would be a second one.
 ///
 /// The rule is stated on **declarations**, not imports: a consumer naming
 /// `SheetEngine` is the design, and a consumer *declaring* one is the
-/// divergence. That is also why it cannot be expressed as an entry-point rule
-/// — nothing about the import graph distinguishes the two.
-List<SeamViolation> auditFormulaEngineHome(String webworkRoot) {
+/// divergence. The names are read from `tom_core_formula` itself — every public
+/// type it declares — so a type added there is covered the day it lands. A
+/// Webwork type named after one, bare or with the `Webwork` prefix, is a copy
+/// unless it extends or implements the shared type, which makes it an instance.
+List<SeamViolation> auditFormulaEngineHome(
+  String webworkRoot,
+  String workspaceRoot,
+) {
   final violations = <SeamViolation>[];
-  const owned = ['FormulaParser', 'FormulaEvaluator', 'SheetEngine'];
-  const home = 'tom_webwork_core';
-
-  var homeDeclares = false;
+  final owned = formulaEngineTypeNames(workspaceRoot);
+  const anchors = {'FormulaParser', 'FormulaEvaluator', 'SheetEngine'};
+  if (!owned.containsAll(anchors)) {
+    return [
+      SeamViolation(
+        'S7',
+        '$formulaEngineHome declares none of ${anchors.join(', ')} — the engine '
+            'moved or was renamed, so the walk would prove nothing.',
+      ),
+    ];
+  }
+  final names = {
+    for (final name in owned) ...{name, 'Webwork$name'},
+  }.map(RegExp.escape).join('|');
+  final declaration = RegExp(
+    r'^(?:abstract\s+|final\s+|sealed\s+|base\s+|interface\s+)*'
+    '(?:class|enum|mixin|typedef|extension\\s+type)\\s+($names)\\b',
+    multiLine: true,
+  );
   for (final pubspec in packagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     final lib = Directory(p.join(pubspec.directory, 'lib'));
@@ -2838,33 +2880,20 @@ List<SeamViolation> auditFormulaEngineHome(String webworkRoot) {
     for (final file in lib.listSync(recursive: true).whereType<File>()) {
       if (!file.path.endsWith('.dart')) continue;
       final source = stripDartComments(file.readAsStringSync());
-      for (final symbol in owned) {
-        if (!RegExp('\\bclass\\s+$symbol\\b').hasMatch(source)) continue;
-        if (pubspec.name == home) {
-          homeDeclares = true;
-          continue;
-        }
+      for (final match in declaration.allMatches(source)) {
+        final name = match.group(1)!;
+        if (_buildsOnShared(source, match, name)) continue;
         violations.add(
           SeamViolation(
             'S7',
-            '${pubspec.name} declares $symbol in ${p.basename(file.path)}; the '
-                'formula engine lives in $home because D5 §7 projects computed '
-                'values from a headless walk and S28 wants one catalog with '
-                'three callers.',
+            '${pubspec.name} declares $name in ${p.basename(file.path)}; the '
+                'formula engine lives in tom_core_formula because D5 §7 '
+                'projects computed values from a headless walk and S28 wants '
+                'one catalog with several callers.',
           ),
         );
       }
     }
-  }
-
-  if (!homeDeclares) {
-    violations.add(
-      SeamViolation(
-        'S7',
-        'no file in $home declares any of ${owned.join(', ')} — the walk found '
-            'nothing, so it proved nothing.',
-      ),
-    );
   }
   return violations;
 }
@@ -3127,7 +3156,7 @@ List<SeamViolation> auditStoreTransportHooks(String webworkRoot) {
 
 /// The D7 §3.1 catalog names, as a formula writes them.
 ///
-/// Listed here rather than read from `webworkFormulaCatalog`, for the reason
+/// Listed here rather than read from `formulaCatalog`, for the reason
 /// [contentTypePackages] is listed: a check that derived its subject from the
 /// thing under test would pass the day somebody emptied the map.
 const formulaCatalogNames = <String>{
@@ -3139,7 +3168,8 @@ const formulaCatalogNames = <String>{
 
 /// The one file permitted to dispatch on a catalog name, relative to
 /// `tom_webwork_core`.
-const formulaCatalogHome = 'lib/src/formula/formula_functions.dart';
+const formulaCatalogHome =
+    'tom_ai/core/tom_core_formula/lib/src/formula_functions.dart';
 
 /// A file is *about formulas* when it names one of these. A second catalog
 /// implementation has to receive a parsed call, so it names one too.
@@ -3147,8 +3177,8 @@ const formulaMachinerySymbols = <String>[
   'FunctionCall',
   'FormulaNode',
   'FormulaEvaluator',
-  'webworkFormulaCatalog',
-  'WebworkFormulaFunction',
+  'formulaCatalog',
+  'FormulaFunction',
 ];
 
 /// S28: **one formula function library, three callers** — no second dispatch
@@ -3184,20 +3214,27 @@ const formulaMachinerySymbols = <String>[
 /// back the catalog's own function objects, which a parallel map could not.
 ///
 /// Comments are stripped first, so a doc comment may still explain the rule.
-List<SeamViolation> auditFormulaCatalogDispatch(String webworkRoot) {
+List<SeamViolation> auditFormulaCatalogDispatch(
+  String webworkRoot,
+  String workspaceRoot,
+) {
   final violations = <SeamViolation>[];
   var scanned = 0;
   var homeSeen = false;
+  final home = p.normalize(p.join(workspaceRoot, formulaCatalogHome));
+  final roots = <(String, String)>[
+    for (final pubspec in packagesIn(webworkRoot))
+      if (pubspec.name.startsWith('tom_webwork_'))
+        (pubspec.name, p.join(pubspec.directory, 'lib')),
+    ('tom_core_formula', p.join(workspaceRoot, formulaEngineHome)),
+  ];
 
-  for (final pubspec in packagesIn(webworkRoot)) {
-    if (!pubspec.name.startsWith('tom_webwork_')) continue;
-    final lib = Directory(p.join(pubspec.directory, 'lib'));
+  for (final (package, libPath) in roots) {
+    final lib = Directory(libPath);
     if (!lib.existsSync()) continue;
     for (final file in lib.listSync(recursive: true).whereType<File>()) {
       if (!file.path.endsWith('.dart')) continue;
-      final relative = p.relative(file.path, from: pubspec.directory);
-      final isHome =
-          pubspec.name == 'tom_webwork_core' && relative == formulaCatalogHome;
+      final isHome = p.normalize(file.absolute.path) == home;
       if (isHome) homeSeen = true;
       final source = stripDartComments(file.readAsStringSync());
       if (!formulaMachinerySymbols.any((s) => source.contains(s))) continue;
@@ -3208,10 +3245,11 @@ List<SeamViolation> auditFormulaCatalogDispatch(String webworkRoot) {
         violations.add(
           SeamViolation(
             'S28',
-            '${pubspec.name}/$relative branches on the catalog name "$name". '
-                'The 24 D7 §3.1 functions live once, in $formulaCatalogHome, and '
-                'every caller dispatches through webworkFormulaCatalog — a '
-                'second branch is the divergence D34 §4.4 exists to catch.',
+            '$package/${p.relative(file.path, from: p.dirname(libPath))} '
+                'branches on the catalog name "$name". The 24 D7 §3.1 '
+                'functions live once, in $formulaCatalogHome, and every caller '
+                'dispatches through formulaCatalog — a second branch is the '
+                'divergence D34 §4.4 exists to catch.',
           ),
         );
       }
@@ -4297,57 +4335,22 @@ const prefixedEntryPoints = <String>[
 ];
 
 /// A public name another specification fixes, and so keeps without the
-/// prefix (D2 §1.1).
-///
-/// [name] is matched exactly unless [family] is set, in which case it is a
-/// prefix that must be followed by an upper-case letter — `Formula` covers
-/// `FormulaValue` and `formula` covers `formulaSum`, but neither covers a
-/// name that merely starts with the same letters.
+/// prefix (D2 §1.1), matched exactly.
 class PrefixExemption {
-  const PrefixExemption(this.name, this.source, {this.family = false});
+  const PrefixExemption(this.name, this.source);
 
   final String name;
 
   /// The specification section that fixes the name.
   final String source;
-  final bool family;
 
-  bool covers(String declared) {
-    if (!family) return declared == name;
-    if (!declared.startsWith(name) || declared.length == name.length) {
-      return false;
-    }
-    final next = declared[name.length];
-    return next.toUpperCase() == next && next.toLowerCase() != next;
-  }
+  bool covers(String declared) => declared == name;
 }
 
 /// The one list of exemptions. D2 §1.1 states the same list in prose; a name
 /// added here is a spec decision, and one that no longer matches a declared
 /// name fails the audit, so the list cannot outlive what it exempts.
 const prefixExemptions = <PrefixExemption>[
-  // D34 — the formula pipeline. The value type, the port and its backends,
-  // the parser and the AST are named by D34 §1.2, §4 and §5.3 and by D7 §2.1;
-  // the shared function library is D34 §5.
-  PrefixExemption('Formula', 'D34 §4, §5.3; D7 §2.1', family: true),
-  PrefixExemption(
-    'formula',
-    'D34 §5 (the shared function library)',
-    family: true,
-  ),
-  PrefixExemption('NativeFormulaBackend', 'D34 §4.2'),
-  PrefixExemption('SheetEngine', 'D34 §1, D7 §4 (the recalculation engine)'),
-  PrefixExemption('BinaryOp', 'D7 §2.1, D34 §1.2 (formula AST)'),
-  PrefixExemption('BoolLiteral', 'D7 §2.1, D34 §1.2 (formula AST)'),
-  PrefixExemption('CellReference', 'D7 §2.1, D34 §1.2 (formula AST)'),
-  PrefixExemption('ErrorLiteral', 'D7 §2.1, D34 §1.2 (formula AST)'),
-  PrefixExemption('FunctionCall', 'D7 §2.1, D34 §1.2 (formula AST)'),
-  PrefixExemption('NumberLiteral', 'D7 §2.1, D34 §1.2 (formula AST)'),
-  PrefixExemption('RangeReference', 'D7 §2.1, D34 §1.2 (formula AST)'),
-  PrefixExemption('StringLiteral', 'D7 §2.1, D34 §1.2 (formula AST)'),
-  PrefixExemption('UnaryOp', 'D7 §2.1, D34 §1.2 (formula AST)'),
-  // D7 — the cell model.
-  PrefixExemption('CellAddress', 'D7 §1.1'),
   // D32 — the scripting environment's types, under the names D32 gives them.
   PrefixExemption('ScriptProfile', 'D32 §4.3'),
   PrefixExemption('ScriptingPermissionSet', 'D32 §4.3, §4.3.2'),
@@ -4801,7 +4804,7 @@ List<SeamViolation> auditPublicPrefix(String webworkRoot) {
     violations.add(
       SeamViolation(
         'PREFIX',
-        'the exemption for ${exemption.name}${exemption.family ? '*' : ''} '
+        'the exemption for ${exemption.name} '
             '(${exemption.source}) matches no unprefixed name core exports. '
             'Remove it here and in D2 §1.1.',
       ),
@@ -5280,7 +5283,7 @@ bool _buildsOnShared(String source, RegExpMatch match, String name) {
   final header = source.substring(match.end, open);
   final base = name.startsWith('Webwork') ? name.substring(7) : name;
   return RegExp(
-    '\\b(?:extends|implements|with)\\b[^;]*\\bTom$base\\b',
+    '\\b(?:extends|implements|with)\\b[^;]*\\b(?:Tom)?$base\\b',
   ).hasMatch(header);
 }
 
@@ -5537,8 +5540,8 @@ final List<SeamAudit> seamAudits = [
     run: (w, _) => auditSingleWalk(w),
   ),
   (
-    label: 'S7       the formula engine lives in core',
-    run: (w, _) => auditFormulaEngineHome(w),
+    label: 'S7       the formula engine lives in tom_core_formula',
+    run: (w, ws) => auditFormulaEngineHome(w, ws),
   ),
   (
     label: 'S8-A     one authoring path to the collaboration store',
@@ -5553,8 +5556,8 @@ final List<SeamAudit> seamAudits = [
     run: (w, _) => auditStoreTransportHooks(w),
   ),
   (
-    label: 'S28      one formula catalog, three callers',
-    run: (w, _) => auditFormulaCatalogDispatch(w),
+    label: 'S28      one formula catalog, several callers',
+    run: (w, ws) => auditFormulaCatalogDispatch(w, ws),
   ),
   (
     label: 'D35-2    a script\'s tool set is derived, not listed',

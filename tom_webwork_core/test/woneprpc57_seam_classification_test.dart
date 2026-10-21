@@ -56,58 +56,73 @@ void main() {
   String pubspec(String name) =>
       'name: $name\nenvironment:\n  sdk: ^3.10.8\n';
 
-  group('WONEPRPC57 S7 — the formula engine lives in core', () {
+  group('WONEPRPC57 S7 — the formula engine lives in tom_core_formula', () {
+    const engine = 'tom_ai/core/tom_core_formula/lib/src/engine.dart';
+    const engineSource =
+        'class SheetEngine {}\nclass FormulaParser {}\n'
+        'class FormulaEvaluator {}\nclass FormulaSheet {}\n';
+
     test('C57-01: the real tree holds [0921]', () {
-      expect(auditFormulaEngineHome(webworkRoot), isEmpty,
-          reason: 'D5 §7 projects computed values from a headless walk, so the '
-              'engine cannot live behind a Flutter package');
+      expect(
+        auditFormulaEngineHome(webworkRoot, workspaceRoot),
+        isEmpty,
+        reason:
+            'D5 §7 projects computed values from a headless walk, so the '
+            'engine cannot live behind a Flutter package',
+      );
     });
 
-    test('C57-02: a consumer declaring an engine fires [0921]', () {
+    test('C57-02: a Webwork package declaring an engine type, bare or '
+        'Webwork-prefixed, fires [0921]', () {
       final offending = fixture({
+        engine: engineSource,
         'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
-        'tom_webwork_core/lib/src/formula/engine.dart':
-            'class SheetEngine {}\nclass FormulaParser {}',
-        'tom_webwork_spreadsheets/pubspec.yaml':
-            pubspec('tom_webwork_spreadsheets'),
-        // The divergence S28 is about: a second catalog, in the grid package.
+        'tom_webwork_core/lib/src/sheet.dart': 'class WebworkFormulaSheet {}',
+        'tom_webwork_spreadsheets/pubspec.yaml': pubspec(
+          'tom_webwork_spreadsheets',
+        ),
+        // The divergence S28 is about: a second engine, in the grid package.
         'tom_webwork_spreadsheets/lib/src/grid_engine.dart':
             'class SheetEngine {}',
       });
 
-      final violations = auditFormulaEngineHome(offending);
-      expect(violations, hasLength(1));
-      expect(violations.single.seam, 'S7');
-      expect(violations.single.message, contains('tom_webwork_spreadsheets'));
-      expect(violations.single.message, contains('SheetEngine'));
+      final violations = auditFormulaEngineHome(offending, offending);
+      expect(violations, hasLength(2));
+      expect(violations.map((v) => v.seam).toSet(), {'S7'});
+      final text = violations.map((v) => v.message).join('\n');
+      expect(text, contains('tom_webwork_spreadsheets declares SheetEngine'));
+      expect(text, contains('tom_webwork_core declares WebworkFormulaSheet'));
     });
 
-    test(
-        'C57-03: a consumer that merely *names* the engine does not fire '
-        '[0921]', () {
+    test('C57-03: a consumer that merely *names* the engine, or builds an '
+        'instance of a shared type, does not fire [0921]', () {
       // The rule is on declarations. A grid using `SheetEngine` is the design;
       // stated as an import ban it would forbid the consumer from consuming.
       final clean = fixture({
+        engine: engineSource,
         'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
-        'tom_webwork_core/lib/engine.dart': 'class FormulaEvaluator {}',
-        'tom_webwork_spreadsheets/pubspec.yaml':
-            pubspec('tom_webwork_spreadsheets'),
+        'tom_webwork_core/lib/sheets.dart':
+            'class WebworkFormulaSheet implements FormulaSheet {}',
+        'tom_webwork_spreadsheets/pubspec.yaml': pubspec(
+          'tom_webwork_spreadsheets',
+        ),
         'tom_webwork_spreadsheets/lib/grid.dart':
             'void draw(FormulaEvaluator e) { e.toString(); }',
       });
-      expect(auditFormulaEngineHome(clean), isEmpty);
+      expect(auditFormulaEngineHome(clean, clean), isEmpty);
     });
 
-    test('C57-04: a tree where core declares nothing is reported [0921]', () {
+    test('C57-04: a tree where tom_core_formula declares no engine is '
+        'reported [0921]', () {
       // Anti-vacuity. Without it the check passes on an empty checkout, and
       // would keep passing if the engine were deleted.
       final empty = fixture({
+        'tom_ai/core/tom_core_formula/lib/nothing.dart': 'class Unrelated {}',
         'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
-        'tom_webwork_core/lib/nothing.dart': 'class Unrelated {}',
       });
-      final violations = auditFormulaEngineHome(empty);
+      final violations = auditFormulaEngineHome(empty, empty);
       expect(violations, hasLength(1));
-      expect(violations.single.message, contains('proved nothing'));
+      expect(violations.single.message, contains('prove nothing'));
     });
   });
 

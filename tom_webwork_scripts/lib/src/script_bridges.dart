@@ -10,6 +10,7 @@ library;
 
 import 'dart:async';
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_d4rt/d4rt.dart';
 import 'package:tom_d4rt_dcli/d4rt_bridges.b.dart';
@@ -214,13 +215,16 @@ final List<WebworkScriptGlobal> webworkScriptGlobals = [
   WebworkScriptGlobal(
     'formula',
     'Formula',
-    (scope) => WebworkFormulaNamespace(
-      // The root is never a password section, so its model section is the
-      // live one and names the run's replica.
-      document: scope().context.document.root.rawSection.document,
-      // D34 §5.4: a sheet reference resolves from the run's document through
-      // the run's resolver — inside a worker, the replica and nothing else.
-      resolver: scope().context.dom.resolver,
+    (scope) => FormulaNamespace(
+      references: WebworkSheetReferences(
+        // The root is never a password section, so its model section is the
+        // live one and names the run's replica.
+        scope().context.document.root.rawSection.document,
+        // D34 §5.4: a sheet reference resolves from the run's document
+        // through the run's resolver — inside a worker, the replica and
+        // nothing else.
+        documents: scope().context.dom.resolver,
+      ),
     ),
   ),
   WebworkScriptGlobal(
@@ -1108,8 +1112,8 @@ BridgedClass _datasetViewBridge() => BridgedClass(
 
 /// The `formula` namespace, built **from the tables** rather than by hand.
 ///
-/// Every member comes from `webworkFormulaScriptNames` or
-/// `webworkFormulaRangeAliases` in core, so this bridge holds no per-function
+/// Every member comes from `formulaScriptNames` or
+/// `formulaRangeAliases` in core, so this bridge holds no per-function
 /// code at all — which is what makes "one library, three callers" true of the
 /// bridge as well as of the library. A catalog function added tomorrow appears
 /// here with no edit, and no function can appear here that the grid does not
@@ -1120,17 +1124,17 @@ BridgedClass _datasetViewBridge() => BridgedClass(
 /// values — which is exactly what an aggregate expects and what the grid hands
 /// its own functions for a range argument.
 BridgedClass _formulaNamespaceBridge() => BridgedClass(
-  nativeType: WebworkFormulaNamespace,
+  nativeType: FormulaNamespace,
   name: 'Formula',
   methods: {
-    for (final member in WebworkFormulaNamespace.memberNames)
+    for (final member in FormulaNamespace.memberNames)
       member: (_, target, positional, named, typeArgs) => formulaValueToDart(
-        (target as WebworkFormulaNamespace).invoke(member, [
+        (target as FormulaNamespace).invoke(member, [
           for (final value in positional) _formulaArgument(value),
         ]),
       ),
     'sheet': (_, target, positional, named, typeArgs) =>
-        (target as WebworkFormulaNamespace).sheet(positional[0]! as String),
+        (target as FormulaNamespace).sheet(positional[0]! as String),
   },
 );
 
@@ -1156,17 +1160,17 @@ BridgedClass _formulaErrorBridge() => BridgedClass(
 /// The D34 §5.2 cross-section sheet — `formula.sheet(ref)`. Its cells come back
 /// as plain Dart, its ranges as lists, the same as every other result.
 BridgedClass _formulaSheetBridge() => BridgedClass(
-  nativeType: WebworkFormulaSheetReference,
+  nativeType: FormulaSheetReference,
   name: 'FormulaSheet',
   methods: {
     'cell': (_, target, positional, named, typeArgs) => formulaValueToDart(
-      (target as WebworkFormulaSheetReference).cell(
+      (target as FormulaSheetReference).cell(
         positional[0]! as int,
         positional[1]! as int,
       ),
     ),
     'range': (_, target, positional, named, typeArgs) => formulaValueToDart(
-      (target as WebworkFormulaSheetReference).range(
+      (target as FormulaSheetReference).range(
         positional[0]! as int,
         positional[1]! as int,
         positional[2]! as int,

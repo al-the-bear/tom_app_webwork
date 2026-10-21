@@ -49,6 +49,9 @@ dependencies:
   # The index contract, the property-query evaluator and the backlink index.
   tom_core_query:
     path: ../../tom_ai/core/tom_core_query
+  # The formula engine: grammar, function library, recalculation, lowering.
+  tom_core_formula:
+    path: ../../tom_ai/core/tom_core_formula
 
 dev_dependencies:
   # KDBX storage: the record store, the settings container and its groups,

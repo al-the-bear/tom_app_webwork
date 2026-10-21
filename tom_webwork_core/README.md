@@ -301,11 +301,11 @@ A calendar target refuses a selection containing an undated unit and names it
 extraction neither invents a date nor extracts only the dated half.
 
 Moving sheet cells needs formulas that can be **read and written back**, so
-the formula grammar carries D7 §2.2's `$` markers and §2.3's cross-section
-references (`='#<uuid>'!B2`), `webworkFormulaSource` prints an AST as source,
-and `webworkRewriteFormula` moves references by rewriting nodes rather than
+the formula grammar of `tom_core_formula` carries D7 §2.2's `$` markers and §2.3's cross-section
+references (`='#<uuid>'!B2`), `formulaSource` prints an AST as source,
+and `rewriteFormulaReferences` moves references by rewriting nodes rather than
 text. A reference into another sheet evaluates through
-`SheetEngine.forSection`; a cycle across sheets is a cycle of cells.
+`webworkSheetEngine`; a cycle across sheets is a cycle of cells.
 
 Copy, paste and fill (D7 §2.2, §5.4) are the other consumer of the `$`
 markers, in `formula/sheet_clipboard.dart`. `webworkShiftFormula` moves every
@@ -2343,119 +2343,68 @@ its bytes (§1.3), so material read back from settings routinely names a file it
 has not opened; that is what lets a start-up skip such an entry rather than
 throw on it.
 
-## One formula function library, three callers
+## The formula engine and its binding to sections (D7, D34)
 
-The D7 §3.1 catalog — all 24 functions — the operators and the coercion rules
-live once, in `lib/src/formula/formula_functions.dart`, as plain Dart. Three
-callers reach the **same objects**: the native backend's `FormulaEvaluator`, a
-script's `formula` namespace, and `tom_webwork_scripts`' D4rt formula backend,
-whose lowered expressions name these functions.
+The formula engine is the shared `tom_core_formula` package: the grammar and its
+printer (`formulaSource`), the D7 §3.1 catalog and the operators as **one
+function library** (`formulaCatalog`, a map of named functions rather than a
+`switch`, so the evaluator, a script's `formula` namespace and the D4rt
+backend's lowered expressions reach the same objects — seam S28), the sealed
+`FormulaValue` of D34 §5.3 with the D7 §4.3 tokens written once on
+`FormulaErrorCode`, the recalculation scheduler `SheetEngine` with its one
+Tarjan pass per recalculation, the D34 lowering (`lowerFormula`, memoised in
+`formulaLowering`, never stored) and the `FormulaEvaluationBackend` port with
+`NativeFormulaBackend`. Its README describes them. Core names no interpreter —
+the second backend, `D4rtFormulaBackend`, lives in `tom_webwork_scripts` (S29),
+and a composition root chooses the process's backend with `useFormulaBackend`.
 
-`webworkFormulaCatalog` is a **map of named functions** rather than a `switch`,
-and that is the whole of what makes seam S28 checkable: "the same object the
-catalog resolves for `SUM`" has to be something a caller — or a test — can
-hold. The evaluator dispatched through a `switch (node.name)` until this
-existed, so "one library, three callers" was a statement about intent.
+What core owns is the **sheet** and how a section's formulas reach other
+sections:
 
-Every catalog function takes a list of **thunks** and most call all of them
-immediately. `IF` does not, which is the reason for the shape: D34 §5.2
-requires the unused branch not to be evaluated, and a uniform eager signature
-cannot express that without `IF` growing a second, lazy implementation
-elsewhere. A range argument's thunk yields the list of the range's values; an
-*operand* keeps the D7 rule that a bare range in scalar position is `#VALUE!`.
+- **The body.** `WebworkSheet` holds the columns, the D7 §1.1 `rows:`
+  overrides and the cells, which are `tom_core_formula`'s `FormulaCell` keyed by
+  `CellAddress`. A §5.3 `$ref` cell is an **embedded** cell whose payload is the
+  `WebworkRef` it names, read back through the `ref` extension; the engine never
+  looks inside it, so a section cell reads `#VALUE!` as a scalar and is skipped
+  by an aggregate (D7 §4.4). `webworkSheetCellFromMap` and
+  `webworkSheetCellToMap` are the §5.3 cell mapping; the `WebworkSheetCodec`
+  reads and writes the whole body and refuses a `columns` list whose keys are
+  not their positions' letters (§1.1) with a `WebworkFormatException` naming the
+  section. A sheet's search text (`webworkSectionPlainText`) is the §7
+  projection: literal values and formula sources, row-major and tab-separated.
+- **References.** `WebworkSheetReferences` is core's `FormulaReferenceResolver`:
+  a D7 §2.3 reference (`='#<uuid>'!B2`) is a D1 §4 unified reference, resolved
+  from the document holding the formula — a locator is relative to that
+  document, format spec §4.1 — through a `WebworkDocumentResolver`, and it names
+  a `spreadsheet` section whose cells the codec reads; a reference into a
+  section that is not a spreadsheet, or into a document the resolver does not
+  hold, is `#REF!` throughout. An internal reference to the sheet's own section
+  is a local one. The engine indexes a formula's reads of other sheets by
+  section id (`FormulaCellKey`), so an edit in a section finds its readers
+  however each spelled the reference. `webworkSheetEngine(section)` builds the
+  engine over a section's body with those references; given the body already
+  read, it computes over that body's cells, so an edit through the engine is in
+  the body an editor then stores.
+- **Across sheets.** `WebworkSheetEngines` (`lib/src/formula/sheet_engines.dart`)
+  holds one engine per `spreadsheet` section of every document it `follow`s,
+  fed by each document's D2 §8.2 stream: when a sheet's body changes, its
+  engine is brought in line (`SheetEngine.synchronize` — nothing to apply when
+  the edit was made through the engine, as the grid makes it) and every other
+  engine recalculates the cells that read a changed one, and on down the chain,
+  across documents through the resolver it was given. `recalculated` reports
+  what changed in which sheet, and `sheetFor` hands out the body an engine
+  computes over. It is in core so a headless caller recalculates as the editor
+  does; the shell owns one and feeds it its open documents.
+- **Scripts.** A script's `formula.sheet(ref)` resolves through a
+  `FormulaNamespace` whose references are `WebworkSheetReferences` over the
+  run's document and the run's resolver (`WebworkDom.resolver`: the document
+  under its own locator plus what the owner lends). A document the resolver does
+  not hold is `#REF!` throughout — inside a worker that is every other open
+  document, since the owner lends none across the isolate.
 
-Everything computes over the **sealed `FormulaValue`** of D34 §5.3
-(`lib/src/formula/formula_value.dart`): `FormulaNumber`, `FormulaText`,
-`FormulaBoolean`, `FormulaBlank`, `FormulaSection`, `FormulaRange`,
-`FormulaError`. It is the engine's value type — `SheetEngine.valueOf` answers
-one — so every coercion helper is an exhaustive `switch` and a variant added
-later is a compile error in the helper that forgot it. A section cell is its own
-variant, distinct from the `#VALUE!` a formula reading it computes (D7 §4.4).
-The D7 §4.3 tokens are written once, on `FormulaErrorCode`, and a test holds
-that no other `lib/` file writes one as a literal.
-
-The script-facing names come from tables (`webworkFormulaScriptNames`, the
-single-range aliases, the operator names, the constructors), so the bridge is
-built *from* them and holds no per-function code — a catalog function added
-tomorrow appears in the `formula` namespace with no edit, and none can appear
-there that the grid does not also have. The sealed type stops at the script
-boundary: results reach a script as plain Dart, an error as a `FormulaError` it
-can hold. `formula.sheet(ref)` resolves a D7 §2.3 reference **from** the run's
-document **through** the run's resolver (`WebworkDom.resolver`: the document
-under its own locator plus what the owner lends), exactly as a cell's reference
-resolves, and reads it by 0-based index (`WebworkFormulaSheetReference`); the
-sheet it names reads its own references from its own document. A document the
-resolver does not hold is `#REF!` throughout — inside a worker that is every
-other open document, since the owner lends none across the isolate.
-
-## Lowering and the evaluation port (D34 §2–§4)
-
-Every formula has a **lowered form** — its canonical Dart rendering over exactly
-two free names, `formula` (the library above) and `currentSheet` (the formula's
-own sheet): `=SUM(A1:C3)` lowers to
-`formula.rangeSum(currentSheet.range(0, 0, 2, 2))`. `webworkLowerFormula`
-(`lib/src/formula/formula_lowering.dart`) builds it from the AST out of a closed
-vocabulary — the name tables, integer indices, escaped literals — so no document
-content can become an identifier, and an unknown function name lowers to
-`formula.error(FormulaErrorCode.name)` rather than reaching the output. A
-formula is therefore confined by construction, whichever backend evaluates it.
-
-The lowered string is a pure function of the source and is memoised on it in
-`webworkFormulaLowering`, a bounded in-memory LRU (4096 entries by default). It
-is **never stored**: not a fourth cell key, not in a fragment, a projection or
-the search index. Dependencies are still extracted from the AST before any
-lowering, so recalculation scope does not depend on it.
-
-`SheetEngine` is the scheduler: it owns the dependency graph and the order, and
-evaluates each formula cell through the `FormulaEvaluationBackend` port
-(`lib/src/formula/formula_backend.dart`), handing it a `FormulaProgram` (source,
-AST, lazily the lowered string) and a `FormulaEvaluationContext` (the sheet as a
-`WebworkFormulaSheet`, and the resolver behind `formula.sheet(…)`). A sheet's
-`cell` is a scalar read — a section cell answers `#VALUE!` — and its `range`
-keeps every value for an aggregate to skip, so both backends meet that rule in
-one place; a range or section as a cell's *result* is `#VALUE!`
-(`webworkFormulaCellResult`). `NativeFormulaBackend` walks the AST and is the
-default; exactly one backend is active per process, set by a composition root
-with `webworkUseFormulaBackend` before any sheet is evaluated. The context is the
-whole of what a backend resolves through (S7): driven with a stub sheet and a
-stub `sheet:` resolver, `=A1+B2`, `=SUM(A1:B2)` and a §2.3 reference ask them
-for exactly the addresses the formula names and compute what they answer
-(`test/woneqr58_formula_resolution_test.dart`). Core names no
-interpreter — the second backend lives in `tom_webwork_scripts` (S29).
-
-The dependency index holds both halves of D7 §4.1: the cells of its own sheet a
-formula reads, and the `(sectionId, address)` pairs (`FormulaCellKey`) it reads
-in other sheets through §2.3 — `crossDependenciesOf`, `readersOf`. A reference
-to the sheet's own section id is a local one. Each recalculation is **one
-Tarjan pass** over the formula graph — this sheet's dirty formulas plus, for
-their cycle status, every formula of another sheet they reach — which gives the
-evaluation order and the cycles together, linear in the cells visited. Every
-cell on **or downstream of** a cycle is `#CYCLE!` (§4.3), decided from the graph
-and not from which branch an `IF` took, so a cell does not compute a value that
-depends on how its cycle happened to be walked; breaking the cycle recovers them
-all on the same edit. A chain is walked iteratively, so its depth is not bounded
-by the call stack.
-
-`WebworkSheetEngines` (`lib/src/formula/sheet_engines.dart`) carries an edit
-**across** sheets. It holds one engine per `spreadsheet` section of every
-document it `follow`s, fed by each document's D2 §8.2 stream: when a sheet's
-body changes, its engine is brought in line (`SheetEngine.synchronize` — nothing
-to apply when the edit was made through the engine, as the grid makes it) and
-every other engine recalculates the cells that read a changed one, and on down
-the chain, across documents through the resolver it was given.
-`recalculated` reports what changed in which sheet. It is in core so a headless
-caller recalculates as the editor does; the shell owns one and feeds it its open
-documents.
-
-Comparison follows D7 §4.2 as amended by woneqr42: `=` `<>` and `<` `<=` `>`
-`>=` alike compare numerically when both sides coerce to numbers and otherwise
-as text, case-insensitively — so `="apple"<"BANANA"` is `TRUE` rather than
-`#VALUE!`. A range or a section cell is still not a scalar.
-
-The codec refuses a `columns` list whose keys are not their positions' letters
-(§1.1) with a `WebworkFormatException` naming the section. A sheet's search text
-(`webworkSectionPlainText`) is the §7 projection: literal values and formula
-sources, row-major and tab-separated.
+The D34 §4.4 conformance corpus and the §4.5 benchmark are `tom_core_formula`'s
+(`package:tom_core_formula/testing.dart`); `tom_webwork_scripts` runs the corpus
+through both backends.
 
 ## Row and column operations (D7 §6)
 

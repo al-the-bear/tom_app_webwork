@@ -5,6 +5,7 @@
 /// source through a save, and a linear cold load.
 library;
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -65,7 +66,7 @@ void main() {
           'B3': {'formula': "='#$_sheetB'!B1+1"},
         }),
       ]);
-      final engine = SheetEngine.forSection(doc.sections[_sheetB]!);
+      final engine = webworkSheetEngine(doc.sections[_sheetB]!);
       expect(engine.crossDependenciesOf(at('B1')), {(_sheetA, at('A1'))});
       expect(engine.crossDependenciesOf(at('B2')),
           {(_sheetA, at('A1')), (_sheetA, at('A2'))});
@@ -125,7 +126,8 @@ void main() {
       // Not yet stored: nothing has been said to the other sheets.
       expect(engineT.valueOf(at('A1')), const FormulaNumber(20));
       const WebworkSheetCodec()
-          .storeSheetInSection(doc1.sections[_sheetA]!, engineA.sheet);
+          .storeSheetInSection(
+              doc1.sections[_sheetA]!, engines.sheetFor(doc1.sections[_sheetA]!)!);
 
       expect(engines.engineFor(doc1.sections[_sheetB]!)!.valueOf(at('B1')),
           const FormulaNumber(5));
@@ -182,14 +184,14 @@ void main() {
     test('WONEQR42-6: every cell downstream of a cycle is #CYCLE!, even where '
         'IF skips the branch; a non-member reading none of it is not [1003]',
         () {
-      final engine = SheetEngine(WebworkSheet(columns: const [], cells: {
-        at('A1'): WebworkSheetCell.formula('=A2+1'),
-        at('A2'): WebworkSheetCell.formula('=A1'),
-        at('B1'): WebworkSheetCell.formula('=IF(TRUE,1,A1)'),
-        at('B2'): WebworkSheetCell.formula('=B1*2'),
-        at('C1'): WebworkSheetCell.formula('=IF(TRUE,1,2)'),
-        at('C2'): WebworkSheetCell.value(9),
-      }));
+      final engine = SheetEngine({
+        at('A1'): FormulaCell.formula('=A2+1'),
+        at('A2'): FormulaCell.formula('=A1'),
+        at('B1'): FormulaCell.formula('=IF(TRUE,1,A1)'),
+        at('B2'): FormulaCell.formula('=B1*2'),
+        at('C1'): FormulaCell.formula('=IF(TRUE,1,2)'),
+        at('C2'): FormulaCell.value(9),
+      });
       for (final a1 in ['A1', 'A2', 'B1', 'B2']) {
         expect(engine.valueOf(at(a1)), FormulaError.cycle, reason: a1);
         expect(engine.isCyclic(at(a1)), isTrue, reason: a1);
@@ -221,7 +223,7 @@ void main() {
         'B3': {'value': 2},
       });
       final doc = document(_root1, [a, b]);
-      final engine = SheetEngine.forSection(doc.sections[_sheetB]!);
+      final engine = webworkSheetEngine(doc.sections[_sheetB]!);
       expect(engine.valueOf(at('B1')), FormulaError.cycle);
       expect(engine.valueOf(at('B2')), FormulaError.cycle,
           reason: 'A3 is downstream of the cycle in its own sheet');
@@ -231,11 +233,11 @@ void main() {
 
   group('§4.2 — text comparison', () {
     FormulaValue eval(String formula, [Map<String, Object?> cells = const {}]) {
-      final engine = SheetEngine(WebworkSheet(columns: const [], cells: {
+      final engine = SheetEngine({
         for (final MapEntry(:key, :value) in cells.entries)
-          at(key): WebworkSheetCell.value(value),
-        at('Z1'): WebworkSheetCell.formula(formula),
-      }));
+          at(key): FormulaCell.value(value),
+        at('Z1'): FormulaCell.formula(formula),
+      });
       return engine.valueOf(at('Z1'));
     }
 
@@ -318,7 +320,7 @@ void main() {
           'A2': {'formula': '=A1*2'},
         }),
       ]);
-      final engine = SheetEngine.forSection(doc.sections[_sheetA]!);
+      final engine = webworkSheetEngine(doc.sections[_sheetA]!);
       expect(engine.valueOf(at('A1')), FormulaError.generic);
       expect(engine.valueOf(at('A2')), FormulaError.generic);
 
@@ -328,7 +330,7 @@ void main() {
       final cells = back.sections[_sheetA]!.content['cells']! as Map;
       expect((cells['A1']! as Map)['formula'], '=(1+');
       expect((cells['A2']! as Map)['formula'], '=A1*2');
-      final reloaded = SheetEngine.forSection(back.sections[_sheetA]!);
+      final reloaded = webworkSheetEngine(back.sections[_sheetA]!);
       expect(reloaded.valueOf(at('A2')), FormulaError.generic);
       reloaded.setFormula(at('A1'), '=(1+2)');
       expect(reloaded.valueOf(at('A2')), const FormulaNumber(6));
@@ -339,12 +341,12 @@ void main() {
     test('WONEQR42-13: a chain far deeper than the call stack allows loads, '
         'with the right values — the load is one iterative pass [1003]', () {
       const depth = 30000;
-      final cells = <CellAddress, WebworkSheetCell>{
-        at('A1'): WebworkSheetCell.value(0),
+      final cells = <CellAddress, FormulaCell>{
+        at('A1'): FormulaCell.value(0),
         for (var row = 2; row <= depth; row++)
-          CellAddress(0, row): WebworkSheetCell.formula('=A${row - 1}+1'),
+          CellAddress(0, row): FormulaCell.formula('=A${row - 1}+1'),
       };
-      final engine = SheetEngine(WebworkSheet(columns: const [], cells: cells));
+      final engine = SheetEngine(cells);
       expect(engine.valueOf(CellAddress(0, depth)),
           const FormulaNumber(depth - 1));
       engine.setValue(at('A1'), 10);

@@ -24,6 +24,7 @@ library;
 
 import 'dart:io';
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:test/test.dart';
 import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -173,8 +174,8 @@ WebworkSheet sampleSheet() => WebworkSheet(
         WebworkSheetColumn(key: 'B'),
       ],
       cells: {
-        const CellAddress(0, 1): WebworkSheetCell.value(2),
-        const CellAddress(1, 1): WebworkSheetCell.formula('=A1*3'),
+        const CellAddress(0, 1): FormulaCell.value(2),
+        const CellAddress(1, 1): FormulaCell.formula('=A1*3'),
       },
     );
 

@@ -18,6 +18,7 @@
 /// list says which host offers which and why the other does not.
 library;
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';

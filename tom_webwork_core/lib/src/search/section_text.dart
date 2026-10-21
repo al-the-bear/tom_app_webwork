@@ -1,8 +1,7 @@
-import '../formula/formula_value.dart';
+import 'package:tom_core_formula/tom_core_formula.dart';
 import '../model/dataset.dart';
 import '../model/rich_text.dart';
 import '../model/section.dart';
-import '../model/sheet.dart';
 
 /// Extracts the plain, searchable text of a section's body (spec_core_model
 /// §5.2). Returns the flattened text **without** the headline — the headline is

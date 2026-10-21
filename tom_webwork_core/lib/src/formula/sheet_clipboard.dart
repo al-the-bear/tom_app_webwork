@@ -14,6 +14,7 @@
 /// nothing.
 library;
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import '../model/document.dart';
 import '../model/locator.dart';
 import '../model/ref.dart';
@@ -24,9 +25,7 @@ import '../ops/reference.dart';
 import '../search/section_text.dart';
 import '../serialize/plain_text_emitter.dart';
 import '../serialize/serialized_block.dart';
-import 'formula_engine.dart';
-import 'formula_rewrite.dart';
-import 'formula_value.dart';
+import 'sheet_references.dart';
 
 /// [formula] as it reads after being copied [columns] to the right and [rows]
 /// down (either may be negative): every relative row or column moves, every
@@ -53,7 +52,7 @@ String webworkShiftFormula(
   String? Function(String sheet)? sheet,
 }) {
   if (columns == 0 && rows == 0 && sheet == null) return formula;
-  return webworkRewriteFormula(
+  return rewriteFormulaReferences(
     formula,
     (reference) => _shift(reference, columns, rows, sheet),
   );
@@ -123,11 +122,11 @@ FormulaNode _shift(
 /// plain-text flavor a target that is not a spreadsheet receives.
 class WebworkSheetClip {
   /// Where the cells were copied from.
-  final WebworkCellRect source;
+  final CellRect source;
 
   /// The populated cells of [source], by their address there. An address of
   /// [source] with no entry was empty, and pastes as empty.
-  final Map<CellAddress, WebworkSheetCell> cells;
+  final Map<CellAddress, FormulaCell> cells;
 
   /// The document the cells were copied in — what a paste into another
   /// document rebases their locators from.
@@ -185,18 +184,18 @@ WebworkSheetClip webworkSheetClipFromText(String text, {required CellAddress at}
   final width = rows.isEmpty
       ? 1
       : rows.map((row) => row.length).reduce((a, b) => a > b ? a : b);
-  final cells = <CellAddress, WebworkSheetCell>{};
+  final cells = <CellAddress, FormulaCell>{};
   for (var r = 0; r < rows.length; r++) {
     for (var c = 0; c < rows[r].length; c++) {
       final raw = rows[r][c];
       if (raw.isEmpty) continue;
       cells[CellAddress(at.column + c, at.row + r)] = raw.startsWith('=')
-          ? WebworkSheetCell.formula(raw)
-          : WebworkSheetCell.value(num.tryParse(raw) ?? raw);
+          ? FormulaCell.formula(raw)
+          : FormulaCell.value(num.tryParse(raw) ?? raw);
     }
   }
   return WebworkSheetClip(
-    source: WebworkCellRect(
+    source: CellRect(
       at,
       CellAddress(
         at.column + width - 1,
@@ -218,22 +217,22 @@ WebworkSheetClip webworkSheetClipFromText(String text, {required CellAddress at}
 /// range is the projection's table, through the one plain-text emitter.
 WebworkSheetClip webworkCopySheetCells(
   WebworkSection section,
-  WebworkCellRect rect, {
+  CellRect rect, {
   SheetEngine? engine,
   WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
 }) {
   const codec = WebworkSheetCodec();
   final sheet = codec.sheetFromSection(section);
-  engine ??= SheetEngine.forSection(section, resolver: resolver);
+  engine ??= webworkSheetEngine(section, resolver: resolver);
   final document = section.document;
-  final cells = <CellAddress, WebworkSheetCell>{
+  final cells = <CellAddress, FormulaCell>{
     for (final entry in sheet.cells.entries)
       if (rect.contains(entry.key)) entry.key: entry.value,
   };
   String textOf(CellAddress address) {
     final cell = cells[address];
     if (cell == null) return '';
-    if (cell.kind == WebworkSheetCellKind.section) {
+    if (cell.kind == FormulaCellKind.embedded) {
       final target = document?.resolveRef(cell.ref!, resolver: resolver);
       return target == null
           ? cell.ref!.encode()
@@ -281,7 +280,7 @@ WebworkSheetClip webworkCopySheetCells(
 /// a pasted section cell would make [host] embed itself, or when a rebased
 /// locator crosses a storage backend (D3 §2.2). One undo group, labelled
 /// [label].
-WebworkCellRect webworkPasteSheetCells({
+CellRect webworkPasteSheetCells({
   required WebworkSection host,
   required WebworkSheetClip clip,
   required CellAddress at,
@@ -292,7 +291,7 @@ WebworkCellRect webworkPasteSheetCells({
   final rebase = _rebaser(clip, document, resolver);
   final columns = at.column - clip.source.topLeft.column;
   final rows = at.row - clip.source.topLeft.row;
-  final writes = <CellAddress, WebworkSheetCell?>{};
+  final writes = <CellAddress, FormulaCell?>{};
   for (var r = clip.source.topLeft.row; r <= clip.source.bottomRight.row; r++) {
     for (var c = clip.source.topLeft.column;
         c <= clip.source.bottomRight.column;
@@ -304,7 +303,7 @@ WebworkCellRect webworkPasteSheetCells({
     }
   }
   _write(host, writes, resolver: resolver, label: label);
-  return WebworkCellRect(
+  return CellRect(
     at,
     CellAddress(
       at.column + clip.source.width - 1,
@@ -331,14 +330,14 @@ enum WebworkSheetFill {
 /// group.
 bool webworkFillSheetCells({
   required WebworkSection host,
-  required WebworkCellRect range,
+  required CellRect range,
   required WebworkSheetFill direction,
   WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
   String? label,
 }) {
   const codec = WebworkSheetCodec();
   final sheet = codec.sheetFromSection(host);
-  final writes = <CellAddress, WebworkSheetCell?>{};
+  final writes = <CellAddress, FormulaCell?>{};
   final top = range.topLeft;
   final bottom = range.bottomRight;
   if (direction == WebworkSheetFill.down) {
@@ -378,7 +377,7 @@ bool webworkFillSheetCells({
 /// it (D5 §1.1). Returns whether anything changed. One undo entry.
 bool webworkClearSheetCells(
   WebworkSection host,
-  WebworkCellRect range, {
+  CellRect range, {
   String label = 'Clear cells',
 }) =>
     _write(
@@ -452,17 +451,17 @@ WebworkDocument _documentOf(WebworkSection host) {
 
 /// [cell] as it reads moved by [columns]/[rows], with its references
 /// rewritten through [rebase] when it is pasted into another document.
-WebworkSheetCell _moved(
-  WebworkSheetCell cell, {
+FormulaCell _moved(
+  FormulaCell cell, {
   required int columns,
   required int rows,
   WebworkRef Function(WebworkRef ref)? rebase,
 }) =>
     switch (cell.kind) {
-      WebworkSheetCellKind.value => cell,
-      WebworkSheetCellKind.section =>
-        rebase == null ? cell : WebworkSheetCell.section(rebase(cell.ref!)),
-      WebworkSheetCellKind.formula => WebworkSheetCell.formula(
+      FormulaCellKind.value => cell,
+      FormulaCellKind.embedded =>
+        rebase == null ? cell : FormulaCell.embedded(rebase(cell.ref!)),
+      FormulaCellKind.formula => FormulaCell.formula(
           webworkShiftFormula(
             cell.formula!,
             columns: columns,
@@ -508,7 +507,7 @@ WebworkRef Function(WebworkRef ref)? _rebaser(
 /// section cells among them need, as one group. Refuses before writing.
 bool _write(
   WebworkSection host,
-  Map<CellAddress, WebworkSheetCell?> writes, {
+  Map<CellAddress, FormulaCell?> writes, {
   WebworkDocumentResolver resolver = const WebworkNoExternalDocuments(),
   required String label,
 }) {

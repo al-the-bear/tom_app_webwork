@@ -1,3 +1,4 @@
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -23,7 +24,7 @@ WebworkDesktopFormulaBackendChoice selectWebworkFormulaBackend(
   TomDeviceSettings device,
 ) {
   final backend = webworkFormulaBackendFor(device.formulaBackend);
-  webworkUseFormulaBackend(backend);
+  useFormulaBackend(backend);
   return WebworkDesktopFormulaBackendChoice(device, active: backend.id);
 }
 

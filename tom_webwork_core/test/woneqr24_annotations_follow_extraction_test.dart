@@ -14,6 +14,7 @@
 /// in `tom_webwork_ui`.
 library;
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -276,7 +277,7 @@ void main() {
       await extractAndFollow(
         d,
         store,
-        WebworkCellRange(WebworkCellRect.parse('B2:C3')),
+        WebworkCellRange(CellRect.parse('B2:C3')),
         target: WebworkSectionType.spreadsheet,
       );
 
@@ -309,7 +310,7 @@ void main() {
       await extractAndFollow(
         sheet,
         other,
-        WebworkCellRange(WebworkCellRect.parse('B2:C3')),
+        WebworkCellRange(CellRect.parse('B2:C3')),
         target: WebworkSectionType.text,
       );
       expect(anchors(other, idNew), [null], reason: 'a table has no cells');
@@ -443,7 +444,7 @@ void main() {
       await extractAndFollow(
         d,
         store,
-        WebworkCellRange(WebworkCellRect.parse('B2:C3')),
+        WebworkCellRange(CellRect.parse('B2:C3')),
         target: WebworkSectionType.spreadsheet,
       );
       expect(anchors(store, idNew), ['B2']);

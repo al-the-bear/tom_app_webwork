@@ -68,6 +68,9 @@ dependencies:
   file_picker: ^12.0.0
 
 dev_dependencies:
+  # The formula engine: grammar, function library, recalculation, lowering.
+  tom_core_formula:
+    path: ../../tom_ai/core/tom_core_formula
   flutter_test:
     sdk: flutter
   # The in-memory remote a hosted save writes to, and the fake GitHub the

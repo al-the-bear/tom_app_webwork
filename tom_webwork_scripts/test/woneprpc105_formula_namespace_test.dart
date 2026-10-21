@@ -10,6 +10,7 @@
 /// statement about intent.
 library;
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
@@ -98,7 +99,7 @@ List<Object> main() {
       // that advertises 9 — so the reachability is checked for all of them,
       // from the script side, rather than trusted from the table.
       final doc = sampleDoc();
-      final members = WebworkFormulaNamespace.memberNames.toList()..sort();
+      final members = FormulaNamespace.memberNames.toList()..sort();
       // Each line is `name:result`, so a failure names the member rather than
       // leaving a reader to count positions.
       final calls = [

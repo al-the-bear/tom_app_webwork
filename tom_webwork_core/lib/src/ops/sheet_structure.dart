@@ -26,11 +26,9 @@
 /// may drift, which is the documented D7 §6 limitation.
 library;
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import '../collaboration/annotation_edit.dart';
 import '../collaboration/annotation_store.dart';
-import '../formula/formula_engine.dart';
-import '../formula/formula_rewrite.dart';
-import '../formula/formula_value.dart';
 import '../model/document.dart';
 import '../model/mutation.dart';
 import '../model/ref.dart';
@@ -163,14 +161,14 @@ class WebworkSheetShift {
   /// its own section id is a local reference in all but spelling, so
   /// [selfId] moves it too.
   WebworkSheet applyTo(WebworkSheet sheet, {String? selfId}) {
-    final cells = <CellAddress, WebworkSheetCell>{};
+    final cells = <CellAddress, FormulaCell>{};
     for (final entry in sheet.cells.entries) {
       final moved = _moveAddress(entry.key);
       if (moved == null) continue;
       final formula = entry.value.formula;
       cells[moved] = formula == null
           ? entry.value
-          : WebworkSheetCell.formula(
+          : FormulaCell.formula(
               rewriteFormula(
                 formula,
                 readsThisSheet: (s) => s == null || _names(s, selfId),
@@ -191,7 +189,7 @@ class WebworkSheetShift {
   String rewriteFormula(
     String formula, {
     required bool Function(String? sheet) readsThisSheet,
-  }) => webworkRewriteFormula(
+  }) => rewriteFormulaReferences(
     formula,
     (reference) =>
         readsThisSheet(switch (reference) {
@@ -369,7 +367,7 @@ void _rewriteReaders(
     }
     final sheet = codec.sheetFromSection(section);
     var changed = false;
-    final cells = <CellAddress, WebworkSheetCell>{};
+    final cells = <CellAddress, FormulaCell>{};
     for (final entry in sheet.cells.entries) {
       final formula = entry.value.formula;
       if (formula == null) {
@@ -381,7 +379,7 @@ void _rewriteReaders(
         readsThisSheet: (s) => s != null && WebworkSheetShift._names(s, hostId),
       );
       if (rewritten != formula) changed = true;
-      cells[entry.key] = WebworkSheetCell.formula(rewritten);
+      cells[entry.key] = FormulaCell.formula(rewritten);
     }
     if (!changed) continue;
     codec.storeSheetInSection(

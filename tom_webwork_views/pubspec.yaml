@@ -48,6 +48,9 @@ dependencies:
   analyzer: 10.2.0
 
 dev_dependencies:
+  # The formula engine: grammar, function library, recalculation, lowering.
+  tom_core_formula:
+    path: ../../tom_ai/core/tom_core_formula
   # KDBX storage: the record store, the settings container and its groups,
   # the KDBX key binding.
   tom_kdbx_store:

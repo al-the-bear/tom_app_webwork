@@ -16,6 +16,7 @@
 /// instead of the folder of the document that holds it.
 library;
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -278,7 +279,7 @@ void main() {
         'WONEQR24-L7: a cross-document sheet reads its own references from '
         'its own document [1002]', () {
       for (final at in locations) {
-        final engine = SheetEngine.forSection(at.main.sections[idSheet]!,
+        final engine = webworkSheetEngine(at.main.sections[idSheet]!,
             resolver: at.resolver);
         // appendix A1 × 10 + 1, through the handbook's own relative reference.
         expect(engine.valueOf(CellAddress.parse('A1')),

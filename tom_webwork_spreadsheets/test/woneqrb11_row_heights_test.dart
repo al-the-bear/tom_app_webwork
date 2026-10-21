@@ -9,6 +9,7 @@
 /// the editor draws what they say, through the fork's `PlutoRow.height`.
 library;
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

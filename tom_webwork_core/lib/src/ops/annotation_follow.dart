@@ -20,8 +20,8 @@ library;
 
 import '../collaboration/annotation_edit.dart';
 import '../collaboration/annotation_store.dart';
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:tom_basics/diagnostics.dart';
-import '../formula/formula_rewrite.dart';
 import '../model/comment.dart';
 import '../model/ref.dart';
 import '../model/section.dart';
@@ -189,7 +189,7 @@ Future<WebworkAnnotationFollow> webworkFollowInline(
     if (at != null) {
       try {
         const origin = CellAddress(0, 1);
-        final moved = WebworkCellRect(origin, origin)
+        final moved = CellRect(origin, origin)
             .rebase(CellAddress.parse(blockId), at)
             .encode();
         return (sectionId: host.id, blockId: moved);

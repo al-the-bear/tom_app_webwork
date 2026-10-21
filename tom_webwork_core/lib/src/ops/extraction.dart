@@ -15,8 +15,7 @@
 /// rule applied to all three.
 library;
 
-import '../formula/formula_engine.dart';
-import '../formula/formula_rewrite.dart';
+import 'package:tom_core_formula/tom_core_formula.dart';
 import '../model/rich_text_sets.dart';
 import '../model/appointment.dart';
 import '../model/password_exclusion.dart';
@@ -31,6 +30,7 @@ import '../serialize/serialized_block.dart';
 import 'extract.dart';
 import 'promote_todo.dart';
 import 'section_refs.dart';
+import '../formula/sheet_references.dart';
 
 // ---------------------------------------------------------------------------
 // Selections (D5 §1.2)
@@ -58,7 +58,7 @@ class WebworkBlockRange extends WebworkSelection {
 
 /// `spreadsheet`: a rectangular cell range.
 class WebworkCellRange extends WebworkSelection {
-  final WebworkCellRect rect;
+  final CellRect rect;
 
   const WebworkCellRange(this.rect);
 
@@ -391,7 +391,7 @@ Map<String, Object?> _sheetBody(List<List<String>> rows) {
       final text = rows[row][column];
       if (text.isEmpty) continue;
       sheet.cells[CellAddress(column, row + 1)] =
-          WebworkSheetCell.value(num.tryParse(text) ?? text);
+          FormulaCell.value(num.tryParse(text) ?? text);
     }
   }
   return const WebworkSheetCodec().contentFromSheet(sheet);
@@ -628,7 +628,7 @@ WebworkExtraction _fromSheet(_Job job, WebworkCellRange selection) {
   // behind with nothing in its body placing it.
   final embedded = [
     for (final entry in inside.entries)
-      if (entry.value.kind == WebworkSheetCellKind.section) entry.key,
+      if (entry.value.kind == FormulaCellKind.embedded) entry.key,
   ]..sort((a, b) =>
       a.row != b.row ? a.row.compareTo(b.row) : a.column.compareTo(b.column));
   if (embedded.isNotEmpty) {
@@ -642,7 +642,7 @@ WebworkExtraction _fromSheet(_Job job, WebworkCellRange selection) {
   }
 
   // Computed values, for the two lossy targets and for the headline.
-  final engine = SheetEngine.forSection(job.host);
+  final engine = webworkSheetEngine(job.host);
   String shown(CellAddress address) {
     final cell = sheet.cells[address];
     if (cell == null) return '';
@@ -667,7 +667,7 @@ WebworkExtraction _fromSheet(_Job job, WebworkCellRange selection) {
   for (final entry in sheet.cells.entries) {
     final formula = entry.value.formula;
     if (formula == null) continue;
-    for (final reference in webworkFormulaReferences(formula)) {
+    for (final reference in formulaReferences(formula)) {
       if (reference is RangeReference &&
           reference.sheet == null &&
           rect.overlaps(reference.start, reference.end) &&
@@ -704,10 +704,10 @@ WebworkExtraction _fromSheet(_Job job, WebworkCellRange selection) {
     final formula = entry.value.formula;
     remaining.cells[entry.key] = formula == null
         ? entry.value
-        : WebworkSheetCell.formula(webworkRewriteFormula(
+        : FormulaCell.formula(rewriteFormulaReferences(
             formula,
             (reference) => movedBy(reference)
-                ? webworkMoveReference(
+                ? moveFormulaReference(
                     reference,
                     from: rect,
                     to: origin,
@@ -716,7 +716,7 @@ WebworkExtraction _fromSheet(_Job job, WebworkCellRange selection) {
                 : reference,
           ));
   }
-  remaining.cells[rect.topLeft] = WebworkSheetCell.section(job.ref);
+  remaining.cells[rect.topLeft] = FormulaCell.embedded(job.ref);
   final hostContent = {
     ...job.host.content,
     ..._sheets.contentFromSheet(remaining),
@@ -739,14 +739,14 @@ WebworkExtraction _fromSheet(_Job job, WebworkCellRange selection) {
         final formula = entry.value.formula;
         moved.cells[rect.rebase(entry.key, origin)] = formula == null
             ? entry.value
-            : WebworkSheetCell.formula(webworkRewriteFormula(
+            : FormulaCell.formula(rewriteFormulaReferences(
                 formula,
                 (reference) => switch (reference) {
                   CellReference(:final sheet) ||
                   RangeReference(:final sheet) when sheet != null =>
                     reference,
                   _ => movedBy(reference)
-                      ? webworkMoveReference(
+                      ? moveFormulaReference(
                           reference,
                           from: rect,
                           to: origin,
@@ -754,7 +754,7 @@ WebworkExtraction _fromSheet(_Job job, WebworkCellRange selection) {
                         )
                       // D7 §8: a cell left behind is read through a
                       // cross-section reference back at the host.
-                      : webworkReferenceInSheet(reference, hostRef),
+                      : formulaReferenceInSheet(reference, hostRef),
                 },
               ));
       }

@@ -9,8 +9,8 @@
 /// diagnostic backend.
 library;
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:tom_d4rt/d4rt.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// The import URI the two formula bridges are registered under.
 ///
@@ -117,7 +117,7 @@ class _D4rtFormulaNamespace {
 class _D4rtSheet {
   _D4rtSheet(this.sheet);
 
-  final WebworkFormulaSheet sheet;
+  final FormulaSheet sheet;
 }
 
 /// The `formula` bridge, built **from core's tables** — it holds no catalog
@@ -127,26 +127,26 @@ BridgedClass _namespaceBridge() => BridgedClass(
       nativeType: _D4rtFormulaNamespace,
       name: 'Formula',
       methods: {
-        for (final entry in webworkFormulaScriptNames.entries)
+        for (final entry in formulaScriptNames.entries)
           entry.key: (visitor, target, positional, named, typeArgs) =>
               _callCatalog(visitor, entry.key, entry.value, positional),
-        for (final entry in webworkFormulaRangeAliases.entries)
+        for (final entry in formulaRangeAliases.entries)
           // `rangeSum(r)` is `sum([r])` (D-D34-8).
           entry.key: (visitor, target, positional, named, typeArgs) =>
-              webworkFormulaCatalog[entry.value]!([
+              formulaCatalog[entry.value]!([
             () => positional.isEmpty
                 ? const FormulaRange([])
                 : _value(positional.first),
           ]),
-        for (final entry in webworkFormulaOperatorNames.entries)
+        for (final entry in formulaOperatorNames.entries)
           entry.key: (visitor, target, positional, named, typeArgs) =>
-              webworkFormulaOperators[entry.value]!(
+              formulaOperators[entry.value]!(
                 _value(positional[0]),
                 _value(positional[1]),
               ),
-        for (final entry in webworkFormulaUnaryOperatorNames.entries)
+        for (final entry in formulaUnaryOperatorNames.entries)
           entry.key: (visitor, target, positional, named, typeArgs) =>
-              webworkFormulaUnaryOperators[entry.value]!(_value(positional[0])),
+              formulaUnaryOperators[entry.value]!(_value(positional[0])),
         'number': (visitor, target, positional, named, typeArgs) =>
             formulaNumber(positional[0]! as num),
         'text': (visitor, target, positional, named, typeArgs) =>
@@ -177,14 +177,14 @@ FormulaValue _callCatalog(
   String catalogName,
   List<Object?> positional,
 ) {
-  final function = webworkFormulaCatalog[catalogName]!;
-  if (webworkFormulaListMembers.contains(member)) {
+  final function = formulaCatalog[catalogName]!;
+  if (formulaListMembers.contains(member)) {
     final list = positional.isEmpty ? const <Object?>[] : positional.first;
     return function([
       for (final value in list! as List) () => _value(value),
     ]);
   }
-  if (webworkFormulaBranchingFunctions.contains(catalogName)) {
+  if (formulaBranchingFunctions.contains(catalogName)) {
     return function([
       for (final (i, value) in positional.indexed)
         i == 0

@@ -7,6 +7,7 @@
 /// each operation is one undo entry that leaves nothing behind.
 library;
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -94,7 +95,7 @@ Map<String, Object?> bodyOf(WebworkSectionType type) => switch (type) {
 WebworkSelection? selectionOf(WebworkSectionType type) => switch (type) {
       WebworkSectionType.text => const WebworkBlockRange(0, 2),
       WebworkSectionType.spreadsheet =>
-        WebworkCellRange(WebworkCellRect.parse('A1:B2')),
+        WebworkCellRange(CellRect.parse('A1:B2')),
       WebworkSectionType.todo => const WebworkItemSelection(['i2']),
       WebworkSectionType.calendar =>
         const WebworkAppointmentSelection(['a1']),
@@ -402,7 +403,7 @@ void main() {
   group('WONEPRPD13 — spreadsheet range', () {
     Object? valueAt(WebworkSection section, String a1) =>
         formulaValueToDart(
-            SheetEngine.forSection(section).valueOf(CellAddress.parse(a1)));
+            webworkSheetEngine(section).valueOf(CellAddress.parse(a1)));
 
     test('WONEPRPD13-13: verbatim keeps every formula pointing at the same '
         'cells, on both sides', () {
@@ -414,7 +415,7 @@ void main() {
       expect(before, {'B3': 30, 'C1': 20, 'C3': 50});
 
       final result = extract(document, WebworkSectionType.spreadsheet,
-          selection: WebworkCellRange(WebworkCellRect.parse('B1:B3')));
+          selection: WebworkCellRange(CellRect.parse('B1:B3')));
 
       final moved = const WebworkSheetCodec().sheetFromSection(result.section);
       expect(moved.cells[CellAddress.parse('A3')]!.formula, '=A1+A2',
@@ -437,7 +438,7 @@ void main() {
       final document = documentWith(WebworkSectionType.spreadsheet);
       final host = document.sections[idHost]!;
       final result = extract(document, WebworkSectionType.spreadsheet,
-          selection: WebworkCellRange(WebworkCellRect.parse('C1:C1')));
+          selection: WebworkCellRange(CellRect.parse('C1:C1')));
       final moved = const WebworkSheetCodec().sheetFromSection(result.section);
       expect(moved.cells[CellAddress.parse('A1')]!.formula,
           "='#$idHost'!B1*2");
@@ -450,7 +451,7 @@ void main() {
       final document = documentWith(WebworkSectionType.spreadsheet);
       expect(
         () => extract(document, WebworkSectionType.spreadsheet,
-            selection: WebworkCellRange(WebworkCellRect.parse('B1:B1'))),
+            selection: WebworkCellRange(CellRect.parse('B1:B1'))),
         throwsA(isA<WebworkExtractionRefused>()
             .having((e) => e.itemIds, 'itemIds', contains('C3'))
             .having((e) => e.reason, 'reason', contains('partly inside'))),
@@ -492,7 +493,7 @@ void main() {
       expect(
         () => extract(documentWith(WebworkSectionType.spreadsheet),
             WebworkSectionType.todo,
-            selection: WebworkCellRange(WebworkCellRect.parse('A1:B3'))),
+            selection: WebworkCellRange(CellRect.parse('A1:B3'))),
         throwsA(isA<WebworkExtractionRefused>()
             .having((e) => e.itemIds, 'itemIds', ['3'])),
       );
@@ -809,10 +810,10 @@ void main() {
       final document = documentWith(WebworkSectionType.spreadsheet);
       final host = document.sections[idHost]!;
       extract(document, WebworkSectionType.spreadsheet,
-          selection: WebworkCellRange(WebworkCellRect.parse('A1:A2')));
+          selection: WebworkCellRange(CellRect.parse('A1:A2')));
       const codec = WebworkSheetCodec();
       final sheet = codec.sheetFromSection(host)
-        ..cells[CellAddress.parse('A2')] = WebworkSheetCell.value('in the way');
+        ..cells[CellAddress.parse('A2')] = FormulaCell.value('in the way');
       codec.storeSheetInSection(host, sheet);
       expect(
         () => webworkInlineEmbedded(
@@ -1015,25 +1016,25 @@ void main() {
         '=A1&B1=C1',
         r'=SUM($A1:B$3)',
       ]) {
-        expect(webworkFormulaSource(FormulaParser.parse(formula)), formula);
+        expect(formulaSource(FormulaParser.parse(formula)), formula);
       }
     });
 
     test('WONEPRPD13-44: a dollar sign changes nothing about the value', () {
       final sheet = WebworkSheet(columns: const [], cells: {
-        CellAddress.parse('A1'): WebworkSheetCell.value(4),
-        CellAddress.parse('B1'): WebworkSheetCell.formula(r'=$A$1*2'),
+        CellAddress.parse('A1'): FormulaCell.value(4),
+        CellAddress.parse('B1'): FormulaCell.formula(r'=$A$1*2'),
       });
-      expect(SheetEngine(sheet).valueOf(CellAddress.parse('B1')),
+      expect(SheetEngine(sheet.cells).valueOf(CellAddress.parse('B1')),
           const FormulaNumber(8));
     });
 
     test('WONEPRPD13-45: a rewrite leaves a cell name inside a string alone',
         () {
       expect(
-        webworkRewriteFormula(
+        rewriteFormulaReferences(
           '="see A1"&A1',
-          (reference) => webworkReferenceInSheet(reference, '#x'),
+          (reference) => formulaReferenceInSheet(reference, '#x'),
         ),
         "=\"see A1\"&'#x'!A1",
       );
@@ -1061,12 +1062,12 @@ void main() {
           },
         },
       ));
-      final host = SheetEngine.forSection(document.sections[idHost]!);
+      final host = webworkSheetEngine(document.sections[idHost]!);
       expect(host.valueOf(CellAddress.parse('A1')), const FormulaNumber(42));
       expect(host.valueOf(CellAddress.parse('A2')), FormulaError.ref);
       expect(host.valueOf(CellAddress.parse('A3')), FormulaError.ref,
           reason: 'the target must be a spreadsheet');
-      final other = SheetEngine.forSection(document.sections[idOther]!);
+      final other = webworkSheetEngine(document.sections[idOther]!);
       expect(other.valueOf(CellAddress.parse('B1')), const FormulaNumber(42));
 
       // Two sheets that read each other.
@@ -1077,7 +1078,7 @@ void main() {
         },
       });
       expect(
-        SheetEngine.forSection(document.sections[idHost]!)
+        webworkSheetEngine(document.sections[idHost]!)
             .valueOf(CellAddress.parse('A1')),
         isA<FormulaError>(),
       );

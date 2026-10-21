@@ -5,6 +5,7 @@
 /// something the operation would then refuse on principle.
 library;
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -202,7 +203,7 @@ class _ExtractDialogState extends State<_ExtractDialog> {
     switch (widget.section.type) {
       case WebworkSectionType.spreadsheet:
         try {
-          return WebworkCellRange(WebworkCellRect.parse(_range.text));
+          return WebworkCellRange(CellRect.parse(_range.text));
         } on FormatException {
           _problem = 'Enter a range such as B2:C4.';
           return null;

@@ -12,6 +12,7 @@
 /// the shell owns one instance and feeds it its open documents.
 library;
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'dart:async';
 import 'dart:collection';
 
@@ -21,8 +22,7 @@ import '../model/errors.dart';
 import '../model/ref_resolver.dart';
 import '../model/section.dart';
 import '../model/sheet.dart';
-import 'formula_backend.dart';
-import 'formula_engine.dart';
+import 'sheet_references.dart';
 
 /// Cells of one sheet whose value changed because a sheet they read changed.
 final class WebworkSheetRecalculation {
@@ -70,7 +70,7 @@ class WebworkSheetEngines {
   WebworkSheetEngines({
     this.resolver = const WebworkNoExternalDocuments(),
     FormulaEvaluationBackend? backend,
-  }) : backend = backend ?? webworkFormulaBackend;
+  }) : backend = backend ?? formulaBackend;
 
   final WebworkDocumentResolver resolver;
   final FormulaEvaluationBackend backend;
@@ -99,8 +99,8 @@ class WebworkSheetEngines {
     _followed[locator] = followed;
     for (final section in document.sections.values) {
       if (section.type != WebworkSectionType.spreadsheet) continue;
-      final engine = _build(section);
-      if (engine != null) followed.engines[section.id] = _Entry(section, engine);
+      final entry = _build(section);
+      if (entry != null) followed.engines[section.id] = entry;
     }
     followed.subscription =
         document.changes.listen((event) => _onChange(followed, event));
@@ -132,6 +132,21 @@ class WebworkSheetEngines {
     return null;
   }
 
+  /// The body [engineFor]'s engine computes over — the same cells map, with
+  /// the columns and rows a viewer draws — or null when there is no engine.
+  WebworkSheet? sheetFor(WebworkSection section) {
+    final document = section.document;
+    if (document == null) return null;
+    for (final followed in _followed.values) {
+      if (!identical(followed.document, document)) continue;
+      final entry = followed.engines[section.id];
+      if (entry != null && identical(entry.section, section)) {
+        return entry.sheet;
+      }
+    }
+    return null;
+  }
+
   /// Every engine, for inspection.
   Iterable<SheetEngine> get engines => [
         for (final followed in _followed.values)
@@ -154,12 +169,18 @@ class WebworkSheetEngines {
     return followed.engines.keys.toList();
   }
 
-  SheetEngine? _build(WebworkSection section) {
+  _Entry? _build(WebworkSection section) {
     try {
-      return SheetEngine.forSection(
+      final sheet = _codec.sheetFromSection(section);
+      return _Entry(
         section,
-        resolver: resolver,
-        backend: backend,
+        sheet,
+        webworkSheetEngine(
+          section,
+          sheet: sheet,
+          resolver: resolver,
+          backend: backend,
+        ),
       );
     } on WebworkFormatException {
       // A body that does not parse has no engine; whoever opens it is told why.
@@ -197,22 +218,22 @@ class WebworkSheetEngines {
       return;
     }
     final engine = entry.engine;
-    if (!_sameLayout(engine.sheet, fresh)) {
+    if (!_sameLayout(entry.sheet, fresh)) {
       // A D7 §6 row or column operation, or a width — the engine's sheet is
       // what a viewer draws its columns from, so it is replaced, not patched.
       _rebuild(followed, section);
       return;
     }
-    final changed = engine.synchronize(fresh);
+    final changed = engine.synchronize(fresh.cells);
     if (changed.isNotEmpty) _propagate({id: changed});
   }
 
   void _rebuild(_Followed followed, WebworkSection section) {
-    final engine = _build(section);
-    if (engine == null) {
+    final entry = _build(section);
+    if (entry == null) {
       followed.engines.remove(section.id);
     } else {
-      followed.engines[section.id] = _Entry(section, engine);
+      followed.engines[section.id] = entry;
     }
     _propagate({section.id: null});
   }
@@ -271,8 +292,11 @@ final class _Followed {
 }
 
 final class _Entry {
-  _Entry(this.section, this.engine);
+  _Entry(this.section, this.sheet, this.engine);
 
   final WebworkSection section;
+
+  /// The body [engine] computes over: its cells map is the engine's.
+  final WebworkSheet sheet;
   final SheetEngine engine;
 }

@@ -46,7 +46,7 @@ void main() {
   }
 
   /// The findings about names, without the unused-exemption reports a
-  /// fixture without the formula pipeline necessarily produces.
+  /// fixture that declares few of the exempt names necessarily produces.
   List<String> nameFindings(String root) => [
         for (final v in auditPublicPrefix(root))
           if (!v.message.contains('the exemption for')) v.message,
@@ -79,18 +79,16 @@ class _Private {}
         'package exports are not findings [1002]', () {
       final root = fixture(
         '''
-class FormulaValue {}
-class CellAddress {}
 enum ScriptProfile { full, agent }
-class Formulas {}
+class ScriptRunRecord {}
+class ScriptProfiles {}
 class Hidden {}
 ''',
         exportLine: "export 'src/api.dart' hide Hidden;",
       );
-      // `Formulas` is not in the `Formula*` family: the family needs an
-      // upper-case letter after the stem.
+      // An exemption is exact: `ScriptProfiles` is not `ScriptProfile`.
       expect(nameFindings(root), hasLength(1));
-      expect(nameFindings(root).single, contains('class Formulas'));
+      expect(nameFindings(root).single, contains('class ScriptProfiles'));
     });
 
     test(
@@ -107,7 +105,7 @@ class Hidden {}
         'list cannot outlive what it exempts [1002]', () {
       final root = fixture('class WebworkThing {}\n');
       final stale = auditPublicPrefix(root)
-          .where((v) => v.message.contains('the exemption for CellAddress'));
+          .where((v) => v.message.contains('the exemption for ScriptRunStatus'));
       expect(stale, hasLength(1));
     });
 

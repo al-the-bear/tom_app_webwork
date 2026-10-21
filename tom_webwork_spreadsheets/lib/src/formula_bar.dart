@@ -1,3 +1,4 @@
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -15,7 +16,7 @@ List<String> webworkFormulaReferenceHeadlines(
   if (!formula.startsWith('=')) return const [];
   final out = <String>[];
   final seen = <String>{};
-  for (final node in webworkFormulaReferences(formula)) {
+  for (final node in formulaReferences(formula)) {
     final sheet = switch (node) {
       CellReference(:final sheet) => sheet,
       RangeReference(:final sheet) => sheet,

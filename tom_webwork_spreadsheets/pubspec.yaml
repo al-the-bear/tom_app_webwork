@@ -32,6 +32,9 @@ dependencies:
   tom_webwork_ui:
     path: ../tom_webwork_ui
   yaml: ^3.1.0
+  # The formula engine: grammar, function library, recalculation, lowering.
+  tom_core_formula:
+    path: ../../tom_ai/core/tom_core_formula
 
 dev_dependencies:
   tom_basics:

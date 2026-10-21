@@ -13,6 +13,7 @@
 /// literally and a nested reference joined to the wrong document's folder.
 library;
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -269,7 +270,7 @@ void main() {
         'WONEQRB2-5: a cross-document sheet is reached relative to the holder, '
         'and reads its own references from its own document [1002]', () {
       for (final at in [Location('/a/x', 'at-a', 2), Location('/b/y', 'at-b', 3)]) {
-        final formula = WebworkFormulaNamespace(document: at.main, resolver: at.resolver);
+        final formula = FormulaNamespace(references: WebworkSheetReferences(at.main, documents: at.resolver));
         // appendix A1 × 10, through the handbook's own relative reference —
         // not 990, which the decoy under main's folder would give.
         expect(formula.sheet('$handbookRef#$idHbSheet').cell(0, 0),
@@ -280,7 +281,7 @@ void main() {
             reason: 'a bare id is the holder\'s own document');
         expect(
             formulaSheet('$handbookRef#$idHbSheet',
-                    document: at.main, resolver: const WebworkNoExternalDocuments())
+                    references: WebworkSheetReferences(at.main))
                 .cell(0, 0),
             FormulaError.ref,
             reason: 'a document the resolver does not hold is #REF! throughout');
@@ -304,8 +305,8 @@ void main() {
         );
         expect(lending.resolver.locatorOf(at.main), at.mainLocator);
         expect(lending.resolver.locatorOf(at.handbookDoc), '${at.root}/handbook.webwork');
-        final formula = WebworkFormulaNamespace(
-            document: at.main, resolver: lending.resolver);
+        final formula = FormulaNamespace(
+            references: WebworkSheetReferences(at.main, documents: lending.resolver));
         expect(formula.sheet('$handbookRef#$idHbSheet').cell(0, 0),
             FormulaNumber(at.value * 10));
 
@@ -318,8 +319,8 @@ void main() {
             openDocuments: ['${at.root}/handbook.webwork'],
           ),
         );
-        final inRun = WebworkFormulaNamespace(
-            document: at.main, resolver: worker.resolver);
+        final inRun = FormulaNamespace(
+            references: WebworkSheetReferences(at.main, documents: worker.resolver));
         expect(inRun.sheet('main.webwork#$idSheet').cell(0, 0),
             const FormulaNumber(7),
             reason: 'the run\'s own document, named relative to itself');

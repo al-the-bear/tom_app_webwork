@@ -10,6 +10,7 @@
 /// the grid shows afterwards.
 library;
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -411,7 +412,7 @@ void main() {
       );
       rig.document.attachSection(holder);
       await WebworkSheetClipboard.put(
-        webworkCopySheetCells(holder, WebworkCellRect.parse('A1')),
+        webworkCopySheetCells(holder, CellRect.parse('A1')),
       );
       final before = Map.of(rig.sheet.content);
       final undos = rig.history.undoCount;

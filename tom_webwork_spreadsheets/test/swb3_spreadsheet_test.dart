@@ -14,6 +14,7 @@
 ///    and refs (deterministic, byte-identical re-encode).
 library;
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -164,19 +165,19 @@ void main() {
 
   group('SHEET-1 formula evaluation + dependency tracking (assertion 1)', () {
     test('SHEET-1.1: =A1*2 evaluates against the referenced cell', () {
-      final engine = SheetEngine(codec.sheetFromSection(sheetSection()));
+      final engine = SheetEngine(codec.sheetFromSection(sheetSection()).cells);
       expect(formulaValueToDart(engine.valueOf(addr('A1'))), 42);
       expect(formulaValueToDart(engine.valueOf(addr('B1'))), 84);
     });
 
     test('SHEET-1.2: chained formulas evaluate through dependencies', () {
-      final engine = SheetEngine(codec.sheetFromSection(sheetSection()));
+      final engine = SheetEngine(codec.sheetFromSection(sheetSection()).cells);
       expect(formulaValueToDart(engine.valueOf(addr('C1'))), 85); // =B1+1 over =A1*2
       expect(formulaValueToDart(engine.valueOf(addr('C3'))), 50); // =SUM(A1:A3): 42 + 8
     });
 
     test('SHEET-1.3: edit recalculates exactly the transitive dependents', () {
-      final engine = SheetEngine(codec.sheetFromSection(sheetSection()));
+      final engine = SheetEngine(codec.sheetFromSection(sheetSection()).cells);
       engine.setValue(addr('A1'), 10);
       expect(formulaValueToDart(engine.valueOf(addr('B1'))), 20);
       expect(formulaValueToDart(engine.valueOf(addr('C1'))), 21);
@@ -190,7 +191,7 @@ void main() {
     });
 
     test('SHEET-1.4: dependentsOf reports transitive formula dependents', () {
-      final engine = SheetEngine(codec.sheetFromSection(sheetSection()));
+      final engine = SheetEngine(codec.sheetFromSection(sheetSection()).cells);
       expect(
         engine.dependentsOf(addr('A1')),
         {addr('B1'), addr('C1'), addr('C3')},
@@ -199,7 +200,7 @@ void main() {
     });
 
     test('SHEET-1.5: raw edits distinguish formula, number, and text', () {
-      final engine = SheetEngine(codec.sheetFromSection(sheetSection()));
+      final engine = SheetEngine(codec.sheetFromSection(sheetSection()).cells);
       engine.setRaw(addr('B2'), '=A1+1');
       expect(formulaValueToDart(engine.valueOf(addr('B2'))), 43);
       engine.setRaw(addr('B2'), '7');
@@ -209,10 +210,7 @@ void main() {
     });
 
     test('SHEET-1.6: Excel operators and functions', () {
-      final engine = SheetEngine(WebworkSheet(
-        columns: const [WebworkSheetColumn(key: 'A')],
-        cells: {addr('A1'): WebworkSheetCell.value(5)},
-      ));
+      final engine = SheetEngine({addr('A1'): FormulaCell.value(5)});
       engine.setFormula(addr('A2'), '=IF(A1>3, "big", "small")');
       expect(formulaValueToDart(engine.valueOf(addr('A2'))), 'big');
       engine.setFormula(addr('A3'), '="v=" & A1 * 2');
@@ -225,9 +223,7 @@ void main() {
 
     test('SHEET-1.7: errors — #DIV/0!, #NAME?, #CYCLE! — and propagation',
         () {
-      final engine = SheetEngine(WebworkSheet(
-        columns: const [WebworkSheetColumn(key: 'A')],
-      ));
+      final engine = SheetEngine({});
       engine.setFormula(addr('A1'), '=1/0');
       expect(formulaValueToDart(engine.valueOf(addr('A1'))), FormulaError.div0);
       engine.setFormula(addr('A2'), '=A1+1'); // error propagates
@@ -244,7 +240,7 @@ void main() {
     });
 
     test('SHEET-1.8: a formula referencing a section cell sees #VALUE!', () {
-      final engine = SheetEngine(codec.sheetFromSection(sheetSection()));
+      final engine = SheetEngine(codec.sheetFromSection(sheetSection()).cells);
       engine.setFormula(addr('C2'), '=A2+1'); // A2 holds a $ref
       expect(formulaValueToDart(engine.valueOf(addr('C2'))), FormulaError.value);
     });
@@ -379,32 +375,32 @@ void main() {
   group('SHEET-3 exactly one of value / formula / \$ref (assertion 3)', () {
     test('SHEET-3.1: each single-key cell form parses to its kind', () {
       expect(
-        WebworkSheetCell.fromMap('A1', {'value': 42}).kind,
-        WebworkSheetCellKind.value,
+        webworkSheetCellFromMap('A1', {'value': 42}).kind,
+        FormulaCellKind.value,
       );
       expect(
-        WebworkSheetCell.fromMap('A1', {'formula': '=A1*2'}).kind,
-        WebworkSheetCellKind.formula,
+        webworkSheetCellFromMap('A1', {'formula': '=A1*2'}).kind,
+        FormulaCellKind.formula,
       );
       expect(
-        WebworkSheetCell.fromMap('A1', {r'$ref': '#$idTodo'}).kind,
-        WebworkSheetCellKind.section,
+        webworkSheetCellFromMap('A1', {r'$ref': '#$idTodo'}).kind,
+        FormulaCellKind.embedded,
       );
     });
 
     test('SHEET-3.2: a cell holding two of the three keys is rejected', () {
       expect(
-        () => WebworkSheetCell.fromMap(
+        () => webworkSheetCellFromMap(
             'A1', {'value': 1, 'formula': '=A1'}),
         throwsFormatException,
       );
       expect(
-        () => WebworkSheetCell.fromMap(
+        () => webworkSheetCellFromMap(
             'A1', {'value': 1, r'$ref': '#$idTodo'}),
         throwsFormatException,
       );
       expect(
-        () => WebworkSheetCell.fromMap(
+        () => webworkSheetCellFromMap(
             'A1', {'formula': '=A1', r'$ref': '#$idTodo'}),
         throwsFormatException,
       );
@@ -412,13 +408,13 @@ void main() {
 
     test('SHEET-3.3: a cell holding none of the three keys is rejected', () {
       expect(
-        () => WebworkSheetCell.fromMap('A1', {'other': 1}),
+        () => webworkSheetCellFromMap('A1', {'other': 1}),
         throwsFormatException,
       );
     });
 
     test('SHEET-3.4: a formula cell must carry the leading "="', () {
-      expect(() => WebworkSheetCell.formula('A1*2'), throwsFormatException);
+      expect(() => FormulaCell.formula('A1*2'), throwsFormatException);
     });
   });
 
@@ -469,12 +465,12 @@ void main() {
       const sectionCodec = WebworkSectionCodec();
       final section = sheetSection();
       final sheet = codec.sheetFromSection(section);
-      SheetEngine(sheet).setValue(addr('A1'), 10);
+      SheetEngine(sheet.cells).setValue(addr('A1'), 10);
       codec.storeSheetInSection(section, sheet);
 
       final reloaded = sectionCodec.decode(sectionCodec.encode(section));
       final sheet2 = codec.sheetFromSection(reloaded);
-      final engine2 = SheetEngine(sheet2);
+      final engine2 = SheetEngine(sheet2.cells);
       expect(sheet2.cells[addr('A1')]!.value, 10);
       expect(sheet2.cells[addr('B1')]!.formula, '=A1*2');
       expect(sheet2.cells[addr('A2')]!.ref, WebworkRef.parse('#$idTodo'));

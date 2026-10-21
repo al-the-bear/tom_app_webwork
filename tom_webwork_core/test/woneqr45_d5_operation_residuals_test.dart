@@ -13,6 +13,7 @@
 ///   what it holds is indented from there, once.
 library;
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -375,7 +376,7 @@ void main() {
       expect(
         () => webworkExtractSelection(
           host: host,
-          selection: WebworkCellRange(WebworkCellRect.parse('A1:B2')),
+          selection: WebworkCellRange(CellRect.parse('A1:B2')),
           target: WebworkSectionType.spreadsheet,
           newSectionId: idNew,
           newId: counter(),
@@ -398,7 +399,7 @@ void main() {
         expect(
           () => webworkExtractSelection(
             host: sheetDocument().sections[idHost]!,
-            selection: WebworkCellRange(WebworkCellRect.parse('A2:B2')),
+            selection: WebworkCellRange(CellRect.parse('A2:B2')),
             target: target,
             newSectionId: idNew,
             newId: counter(),
@@ -415,7 +416,7 @@ void main() {
       final host = d.sections[idHost]!;
       webworkExtractSelection(
         host: host,
-        selection: WebworkCellRange(WebworkCellRect.parse('B1:B2')),
+        selection: WebworkCellRange(CellRect.parse('B1:B2')),
         target: WebworkSectionType.spreadsheet,
         newSectionId: idNew,
         newId: counter(),

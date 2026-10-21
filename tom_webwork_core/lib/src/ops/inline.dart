@@ -13,9 +13,8 @@
 /// anything but a script into a script puts prose into source that runs.
 library;
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import '../model/asset.dart';
-import '../formula/formula_engine.dart';
-import '../formula/formula_rewrite.dart';
 import '../model/rich_text_sets.dart';
 import '../model/appointment.dart';
 import '../model/document.dart';
@@ -426,7 +425,7 @@ Map<String, Object?> _intoSheet(
         a.column > b.column ? a.column : b.column,
         a.row > b.row ? a.row : b.row,
       ));
-  final from = WebworkCellRect(origin, corner);
+  final from = CellRect(origin, corner);
   final occupied = [
     for (final address in incoming.cells.keys)
       if (sheet.cells.containsKey(from.rebase(address, at)))
@@ -452,12 +451,12 @@ Map<String, Object?> _intoSheet(
     for (final entry in sheet.cells.entries.toList()) {
       final formula = entry.value.formula;
       if (formula == null) continue;
-      sheet.cells[entry.key] = WebworkSheetCell.formula(webworkRewriteFormula(
+      sheet.cells[entry.key] = FormulaCell.formula(rewriteFormulaReferences(
         formula,
         (reference) => switch (reference) {
           CellReference(:final sheet) ||
           RangeReference(:final sheet) when namesPart(sheet) =>
-            webworkMoveReference(reference, from: from, to: at, sheet: null),
+            moveFormulaReference(reference, from: from, to: at, sheet: null),
           _ => reference,
         },
       ));
@@ -467,18 +466,18 @@ Map<String, Object?> _intoSheet(
     final formula = entry.value.formula;
     sheet.cells[from.rebase(entry.key, at)] = formula == null
         ? entry.value
-        : WebworkSheetCell.formula(webworkRewriteFormula(
+        : FormulaCell.formula(rewriteFormulaReferences(
             formula,
             (reference) => switch (reference) {
               // A reference back at the host comes home.
               CellReference(:final sheet) ||
               RangeReference(:final sheet) when namesHost(sheet) =>
-                webworkReferenceInSheet(reference, null),
+                formulaReferenceInSheet(reference, null),
               CellReference(:final sheet) ||
               RangeReference(:final sheet) when sheet != null =>
                 reference,
               _ =>
-                webworkMoveReference(reference, from: from, to: at, sheet: null),
+                moveFormulaReference(reference, from: from, to: at, sheet: null),
             },
           ));
   }

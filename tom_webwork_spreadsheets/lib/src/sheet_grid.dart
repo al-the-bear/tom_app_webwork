@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -29,7 +30,7 @@ class WebworkSheetCellView extends StatelessWidget {
   });
 
   final CellAddress address;
-  final WebworkSheetCell? cell;
+  final FormulaCell? cell;
   final SheetEngine engine;
   final WebworkRenderScope scope;
 
@@ -42,7 +43,7 @@ class WebworkSheetCellView extends StatelessWidget {
     final cell = this.cell;
     if (cell == null) return const SizedBox.shrink();
     switch (cell.kind) {
-      case WebworkSheetCellKind.section:
+      case FormulaCellKind.embedded:
         // A section lays out at its natural height; the grid row is a host
         // of a fixed height — 4× base by default, D7 §6 — so the embed
         // scrolls (and clips) within the cell instead of overflowing it.
@@ -58,7 +59,7 @@ class WebworkSheetCellView extends StatelessWidget {
             ),
           ),
         );
-      case WebworkSheetCellKind.formula:
+      case FormulaCellKind.formula:
         final value = Text(
           engine.valueOf(address).display,
           style: const TextStyle(fontStyle: FontStyle.italic),
@@ -75,7 +76,7 @@ class WebworkSheetCellView extends StatelessWidget {
           message: 'Reads ${headlines.join('\n')}',
           child: value,
         );
-      case WebworkSheetCellKind.value:
+      case FormulaCellKind.value:
         return Text(formulaValueOfLiteral(cell.value).display);
     }
   }
@@ -313,10 +314,11 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
   /// cross-document reference through the scope's open set.
   void _load() {
     _seen = widget.section.content;
-    final shared = widget.scope.sheetEngines?.engineFor(widget.section);
+    final engines = widget.scope.sheetEngines;
+    final shared = engines?.engineFor(widget.section);
     if (shared != null) {
       _engine = shared;
-      _sheet = shared.sheet;
+      _sheet = engines!.sheetFor(widget.section)!;
       _formatError = null;
       return;
     }
@@ -327,15 +329,10 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
       _formatError = e;
       _sheet = WebworkSheet(columns: const []);
     }
-    final document = widget.section.document;
-    final documents = widget.scope.documents;
-    _engine = SheetEngine(
-      _sheet,
-      resolveSection: document == null
-          ? null
-          : (ref) => document.resolveRef(ref, resolver: documents),
-      selfId: widget.section.id,
-      resolver: documents,
+    _engine = webworkSheetEngine(
+      widget.section,
+      sheet: _sheet,
+      resolver: widget.scope.documents,
     );
   }
 
@@ -402,7 +399,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
 
   /// The rectangle the user has selected — the current cell, stretched to the
   /// cell a shift-selection reached — or the [active] cell alone.
-  WebworkCellRect? get selection {
+  CellRect? get selection {
     final manager = _stateManager;
     final current = manager == null
         ? null
@@ -413,16 +410,16 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     final end = reached == null || current == null
         ? null
         : _addressAt(manager!, reached);
-    return WebworkCellRect(anchor, end ?? anchor);
+    return CellRect(anchor, end ?? anchor);
   }
 
   /// The range a command opened at [address] acts on: the selection when the
   /// address lies in it, the cell alone otherwise.
-  WebworkCellRect _rangeAt(CellAddress address) {
+  CellRect _rangeAt(CellAddress address) {
     final selected = selection;
     return selected != null && selected.contains(address)
         ? selected
-        : WebworkCellRect(address, address);
+        : CellRect(address, address);
   }
 
   CellAddress? _addressOf(String? field, int? rowIdx) {
@@ -589,7 +586,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
 
   /// Copies [range] (D7 §5.4): the sources to the grid clipboard, the
   /// computed values as plain text to the system's.
-  Future<void> copy(WebworkCellRect range) => WebworkSheetClipboard.put(
+  Future<void> copy(CellRect range) => WebworkSheetClipboard.put(
     webworkCopySheetCells(
       widget.section,
       range,
@@ -626,7 +623,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
 
   /// Fills [range] down or right from its first row or column (D7 §2.2), as
   /// one undo entry. Returns whether anything changed.
-  bool fill(WebworkCellRect range, WebworkSheetFill direction) {
+  bool fill(CellRect range, WebworkSheetFill direction) {
     if (widget.readOnly) return false;
     final changed = webworkFillSheetCells(
       host: widget.section,
@@ -640,7 +637,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
 
   /// D7 §5.2 *Clear cell*: empties [range]. A section cell loses its `$ref`
   /// and the section itself stays where it is.
-  bool clear(WebworkCellRect range) {
+  bool clear(CellRect range) {
     if (widget.readOnly) return false;
     final changed = webworkClearSheetCells(widget.section, range);
     if (changed) _afterWrite();
@@ -696,9 +693,9 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
   bool applyRawEdit(CellAddress address, String raw) {
     if (widget.readOnly) return false;
     final cell = _sheet.cells[address];
-    if (cell?.kind == WebworkSheetCellKind.section) return false;
+    if (cell?.kind == FormulaCellKind.embedded) return false;
     if (raw.isEmpty) {
-      return cell != null && clear(WebworkCellRect(address, address));
+      return cell != null && clear(CellRect(address, address));
     }
     _engine.setRaw(address, raw);
     _persist('Edit cell ${address.encode()}');
@@ -728,16 +725,16 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     final cell = _sheet.cells[address];
     if (cell == null) return '';
     return switch (cell.kind) {
-      WebworkSheetCellKind.formula => cell.formula!,
-      WebworkSheetCellKind.section => cell.ref!.encode(),
-      WebworkSheetCellKind.value => formulaValueOfLiteral(cell.value).display,
+      FormulaCellKind.formula => cell.formula!,
+      FormulaCellKind.embedded => cell.ref!.encode(),
+      FormulaCellKind.value => formulaValueOfLiteral(cell.value).display,
     };
   }
 
   /// What the grid's own cell holds as its editable value: the raw form, and
   /// **nothing** for a section cell, which has no text to edit (§5.2).
   String _plutoValueOf(CellAddress address) =>
-      _sheet.cells[address]?.kind == WebworkSheetCellKind.section
+      _sheet.cells[address]?.kind == FormulaCellKind.embedded
       ? ''
       : _rawOf(address);
 
@@ -748,7 +745,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     if (number == null) return false;
     final address = _addressOf(cell.column.field, number - 1);
     return address != null &&
-        _sheet.cells[address]?.kind == WebworkSheetCellKind.section;
+        _sheet.cells[address]?.kind == FormulaCellKind.embedded;
   }
 
   // -------------------------------------------------------------------------
@@ -1008,7 +1005,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
 
   Widget _formulaBar(CellAddress? address) {
     final cell = address == null ? null : _sheet.cells[address];
-    final isSection = cell?.kind == WebworkSheetCellKind.section;
+    final isSection = cell?.kind == FormulaCellKind.embedded;
     final pick = widget.scope.pickSheetReference;
     return WebworkFormulaBar(
       address: address,
@@ -1095,7 +1092,7 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     if (manager != null &&
         manager.isEditing &&
         address != null &&
-        _sheet.cells[address]?.kind == WebworkSheetCellKind.section) {
+        _sheet.cells[address]?.kind == FormulaCellKind.embedded) {
       manager.setEditing(false);
       return;
     }
@@ -1264,7 +1261,7 @@ Future<void> showWebworkFormulaAsDart(
   required CellAddress address,
   required String source,
 }) {
-  final lowered = webworkFormulaLowering.lower(source);
+  final lowered = formulaLowering.lower(source);
   return showDialog<void>(
     context: context,
     builder: (context) {

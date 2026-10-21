@@ -4,6 +4,7 @@
 /// sheets of another that read it, and closing a document unfollows it.
 library;
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';

@@ -6,6 +6,7 @@
 /// shows a body something else rewrote instead of writing its stale copy back.
 library;
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

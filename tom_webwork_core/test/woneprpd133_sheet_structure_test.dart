@@ -8,6 +8,7 @@
 /// old address; it is the first test.
 library;
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -81,7 +82,7 @@ String? formulaAt(WebworkSection s, String a1) =>
     sheetOf(s).cells[CellAddress.parse(a1)]?.formula;
 
 Object? valueAt(WebworkSection s, String a1) =>
-    formulaValueToDart(SheetEngine.forSection(s).valueOf(CellAddress.parse(a1)));
+    formulaValueToDart(webworkSheetEngine(s).valueOf(CellAddress.parse(a1)));
 
 void main() {
   group('WONEPRPD133 — rows', () {
@@ -476,11 +477,11 @@ void main() {
   group('WONEPRPD133 — the #REF! literal (D7 §2.2)', () {
     test('WONEPRPD133-15: parses, prints and evaluates as the error', () {
       final node = FormulaParser.parse('=#REF!+1');
-      expect(webworkFormulaSource(node), '=#REF!+1');
+      expect(formulaSource(node), '=#REF!+1');
       expect(
         FormulaEvaluator(FormulaEvaluationContext(
-          currentSheet: WebworkLookupSheet((_) => FormulaBlank.instance),
-          sheet: (_) => const WebworkUnresolvedSheet(),
+          currentSheet: FormulaLookupSheet((_) => FormulaBlank.instance),
+          sheet: (_) => const FormulaUnresolvedSheet(),
         )).evaluate(node),
         FormulaError.ref,
       );

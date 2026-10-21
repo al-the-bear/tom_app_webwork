@@ -32,8 +32,7 @@
 /// compile-time hole here, not a silent no-op.
 library;
 
-import '../formula/formula_engine.dart';
-import '../formula/formula_value.dart';
+import 'package:tom_core_formula/tom_core_formula.dart';
 import '../model/rich_text_sets.dart';
 import '../model/appointment.dart';
 import '../model/board.dart';
@@ -50,6 +49,7 @@ import '../serialize/print_job.dart';
 import '../serialize/serialized_block.dart';
 import '../search/section_text.dart';
 import 'dom.dart';
+import '../formula/sheet_references.dart';
 
 /// D32 §2.4's common base.
 ///
@@ -347,15 +347,15 @@ class WebworkCellHandle {
 
   /// A1 address (D7 §1.1).
   final String address;
-  final WebworkSheetCell? _cell;
+  final FormulaCell? _cell;
   final SheetEngine _engine;
 
   /// Literal text, the `=formula` source, or the encoded `$ref` — whichever
   /// this cell holds. Empty for an empty cell.
   String get raw => switch (_cell?.kind) {
-        WebworkSheetCellKind.formula => _cell!.formula!,
-        WebworkSheetCellKind.section => _cell!.ref!.encode(),
-        WebworkSheetCellKind.value => '${_cell!.value ?? ''}',
+        FormulaCellKind.formula => _cell!.formula!,
+        FormulaCellKind.embedded => _cell!.ref!.encode(),
+        FormulaCellKind.value => '${_cell!.value ?? ''}',
         null => '',
       };
 
@@ -442,7 +442,7 @@ class WebworkSheetContentView extends WebworkContentView {
   /// and a script's own write between two reads must be visible in the second.
   /// The cost is a parse of the body's formulas, which is the same cost the
   /// grid pays when a section is opened.
-  SheetEngine get _liveEngine => SheetEngine.forSection(section.rawSection);
+  SheetEngine get _liveEngine => webworkSheetEngine(section.rawSection);
 
   /// Highest row number holding a cell, or 0 for an empty sheet.
   int get rowCount => _sheet.maxRow;
@@ -488,7 +488,7 @@ class WebworkSheetContentView extends WebworkContentView {
   /// Writes a literal value, clearing any formula or embedded section.
   void setValue(String a1, Object? value) {
     final sheet = _sheet;
-    sheet.cells[CellAddress.parse(a1)] = WebworkSheetCell.value(value);
+    sheet.cells[CellAddress.parse(a1)] = FormulaCell.value(value);
     _store(sheet);
   }
 
@@ -497,14 +497,14 @@ class WebworkSheetContentView extends WebworkContentView {
   /// literal three saves later.
   void setFormula(String a1, String source) {
     final sheet = _sheet;
-    sheet.cells[CellAddress.parse(a1)] = WebworkSheetCell.formula(source);
+    sheet.cells[CellAddress.parse(a1)] = FormulaCell.formula(source);
     _store(sheet);
   }
 
   /// Embeds a section in a cell (D7 §5.2).
   void embedSection(String a1, WebworkRef ref) {
     final sheet = _sheet;
-    sheet.cells[CellAddress.parse(a1)] = WebworkSheetCell.section(ref);
+    sheet.cells[CellAddress.parse(a1)] = FormulaCell.embedded(ref);
     _store(sheet);
   }
 

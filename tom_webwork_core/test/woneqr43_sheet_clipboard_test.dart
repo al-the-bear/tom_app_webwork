@@ -4,6 +4,7 @@
 /// entry.
 library;
 
+import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -18,7 +19,7 @@ const _locator1 = 'books/one.webwork';
 const _locator2 = 'books/two.webwork';
 
 CellAddress at(String a1) => CellAddress.parse(a1);
-WebworkCellRect rect(String text) => WebworkCellRect.parse(text);
+CellRect rect(String text) => CellRect.parse(text);
 
 WebworkSection sheet(String id, Map<String, Object?> cells,
         {int columns = 3}) =>
@@ -329,7 +330,7 @@ void main() {
       expect(target.children.single.ref.encode(), 'one.webwork#$_text');
       // And it computes what it computed: B in one plus T itself.
       expect(
-        SheetEngine.forSection(target, resolver: open).valueOf(at('B1')),
+        webworkSheetEngine(target, resolver: open).valueOf(at('B1')),
         const FormulaNumber(3),
       );
     });
@@ -438,8 +439,8 @@ void main() {
       final s = WebworkSheet(
         columns: const [WebworkSheetColumn(key: 'A')],
         cells: {
-          at('A2'): WebworkSheetCell.section(const WebworkRef(sectionId: _text)),
-          at('A3'): WebworkSheetCell.section(const WebworkRef(sectionId: _text)),
+          at('A2'): FormulaCell.embedded(const WebworkRef(sectionId: _text)),
+          at('A3'): FormulaCell.embedded(const WebworkRef(sectionId: _text)),
         },
         rows: [const WebworkSheetRow(row: 3, height: 30)],
       );

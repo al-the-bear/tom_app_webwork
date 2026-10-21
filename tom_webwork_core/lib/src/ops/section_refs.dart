@@ -7,8 +7,7 @@
 /// questions about all four, so they are answered from one list.
 library;
 
-import '../formula/formula_engine.dart';
-import '../formula/formula_rewrite.dart';
+import 'package:tom_core_formula/tom_core_formula.dart';
 import '../model/change_event.dart';
 import '../model/rich_text.dart' show webworkEmbedRef;
 import '../model/rich_text_sets.dart';
@@ -328,11 +327,11 @@ Map<String, Object?> webworkRemapBodyRefs(
           if (raw is String) cell[r'$ref'] = remapString(raw);
           final formula = cell['formula'];
           if (formula is String) {
-            cell['formula'] = webworkRewriteFormula(
+            cell['formula'] = rewriteFormulaReferences(
               formula,
               (reference) => switch (reference) {
                 CellReference(:final sheet?) || RangeReference(:final sheet?) =>
-                  webworkReferenceInSheet(reference, remapString(sheet)),
+                  formulaReferenceInSheet(reference, remapString(sheet)),
                 _ => reference,
               },
             );

@@ -1,4 +1,5 @@
-import '../formula/formula_engine.dart';
+import 'package:tom_core_formula/tom_core_formula.dart';
+
 import '../serialize/plain_text_emitter.dart';
 import '../serialize/section_projection.dart';
 import '../serialize/serialized_block.dart';
@@ -8,127 +9,43 @@ import 'mutation.dart';
 import 'ref.dart';
 import 'rich_text.dart' show WebworkEmbedResolver;
 import 'section.dart';
+import '../formula/sheet_references.dart';
 
-/// The §5.3 spreadsheet body format identifier semantics: each cell is
-/// exactly one of **value / formula / embedded section** (requirement r).
-enum WebworkSheetCellKind { value, formula, section }
-
-/// A spreadsheet cell address like `B12` (column letters + 1-based row).
-class CellAddress implements Comparable<CellAddress> {
-  /// 0-based column index (`A` = 0, `Z` = 25, `AA` = 26, …).
-  final int column;
-
-  /// 1-based row number as written in the address.
-  final int row;
-
-  const CellAddress(this.column, this.row);
-
-  /// Parses `A1`-style addresses. Throws [FormatException] on anything else.
-  static CellAddress parse(String address) {
-    final match = _pattern.firstMatch(address);
-    if (match == null) {
-      throw FormatException('Not a cell address: "$address"');
-    }
-    return CellAddress(
-      columnIndexFromLetters(match.group(1)!),
-      int.parse(match.group(2)!),
+/// A §5.3 spreadsheet cell from its body map — exactly one of `value`,
+/// `formula` or `$ref` — or a [FormatException] naming [address]. A `$ref`
+/// cell embeds a section: its [FormulaCell.embedded] is the [WebworkRef].
+FormulaCell webworkSheetCellFromMap(String address, Map<String, Object?> map) {
+  final keys =
+      map.keys.where((k) => k == 'value' || k == 'formula' || k == r'$ref');
+  if (keys.length != 1) {
+    throw FormatException(
+      'Cell $address must hold exactly one of value/formula/\$ref, '
+      'got: ${map.keys.join(', ')}',
     );
   }
-
-  static final _pattern = RegExp(r'^([A-Z]+)([1-9][0-9]*)$');
-
-  static int columnIndexFromLetters(String letters) {
-    var index = 0;
-    for (final unit in letters.codeUnits) {
-      index = index * 26 + (unit - 0x41 + 1);
-    }
-    return index - 1;
-  }
-
-  static String lettersFromColumnIndex(int index) {
-    var n = index + 1;
-    final buffer = StringBuffer();
-    while (n > 0) {
-      n--;
-      buffer.writeCharCode(0x41 + n % 26);
-      n ~/= 26;
-    }
-    return String.fromCharCodes(buffer.toString().codeUnits.reversed);
-  }
-
-  String encode() => '${lettersFromColumnIndex(column)}$row';
-
-  @override
-  int compareTo(CellAddress other) =>
-      column != other.column ? column - other.column : row - other.row;
-
-  @override
-  bool operator ==(Object other) =>
-      other is CellAddress && other.column == column && other.row == row;
-
-  @override
-  int get hashCode => Object.hash(column, row);
-
-  @override
-  String toString() => encode();
+  return switch (keys.first) {
+    'formula' => FormulaCell.formula(map['formula'] as String),
+    r'$ref' =>
+      FormulaCell.embedded(WebworkRef.parse(map[r'$ref'] as String)),
+    _ => FormulaCell.value(map['value']),
+  };
 }
 
-/// One cell of a Webwork spreadsheet — exactly one of value / formula /
-/// embedded section (§5.3, requirement r).
-class WebworkSheetCell {
-  /// Literal value (`{ value: 42 }`). Numbers, strings, bools.
-  final Object? value;
-
-  /// Excel-style formula including the leading `=` (`{ formula: "=A1*2" }`).
-  final String? formula;
-
-  /// Embedded section reference (`{ $ref: "#uuid" }`).
-  final WebworkRef? ref;
-
-  WebworkSheetCell.value(this.value)
-      : formula = null,
-        ref = null;
-
-  WebworkSheetCell.formula(String this.formula)
-      : value = null,
-        ref = null {
-    if (!formula!.startsWith('=')) {
-      throw FormatException('Formula must start with "=": "$formula"');
-    }
-  }
-
-  WebworkSheetCell.section(WebworkRef this.ref)
-      : value = null,
-        formula = null;
-
-  WebworkSheetCellKind get kind => formula != null
-      ? WebworkSheetCellKind.formula
-      : ref != null
-          ? WebworkSheetCellKind.section
-          : WebworkSheetCellKind.value;
-
-  /// Parses a §5.3 cell map, enforcing the exactly-one-of rule.
-  static WebworkSheetCell fromMap(String address, Map<String, Object?> map) {
-    final keys =
-        map.keys.where((k) => k == 'value' || k == 'formula' || k == r'$ref');
-    if (keys.length != 1) {
-      throw FormatException(
-        'Cell $address must hold exactly one of value/formula/\$ref, '
-        'got: ${map.keys.join(', ')}',
-      );
-    }
-    return switch (keys.first) {
-      'formula' => WebworkSheetCell.formula(map['formula'] as String),
-      r'$ref' => WebworkSheetCell.section(WebworkRef.parse(map[r'$ref'] as String)),
-      _ => WebworkSheetCell.value(map['value']),
+/// [cell] as its §5.3 body map.
+Map<String, Object?> webworkSheetCellToMap(FormulaCell cell) =>
+    switch (cell.kind) {
+      FormulaCellKind.value => {'value': cell.value},
+      FormulaCellKind.formula => {'formula': cell.formula},
+      FormulaCellKind.embedded => {r'$ref': cell.ref!.encode()},
     };
-  }
 
-  Map<String, Object?> toMap() => switch (kind) {
-        WebworkSheetCellKind.value => {'value': value},
-        WebworkSheetCellKind.formula => {'formula': formula},
-        WebworkSheetCellKind.section => {r'$ref': ref!.encode()},
-      };
+/// The section a spreadsheet cell embeds.
+extension WebworkSheetCellRef on FormulaCell {
+  /// The [WebworkRef] of a section cell, or null for any other cell.
+  WebworkRef? get ref => switch (embedded) {
+    final WebworkRef ref => ref,
+    _ => null,
+  };
 }
 
 /// A spreadsheet column definition (`{ key: A, width: 120 }`).
@@ -152,7 +69,7 @@ class WebworkSheetRow {
 /// The in-memory spreadsheet body (§5.3 `type: spreadsheet`).
 class WebworkSheet {
   final List<WebworkSheetColumn> columns;
-  final Map<CellAddress, WebworkSheetCell> cells;
+  final Map<CellAddress, FormulaCell> cells;
 
   /// The D7 §1.1 `rows:` overrides. Carried so that a write through the codec
   /// keeps them, and so that a D7 §6 row operation can move them with their
@@ -161,7 +78,7 @@ class WebworkSheet {
 
   WebworkSheet({
     required this.columns,
-    Map<CellAddress, WebworkSheetCell>? cells,
+    Map<CellAddress, FormulaCell>? cells,
     List<WebworkSheetRow>? rows,
   })  : cells = cells ?? {},
         rows = rows ?? [];
@@ -184,7 +101,7 @@ class WebworkSheet {
       }
     }
     final holdsSection = cells.entries.any((entry) =>
-        entry.key.row == row && entry.value.kind == WebworkSheetCellKind.section);
+        entry.key.row == row && entry.value.kind == FormulaCellKind.embedded);
     return holdsSection ? base * _sectionRowFactor : base;
   }
 }
@@ -222,10 +139,10 @@ class WebworkSheetCodec {
         width: (raw['width'] as num?)?.toDouble(),
       ));
     }
-    final cells = <CellAddress, WebworkSheetCell>{};
+    final cells = <CellAddress, FormulaCell>{};
     ((content['cells'] as Map?) ?? const {}).forEach((key, raw) {
       final address = CellAddress.parse(key as String);
-      cells[address] = WebworkSheetCell.fromMap(
+      cells[address] = webworkSheetCellFromMap(
         key,
         (raw as Map).map((k, v) => MapEntry(k.toString(), v)),
       );
@@ -290,7 +207,7 @@ class WebworkSheetCodec {
         ],
       'cells': {
         for (final address in sortedAddresses)
-          address.encode(): sheet.cells[address]!.toMap(),
+          address.encode(): webworkSheetCellToMap(sheet.cells[address]!),
       },
     };
   }
@@ -341,7 +258,7 @@ class WebworkSheetCodec {
     WebworkEmbedResolver? resolve,
   }) {
     if (sheet.cells.isEmpty) return const [];
-    engine ??= SheetEngine(sheet);
+    engine ??= SheetEngine(sheet.cells);
     final maxColumn = sheet.cells.keys
         .map((a) => a.column)
         .reduce((a, b) => a > b ? a : b);
@@ -352,7 +269,7 @@ class WebworkSheetCodec {
       for (var column = 0; column <= maxColumn; column++) {
         final address = CellAddress(column, row);
         final cell = sheet.cells[address];
-        if (cell?.kind == WebworkSheetCellKind.section) {
+        if (cell?.kind == FormulaCellKind.embedded) {
           final ref = cell!.ref!;
           final target = resolve?.call(ref);
           texts.add(_sectionCellLabel(ref, target));
@@ -384,7 +301,7 @@ class WebworkSheetCodec {
   List<WebworkSerializedBlock> projectBody(WebworkProjectionContext context) =>
       project(
         sheetFromSection(context.section),
-        engine: SheetEngine.forSection(
+        engine: webworkSheetEngine(
           context.section,
           resolver: context.resolver,
         ),
@@ -397,7 +314,7 @@ class WebworkSheetCodec {
       const WebworkPlainTextEmitter().emit(project(sheet));
 
   static String _cellText(
-    WebworkSheetCell? cell,
+    FormulaCell? cell,
     SheetEngine engine,
     CellAddress address,
   ) =>
