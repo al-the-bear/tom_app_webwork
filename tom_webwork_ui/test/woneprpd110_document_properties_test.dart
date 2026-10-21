@@ -15,7 +15,7 @@ import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
-import 'package:tom_webwork_testkit/fake_ai_run.dart';
+import 'package:tom_core_llm/testing.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 
 const _locator = '/docs/handbook.webwork';
@@ -39,7 +39,7 @@ class _Available extends LlmProvider {
       );
   @override
   Stream<LlmEvent> run(LlmRequest request) =>
-      fakeAiRun(request, _answer(request));
+      llmFakeRun(request, _answer(request));
 
   Stream<String> _answer(LlmRequest request) => Stream.value('x');
   @override

@@ -955,11 +955,11 @@ encrypted form). The encrypted container keeps each bucket's newest
 `tomHistoryDepth` versions, recycled buckets included.
 
 `tool/check_package_seams.dart` is the command that runs the audit; it reports
-**thirty-seven** boundaries. They are one list, `seamAudits` in
+**thirty-eight** boundaries. They are one list, `seamAudits` in
 `tool/package_seams.dart`, which the command and `auditAllSeams` both iterate,
 and `test/woneqr58_conformance_audits_test.dart` reads that list from the
 source and fails on any audit no test calls — so an audit cannot again run only
-when somebody runs the command. **UTIL-HOME** keeps the shared utilities in one place: what Webwork takes from `package:tom_basics/utilities.dart` — the cancellation token, the SHA-256 helpers, the slug, the text codec, glob and gitignore matching, the YAML emitters — is declared in no `tom_webwork_*` library, bare or with the `Webwork` prefix, and the names are read from `tom_basics` itself, so a utility added there is covered the day it lands; the same holds for the shared stores, sync, settings, `tom_core_llm`, the `AgentSdk` names of `tom_core_agent_sdk`, the `Agent` names of `tom_core_agent_tools` and the query names of `tom_core_query`; a Webwork type that extends or implements the shared type it is named after (`WebworkBacklinkIndex extends TomBacklinkIndex`) is an instance of it, not a copy. **CAL-HOME** keeps the calendar model in `tom_core_calendar`: the appointment, the recurrence subset, the occurrence transforms, the time frames, times in words, tasks and the RFC 5545 codec are declared in no `tom_webwork_*` library — bare, `Webwork`-prefixed, or with `Webwork` in place of `Calendar` — and the names are read from the package; a type that names the shared one it is called after builds on it, which is how `WebworkICalendarCodec` is Webwork's dialect over `ICalendarCodec`. **FILES-HOME** keeps the file system in Tom Forge: the file-system contract and its implementations are `tom_forge_core`'s, and the editing session, the tree filter and the `.env` codec `tom_forge_files`'s; they are declared in no `tom_webwork_*` library — bare, with `Webwork` in place of `Forge`, or under a name Webwork's own copy had — and the names are read from the two packages. **EDITORS-HOME** keeps the file editors in `tom_reusable_ui`: the text, `.env`, YAML and Markdown editors, the host interface they reach the application through, the source editor and the schema cache are declared in no `tom_webwork_*` library, bare or with `Webwork` in place of `Tom`; Webwork's host and its rich Markdown editing implement the shared interfaces, which is the design. **UI-HOME** keeps the notice queue and the golden harness in `tom_reusable_ui`: `tomShowNotice` and the harness's fonts, comparator, known-red skipping and content, contrast, path and text-fit checks are declared in no `tom_webwork_*` library **or test**, bare or with `Webwork` in place of `Tom`, since the harness used to live in a test tree. **D35-2R** keeps the D35 tool set closed: `tom_core_agent_tools` lets anyone construct an `AgentToolRegistry`, so Webwork constructs one, in `lib/src/agents/agent_tool_set.dart`, and derives every other set from it with `where`. **AGENT-SDK** keeps the AI transports behind Webwork's wiring: only `tom_webwork_ai` and the composition roots declare or import `tom_core_agent_sdk`, and every other package reaches AI through the `tom_core_llm` provider port. **REUSABLE** keeps the packages under `reusable/` movable: each names no `tom_webwork_*` package and neither `kdbx` nor `appflowy_editor`, imports nothing outside itself, carries a BSD 3-Clause `LICENSE`, and its default entry point reaches neither `dart:io` nor `package:web`. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
+when somebody runs the command. **UTIL-HOME** keeps the shared utilities in one place: what Webwork takes from `package:tom_basics/utilities.dart` — the cancellation token, the SHA-256 helpers, the slug, the text codec, glob and gitignore matching, the YAML emitters — is declared in no `tom_webwork_*` library, bare or with the `Webwork` prefix, and the names are read from `tom_basics` itself, so a utility added there is covered the day it lands; the same holds for the shared stores, sync, settings, `tom_core_llm`, the `AgentSdk` names of `tom_core_agent_sdk`, the `Agent` names of `tom_core_agent_tools` and the query names of `tom_core_query`; a Webwork type that extends or implements the shared type it is named after (`WebworkBacklinkIndex extends TomBacklinkIndex`) is an instance of it, not a copy. **CAL-HOME** keeps the calendar model in `tom_core_calendar`: the appointment, the recurrence subset, the occurrence transforms, the time frames, times in words, tasks and the RFC 5545 codec are declared in no `tom_webwork_*` library — bare, `Webwork`-prefixed, or with `Webwork` in place of `Calendar` — and the names are read from the package; a type that names the shared one it is called after builds on it, which is how `WebworkICalendarCodec` is Webwork's dialect over `ICalendarCodec`. **FILES-HOME** keeps the file system in Tom Forge: the file-system contract and its implementations are `tom_forge_core`'s, and the editing session, the tree filter and the `.env` codec `tom_forge_files`'s; they are declared in no `tom_webwork_*` library — bare, with `Webwork` in place of `Forge`, or under a name Webwork's own copy had — and the names are read from the two packages. **EDITORS-HOME** keeps the file editors in `tom_reusable_ui`: the text, `.env`, YAML and Markdown editors, the host interface they reach the application through, the source editor and the schema cache are declared in no `tom_webwork_*` library, bare or with `Webwork` in place of `Tom`; Webwork's host and its rich Markdown editing implement the shared interfaces, which is the design. **UI-HOME** keeps the notice queue and the golden harness in `tom_reusable_ui`: `tomShowNotice` and the harness's fonts, comparator, known-red skipping and content, contrast, path and text-fit checks are declared in no `tom_webwork_*` library **or test**, bare or with `Webwork` in place of `Tom`, since the harness used to live in a test tree. **TESTSUPPORT-HOME** keeps the shared test support beside what it supports: the roots, the Dart CLI resolver, the network wait and the live-GitHub contract in `tom_test_support`, the in-memory remote in `tom_core_storage`'s `testing.dart`, the fake provider run in `tom_core_llm`'s and the `WidgetTester` wait in `tom_reusable_ui`'s are declared in no `tom_webwork_*` library or test — bare, with `Webwork` in place of `Tom`, or under the name Webwork's own copy had (`findWebworkRepoRoot`, `MemoryStorage`, `GitHubLiveConfig`, …). **D35-2R** keeps the D35 tool set closed: `tom_core_agent_tools` lets anyone construct an `AgentToolRegistry`, so Webwork constructs one, in `lib/src/agents/agent_tool_set.dart`, and derives every other set from it with `where`. **AGENT-SDK** keeps the AI transports behind Webwork's wiring: only `tom_webwork_ai` and the composition roots declare or import `tom_core_agent_sdk`, and every other package reaches AI through the `tom_core_llm` provider port. **REUSABLE** keeps the packages under `reusable/` movable: each names no `tom_webwork_*` package and neither `kdbx` nor `appflowy_editor`, imports nothing outside itself, carries a BSD 3-Clause `LICENSE`, and its default entry point reaches neither `dart:io` nor `package:web`. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
 §3 collaboration store, whose nine mutators return `Future<void>` and so leave a
 direct caller with no way back — a human-authored annotation write goes through
 `WebworkAnnotationEdit`, the §8.1 annotation panel and the D8 §3.3 todo
@@ -996,7 +996,7 @@ test in any package derives a real directory by climbing a fixed number of
 levels (`Directory('..')`, a `join` with an upward segment, `.parent` off the
 working directory). A count is right at one depth, and what a test reaches for
 up there is usually optional, so a wrong root is a skip whose stated reason is
-untrue; `tom_webwork_testkit`'s `workspace_roots.dart` finds both roots by landmark. The
+untrue; `tom_test_support`'s `roots.dart` finds both roots by landmark. The
 check matches the *shape* — a climbing literal inside a call that takes a path
 — so a directive, or a locator inside a document under test, is left alone —
 **TEST-DEADLINE**, the other seam about tests: a test file that spawns a child
@@ -1080,7 +1080,7 @@ README's packages table to the package directories
 (`_copilot_guidelines/readme_claims.md`).
 
 ```bash
-dart run tool/check_package_seams.dart           # the thirty-seven boundaries
+dart run tool/check_package_seams.dart           # the thirty-eight boundaries
 dart run tool/check_unreferenced_exports.dart    # every export has a consumer
 ```
 
@@ -2020,7 +2020,7 @@ reads time through an injected `clock`, so these waits are asserted as exact
 instants rather than tolerance windows.
 
 **What the waits are for was measured** by the opt-in live suite
-`woneprpc126_secondary_limit_live_test.dart` (`WEBWORK_EARN_SECONDARY_LIMIT=1`).
+`woneprpc126_secondary_limit_live_test.dart` (`TOM_EARN_SECONDARY_LIMIT=1`).
 A content-creation **block** refuses issue and comment writes and **not**
 git-data writes, so the sync loop cannot meet one from its own traffic. What it
 can meet is GitHub's points **throttle**, which ~900 conditional head reads earn
@@ -2769,14 +2769,20 @@ library may reach and whose `io.dart`, `web.dart` and `cipher.dart` it may not:
 
 **Sharing a test helper between packages.** A package's `test/` directory
 cannot be imported from another package, so a helper two packages' suites need
-is in `tom_webwork_testkit`, which this package and the others name as a dev
-dependency. The in-memory remote, the live-credential contract and the
-workspace-root walk are there. The in-memory GitHub is not: it is
-`package:tom_github_api/testing.dart`, beside the client it stands in for, and
-TEST-SHARE also fails anything shipped that imports it. A helper one package uses
-stays in that package's `test/support/`. The seam audit fails a test that
-reaches into another package's test tree, and anything shipped that depends
-on the testkit (TEST-SHARE).
+lives in a library of its own, named as a dev dependency. Support any Tom
+package's suite can use is in `tom_ai/devops/tom_test_support`: the roots found
+by landmark, the Dart CLI resolver, the network wait and the live-GitHub
+contract. A test double lives beside the port it stands in for, in that
+package's `testing.dart`: the in-memory remote in
+`package:tom_core_storage/testing.dart`, a fake provider run in
+`package:tom_core_llm/testing.dart`, the in-memory GitHub in
+`package:tom_github_api/testing.dart`, and the golden harness and the
+`WidgetTester` wait in `package:tom_reusable_ui/testing.dart`. Only a fixture
+that is Webwork's is in `tom_webwork_testkit`. A helper one package uses stays
+in that package's `test/support/`. The seam audit fails a test that reaches
+into another package's test tree, a shipped dependency on `tom_test_support`
+or the testkit, and a `lib/` importing either or any `testing.dart`
+(TEST-SHARE).
 
 The split is load-bearing, not cosmetic. Importing the first alone is what
 keeps a plaintext-only build free of the GPL `kdbx` dependency and of any
@@ -2840,7 +2846,7 @@ the `kdbx` / `appflowy_editor` license as the product license).
 Quest context: `_ai/quests/webwork/` (D1, D2, D3, D28; strategy §2.1, §5.1).
 
 Status: 0.1.0 — green under `dart test`. The live GitHub suites run when
-`GITHUB_TEST_TOKEN` **and** `WEBWORK_LIVE` are set and skip cleanly, naming
+`GITHUB_TEST_TOKEN` **and** `TOM_LIVE` are set and skip cleanly, naming
 both, when either is not; see `testaccounts.webwork.md`.
 
 **Run the live suites through `dart run tool/run_live_tests.dart`.** They all
@@ -2850,7 +2856,7 @@ apart, by passing `--concurrency=1`. It is also what retains each run's full
 output and re-prints the failing assertion last, so a failure that will not
 reproduce is still readable afterwards.
 
-It is also what **switches them on**. Every live suite gates on `WEBWORK_LIVE`
+It is also what **switches them on**. Every live suite gates on `TOM_LIVE`
 beside the credential, and the runner sets it for its child; a token alone is
 the normal state of a developer machine and of `testkit :test`, and until that
 gate existed it started every live suite at once — `LiveGitHubLock` kept two
@@ -2860,9 +2866,9 @@ minutes in, with failures that were about scheduling and nothing else. Now a
 credentialed `dart test` over the package takes 17 s and reports each live
 suite as a skip naming both variables (woneprpd97; C80-04 and C80-05 hold the
 runner to setting it and the suites to gating on it). To run one suite
-directly, set it by hand: `WEBWORK_LIVE=1 dart test test/<suite>.dart`.
+directly, set it by hand: `TOM_LIVE=1 dart test test/<suite>.dart`.
 
-A plain `dart test` with `WEBWORK_LIVE` set by hand does not serialise them.
+A plain `dart test` with `TOM_LIVE` set by hand does not serialise them.
 It starts them together, and what stands between two suites and one
 repository is then `LiveGitHubLock`, which every live suite takes. The
 lock is a ref in the scratch repository (`refs/webwork-live/lock`), taken with a

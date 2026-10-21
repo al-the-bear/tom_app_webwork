@@ -25,7 +25,7 @@ import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const _idRoot = 'e0500000-0000-4000-8000-000000000071';
@@ -67,7 +67,7 @@ void main() {
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    dir = workspaceZtmp().createTempSync('woneqr50-s25-');
+    dir = tomWorkspaceZtmp().createTempSync('woneqr50-s25-');
     bundle = '${dir.path}/notes.webwork';
     final app = webworkForgeDefaultApp(WebworkForgeHosting.fresh());
     await app.lifecycle.save(WebworkOpenDocument(
@@ -140,7 +140,7 @@ void main() {
 
   test('WONEQR50-7b: the difference is one composition-root argument, and '
       'the Forge side declares no settings code of its own [1004]', () {
-    final repo = findWebworkRepoRoot().path;
+    final repo = tomFindRepositoryRoot().path;
     final standaloneRoot =
         File('$repo/tom_webwork_app/lib/main.dart').readAsStringSync();
     expect(standaloneRoot, contains('formulaBackend: widget.formulaBackend'),

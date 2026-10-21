@@ -16,8 +16,8 @@
 ///
 /// **Which credential.** Contents: read & write on the scratch repository.
 /// This suite creates a branch per run, so `GitHubLiveBranch` refuses a
-/// classic PAT carrying `repo` unless `WEBWORK_ALLOW_WIDE_TOKEN=1` is set.
-/// See `support/github_live_config.dart`.
+/// classic PAT carrying `repo` unless `TOM_ALLOW_WIDE_TOKEN=1` is set.
+/// See `package:tom_test_support/github_live.dart`.
 ///
 /// **It uploads about 53 MiB**, because the question is about objects large
 /// enough to take seconds and has no small version. Without a token it is
@@ -94,7 +94,7 @@ String rate(int bytes, Duration took) => took.inMilliseconds == 0
         'MiB/s';
 
 void main() {
-  final config = GitHubLiveConfig.fromEnvironment();
+  final config = TomGitHubLiveConfig.fromEnvironment();
   if (config == null) {
     registerLiveSkip('D62L', 'commit progress over a real upload');
     return;

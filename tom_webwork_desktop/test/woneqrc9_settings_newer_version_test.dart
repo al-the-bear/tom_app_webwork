@@ -10,7 +10,7 @@ import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 void main() {
@@ -19,7 +19,7 @@ void main() {
 
   setUp(() {
     // Scratch files go to <ws-root>/ztmp, never the system temp directory.
-    dir = Directory('${workspaceZtmp().path}/woneqrc9_desktop');
+    dir = Directory('${tomWorkspaceZtmp().path}/woneqrc9_desktop');
     if (dir.existsSync()) dir.deleteSync(recursive: true);
     dir.createSync(recursive: true);
     locator = '${dir.path}/$webworkSettingsFileName';

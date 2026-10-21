@@ -33,7 +33,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 
 /// The one repository the product's KDBX implementation comes from.
 ///
@@ -55,7 +55,7 @@ const kdbxRepoRef = 'tom/2.4.2-patches';
 
 /// The repo root — `app_webwork/`, found by its `tom_repository.yaml` rather
 /// than by counting `..` from wherever the runner was started.
-Directory get repoRoot => findWebworkRepoRoot();
+Directory get repoRoot => tomFindRepositoryRoot();
 
 /// Every `pubspec.yaml` in the repo, one per package.
 List<File> get packagePubspecs => repoRoot

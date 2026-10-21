@@ -1,30 +1,19 @@
-/// Test support shared between the Webwork packages.
+/// Webwork's own test fixtures that more than one Webwork package's suite
+/// needs.
 ///
 /// A package's `test/` directory cannot be imported from another package, so
-/// what two packages' suites share is here, in a package every one of them
-/// names as a **dev dependency**. Nothing a product links depends on it.
+/// a Webwork-specific fixture two suites share is here, in a package each of
+/// them names as a **dev dependency**. Nothing a product links depends on it.
+/// Test support that is not Webwork's lives beside what it supports:
+/// `package:tom_test_support` (the roots, the Dart CLI, the network wait, the
+/// live-GitHub contract), `package:tom_core_storage/testing.dart` (the
+/// in-memory remote), `package:tom_core_llm/testing.dart` (a fake run),
+/// `package:tom_github_api/testing.dart` (the in-memory GitHub) and
+/// `package:tom_reusable_ui/testing.dart` (the golden harness and the
+/// `WidgetTester` wait).
 ///
-/// Each helper is a library of its own, and a suite imports the one it uses:
-///
-/// * `memory_remote.dart` — an in-memory storage backend with a head;
-/// * `github_live_config.dart` — which credential a live suite reads, and
-///   what it refuses one for;
-/// * `workspace_roots.dart` — the repository and the workspace, found by
-///   landmark;
-/// * `dart_cli.dart` — the Dart CLI a test may spawn;
-/// * `script_editor_summaries.dart` — whether a root's committed script-editor
-///   bundles are what the bundler builds now;
-/// * `pump_until.dart` — the wait a widget suite makes for a network-backed
-///   action, framework-free; the `WidgetTester` binding is the suite's.
-///
-/// This library exports all seven. The in-memory GitHub is not here: it is
-/// `package:tom_github_api/testing.dart`, beside the client it stands in for.
+/// * `script_editor_summaries.dart` — whether a composition root's committed
+///   script-editor bundles are what the bundler builds now.
 library;
 
-export 'dart_cli.dart';
-export 'fake_ai_run.dart';
-export 'github_live_config.dart';
-export 'memory_remote.dart';
-export 'pump_until.dart';
 export 'script_editor_summaries.dart';
-export 'workspace_roots.dart';

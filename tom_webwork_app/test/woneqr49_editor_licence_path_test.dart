@@ -26,7 +26,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 import 'package:yaml/yaml.dart';
 
 /// The licence families arc invariant 7 admits on a dependency path: each is
@@ -83,7 +83,7 @@ typedef PathPackage = ({String name, Directory root, bool sdk});
 /// `flutter test` runs a test without `Isolate.packageConfig`, so the file is
 /// found by landmark: the repository root, then this package by its name.
 Map<String, Directory> resolvedPackages() {
-  final config = File(p.join(findWebworkRepoRoot().path, 'tom_webwork_app',
+  final config = File(p.join(tomFindRepositoryRoot().path, 'tom_webwork_app',
       '.dart_tool', 'package_config.json'));
   if (!config.existsSync()) {
     throw StateError('${config.path} is missing: run `flutter pub get` in '
@@ -203,7 +203,7 @@ void main() {
         'licence, each fail by name', () {
       // The audit is the thing under test, so it is handed a path built here,
       // in the workspace's scratch folder, for the life of the test.
-      final scratch = workspaceZtmp().createTempSync('woneqr49_licence_');
+      final scratch = tomWorkspaceZtmp().createTempSync('woneqr49_licence_');
       addTearDown(() => scratch.deleteSync(recursive: true));
       Directory make(String name, String? licence) {
         final dir = Directory(p.join(scratch.path, name))..createSync();

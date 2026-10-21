@@ -35,7 +35,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
 import 'package:tom_webwork_forge_example/webwork_forge_example.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const _idRoot = 'e0500000-0000-4000-8000-000000000041';
@@ -43,9 +43,9 @@ const _idRoot = 'e0500000-0000-4000-8000-000000000041';
 /// This package's directory, found from the repository root rather than the
 /// working directory.
 String get _example =>
-    '${findWebworkRepoRoot().path}/tom_webwork_forge/example';
+    '${tomFindRepositoryRoot().path}/tom_webwork_forge/example';
 
-String get _app => '${findWebworkRepoRoot().path}/tom_webwork_app';
+String get _app => '${tomFindRepositoryRoot().path}/tom_webwork_app';
 
 void main() {
   late Directory scratch, workspace, settings;
@@ -54,7 +54,7 @@ void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
-    scratch = workspaceZtmp().createTempSync('woneqr50-example-');
+    scratch = tomWorkspaceZtmp().createTempSync('woneqr50-example-');
     workspace = Directory('${scratch.path}/workspace')..createSync();
     settings = Directory('${scratch.path}/app-support')..createSync();
     zip = '${workspace.path}/handbook.webwork.zip';

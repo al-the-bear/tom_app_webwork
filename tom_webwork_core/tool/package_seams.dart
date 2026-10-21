@@ -2470,28 +2470,45 @@ List<SeamViolation> auditClosedBlockSet(String webworkRoot) {
 // Seam TEST-SHARE — how a test helper is shared
 // ---------------------------------------------------------------------------
 
-/// The package that holds the test support more than one package uses.
+/// The package that holds Webwork's own fixtures more than one Webwork
+/// package's suite uses.
 const String testkitPackage = 'tom_webwork_testkit';
 
-/// The in-memory GitHub, a test double that lives beside the client it stands
-/// in for rather than in [testkitPackage].
-const String githubTestingLibrary = 'package:tom_github_api/testing.dart';
+/// The package that holds test support any Tom package's suite can use,
+/// relative to the workspace root.
+const String testSupportHome = 'tom_ai/devops/tom_test_support';
 
-/// A test helper two packages need is in [testkitPackage], and nothing a
-/// product links depends on that package.
+/// The packages that are test support and nothing else: a suite names them
+/// as dev dependencies, and nothing a product links depends on them.
+const testSupportPackages = {'tom_test_support', testkitPackage};
+
+/// A test double kept beside the port it stands in for — the in-memory GitHub
+/// in `package:tom_github_api/testing.dart`, the in-memory remote in
+/// `package:tom_core_storage/testing.dart`, and the like.
+final RegExp _testingLibrary = RegExp(r'package:(\w+)/testing\.dart');
+
+/// Shared test support is in a library of its own, and nothing a product
+/// links depends on it.
 ///
 /// A package's `test/` directory cannot be imported from another package. A
 /// helper two suites needed was therefore reached by a relative path from one
 /// test tree into another, which compiles, breaks when either tree moves, and
-/// carries only a helper with no dependencies of its own. Three checks:
+/// carries only a helper with no dependencies of its own. There are three
+/// homes instead: `tom_test_support` for support any Tom package's suite can
+/// use, a package's own `testing.dart` for a double beside the port it stands
+/// in for, and [testkitPackage] for a fixture that is Webwork's. Three checks:
 ///
 ///  * no file under a `test/` names, by a relative path, a file under
 ///    **another** package's `test/`;
-///  * no pubspec lists [testkitPackage] under `dependencies:`. It is a dev
-///    dependency, of whichever package's suite uses it;
-///  * no file under a `lib/` imports it, or [githubTestingLibrary] — a test
-///    double in shipped code is a fake answering where GitHub should.
-List<SeamViolation> auditTestSupportSharing(String webworkRoot) {
+///  * no pubspec lists one of [testSupportPackages] under `dependencies:`. It
+///    is a dev dependency, of whichever package's suite uses it;
+///  * no file under a `lib/` imports one of them, or any `testing.dart` — a
+///    test double in shipped code is a fake answering where the real thing
+///    should.
+List<SeamViolation> auditTestSupportSharing(
+  String webworkRoot,
+  String workspaceRoot,
+) {
   final violations = <SeamViolation>[];
   final directive = RegExp(
     r"""^\s*(?:import|export|part)\s+['"]([^'"]+)['"]""",
@@ -2520,59 +2537,64 @@ List<SeamViolation> auditTestSupportSharing(String webworkRoot) {
               'TEST-SHARE',
               '${p.relative(file.path, from: webworkRoot)} reaches into another '
                   "package's test tree (`$uri`). Move what it needs to "
-                  '$testkitPackage and import it from there.',
+                  'tom_test_support, to the testing.dart of the package whose '
+                  'port it stands in for, or — a Webwork fixture — to '
+                  '$testkitPackage, and import it from there.',
             ),
           );
         }
       }
     }
 
-    if (name == testkitPackage) continue;
+    if (testSupportPackages.contains(name)) continue;
     // Read from the file: [Pubspec.dependencies] is every block together,
     // and the block is the whole of what is asked here.
     final declared = loadYaml(
       File(p.join(pubspec.directory, 'pubspec.yaml')).readAsStringSync(),
     );
     final shipped = declared is YamlMap ? declared['dependencies'] : null;
-    if (shipped is YamlMap && shipped.containsKey(testkitPackage)) {
-      violations.add(
-        SeamViolation(
-          'TEST-SHARE',
-          '$name lists $testkitPackage under `dependencies:`. It is test '
-              'support: list it under `dev_dependencies:`.',
-        ),
-      );
+    for (final support in testSupportPackages) {
+      if (shipped is YamlMap && shipped.containsKey(support)) {
+        violations.add(
+          SeamViolation(
+            'TEST-SHARE',
+            '$name lists $support under `dependencies:`. It is test support: '
+                'list it under `dev_dependencies:`.',
+          ),
+        );
+      }
     }
     final lib = Directory(p.join(pubspec.directory, 'lib'));
     if (!lib.existsSync()) continue;
     for (final file in lib.listSync(recursive: true).whereType<File>()) {
       if (!file.path.endsWith('.dart')) continue;
       final source = stripDartComments(file.readAsStringSync());
-      if (source.contains('package:$testkitPackage/')) {
-        violations.add(
-          SeamViolation(
-            'TEST-SHARE',
-            '${p.relative(file.path, from: webworkRoot)} imports '
-                '$testkitPackage. Nothing a product links depends on test '
-                'support.',
-          ),
-        );
+      final relative = p.relative(file.path, from: webworkRoot);
+      for (final support in testSupportPackages) {
+        if (source.contains('package:$support/')) {
+          violations.add(
+            SeamViolation(
+              'TEST-SHARE',
+              '$relative imports $support. Nothing a product links depends on '
+                  'test support.',
+            ),
+          );
+        }
       }
-      if (source.contains(githubTestingLibrary)) {
+      for (final double in _testingLibrary.allMatches(source)) {
         violations.add(
           SeamViolation(
             'TEST-SHARE',
-            '${p.relative(file.path, from: webworkRoot)} imports '
-                '$githubTestingLibrary, the in-memory GitHub. Nothing a '
-                'product links depends on a test double.',
+            '$relative imports ${double.group(0)}, a test double. Nothing a '
+                'product links depends on one.',
           ),
         );
       }
     }
   }
 
-  // Anti-vacuity: there were tests to read, and the package the rule sends a
-  // reader to is there.
+  // Anti-vacuity: there were tests to read, and the homes the rule sends a
+  // reader to are there.
   if (scanned == 0) {
     violations.add(
       SeamViolation(
@@ -2581,16 +2603,21 @@ List<SeamViolation> auditTestSupportSharing(String webworkRoot) {
             'check proved nothing.',
       ),
     );
-  } else if (!File(
-    p.join(webworkRoot, testkitPackage, 'pubspec.yaml'),
-  ).existsSync()) {
-    violations.add(
-      SeamViolation(
-        'TEST-SHARE',
-        '$testkitPackage is not there, so this rule points at a remedy that '
-            'does not exist.',
-      ),
-    );
+    return violations;
+  }
+  for (final home in [
+    p.join(webworkRoot, testkitPackage),
+    p.join(workspaceRoot, testSupportHome),
+  ]) {
+    if (!File(p.join(home, 'pubspec.yaml')).existsSync()) {
+      violations.add(
+        SeamViolation(
+          'TEST-SHARE',
+          '$home is not there, so this rule points at a remedy that does not '
+              'exist.',
+        ),
+      );
+    }
   }
   return violations;
 }
@@ -3602,6 +3629,181 @@ List<SeamViolation> auditUiHelperHome(
 }
 
 // ---------------------------------------------------------------------------
+// Seam — the shared test support's home (TESTSUPPORT-HOME)
+// ---------------------------------------------------------------------------
+
+/// Where the shared test support lives, relative to the workspace root.
+const testSupportHomes = <String>[
+  'tom_ai/devops/tom_test_support/lib',
+  'tom_ai/core/tom_core_storage/lib/src/testing',
+  'tom_ai/core/tom_core_llm/lib/src/testing',
+  'app_webwork/reusable/tom_reusable_ui/lib/src/testing',
+];
+
+/// What Webwork's own copies were called, mapped to the shared name that
+/// replaced them. A name with no `Tom`/`tom` prefix cannot be derived from
+/// the shared one, so it is listed.
+const testSupportFormerNames = <String, String>{
+  'findWebworkRepoRoot': 'tomFindRepositoryRoot',
+  'findWorkspaceRoot': 'tomFindWorkspaceRoot',
+  'workspaceZtmp': 'tomWorkspaceZtmp',
+  'webworkDartCli': 'tomDartCli',
+  'webworkDartFrom': 'tomDartFrom',
+  'webworkDartOnPath': 'tomDartOnPath',
+  'webworkMissingDartReason': 'tomMissingDartReason',
+  'requireWebworkDartCli': 'requireTomDartCli',
+  'pumpUntil': 'tomPumpUntil',
+  'PumpUntilTimeout': 'TomPumpUntilTimeout',
+  'WebworkPumpUntil': 'TomPumpUntil',
+  'describeScreen': 'describeTomScreen',
+  'GitHubLiveConfig': 'TomGitHubLiveConfig',
+  'GitHubCredentialClass': 'TomGitHubCredentialClass',
+  'classifyGitHubCredential': 'tomClassifyGitHubCredential',
+  'gitHubCredentialRefusal': 'tomGitHubCredentialRefusal',
+  'gitHubRepoAdminRefusal': 'tomGitHubRepoAdminRefusal',
+  'liveSkipTitle': 'tomLiveSkipTitle',
+  'liveSkipReason': 'tomLiveSkipReason',
+  'webworkLiveEnabled': 'tomLiveEnabled',
+  'MemoryRemote': 'TomMemoryRemote',
+  'MemoryStorage': 'TomMemoryStorage',
+  'StaleHead': 'TomStaleHead',
+  'fakeAiRun': 'llmFakeRun',
+};
+
+/// The `Tom`-prefixed type and extension names and the `tom`-, `requireTom`-,
+/// `describeTom`- and `llm`-prefixed function names [testSupportHomes]
+/// declare, read from their source.
+({Set<String> types, Set<String> functions}) testSupportNames(
+  String workspaceRoot,
+) {
+  final type = RegExp(
+    r'^(?:abstract\s+|final\s+|sealed\s+|base\s+|interface\s+)*'
+    r'(?:class|enum|mixin|typedef|extension(?:\s+type)?)\s+(Tom[A-Z]\w*)',
+    multiLine: true,
+  );
+  final function = RegExp(
+    r'^[A-Za-z][\w<>?, ()]*\s((?:tom|requireTom|describeTom|llm)[A-Z]\w*)\s*\(',
+    multiLine: true,
+  );
+  final types = <String>{};
+  final functions = <String>{};
+  for (final home in testSupportHomes) {
+    final dir = Directory(p.join(workspaceRoot, home));
+    if (!dir.existsSync()) continue;
+    for (final file in dir.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      final source = stripDartComments(file.readAsStringSync());
+      types.addAll(type.allMatches(source).map((m) => m.group(1)!));
+      functions.addAll(function.allMatches(source).map((m) => m.group(1)!));
+    }
+  }
+  return (types: types, functions: functions);
+}
+
+/// TESTSUPPORT-HOME: the shared test support — the roots found by landmark,
+/// the Dart CLI resolver, the network wait and its `WidgetTester` binding,
+/// the live-GitHub contract, the in-memory remote and the fake provider run —
+/// lives in `tom_test_support`, `tom_core_storage`, `tom_core_llm` and
+/// `tom_reusable_ui`; no `tom_webwork_*` library **or test** declares one of
+/// them again.
+///
+/// They moved there with their tests and Webwork's copies were deleted, with
+/// no re-export left behind. Test support lives in test trees as much as in
+/// libraries, so the walk covers `test/` as well as `lib/`. The names are read
+/// from the homes; a Webwork name is the shared name bare, with `Webwork` in
+/// place of `Tom`, or one of [testSupportFormerNames].
+List<SeamViolation> auditTestSupportHome(
+  String webworkRoot,
+  String workspaceRoot,
+) {
+  final violations = <SeamViolation>[];
+  final owned = testSupportNames(workspaceRoot);
+  const anchors = {'TomGitHubLiveConfig', 'TomMemoryStorage'};
+  if (!owned.types.containsAll(anchors)) {
+    return [
+      SeamViolation(
+        'TESTSUPPORT-HOME',
+        '${testSupportHomes.join(', ')} declare none of '
+            '${anchors.join(', ')} — the support moved or was renamed, so the '
+            'walk would prove nothing.',
+      ),
+    ];
+  }
+  final formerOf = <String, String>{
+    for (final entry in testSupportFormerNames.entries)
+      if (owned.types.contains(entry.value) ||
+          owned.functions.contains(entry.value))
+        entry.key: entry.value,
+  };
+  final typeOf = <String, String>{
+    for (final name in owned.types) ...{
+      name: name,
+      'Webwork${name.substring(3)}': name,
+    },
+    for (final entry in formerOf.entries)
+      if (owned.types.contains(entry.value)) entry.key: entry.value,
+  };
+  final functionOf = <String, String>{
+    for (final name in owned.functions) ...{
+      name: name,
+      // tomDartCli -> webworkDartCli; requireTomDartCli ->
+      // requireWebworkDartCli.
+      (name.startsWith('tom')
+          ? 'webwork${name.substring(3)}'
+          : name.replaceFirst('Tom', 'Webwork')): name,
+    },
+    for (final entry in formerOf.entries)
+      if (owned.functions.contains(entry.value)) entry.key: entry.value,
+  };
+  String alternatives(Iterable<String> names) =>
+      names.map(RegExp.escape).join('|');
+  final declaration = RegExp(
+    r'^(?:abstract\s+|final\s+|sealed\s+|base\s+|interface\s+)*'
+    '(?:class|enum|mixin|typedef|extension(?:\\s+type)?)\\s+'
+    '(${alternatives(typeOf.keys)})\\b'
+    '|^[A-Za-z][\\w<>?, ()]*\\s(${alternatives(functionOf.keys)})\\s*\\(',
+    multiLine: true,
+  );
+  var scanned = 0;
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    for (final tree in ['lib', 'test']) {
+      final dir = Directory(p.join(pubspec.directory, tree));
+      if (!dir.existsSync()) continue;
+      for (final file in dir.listSync(recursive: true).whereType<File>()) {
+        if (!file.path.endsWith('.dart')) continue;
+        scanned++;
+        final source = stripDartComments(file.readAsStringSync());
+        for (final match in declaration.allMatches(source)) {
+          final type = match.group(1);
+          final name = type ?? match.group(2)!;
+          final shared = type != null ? typeOf[type]! : functionOf[name]!;
+          if (type != null && _delegatesTo(source, match, shared)) continue;
+          violations.add(
+            SeamViolation(
+              'TESTSUPPORT-HOME',
+              '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)} '
+                  'declares $name; the shared test support has it as '
+                  '$shared, and Webwork uses that.',
+            ),
+          );
+        }
+      }
+    }
+  }
+  if (scanned == 0) {
+    violations.add(
+      SeamViolation(
+        'TESTSUPPORT-HOME',
+        'no tom_webwork_* library or test file was found under $webworkRoot — '
+            'the walk found nothing, so it proved nothing.',
+      ),
+    );
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
 // Seam 11 — reference construction is centralized (S2)
 // ---------------------------------------------------------------------------
 
@@ -4322,8 +4524,8 @@ String _argumentsFrom(String source, int open) {
 
 /// No test under any `tom_webwork_*` package derives a root by counting.
 ///
-/// `tom_webwork_testkit`'s `workspace_roots.dart` finds the repository and the
-/// workspace by landmark, and is correct from any depth. A count is correct at
+/// `tom_test_support`'s `roots.dart` finds the repository and the workspace by
+/// landmark, and is correct from any depth. A count is correct at
 /// one. The
 /// difference does not show as a failure: what a test reaches for up there is
 /// usually optional, so a wrong root produces a skip whose stated reason is
@@ -4331,7 +4533,10 @@ String _argumentsFrom(String source, int open) {
 ///
 /// Scoped to `test/`. A tool under `tool/` is run from a stated directory by
 /// a stated command and imports no test support.
-List<SeamViolation> auditTestRootDerivation(String webworkRoot) {
+List<SeamViolation> auditTestRootDerivation(
+  String webworkRoot,
+  String workspaceRoot,
+) {
   final violations = <SeamViolation>[];
   var scanned = 0;
 
@@ -4355,9 +4560,9 @@ List<SeamViolation> auditTestRootDerivation(String webworkRoot) {
             'TEST-ROOT',
             '$relative:${found.line} derives a path by climbing — '
                 '`${found.text}`. A count is right at one depth; use '
-                'findWebworkRepoRoot() or findWorkspaceRoot() from '
-                'package:tom_webwork_testkit/workspace_roots.dart, which are '
-                'right at any.',
+                'tomFindRepositoryRoot() or tomFindWorkspaceRoot() from '
+                'package:tom_test_support/roots.dart, which are right at '
+                'any.',
           ),
         );
       }
@@ -4376,16 +4581,16 @@ List<SeamViolation> auditTestRootDerivation(String webworkRoot) {
   }
 
   final helper = File(
-    p.join(webworkRoot, testkitPackage, 'lib', 'workspace_roots.dart'),
+    p.join(workspaceRoot, testSupportHome, 'lib', 'roots.dart'),
   );
   if (!helper.existsSync() ||
-      !helper.readAsStringSync().contains('findWebworkRepoRoot')) {
+      !helper.readAsStringSync().contains('tomFindRepositoryRoot')) {
     violations.add(
       SeamViolation(
         'TEST-ROOT',
-        '\$testkitPackage/lib/workspace_roots.dart does not declare '
-            'findWebworkRepoRoot, so this rule forbids a shape and points at a '
-            'remedy that is not there.',
+        '$testSupportHome/lib/roots.dart does not declare '
+            'tomFindRepositoryRoot, so this rule forbids a shape and points at '
+            'a remedy that is not there.',
       ),
     );
   }
@@ -6263,6 +6468,10 @@ final List<SeamAudit> seamAudits = [
     run: (w, ws) => auditUiHelperHome(w, ws),
   ),
   (
+    label: 'TESTSUPPORT-HOME shared test support lives beside what it supports',
+    run: (w, ws) => auditTestSupportHome(w, ws),
+  ),
+  (
     label: 'CAL-HOME the calendar model lives in tom_core_calendar',
     run: (w, ws) => auditCalendarModelHome(w, ws),
   ),
@@ -6296,7 +6505,7 @@ final List<SeamAudit> seamAudits = [
   ),
   (
     label: 'TEST-ROOT a test finds its roots by landmark, not by counting',
-    run: (w, _) => auditTestRootDerivation(w),
+    run: (w, ws) => auditTestRootDerivation(w, ws),
   ),
   (
     label: 'S6       one condition grammar, lowered in one place',
@@ -6324,9 +6533,9 @@ final List<SeamAudit> seamAudits = [
   ),
   (
     label:
-        'TEST-SHARE a shared test helper is in the testkit, and nothing '
+        'TEST-SHARE shared test support has a home of its own, and nothing '
         'ships it',
-    run: (w, _) => auditTestSupportSharing(w),
+    run: (w, ws) => auditTestSupportSharing(w, ws),
   ),
   (
     label:

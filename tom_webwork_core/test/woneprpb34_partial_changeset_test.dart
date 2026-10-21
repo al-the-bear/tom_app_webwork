@@ -36,7 +36,7 @@ import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 import 'support/section_fixtures.dart';
 import 'support/sync_devices.dart';
 
@@ -56,7 +56,7 @@ String bulkId(int i) =>
 ///
 /// Width is the whole point: a changeset that is minimal and a changeset that
 /// is full are the same three paths in a three-section document.
-Future<Device> seedWide(MemoryRemote remote, {int count = 40}) async {
+Future<Device> seedWide(TomMemoryRemote remote, {int count = 40}) async {
   final device = await seedRemote(remote);
   for (var i = 0; i < count; i++) {
     device.addSection(text(bulkId(i), 'body $i', modified: t0));
@@ -66,21 +66,21 @@ Future<Device> seedWide(MemoryRemote remote, {int count = 40}) async {
 }
 
 /// The paths written by the last commit that landed.
-Set<String> lastWrites(MemoryRemote remote) =>
+Set<String> lastWrites(TomMemoryRemote remote) =>
     remote.changesets.last.writes.keys.toSet();
 
-Set<String> lastDeletes(MemoryRemote remote) => remote.changesets.last.deletes;
+Set<String> lastDeletes(TomMemoryRemote remote) => remote.changesets.last.deletes;
 
 /// The `.history/` paths in the last changeset, as the section ids they belong
 /// to — `.history/<uuid>/<stamp>.webwork.yaml`.
-Set<String> lastHistoryIds(MemoryRemote remote) => {
+Set<String> lastHistoryIds(TomMemoryRemote remote) => {
       for (final path in lastWrites(remote))
         if (path.startsWith('.history/')) path.split('/')[1],
     };
 
 /// The live section files in the last changeset, i.e. everything that is
 /// neither the manifest nor a history snapshot.
-Set<String> lastSectionFiles(MemoryRemote remote) => {
+Set<String> lastSectionFiles(TomMemoryRemote remote) => {
       for (final path in lastWrites(remote))
         if (path != WebworkBundleStore.manifestFileName &&
             !path.startsWith('.history/'))
@@ -93,7 +93,7 @@ void main() {
   group('A: a save writes only what changed', () {
     test('B34-1: a one-section edit writes that section, its snapshot and the '
         'manifest — nothing else [0905]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final device = await seedWide(remote);
       addTearDown(device.engine.dispose);
 
@@ -120,8 +120,8 @@ void main() {
 
     test('B34-2: the changeset does not grow with the document [0905]',
         () async {
-      final narrow = MemoryRemote();
-      final wide = MemoryRemote();
+      final narrow = TomMemoryRemote();
+      final wide = TomMemoryRemote();
       final small = await seedWide(narrow, count: 2);
       final large = await seedWide(wide, count: 60);
       addTearDown(small.engine.dispose);
@@ -143,7 +143,7 @@ void main() {
 
     test('B34-3: an untouched section keeps the history it had [0905]',
         () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final device = await seedWide(remote, count: 5);
       addTearDown(device.engine.dispose);
 
@@ -177,7 +177,7 @@ void main() {
 
     test('B34-4: a save with no section changes writes the manifest alone '
         '[0905]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final device = await seedWide(remote, count: 5);
       addTearDown(device.engine.dispose);
 
@@ -198,7 +198,7 @@ void main() {
   group('B: deletes and renames stay exact', () {
     test('B34-5: removing a section deletes its file and snapshots it [0905]',
         () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final device = await seedWide(remote, count: 5);
       addTearDown(device.engine.dispose);
       final doomed = bulkId(3);
@@ -219,7 +219,7 @@ void main() {
 
     test('B34-6: a headline rename is one delete plus one write [0905]',
         () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final device = await seedWide(remote, count: 5);
       addTearDown(device.engine.dispose);
       final oldFile =
@@ -246,7 +246,7 @@ void main() {
   group('C: still one atomic commit per save', () {
     test('B34-7: a save touching three sections is one commit [0905]',
         () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final device = await seedWide(remote, count: 5);
       addTearDown(device.engine.dispose);
       final before = remote.commits.length;
@@ -264,7 +264,7 @@ void main() {
     });
 
     test('B34-8: three saves are three commits [0905]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final device = await seedWide(remote, count: 5);
       addTearDown(device.engine.dispose);
       final before = remote.commits.length;
@@ -287,7 +287,7 @@ void main() {
   group('D: a lost race rebuilds the partial set', () {
     test('B34-9: the retry does not write back the sections the winner stored '
         '[0905]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final a = await seedWide(remote, count: 5);
       final b = await joinRemote(remote);
       addTearDown(a.engine.dispose);
@@ -320,7 +320,7 @@ void main() {
 
     test('B34-10: the retry still carries our own work, and converges [0905]',
         () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final a = await seedWide(remote, count: 5);
       final b = await joinRemote(remote);
       addTearDown(a.engine.dispose);
@@ -343,7 +343,7 @@ void main() {
 
     test('B34-11: a contended save is still exactly one commit [0905]',
         () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final a = await seedWide(remote, count: 5);
       final b = await joinRemote(remote);
       addTearDown(a.engine.dispose);

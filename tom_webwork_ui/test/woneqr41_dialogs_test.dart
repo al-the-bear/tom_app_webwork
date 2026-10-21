@@ -33,7 +33,7 @@ import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const idRoot = '41000000-0000-4000-9000-000000000001';
@@ -133,7 +133,7 @@ class _Actions implements WebworkShellActions, TomKeyFilePicker {
 }
 
 class _Device {
-  final MemoryRemote remote;
+  final TomMemoryRemote remote;
   final provider = TomKdbxKeyProvider();
   final keyStore = TomInMemoryKeyStore();
   late final keys = WebworkKeyController(provider: provider, store: keyStore);
@@ -141,7 +141,7 @@ class _Device {
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: [MemoryStorage(remote)],
+      backends: [TomMemoryStorage(remote)],
       codecs: [
         const WebworkBundleDocumentCodec(),
         if (kdbx) WebworkKdbxDocumentCodec(keys: provider),
@@ -151,8 +151,8 @@ class _Device {
   );
   final bool kdbx;
 
-  _Device({MemoryRemote? remote, this.kdbx = true})
-    : remote = remote ?? MemoryRemote();
+  _Device({TomMemoryRemote? remote, this.kdbx = true})
+    : remote = remote ?? TomMemoryRemote();
 
   /// A reader holding only [material] for [locator] — whether what was
   /// written opens with exactly that key.
@@ -160,7 +160,7 @@ class _Device {
     String locator,
     TomKeyMaterial material,
   ) => WebworkDocumentStore(
-    backends: [MemoryStorage(remote)],
+    backends: [TomMemoryStorage(remote)],
     codecs: [
       WebworkKdbxDocumentCodec(
         keys: TomKdbxKeyProvider()..registerKeyFor(locator, material),
@@ -452,7 +452,7 @@ void main() {
 
   group('WONEQR41-A2 the W11 key prompt on the open path', () {
     /// A vault at [kdbxLoc] written under [material] by another device.
-    Future<MemoryRemote> vault(TomKeyMaterial material) async {
+    Future<TomMemoryRemote> vault(TomKeyMaterial material) async {
       final writer = _Device();
       await writer.keys.registerOverride(kdbxLoc, material, remember: false);
       await writer.app.lifecycle.create(kdbxLoc, handbook());

@@ -17,7 +17,7 @@ library;
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:tom_webwork_testkit/dart_cli.dart';
+import 'package:tom_test_support/dart_cli.dart';
 
 import '../tool/live_test_log.dart';
 
@@ -115,7 +115,7 @@ void main() {
       'no test [1001]', () {
     final before = Directory(_fixture).listSync(recursive: true).length;
     final r = Process.runSync(
-      requireWebworkDartCli('run the live-test runner'),
+      requireTomDartCli('run the live-test runner'),
       ['run', 'tool/run_live_tests.dart', '--history', '--logs', _fixture],
     );
     expect(r.exitCode, 0, reason: '${r.stderr}');
@@ -136,7 +136,7 @@ void main() {
     );
 
     final refused = Process.runSync(
-      requireWebworkDartCli('run the live-test runner'),
+      requireTomDartCli('run the live-test runner'),
       ['run', 'tool/run_live_tests.dart', '--history', '--repeat', '2'],
     );
     expect(refused.exitCode, 1);

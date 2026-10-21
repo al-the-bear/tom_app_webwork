@@ -27,7 +27,7 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_core_storage/github.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
@@ -306,7 +306,7 @@ void main() {
       // local filesystem backend; the GitHub backend is still this package's.
       // So the walk covers both trees.
       final storageLib = p.join(
-        findWebworkRepoRoot().parent.path,
+        tomFindRepositoryRoot().parent.path,
         'tom_ai',
         'core',
         'tom_core_storage',

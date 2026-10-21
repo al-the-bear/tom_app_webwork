@@ -12,7 +12,7 @@ import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_testkit/fake_ai_run.dart';
+import 'package:tom_core_llm/testing.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 
@@ -56,7 +56,7 @@ class _LiveProvider extends LlmProvider {
       if (!controller.isClosed) cancels++;
     });
     live[request.options.sessionId ?? llmSessionFor(request.purpose)] = controller;
-    return fakeAiRun(request, controller.stream);
+    return llmFakeRun(request, controller.stream);
   }
 
   @override

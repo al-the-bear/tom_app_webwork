@@ -6,16 +6,16 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 
 const _locator = 'mem:/device/device.webwork.yaml';
 
 void main() {
   test('WONETESTA18-D1: the panel state and auto-open round-trip through the '
       'device file under their keys [1012]', () async {
-    final remote = MemoryRemote();
+    final remote = TomMemoryRemote();
     final device =
-        TomDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+        TomDeviceSettings(locator: _locator, storage: TomMemoryStorage(remote));
     await device.load();
     expect(device.aiTrailPanelOpen, isNull);
     expect(device.aiTrailPanelHeight, isNull);
@@ -26,7 +26,7 @@ void main() {
     await device.save();
 
     final reread =
-        TomDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+        TomDeviceSettings(locator: _locator, storage: TomMemoryStorage(remote));
     await reread.load();
     expect(reread[WebworkDeviceKeys.aiTrailPanelKey],
         {'open': true, 'height': 240});
@@ -38,7 +38,7 @@ void main() {
   test('WONETESTA18-D2: a layout reset closes the panel state and keeps the '
       'auto-open choice; a malformed value states nothing [1012]', () async {
     final device = TomDeviceSettings(
-        locator: _locator, storage: MemoryStorage(MemoryRemote()));
+        locator: _locator, storage: TomMemoryStorage(TomMemoryRemote()));
     await device.load();
     device
       ..setAiTrailPanel(open: false, height: 300)
@@ -54,14 +54,14 @@ void main() {
 
   test('WONETESTA19-D3: the trail directory round-trips and is not a layout '
       'key; an empty value removes it [1012]', () async {
-    final remote = MemoryRemote();
+    final remote = TomMemoryRemote();
     final device =
-        TomDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+        TomDeviceSettings(locator: _locator, storage: TomMemoryStorage(remote));
     await device.load();
     device.aiTrailDirectory = '/q/webwork';
     await device.save();
     final reread =
-        TomDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+        TomDeviceSettings(locator: _locator, storage: TomMemoryStorage(remote));
     await reread.load();
     expect(reread[WebworkDeviceKeys.aiTrailDirectoryKey], '/q/webwork');
     reread.clearLayout();

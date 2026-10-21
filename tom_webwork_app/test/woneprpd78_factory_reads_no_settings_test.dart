@@ -10,10 +10,10 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 
 void main() {
-  final repo = findWebworkRepoRoot();
+  final repo = tomFindRepositoryRoot();
 
   for (final root in const ['tom_webwork_desktop', 'tom_webwork_web']) {
     test(

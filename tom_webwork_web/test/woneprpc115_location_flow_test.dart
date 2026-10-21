@@ -24,7 +24,7 @@ import 'package:tom_webwork_web/src/github_actions.dart';
 
 /// A `github:` backend over a map. Enough for a zip bundle, which is what the
 /// create dialog's default format is.
-class MemoryStorage extends TomStorage {
+class GitHubMapStorage extends TomStorage {
   final Map<String, Uint8List> objects = {};
   final Map<String, String> heads = {};
   var commits = 0;
@@ -89,7 +89,7 @@ class MemoryStorage extends TomStorage {
   Future<String?> headOf(String locator) async => heads[locator];
 }
 
-WebworkAppState buildState(MemoryStorage storage) {
+WebworkAppState buildState(GitHubMapStorage storage) {
   final keys = WebworkKeyController(
     provider: TomKdbxKeyProvider(),
     store: TomInMemoryKeyStore(),
@@ -155,7 +155,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    final storage = MemoryStorage();
+    final storage = GitHubMapStorage();
     final state = buildState(storage);
     addTearDown(state.dispose);
     final registry = TomInMemoryLocationRegistry();
@@ -205,7 +205,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    final storage = MemoryStorage();
+    final storage = GitHubMapStorage();
     final state = buildState(storage);
     addTearDown(state.dispose);
     final registry = TomInMemoryLocationRegistry();
@@ -239,7 +239,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    final storage = MemoryStorage()..refuse = 'acme/readonly';
+    final storage = GitHubMapStorage()..refuse = 'acme/readonly';
     final state = buildState(storage);
     addTearDown(state.dispose);
     final registry = TomInMemoryLocationRegistry();

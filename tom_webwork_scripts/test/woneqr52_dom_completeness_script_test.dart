@@ -14,7 +14,7 @@ import 'package:tom_basics/utilities.dart';
 import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
-import 'package:tom_webwork_testkit/dart_cli.dart';
+import 'package:tom_test_support/dart_cli.dart';
 
 const idRoot = '7f3c9e21-5201-4a5b-8c6d-000000000001';
 const idA = '7f3c9e21-5202-4a5b-8c6d-000000000002';
@@ -557,7 +557,7 @@ List<Object?> main() {
   group('WONEQR52-S10 the analysis stub carries the new surface', () {
     test('WONEQR52-S10: a script using it is clean against script_api, and a '
         'misspelled member is not', () async {
-      final dart = requireWebworkDartCli('analyse scripts against the stub');
+      final dart = requireTomDartCli('analyse scripts against the stub');
       // Inside the package's ignored build directory, never the system temp.
       final root = Directory('build/woneqr52_stub_probe');
       if (root.existsSync()) root.deleteSync(recursive: true);

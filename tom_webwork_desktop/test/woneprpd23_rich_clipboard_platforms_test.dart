@@ -11,7 +11,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 
 void main() {
   group('WONEPRPD23 — the runners carry the code the flow calls', () {
@@ -22,7 +22,7 @@ void main() {
         () {
       // The runners are the standalone application's; the Dart half that
       // calls them lives here, so the check reads across the package line.
-      final app = '${findWebworkRepoRoot().path}/tom_webwork_app';
+      final app = '${tomFindRepositoryRoot().path}/tom_webwork_app';
       String read(String path) => File('$app/$path').readAsStringSync();
       final linux = read('linux/runner/my_application.cc');
       final windows = read('windows/runner/flutter_window.cpp');

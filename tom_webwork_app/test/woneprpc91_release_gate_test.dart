@@ -25,7 +25,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
-import 'package:tom_webwork_testkit/dart_cli.dart';
+import 'package:tom_test_support/dart_cli.dart';
 
 void main() {
   final sep = Platform.pathSeparator;
@@ -33,7 +33,7 @@ void main() {
   /// The `dart` this machine runs. Under `flutter test` the resolved
   /// executable is `flutter_tester`, so it cannot be reused.
   late final String dartExecutable =
-      requireWebworkDartCli('run the release gate as a command');
+      requireTomDartCli('run the release gate as a command');
 
   /// `tool/package_app.dart`, absolute — the child runs from a fake build
   /// tree, so a relative path would resolve against that instead.

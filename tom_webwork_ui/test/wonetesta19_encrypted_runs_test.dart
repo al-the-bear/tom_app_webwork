@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 
@@ -43,7 +43,7 @@ WebworkAppState _app({bool vaultOpen = true}) {
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: [MemoryStorage(MemoryRemote())],
+      backends: [TomMemoryStorage(TomMemoryRemote())],
       codecs: const [WebworkBundleDocumentCodec()],
     ),
     keys: keys,

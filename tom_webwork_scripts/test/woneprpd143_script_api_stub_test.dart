@@ -13,7 +13,7 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:tom_webwork_scripts/src/script_api_stub.dart';
-import 'package:tom_webwork_testkit/dart_cli.dart';
+import 'package:tom_test_support/dart_cli.dart';
 
 void main() {
   test('WONEPRPD143-S1: the committed stub is what the bridges render now', () {
@@ -33,7 +33,7 @@ void main() {
 
   test('WONEPRPD143-S2: a real script is clean against the stub, and a '
       'misspelled member is not', () async {
-    final dart = requireWebworkDartCli('analyse scripts against the stub');
+    final dart = requireTomDartCli('analyse scripts against the stub');
     final root = Directory.systemTemp.createTempSync('webwork-script-api-');
     addTearDown(() => root.deleteSync(recursive: true));
     final stub = Directory('script_api').absolute.path;

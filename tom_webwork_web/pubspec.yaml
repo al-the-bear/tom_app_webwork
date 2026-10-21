@@ -74,10 +74,12 @@ dev_dependencies:
   # The browser sign-in test wraps the fake server's client to record the
   # credential each request carries.
   http: ^1.2.0
-  # Test support shared between the packages' suites — here the script-editor
-  # summary staleness check both roots run.
+  # The script-editor summary staleness check both roots run.
   tom_webwork_testkit:
     path: ../tom_webwork_testkit
+  # The roots and the Dart CLI its suites use.
+  tom_test_support:
+    path: ../../tom_ai/devops/tom_test_support
 
 flutter:
   uses-material-design: true

@@ -26,7 +26,7 @@ import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 
 const idRoot = '7f3c9e21-1111-4a5b-8c6d-000000000001';
 const idNote = '7f3c9e21-2222-4a5b-8c6d-000000000002';
@@ -368,7 +368,7 @@ void main() {
 
   // ───────────────────────────────────────────────────────────────────────
   group('R5 interpreter confinement (arc §5 rule 4)', () {
-    final core = '${findWebworkRepoRoot().path}/tom_webwork_core';
+    final core = '${tomFindRepositoryRoot().path}/tom_webwork_core';
 
     test('B29-15: core declares neither tom_d4rt nor dcli', () {
       final pubspec = File('$core/pubspec.yaml').readAsStringSync();

@@ -15,7 +15,7 @@ import 'dart:typed_data';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 import 'section_fixtures.dart';
 
 const idRoot = '4b1d7c60-0000-4a5b-8c6d-000000000001';
@@ -116,7 +116,7 @@ bool _sameBytes(Uint8List? a, Uint8List? b) {
 /// One device: its own reachability, its own store, its own engine, over a
 /// remote it shares with the other device.
 class Device {
-  final MemoryStorage storage;
+  final TomMemoryStorage storage;
   final WebworkDocumentStore store;
   final WebworkOpenDocument open;
   final TomCommitJournal journal;
@@ -125,13 +125,13 @@ class Device {
   Device._(this.storage, this.store, this.open, this.journal, this.engine);
 
   static Device over(
-    MemoryRemote remote,
+    TomMemoryRemote remote,
     WebworkOpenDocument open, {
-    MemoryStorage? storage,
+    TomMemoryStorage? storage,
     WebworkDocumentStore? store,
     TomCommitJournal? journal,
   }) {
-    final backend = storage ?? MemoryStorage(remote);
+    final backend = storage ?? TomMemoryStorage(remote);
     final documentStore = store ?? WebworkDocumentStore(backends: [backend]);
     final queue = journal ?? TomMemoryCommitJournal();
     return Device._(
@@ -205,10 +205,10 @@ class Device {
 
 /// Creates the seed document at [locator] and returns the device that made it.
 Future<Device> seedRemote(
-  MemoryRemote remote, {
+  TomMemoryRemote remote, {
   TomCommitJournal? journal,
 }) async {
-  final storage = MemoryStorage(remote);
+  final storage = TomMemoryStorage(remote);
   final store = WebworkDocumentStore(backends: [storage]);
   final open = WebworkOpenDocument(locator: locator, document: seedDoc());
   await store.save(open, now: t0);
@@ -223,10 +223,10 @@ Future<Device> seedRemote(
 
 /// Opens the existing container as a second, independent device.
 Future<Device> joinRemote(
-  MemoryRemote remote, {
+  TomMemoryRemote remote, {
   TomCommitJournal? journal,
 }) async {
-  final storage = MemoryStorage(remote);
+  final storage = TomMemoryStorage(remote);
   final store = WebworkDocumentStore(backends: [storage]);
   return Device.over(
     remote,
@@ -242,7 +242,7 @@ Future<Device> joinRemote(
 /// The E-group premise, shared so the durability suite runs the *same*
 /// scenario rather than a lookalike of it.
 Future<(Device a, Device b)> divergedWithOfflineB(
-  MemoryRemote remote, {
+  TomMemoryRemote remote, {
   TomCommitJournal? journalB,
 }) async {
   final a = await seedRemote(remote);

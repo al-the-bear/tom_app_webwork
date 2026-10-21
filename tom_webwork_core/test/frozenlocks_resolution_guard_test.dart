@@ -41,7 +41,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 
 /// Only this workspace's own packages: a third-party dependency cannot suffer
 /// an unpropagated publish from here.
@@ -262,7 +262,7 @@ Set<String> _declaredPathDependencies(Directory package) {
 }
 
 void main() {
-  final root = findWebworkRepoRoot();
+  final root = tomFindRepositoryRoot();
 
   group('frozen locks (app_webwork): resolutions match declarations', () {
     var cachedPackages = 0;

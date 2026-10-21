@@ -29,7 +29,7 @@ import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'support/memory_annotation_store.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 import 'package:tom_worktracker_core/todo.dart';
 
 const folder = 'mem:/library';
@@ -48,7 +48,7 @@ void main() {
   late TomSyncEngine engine;
 
   setUp(() async {
-    final storage = MemoryStorage(MemoryRemote());
+    final storage = TomMemoryStorage(TomMemoryRemote());
     annotations = InMemoryAnnotationStore(
       const WebworkAnnotationScope(folder),
     );

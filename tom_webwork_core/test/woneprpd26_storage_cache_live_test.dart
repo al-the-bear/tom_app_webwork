@@ -8,7 +8,7 @@
 /// and never the quota.
 ///
 /// Opt-in, like every live suite here: skipped without `GITHUB_TEST_TOKEN`,
-/// and on the fleet's classic PAT it needs `WEBWORK_ALLOW_WIDE_TOKEN=1`. See
+/// and on the fleet's classic PAT it needs `TOM_ALLOW_WIDE_TOKEN=1`. See
 /// `woneprp5_github_storage_live_test.dart` for the credential contract.
 @Timeout(Duration(minutes: 30))
 library;
@@ -48,7 +48,7 @@ WebworkDocument sampleDoc() {
 }
 
 void main() {
-  final config = GitHubLiveConfig.fromEnvironment();
+  final config = TomGitHubLiveConfig.fromEnvironment();
   if (config == null) {
     registerLiveSkip('WONEPRPD26-LIVE', 'the cache against a real repository');
     return;

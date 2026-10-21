@@ -19,7 +19,7 @@ import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 import 'support/section_fixtures.dart';
 
 const idRoot = '9c2e5a10-0000-4a5b-8c6d-000000000001';
@@ -61,8 +61,8 @@ WebworkDocument seedDoc() {
 /// the behaviour under test *is* "wait until a stated time" — a real clock
 /// would make that either a sleep or an untested branch.
 class Workspace {
-  final MemoryRemote remote;
-  final MemoryStorage storage;
+  final TomMemoryRemote remote;
+  final TomMemoryStorage storage;
   final WebworkDocumentStore store;
   final TomSyncScheduler scheduler;
   final List<TomSyncEngine> engines;
@@ -85,8 +85,8 @@ class Workspace {
 
   static Future<Workspace> of(int documents) async {
     now = t0;
-    final remote = MemoryRemote();
-    final storage = MemoryStorage(remote);
+    final remote = TomMemoryRemote();
+    final storage = TomMemoryStorage(remote);
     final store = WebworkDocumentStore(backends: [storage]);
     final scheduler = TomSyncScheduler(clock: () => now);
     final engines = <TomSyncEngine>[];
@@ -135,12 +135,12 @@ class Workspace {
 
 /// Edits a document behind the scheduler's back — a second device saving.
 Future<void> otherDeviceEdits(
-  MemoryRemote remote,
+  TomMemoryRemote remote,
   String locator,
   String body, {
   required DateTime when,
 }) async {
-  final storage = MemoryStorage(remote);
+  final storage = TomMemoryStorage(remote);
   final store = WebworkDocumentStore(backends: [storage]);
   final open = await store.open(locator);
   final doc = open.document;

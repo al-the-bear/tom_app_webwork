@@ -56,7 +56,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 
 import '../tool/package_seams.dart' show Pubspec, stripDartComments;
 
@@ -277,7 +277,7 @@ Set<String> stillToBeBuilt(String readme) {
 }
 
 void main() {
-  final repoRoot = findWebworkRepoRoot();
+  final repoRoot = tomFindRepositoryRoot();
 
   final packageDirs = [
     for (final entity in repoRoot.listSync().whereType<Directory>())

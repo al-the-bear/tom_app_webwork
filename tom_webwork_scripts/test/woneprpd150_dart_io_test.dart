@@ -18,7 +18,7 @@ import 'dart:io';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 
 const idRoot = '7f3c9e21-1111-4a5b-8c6d-000000001501';
 
@@ -50,7 +50,7 @@ void main() {
   setUp(() {
     host = WebworkD4rtScriptHost();
     scratch = (Directory(
-      '${workspaceZtmp().path}/woneprpd150',
+      '${tomWorkspaceZtmp().path}/woneprpd150',
     )..createSync(recursive: true)).createTempSync('io-');
   });
   tearDown(() async {

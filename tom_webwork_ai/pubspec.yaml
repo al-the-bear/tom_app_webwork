@@ -30,7 +30,6 @@ dev_dependencies:
     path: ../../tom_ai/basics/tom_crypto
   lints: ^6.0.0
   test: ^1.25.6
-  # Test support shared between the packages' suites — here, the Dart CLI the
-  # transport suites use as a stand-in executable.
-  tom_webwork_testkit:
-    path: ../tom_webwork_testkit
+  # The Dart CLI the transport suites use as a stand-in executable.
+  tom_test_support:
+    path: ../../tom_ai/devops/tom_test_support

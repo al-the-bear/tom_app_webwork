@@ -22,7 +22,7 @@ import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 
 const locator = 'mem:/vault/handbook.webwork.kdbx';
 const idRoot = 'c1420000-0000-4000-8000-000000000001';
@@ -57,7 +57,7 @@ WebworkDocument _doc() {
 /// What TomPass does when a user changes a file's master key: read with the
 /// old credentials, set the new ones, save a new revision.
 Future<void> _foreignRekey(
-  MemoryRemote remote,
+  TomMemoryRemote remote,
   Credentials from,
   Credentials to,
 ) async {
@@ -65,7 +65,7 @@ Future<void> _foreignRekey(
   final file = await KdbxFormat().read(bytes, from);
   file.credentials = to;
   final rekeyed = await file.save();
-  await MemoryStorage(remote).commit(
+  await TomMemoryStorage(remote).commit(
     locator,
     TomChangeset.singleFile(rekeyed),
     expectedHead: remote.headOf(locator),
@@ -74,7 +74,7 @@ Future<void> _foreignRekey(
 }
 
 /// Whether [key] opens what the remote currently holds.
-Future<bool> _opensWith(MemoryRemote remote, Credentials key) async {
+Future<bool> _opensWith(TomMemoryRemote remote, Credentials key) async {
   final bytes = remote.snapshot(locator)[TomChangeset.containerPath]!;
   try {
     await KdbxFormat().read(Uint8List.fromList(bytes), key);
@@ -85,7 +85,7 @@ Future<bool> _opensWith(MemoryRemote remote, Credentials key) async {
 }
 
 void main() {
-  late MemoryRemote remote;
+  late TomMemoryRemote remote;
   late TomKdbxKeyProvider keys;
   late WebworkDocumentStore store;
   late WebworkOpenDocument open;
@@ -95,10 +95,10 @@ void main() {
   final newKey = _key('new passphrase');
 
   setUp(() async {
-    remote = MemoryRemote();
+    remote = TomMemoryRemote();
     keys = TomKdbxKeyProvider(defaultKey: oldKey);
     store = WebworkDocumentStore(
-      backends: [MemoryStorage(remote)],
+      backends: [TomMemoryStorage(remote)],
       codecs: [
         const WebworkBundleDocumentCodec(),
         WebworkKdbxDocumentCodec(keys: keys),

@@ -1,9 +1,9 @@
-/// woneqrc8 — `tester.pumpUntil` against a load that finishes in **real**
-/// time, which is the one shape `pumpAndSettle` cannot wait for.
+/// `tester.pumpUntil` against a load that finishes in **real** time, which is
+/// the one shape `pumpAndSettle` cannot wait for.
 ///
-/// The widget below is the D11 §8.1 panel's loading state in miniature: an
-/// indeterminate progress indicator while a future is pending, the content
-/// once it resolves. The future is started inside `runAsync`, so it completes
+/// The widget below is a panel's loading state in miniature: an indeterminate
+/// progress indicator while a future is pending, the content once it
+/// resolves. The future is started inside `runAsync`, so it completes
 /// on the real clock the way a request to a real server does — and the suite
 /// first reproduces the premise offline (a settle over it times out), then
 /// shows the wait that ends when the load does.
@@ -14,7 +14,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'support/pump_until.dart';
+import 'package:tom_reusable_ui/testing.dart';
 
 const loading = Key('load-in-flight');
 const loaded = Key('load-arrived');
@@ -77,9 +77,9 @@ Future<Future<String>> realLoad(WidgetTester tester, Duration after) async {
 
 void main() {
   testWidgets(
-    'WONEQRC8-5: a settle over a real-time load times out on the spinner — '
-    'the premise, reproduced offline — and pumpUntil ends when the load does '
-    '[1007]',
+    'PUMP-UNTIL-1: a settle over a real-time load times out on the spinner — '
+    'the premise, reproduced offline — and pumpUntil ends when the load '
+    'does',
     (tester) async {
       // Started before the load, so what is measured is the load itself: the
       // settle below spends an unpredictable share of the load's real time
@@ -93,7 +93,7 @@ void main() {
 
       // The fake clock runs through a second in no real time at all, the
       // indicator schedules a frame on every pump, and the load is nowhere
-      // near done: this is what the live panel suite met four times over.
+      // near done.
       // Caught rather than `expectLater`-ed: a settle is a guarded tester
       // call, and a second guarded call while it is in flight is refused as
       // a guard conflict before the timeout can be observed.
@@ -133,8 +133,8 @@ void main() {
   );
 
   testWidgets(
-    'WONEQRC8-6: pumpUntilGone ends when the loading state ends, and a '
-    'settle after it is safe [1007]',
+    'PUMP-UNTIL-2: pumpUntilGone ends when the loading state ends, and a '
+    'settle after it is safe',
     (tester) async {
       final load = await realLoad(tester, const Duration(milliseconds: 600));
       await tester.runAsync(() => tester.pumpWidget(host(load)));
@@ -148,8 +148,8 @@ void main() {
   );
 
   testWidgets(
-    'WONEQRC8-7: a load that never arrives fails on the deadline, naming '
-    'what was waited for and what the screen held [1007]',
+    'PUMP-UNTIL-3: a load that never arrives fails on the deadline, naming '
+    'what was waited for and what the screen held',
     (tester) async {
       final load = await realLoad(tester, const Duration(minutes: 1));
       await tester.runAsync(() => tester.pumpWidget(host(load)));
@@ -178,8 +178,8 @@ void main() {
   );
 
   testWidgets(
-    'WONEQRC8-8: pumpUntilTrue waits on a condition the screen does not '
-    'show — a value arriving outside the tree [1007]',
+    'PUMP-UNTIL-4: pumpUntilTrue waits on a condition the screen does not '
+    'show — a value arriving outside the tree',
     (tester) async {
       await tester.pumpWidget(const MaterialApp(home: Text('idle')));
       String? arrived;
@@ -198,8 +198,8 @@ void main() {
   );
 
   testWidgets(
-    'WONEQRC8-9: describeScreen lists texts and string keys, and says how '
-    'many the cap hid [1007]',
+    'PUMP-UNTIL-5: describeTomScreen lists texts and string keys, and says how '
+    'many the cap hid',
     (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -212,7 +212,7 @@ void main() {
           ),
         ),
       );
-      final screen = describeScreen(tester, cap: 3);
+      final screen = describeTomScreen(tester, cap: 3);
       expect(
         screen,
         "texts: ['row 0', 'row 1', 'row 2', … +2]; "
@@ -220,7 +220,7 @@ void main() {
         reason: 'blank text and a non-string key are not worth a line',
       );
       expect(
-        describeScreen(tester),
+        describeTomScreen(tester),
         contains("'row 4']"),
         reason: 'under the default cap nothing is hidden',
       );

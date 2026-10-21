@@ -22,7 +22,7 @@ import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 import 'support/section_fixtures.dart';
 
 const idRoot = 'b1700000-1111-4a5b-8c6d-000000000001';
@@ -74,7 +74,7 @@ WebworkDocument deleted(String id) => seedDoc()..detachSection(id);
 Credentials get testKey =>
     Credentials(ProtectedValue.fromString('woneprpb17-key'));
 
-WebworkDocumentStore storeOver(MemoryStorage storage) => WebworkDocumentStore(
+WebworkDocumentStore storeOver(TomMemoryStorage storage) => WebworkDocumentStore(
       backends: [storage],
       codecs: [
         const WebworkBundleDocumentCodec(),
@@ -114,9 +114,9 @@ typedef Settled = ({
 /// common ancestor and the merge has a genuine three-way classification to
 /// make.
 Future<Settled> raceOn(String locator) async {
-  final remote = MemoryRemote();
-  final one = storeOver(MemoryStorage(remote));
-  final two = storeOver(MemoryStorage(remote));
+  final remote = TomMemoryRemote();
+  final one = storeOver(TomMemoryStorage(remote));
+  final two = storeOver(TomMemoryStorage(remote));
 
   await one.create(locator, seedDoc(), now: t0);
 

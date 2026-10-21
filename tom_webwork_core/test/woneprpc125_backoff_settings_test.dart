@@ -13,14 +13,14 @@ import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'package:tom_github_api/testing.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 import 'woneprpb36_secondary_backoff_test.dart' as b36;
 
 /// Records every policy a backend was handed, in order.
-class _RecordingBackend extends MemoryStorage {
+class _RecordingBackend extends TomMemoryStorage {
   final List<TomBackoffPolicy> adopted = [];
 
-  _RecordingBackend() : super(MemoryRemote());
+  _RecordingBackend() : super(TomMemoryRemote());
 
   @override
   void adoptBackoff(TomBackoffPolicy policy) => adopted.add(policy);

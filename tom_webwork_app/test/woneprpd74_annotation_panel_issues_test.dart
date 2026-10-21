@@ -8,8 +8,8 @@
 /// so a panel behaviour that happens to be sidecar-shaped passes every
 /// default-run test and fails in the product.
 ///
-/// The server is `FakeGitHubServer`, from `tom_webwork_testkit`, which exists
-/// so that a suite outside core can reach it.
+/// The server is `FakeGitHubServer`, from `package:tom_github_api/testing.dart`,
+/// beside the client it stands in for, so any suite can reach it.
 library;
 
 import 'package:flutter/material.dart';

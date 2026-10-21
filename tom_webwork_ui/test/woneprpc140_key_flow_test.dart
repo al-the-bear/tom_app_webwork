@@ -27,7 +27,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 
 const locator = 'mem:/vault/handbook.webwork.kdbx';
 const idRoot = 'c1400000-0000-4000-8000-000000000001';
@@ -48,7 +48,7 @@ WebworkDocument _doc() {
 /// them: the KDBX provider behind the port, and the KDBX codec registered over
 /// that same provider. The shell registers no codec of its own.
 ({WebworkKeyController keys, WebworkLifecycleController lifecycle}) _wiring(
-  MemoryRemote remote,
+  TomMemoryRemote remote,
 ) {
   final provider = TomKdbxKeyProvider();
   final keys = WebworkKeyController(
@@ -59,7 +59,7 @@ WebworkDocument _doc() {
     keys: keys,
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: [MemoryStorage(remote)],
+      backends: [TomMemoryStorage(remote)],
       codecs: [
         const WebworkBundleDocumentCodec(),
         WebworkKdbxDocumentCodec(keys: provider),
@@ -71,8 +71,8 @@ WebworkDocument _doc() {
 /// The vault on the remote, written under [right], and the open document that
 /// write left behind — its head and base are the container's, so a later save
 /// of it is an ordinary save rather than a merge against an unknown ancestor.
-Future<({MemoryRemote remote, WebworkOpenDocument open})> _existingVault() async {
-  final remote = MemoryRemote();
+Future<({TomMemoryRemote remote, WebworkOpenDocument open})> _existingVault() async {
+  final remote = TomMemoryRemote();
   final wiring = _wiring(remote);
   await wiring.keys.registerOverride(
     locator,
@@ -86,7 +86,7 @@ Future<({MemoryRemote remote, WebworkOpenDocument open})> _existingVault() async
 /// The device that opened the vault and has since lost its key — a restart
 /// after an unremembered passphrase — with one unsaved edit.
 ({WebworkAppState app, WebworkOpenDocument open}) _device(
-  ({MemoryRemote remote, WebworkOpenDocument open}) vault,
+  ({TomMemoryRemote remote, WebworkOpenDocument open}) vault,
 ) {
   final remote = vault.remote;
   final wiring = _wiring(remote);
@@ -159,8 +159,8 @@ Future<void> _answer(WidgetTester tester, String passphrase) async {
 }
 
 void main() {
-  late ({MemoryRemote remote, WebworkOpenDocument open}) vault;
-  late MemoryRemote remote;
+  late ({TomMemoryRemote remote, WebworkOpenDocument open}) vault;
+  late TomMemoryRemote remote;
 
   setUp(() async {
     vault = await _existingVault();

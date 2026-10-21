@@ -21,7 +21,7 @@ import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 import 'package:tom_worktracker_core/todo.dart';
 
 import '../tool/package_seams.dart';
@@ -441,13 +441,13 @@ void main() {
       expect(indexContractInstances,
           {'WebworkTodoIndex', 'WebworkEventIndex', 'WebworkBacklinkIndex'});
       expect(auditIndexContract(
-        findWebworkRepoRoot().path,
-        resolveWorkspaceRoot(findWebworkRepoRoot().path),
+        tomFindRepositoryRoot().path,
+        resolveWorkspaceRoot(tomFindRepositoryRoot().path),
       ), isEmpty);
     });
 
     Directory fixture(String name, Map<String, String> files) {
-      final dir = Directory(p.join(workspaceZtmp().path, 'woneqr35_$name'))
+      final dir = Directory(p.join(tomWorkspaceZtmp().path, 'woneqr35_$name'))
         ..createSync(recursive: true);
       addTearDown(() => dir.deleteSync(recursive: true));
       for (final entry in files.entries) {

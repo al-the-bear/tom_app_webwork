@@ -61,10 +61,9 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  # Test support shared between the packages' suites — the repository-root
-  # walk the runner check uses.
-  tom_webwork_testkit:
-    path: ../tom_webwork_testkit
+  # The repository-root walk the runner check uses.
+  tom_test_support:
+    path: ../../tom_ai/devops/tom_test_support
 
 flutter:
   uses-material-design: true

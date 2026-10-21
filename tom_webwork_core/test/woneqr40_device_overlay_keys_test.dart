@@ -8,7 +8,7 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 
 const _locator = 'mem:/device/device.webwork.yaml';
 
@@ -16,9 +16,9 @@ void main() {
   test('WONEQR40-2-D: the overlay cluster corner and arrangement round-trip '
       'through the device file, state nothing by default, and ignore a value '
       'that names no corner or arrangement [1003]', () async {
-    final remote = MemoryRemote();
+    final remote = TomMemoryRemote();
     final device =
-        TomDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+        TomDeviceSettings(locator: _locator, storage: TomMemoryStorage(remote));
     await device.load();
     expect(device.overlayClusterCorner, isNull);
     expect(device.overlayClusterArrangement, isNull);
@@ -29,7 +29,7 @@ void main() {
     await device.save();
 
     final reread =
-        TomDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+        TomDeviceSettings(locator: _locator, storage: TomMemoryStorage(remote));
     await reread.load();
     expect(reread.overlayClusterCorner, 'topLeft');
     expect(reread.overlayClusterArrangement, 'row');

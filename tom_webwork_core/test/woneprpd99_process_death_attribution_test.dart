@@ -12,7 +12,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:tom_webwork_testkit/dart_cli.dart';
+import 'package:tom_test_support/dart_cli.dart';
 
 import '../tool/live_test_log.dart';
 
@@ -68,7 +68,7 @@ Future<void> main() async {
 ''');
       final child =
           await Process.start(
-              requireWebworkDartCli('run a child script'), [script.path]);
+              requireTomDartCli('run a child script'), [script.path]);
       final out = <int>[];
       final err = <int>[];
       final outDone = child.stdout.listen(out.addAll).asFuture<void>();

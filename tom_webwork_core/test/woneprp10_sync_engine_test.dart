@@ -26,7 +26,7 @@ import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 import 'support/sync_devices.dart';
 import 'support/section_fixtures.dart';
 
@@ -262,7 +262,7 @@ void main() {
 
   group('C: state machine', () {
     test('WONEPRP10-17: a freshly opened document is clean [0728]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       await seedRemote(remote);
       final device = await joinRemote(remote);
       addTearDown(device.engine.dispose);
@@ -272,7 +272,7 @@ void main() {
     });
 
     test('WONEPRP10-18: an edit moves clean → dirty [0728]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       await seedRemote(remote);
       final device = await joinRemote(remote);
       addTearDown(device.engine.dispose);
@@ -287,8 +287,8 @@ void main() {
 
     test('WONEPRP10-19: one cycle publishes a never-committed document and '
         'returns it to clean [0728]', () async {
-      final remote = MemoryRemote();
-      final storage = MemoryStorage(remote);
+      final remote = TomMemoryRemote();
+      final storage = TomMemoryStorage(remote);
       final store = WebworkDocumentStore(backends: [storage]);
       final device = Device.over(
         remote,
@@ -311,8 +311,8 @@ void main() {
 
     test('WONEPRP10-20: the remote holds what the cycle pushed [0728]',
         () async {
-      final remote = MemoryRemote();
-      final storage = MemoryStorage(remote);
+      final remote = TomMemoryRemote();
+      final storage = TomMemoryStorage(remote);
       final store = WebworkDocumentStore(backends: [storage]);
       final device = Device.over(
         remote,
@@ -329,7 +329,7 @@ void main() {
 
     test('WONEPRP10-21: an edit landing mid-cycle re-dirties the document, '
         'and the next cycle carries it [0728]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final device = await seedRemote(remote);
       addTearDown(device.engine.dispose);
 
@@ -353,7 +353,7 @@ void main() {
   group('D: two-device convergence', () {
     test('WONEPRP10-22: a section added on one device reaches the other '
         '[0728]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final a = await seedRemote(remote);
       final b = await joinRemote(remote);
       addTearDown(a.engine.dispose);
@@ -369,7 +369,7 @@ void main() {
 
     test('WONEPRP10-23: disjoint edits on two devices merge without a '
         'conflict [0728]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final a = await seedRemote(remote);
       final b = await joinRemote(remote);
       addTearDown(a.engine.dispose);
@@ -388,7 +388,7 @@ void main() {
 
     test('WONEPRP10-24: both devices hold the same document after each has '
         'synced twice [0728]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final a = await seedRemote(remote);
       final b = await joinRemote(remote);
       addTearDown(a.engine.dispose);
@@ -414,7 +414,7 @@ void main() {
 
     test('WONEPRP10-25: a same-section divergence auto-settles to the newer '
         'version [0728]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final a = await seedRemote(remote);
       final b = await joinRemote(remote);
       addTearDown(a.engine.dispose);
@@ -433,7 +433,7 @@ void main() {
 
     test('WONEPRP10-26: the settled conflict is surfaced with both sides '
         '[0728]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final a = await seedRemote(remote);
       final b = await joinRemote(remote);
       addTearDown(a.engine.dispose);
@@ -455,7 +455,7 @@ void main() {
 
     test('WONEPRP10-27: the document is flagged conflicted and the loser is '
         'retained in .history/ [0728]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final a = await seedRemote(remote);
       final b = await joinRemote(remote);
       addTearDown(a.engine.dispose);
@@ -486,7 +486,7 @@ void main() {
   group('E: offline journal replay', () {
     test('WONEPRP10-28: a save the transport refuses is journaled with its '
         'base head [0728]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final (a, b) = await divergedWithOfflineB(remote);
       addTearDown(a.engine.dispose);
       addTearDown(b.engine.dispose);
@@ -504,7 +504,7 @@ void main() {
 
     test('WONEPRP10-29: the other device keeps working while B is offline '
         '[0728]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final (a, b) = await divergedWithOfflineB(remote);
       addTearDown(a.engine.dispose);
       addTearDown(b.engine.dispose);
@@ -518,7 +518,7 @@ void main() {
 
     test('WONEPRP10-30: on reconnect one cycle delivers B\'s work and keeps '
         'A\'s [0728]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final (a, b) = await divergedWithOfflineB(remote);
       addTearDown(a.engine.dispose);
       addTearDown(b.engine.dispose);
@@ -544,7 +544,7 @@ void main() {
 
     test('WONEPRP10-31: the delivered queue is retired, not merely retried '
         '[0728]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final (a, b) = await divergedWithOfflineB(remote);
       addTearDown(a.engine.dispose);
       addTearDown(b.engine.dispose);
@@ -572,7 +572,7 @@ void main() {
     // quiet. When the remote has *not* moved, the entry commits at its own
     // recorded base head and is retired there — which is the ordinary D3 §4
     // replay, with the coalescing push as the fallback rather than the rule.
-    final remote = MemoryRemote();
+    final remote = TomMemoryRemote();
     final device = await seedRemote(remote);
     addTearDown(device.engine.dispose);
 
@@ -594,7 +594,7 @@ void main() {
 
   test('WONEPRP10-32: a poll interval below the floor is clamped, and says so '
       '[0728]', () async {
-    final remote = MemoryRemote();
+    final remote = TomMemoryRemote();
     final device = await seedRemote(remote);
     addTearDown(device.engine.dispose);
 

@@ -1,6 +1,6 @@
 /// wonecodeprpd17 — no test derives a real directory by counting upward.
 ///
-/// `tom_webwork_testkit`'s `workspace_roots.dart` finds the repository and the workspace
+/// `tom_test_support`'s `roots.dart` finds the repository and the workspace
 /// by landmark. Before it existed, four sites appended `..` to the runner's
 /// working directory, each with its own count. A count is right at exactly one
 /// depth, and what these walks reach for is optional, so a wrong root is not
@@ -18,7 +18,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../tool/package_seams.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 
 /// A snippet with `UP` standing for the two dots and `CWD` for the working
 /// directory.
@@ -85,8 +85,8 @@ void main() {
         "// never write Directory('UP') here\nfinal x = 1;",
         "/// `p.join(root, 'UP')` is the shape this forbids.\nfinal x = 1;",
         // A landmark walk climbs by asking, not by counting.
-        'final root = findWebworkRepoRoot();',
-        "final f = File(p.join(findWebworkRepoRoot().path, 'a', 'b.dart'));",
+        'final root = tomFindRepositoryRoot();',
+        "final f = File(p.join(tomFindRepositoryRoot().path, 'a', 'b.dart'));",
         "final d = Directory('lib');",
         // A spread and a cascade are not a path.
         'final all = [...first, ...second];',
@@ -106,17 +106,21 @@ void main() {
   });
 
   group('wonecodeprpd17 the seam', () {
-    final webworkRoot = findWebworkRepoRoot().path;
+    final webworkRoot = tomFindRepositoryRoot().path;
 
     test('WONECODEPRPD17-6: no test in the repository derives a root by '
         'counting', () {
-      expect(auditTestRootDerivation(webworkRoot).map((v) => v.message),
+      expect(
+          auditTestRootDerivation(
+            webworkRoot,
+            resolveWorkspaceRoot(webworkRoot),
+          ).map((v) => v.message),
           isEmpty);
     });
 
     test('WONECODEPRPD17-7: the seam is part of the whole audit', () {
       final scratch = Directory(
-          p.join(workspaceZtmp().path, 'wonecodeprpd17_seam'))
+          p.join(tomWorkspaceZtmp().path, 'wonecodeprpd17_seam'))
         ..createSync(recursive: true);
       addTearDown(() => scratch.deleteSync(recursive: true));
 
@@ -127,23 +131,23 @@ void main() {
             ..writeAsStringSync(text);
       write('tom_webwork_core/pubspec.yaml', 'name: tom_webwork_core\n');
       write(
-          'tom_webwork_testkit/lib/workspace_roots.dart',
-          'Directory findWebworkRepoRoot() => Directory.current;\n');
+          'tom_ai/devops/tom_test_support/lib/roots.dart',
+          'Directory tomFindRepositoryRoot() => Directory.current;\n');
       write('tom_webwork_core/test/counting_test.dart',
           snippet("void main() {\n  Directory('UP');\n}\n"));
 
-      final found = auditTestRootDerivation(scratch.path);
+      final found = auditTestRootDerivation(scratch.path, scratch.path);
       expect(found, hasLength(1));
       expect(found.single.seam, 'TEST-ROOT');
       expect(found.single.message,
           contains('tom_webwork_core/test/counting_test.dart:2'));
-      expect(found.single.message, contains('findWebworkRepoRoot'));
+      expect(found.single.message, contains('tomFindRepositoryRoot'));
     });
 
     test('WONECODEPRPD17-8: a walk that found no tests, or no helper to '
         'point at, fails rather than passing empty', () {
       final scratch = Directory(
-          p.join(workspaceZtmp().path, 'wonecodeprpd17_empty'))
+          p.join(tomWorkspaceZtmp().path, 'wonecodeprpd17_empty'))
         ..createSync(recursive: true);
       addTearDown(() => scratch.deleteSync(recursive: true));
       File(p.join(scratch.path, 'tom_webwork_core', 'pubspec.yaml'))
@@ -151,15 +155,19 @@ void main() {
         ..writeAsStringSync('name: tom_webwork_core\n');
 
       final messages =
-          auditTestRootDerivation(scratch.path).map((v) => v.message).join();
+          auditTestRootDerivation(scratch.path, scratch.path)
+              .map((v) => v.message)
+              .join();
       expect(messages, contains('no test files'));
 
       File(p.join(scratch.path, 'tom_webwork_core', 'test', 'a_test.dart'))
         ..createSync(recursive: true)
         ..writeAsStringSync('void main() {}\n');
       expect(
-          auditTestRootDerivation(scratch.path).map((v) => v.message).join(),
-          contains('workspace_roots.dart'));
+          auditTestRootDerivation(scratch.path, scratch.path)
+              .map((v) => v.message)
+              .join(),
+          contains('roots.dart does not declare'));
     });
   });
 }

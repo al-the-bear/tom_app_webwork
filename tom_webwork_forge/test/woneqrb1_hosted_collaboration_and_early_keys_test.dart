@@ -39,7 +39,7 @@ import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
 import 'package:tom_github_api/testing.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const _idRoot = 'e0b10000-0000-4000-8000-000000000001';
@@ -128,7 +128,7 @@ void main() {
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    dir = workspaceZtmp().createTempSync('woneqrb1-');
+    dir = tomWorkspaceZtmp().createTempSync('woneqrb1-');
     folder = '${dir.path}/docs';
     Directory(folder).createSync();
     bundle = '$folder/handbook.webwork';

@@ -18,7 +18,7 @@
 /// other half: the binding installs a mock that answers every request `400`.
 ///
 /// **And no `pumpAndSettle` ever waits for GitHub.** The wait for a round trip
-/// is `tester.pumpUntil` (`support/pump_until.dart`, policy in the testkit):
+/// is `tester.pumpUntil` (`package:tom_reusable_ui/testing.dart`):
 /// real time for the request, frames for the panel, until the result shows.
 /// A settle over a load in flight times out on the panel's own loading state
 /// — four of four, ledger run 2026-09-30 (qr36) — and is only issued once a
@@ -38,7 +38,7 @@
 /// suite creates no branch, so `GitHubLiveBranch`'s scope refusal does not
 /// reach it. A fine-grained PAT with the same permission should also work and
 /// has **not** been tried — this fleet has never held one. See
-/// `support/github_live_config.dart` for the whole contract.
+/// `package:tom_test_support/github_live.dart` for the whole contract.
 library;
 
 import 'dart:io';
@@ -60,9 +60,9 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:uuid/uuid.dart';
 
-import 'package:tom_webwork_testkit/github_live_config.dart';
+import 'package:tom_test_support/github_live.dart';
 
-import 'support/pump_until.dart';
+import 'package:tom_reusable_ui/testing.dart';
 
 const _uuid = Uuid();
 final _t0 = DateTime.utc(2026, 9, 21, 9);
@@ -96,13 +96,13 @@ WebworkDocument document() {
 }
 
 void main() {
-  final config = GitHubLiveConfig.fromEnvironment();
+  final config = TomGitHubLiveConfig.fromEnvironment();
   if (config == null) {
     test(
       'WONEPRPC66-LIVE: skipped — '
-      '${liveSkipTitle('the annotation panel against real Issues')} [0921]',
+      '${tomLiveSkipTitle('the annotation panel against real Issues')} [0921]',
       () {},
-      skip: liveSkipReason(),
+      skip: tomLiveSkipReason(),
     );
     return;
   }

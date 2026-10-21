@@ -45,7 +45,7 @@
 /// suite creates no branch, so `GitHubLiveBranch`'s scope refusal does not
 /// reach it. A fine-grained PAT with the same permission should also work and
 /// has **not** been tried — this fleet has never held one. See
-/// `support/github_live_config.dart` for the whole contract.
+/// `package:tom_test_support/github_live.dart` for the whole contract.
 ///
 /// The credential-scope refusal `GitHubLiveBranch` enforces is deliberately not
 /// repeated here, for the reason the sibling Issues suite does not enforce it
@@ -66,20 +66,20 @@ import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:uuid/uuid.dart';
 
-import 'package:tom_webwork_testkit/github_live_config.dart';
+import 'package:tom_test_support/github_live.dart';
 import 'package:tom_worktracker_core/todo.dart';
 
 const _uuid = Uuid();
 final _t0 = DateTime.utc(2026, 9, 21, 9);
 
 void main() {
-  final config = GitHubLiveConfig.fromEnvironment();
+  final config = TomGitHubLiveConfig.fromEnvironment();
   if (config == null) {
     test(
       'WONEPRPC63-LIVE: skipped — '
-      '${liveSkipTitle('the composition root against real Issues')} [0921]',
+      '${tomLiveSkipTitle('the composition root against real Issues')} [0921]',
       () {},
-      skip: liveSkipReason(),
+      skip: tomLiveSkipReason(),
     );
     return;
   }

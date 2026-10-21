@@ -31,7 +31,7 @@
 /// suite creates no branch, so `GitHubLiveBranch`'s scope refusal does not
 /// reach it. A fine-grained PAT with the same permission should also work and
 /// has **not** been tried — this fleet has never held one. See
-/// `support/github_live_config.dart` for the whole contract.
+/// `package:tom_test_support/github_live.dart` for the whole contract.
 ///
 /// **Serialised against every other live suite** (woneprpc80). They share one
 /// repository, one hourly quota and one 30/minute search budget, so they may
@@ -64,7 +64,7 @@ import 'support/github_live.dart';
 const _gap = Duration(seconds: 3);
 
 void main() {
-  final config = GitHubLiveConfig.fromEnvironment();
+  final config = TomGitHubLiveConfig.fromEnvironment();
   if (config == null) {
     registerLiveSkip(
       'WONEPRPC72-LIVE',

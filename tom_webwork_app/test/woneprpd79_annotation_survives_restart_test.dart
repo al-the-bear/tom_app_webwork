@@ -16,7 +16,7 @@ import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const idRoot = 'd7900000-0000-4000-8000-000000000001';
@@ -76,7 +76,7 @@ void main() {
 
   setUp(() {
     folder = Directory(p.join(
-      workspaceZtmp().path,
+      tomWorkspaceZtmp().path,
       'woneprpd79-app-${DateTime.now().microsecondsSinceEpoch}',
     ))
       ..createSync(recursive: true);

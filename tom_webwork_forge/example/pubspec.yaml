@@ -54,8 +54,8 @@ dev_dependencies:
   tom_webwork_desktop:
     path: ../../tom_webwork_desktop
   # The repository-root walk and the workspace ztmp.
-  tom_webwork_testkit:
-    path: ../../tom_webwork_testkit
+  tom_test_support:
+    path: ../../../tom_ai/devops/tom_test_support
 
 flutter:
   uses-material-design: true

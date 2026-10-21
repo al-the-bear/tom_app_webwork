@@ -6,14 +6,14 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics_io.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 
 void main() {
 
 
   test('WONEPRPD148-C3: the file sink keeps debug once told to, on the same '
       'instance [1001]', () {
-    final scratch = Directory('${workspaceZtmp().path}/woneprpd148')
+    final scratch = Directory('${tomWorkspaceZtmp().path}/woneprpd148')
       ..createSync(recursive: true);
     final dir = scratch.createTempSync('core-');
     addTearDown(() => dir.deleteSync(recursive: true));

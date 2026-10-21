@@ -17,7 +17,7 @@ import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 
 import 'support/sync_devices.dart';
 
@@ -52,7 +52,7 @@ void main() {
     'WONEPRPD157-1: offline with a full journal, the commit stays in the '
     'document, the status says so, and the next cycle queues it [1001]',
     () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final medium = _FillableMedium();
       final journal = TomMediumCommitJournal(medium: medium);
       final log = TomInMemoryDiagnostics();
@@ -99,7 +99,7 @@ void main() {
 
   test('WONEPRPD157-2: a failure no catch names is recorded on the status, '
       'not thrown out of the cycle [1001]', () async {
-    final remote = MemoryRemote();
+    final remote = TomMemoryRemote();
     final medium = _FillableMedium();
     final journal = TomMediumCommitJournal(medium: medium);
     final log = TomInMemoryDiagnostics();
@@ -129,7 +129,7 @@ void main() {
 
   test('WONEPRPD157-3: a batch head read that throws something else is '
       'reported, and the tick completes [1001]', () async {
-    final remote = MemoryRemote();
+    final remote = TomMemoryRemote();
     final log = TomInMemoryDiagnostics();
     final a = await seedRemote(remote);
     final storage = _ThrowingHeads(remote);
@@ -150,7 +150,7 @@ void main() {
   });
 }
 
-class _ThrowingHeads extends MemoryStorage {
+class _ThrowingHeads extends TomMemoryStorage {
   _ThrowingHeads(super.remote);
 
   @override

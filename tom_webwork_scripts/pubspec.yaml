@@ -63,9 +63,9 @@ dev_dependencies:
     path: ../../tom_ai/basics/tom_crypto
   lints: ^6.0.0
   test: ^1.25.6
-  # Test support shared between the packages' suites.
-  tom_webwork_testkit:
-    path: ../tom_webwork_testkit
+  # The roots and the Dart CLI its suites use.
+  tom_test_support:
+    path: ../../tom_ai/devops/tom_test_support
   # Reading this package's own pubspec, to assert what it does NOT depend on:
   # a run happens in a plain-Dart worker isolate, so a Flutter edge here would
   # compile and then fail on every machine without Flutter.

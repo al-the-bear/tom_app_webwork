@@ -19,31 +19,31 @@ void main() {
     test(
         'WONEPRPC127-1: a classic token without delete_repo is refused, naming '
         'the missing scope [0928]', () {
-      final credential = classifyGitHubCredential(
+      final credential = tomClassifyGitHubCredential(
           const {'x-oauth-scopes': 'gist, notifications, project, repo, '
               'write:packages'});
-      final refusal = gitHubRepoAdminRefusal(credential);
+      final refusal = tomGitHubRepoAdminRefusal(credential);
       expect(refusal, isNotNull,
           reason: 'this is the fleet PAT exactly: it could create a repository '
               'and then fail to delete it');
       expect(refusal, contains('delete_repo'));
-      expect(refusal, contains(githubRepoAdminTokenVar));
+      expect(refusal, contains(tomGitHubRepoAdminTokenVar));
     });
 
     test(
         'WONEPRPC127-2: a classic token with delete_repo and repo is accepted '
         '[0928]', () {
-      final credential = classifyGitHubCredential(
+      final credential = tomClassifyGitHubCredential(
           const {'x-oauth-scopes': 'repo, delete_repo'});
-      expect(gitHubRepoAdminRefusal(credential), isNull);
+      expect(tomGitHubRepoAdminRefusal(credential), isNull);
     });
 
     test(
         'WONEPRPC127-3: delete_repo alone is refused — creating needs repo '
         '[0928]', () {
       final credential =
-          classifyGitHubCredential(const {'x-oauth-scopes': 'delete_repo'});
-      final refusal = gitHubRepoAdminRefusal(credential);
+          tomClassifyGitHubCredential(const {'x-oauth-scopes': 'delete_repo'});
+      final refusal = tomGitHubRepoAdminRefusal(credential);
       expect(refusal, isNotNull);
       expect(refusal, contains('`repo`'));
     });
@@ -54,15 +54,15 @@ void main() {
       // Refusing it would make the intended credential unusable; accepting it
       // leaves the deletion failure to `GitHubScratchRepository.dispose`,
       // which raises rather than swallowing so the clutter is loud.
-      final credential = classifyGitHubCredential(const {});
+      final credential = tomClassifyGitHubCredential(const {});
       expect(credential.isFineGrained, isTrue);
-      expect(gitHubRepoAdminRefusal(credential), isNull);
+      expect(tomGitHubRepoAdminRefusal(credential), isNull);
     });
 
     test(
         'WONEPRPC127-5: the suite reads its own variable, never the shared '
         'round-trip token [0928]', () {
-      expect(githubRepoAdminTokenVar, isNot(githubTokenVar),
+      expect(tomGitHubRepoAdminTokenVar, isNot(tomGitHubTokenVar),
           reason: 'the permission to delete repositories must sit on a token '
               'exactly one suite reads, not on the one every live suite reads');
     });

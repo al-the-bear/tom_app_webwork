@@ -23,7 +23,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const _idRoot = 'e0500000-0000-4000-8000-000000000061';
@@ -60,7 +60,7 @@ void main() {
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    dir = workspaceZtmp().createTempSync('woneqr50-lifecycle-');
+    dir = tomWorkspaceZtmp().createTempSync('woneqr50-lifecycle-');
     zip = '${dir.path}/handbook.webwork.zip';
     bundle = '${dir.path}/notes.webwork';
     final app = webworkForgeDefaultApp(WebworkForgeHosting.fresh());

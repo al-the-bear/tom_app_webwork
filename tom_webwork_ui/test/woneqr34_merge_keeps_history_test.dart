@@ -15,7 +15,7 @@ import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const idRoot = '34a00001-0000-4000-8000-000000000001';
@@ -62,7 +62,7 @@ void main() {
   late Directory dir;
 
   setUp(() {
-    dir = workspaceZtmp().createTempSync('woneqr34_ui_merge');
+    dir = tomWorkspaceZtmp().createTempSync('woneqr34_ui_merge');
   });
   tearDown(() => dir.deleteSync(recursive: true));
 

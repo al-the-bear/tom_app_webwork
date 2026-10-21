@@ -30,7 +30,7 @@ void main() {
     test(
         'WONEPRPC46-01: a missing x-oauth-scopes header is a fine-grained PAT '
         '[0918]', () {
-      final credential = classifyGitHubCredential(const {
+      final credential = tomClassifyGitHubCredential(const {
         'content-type': 'application/json',
         'x-ratelimit-remaining': '4999',
       });
@@ -45,7 +45,7 @@ void main() {
         'WONEPRPC46-02: the exact token woneprpb13 ran under is refused, and '
         'the refusal says what to mint instead [0918]', () {
       // Verbatim from the todo: this is the header that token produced.
-      final credential = classifyGitHubCredential(const {
+      final credential = tomClassifyGitHubCredential(const {
         'x-oauth-scopes': 'repo, gist, notifications, project, write:packages',
       });
       expect(credential.isFineGrained, isFalse);
@@ -53,12 +53,12 @@ void main() {
       expect(credential.reachesEveryRepository, isTrue);
 
       final refusal =
-          gitHubCredentialRefusal(credential, wideAllowed: false);
+          tomGitHubCredentialRefusal(credential, wideAllowed: false);
       expect(refusal, isNotNull);
       // A refusal that does not say what to do instead is a wall.
       expect(refusal, contains('fine-grained'));
       expect(refusal, contains('Contents: read & write'));
-      expect(refusal, contains(githubWideTokenVar),
+      expect(refusal, contains(tomWideTokenVar),
           reason: 'the escape hatch has to be named, or the contract becomes a '
               'wall for a developer who only has a classic token');
     });
@@ -69,12 +69,12 @@ void main() {
       // `read:org` and friends cannot write to a repository at all, so such a
       // token is narrower than the contract asks for rather than wider. A rule
       // that refused every classic PAT would be refusing the wrong thing.
-      final credential = classifyGitHubCredential(const {
+      final credential = tomClassifyGitHubCredential(const {
         'x-oauth-scopes': 'read:org, gist',
       });
       expect(credential.isFineGrained, isFalse);
       expect(credential.reachesEveryRepository, isFalse);
-      expect(gitHubCredentialRefusal(credential, wideAllowed: false), isNull);
+      expect(tomGitHubCredentialRefusal(credential, wideAllowed: false), isNull);
     });
 
     test(
@@ -84,17 +84,17 @@ void main() {
       // every public repository the account can reach, which is exactly the
       // property the contract is about.
       final credential =
-          classifyGitHubCredential(const {'x-oauth-scopes': 'public_repo'});
+          tomClassifyGitHubCredential(const {'x-oauth-scopes': 'public_repo'});
       expect(credential.reachesEveryRepository, isTrue);
-      expect(gitHubCredentialRefusal(credential, wideAllowed: false), isNotNull);
+      expect(tomGitHubCredentialRefusal(credential, wideAllowed: false), isNotNull);
     });
 
     test(
         'WONEPRPC46-05: the escape hatch turns the refusal into a decision, '
         'not a bypass of the classification [0918]', () {
       final credential =
-          classifyGitHubCredential(const {'x-oauth-scopes': 'repo'});
-      expect(gitHubCredentialRefusal(credential, wideAllowed: true), isNull,
+          tomClassifyGitHubCredential(const {'x-oauth-scopes': 'repo'});
+      expect(tomGitHubCredentialRefusal(credential, wideAllowed: true), isNull,
           reason: 'a developer who says so deliberately can still run');
       expect(credential.reachesEveryRepository, isTrue,
           reason: 'the classification is unchanged — the suites still print '
@@ -110,7 +110,7 @@ void main() {
       // classify it fine-grained — wrong in the harmless direction today, and
       // wrong in the dangerous direction the moment the check is used to
       // *grant* anything.
-      final credential = classifyGitHubCredential(const {'x-oauth-scopes': ''});
+      final credential = tomClassifyGitHubCredential(const {'x-oauth-scopes': ''});
       expect(credential.isFineGrained, isFalse);
       expect(credential.scopes, isEmpty);
       expect(credential.reachesEveryRepository, isFalse);
@@ -120,7 +120,7 @@ void main() {
         'WONEPRPC46-07: the header is matched case-insensitively, since only '
         "package:http promises to lowercase it [0918]", () {
       final credential =
-          classifyGitHubCredential(const {'X-OAuth-Scopes': 'repo'});
+          tomClassifyGitHubCredential(const {'X-OAuth-Scopes': 'repo'});
       expect(credential.isFineGrained, isFalse);
       expect(credential.reachesEveryRepository, isTrue);
     });

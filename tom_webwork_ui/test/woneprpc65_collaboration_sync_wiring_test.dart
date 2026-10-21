@@ -32,7 +32,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'support/collaboration_sync_client.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 
 const folder = 'mem:/library';
 const locator = '$folder/handbook.webwork';
@@ -55,11 +55,11 @@ WebworkComment comment(String id, String body) => WebworkComment(
     );
 
 void main() {
-  late MemoryRemote remote;
+  late TomMemoryRemote remote;
   late CollaborationSyncClient a;
 
   setUp(() {
-    remote = MemoryRemote();
+    remote = TomMemoryRemote();
     a = CollaborationSyncClient(remote);
   });
 

@@ -27,7 +27,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 import 'woneprp12_sync_widgets_test.dart' as harness;
 
 const locA = '/ws/a.webwork';
@@ -282,7 +282,7 @@ void main() {
       // construction changed nothing and the mutation did not fire. The
       // invariant is about the *parameter list*, so this reads the parameter
       // list.
-      final declaration = File('${findWebworkRepoRoot().parent.path}'
+      final declaration = File('${tomFindRepositoryRoot().parent.path}'
           '/tom_ai/core/tom_core_sync/lib/src/sync_state.dart');
       final controller = File('lib/src/sync/sync_controller.dart');
       expect(declaration.existsSync(), isTrue,

@@ -31,7 +31,7 @@ import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const a0 = '39b00000-0000-4000-9000-0000000000a0';
@@ -144,7 +144,7 @@ WebworkDocument vault() => WebworkDocument.of(rootId: k0, sections: [
 /// A device: its key controller over the KDBX provider and its lifecycle over
 /// one in-memory remote, as a desktop root wires them.
 class _Device {
-  final MemoryRemote remote;
+  final TomMemoryRemote remote;
   late final provider = TomKdbxKeyProvider();
   late final keys =
       WebworkKeyController(provider: provider, store: TomInMemoryKeyStore());
@@ -152,7 +152,7 @@ class _Device {
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: [MemoryStorage(remote)],
+      backends: [TomMemoryStorage(remote)],
       codecs: [
         const WebworkBundleDocumentCodec(),
         WebworkKdbxDocumentCodec(keys: provider),
@@ -161,7 +161,7 @@ class _Device {
     keys: keys,
   );
 
-  _Device([MemoryRemote? remote]) : remote = remote ?? MemoryRemote();
+  _Device([TomMemoryRemote? remote]) : remote = remote ?? TomMemoryRemote();
 
   void open(String locator, WebworkDocument document) => app.workspace
       .openDocument(WebworkOpenDocument(locator: locator, document: document));
@@ -584,7 +584,7 @@ void main() {
         'and restored on start through the lifecycle; a document that would '
         'need a prompt, or is gone, is skipped with a notice', (tester) async {
       surface(tester);
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final first = _Device(remote);
       addTearDown(first.app.dispose);
       late TomDeviceSettings device;
@@ -601,7 +601,7 @@ void main() {
           first.app.workspace.openDocument(open);
         }
         device = TomDeviceSettings(
-            locator: deviceFile, storage: MemoryStorage(remote));
+            locator: deviceFile, storage: TomMemoryStorage(remote));
         await device.load();
       });
       var writes = 0;
@@ -660,7 +660,7 @@ void main() {
 
       // The file holds it.
       final stored = TomDeviceSettings(
-          locator: deviceFile, storage: MemoryStorage(remote));
+          locator: deviceFile, storage: TomMemoryStorage(remote));
       await tester.runAsync(stored.load);
       expect(stored.sidePanelWidth, 300);
       final layout = WebworkWorkspaceLayout.decode(

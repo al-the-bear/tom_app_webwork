@@ -15,7 +15,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../tool/package_seams.dart';
 import 'support/memory_annotation_store.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 import 'package:tom_worktracker_core/todo.dart';
 
 const idRoot = 'a0000000-0000-4000-8000-000000000001';
@@ -257,7 +257,7 @@ void main() {
   });
 
   group('the static check', () {
-    final webworkRoot = findWebworkRepoRoot().path;
+    final webworkRoot = tomFindRepositoryRoot().path;
 
     test('WONEPRPD11-13: the repository holds the contract\'s instances and '
         'no bespoke index', () {
@@ -266,7 +266,7 @@ void main() {
 
     Directory fixture(Map<String, String> files) {
       final dir = Directory(
-          p.join(workspaceZtmp().path, 'woneprpd11_${files.length}_'
+          p.join(tomWorkspaceZtmp().path, 'woneprpd11_${files.length}_'
               '${files.keys.first.hashCode}'))
         ..createSync(recursive: true);
       addTearDown(() => dir.deleteSync(recursive: true));

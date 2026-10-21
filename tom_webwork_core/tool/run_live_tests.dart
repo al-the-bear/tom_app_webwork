@@ -17,7 +17,7 @@
 /// assertion rather than the footer.
 ///
 /// ```bash
-/// export GITHUB_TEST_TOKEN=…   # see tom_webwork_testkit/lib/github_live_config.dart
+/// export GITHUB_TEST_TOKEN=…   # see package:tom_test_support/github_live.dart
 /// dart run tool/run_live_tests.dart                     # every live suite, once
 /// dart run tool/run_live_tests.dart --repeat 12 \
 ///     --file test/woneprp5_github_storage_live_test.dart \
@@ -36,12 +36,12 @@
 /// and there is none by decision.
 ///
 /// **This runner is the only thing that switches the live suites on.** Every
-/// live suite gates on `WEBWORK_LIVE` beside the credential (woneprpd97), and
+/// live suite gates on `TOM_LIVE` beside the credential (woneprpd97), and
 /// the runner sets it for its child, so a plain `dart test` over a package —
 /// `testkit :test` on a credentialed machine — skips every live suite at once
 /// and says why, instead of starting them together and losing the last one
 /// to a `setUpAll` timeout twelve minutes later. To run one suite directly,
-/// set it by hand: `WEBWORK_LIVE=1 dart test test/<suite>.dart`.
+/// set it by hand: `TOM_LIVE=1 dart test test/<suite>.dart`.
 ///
 /// `--ledger` records the run toward the **standing live-verification bar**
 /// (woneprpd100): ten green full runs, each at least twenty hours after the
@@ -70,7 +70,7 @@ library;
 
 import 'dart:io';
 
-import 'package:tom_webwork_testkit/github_live_config.dart';
+import 'package:tom_test_support/github_live.dart';
 
 import 'live_test_log.dart';
 import 'scale_check.dart';
@@ -300,7 +300,7 @@ Future<int> _run(List<String> args) async {
           // cannot buy themselves room to queue in.
           //
           // The lock stays, for every path that is not this one — a plain
-          // `dart test` over the package with `WEBWORK_LIVE` set by hand still
+          // `dart test` over the package with `TOM_LIVE` set by hand still
           // runs the live suites together, and there the lock is the only
           // thing standing between two suites and one repository. Without
           // that variable the suites skip (woneprpd97), which is what makes
@@ -317,7 +317,7 @@ Future<int> _run(List<String> args) async {
         environment: {
           // The live gate (woneprpd97): the suites run only when this is set
           // beside the credential, and this runner is the sanctioned setter.
-          webworkLiveVar: '1',
+          tomLiveVar: '1',
           if (scale) scaleOptInVar: '1',
         },
         // Merged, and in order: a failure's message and the request that

@@ -18,7 +18,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../tool/package_seams.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 
 String snippet(String withPlaceholders) => withPlaceholders
     .replaceAll('SPAWN', 'Process.start')
@@ -30,7 +30,7 @@ void main() {
 
   setUp(() {
     scratch = Directory(
-      p.join(workspaceZtmp().path, 'woneprpd28_seam_${counter++}'),
+      p.join(tomWorkspaceZtmp().path, 'woneprpd28_seam_${counter++}'),
     )..createSync(recursive: true);
   });
   tearDown(() => scratch.deleteSync(recursive: true));
@@ -356,14 +356,14 @@ void main() {
     test(
         'WONEPRPD28-14: every spawning test file in the repository bounds '
         'itself [0929]', () {
-      final root = findWebworkRepoRoot().path;
+      final root = tomFindRepositoryRoot().path;
       expect(auditSpawnDeadlines(root).map((v) => v.message), isEmpty);
     });
 
     test(
         'WONEPRPD28-15: the repository\'s own spawning files are found — in '
         'more than one package, and both ways [0929]', () {
-      final found = spawningTestFiles(findWebworkRepoRoot().path);
+      final found = spawningTestFiles(tomFindRepositoryRoot().path);
       final packages = {for (final f in found) f.path.split('/').first};
       expect(packages.length, greaterThanOrEqualTo(4));
       expect(

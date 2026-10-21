@@ -18,13 +18,13 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 
 void main() {
   late Directory sandbox;
 
   setUp(() {
-    sandbox = Directory(p.join(workspaceZtmp().path, 'wonecodeprpc16'))
+    sandbox = Directory(p.join(tomWorkspaceZtmp().path, 'wonecodeprpc16'))
       ..createSync(recursive: true);
   });
   tearDown(() => sandbox.deleteSync(recursive: true));
@@ -48,8 +48,8 @@ void main() {
 
     // From three levels down and from the root itself: a count would need a
     // different number for each, and one of the two would be wrong.
-    expect(findWorkspaceRoot(from: deep)?.path, root.absolute.path);
-    expect(findWorkspaceRoot(from: root)?.path, root.absolute.path);
+    expect(tomFindWorkspaceRoot(from: deep)?.path, root.absolute.path);
+    expect(tomFindWorkspaceRoot(from: root)?.path, root.absolute.path);
   });
 
   test('WONECODEPRPC16-02: no landmark above means null — the condition the '
@@ -67,7 +67,7 @@ void main() {
     final deep = Directory(p.join(outside.path, 'x', 'y'))
       ..createSync(recursive: true);
 
-    expect(findWorkspaceRoot(from: deep), isNull);
+    expect(tomFindWorkspaceRoot(from: deep), isNull);
   });
 
   test('WONECODEPRPC16-03: the nearest landmark wins, so a nested workspace is '
@@ -79,7 +79,7 @@ void main() {
     final deep = Directory(p.join(inner.path, 'a', 'b'))
       ..createSync(recursive: true);
 
-    expect(findWorkspaceRoot(from: deep)?.path, inner.absolute.path,
+    expect(tomFindWorkspaceRoot(from: deep)?.path, inner.absolute.path,
         reason: 'the walk stops at the first landmark, which is the one the '
             'run is actually inside');
   });
@@ -94,7 +94,7 @@ void main() {
     addTearDown(() => outside.deleteSync(recursive: true));
 
     expect(
-      () => findWebworkRepoRoot(from: outside),
+      () => tomFindRepositoryRoot(from: outside),
       throwsA(isA<StateError>().having(
         (e) => e.message,
         'message',
@@ -109,8 +109,8 @@ void main() {
     // would find nothing — a failure mode that looks exactly like "not in a
     // workspace" and would reintroduce the same untrue skip.
     final metadataTree = treeWith('.tom_metadata', file: false);
-    expect(findWorkspaceRoot(from: metadataTree), isNotNull);
-    expect(() => findWebworkRepoRoot(from: metadataTree),
+    expect(tomFindWorkspaceRoot(from: metadataTree), isNotNull);
+    expect(() => tomFindRepositoryRoot(from: metadataTree),
         throwsA(isA<StateError>()),
         reason: 'a workspace landmark must not satisfy the repository walk');
   });
@@ -120,10 +120,10 @@ void main() {
     // The one assertion against reality, and it is a relationship rather than
     // a path: the repository sits strictly inside the workspace. A change that
     // collapsed the two walks into one would pass everything above.
-    final workspace = findWorkspaceRoot();
+    final workspace = tomFindWorkspaceRoot();
     expect(workspace, isNotNull,
         reason: 'this suite runs inside the workspace');
-    final repo = findWebworkRepoRoot();
+    final repo = tomFindRepositoryRoot();
 
     expect(repo.path, isNot(workspace!.path));
     expect(p.isWithin(workspace.path, repo.path), isTrue,

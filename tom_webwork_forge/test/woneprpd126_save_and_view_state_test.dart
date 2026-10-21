@@ -16,7 +16,7 @@ import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const _locator = 'mem:/vault/doc.webwork.zip';
@@ -56,7 +56,7 @@ Future<({WebworkAppState app, ForgeWebworkEditor editor})> _hosted() async {
   );
   final lifecycle = WebworkLifecycleController(
     keys: keys,
-    backends: [MemoryStorage(MemoryRemote())],
+    backends: [TomMemoryStorage(TomMemoryRemote())],
     codecs: const [WebworkBundleDocumentCodec()],
   );
   final open = WebworkOpenDocument(locator: _locator, document: _doc());

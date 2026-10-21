@@ -17,7 +17,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../tool/package_seams.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 
 String snippet(String withPlaceholder) =>
     withPlaceholder.replaceAll('LAYER', aiStateFolder);
@@ -28,7 +28,7 @@ void main() {
 
   setUp(() {
     scratch = Directory(
-      p.join(workspaceZtmp().path, 'woneprpd30_seam_${counter++}'),
+      p.join(tomWorkspaceZtmp().path, 'woneprpd30_seam_${counter++}'),
     )..createSync(recursive: true);
     File(p.join(scratch.path, 'tom_webwork_core', 'lib', 'core.dart'))
       ..createSync(recursive: true)
@@ -126,7 +126,7 @@ class S {
   test(
       'WONEPRPD30-07: nothing in the repository names the folder [0929]', () {
     expect(
-      auditAiStateIndependence(findWebworkRepoRoot().path)
+      auditAiStateIndependence(tomFindRepositoryRoot().path)
           .map((v) => v.message),
       isEmpty,
     );

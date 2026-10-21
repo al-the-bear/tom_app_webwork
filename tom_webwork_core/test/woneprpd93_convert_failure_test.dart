@@ -19,7 +19,7 @@ import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 import 'support/annotation_ids.dart';
 
 const idIntro = 'd9300000-0000-4000-8000-000000000001';
@@ -76,7 +76,7 @@ void main() {
   String kdbxPath() => '$folder/${WebworkCollaborationFiles.kdbx}';
 
   setUp(() {
-    dir = Directory('${workspaceZtmp().path}/woneprpd93')
+    dir = Directory('${tomWorkspaceZtmp().path}/woneprpd93')
       ..createSync(recursive: true);
     folder = dir.createTempSync('folder-').path;
     storage = _FailingStorage();

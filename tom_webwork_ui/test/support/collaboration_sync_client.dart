@@ -2,7 +2,7 @@
 ///
 /// Shared by the wiring test (`woneprpc65`) and the resolution test
 /// (`woneprpc139`): each device has its own storage view onto one
-/// [MemoryRemote], its own scheduler, sync controller and annotation
+/// [TomMemoryRemote], its own scheduler, sync controller and annotation
 /// controller, and a [CountingAnnotationStore] that records whether it ever
 /// wrote — the observable for D11 §9 criterion 17's one writer per container.
 library;
@@ -12,7 +12,7 @@ import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 
 /// The real [WebworkAnnotationStoreBase] over a medium of its own.
 ///
@@ -42,7 +42,7 @@ final class CountingAnnotationStore extends WebworkAnnotationStoreBase {
 /// One device: its own storage view onto the shared remote, its own scheduler,
 /// its own controllers.
 class CollaborationSyncClient {
-  final MemoryStorage storage;
+  final TomMemoryStorage storage;
   late final TomSyncScheduler scheduler;
   late final WebworkSyncController sync;
   late final WebworkAnnotationController annotations;
@@ -51,7 +51,7 @@ class CollaborationSyncClient {
   /// Set to refuse the sidecar backend, so a folder resolves to Issues.
   bool issuesOnly = false;
 
-  CollaborationSyncClient(MemoryRemote remote) : storage = MemoryStorage(remote) {
+  CollaborationSyncClient(TomMemoryRemote remote) : storage = TomMemoryStorage(remote) {
     scheduler = TomSyncScheduler();
     sync = WebworkSyncController(
       scheduler: scheduler,

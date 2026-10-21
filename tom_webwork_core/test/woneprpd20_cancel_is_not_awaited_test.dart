@@ -24,7 +24,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 
 const _outside = {'tom_webwork_ai'};
 
@@ -40,7 +40,7 @@ String _withoutComments(String source) => source
     .join('\n');
 
 void main() {
-  final root = findWebworkRepoRoot();
+  final root = tomFindRepositoryRoot();
   final sources = <String, String>{
     for (final package in root.listSync().whereType<Directory>())
       if (p.basename(package.path).startsWith('tom_webwork_') &&

@@ -6,16 +6,16 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 
 const _locator = 'mem:/device/device.webwork.yaml';
 
 void main() {
   test('WONETESTA10-D1: roots, last root, filters and presets round-trip '
       'through the device file under their keys [1011]', () async {
-    final remote = MemoryRemote();
+    final remote = TomMemoryRemote();
     final device =
-        TomDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+        TomDeviceSettings(locator: _locator, storage: TomMemoryStorage(remote));
     await device.load();
     device
       ..workspaceRoots = [
@@ -31,7 +31,7 @@ void main() {
     await device.save();
 
     final reread =
-        TomDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+        TomDeviceSettings(locator: _locator, storage: TomMemoryStorage(remote));
     await reread.load();
     expect(reread.keys, containsAll([
       WebworkDeviceKeys.workspaceRootsKey,
@@ -47,7 +47,7 @@ void main() {
 
   test('WONETESTA10-D2: an empty value removes the key [1011]', () async {
     final device = TomDeviceSettings(
-        locator: _locator, storage: MemoryStorage(MemoryRemote()));
+        locator: _locator, storage: TomMemoryStorage(TomMemoryRemote()));
     await device.load();
     device
       ..workspaceRoots = [
@@ -64,9 +64,9 @@ void main() {
 
   test('WONETESTB16-D3: a todo file\'s board round-trips under '
       'workspaceBoards, and an empty map removes the key [1013]', () async {
-    final remote = MemoryRemote();
+    final remote = TomMemoryRemote();
     final device =
-        TomDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+        TomDeviceSettings(locator: _locator, storage: TomMemoryStorage(remote));
     await device.load();
     device.workspaceBoards = {
       '/n/todos.x.todo.yaml': {
@@ -78,7 +78,7 @@ void main() {
     await device.save();
 
     final reread =
-        TomDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+        TomDeviceSettings(locator: _locator, storage: TomMemoryStorage(remote));
     await reread.load();
     expect(reread.keys, contains(WebworkDeviceKeys.workspaceBoardsKey));
     final board = reread.workspaceBoards!['/n/todos.x.todo.yaml']! as Map;

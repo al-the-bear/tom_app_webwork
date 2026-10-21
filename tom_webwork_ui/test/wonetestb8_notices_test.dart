@@ -10,7 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const _root = 'b8000000-0000-4000-8000-000000000001';
@@ -51,7 +51,7 @@ void main() {
 
   test('WONETESTB8-N5: no Webwork package shows a snack bar except through '
       'tomShowNotice [1013]', () {
-    final packages = findWebworkRepoRoot()
+    final packages = tomFindRepositoryRoot()
         .listSync()
         .whereType<Directory>()
         .where((d) => d.uri.pathSegments

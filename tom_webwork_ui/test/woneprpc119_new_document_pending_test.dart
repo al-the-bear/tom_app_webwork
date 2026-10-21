@@ -21,9 +21,9 @@
 library;
 
 import 'package:tom_core_sync/tom_core_sync.dart';
-import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_storage/testing.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -48,75 +48,6 @@ WebworkDocument doc() {
 WebworkOpenDocument created(String locator) =>
     WebworkOpenDocument(locator: locator, document: doc());
 
-/// A `mem:` backend that accepts commits, so a cycle can actually succeed.
-///
-/// The `woneprp12` fakes all refuse, which is right for the failure paths they
-/// test and useless here: half of this property is that the pending state
-/// *clears* once the document has landed. An indicator permanently stuck on
-/// "pending" would pass the first assertion and be just as wrong.
-class MemoryStorage extends TomStorage {
-  final Map<String, Map<String, Uint8List>> containers = {};
-  final Map<String, String> heads = {};
-  var commits = 0;
-
-  @override
-  bool handles(String locator) => locator.startsWith('mem:');
-
-  Map<String, Uint8List> _filesOf(String locator) =>
-      containers[locator] ??= <String, Uint8List>{};
-
-  @override
-  Future<List<TomStorageEntry>> list(String locator) async => [
-        for (final path in _filesOf(locator).keys)
-          TomStorageEntry(
-              name: path.split('/').last,
-              path: path,
-              kind: TomEntryKind.file),
-      ];
-
-  @override
-  Future<Uint8List> readBytes(String locator) async {
-    final files = containers[locator];
-    if (files == null || files.isEmpty) {
-      throw TomContainerNotFoundException(locator);
-    }
-    return files.values.first;
-  }
-
-  @override
-  Future<TomBundleMedium> readBundle(String locator) async {
-    final files = containers[locator];
-    if (files == null) throw TomContainerNotFoundException(locator);
-    return TomMemoryBundleMedium({...files});
-  }
-
-  @override
-  Future<String> commit(
-    String locator,
-    TomChangeset changeset, {
-    String? expectedHead,
-    String? message,
-    TomCommitProgressSink? onProgress,
-  }) async {
-    final files = _filesOf(locator);
-    files.addAll(changeset.writes);
-    for (final path in changeset.deletes) {
-      files.remove(path);
-    }
-    commits++;
-    return heads[locator] = 'h$commits';
-  }
-
-  @override
-  Future<void> delete(String locator) async {
-    containers.remove(locator);
-    heads.remove(locator);
-  }
-
-  @override
-  Future<String?> headOf(String locator) async => heads[locator];
-}
-
 WebworkSyncController newController(
   TomSyncScheduler scheduler,
   TomStorage storage,
@@ -129,12 +60,14 @@ WebworkSyncController newController(
 
 void main() {
   late TomSyncScheduler scheduler;
-  late MemoryStorage storage;
+  late TomMemoryStorage storage;
   late WebworkSyncController controller;
 
   setUp(() {
     scheduler = TomSyncScheduler();
-    storage = MemoryStorage();
+    // Accepts commits, so a cycle can actually succeed: half of this property
+    // is that the pending state *clears* once the document has landed.
+    storage = TomMemoryStorage(TomMemoryRemote());
     controller = newController(scheduler, storage);
   });
 
@@ -196,7 +129,7 @@ void main() {
 
       await controller.syncNow(locator: locA);
 
-      expect(storage.commits, 1, reason: 'the cycle really pushed');
+      expect(storage.remote.commits.length, 1, reason: 'the cycle really pushed');
       expect(controller.statusFor(locA)?.state, TomSyncState.clean);
       expect(controller.aggregate.state, TomSyncState.clean);
       expect(controller.aggregate.dirtyDocuments, 0);
@@ -226,7 +159,7 @@ void main() {
 
       await controller.syncNow(locator: locA);
 
-      expect(storage.commits, 1);
+      expect(storage.remote.commits.length, 1);
       expect(controller.statusFor(locA)?.state, TomSyncState.clean);
       expect(controller.aggregate.state, TomSyncState.clean);
     });
@@ -241,7 +174,7 @@ void main() {
 
       expect(controller.statusFor(locA)?.state, TomSyncState.clean);
       expect(controller.aggregate.state, TomSyncState.clean);
-      expect(storage.commits, 0);
+      expect(storage.remote.commits.length, 0);
     });
   });
 }

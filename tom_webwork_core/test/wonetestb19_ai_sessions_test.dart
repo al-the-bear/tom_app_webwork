@@ -13,7 +13,7 @@ import 'package:test/test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 
 const _short = Duration(milliseconds: 20);
@@ -328,11 +328,11 @@ void main() {
 
   test('WONETESTB19-D1: the device key round-trips through the device file '
       'and an empty list removes it [1019]', () async {
-    final remote = MemoryRemote();
+    final remote = TomMemoryRemote();
     const locator = 'mem:/device/device.webwork.yaml';
     final device = TomDeviceSettings(
       locator: locator,
-      storage: MemoryStorage(remote),
+      storage: TomMemoryStorage(remote),
     );
     await device.load();
     device.aiSessions = [
@@ -341,7 +341,7 @@ void main() {
     await device.save();
     final reread = TomDeviceSettings(
       locator: locator,
-      storage: MemoryStorage(remote),
+      storage: TomMemoryStorage(remote),
     );
     await reread.load();
     expect(reread.aiSessions!.single, {

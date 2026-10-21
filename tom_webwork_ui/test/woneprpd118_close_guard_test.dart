@@ -19,7 +19,7 @@ import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 
 const locatorA = 'mem:/vault/a.webwork';
 const locatorB = 'mem:/vault/b.webwork';
@@ -79,7 +79,7 @@ Future<WebworkAppState> _state(
   );
   final lifecycle = WebworkLifecycleController(
     keys: keys,
-    backends: [MemoryStorage(MemoryRemote())],
+    backends: [TomMemoryStorage(TomMemoryRemote())],
     codecs: const [WebworkBundleDocumentCodec()],
   );
   final app = WebworkAppState(

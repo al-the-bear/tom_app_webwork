@@ -20,7 +20,7 @@ import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const _root = '00000000-0000-4000-8000-0000000000b1';
@@ -125,7 +125,7 @@ WebworkAppState _state({WebworkShellActions? actions, int pending = 0}) {
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: [MemoryStorage(MemoryRemote())],
+      backends: [TomMemoryStorage(TomMemoryRemote())],
       codecs: const [WebworkBundleDocumentCodec()],
     ),
     keys: keys,

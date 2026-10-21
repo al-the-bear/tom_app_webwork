@@ -16,14 +16,14 @@ import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 
 import 'support/sync_devices.dart';
 
 class _Device {
   _Device(this.storage, this.store, this.open, this.engine);
 
-  final MemoryStorage storage;
+  final TomMemoryStorage storage;
   final WebworkDocumentStore store;
   final WebworkOpenDocument open;
   final TomSyncEngine engine;
@@ -38,11 +38,11 @@ class _Device {
 }
 
 Future<_Device> _device(
-  MemoryRemote remote,
+  TomMemoryRemote remote,
   TomDiagnostics log, {
   bool seed = false,
 }) async {
-  final storage = MemoryStorage(remote);
+  final storage = TomMemoryStorage(remote);
   final store = WebworkDocumentStore(backends: [storage], diagnostics: log);
   final WebworkOpenDocument open;
   if (seed) {
@@ -63,11 +63,11 @@ TomDiagnosticEvent _last(TomInMemoryDiagnostics log, String op) =>
     log.events.lastWhere((e) => e.operation == op);
 
 void main() {
-  late MemoryRemote remote;
+  late TomMemoryRemote remote;
   late TomInMemoryDiagnostics log;
 
   setUp(() {
-    remote = MemoryRemote();
+    remote = TomMemoryRemote();
     log = TomInMemoryDiagnostics();
   });
 

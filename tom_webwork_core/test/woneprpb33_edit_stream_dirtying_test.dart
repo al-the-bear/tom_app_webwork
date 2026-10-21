@@ -24,7 +24,7 @@ import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 import 'support/section_fixtures.dart';
 import 'support/sync_devices.dart';
 
@@ -34,7 +34,7 @@ void main() {
   group('A: what counts as an edit', () {
     test('B33-1: a §2.3 mutation dirties the engine with no manual call '
         '[0905]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       await seedRemote(remote);
       final device = await joinRemote(remote);
       addTearDown(device.engine.dispose);
@@ -47,7 +47,7 @@ void main() {
 
     test('B33-2: the engine is dirty in the same turn as the mutation [0905]',
         () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       await seedRemote(remote);
       final device = await joinRemote(remote);
       addTearDown(device.engine.dispose);
@@ -62,7 +62,7 @@ void main() {
     });
 
     test('B33-3: a load-origin write does not dirty [0905]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       await seedRemote(remote);
       final device = await joinRemote(remote);
       addTearDown(device.engine.dispose);
@@ -74,7 +74,7 @@ void main() {
     });
 
     test('B33-4: an undo dirties, because undoing is editing [0905]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       await seedRemote(remote);
       final device = await joinRemote(remote);
       addTearDown(device.engine.dispose);
@@ -95,8 +95,8 @@ void main() {
 
     test('B33-5: a document that has never been committed is dirty on arrival '
         '[0905]', () async {
-      final remote = MemoryRemote();
-      final storage = MemoryStorage(remote);
+      final remote = TomMemoryRemote();
+      final storage = TomMemoryStorage(remote);
       final store = WebworkDocumentStore(backends: [storage]);
       final device = Device.over(
         remote,
@@ -119,7 +119,7 @@ void main() {
   group('B: the subscription follows the document', () {
     test('B33-6: an edit after a merge replaced the document still dirties '
         '[0905]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final a = await seedRemote(remote);
       final b = await joinRemote(remote);
       addTearDown(a.engine.dispose);
@@ -140,7 +140,7 @@ void main() {
 
     test('B33-7: a merge keeps the document object, so an editor holding it '
         'is still heard [0905]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final a = await seedRemote(remote);
       final b = await joinRemote(remote);
       addTearDown(a.engine.dispose);
@@ -167,7 +167,7 @@ void main() {
   group('C: a pull does not re-dirty', () {
     test('B33-8: pulling another device\'s change leaves us clean [0905]',
         () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final a = await seedRemote(remote);
       final b = await joinRemote(remote);
       addTearDown(a.engine.dispose);
@@ -190,7 +190,7 @@ void main() {
 
     test('B33-9: a second cycle over an unchanged remote does nothing [0905]',
         () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final a = await seedRemote(remote);
       final b = await joinRemote(remote);
       addTearDown(a.engine.dispose);
@@ -215,7 +215,7 @@ void main() {
 
     test('B33-10: a settled conflict does not leave the loser side dirty '
         '[0905]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final a = await seedRemote(remote);
       final b = await joinRemote(remote);
       addTearDown(a.engine.dispose);
@@ -242,7 +242,7 @@ void main() {
 
     test('B33-11: local work made *before* a pull survives it [0905]',
         () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final a = await seedRemote(remote);
       final b = await joinRemote(remote);
       addTearDown(a.engine.dispose);

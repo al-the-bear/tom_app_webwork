@@ -37,7 +37,7 @@
 /// `repo`, measured by `woneprpb22`); this suite creates no branch, so
 /// `GitHubLiveBranch`'s scope refusal does not reach it. A fine-grained PAT
 /// with the same permission should also work and has **not** been tried — this
-/// fleet has never held one. See `support/github_live_config.dart`.
+/// fleet has never held one. See `package:tom_test_support/github_live.dart`.
 library;
 
 import 'package:tom_core_calendar/tom_core_calendar.dart';
@@ -54,7 +54,7 @@ import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:uuid/uuid.dart';
 
-import 'package:tom_webwork_testkit/github_live_config.dart';
+import 'package:tom_test_support/github_live.dart';
 import 'package:tom_worktracker_core/todo.dart';
 
 const _uuid = Uuid();
@@ -126,13 +126,13 @@ Future<int> _countIn(
 }
 
 void main() {
-  final config = GitHubLiveConfig.fromEnvironment();
+  final config = TomGitHubLiveConfig.fromEnvironment();
   if (config == null) {
     test(
       'WONEPRPC76-LIVE: skipped — '
-      '${liveSkipTitle('the §5 migration against real Issues')} [0922]',
+      '${tomLiveSkipTitle('the §5 migration against real Issues')} [0922]',
       () {},
-      skip: liveSkipReason(),
+      skip: tomLiveSkipReason(),
     );
     return;
   }

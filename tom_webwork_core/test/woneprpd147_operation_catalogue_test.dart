@@ -19,7 +19,7 @@ library;
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 
 /// The non-literal `operation:` arguments, each resolved through one of the
 /// recognised shapes: a helper's parameter, or a named constant.
@@ -42,7 +42,7 @@ final _callback = RegExp(r"log\?\.call\(\s*'([a-z][^']*)'");
 final _indirect = RegExp(r"operation: ([A-Za-z_]\w*)[,)]");
 
 void main() {
-  final repo = findWebworkRepoRoot();
+  final repo = tomFindRepositoryRoot();
 
   Set<String> producers() {
     final found = <String>{};

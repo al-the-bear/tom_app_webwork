@@ -8,7 +8,7 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_testkit/fake_ai_run.dart';
+import 'package:tom_core_llm/testing.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 
 const idRoot = '00000000-0000-4000-8000-000000000001';
@@ -76,7 +76,7 @@ class FakeWebworkAiProvider extends LlmProvider {
 
   @override
   Stream<LlmEvent> run(LlmRequest request) =>
-      fakeAiRun(request, _answer(request));
+      llmFakeRun(request, _answer(request));
 
   Stream<String> _answer(LlmRequest request) async* {
     received.add(request);

@@ -8,10 +8,10 @@
 /// through the shared helper, a wrong runner fails naming itself instead.
 library;
 
-import 'package:tom_webwork_testkit/dart_cli.dart';
+import 'package:tom_test_support/dart_cli.dart';
 
 /// Resolved on first use, so a missing CLI fails the test that needed it with
 /// the helper's sentence rather than failing the file at load.
-final String standInExecutable = requireWebworkDartCli(
+final String standInExecutable = requireTomDartCli(
   'stand in for the Node runtime the AI transports spawn',
 );

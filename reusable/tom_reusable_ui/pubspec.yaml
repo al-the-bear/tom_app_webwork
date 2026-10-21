@@ -17,10 +17,13 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  # The golden harness (testing.dart only): a test's comparator, matchers and
-  # tester.
+  # The golden harness and the network wait (testing.dart only): a test's
+  # comparator, matchers and tester.
   flutter_test:
     sdk: flutter
+  # The wait policy the network wait binds to a tester (testing.dart only).
+  tom_test_support:
+    path: ../../../tom_ai/devops/tom_test_support
   # The protected-clipboard port this package binds (TomClipboardPort).
   tom_basics:
     path: ../../../tom_ai/basics/tom_basics

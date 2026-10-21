@@ -29,7 +29,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_github_api/testing.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 import 'package:tom_worktracker_core/todo.dart';
 
 import 'support/memory_annotation_store.dart';
@@ -157,7 +157,7 @@ void main() {
   late Directory root;
 
   setUp(() {
-    root = Directory('${workspaceZtmp().path}/woneqr48')
+    root = Directory('${tomWorkspaceZtmp().path}/woneqr48')
       ..createSync(recursive: true);
     root = root.createTempSync('run-');
   });

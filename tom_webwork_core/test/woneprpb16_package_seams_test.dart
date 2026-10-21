@@ -263,9 +263,9 @@ void main() {
     });
 
     test(
-        'WONEPRPD77-1: the real tree shares its test support through the '
-        'testkit [0930]', () {
-      expect(auditTestSupportSharing(webworkRoot), isEmpty);
+        'WONEPRPD77-1: the real tree shares its test support through its '
+        'homes [0930]', () {
+      expect(auditTestSupportSharing(webworkRoot, workspaceRoot), isEmpty);
     });
 
     test(
@@ -277,6 +277,7 @@ void main() {
           '    path: ../tom_webwork_testkit\n';
       final offending = fixture({
         'tom_webwork_testkit/pubspec.yaml': pubspec('tom_webwork_testkit'),
+        'tom_ai/devops/tom_test_support/pubspec.yaml': pubspec('tom_test_support'),
         'tom_webwork_testkit/lib/fake.dart': 'class Fake {}\n',
         'tom_webwork_core/pubspec.yaml':
             withDeps('tom_webwork_core', 'dev_dependencies'),
@@ -300,7 +301,7 @@ void main() {
             "import 'package:tom_webwork_testkit/fake.dart';\n",
       });
 
-      final violations = auditTestSupportSharing(offending);
+      final violations = auditTestSupportSharing(offending, offending);
       final messages = violations.map((v) => v.message).join('\n');
       expect(violations.every((v) => v.seam == 'TEST-SHARE'), isTrue);
       expect(violations, hasLength(3), reason: messages);
@@ -316,6 +317,7 @@ void main() {
         'importing it does not [1020]', () {
       final tree = fixture({
         'tom_webwork_testkit/pubspec.yaml': pubspec('tom_webwork_testkit'),
+        'tom_ai/devops/tom_test_support/pubspec.yaml': pubspec('tom_test_support'),
         'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
         'tom_webwork_core/test/store_test.dart':
             "import 'package:tom_github_api/testing.dart';\n",
@@ -325,7 +327,7 @@ void main() {
         'tom_webwork_core/lib/src/note.dart':
             "// tested with package:tom_github_api/testing.dart\n",
       });
-      final violations = auditTestSupportSharing(tree);
+      final violations = auditTestSupportSharing(tree, tree);
       expect(violations, hasLength(1),
           reason: violations.map((v) => v.message).join('\n'));
       expect(violations.single.message,
@@ -334,15 +336,53 @@ void main() {
     });
 
     test(
-        'WONEPRPD77-3: with no testkit, or no tests, the check fails [0930]',
-        () {
+        'WONECMPS25-1: tom_test_support and any testing.dart are test '
+        'support too — shipped, or imported by a lib, each fires; a test '
+        'importing them does not [1021]', () {
+      final tree = fixture({
+        'tom_webwork_testkit/pubspec.yaml': pubspec('tom_webwork_testkit'),
+        'tom_ai/devops/tom_test_support/pubspec.yaml':
+            pubspec('tom_test_support'),
+        'tom_webwork_ui/pubspec.yaml': 'name: tom_webwork_ui\n'
+            'dependencies:\n  tom_test_support:\n'
+            '    path: ../tom_ai/devops/tom_test_support\n',
+        'tom_webwork_ui/test/a_test.dart':
+            "import 'package:tom_test_support/roots.dart';\n"
+                "import 'package:tom_core_storage/testing.dart';\n",
+        'tom_webwork_ui/lib/src/a.dart':
+            "import 'package:tom_test_support/roots.dart';\n",
+        'tom_webwork_ui/lib/src/b.dart':
+            "import 'package:tom_core_storage/testing.dart';\n",
+      });
+      final violations = auditTestSupportSharing(tree, tree);
+      final messages = violations.map((v) => v.message).join('\n');
+      expect(violations, hasLength(3), reason: messages);
+      expect(messages, contains('tom_webwork_ui lists tom_test_support'));
+      expect(messages, contains('lib/src/a.dart imports tom_test_support'));
+      expect(messages,
+          contains('lib/src/b.dart imports package:tom_core_storage/testing'));
+      expect(messages, isNot(contains('a_test.dart')));
+    });
+
+    test(
+        'WONEPRPD77-3: with no testkit, no tom_test_support, or no tests, '
+        'the check fails [0930]', () {
       final noKit = fixture({
+        'tom_ai/devops/tom_test_support/pubspec.yaml': pubspec('tom_test_support'),
         'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
         'tom_webwork_core/test/own_test.dart': 'void main() {}\n',
       });
-      expect(auditTestSupportSharing(noKit).single.message,
-          contains('is not there'));
-      expect(auditTestSupportSharing(fixture({'.keep': ''})).single.message,
+      expect(auditTestSupportSharing(noKit, noKit).single.message,
+          allOf(contains('tom_webwork_testkit'), contains('is not there')));
+      final noSupport = fixture({
+        'tom_webwork_testkit/pubspec.yaml': pubspec('tom_webwork_testkit'),
+        'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
+        'tom_webwork_core/test/own_test.dart': 'void main() {}\n',
+      });
+      expect(auditTestSupportSharing(noSupport, noSupport).single.message,
+          allOf(contains('tom_test_support'), contains('is not there')));
+      final empty = fixture({'.keep': ''});
+      expect(auditTestSupportSharing(empty, empty).single.message,
           contains('proved nothing'));
     });
 

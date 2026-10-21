@@ -31,7 +31,7 @@ import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 
 const _idRoot = 'e0500000-0000-4000-8000-000000000001';
 const _passphrase = 'woneqr50';
@@ -93,7 +93,7 @@ void main() {
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    dir = workspaceZtmp().createTempSync('woneqr50-claim-');
+    dir = tomWorkspaceZtmp().createTempSync('woneqr50-claim-');
     bundle = '${dir.path}/notes.webwork';
     zip = '${dir.path}/handbook.webwork.zip';
     kdbx = '${dir.path}/vault.webwork.kdbx';

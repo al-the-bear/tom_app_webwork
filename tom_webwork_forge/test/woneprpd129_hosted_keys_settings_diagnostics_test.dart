@@ -15,7 +15,7 @@ import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const _idRoot = 'd1290000-0000-4000-8000-000000000001';
@@ -127,7 +127,7 @@ void main() {
       // checked where it would be broken. Comments are stripped: they explain
       // the rule by naming these.
       final lib = Directory(
-        '${findWebworkRepoRoot().path}/tom_webwork_forge/lib',
+        '${tomFindRepositoryRoot().path}/tom_webwork_forge/lib',
       );
       final offenders = <String>[];
       for (final file in lib.listSync(recursive: true).whereType<File>()) {

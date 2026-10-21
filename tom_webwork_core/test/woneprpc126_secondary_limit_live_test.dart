@@ -58,10 +58,10 @@
 /// pauses for it (woneprpd161), and one that kept sending was earlier seen to
 /// hold a block for fifteen to twenty-four.
 ///
-/// **Gates.** Three, on purpose. The token; `WEBWORK_EARN_SECONDARY_LIMIT=1`,
+/// **Gates.** Three, on purpose. The token; `TOM_EARN_SECONDARY_LIMIT=1`,
 /// because configuring the token for the round-trip suites is not agreeing to
 /// have the account refused for a while; and — because L1 needs a document on
-/// a per-run branch — `WEBWORK_ALLOW_WIDE_TOKEN=1` on a classic PAT (see
+/// a per-run branch — `TOM_ALLOW_WIDE_TOKEN=1` on a classic PAT (see
 /// `testaccounts.webwork.md` §1.3). Serialised against every other live suite
 /// — on every machine sharing the token — by `LiveGitHubLock`, a ref in the
 /// scratch repository, since a limit earned here is account-wide.
@@ -127,12 +127,12 @@ WebworkDocument sampleDoc() {
 }
 
 void main() {
-  final config = GitHubLiveConfig.fromEnvironment();
-  if (config == null || !githubEarnSecondaryLimitEnabled) {
+  final config = TomGitHubLiveConfig.fromEnvironment();
+  if (config == null || !tomEarnSecondaryLimitEnabled) {
     registerLiveSkip(
       'WONEPRPC126-LIVE',
       'the live secondary-limit probe',
-      extraVars: ['$githubEarnSecondaryLimitVar=1', '$githubWideTokenVar=1'],
+      extraVars: ['$tomEarnSecondaryLimitVar=1', '$tomWideTokenVar=1'],
       because: 'This suite deliberately earns an account-wide secondary rate '
           'limit, refusing every other client of the token until it clears',
     );

@@ -21,7 +21,7 @@ import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 
 const idRoot = '0a000000-0000-4000-8000-000000000001';
 const idText = '0a000000-0000-4000-8000-000000000002';
@@ -254,7 +254,7 @@ void main() {
     test('WONEQR11-7: the document store converts through its codecs — a '
         'lazily-read bundle saved as a KDBX container carries its images '
         '[1001]', () async {
-      final storage = MemoryStorage(MemoryRemote());
+      final storage = TomMemoryStorage(TomMemoryRemote());
       final store = WebworkDocumentStore(
         backends: [storage],
         codecs: [
@@ -391,7 +391,7 @@ void main() {
     test('WONEQR11-12b: through the document store, an undo across a KDBX save '
         'revives the asset from the entry\'s history [1001]', () async {
       final store = WebworkDocumentStore(
-        backends: [MemoryStorage(MemoryRemote())],
+        backends: [TomMemoryStorage(TomMemoryRemote())],
         codecs: [
           WebworkKdbxDocumentCodec(keys: TomKdbxKeyProvider(defaultKey: key)),
         ],

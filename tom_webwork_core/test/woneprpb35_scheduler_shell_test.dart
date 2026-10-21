@@ -26,7 +26,7 @@ import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 import 'support/section_fixtures.dart';
 
 const idRoot = '5b71d004-0000-4a5b-8c6d-000000000001';
@@ -63,7 +63,7 @@ WebworkDocument seedDoc() {
 ///
 /// The count alone cannot show that a closed document stopped costing
 /// requests: one batch of four and one batch of three are both "one request".
-class RecordingStorage extends MemoryStorage {
+class RecordingStorage extends TomMemoryStorage {
   final List<List<String>> batches = [];
 
   RecordingStorage(super.remote);
@@ -89,8 +89,8 @@ class AltStorage extends RecordingStorage {
 class Shell {
   final RecordingStorage mem;
   final AltStorage alt;
-  final MemoryRemote memRemote;
-  final MemoryRemote altRemote;
+  final TomMemoryRemote memRemote;
+  final TomMemoryRemote altRemote;
   final WebworkDocumentStore store;
   final TomSyncScheduler scheduler;
   final Map<String, TomSyncEngine> engines = {};
@@ -109,8 +109,8 @@ class Shell {
 
   static Future<Shell> of({int documents = 0, int altDocuments = 0}) async {
     now = t0;
-    final memRemote = MemoryRemote();
-    final altRemote = MemoryRemote();
+    final memRemote = TomMemoryRemote();
+    final altRemote = TomMemoryRemote();
     final mem = RecordingStorage(memRemote);
     final alt = AltStorage(altRemote);
     final store = WebworkDocumentStore(backends: [mem, alt]);
@@ -178,7 +178,7 @@ class Shell {
 
 /// Edits a container behind the shell's back — a second device saving.
 Future<void> otherDeviceEdits(
-  MemoryRemote remote,
+  TomMemoryRemote remote,
   String locator,
   String body, {
   required DateTime when,
@@ -193,8 +193,8 @@ Future<void> otherDeviceEdits(
   store.close();
 }
 
-MemoryStorage _viewOf(MemoryRemote remote, String locator) =>
-    locator.startsWith('alt:') ? AltStorage(remote) : MemoryStorage(remote);
+TomMemoryStorage _viewOf(TomMemoryRemote remote, String locator) =>
+    locator.startsWith('alt:') ? AltStorage(remote) : TomMemoryStorage(remote);
 
 void main() {
   group('A: the timer follows membership', () {
@@ -883,7 +883,7 @@ void main() {
 /// A backend whose batched head read is refused with no stated reset — the
 /// shape `TomRateLimitException.resetAt` permits and the GitHub tier
 /// happens never to produce.
-class _RefusingWithoutInstant extends MemoryStorage {
+class _RefusingWithoutInstant extends TomMemoryStorage {
   _RefusingWithoutInstant(super.remote);
 
   @override

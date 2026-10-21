@@ -27,7 +27,7 @@ import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 
 const idRoot = '38000000-0000-4000-8000-000000000001';
 const idIntro = '38000000-0000-4000-8000-000000000002';
@@ -103,7 +103,7 @@ WebworkDocument seed({bool withPassword = false, String? externalRef}) =>
     ]);
 
 /// Every member of [locator]'s stored bundle as text.
-Map<String, String> filesOf(MemoryRemote remote, String locator) {
+Map<String, String> filesOf(TomMemoryRemote remote, String locator) {
   final snapshot = remote.snapshot(locator);
   final single = snapshot[TomChangeset.containerPath];
   final files = single == null
@@ -113,15 +113,15 @@ Map<String, String> filesOf(MemoryRemote remote, String locator) {
 }
 
 /// The section fragments alone — what D1 §9.5's "every fragment byte" is.
-Map<String, String> fragmentsOf(MemoryRemote remote, String locator) => {
+Map<String, String> fragmentsOf(TomMemoryRemote remote, String locator) => {
       for (final e in filesOf(remote, locator).entries)
         if (!e.key.startsWith('.history/') && e.key != 'webwork.yaml')
           e.key: e.value,
     };
 
 class Harness {
-  final remote = MemoryRemote();
-  late final storage = MemoryStorage(remote);
+  final remote = TomMemoryRemote();
+  late final storage = TomMemoryStorage(remote);
   final keys = TomKdbxKeyProvider();
   late final store = WebworkDocumentStore(
     backends: [storage],
@@ -512,9 +512,9 @@ void main() {
 
   test('WONEQR38-14: the conversion is logged with both locators', () async {
     final events = <TomDiagnosticEvent>[];
-    final remote = MemoryRemote();
+    final remote = TomMemoryRemote();
     final store = WebworkDocumentStore(
-      backends: [MemoryStorage(remote)],
+      backends: [TomMemoryStorage(remote)],
       diagnostics: _Sink(events),
     );
     await store.create('mem:/w/a.webwork', seed(), now: t0);

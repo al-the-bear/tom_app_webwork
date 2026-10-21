@@ -33,7 +33,7 @@ import 'package:tom_core_storage/tom_core_storage.dart';
 // `TomDirectoryBundleMedium` sits behind the io entry point (seam S26).
 import 'package:yaml/yaml.dart' as yaml;
 
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 import 'support/sync_devices.dart';
 
 const otherLocator = 'mem:/library/appendix.webwork';
@@ -259,7 +259,7 @@ void main() {
     test('B32-12: the offline edit reaches the remote, made by an engine that '
         'never saw it [0905]', () async {
       final medium = TomMemoryBundleMedium();
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final before = await seedRemote(remote,
           journal: TomMediumCommitJournal(medium: medium));
 
@@ -291,7 +291,7 @@ void main() {
     test('B32-13: the delivered entry is retired from the file, not merely '
         'from memory [0905]', () async {
       final medium = TomMemoryBundleMedium();
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final before = await seedRemote(remote,
           journal: TomMediumCommitJournal(medium: medium));
 
@@ -316,7 +316,7 @@ void main() {
     test('B32-14: an edit that stays undelivered is still queued two restarts '
         'later [0905]', () async {
       final medium = TomMemoryBundleMedium();
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       var device = await seedRemote(remote,
           journal: TomMediumCommitJournal(medium: medium));
 
@@ -354,13 +354,13 @@ void main() {
     late TomMemoryBundleMedium medium;
     setUp(() => medium = TomMemoryBundleMedium());
 
-    Future<(Device, Device)> diverged(MemoryRemote remote) =>
+    Future<(Device, Device)> diverged(TomMemoryRemote remote) =>
         divergedWithOfflineB(remote,
             journalB: TomMediumCommitJournal(medium: medium));
 
     test('B32-15: a save the transport refuses is journaled to the file with '
         'its base head [0905]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final (a, b) = await diverged(remote);
       addTearDown(a.engine.dispose);
       addTearDown(b.engine.dispose);
@@ -379,7 +379,7 @@ void main() {
 
     test('B32-16: the other device keeps working while B is offline [0905]',
         () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final (a, b) = await diverged(remote);
       addTearDown(a.engine.dispose);
       addTearDown(b.engine.dispose);
@@ -393,7 +393,7 @@ void main() {
 
     test('B32-17: on reconnect one cycle delivers B\'s work and keeps A\'s '
         '[0905]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final (a, b) = await diverged(remote);
       addTearDown(a.engine.dispose);
       addTearDown(b.engine.dispose);
@@ -415,7 +415,7 @@ void main() {
 
     test('B32-18: the delivered queue is retired from the file, not merely '
         'retried [0905]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final (a, b) = await diverged(remote);
       addTearDown(a.engine.dispose);
       addTearDown(b.engine.dispose);
@@ -436,7 +436,7 @@ void main() {
 
     test('B32-19: an uncontended queue is delivered by the replay itself '
         '[0905]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final device = await seedRemote(remote,
           journal: TomMediumCommitJournal(medium: medium));
       addTearDown(device.engine.dispose);

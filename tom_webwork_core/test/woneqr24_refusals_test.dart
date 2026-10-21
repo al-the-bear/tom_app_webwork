@@ -20,7 +20,7 @@ import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 
 const idRoot = '24000000-0000-4000-8000-000000000001';
 const idText = '24000000-0000-4000-8000-000000000002';
@@ -267,8 +267,8 @@ void main() {
 
     test('WONEQR24-R10: a save whose re-merge meets another document fails '
         'with the refusal and writes nothing [1002]', () async {
-      final remote = MemoryRemote();
-      final storage = MemoryStorage(remote);
+      final remote = TomMemoryRemote();
+      final storage = TomMemoryStorage(remote);
       final store = WebworkDocumentStore(backends: [storage]);
       addTearDown(store.close);
       await store.create(locator, doc(rootId: idOtherRoot), now: t0);
@@ -285,8 +285,8 @@ void main() {
 
     test('WONEQR24-R11: a pull that meets another document is the cycle\'s '
         'error, and the working copy is untouched [1002]', () async {
-      final remote = MemoryRemote();
-      final storage = MemoryStorage(remote);
+      final remote = TomMemoryRemote();
+      final storage = TomMemoryStorage(remote);
       final store = WebworkDocumentStore(backends: [storage]);
       final open = WebworkOpenDocument(locator: locator, document: doc());
       await store.save(open, now: t0);

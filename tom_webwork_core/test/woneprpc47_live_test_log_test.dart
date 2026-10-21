@@ -21,7 +21,7 @@ import 'dart:io';
 import 'package:test/test.dart';
 
 import '../tool/live_test_log.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 
 /// A real `--reporter expanded` failure, shape-for-shape: the reporter line
 /// ending in `[E]`, the matcher's own lines, a blank line inside the block, the
@@ -154,7 +154,7 @@ void main() {
       // one landed elsewhere. `tom_webwork_ai`'s Anthropic suite had been
       // outside its reach for months under a tally that says "every live
       // suite"; `tom_webwork_app`'s composition-root suite joined it.
-      final groups = discoverLiveSuiteGroups(findWebworkRepoRoot());
+      final groups = discoverLiveSuiteGroups(tomFindRepositoryRoot());
       expect(groups, isNotEmpty, reason: 'anti-vacuity');
       final byPackage = {for (final g in groups) g.package: g};
       expect(byPackage.keys, contains('tom_webwork_core'));
@@ -173,7 +173,7 @@ void main() {
     test(
         'WONEPRPC63-02: the runner is chosen from the pubspec, because '
         '`dart test` fails at load in a Flutter package [0921]', () {
-      final groups = discoverLiveSuiteGroups(findWebworkRepoRoot());
+      final groups = discoverLiveSuiteGroups(tomFindRepositoryRoot());
       final byPackage = {for (final g in groups) g.package: g};
       expect(byPackage['tom_webwork_app']!.isFlutter, isTrue);
       expect(byPackage['tom_webwork_core']!.isFlutter, isFalse);

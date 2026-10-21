@@ -9,7 +9,7 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 
 const _locator = 'mem:/device/device.webwork.yaml';
 
@@ -17,9 +17,9 @@ void main() {
   test('WONEQR39-B11: the side panel width and the workspace layout '
       'round-trip through the device file, and state nothing by default '
       '[1001]', () async {
-    final remote = MemoryRemote();
+    final remote = TomMemoryRemote();
     final device =
-        TomDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+        TomDeviceSettings(locator: _locator, storage: TomMemoryStorage(remote));
     await device.load();
     expect(device.sidePanelWidth, isNull);
     expect(device.workspaceLayout, isNull);
@@ -42,7 +42,7 @@ void main() {
     await device.save();
 
     final reread =
-        TomDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+        TomDeviceSettings(locator: _locator, storage: TomMemoryStorage(remote));
     await reread.load();
     expect(reread.sidePanelWidth, 312.5);
     expect(reread.workspaceLayout, {

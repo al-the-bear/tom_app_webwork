@@ -23,7 +23,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 import 'support/memory_annotation_store.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 import 'support/annotation_ids.dart';
 
 const _folder = '/docs';
@@ -58,8 +58,8 @@ WebworkComment _comment(String id, String body) => WebworkComment(
 Future<({Set<String> bodies, List<TomSyncConflict> conflicts})> _diverge(
   WebworkCollaborationContainerCodec codec,
 ) async {
-  final remote = MemoryRemote();
-  final storage = MemoryStorage(remote);
+  final remote = TomMemoryRemote();
+  final storage = TomMemoryStorage(remote);
   final locator = codec.form.locatorIn(_folder);
   final annotations = InMemoryAnnotationStore(_scope);
   await annotations.load();
@@ -113,8 +113,8 @@ Future<({Set<String> bodies, List<TomSyncConflict> conflicts})> _diverge(
 }
 
 void main() {
-  late MemoryRemote remote;
-  late MemoryStorage storage;
+  late TomMemoryRemote remote;
+  late TomMemoryStorage storage;
   late TomKdbxKeyProvider keys;
   late WebworkKdbxCollaborationContainerCodec codec;
   late InMemoryAnnotationStore annotations;
@@ -153,8 +153,8 @@ void main() {
   }
 
   setUp(() async {
-    remote = MemoryRemote();
-    storage = MemoryStorage(remote);
+    remote = TomMemoryRemote();
+    storage = TomMemoryStorage(remote);
     keys = TomKdbxKeyProvider(defaultKey: _key());
     codec = WebworkKdbxCollaborationContainerCodec.forFolder(
       keys: keys,

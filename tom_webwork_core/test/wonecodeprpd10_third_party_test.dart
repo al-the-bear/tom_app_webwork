@@ -29,9 +29,9 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 
-final Directory _repoRoot = findWebworkRepoRoot();
+final Directory _repoRoot = tomFindRepositoryRoot();
 
 /// The AI server's tracked source, `tom_core_agent_sdk/node`, found through the
 /// `path:` dependency `tom_webwork_ai` declares on its package.

@@ -23,8 +23,8 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
-import 'package:tom_webwork_testkit/dart_cli.dart';
+import 'package:tom_test_support/roots.dart';
+import 'package:tom_test_support/dart_cli.dart';
 
 /// Package name → why its example cannot be analyzed on its own.
 const _cannotCompileStandalone = <String, String>{};
@@ -44,13 +44,13 @@ List<Directory> _packagesWithExamples(Directory root) => [
     ]..sort((a, b) => a.path.compareTo(b.path));
 
 Future<ProcessResult> _analyze(Directory package) => Process.run(
-      requireWebworkDartCli('analyze the examples'),
+      requireTomDartCli('analyze the examples'),
       ['analyze', 'example'],
       workingDirectory: package.path,
     ).timeout(_perPackage);
 
 void main() {
-  final root = findWebworkRepoRoot();
+  final root = tomFindRepositoryRoot();
   final packages = _packagesWithExamples(root);
 
   test('D104-01: the discovery finds the examples [0930]', () {

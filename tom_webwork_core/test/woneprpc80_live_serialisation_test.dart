@@ -17,7 +17,7 @@
 /// the next file is written from the nearest neighbour.
 ///
 /// **The membership rule is derivable, so there is no list here to rot.** A
-/// suite that calls `GitHubLiveConfig.fromEnvironment()` has said, in its own
+/// suite that calls `TomGitHubLiveConfig.fromEnvironment()` has said, in its own
 /// code, that it talks to the real account — that is the same signal it uses
 /// to decide whether to run at all. So: *that* call implies the lock, and
 /// nothing else needs deciding. `woneprpb38` is excluded by the rule rather
@@ -64,14 +64,13 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:test/test.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
 
 import 'support/github_live.dart';
 
 import '../tool/live_test_log.dart';
 
 /// The call by which a suite declares it talks to the real account.
-const _liveGate = 'GitHubLiveConfig.fromEnvironment(';
+const _liveGate = 'TomGitHubLiveConfig.fromEnvironment(';
 
 /// The call by which it serialises itself against its siblings.
 const _takesLock = 'LiveGitHubLock.acquire(';
@@ -84,7 +83,7 @@ const _concurrencyFlag = '--concurrency';
 const _runnerPath = 'tool/run_live_tests.dart';
 
 /// A suite reading the credential past the gate. The gate lives inside
-/// `GitHubLiveConfig.fromEnvironment`, so a suite that reads the token itself
+/// `TomGitHubLiveConfig.fromEnvironment`, so a suite that reads the token itself
 /// would run on a credential alone — which is the state woneprpd97 removed.
 ///
 /// Assembled from fragments rather than written out, because this file is
@@ -173,8 +172,8 @@ void main() {
 
     test(
         'C80-04: the runner is what switches the live suites on — it sets '
-        '$webworkLiveVar for its child [0930]', () {
-      // woneprpd97: the live suites gate on `WEBWORK_LIVE` beside the
+        '$tomLiveVar for its child [0930]', () {
+      // woneprpd97: the live suites gate on `TOM_LIVE` beside the
       // credential, so that a plain `dart test` with a token in the
       // environment skips them at once instead of starting them together.
       // That makes the runner the one sanctioned setter, and a runner that
@@ -185,9 +184,9 @@ void main() {
       final flat = File(_runnerPath)
           .readAsStringSync()
           .replaceAll(RegExp(r'\s+'), '');
-      final set = RegExp("webworkLiveVar:('[^']*')").firstMatch(flat)?.group(1);
+      final set = RegExp("tomLiveVar:('[^']*')").firstMatch(flat)?.group(1);
       expect(set, "'1'",
-          reason: '$_runnerPath must pass `$webworkLiveVar: \'1\'` in the '
+          reason: '$_runnerPath must pass `$tomLiveVar: \'1\'` in the '
               "child's environment; it is the only thing that switches the "
               'live suites on');
     });
@@ -206,17 +205,17 @@ void main() {
       ];
       expect(bypassing, isEmpty,
           reason: 'these suites read the credential directly and so run on '
-              'the token alone, past the $webworkLiveVar gate:\n'
+              'the token alone, past the $tomLiveVar gate:\n'
               '${bypassing.join('\n')}');
-      // And the gate itself is where it is claimed to be.
-      final gate = File(
-        '${findWebworkRepoRoot().path}/tom_webwork_testkit/lib/'
-        'github_live_config.dart',
-      ).readAsStringSync();
-      expect(gate.replaceAll(RegExp(r'\s+'), ''),
-          contains('if(!webworkLiveEnabled(env))returnnull;'),
-          reason: 'GitHubLiveConfig.fromEnvironment must refuse without '
-              '$webworkLiveVar — the gate the two checks above assume');
+      // And the gate itself holds: a token without the opt-in configures
+      // nothing.
+      expect(
+          TomGitHubLiveConfig.fromEnvironment(
+            environment: {tomGitHubTokenVar: 'token'},
+          ),
+          isNull,
+          reason: 'TomGitHubLiveConfig.fromEnvironment must refuse without '
+              '$tomLiveVar — the gate the two checks above assume');
     });
 
     test(

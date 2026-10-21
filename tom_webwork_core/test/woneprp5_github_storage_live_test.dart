@@ -22,10 +22,10 @@
 /// reaches every repository the account can reach, and the scratch-repo
 /// convention is a convention rather than a boundary. The fleet's token *is*
 /// such a PAT (`ghp_`, measured by `woneprpb22`), so running this suite on it
-/// needs `WEBWORK_ALLOW_WIDE_TOKEN=1`. A fine-grained PAT scoped to the
+/// needs `TOM_ALLOW_WIDE_TOKEN=1`. A fine-grained PAT scoped to the
 /// scratch repository is the intended credential and has **never been held by
 /// this fleet** — nothing here reports that it works. See
-/// `support/github_live_config.dart` for the whole contract.
+/// `package:tom_test_support/github_live.dart` for the whole contract.
 ///
 /// **The token needs write access to that repository, and the tests commit to
 /// it.** Point them at a throwaway repo. Every run gets its **own branch**
@@ -163,7 +163,7 @@ WebworkOpenDocument handleWith(
     );
 
 void main() {
-  final config = GitHubLiveConfig.fromEnvironment();
+  final config = TomGitHubLiveConfig.fromEnvironment();
   if (config == null) {
     // A skip rather than a failure: the suite is opt-in, and a developer
     // without a credential must still get a green `dart test`.

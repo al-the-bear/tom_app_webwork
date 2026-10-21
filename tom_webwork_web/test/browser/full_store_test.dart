@@ -16,7 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_core_storage/web.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 
 const locator = 'mem:/notes/plan.webwork';
 const idRoot = 'd1570000-0000-4000-8000-000000000001';
@@ -53,8 +53,8 @@ void main() {
     'WONEPRPD157-B2: a refused journal write keeps the work and says why, in '
     'the browser\'s words; with room again it is queued [1001]',
     () async {
-      final remote = MemoryRemote();
-      final storage = MemoryStorage(remote);
+      final remote = TomMemoryRemote();
+      final storage = TomMemoryStorage(remote);
       final store = WebworkDocumentStore(backends: [storage]);
       final open = WebworkOpenDocument(
         locator: locator,

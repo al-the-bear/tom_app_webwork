@@ -36,7 +36,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 
 /// The repo root, found by marker file so the test is invocation-independent.
 ///
@@ -44,7 +44,7 @@ import 'package:tom_webwork_testkit/workspace_roots.dart';
 /// the only correct one for a while, and three other suites were counting `..`
 /// instead — which is the arrangement where the right answer exists and does
 /// not spread.
-final Directory _repoRoot = findWebworkRepoRoot();
+final Directory _repoRoot = tomFindRepositoryRoot();
 
 /// Every directory under the repo root that declares a Dart/Flutter package.
 ///

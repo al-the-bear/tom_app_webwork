@@ -63,10 +63,10 @@
 /// account can reach, and the scratch-repo convention is a convention rather
 /// than a boundary. The fleet's token *is* such a PAT (`ghp_`, measured by
 /// `woneprpb22`), so running this suite on it needs
-/// `WEBWORK_ALLOW_WIDE_TOKEN=1` — which is why the window's last measurement
+/// `TOM_ALLOW_WIDE_TOKEN=1` — which is why the window's last measurement
 /// is dated rather than continuous. A fine-grained PAT scoped to the scratch
 /// repository is the intended credential and has **never been held by this
-/// fleet**. See `support/github_live_config.dart` for the whole contract.
+/// fleet**. See `package:tom_test_support/github_live.dart` for the whole contract.
 ///
 /// **Serialised against every other live suite** (woneprpc80). They share one
 /// repository, one hourly quota and one 30/minute search budget, so they may
@@ -231,7 +231,7 @@ String _report(String what, List<Duration> samples, int sawStale, int lost) {
 }
 
 void main() {
-  final config = GitHubLiveConfig.fromEnvironment();
+  final config = TomGitHubLiveConfig.fromEnvironment();
   if (config == null) {
     registerLiveSkip('WONECODEPRPC13-L1', 'the ref-replica lag measurement');
     return;

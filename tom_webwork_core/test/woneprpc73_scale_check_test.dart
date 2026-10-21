@@ -18,14 +18,14 @@ import 'package:test/test.dart';
 
 import '../tool/live_test_log.dart';
 import '../tool/scale_check.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 
 void main() {
   group('woneprpc73 scale-check decisions', () {
     test(
         'C73-01: `--scale` selects the scale suites out of the live suites, '
         'and there is at least one to select [0921]', () {
-      final groups = discoverLiveSuiteGroups(findWebworkRepoRoot());
+      final groups = discoverLiveSuiteGroups(tomFindRepositoryRoot());
       final live = [for (final g in groups) ...g.suites];
       final scale = live.where(isScaleSuite).toList();
 

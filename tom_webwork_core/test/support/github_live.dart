@@ -22,9 +22,9 @@ import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 
-import 'package:tom_webwork_testkit/github_live_config.dart';
+import 'package:tom_test_support/github_live.dart';
 
-export 'package:tom_webwork_testkit/github_live_config.dart';
+export 'package:tom_test_support/github_live.dart';
 
 /// Registers the single placeholder test that explains why a live suite did
 /// not run, so an unconfigured machine reports "skipped", not "passed".
@@ -39,13 +39,13 @@ void registerLiveSkip(
   String what, {
   List<String> extraVars = const [],
   String? because,
-  String tokenVar = githubTokenVar,
+  String tokenVar = tomGitHubTokenVar,
 }) {
   test(
     '$id: skipped — '
-    '${liveSkipTitle(what, extraVars: extraVars, tokenVar: tokenVar)} [0728]',
+    '${tomLiveSkipTitle(what, extraVars: extraVars, tokenVar: tokenVar)} [0728]',
     () {},
-    skip: liveSkipReason(
+    skip: tomLiveSkipReason(
         extraVars: extraVars, because: because, tokenVar: tokenVar),
   );
 }
@@ -268,10 +268,10 @@ String liveRunPrefix() =>
 /// otherwise work. A contract is enforced on what was learned, never on the
 /// absence of learning. Shared by every credential preflight so there is one
 /// probe, not one per gate.
-Future<GitHubCredentialClass?> probeGitHubCredential(String token) async {
+Future<TomGitHubCredentialClass?> probeGitHubCredential(String token) async {
   final client = GitHubApiClient(token: token);
   try {
-    return GitHubCredentialClass(await client.credential());
+    return TomGitHubCredentialClass(await client.credential());
   } catch (_) {
     return null;
   } finally {
@@ -334,20 +334,20 @@ class GitHubLiveBranch {
     // not expose the credential it holds, and the contract this enforces is
     // about `GITHUB_TEST_TOKEN` specifically — it is the variable a developer
     // sets, and the one the refusal tells them how to replace.
-    final token = GitHubLiveConfig.fromEnvironment()?.token;
+    final token = TomGitHubLiveConfig.fromEnvironment()?.token;
     if (token == null) return;
     final credential = await probeGitHubCredential(token);
     if (credential == null) return;
     // ignore: avoid_print
     print('live credential: ${credential.describe()}');
-    final refusal = gitHubCredentialRefusal(
+    final refusal = tomGitHubCredentialRefusal(
       credential,
-      wideAllowed: githubWideTokenAllowed,
+      wideAllowed: tomWideTokenAllowed,
     );
     if (refusal != null) fail(refusal);
     if (credential.reachesEveryRepository) {
       // ignore: avoid_print
-      print('live credential: WIDE, accepted because $githubWideTokenVar is '
+      print('live credential: WIDE, accepted because $tomWideTokenVar is '
           'set — every repository this account can reach is writable by these '
           'suites.');
     }
@@ -781,7 +781,7 @@ class LiveGitHubLock {
   /// **This is the guard, not the schedule.** The sanctioned way to run the
   /// live suites is `tool/run_live_tests.dart`, which passes `--concurrency=1`
   /// and therefore never contends here *within one machine*. What this defends
-  /// is every other path: a plain `dart test` with `WEBWORK_LIVE` set by hand
+  /// is every other path: a plain `dart test` with `TOM_LIVE` set by hand
   /// beside the credential (woneprpd97 — without it the suites skip and never
   /// reach this), and any second machine using the same token.
   ///
@@ -988,20 +988,20 @@ class LiveGitHubLock {
   }
 
   static String _liveToken() {
-    final token = GitHubLiveConfig.fromEnvironment()?.token ?? githubRepoAdminToken;
+    final token = TomGitHubLiveConfig.fromEnvironment()?.token ?? tomGitHubRepoAdminToken;
     if (token == null) {
-      fail('LiveGitHubLock needs a credential: set $githubTokenVar or '
-          '$githubRepoAdminTokenVar.');
+      fail('LiveGitHubLock needs a credential: set $tomGitHubTokenVar or '
+          '$tomGitHubRepoAdminTokenVar.');
     }
     return token;
   }
 
   /// The scratch repository — read from the environment directly, because
-  /// the suite with its own credential has no [GitHubLiveConfig] and still
+  /// the suite with its own credential has no [TomGitHubLiveConfig] and still
   /// contends for the same lock.
   static String _liveRepo() {
-    final repo = Platform.environment[githubRepoVar];
-    return (repo == null || repo.isEmpty) ? defaultGitHubTestRepo : repo;
+    final repo = Platform.environment[tomGitHubRepoVar];
+    return (repo == null || repo.isEmpty) ? tomDefaultGitHubTestRepo : repo;
   }
 }
 
@@ -1012,7 +1012,7 @@ class LiveGitHubLock {
 /// all — the state of having *no commits*. A branch cannot be emptied back into
 /// it, so the fixture has to be a whole repository.
 ///
-/// Needs its own credential, [githubRepoAdminTokenVar]: see there for why the ordinary live-suite
+/// Needs its own credential, [tomGitHubRepoAdminTokenVar]: see there for why the ordinary live-suite
 /// credential is not enough.
 class GitHubScratchRepository {
   final GitHubApiClient client;

@@ -214,7 +214,7 @@ void main() {
             'void f() { webworkAgentTools.require(n); }',
         // A test that finds its root by counting.
         'tom_webwork_core/test/support/workspace_roots.dart':
-            'Object findWebworkRepoRoot() => 1;',
+            'Object tomFindRepositoryRoot() => 1;',
         'tom_webwork_core/test/counting_test.dart':
             "void main() { Directory('\u002e\u002e'); }"
                 .replaceAll(r'\u002e', '.'),

@@ -18,7 +18,7 @@ import 'dart:async';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 
 import 'support/memory_annotation_store.dart';
 import 'support/sync_devices.dart';
@@ -35,7 +35,7 @@ void main() {
       // Dirty for the flag's reason and not the missing-head one: a document
       // never committed goes clean on the head alone, which is why the cycle
       // tests before this could not see a push that forgot to clear.
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final a = await seedRemote(remote);
       final engine = _engineOver(a);
       addTearDown(engine.dispose);
@@ -58,7 +58,7 @@ void main() {
 
     test('WONEPRPD158-2: an edit made while the push is in flight keeps one '
         'more cycle, and is sent by it [1001]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final a = await seedRemote(remote);
       final engine = _engineOver(a);
       addTearDown(engine.dispose);
@@ -88,7 +88,7 @@ void main() {
     test(
       'WONEPRPD158-3: a push that did not land keeps its work [1001]',
       () async {
-        final remote = MemoryRemote();
+        final remote = TomMemoryRemote();
         final a = await seedRemote(remote);
         final engine = _engineOver(a);
         addTearDown(engine.dispose);
@@ -110,7 +110,7 @@ void main() {
 
     test('WONEPRPD158-4: a save that lost a race and merged keeps following '
         'the merged document [1001]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final a = await seedRemote(remote);
       final b = await joinRemote(remote);
       // The unit is pushed directly, with no pull before it, so the save
@@ -150,14 +150,14 @@ void main() {
 
   group('the collaboration unit', () {
     const folder = 'mem:/library';
-    late MemoryRemote remote;
+    late TomMemoryRemote remote;
     late InMemoryAnnotationStore annotations;
-    late MemoryStorage storage;
+    late TomMemoryStorage storage;
     late TomSyncEngine engine;
 
     setUp(() async {
-      remote = MemoryRemote();
-      storage = MemoryStorage(remote);
+      remote = TomMemoryRemote();
+      storage = TomMemoryStorage(remote);
       annotations = InMemoryAnnotationStore(
         const WebworkAnnotationScope(folder),
       );

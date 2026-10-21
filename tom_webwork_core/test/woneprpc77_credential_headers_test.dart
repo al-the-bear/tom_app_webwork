@@ -5,7 +5,7 @@
 /// **classic** PAT (`ghp_`, `x-oauth-scopes: gist, notifications, project,
 /// repo, write:packages`). Eleven places told the next reader to export a
 /// `github_pat_…` fine-grained token instead — one aspiration in
-/// `github_live_config.dart`'s own doc, inherited into every suite header that
+/// the live contract's own doc, inherited into every suite header that
 /// copied it, and into `run_live_tests.dart`.
 ///
 /// That is not a cosmetic slip. It is the running instruction for reproducing
@@ -31,7 +31,7 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 
 /// The shell assignment this rule forbids: the token prefix GitHub gives a
 /// **fine-grained** PAT.
@@ -48,7 +48,7 @@ import 'package:tom_webwork_testkit/workspace_roots.dart';
 const _instructsFineGrained = 'GITHUB_TEST_TOKEN=' 'github' '_pat_';
 
 /// Files this rule reaches: every `test/` and `tool/` Dart file in every
-/// Webwork package, and the testkit's `lib/`.
+/// Webwork package, and the live contract's library in `tom_test_support`.
 ///
 /// Discovered rather than listed, for the reason `discoverLiveSuites` is: a
 /// hand-written list is a second register of a set the directory already
@@ -63,22 +63,33 @@ List<File> _dartFilesUnder(Directory root) {
     ..sort((a, b) => a.path.compareTo(b.path));
 }
 
+/// The live contract's library in the workspace, or null outside one.
+File? _contract() {
+  final workspace = tomFindWorkspaceRoot();
+  if (workspace == null) return null;
+  final file = File(
+    '${workspace.path}/tom_ai/devops/tom_test_support/lib/github_live.dart',
+  );
+  return file.existsSync() ? file : null;
+}
+
 void main() {
   group('woneprpc77 credential instructions', () {
     late List<File> scanned;
 
     setUpAll(() {
-      final repo = findWebworkRepoRoot();
+      final repo = tomFindRepositoryRoot();
       scanned = [
         for (final package in repo.listSync().whereType<Directory>())
           if (package.path.split(Platform.pathSeparator).last
               .startsWith('tom_webwork_')) ...[
             ..._dartFilesUnder(Directory('${package.path}/test')),
             ..._dartFilesUnder(Directory('${package.path}/tool')),
-            // The testkit's `lib/` is test support, and holds the contract.
-            if (package.path.endsWith('tom_webwork_testkit'))
-              ..._dartFilesUnder(Directory('${package.path}/lib')),
           ],
+        // The contract itself, where the wrong instruction originated. It is
+        // in the workspace, beside this repository; a standalone checkout has
+        // no copy to read.
+        ?_contract(),
       ];
     });
 
@@ -93,12 +104,14 @@ void main() {
           reason: 'the walk found ${scanned.length} files, which is too few to '
               'be this repository — the discovery, not the rule, is what '
               'failed');
-      expect(
-        scanned.map((f) => f.path),
-        contains(contains('github_live_config.dart')),
-        reason: 'the contract file itself must be in scope; it is where the '
-            'wrong instruction originated',
-      );
+      if (tomFindWorkspaceRoot() != null) {
+        expect(
+          scanned.map((f) => f.path),
+          contains(endsWith('github_live.dart')),
+          reason: 'the contract file itself must be in scope; it is where the '
+              'wrong instruction originated',
+        );
+      }
 
       final offenders = <String>[];
       for (final file in scanned) {
@@ -110,7 +123,7 @@ void main() {
           reason: 'these files instruct `$_instructsFineGrained…`, a '
               'fine-grained PAT no fleet host holds. State the PERMISSION the '
               'suite needs and leave the token kind unasserted — see '
-              'tom_webwork_testkit/lib/github_live_config.dart, and woneprpd54 '
+              'package:tom_test_support/github_live.dart, and woneprpd54 '
               'for the '
               'credential that would make the claim true:\n'
               '${offenders.join('\n')}');
@@ -135,7 +148,7 @@ void main() {
           // tells the reader what the credential has to be able to do.
           final says = RegExp(
             r'read & write|Issues|Contents|Administration|any token|classic|'
-            r'github_live_config',
+            r'github_live',
             caseSensitive: false,
           ).hasMatch(line);
           if (!says) {

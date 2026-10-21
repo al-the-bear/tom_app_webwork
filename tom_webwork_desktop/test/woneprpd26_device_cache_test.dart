@@ -15,7 +15,7 @@ import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 
 Uint8List bytesOf(String text) => Uint8List.fromList(utf8.encode(text));
 
@@ -38,7 +38,7 @@ void main() {
   late TomInMemorySecretStore secrets;
 
   setUp(() {
-    data = workspaceZtmp().createTempSync('woneprpd26-');
+    data = tomWorkspaceZtmp().createTempSync('woneprpd26-');
     secrets = TomInMemorySecretStore();
   });
   tearDown(() => data.deleteSync(recursive: true));

@@ -30,7 +30,7 @@
 /// suite creates no branch, so `GitHubLiveBranch`'s scope refusal does not
 /// reach it. A fine-grained PAT with the same permission should also work and
 /// has **not** been tried — this fleet has never held one. See
-/// `support/github_live_config.dart` for the whole contract.
+/// `package:tom_test_support/github_live.dart` for the whole contract.
 ///
 /// **The token needs Issues: read & write on that repository, and the tests
 /// create issues in it.** Point them at a throwaway repo. Every run works under
@@ -122,7 +122,7 @@ CalendarAppointment appointment(String id) => CalendarAppointment(
     );
 
 void main() {
-  final config = GitHubLiveConfig.fromEnvironment();
+  final config = TomGitHubLiveConfig.fromEnvironment();
   if (config == null) {
     // A skip rather than a failure: the suite is opt-in, and a developer
     // without a credential must still get a green `dart test`.
@@ -486,7 +486,7 @@ void main() {
     },
         timeout: const Timeout(Duration(minutes: 3)),
         skip: repo2 == null
-            ? 'set $githubRepo2Var (a second repo owned by the same account) '
+            ? 'set $tomGitHubRepo2Var (a second repo owned by the same account) '
                 'to exercise the transfer half of the definition of done'
             : null);
   });

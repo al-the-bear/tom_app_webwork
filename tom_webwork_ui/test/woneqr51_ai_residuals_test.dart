@@ -25,9 +25,9 @@ import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
-import 'package:tom_webwork_testkit/fake_ai_run.dart';
+import 'package:tom_core_llm/testing.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 import 'package:tom_worktracker_core/todo.dart';
 
@@ -77,7 +77,7 @@ class _StreamingProvider extends LlmProvider {
 
   @override
   Stream<LlmEvent> run(LlmRequest request) =>
-      fakeAiRun(request, _answer(request));
+      llmFakeRun(request, _answer(request));
 
   Stream<String> _answer(LlmRequest request) {
     requests.add(request);
@@ -467,7 +467,7 @@ void main() {
       // The rule holds by absence, so the absence is what is pinned: neither
       // the provider package nor the shell's AI layer can reach a journal to
       // queue into.
-      final root = findWebworkRepoRoot().path;
+      final root = tomFindRepositoryRoot().path;
       final offenders = <String>[];
       for (final dir in [
         '$root/tom_webwork_ai/lib',

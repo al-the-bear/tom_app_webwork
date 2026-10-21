@@ -1,80 +1,72 @@
 # tom_webwork_testkit
 
-Test support that more than one Webwork package needs.
+Webwork's own test fixtures that more than one Webwork package's suite needs.
 
 License: GPL-3.0-or-later.
-Quest context: `_ai/quests/webwork/` (D11 §6, D28 §4; testing).
+Quest context: `_ai/quests/webwork/` (D33 §3.2; testing).
 
 A Dart package's `test/` directory cannot be imported from another package.
 Two packages' suites that need the same helper therefore either keep a copy
 each, or reach across by a relative path that breaks when either tree moves.
-This package is the third way: the helper is in a `lib/`, and every package
-whose suite uses it names this package as a **dev dependency**.
+This package is the third way for a fixture that is **Webwork's**: the helper
+is in a `lib/`, and every package whose suite uses it names this package as a
+**dev dependency**.
 
 Nothing a product links depends on it. `tool/package_seams.dart` in
 `tom_webwork_core` fails a `dependencies:` entry naming it, a `lib/` file
-importing it, and a test reaching into another package's `test/` tree.
+importing it, and a test reaching into another package's `test/` tree
+(TEST-SHARE).
 
 ## What is here
 
 | Library | What it is |
 | --- | --- |
-| `fake_ai_run.dart` | `fakeAiRun`: the D13 §12.3 run of a fake AI provider, built from the text it answers — the prelude, the text deltas, a failure as the port reports one, the end — so every fake provider gives the shape the port promises. |
-| `memory_remote.dart` | `MemoryRemote` and `MemoryStorage`: a storage backend with a head, in memory, for the sync loop's suites. |
-| `github_live_config.dart` | `GitHubLiveConfig`: which environment variables name the credential of a live suite, what a wide classic token is refused for, and what a skipped suite says. One definition, so that a rule is not enforced in one package and absent in another. A live suite runs only on **two** variables — `GITHUB_TEST_TOKEN` (may reach the account) and `WEBWORK_LIVE` (should do so now), the second set by `tool/run_live_tests.dart` for its child — so a credentialed `dart test` skips every live suite at once. `GitHubCredentialClass` is the policy over `tom_github_api`'s own `GitHubCredential` (the token's class and scopes, read by the client), never a second reading of the headers. |
-| `dart_cli.dart` | `webworkDartCli`, `requireWebworkDartCli`: the Dart CLI a test may spawn, located rather than taken from the runner. Under `flutter test` the runner is `flutter_tester`, which either never exits or answers wrongly; a test gets something named `dart`, or a failure naming the runner. |
-| `script_editor_summaries.dart` | `staleWebworkScriptSummaries`: rebuilds a composition root's D33 §3.2 script-editor bundles with the bundler and answers the committed files that differ — the regeneration obligation both roots' suites hold, since this project runs no CI. |
-| `workspace_roots.dart` | `findWebworkRepoRoot`, `findWorkspaceRoot`, `workspaceZtmp`: the repository and the workspace, found by landmark from any depth. |
+| `script_editor_summaries.dart` | `staleWebworkScriptSummaries`: rebuilds a composition root's D33 §3.2 script-editor bundles with the bundler and answers the committed files that differ — the regeneration obligation both roots' suites hold, since this project runs no CI. `webworkScriptSummaryFiles` names the two bundle files. |
 
 ## What is deliberately not here
 
-- **The in-memory GitHub.** `FakeGitHubServer` is
-  `package:tom_github_api/testing.dart`, beside the client it stands in for, so
-  any caller of that client can test against it.
+Test support that is not Webwork's lives beside what it supports, so any
+package's suite can use it:
 
+- **The roots, the Dart CLI, the network wait and the live-GitHub contract**
+  are `tom_test_support` (`tom_ai/devops/tom_test_support`): `roots.dart`,
+  `dart_cli.dart`, `pump_until.dart` and `github_live.dart`.
+- **The in-memory remote** is `package:tom_core_storage/testing.dart`
+  (`TomMemoryRemote`, `TomMemoryStorage`), beside the storage port.
+- **A fake provider run** is `package:tom_core_llm/testing.dart`
+  (`llmFakeRun`), beside the provider contract.
+- **The in-memory GitHub** is `package:tom_github_api/testing.dart`, beside the
+  client it stands in for.
+- **The golden harness and the `WidgetTester` wait** are
+  `package:tom_reusable_ui/testing.dart`.
 - **Anything one package uses.** A helper with one user stays in that
   package's `test/support/`.
-- **The golden harness.** It is `package:tom_reusable_ui/testing.dart`,
-  with the emoji face it draws with, so another application's golden suite
-  can use it.
 - **Anything that names `package:test`.** A Flutter package tests with
-  `flutter_test`, which pins its own version of the test API. What registers
-  a test, such as core's `registerLiveSkip`, stays with the suite that calls
-  it.
-- **Anything of the product.** This package implements the storage port and
-  names nothing else of Webwork's.
+  `flutter_test`, which pins its own version of the test API.
 
-## Adding a helper
+## Adding a fixture
 
-Move it here when a second package's suite needs it, as a library of its own
-under `lib/`, and export it from `tom_webwork_testkit.dart`. Add the package
-to the `dev_dependencies:` of the package that now uses it.
+Move a Webwork fixture here when a second package's suite needs it, as a
+library of its own under `lib/`, and export it from
+`tom_webwork_testkit.dart`. Add the package to the `dev_dependencies:` of the
+package that now uses it. A helper that is not Webwork's goes to
+`tom_test_support` or to the `testing.dart` of the package it stands in for.
 
 ## Entry points
 
-Each helper is a library, and a suite imports the one it uses:
-
-- `package:tom_webwork_testkit/memory_remote.dart` — pulls in
-  `tom_webwork_core`.
-- `package:tom_webwork_testkit/github_live_config.dart` — `dart:io` only.
-- `package:tom_webwork_testkit/workspace_roots.dart` — `dart:io` and `path`.
-- `package:tom_webwork_testkit/dart_cli.dart` — `dart:io` and `path`.
-- `package:tom_webwork_testkit/script_editor_summaries.dart` — `dart:io`, `path`, and a Dart CLI it spawns.
+- `package:tom_webwork_testkit/script_editor_summaries.dart` — `dart:io`,
+  `path`, and a Dart CLI it spawns.
 - `package:tom_webwork_testkit/tom_webwork_testkit.dart` — all of them.
 
 ## Example
 
 ```dart
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_webwork_testkit/script_editor_summaries.dart';
 
-Future<void> main() async {
-  // A remote with nothing committed yet, and the storage backend over it.
-  final remote = MemoryRemote();
-  final storage = MemoryStorage(remote);
-
-  // Neither has a head until something is committed.
-  print(remote.headOf('mem:/library/handbook.webwork'));
-  print(await storage.headOf('mem:/library/handbook.webwork'));
+void main() {
+  // The bundle files every composition root commits under
+  // assets/summaries/, and which the staleness check rebuilds.
+  webworkScriptSummaryFiles.forEach(print);
 }
 ```
 

@@ -11,7 +11,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-import 'dart_cli.dart';
+import 'package:tom_test_support/tom_test_support.dart';
 
 /// The two committed bundle files every root carries, relative to its
 /// `assets/summaries/`.
@@ -27,7 +27,7 @@ const webworkScriptSummaryFiles = [
 /// [rootDirectory] is the composition root's package directory; the analysis
 /// stub and the bundler are found beside it in the workspace.
 Future<List<String>> staleWebworkScriptSummaries(String rootDirectory) async {
-  final dart = requireWebworkDartCli('rebuild the script editor summaries');
+  final dart = requireTomDartCli('rebuild the script editor summaries');
   final root = Directory(rootDirectory).absolute.path;
   final stub = p.normalize(
     p.join(root, '..', 'tom_webwork_scripts', 'script_api'),
@@ -43,7 +43,9 @@ Future<List<String>> staleWebworkScriptSummaries(String rootDirectory) async {
       'dart_editor_bundler.dart',
     ),
   );
-  final out = Directory.systemTemp.createTempSync('webwork-summaries-');
+  // In the workspace's scratch folder, never the system temporary one: the
+  // bundler and the stub are found in the workspace, so it is there.
+  final out = tomWorkspaceZtmp().createTempSync('webwork-summaries-');
   try {
     final config = File(p.join(out.path, 'buildkit.yaml'))
       ..writeAsStringSync('''

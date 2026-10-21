@@ -18,7 +18,7 @@ import 'package:test/test.dart';
 import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 
 const idRoot = '00000000-0000-4000-8000-000000000001';
@@ -725,7 +725,7 @@ void main() {
       // under AgentPreviewThenApply; the shell drives it and opens no group of
       // its own beside it.
       final agent = File(
-        '${findWebworkRepoRoot().path}/tom_webwork_ui/lib/src/ai/agent_run.dart',
+        '${tomFindRepositoryRoot().path}/tom_webwork_ui/lib/src/ai/agent_run.dart',
       ).readAsStringSync();
       expect(agent, contains('AgentRun.execute'));
       expect(
@@ -734,7 +734,7 @@ void main() {
         reason: 'the run opens no group of its own beside the mechanism',
       );
       final actions = File(
-        '${findWebworkRepoRoot().path}/tom_webwork_ui/lib/'
+        '${tomFindRepositoryRoot().path}/tom_webwork_ui/lib/'
         'src/ai/ai_actions.dart',
       ).readAsStringSync();
       expect(actions, contains('AgentPreviewThenApply.run'));

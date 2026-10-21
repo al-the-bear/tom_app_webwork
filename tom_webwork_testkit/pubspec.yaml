@@ -1,9 +1,8 @@
 name: tom_webwork_testkit
 description: >-
-  Test support shared between the Webwork packages: the in-memory remote,
-  the live-credential contract and the workspace-root walk, the Dart CLI
-  resolver and the script-editor summary staleness check. A dev dependency
-  only; nothing a product links.
+  Webwork's own test fixtures that more than one Webwork package's suite
+  needs: the script-editor summary staleness check both composition roots
+  run. A dev dependency only; nothing a product links.
   License: GPL-3.0-or-later.
 publish_to: none
 version: 0.1.0
@@ -13,22 +12,11 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
-  tom_core_llm:
-    path: ../../tom_ai/core/tom_core_llm
-  # The storage port, media, cache and offline journal.
-  tom_core_storage:
-    path: ../../tom_ai/core/tom_core_storage
   path: ^1.9.0
-  # The in-memory remote implements the storage port. Core names this package
-  # as a dev dependency, so the two name each other; nothing in core's `lib/`
-  # does.
-  tom_webwork_core:
-    path: ../tom_webwork_core
-  # The live-credential contract wraps the client's own `GitHubCredential`
-  # rather than re-reading the headers: the fact is the client's, the policy
-  # over it is this package's. Declared the way core declares it.
-  tom_github_api:
-    path: ../../tom_ai/devops/tom_github_api
+  # The Dart CLI the check spawns, and the workspace scratch folder it builds
+  # in.
+  tom_test_support:
+    path: ../../tom_ai/devops/tom_test_support
 
 dev_dependencies:
   lints: ^6.0.0

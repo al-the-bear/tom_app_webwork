@@ -87,7 +87,7 @@
 /// token is not agreeing to have a test create repositories in the account —
 /// configuring this one is. A classic token lacking `delete_repo` is refused
 /// **before anything is created**, since it would make a repository it cannot
-/// then remove. See `support/github_live_config.dart`.
+/// then remove. See `package:tom_test_support/github_live.dart`.
 ///
 /// Every repository is private, named `webwork-live-bootstrap-<epoch-ms>`, and
 /// deleted in `tearDown`. A deletion failure is **raised**, not swallowed: an
@@ -187,12 +187,12 @@ WebworkOpenDocument handleWith(
     );
 
 void main() {
-  final adminToken = githubRepoAdminToken;
+  final adminToken = tomGitHubRepoAdminToken;
   if (adminToken == null) {
     registerLiveSkip(
       'WONEPRPB37-BOOTSTRAP',
       'the fresh-repository bootstrap',
-      tokenVar: githubRepoAdminTokenVar,
+      tokenVar: tomGitHubRepoAdminTokenVar,
       because: 'This suite creates and deletes whole repositories in the '
           "token's own account, which needs Administration: write on a "
           'fine-grained PAT (or repo + delete_repo on a classic one), on a '
@@ -216,7 +216,7 @@ void main() {
     if (credential != null) {
       // ignore: avoid_print
       print('repo-admin credential: ${credential.describe()}');
-      final refusal = gitHubRepoAdminRefusal(credential);
+      final refusal = tomGitHubRepoAdminRefusal(credential);
       if (refusal != null) fail(refusal);
     }
     lock = await LiveGitHubLock.acquire('woneprpb37-bootstrap');

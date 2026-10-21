@@ -23,10 +23,10 @@
 /// reaches every repository the account can reach, and the scratch-repo
 /// convention is a convention rather than a boundary. The fleet's token *is*
 /// such a PAT (`ghp_`, measured by `woneprpb22`), so running this suite on it
-/// needs `WEBWORK_ALLOW_WIDE_TOKEN=1`. A fine-grained PAT scoped to the
+/// needs `TOM_ALLOW_WIDE_TOKEN=1`. A fine-grained PAT scoped to the
 /// scratch repository is the intended credential and has **never been held by
 /// this fleet** — nothing here reports that it works. See
-/// `support/github_live_config.dart` for the whole contract.
+/// `package:tom_test_support/github_live.dart` for the whole contract.
 ///
 /// **This suite is slow and bandwidth-hungry by nature** — roughly 130 MiB of
 /// upload at the ~1.5 MiB/s the API sustains, so budget a few minutes. That is
@@ -81,7 +81,7 @@ Uint8List noise(int bytes, int seed) {
 }
 
 void main() {
-  final config = GitHubLiveConfig.fromEnvironment();
+  final config = TomGitHubLiveConfig.fromEnvironment();
   if (config == null) {
     registerLiveSkip('B15L', 'the GitHub per-object ceiling');
     return;

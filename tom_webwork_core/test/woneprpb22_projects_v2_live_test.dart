@@ -67,7 +67,7 @@ import 'package:tom_github_api/tom_github_api.dart';
 import 'support/github_live.dart';
 
 void main() {
-  final config = GitHubLiveConfig.fromEnvironment();
+  final config = TomGitHubLiveConfig.fromEnvironment();
   if (config == null) {
     registerLiveSkip('woneprpb22', 'the live Projects v2 wire checks');
     return;

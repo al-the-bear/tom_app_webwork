@@ -41,7 +41,7 @@
 /// suite creates no branch, so `GitHubLiveBranch`'s scope refusal does not
 /// reach it. A fine-grained PAT with the same permission should also work and
 /// has **not** been tried — this fleet has never held one. See
-/// `support/github_live_config.dart` for the whole contract.
+/// `package:tom_test_support/github_live.dart` for the whole contract.
 ///
 /// `--scale` sets the opt-in for the child process and selects the scale suites
 /// alone, so the run retains its full output under `testlog/live/` and
@@ -116,7 +116,7 @@ import 'package:uuid/uuid.dart';
 
 import 'support/github_live.dart';
 
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 import 'package:tom_worktracker_core/todo.dart';
 // The gate names, the amendment arithmetic and the ledger's shape live beside
 // the runner that has to agree with them, and are checked offline by
@@ -221,14 +221,14 @@ class Measurement {
 }
 
 void main() {
-  final config = GitHubLiveConfig.fromEnvironment();
+  final config = TomGitHubLiveConfig.fromEnvironment();
   final optIn = Platform.environment[scaleOptInVar];
   if (config == null || optIn == null || optIn.isEmpty || optIn == '0') {
     test(
-      'WONEPRPB20-SCALE: skipped — set $githubTokenVar and $scaleOptInVar to '
+      'WONEPRPB20-SCALE: skipped — set $tomGitHubTokenVar and $scaleOptInVar to '
       'run the GitHub-Issues scale measurement [0809]',
       () {},
-      skip: 'set $githubTokenVar and $scaleOptInVar=1 (and optionally '
+      skip: 'set $tomGitHubTokenVar and $scaleOptInVar=1 (and optionally '
           '$scaleRepoVar, default $defaultScaleRepo) to enable. This suite '
           'permanently seeds hundreds of issues and spends most of an hour of '
           'core quota.',
@@ -253,7 +253,7 @@ void main() {
   final token = config.token;
 
   final startedAt = DateTime.now();
-  final reportDir = Directory('${workspaceZtmp().path}/woneprpb20_scale');
+  final reportDir = Directory('${tomWorkspaceZtmp().path}/woneprpb20_scale');
   final report = ScaleReport(
     file: File('${reportDir.path}/${scaleReportName(startedAt)}'),
     ledger: File('${reportDir.path}/ledger.md'),

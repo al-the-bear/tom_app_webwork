@@ -27,7 +27,7 @@ import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const idRoot = '38000000-0000-4000-9000-000000000001';
@@ -120,7 +120,7 @@ class _Actions implements WebworkShellActions {
 }
 
 class _Device {
-  final remote = MemoryRemote();
+  final remote = TomMemoryRemote();
   final provider = TomKdbxKeyProvider();
   final keyStore = TomInMemoryKeyStore();
   late final keys = WebworkKeyController(provider: provider, store: keyStore);
@@ -128,7 +128,7 @@ class _Device {
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: [MemoryStorage(remote)],
+      backends: [TomMemoryStorage(remote)],
       codecs: [
         const WebworkBundleDocumentCodec(),
         if (kdbx) WebworkKdbxDocumentCodec(keys: provider),
@@ -461,7 +461,7 @@ void main() {
         ..registerKeyFor(
             kdbxLoc, const TomKeyMaterial(passphrase: 'its own'));
       final reopened = await tester.runAsync(() => WebworkDocumentStore(
-            backends: [MemoryStorage(d.remote)],
+            backends: [TomMemoryStorage(d.remote)],
             codecs: [WebworkKdbxDocumentCodec(keys: reader)],
           ).open(kdbxLoc));
       expect(reopened!.document.sections.keys, contains(idIntro));

@@ -27,7 +27,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'support/collaboration_sync_client.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 
 const folder = 'mem:/library';
 const locator = '$folder/handbook.webwork';
@@ -70,7 +70,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    final remote = MemoryRemote();
+    final remote = TomMemoryRemote();
     final a = CollaborationSyncClient(remote);
     final b = CollaborationSyncClient(remote);
     final sidecar = a.sidecarIn(folder);

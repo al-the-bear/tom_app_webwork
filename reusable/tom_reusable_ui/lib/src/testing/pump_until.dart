@@ -1,28 +1,24 @@
-/// `tester.pumpUntil(finder)` — the testkit's wait for a network-backed
-/// action, bound to a `WidgetTester` (woneqrc8).
+/// `tester.pumpUntil(finder)` — the wait for a network-backed action, bound
+/// to a `WidgetTester`.
 ///
 /// The policy — ask, let real time pass, pump a frame, repeat until the
-/// deadline — is `package:tom_webwork_testkit/pump_until.dart`, and the reason
-/// it is there and this binding is here is in that file's header. This file
-/// supplies the three primitives the policy abstracts: real time passes inside
-/// `runAsync`, the frame is pumped **outside** it (the binding asserts its
-/// zone otherwise, and the assertion says nothing about the test), and the
-/// screen is rendered as the texts and string keys the tree holds.
-///
-/// Three forms, one loop: [WebworkPumpUntil.pumpUntil] waits for a finder to
-/// match, [WebworkPumpUntil.pumpUntilGone] for it to stop matching, and
-/// [WebworkPumpUntil.pumpUntilTrue] for any condition — a store's state, say,
-/// when the widget shows nothing a finder could name.
+/// deadline — is `package:tom_test_support/pump_until.dart`, which says why
+/// `pumpAndSettle` cannot do this. This file supplies the three primitives
+/// the policy abstracts: real time passes inside `runAsync`, the frame is
+/// pumped **outside** it (the binding asserts its zone otherwise, and the
+/// assertion says nothing about the test), and the screen is rendered as the
+/// texts and string keys the tree holds.
 library;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_webwork_testkit/pump_until.dart' as testkit;
+import 'package:tom_test_support/pump_until.dart';
 
-export 'package:tom_webwork_testkit/pump_until.dart'
-    show defaultPumpUntilStep, defaultPumpUntilTimeout;
-
-extension WebworkPumpUntil on WidgetTester {
+/// Three forms, one loop: [pumpUntil] waits for a finder to match,
+/// [pumpUntilGone] for it to stop matching, and [pumpUntilTrue] for any
+/// condition — a store's state, say, when the widget shows nothing a finder
+/// could name.
+extension TomPumpUntil on WidgetTester {
   /// Pumps real frames until [finder] matches, or fails after [timeout]
   /// naming [what] (the finder's own description by default) and what was on
   /// screen. [hint] is appended to the failure when the caller knows where to
@@ -30,7 +26,7 @@ extension WebworkPumpUntil on WidgetTester {
   Future<void> pumpUntil(
     Finder finder, {
     String? what,
-    Duration timeout = testkit.defaultPumpUntilTimeout,
+    Duration timeout = tomDefaultPumpUntilTimeout,
     String? hint,
   }) => pumpUntilTrue(
     () => finder.evaluate().isNotEmpty,
@@ -44,7 +40,7 @@ extension WebworkPumpUntil on WidgetTester {
   Future<void> pumpUntilGone(
     Finder finder, {
     String? what,
-    Duration timeout = testkit.defaultPumpUntilTimeout,
+    Duration timeout = tomDefaultPumpUntilTimeout,
     String? hint,
   }) => pumpUntilTrue(
     () => finder.evaluate().isEmpty,
@@ -54,25 +50,24 @@ extension WebworkPumpUntil on WidgetTester {
   );
 
   /// Pumps real frames until [condition] holds. It must state a *result*,
-  /// never the absence of one — see the policy's own doc for the measurement
-  /// behind that.
+  /// never the absence of one — see the policy's own documentation.
   Future<void> pumpUntilTrue(
     bool Function() condition, {
     required String what,
-    Duration timeout = testkit.defaultPumpUntilTimeout,
+    Duration timeout = tomDefaultPumpUntilTimeout,
     String? hint,
   }) async {
     try {
-      await testkit.pumpUntil(
+      await tomPumpUntil(
         what: what,
         matches: condition,
         pumpFrame: () => pump(),
         passTime: (step) => runAsync(() => Future<void>.delayed(step)),
-        onScreen: () => describeScreen(this),
+        onScreen: () => describeTomScreen(this),
         timeout: timeout,
         hint: hint,
       );
-    } on testkit.PumpUntilTimeout catch (error) {
+    } on TomPumpUntilTimeout catch (error) {
       fail(error.message);
     }
   }
@@ -81,7 +76,7 @@ extension WebworkPumpUntil on WidgetTester {
 /// The screen as a reader of a failure can use it: every `Text`'s content and
 /// every string `ValueKey` in the tree, each list capped so a long page does
 /// not bury the report.
-String describeScreen(WidgetTester tester, {int cap = 40}) {
+String describeTomScreen(WidgetTester tester, {int cap = 40}) {
   final texts = <String>[];
   final keys = <String>[];
   for (final widget in tester.allWidgets) {

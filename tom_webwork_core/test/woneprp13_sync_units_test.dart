@@ -29,7 +29,7 @@ import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'support/memory_annotation_store.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 import 'support/section_fixtures.dart';
 import 'support/annotation_ids.dart';
 
@@ -107,13 +107,13 @@ void editInPlace(
 
 /// A second device saving a document behind our back.
 Future<void> otherDeviceEdits(
-  MemoryRemote remote,
+  TomMemoryRemote remote,
   String locator,
   String sectionId,
   String body, {
   required DateTime when,
 }) async {
-  final storage = MemoryStorage(remote);
+  final storage = TomMemoryStorage(remote);
   final store = WebworkDocumentStore(backends: [storage]);
   final open = await store.open(locator);
   editInPlace(open, sectionId, body, when: when);
@@ -132,11 +132,11 @@ WebworkComment comment(String id, String body, {DateTime? updated}) =>
 
 /// The sidecar container as another device left it.
 Future<void> otherDeviceAnnotates(
-  MemoryRemote remote,
+  TomMemoryRemote remote,
   void Function(WebworkCollaboration) change,
 ) async {
   const codec = WebworkCollaborationCodec();
-  final storage = MemoryStorage(remote);
+  final storage = TomMemoryStorage(remote);
   final existing = remote.textSnapshot(sidecarLocator)[
       TomChangeset.containerPath];
   final state =
@@ -156,16 +156,16 @@ void main() {
   // ── A. Independent units (D28 §9 "its own state and cadence") ────────────
 
   group('woneprp13 independent sync units', () {
-    late MemoryRemote remote;
-    late MemoryStorage storage;
+    late TomMemoryRemote remote;
+    late TomMemoryStorage storage;
     late WebworkDocumentStore store;
     late TomSyncScheduler scheduler;
     late List<WebworkOpenDocument> opens;
     late List<TomSyncEngine> engines;
 
     setUp(() async {
-      remote = MemoryRemote();
-      storage = MemoryStorage(remote);
+      remote = TomMemoryRemote();
+      storage = TomMemoryStorage(remote);
       store = WebworkDocumentStore(backends: [storage]);
       scheduler = TomSyncScheduler();
       opens = [];
@@ -294,15 +294,15 @@ void main() {
   // ── B. Key before merge (D28 §9 "per-file KDBX keys") ────────────────────
 
   group('woneprp13 key before merge', () {
-    late MemoryRemote remote;
-    late MemoryStorage storage;
+    late TomMemoryRemote remote;
+    late TomMemoryStorage storage;
     late WebworkDocumentStore store;
     late WebworkOpenDocument open;
     late TomSyncEngine engine;
 
     setUp(() async {
-      remote = MemoryRemote();
-      storage = MemoryStorage(remote);
+      remote = TomMemoryRemote();
+      storage = TomMemoryStorage(remote);
       store = WebworkDocumentStore(backends: [storage]);
       open = WebworkOpenDocument(locator: locatorFor(1), document: seedDoc());
       await store.save(open, now: t0);
@@ -393,7 +393,7 @@ void main() {
       final other =
           WebworkOpenDocument(locator: locatorFor(2), document: seedDoc());
       await store.save(other, now: t0);
-      final otherStorage = MemoryStorage(remote);
+      final otherStorage = TomMemoryStorage(remote);
       final otherStore = WebworkDocumentStore(backends: [otherStorage]);
       final otherOpen = await otherStore.open(locatorFor(2));
       final otherEngine = TomSyncEngine(
@@ -428,15 +428,15 @@ void main() {
   // ── C. The collaboration sidecar as a unit (D28 §9 / D11) ────────────────
 
   group('woneprp13 collaboration sidecar unit', () {
-    late MemoryRemote remote;
-    late MemoryStorage storage;
+    late TomMemoryRemote remote;
+    late TomMemoryStorage storage;
     late InMemoryAnnotationStore annotations;
     late WebworkCollaborationSyncUnit unit;
     late TomSyncEngine engine;
 
     setUp(() async {
-      remote = MemoryRemote();
-      storage = MemoryStorage(remote);
+      remote = TomMemoryRemote();
+      storage = TomMemoryStorage(remote);
       annotations = InMemoryAnnotationStore(
         const WebworkAnnotationScope(folder),
       );
@@ -670,15 +670,15 @@ void main() {
   // cannot be asked to do on cue.
 
   group('wonecodeprpc7 a stale head costs a cycle, never a merge', () {
-    late MemoryRemote remote;
-    late MemoryStorage storage;
+    late TomMemoryRemote remote;
+    late TomMemoryStorage storage;
     late WebworkDocumentStore store;
     late WebworkOpenDocument open;
     late TomSyncEngine engine;
 
     setUp(() async {
-      remote = MemoryRemote();
-      storage = MemoryStorage(remote);
+      remote = TomMemoryRemote();
+      storage = TomMemoryStorage(remote);
       store = WebworkDocumentStore(backends: [storage]);
       open = WebworkOpenDocument(locator: locatorFor(1), document: seedDoc());
       await store.save(open, now: t0);
@@ -700,7 +700,7 @@ void main() {
       final headBefore = open.head;
 
       // The 404-shaped answer: a replica that has not seen the ref at all.
-      storage.staleHead = const StaleHead(null);
+      storage.staleHead = const TomStaleHead(null);
       final status = await engine.syncNow();
 
       // Nothing merged, nothing written, nothing claimed to be wrong. The
@@ -718,7 +718,7 @@ void main() {
         '— polling alone is correct [0917]', () async {
       await otherDeviceEdits(remote, locatorFor(1), idTasks, 'theirs',
           when: at(2));
-      storage.staleHead = const StaleHead(null);
+      storage.staleHead = const TomStaleHead(null);
       await engine.syncNow();
       expect(textOf(open.document, idTasks), 'original tasks');
 
@@ -749,7 +749,7 @@ void main() {
           when: at(2));
       editInPlace(open, idIntro, 'ours', when: at(3));
 
-      storage.staleHead = StaleHead(ourHead);
+      storage.staleHead = TomStaleHead(ourHead);
       final status = await engine.syncNow();
 
       // Refused, every attempt, because `expectedHead` names an ancestor and
@@ -787,7 +787,7 @@ void main() {
     test('WONECODEPRPC7-4: a document with local work is still dirty after a '
         'stale cycle, so nothing is dropped [0917]', () async {
       editInPlace(open, idIntro, 'typed while the replica lagged', when: at(3));
-      storage.staleHead = const StaleHead(null);
+      storage.staleHead = const TomStaleHead(null);
 
       // A stale *read* does not stop a push: `_pull` takes the fast path and
       // `_push` runs on the local changes, so this cycle actually lands. The
@@ -822,7 +822,7 @@ void main() {
       await otherDeviceEdits(remote, locatorFor(1), idTasks, 'theirs',
           when: at(2));
 
-      storage.staleHead = const StaleHead(null);
+      storage.staleHead = const TomStaleHead(null);
       storage.headOfCalls = 0;
       storage.headsOfCalls = 0;
       await scheduler.tick();

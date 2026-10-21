@@ -38,7 +38,7 @@ import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'support/memory_annotation_store.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 import 'support/annotation_ids.dart';
 
 const idIntro = 'd10f4c72-0000-4a5b-8c6d-000000000002';
@@ -65,11 +65,11 @@ WebworkComment comment(String id, String body, {DateTime? updated}) =>
 /// The sidecar container as another device left it — the same shape
 /// [WebworkCollaborationSyncUnit] commits, so the merge it provokes is real.
 Future<void> otherDeviceAnnotates(
-  MemoryRemote remote,
+  TomMemoryRemote remote,
   void Function(WebworkCollaboration) change,
 ) async {
   const codec = WebworkCollaborationCodec();
-  final storage = MemoryStorage(remote);
+  final storage = TomMemoryStorage(remote);
   final existing =
       remote.textSnapshot(sidecarLocator)[TomChangeset.containerPath];
   final state =
@@ -156,15 +156,15 @@ void main() {
   // ── The sync path: the backend is the history ─────────────────────────────
 
   group('woneprpb40 synced sidecar writes no history', () {
-    late MemoryRemote remote;
-    late MemoryStorage storage;
+    late TomMemoryRemote remote;
+    late TomMemoryStorage storage;
     late InMemoryAnnotationStore annotations;
     late WebworkCollaborationSyncUnit unit;
     late TomSyncEngine engine;
 
     setUp(() async {
-      remote = MemoryRemote();
-      storage = MemoryStorage(remote);
+      remote = TomMemoryRemote();
+      storage = TomMemoryStorage(remote);
       annotations = InMemoryAnnotationStore(
         const WebworkAnnotationScope(folder),
       );

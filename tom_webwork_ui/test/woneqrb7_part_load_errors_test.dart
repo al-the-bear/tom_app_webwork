@@ -27,7 +27,7 @@ import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const idRoot = 'b7000000-0000-4000-8000-000000000001';
@@ -71,7 +71,7 @@ int lineOfTab(String text) =>
     text.split('\n').indexWhere((l) => l.startsWith('\t')) + 1;
 
 class _Device {
-  final remote = MemoryRemote();
+  final remote = TomMemoryRemote();
   final provider = TomKdbxKeyProvider()
     ..registerKeyFor(kdbxLoc, const TomKeyMaterial(passphrase: passphrase));
   final log = TomInMemoryDiagnostics();
@@ -82,7 +82,7 @@ class _Device {
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
       keys: keys,
-      backends: [MemoryStorage(remote)],
+      backends: [TomMemoryStorage(remote)],
       codecs: [
         const WebworkBundleDocumentCodec(),
         WebworkKdbxDocumentCodec(keys: provider, store: kdbxStore),

@@ -27,7 +27,7 @@ import 'dart:typed_data';
 import 'package:fake_async/fake_async.dart';
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
@@ -37,7 +37,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 import 'package:tom_github_api/testing.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 import 'support/github_live.dart' show CountingHttpClient, GitHubRequestRecord;
 import 'support/section_fixtures.dart';
 import 'support/sync_devices.dart';
@@ -51,7 +51,7 @@ void main() {
     test('WONEQR54-1: a delete on one device and an edit on the other keep the '
         'edit on both, with no conflict, no record and no conflicted state '
         '[1005]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final a = await seedRemote(remote);
       final b = await joinRemote(remote);
       addTearDown(a.engine.dispose);
@@ -90,7 +90,7 @@ void main() {
     test('WONEQR54-2: a same-section divergence auto-settles, and after each '
         'device has synced twice the two serialized documents are identical '
         '[1005]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final a = await seedRemote(remote);
       final b = await joinRemote(remote);
       addTearDown(a.engine.dispose);
@@ -163,7 +163,7 @@ void main() {
   group('item 4 — edits coalesce', () {
     test('WONEQR54-4: ten rapid edits to one section are one push of the final '
         'state [1005]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final device = await seedRemote(remote);
       addTearDown(device.engine.dispose);
       final commitsBefore = remote.commits.length;
@@ -465,7 +465,7 @@ void main() {
     test('WONEQR54-9a: the engine converges over a non-numeric, unordered '
         'cursor — a head that sorts below the last one still pulls, an equal '
         'one does not [1005]', () async {
-      final remote = MemoryRemote();
+      final remote = TomMemoryRemote();
       final aStorage = _OpaqueHeadStorage(remote);
       final bStorage = _OpaqueHeadStorage(remote);
       final aStore = WebworkDocumentStore(backends: [aStorage]);
@@ -521,7 +521,7 @@ void main() {
 
     test('WONEQR54-9b: the loop never parses or orders a head — no parse and '
         'no compareTo in the files that handle one [1005]', () {
-      final sync = '${findWebworkRepoRoot().parent.path}/tom_ai/core/'
+      final sync = '${tomFindRepositoryRoot().parent.path}/tom_ai/core/'
           'tom_core_sync/lib/src';
       for (final path in [
         '$sync/sync_engine.dart',
@@ -550,7 +550,7 @@ void main() {
       'WONEQR54-9c: syncNow takes nothing from its caller — a trigger only '
       'starts a cycle, which reads the head and the container itself [1005]',
       () async {
-        final remote = MemoryRemote();
+        final remote = TomMemoryRemote();
         final a = await seedRemote(remote);
         final b = await joinRemote(remote);
         addTearDown(a.engine.dispose);
@@ -620,9 +620,9 @@ class _Tap extends http.BaseClient {
 /// A head store that hands out opaque cursors: no digits a parser could read,
 /// and an order that goes down as often as up.
 ///
-/// It translates [MemoryRemote]'s own `h<n>` revisions at the boundary, so
+/// It translates [TomMemoryRemote]'s own `h<n>` revisions at the boundary, so
 /// everything the engine and the document store see is the opaque token.
-class _OpaqueHeadStorage extends MemoryStorage {
+class _OpaqueHeadStorage extends TomMemoryStorage {
   _OpaqueHeadStorage(super.remote);
 
   static const _tokens = [

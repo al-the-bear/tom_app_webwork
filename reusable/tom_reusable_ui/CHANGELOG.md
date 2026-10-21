@@ -1,5 +1,9 @@
 ## 0.1.0
 
+- The network wait (`testing.dart`): `tester.pumpUntil(finder)`,
+  `pumpUntilGone` and `pumpUntilTrue` (`TomPumpUntil`) over
+  `tom_test_support`'s `tomPumpUntil`, and `describeTomScreen`. It came from
+  the Webwork application's test support.
 - First version: the two-flavour clipboard (`TomRichClipboard`, with the
   CF_HTML and AppleScript builders), the protected-value clipboard bindings
   (`TomFlutterClipboardPort`, `TomDesktopClipboardPort`), printing through the

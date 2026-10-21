@@ -31,9 +31,9 @@
 /// library timeout ends it. A guard whose wrong-runner failure is a three
 /// minute hang is one people learn to distrust, and this one is load-bearing:
 /// a single `dart:io` import in the default barrel takes the whole web
-/// platform away. The shared `webworkDartCli` (tom_webwork_testkit) therefore
-/// returns something named `dart` or nothing at all, which closes that failure class by construction rather
-/// than by a timeout.
+/// platform away. The shared `tomDartCli` (`tom_test_support`) therefore
+/// returns something named `dart` or nothing at all, which closes that
+/// failure class by construction rather than by a timeout.
 ///
 /// The walk itself is [importClosureOf], shared with the woneprp5 entry-point
 /// seams and the woneprpb16 package audit — see `tool/package_seams.dart` for
@@ -53,7 +53,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-import 'package:tom_webwork_testkit/dart_cli.dart';
+import 'package:tom_test_support/dart_cli.dart';
 
 import '../tool/package_seams.dart';
 
@@ -94,7 +94,7 @@ void main() {
       // What the guard is *for*. The branch itself cannot be reached where
       // this suite runs — see `missingDartReason` — so what is pinned is the
       // sentence, which is the part that has to survive an edit. How the CLI
-      // is found is `webworkDartFrom`'s, tested in tom_webwork_testkit.
+      // is found is `tomDartFrom`'s, tested in tom_test_support.
       expect(missingDartReason('/sdk/bin/dart'), isNull);
 
       final reason = missingDartReason(null);
@@ -149,7 +149,7 @@ void main() {
       // Resolved **before** anything is spawned, so a machine with no Dart CLI
       // fails here in milliseconds with a sentence that ends the
       // investigation, rather than at the timeout with nothing to read.
-      final dart = webworkDartCli();
+      final dart = tomDartCli();
       expect(missingDartReason(dart), isNull,
           reason: missingDartReason(dart) ?? '');
 

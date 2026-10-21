@@ -20,7 +20,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 
 const _packages = [
   'tom_webwork_core',
@@ -36,7 +36,7 @@ void main() {
       'host.dart [1006]', () {
     final offenders = <String>[];
     var scanned = 0;
-    final repo = findWebworkRepoRoot().path;
+    final repo = tomFindRepositoryRoot().path;
     for (final package in _packages) {
       final lib = Directory('$repo/$package/lib');
       expect(lib.existsSync(), isTrue, reason: '${lib.path} must exist');

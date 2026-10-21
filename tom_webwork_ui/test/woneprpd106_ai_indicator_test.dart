@@ -14,7 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
-import 'package:tom_webwork_testkit/fake_ai_run.dart';
+import 'package:tom_core_llm/testing.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 
 class _Provider extends LlmProvider {
@@ -41,7 +41,7 @@ class _Provider extends LlmProvider {
 
   @override
   Stream<LlmEvent> run(LlmRequest request) =>
-      fakeAiRun(request, _answer(request));
+      llmFakeRun(request, _answer(request));
 
   Stream<String> _answer(LlmRequest request) => Stream.value('unused');
 

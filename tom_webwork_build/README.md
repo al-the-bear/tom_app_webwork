@@ -167,7 +167,7 @@ from a defect. So:
 ## What is not a stage
 
 - **The live suites.** They spend real quota against GitHub and Anthropic, so
-  they skip unless `WEBWORK_LIVE` is set, and the only thing that sets it is
+  they skip unless `TOM_LIVE` is set, and the only thing that sets it is
   their own ledgered runner, started on purpose:
   `cd tom_webwork_core && dart run tool/run_live_tests.dart` (see that file's
   header for the credential and the `--history` view).

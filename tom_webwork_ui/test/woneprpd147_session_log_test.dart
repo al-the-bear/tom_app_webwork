@@ -23,7 +23,7 @@ import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const locator = 'mem:/vault/handbook.webwork.kdbx';
@@ -66,13 +66,13 @@ class _Rig {
   _Rig(this.app, this.storage, this.log, this.remote);
 
   final WebworkAppState app;
-  final MemoryStorage storage;
+  final TomMemoryStorage storage;
   final TomInMemoryDiagnostics log;
-  final MemoryRemote remote;
+  final TomMemoryRemote remote;
 }
 
-Future<MemoryRemote> _vault() async {
-  final remote = MemoryRemote();
+Future<TomMemoryRemote> _vault() async {
+  final remote = TomMemoryRemote();
   final provider = TomKdbxKeyProvider();
   final keys = WebworkKeyController(
     provider: provider,
@@ -83,7 +83,7 @@ Future<MemoryRemote> _vault() async {
     const TomKeyMaterial(passphrase: passphrase),
   );
   final store = WebworkDocumentStore(
-    backends: [MemoryStorage(remote)],
+    backends: [TomMemoryStorage(remote)],
     codecs: [WebworkKdbxDocumentCodec(keys: provider)],
   );
   await store.create(locator, _doc());
@@ -92,9 +92,9 @@ Future<MemoryRemote> _vault() async {
 
 /// A device wired as a desktop root wires one — the store, the scheduler and
 /// the shell sharing one sink — which holds no key for the vault.
-_Rig _device(MemoryRemote remote) {
+_Rig _device(TomMemoryRemote remote) {
   final log = TomInMemoryDiagnostics();
-  final storage = MemoryStorage(remote);
+  final storage = TomMemoryStorage(remote);
   final provider = TomKdbxKeyProvider();
   final keys = WebworkKeyController(
     provider: provider,

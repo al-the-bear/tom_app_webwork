@@ -32,7 +32,7 @@ import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_io.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 
 import 'support/section_fixtures.dart';
 
@@ -663,7 +663,7 @@ void main() {
   group('woneqr33 directory ↔ ZIP (§9.2)', () {
     late Directory scratch;
     setUp(() {
-      final ztmp = workspaceZtmp()..createSync(recursive: true);
+      final ztmp = tomWorkspaceZtmp()..createSync(recursive: true);
       scratch = ztmp.createTempSync('woneqr33_');
     });
     tearDown(() => scratch.deleteSync(recursive: true));

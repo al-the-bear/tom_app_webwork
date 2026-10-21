@@ -10,13 +10,13 @@ import 'package:test/test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_core_storage/testing.dart';
 
 const _locator = 'mem:/device/device.webwork.yaml';
 
-Future<Map<String, Object?>> _onDisk(MemoryRemote remote) async {
+Future<Map<String, Object?>> _onDisk(TomMemoryRemote remote) async {
   final reread =
-      TomDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+      TomDeviceSettings(locator: _locator, storage: TomMemoryStorage(remote));
   await reread.load();
   return {for (final key in reread.keys) key: reread[key]};
 }
@@ -27,9 +27,9 @@ void main() {
   test(
       'WONEQR41-B3: the device theme round-trips, states nothing by default, '
       'and a value naming no mode states nothing [1003]', () async {
-    final remote = MemoryRemote();
+    final remote = TomMemoryRemote();
     final device =
-        TomDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+        TomDeviceSettings(locator: _locator, storage: TomMemoryStorage(remote));
     await device.load();
     expect(device.appearanceThemeMode, isNull);
 
@@ -42,7 +42,7 @@ void main() {
     await device.save();
     expect(await _onDisk(remote), isEmpty);
 
-    await MemoryStorage(remote).commit(
+    await TomMemoryStorage(remote).commit(
       _locator,
       TomChangeset.singleFile(
           Uint8List.fromList(utf8.encode('appearanceThemeMode: purple\n'))),
@@ -55,9 +55,9 @@ void main() {
   test(
       'WONEQR41-B4: the layout reset clears the five layout keys and nothing '
       'else [1003]', () async {
-    final remote = MemoryRemote();
+    final remote = TomMemoryRemote();
     final device =
-        TomDeviceSettings(locator: _locator, storage: MemoryStorage(remote));
+        TomDeviceSettings(locator: _locator, storage: TomMemoryStorage(remote));
     await device.load();
     device
       ..sidePanelWidth = 320

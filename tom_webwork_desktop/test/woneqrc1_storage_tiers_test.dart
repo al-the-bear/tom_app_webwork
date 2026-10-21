@@ -20,12 +20,12 @@ import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_github_api/testing.dart';
-import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_test_support/roots.dart';
 
 void main() {
   late Directory data;
 
-  setUp(() => data = workspaceZtmp().createTempSync('woneqrc1-tiers-'));
+  setUp(() => data = tomWorkspaceZtmp().createTempSync('woneqrc1-tiers-'));
   tearDown(() => data.deleteSync(recursive: true));
 
   test(
