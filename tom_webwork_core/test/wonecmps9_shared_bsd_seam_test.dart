@@ -1,5 +1,6 @@
 /// wonecmps9 — the licence direction for the shared BSD-3 packages: nothing
-/// under `tom_ai/basics`, `tom_ai/core` or `tom_ai/devops` declares or imports
+/// under `tom_ai/basics`, `tom_ai/core`, `tom_ai/d4rt`, `tom_ai/devops`,
+/// `tom_modules` or `tom_worktracker` declares or imports
 /// `kdbx`, `appflowy_editor`, `tom_kdbx_store` or a Webwork package.
 ///
 /// Against the real tree, where it holds, and against synthetic trees built to
@@ -69,6 +70,33 @@ void main() {
     expect(messages, contains('declares tom_kdbx_store'));
     expect(messages, contains('imports package:kdbx'));
     expect(messages, contains('imports package:tom_webwork_core'));
+  });
+
+  test('WONECMPS9-B5: the script worker, the todo model and Worktracker are '
+      'shared BSD '
+      'homes too', () {
+    final root = fixture({
+      'tom_ai/d4rt/tom_d4rt_host/pubspec.yaml':
+          'name: tom_d4rt_host\ndependencies:\n  kdbx: ^2.4.0\n',
+      'tom_worktracker/tom_worktracker_core/lib/a.dart':
+          "import 'package:appflowy_editor/appflowy_editor.dart';\n",
+      'tom_worktracker/tom_worktracker_core/pubspec.yaml':
+          'name: tom_worktracker_core\n',
+      'tom_modules/tom_todo_model/pubspec.yaml':
+          'name: tom_todo_model\ndependencies:\n  tom_webwork_core: any\n',
+    });
+    final messages = auditSharedBsdPackages(
+      root,
+    ).map((v) => v.message).join('\n');
+    expect(messages, contains('tom_d4rt_host declares kdbx'));
+    expect(messages, contains('tom_todo_model declares tom_webwork_core'));
+    expect(
+      messages,
+      contains(
+        'tom_worktracker_core/lib imports '
+        'package:appflowy_editor',
+      ),
+    );
   });
 
   test('WONECMPS9-B4: no shared package at all is a check that proved '

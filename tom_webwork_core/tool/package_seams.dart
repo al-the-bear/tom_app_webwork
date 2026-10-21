@@ -138,7 +138,10 @@ const copyleftPackages = <String>{'kdbx', 'appflowy_editor', 'tom_kdbx_store'};
 const sharedBsdTrees = <String>[
   'tom_ai/basics',
   'tom_ai/core',
+  'tom_ai/d4rt',
   'tom_ai/devops',
+  'tom_modules',
+  'tom_worktracker',
 ];
 
 /// The adapter symbols that may only exist inside `tom_webwork_forge`
