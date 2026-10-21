@@ -30,6 +30,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'support/memory_annotation_store.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const folder = 'mem:/library';
 const section = '7f3c9e21-1111-4a5b-8c6d-000000000118';
@@ -101,7 +102,7 @@ void main() {
       await annotations.addTodo(
         section,
         WebworkAnnotatedTodo(
-          todo: WebworkTodo(id: 't1', title: 'Write it down'),
+          todo: TomTodo(id: 't1', title: 'Write it down'),
           envelope: WebworkAnnotationEnvelope(
             created: DateTime.utc(2026, 9, 23),
             author: 'ada',

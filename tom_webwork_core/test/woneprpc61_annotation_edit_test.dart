@@ -16,6 +16,7 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_forge_core/tom_forge_undo.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 
 
@@ -79,7 +80,7 @@ WebworkComment comment({String body = 'a remark', DateTime? updated}) =>
 
 WebworkAnnotatedTodo todo({String title = 'check this'}) =>
     WebworkAnnotatedTodo(
-      todo: WebworkTodo(id: idTodo, title: title),
+      todo: TomTodo(id: idTodo, title: title),
       envelope: WebworkAnnotationEnvelope(created: t0, author: 'alexis'),
     );
 

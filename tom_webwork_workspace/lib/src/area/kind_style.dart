@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import '../file_tree.dart';
 import '../workspace_browser.dart';
@@ -31,19 +32,19 @@ import '../workspace_browser.dart';
   final name = node.name;
   final todo = node.todo;
   if (todo != null) {
-    final sibling = todo.sibling != WebworkTodoFileSibling.live;
+    final sibling = todo.sibling != TomTodoFileSibling.live;
     return (
       icon: Icons.checklist,
       color: switch (todo.family) {
-        WebworkTodoFileFamily.quest => scheme.primary,
-        WebworkTodoFileFamily.session => scheme.tertiary,
-        WebworkTodoFileFamily.other => null,
+        TomTodoFileFamily.quest => scheme.primary,
+        TomTodoFileFamily.session => scheme.tertiary,
+        TomTodoFileFamily.other => null,
       },
       dimmed: sibling,
       badge: switch (todo.sibling) {
-        WebworkTodoFileSibling.live => null,
-        WebworkTodoFileSibling.archived => 'archived',
-        WebworkTodoFileSibling.deleted => 'deleted',
+        TomTodoFileSibling.live => null,
+        TomTodoFileSibling.archived => 'archived',
+        TomTodoFileSibling.deleted => 'deleted',
       },
     );
   }

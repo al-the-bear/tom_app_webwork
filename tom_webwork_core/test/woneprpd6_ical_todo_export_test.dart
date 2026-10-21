@@ -10,6 +10,7 @@ library;
 import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import 'support/memory_annotation_store.dart';
 
@@ -46,17 +47,17 @@ WebworkDocument document({bool filled = true}) {
   const WebworkTodoCodec().storeListInSection(
     doc.sections[idTodos]!,
     WebworkTodoList(items: [
-      WebworkTodo(
+      TomTodo(
         id: 'one',
         title: 'Write the report',
         description: 'Two pages, no more',
-        status: WebworkTodoStatus.inProgress,
-        priority: WebworkTodoPriority.high,
+        status: TomTodoStatus.inProgress,
+        priority: TomTodoPriority.high,
         due: DateTime.utc(2026, 10, 5),
         estimate: 'PT2H',
         tags: const ['release', 'docs'],
       ),
-      WebworkTodo(
+      TomTodo(
         id: 'two',
         title: 'Book the room',
         dependencies: ['one'],
@@ -65,7 +66,7 @@ WebworkDocument document({bool filled = true}) {
   );
   const WebworkTodoCodec().storeListInSection(
     doc.sections[idOtherTodos]!,
-    WebworkTodoList(items: [WebworkTodo(id: 'three', title: 'Elsewhere')]),
+    WebworkTodoList(items: [TomTodo(id: 'three', title: 'Elsewhere')]),
   );
   return doc;
 }
@@ -89,7 +90,7 @@ void main() {
     await store.addTodo(
         idText,
         WebworkAnnotatedTodo(
-          todo: WebworkTodo(id: 'note', title: 'Fix the wording'),
+          todo: TomTodo(id: 'note', title: 'Fix the wording'),
           envelope: WebworkAnnotationEnvelope(created: now, author: 'ada'),
         ));
 
@@ -151,7 +152,7 @@ void main() {
     await store.addTodo(
         idText,
         WebworkAnnotatedTodo(
-          todo: WebworkTodo(id: 'note', title: 'Fix the wording'),
+          todo: TomTodo(id: 'note', title: 'Fix the wording'),
           envelope: WebworkAnnotationEnvelope(created: now, author: 'ada'),
         ));
     final sections = doc.sections.values.toList();

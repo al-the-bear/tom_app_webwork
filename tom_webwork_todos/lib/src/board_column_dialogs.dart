@@ -9,6 +9,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 // ── §7.3 condition editor ─────────────────────────────────────────────────
 
@@ -79,9 +80,9 @@ final class _WindowDue extends _Due {
 class _ConditionEditorState extends State<_ConditionEditor> {
   late final List<WebworkSectionType> _types = List.of(widget.initial.types);
   late final List<String> _categories = List.of(widget.initial.categories);
-  late final List<WebworkTodoStatus> _statuses =
+  late final List<TomTodoStatus> _statuses =
       List.of(widget.initial.statuses);
-  late final List<WebworkTodoPriority> _priorities =
+  late final List<TomTodoPriority> _priorities =
       List.of(widget.initial.priorities);
   late final List<String> _tags = List.of(widget.initial.tags);
   late _Due _due = switch (widget.initial) {
@@ -216,14 +217,14 @@ class _ConditionEditorState extends State<_ConditionEditor> {
                   'Add a category', _categoryField, _categories),
             ),
             row('Status', [
-              for (final status in WebworkTodoStatus.values)
+              for (final status in TomTodoStatus.values)
                 FilterChip(
                   key: Key('webwork-condition-status-${status.wire}'),
                   label: Text(status.wire),
                   selected: _statuses.contains(status),
                   onSelected: (_) => setState(() {
                     final next =
-                        _toggled(_statuses, status, WebworkTodoStatus.values);
+                        _toggled(_statuses, status, TomTodoStatus.values);
                     _statuses
                       ..clear()
                       ..addAll(next);
@@ -231,14 +232,14 @@ class _ConditionEditorState extends State<_ConditionEditor> {
                 ),
             ]),
             row('Priority', [
-              for (final priority in WebworkTodoPriority.values)
+              for (final priority in TomTodoPriority.values)
                 FilterChip(
                   key: Key('webwork-condition-priority-${priority.wire}'),
                   label: Text(priority.wire),
                   selected: _priorities.contains(priority),
                   onSelected: (_) => setState(() {
                     final next = _toggled(
-                        _priorities, priority, WebworkTodoPriority.values);
+                        _priorities, priority, TomTodoPriority.values);
                     _priorities
                       ..clear()
                       ..addAll(next);
@@ -313,8 +314,8 @@ class _ConditionEditorState extends State<_ConditionEditor> {
     final from = condition.dueFrom;
     final to = condition.dueTo;
     return [
-      if (from != null) 'from ${WebworkTodo.encodeDate(from)}',
-      if (to != null) 'to ${WebworkTodo.encodeDate(to)}',
+      if (from != null) 'from ${TomTodo.encodeDate(from)}',
+      if (to != null) 'to ${TomTodo.encodeDate(to)}',
     ].join(' ');
   }
 }

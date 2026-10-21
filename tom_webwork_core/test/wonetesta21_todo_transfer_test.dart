@@ -4,6 +4,7 @@ library;
 
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const _root = '00000000-0000-4000-8000-0000000021a1';
 const _list = '00000000-0000-4000-8000-0000000021a2';
@@ -49,16 +50,16 @@ WebworkDocument _doc() {
   codec.storeListInSection(
     document.sections[_list]!,
     WebworkTodoList(items: [
-      WebworkTodo(id: _a, title: 'A', dependencies: [_b]),
-      WebworkTodo(id: _b, title: 'B', status: WebworkTodoStatus.inProgress),
-      WebworkTodo(id: _c, title: 'C', blockedBy: [_b]),
+      TomTodo(id: _a, title: 'A', dependencies: [_b]),
+      TomTodo(id: _b, title: 'B', status: TomTodoStatus.inProgress),
+      TomTodo(id: _c, title: 'C', blockedBy: [_b]),
     ]),
     label: 'seed',
   );
   return document;
 }
 
-List<WebworkTodo> _items(WebworkDocument d) =>
+List<TomTodo> _items(WebworkDocument d) =>
     const WebworkTodoCodec().listFromSection(d.sections[_list]!).items;
 
 void main() {
@@ -98,9 +99,9 @@ void main() {
     final source = WebworkTodoTransferSource.section(d.sections[_list]!);
     final transfer = WebworkTodoTransfer(
       todos: [
-        WebworkTodo(id: 'gq1_ajlv-x', title: 'X', tags: ['t'],
+        TomTodo(id: 'gq1_ajlv-x', title: 'X', tags: ['t'],
             due: DateTime.utc(2026, 11, 1), dependencies: [_a]),
-        WebworkTodo(id: _a, title: 'Twin'),
+        TomTodo(id: _a, title: 'Twin'),
       ],
       source: source,
     ).asMove();
@@ -125,9 +126,9 @@ void main() {
       'and reads back; a todo file pastes too; other text does not [1012]',
       () {
     final todos = [
-      WebworkTodo(id: 'gq1_ajlv-x', title: 'X: with a colon',
-          priority: WebworkTodoPriority.high, blockedBy: ['gq0_ajlv-y']),
-      WebworkTodo(id: 'gq2_ajlv-z', title: 'Z', description: 'two\nlines'),
+      TomTodo(id: 'gq1_ajlv-x', title: 'X: with a colon',
+          priority: TomTodoPriority.high, blockedBy: ['gq0_ajlv-y']),
+      TomTodo(id: 'gq2_ajlv-z', title: 'Z', description: 'two\nlines'),
     ];
     final text = webworkTodoTransferText(todos);
     expect(text, startsWith('- '));
@@ -151,7 +152,7 @@ void main() {
         label: 'Move 2 todos out');
     expect([for (final t in _items(d)) t.id], [_a]);
     webworkInsertTodosIntoSection(
-        d.sections[_list]!, [WebworkTodo(id: 'n', title: 'N')],
+        d.sections[_list]!, [TomTodo(id: 'n', title: 'N')],
         after: _a, label: 'Paste 1 todo');
     expect([for (final t in _items(d)) t.id], [_a, 'n']);
     expect(history.undoCount, before + 2);

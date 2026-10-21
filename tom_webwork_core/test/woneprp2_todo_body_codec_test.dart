@@ -3,7 +3,7 @@
 /// The claims below were first settled offline against an in-memory
 /// ordered-pair model. That harness could prove the codec *logic* but not the
 /// thing that actually breaks in production: a real key-order-preserving YAML
-/// emitter, a real `WebworkTodo` / `WebworkTodoIndex`, and a round-trip
+/// emitter, a real `TomTodo` / `WebworkTodoIndex`, and a round-trip
 /// through an on-disk `.webwork.yaml` bundle **and** a KDBX entry. This suite
 /// drives those.
 ///
@@ -26,6 +26,7 @@ import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_worktracker_core/todo.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import 'support/section_fixtures.dart';
@@ -44,12 +45,12 @@ const bundleStore = WebworkBundleStore();
 
 /// An item carrying **every** shared field (§2.2) — the round-trip is only
 /// meaningful if nothing is left unexercised.
-WebworkTodo fullItem() => WebworkTodo(
+TomTodo fullItem() => TomTodo(
       id: idItemA,
       title: 'Ship the C3 body codec',
       description: 'Wire the real codec over the real serialization.',
-      status: WebworkTodoStatus.inProgress,
-      priority: WebworkTodoPriority.high,
+      status: TomTodoStatus.inProgress,
+      priority: TomTodoPriority.high,
       due: DateTime.utc(2026, 8, 1),
       // Deliberately the form a Duration round-trip would destroy.
       estimate: 'P1D',
@@ -61,11 +62,11 @@ WebworkTodo fullItem() => WebworkTodo(
 /// omitted" is exercised alongside "every field survives".
 WebworkTodoList sampleList() => WebworkTodoList(items: [
       fullItem(),
-      WebworkTodo(id: idItemB, title: 'Second', status: WebworkTodoStatus.blocked),
-      WebworkTodo(
+      TomTodo(id: idItemB, title: 'Second', status: TomTodoStatus.blocked),
+      TomTodo(
         id: idItemC,
         title: 'Third',
-        status: WebworkTodoStatus.completed,
+        status: TomTodoStatus.completed,
         estimate: 'PT2H30M',
       ),
     ]);
@@ -138,7 +139,7 @@ void main() async {
         'are not emitted as [] [0727]', () {
       final section = todoSection(
         list: WebworkTodoList(items: [
-          WebworkTodo(id: idItemB, title: 'Bare', status: WebworkTodoStatus.notStarted),
+          TomTodo(id: idItemB, title: 'Bare', status: TomTodoStatus.notStarted),
         ]),
       );
       final fragment = const WebworkSectionCodec().encode(section);
@@ -151,9 +152,9 @@ void main() async {
     test('WONEPRP2-04: item order is verbatim, never sorted [0727]', () {
       // Ids descend while titles ascend: any sort on either key reorders.
       final list = WebworkTodoList(items: [
-        WebworkTodo(id: idItemC, title: 'Aaa', status: WebworkTodoStatus.notStarted),
-        WebworkTodo(id: idItemA, title: 'Bbb', status: WebworkTodoStatus.notStarted),
-        WebworkTodo(id: idItemB, title: 'Ccc', status: WebworkTodoStatus.notStarted),
+        TomTodo(id: idItemC, title: 'Aaa', status: TomTodoStatus.notStarted),
+        TomTodo(id: idItemA, title: 'Bbb', status: TomTodoStatus.notStarted),
+        TomTodo(id: idItemB, title: 'Ccc', status: TomTodoStatus.notStarted),
       ]);
       final decoded = codec.listFromSection(todoSection(list: list));
       expect(decoded.items.map((i) => i.id), [idItemC, idItemA, idItemB]);
@@ -393,8 +394,8 @@ void main() async {
       codec.storeListInSection(
         other,
         WebworkTodoList(items: [
-          WebworkTodo(
-              id: idItemB, title: 'From another doc', status: WebworkTodoStatus.notStarted),
+          TomTodo(
+              id: idItemB, title: 'From another doc', status: TomTodoStatus.notStarted),
         ]),
       );
 
@@ -405,10 +406,10 @@ void main() async {
       await annotations.addTodo(
         idOther,
         WebworkAnnotatedTodo(
-          todo: WebworkTodo(
+          todo: TomTodo(
               id: idItemC,
               title: 'Anchored note',
-              status: WebworkTodoStatus.notStarted),
+              status: TomTodoStatus.notStarted),
           envelope: WebworkAnnotationEnvelope(created: t0, author: 'alexis'),
         ),
       );

@@ -10,7 +10,7 @@ library;
 
 import 'board.dart';
 import 'section.dart';
-import 'todo.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 /// The content [createSection] gives a section of [type] when none is stated,
 /// or null for an empty body.
@@ -36,9 +36,9 @@ Map<String, Object?>? webworkNewSectionContent(WebworkSectionType type) =>
 /// once. They are ordinary columns, renamed and deleted like any other.
 WebworkBoard webworkDefaultBoard() => WebworkBoard(columns: [
       for (final (name, status) in const [
-        ('To do', WebworkTodoStatus.notStarted),
-        ('In progress', WebworkTodoStatus.inProgress),
-        ('Done', WebworkTodoStatus.completed),
+        ('To do', TomTodoStatus.notStarted),
+        ('In progress', TomTodoStatus.inProgress),
+        ('Done', TomTodoStatus.completed),
       ])
         WebworkBoardColumn.condition(
           name: name,

@@ -13,10 +13,10 @@ import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:highlight/highlight.dart' as hl;
 import 'package:markdown/markdown.dart' as md;
 import 'package:path/path.dart' as p;
-import 'package:tom_webwork_ui/tom_webwork_ui.dart' show webworkReadableOn;
 
 import 'markdown_outline.dart';
 
@@ -406,7 +406,7 @@ class _Painter {
     final dark = theme.brightness == Brightness.dark;
     final background = scheme.surfaceContainerHighest;
     Color hue(int onDark, int onLight) =>
-        webworkReadableOn(Color(dark ? onDark : onLight), background);
+        tomReadableOn(Color(dark ? onDark : onLight), background);
     return {
       'keyword': hue(0xFFC792EA, 0xFF7B1FA2),
       'built_in': hue(0xFF82AAFF, 0xFF1565C0),

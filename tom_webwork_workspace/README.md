@@ -105,10 +105,12 @@ showing the same file:
 ## Todo files (D36 §7)
 
 A `*.todo.yaml` opens in `WebworkTodoFileEditor`, which reads the file into
-the shared todo model and draws it with `tom_webwork_todos`'s row, menu and
-details editor — the same widgets a todo section uses.
+the shared todo model and draws it with `tom_reusable_ui`'s row, menu and
+details editor — the same widgets a todo section uses. The model and the file
+codec are `tom_worktracker_core`'s, so Worktracker edits a todo file the same
+way.
 
-- **Writing keeps the file.** `WebworkTodoFile` locates each todo by the
+- **Writing keeps the file.** `TomTodoFile` locates each todo by the
   parser's spans; a change rewrites only that todo's changed keys and copies
   every other key, comment and todo verbatim, so the header — the schema line,
   an ACTIVE SET block — keeps its bytes. Keys the model does not know are kept.
@@ -127,7 +129,9 @@ details editor — the same widgets a todo section uses.
   tool's, with the warning when the base is already used under another code.
 - **Archive and delete** move a todo to the `-archived` or `-deleted` sibling,
   stamped with the date, and an archived completed todo's decisions are copied
-  to `decisions.<quest>.md` in the workspace tooling's format. The move is one
+  to `decisions.<quest>.md` in the workspace tooling's format. What the three
+  files read afterwards is `tom_worktracker_core`'s `tomPlanTodoRelocation`;
+  `WebworkTodoRelocator` writes them, target first. The move is one
   entry in the file's history; undoing it puts all three files back, and
   refuses when one of them changed since.
 - **Views.** The list (filters, drag to reorder, the header's file-level keys),

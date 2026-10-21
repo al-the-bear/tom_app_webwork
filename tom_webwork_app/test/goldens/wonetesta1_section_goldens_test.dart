@@ -111,7 +111,7 @@ void main() {
     expect(tester.takeException(), isNull);
     // D8 §4 on a phone (wonetestb11): badges take a line of their own, so a
     // title is never cut to make room for them.
-    expect(find.byKey(const Key('webwork-todo-badges-below-t1')),
+    expect(find.byKey(const Key('tom-todo-badges-below-t1')),
         findsOneWidget);
     await expectShot(
       tester,

@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
+import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 const idRoot = 'b6100000-0000-4000-8000-000000000001';
 const idTodos = 'b6100000-0000-4000-8000-000000000002';
@@ -72,10 +74,10 @@ WebworkDocument documentWith(List<WebworkSection> sections) {
   return document;
 }
 
-WebworkTodo itemOf(WebworkSection s, String id) =>
+TomTodo itemOf(WebworkSection s, String id) =>
     todoCodec.listFromSection(s).byId(id)!;
 
-List<WebworkTodo> itemsOf(WebworkSection s) =>
+List<TomTodo> itemsOf(WebworkSection s) =>
     todoCodec.listFromSection(s).items;
 
 Widget host(Widget child) => MaterialApp(
@@ -96,7 +98,7 @@ void main() {
       await t.pump();
 
       final done = itemOf(section, 'i1');
-      expect(done.status, WebworkTodoStatus.completed);
+      expect(done.status, TomTodoStatus.completed);
       expect(done.completedBy, 'alexis');
       expect(done.completedDate, today);
       expect(stack.undoCount, 1);
@@ -116,7 +118,7 @@ void main() {
       await t.pump();
 
       final reopened = itemOf(section, 'i2');
-      expect(reopened.status, WebworkTodoStatus.notStarted);
+      expect(reopened.status, TomTodoStatus.notStarted);
       expect(reopened.completedBy, isNull);
       expect(reopened.completedDate, isNull);
     });
@@ -188,13 +190,13 @@ void main() {
 
   testWidgets('WONETESTB6-W6: completing in the details editor records the '
       'completer [1013]', (t) async {
-    WebworkTodo? saved;
+    TomTodo? saved;
     await t.pumpWidget(MaterialApp(
       home: Builder(
         builder: (context) => TextButton(
-          onPressed: () async => saved = await showWebworkTodoDetails(
+          onPressed: () async => saved = await showTomTodoDetails(
             context,
-            todo: WebworkTodo(id: 'i1', title: 'Write the spec'),
+            todo: TomTodo(id: 'i1', title: 'Write the spec'),
             candidates: const [],
             author: 'alexis',
           ),
@@ -204,15 +206,15 @@ void main() {
     ));
     await t.tap(find.text('open'));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('webwork-todo-details-status')));
+    await t.tap(find.byKey(const Key('tom-todo-details-status')));
     await t.pumpAndSettle();
     await t.tap(find.text('completed').last);
     await t.pumpAndSettle();
-    await t.ensureVisible(find.byKey(const Key('webwork-todo-details-save')));
-    await t.tap(find.byKey(const Key('webwork-todo-details-save')));
+    await t.ensureVisible(find.byKey(const Key('tom-todo-details-save')));
+    await t.tap(find.byKey(const Key('tom-todo-details-save')));
     await t.pumpAndSettle();
 
-    expect(saved!.status, WebworkTodoStatus.completed);
+    expect(saved!.status, TomTodoStatus.completed);
     expect(saved!.completedBy, 'alexis');
     expect(saved!.completedDate, today);
   });
@@ -243,17 +245,17 @@ void main() {
     await gesture.up();
     await t.pumpAndSettle();
 
-    expect(itemOf(todos, 'i1').status, WebworkTodoStatus.completed);
+    expect(itemOf(todos, 'i1').status, TomTodoStatus.completed);
     expect(itemOf(todos, 'i1').completedBy, 'kim');
     expect(stack.undoCount, 1);
   });
 
   testWidgets('WONETESTB6-W8: the annotation row completes as the panel\'s '
       'author [1013]', (t) async {
-    WebworkTodo? reported;
+    TomTodo? reported;
     await t.pumpWidget(host(WebworkAnnotationTodoRow(
       data: WebworkAnnotationTodoContext(
-        todo: WebworkTodo(id: 'a1', title: 'Anchored'),
+        todo: TomTodo(id: 'a1', title: 'Anchored'),
         readOnly: false,
         author: 'alexis',
         onChanged: (edited) => reported = edited,
@@ -262,7 +264,7 @@ void main() {
     await t.tap(find.byType(Checkbox));
     await t.pump();
 
-    expect(reported!.status, WebworkTodoStatus.completed);
+    expect(reported!.status, TomTodoStatus.completed);
     expect(reported!.completedBy, 'alexis');
     expect(reported!.completedDate, today);
   });

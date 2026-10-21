@@ -4,19 +4,19 @@ import '../serialize/serialized_block.dart';
 import 'document.dart';
 import 'mutation.dart';
 import 'section.dart';
-import 'todo.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 /// The C3 `todo` body (D8 §2.1): an **ordered** item list.
 ///
 /// List order is user-meaningful — it is the display order — so the codec
 /// preserves it verbatim and never sorts.
 class WebworkTodoList {
-  final List<WebworkTodo> items;
+  final List<TomTodo> items;
 
-  WebworkTodoList({List<WebworkTodo>? items}) : items = items ?? [];
+  WebworkTodoList({List<TomTodo>? items}) : items = items ?? [];
 
   /// The item with [id], or null.
-  WebworkTodo? byId(String id) {
+  TomTodo? byId(String id) {
     for (final item in items) {
       if (item.id == id) return item;
     }
@@ -24,10 +24,10 @@ class WebworkTodoList {
   }
 
   /// Items in the **done group** (D8 §2.2): `completed` and `cancelled`.
-  Iterable<WebworkTodo> get done => items.where((i) => i.isDone);
+  Iterable<TomTodo> get done => items.where((i) => i.isDone);
 
   /// Items outside the done group, in stored order.
-  Iterable<WebworkTodo> get open => items.where((i) => !i.isDone);
+  Iterable<TomTodo> get open => items.where((i) => !i.isDone);
 }
 
 /// Codec between [WebworkTodoList] and the C3 `todo` `content` map
@@ -48,7 +48,7 @@ class WebworkTodoCodec {
     return WebworkTodoList(items: [
       for (final item in raw)
         if (item is Map)
-          WebworkTodo.fromMap(item)
+          TomTodo.fromMap(item)
         else
           throw FormatException('Todo item is not a map: $item'),
     ]);
@@ -94,10 +94,10 @@ class WebworkTodoCodec {
   List<WebworkSerializedBlock> projectBody(WebworkProjectionContext context) =>
       project(listFromSection(context.section));
 
-  WebworkListItemBlock projectItem(WebworkTodo item) {
+  WebworkListItemBlock projectItem(TomTodo item) {
     final facets = <String>[
       if (item.priority != null) item.priority!.wire,
-      if (item.due != null) 'due ${WebworkTodo.encodeDate(item.due!)}',
+      if (item.due != null) 'due ${TomTodo.encodeDate(item.due!)}',
       if (item.estimate != null) item.estimate!,
     ];
     return WebworkListItemBlock(

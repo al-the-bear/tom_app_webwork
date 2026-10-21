@@ -19,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const idRoot = '00000000-0000-4000-8000-000000000001';
 const idTodos = '11111111-1111-4111-8111-111111111111';
@@ -141,18 +142,18 @@ void main() {
 
       await tester.tap(find.byIcon(Icons.more_horiz).first);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('webwork-todo-details')));
+      await tester.tap(find.byKey(const Key('tom-todo-details')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('webwork-todo-details-status')));
+      await tester.tap(find.byKey(const Key('tom-todo-details-status')));
       await tester.pumpAndSettle();
       expect(find.text('decision-needed'), findsWidgets);
       await tester.tap(find.text('decision-needed').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('webwork-todo-details-save')));
+      await tester.tap(find.byKey(const Key('tom-todo-details-save')));
       await tester.pumpAndSettle();
 
       expect(todoCodec.listFromSection(section).items.first.status,
-          WebworkTodoStatus.decisionNeeded);
+          TomTodoStatus.decisionNeeded);
       // The row's checkbox is unchecked, so the status is said by a badge.
       expect(find.text('decision-needed'), findsOneWidget);
       expect(history.undoCount, 1);
@@ -329,7 +330,7 @@ void main() {
       final editor = find.byKey(const Key('webwork-condition-editor'));
       expect(editor, findsOneWidget);
       // The six statuses, decision-needed among them, and the item's tag.
-      for (final status in WebworkTodoStatus.values) {
+      for (final status in TomTodoStatus.values) {
         expect(find.byKey(Key('webwork-condition-status-${status.wire}')),
             findsOneWidget);
       }
@@ -443,7 +444,7 @@ void main() {
 
       expect(find.textContaining('has no condition yet'), findsOneWidget);
       expect(todoCodec.listFromSection(todos).items.first.status,
-          WebworkTodoStatus.notStarted);
+          TomTodoStatus.notStarted);
     });
   });
 }

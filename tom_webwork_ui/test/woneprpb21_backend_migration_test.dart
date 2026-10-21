@@ -36,6 +36,7 @@ import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import 'support/durable_annotation_store.dart';
 
@@ -66,7 +67,7 @@ WebworkComment _comment(String id, String body) => WebworkComment(
     );
 
 WebworkAnnotatedTodo _todo(String id) => WebworkAnnotatedTodo(
-      todo: WebworkTodo(id: id, title: 'ship it'),
+      todo: TomTodo(id: id, title: 'ship it'),
       envelope: WebworkAnnotationEnvelope(
         created: DateTime.utc(2026),
         author: 'alexis',

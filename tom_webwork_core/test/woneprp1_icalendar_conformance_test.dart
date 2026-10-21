@@ -19,6 +19,7 @@ import 'dart:io';
 import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const _codec = WebworkICalendarCodec();
 
@@ -64,9 +65,9 @@ void main() {
       expect(t.id, 't-1');
       expect(t.title, 'Write the report');
       expect(t.description, 'Two pages.');
-      expect(t.status, WebworkTodoStatus.inProgress);
+      expect(t.status, TomTodoStatus.inProgress);
       expect(t.due, DateTime.utc(2026, 8, 1));
-      expect(t.priority, WebworkTodoPriority.high);
+      expect(t.priority, TomTodoPriority.high);
       expect(result.todos.single.sectionId,
           '7f3c9e21-1111-4a5b-8c6d-000000000001');
     });
@@ -78,10 +79,10 @@ void main() {
 
     test('every status maps both ways', () {
       const wire = {
-        'NEEDS-ACTION': WebworkTodoStatus.notStarted,
-        'IN-PROCESS': WebworkTodoStatus.inProgress,
-        'COMPLETED': WebworkTodoStatus.completed,
-        'CANCELLED': WebworkTodoStatus.cancelled,
+        'NEEDS-ACTION': TomTodoStatus.notStarted,
+        'IN-PROCESS': TomTodoStatus.inProgress,
+        'COMPLETED': TomTodoStatus.completed,
+        'CANCELLED': TomTodoStatus.cancelled,
       };
       wire.forEach((value, expected) {
         final t = _codec
@@ -100,10 +101,10 @@ void main() {
       // to a legal VTODO value rather than emit a non-standard one.
       final out = _codec.encode(todos: [
         WebworkICalTodo(
-            todo: WebworkTodo(
+            todo: TomTodo(
                 id: 'b1',
                 title: 'Blocked',
-                status: WebworkTodoStatus.blocked)),
+                status: TomTodoStatus.blocked)),
       ]);
       expect(out, contains('STATUS:NEEDS-ACTION\r\n'));
     });
@@ -115,7 +116,7 @@ void main() {
           .todos
           .single
           .todo;
-      expect(t.status, WebworkTodoStatus.completed);
+      expect(t.status, TomTodoStatus.completed);
     });
 
     test('PERCENT-COMPLETE between 0 and 100 implies in-progress', () {
@@ -125,17 +126,17 @@ void main() {
           .todos
           .single
           .todo;
-      expect(t.status, WebworkTodoStatus.inProgress);
+      expect(t.status, TomTodoStatus.inProgress);
     });
 
     test('every priority level round-trips through the 1–9 bands', () {
-      for (final level in WebworkTodoPriority.values) {
+      for (final level in TomTodoPriority.values) {
         final out = _codec.encode(todos: [
           WebworkICalTodo(
-              todo: WebworkTodo(
+              todo: TomTodo(
                   id: 'p',
                   title: 'P',
-                  status: WebworkTodoStatus.notStarted,
+                  status: TomTodoStatus.notStarted,
                   priority: level)),
         ]);
         final back = _codec.decode(out).todos.single.todo;
@@ -343,7 +344,7 @@ void main() {
       late final String raw = read('caldav_nextcloud_tasks.ics');
       late final result = _codec.decode(raw);
 
-      WebworkTodo titled(String title) => result.todos
+      TomTodo titled(String title) => result.todos
           .map((t) => t.todo)
           .singleWhere((t) => t.title.startsWith(title));
 
@@ -395,27 +396,27 @@ void main() {
 
       test('all four wire statuses arrive as their D8 status', () {
         expect(titled('Draft the release notes').status,
-            WebworkTodoStatus.notStarted);
+            TomTodoStatus.notStarted);
         expect(titled('Review the merge view').status,
-            WebworkTodoStatus.inProgress);
+            TomTodoStatus.inProgress);
         expect(titled('Archive the old fixtures').status,
-            WebworkTodoStatus.completed);
+            TomTodoStatus.completed);
         expect(titled('Rename the settings group').status,
-            WebworkTodoStatus.cancelled);
+            TomTodoStatus.cancelled);
       });
 
       test('the 0–9 priority scale lands in its bands, and 0 is no priority',
           () {
         expect(titled('Draft the release notes').priority,
-            WebworkTodoPriority.critical); // 1
+            TomTodoPriority.critical); // 1
         expect(titled('Order the test devices').priority,
-            WebworkTodoPriority.high); // 3
+            TomTodoPriority.high); // 3
         expect(titled('Review the merge view').priority,
-            WebworkTodoPriority.medium); // 5
+            TomTodoPriority.medium); // 5
         expect(titled('Write the long summary').priority,
-            WebworkTodoPriority.low); // 7
+            TomTodoPriority.low); // 7
         expect(titled('Archive the old fixtures').priority,
-            WebworkTodoPriority.low); // 9
+            TomTodoPriority.low); // 9
         expect(titled('Rename the settings group').priority, isNull); // 0
       });
 

@@ -34,6 +34,7 @@ library;
 
 import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:tom_core_formula/tom_core_formula.dart';
+import 'package:tom_worktracker_core/todo.dart';
 import '../model/rich_text_sets.dart';
 import '../model/appointment.dart';
 import '../model/board.dart';
@@ -43,7 +44,6 @@ import '../model/rich_text.dart';
 import '../model/script.dart';
 import '../model/section.dart';
 import '../model/sheet.dart';
-import '../model/todo.dart';
 import '../model/todo_list.dart';
 import '../ops/sheet_structure.dart';
 import '../serialize/print_job.dart';
@@ -582,13 +582,13 @@ class WebworkTodoContentView extends WebworkContentView {
   /// kept because the re-parse is a *performance* property, and memoising it is
   /// the obvious optimisation for somebody who would have no way to know it was
   /// load-bearing.
-  List<WebworkTodo> get items => [for (final item in _list.items) item.copy()];
+  List<TomTodo> get items => [for (final item in _list.items) item.copy()];
 
   /// The item with [id], or null.
-  WebworkTodo? item(String id) => _list.byId(id)?.copy();
+  TomTodo? item(String id) => _list.byId(id)?.copy();
 
   /// Appends an item, or inserts it at [index].
-  WebworkTodo add({
+  TomTodo add({
     required String id,
     required String title,
     String? description,
@@ -609,17 +609,17 @@ class WebworkTodoContentView extends WebworkContentView {
     // same facts a checklist row records (D8 §2.1). A script has no identity,
     // so `author` and `completed_by` stay absent.
     final today = DateTime.now();
-    final item = WebworkTodo(
+    final item = TomTodo(
       id: id,
       title: title,
       description: description,
-      priority: priority == null ? null : WebworkTodoPriority.fromWire(priority),
+      priority: priority == null ? null : TomTodoPriority.fromWire(priority),
       due: due,
       estimate: estimate,
       tags: tags,
     )
       ..recordCreation(on: today)
-      ..changeStatus(WebworkTodoStatus.fromWire(status), on: today);
+      ..changeStatus(TomTodoStatus.fromWire(status), on: today);
     list.items.insert(index ?? list.items.length, item);
     _store(list);
     return item;
@@ -633,7 +633,7 @@ class WebworkTodoContentView extends WebworkContentView {
 
   /// Ticks [id] to `completed`. The single most common thing a script does to a
   /// todo, spelled so it does not need the enum's wire name.
-  void complete(String id) => setStatus(id, WebworkTodoStatus.completed.wire);
+  void complete(String id) => setStatus(id, TomTodoStatus.completed.wire);
 
   /// Updates the named fields of [id]. Fields not named are left as they are;
   /// there is deliberately no "clear this field" spelling on this surface,
@@ -658,9 +658,9 @@ class WebworkTodoContentView extends WebworkContentView {
     if (title != null) item.title = title;
     if (description != null) item.description = description;
     if (status != null) {
-      item.changeStatus(WebworkTodoStatus.fromWire(status), on: DateTime.now());
+      item.changeStatus(TomTodoStatus.fromWire(status), on: DateTime.now());
     }
-    if (priority != null) item.priority = WebworkTodoPriority.fromWire(priority);
+    if (priority != null) item.priority = TomTodoPriority.fromWire(priority);
     if (due != null) item.due = due;
     if (estimate != null) item.estimate = estimate;
     if (tags != null) item.tags = List.of(tags);

@@ -21,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const idRoot = '00000000-0000-4000-8000-000000000001';
 const idTodos = '11111111-1111-4111-8111-111111111111';
@@ -90,7 +91,7 @@ Widget host(Widget child) => MaterialApp(
       home: Scaffold(body: SizedBox(width: 1200, height: 800, child: child)),
     );
 
-List<WebworkTodo> itemsOf(WebworkSection s) =>
+List<TomTodo> itemsOf(WebworkSection s) =>
     todoCodec.listFromSection(s).items;
 
 WebworkBoard boardOf(WebworkSection s) => boardCodec.boardFromSection(s);
@@ -118,7 +119,7 @@ void main() {
       await t.tap(find.byType(Checkbox).first);
       await t.pump();
 
-      expect(itemsOf(section).first.status, WebworkTodoStatus.completed);
+      expect(itemsOf(section).first.status, TomTodoStatus.completed);
       expect(stack.undoCount, 1);
 
       await stack.undo();
@@ -127,7 +128,7 @@ void main() {
       expect(stack.canRedo, isTrue);
 
       await stack.redo();
-      expect(itemsOf(section).first.status, WebworkTodoStatus.completed,
+      expect(itemsOf(section).first.status, TomTodoStatus.completed,
           reason: 'an entry that only goes one way is an escape hatch, not '
               'history');
     });
@@ -214,7 +215,7 @@ void main() {
       );
 
       // Both bodies changed.
-      expect(itemsOf(todos).first.status, WebworkTodoStatus.completed);
+      expect(itemsOf(todos).first.status, TomTodoStatus.completed);
       expect(boardOf(board).columns.last.order, isEmpty);
 
       expect(stack.undoCount, 1,
@@ -250,7 +251,7 @@ void main() {
       expect(stack.redoCount, 1);
       await stack.redo();
 
-      expect(itemsOf(todos).first.status, WebworkTodoStatus.completed);
+      expect(itemsOf(todos).first.status, TomTodoStatus.completed);
       expect(boardOf(board).columns.last.order, isEmpty,
           reason: 'a redo that restored only one body would mean the group is '
               'assembled on the way down and not on the way back');
@@ -307,7 +308,7 @@ void main() {
       await store.addTodo(
         idText,
         WebworkAnnotatedTodo(
-          todo: WebworkTodo(id: 'anchored-1', title: 'Review the draft'),
+          todo: TomTodo(id: 'anchored-1', title: 'Review the draft'),
           envelope: WebworkAnnotationEnvelope(
             created: DateTime.utc(2026, 7, 1),
             author: 'alexis',
@@ -355,7 +356,7 @@ void main() {
       await dragCardOnto(
           t, find.text('Review the draft'), find.text('Celebrate'));
 
-      expect(anchored(b.store).todo.status, WebworkTodoStatus.completed);
+      expect(anchored(b.store).todo.status, TomTodoStatus.completed);
       // D11 §8.1 rule 7: the board's author is the editor; the author stays.
       expect(anchored(b.store).envelope.editedBy, 'grace');
       expect(anchored(b.store).envelope.author, 'alexis');
@@ -373,7 +374,7 @@ void main() {
       await t.runAsync(b.stack.redo);
       await t.pumpAndSettle();
 
-      expect(anchored(b.store).todo.status, WebworkTodoStatus.completed);
+      expect(anchored(b.store).todo.status, TomTodoStatus.completed);
     });
 
     testWidgets(
@@ -398,7 +399,7 @@ void main() {
       expect(shown(), contains('Other people will not see the move'),
           reason: 'what it affects');
 
-      expect(anchored(b.store).todo.status, WebworkTodoStatus.completed,
+      expect(anchored(b.store).todo.status, TomTodoStatus.completed,
           reason: 'applied here, which is what the message says');
       expect(b.stack.undoCount, 1,
           reason: 'a failed send must not cost the act its place in the '

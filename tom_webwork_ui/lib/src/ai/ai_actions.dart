@@ -7,6 +7,7 @@ import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:uuid/uuid.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import '../controller/workspace_controller.dart';
 import '../shell/app_state.dart';
@@ -389,7 +390,7 @@ class WebworkAiActionRun extends TomDockedAiRun {
   /// complete this task" about a completed task is not a thing a user means.
   String? _defaultTarget() {
     if (action != WebworkAiAction.todoExecution) return null;
-    final items = todos?.items ?? const <WebworkTodo>[];
+    final items = todos?.items ?? const <TomTodo>[];
     if (items.isEmpty) return null;
     return items.firstWhere((t) => !t.isDone, orElse: () => items.first).id;
   }
@@ -519,9 +520,9 @@ class WebworkAiActionRun extends TomDockedAiRun {
     notifyListeners();
   }
 
-  WebworkTodo? _targetOf(String? id) {
+  TomTodo? _targetOf(String? id) {
     if (id == null) return null;
-    for (final todo in todos?.items ?? const <WebworkTodo>[]) {
+    for (final todo in todos?.items ?? const <TomTodo>[]) {
       if (todo.id == id) return todo;
     }
     return null;
@@ -766,7 +767,7 @@ class _AiActionRunView extends StatelessWidget {
   }
 
   Widget _targetPicker() {
-    final items = run.todos?.items ?? const <WebworkTodo>[];
+    final items = run.todos?.items ?? const <TomTodo>[];
     if (items.isEmpty) return const SizedBox.shrink();
     return DropdownButton<String>(
       key: const Key('webwork-ai-todo-target'),

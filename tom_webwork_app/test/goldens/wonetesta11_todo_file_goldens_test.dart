@@ -18,10 +18,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_app/main.dart';
-import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 import '../ui_flows/support/ui_flow.dart' show FakeAiTransport, settle;
 import 'support/golden_harness.dart';
@@ -186,7 +186,7 @@ Future<void> _shot(WidgetTester tester, String name) async {
 }
 
 Finder _row(String id) =>
-    find.byWidgetPredicate((w) => w is WebworkTodoRow && w.item.id == id);
+    find.byWidgetPredicate((w) => w is TomTodoRow && w.item.id == id);
 
 void _case(
   String id,
@@ -242,7 +242,7 @@ void main() {
       ),
     );
     await settle(tester);
-    await tester.tap(find.byKey(const Key('webwork-todo-details')));
+    await tester.tap(find.byKey(const Key('tom-todo-details')));
     await settle(tester);
     expect(find.text('Which bin'), findsWidgets);
     await _shot(tester, 'details');

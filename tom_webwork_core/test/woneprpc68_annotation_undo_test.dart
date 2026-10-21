@@ -26,6 +26,7 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import 'woneprp6_github_issue_store_test.dart' as gh;
 
@@ -59,7 +60,7 @@ Future<bool> journalSaysPresent(
 
 WebworkAnnotatedTodo anchoredTodo({String title = 'Review the draft'}) =>
     WebworkAnnotatedTodo(
-      todo: WebworkTodo(
+      todo: TomTodo(
         id: 'c6800000-0000-4000-8000-0000000000aa',
         title: title,
       ),
@@ -299,7 +300,7 @@ void main() {
         'record [0921]', () async {
       final edit = await index.setStatus(
         anchoredTodo().id,
-        WebworkTodoStatus.completed,
+        TomTodoStatus.completed,
         on: _today,
       );
       final collaboration = edit as WebworkCollaborationTodoEdit;
@@ -325,25 +326,25 @@ void main() {
     test('C68-05: the write is undoable AND redoable [0921]', () async {
       final edit = await index.setStatus(
         anchoredTodo().id,
-        WebworkTodoStatus.completed,
+        TomTodoStatus.completed,
         on: _today,
       );
       expect(
         store.annotationsFor(idSection).todos.single.todo.status,
-        WebworkTodoStatus.completed,
+        TomTodoStatus.completed,
       );
 
       await edit!.undo();
       expect(
         store.annotationsFor(idSection).todos.single.todo.status,
-        WebworkTodoStatus.notStarted,
+        TomTodoStatus.notStarted,
         reason: 'undo restores the previous status',
       );
 
       await edit.undo();
       expect(
         store.annotationsFor(idSection).todos.single.todo.status,
-        WebworkTodoStatus.completed,
+        TomTodoStatus.completed,
         reason:
             'and the same call again is the redo — the reversal it '
             'produced is kept, which the hand-rolled one never was',
@@ -356,7 +357,7 @@ void main() {
         final before = store.annotationsFor(idSection).todos.single;
         final edit = await index.setStatus(
           anchoredTodo().id,
-          WebworkTodoStatus.completed,
+          TomTodoStatus.completed,
         on: _today,
         );
         expect(
@@ -385,7 +386,7 @@ void main() {
         final before = store.annotationsFor(idSection).todos.single;
         final edit = await index.setStatus(
           anchoredTodo().id,
-          WebworkTodoStatus.notStarted,
+          TomTodoStatus.notStarted,
         on: _today,
         );
         expect(edit, isNull);

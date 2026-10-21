@@ -8,11 +8,12 @@
 library;
 
 import 'package:tom_core_query/tom_core_query.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import 'document.dart';
 import 'mutation.dart';
 import 'section.dart';
-import 'todo.dart';
+import 'todo_index.dart';
 
 // ── §5.3 sort keys ────────────────────────────────────────────────────────
 
@@ -156,8 +157,8 @@ class WebworkMatchCondition {
 
   final List<WebworkSectionType> types;
   final List<String> categories;
-  final List<WebworkTodoStatus> statuses;
-  final List<WebworkTodoPriority> priorities;
+  final List<TomTodoStatus> statuses;
+  final List<TomTodoPriority> priorities;
 
   /// The keyword form of `due`. Mutually exclusive with [dueFrom]/[dueTo].
   final WebworkDueKeyword? dueKeyword;
@@ -215,8 +216,8 @@ class WebworkMatchCondition {
       map[keyDue] = dueKeyword!.wire;
     } else if (dueFrom != null || dueTo != null) {
       map[keyDue] = {
-        if (dueFrom != null) 'from': WebworkTodo.encodeDate(dueFrom!),
-        if (dueTo != null) 'to': WebworkTodo.encodeDate(dueTo!),
+        if (dueFrom != null) 'from': TomTodo.encodeDate(dueFrom!),
+        if (dueTo != null) 'to': TomTodo.encodeDate(dueTo!),
       };
     }
     if (tags.isNotEmpty) map[_keyTag] = _collapse(tags);
@@ -248,8 +249,8 @@ class WebworkMatchCondition {
           throw FormatException('Unknown due window key: "$key"');
         }
       }
-      if (due['from'] != null) dueFrom = WebworkTodo.decodeDate(due['from']!);
-      if (due['to'] != null) dueTo = WebworkTodo.decodeDate(due['to']!);
+      if (due['from'] != null) dueFrom = TomTodo.decodeDate(due['from']!);
+      if (due['to'] != null) dueTo = TomTodo.decodeDate(due['to']!);
       if (dueFrom == null && dueTo == null) {
         throw const FormatException(
           'A due window must set at least one of "from" / "to"',
@@ -264,10 +265,10 @@ class WebworkMatchCondition {
       types: _list(keyType, map[keyType]).map(WebworkSectionType.parse).toList(),
       categories: _list(keyCategory, map[keyCategory]),
       statuses: _list(keyStatus, map[keyStatus])
-          .map(WebworkTodoStatus.fromWire)
+          .map(TomTodoStatus.fromWire)
           .toList(),
       priorities: _list(keyPriority, map[keyPriority])
-          .map(WebworkTodoPriority.fromWire)
+          .map(TomTodoPriority.fromWire)
           .toList(),
       dueKeyword: dueKeyword,
       dueFrom: dueFrom,
@@ -359,7 +360,7 @@ class WebworkMatchCondition {
         terms.add(TomQueryTerm(
           keyStatus,
           TomAnyOf([
-            for (final s in WebworkTodoStatus.values)
+            for (final s in TomTodoStatus.values)
               if (!_isDone(s)) s.wire,
           ]),
         ));
@@ -382,9 +383,9 @@ class WebworkMatchCondition {
     return TomPropertyQuery(terms);
   }
 
-  static bool _isDone(WebworkTodoStatus status) =>
-      status == WebworkTodoStatus.completed ||
-      status == WebworkTodoStatus.cancelled;
+  static bool _isDone(TomTodoStatus status) =>
+      status == TomTodoStatus.completed ||
+      status == TomTodoStatus.cancelled;
 }
 
 // ── §5.1 columns and board ────────────────────────────────────────────────
@@ -536,7 +537,7 @@ class WebworkMilestone {
   WebworkMilestone({required DateTime target})
       : target = DateTime.utc(target.year, target.month, target.day);
 
-  Map<String, Object?> toMap() => {'target': WebworkTodo.encodeDate(target)};
+  Map<String, Object?> toMap() => {'target': TomTodo.encodeDate(target)};
 
   static WebworkMilestone fromMap(Map<dynamic, dynamic> map,
       {required String column}) {
@@ -551,7 +552,7 @@ class WebworkMilestone {
       throw FormatException(
           'Board column "$column": a milestone requires a "target" date');
     }
-    return WebworkMilestone(target: WebworkTodo.decodeDate(target));
+    return WebworkMilestone(target: TomTodo.decodeDate(target));
   }
 
   @override

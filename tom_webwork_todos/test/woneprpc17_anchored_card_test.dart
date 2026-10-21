@@ -21,6 +21,7 @@ import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const _idRoot = '00000000-0000-4000-8000-000000000001';
 const _idTodos = '11111111-1111-4111-8111-111111111111';
@@ -100,7 +101,7 @@ Future<_MemoryStore> _storeWith(String title) async {
   await store.addTodo(
     _idTodos,
     WebworkAnnotatedTodo(
-      todo: WebworkTodo(id: 'anch-1', title: title),
+      todo: TomTodo(id: 'anch-1', title: title),
       envelope: WebworkAnnotationEnvelope(
         author: 'tester',
         created: DateTime.utc(2026, 9, 18),
@@ -176,7 +177,7 @@ void main() {
 
     expect(
       store.annotationsFor(_idTodos).todos.single.todo.status,
-      WebworkTodoStatus.completed,
+      TomTodoStatus.completed,
       reason: 'the write-through routes it to its own store',
     );
     // No document write happened — nothing was pinned — so the entry holds
@@ -188,7 +189,7 @@ void main() {
 
     expect(
       store.annotationsFor(_idTodos).todos.single.todo.status,
-      WebworkTodoStatus.notStarted,
+      TomTodoStatus.notStarted,
     );
   });
 
@@ -217,7 +218,7 @@ void main() {
     await _dragOnto(t, find.text('Anchored on the list'), find.text('Done'));
     expect(
       store.annotationsFor(_idTodos).todos.single.todo.status,
-      WebworkTodoStatus.completed,
+      TomTodoStatus.completed,
     );
     expect(stack.undoCount, 1);
 
@@ -231,7 +232,7 @@ void main() {
     expect(labels.every((l) => l == 'Move card'), isTrue);
     expect(
       store.annotationsFor(_idTodos).todos.single.todo.status,
-      WebworkTodoStatus.notStarted,
+      TomTodoStatus.notStarted,
       reason: 'one Undo reverses the whole gesture',
     );
     expect(
@@ -281,7 +282,7 @@ void main() {
       _todoCodec.listFromSection(document.sections[_idTodos]!)
           .byId('body-1')!
           .status,
-      WebworkTodoStatus.notStarted,
+      TomTodoStatus.notStarted,
     );
   });
 

@@ -55,6 +55,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:tom_webwork_testkit/github_live_config.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const _uuid = Uuid();
 final _t0 = DateTime.utc(2026, 9, 22, 9);
@@ -225,7 +226,7 @@ void main() {
       await store.addTodo(
         sectionId,
         WebworkAnnotatedTodo(
-          todo: WebworkTodo(id: _uuid.v4(), title: 'Verify the retirement'),
+          todo: TomTodo(id: _uuid.v4(), title: 'Verify the retirement'),
           envelope:
               WebworkAnnotationEnvelope(created: _t0, author: 'woneprpc76'),
         ),

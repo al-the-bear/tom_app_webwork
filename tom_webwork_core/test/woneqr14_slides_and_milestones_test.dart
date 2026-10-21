@@ -15,6 +15,7 @@ import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import 'support/published_schemas.dart';
 
@@ -346,9 +347,9 @@ void main() {
         content: const WebworkTodoCodec().contentFromList(
           WebworkTodoList(
             items: [
-              WebworkTodo(id: 'i1', title: 'Ship beta', tags: ['beta']),
-              WebworkTodo(id: 'i2', title: 'Plan GA', tags: ['ga']),
-              WebworkTodo(id: 'i3', title: 'Both', tags: ['ga', 'beta']),
+              TomTodo(id: 'i1', title: 'Ship beta', tags: ['beta']),
+              TomTodo(id: 'i2', title: 'Plan GA', tags: ['ga']),
+              TomTodo(id: 'i3', title: 'Both', tags: ['ga', 'beta']),
             ],
           ),
         ),
@@ -399,7 +400,7 @@ void main() {
       expect(
         WebworkBoardDrop.plan(
           column: column,
-          item: WebworkTodo(id: 'i', title: 'x', tags: ['ga']),
+          item: TomTodo(id: 'i', title: 'x', tags: ['ga']),
           section: section,
           categories: const {},
           today: t0,
@@ -409,7 +410,7 @@ void main() {
       expect(
         WebworkBoardDrop.plan(
           column: column,
-          item: WebworkTodo(id: 'i', title: 'x', tags: ['beta']),
+          item: TomTodo(id: 'i', title: 'x', tags: ['beta']),
           section: section,
           categories: const {},
           today: t0,

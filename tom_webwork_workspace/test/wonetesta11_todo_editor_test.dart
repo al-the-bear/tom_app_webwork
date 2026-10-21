@@ -18,6 +18,8 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
+import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 import 'support/todo_fixtures.dart';
 
@@ -87,7 +89,7 @@ Future<(WebworkAppState, WebworkLocalWorkspaceHost)> _open(
 
 Finder _row(String id) =>
     find.byWidgetPredicate((w) =>
-        w is WebworkTodoRow && w.item.id == id);
+        w is TomTodoRow && w.item.id == id);
 
 void main() {
   setUp(() {
@@ -133,10 +135,10 @@ void main() {
     await _real(tester);
     final saved = _file(_todoPath).readAsStringSync();
     expect(host.isDirty(tab), isFalse);
-    final file = WebworkTodoFile.parse(saved);
-    expect(file.entries[0].todo!.status, WebworkTodoStatus.completed);
+    final file = TomTodoFile.parse(saved);
+    expect(file.entries[0].todo!.status, TomTodoStatus.completed);
     expect(file.entries[0].todo!.completedDate, DateTime.utc(2026, 10, 11));
-    expect(file.blockOf(1), WebworkTodoFile.parse(questTodoFile).blockOf(1));
+    expect(file.blockOf(1), TomTodoFile.parse(questTodoFile).blockOf(1));
 
     await tester.tap(find.byKey(const Key('webwork-action-undo')));
     await _real(tester);
@@ -176,7 +178,7 @@ void main() {
     await tester.tap(find.descendant(
         of: _row('gx3_ajka-harvest'), matching: find.byIcon(Icons.more_horiz)));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('webwork-todo-archive')));
+    await tester.tap(find.byKey(const Key('tom-todo-archive')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('webwork-todo-file-relocate')));
     await _real(tester);
@@ -199,7 +201,7 @@ void main() {
     final todos = board.document.sections.values
         .firstWhere((s) => s.type == WebworkSectionType.todo);
     final list = const WebworkTodoCodec().listFromSection(todos);
-    list.byId('gx1_ajka-plant')!.status = WebworkTodoStatus.inProgress;
+    list.byId('gx1_ajka-plant')!.status = TomTodoStatus.inProgress;
     board.document.updateContent(
         todos.id, const WebworkTodoCodec().contentFromList(list));
     await _real(tester);
@@ -207,9 +209,9 @@ void main() {
     final session = host.openSessionFor(tab)!;
     expect(session.history.last.label,
         'Move `gx1_ajka-plant` to in-progress');
-    final file = WebworkTodoFile.parse(session.text);
-    expect(file.entries[0].todo!.status, WebworkTodoStatus.inProgress);
-    expect(file.blockOf(2), WebworkTodoFile.parse(questTodoFile).blockOf(2));
+    final file = TomTodoFile.parse(session.text);
+    expect(file.entries[0].todo!.status, TomTodoStatus.inProgress);
+    expect(file.blockOf(2), TomTodoFile.parse(questTodoFile).blockOf(2));
   });
 
   testWidgets('WONETESTA11-W6: the aggregate lists every todo file under the '

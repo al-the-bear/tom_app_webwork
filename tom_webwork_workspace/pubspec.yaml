@@ -48,6 +48,12 @@ dependencies:
   # does it — the D6 package owns both, and the appflowy fork they stand on.
   tom_webwork_documents:
     path: ../tom_webwork_documents
+  # The shared todo model and the *.todo.yaml file codec.
+  tom_worktracker_core:
+    path: ../../tom_worktracker/tom_worktracker_core
+  # The todo row, details editor and badges.
+  tom_reusable_ui:
+    path: ../reusable/tom_reusable_ui
 
 dev_dependencies:
   tom_core_llm:

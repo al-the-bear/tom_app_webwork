@@ -118,6 +118,9 @@ dependencies:
   # Calendar values: appointments, recurrence, occurrence edits, iCalendar.
   tom_core_calendar:
     path: ../../tom_ai/core/tom_core_calendar
+  # The shared todo model and the *.todo.yaml file codec.
+  tom_worktracker_core:
+    path: ../../tom_worktracker/tom_worktracker_core
 
 dev_dependencies:
   # tool/future_expectations.dart reads the suites with their types resolved:

@@ -16,6 +16,7 @@ import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_d4rt/d4rt.dart';
 import 'package:tom_d4rt_dcli/d4rt_bridges.b.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 /// The import URI a script uses to reach the DOM.
 ///
@@ -942,27 +943,27 @@ BridgedClass _todoViewBridge() => BridgedClass(
 
 /// A todo item, read-only through the bridge.
 ///
-/// Read-only because a `WebworkTodo` handed out by [WebworkTodoContentView.items] is a
+/// Read-only because a `TomTodo` handed out by [WebworkTodoContentView.items] is a
 /// **detached copy** — writing to it would change nothing and would look like
 /// it had. Edits go through `view.update(id, …)`, which is the one path that
 /// reaches the body.
 BridgedClass _todoItemBridge() => BridgedClass(
-  nativeType: WebworkTodo,
+  nativeType: TomTodo,
   name: 'TodoItem',
   getters: {
-    'id': (_, target) => (target as WebworkTodo).id,
-    'title': (_, target) => (target as WebworkTodo).title,
-    'description': (_, target) => (target as WebworkTodo).description,
+    'id': (_, target) => (target as TomTodo).id,
+    'title': (_, target) => (target as TomTodo).title,
+    'description': (_, target) => (target as TomTodo).description,
     // The wire string the document stores, for the reason `Section.type` is
     // one: bridging the enum would add a second name for every status.
-    'status': (_, target) => (target as WebworkTodo).status.wire,
-    'priority': (_, target) => (target as WebworkTodo).priority?.wire,
-    'due': (_, target) => (target as WebworkTodo).due,
-    'estimate': (_, target) => (target as WebworkTodo).estimate,
-    'tags': (_, target) => List<String>.of((target as WebworkTodo).tags),
+    'status': (_, target) => (target as TomTodo).status.wire,
+    'priority': (_, target) => (target as TomTodo).priority?.wire,
+    'due': (_, target) => (target as TomTodo).due,
+    'estimate': (_, target) => (target as TomTodo).estimate,
+    'tags': (_, target) => List<String>.of((target as TomTodo).tags),
     'dependencies': (_, target) =>
-        List<String>.of((target as WebworkTodo).dependencies),
-    'isDone': (_, target) => (target as WebworkTodo).isDone,
+        List<String>.of((target as TomTodo).dependencies),
+    'isDone': (_, target) => (target as TomTodo).isDone,
   },
 );
 

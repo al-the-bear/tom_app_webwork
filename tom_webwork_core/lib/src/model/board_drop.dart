@@ -12,7 +12,7 @@ library;
 import 'board.dart';
 import 'board_projection.dart';
 import 'section.dart';
-import 'todo.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 /// The outcome of planning a drop onto a column.
 class WebworkBoardDropPlan {
@@ -22,10 +22,10 @@ class WebworkBoardDropPlan {
   final String? reason;
 
   /// The status the item would be given, or null for "leave unchanged".
-  final WebworkTodoStatus? status;
+  final TomTodoStatus? status;
 
   /// The priority the item would be given, or null for "leave unchanged".
-  final WebworkTodoPriority? priority;
+  final TomTodoPriority? priority;
 
   const WebworkBoardDropPlan.accept({this.status, this.priority})
       : accepted = true,
@@ -37,14 +37,14 @@ class WebworkBoardDropPlan {
         priority = null;
 
   /// Whether accepting this plan actually changes the item.
-  bool changes(WebworkTodo item) =>
+  bool changes(TomTodo item) =>
       (status != null && status != item.status) ||
       (priority != null && priority != item.priority);
 
   /// Applies the plan to [item] on [on], completing it as [by] when the plan
-  /// moves it to `completed` (D8 §2.1, [WebworkTodo.changeStatus]). Callers
+  /// moves it to `completed` (D8 §2.1, [TomTodo.changeStatus]). Callers
   /// pair this with the un-pin in a single undo group (§7.1).
-  void applyTo(WebworkTodo item, {required DateTime on, String? by}) {
+  void applyTo(TomTodo item, {required DateTime on, String? by}) {
     if (!accepted) {
       throw StateError('Cannot apply a refused drop plan: $reason');
     }
@@ -64,7 +64,7 @@ abstract final class WebworkBoardDrop {
   /// automatic refusal either: an item that already satisfies it passes.
   static WebworkBoardDropPlan plan({
     required WebworkBoardColumn column,
-    required WebworkTodo item,
+    required TomTodo item,
     required WebworkSection section,
     required Set<String> categories,
     DateTime? today,

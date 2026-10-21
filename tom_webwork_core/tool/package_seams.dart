@@ -3052,6 +3052,136 @@ List<SeamViolation> auditCalendarModelHome(
 }
 
 // ---------------------------------------------------------------------------
+// Seam — the shared todo model's home (TODO-HOME)
+// ---------------------------------------------------------------------------
+
+/// Where the shared todo model, its file codec and the todo widgets live,
+/// relative to the workspace root.
+const todoModelHomes = <String>[
+  'tom_worktracker/tom_worktracker_core/lib/src/todo',
+  'app_webwork/reusable/tom_reusable_ui/lib/src/todo',
+];
+
+/// The `Tom`-prefixed type names and `tom`-prefixed function names
+/// [todoModelHomes] declare, read from their source.
+({Set<String> types, Set<String> functions}) todoModelNames(
+  String workspaceRoot,
+) {
+  final type = RegExp(
+    r'^(?:abstract\s+|final\s+|sealed\s+|base\s+|interface\s+)*'
+    r'(?:class|enum|mixin|typedef|extension\s+type)\s+(Tom[A-Z]\w*)',
+    multiLine: true,
+  );
+  final function = RegExp(
+    r'^[A-Za-z][\w<>?, ()]*\s(tom[A-Z]\w*)\s*\(',
+    multiLine: true,
+  );
+  final types = <String>{};
+  final functions = <String>{};
+  for (final home in todoModelHomes) {
+    final dir = Directory(p.join(workspaceRoot, home));
+    if (!dir.existsSync()) continue;
+    for (final file in dir.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      final source = stripDartComments(file.readAsStringSync());
+      types.addAll(type.allMatches(source).map((m) => m.group(1)!));
+      functions.addAll(function.allMatches(source).map((m) => m.group(1)!));
+    }
+  }
+  return (types: types, functions: functions);
+}
+
+/// TODO-HOME: the shared todo model — the schema's field set and enums, the
+/// `*.todo.yaml` file codec, the date-code ids, the decisions journal, the
+/// relocation plan and the todo file names — lives in `tom_worktracker_core`,
+/// and the todo row, badges and details editor in `tom_reusable_ui`; no
+/// `tom_webwork_*` library declares one of them again.
+///
+/// The model and the codec moved there with their tests and Webwork's copies
+/// were deleted, with no re-export left behind; the obligation is that they
+/// stay deleted, because two todo models are how a field one of them dropped
+/// came to be lost on a round trip. The rule is on **declarations**: naming
+/// `TomTodo` is the design. The names are read from the two homes, so a name
+/// added there is covered the day it lands. A Webwork name is the shared name
+/// bare or with `Webwork` in place of `Tom` (`WebworkTodo`,
+/// `webworkApplyDecisionRule`). A type that names the shared type it is
+/// called after is built on it and is not reported.
+List<SeamViolation> auditTodoModelHome(
+  String webworkRoot,
+  String workspaceRoot,
+) {
+  final violations = <SeamViolation>[];
+  final owned = todoModelNames(workspaceRoot);
+  const anchors = {'TomTodo', 'TomTodoStatus', 'TomTodoFile', 'TomTodoRow'};
+  if (!owned.types.containsAll(anchors)) {
+    return [
+      SeamViolation(
+        'TODO-HOME',
+        '${todoModelHomes.join(' and ')} declare none of ${anchors.join(', ')} '
+            '— the model moved or was renamed, so the walk would prove nothing.',
+      ),
+    ];
+  }
+  final typeOf = <String, String>{
+    for (final name in owned.types) ...{
+      name: name,
+      'Webwork${name.substring(3)}': name,
+    },
+  };
+  final functionOf = <String, String>{
+    for (final name in owned.functions) ...{
+      name: name,
+      'webwork${name.substring(3)}': name,
+    },
+  };
+  String alternatives(Iterable<String> names) =>
+      names.map(RegExp.escape).join('|');
+  final declaration = RegExp(
+    r'^(?:abstract\s+|final\s+|sealed\s+|base\s+|interface\s+)*'
+    '(?:class|enum|mixin|typedef|extension\\s+type)\\s+'
+    '(${alternatives(typeOf.keys)})\\b'
+    '|^[A-Za-z][\\w<>?, ()]*\\s(${alternatives(functionOf.keys)})\\s*\\(',
+    multiLine: true,
+  );
+  var scanned = 0;
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    final lib = Directory(p.join(pubspec.directory, 'lib'));
+    if (!lib.existsSync()) continue;
+    for (final file in lib.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      scanned++;
+      final source = stripDartComments(file.readAsStringSync());
+      for (final match in declaration.allMatches(source)) {
+        final type = match.group(1);
+        final name = type ?? match.group(2)!;
+        final shared = type != null ? typeOf[type]! : functionOf[name]!;
+        if (type != null && _delegatesTo(source, match, shared)) continue;
+        violations.add(
+          SeamViolation(
+            'TODO-HOME',
+            '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)} '
+                'declares $name; the todo model lives in tom_worktracker_core '
+                'and the todo widgets in tom_reusable_ui as $shared, and '
+                'Webwork consumes them.',
+          ),
+        );
+      }
+    }
+  }
+  if (scanned == 0) {
+    violations.add(
+      SeamViolation(
+        'TODO-HOME',
+        'no tom_webwork_* library file was found under $webworkRoot — the walk '
+            'found nothing, so it proved nothing.',
+      ),
+    );
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
 // Seam 11 — reference construction is centralized (S2)
 // ---------------------------------------------------------------------------
 
@@ -5695,6 +5825,10 @@ final List<SeamAudit> seamAudits = [
   (
     label: 'S7       the formula engine lives in tom_core_formula',
     run: (w, ws) => auditFormulaEngineHome(w, ws),
+  ),
+  (
+    label: 'TODO-HOME the todo model lives in tom_worktracker_core',
+    run: (w, ws) => auditTodoModelHome(w, ws),
   ),
   (
     label: 'CAL-HOME the calendar model lives in tom_core_calendar',

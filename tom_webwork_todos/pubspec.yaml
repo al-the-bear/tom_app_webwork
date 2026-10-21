@@ -29,6 +29,12 @@ dependencies:
   # than re-exporting a minter, so each composition site depends on it directly
   # — the same call the app's document-creation flow makes.
   uuid: ^4.0.0
+  # The shared todo model and the *.todo.yaml file codec.
+  tom_worktracker_core:
+    path: ../../tom_worktracker/tom_worktracker_core
+  # The todo row, details editor and badges.
+  tom_reusable_ui:
+    path: ../reusable/tom_reusable_ui
 
 dev_dependencies:
   flutter_test:

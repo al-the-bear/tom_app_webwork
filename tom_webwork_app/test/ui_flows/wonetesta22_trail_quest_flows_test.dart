@@ -51,6 +51,8 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 import 'package:yaml/yaml.dart' as yaml;
 import 'package:tom_core_llm/tom_core_llm.dart';
+import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 import '../goldens/support/golden_harness.dart' show loadGoldenFonts;
 import 'support/ui_flow.dart';
@@ -724,8 +726,8 @@ void main() {
     codec.storeListInSection(
       section,
       WebworkTodoList(items: [
-        WebworkTodo(id: hoe, title: 'Sharpen the hoe'),
-        WebworkTodo(id: seeds, title: 'Buy seeds', tags: ['shop']),
+        TomTodo(id: hoe, title: 'Sharpen the hoe'),
+        TomTodo(id: seeds, title: 'Buy seeds', tags: ['shop']),
       ]),
       label: 'Seed the list',
     );
@@ -735,11 +737,11 @@ void main() {
       ..openSection(locator: locator, sectionId: list, split: true);
     await _realTime(tester);
     final tab = WebworkFileTab(root: root.path, path: filePath);
-    WebworkTodoFile file() =>
-        WebworkTodoFile.parse(_host(app).openSessionFor(tab)!.text);
-    List<WebworkTodo> items() => codec.listFromSection(section).items;
+    TomTodoFile file() =>
+        TomTodoFile.parse(_host(app).openSessionFor(tab)!.text);
+    List<TomTodo> items() => codec.listFromSection(section).items;
     Finder sectionRow(String id) => find.byWidgetPredicate(
-        (w) => w is WebworkTodoRow && w.item.id == id);
+        (w) => w is TomTodoRow && w.item.id == id);
     await flow.shot(tester, 'side_by_side');
 
     // Copy a section todo, paste it into the file.
@@ -747,7 +749,7 @@ void main() {
         tester,
         find.descendant(
             of: sectionRow(seeds), matching: find.byTooltip('Todo options')));
-    await tapOn(tester, find.byKey(const Key('webwork-todo-row-copy')));
+    await tapOn(tester, find.byKey(const Key('tom-todo-row-copy')));
     await _realTime(tester);
     expect(webworkParseTodoTransferText(_clipboard!)!.single.id, seeds);
     await tapOn(tester, find.byKey(const Key('webwork-todo-paste')).first);
@@ -810,7 +812,7 @@ void main() {
     });
     expect(saved, isTrue);
     await _realTime(tester);
-    final onDisk = WebworkTodoFile.parse(
+    final onDisk = TomTodoFile.parse(
         File('${root.path}/$filePath').readAsStringSync());
     expect([for (final t in onDisk.todos) t.title],
         containsAll(['Buy seeds', 'Sharpen the hoe', 'Water twice a week']));

@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const _root = 'c2000000-0000-4000-8000-000000000001';
 const _id = 'c2000000-0000-4000-8000-000000000002';
@@ -171,8 +172,8 @@ void main() {
   group('WONETESTC2-A the annotation row', () {
     testWidgets('WONETESTC2-A1: Tab out of an edited annotated todo reports '
         'it once [1019]', (tester) async {
-      final reported = <WebworkTodo>[];
-      final todo = WebworkTodo(id: 'a', title: 'Check the merge');
+      final reported = <TomTodo>[];
+      final todo = TomTodo(id: 'a', title: 'Check the merge');
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
           body: Column(children: [

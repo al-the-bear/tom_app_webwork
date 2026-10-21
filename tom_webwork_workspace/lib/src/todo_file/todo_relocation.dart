@@ -13,25 +13,10 @@ library;
 
 import 'package:tom_basics/utilities.dart';
 import 'package:path/path.dart' as p;
-import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import '../file_tree.dart';
 import '../text/file_session.dart';
-import 'decisions_journal.dart';
-import 'todo_file.dart';
-
-/// Which sibling a todo moves to.
-enum WebworkTodoRelocationKind {
-  archive('archived', 'Archive'),
-  delete('deleted', 'Delete');
-
-  const WebworkTodoRelocationKind(this.stamp, this.verb);
-
-  /// The sibling suffix and the key stamped on the moved todo.
-  final String stamp;
-  final String verb;
-}
 
 /// A relocation the file or the todo does not allow.
 class WebworkTodoRelocationRefused implements Exception {
@@ -41,15 +26,6 @@ class WebworkTodoRelocationRefused implements Exception {
 
   @override
   String toString() => message;
-}
-
-/// The sibling of [fileName] for [kind]: the first dot-segment suffixed.
-String webworkTodoSiblingName(String fileName, WebworkTodoRelocationKind kind) {
-  final dot = fileName.indexOf('.');
-  return dot == -1
-      ? '$fileName-${kind.stamp}'
-      : '${fileName.substring(0, dot)}-${kind.stamp}'
-          '${fileName.substring(dot)}';
 }
 
 /// Moves todos out of a file into its siblings.
@@ -62,25 +38,12 @@ class WebworkTodoRelocator {
   /// Why [index] of [file] (named [fileName]) cannot be relocated by
   /// [kind], or null when it can.
   static String? refusal(
-    WebworkTodoFile file,
+    TomTodoFile file,
     String fileName,
     int index,
-    WebworkTodoRelocationKind kind,
-  ) {
-    final name = WebworkTodoFileName.parse(fileName);
-    if (name != null && name.sibling != WebworkTodoFileSibling.live) {
-      return 'This is an archived or deleted todo file; its todos stay here.';
-    }
-    final todo = file.entries[index].todo;
-    final completed = todo?.status == WebworkTodoStatus.completed;
-    return switch (kind) {
-      WebworkTodoRelocationKind.archive when !completed =>
-        'Only a completed todo is archived.',
-      WebworkTodoRelocationKind.delete when completed =>
-        'A completed todo is archived, not deleted.',
-      _ => null,
-    };
-  }
+    TomTodoRelocationKind kind,
+  ) =>
+      tomTodoRelocationRefusal(file, fileName, index, kind);
 
   /// Relocates todo [index] of [session]'s file by [kind]. The session must
   /// hold no unsaved edits: the act writes the file. Records the act in the
@@ -88,74 +51,62 @@ class WebworkTodoRelocator {
   Future<void> relocate(
     WebworkFileSession session,
     int index,
-    WebworkTodoRelocationKind kind,
+    TomTodoRelocationKind kind,
   ) async {
     if (session.dirty) {
       throw StateError('Save or discard the unsaved edits first.');
     }
     final tree = session.tree;
-    final source = WebworkTodoFile.parse(session.text);
+    final source = TomTodoFile.parse(session.text);
     final fileName = p.posix.basename(session.path);
     final refused = refusal(source, fileName, index, kind);
     if (refused != null) throw WebworkTodoRelocationRefused(refused);
     final entry = source.entries[index];
     final now = _clock();
-    final date = WebworkTodo.encodeDate(now);
     final dir = p.posix.dirname(session.path);
     String inDir(String name) => dir == '.' ? name : '$dir/$name';
 
     // Target: keyed by id, so a re-run after an interruption replaces.
-    final targetPath = inDir(webworkTodoSiblingName(fileName, kind));
-    final block = source.blockWith(index, kind.stamp, date);
+    final targetPath = inDir(tomTodoSiblingName(fileName, kind));
     final targetBefore = await _readOrNull(tree, targetPath);
-    final String targetText;
     var encoding = TomTextEncoding.utf8;
-    if (targetBefore == null) {
-      targetText = _newSibling(source, date) + block;
-    } else {
+    String? target;
+    if (targetBefore != null) {
       final decoded = tomDecodeTextBytes(targetBefore.bytes);
       if (!decoded.encoding.writable) {
         throw WebworkTodoRelocationRefused(
             '$targetPath is not UTF-8 or UTF-16; it is not written.');
       }
       encoding = decoded.encoding;
-      var target = WebworkTodoFile.parse(decoded.text);
-      final existing = target.entryFor(entry.id);
-      var at = target.entries.length;
-      if (existing != null) {
-        at = existing.index;
-        target = WebworkTodoFile.parse(target.withoutTodo(existing.index));
-      }
-      target = WebworkTodoFile.parse(target.withInsertedBlock(block, at: at));
-      targetText = target.withFileKey('updated', date);
+      target = decoded.text;
     }
 
     // The journal, for a completed todo with decisions (archive only).
-    final todo = entry.todo;
-    String? journalPath;
-    WebworkFileContent? journalBefore;
-    String? journalText;
-    if (kind == WebworkTodoRelocationKind.archive &&
-        todo != null &&
-        todo.decisions.isNotEmpty) {
-      final quest =
-          source.quest ?? WebworkTodoFileName.parse(fileName)?.quest;
-      if (quest != null && quest.isNotEmpty) {
-        journalPath = inDir(webworkDecisionsJournalName(quest));
-        journalBefore = await _readOrNull(tree, journalPath);
-        final current = journalBefore == null
-            ? webworkDecisionsJournalHeader(quest)
-            : tomDecodeTextBytes(journalBefore.bytes).text;
-        journalText = current + webworkDecisionJournalEntry(todo, now);
-      }
-    }
+    final journalName =
+        tomTodoRelocationJournalName(source, fileName, index, kind);
+    final journalPath = journalName == null ? null : inDir(journalName);
+    final journalBefore =
+        journalPath == null ? null : await _readOrNull(tree, journalPath);
+
+    final plan = tomPlanTodoRelocation(
+      source: source,
+      fileName: fileName,
+      index: index,
+      kind: kind,
+      now: now,
+      target: target,
+      journal: journalBefore == null
+          ? null
+          : tomDecodeTextBytes(journalBefore.bytes).text,
+    );
+    final targetText = plan.targetText;
+    final journalText = plan.journalText;
+    final sourceText = plan.sourceText;
 
     final sourceBefore = WebworkFileContent(
       tomEncodeText(session.text, session.encoding),
       session.revision!,
     );
-    final sourceText = WebworkTodoFile.parse(source.withoutTodo(index))
-        .withFileKey('updated', date);
 
     // The writes, target first.
     final targetAfter = await tree.write(
@@ -220,21 +171,6 @@ class WebworkTodoRelocator {
       ),
       WebworkFileContent(sourceBytes, sourceAfter),
     );
-  }
-
-  /// A new sibling's header: the source's schema line, its quest, the date.
-  static String _newSibling(WebworkTodoFile source, String date) {
-    final nl = source.newline;
-    final out = StringBuffer();
-    final schema = source.schemaRef;
-    if (schema != null) out.write('# yaml-language-server: \$schema=$schema$nl');
-    if (source.quest != null) {
-      out.write('quest: ${tomYamlScalar(source.quest!)}$nl');
-    }
-    out.write('created: ${tomYamlScalar(date)}$nl');
-    out.write('updated: ${tomYamlScalar(date)}$nl');
-    out.write('todos:$nl');
-    return out.toString();
   }
 
   static Future<WebworkFileContent?> _readOrNull(

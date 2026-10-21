@@ -15,16 +15,15 @@ import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 import '../file_tab_view.dart';
 import '../yaml/yaml_file_editor.dart';
 import '../workspace_host.dart';
 import 'todo_aggregate.dart';
-import 'todo_file.dart';
 import 'todo_file_board.dart';
 import 'todo_file_controller.dart';
-import 'todo_ids.dart';
-import 'todo_relocation.dart';
 import 'todo_transfer_file.dart';
 
 /// The three views of a todo file (D36 §7.5).
@@ -55,7 +54,7 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
   final Set<String> _selection = {};
 
   // The list's filters (D8 §4).
-  WebworkTodoStatus? _status;
+  TomTodoStatus? _status;
   bool _hideDone = false;
   final TextEditingController _query = TextEditingController();
 
@@ -303,7 +302,7 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
   bool get _filtered =>
       _status != null || _hideDone || _query.text.trim().isNotEmpty;
 
-  bool _matches(WebworkTodo todo) {
+  bool _matches(TomTodo todo) {
     if (_status != null && todo.status != _status) return false;
     if (_hideDone && todo.isDone) return false;
     final q = _query.text.trim().toLowerCase();
@@ -317,7 +316,7 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
   Widget _list(
     BuildContext context,
     WebworkTodoFileController controller,
-    WebworkTodoFile file,
+    TomTodoFile file,
   ) {
     final entries = [
       for (final e in file.entries)
@@ -345,13 +344,13 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
               onChanged: (_) => setState(() {}),
             ),
           ),
-          DropdownButton<WebworkTodoStatus?>(
+          DropdownButton<TomTodoStatus?>(
             key: const Key('webwork-todo-file-status-filter'),
             value: _status,
             hint: const Text('Any status'),
             items: [
               const DropdownMenuItem(value: null, child: Text('Any status')),
-              for (final s in WebworkTodoStatus.values)
+              for (final s in TomTodoStatus.values)
                 DropdownMenuItem(value: s, child: Text(s.wire)),
             ],
             onChanged: (v) => setState(() => _status = v),
@@ -425,8 +424,8 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
   Widget _row(
     BuildContext context,
     WebworkTodoFileController controller,
-    WebworkTodoFile file,
-    WebworkTodoFileEntry entry,
+    TomTodoFile file,
+    TomTodoFileEntry entry,
     int? index,
   ) {
     final key = _rowKeys.putIfAbsent(entry.id, GlobalKey.new);
@@ -447,7 +446,7 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
       final focus = _focus.putIfAbsent(entry.id, FocusNode.new);
       if (!focus.hasFocus && title.text != todo.title) title.text = todo.title;
       final editable = controller.editable;
-      body = WebworkTodoRow(
+      body = TomTodoRow(
         index: index,
         item: todo,
         readOnly: !editable,
@@ -459,16 +458,16 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
         },
         onDetails: () => unawaited(_details(context, controller, file, entry)),
         onArchive: controller.relocationRefusal(
-                    entry.index, WebworkTodoRelocationKind.archive) ==
+                    entry.index, TomTodoRelocationKind.archive) ==
                 null
             ? () => unawaited(_relocate(context, controller, entry,
-                WebworkTodoRelocationKind.archive))
+                TomTodoRelocationKind.archive))
             : null,
         onDelete: controller.relocationRefusal(
-                    entry.index, WebworkTodoRelocationKind.delete) ==
+                    entry.index, TomTodoRelocationKind.delete) ==
                 null
             ? () => unawaited(_relocate(context, controller, entry,
-                WebworkTodoRelocationKind.delete))
+                TomTodoRelocationKind.delete))
             : null,
         selected: _selecting ? _selection.contains(entry.id) : null,
         onSelectedChanged: (on) => setState(() {
@@ -542,7 +541,7 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
 
   /// The ids a gesture on [id] acts on: the selection when the todo is in
   /// it, the todo alone otherwise; the selection with no todo named.
-  List<String> _idsFor(WebworkTodoFile file, String? id) {
+  List<String> _idsFor(TomTodoFile file, String? id) {
     if (id == null || _selection.contains(id)) {
       return [for (final t in file.todos) if (_selection.contains(t.id)) t.id];
     }
@@ -551,7 +550,7 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
 
   WebworkTodoTransfer _moveOf(
     WebworkTodoFileController controller,
-    WebworkTodoFile file,
+    TomTodoFile file,
     List<String> ids, {
     bool drag = false,
   }) {
@@ -641,16 +640,16 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
   Future<void> _details(
     BuildContext context,
     WebworkTodoFileController controller,
-    WebworkTodoFile file,
-    WebworkTodoFileEntry entry,
+    TomTodoFile file,
+    TomTodoFileEntry entry,
   ) async {
-    final edited = await showWebworkTodoDetails(
+    final edited = await showTomTodoDetails(
       context,
       todo: entry.todo!.copy(),
       candidates: [
         for (final other in file.todos)
           if (other.id != entry.id)
-            WebworkTodoCandidate(
+            TomTodoCandidate(
               id: other.id,
               title: other.title,
               where: controller.fileName,
@@ -667,18 +666,18 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
   Future<void> _relocate(
     BuildContext context,
     WebworkTodoFileController controller,
-    WebworkTodoFileEntry entry,
-    WebworkTodoRelocationKind kind,
+    TomTodoFileEntry entry,
+    TomTodoRelocationKind kind,
   ) async {
-    final sibling = webworkTodoSiblingName(controller.fileName, kind);
+    final sibling = tomTodoSiblingName(controller.fileName, kind);
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         key: Key('webwork-todo-file-confirm-${kind.name}'),
         title: Text('${kind.verb} `${entry.id}`?'),
         content: Text(
-          '${kind == WebworkTodoRelocationKind.archive ? 'The todo moves to' : 'The todo moves to'} '
-          '$sibling, stamped "${kind.stamp}: ${WebworkTodo.encodeDate(controller.today)}". '
+          '${kind == TomTodoRelocationKind.archive ? 'The todo moves to' : 'The todo moves to'} '
+          '$sibling, stamped "${kind.stamp}: ${TomTodo.encodeDate(controller.today)}". '
           '${controller.session.dirty ? 'Your other unsaved changes to this file are saved first. ' : ''}'
           'This writes the files now; Undo moves it back.',
         ),
@@ -708,7 +707,7 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
       webworkShowNotice(
         messenger,
         kind: 'todo-relocation',
-        message: '${kind == WebworkTodoRelocationKind.archive ? 'Archived' : 'Deleted'} '
+        message: '${kind == TomTodoRelocationKind.archive ? 'Archived' : 'Deleted'} '
             '`${entry.id}` to $sibling.',
       );
     } on Object catch (e) {
@@ -722,7 +721,7 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
   ) async {
     final ids = await controller.folderIds();
     if (!context.mounted) return;
-    final todo = await showDialog<WebworkTodo>(
+    final todo = await showDialog<TomTodo>(
       context: context,
       builder: (context) => _AddTodoDialog(
         controller: controller,
@@ -804,11 +803,11 @@ Future<void> _editScope(
   final header = controller.file!.header;
   final scopeMap = header['scope'];
   final scope = scopeMap is Map
-      ? WebworkTodoScope.fromMap(scopeMap)
-      : WebworkTodoScope();
+      ? TomTodoScope.fromMap(scopeMap)
+      : TomTodoScope();
   final refs = [
     for (final r in (header['references'] as List? ?? const []))
-      if (r is Map) WebworkTodoReference.fromMap(r),
+      if (r is Map) TomTodoReference.fromMap(r),
   ];
   final project = TextEditingController(text: scope.project ?? '');
   final module = TextEditingController(text: scope.module ?? '');
@@ -874,7 +873,7 @@ Future<void> _editScope(
     );
     if (ok != true) return;
     String? or(String v) => v.trim().isEmpty ? null : v.trim();
-    final nextScope = WebworkTodoScope(
+    final nextScope = TomTodoScope(
       project: or(project.text),
       projects: scope.projects,
       module: or(module.text),
@@ -892,7 +891,7 @@ Future<void> _editScope(
     final file = controller.file!;
     var text = file.withFileKey(
         'scope', nextScope.isEmpty ? null : nextScope.toMap());
-    text = WebworkTodoFile.parse(text).withFileKey('references',
+    text = TomTodoFile.parse(text).withFileKey('references',
         nextRefs.isEmpty ? null : [for (final r in nextRefs) r.toMap()]);
     if (text != controller.session.text) {
       controller.session.edit(text, 'Edit the file\'s scope and references');
@@ -904,13 +903,13 @@ Future<void> _editScope(
   }
 }
 
-WebworkTodoReference _reference(String line) {
+TomTodoReference _reference(String line) {
   final parts = line.split(' — ');
   final target = parts.first.trim();
   final description =
       parts.length > 1 ? parts.sublist(1).join(' — ').trim() : null;
   final url = Uri.tryParse(target)?.hasScheme ?? false;
-  return WebworkTodoReference(
+  return TomTodoReference(
     path: url ? null : target,
     url: url ? target : null,
     description: description,
@@ -1037,8 +1036,8 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
 
   String? get _id {
     final base = _base.text.trim();
-    if (!webworkIsTodoBase(base)) return null;
-    return webworkMintTodoId(base, widget.controller.clock(),
+    if (!tomIsTodoBase(base)) return null;
+    return tomMintTodoId(base, widget.controller.clock(),
         slug: _title.text);
   }
 
@@ -1049,7 +1048,7 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
     final duplicate = id != null && widget.folderIds.contains(id);
     final warning = id == null
         ? null
-        : webworkStemReuseWarning(id, webworkStemReuse(id, widget.folderIds));
+        : tomTodoStemReuseWarning(id, tomTodoStemReuse(id, widget.folderIds));
     final ready = id != null &&
         !duplicate &&
         _title.text.trim().isNotEmpty &&
@@ -1114,7 +1113,7 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
               ? null
               : () => Navigator.pop(
                     context,
-                    WebworkTodo(
+                    TomTodo(
                       id: id,
                       title: _title.text.trim(),
                       description: _description.text.trim(),

@@ -45,6 +45,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 
 import 'package:tom_github_api/testing.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const idIntro = '7f3c9e21-2222-4a5b-8c6d-000000000002';
 const idTasks = '7f3c9e21-3333-4a5b-8c6d-000000000003';
@@ -88,15 +89,15 @@ WebworkComment comment({
 WebworkAnnotatedTodo fullTodo({
   String id = idTodo,
   String title = 'Draft the migration note',
-  WebworkTodoStatus status = WebworkTodoStatus.inProgress,
+  TomTodoStatus status = TomTodoStatus.inProgress,
   DateTime? updated,
 }) => WebworkAnnotatedTodo(
-  todo: WebworkTodo(
+  todo: TomTodo(
     id: id,
     title: title,
     description: 'Two paragraphs, no more.',
     status: status,
-    priority: WebworkTodoPriority.high,
+    priority: TomTodoPriority.high,
     due: DateTime.utc(2026, 8, 3),
     estimate: 'PT2H',
     tags: const ['docs', 'wave1'],
@@ -281,7 +282,7 @@ void main() {
 
       await second.updateTodo(
         idTasks,
-        fullTodo(status: WebworkTodoStatus.completed, updated: t1),
+        fullTodo(status: TomTodoStatus.completed, updated: t1),
       );
       await second.flush();
 
@@ -685,7 +686,7 @@ void main() {
 
         await store.updateTodo(
           idTasks,
-          fullTodo(status: WebworkTodoStatus.completed, updated: t1),
+          fullTodo(status: TomTodoStatus.completed, updated: t1),
         );
         await store.flush();
         expect(
@@ -699,7 +700,7 @@ void main() {
           fullTodo(
             id: idTodo2,
             title: 'Second thing',
-            status: WebworkTodoStatus.completed,
+            status: TomTodoStatus.completed,
             updated: t2,
           ),
         );
@@ -711,7 +712,7 @@ void main() {
           fullTodo(
             id: idTodo2,
             title: 'Second thing',
-            status: WebworkTodoStatus.inProgress,
+            status: TomTodoStatus.inProgress,
             updated: t2.add(const Duration(hours: 1)),
           ),
         );
@@ -731,7 +732,7 @@ void main() {
       final store = storeOn(server);
       await store.addTodo(
         idTasks,
-        fullTodo(status: WebworkTodoStatus.completed),
+        fullTodo(status: TomTodoStatus.completed),
       );
       await store.addAppointment(idTasks, appointment());
       await store.flush();
@@ -1261,7 +1262,7 @@ void main() {
       await store.addTodo(
         idIntro,
         WebworkAnnotatedTodo(
-          todo: WebworkTodo(id: idTodo, title: 'Chase the vendor'),
+          todo: TomTodo(id: idTodo, title: 'Chase the vendor'),
           envelope: WebworkAnnotationEnvelope(author: 'alexis', created: t0),
         ),
       );

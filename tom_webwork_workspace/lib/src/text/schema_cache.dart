@@ -14,15 +14,6 @@ import 'package:path/path.dart' as p;
 /// Reads a schema file by absolute path; null when it is not there.
 typedef WebworkSchemaReader = Future<String?> Function(String absolutePath);
 
-final RegExp _schemaComment = RegExp(
-  r'^#\s*yaml-language-server:\s*\$schema=(\S+)',
-  multiLine: true,
-);
-
-/// The schema [text]'s `yaml-language-server` comment names, or null.
-String? webworkSchemaRefOf(String text) =>
-    _schemaComment.firstMatch(text)?.group(1);
-
 /// What looking for a file's schema found.
 class WebworkSchemaResolution {
   const WebworkSchemaResolution({this.schema, this.path, this.note});

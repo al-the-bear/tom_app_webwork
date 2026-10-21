@@ -1,6 +1,6 @@
 /// Webwork's **todo (C3) and kanban (C4) content types** — the Flutter half.
 ///
-/// The model half is deliberately absent from this package. `WebworkTodo`,
+/// The model half is deliberately absent from this package. `TomTodo`,
 /// `WebworkTodoCodec`, `WebworkTodoIndex`, `WebworkBoard`,
 /// `WebworkBoardProjection` and `WebworkBoardDrop` all live in
 /// `tom_webwork_core`, because core's own collaboration codec and search
@@ -17,7 +17,7 @@
 ///   [WebworkBoardDrop] (planned, then applied — a refused drop mutates
 ///   nothing), manual-column pinning, column reorder/rename/delete/convert,
 ///   and the §7.2 overlay editor.
-/// - [WebworkTodoRow] — the one todo row every surface that shows a todo as a
+/// - [TomTodoRow] — the one todo row every surface that shows a todo as a
 ///   line draws, extracted from the checklist when the D11 §8 annotation panel
 ///   needed the same row rather than a second todo form.
 /// - [WebworkAnnotationTodoRow] — the thin adapter that satisfies the shell's
@@ -25,9 +25,9 @@
 ///   exactly one respect, and only because its host differs: it reports an
 ///   edited *copy* for `WebworkAnnotationStore.updateTodo` to write, instead of
 ///   editing a section body in place.
-/// - [WebworkTodoBadges] — the priority/due/estimate/tag badges both surfaces
+/// - [TomTodoBadges] — the priority/due/estimate/tag badges both surfaces
 ///   show, defined once.
-/// - [showWebworkTodoDetails] — the details editor every host opens (D8 §4):
+/// - [showTomTodoDetails] — the details editor every host opens (D8 §4):
 ///   it edits a copy and returns it, and the host writes it. A todo section,
 ///   an anchored todo, a board card and a `*.todo.yaml` file (D36 §7.2) are
 ///   its hosts.
@@ -41,12 +41,10 @@
 /// License: GPL-3.0-or-later.
 library;
 
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+
 export 'src/annotation_todo_row.dart';
 export 'src/board_view.dart';
 export 'src/promote_flow.dart';
-export 'src/todo_badges.dart';
 export 'src/todo_checklist_view.dart';
-export 'src/todo_details.dart'
-    show WebworkTodoCandidate, showWebworkTodoDetails;
-export 'src/todo_row.dart';
 export 'src/todo_transfer_ui.dart';

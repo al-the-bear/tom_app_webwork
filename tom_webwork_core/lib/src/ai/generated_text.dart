@@ -25,6 +25,7 @@
 library;
 
 import 'package:uuid/uuid.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import '../model/rich_text_sets.dart';
 import '../model/document.dart';
@@ -32,7 +33,6 @@ import '../model/mutation.dart';
 import '../model/rich_text.dart';
 import '../model/script.dart';
 import '../model/section.dart';
-import '../model/todo.dart';
 import '../model/todo_list.dart';
 
 /// Appends [text] to [section]'s text-bearing body, in the body's own shape,
@@ -146,7 +146,7 @@ WebworkSectionEdit? _applyToTodo(WebworkSection section, String text) {
   const codec = WebworkTodoCodec();
   final list = codec.listFromSection(section);
   for (final line in webworkGeneratedTextLines(text)) {
-    list.items.add(WebworkTodo(id: _uuid.v4(), title: line));
+    list.items.add(TomTodo(id: _uuid.v4(), title: line));
   }
   return codec.storeListInSection(section, list, label: _label);
 }

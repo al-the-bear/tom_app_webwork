@@ -15,9 +15,9 @@ import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 WebworkAppState _state() {
   final keys = WebworkKeyController(
@@ -43,14 +43,14 @@ void main() {
     final builder = state.annotationEditors.todoBuilder;
     expect(builder, isNotNull);
 
-    WebworkTodo? reported;
+    TomTodo? reported;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: Builder(
           builder: (context) => builder!(
             context,
             WebworkAnnotationTodoContext(
-              todo: WebworkTodo(id: 'a', title: 'Review the merge'),
+              todo: TomTodo(id: 'a', title: 'Review the merge'),
               readOnly: false,
               onChanged: (edited) => reported = edited,
             ),
@@ -59,10 +59,10 @@ void main() {
       ),
     ));
 
-    expect(find.byType(WebworkTodoRow), findsOneWidget);
+    expect(find.byType(TomTodoRow), findsOneWidget);
     await tester.tap(find.byType(Checkbox));
     await tester.pumpAndSettle();
-    expect(reported?.status, WebworkTodoStatus.completed);
+    expect(reported?.status, TomTodoStatus.completed);
     state.dispose();
   });
 

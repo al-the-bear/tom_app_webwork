@@ -4,36 +4,39 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 void main() {
-  final light = webworkLightTheme().colorScheme;
-  final dark = webworkDarkTheme().colorScheme;
+  final light = ColorScheme.fromSeed(seedColor: const Color(0xFF3F51B5));
+  final dark = ColorScheme.fromSeed(
+    seedColor: const Color(0xFF3F51B5),
+    brightness: Brightness.dark,
+  );
 
   test('WONETESTB4-R1: the contrast ratio is WCAG\'s — black on white is 21, '
       'a colour on itself is 1 [1013]', () {
-    expect(webworkContrastRatio(Colors.black, Colors.white),
+    expect(tomContrastRatio(Colors.black, Colors.white),
         closeTo(21, 1e-9));
-    expect(webworkContrastRatio(Colors.white, Colors.black),
+    expect(tomContrastRatio(Colors.white, Colors.black),
         closeTo(21, 1e-9));
-    expect(webworkContrastRatio(Colors.orange, Colors.orange),
+    expect(tomContrastRatio(Colors.orange, Colors.orange),
         closeTo(1, 1e-9));
   });
 
   test('WONETESTB4-R2: a colour already readable is returned as it is '
       '[1013]', () {
-    expect(webworkReadableOn(Colors.black, Colors.white), Colors.black);
+    expect(tomReadableOn(Colors.black, Colors.white), Colors.black);
   });
 
   test('WONETESTB4-R3: a light hue on a light surface is darkened to 4.5:1, '
       'a dark one on a dark surface lightened [1013]', () {
-    final onLight = webworkReadableOn(Colors.orange, light.surface);
-    expect(webworkContrastRatio(onLight, light.surface),
+    final onLight = tomReadableOn(Colors.orange, light.surface);
+    expect(tomContrastRatio(onLight, light.surface),
         greaterThanOrEqualTo(4.5));
     expect(onLight.computeLuminance(),
         lessThan(Colors.orange.computeLuminance()));
-    final onDark = webworkReadableOn(Colors.indigo, dark.surface);
-    expect(webworkContrastRatio(onDark, dark.surface),
+    final onDark = tomReadableOn(Colors.indigo, dark.surface);
+    expect(tomContrastRatio(onDark, dark.surface),
         greaterThanOrEqualTo(4.5));
     expect(onDark.computeLuminance(),
         greaterThan(Colors.indigo.computeLuminance()));
@@ -41,16 +44,16 @@ void main() {
 
   test('WONETESTB4-R4: the hue survives — only the lightness moves [1013]',
       () {
-    final moved = webworkReadableOn(Colors.orange, light.surface);
+    final moved = tomReadableOn(Colors.orange, light.surface);
     expect(HSLColor.fromColor(moved).hue,
         closeTo(HSLColor.fromColor(Colors.orange).hue, 1));
   });
 
   test('WONETESTB4-R5: the 3:1 rule for icons and large text needs less '
       'change [1013]', () {
-    final text = webworkReadableOn(Colors.orange, light.surface);
-    final icon = webworkReadableOn(Colors.orange, light.surface, ratio: 3);
-    expect(webworkContrastRatio(icon, light.surface),
+    final text = tomReadableOn(Colors.orange, light.surface);
+    final icon = tomReadableOn(Colors.orange, light.surface, ratio: 3);
+    expect(tomContrastRatio(icon, light.surface),
         greaterThanOrEqualTo(3));
     expect(icon.computeLuminance(), greaterThan(text.computeLuminance()));
   });
@@ -59,8 +62,8 @@ void main() {
       'background, for every Material hue, in both themes [1013]', () {
     for (final scheme in [light, dark]) {
       for (final hue in Colors.primaries) {
-        final chip = webworkTintedChip(hue, scheme.surface);
-        expect(webworkContrastRatio(chip.foreground, chip.background),
+        final chip = tomTintedChip(hue, scheme.surface);
+        expect(tomContrastRatio(chip.foreground, chip.background),
             greaterThanOrEqualTo(4.5),
             reason: '$hue on ${scheme.brightness}');
       }

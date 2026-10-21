@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const idRoot = '00000000-0000-4000-8000-0000000000c1';
 const idTodos = '11111111-1111-4111-8111-1111111111c1';
@@ -48,7 +49,7 @@ WebworkDocument documentWith({Map<String, Object?> firstItem = const {}}) {
   return document;
 }
 
-WebworkTodo item(WebworkDocument document, String id) =>
+TomTodo item(WebworkDocument document, String id) =>
     codec.listFromSection(document.sections[idTodos]!).byId(id)!;
 
 Future<void> pump(WidgetTester tester, WebworkDocument document) async {
@@ -66,7 +67,7 @@ Future<void> pump(WidgetTester tester, WebworkDocument document) async {
 Future<void> openDetails(WidgetTester tester) async {
   await tester.tap(find.byTooltip('Todo options').first);
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const Key('webwork-todo-details')));
+  await tester.tap(find.byKey(const Key('tom-todo-details')));
   await tester.pumpAndSettle();
 }
 
@@ -78,7 +79,7 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
 }
 
 Future<void> save(WidgetTester tester) =>
-    tapVisible(tester, find.byKey(const Key('webwork-todo-details-save')));
+    tapVisible(tester, find.byKey(const Key('tom-todo-details-save')));
 
 void main() {
   testWidgets('WONETESTA5-E1: an open decision makes the todo '
@@ -90,40 +91,40 @@ void main() {
 
     await openDetails(tester);
     await tapVisible(
-        tester, find.byKey(const Key('webwork-todo-details-add-decision')));
+        tester, find.byKey(const Key('tom-todo-details-add-decision')));
     await tester.enterText(
-      find.byKey(const Key('webwork-todo-details-decision-0-summary')),
+      find.byKey(const Key('tom-todo-details-decision-0-summary')),
       'Which venue?',
     );
     await tester.enterText(
-      find.byKey(const Key('webwork-todo-details-decision-0-question')),
+      find.byKey(const Key('tom-todo-details-decision-0-question')),
       'Hall A or Hall B.',
     );
     await tester.pumpAndSettle();
     await save(tester);
 
-    expect(item(document, 'plan').status, WebworkTodoStatus.decisionNeeded);
+    expect(item(document, 'plan').status, TomTodoStatus.decisionNeeded);
     expect(item(document, 'plan').decisions.single.isOpen, isTrue);
     expect(stack.undoCount, 1);
-    expect(find.byKey(const Key('webwork-todo-has-open-decisions-plan')),
+    expect(find.byKey(const Key('tom-todo-has-open-decisions-plan')),
         findsOneWidget);
 
     await openDetails(tester);
     await tester.enterText(
-      find.byKey(const Key('webwork-todo-details-decision-0-answer')),
+      find.byKey(const Key('tom-todo-details-decision-0-answer')),
       'Hall B.',
     );
     await tester.pumpAndSettle();
     await save(tester);
 
     final answered = item(document, 'plan');
-    expect(answered.status, WebworkTodoStatus.notStarted);
+    expect(answered.status, TomTodoStatus.notStarted);
     expect(answered.decisions.single.decision, 'Hall B.');
     expect(stack.undoCount, 2, reason: 'the answer and the status are one');
 
     await stack.undo();
     await tester.pumpAndSettle();
-    expect(item(document, 'plan').status, WebworkTodoStatus.decisionNeeded);
+    expect(item(document, 'plan').status, TomTodoStatus.decisionNeeded);
     expect(item(document, 'plan').decisions.single.isOpen, isTrue);
   });
 
@@ -134,11 +135,11 @@ void main() {
 
     await openDetails(tester);
     await tapVisible(
-        tester, find.byKey(const Key('webwork-todo-details-add-blocker')));
+        tester, find.byKey(const Key('tom-todo-details-add-blocker')));
     await tester.tap(find.text('Legal review — Launch').last);
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const Key('webwork-todo-details-blocked-until')),
+      find.byKey(const Key('tom-todo-details-blocked-until')),
       'tom_webwork_core >= 1.2.0',
     );
     await tester.pumpAndSettle();
@@ -147,7 +148,7 @@ void main() {
     final saved = item(document, 'plan');
     expect(saved.blockedBy, ['legal']);
     expect(saved.blockedUntil, ['tom_webwork_core >= 1.2.0']);
-    expect(find.byKey(const Key('webwork-todo-has-blockers-plan')),
+    expect(find.byKey(const Key('tom-todo-has-blockers-plan')),
         findsOneWidget);
   });
 
@@ -156,13 +157,13 @@ void main() {
     await pump(tester, documentWith());
     await openDetails(tester);
     await tester.enterText(
-      find.byKey(const Key('webwork-todo-details-blocked-until')),
+      find.byKey(const Key('tom-todo-details-blocked-until')),
       'when legal says so',
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('one condition per line'), findsOneWidget);
     final save = tester.widget<FilledButton>(
-      find.byKey(const Key('webwork-todo-details-save')),
+      find.byKey(const Key('tom-todo-details-save')),
     );
     expect(save.onPressed, isNull);
   });
@@ -180,10 +181,10 @@ void main() {
     expect(find.text('Created: 2026-10-01'), findsOneWidget);
 
     await tester.enterText(
-      find.byKey(const Key('webwork-todo-details-notes')),
+      find.byKey(const Key('tom-todo-details-notes')),
       'Ask Ada first.',
     );
-    await tapVisible(tester, find.byKey(const Key('webwork-todo-details-scope')));
+    await tapVisible(tester, find.byKey(const Key('tom-todo-details-scope')));
     await tester.enterText(
       find.widgetWithText(TextField, 'Project'),
       'tom_webwork_app',
@@ -193,11 +194,11 @@ void main() {
       'lib/main.dart\nlib/src/app.dart',
     );
     await tapVisible(
-        tester, find.byKey(const Key('webwork-todo-details-references')));
+        tester, find.byKey(const Key('tom-todo-details-references')));
     await tapVisible(
-        tester, find.byKey(const Key('webwork-todo-details-add-reference')));
+        tester, find.byKey(const Key('tom-todo-details-add-reference')));
     await tester.enterText(
-      find.byKey(const Key('webwork-todo-details-reference-0-path')),
+      find.byKey(const Key('tom-todo-details-reference-0-path')),
       'doc/launch.md',
     );
     await tester.pumpAndSettle();

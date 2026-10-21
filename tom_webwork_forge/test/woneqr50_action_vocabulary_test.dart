@@ -22,6 +22,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const _locator = 'mem:/vault/plan.webwork.zip';
 const _idRoot = 'e0500000-0000-4000-8000-000000000001';
@@ -505,7 +506,7 @@ void main() {
       await tester.pumpAndSettle();
       final todos = app.workspace.documents[_locator]!.sections[_idTodos]!;
       final item = const WebworkTodoCodec().listFromSection(todos).items.single;
-      expect(item.status, WebworkTodoStatus.completed);
+      expect(item.status, TomTodoStatus.completed);
       expect(app.undoFor(_locator)!.undoCount, 1);
     });
 

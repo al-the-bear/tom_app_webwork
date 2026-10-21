@@ -27,6 +27,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const idRoot = 'c6400000-6666-4000-8000-000000000001';
 const idTasks = 'c6400000-6666-4000-8000-000000000002';
@@ -110,10 +111,10 @@ void main() {
     await store!.addTodo(
       idTasks,
       WebworkAnnotatedTodo(
-        todo: WebworkTodo(
+        todo: TomTodo(
           id: idTodo,
           title: 'Check the folder',
-          status: WebworkTodoStatus.inProgress,
+          status: TomTodoStatus.inProgress,
         ),
         envelope: WebworkAnnotationEnvelope(created: t0, author: 'woneprpc64'),
       ),

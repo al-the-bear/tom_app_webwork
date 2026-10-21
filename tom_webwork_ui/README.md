@@ -1018,11 +1018,11 @@ Every body draws its colours from the theme's colour scheme. Secondary text is
 `onSurfaceVariant`, never `outline`, which the scheme intends for borders and
 which reads below 4.5:1 as text. A colour that carries meaning the scheme has
 no role for — a priority's orange, a syntax hue — goes through
-`webworkReadableOn(colour, background)`, which keeps the hue and moves only
+`tom_reusable_ui`'s `tomReadableOn(colour, background)`, which keeps the hue and moves only
 its lightness until it reaches WCAG AA (4.5:1, or a `ratio` of 3 for icons and
-large text). `webworkTintedChip(hue, surface)` gives a badge its tinted
+large text). `tomTintedChip(hue, surface)` gives a badge its tinted
 background, a readable foreground and a border from one hue;
-`webworkContrastRatio` is the WCAG ratio both use. The desktop root's golden
+`tomContrastRatio` is the WCAG ratio both use. The desktop root's golden
 harness checks every shot against the same rule.
 
 Both themes (`webworkLightTheme`, `webworkDarkTheme`) name the faces text
@@ -1284,8 +1284,9 @@ kind** — the icon bar's buttons, `Ctrl`/`Cmd`-`S` (bound here for documents an
 files alike) and the `Z`/`Y` shortcuts ask the host for a file tab and the
 document's stack otherwise. `WebworkFileEditorRegistry` maps a file kind to its
 editor and `WebworkPaneViewRegistry` names the views a pane can show over a
-folder; file kinds themselves (`webworkFileKindOf`, `WebworkTodoFileName`) are
-decided here, by name.
+folder; file kinds themselves (`webworkFileKindOf`) are decided here, by name,
+and a todo file's family and sibling state by `tom_worktracker_core`'s
+`TomTodoFileName`.
 
 **The default categories are the root context.** `WebworkAppState
 .categoryDefaults` — the `preferences` group's set — is what search, a board in

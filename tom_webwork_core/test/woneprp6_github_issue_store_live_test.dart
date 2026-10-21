@@ -71,6 +71,7 @@ import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:uuid/uuid.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import 'support/github_live.dart';
 
@@ -89,16 +90,16 @@ WebworkComment comment(String id, String body, {DateTime? updated}) =>
 WebworkAnnotatedTodo todo(
   String id, {
   String title = 'Draft the migration note',
-  WebworkTodoStatus status = WebworkTodoStatus.inProgress,
+  TomTodoStatus status = TomTodoStatus.inProgress,
   DateTime? updated,
 }) =>
     WebworkAnnotatedTodo(
-      todo: WebworkTodo(
+      todo: TomTodo(
         id: id,
         title: title,
         description: 'Two paragraphs, no more.',
         status: status,
-        priority: WebworkTodoPriority.high,
+        priority: TomTodoPriority.high,
         due: DateTime.utc(2026, 8, 3),
         estimate: 'PT2H',
         tags: const ['docs', 'wave1'],
@@ -344,7 +345,7 @@ void main() {
       await store.updateTodo(
         section,
         todo(todoId,
-            status: WebworkTodoStatus.completed,
+            status: TomTodoStatus.completed,
             updated: t0.add(const Duration(hours: 2))),
       );
       await store.flush();

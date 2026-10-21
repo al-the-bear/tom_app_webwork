@@ -13,19 +13,20 @@
 library;
 
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
-import 'todo_details.dart';
 
 /// One place that names the item.
-class WebworkTodoReference {
-  const WebworkTodoReference(this.description);
+class TomTodoReference {
+  const TomTodoReference(this.description);
 
   /// What a person reads in the confirmation: which todo or board, and how.
   final String description;
 }
 
 /// Everything in [host]'s document that names the item [itemId] of [host].
-List<WebworkTodoReference> webworkTodoItemReferences(
+List<TomTodoReference> webworkTodoItemReferences(
   WebworkSection host,
   String itemId,
 ) {
@@ -33,7 +34,7 @@ List<WebworkTodoReference> webworkTodoItemReferences(
   if (document == null) return const [];
   const todoCodec = WebworkTodoCodec();
   const boardCodec = WebworkBoardCodec();
-  final found = <WebworkTodoReference>[];
+  final found = <TomTodoReference>[];
   for (final section in document.sections.values) {
     switch (section.type) {
       case WebworkSectionType.todo:
@@ -46,7 +47,7 @@ List<WebworkTodoReference> webworkTodoItemReferences(
         for (final todo in list.items) {
           if (section.id == host.id && todo.id == itemId) continue;
           if (todo.dependencies.contains(itemId)) {
-            found.add(WebworkTodoReference(
+            found.add(TomTodoReference(
               '"${todo.title}" in "${section.headline}" depends on it',
             ));
           }
@@ -63,7 +64,7 @@ List<WebworkTodoReference> webworkTodoItemReferences(
             (anchor) => anchor.sectionId == host.id && anchor.itemId == itemId,
           );
           if (pinned) {
-            found.add(WebworkTodoReference(
+            found.add(TomTodoReference(
               'the board "${section.headline}" pins it in "${column.name}"',
             ));
           }
@@ -77,14 +78,14 @@ List<WebworkTodoReference> webworkTodoItemReferences(
 
 /// The todos of [document]'s C3 sections a dependency may name (D8 §4), in
 /// document order, each with the headline of the list it is in.
-List<WebworkTodoCandidate> webworkTodoCandidates(WebworkDocument? document) {
+List<TomTodoCandidate> webworkTodoCandidates(WebworkDocument? document) {
   if (document == null) return const [];
   const codec = WebworkTodoCodec();
   return [
     for (final section in document.sections.values)
       if (section.type == WebworkSectionType.todo)
         for (final todo in _itemsOf(codec, section))
-          WebworkTodoCandidate(
+          TomTodoCandidate(
             id: todo.id,
             title: todo.title.isEmpty ? '(untitled)' : todo.title,
             where: section.headline,
@@ -92,7 +93,7 @@ List<WebworkTodoCandidate> webworkTodoCandidates(WebworkDocument? document) {
   ];
 }
 
-List<WebworkTodo> _itemsOf(WebworkTodoCodec codec, WebworkSection section) {
+List<TomTodo> _itemsOf(WebworkTodoCodec codec, WebworkSection section) {
   try {
     return codec.listFromSection(section).items;
   } on FormatException {

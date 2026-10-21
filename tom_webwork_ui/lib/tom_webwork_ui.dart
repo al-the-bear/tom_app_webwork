@@ -17,7 +17,6 @@ export 'src/files/workspace_seam.dart';
 // type draws embedded sections with. Both dispatch on section type, so both
 // belong to the shell rather than to any one member of that type set.
 export 'src/content/container_body.dart';
-export 'src/shell/readable_colour.dart';
 export 'src/content/content_view_registry.dart';
 export 'src/content/embed_ref.dart';
 export 'src/content/render_scope.dart';

@@ -92,7 +92,6 @@ export 'src/model/section.dart';
 export 'src/model/section_index_target.dart';
 export 'src/model/sheet.dart';
 export 'src/model/slug.dart';
-export 'src/model/todo.dart';
 export 'src/model/todo_index.dart';
 export 'src/model/todo_list.dart';
 export 'src/model/todo_transfer.dart';

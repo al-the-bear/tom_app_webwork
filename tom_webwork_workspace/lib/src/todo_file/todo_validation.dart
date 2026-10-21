@@ -7,7 +7,7 @@
 library;
 
 import '../text/schema_cache.dart';
-import 'todo_file.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 /// One finding: on todo [index], or on the file when [index] is null.
 class WebworkTodoFileIssue {
@@ -56,7 +56,7 @@ class WebworkTodoFileValidator {
   final WebworkSchemaCache schemas;
 
   Future<WebworkTodoFileValidation> validate(
-    WebworkTodoFile file,
+    TomTodoFile file,
     String filePath,
   ) async {
     final issues = <WebworkTodoFileIssue>[

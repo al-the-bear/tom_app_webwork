@@ -10,8 +10,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:tom_basics/utilities.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import 'support/todo_fixtures.dart';
 
@@ -46,7 +46,7 @@ void main() {
       expect(session.dirty, isFalse);
       expect(_file('quest/todos.garden.todo.yaml').statSync().modified,
           before);
-      final file = WebworkTodoFile.parse(session.text);
+      final file = TomTodoFile.parse(session.text);
       session.edit(
         file.withTodo(0, file.entries[0].todo!.copy()..title = 'Plant'),
         'Retitle',
@@ -69,8 +69,8 @@ void main() {
       _file('wide.yaml').writeAsBytesSync(utf16);
       for (final name in ['bom.yaml', 'wide.yaml']) {
         final session = await _open(name);
-        final text = WebworkTodoFile.parse(session.text)
-            .withInserted(WebworkTodo(id: 'a_ajka', title: 'A'));
+        final text = TomTodoFile.parse(session.text)
+            .withInserted(TomTodo(id: 'a_ajka', title: 'A'));
         session.edit(text, 'Add');
         await session.save();
         final decoded =
@@ -87,12 +87,12 @@ void main() {
         'entry per edit [1011]', () async {
       final session = await _open('quest/todos.garden.todo.yaml');
       final original = session.text;
-      var file = WebworkTodoFile.parse(session.text);
+      var file = TomTodoFile.parse(session.text);
       session.edit(file.withTodo(0,
-          file.entries[0].todo!.copy()..status = WebworkTodoStatus.blocked),
+          file.entries[0].todo!.copy()..status = TomTodoStatus.blocked),
           'Set status');
       final afterFirst = session.text;
-      file = WebworkTodoFile.parse(session.text);
+      file = TomTodoFile.parse(session.text);
       session.edit(file.withoutTodo(1), 'Remove');
       expect(session.history.map((e) => e.label), ['Set status', 'Remove']);
       await session.undo();
@@ -166,14 +166,14 @@ void main() {
         'its decisions, and is one undoable entry [1011]', () async {
       final session = await _open('quest/todos.garden.todo.yaml');
       await relocator()
-          .relocate(session, 2, WebworkTodoRelocationKind.archive);
+          .relocate(session, 2, TomTodoRelocationKind.archive);
 
-      final source = WebworkTodoFile.parse(
+      final source = TomTodoFile.parse(
           _file('quest/todos.garden.todo.yaml').readAsStringSync());
       expect(source.entries.map((e) => e.id),
           ['gx1_ajka-plant', 'gx2_ajka-water']);
       expect(source.header['updated'], '2026-10-11');
-      final archived = WebworkTodoFile.parse(
+      final archived = TomTodoFile.parse(
           _file('quest/todos-archived.garden.todo.yaml').readAsStringSync());
       expect(archived.schemaRef, '../schemas/todo.schema.json');
       expect(archived.quest, 'garden');
@@ -205,8 +205,8 @@ void main() {
           'quest: garden\ntodos:\n  - id: gx1_ajka-plant\n    title: Old\n'
           '    description: d\n    status: cancelled\n');
       final session = await _open('quest/todos.garden.todo.yaml');
-      await relocator().relocate(session, 0, WebworkTodoRelocationKind.delete);
-      final deleted = WebworkTodoFile.parse(
+      await relocator().relocate(session, 0, TomTodoRelocationKind.delete);
+      final deleted = TomTodoFile.parse(
           _file('quest/todos-deleted.garden.todo.yaml').readAsStringSync());
       expect(deleted.entries, hasLength(1));
       expect(deleted.entries.single.todo!.title, 'Plant the beds');
@@ -219,18 +219,18 @@ void main() {
       final session = await _open('quest/todos.garden.todo.yaml');
       expect(
         () => relocator()
-            .relocate(session, 0, WebworkTodoRelocationKind.archive),
+            .relocate(session, 0, TomTodoRelocationKind.archive),
         throwsA(isA<WebworkTodoRelocationRefused>()),
       );
       expect(
         () => relocator()
-            .relocate(session, 2, WebworkTodoRelocationKind.delete),
+            .relocate(session, 2, TomTodoRelocationKind.delete),
         throwsA(isA<WebworkTodoRelocationRefused>()),
       );
       session.edit('${session.text}# x\n', 'x');
       expect(
         () => relocator()
-            .relocate(session, 2, WebworkTodoRelocationKind.archive),
+            .relocate(session, 2, TomTodoRelocationKind.archive),
         throwsStateError,
       );
       expect(_file('quest/todos-archived.garden.todo.yaml').existsSync(),
@@ -240,7 +240,7 @@ void main() {
       final sibling = await _open('quest/todos-archived.garden.todo.yaml');
       expect(
         () => relocator()
-            .relocate(sibling, 2, WebworkTodoRelocationKind.archive),
+            .relocate(sibling, 2, TomTodoRelocationKind.archive),
         throwsA(isA<WebworkTodoRelocationRefused>()),
       );
     });
@@ -249,7 +249,7 @@ void main() {
         () async {
       final session = await _open('quest/todos.garden.todo.yaml');
       await relocator()
-          .relocate(session, 2, WebworkTodoRelocationKind.archive);
+          .relocate(session, 2, TomTodoRelocationKind.archive);
       _file('quest/todos-archived.garden.todo.yaml')
           .writeAsStringSync('todos: []\n');
       expect(session.undo, throwsA(isA<WebworkFileConflict>()));
@@ -270,14 +270,14 @@ void main() {
         'violation lands on its todo [1011]', () async {
       final path = p.join(_dir.path, 'quest', 'todos.garden.todo.yaml');
       final ok = await validator.validate(
-          WebworkTodoFile.parse(questTodoFile), path);
+          TomTodoFile.parse(questTodoFile), path);
       expect(ok.valid, isTrue, reason: '${ok.issues}');
       expect(ok.schemaPath, p.join(_dir.path, 'schemas', 'todo.schema.json'));
 
       final bad = questTodoFile.replaceFirst(
           '    description: Plant the spring beds.\n', '');
       final result =
-          await validator.validate(WebworkTodoFile.parse(bad), path);
+          await validator.validate(TomTodoFile.parse(bad), path);
       expect(result.valid, isFalse);
       expect(result.forTodo(0), isNotEmpty);
       expect(result.forTodo(1), isEmpty);
@@ -287,7 +287,7 @@ void main() {
         '[1011]', () async {
       final dup = questTodoFile.replaceFirst('gx2_ajka-water', 'gx1_ajka-plant');
       final result = await validator.validate(
-          WebworkTodoFile.parse(dup), p.join(_dir.path, 'x', 'y', 'todos.todo.yaml'));
+          TomTodoFile.parse(dup), p.join(_dir.path, 'x', 'y', 'todos.todo.yaml'));
       expect(result.forTodo(1).single.message, contains('also todo 1'));
       expect(result.note, contains('was not found'));
     });

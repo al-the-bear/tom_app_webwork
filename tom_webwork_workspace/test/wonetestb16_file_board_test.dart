@@ -18,6 +18,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import 'support/todo_fixtures.dart';
 
@@ -161,7 +162,7 @@ void main() {
         .values
         .firstWhere((s) => s.type == WebworkSectionType.todo);
     final list = const WebworkTodoCodec().listFromSection(todos);
-    list.byId('gx1_ajka-plant')!.status = WebworkTodoStatus.inProgress;
+    list.byId('gx1_ajka-plant')!.status = TomTodoStatus.inProgress;
     _board(tester).document.updateContent(
         todos.id, const WebworkTodoCodec().contentFromList(list));
     await _real(tester);

@@ -19,6 +19,7 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const _sectionA = '11111111-1111-4111-8111-111111111111';
 const _boardId = '33333333-3333-4333-8333-333333333333';
@@ -199,10 +200,10 @@ void main() {
       await store.addTodo(
         _sectionA,
         WebworkAnnotatedTodo(
-          todo: WebworkTodo(
+          todo: TomTodo(
             id: 'a1',
             title: 'Review the intro',
-            status: WebworkTodoStatus.notStarted,
+            status: TomTodoStatus.notStarted,
           ),
           envelope: WebworkAnnotationEnvelope(
             author: 'alexis',

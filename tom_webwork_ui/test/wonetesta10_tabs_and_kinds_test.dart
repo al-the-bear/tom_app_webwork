@@ -116,25 +116,6 @@ void main() {
           reason: 'a named kind is never second-guessed by content');
     });
 
-    test('WONETESTA10-K3: todo file families and siblings, the suffix on the '
-        'first dot-segment [1011]', () {
-      final quest = WebworkTodoFileName.parse('todos.webwork.todo.yaml')!;
-      expect(quest.family, WebworkTodoFileFamily.quest);
-      expect(quest.sibling, WebworkTodoFileSibling.live);
-      expect(quest.quest, 'webwork');
-      final archived =
-          WebworkTodoFileName.parse('todos-archived.webwork.todo.yaml')!;
-      expect(archived.sibling, WebworkTodoFileSibling.archived);
-      final session = WebworkTodoFileName.parse(
-          'session-todo-deleted.mbp.webwork.todo.yaml')!;
-      expect(session.family, WebworkTodoFileFamily.session);
-      expect(session.sibling, WebworkTodoFileSibling.deleted);
-      expect(session.host, 'mbp');
-      expect(session.quest, 'webwork');
-      expect(WebworkTodoFileName.parse('review.todo.yaml')!.family,
-          WebworkTodoFileFamily.other);
-      expect(WebworkTodoFileName.parse('todos.yaml'), isNull);
-    });
   });
 
   group('WONETESTA10-L tabs', () {

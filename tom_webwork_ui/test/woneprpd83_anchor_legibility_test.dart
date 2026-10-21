@@ -17,6 +17,7 @@ import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const idRoot = 'd8300000-0000-4000-8000-000000000001';
 const idText = 'd8300000-0000-4000-8000-000000000002';
@@ -257,7 +258,7 @@ void main() {
     final h = _harness();
     addTearDown(h.app.dispose);
     WebworkAnnotatedTodo todo(String id, String? blockId) => WebworkAnnotatedTodo(
-      todo: WebworkTodo(id: id, title: 'task $id'),
+      todo: TomTodo(id: id, title: 'task $id'),
       envelope: WebworkAnnotationEnvelope(
         created: DateTime.utc(2026, 1, 1),
         author: 'alexis',

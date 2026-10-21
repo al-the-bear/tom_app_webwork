@@ -48,6 +48,10 @@ dependencies:
   analyzer: 10.2.0
 
 dev_dependencies:
+  tom_reusable_ui:
+    path: ../reusable/tom_reusable_ui
+  tom_worktracker_core:
+    path: ../../tom_worktracker/tom_worktracker_core
   # Calendar values: appointments, recurrence, occurrence edits, iCalendar.
   tom_core_calendar:
     path: ../../tom_ai/core/tom_core_calendar

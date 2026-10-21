@@ -1,6 +1,6 @@
 /// woneprpc6 — where an import's `VTODO`s go, and why that is one operation.
 ///
-/// D9 §6.3 decodes a VTODO into a real `WebworkTodo`, and D8's C3 section is
+/// D9 §6.3 decodes a VTODO into a real `TomTodo`, and D8's C3 section is
 /// the only body that can hold one. Before this todo the import stopped at
 /// reporting them, because no todo editor existed to offer as a destination.
 /// Now it can offer one — and the requirement that came with it is the part
@@ -17,6 +17,7 @@ library;
 import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const _idRoot = 'a0000000-0000-4000-8000-000000000001';
 const _idCalendar = 'c0000000-0000-4000-8000-000000000001';
@@ -46,7 +47,7 @@ const _mixedIcs = 'BEGIN:VCALENDAR\r\n'
 /// calendar child, and optionally a C3 sibling beside it.
 WebworkDocument documentWith({
   bool todoSection = false,
-  List<WebworkTodo> stored = const [],
+  List<TomTodo> stored = const [],
 }) {
   final document = WebworkDocument(rootId: _idRoot);
   document.attachSection(WebworkSection(
@@ -86,7 +87,7 @@ List<CalendarAppointment> appointmentsOf(WebworkDocument d) =>
     const WebworkCalendarCodec()
         .appointmentsFromSection(d.sections[_idCalendar]!);
 
-List<WebworkTodo> todosOf(WebworkDocument d, String sectionId) =>
+List<TomTodo> todosOf(WebworkDocument d, String sectionId) =>
     const WebworkTodoCodec().listFromSection(d.sections[sectionId]!).items;
 
 void main() {
@@ -156,7 +157,7 @@ void main() {
 
     test('keeps what the section already held, in its order', () {
       final document = documentWith(todoSection: true, stored: [
-        WebworkTodo(id: 'kept@example.com', title: 'Untouched'),
+        TomTodo(id: 'kept@example.com', title: 'Untouched'),
       ]);
       planFor(document).applyTo(
         document.sections[_idCalendar]!,
@@ -173,7 +174,7 @@ void main() {
     test('replaces a stored item of the same UID rather than duplicating it',
         () {
       final document = documentWith(todoSection: true, stored: [
-        WebworkTodo(id: 'task@example.com', title: 'Stale title'),
+        TomTodo(id: 'task@example.com', title: 'Stale title'),
       ]);
       planFor(document).applyTo(
         document.sections[_idCalendar]!,

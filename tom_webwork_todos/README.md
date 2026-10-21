@@ -2,9 +2,10 @@
 
 Webwork's **todo (C3) and kanban (C4) content types** — the Flutter half of D8.
 
-The model half is not here, and that is the point. `WebworkTodo`,
-`WebworkTodoCodec`, `WebworkTodoIndex`, `WebworkBoard`,
-`WebworkBoardProjection` and `WebworkBoardDrop` all live in `tom_webwork_core`,
+The model half is not here, and that is the point. The todo itself,
+`TomTodo`, is the shared model of `tom_worktracker_core`; `WebworkTodoCodec`,
+`WebworkTodoIndex`, `WebworkBoard`, `WebworkBoardProjection` and
+`WebworkBoardDrop` live in `tom_webwork_core`,
 because core's own collaboration codec and search extractor read them and
 cannot depend on Flutter, and because the D19/D20 planners that consume the
 board grammar are plain Dart (D8 §3.3, decision `D-WONEPRP2-1`). This package
@@ -35,9 +36,10 @@ is scoped to exactly what needs a widget tree.
   edit. The row menu is
   otherwise only *Promote* and *Delete* — and *Archive*, where the host has an
   archive to move a todo to (a `*.todo.yaml` file, D36 §7.4; `onArchive` is
-  null in every D8 host). The details editor is exported as
-  `showWebworkTodoDetails` so a host outside this package — the D36 todo-file
-  editor — opens the same dialog rather than a second form. Rows and cards badge a description or
+  null in every D8 host). The row, its badges and the details editor are
+  `tom_reusable_ui`'s (`TomTodoRow`, `TomTodoBadges`, `showTomTodoDetails`),
+  so a host outside this package — the D36 todo-file editor — opens the same
+  dialog rather than a second form. Rows and cards badge a description or
   notes, dependencies, blockers and open decisions. **Enter** commits a row and opens a fresh
   one below it; leaving the title any other way — a tap outside, Tab,
   Shift+Tab, another control taking the focus — commits it in place, and one
@@ -66,11 +68,11 @@ is scoped to exactly what needs a widget tree.
   **shrink-wraps** and lets the host scroll (D6 §1): the items are the body, so
   all of them are laid out. It fills the height where there is one.
 
-- **`WebworkTodoRow`** — one todo, as the checklist renders it, factored out so
-  it has exactly one implementation. It is deliberately **controlled**: it owns
-  no state and reports every change, which is what lets the same widget serve a
-  C3 section body (where a write is a body mutation) and a D11 collaboration
-  bucket (where it is a store call).
+- **`TomTodoRow`** (`tom_reusable_ui`) — one todo, as the checklist renders
+  it, with exactly one implementation. It is deliberately **controlled**: it
+  owns no state and reports every change, which is what lets the same widget
+  serve a C3 section body (where a write is a body mutation) and a D11
+  collaboration bucket (where it is a store call).
 
 - **`WebworkAnnotationTodoRow`** — the adapter that puts that row into the D11
   §8.1 annotation panel's todo slot. The panel lives in `tom_webwork_ui`, which
@@ -142,7 +144,8 @@ is scoped to exactly what needs a widget tree.
   menu (`webwork-card-<id>`), drawn from the shared action table's board
   group, which is also what Forge's card context menu offers.
 
-- **`WebworkTodoBadges`** — the priority / due / estimate / tag badges, defined
+- **`TomTodoBadges`** (`tom_reusable_ui`) — the priority / due / estimate /
+  tag badges, defined
   once and worn by both a checklist row and a board card. Two renderings of one
   fact drift. In a checklist row the badges are capped at half the row and
   wrap inside it — a `Wrap` placed in a `Row` is given no width and never
@@ -151,7 +154,7 @@ is scoped to exactly what needs a widget tree.
   than overflowing (woneqrc7). A row narrower than
   520 lp — a phone, the annotation panel — puts its badges on a line of their own under the title instead, so
   the title keeps the row. Each badge keeps its hue and is drawn by
-  `webworkTintedChip` over the theme's surface, so its text reaches WCAG AA in
+  `tomTintedChip` over the theme's surface, so its text reaches WCAG AA in
   both themes.
 
 - **Promote to section (D8 §3.4)** — the todo-flavoured entrance to the D5 §2

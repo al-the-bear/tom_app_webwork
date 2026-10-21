@@ -117,6 +117,7 @@ import 'package:uuid/uuid.dart';
 import 'support/github_live.dart';
 
 import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_worktracker_core/todo.dart';
 // The gate names, the amendment arithmetic and the ledger's shape live beside
 // the runner that has to agree with them, and are checked offline by
 // `woneprpc73_scale_check_test.dart` — see that library's own doc for why.
@@ -133,11 +134,11 @@ WebworkSectionAnnotations seedBucket(String sectionId) =>
     WebworkSectionAnnotations(
       todos: [
         WebworkAnnotatedTodo(
-          todo: WebworkTodo(
+          todo: TomTodo(
             id: _uuid.v4(),
             title: 'Corpus todo for $sectionId',
-            status: WebworkTodoStatus.inProgress,
-            priority: WebworkTodoPriority.medium,
+            status: TomTodoStatus.inProgress,
+            priority: TomTodoPriority.medium,
           ),
           envelope: WebworkAnnotationEnvelope(
             created: _t0,

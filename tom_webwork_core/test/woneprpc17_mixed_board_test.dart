@@ -17,6 +17,7 @@ library;
 
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const _idRoot = '00000000-0000-4000-8000-000000000001';
 const _idTodos = '11111111-1111-4111-8111-111111111111';
@@ -95,7 +96,7 @@ WebworkDocument _document(List<WebworkSection> sections) {
 }
 
 WebworkAnnotatedTodo _anchored(String id, String title) => WebworkAnnotatedTodo(
-      todo: WebworkTodo(id: id, title: title),
+      todo: TomTodo(id: id, title: title),
       envelope: WebworkAnnotationEnvelope(
         author: 'tester',
         created: DateTime.utc(2026, 9, 18),
@@ -255,9 +256,9 @@ void main() {
       // a null here would mean the write-through silently did nothing — which
       // is exactly what the nullable return exists to make visible.
       final bodyEdit =
-          (await index.setStatus('body-1', WebworkTodoStatus.completed, on: _today))!;
+          (await index.setStatus('body-1', TomTodoStatus.completed, on: _today))!;
       final anchoredEdit =
-          (await index.setStatus('anch-1', WebworkTodoStatus.completed, on: _today))!;
+          (await index.setStatus('anch-1', TomTodoStatus.completed, on: _today))!;
 
       expect(bodyEdit.source, WebworkIndexSource.section);
       expect(bodyEdit.contentEdit, isNotNull,
@@ -270,10 +271,10 @@ void main() {
       expect(
         _todoCodec.listFromSection(document.sections[_idTodos]!).byId('body-1')!
             .status,
-        WebworkTodoStatus.completed,
+        TomTodoStatus.completed,
       );
       expect(store.annotationsFor(_idText).todos.single.todo.status,
-          WebworkTodoStatus.completed);
+          TomTodoStatus.completed);
 
       // "Undoes through its own store", both of them.
       await bodyEdit.undo();
@@ -282,10 +283,10 @@ void main() {
       expect(
         _todoCodec.listFromSection(document.sections[_idTodos]!).byId('body-1')!
             .status,
-        WebworkTodoStatus.notStarted,
+        TomTodoStatus.notStarted,
       );
       final restored = store.annotationsFor(_idText).todos.single;
-      expect(restored.todo.status, WebworkTodoStatus.notStarted);
+      expect(restored.todo.status, TomTodoStatus.notStarted);
       // Envelope **and** payload: §7.2 merges on `editedAt`, so restoring the
       // payload under a newer stamp would let an undone edit win a later merge
       // against the value it was undone back to.

@@ -12,6 +12,7 @@ import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const idRootA = 'a0000000-0000-4000-8000-00000000000a';
 const idRootB = 'b0000000-0000-4000-8000-00000000000b';
@@ -110,7 +111,7 @@ Future<WebworkAnnotationStore> folderStore({
   await store.addTodo(
     idTextA,
     WebworkAnnotatedTodo(
-      todo: WebworkTodo(id: 'anchored-1', title: 'Review the draft'),
+      todo: TomTodo(id: 'anchored-1', title: 'Review the draft'),
       envelope: WebworkAnnotationEnvelope(
         created: DateTime.utc(2026, 7, 1),
         author: 'alexis',
@@ -121,7 +122,7 @@ Future<WebworkAnnotationStore> folderStore({
     await store.addTodo(
       idAbsent,
       WebworkAnnotatedTodo(
-        todo: WebworkTodo(id: 'anchored-2', title: 'Elsewhere'),
+        todo: TomTodo(id: 'anchored-2', title: 'Elsewhere'),
         envelope: WebworkAnnotationEnvelope(
           created: DateTime.utc(2026, 7, 1),
           author: 'alexis',
@@ -373,7 +374,7 @@ void main() {
       expect(
         index
             .todosMatching(const WebworkMatchCondition(
-              statuses: [WebworkTodoStatus.completed],
+              statuses: [TomTodoStatus.completed],
             ))
             .map((t) => t.entry.payload.id),
         ['a-2'],
@@ -381,7 +382,7 @@ void main() {
       expect(
         index
             .todosMatching(const WebworkMatchCondition(
-              statuses: [WebworkTodoStatus.blocked],
+              statuses: [TomTodoStatus.blocked],
             ))
             .map((t) => t.entry.payload.id),
         ['b-1'],

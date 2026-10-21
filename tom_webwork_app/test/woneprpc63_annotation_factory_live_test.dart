@@ -67,6 +67,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:tom_webwork_testkit/github_live_config.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const _uuid = Uuid();
 final _t0 = DateTime.utc(2026, 9, 21, 9);
@@ -172,11 +173,11 @@ void main() {
     await store.addTodo(
       sectionId,
       WebworkAnnotatedTodo(
-        todo: WebworkTodo(
+        todo: TomTodo(
           id: _uuid.v4(),
           title: 'Check the factory',
-          status: WebworkTodoStatus.inProgress,
-          priority: WebworkTodoPriority.high,
+          status: TomTodoStatus.inProgress,
+          priority: TomTodoPriority.high,
         ),
         envelope:
             WebworkAnnotationEnvelope(created: _t0, author: 'woneprpc63'),
@@ -219,7 +220,7 @@ void main() {
     expect(seen, isNotNull, reason: 'the annotations never came back');
     expect(seen!.comments.single.body, 'Filed through the composition root.');
     expect(seen.todos.single.todo.title, 'Check the factory');
-    expect(seen.todos.single.todo.priority, WebworkTodoPriority.high);
+    expect(seen.todos.single.todo.priority, TomTodoPriority.high);
     expect(seen.appointments.single.title, 'Review call');
   }, timeout: const Timeout(Duration(minutes: 3)));
 

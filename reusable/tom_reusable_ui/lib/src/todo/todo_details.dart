@@ -1,23 +1,23 @@
-/// The todo details editor (D8 §4): every field of a todo in one place.
+/// The todo details editor: every field of a todo in one place.
 ///
 /// The row stays a line — checkbox, title, badges — and this dialog is where a
 /// todo's facets are edited: status, priority, due date, estimate, tags, the
-/// description and the dependencies. It is one surface for every host: the C3
-/// checklist, the D11 annotation panel's anchored todo and the §7.2 board
-/// card all open it and write what it returns through their own one write
-/// path, so a todo is edited the same way wherever it is shown.
+/// description, the dependencies, blockers, decisions, scope and references.
+/// It is one surface for every host: each opens it and writes what it returns
+/// through its own one write path, so a todo is edited the same way wherever
+/// it is shown.
 ///
 /// The dialog edits a **copy** and returns it; it never writes. Cancel returns
 /// null and changes nothing.
 library;
 
 import 'package:flutter/material.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 /// A todo the dependency picker can offer: its id, its title, and where it
 /// lives, so two todos with the same title can be told apart.
-class WebworkTodoCandidate {
-  const WebworkTodoCandidate({
+class TomTodoCandidate {
+  const TomTodoCandidate({
     required this.id,
     required this.title,
     required this.where,
@@ -30,7 +30,7 @@ class WebworkTodoCandidate {
 
 /// Copies every editable field of [from] onto [to] — the one place that knows
 /// what "the details" are, so the three hosts cannot apply a different subset.
-void webworkCopyTodoDetails(WebworkTodo from, WebworkTodo to) {
+void tomCopyTodoDetails(TomTodo from, TomTodo to) {
   final copy = from.copy();
   to
     ..title = copy.title
@@ -58,7 +58,7 @@ void webworkCopyTodoDetails(WebworkTodo from, WebworkTodo to) {
 
 /// One decision's three fields in the editor.
 class _DecisionFields {
-  _DecisionFields(WebworkTodoDecision d)
+  _DecisionFields(TomTodoDecision d)
       : summary = TextEditingController(text: d.summary),
         question = TextEditingController(text: d.decisionNeeded),
         answer = TextEditingController(text: d.decision ?? '');
@@ -67,7 +67,7 @@ class _DecisionFields {
   final TextEditingController question;
   final TextEditingController answer;
 
-  WebworkTodoDecision toDecision() => WebworkTodoDecision(
+  TomTodoDecision toDecision() => TomTodoDecision(
         summary: summary.text.trim(),
         decisionNeeded: question.text.trim(),
         decision: answer.text.trim().isEmpty ? null : answer.text.trim(),
@@ -82,7 +82,7 @@ class _DecisionFields {
 
 /// One reference's fields in the editor.
 class _ReferenceFields {
-  _ReferenceFields(WebworkTodoReference r)
+  _ReferenceFields(TomTodoReference r)
       : path = TextEditingController(text: r.path ?? ''),
         url = TextEditingController(text: r.url ?? ''),
         description = TextEditingController(text: r.description ?? ''),
@@ -100,8 +100,8 @@ class _ReferenceFields {
 
   /// Null when the row is empty; a reference needs a path, a URL or a
   /// description (the schema's rule).
-  WebworkTodoReference? toReference() {
-    final reference = WebworkTodoReference(
+  TomTodoReference? toReference() {
+    final reference = TomTodoReference(
       path: _value(path),
       url: _value(url),
       description: _value(description),
@@ -134,14 +134,14 @@ class _ReferenceFields {
 ///
 /// [author] is the identity the edit is made as (`TomIdentity.
 /// attributionOf`): a status moved to `completed` here records it as
-/// `completed_by`, null when no identity is set (D8 §2.1).
-Future<WebworkTodo?> showWebworkTodoDetails(
+/// `completed_by`, null when no identity is set.
+Future<TomTodo?> showTomTodoDetails(
   BuildContext context, {
-  required WebworkTodo todo,
-  required List<WebworkTodoCandidate> candidates,
+  required TomTodo todo,
+  required List<TomTodoCandidate> candidates,
   String? author,
 }) =>
-    showDialog<WebworkTodo>(
+    showDialog<TomTodo>(
       context: context,
       builder: (context) {
         final editor = _TodoDetailsEditor(
@@ -170,8 +170,8 @@ class _TodoDetailsEditor extends StatefulWidget {
     required this.author,
   });
 
-  final WebworkTodo todo;
-  final List<WebworkTodoCandidate> candidates;
+  final TomTodo todo;
+  final List<TomTodoCandidate> candidates;
   final String? author;
 
   @override
@@ -179,7 +179,7 @@ class _TodoDetailsEditor extends StatefulWidget {
 }
 
 class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
-  late final WebworkTodo _draft = widget.todo.copy();
+  late final TomTodo _draft = widget.todo.copy();
   late final TextEditingController _title =
       TextEditingController(text: _draft.title);
   late final TextEditingController _description =
@@ -248,10 +248,10 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
   String? _checkBlockedUntil(String text) {
     for (final line in _lines(text)) {
       try {
-        WebworkTodo.checkBlockedUntil(line);
+        TomTodo.checkBlockedUntil(line);
       } on FormatException {
         return '"$line" — one condition per line, like '
-            '"tom_webwork_core >= 1.2.0"';
+            '"tom_basics >= 1.2.0"';
       }
     }
     return null;
@@ -264,7 +264,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
   String? _checkEstimate(String text) {
     if (text.trim().isEmpty) return null;
     try {
-      WebworkTodo(id: 'check', title: 'check', estimate: text.trim());
+      TomTodo(id: 'check', title: 'check', estimate: text.trim());
       return null;
     } on Object {
       return 'An ISO-8601 duration, such as PT2H, PT30M or P1D';
@@ -291,7 +291,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
       c.text.trim().isEmpty ? null : c.text.trim();
 
   void _save() {
-    final scope = WebworkTodoScope(
+    final scope = TomTodoScope(
       project: _text(_scopeProject),
       projects: [
         for (final p in _scopeProjects.text.split(','))
@@ -317,10 +317,10 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
     // The schema's decision rule, applied in the same edit: an open question
     // makes the todo decision-needed, answering the last one moves it back to
     // not-started — so the answer and the status are one undo entry.
-    webworkApplyDecisionRule(_draft, previous: widget.todo);
+    tomApplyDecisionRule(_draft, previous: widget.todo);
     // The status the form ended on, applied as one change from the stored
     // one, so completing records the date and the completer and reopening
-    // clears them — the same rule as the checkbox (D8 §2.1).
+    // clears them — the same rule as the checkbox.
     final today = DateTime.now();
     final next = _draft.status;
     _draft
@@ -330,7 +330,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
     Navigator.of(context).pop(_draft);
   }
 
-  WebworkTodoCandidate? _candidate(String id) {
+  TomTodoCandidate? _candidate(String id) {
     for (final c in widget.candidates) {
       if (c.id == id) return c;
     }
@@ -369,7 +369,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 TextField(
-                  key: const Key('webwork-todo-details-title'),
+                  key: const Key('tom-todo-details-title'),
                   controller: _title,
                   decoration: const InputDecoration(labelText: 'Title'),
                   onChanged: (_) => setState(() {}),
@@ -380,35 +380,35 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                   runSpacing: 12,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    DropdownMenu<WebworkTodoStatus>(
-                      key: const Key('webwork-todo-details-status'),
+                    DropdownMenu<TomTodoStatus>(
+                      key: const Key('tom-todo-details-status'),
                       label: const Text('Status'),
                       initialSelection: _draft.status,
                       onSelected: (s) {
                         if (s != null) setState(() => _draft.status = s);
                       },
                       dropdownMenuEntries: [
-                        for (final s in WebworkTodoStatus.values)
+                        for (final s in TomTodoStatus.values)
                           DropdownMenuEntry(value: s, label: s.wire),
                       ],
                     ),
-                    DropdownMenu<WebworkTodoPriority?>(
-                      key: const Key('webwork-todo-details-priority'),
+                    DropdownMenu<TomTodoPriority?>(
+                      key: const Key('tom-todo-details-priority'),
                       label: const Text('Priority'),
                       initialSelection: _draft.priority,
                       onSelected: (p) => setState(() => _draft.priority = p),
                       dropdownMenuEntries: [
                         const DropdownMenuEntry(value: null, label: 'none'),
-                        for (final p in WebworkTodoPriority.values)
+                        for (final p in TomTodoPriority.values)
                           DropdownMenuEntry(value: p, label: p.wire),
                       ],
                     ),
                     InputChip(
-                      key: const Key('webwork-todo-details-due'),
+                      key: const Key('tom-todo-details-due'),
                       avatar: const Icon(Icons.event, size: 18),
                       label: Text(_draft.due == null
                           ? 'No due date'
-                          : 'Due ${WebworkTodo.encodeDate(_draft.due!)}'),
+                          : 'Due ${TomTodo.encodeDate(_draft.due!)}'),
                       onPressed: _pickDue,
                       onDeleted: _draft.due == null
                           ? null
@@ -418,7 +418,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                     SizedBox(
                       width: 200,
                       child: TextField(
-                        key: const Key('webwork-todo-details-estimate'),
+                        key: const Key('tom-todo-details-estimate'),
                         controller: _estimate,
                         decoration: InputDecoration(
                           labelText: 'Estimate',
@@ -443,7 +443,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                   children: [
                     for (final tag in _draft.tags)
                       InputChip(
-                        key: Key('webwork-todo-details-tag-$tag'),
+                        key: Key('tom-todo-details-tag-$tag'),
                         label: Text('#$tag'),
                         onDeleted: () =>
                             setState(() => _draft.tags.remove(tag)),
@@ -451,7 +451,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                     SizedBox(
                       width: 160,
                       child: TextField(
-                        key: const Key('webwork-todo-details-tag-input'),
+                        key: const Key('tom-todo-details-tag-input'),
                         controller: _tag,
                         decoration: const InputDecoration(
                           isDense: true,
@@ -464,7 +464,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                 ),
                 const SizedBox(height: 16),
                 TextField(
-                  key: const Key('webwork-todo-details-description'),
+                  key: const Key('tom-todo-details-description'),
                   controller: _description,
                   minLines: 4,
                   maxLines: 12,
@@ -484,7 +484,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                   children: [
                     for (final id in _draft.dependencies)
                       InputChip(
-                        key: Key('webwork-todo-details-dependency-$id'),
+                        key: Key('tom-todo-details-dependency-$id'),
                         avatar: Icon(
                           _candidate(id) == null
                               ? Icons.link_off
@@ -501,7 +501,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                       ),
                     if (offered.isNotEmpty)
                       PopupMenuButton<String>(
-                        key: const Key('webwork-todo-details-add-dependency'),
+                        key: const Key('tom-todo-details-add-dependency'),
                         tooltip: 'Add a dependency',
                         onSelected: (id) =>
                             setState(() => _draft.dependencies.add(id)),
@@ -525,7 +525,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                 ..._decisionFields(theme),
                 const SizedBox(height: 16),
                 TextField(
-                  key: const Key('webwork-todo-details-notes'),
+                  key: const Key('tom-todo-details-notes'),
                   controller: _notes,
                   minLines: 2,
                   maxLines: 8,
@@ -556,7 +556,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
               ),
               const SizedBox(width: 8),
               FilledButton(
-                key: const Key('webwork-todo-details-save'),
+                key: const Key('tom-todo-details-save'),
                 onPressed: _canSave ? _save : null,
                 child: const Text('Save'),
               ),
@@ -581,7 +581,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
         children: [
           for (final id in _draft.blockedBy)
             InputChip(
-              key: Key('webwork-todo-details-blocker-$id'),
+              key: Key('tom-todo-details-blocker-$id'),
               avatar: const Icon(Icons.block, size: 18),
               label: Text(_candidate(id)?.title ?? id),
               tooltip: _candidate(id)?.where,
@@ -589,7 +589,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
             ),
           if (offered.isNotEmpty)
             PopupMenuButton<String>(
-              key: const Key('webwork-todo-details-add-blocker'),
+              key: const Key('tom-todo-details-add-blocker'),
               tooltip: 'Add a blocking todo',
               onSelected: (id) => setState(() => _draft.blockedBy.add(id)),
               itemBuilder: (context) => [
@@ -608,13 +608,13 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
       ),
       const SizedBox(height: 8),
       TextField(
-        key: const Key('webwork-todo-details-blocked-until'),
+        key: const Key('tom-todo-details-blocked-until'),
         controller: _blockedUntil,
         minLines: 1,
         maxLines: 4,
         decoration: InputDecoration(
           labelText: 'Blocked until a release',
-          hintText: 'tom_webwork_core >= 1.2.0',
+          hintText: 'tom_basics >= 1.2.0',
           helperText: 'One condition per line',
           errorText: _blockedUntilError,
           errorMaxLines: 2,
@@ -636,9 +636,9 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
               ),
             ),
             TextButton.icon(
-              key: const Key('webwork-todo-details-add-decision'),
+              key: const Key('tom-todo-details-add-decision'),
               onPressed: () => setState(() => _decisions.add(
-                    _DecisionFields(WebworkTodoDecision(
+                    _DecisionFields(TomTodoDecision(
                       summary: '',
                       decisionNeeded: '',
                     )),
@@ -650,7 +650,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
         ),
         for (final (i, d) in _decisions.indexed)
           Card(
-            key: Key('webwork-todo-details-decision-$i'),
+            key: Key('tom-todo-details-decision-$i'),
             margin: const EdgeInsets.symmetric(vertical: 4),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 4, 12),
@@ -660,7 +660,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                     children: [
                       Expanded(
                         child: TextField(
-                          key: Key('webwork-todo-details-decision-$i-summary'),
+                          key: Key('tom-todo-details-decision-$i-summary'),
                           controller: d.summary,
                           decoration: const InputDecoration(
                             labelText: 'What has to be decided',
@@ -678,7 +678,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                     ],
                   ),
                   TextField(
-                    key: Key('webwork-todo-details-decision-$i-question'),
+                    key: Key('tom-todo-details-decision-$i-question'),
                     controller: d.question,
                     minLines: 1,
                     maxLines: 6,
@@ -687,7 +687,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                     ),
                   ),
                   TextField(
-                    key: Key('webwork-todo-details-decision-$i-answer'),
+                    key: Key('tom-todo-details-decision-$i-answer'),
                     controller: d.answer,
                     minLines: 1,
                     maxLines: 4,
@@ -711,7 +711,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
           decoration: InputDecoration(labelText: label),
         );
     return ExpansionTile(
-      key: const Key('webwork-todo-details-scope'),
+      key: const Key('tom-todo-details-scope'),
       title: const Text('Scope'),
       tilePadding: EdgeInsets.zero,
       initiallyExpanded: !(_draft.scope?.isEmpty ?? true),
@@ -727,7 +727,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
   }
 
   Widget _referencesTile() => ExpansionTile(
-        key: const Key('webwork-todo-details-references'),
+        key: const Key('tom-todo-details-references'),
         title: Text('References (${_references.length})'),
         tilePadding: EdgeInsets.zero,
         initiallyExpanded: _references.isNotEmpty,
@@ -743,7 +743,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                       children: [
                         Expanded(
                           child: TextField(
-                            key: Key('webwork-todo-details-reference-$i-path'),
+                            key: Key('tom-todo-details-reference-$i-path'),
                             controller: r.path,
                             decoration: const InputDecoration(
                               labelText: 'Path',
@@ -797,9 +797,9 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
-              key: const Key('webwork-todo-details-add-reference'),
+              key: const Key('tom-todo-details-add-reference'),
               onPressed: () => setState(() => _references
-                  .add(_ReferenceFields(const WebworkTodoReference()))),
+                  .add(_ReferenceFields(const TomTodoReference()))),
               icon: const Icon(Icons.add),
               label: const Text('Add reference'),
             ),
@@ -811,7 +811,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
   /// here. A save stamps `updated`, and `completed_date` when this save
   /// completes it.
   Widget _record(ThemeData theme) {
-    String date(DateTime? d) => d == null ? '—' : WebworkTodo.encodeDate(d);
+    String date(DateTime? d) => d == null ? '—' : TomTodo.encodeDate(d);
     final rows = <(String, String)>[
       ('Author', _draft.author ?? '—'),
       ('Created', date(_draft.created)),
@@ -820,7 +820,7 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
       ('Completed by', _draft.completedBy ?? '—'),
     ];
     return Padding(
-      key: const Key('webwork-todo-details-record'),
+      key: const Key('tom-todo-details-record'),
       padding: const EdgeInsets.only(top: 8),
       child: Wrap(
         spacing: 16,

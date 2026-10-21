@@ -17,8 +17,8 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
-import 'todo_file.dart';
 import 'todo_file_controller.dart';
 import 'todo_transfer_file.dart';
 
@@ -172,13 +172,13 @@ class _TodoFileBoardState extends State<WebworkTodoFileBoard> {
       } else {
         continue;
       }
-      current = WebworkTodoFile.parse(text);
+      current = TomTodoFile.parse(text);
     }
     final kept = {for (final item in items) item.id};
     for (final entry in current.entries.reversed) {
       if (entry.todo != null && !kept.contains(entry.id)) {
         text = current.withoutTodo(entry.index);
-        current = WebworkTodoFile.parse(text);
+        current = TomTodoFile.parse(text);
         label ??= 'Remove `${entry.id}` on the board';
       }
     }

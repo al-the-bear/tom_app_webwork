@@ -15,6 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 const idRoot = '00000000-0000-4000-8000-0000000000b1';
 const idTodos = '11111111-1111-4111-8111-1111111111b1';
@@ -67,7 +69,7 @@ WebworkDocument documentWith({Map<String, Object?> firstItem = const {}}) {
   return document;
 }
 
-WebworkTodo item(WebworkDocument document, String id) =>
+TomTodo item(WebworkDocument document, String id) =>
     codec.listFromSection(document.sections[idTodos]!).byId(id)!;
 
 Future<void> pumpChecklist(
@@ -89,14 +91,14 @@ Future<void> pumpChecklist(
 Future<void> openDetailsOf(WidgetTester tester, String title) async {
   final row = find.ancestor(
     of: find.widgetWithText(TextField, title),
-    matching: find.byType(WebworkTodoRow),
+    matching: find.byType(TomTodoRow),
   );
   await tester.tap(find.descendant(
     of: row,
     matching: find.byTooltip('Todo options'),
   ));
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const Key('webwork-todo-details')));
+  await tester.tap(find.byKey(const Key('tom-todo-details')));
   await tester.pumpAndSettle();
 }
 
@@ -113,7 +115,7 @@ void main() {
     await pumpChecklist(tester, documentWith());
     final row = find.ancestor(
       of: find.widgetWithText(TextField, 'Write the spec'),
-      matching: find.byType(WebworkTodoRow),
+      matching: find.byType(TomTodoRow),
     );
     await tester.tap(find.descendant(
       of: row,
@@ -135,42 +137,42 @@ void main() {
     await openDetailsOf(tester, 'Write the spec');
 
     await tester.enterText(
-      find.byKey(const Key('webwork-todo-details-title')),
+      find.byKey(const Key('tom-todo-details-title')),
       'Write the spec draft',
     );
-    await choose(tester, const Key('webwork-todo-details-status'), 'blocked');
-    await choose(tester, const Key('webwork-todo-details-priority'), 'high');
+    await choose(tester, const Key('tom-todo-details-status'), 'blocked');
+    await choose(tester, const Key('tom-todo-details-priority'), 'high');
     await tester.enterText(
-      find.byKey(const Key('webwork-todo-details-estimate')),
+      find.byKey(const Key('tom-todo-details-estimate')),
       'PT2H',
     );
     await tester.enterText(
-      find.byKey(const Key('webwork-todo-details-tag-input')),
+      find.byKey(const Key('tom-todo-details-tag-input')),
       'release',
     );
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const Key('webwork-todo-details-description')),
+      find.byKey(const Key('tom-todo-details-description')),
       'Two paragraphs.\nThe second one.',
     );
     await tester.ensureVisible(
-      find.byKey(const Key('webwork-todo-details-add-dependency')),
+      find.byKey(const Key('tom-todo-details-add-dependency')),
     );
     await tester.pumpAndSettle();
     await tester.tap(
-      find.byKey(const Key('webwork-todo-details-add-dependency')),
+      find.byKey(const Key('tom-todo-details-add-dependency')),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Review it — Sprint'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('webwork-todo-details-save')));
+    await tester.tap(find.byKey(const Key('tom-todo-details-save')));
     await tester.pumpAndSettle();
 
     final saved = item(document, 'i1');
     expect(saved.title, 'Write the spec draft');
-    expect(saved.status, WebworkTodoStatus.blocked);
-    expect(saved.priority, WebworkTodoPriority.high);
+    expect(saved.status, TomTodoStatus.blocked);
+    expect(saved.priority, TomTodoPriority.high);
     expect(saved.estimate, 'PT2H');
     expect(saved.tags, ['release']);
     expect(saved.description, 'Two paragraphs.\nThe second one.');
@@ -181,7 +183,7 @@ void main() {
     await tester.pumpAndSettle();
     final restored = item(document, 'i1');
     expect(restored.title, 'Write the spec');
-    expect(restored.status, WebworkTodoStatus.notStarted);
+    expect(restored.status, TomTodoStatus.notStarted);
     expect(restored.dependencies, isEmpty);
   });
 
@@ -190,13 +192,13 @@ void main() {
     await pumpChecklist(tester, documentWith());
     await openDetailsOf(tester, 'Write the spec');
     await tester.enterText(
-      find.byKey(const Key('webwork-todo-details-estimate')),
+      find.byKey(const Key('tom-todo-details-estimate')),
       'two hours',
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('ISO-8601 duration'), findsOneWidget);
     final save = tester.widget<FilledButton>(
-      find.byKey(const Key('webwork-todo-details-save')),
+      find.byKey(const Key('tom-todo-details-save')),
     );
     expect(save.onPressed, isNull);
   });
@@ -207,7 +209,7 @@ void main() {
     await pumpChecklist(tester, document);
     await openDetailsOf(tester, 'Write the spec');
     await tester.enterText(
-      find.byKey(const Key('webwork-todo-details-title')),
+      find.byKey(const Key('tom-todo-details-title')),
       'Something else',
     );
     await tester.tap(find.text('Cancel'));
@@ -224,7 +226,7 @@ void main() {
     await pumpChecklist(tester, document);
     await openDetailsOf(tester, 'Write the spec');
     expect(find.text('Missing: gone'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('webwork-todo-details-save')));
+    await tester.tap(find.byKey(const Key('tom-todo-details-save')));
     await tester.pumpAndSettle();
     expect(item(document, 'i1').dependencies, ['gone']);
   });
@@ -238,11 +240,11 @@ void main() {
         'dependencies': ['i2'],
       }),
     );
-    expect(find.byKey(const Key('webwork-todo-has-description-i1')),
+    expect(find.byKey(const Key('tom-todo-has-description-i1')),
         findsOneWidget);
-    expect(find.byKey(const Key('webwork-todo-has-dependencies-i1')),
+    expect(find.byKey(const Key('tom-todo-has-dependencies-i1')),
         findsOneWidget);
-    expect(find.byKey(const Key('webwork-todo-has-description-i2')),
+    expect(find.byKey(const Key('tom-todo-has-description-i2')),
         findsNothing);
   });
 
@@ -289,24 +291,24 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('webwork-board-details')));
     await tester.pumpAndSettle();
-    await choose(tester, const Key('webwork-todo-details-priority'), 'critical');
-    await tester.tap(find.byKey(const Key('webwork-todo-details-save')));
+    await choose(tester, const Key('tom-todo-details-priority'), 'critical');
+    await tester.tap(find.byKey(const Key('tom-todo-details-save')));
     await tester.pumpAndSettle();
 
-    expect(item(document, 'i1').priority, WebworkTodoPriority.critical);
+    expect(item(document, 'i1').priority, TomTodoPriority.critical);
     expect(stack.undoCount, 1);
   });
 
   testWidgets('WONETESTA4-9: an anchored todo in the annotation panel reports '
       'the edited details as one change [1011]', (tester) async {
     final document = documentWith();
-    WebworkTodo? reported;
+    TomTodo? reported;
     var reports = 0;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: WebworkAnnotationTodoRow(
           data: WebworkAnnotationTodoContext(
-            todo: WebworkTodo(id: 'a1', title: 'Anchored'),
+            todo: TomTodo(id: 'a1', title: 'Anchored'),
             readOnly: false,
             section: document.sections[idTodos],
             onChanged: (edited) {
@@ -321,21 +323,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Delete todo'), findsNothing,
         reason: 'the panel owns deleting an anchored todo');
-    await tester.tap(find.byKey(const Key('webwork-todo-details')));
+    await tester.tap(find.byKey(const Key('tom-todo-details')));
     await tester.pumpAndSettle();
     await tester.ensureVisible(
-      find.byKey(const Key('webwork-todo-details-add-dependency')),
+      find.byKey(const Key('tom-todo-details-add-dependency')),
     );
     await tester.pumpAndSettle();
     await tester.tap(
-      find.byKey(const Key('webwork-todo-details-add-dependency')),
+      find.byKey(const Key('tom-todo-details-add-dependency')),
     );
     await tester.pumpAndSettle();
     expect(find.text('Write the spec — Sprint'), findsOneWidget,
         reason: 'candidates come from the anchoring section\'s document');
     await tester.tap(find.text('Write the spec — Sprint'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('webwork-todo-details-save')));
+    await tester.tap(find.byKey(const Key('tom-todo-details-save')));
     await tester.pumpAndSettle();
     expect(reports, 1);
     expect(reported!.dependencies, ['i1']);

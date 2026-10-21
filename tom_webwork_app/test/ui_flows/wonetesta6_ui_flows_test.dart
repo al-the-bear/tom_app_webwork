@@ -29,6 +29,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import '../goldens/support/golden_fixture.dart';
 import '../goldens/support/golden_harness.dart' show loadGoldenFonts;
@@ -166,7 +167,7 @@ void main() {
       await settle(tester);
     }
     final todoSection = _section(app, locator, ids[WebworkSectionType.todo]!);
-    List<WebworkTodo> items() =>
+    List<TomTodo> items() =>
         _codecTodo.listFromSection(todoSection).items;
     // Enter inserts an empty row below each one; the empty rows are dropped
     // when they lose focus.
@@ -186,7 +187,7 @@ void main() {
     );
     await tapOn(tester,
         find.descendant(of: drop.first, matching: find.byTooltip('Todo options')));
-    await tapOn(tester, find.byKey(const Key('webwork-todo-delete')));
+    await tapOn(tester, find.byKey(const Key('tom-todo-delete')));
     expect(items().any((t) => t.title == 'Drop me'), isFalse);
     await flow.shot(tester, 'todos_added_completed_deleted');
 

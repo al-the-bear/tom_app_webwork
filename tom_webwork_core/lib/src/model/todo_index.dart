@@ -1,4 +1,5 @@
 import 'package:tom_core_query/tom_core_query.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import '../collaboration/annotation_edit.dart';
 import '../collaboration/annotation_store.dart';
@@ -12,8 +13,11 @@ import 'document.dart';
 import 'mutation.dart';
 import 'section.dart';
 import 'section_index_target.dart';
-import 'todo.dart';
 import 'todo_list.dart';
+
+/// The property a todo's tags answer under in the D2 §6a index and the board
+/// lookup — what the D19 `tag` facet lowers onto.
+const webworkTodoTagsProperty = 'tags';
 
 /// The inverse of one write through [WebworkTodoIndex] (D8 §3.3).
 ///
@@ -139,7 +143,7 @@ final class WebworkCollaborationTodoEdit extends WebworkTodoEdit {
 ///
 /// The index is also the **one write path** for a todo whose origin the caller
 /// should not have to know: [apply] (and the [setStatus] convenience built on
-/// it) route by [TomIndexEntry<WebworkTodo>.source] —
+/// it) route by [TomIndexEntry<TomTodo>.source] —
 /// a section item through the section body, an anchored todo through
 /// [WebworkAnnotationStore] — and return the matching [WebworkTodoEdit].
 ///
@@ -155,7 +159,7 @@ final class WebworkCollaborationTodoEdit extends WebworkTodoEdit {
 /// ## One contract, two halves
 ///
 /// The expensive half is parsing a C3 body: [WebworkTodoCodec.listFromSection]
-/// turns stored maps into [WebworkTodo] objects, and a panel rebuilt on every
+/// turns stored maps into [TomTodo] objects, and a panel rebuilt on every
 /// keystroke was doing that for every todo section of every open document.
 /// That is what [applyEvent] converges — one section re-parsed per event
 /// instead of all of them per frame.
@@ -172,7 +176,7 @@ final class WebworkCollaborationTodoEdit extends WebworkTodoEdit {
 /// answers `valueOf` with it and the board's item lookup reads the same
 /// function, so `status` cannot mean the wire name in one and the enum in
 /// the other.
-Object? webworkTodoProperty(WebworkTodo todo, String key) => switch (key) {
+Object? webworkTodoProperty(TomTodo todo, String key) => switch (key) {
       'id' => todo.id,
       'title' => todo.title,
       'description' => todo.description,
@@ -194,7 +198,7 @@ Object? webworkTodoProperty(WebworkTodo todo, String key) => switch (key) {
       _ => null,
     };
 
-class WebworkTodoIndex with TomIndexQuery<WebworkTodo> {
+class WebworkTodoIndex with TomIndexQuery<TomTodo> {
   static const _codec = WebworkTodoCodec();
 
   /// The sections this index covers, in the order they were given — which is
@@ -202,12 +206,12 @@ class WebworkTodoIndex with TomIndexQuery<WebworkTodo> {
   final List<WebworkSection> _sections;
 
   /// Parsed C3 bodies, by section id. Only `todo` sections appear.
-  final Map<String, List<WebworkTodo>> _items;
+  final Map<String, List<TomTodo>> _items;
 
   /// Anchored todos by the section they are anchored on, in the store's own
   /// `allSections()` order — kept as an ordered map so a converged bucket
   /// does not jump to the end of the list.
-  final Map<String, List<WebworkTodo>> _anchored;
+  final Map<String, List<TomTodo>> _anchored;
 
   final WebworkAnnotationStore? _annotations;
   final String? _author;
@@ -252,7 +256,7 @@ class WebworkTodoIndex with TomIndexQuery<WebworkTodo> {
   };
 
   @override
-  Object? valueOf(TomIndexEntry<WebworkTodo> entry, String key) =>
+  Object? valueOf(TomIndexEntry<TomTodo> entry, String key) =>
       !_sectionFacts.answersFor(entry.ownerId)
           ? null
           : webworkTodoProperty(entry.payload, key) ??
@@ -263,12 +267,12 @@ class WebworkTodoIndex with TomIndexQuery<WebworkTodo> {
   /// Computed rather than stored — see the class doc. The parses behind it are
   /// cached, so this walks and wraps but never re-reads a body.
   @override
-  List<TomIndexEntry<WebworkTodo>> get entries {
-    final out = <TomIndexEntry<WebworkTodo>>[];
+  List<TomIndexEntry<TomTodo>> get entries {
+    final out = <TomIndexEntry<TomTodo>>[];
     for (final section in _sections) {
-      for (final item in _items[section.id] ?? const <WebworkTodo>[]) {
+      for (final item in _items[section.id] ?? const <TomTodo>[]) {
         out.add(
-          TomIndexEntry<WebworkTodo>(
+          TomIndexEntry<TomTodo>(
             payload: item,
             id: item.id,
             ownerId: section.id,
@@ -280,7 +284,7 @@ class WebworkTodoIndex with TomIndexQuery<WebworkTodo> {
     for (final bucket in _anchored.entries) {
       for (final todo in bucket.value) {
         out.add(
-          TomIndexEntry<WebworkTodo>(
+          TomIndexEntry<TomTodo>(
             payload: todo,
             id: todo.id,
             ownerId: bucket.key,
@@ -430,16 +434,16 @@ class WebworkTodoIndex with TomIndexQuery<WebworkTodo> {
   WebworkAnnotationStore? get annotationStore => _annotations;
 
   /// Entries in the done group (`completed` / `cancelled`).
-  Iterable<TomIndexEntry<WebworkTodo>> get done =>
+  Iterable<TomIndexEntry<TomTodo>> get done =>
       entries.where((e) => e.payload.isDone);
 
   /// Entries outside the done group.
-  Iterable<TomIndexEntry<WebworkTodo>> get open =>
+  Iterable<TomIndexEntry<TomTodo>> get open =>
       entries.where((e) => !e.payload.isDone);
 
   /// The entry for todo [id], or null. Todo ids are unique across the index:
   /// they are the annotation anchor `blockId` and the board anchor qualifier.
-  TomIndexEntry<WebworkTodo>? byId(String id) {
+  TomIndexEntry<TomTodo>? byId(String id) {
     for (final entry in entries) {
       if (entry.payload.id == id) return entry;
     }
@@ -473,7 +477,7 @@ class WebworkTodoIndex with TomIndexQuery<WebworkTodo> {
   /// names an origin the index can no longer reach.
   Future<WebworkTodoEdit?> apply(
     String todoId,
-    void Function(WebworkTodo draft) mutate, {
+    void Function(TomTodo draft) mutate, {
     required String label,
   }) {
     final entry = _requireEntry(todoId);
@@ -488,17 +492,17 @@ class WebworkTodoIndex with TomIndexQuery<WebworkTodo> {
   }
 
   /// Sets [todoId]'s status on [on], wherever it is stored, completing it as
-  /// [by] when the status is `completed` ([WebworkTodo.changeStatus]).
+  /// [by] when the status is `completed` ([TomTodo.changeStatus]).
   Future<WebworkTodoEdit?> setStatus(
     String todoId,
-    WebworkTodoStatus status, {
+    TomTodoStatus status, {
     required DateTime on,
     String? by,
   }) =>
       apply(todoId, (draft) => draft.changeStatus(status, on: on, by: by),
           label: 'Set status');
 
-  TomIndexEntry<WebworkTodo> _requireEntry(String todoId) {
+  TomIndexEntry<TomTodo> _requireEntry(String todoId) {
     final entry = byId(todoId);
     if (entry == null) {
       throw StateError('No todo "$todoId" in this index');
@@ -507,8 +511,8 @@ class WebworkTodoIndex with TomIndexQuery<WebworkTodo> {
   }
 
   Future<WebworkTodoEdit?> _writeSection(
-    TomIndexEntry<WebworkTodo> entry,
-    void Function(WebworkTodo draft) mutate,
+    TomIndexEntry<TomTodo> entry,
+    void Function(TomTodo draft) mutate,
     String label,
   ) async {
     final section = _sections.where((s) => s.id == entry.ownerId).firstOrNull;
@@ -549,8 +553,8 @@ class WebworkTodoIndex with TomIndexQuery<WebworkTodo> {
   }
 
   Future<WebworkTodoEdit?> _writeCollaboration(
-    TomIndexEntry<WebworkTodo> entry,
-    void Function(WebworkTodo draft) mutate,
+    TomIndexEntry<TomTodo> entry,
+    void Function(TomTodo draft) mutate,
     String label,
   ) async {
     final store = _annotations;

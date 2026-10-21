@@ -29,6 +29,7 @@ import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+import 'package:tom_worktracker_core/todo.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import 'support/published_schemas.dart';
@@ -120,12 +121,12 @@ Map<WebworkSectionType, WebworkSection> _oneOfEachType() => {
         WebworkSectionType.todo,
         content: {
           'items': [
-            WebworkTodo(
+            TomTodo(
               id: idItem,
               title: 'Ship the spec',
               description: 'Wire the codec over the real serialization.',
-              status: WebworkTodoStatus.inProgress,
-              priority: WebworkTodoPriority.high,
+              status: TomTodoStatus.inProgress,
+              priority: TomTodoPriority.high,
               due: DateTime.utc(2026, 9, 1),
               estimate: 'P1D',
               tags: const ['milestone-alpha'],

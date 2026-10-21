@@ -7,8 +7,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import 'support/todo_fixtures.dart';
 
@@ -35,7 +35,7 @@ Future<WebworkTodoFileController> _controller({String? author}) async {
   return controller;
 }
 
-WebworkTodo _todo(WebworkTodoFileController c, String id) =>
+TomTodo _todo(WebworkTodoFileController c, String id) =>
     c.file!.todos.firstWhere((t) => t.id == id);
 
 void main() {
@@ -55,7 +55,7 @@ void main() {
 
     c.toggleDone(index);
     final done = _todo(c, 'gx1_ajka-plant');
-    expect(done.status, WebworkTodoStatus.completed);
+    expect(done.status, TomTodoStatus.completed);
     expect(done.completedBy, 'alexis');
     expect(done.completedDate, DateTime.utc(2026, 10, 13));
     expect(c.session.text, contains('completed_by: alexis'));
@@ -70,11 +70,11 @@ void main() {
   test('WONETESTB6-F2: an added todo is created today by the author; one '
       'that says otherwise keeps it [1013]', () async {
     final c = await _controller(author: 'alexis');
-    c.add(WebworkTodo(id: 'gx9_ajkn-new', title: 'New', description: 'd'));
+    c.add(TomTodo(id: 'gx9_ajkn-new', title: 'New', description: 'd'));
     expect(_todo(c, 'gx9_ajkn-new').author, 'alexis');
     expect(_todo(c, 'gx9_ajkn-new').created, DateTime.utc(2026, 10, 13));
 
-    c.add(WebworkTodo(
+    c.add(TomTodo(
       id: 'gx8_ajkn-moved',
       title: 'Moved',
       description: 'd',

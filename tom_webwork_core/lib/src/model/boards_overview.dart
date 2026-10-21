@@ -15,9 +15,9 @@ library;
 
 import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:tom_core_query/tom_core_query.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import '../query/index_sections.dart';
-import 'todo.dart';
 import '../categories/category_resolver.dart';
 import '../collaboration/annotation_store.dart';
 import 'event_index.dart';
@@ -64,12 +64,12 @@ class WebworkBoardListing {
 
 /// One todo the open set aggregates, with the document it is reachable from.
 ///
-/// Wraps [TomIndexEntry<WebworkTodo>] rather than restating it: the todo, its section and
+/// Wraps [TomIndexEntry<TomTodo>] rather than restating it: the todo, its section and
 /// its origin are the D8 §3 index's answer and stay that answer. What this adds
 /// is the locator, which is the one thing a document-scoped index cannot know.
 class WebworkWorkspaceTodo {
   final String documentLocator;
-  final TomIndexEntry<WebworkTodo> entry;
+  final TomIndexEntry<TomTodo> entry;
 
   /// The section the todo lives in (C3) or is anchored on (D11), and that
   /// section's **effective** categories — the two inputs D8 §5.2's evaluator

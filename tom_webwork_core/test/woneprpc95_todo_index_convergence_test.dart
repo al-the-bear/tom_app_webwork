@@ -21,6 +21,7 @@ library;
 
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const idRoot = '00000000-0000-4000-8000-000000000301';
 const idTodos = '00000000-0000-4000-8000-000000000302';
@@ -191,11 +192,11 @@ void main() {
       final index = indexOf(document);
       follow(index, document);
 
-      await index.setStatus('$idTodos-item-0', WebworkTodoStatus.completed, on: _today);
+      await index.setStatus('$idTodos-item-0', TomTodoStatus.completed, on: _today);
       await pumpEventQueue();
 
       expect(index.byId('$idTodos-item-0')!.payload.status,
-          WebworkTodoStatus.completed);
+          TomTodoStatus.completed);
       expect(shapeOf(index), fromScratch(document));
     });
 

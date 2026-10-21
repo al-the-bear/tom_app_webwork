@@ -1,6 +1,6 @@
 /// wonetestb6 — who wrote a todo and who completed it (D8 §2.1): `author` and
 /// `created` on creation, `completed_by` and `completed_date` on completion,
-/// both cleared when a todo is reopened. The rule lives on `WebworkTodo`, so
+/// both cleared when a todo is reopened. The rule lives on `TomTodo`, so
 /// the checklist, the board, the details editor, the annotation panel, the
 /// todo-file editor, an iCalendar import and a script all apply the same one.
 library;
@@ -8,6 +8,7 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const _idRoot = 'b6000000-0000-4000-8000-000000000001';
 const _idCalendar = 'b6000000-0000-4000-8000-000000000002';
@@ -28,7 +29,7 @@ const _ics = 'BEGIN:VCALENDAR\r\n'
     'END:VTODO\r\n'
     'END:VCALENDAR\r\n';
 
-WebworkDocument _document({List<WebworkTodo> stored = const []}) {
+WebworkDocument _document({List<TomTodo> stored = const []}) {
   final document = WebworkDocument(rootId: _idRoot);
   document.attachSection(WebworkSection(
     id: _idRoot,
@@ -55,13 +56,13 @@ WebworkDocument _document({List<WebworkTodo> stored = const []}) {
   return document;
 }
 
-List<WebworkTodo> _todos(WebworkDocument d) =>
+List<TomTodo> _todos(WebworkDocument d) =>
     const WebworkTodoCodec().listFromSection(d.sections[_idTodos]!).items;
 
 void main() {
-  group('WebworkTodo.recordCreation', () {
+  group('TomTodo.recordCreation', () {
     test('WONETESTB6-M1: stamps created and author [1013]', () {
-      final todo = WebworkTodo(id: 't', title: 'T')
+      final todo = TomTodo(id: 't', title: 'T')
         ..recordCreation(on: _monday, author: 'alexis');
       expect(todo.created, _monday);
       expect(todo.author, 'alexis');
@@ -70,28 +71,28 @@ void main() {
     });
 
     test('WONETESTB6-M2: with no identity the author stays absent [1013]', () {
-      final todo = WebworkTodo(id: 't', title: 'T')
+      final todo = TomTodo(id: 't', title: 'T')
         ..recordCreation(on: _monday);
       expect(todo.author, isNull);
       expect(todo.toMap().containsKey('author'), isFalse);
     });
   });
 
-  group('WebworkTodo.changeStatus', () {
+  group('TomTodo.changeStatus', () {
     test('WONETESTB6-M3: completing records the date and the completer '
         '[1013]', () {
-      final todo = WebworkTodo(id: 't', title: 'T')
-        ..changeStatus(WebworkTodoStatus.completed, on: _tuesday, by: 'kim');
-      expect(todo.status, WebworkTodoStatus.completed);
+      final todo = TomTodo(id: 't', title: 'T')
+        ..changeStatus(TomTodoStatus.completed, on: _tuesday, by: 'kim');
+      expect(todo.status, TomTodoStatus.completed);
       expect(todo.completedDate, _tuesday);
       expect(todo.completedBy, 'kim');
       expect(todo.updated, _tuesday);
     });
 
     test('WONETESTB6-M4: reopening clears both [1013]', () {
-      final todo = WebworkTodo(id: 't', title: 'T')
-        ..changeStatus(WebworkTodoStatus.completed, on: _monday, by: 'kim')
-        ..changeStatus(WebworkTodoStatus.inProgress, on: _tuesday, by: 'lee');
+      final todo = TomTodo(id: 't', title: 'T')
+        ..changeStatus(TomTodoStatus.completed, on: _monday, by: 'kim')
+        ..changeStatus(TomTodoStatus.inProgress, on: _tuesday, by: 'lee');
       expect(todo.completedDate, isNull);
       expect(todo.completedBy, isNull);
       expect(todo.updated, _tuesday);
@@ -99,13 +100,13 @@ void main() {
 
     test('WONETESTB6-M5: the same status changes nothing — not even '
         '`updated` [1013]', () {
-      final todo = WebworkTodo(
+      final todo = TomTodo(
         id: 't',
         title: 'T',
-        status: WebworkTodoStatus.completed,
+        status: TomTodoStatus.completed,
         completedDate: _monday,
         completedBy: 'kim',
-      )..changeStatus(WebworkTodoStatus.completed, on: _tuesday, by: 'lee');
+      )..changeStatus(TomTodoStatus.completed, on: _tuesday, by: 'lee');
       expect(todo.completedDate, _monday);
       expect(todo.completedBy, 'kim');
       expect(todo.updated, isNull);
@@ -113,8 +114,8 @@ void main() {
 
     test('WONETESTB6-M6: cancelling is done but not completed — no '
         'completer [1013]', () {
-      final todo = WebworkTodo(id: 't', title: 'T')
-        ..changeStatus(WebworkTodoStatus.cancelled, on: _tuesday, by: 'kim');
+      final todo = TomTodo(id: 't', title: 'T')
+        ..changeStatus(TomTodoStatus.cancelled, on: _tuesday, by: 'kim');
       expect(todo.isDone, isTrue);
       expect(todo.completedBy, isNull);
       expect(todo.completedDate, isNull);
@@ -134,7 +135,7 @@ void main() {
       headline: 'Tasks',
       type: WebworkSectionType.todo,
     );
-    final item = WebworkTodo(id: 't', title: 'T');
+    final item = TomTodo(id: 't', title: 'T');
     final plan = WebworkBoardDrop.plan(
       column: WebworkBoardColumn.condition(
         name: 'Done',
@@ -152,10 +153,10 @@ void main() {
 
   test('WONETESTB6-M9: the write-through completes as the given author '
       '[1013]', () async {
-    final document = _document(stored: [WebworkTodo(id: 't', title: 'T')]);
+    final document = _document(stored: [TomTodo(id: 't', title: 'T')]);
     final index =
         WebworkTodoIndex.build(sections: [document.sections[_idTodos]!]);
-    await index.setStatus('t', WebworkTodoStatus.completed,
+    await index.setStatus('t', TomTodoStatus.completed,
         on: _tuesday, by: 'kim');
     expect(_todos(document).single.completedBy, 'kim');
   });
@@ -164,7 +165,7 @@ void main() {
     test('WONETESTB6-M10: a todo the import adds is created today by the '
         'importer; one it replaces keeps what the file says [1013]', () {
       final document = _document(stored: [
-        WebworkTodo(id: 'kept@example.com', title: 'Old'),
+        TomTodo(id: 'kept@example.com', title: 'Old'),
       ]);
       WebworkICalImportPlan.compute(
         import: const WebworkICalendarCodec().decode(_ics),
@@ -185,7 +186,7 @@ void main() {
 
     test('WONETESTB6-M11: a file that says who wrote a todo is believed '
         '[1013]', () {
-      final source = WebworkTodo(id: 'x@example.com', title: 'X')
+      final source = TomTodo(id: 'x@example.com', title: 'X')
         ..recordCreation(on: _monday, author: 'kim');
       final ics = const WebworkICalendarCodec().encode(
         todos: [WebworkICalTodo(todo: source)],
@@ -208,7 +209,7 @@ void main() {
     test('WONETESTB6-M12: a file Webwork wrote is taken as it is — a todo with '
         'no creation facts gains none [1013]', () {
       final ics = const WebworkICalendarCodec().encode(
-        todos: [WebworkICalTodo(todo: WebworkTodo(id: 'y@x', title: 'Y'))],
+        todos: [WebworkICalTodo(todo: TomTodo(id: 'y@x', title: 'Y'))],
       );
       final import = const WebworkICalendarCodec().decode(ics);
       expect(import.writtenByWebwork, isTrue);

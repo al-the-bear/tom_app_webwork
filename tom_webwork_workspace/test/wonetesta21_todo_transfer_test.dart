@@ -21,6 +21,8 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
+import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 import 'support/todo_fixtures.dart';
 
@@ -58,11 +60,11 @@ WebworkDocument _handbook() {
       headline: 'Tasks',
       type: WebworkSectionType.todo,
       content: const WebworkTodoCodec().contentFromList(WebworkTodoList(items: [
-        WebworkTodo(id: _a, title: 'Sharpen the hoe', dependencies: [_b]),
-        WebworkTodo(id: _b, title: 'Buy seeds', tags: ['shop'],
+        TomTodo(id: _a, title: 'Sharpen the hoe', dependencies: [_b]),
+        TomTodo(id: _b, title: 'Buy seeds', tags: ['shop'],
             due: DateTime.utc(2026, 11, 2)),
         // Collides with the file's second todo on a move into the section.
-        WebworkTodo(id: 'gx2_ajka-water', title: 'Water (section)'),
+        TomTodo(id: 'gx2_ajka-water', title: 'Water (section)'),
       ])),
     ),
   ]);
@@ -150,16 +152,16 @@ Future<(WebworkAppState, WebworkDocument, WebworkLocalWorkspaceHost)> _open(
   return (state, document, host);
 }
 
-List<WebworkTodo> _sectionItems(WebworkDocument d) =>
+List<TomTodo> _sectionItems(WebworkDocument d) =>
     const WebworkTodoCodec().listFromSection(d.sections[_list]!).items;
 
-WebworkTodoFile _fileNow(WebworkLocalWorkspaceHost host) =>
-    WebworkTodoFile.parse(host
+TomTodoFile _fileNow(WebworkLocalWorkspaceHost host) =>
+    TomTodoFile.parse(host
         .openSessionFor(WebworkFileTab(root: _root.path, path: _todoPath))!
         .text);
 
 Finder _sectionRow(String id) =>
-    find.byWidgetPredicate((w) => w is WebworkTodoRow && w.item.id == id);
+    find.byWidgetPredicate((w) => w is TomTodoRow && w.item.id == id);
 
 Future<void> _rowMenu(WidgetTester tester, String id, String item) async {
   await tester.tap(find.descendant(
@@ -206,8 +208,8 @@ void main() {
       'base series, a reference back and a description [1012]', () {
     final transfer = WebworkTodoTransfer(
       todos: [
-        WebworkTodo(id: _a, title: 'Sharpen the hoe', dependencies: [_b]),
-        WebworkTodo(id: _b, title: 'Buy seeds', description: 'Beans.'),
+        TomTodo(id: _a, title: 'Sharpen the hoe', dependencies: [_b]),
+        TomTodo(id: _b, title: 'Buy seeds', description: 'Beans.'),
       ],
       source: const WebworkTodoTransferSource(
           kind: WebworkTodoTransferSourceKind.section,
@@ -230,7 +232,7 @@ void main() {
       'gets a file id and a reference; the file stays valid [1012]',
       (tester) async {
     final (_, document, host) = await _open(tester);
-    await _rowMenu(tester, _b, 'webwork-todo-row-copy');
+    await _rowMenu(tester, _b, 'tom-todo-row-copy');
     expect(webworkParseTodoTransferText(_clipboard!)!.single.id, _b);
 
     await tester.tap(find.byKey(const Key('webwork-todo-paste')).first);

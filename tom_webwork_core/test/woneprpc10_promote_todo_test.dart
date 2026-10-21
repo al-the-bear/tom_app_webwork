@@ -10,6 +10,7 @@ library;
 
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const idRoot = '00000000-0000-4000-8000-000000000001';
 const idTodos = '11111111-1111-4111-8111-111111111111';
@@ -49,7 +50,7 @@ WebworkDocument documentWith({List<Map<String, Object?>>? items}) {
 }
 
 WebworkSection hostOf(WebworkDocument d) => d.sections[idTodos]!;
-List<WebworkTodo> itemsOf(WebworkSection s) => codec.listFromSection(s).items;
+List<TomTodo> itemsOf(WebworkSection s) => codec.listFromSection(s).items;
 
 /// The seam this operation exists to reuse (D5 §2), reduced to a counter.
 class _Recorder implements WebworkMutationRecorder {
@@ -80,10 +81,10 @@ void main() {
           reason: 'ids are retained, which is what keeps every anchor and '
               'annotation pointing at it still valid');
       expect(promoted.title, 'Ship it');
-      expect(promoted.priority, WebworkTodoPriority.high);
+      expect(promoted.priority, TomTodoPriority.high);
       expect(promoted.due, DateTime.utc(2026, 8, 10));
       expect(promoted.estimate, 'PT2H');
-      expect(promoted.status, WebworkTodoStatus.completed);
+      expect(promoted.status, TomTodoStatus.completed);
     });
 
     test('WONEPRPC10-2: the host gains an EMBEDDED ref to the new section', () {

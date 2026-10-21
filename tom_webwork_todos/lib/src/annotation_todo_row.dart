@@ -2,7 +2,7 @@
 ///
 /// The panel cannot name this package (seam S26), so `tom_webwork_ui` declares
 /// [WebworkAnnotationTodoBuilder] and this widget satisfies it. What it adds
-/// over [WebworkTodoRow] is only the difference between the two hosts: a
+/// over [TomTodoRow] is only the difference between the two hosts: a
 /// checklist row edits an item that already lives in the section body, while an
 /// annotated todo lives in an envelope in the collaboration container and has
 /// to be handed back for `WebworkAnnotationStore.updateTodo` to write. So this
@@ -12,12 +12,11 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
-import 'todo_details.dart';
 import 'todo_references.dart';
-import 'todo_row.dart';
 
 /// One D11 annotated todo, rendered as the D8 §4 row.
 class WebworkAnnotationTodoRow extends StatefulWidget {
@@ -54,7 +53,7 @@ class _WebworkAnnotationTodoRowState extends State<WebworkAnnotationTodoRow> {
   }
 
   /// Reports `todo` with [edit] applied, leaving the original untouched.
-  void _report(void Function(WebworkTodo draft) edit) {
+  void _report(void Function(TomTodo draft) edit) {
     final draft = widget.data.todo.copy();
     edit(draft);
     widget.data.onChanged(draft);
@@ -63,15 +62,15 @@ class _WebworkAnnotationTodoRowState extends State<WebworkAnnotationTodoRow> {
   @override
   Widget build(BuildContext context) {
     final todo = widget.data.todo;
-    return WebworkTodoRow(
+    return TomTodoRow(
       item: todo,
       readOnly: widget.data.readOnly,
       controller: _title,
       focusNode: _focus,
       onToggleDone: () => _report((d) => d.changeStatus(
             todo.isDone
-                ? WebworkTodoStatus.notStarted
-                : WebworkTodoStatus.completed,
+                ? TomTodoStatus.notStarted
+                : TomTodoStatus.completed,
             on: DateTime.now(),
             by: widget.data.author,
           )),
@@ -89,7 +88,7 @@ class _WebworkAnnotationTodoRowState extends State<WebworkAnnotationTodoRow> {
       onDetails: widget.data.readOnly
           ? null
           : () async {
-              final edited = await showWebworkTodoDetails(
+              final edited = await showTomTodoDetails(
                 context,
                 todo: todo,
                 candidates: webworkTodoCandidates(
@@ -98,7 +97,7 @@ class _WebworkAnnotationTodoRowState extends State<WebworkAnnotationTodoRow> {
                 author: widget.data.author,
               );
               if (edited == null) return;
-              _report((d) => webworkCopyTodoDetails(edited, d));
+              _report((d) => tomCopyTodoDetails(edited, d));
             },
     );
   }

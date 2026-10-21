@@ -13,6 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
+import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 const idRoot = '00000000-0000-4000-8000-000000000001';
 const idTodos = '11111111-1111-4111-8111-111111111111';
@@ -67,7 +69,7 @@ WebworkDocument documentWith({bool board = false}) {
   return document;
 }
 
-List<WebworkTodo> itemsOf(WebworkSection s) => codec.listFromSection(s).items;
+List<TomTodo> itemsOf(WebworkSection s) => codec.listFromSection(s).items;
 
 Widget wrap(Widget child) => MaterialApp(
       home: Scaffold(body: SizedBox(width: 1200, height: 800, child: child)),
@@ -79,9 +81,9 @@ Future<void> openPromote(WidgetTester tester) async {
   await tester.pumpAndSettle();
   // The menu lists six statuses, four priorities and the due controls before
   // this entry, which is below the fold of an 800×600 test surface.
-  await tester.ensureVisible(find.byKey(const Key('webwork-todo-promote')));
+  await tester.ensureVisible(find.byKey(const Key('tom-todo-promote')));
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const Key('webwork-todo-promote')));
+  await tester.tap(find.byKey(const Key('tom-todo-promote')));
   await tester.pumpAndSettle();
 }
 
@@ -279,8 +281,8 @@ void main() {
       final focus = FocusNode();
       addTearDown(controller.dispose);
       addTearDown(focus.dispose);
-      await t.pumpWidget(wrap(WebworkTodoRow(
-        item: WebworkTodo(id: 'a1', title: 'Anchored'),
+      await t.pumpWidget(wrap(TomTodoRow(
+        item: TomTodo(id: 'a1', title: 'Anchored'),
         readOnly: false,
         controller: controller,
         focusNode: focus,
@@ -292,7 +294,7 @@ void main() {
       await t.tap(find.byIcon(Icons.more_horiz));
       await t.pumpAndSettle();
 
-      expect(find.byKey(const Key('webwork-todo-promote')), findsNothing);
+      expect(find.byKey(const Key('tom-todo-promote')), findsNothing);
       expect(find.text('Details…'), findsOneWidget,
           reason: 'the rest of the menu is unchanged — the entry is omitted, '
               'not the menu');

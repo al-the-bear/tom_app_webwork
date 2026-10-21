@@ -34,6 +34,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:uuid/uuid.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import '../shell/app_state.dart';
 import 'annotation_editors.dart';
@@ -833,7 +834,7 @@ class _WebworkSectionAnnotationPanelState
       widget.sectionId,
       WebworkAnnotatedTodo(
         // Created today by the panel's author (D8 §2.1), as the envelope is.
-        todo: WebworkTodo(id: _uuid.v4(), title: '')
+        todo: TomTodo(id: _uuid.v4(), title: '')
           ..recordCreation(
             on: _now,
             author: TomIdentity.attributionOf(_author),

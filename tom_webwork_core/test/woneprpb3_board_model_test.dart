@@ -22,6 +22,7 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_core_query/tom_core_query.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const idRoot = 'd1000000-0000-4a5b-8c6d-000000000001';
 const idBoard = 'd1000000-0000-4a5b-8c6d-000000000002';
@@ -353,7 +354,7 @@ void main() {
       expect(query.terms.length, 2);
       expect(query.terms.map((t) => t.key).toSet(), {'due', 'status'});
 
-      bool run(DateTime? due, WebworkTodoStatus status) => query.matches(
+      bool run(DateTime? due, TomTodoStatus status) => query.matches(
             (k) => switch (k) {
               'due' => due,
               'status' => status.wire,
@@ -361,11 +362,11 @@ void main() {
             },
           );
 
-      expect(run(DateTime.utc(2026, 8, 4), WebworkTodoStatus.notStarted), isTrue);
-      expect(run(DateTime.utc(2026, 8, 5), WebworkTodoStatus.notStarted), isFalse);
-      expect(run(DateTime.utc(2026, 8, 4), WebworkTodoStatus.completed), isFalse);
-      expect(run(DateTime.utc(2026, 8, 4), WebworkTodoStatus.cancelled), isFalse);
-      expect(run(null, WebworkTodoStatus.notStarted), isFalse);
+      expect(run(DateTime.utc(2026, 8, 4), TomTodoStatus.notStarted), isTrue);
+      expect(run(DateTime.utc(2026, 8, 5), TomTodoStatus.notStarted), isFalse);
+      expect(run(DateTime.utc(2026, 8, 4), TomTodoStatus.completed), isFalse);
+      expect(run(DateTime.utc(2026, 8, 4), TomTodoStatus.cancelled), isFalse);
+      expect(run(null, TomTodoStatus.notStarted), isFalse);
 
       // ...and the *stored* form is still the keyword.
       expect(condition.toMap(), {'due': 'overdue'});
@@ -562,23 +563,23 @@ void main() {
       todoCodec.storeListInSection(
         tasks,
         WebworkTodoList(items: [
-          WebworkTodo(
+          TomTodo(
             id: idItemA,
             title: 'Beta task',
-            status: WebworkTodoStatus.notStarted,
-            priority: WebworkTodoPriority.high,
+            status: TomTodoStatus.notStarted,
+            priority: TomTodoPriority.high,
             due: DateTime.utc(2026, 8, 5),
           ),
-          WebworkTodo(
+          TomTodo(
             id: idItemB,
             title: 'Alpha task',
-            status: WebworkTodoStatus.inProgress,
-            priority: WebworkTodoPriority.critical,
+            status: TomTodoStatus.inProgress,
+            priority: TomTodoPriority.critical,
           ),
-          WebworkTodo(
+          TomTodo(
             id: idItemC,
             title: 'Done task',
-            status: WebworkTodoStatus.completed,
+            status: TomTodoStatus.completed,
           ),
         ]),
       );
@@ -819,7 +820,7 @@ void main() {
         );
 
     test('a single-valued status is applied as an edit', () {
-      final item = WebworkTodo(id: idItemA, title: 'A');
+      final item = TomTodo(id: idItemA, title: 'A');
       final plan = WebworkBoardDrop.plan(
         column: column({'type': 'todo', 'status': 'in-progress'}),
         item: item,
@@ -828,12 +829,12 @@ void main() {
         today: today,
       );
       expect(plan.accepted, isTrue);
-      expect(plan.status, WebworkTodoStatus.inProgress);
+      expect(plan.status, TomTodoStatus.inProgress);
       expect(plan.priority, isNull);
     });
 
     test('single-valued status and priority are both applied', () {
-      final item = WebworkTodo(id: idItemA, title: 'A');
+      final item = TomTodo(id: idItemA, title: 'A');
       final plan = WebworkBoardDrop.plan(
         column: column({'status': 'blocked', 'priority': 'critical'}),
         item: item,
@@ -842,15 +843,15 @@ void main() {
         today: today,
       );
       expect(plan.accepted, isTrue);
-      expect(plan.status, WebworkTodoStatus.blocked);
-      expect(plan.priority, WebworkTodoPriority.critical);
+      expect(plan.status, TomTodoStatus.blocked);
+      expect(plan.priority, TomTodoPriority.critical);
     });
 
     test('a multi-valued status yields no edit — refused before mutating', () {
       // §7.1 refuses when "the condition would still not match after those
       // edits", and a multi-valued facet derives no edit. The item is left
       // untouched: the plan is computed, not applied-and-rolled-back.
-      final item = WebworkTodo(id: idItemA, title: 'A');
+      final item = TomTodo(id: idItemA, title: 'A');
       final plan = WebworkBoardDrop.plan(
         column: column({
           'status': ['blocked', 'in-progress'],
@@ -862,16 +863,16 @@ void main() {
       );
       expect(plan.accepted, isFalse);
       expect(plan.reason, isNotNull);
-      expect(item.status, WebworkTodoStatus.notStarted);
+      expect(item.status, TomTodoStatus.notStarted);
     });
 
     test('a multi-valued status the item already satisfies is accepted', () {
       // The refusal rule is "would still not match", not "is multi-valued":
       // an item that already belongs in the column belongs in it.
-      final item = WebworkTodo(
+      final item = TomTodo(
         id: idItemA,
         title: 'A',
-        status: WebworkTodoStatus.blocked,
+        status: TomTodoStatus.blocked,
       );
       final plan = WebworkBoardDrop.plan(
         column: column({
@@ -888,7 +889,7 @@ void main() {
     });
 
     test('an accepted plan applies exactly the derived edits', () {
-      final item = WebworkTodo(id: idItemA, title: 'A');
+      final item = TomTodo(id: idItemA, title: 'A');
       final plan = WebworkBoardDrop.plan(
         column: column({'status': 'in-progress'}),
         item: item,
@@ -898,26 +899,26 @@ void main() {
       );
       expect(plan.changes(item), isTrue);
       plan.applyTo(item, on: today);
-      expect(item.status, WebworkTodoStatus.inProgress);
+      expect(item.status, TomTodoStatus.inProgress);
       expect(item.priority, isNull, reason: 'untouched facets stay untouched');
     });
 
     test('a refused plan cannot be applied', () {
       final plan = WebworkBoardDrop.plan(
         column: WebworkBoardColumn.manual(name: 'Waiting'),
-        item: WebworkTodo(id: idItemA, title: 'A'),
+        item: TomTodo(id: idItemA, title: 'A'),
         section: tasks,
         categories: const {},
         today: today,
       );
       expect(
-        () => plan.applyTo(WebworkTodo(id: idItemA, title: 'A'), on: today),
+        () => plan.applyTo(TomTodo(id: idItemA, title: 'A'), on: today),
         throwsA(isA<StateError>()),
       );
     });
 
     test('a due window the item does not satisfy refuses the drop', () {
-      final item = WebworkTodo(id: idItemA, title: 'A');
+      final item = TomTodo(id: idItemA, title: 'A');
       final plan = WebworkBoardDrop.plan(
         column: column({'status': 'in-progress', 'due': 'today'}),
         item: item,
@@ -929,7 +930,7 @@ void main() {
     });
 
     test('a due window the item already satisfies is accepted', () {
-      final item = WebworkTodo(id: idItemA, title: 'A', due: today);
+      final item = TomTodo(id: idItemA, title: 'A', due: today);
       final plan = WebworkBoardDrop.plan(
         column: column({'status': 'in-progress', 'due': 'today'}),
         item: item,
@@ -938,11 +939,11 @@ void main() {
         today: today,
       );
       expect(plan.accepted, isTrue);
-      expect(plan.status, WebworkTodoStatus.inProgress);
+      expect(plan.status, TomTodoStatus.inProgress);
     });
 
     test('a section facet the item does not satisfy refuses the drop', () {
-      final item = WebworkTodo(id: idItemA, title: 'A');
+      final item = TomTodo(id: idItemA, title: 'A');
       final plan = WebworkBoardDrop.plan(
         column: column({'category': 'docs', 'status': 'in-progress'}),
         item: item,
@@ -956,7 +957,7 @@ void main() {
     test('a manual column has no derivable mutation', () {
       final plan = WebworkBoardDrop.plan(
         column: WebworkBoardColumn.manual(name: 'Waiting'),
-        item: WebworkTodo(id: idItemA, title: 'A'),
+        item: TomTodo(id: idItemA, title: 'A'),
         section: tasks,
         categories: const {},
         today: today,
@@ -991,11 +992,11 @@ void main() {
       todoCodec.storeListInSection(
         tasks,
         WebworkTodoList(items: [
-          WebworkTodo(id: idItemA, title: 'Open one'),
-          WebworkTodo(
+          TomTodo(id: idItemA, title: 'Open one'),
+          TomTodo(
             id: idItemB,
             title: 'Closed one',
-            status: WebworkTodoStatus.completed,
+            status: TomTodoStatus.completed,
           ),
         ]),
       );

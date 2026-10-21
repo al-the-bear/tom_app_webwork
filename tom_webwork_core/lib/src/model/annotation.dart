@@ -5,11 +5,11 @@
 /// which block — and it is deliberately *not* part of the annotated payload.
 /// A D8 todo is the same type whether it sits in a C3 section body or in a
 /// collaboration bucket; only the sidecar copy is wrapped. Pushing `author`
-/// into `WebworkTodo` would have been the cheaper edit and would have undone
+/// into `TomTodo` would have been the cheaper edit and would have undone
 /// the swf9 unification the shared model exists for.
 library;
 
-import 'todo.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 /// Canonical annotation timestamp form: UTC, second precision.
 ///
@@ -169,11 +169,11 @@ class WebworkAnnotationEnvelope {
 /// A D8 todo anchored on a section: the shared payload **verbatim**, plus the
 /// D11 §1.3 envelope.
 ///
-/// The composition is the point. [todo] is the same `WebworkTodo` a C3 section
+/// The composition is the point. [todo] is the same `TomTodo` a C3 section
 /// body holds, so `WebworkTodoIndex` aggregates both without an adapter and a
 /// todo promoted from an annotation to a section loses only its envelope.
 class WebworkAnnotatedTodo {
-  final WebworkTodo todo;
+  final TomTodo todo;
   final WebworkAnnotationEnvelope envelope;
 
   const WebworkAnnotatedTodo({required this.todo, required this.envelope});
@@ -182,7 +182,7 @@ class WebworkAnnotatedTodo {
   /// update/remove key. There is no second id (D11 §1.3).
   String get id => todo.id;
 
-  WebworkAnnotatedTodo withTodo(WebworkTodo replacement) =>
+  WebworkAnnotatedTodo withTodo(TomTodo replacement) =>
       WebworkAnnotatedTodo(todo: replacement, envelope: envelope);
 
   WebworkAnnotatedTodo withEnvelope(WebworkAnnotationEnvelope replacement) =>
@@ -197,10 +197,10 @@ class WebworkAnnotatedTodo {
       if (WebworkAnnotationEnvelope.fields.contains(entry.key)) continue;
       payload[entry.key] = entry.value;
     }
-    // `WebworkTodo.fromMap` still runs its own closed-field gate over what is
+    // `TomTodo.fromMap` still runs its own closed-field gate over what is
     // left, so an unknown key is rejected exactly as it is in a C3 body.
     return WebworkAnnotatedTodo(
-      todo: WebworkTodo.fromMap(payload),
+      todo: TomTodo.fromMap(payload),
       envelope: WebworkAnnotationEnvelope.fromMap(map),
     );
   }

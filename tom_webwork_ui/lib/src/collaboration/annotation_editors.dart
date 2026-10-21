@@ -25,6 +25,7 @@ library;
 import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/widgets.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 /// What the injected todo row is handed: the value to render and the sink for
 /// the edited value.
@@ -36,13 +37,13 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 /// extracted from the checklist rather than the checklist being reused whole.
 class WebworkAnnotationTodoContext {
   /// The todo to render. Never mutated in place by the editor.
-  final WebworkTodo todo;
+  final TomTodo todo;
 
   /// True when the panel is showing a read-only surface (the D5 §5 merge view).
   final bool readOnly;
 
   /// Receives the **edited copy**. The editor must not hand back [todo].
-  final void Function(WebworkTodo edited) onChanged;
+  final void Function(TomTodo edited) onChanged;
 
   /// The section the todo is anchored on, or null where there is none. Its
   /// document is where the details editor (D8 §4) finds the todos a

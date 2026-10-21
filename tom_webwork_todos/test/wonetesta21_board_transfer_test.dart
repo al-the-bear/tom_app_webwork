@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const _root = '00000000-0000-4000-8000-0000000021e1';
 const _listA = '00000000-0000-4000-8000-0000000021e2';
@@ -37,8 +38,8 @@ WebworkDocument _doc() {
       headline: 'Beds',
       type: WebworkSectionType.todo,
       content: codec.contentFromList(WebworkTodoList(items: [
-        WebworkTodo(id: _x, title: 'Dig the bed'),
-        WebworkTodo(id: _y, title: 'Rake it', dependencies: [_x]),
+        TomTodo(id: _x, title: 'Dig the bed'),
+        TomTodo(id: _y, title: 'Rake it', dependencies: [_x]),
       ])),
     ),
     WebworkSection(
@@ -46,7 +47,7 @@ WebworkDocument _doc() {
       headline: 'Shopping',
       type: WebworkSectionType.todo,
       content: codec.contentFromList(WebworkTodoList(items: [
-        WebworkTodo(id: _z, title: 'Seeds'),
+        TomTodo(id: _z, title: 'Seeds'),
       ])),
     ),
     WebworkSection(
@@ -72,7 +73,7 @@ WebworkDocument _doc() {
   return document;
 }
 
-List<WebworkTodo> _items(WebworkDocument d, String id) =>
+List<TomTodo> _items(WebworkDocument d, String id) =>
     const WebworkTodoCodec().listFromSection(d.sections[id]!).items;
 
 String? _clipboard;

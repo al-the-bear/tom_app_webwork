@@ -31,6 +31,7 @@ import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const idRoot = 'c6100000-0000-4000-8000-000000000001';
 const idText = 'c6100000-0000-4000-8000-000000000002';
@@ -291,7 +292,7 @@ void main() {
       await store.addTodo(
         idText,
         WebworkAnnotatedTodo(
-          todo: WebworkTodo(
+          todo: TomTodo(
               id: 'c6100000-0000-4000-8000-0000000000c1', title: 'as filed'),
           envelope: WebworkAnnotationEnvelope(
             created: DateTime.utc(2026, 1, 1),
@@ -366,7 +367,7 @@ void main() {
       await store.addTodo(
         idText,
         WebworkAnnotatedTodo(
-          todo: WebworkTodo(
+          todo: TomTodo(
               id: 'c6100000-0000-4000-8000-0000000000b1', title: 'theirs'),
           envelope: WebworkAnnotationEnvelope(
             created: DateTime.utc(2026, 1, 1),

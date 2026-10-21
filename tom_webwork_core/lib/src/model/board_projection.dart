@@ -7,6 +7,7 @@
 library;
 
 import 'package:tom_core_query/tom_core_query.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import '../query/index_sections.dart';
 import '../categories/category_resolver.dart';
@@ -18,7 +19,6 @@ import 'board.dart';
 import 'document.dart';
 import 'ref_resolver.dart';
 import 'section.dart';
-import 'todo.dart';
 import 'todo_index.dart';
 import 'todo_list.dart';
 
@@ -45,7 +45,7 @@ class WebworkBoardCard {
   final WebworkSection? section;
 
   /// Set only for an item card.
-  final WebworkTodo? item;
+  final TomTodo? item;
 
   /// Where an item card's todo is **stored** — a C3 section body, or a D11
   /// collaboration bucket anchored on the section. Null for a section card and
@@ -292,7 +292,7 @@ class WebworkBoardProjection {
   }
 
   /// The body item [itemId] names, or null when the section has no body items.
-  static WebworkTodo? _bodyItem(WebworkSection section, String itemId) =>
+  static TomTodo? _bodyItem(WebworkSection section, String itemId) =>
       section.type == WebworkSectionType.todo
           ? _todoCodec.listFromSection(section).byId(itemId)
           : null;
@@ -301,7 +301,7 @@ class WebworkBoardProjection {
   /// holds one. Reads the loaded state only — the projection is synchronous by
   /// contract, so a bucket the store has not fetched yet simply is not there
   /// and reappears on the rebuild the store's change event triggers.
-  static WebworkTodo? _anchoredItem(
+  static TomTodo? _anchoredItem(
     WebworkAnnotationStore? annotations,
     String sectionId,
     String itemId,
@@ -390,7 +390,7 @@ class WebworkBoardProjection {
   /// section facets from its owning section.
   static TomPropertyLookup itemLookup(
     WebworkSection section,
-    WebworkTodo item,
+    TomTodo item,
     Set<String> categories,
   ) =>
       (key) => switch (key) {
@@ -433,7 +433,7 @@ class WebworkBoardProjection {
 
   static WebworkBoardCard _itemCard(
     WebworkSection section,
-    WebworkTodo item,
+    TomTodo item,
     Set<String> categories,
     WebworkIndexSource source,
   ) =>

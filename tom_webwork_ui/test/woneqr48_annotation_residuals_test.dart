@@ -28,6 +28,7 @@ import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import 'support/durable_annotation_store.dart';
 
@@ -297,7 +298,7 @@ void main() {
       await h.store.addTodo(
         idText,
         WebworkAnnotatedTodo(
-          todo: WebworkTodo(
+          todo: TomTodo(
             id: '48480000-0000-4000-8000-0000000000d1',
             title: 'zebratodo',
             description: 'zebradescription',

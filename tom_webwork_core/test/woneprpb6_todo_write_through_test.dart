@@ -25,6 +25,7 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const idTasks = 'e6a10000-0000-4a5b-8c6d-000000000001';
 const idIntro = 'e6a10000-0000-4a5b-8c6d-000000000002';
@@ -49,30 +50,30 @@ WebworkSection todoSection() {
   codec.storeListInSection(
     section,
     WebworkTodoList(items: [
-      WebworkTodo(
+      TomTodo(
         id: idItemA,
         title: 'Draft the migration note',
-        status: WebworkTodoStatus.blocked,
-        priority: WebworkTodoPriority.medium,
+        status: TomTodoStatus.blocked,
+        priority: TomTodoPriority.medium,
         due: DateTime.utc(2026, 8, 10),
         estimate: 'PT2H',
         tags: const ['docs'],
       ),
-      WebworkTodo(id: idItemB, title: 'Review the diff'),
+      TomTodo(id: idItemB, title: 'Review the diff'),
     ]),
   );
   return section;
 }
 
 WebworkAnnotatedTodo anchoredTodo({
-  WebworkTodoStatus status = WebworkTodoStatus.inProgress,
+  TomTodoStatus status = TomTodoStatus.inProgress,
 }) =>
     WebworkAnnotatedTodo(
-      todo: WebworkTodo(
+      todo: TomTodo(
         id: idAnchored,
         title: 'Chase the review',
         status: status,
-        priority: WebworkTodoPriority.high,
+        priority: TomTodoPriority.high,
         estimate: 'PT30M',
       ),
       envelope: WebworkAnnotationEnvelope(
@@ -98,7 +99,7 @@ Future<WebworkSidecarAnnotationStore> sidecarWithTodo(
 /// The item as the *section body* currently holds it — read back through the
 /// codec, never off the index, so every assertion below is about what was
 /// persisted rather than what was remembered.
-WebworkTodo storedItem(WebworkSection section, String id) =>
+TomTodo storedItem(WebworkSection section, String id) =>
     codec.listFromSection(section).byId(id)!;
 
 /// The annotation as the *store* currently holds it.
@@ -118,9 +119,9 @@ void main() {
       final section = todoSection();
       final index = WebworkTodoIndex.build(sections: [section]);
 
-      final edit = (await index.setStatus(idItemA, WebworkTodoStatus.completed, on: _today))!;
+      final edit = (await index.setStatus(idItemA, TomTodoStatus.completed, on: _today))!;
 
-      expect(storedItem(section, idItemA).status, WebworkTodoStatus.completed,
+      expect(storedItem(section, idItemA).status, TomTodoStatus.completed,
           reason: 'the write landed in the body, not merely in the index');
       expect(edit.source, WebworkIndexSource.section);
       expect(edit.sectionId, idTasks);
@@ -136,11 +137,11 @@ void main() {
 
       final edit = (await index.apply(
         idItemA,
-        (draft) => draft.priority = WebworkTodoPriority.critical,
+        (draft) => draft.priority = TomTodoPriority.critical,
         label: 'Set priority',
       ))!;
       expect(storedItem(section, idItemA).priority,
-          WebworkTodoPriority.critical);
+          TomTodoPriority.critical);
 
       // The union hands the existing encoding straight back, so a caller
       // that needs to know a write reached a *body* reads exactly what it read
@@ -163,19 +164,19 @@ void main() {
       final edit = (await index.apply(
         idItemA,
         (draft) {
-          draft.status = WebworkTodoStatus.inProgress;
-          draft.priority = WebworkTodoPriority.low;
+          draft.status = TomTodoStatus.inProgress;
+          draft.priority = TomTodoPriority.low;
         },
         label: 'Move card',
       ))!;
 
-      expect(storedItem(section, idItemA).status, WebworkTodoStatus.inProgress);
-      expect(storedItem(section, idItemA).priority, WebworkTodoPriority.low);
+      expect(storedItem(section, idItemA).status, TomTodoStatus.inProgress);
+      expect(storedItem(section, idItemA).priority, TomTodoPriority.low);
       expect(edit.label, 'Move card');
 
       await edit.undo();
-      expect(storedItem(section, idItemA).status, WebworkTodoStatus.blocked);
-      expect(storedItem(section, idItemA).priority, WebworkTodoPriority.medium,
+      expect(storedItem(section, idItemA).status, TomTodoStatus.blocked);
+      expect(storedItem(section, idItemA).priority, TomTodoPriority.medium,
           reason: 'both facets come back from the single inverse');
     });
 
@@ -186,7 +187,7 @@ void main() {
       final otherBefore = storedItem(section, idItemB).toMap();
       final index = WebworkTodoIndex.build(sections: [section]);
 
-      await index.setStatus(idItemA, WebworkTodoStatus.cancelled, on: _today);
+      await index.setStatus(idItemA, TomTodoStatus.cancelled, on: _today);
 
       expect(storedItem(section, idItemB).toMap(), otherBefore);
     });
@@ -207,12 +208,12 @@ void main() {
         clock: () => tWrite,
       );
 
-      final edit = (await index.setStatus(idAnchored, WebworkTodoStatus.completed, on: _today))!;
+      final edit = (await index.setStatus(idAnchored, TomTodoStatus.completed, on: _today))!;
 
       expect(edit.source, WebworkIndexSource.collaboration);
       expect(edit.sectionId, idIntro);
       expect(storedAnnotation(store, idIntro, idAnchored).todo.status,
-          WebworkTodoStatus.completed);
+          TomTodoStatus.completed);
       expect(edit.contentEdit, isNull,
           reason: 'an anchored todo has no section body to invert');
 
@@ -233,7 +234,7 @@ void main() {
         clock: () => tWrite,
       );
 
-      await index.setStatus(idAnchored, WebworkTodoStatus.blocked, on: _today);
+      await index.setStatus(idAnchored, TomTodoStatus.blocked, on: _today);
 
       final envelope = storedAnnotation(store, idIntro, idAnchored).envelope;
       expect(envelope.updated, tWrite);
@@ -253,7 +254,7 @@ void main() {
       final index =
           WebworkTodoIndex.build(annotations: store, clock: () => tWrite);
 
-      await index.setStatus(idAnchored, WebworkTodoStatus.cancelled, on: _today);
+      await index.setStatus(idAnchored, TomTodoStatus.cancelled, on: _today);
 
       final envelope = storedAnnotation(store, idIntro, idAnchored).envelope;
       expect(envelope.author, 'alexis');
@@ -273,7 +274,7 @@ void main() {
       );
 
       final edit =
-          (await index.setStatus(idAnchored, WebworkTodoStatus.blocked, on: _today))!;
+          (await index.setStatus(idAnchored, TomTodoStatus.blocked, on: _today))!;
       expect(storedAnnotation(store, idIntro, idAnchored).envelope.mergeStamp,
           tWrite);
 
@@ -297,7 +298,7 @@ void main() {
       final index =
           WebworkTodoIndex.build(annotations: store, clock: () => tWrite);
 
-      await index.setStatus(idAnchored, WebworkTodoStatus.completed, on: _today);
+      await index.setStatus(idAnchored, TomTodoStatus.completed, on: _today);
       await Future<void>.delayed(Duration.zero);
 
       expect(seen, [
@@ -320,12 +321,12 @@ void main() {
       final index =
           WebworkTodoIndex.build(annotations: store, clock: () => tWrite);
 
-      await index.setStatus(idAnchored, WebworkTodoStatus.completed, on: _today);
+      await index.setStatus(idAnchored, TomTodoStatus.completed, on: _today);
 
       // `annotationsFor` freezes the lists, not the items in them, so a
       // write that mutated the payload would have destroyed the very value the
       // inverse is made of.
-      expect(snapshot.todo.status, WebworkTodoStatus.inProgress);
+      expect(snapshot.todo.status, TomTodoStatus.inProgress);
       await store.dispose();
     });
   });
@@ -339,12 +340,12 @@ void main() {
       final section = todoSection();
       final index = WebworkTodoIndex.build(sections: [section]);
 
-      await index.setStatus(idItemA, WebworkTodoStatus.completed, on: _today);
+      await index.setStatus(idItemA, TomTodoStatus.completed, on: _today);
 
-      expect(index.byId(idItemA)!.payload.status, WebworkTodoStatus.blocked,
+      expect(index.byId(idItemA)!.payload.status, TomTodoStatus.blocked,
           reason: 'the snapshot that performed the write is not patched');
       expect(index.rebuild().byId(idItemA)!.payload.status,
-          WebworkTodoStatus.completed,
+          TomTodoStatus.completed,
           reason: 're-reading the origin is the only way a write shows up');
     });
 
@@ -358,19 +359,19 @@ void main() {
         clock: () => tWrite,
       );
 
-      await index.setStatus(idAnchored, WebworkTodoStatus.completed, on: _today);
-      expect(index.byId(idAnchored)!.payload.status, WebworkTodoStatus.inProgress);
+      await index.setStatus(idAnchored, TomTodoStatus.completed, on: _today);
+      expect(index.byId(idAnchored)!.payload.status, TomTodoStatus.inProgress);
 
       final rebuilt = index.rebuild();
       expect(rebuilt.byId(idAnchored)!.payload.status,
-          WebworkTodoStatus.completed);
+          TomTodoStatus.completed);
 
       // The rebuilt index must still be able to write — and with the same
       // identity — or "rebuild after every write" would degrade the store on
       // the second edit.
       await rebuilt.apply(
         idAnchored,
-        (draft) => draft.priority = WebworkTodoPriority.low,
+        (draft) => draft.priority = TomTodoPriority.low,
         label: 'Set priority',
       );
       expect(storedAnnotation(store, idIntro, idAnchored).envelope.editedBy,
@@ -389,14 +390,14 @@ void main() {
         clock: () => tWrite,
       );
 
-      final a = await index.setStatus(idItemA, WebworkTodoStatus.completed, on: _today);
-      final b = await index.setStatus(idAnchored, WebworkTodoStatus.completed, on: _today);
+      final a = await index.setStatus(idItemA, TomTodoStatus.completed, on: _today);
+      final b = await index.setStatus(idAnchored, TomTodoStatus.completed, on: _today);
 
       expect(a, isA<WebworkSectionTodoEdit>());
       expect(b, isA<WebworkCollaborationTodoEdit>());
-      expect(storedItem(section, idItemA).status, WebworkTodoStatus.completed);
+      expect(storedItem(section, idItemA).status, TomTodoStatus.completed);
       expect(storedAnnotation(store, idIntro, idAnchored).todo.status,
-          WebworkTodoStatus.completed);
+          TomTodoStatus.completed);
 
       final rebuilt = index.rebuild();
       expect(rebuilt.done.map((e) => e.payload.id), [idItemA, idAnchored]);
@@ -410,7 +411,7 @@ void main() {
     test('WONEPRPB6-15: an unknown todo id is a StateError [0803]', () {
       final index = WebworkTodoIndex.build(sections: [todoSection()]);
       expect(
-        () => index.setStatus('nope', WebworkTodoStatus.completed, on: _today),
+        () => index.setStatus('nope', TomTodoStatus.completed, on: _today),
         throwsA(isA<StateError>()
             .having((e) => e.message, 'message', contains('nope'))),
       );
@@ -446,7 +447,7 @@ void main() {
       codec.storeListInSection(section, list);
 
       await expectLater(
-        index.setStatus(idItemA, WebworkTodoStatus.completed, on: _today),
+        index.setStatus(idItemA, TomTodoStatus.completed, on: _today),
         throwsA(isA<StateError>()
             .having((e) => e.message, 'message', contains('no longer'))),
       );
@@ -462,7 +463,7 @@ void main() {
       await store.removeTodo(idIntro, idAnchored);
 
       await expectLater(
-        index.setStatus(idAnchored, WebworkTodoStatus.completed, on: _today),
+        index.setStatus(idAnchored, TomTodoStatus.completed, on: _today),
         throwsA(isA<StateError>()
             .having((e) => e.message, 'message', contains('no longer'))),
       );

@@ -5,18 +5,18 @@
 /// is its name on the wire (the `PRODID`, and `X-WEBWORK-` for the extension
 /// properties: `X-WEBWORK-SECTION` is the section a component belongs to) and
 /// its todo model: a `VTODO` is a [CalendarTask], and this maps a
-/// [WebworkTodo] onto one and back.
+/// [TomTodo] onto one and back.
 library;
 
 import 'package:meta/meta.dart';
 import 'package:tom_core_calendar/tom_core_calendar.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
-import '../model/todo.dart';
 
 /// One exported/imported VTODO: a todo plus the section it belongs to
 /// (D16 §4.2).
 class WebworkICalTodo {
-  final WebworkTodo todo;
+  final TomTodo todo;
   final String? sectionId;
 
   const WebworkICalTodo({required this.todo, this.sectionId});
@@ -132,7 +132,7 @@ class WebworkICalendarCodec {
     'dependencies',
   };
 
-  static CalendarTask _taskOf(WebworkTodo todo) {
+  static CalendarTask _taskOf(TomTodo todo) {
     final extra = {
       for (final entry in todo.toMap().entries)
         if (!_carriedFields.contains(entry.key)) entry.key: entry.value,
@@ -155,9 +155,9 @@ class WebworkICalendarCodec {
     );
   }
 
-  static WebworkTodo _todoOf(CalendarTask task, List<ICalendarWarning> warnings) {
+  static TomTodo _todoOf(CalendarTask task, List<ICalendarWarning> warnings) {
     final extra = _extraFields(task, warnings);
-    return WebworkTodo(
+    return TomTodo(
       id: task.id,
       title: task.title,
       description: task.description,
@@ -186,14 +186,14 @@ class WebworkICalendarCodec {
   /// Reads `X-WEBWORK-FIELDS` through the todo codec's own parser, so an
   /// import accepts exactly what a body accepts. A value that does not parse
   /// is reported and dropped — the todo itself still imports.
-  static WebworkTodo? _extraFields(
+  static TomTodo? _extraFields(
     CalendarTask task,
     List<ICalendarWarning> warnings,
   ) {
     final fields = task.fields;
     if (fields == null) return null;
     try {
-      return WebworkTodo.fromMap({...fields, 'id': task.id, 'title': ''});
+      return TomTodo.fromMap({...fields, 'id': task.id, 'title': ''});
     } on Object catch (error) {
       final reason = error is FormatException ? error.message : '$error';
       warnings.add(
@@ -208,44 +208,44 @@ class WebworkICalendarCodec {
     }
   }
 
-  static CalendarTaskStatus _statusToWire(WebworkTodoStatus status) =>
+  static CalendarTaskStatus _statusToWire(TomTodoStatus status) =>
       switch (status) {
         // `blocked` and `decision-needed` have no RFC 5545 form; D16 §4.2
         // projects both onto NEEDS-ACTION — work has not started — and
         // restores the exact level from the connector's correspondence facet.
         // A plain import reads NEEDS-ACTION back as `not-started` (D8 §2.1).
-        WebworkTodoStatus.notStarted ||
-        WebworkTodoStatus.blocked ||
-        WebworkTodoStatus.decisionNeeded => CalendarTaskStatus.needsAction,
-        WebworkTodoStatus.inProgress => CalendarTaskStatus.inProcess,
-        WebworkTodoStatus.completed => CalendarTaskStatus.completed,
-        WebworkTodoStatus.cancelled => CalendarTaskStatus.cancelled,
+        TomTodoStatus.notStarted ||
+        TomTodoStatus.blocked ||
+        TomTodoStatus.decisionNeeded => CalendarTaskStatus.needsAction,
+        TomTodoStatus.inProgress => CalendarTaskStatus.inProcess,
+        TomTodoStatus.completed => CalendarTaskStatus.completed,
+        TomTodoStatus.cancelled => CalendarTaskStatus.cancelled,
       };
 
-  static WebworkTodoStatus _statusFromWire(CalendarTaskStatus status) =>
+  static TomTodoStatus _statusFromWire(CalendarTaskStatus status) =>
       switch (status) {
-        CalendarTaskStatus.needsAction => WebworkTodoStatus.notStarted,
-        CalendarTaskStatus.inProcess => WebworkTodoStatus.inProgress,
-        CalendarTaskStatus.completed => WebworkTodoStatus.completed,
-        CalendarTaskStatus.cancelled => WebworkTodoStatus.cancelled,
+        CalendarTaskStatus.needsAction => TomTodoStatus.notStarted,
+        CalendarTaskStatus.inProcess => TomTodoStatus.inProgress,
+        CalendarTaskStatus.completed => TomTodoStatus.completed,
+        CalendarTaskStatus.cancelled => TomTodoStatus.cancelled,
       };
 
   /// The RFC 5545 §3.8.1.9 1–9 scale. The chosen representatives make the
   /// band projection **its own inverse**, so a Webwork→wire→Webwork trip is
   /// lossless without needing a correspondence facet.
-  static int _priorityToWire(WebworkTodoPriority priority) =>
+  static int _priorityToWire(TomTodoPriority priority) =>
       switch (priority) {
-        WebworkTodoPriority.critical => 1,
-        WebworkTodoPriority.high => 3,
-        WebworkTodoPriority.medium => 5,
-        WebworkTodoPriority.low => 7,
+        TomTodoPriority.critical => 1,
+        TomTodoPriority.high => 3,
+        TomTodoPriority.medium => 5,
+        TomTodoPriority.low => 7,
       };
 
-  static WebworkTodoPriority? _priorityFromWire(int? value) {
+  static TomTodoPriority? _priorityFromWire(int? value) {
     if (value == null) return null;
-    if (value <= 2) return WebworkTodoPriority.critical;
-    if (value <= 4) return WebworkTodoPriority.high;
-    if (value == 5) return WebworkTodoPriority.medium;
-    return WebworkTodoPriority.low;
+    if (value <= 2) return TomTodoPriority.critical;
+    if (value <= 4) return TomTodoPriority.high;
+    if (value == 5) return TomTodoPriority.medium;
+    return TomTodoPriority.low;
   }
 }

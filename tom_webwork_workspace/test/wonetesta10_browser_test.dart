@@ -12,8 +12,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import 'support/fixture_tree.dart';
 
@@ -66,7 +66,7 @@ void main() {
       expect(_visible(model, 'beta'), ['overview.beta.md']);
       final todo = model.children['alpha']!
           .firstWhere((n) => n.name == 'session-todo.mbp.alpha.todo.yaml');
-      expect(todo.todo!.family, WebworkTodoFileFamily.session);
+      expect(todo.todo!.family, TomTodoFileFamily.session);
     });
 
     test('WONETESTA10-W3: a filter that hides everything still counts every '

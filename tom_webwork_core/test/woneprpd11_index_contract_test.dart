@@ -16,6 +16,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import '../tool/package_seams.dart';
 import 'support/memory_annotation_store.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const idRoot = 'a0000000-0000-4000-8000-000000000001';
 const idCalendar = 'c0000000-0000-4000-8000-000000000001';
@@ -47,11 +48,11 @@ WebworkDocument document() {
   const WebworkTodoCodec().storeListInSection(
     doc.sections[idTodos]!,
     WebworkTodoList(items: [
-      WebworkTodo(
+      TomTodo(
         id: 'one',
         title: 'Write the report',
-        status: WebworkTodoStatus.inProgress,
-        priority: WebworkTodoPriority.high,
+        status: TomTodoStatus.inProgress,
+        priority: TomTodoPriority.high,
         due: DateTime.utc(2026, 9, 20),
         tags: const ['release'],
         // The workspace-schema fields the index also answers (wonetesta5).
@@ -64,9 +65,9 @@ WebworkDocument document() {
         updated: DateTime.utc(2026, 9, 2),
         completedDate: DateTime.utc(2026, 9, 3),
       ),
-      WebworkTodo(id: 'two', title: 'Book the room'),
-      WebworkTodo(
-          id: 'three', title: 'Done', status: WebworkTodoStatus.completed),
+      TomTodo(id: 'two', title: 'Book the room'),
+      TomTodo(
+          id: 'three', title: 'Done', status: TomTodoStatus.completed),
     ]),
   );
   const WebworkCalendarCodec().storeAppointmentsInSection(
@@ -97,10 +98,10 @@ void main() {
     await store.addTodo(
         idText,
         WebworkAnnotatedTodo(
-          todo: WebworkTodo(
+          todo: TomTodo(
               id: 'note',
               title: 'Fix the wording',
-              priority: WebworkTodoPriority.high),
+              priority: TomTodoPriority.high),
           envelope: WebworkAnnotationEnvelope(created: today, author: 'ada'),
         ));
     await store.addAppointment(
@@ -118,7 +119,7 @@ void main() {
 
   group('one contract', () {
     test('WONEPRPD11-1: both aggregations are instances of it', () {
-      expect(todos, isA<TomIndex<WebworkTodo>>());
+      expect(todos, isA<TomIndex<TomTodo>>());
       expect(events, isA<TomIndex<CalendarAppointment>>());
     });
 

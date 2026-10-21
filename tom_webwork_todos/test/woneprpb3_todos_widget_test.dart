@@ -24,6 +24,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const idRoot = '00000000-0000-4000-8000-000000000001';
 const idTodos = '11111111-1111-4111-8111-111111111111';
@@ -97,7 +98,7 @@ Widget host(Widget child) => MaterialApp(
   home: Scaffold(body: SizedBox(width: 1200, height: 800, child: child)),
 );
 
-List<WebworkTodo> itemsOf(WebworkSection section) =>
+List<TomTodo> itemsOf(WebworkSection section) =>
     todoCodec.listFromSection(section).items;
 
 void main() {
@@ -137,14 +138,14 @@ void main() {
         await tester.tap(find.byType(Checkbox).at(1));
         await tester.pump();
 
-        expect(itemsOf(section)[1].status, WebworkTodoStatus.completed);
+        expect(itemsOf(section)[1].status, TomTodoStatus.completed);
         expect(changes, 1);
 
         // …and back out of the done group lands on `not-started`, not `blocked`:
         // the checkbox has two states and restoring a third would be a guess.
         await tester.tap(find.byType(Checkbox).at(1));
         await tester.pump();
-        expect(itemsOf(section)[1].status, WebworkTodoStatus.notStarted);
+        expect(itemsOf(section)[1].status, TomTodoStatus.notStarted);
       },
     );
 
@@ -157,16 +158,16 @@ void main() {
 
       await tester.tap(find.byIcon(Icons.more_horiz).first);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('webwork-todo-details')));
+      await tester.tap(find.byKey(const Key('tom-todo-details')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('webwork-todo-details-status')));
+      await tester.tap(find.byKey(const Key('tom-todo-details-status')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('in-progress').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('webwork-todo-details-save')));
+      await tester.tap(find.byKey(const Key('tom-todo-details-save')));
       await tester.pumpAndSettle();
 
-      expect(itemsOf(section).first.status, WebworkTodoStatus.inProgress);
+      expect(itemsOf(section).first.status, TomTodoStatus.inProgress);
     });
 
     testWidgets('Enter commits the row and opens a new row below, written '
@@ -191,7 +192,7 @@ void main() {
       final items = itemsOf(section);
       expect(items.map((i) => i.title),
           ['Write the plan', 'Book it', 'Ship it', 'Celebrate']);
-      expect(items[1].status, WebworkTodoStatus.notStarted);
+      expect(items[1].status, TomTodoStatus.notStarted);
       // A fresh UUID, not a reused or derived one.
       expect(items[1].id, isNot(items[0].id));
       expect(items[1].id.length, 36);
@@ -289,10 +290,10 @@ void main() {
       expect(stack.undoCount, 1,
           reason: 'the write goes through the §2.3 API, so the document\'s '
               'recorder holds it — the editor hands nothing out');
-      expect(itemsOf(section).first.status, WebworkTodoStatus.completed);
+      expect(itemsOf(section).first.status, TomTodoStatus.completed);
 
       await stack.undo();
-      expect(itemsOf(section).first.status, WebworkTodoStatus.notStarted);
+      expect(itemsOf(section).first.status, TomTodoStatus.notStarted);
     });
 
     testWidgets('one keypress is one write, not two [0803]', (tester) async {
@@ -578,7 +579,7 @@ void main() {
 
         expect(
           itemsOf(todos).first.status,
-          WebworkTodoStatus.completed,
+          TomTodoStatus.completed,
           reason: 'the derived facet edit reached the *item*, not the board',
         );
         expect(changes, greaterThan(0));
@@ -587,7 +588,7 @@ void main() {
         // came from.
         expect(stack.undoCount, 1);
         await stack.undo();
-        expect(itemsOf(todos).first.status, WebworkTodoStatus.notStarted);
+        expect(itemsOf(todos).first.status, TomTodoStatus.notStarted);
       },
     );
 
@@ -686,7 +687,7 @@ void main() {
               .map((a) => a.encode()),
           containsAll(<String>['#$idTodos!i1', '#$idTodos!i3']),
         );
-        expect(itemsOf(todos).first.status, WebworkTodoStatus.notStarted);
+        expect(itemsOf(todos).first.status, TomTodoStatus.notStarted);
       },
     );
   });

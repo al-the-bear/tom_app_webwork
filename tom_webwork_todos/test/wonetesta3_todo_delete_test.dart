@@ -14,6 +14,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
+import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 const idRoot = '00000000-0000-4000-8000-0000000000a1';
 const idTodos = '11111111-1111-4111-8111-1111111111a1';
@@ -94,7 +96,7 @@ Future<void> pump(WidgetTester tester, WebworkDocument document) async {
 Future<void> openMenuOf(WidgetTester tester, String title) async {
   final row = find.ancestor(
     of: find.widgetWithText(TextField, title),
-    matching: find.byType(WebworkTodoRow),
+    matching: find.byType(TomTodoRow),
   );
   await tester.tap(find.descendant(
     of: row,
@@ -106,7 +108,7 @@ Future<void> openMenuOf(WidgetTester tester, String title) async {
 /// The row menu is long (statuses, priorities, dates, promotion, delete), so
 /// the last entry can sit below a short window's edge until scrolled to.
 Future<void> tapDelete(WidgetTester tester) async {
-  final delete = find.byKey(const Key('webwork-todo-delete'));
+  final delete = find.byKey(const Key('tom-todo-delete'));
   await tester.ensureVisible(delete);
   await tester.pumpAndSettle();
   await tester.tap(delete);
@@ -234,10 +236,10 @@ void main() {
   testWidgets('WONETESTA3-6: a row without a delete callback offers none — the '
       'D11 panel\'s anchored todo, deleted by the panel itself [1011]',
       (tester) async {
-    final item = WebworkTodo(id: 'a1', title: 'Anchored');
+    final item = TomTodo(id: 'a1', title: 'Anchored');
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
-        body: WebworkTodoRow(
+        body: TomTodoRow(
           item: item,
           readOnly: false,
           controller: TextEditingController(text: item.title),
@@ -249,6 +251,6 @@ void main() {
     ));
     await tester.tap(find.byTooltip('Todo options'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('webwork-todo-delete')), findsNothing);
+    expect(find.byKey(const Key('tom-todo-delete')), findsNothing);
   });
 }

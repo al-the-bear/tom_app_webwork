@@ -16,6 +16,7 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const _idSection = '11111111-1111-4111-8111-111111111111';
 
@@ -52,7 +53,7 @@ Future<_MemoryStore> _storeWith(String author) async {
   await store.addTodo(
     _idSection,
     WebworkAnnotatedTodo(
-      todo: WebworkTodo(id: 'anch-1', title: 'Anchored'),
+      todo: TomTodo(id: 'anch-1', title: 'Anchored'),
       envelope: WebworkAnnotationEnvelope(
         author: author,
         created: DateTime.utc(2026, 9, 1),
@@ -84,7 +85,7 @@ void main() {
         'and the annotation keeps its own author [0918]', () async {
       final store = await _storeWith('someone-else');
       await _index(store, author: 'alexis')
-          .setStatus('anch-1', WebworkTodoStatus.completed, on: _today);
+          .setStatus('anch-1', TomTodoStatus.completed, on: _today);
 
       final envelope = _envelopeOf(store);
       expect(envelope.editedBy, 'alexis');
@@ -99,7 +100,7 @@ void main() {
     test('WONEPRPC18-2: with no author the edit is unattributed, never '
         'credited to somebody else [0918]', () async {
       final store = await _storeWith('someone-else');
-      await _index(store).setStatus('anch-1', WebworkTodoStatus.completed, on: _today);
+      await _index(store).setStatus('anch-1', TomTodoStatus.completed, on: _today);
 
       // An unattributed index clears `editedBy` rather than leaving a previous
       // editor's name on an edit they did not make. The shell still supplies
@@ -117,7 +118,7 @@ void main() {
       // caller has to pass.
       final store = await _storeWith('someone-else');
       final edit = (await _index(store, author: 'alexis')
-          .setStatus('body-1', WebworkTodoStatus.completed, on: _today))!;
+          .setStatus('body-1', TomTodoStatus.completed, on: _today))!;
 
       expect(edit.source, WebworkIndexSource.section);
       expect(edit.contentEdit, isNotNull);
@@ -131,7 +132,7 @@ void main() {
         'an empty string [0918]', () async {
       final store = await _storeWith('someone-else');
       await _index(store, author: TomIdentity.unknownAuthorId)
-          .setStatus('anch-1', WebworkTodoStatus.completed, on: _today);
+          .setStatus('anch-1', TomTodoStatus.completed, on: _today);
 
       // D11 §1.2 makes `author` REQUIRED, so "nobody said" needs a spelling.
       // One spelling: an empty string beside a sentinel would give a §7.2

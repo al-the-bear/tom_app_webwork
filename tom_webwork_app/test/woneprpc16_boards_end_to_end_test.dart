@@ -25,6 +25,7 @@ import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const _locatorA = '/docs/sprint.webwork.kdbx';
 const _locatorB = '/docs/ops.webwork.kdbx';
@@ -230,7 +231,7 @@ Future<void> _dragIntoColumn(
 ) =>
     _dragTo(tester, card, tester.getCenter(header) + const Offset(0, 160));
 
-List<WebworkTodo> _itemsOf(WebworkAppState app) =>
+List<TomTodo> _itemsOf(WebworkAppState app) =>
     _todoCodec.listFromSection(
       app.workspace.documents[_locatorA]!.sections[_idTodosA]!,
     ).items;
@@ -276,7 +277,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(_itemsOf(app).firstWhere((t) => t.id == 'i1').status,
-        WebworkTodoStatus.notStarted);
+        TomTodoStatus.notStarted);
     expect(_pins(app), ['#$_idTodosA!i1']);
 
     await _dragOnto(
@@ -289,7 +290,7 @@ void main() {
     // applied through the §3.3 write-through, and the card is un-pinned from
     // every manual column.
     expect(_itemsOf(app).firstWhere((t) => t.id == 'i1').status,
-        WebworkTodoStatus.completed);
+        TomTodoStatus.completed);
     expect(_pins(app), isEmpty);
 
     // "Persists" in the shell's sense: the document the panel selected is the
@@ -325,7 +326,7 @@ void main() {
     // Both bodies, together. Undoing once must not leave the card un-pinned
     // with its status restored — a state the gesture never produced.
     expect(_itemsOf(app).firstWhere((t) => t.id == 'i1').status,
-        WebworkTodoStatus.notStarted);
+        TomTodoStatus.notStarted);
     expect(_pins(app), ['#$_idTodosA!i1']);
     expect(undo.undoCount, 0, reason: 'one gesture, one entry, one keypress');
   });
@@ -345,7 +346,7 @@ void main() {
     );
 
     expect(_itemsOf(app).firstWhere((t) => t.id == 'i2').status,
-        WebworkTodoStatus.notStarted,
+        TomTodoStatus.notStarted,
         reason: 'a pin is not a content mutation (D8 §7.1)');
     expect(_pins(app), contains('#$_idTodosA!i2'));
   });
@@ -361,7 +362,7 @@ void main() {
     await store.addTodo(
       _idTodosA,
       WebworkAnnotatedTodo(
-        todo: WebworkTodo(id: 'a1', title: 'Chase the vendor'),
+        todo: TomTodo(id: 'a1', title: 'Chase the vendor'),
         envelope: WebworkAnnotationEnvelope(
           author: 'tester',
           created: DateTime.utc(2026, 9, 18),
@@ -385,7 +386,7 @@ void main() {
     // index to change a todo by id instead of editing what it is rendering.
     expect(
       store.annotationsFor(_idTodosA).todos.single.todo.status,
-      WebworkTodoStatus.completed,
+      TomTodoStatus.completed,
     );
     expect(
       _itemsOf(app).map((t) => t.id),
@@ -400,13 +401,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       store.annotationsFor(_idTodosA).todos.single.todo.status,
-      WebworkTodoStatus.notStarted,
+      TomTodoStatus.notStarted,
     );
     await tester.runAsync(app.undoFor(_locatorA)!.redo);
     await tester.pumpAndSettle();
     expect(
       store.annotationsFor(_idTodosA).todos.single.todo.status,
-      WebworkTodoStatus.completed,
+      TomTodoStatus.completed,
     );
 
     // The document is NOT dirty, and this is the half of that pair that is
@@ -429,7 +430,7 @@ void main() {
     await store.addTodo(
       _idTodosA,
       WebworkAnnotatedTodo(
-        todo: WebworkTodo(id: 'a1', title: 'Chase the vendor'),
+        todo: TomTodo(id: 'a1', title: 'Chase the vendor'),
         envelope: WebworkAnnotationEnvelope(
           author: 'someone-else',
           created: DateTime.utc(2026, 9, 1),

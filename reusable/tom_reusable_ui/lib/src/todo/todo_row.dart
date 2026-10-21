@@ -1,17 +1,16 @@
-/// The one todo row (D8 §4), shared by every surface that shows a todo as a
-/// line rather than as a card.
+/// The one todo row, shared by every surface that shows a todo as a line
+/// rather than as a card: a checklist, an annotation panel, a todo file.
 ///
-/// It was extracted from the checklist when the D11 §8 annotation panel needed
-/// the same row: a second todo form would have meant two places to keep the
-/// checkbox-is-`not-started`↔`completed`-only rule, two row menus, and two
-/// answers to what a blank title means. The row is deliberately **controlled** —
-/// it owns no state and reports every change — so the checklist can edit the
-/// section body in place while the annotation panel writes through the D11
-/// store, without the row knowing which of the two it is in.
+/// The row is deliberately **controlled** — it owns no state and reports
+/// every change — so one host can edit a document body in place while another
+/// writes through its own store, without the row knowing which it is in. Two
+/// rows would mean two places to keep the checkbox-is-`not-started`↔
+/// `completed`-only rule, two row menus, and two answers to what a blank title
+/// means.
 library;
 
 import 'package:flutter/material.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import 'todo_badges.dart';
 
@@ -27,8 +26,8 @@ import 'todo_badges.dart';
 /// Enter ends in the field losing focus, so losing focus is the one commit
 /// path beside Enter, and each stay in the field writes at most once — Enter
 /// then the blur it causes is one write, and so is a tap outside.
-class WebworkTodoRow extends StatefulWidget {
-  const WebworkTodoRow({
+class TomTodoRow extends StatefulWidget {
+  const TomTodoRow({
     super.key,
     this.index,
     required this.item,
@@ -49,16 +48,16 @@ class WebworkTodoRow extends StatefulWidget {
     this.onCopy,
   });
 
-  /// D36 §10: whether the row is in its list's selection, shown while the
+  /// Whether the row is in its list's selection, shown while the
   /// list is selecting; null outside selection mode.
   final bool? selected;
   final ValueChanged<bool>? onSelectedChanged;
 
-  /// D36 §10: the handle that drags the row (or the selection) to another
+  /// The handle that drags the row (or the selection) to another
   /// list or file; null where nothing may be dragged out.
   final Widget? dragHandle;
 
-  /// D36 §10: Cut and Copy of this row's todo (or the selection), offered
+  /// Cut and Copy of this row's todo (or the selection), offered
   /// where the host has a clipboard to put it on.
   final VoidCallback? onCut;
   final VoidCallback? onCopy;
@@ -67,9 +66,9 @@ class WebworkTodoRow extends StatefulWidget {
   /// none.
   final int? index;
 
-  final WebworkTodo item;
+  final TomTodo item;
 
-  /// D5 §5 renders base/ours/theirs through this same row. Read-only means no
+  /// A merge view renders base, ours and theirs through this same row. Read-only means no
   /// checkbox, no editable title, no menu and no handle — not a greyed-out copy
   /// of the editing surface.
   final bool readOnly;
@@ -79,30 +78,28 @@ class WebworkTodoRow extends StatefulWidget {
   final VoidCallback onToggleDone;
   final ValueChanged<String> onCommitTitle;
 
-  /// Enter behaviour. Null where there is no "next row" to insert (the D11
+  /// Enter behaviour. Null where there is no "next row" to insert (an annotation
   /// panel edits one todo, not a list), in which case Enter commits in place.
   final VoidCallback? onSubmitted;
 
-  /// Opens the details editor (D8 §4) — status, priority, due date, estimate,
+  /// Opens the details editor — status, priority, due date, estimate,
   /// tags, description and dependencies are edited there, not on the row.
   final VoidCallback? onDetails;
 
-  /// D8 §3.4 promotion, offered only where the item is a **section body** item.
+  /// Promotion of the item to a section of its own, offered only where the
+  /// item lives in a document body.
   ///
-  /// Null in the D11 §8 annotation panel, and absent from the menu there
-  /// rather than disabled: an anchored todo lives in the folder's store, not in
-  /// a section's `content.items`, so there is nothing for the D5 §2 extraction
-  /// to move out.
+  /// Null where the todo lives in a store rather than a body, and absent from
+  /// the menu there rather than disabled: there is nothing to move out.
   final VoidCallback? onPromote;
 
-  /// Deletes the item (D8 §4), offered where the host's list owns deletion.
+  /// Deletes the item, offered where the host's list owns deletion.
   ///
-  /// Null in the D11 §8 annotation panel, and absent from the menu there:
-  /// D11 §7.2 makes deleting an anchored todo the panel's own explicit act,
-  /// with its own control beside the row.
+  /// Null where deleting is the host's own explicit act with its own control
+  /// beside the row, and absent from the menu there.
   final VoidCallback? onDelete;
 
-  /// Moves a completed todo to its file's archived sibling (D36 §7.4).
+  /// Moves a completed todo to its file's archived sibling.
   ///
   /// Offered only by a host that has a sibling to move to — a todo file. A
   /// section, an annotation and a board card have no archive, so it is null
@@ -110,7 +107,7 @@ class WebworkTodoRow extends StatefulWidget {
   final VoidCallback? onArchive;
 
   @override
-  State<WebworkTodoRow> createState() => _WebworkTodoRowState();
+  State<TomTodoRow> createState() => _TomTodoRowState();
 
   /// Below this width the badges go on a line under the title.
   static const double _stackedBadgesBelow = 520;
@@ -119,7 +116,7 @@ class WebworkTodoRow extends StatefulWidget {
   static const double _badgeShare = 0.5;
 }
 
-class _WebworkTodoRowState extends State<WebworkTodoRow> {
+class _TomTodoRowState extends State<TomTodoRow> {
   /// The text written during the current stay in the field, or null when
   /// nothing has been written since it took the focus. A blur commits only
   /// text that differs from it, so Enter followed by the blur Enter causes
@@ -133,7 +130,7 @@ class _WebworkTodoRowState extends State<WebworkTodoRow> {
   }
 
   @override
-  void didUpdateWidget(WebworkTodoRow oldWidget) {
+  void didUpdateWidget(TomTodoRow oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.focusNode != widget.focusNode) {
       oldWidget.focusNode.removeListener(_onFocusChange);
@@ -194,7 +191,7 @@ class _WebworkTodoRowState extends State<WebworkTodoRow> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final narrow =
-              constraints.maxWidth < WebworkTodoRow._stackedBadgesBelow;
+              constraints.maxWidth < TomTodoRow._stackedBadgesBelow;
           final line = Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -213,14 +210,14 @@ class _WebworkTodoRowState extends State<WebworkTodoRow> {
                 ),
               Checkbox(
                 // Keyed per item so the control is addressable rather than found
-                // by type. The D11 §8.1 panel's own suites stub this row and key
-                // it exactly this way; an unkeyed production checkbox meant the
+                // by type. Hosts' suites stub this row and key it exactly
+                // this way; an unkeyed production checkbox meant the
                 // stub and the real row could not be driven by the same finder,
                 // which is how the join between them went untested.
                 key: Key('todo-done-${item.id}'),
                 value: item.isDone,
-                // The checkbox is the `not-started` ↔ `completed` control only
-                // (§4); the other three statuses come from the row menu, so a
+                // The checkbox is the `not-started` ↔ `completed` control only;
+                // the other three statuses come from the row menu, so a
                 // blocked item's box is unchecked and stays that way when clicked
                 // into `completed`.
                 onChanged: readOnly ? null : (_) => widget.onToggleDone(),
@@ -241,7 +238,7 @@ class _WebworkTodoRowState extends State<WebworkTodoRow> {
                                 decoration: TextDecoration.lineThrough,
                               )
                             : null,
-                        // No rich-text toolbar binds to a title (§2.1) — it is a
+                        // No rich-text toolbar binds to a title — it is a
                         // plain single-line string, and this is the whole editor
                         // for it.
                         // Exactly two commit paths, Enter and losing focus;
@@ -258,13 +255,13 @@ class _WebworkTodoRowState extends State<WebworkTodoRow> {
                 ConstrainedBox(
                   constraints: BoxConstraints(
                     maxWidth: constraints.maxWidth.isFinite
-                        ? constraints.maxWidth * WebworkTodoRow._badgeShare
+                        ? constraints.maxWidth * TomTodoRow._badgeShare
                         : double.infinity,
                   ),
-                  child: WebworkTodoBadges(item: item),
+                  child: TomTodoBadges(item: item),
                 ),
               if (!readOnly)
-                WebworkTodoRowMenu(
+                TomTodoRowMenu(
                   onDetails: widget.onDetails,
                   onPromote: widget.onPromote,
                   onArchive: widget.onArchive,
@@ -283,17 +280,17 @@ class _WebworkTodoRowState extends State<WebworkTodoRow> {
                 ),
             ],
           );
-          if (!narrow || !WebworkTodoBadges.hasAny(item)) return line;
+          if (!narrow || !TomTodoBadges.hasAny(item)) return line;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
               line,
               Padding(
-                key: Key('webwork-todo-badges-below-${item.id}'),
+                key: Key('tom-todo-badges-below-${item.id}'),
                 // Under the title, past the checkbox.
                 padding: const EdgeInsets.only(left: 48, bottom: 4),
-                child: WebworkTodoBadges(item: item),
+                child: TomTodoBadges(item: item),
               ),
             ],
           );
@@ -303,14 +300,14 @@ class _WebworkTodoRowState extends State<WebworkTodoRow> {
   }
 }
 
-/// The row's menu: the details editor, promotion and deletion (§4).
+/// The row's menu: the details editor, promotion and deletion.
 ///
 /// Short on purpose. The facets — status, priority, due date, estimate, tags,
 /// description, dependencies — are edited in the details dialog; a menu that
 /// listed every status and priority as its own entry grew to fifteen entries
 /// and filled the window.
-class WebworkTodoRowMenu extends StatelessWidget {
-  const WebworkTodoRowMenu({
+class TomTodoRowMenu extends StatelessWidget {
+  const TomTodoRowMenu({
     super.key,
     this.onDetails,
     this.onPromote,
@@ -349,7 +346,7 @@ class WebworkTodoRowMenu extends StatelessWidget {
     itemBuilder: (context) => [
       if (onDetails != null)
         PopupMenuItem<void>(
-          key: const Key('webwork-todo-details'),
+          key: const Key('tom-todo-details'),
           onTap: onDetails,
           child: const Row(
             mainAxisSize: MainAxisSize.min,
@@ -364,7 +361,7 @@ class WebworkTodoRowMenu extends StatelessWidget {
         ),
       if (onPromote != null)
         PopupMenuItem<void>(
-          key: const Key('webwork-todo-promote'),
+          key: const Key('tom-todo-promote'),
           onTap: onPromote,
           child: const Row(
             mainAxisSize: MainAxisSize.min,
@@ -379,13 +376,13 @@ class WebworkTodoRowMenu extends StatelessWidget {
         ),
       if (onCut != null || onCopy != null) const PopupMenuDivider(),
       if (onCut != null)
-        _item('webwork-todo-row-cut', onCut!, Icons.content_cut, 'Cut'),
+        _item('tom-todo-row-cut', onCut!, Icons.content_cut, 'Cut'),
       if (onCopy != null)
-        _item('webwork-todo-row-copy', onCopy!, Icons.content_copy, 'Copy'),
+        _item('tom-todo-row-copy', onCopy!, Icons.content_copy, 'Copy'),
       if (onArchive != null || onDelete != null) const PopupMenuDivider(),
       if (onArchive != null)
         PopupMenuItem<void>(
-          key: const Key('webwork-todo-archive'),
+          key: const Key('tom-todo-archive'),
           onTap: onArchive,
           child: const Row(
             mainAxisSize: MainAxisSize.min,
@@ -400,7 +397,7 @@ class WebworkTodoRowMenu extends StatelessWidget {
         ),
       if (onDelete != null) ...[
         PopupMenuItem<void>(
-          key: const Key('webwork-todo-delete'),
+          key: const Key('tom-todo-delete'),
           onTap: onDelete,
           child: const Row(
             mainAxisSize: MainAxisSize.min,

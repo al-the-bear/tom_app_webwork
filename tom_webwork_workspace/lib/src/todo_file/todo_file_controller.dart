@@ -1,7 +1,7 @@
 /// D36 §7: the todo-file editor's logic, apart from its widgets.
 ///
 /// One controller per open todo file, over the file's [WebworkFileSession].
-/// It reads the session's text into a [WebworkTodoFile], validates it, and
+/// It reads the session's text into a [TomTodoFile], validates it, and
 /// turns each gesture — a status, a title, the details, an added todo, a
 /// move, a header key, an archive — into one text edit with one label, which
 /// is one entry in the file's history (D36 §6.4).
@@ -12,11 +12,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import '../text/file_session.dart';
-import 'todo_file.dart';
-import 'todo_ids.dart';
 import 'todo_relocation.dart';
 import 'todo_validation.dart';
 
@@ -52,14 +50,14 @@ class WebworkTodoFileController extends ChangeNotifier {
   static String? _noAuthor() => null;
 
   String? _parsedText;
-  WebworkTodoFile? _file;
+  TomTodoFile? _file;
   String? _parseError;
   WebworkTodoFileValidation? _validation;
   String? _validatedText;
 
   /// The file as last parsed, or null when it is not a todo file
   /// ([parseError] says why).
-  WebworkTodoFile? get file => _file;
+  TomTodoFile? get file => _file;
   String? get parseError => _parseError;
 
   /// The validation of the current text, or null while it runs.
@@ -77,9 +75,9 @@ class WebworkTodoFileController extends ChangeNotifier {
     if (text == _parsedText) return;
     _parsedText = text;
     try {
-      _file = WebworkTodoFile.parse(text);
+      _file = TomTodoFile.parse(text);
       _parseError = null;
-    } on WebworkTodoFileFormatException catch (e) {
+    } on TomTodoFileFormatException catch (e) {
       _file = null;
       _parseError = e.message;
     }
@@ -114,7 +112,7 @@ class WebworkTodoFileController extends ChangeNotifier {
 
   /// Writes [edited] over todo [index] as one history entry. The todo's
   /// `updated` date is stamped when anything else changed.
-  void write(int index, WebworkTodo edited, String label) {
+  void write(int index, TomTodo edited, String label) {
     final file = _file!;
     final before = file.entries[index].todo!;
     if (before == edited) return;
@@ -129,8 +127,8 @@ class WebworkTodoFileController extends ChangeNotifier {
     final todo = _file!.entries[index].todo!.copy()
       ..changeStatus(
         _file!.entries[index].todo!.isDone
-            ? WebworkTodoStatus.notStarted
-            : WebworkTodoStatus.completed,
+            ? TomTodoStatus.notStarted
+            : TomTodoStatus.completed,
         on: today,
         by: author(),
       );
@@ -144,7 +142,7 @@ class WebworkTodoFileController extends ChangeNotifier {
   }
 
   /// Appends [todo] (D36 §7.3). Its id must be new to the file.
-  void add(WebworkTodo todo) {
+  void add(TomTodo todo) {
     final file = _file!;
     if (file.entryFor(todo.id) != null) {
       throw StateError('The id "${todo.id}" is already in this file.');
@@ -162,7 +160,7 @@ class WebworkTodoFileController extends ChangeNotifier {
   /// Inserts [todos] after the todo [after] (the end when null or absent),
   /// as one history entry labelled [label] — a paste or a drop (D36 §10).
   /// Their ids must be new to the file.
-  void insertMany(List<WebworkTodo> todos, String label, {String? after}) {
+  void insertMany(List<TomTodo> todos, String label, {String? after}) {
     var file = _file!;
     for (final todo in todos) {
       if (file.entryFor(todo.id) != null) {
@@ -173,7 +171,7 @@ class WebworkTodoFileController extends ChangeNotifier {
     var text = file.text;
     for (final todo in todos) {
       text = file.withInserted(todo, at: at == null ? null : at + 1);
-      file = WebworkTodoFile.parse(text);
+      file = TomTodoFile.parse(text);
       if (at != null) at++;
     }
     session.edit(text, label);
@@ -191,7 +189,7 @@ class WebworkTodoFileController extends ChangeNotifier {
     var text = file.text;
     for (final i in indices) {
       text = file.withoutTodo(i);
-      file = WebworkTodoFile.parse(text);
+      file = TomTodoFile.parse(text);
     }
     session.edit(text, label);
   }
@@ -213,11 +211,11 @@ class WebworkTodoFileController extends ChangeNotifier {
   }
 
   /// Why todo [index] cannot be relocated by [kind], or null.
-  String? relocationRefusal(int index, WebworkTodoRelocationKind kind) =>
+  String? relocationRefusal(int index, TomTodoRelocationKind kind) =>
       WebworkTodoRelocator.refusal(_file!, fileName, index, kind);
 
   /// Archives or deletes todo [index] (D36 §7.4). The session must be clean.
-  Future<void> relocate(int index, WebworkTodoRelocationKind kind) =>
+  Future<void> relocate(int index, TomTodoRelocationKind kind) =>
       relocator.relocate(session, index, kind);
 
   /// The ids in every todo file of this file's folder — for the stem-reuse
@@ -232,7 +230,7 @@ class WebworkTodoFileController extends ChangeNotifier {
       try {
         final content = await session.tree.read(entry.path);
         final file =
-            WebworkTodoFile.parse(tomDecodeTextBytes(content.bytes).text);
+            TomTodoFile.parse(tomDecodeTextBytes(content.bytes).text);
         ids.addAll(file.entries.map((e) => e.id));
       } on Object {
         // A sibling that cannot be read names no ids.
@@ -245,7 +243,7 @@ class WebworkTodoFileController extends ChangeNotifier {
   /// numbered one past the folder's highest.
   String suggestedBase(Set<String> folderIds) {
     final last = _file?.entries.isEmpty ?? true ? '' : _file!.entries.last.id;
-    return last.isEmpty ? 'todo1' : webworkNextTodoBase(last, folderIds);
+    return last.isEmpty ? 'todo1' : tomNextTodoBase(last, folderIds);
   }
 
   bool _disposed = false;

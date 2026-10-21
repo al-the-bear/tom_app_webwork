@@ -39,6 +39,7 @@ import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 
 import 'package:tom_github_api/testing.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const idIntro = '7f3c9e21-2222-4a5b-8c6d-000000000002';
 const idTasks = '7f3c9e21-3333-4a5b-8c6d-000000000003';
@@ -57,11 +58,11 @@ WebworkComment comment({String id = idComment, String body = 'Looks good.'}) =>
     WebworkComment(id: id, created: t0, author: 'alexis', body: body);
 
 WebworkAnnotatedTodo annotatedTodo({String id = idTodo}) => WebworkAnnotatedTodo(
-      todo: WebworkTodo(
+      todo: TomTodo(
         id: id,
         title: 'Draft the migration note',
-        status: WebworkTodoStatus.inProgress,
-        priority: WebworkTodoPriority.high,
+        status: TomTodoStatus.inProgress,
+        priority: TomTodoPriority.high,
         estimate: 'PT2H',
         tags: const ['docs', 'wave1'],
       ),

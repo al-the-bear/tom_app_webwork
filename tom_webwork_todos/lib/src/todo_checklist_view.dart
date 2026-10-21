@@ -8,11 +8,11 @@ import 'package:flutter/services.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:uuid/uuid.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 import 'promote_flow.dart';
-import 'todo_details.dart';
 import 'todo_references.dart';
-import 'todo_row.dart';
 import 'todo_transfer_ui.dart';
 
 /// One row per item: checkbox, title field, badges, drag handle.
@@ -98,7 +98,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
   /// one todo three history entries (the empty row, the title with Enter's
   /// next empty row, and that row's removal), so the first Undo brought back
   /// an invisible blank row.
-  WebworkTodo? _draft;
+  TomTodo? _draft;
 
   /// The item [_draft] sits after; null for the top of the list. An item that
   /// is no longer there puts it at the end.
@@ -166,7 +166,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
     setState(() {});
   }
 
-  TextEditingController _controllerFor(WebworkTodo item) {
+  TextEditingController _controllerFor(TomTodo item) {
     final existing = _controllers[item.id];
     if (existing != null) {
       // Keep the field in step with the model when the change came from
@@ -223,7 +223,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
 
   // ── mutations ───────────────────────────────────────────────────────────
 
-  void _toggleDone(WebworkTodo item) {
+  void _toggleDone(TomTodo item) {
     if (_isDraft(item)) {
       // Ticking the open row writes it, completed, as one entry — when it has
       // a title; a row with none is not a todo yet.
@@ -232,7 +232,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
       _writeDraft(
         title,
         (draft) => draft.changeStatus(
-          WebworkTodoStatus.completed,
+          TomTodoStatus.completed,
           on: DateTime.now(),
           by: widget.author,
         ),
@@ -248,18 +248,18 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
       stored.isDone ? 'Reopen todo' : 'Complete todo',
       (list) => list.byId(item.id)!.changeStatus(
         stored.isDone
-            ? WebworkTodoStatus.notStarted
-            : WebworkTodoStatus.completed,
+            ? TomTodoStatus.notStarted
+            : TomTodoStatus.completed,
         on: DateTime.now(),
         by: widget.author,
       ),
     );
   }
 
-  bool _isDraft(WebworkTodo item) => item.id == _draft?.id;
+  bool _isDraft(TomTodo item) => item.id == _draft?.id;
 
   /// [list]'s items with the open row in its place.
-  List<WebworkTodo> _shown(WebworkTodoList list) {
+  List<TomTodo> _shown(WebworkTodoList list) {
     final draft = _draft;
     if (draft == null) return list.items;
     return [...list.items]..insert(_draftIndex(list.items, _draftAfter), draft);
@@ -267,7 +267,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
 
   /// Where the open row goes in [items]: after [after], at the top for null,
   /// at the end when [after] is gone.
-  static int _draftIndex(List<WebworkTodo> items, String? after) {
+  static int _draftIndex(List<TomTodo> items, String? after) {
     if (after == null) return 0;
     final i = items.indexWhere((item) => item.id == after);
     return i < 0 ? items.length : i + 1;
@@ -294,7 +294,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
 
   /// Writes the open row with [title] in its place — one entry, "Add todo" —
   /// after [also] has been applied to it, and returns its id.
-  String _writeDraft(String title, [void Function(WebworkTodo draft)? also]) {
+  String _writeDraft(String title, [void Function(TomTodo draft)? also]) {
     final draft = _draft!..title = title;
     also?.call(draft);
     final after = _draftAfter;
@@ -307,13 +307,13 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
   }
 
   /// A new, empty row: created today by this editor's author (D8 §2.1).
-  WebworkTodo _newItem(String id) => WebworkTodo(id: id, title: '')
+  TomTodo _newItem(String id) => TomTodo(id: id, title: '')
     ..recordCreation(on: DateTime.now(), author: widget.author);
 
   /// Opens the details editor (D8 §4) for [item] and writes what it returns
   /// as one edit — one undo entry however many fields changed.
-  Future<void> _editDetails(WebworkTodo item) async {
-    final edited = await showWebworkTodoDetails(
+  Future<void> _editDetails(TomTodo item) async {
+    final edited = await showTomTodoDetails(
       context,
       todo: item,
       candidates: webworkTodoCandidates(widget.section.document),
@@ -322,7 +322,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
     if (edited == null || !mounted) return;
     _mutate('Edit todo details', (list) {
       final current = list.byId(item.id);
-      if (current != null) webworkCopyTodoDetails(edited, current);
+      if (current != null) tomCopyTodoDetails(edited, current);
     });
   }
 
@@ -331,7 +331,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
   /// The controllers for the promoted row are pruned on the next build, as they
   /// are for any removed item — a promotion is a removal from this list plus an
   /// arrival elsewhere, and this editor only has to know the first half.
-  Future<void> _promote(WebworkTodo item) async {
+  Future<void> _promote(TomTodo item) async {
     await runWebworkPromoteTodoItems(
       context,
       host: widget.section,
@@ -351,7 +351,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
   /// other sections is not what a delete asked for. From the keyboard the
   /// cursor moves to the row above (or the next one), so deleting several in
   /// a row is a run of keypresses rather than a hunt for the next field.
-  Future<void> _delete(WebworkTodo item, {bool fromKeyboard = false}) async {
+  Future<void> _delete(TomTodo item, {bool fromKeyboard = false}) async {
     final references = webworkTodoItemReferences(widget.section, item.id);
     if (references.isNotEmpty) {
       final confirmed = await showDialog<bool>(
@@ -399,7 +399,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
     if (fromKeyboard && neighbour != null) _pendingFocusId = neighbour;
   }
 
-  void _commitTitle(WebworkTodo item, String title) {
+  void _commitTitle(TomTodo item, String title) {
     final trimmed = title.trim();
     if (_isDraft(item)) {
       // The open row is written when it has a title and closed when it has
@@ -428,7 +428,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
 
   /// Commits [item]'s title and opens a fresh row below it (§4). The new
   /// row is the open row, so Enter writes at most the title.
-  void _commitAndInsertBelow(WebworkTodo item) {
+  void _commitAndInsertBelow(TomTodo item) {
     final typed = _controllers[item.id]!.text.trim();
     if (_isDraft(item)) {
       // Enter on an empty open row leaves it where it is.
@@ -487,7 +487,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
 
   /// The ids a gesture on [item] acts on: the selection when the item is in
   /// it, the item alone otherwise.
-  List<String> _idsFor(WebworkTodo? item) {
+  List<String> _idsFor(TomTodo? item) {
     final items = _list.items;
     if (item == null || (_selection.contains(item.id) && _selection.isNotEmpty)) {
       return [for (final t in items) if (_selection.contains(t.id)) t.id];
@@ -690,7 +690,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
   Widget _fill({required bool bounded, required Widget child}) =>
       bounded ? Expanded(child: child) : child;
 
-  Widget _rows(List<WebworkTodo> visible, {required bool shrinkWrap}) =>
+  Widget _rows(List<TomTodo> visible, {required bool shrinkWrap}) =>
       ReorderableListView.builder(
         shrinkWrap: shrinkWrap,
         // Shrink-wrapped, the list is one element of the host's flow and
@@ -723,7 +723,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
           if (_isDraft(item)) {
             return KeyedSubtree(
               key: ValueKey(item.id),
-              child: WebworkTodoRow(
+              child: TomTodoRow(
                 index: index,
                 item: item,
                 readOnly: widget.readOnly,
@@ -735,7 +735,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
               ),
             );
           }
-          final Widget row = WebworkTodoRow(
+          final Widget row = TomTodoRow(
             index: index,
             item: item,
             readOnly: widget.readOnly,

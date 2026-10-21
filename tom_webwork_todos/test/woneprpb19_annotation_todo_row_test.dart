@@ -17,18 +17,19 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 void main() {
-  Future<WebworkTodo?> pumpRow(
+  Future<TomTodo?> pumpRow(
     WidgetTester tester,
-    WebworkTodo todo, {
+    TomTodo todo, {
     bool readOnly = false,
     Future<void> Function(WidgetTester tester)? act,
   }) async {
-    WebworkTodo? reported;
+    TomTodo? reported;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: WebworkAnnotationTodoRow(
@@ -47,20 +48,20 @@ void main() {
   testWidgets('the row renders the todo title and its facets', (tester) async {
     await pumpRow(
       tester,
-      WebworkTodo(
+      TomTodo(
         id: 'a',
         title: 'Check the merge',
-        priority: WebworkTodoPriority.high,
+        priority: TomTodoPriority.high,
       ),
     );
 
     expect(find.text('Check the merge'), findsOneWidget);
-    expect(find.byType(WebworkTodoBadges), findsOneWidget);
+    expect(find.byType(TomTodoBadges), findsOneWidget);
   });
 
   testWidgets('completing reports an edited copy, leaving the original alone',
       (tester) async {
-    final todo = WebworkTodo(id: 'a', title: 'Check the merge');
+    final todo = TomTodo(id: 'a', title: 'Check the merge');
 
     final reported = await pumpRow(tester, todo, act: (tester) async {
       await tester.tap(find.byType(Checkbox));
@@ -68,35 +69,35 @@ void main() {
     });
 
     expect(reported, isNotNull);
-    expect(reported!.status, WebworkTodoStatus.completed);
+    expect(reported!.status, TomTodoStatus.completed);
     expect(identical(reported, todo), isFalse);
-    expect(todo.status, WebworkTodoStatus.notStarted,
+    expect(todo.status, TomTodoStatus.notStarted,
         reason: 'the store, not the row, decides when the edit lands');
   });
 
   testWidgets('a priority changed in the details editor is reported',
       (tester) async {
-    final todo = WebworkTodo(id: 'a', title: 'Check the merge');
+    final todo = TomTodo(id: 'a', title: 'Check the merge');
 
     final reported = await pumpRow(tester, todo, act: (tester) async {
       await tester.tap(find.byIcon(Icons.more_horiz));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('webwork-todo-details')));
+      await tester.tap(find.byKey(const Key('tom-todo-details')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('webwork-todo-details-priority')));
+      await tester.tap(find.byKey(const Key('tom-todo-details-priority')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('critical').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('webwork-todo-details-save')));
+      await tester.tap(find.byKey(const Key('tom-todo-details-save')));
       await tester.pumpAndSettle();
     });
 
-    expect(reported?.priority, WebworkTodoPriority.critical);
+    expect(reported?.priority, TomTodoPriority.critical);
     expect(todo.priority, isNull);
   });
 
   testWidgets('an edited title is reported on commit', (tester) async {
-    final todo = WebworkTodo(id: 'a', title: 'Check the merge');
+    final todo = TomTodo(id: 'a', title: 'Check the merge');
 
     final reported = await pumpRow(tester, todo, act: (tester) async {
       await tester.enterText(find.byType(TextField), 'Check the rebase');
@@ -111,7 +112,7 @@ void main() {
   testWidgets('read-only shows the title without any control', (tester) async {
     await pumpRow(
       tester,
-      WebworkTodo(id: 'a', title: 'Check the merge'),
+      TomTodo(id: 'a', title: 'Check the merge'),
       readOnly: true,
     );
 

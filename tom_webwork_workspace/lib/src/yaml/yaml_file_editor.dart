@@ -12,6 +12,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:yaml/yaml.dart';
 
@@ -111,7 +112,7 @@ class _YamlEditorState extends State<WebworkYamlFileEditor> {
     }
     _validating = true;
     final resolution = await widget.host.schemas.resolve(
-      webworkSchemaRefOf(text),
+      tomYamlSchemaRefOf(text),
       widget.host.absolutePath(widget.tab),
       instead: 'no schema was',
     );

@@ -13,6 +13,7 @@ import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const _idRoot = '00000000-0000-4000-8000-000000000001';
 const _idCalendar = '00000000-0000-4000-8000-000000000002';
@@ -110,13 +111,13 @@ WebworkDocument _doc() {
   const WebworkTodoCodec().storeListInSection(
     d.sections[_idTodos]!,
     WebworkTodoList(items: [
-      WebworkTodo(id: 'one', title: 'Write the report'),
-      WebworkTodo(id: 'two', title: 'Book the room'),
+      TomTodo(id: 'one', title: 'Write the report'),
+      TomTodo(id: 'two', title: 'Book the room'),
     ]),
   );
   const WebworkTodoCodec().storeListInSection(
     d.sections[_idOtherTodos]!,
-    WebworkTodoList(items: [WebworkTodo(id: 'three', title: 'Tag the build')]),
+    WebworkTodoList(items: [TomTodo(id: 'three', title: 'Tag the build')]),
   );
   return d;
 }
@@ -158,7 +159,7 @@ Future<({WebworkAppState app, _Actions actions})> open(
   await app.annotationsFor(_locator)!.addTodo(
       _idText,
       WebworkAnnotatedTodo(
-        todo: WebworkTodo(id: 'note', title: 'Fix the wording'),
+        todo: TomTodo(id: 'note', title: 'Fix the wording'),
         envelope: WebworkAnnotationEnvelope(
             created: DateTime.utc(2026, 9, 29), author: 'ada'),
       ));

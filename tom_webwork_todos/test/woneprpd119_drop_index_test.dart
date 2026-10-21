@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const idRoot = '00000000-0000-4000-8000-000000001191';
 const idTodos = '00000000-0000-4000-8000-000000001192';
@@ -57,7 +58,7 @@ WebworkDocument _document() => WebworkDocument.of(rootId: idRoot, sections: [
   ),
 ]);
 
-WebworkTodoStatus _statusOf(WebworkDocument doc, String id) =>
+TomTodoStatus _statusOf(WebworkDocument doc, String id) =>
     const WebworkTodoCodec()
         .listFromSection(doc.sections[idTodos]!)
         .items
@@ -101,7 +102,7 @@ void main() {
         final doc = _document();
         await tester.pumpWidget(_board(doc));
         await _drag(tester, 'Write it', 'Shipped');
-        expect(_statusOf(doc, 'i1'), WebworkTodoStatus.completed);
+        expect(_statusOf(doc, 'i1'), TomTodoStatus.completed);
       },
     );
 
@@ -119,7 +120,7 @@ void main() {
         expect(find.textContaining('no longer in its section'), findsOneWidget);
         expect(
           _statusOf(doc, 'i1'),
-          WebworkTodoStatus.notStarted,
+          TomTodoStatus.notStarted,
           reason: 'a refused drop writes nothing',
         );
       },
@@ -138,10 +139,10 @@ void main() {
         await tester.pumpWidget(_board(doc, index: index));
         await _drag(tester, 'Write it', 'Shipped');
 
-        expect(_statusOf(doc, 'i1'), WebworkTodoStatus.completed);
+        expect(_statusOf(doc, 'i1'), TomTodoStatus.completed);
         expect(
           index.byId('i1')!.payload.status,
-          WebworkTodoStatus.completed,
+          TomTodoStatus.completed,
           reason: 'the index a Boards area reads already holds the new value',
         );
       },

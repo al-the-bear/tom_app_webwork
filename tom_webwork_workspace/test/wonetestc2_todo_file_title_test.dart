@@ -12,9 +12,10 @@ import 'package:path/path.dart' as p;
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
-import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
+import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 import 'support/todo_fixtures.dart';
 
@@ -84,12 +85,12 @@ Future<(WebworkAppState, WebworkLocalWorkspaceHost)> _open(
 
 Finder _row(String id) =>
     find.byWidgetPredicate((w) =>
-        w is WebworkTodoRow && w.item.id == id);
+        w is TomTodoRow && w.item.id == id);
 
 Finder _title(String id) => find.descendant(
     of: _row(id), matching: find.byType(TextField));
 
-String? _titleIn(String text, String id) => WebworkTodoFile.parse(text)
+String? _titleIn(String text, String id) => TomTodoFile.parse(text)
     .todos
     .firstWhere((t) => t.id == id)
     .title;

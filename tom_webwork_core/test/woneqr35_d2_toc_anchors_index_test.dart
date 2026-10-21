@@ -22,6 +22,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import '../tool/package_seams.dart';
 import 'support/memory_annotation_store.dart';
@@ -167,7 +168,7 @@ WebworkComment comment(String id, {String? blockId}) => WebworkComment(
     );
 
 WebworkAnnotatedTodo todo(String id) => WebworkAnnotatedTodo(
-      todo: WebworkTodo(id: id, title: 'todo $id'),
+      todo: TomTodo(id: id, title: 'todo $id'),
       envelope: WebworkAnnotationEnvelope(
         created: t0,
         author: 'alexis',

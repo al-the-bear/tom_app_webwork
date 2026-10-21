@@ -29,6 +29,7 @@ import 'package:tom_webwork_testkit/workspace_roots.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_testkit/fake_ai_run.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import 'support/ai_run_host.dart';
 
@@ -393,7 +394,7 @@ void main() {
       await tester.tap(find.byKey(const Key('webwork-ai-apply')));
       await tester.pumpAndSettle();
 
-      WebworkTodo item() => const WebworkTodoCodec()
+      TomTodo item() => const WebworkTodoCodec()
           .listFromSection(document.sections[idTodo]!)
           .items
           .single;

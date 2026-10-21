@@ -29,6 +29,7 @@ import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:test/test.dart';
 import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const idRoot = 'f7000000-0000-4a5b-8c6d-000000000001';
 const idText = 'f7000000-0000-4a5b-8c6d-000000000002';
@@ -153,16 +154,16 @@ WebworkSection todoSection() {
   todoCodec.storeListInSection(
     section,
     WebworkTodoList(items: [
-      WebworkTodo(
+      TomTodo(
         id: idItemA,
         title: 'Ship it',
-        priority: WebworkTodoPriority.high,
+        priority: TomTodoPriority.high,
         due: DateTime.utc(2026, 8, 3),
       ),
-      WebworkTodo(
+      TomTodo(
         id: idItemB,
         title: 'Already done',
-        status: WebworkTodoStatus.completed,
+        status: TomTodoStatus.completed,
       ),
     ]),
   );
@@ -258,11 +259,11 @@ WebworkSection scriptSection() {
   todoCodec.storeListInSection(
     tasks,
     WebworkTodoList(items: [
-      WebworkTodo(id: idItemA, title: 'Open one'),
-      WebworkTodo(
+      TomTodo(id: idItemA, title: 'Open one'),
+      TomTodo(
         id: idItemB,
         title: 'Closed one',
-        status: WebworkTodoStatus.completed,
+        status: TomTodoStatus.completed,
       ),
     ]),
   );

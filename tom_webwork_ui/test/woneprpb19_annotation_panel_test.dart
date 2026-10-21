@@ -27,6 +27,7 @@ import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const idRoot = '00000000-0000-4000-8000-000000000001';
 const idText = '00000000-0000-4000-8000-000000000002';
@@ -96,8 +97,8 @@ Widget _stubTodoRow(BuildContext context, WebworkAnnotationTodoContext data) {
             ? null
             : (_) => data.onChanged(todo.copy()
               ..status = todo.isDone
-                  ? WebworkTodoStatus.notStarted
-                  : WebworkTodoStatus.completed),
+                  ? TomTodoStatus.notStarted
+                  : TomTodoStatus.completed),
       ),
       Expanded(
         child: TextFormField(
@@ -193,7 +194,7 @@ WebworkComment _comment(
     );
 
 WebworkAnnotatedTodo _todo(String id, String title) => WebworkAnnotatedTodo(
-      todo: WebworkTodo(id: id, title: title),
+      todo: TomTodo(id: id, title: title),
       envelope: WebworkAnnotationEnvelope(
         created: DateTime.utc(2026, 1, 1),
         author: 'alexis',
@@ -430,7 +431,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(h.store.annotationsFor(idText).todos.single.todo.status,
-          WebworkTodoStatus.completed);
+          TomTodoStatus.completed);
       // The envelope records the edit; the payload identity does not change.
       expect(h.store.annotationsFor(idText).todos.single.envelope.updated,
           isNotNull);

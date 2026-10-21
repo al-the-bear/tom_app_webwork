@@ -37,6 +37,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const idRoot = 'c6400000-0000-4000-8000-000000000001';
 const idIntro = 'c6400000-0000-4000-8000-000000000002';
@@ -84,11 +85,11 @@ WebworkComment comment() => WebworkComment(
     );
 
 WebworkAnnotatedTodo annotatedTodo() => WebworkAnnotatedTodo(
-      todo: WebworkTodo(
+      todo: TomTodo(
         id: idTodo,
         title: 'Check the folder',
-        status: WebworkTodoStatus.inProgress,
-        priority: WebworkTodoPriority.high,
+        status: TomTodoStatus.inProgress,
+        priority: TomTodoPriority.high,
       ),
       envelope: WebworkAnnotationEnvelope(created: t0, author: 'woneprpc64'),
     );
@@ -308,7 +309,7 @@ void main() {
       expect(reopened.annotationsFor(idIntro).comments.single.body,
           'Read from a real folder.');
       expect(reopened.annotationsFor(idTasks).todos.single.todo.priority,
-          WebworkTodoPriority.high);
+          TomTodoPriority.high);
       expect(reopened.annotationsFor(idTasks).appointments.single.start,
           DateTime.utc(2026, 9, 22, 14));
     });

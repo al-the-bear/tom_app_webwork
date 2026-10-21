@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import 'file_tree.dart';
 import 'filter.dart';
@@ -23,7 +24,7 @@ class WebworkFileTreeNode {
   final WebworkFileKind? kind;
 
   /// For a todo file, its family and sibling state.
-  final WebworkTodoFileName? todo;
+  final TomTodoFileName? todo;
 
   const WebworkFileTreeNode(this.entry, this.kind, this.todo);
 
@@ -616,7 +617,7 @@ Future<WebworkTreeModel> webworkScanTree(
         entry,
         kind,
         kind == WebworkFileKind.todoFile
-            ? WebworkTodoFileName.parse(entry.name)
+            ? TomTodoFileName.parse(entry.name)
             : null,
       );
       var shown = verdict.shown;

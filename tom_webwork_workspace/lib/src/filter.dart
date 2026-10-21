@@ -4,7 +4,7 @@ library;
 
 import 'package:tom_basics/utilities.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
-import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 
 /// What the filter knows about one entry when it decides.
@@ -177,8 +177,8 @@ class WebworkTodoSiblingsRule extends WebworkFilterRule {
   @override
   bool matches(WebworkFilterSubject subject) {
     if (subject.isDirectory) return false;
-    final todo = WebworkTodoFileName.parse(subject.name);
-    return todo != null && todo.sibling != WebworkTodoFileSibling.live;
+    final todo = TomTodoFileName.parse(subject.name);
+    return todo != null && todo.sibling != TomTodoFileSibling.live;
   }
 
   @override

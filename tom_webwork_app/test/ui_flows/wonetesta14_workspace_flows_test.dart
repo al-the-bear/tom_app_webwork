@@ -29,9 +29,9 @@ import 'dart:io';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 import '../goldens/support/golden_harness.dart' show loadGoldenFonts;
 import 'support/ui_flow.dart';
@@ -178,7 +178,7 @@ WebworkLocalWorkspaceHost _host(WebworkAppState app) =>
 Finder _row(String path) => find.byKey(Key('webwork-workspace-row-$path'));
 
 Finder _todo(String id) => find.byWidgetPredicate(
-    (w) => w is WebworkTodoRow && w.item.id == id);
+    (w) => w is TomTodoRow && w.item.id == id);
 
 /// Gives real time to the file system and the browser's walk, a frame each.
 Future<void> _realTime(WidgetTester tester, [int rounds = 20]) async {
@@ -373,13 +373,13 @@ void main() {
     await flow.shot(tester, 'ticked');
 
     // Answer the open decision: the todo moves back to not-started.
-    await _rowMenu(tester, 'gx3_ajka-compost', 'webwork-todo-details');
+    await _rowMenu(tester, 'gx3_ajka-compost', 'tom-todo-details');
     await tester.enterText(
-        find.byKey(const Key('webwork-todo-details-decision-0-answer')),
+        find.byKey(const Key('tom-todo-details-decision-0-answer')),
         'Left first.');
     await settle(tester);
     await flow.shot(tester, 'decision_answered');
-    await tapOn(tester, find.byKey(const Key('webwork-todo-details-save')));
+    await tapOn(tester, find.byKey(const Key('tom-todo-details-save')));
     await _realTime(tester);
     await flow.shot(tester, 'details_saved');
 
@@ -391,7 +391,7 @@ void main() {
     expect(text, startsWith('# Garden Quest - Todo List\n'));
 
     // Delete.
-    await _rowMenu(tester, 'gx4_ajka-fence', 'webwork-todo-delete');
+    await _rowMenu(tester, 'gx4_ajka-fence', 'tom-todo-delete');
     if (tester.any(find.byKey(const Key('webwork-todo-delete-confirm')))) {
       await tapOn(tester, find.byKey(const Key('webwork-todo-delete-confirm')));
     }
@@ -401,7 +401,7 @@ void main() {
     await flow.shot(tester, 'deleted');
 
     // Archive the completed one.
-    await _rowMenu(tester, 'gx5_ajka-order', 'webwork-todo-archive');
+    await _rowMenu(tester, 'gx5_ajka-order', 'tom-todo-archive');
     await tapOn(tester, find.byKey(const Key('webwork-todo-file-relocate')));
     await waitFor(tester, () => !tester.any(_todo('gx5_ajka-order')),
         timeout: const Duration(seconds: 20), what: 'gx5_ajka-order to leave the file');

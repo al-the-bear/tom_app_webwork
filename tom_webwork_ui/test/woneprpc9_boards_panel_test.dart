@@ -16,6 +16,7 @@ import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const idRootA = 'a0000000-0000-4000-8000-00000000000a';
 const idRootB = 'b0000000-0000-4000-8000-00000000000b';
@@ -328,7 +329,7 @@ void main() {
     await store.addTodo(
       idTextA,
       WebworkAnnotatedTodo(
-        todo: WebworkTodo(id: 'anchored-1', title: 'Review the draft'),
+        todo: TomTodo(id: 'anchored-1', title: 'Review the draft'),
         envelope: WebworkAnnotationEnvelope(
           created: DateTime.utc(2026, 7, 1),
           author: 'alexis',
@@ -357,7 +358,7 @@ void main() {
 
     await t.tap(find.byKey(const Key('webwork-boards-status')));
     await t.pumpAndSettle();
-    await t.tap(find.text(WebworkTodoStatus.completed.wire).last);
+    await t.tap(find.text(TomTodoStatus.completed.wire).last);
     await t.pumpAndSettle();
 
     expect(find.byKey(const Key('webwork-boards-todo-a-2')), findsOneWidget);

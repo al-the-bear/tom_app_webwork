@@ -13,11 +13,11 @@ import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:uuid/uuid.dart';
+import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 import 'board_column_dialogs.dart';
 import 'promote_flow.dart';
-import 'todo_badges.dart';
-import 'todo_details.dart';
 import 'todo_transfer_ui.dart';
 
 /// What a drag carries: the card, plus the column it came from and the
@@ -300,7 +300,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
           'section first.');
       return false;
     }
-    List<WebworkTodo> landed(String? sectionId) {
+    List<TomTodo> landed(String? sectionId) {
       final section = widget.document.sections[sectionId ?? sections.first.$1]!;
       const codec = WebworkTodoCodec();
       return webworkTodosIntoSection(
@@ -661,12 +661,12 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
       _refuse('The card\'s item is no longer in its section.');
       return;
     }
-    final edited = await showWebworkTodoDetails(
+    final edited = await showTomTodoDetails(
       context,
       todo: entry.payload,
       candidates: [
         for (final e in index.entries)
-          WebworkTodoCandidate(
+          TomTodoCandidate(
             id: e.payload.id,
             title: e.payload.title.isEmpty ? '(untitled)' : e.payload.title,
             where: widget.document.sections[e.ownerId]?.headline ?? '',
@@ -678,7 +678,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
     try {
       final edit = await index.apply(
         card.itemId!,
-        (draft) => webworkCopyTodoDetails(edited, draft),
+        (draft) => tomCopyTodoDetails(edited, draft),
         label: 'Edit todo details',
       );
       // An anchored todo's write lands in the annotation store, which the
@@ -1495,7 +1495,7 @@ class _CardTile extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 4),
-                  WebworkTodoBadges(item: card.item!),
+                  TomTodoBadges(item: card.item!),
                   if (card.originHeadline != null &&
                       card.originHeadline!.isNotEmpty)
                     Padding(

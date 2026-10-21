@@ -18,6 +18,7 @@ library;
 
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const _idRoot = '00000000-0000-4000-8000-000000000901';
 const _idTodo = '00000000-0000-4000-8000-000000000902';
@@ -237,7 +238,7 @@ void main() {
           reason: 'one body write, not a read-modify-write of three');
       expect(h.commands.single.kind, WebworkDomCommandKind.updateContent,
           reason: 'S27: a view adds no command kind of its own');
-      expect(view.item('a')!.status, WebworkTodoStatus.completed,
+      expect(view.item('a')!.status, TomTodoStatus.completed,
           reason: 'the view is a live projection, so it reads back its own '
               'write');
       expect(document.sections[_idTodo]!.content['items'], isA<List>());
@@ -282,11 +283,11 @@ void main() {
 
       view.add(id: 'c', title: 'Third', priority: 'high');
       expect(view.items.map((i) => i.id), ['a', 'b', 'c']);
-      expect(view.item('c')!.priority, WebworkTodoPriority.high);
+      expect(view.item('c')!.priority, TomTodoPriority.high);
 
       view.update('c', title: 'Third, renamed', status: 'blocked');
       expect(view.item('c')!.title, 'Third, renamed');
-      expect(view.item('c')!.status, WebworkTodoStatus.blocked);
+      expect(view.item('c')!.status, TomTodoStatus.blocked);
 
       view.reorder(2, 0);
       expect(view.items.map((i) => i.id), ['c', 'a', 'b']);
@@ -580,7 +581,7 @@ void main() {
               'body, which the D2 mutation API already computes');
 
       await stack.undo();
-      expect(view.item('a')!.status, WebworkTodoStatus.notStarted);
+      expect(view.item('a')!.status, TomTodoStatus.notStarted);
     });
   });
 }

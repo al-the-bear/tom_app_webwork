@@ -15,6 +15,7 @@ library;
 
 import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:tom_core_formula/tom_core_formula.dart';
+import 'package:tom_worktracker_core/todo.dart';
 import '../model/asset.dart';
 import '../model/rich_text_sets.dart';
 import '../model/appointment.dart';
@@ -26,7 +27,6 @@ import '../model/rich_text.dart';
 import '../model/script.dart';
 import '../model/section.dart';
 import '../model/sheet.dart';
-import '../model/todo.dart';
 import '../model/todo_list.dart';
 import 'extraction.dart';
 import 'section_refs.dart';
@@ -364,7 +364,7 @@ Map<String, Object?> _intoTodo(
   for (final item in codec.listFromContent(body).items) {
     final map = item.toMap();
     if (copying || !taken.add(item.id)) map['id'] = newId();
-    items.add(WebworkTodo.fromMap(map));
+    items.add(TomTodo.fromMap(map));
   }
   return {
     ...host.content,

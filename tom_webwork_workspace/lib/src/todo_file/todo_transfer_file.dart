@@ -7,28 +7,28 @@ library;
 import 'package:flutter/widgets.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import 'todo_file_controller.dart';
-import 'todo_ids.dart';
 
 /// [transfer]'s todos as they land in a todo file whose folder already uses
 /// [existingIds]: the first gets `<base>_<date code>-<slug of its title>`,
 /// each next one the next base of the series (`todo4`, `todo5`, …). A todo
 /// with no description gets its title as one, the workspace schema
 /// requiring a description.
-List<WebworkTodo> webworkTodosIntoFile(
+List<TomTodo> webworkTodosIntoFile(
   WebworkTodoTransfer transfer, {
   required String base,
   required Set<String> existingIds,
   required DateTime when,
 }) {
   final taken = {...existingIds};
-  final landed = <WebworkTodo>[];
+  final landed = <TomTodo>[];
   var next = base;
   for (final todo in transfer.todos) {
-    var id = webworkMintTodoId(next, when, slug: todo.title);
+    var id = tomMintTodoId(next, when, slug: todo.title);
     for (var n = 2; taken.contains(id); n++) {
-      id = webworkMintTodoId(next, when, slug: '${todo.title} $n');
+      id = tomMintTodoId(next, when, slug: '${todo.title} $n');
     }
     taken.add(id);
     final copy = webworkTodoRelabelled(
@@ -39,7 +39,7 @@ List<WebworkTodo> webworkTodosIntoFile(
     );
     if ((copy.description ?? '').trim().isEmpty) copy.description = copy.title;
     landed.add(copy);
-    next = webworkNextTodoBase(id, taken);
+    next = tomNextTodoBase(id, taken);
   }
   return landed;
 }
@@ -51,7 +51,7 @@ List<WebworkTodo> webworkTodosIntoFile(
 ///
 /// The one receive of a todo file — its list and its board both call it, so
 /// a todo reaching a file by either gets the file's id rule.
-Future<List<WebworkTodo>?> webworkReceiveTodosIntoFile(
+Future<List<TomTodo>?> webworkReceiveTodosIntoFile(
   BuildContext context,
   WebworkTodoFileController controller,
   WebworkTodoTransfer transfer, {
@@ -60,7 +60,7 @@ Future<List<WebworkTodo>?> webworkReceiveTodosIntoFile(
   final ids = await controller.folderIds();
   if (!context.mounted) return null;
   final when = controller.clock();
-  List<WebworkTodo> landed(String base) =>
+  List<TomTodo> landed(String base) =>
       webworkTodosIntoFile(transfer, base: base, existingIds: ids, when: when);
   final choice = await showWebworkTodoTransferDialog(
     context,

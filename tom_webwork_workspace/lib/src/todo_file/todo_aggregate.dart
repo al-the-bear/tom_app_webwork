@@ -11,13 +11,11 @@ import 'package:tom_basics/utilities.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import '../file_tree.dart';
 import '../filter.dart';
 import '../workspace_host.dart';
-import 'todo_file.dart';
 
 /// One todo found by the walk.
 class WebworkAggregateTodo {
@@ -28,13 +26,13 @@ class WebworkAggregateTodo {
     required this.quest,
   });
 
-  final WebworkTodo todo;
+  final TomTodo todo;
 
   /// The file's path under the root.
   final String path;
 
   /// The file's parsed name: family, sibling, quest.
-  final WebworkTodoFileName? name;
+  final TomTodoFileName? name;
 
   /// The `quest:` key, or the quest the file name carries.
   final String? quest;
@@ -67,17 +65,17 @@ Stream<List<WebworkAggregateTodo>> webworkScanTodoFiles(
         continue;
       }
       if (!entry.name.endsWith('.todo.yaml')) continue;
-      final name = WebworkTodoFileName.parse(entry.name);
+      final name = TomTodoFileName.parse(entry.name);
       if (!includeSiblings &&
           name != null &&
-          name.sibling != WebworkTodoFileSibling.live) {
+          name.sibling != TomTodoFileSibling.live) {
         continue;
       }
       files++;
       try {
         final content = await tree.read(entry.path);
         final file =
-            WebworkTodoFile.parse(tomDecodeTextBytes(content.bytes).text);
+            TomTodoFile.parse(tomDecodeTextBytes(content.bytes).text);
         for (final todo in file.todos) {
           found.add(WebworkAggregateTodo(
             todo: todo,
@@ -114,10 +112,10 @@ class _AggregateState extends State<WebworkTodoAggregateView> {
   StreamSubscription<List<WebworkAggregateTodo>>? _scan;
   bool _scanning = false;
 
-  WebworkTodoStatus? _status;
-  WebworkTodoPriority? _priority;
+  TomTodoStatus? _status;
+  TomTodoPriority? _priority;
   String? _quest;
-  WebworkTodoFileFamily? _family;
+  TomTodoFileFamily? _family;
   bool _blocked = false;
   bool _decision = false;
   bool _hideDone = true;
@@ -172,11 +170,11 @@ class _AggregateState extends State<WebworkTodoAggregateView> {
     if (_priority != null && t.priority != _priority) return false;
     if (_quest != null && row.quest != _quest) return false;
     if (_family != null && row.name?.family != _family) return false;
-    if (_blocked && t.status != WebworkTodoStatus.blocked && !t.hasBlocker) {
+    if (_blocked && t.status != TomTodoStatus.blocked && !t.hasBlocker) {
       return false;
     }
     if (_decision &&
-        t.status != WebworkTodoStatus.decisionNeeded &&
+        t.status != TomTodoStatus.decisionNeeded &&
         !t.hasOpenDecision) {
       return false;
     }
@@ -208,19 +206,19 @@ class _AggregateState extends State<WebworkTodoAggregateView> {
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              _drop<WebworkTodoStatus>('Any status', _status,
-                  WebworkTodoStatus.values, (s) => s.wire,
+              _drop<TomTodoStatus>('Any status', _status,
+                  TomTodoStatus.values, (s) => s.wire,
                   (v) => setState(() => _status = v)),
-              _drop<WebworkTodoPriority>('Any priority', _priority,
-                  WebworkTodoPriority.values, (s) => s.wire,
+              _drop<TomTodoPriority>('Any priority', _priority,
+                  TomTodoPriority.values, (s) => s.wire,
                   (v) => setState(() => _priority = v)),
               _drop<String>('Any quest', _quest, quests, (q) => q,
                   (v) => setState(() => _quest = v)),
-              _drop<WebworkTodoFileFamily>('Any file', _family,
-                  WebworkTodoFileFamily.values, (f) => switch (f) {
-                        WebworkTodoFileFamily.quest => 'Quest todo files',
-                        WebworkTodoFileFamily.session => 'Session todo files',
-                        WebworkTodoFileFamily.other => 'Other todo files',
+              _drop<TomTodoFileFamily>('Any file', _family,
+                  TomTodoFileFamily.values, (f) => switch (f) {
+                        TomTodoFileFamily.quest => 'Quest todo files',
+                        TomTodoFileFamily.session => 'Session todo files',
+                        TomTodoFileFamily.other => 'Other todo files',
                       }, (v) => setState(() => _family = v)),
               SizedBox(
                 width: 140,
@@ -317,18 +315,18 @@ class _AggregateState extends State<WebworkTodoAggregateView> {
 class WebworkTodoStatusIcon extends StatelessWidget {
   const WebworkTodoStatusIcon({super.key, required this.status});
 
-  final WebworkTodoStatus status;
+  final TomTodoStatus status;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final (icon, color) = switch (status) {
-      WebworkTodoStatus.notStarted => (Icons.radio_button_unchecked, null),
-      WebworkTodoStatus.inProgress => (Icons.timelapse, scheme.primary),
-      WebworkTodoStatus.blocked => (Icons.block, scheme.error),
-      WebworkTodoStatus.decisionNeeded => (Icons.help_outline, scheme.tertiary),
-      WebworkTodoStatus.completed => (Icons.check_circle, scheme.primary),
-      WebworkTodoStatus.cancelled => (Icons.cancel_outlined, scheme.outline),
+      TomTodoStatus.notStarted => (Icons.radio_button_unchecked, null),
+      TomTodoStatus.inProgress => (Icons.timelapse, scheme.primary),
+      TomTodoStatus.blocked => (Icons.block, scheme.error),
+      TomTodoStatus.decisionNeeded => (Icons.help_outline, scheme.tertiary),
+      TomTodoStatus.completed => (Icons.check_circle, scheme.primary),
+      TomTodoStatus.cancelled => (Icons.cancel_outlined, scheme.outline),
     };
     return Tooltip(
       message: status.wire,

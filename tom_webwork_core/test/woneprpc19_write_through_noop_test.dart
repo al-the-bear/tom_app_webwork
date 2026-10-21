@@ -22,6 +22,7 @@ library;
 
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const _idRoot = '00000000-0000-4000-8000-000000000001';
 const _idSection = '11111111-1111-4111-8111-111111111111';
@@ -76,10 +77,10 @@ Future<_MemoryStore> _storeWithAnchored() async {
   await store.addTodo(
     _idSection,
     WebworkAnnotatedTodo(
-      todo: WebworkTodo(
+      todo: TomTodo(
         id: 'anch-1',
         title: 'Anchored',
-        status: WebworkTodoStatus.notStarted,
+        status: TomTodoStatus.notStarted,
       ),
       envelope: WebworkAnnotationEnvelope(
         author: 'alexis',
@@ -105,7 +106,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 2));
 
       final edit = await WebworkTodoIndex.build(sections: [section])
-          .setStatus('body-1', WebworkTodoStatus.completed, on: _today);
+          .setStatus('body-1', TomTodoStatus.completed, on: _today);
 
       expect(edit, isNotNull);
       expect(edit!.contentEdit, isNotNull);
@@ -128,7 +129,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 2));
 
       final edit = await WebworkTodoIndex.build(sections: [section])
-          .setStatus('body-1', WebworkTodoStatus.notStarted, on: _today);
+          .setStatus('body-1', TomTodoStatus.notStarted, on: _today);
 
       expect(edit, isNull,
           reason: 'the API answers "nothing changed" with null, and the '
@@ -148,10 +149,10 @@ void main() {
       addTearDown(stack.dispose);
       final index = WebworkTodoIndex.build(sections: [section]);
 
-      await index.setStatus('body-1', WebworkTodoStatus.notStarted, on: _today);
+      await index.setStatus('body-1', TomTodoStatus.notStarted, on: _today);
       expect(stack.undoCount, 0, reason: 'a no-op is not history');
 
-      await index.setStatus('body-1', WebworkTodoStatus.completed, on: _today);
+      await index.setStatus('body-1', TomTodoStatus.completed, on: _today);
       expect(stack.undoCount, 1);
 
       // Undone through the D2 stack, not through the returned edit — the
@@ -159,7 +160,7 @@ void main() {
       // *same* object, which is the property that stops them drifting.
       await stack.undo();
       expect(WebworkTodoIndex.build(sections: [section]).byId('body-1')!.payload
-          .status, WebworkTodoStatus.notStarted);
+          .status, TomTodoStatus.notStarted);
     });
   });
 
@@ -173,7 +174,7 @@ void main() {
         clock: () => DateTime.utc(2026, 9, 18, 12),
       );
 
-      final edit = await index.setStatus('anch-1', WebworkTodoStatus.completed, on: _today);
+      final edit = await index.setStatus('anch-1', TomTodoStatus.completed, on: _today);
 
       expect(edit, isNotNull);
       expect(store.annotationsFor(_idSection).todos.single.envelope.updated,
@@ -191,7 +192,7 @@ void main() {
       );
 
       final edit =
-          await index.setStatus('anch-1', WebworkTodoStatus.notStarted, on: _today);
+          await index.setStatus('anch-1', TomTodoStatus.notStarted, on: _today);
 
       expect(edit, isNull);
       // The one that matters. §7.2 reconciles on `updated`, so bumping it for a
@@ -213,7 +214,7 @@ void main() {
         sections: [_todoSection()],
         annotations: store,
         author: 'alexis',
-      ))).setStatus('anch-1', WebworkTodoStatus.notStarted, on: _today);
+      ))).setStatus('anch-1', TomTodoStatus.notStarted, on: _today);
 
       await store.flush();
       await Future<void>.delayed(Duration.zero);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import '../app_state.dart';
 
@@ -31,8 +32,8 @@ class _WebworkBoardsPanelState extends State<WebworkBoardsPanel> {
   /// its own subject.
   bool _openOnly = false;
 
-  WebworkTodoStatus? _status;
-  WebworkTodoPriority? _priority;
+  TomTodoStatus? _status;
+  TomTodoPriority? _priority;
   WebworkDueKeyword? _due;
   String? _category;
 
@@ -174,19 +175,19 @@ class _WebworkBoardsPanelState extends State<WebworkBoardsPanel> {
             key: const Key('webwork-boards-filters'),
             spacing: 12,
             children: [
-              _filter<WebworkTodoStatus>(
+              _filter<TomTodoStatus>(
                 key: const Key('webwork-boards-status'),
                 value: _status,
                 any: 'Any status',
-                values: WebworkTodoStatus.values,
+                values: TomTodoStatus.values,
                 label: (status) => status.wire,
                 onChanged: (value) => setState(() => _status = value),
               ),
-              _filter<WebworkTodoPriority>(
+              _filter<TomTodoPriority>(
                 key: const Key('webwork-boards-priority'),
                 value: _priority,
                 any: 'Any priority',
-                values: WebworkTodoPriority.values,
+                values: TomTodoPriority.values,
                 label: (priority) => priority.wire,
                 onChanged: (value) => setState(() => _priority = value),
               ),

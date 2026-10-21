@@ -30,6 +30,7 @@ import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_github_api/testing.dart';
 import 'package:tom_webwork_testkit/workspace_roots.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 import 'support/memory_annotation_store.dart';
 import 'woneprp6_github_issue_store_test.dart' as gh;
@@ -61,10 +62,10 @@ WebworkComment comment({
 
 WebworkAnnotatedTodo todo({String title = 'Original task', DateTime? updated}) =>
     WebworkAnnotatedTodo(
-      todo: WebworkTodo(
+      todo: TomTodo(
         id: idTodo,
         title: title,
-        status: WebworkTodoStatus.inProgress,
+        status: TomTodoStatus.inProgress,
       ),
       envelope: WebworkAnnotationEnvelope(
         created: t0,

@@ -10,6 +10,7 @@ library;
 import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const idRoot = '00000000-0000-4000-8000-000000000001';
 const idHost = '11111111-1111-4111-8111-111111111111';
@@ -280,7 +281,7 @@ void main() {
       final items = const WebworkTodoCodec().listFromSection(result.section).items;
       expect([for (final i in items) i.title],
           ['Kickoff 2026-08-10', 'Review 2026-08-17']);
-      expect(items.every((i) => i.status == WebworkTodoStatus.notStarted),
+      expect(items.every((i) => i.status == TomTodoStatus.notStarted),
           isTrue);
       expect(items.every((i) => i.due == null), isTrue,
           reason: 'a date in the text is text; nothing is inferred into a '

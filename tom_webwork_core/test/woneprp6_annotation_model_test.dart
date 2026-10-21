@@ -20,6 +20,7 @@ import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const idIntro = '7f3c9e21-2222-4a5b-8c6d-000000000002';
 const idTasks = '7f3c9e21-3333-4a5b-8c6d-000000000003';
@@ -58,16 +59,16 @@ WebworkComment comment({
 /// model is that no field is dropped by an annotation round trip.
 WebworkAnnotatedTodo fullTodo({
   String id = idTodo,
-  WebworkTodoStatus status = WebworkTodoStatus.inProgress,
+  TomTodoStatus status = TomTodoStatus.inProgress,
   DateTime? updated,
 }) =>
     WebworkAnnotatedTodo(
-      todo: WebworkTodo(
+      todo: TomTodo(
         id: id,
         title: 'Draft the migration note',
         description: 'Two paragraphs, no more.',
         status: status,
-        priority: WebworkTodoPriority.high,
+        priority: TomTodoPriority.high,
         due: DateTime.utc(2026, 8, 3),
         estimate: 'PT2H',
         tags: const ['docs', 'wave1'],

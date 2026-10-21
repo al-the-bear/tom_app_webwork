@@ -22,6 +22,7 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_core_query/tom_core_query.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const _idRoot = '00000000-0000-4000-8000-000000000001';
 const _idTodos = '11111111-1111-4111-8111-111111111111';
@@ -125,7 +126,7 @@ void main() {
   group('(1) decision-needed joins the shared status enum', () {
     test('WONEQR46-1a: the enum lists six statuses, wire "decision-needed" '
         '[1004]', () {
-      expect(WebworkTodoStatus.values.map((s) => s.wire), [
+      expect(TomTodoStatus.values.map((s) => s.wire), [
         'not-started',
         'in-progress',
         'blocked',
@@ -133,21 +134,21 @@ void main() {
         'completed',
         'cancelled',
       ]);
-      expect(WebworkTodoStatus.fromWire('decision-needed'),
-          WebworkTodoStatus.decisionNeeded);
+      expect(TomTodoStatus.fromWire('decision-needed'),
+          TomTodoStatus.decisionNeeded);
     });
 
     test('WONEQR46-1b: the codec round-trips it, and it is an open status '
         '[1004]', () {
-      final item = WebworkTodo.fromMap(
+      final item = TomTodo.fromMap(
           {'id': 'q', 'title': 'Which library?', 'status': 'decision-needed'});
-      expect(item.status, WebworkTodoStatus.decisionNeeded);
+      expect(item.status, TomTodoStatus.decisionNeeded);
       expect(item.isDone, isFalse);
       expect(item.toMap()['status'], 'decision-needed');
 
       final list = WebworkTodoList(items: [item]);
       final again = _todoCodec.listFromContent(_todoCodec.contentFromList(list));
-      expect(again.items.single.status, WebworkTodoStatus.decisionNeeded);
+      expect(again.items.single.status, TomTodoStatus.decisionNeeded);
     });
 
     test('WONEQR46-1c: the board status facet accepts it and projects it '
@@ -199,16 +200,16 @@ void main() {
       const codec = WebworkICalendarCodec();
       final ics = codec.encode(todos: [
         WebworkICalTodo(
-          todo: WebworkTodo(
+          todo: TomTodo(
             id: 'q',
             title: 'Which library?',
-            status: WebworkTodoStatus.decisionNeeded,
+            status: TomTodoStatus.decisionNeeded,
           ),
         ),
       ]);
       expect(ics, contains('STATUS:NEEDS-ACTION'));
       expect(codec.decode(ics).todos.single.todo.status,
-          WebworkTodoStatus.notStarted);
+          TomTodoStatus.notStarted);
     });
 
     test('WONEQR46-1f: a condition-directed drop onto a decision-needed column '
@@ -222,13 +223,13 @@ void main() {
       final document = _document(board: board);
       final plan = WebworkBoardDrop.plan(
         column: _boardCodec.boardFromSection(board).columns.single,
-        item: WebworkTodo(id: 'open', title: 'Open item'),
+        item: TomTodo(id: 'open', title: 'Open item'),
         section: document.sections[_idTodos]!,
         categories: const {},
         today: _today,
       );
       expect(plan.accepted, isTrue);
-      expect(plan.status, WebworkTodoStatus.decisionNeeded);
+      expect(plan.status, TomTodoStatus.decisionNeeded);
     });
   });
 
@@ -476,7 +477,7 @@ void main() {
       final document = _document(board: board);
       final plan = WebworkBoardDrop.plan(
         column: _boardCodec.boardFromSection(board).columns.single,
-        item: WebworkTodo(id: 'open', title: 'Open item'),
+        item: TomTodo(id: 'open', title: 'Open item'),
         section: document.sections[_idTodos]!,
         categories: const {},
         today: _today,

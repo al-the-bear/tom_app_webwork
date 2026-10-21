@@ -89,14 +89,17 @@ todo / collaboration models and their codecs, the iCalendar codec, the D3 §4
 commit journal, the D28 sync engine over the `TomStorage` CAS port, and the
 settings container.
 
-The todo model, `WebworkTodo`, carries every field of the workspace todo
-schema (D8 §2.2, wonetesta5): beside the nine shared fields it has `scope`
-(`WebworkTodoScope`), `decisions` (`WebworkTodoDecision`), `references`
-(`WebworkTodoReference`), `blocked_by`, `blocked_until`, `notes`, the authors
-and the dates. Its field set is closed and equal to the schema's, which the
-workspace script `_bin/check_todo_model.py` checks in both directions;
-`webworkApplyDecisionRule` is the schema's rule that an open decision means
-`decision-needed`. `recordCreation(on:, author:)` stamps `created` and `author`
+The todo model is the shared one, `tom_worktracker_core`'s `TomTodo`
+(its `todo.dart` entry point, which reaches no file system), so a C3 item, a
+collaboration todo, a todo file and Worktracker read and write one model. It
+carries every field of the workspace todo schema (D8 §2.2): beside the nine
+shared fields `scope` (`TomTodoScope`), `decisions` (`TomTodoDecision`),
+`references` (`TomTodoReference`), `blocked_by`, `blocked_until`, `notes`, the
+authors, the dates and the six orchestration fields. Its field set is closed
+and equal to the schema's, which the workspace script `_bin/check_todo_model.py`
+checks in both directions; `tomApplyDecisionRule` is the schema's rule that an
+open decision means `decision-needed`. Core keeps what is Webwork's: the C3
+body codec (`WebworkTodoCodec`), the index and the board. `recordCreation(on:, author:)` stamps `created` and `author`
 on a new todo, and `changeStatus(next, on:, by:)` moves it to another status
 while keeping the completion facts true — entering `completed` records
 `completed_date` and `completed_by`, leaving it clears both, `updated` is
@@ -952,7 +955,7 @@ encrypted form). The encrypted container keeps each bucket's newest
 `tomHistoryDepth` versions, recycled buckets included.
 
 `tool/check_package_seams.dart` is the command that runs the audit; it reports
-**thirty-three** boundaries. They are one list, `seamAudits` in
+**thirty-four** boundaries. They are one list, `seamAudits` in
 `tool/package_seams.dart`, which the command and `auditAllSeams` both iterate,
 and `test/woneqr58_conformance_audits_test.dart` reads that list from the
 source and fails on any audit no test calls — so an audit cannot again run only
@@ -1077,7 +1080,7 @@ README's packages table to the package directories
 (`_copilot_guidelines/readme_claims.md`).
 
 ```bash
-dart run tool/check_package_seams.dart           # the thirty-three boundaries
+dart run tool/check_package_seams.dart           # the thirty-four boundaries
 dart run tool/check_unreferenced_exports.dart    # every export has a consumer
 ```
 
@@ -1275,10 +1278,11 @@ documents' sections included through a `WebworkDocumentResolver`, in tree
 order; a section the map holds and no slot reaches is not projected, and a pin
 resolves over the same scope.
 
-`WebworkTodoStatus` has the workspace schema's six values, `decision-needed`
-included (an open status; a VTODO carries it as `NEEDS-ACTION`). The workspace
-script `_bin/check_todo_model.py` holds both enums and the nine field names to
-`_ai/schemas/yaml/todo.schema.json`, which this package may not read.
+`TomTodoStatus` (`tom_worktracker_core`) has the workspace schema's six
+values, `decision-needed` included (an open status; a VTODO carries it as
+`NEEDS-ACTION`). The workspace script `_bin/check_todo_model.py` holds both
+enums and the field names to `_ai/schemas/yaml/todo.schema.json`, which this
+package may not read.
 
 ## The table of contents (D2 §6)
 

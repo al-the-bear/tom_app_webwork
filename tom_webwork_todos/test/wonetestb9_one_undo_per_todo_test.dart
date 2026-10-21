@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
+import 'package:tom_worktracker_core/todo.dart';
 
 const _root = 'b9000000-0000-4000-8000-000000000001';
 const _id = 'b9000000-0000-4000-8000-000000000002';
@@ -131,7 +132,7 @@ void main() {
     await tester.pumpAndSettle();
     final items = const WebworkTodoCodec().listFromSection(section).items;
     expect(items.last.title, 'Done already');
-    expect(items.last.status, WebworkTodoStatus.completed);
+    expect(items.last.status, TomTodoStatus.completed);
 
     // Writing it and completing it are two acts; undoing the second leaves
     // the todo, undoing the first removes it.
