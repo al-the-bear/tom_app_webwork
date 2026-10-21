@@ -30,8 +30,8 @@ dependencies:
   # — the same call the app's document-creation flow makes.
   uuid: ^4.0.0
   # The shared todo model and the *.todo.yaml file codec.
-  tom_worktracker_core:
-    path: ../../tom_worktracker/tom_worktracker_core
+  # The shared todo model and the *.todo.yaml codec (tom_modules).
+  tom_todo_model: ^1.0.1
   # The todo row, details editor and badges.
   tom_reusable_ui:
     path: ../reusable/tom_reusable_ui

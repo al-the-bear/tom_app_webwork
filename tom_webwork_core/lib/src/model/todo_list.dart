@@ -4,7 +4,7 @@ import '../serialize/serialized_block.dart';
 import 'document.dart';
 import 'mutation.dart';
 import 'section.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 /// The C3 `todo` body (D8 §2.1): an **ordered** item list.
 ///

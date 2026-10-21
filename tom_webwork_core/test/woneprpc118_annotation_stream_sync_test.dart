@@ -30,7 +30,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'support/memory_annotation_store.dart';
 import 'package:tom_core_storage/testing.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 const folder = 'mem:/library';
 const section = '7f3c9e21-1111-4a5b-8c6d-000000000118';

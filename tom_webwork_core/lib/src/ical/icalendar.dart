@@ -10,7 +10,7 @@ library;
 
 import 'package:meta/meta.dart';
 import 'package:tom_core_calendar/tom_core_calendar.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 
 /// One exported/imported VTODO: a todo plus the section it belongs to

@@ -12,7 +12,7 @@ import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 const idRoot = '00000000-0000-4000-8000-000000000001';
 const idHost = '11111111-1111-4111-8111-111111111111';

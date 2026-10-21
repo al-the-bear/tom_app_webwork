@@ -89,8 +89,8 @@ todo / collaboration models and their codecs, the iCalendar codec, the D3 §4
 commit journal, the D28 sync engine over the `TomStorage` CAS port, and the
 settings container.
 
-The todo model is the shared one, `tom_worktracker_core`'s `TomTodo`
-(its `todo.dart` entry point, which reaches no file system), so a C3 item, a
+The todo model is the shared one, `TomTodo` from the published
+`tom_todo_model` (which reaches no file system), so a C3 item, a
 collaboration todo, a todo file and Worktracker read and write one model. It
 carries every field of the workspace todo schema (D8 §2.2): beside the nine
 shared fields `scope` (`TomTodoScope`), `decisions` (`TomTodoDecision`),
@@ -1283,7 +1283,7 @@ documents' sections included through a `WebworkDocumentResolver`, in tree
 order; a section the map holds and no slot reaches is not projected, and a pin
 resolves over the same scope.
 
-`TomTodoStatus` (`tom_worktracker_core`) has the workspace schema's six
+`TomTodoStatus` (`tom_todo_model`) has the workspace schema's six
 values, `decision-needed` included (an open status; a VTODO carries it as
 `NEEDS-ACTION`). The workspace script `_bin/check_todo_model.py` holds both
 enums and the field names to `_ai/schemas/yaml/todo.schema.json`, which this

@@ -99,7 +99,7 @@ binary when its kind is (`webworkFileKindOf`):
 A `*.todo.yaml` opens in `WebworkTodoFileEditor`, which reads the file into
 the shared todo model and draws it with `tom_reusable_ui`'s row, menu and
 details editor — the same widgets a todo section uses. The model and the file
-codec are `tom_worktracker_core`'s, so Worktracker edits a todo file the same
+codec are `tom_todo_model`'s, so Worktracker edits a todo file the same
 way.
 
 - **Writing keeps the file.** `TomTodoFile` locates each todo by the
@@ -122,7 +122,7 @@ way.
 - **Archive and delete** move a todo to the `-archived` or `-deleted` sibling,
   stamped with the date, and an archived completed todo's decisions are copied
   to `decisions.<quest>.md` in the workspace tooling's format. What the three
-  files read afterwards is `tom_worktracker_core`'s `tomPlanTodoRelocation`;
+  files read afterwards is `tom_todo_model`'s `tomPlanTodoRelocation`;
   `WebworkTodoRelocator` writes them, target first. The move is one
   entry in the file's history; undoing it puts all three files back, and
   refuses when one of them changed since.

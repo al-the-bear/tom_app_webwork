@@ -25,7 +25,7 @@ library;
 import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/widgets.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 /// What the injected todo row is handed: the value to render and the sink for
 /// the edited value.

@@ -15,7 +15,7 @@ library;
 
 import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:tom_core_formula/tom_core_formula.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 import '../model/asset.dart';
 import '../model/rich_text_sets.dart';
 import '../model/appointment.dart';

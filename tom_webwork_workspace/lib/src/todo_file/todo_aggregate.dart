@@ -13,7 +13,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:tom_forge_core/files.dart';
 import 'package:tom_forge_files/tom_forge_files.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 import '../workspace_host.dart';
 

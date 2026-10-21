@@ -12,7 +12,7 @@ library;
 import 'board.dart';
 import 'board_projection.dart';
 import 'section.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 /// The outcome of planning a drop onto a column.
 class WebworkBoardDropPlan {

@@ -119,8 +119,8 @@ dependencies:
   tom_core_calendar:
     path: ../../tom_ai/core/tom_core_calendar
   # The shared todo model and the *.todo.yaml file codec.
-  tom_worktracker_core:
-    path: ../../tom_worktracker/tom_worktracker_core
+  # The shared todo model and the *.todo.yaml codec (tom_modules).
+  tom_todo_model: ^1.0.1
 
 dev_dependencies:
   # The seam engine the audit's rules are written in (tool/package_seams.dart).

@@ -29,7 +29,7 @@ import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:test/test.dart';
 import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 const idRoot = 'f7000000-0000-4a5b-8c6d-000000000001';
 const idText = 'f7000000-0000-4a5b-8c6d-000000000002';

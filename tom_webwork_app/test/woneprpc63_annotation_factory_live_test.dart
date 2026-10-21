@@ -67,7 +67,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:tom_test_support/github_live.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 const _uuid = Uuid();
 final _t0 = DateTime.utc(2026, 9, 21, 9);

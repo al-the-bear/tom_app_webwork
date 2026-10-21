@@ -20,7 +20,7 @@ import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 const idIntro = '7f3c9e21-2222-4a5b-8c6d-000000000002';
 const idTasks = '7f3c9e21-3333-4a5b-8c6d-000000000003';

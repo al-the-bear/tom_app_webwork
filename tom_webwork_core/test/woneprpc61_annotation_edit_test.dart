@@ -16,7 +16,7 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_forge_core/tom_forge_undo.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 
 

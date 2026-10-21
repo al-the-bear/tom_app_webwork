@@ -1285,7 +1285,7 @@ files alike) and the `Z`/`Y` shortcuts ask the host for a file tab and the
 document's stack otherwise. `WebworkFileEditorRegistry` maps a file kind to its
 editor and `WebworkPaneViewRegistry` names the views a pane can show over a
 folder; file kinds themselves (`webworkFileKindOf`) are decided here, by name,
-and a todo file's family and sibling state by `tom_worktracker_core`'s
+and a todo file's family and sibling state by `tom_todo_model`'s
 `TomTodoFileName`.
 
 **The default categories are the root context.** `WebworkAppState

@@ -19,7 +19,7 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 const _sectionA = '11111111-1111-4111-8111-111111111111';
 const _boardId = '33333333-3333-4333-8333-333333333333';

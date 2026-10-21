@@ -16,7 +16,7 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 const _idSection = '11111111-1111-4111-8111-111111111111';
 

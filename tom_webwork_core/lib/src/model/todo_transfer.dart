@@ -13,7 +13,7 @@
 library;
 
 import 'package:tom_basics/utilities.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import 'board.dart';

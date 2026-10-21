@@ -52,7 +52,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 import 'package:yaml/yaml.dart' as yaml;
 import 'package:tom_core_llm/tom_core_llm.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 import 'support/ui_flow.dart';

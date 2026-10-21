@@ -15,7 +15,7 @@ library;
 
 import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:tom_core_query/tom_core_query.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 import '../query/index_sections.dart';
 import '../categories/category_resolver.dart';

@@ -50,8 +50,8 @@ dependencies:
 dev_dependencies:
   tom_reusable_ui:
     path: ../reusable/tom_reusable_ui
-  tom_worktracker_core:
-    path: ../../tom_worktracker/tom_worktracker_core
+  # The shared todo model and the *.todo.yaml codec (tom_modules).
+  tom_todo_model: ^1.0.1
   # Calendar values: appointments, recurrence, occurrence edits, iCalendar.
   tom_core_calendar:
     path: ../../tom_ai/core/tom_core_calendar

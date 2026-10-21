@@ -25,7 +25,7 @@
 library;
 
 import 'package:uuid/uuid.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 import '../model/rich_text_sets.dart';
 import '../model/document.dart';

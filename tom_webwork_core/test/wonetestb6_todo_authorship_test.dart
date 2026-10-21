@@ -8,7 +8,7 @@ library;
 import 'package:test/test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 const _idRoot = 'b6000000-0000-4000-8000-000000000001';
 const _idCalendar = 'b6000000-0000-4000-8000-000000000002';

@@ -18,7 +18,7 @@ library;
 
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 const _idRoot = '00000000-0000-4000-8000-000000000901';
 const _idTodo = '00000000-0000-4000-8000-000000000902';

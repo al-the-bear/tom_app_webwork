@@ -15,7 +15,7 @@ import 'package:path/path.dart' as p;
 import 'package:tom_forge_core/io.dart';
 import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 import 'support/fixture_tree.dart';
 

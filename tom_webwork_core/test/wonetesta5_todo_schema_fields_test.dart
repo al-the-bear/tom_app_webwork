@@ -13,7 +13,7 @@ import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 const idRoot = 'b1c2d3e4-0000-4a5b-8c6d-0000000000f1';
 const idTasks = 'b1c2d3e4-1111-4a5b-8c6d-0000000000f2';

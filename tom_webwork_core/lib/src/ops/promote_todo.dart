@@ -21,7 +21,7 @@ import '../model/section.dart';
 import '../model/todo_list.dart';
 import 'extract.dart';
 import 'extraction.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 /// The §2 matrix row: which types a todo selection may become.
 ///

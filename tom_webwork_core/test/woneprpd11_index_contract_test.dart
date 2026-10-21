@@ -17,7 +17,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import '../tool/package_seams.dart';
 import 'support/memory_annotation_store.dart';
 import 'package:tom_test_support/roots.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 const idRoot = 'a0000000-0000-4000-8000-000000000001';
 const idCalendar = 'c0000000-0000-4000-8000-000000000001';

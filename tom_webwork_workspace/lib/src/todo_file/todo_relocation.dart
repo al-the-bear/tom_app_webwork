@@ -15,7 +15,7 @@ import 'package:tom_basics/utilities.dart';
 import 'package:path/path.dart' as p;
 import 'package:tom_forge_core/files.dart';
 import 'package:tom_forge_files/tom_forge_files.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 
 /// A relocation the file or the todo does not allow.

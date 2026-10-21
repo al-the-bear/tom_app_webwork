@@ -37,7 +37,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 import 'package:tom_test_support/roots.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 const idRoot = 'c6400000-0000-4000-8000-000000000001';
 const idIntro = 'c6400000-0000-4000-8000-000000000002';

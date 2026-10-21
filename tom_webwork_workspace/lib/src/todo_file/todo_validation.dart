@@ -7,7 +7,7 @@
 library;
 
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 /// One finding: on todo [index], or on the file when [index] is null.
 class WebworkTodoFileIssue {

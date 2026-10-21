@@ -1,5 +1,5 @@
 import 'package:tom_core_query/tom_core_query.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 import '../collaboration/annotation_edit.dart';
 import '../collaboration/annotation_store.dart';

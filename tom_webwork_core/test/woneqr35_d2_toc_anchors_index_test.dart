@@ -23,7 +23,7 @@ import 'package:test/test.dart';
 import 'package:tom_build_base/seams.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_test_support/roots.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 import '../tool/package_seams.dart';
 import 'support/memory_annotation_store.dart';

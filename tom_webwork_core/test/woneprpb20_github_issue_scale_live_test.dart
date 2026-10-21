@@ -117,7 +117,7 @@ import 'package:uuid/uuid.dart';
 import 'support/github_live.dart';
 
 import 'package:tom_test_support/roots.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 // The gate names, the amendment arithmetic and the ledger's shape live beside
 // the runner that has to agree with them, and are checked offline by
 // `woneprpc73_scale_check_test.dart` — see that library's own doc for why.

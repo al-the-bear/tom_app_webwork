@@ -9,7 +9,7 @@
 /// the swf9 unification the shared model exists for.
 library;
 
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 /// Canonical annotation timestamp form: UTC, second precision.
 ///

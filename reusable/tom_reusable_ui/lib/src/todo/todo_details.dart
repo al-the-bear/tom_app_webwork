@@ -12,7 +12,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 /// A todo the dependency picker can offer: its id, its title, and where it
 /// lives, so two todos with the same title can be told apart.

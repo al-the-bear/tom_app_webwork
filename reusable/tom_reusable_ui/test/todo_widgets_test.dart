@@ -6,7 +6,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 Widget _host(Widget child) => MaterialApp(
   home: Scaffold(body: SizedBox(width: 800, child: child)),

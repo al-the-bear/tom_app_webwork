@@ -4,7 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:tom_forge_core/files.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
-import 'package:tom_worktracker_core/todo.dart';
+import 'package:tom_todo_model/tom_todo_model.dart';
 
 import '../workspace_browser.dart';
 
