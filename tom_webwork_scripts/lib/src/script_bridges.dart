@@ -10,6 +10,7 @@ library;
 
 import 'dart:async';
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_d4rt/d4rt.dart';
@@ -1040,19 +1041,19 @@ BridgedClass _calendarViewBridge() => BridgedClass(
 );
 
 BridgedClass _appointmentBridge() => BridgedClass(
-  nativeType: WebworkAppointment,
+  nativeType: CalendarAppointment,
   name: 'Appointment',
   getters: {
-    'id': (_, target) => (target as WebworkAppointment).id,
-    'title': (_, target) => (target as WebworkAppointment).title,
-    'description': (_, target) => (target as WebworkAppointment).description,
-    'location': (_, target) => (target as WebworkAppointment).location,
+    'id': (_, target) => (target as CalendarAppointment).id,
+    'title': (_, target) => (target as CalendarAppointment).title,
+    'description': (_, target) => (target as CalendarAppointment).description,
+    'location': (_, target) => (target as CalendarAppointment).location,
     // UTC, as stored (D9 §3.2). The local-display conversion is a UI
     // boundary and is not one a script crosses.
-    'start': (_, target) => (target as WebworkAppointment).start,
-    'end': (_, target) => (target as WebworkAppointment).end,
-    'allDay': (_, target) => (target as WebworkAppointment).allDay,
-    'recurrence': (_, target) => (target as WebworkAppointment).recurrence,
+    'start': (_, target) => (target as CalendarAppointment).start,
+    'end': (_, target) => (target as CalendarAppointment).end,
+    'allDay': (_, target) => (target as CalendarAppointment).allDay,
+    'recurrence': (_, target) => (target as CalendarAppointment).recurrence,
   },
 );
 

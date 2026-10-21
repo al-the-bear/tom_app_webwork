@@ -28,6 +28,7 @@ library;
 
 import 'dart:io';
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_core_storage/io.dart';
@@ -92,7 +93,7 @@ WebworkAnnotatedTodo annotatedTodo() => WebworkAnnotatedTodo(
       envelope: WebworkAnnotationEnvelope(created: t0, author: 'woneprpc64'),
     );
 
-WebworkAppointment sidecarAppointment() => WebworkAppointment(
+CalendarAppointment sidecarAppointment() => CalendarAppointment(
       id: idAppointment,
       title: 'Review call',
       start: DateTime.utc(2026, 9, 22, 14),

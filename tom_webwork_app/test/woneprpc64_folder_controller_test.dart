@@ -16,6 +16,7 @@ library;
 
 import 'dart:io';
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:tom_core_storage/io.dart';
@@ -119,7 +120,7 @@ void main() {
     );
     await store.addAppointment(
       idTasks,
-      WebworkAppointment(
+      CalendarAppointment(
         id: idAppointment,
         title: 'Review call',
         start: DateTime.utc(2026, 9, 22, 14),

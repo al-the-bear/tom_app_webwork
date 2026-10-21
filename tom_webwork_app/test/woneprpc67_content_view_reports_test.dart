@@ -16,6 +16,7 @@
 /// registry, and reaching it any other way would supply it from the test.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
@@ -104,8 +105,8 @@ WebworkDocument doc() {
           {
             'id': 'a1',
             'title': 'Review',
-            'start': WebworkAppointment.encodeTime(appointmentStart),
-            'end': WebworkAppointment.encodeTime(
+            'start': CalendarAppointment.encodeTime(appointmentStart),
+            'end': CalendarAppointment.encodeTime(
               appointmentStart.add(const Duration(hours: 1)),
             ),
           },

@@ -65,6 +65,7 @@
 @Timeout(Duration(minutes: 30))
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:test/test.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -111,7 +112,7 @@ WebworkAnnotatedTodo todo(
       ),
     );
 
-WebworkAppointment appointment(String id) => WebworkAppointment(
+CalendarAppointment appointment(String id) => CalendarAppointment(
       id: id,
       title: 'Review call',
       start: DateTime.utc(2026, 8, 4, 14),

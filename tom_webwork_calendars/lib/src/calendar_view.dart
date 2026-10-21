@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:tom_core_query/tom_core_query.dart';
@@ -40,7 +41,7 @@ class WebworkCalendarView extends StatefulWidget {
     this.onChanged,
     this.newAppointmentId,
     this.onOpenSection,
-    this.clock = WebworkClock.system,
+    this.clock = CalendarClock.system,
     this.onActionFocus,
   });
 
@@ -86,14 +87,14 @@ class WebworkCalendarView extends StatefulWidget {
   /// `webworkSectionPlainText` resolves against `content.appointments`.
   final ValueChanged<String?>? onBlockSelected;
 
-  final void Function(WebworkSection section, TomIndexEntry<WebworkAppointment> event)?
+  final void Function(WebworkSection section, TomIndexEntry<CalendarAppointment> event)?
   onOpenSection;
 
   /// What "today" is and whose days the grid, the day list and the editor
-  /// read (D9 §3.2): the grid opens on [WebworkClock.today], and every
-  /// instant is shown in [WebworkClock.frame]. The app passes its own clock,
+  /// read (D9 §3.2): the grid opens on [CalendarClock.today], and every
+  /// instant is shown in [CalendarClock.frame]. The app passes its own clock,
   /// the device's; a test passes a fixed one.
-  final WebworkClock clock;
+  final CalendarClock clock;
 
   /// Hands the D12 §3.3 action table the `webwork.calendar.addAppointment`
   /// this view performs — on the day it has selected — or withdraws it with
@@ -220,7 +221,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   /// over as a UTC midnight. That is not a moment: read as one, west of UTC it
   /// is the evening before, and every square would show its neighbour's
   /// events. So the fields are taken as the date they are.
-  List<TomIndexEntry<WebworkAppointment>> _eventsOnSquare(DateTime day) =>
+  List<TomIndexEntry<CalendarAppointment>> _eventsOnSquare(DateTime day) =>
       _index.eventsOnDayIn(day, widget.clock.frame);
 
   String _mintId() => widget.newAppointmentId?.call() ?? const Uuid().v4();
@@ -238,7 +239,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   /// shell an id belonging to a different section, and the annotation written
   /// against it would quote nothing. Both halves are checked: the event must
   /// come from *this* section, and the id must resolve in its body.
-  void _report(TomIndexEntry<WebworkAppointment> event) {
+  void _report(TomIndexEntry<CalendarAppointment> event) {
     final section = widget.section;
     final id = event.payload.id;
     final anchored =
@@ -264,7 +265,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   /// Opens [event]'s section: fires [WebworkCalendarView.onOpenSection] and
   /// shows the overlay editor (the section rendered in place over the
   /// calendar; closing returns to the calendar unchanged).
-  void _openEvent(TomIndexEntry<WebworkAppointment> event) {
+  void _openEvent(TomIndexEntry<CalendarAppointment> event) {
     _report(event);
     final section = widget.scope.resolver(WebworkRef.section(event.ownerId));
     if (section == null) return;
@@ -326,7 +327,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   /// Collaboration-sourced events are excluded by source: their `sectionId`
   /// names the section they are *anchored on*, which is emphatically not
   /// where the appointment lives — D11 owns writing to the annotation store.
-  WebworkSection? _editableSection(TomIndexEntry<WebworkAppointment> event) {
+  WebworkSection? _editableSection(TomIndexEntry<CalendarAppointment> event) {
     final section = _createTarget();
     if (section == null) return null;
     if (event.origin != WebworkIndexSource.section) return null;
@@ -343,7 +344,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   void _mutate(
     WebworkSection section,
     String label,
-    List<WebworkAppointment> Function(List<WebworkAppointment> current)
+    List<CalendarAppointment> Function(List<CalendarAppointment> current)
     transform,
   ) {
     final next = transform(_codec.appointmentsFromSection(section));
@@ -367,11 +368,11 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
       day.year,
       day.month,
       day.day,
-      WebworkAppointmentEditing.defaultStartHour,
+      CalendarAppointmentEditing.defaultStartHour,
     );
     final draft = await showWebworkAppointmentEditor(
       context,
-      initial: WebworkAppointment(
+      initial: CalendarAppointment(
         id: _mintId(),
         // A blank title cannot be saved (the field is required), so a new
         // event opens with a placeholder rather than with a form that refuses
@@ -380,7 +381,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
         start: start,
         end: start.add(const Duration(hours: 1)),
         // Where it is being created is here, and now is when that is known.
-        createdIn: WebworkAppointment.encodeOffset(frame.offsetAt(start)),
+        createdIn: CalendarAppointment.encodeOffset(frame.offsetAt(start)),
       ),
       frame: frame,
       heading: 'New appointment',
@@ -396,7 +397,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
 
   Future<void> _runAction(
     _OccurrenceAction action,
-    TomIndexEntry<WebworkAppointment> event,
+    TomIndexEntry<CalendarAppointment> event,
   ) async {
     final section = _editableSection(event);
     if (section == null) return;
@@ -410,7 +411,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
         _mutate(
           section,
           'Delete occurrence',
-          (current) => WebworkOccurrenceEdit.deleteOccurrence(
+          (current) => CalendarOccurrenceEdit.deleteOccurrence(
             current,
             appointmentId: id,
             occurrenceStart: occurrenceStart,
@@ -421,7 +422,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
           section,
           'Delete appointment',
           (current) =>
-              WebworkOccurrenceEdit.deleteSeries(current, appointmentId: id),
+              CalendarOccurrenceEdit.deleteSeries(current, appointmentId: id),
         );
       case _OccurrenceAction.editOccurrence:
         final edited = await showWebworkAppointmentEditor(
@@ -438,7 +439,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
         _mutate(
           section,
           'Edit occurrence',
-          (current) => WebworkOccurrenceEdit.detachOccurrence(
+          (current) => CalendarOccurrenceEdit.detachOccurrence(
             current,
             appointmentId: id,
             occurrenceStart: occurrenceStart,
@@ -459,7 +460,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
         _mutate(
           section,
           'Edit appointment',
-          (current) => WebworkOccurrenceEdit.replaceSeries(
+          (current) => CalendarOccurrenceEdit.replaceSeries(
             current,
             appointmentId: id,
             edited: edited,
@@ -489,7 +490,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   @override
   Widget build(BuildContext context) {
     final dayEvents = _selectedDay == null
-        ? const <TomIndexEntry<WebworkAppointment>>[]
+        ? const <TomIndexEntry<CalendarAppointment>>[]
         : _eventsOnSquare(_selectedDay!);
     final canCreate = _createTarget() != null;
     // **A body that fills has to say what it does when nothing bounds it.**
@@ -543,7 +544,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
                 _formatButton(CalendarFormat.week, 'Week'),
               ],
             ),
-            TableCalendar<TomIndexEntry<WebworkAppointment>>(
+            TableCalendar<TomIndexEntry<CalendarAppointment>>(
               firstDay: _firstDay,
               lastDay: _lastDay,
               focusedDay: _focusedDay,
@@ -625,7 +626,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
 
   /// The §4.4 action menu for one day-list row, or `null` when the row is not
   /// editable.
-  Widget? _occurrenceMenu(TomIndexEntry<WebworkAppointment> event) {
+  Widget? _occurrenceMenu(TomIndexEntry<CalendarAppointment> event) {
     if (_editableSection(event) == null) return null;
     final series = _index.seriesOf(event.payload.id);
     if (series == null) return null;
@@ -677,7 +678,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   /// Any other event — a sidecar appointment, or every event of a read-only
   /// view — opens the section it belongs to, in an overlay (§5).
   Future<void> _activateEvent(
-    TomIndexEntry<WebworkAppointment> event, [
+    TomIndexEntry<CalendarAppointment> event, [
     BuildContext? anchor,
   ]) async {
     final series = _index.seriesOf(event.payload.id);
@@ -731,7 +732,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   }
 
   /// Whether [event]'s series carries a rule outside the §4.1 subset (§4.3).
-  bool _hasCustomRule(TomIndexEntry<WebworkAppointment> event) {
+  bool _hasCustomRule(TomIndexEntry<CalendarAppointment> event) {
     final series = _index.seriesOf(event.payload.id);
     return series != null &&
         series.recurrence != null &&
@@ -740,7 +741,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
 
   /// The day-list form of the §4.3 custom-recurrence badge — the same badge
   /// the editor shows, so the reader learns one sign.
-  Widget _customBadge(TomIndexEntry<WebworkAppointment> event) => Tooltip(
+  Widget _customBadge(TomIndexEntry<CalendarAppointment> event) => Tooltip(
         message: 'Custom recurrence: shown once, kept as written',
         child: Chip(
           key: ValueKey('custom-recurrence-${event.key.value}'),
@@ -757,7 +758,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   Widget? _marker(
     BuildContext context,
     DateTime day,
-    TomIndexEntry<WebworkAppointment> event,
+    TomIndexEntry<CalendarAppointment> event,
   ) {
     if (!_hasCustomRule(event)) return null;
     return Icon(
@@ -772,6 +773,6 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
   /// The day-list "when" line (D9 §3.5): UTC, the reader's clock, and the
   /// clock of the place the appointment was created in when that is a third
   /// thing. An all-day appointment is a date and reads as one.
-  String _when(WebworkAppointment a) =>
-      webworkDescribeTimes(a, local: widget.clock.frame);
+  String _when(CalendarAppointment a) =>
+      calendarDescribeTimes(a, local: widget.clock.frame);
 }

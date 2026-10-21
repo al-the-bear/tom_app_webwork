@@ -9,6 +9,7 @@
 ///  (4) iCalendar (RFC 5545) export round-trip preserves the appointments.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -107,7 +108,7 @@ WebworkSection textSection() => WebworkSection(
 
 WebworkCollaboration collaboration() {
   final collab = WebworkCollaboration();
-  collab.bucketFor(idTodo).appointments.add(WebworkAppointment(
+  collab.bucketFor(idTodo).appointments.add(CalendarAppointment(
         id: 'c1',
         title: 'Launch review meeting',
         start: at(2026, 7, 22, 14),
@@ -146,7 +147,7 @@ WebworkSection? resolve(WebworkRef ref) => switch (ref.sectionId) {
 
 Widget host(WebworkSection section,
     {WebworkAnnotationStore? annotations,
-    void Function(WebworkSection, TomIndexEntry<WebworkAppointment>)? onOpenSection,
+    void Function(WebworkSection, TomIndexEntry<CalendarAppointment>)? onOpenSection,
     DateTime? focusedDay}) {
   return MaterialApp(
     home: Scaffold(
@@ -216,7 +217,7 @@ void main() {
     });
 
     test('CAL-1.5: appointments canonicalize to UTC second precision', () {
-      final a = WebworkAppointment(
+      final a = CalendarAppointment(
         id: 'x',
         title: 'x',
         start: DateTime.parse('2026-07-22T11:00:00.123+02:00'),
@@ -225,7 +226,7 @@ void main() {
       // An instant and its wire form: nothing here is a day, so nothing here
       // has a frame.
       expect(a.start, DateTime.utc(2026, 7, 22, 9));
-      expect(WebworkAppointment.encodeTime(a.end), '2026-07-22T10:00:00Z');
+      expect(CalendarAppointment.encodeTime(a.end), '2026-07-22T10:00:00Z');
     });
 
     test('CAL-1.6: the §2.2 wire form is the canonical string, literally',
@@ -282,9 +283,9 @@ void main() {
       // 23rd; it must NOT be listed on the 22nd…
       expect(row('a2', a2Start), findsNothing);
       // …but occurs on every day it spans (23rd and 24th).
-      expect(index.eventsOnDayIn(day(2026, 7, 23), WebworkTimeFrame.device).map((e) => e.payload.id),
+      expect(index.eventsOnDayIn(day(2026, 7, 23), CalendarTimeFrame.device).map((e) => e.payload.id),
           contains('a2'));
-      expect(index.eventsOnDayIn(day(2026, 7, 24), WebworkTimeFrame.device).map((e) => e.payload.id),
+      expect(index.eventsOnDayIn(day(2026, 7, 24), CalendarTimeFrame.device).map((e) => e.payload.id),
           contains('a2'));
     });
 
@@ -301,7 +302,7 @@ void main() {
       expect(row('a1', a1Start), findsOneWidget);
       expect(row('c1', c1Start), findsOneWidget);
       final collabEvents = index
-          .eventsOnDayIn(day(2026, 7, 22), WebworkTimeFrame.device)
+          .eventsOnDayIn(day(2026, 7, 22), CalendarTimeFrame.device)
           .where((e) => e.origin == WebworkIndexSource.collaboration);
       // The sidecar appointment is keyed by (anchored on) the todo section.
       expect(collabEvents.single.ownerId, idTodo);
@@ -354,16 +355,16 @@ void main() {
         (tester) async {
       final index = WebworkEventIndex.build(sections: [recurringSection()]);
       // Week 1: the series start itself.
-      expect(index.eventsOnDayIn(day(2026, 7, 22), WebworkTimeFrame.device).single.payload.start,
+      expect(index.eventsOnDayIn(day(2026, 7, 22), CalendarTimeFrame.device).single.payload.start,
           at(2026, 7, 22, 9));
       // Week 3: the occurrence carries its own start/end, not the series'.
       final third =
-          index.eventsOnDayIn(day(2026, 8, 5), WebworkTimeFrame.device).single.payload;
+          index.eventsOnDayIn(day(2026, 8, 5), CalendarTimeFrame.device).single.payload;
       expect(third.start, at(2026, 8, 5, 9));
       expect(third.end, at(2026, 8, 5, 10));
       expect(third.id, 'r1', reason: 'occurrences keep the series identity');
       // Week 2 is an EXDATE — the series does not occur at all.
-      expect(index.eventsOnDayIn(day(2026, 7, 29), WebworkTimeFrame.device), isEmpty);
+      expect(index.eventsOnDayIn(day(2026, 7, 29), CalendarTimeFrame.device), isEmpty);
 
       // And the day list shows the occurrence, keyed by its own start.
       await tester.pumpWidget(host(recurringSection(), focusedDay: day(2026, 8, 5)));
@@ -382,7 +383,7 @@ void main() {
   group('CAL-3 selecting an event opens the section (overlay pattern)', () {
     testWidgets('CAL-3.1: section event opens its calendar section',
         (tester) async {
-      final opened = <(WebworkSection, TomIndexEntry<WebworkAppointment>)>[];
+      final opened = <(WebworkSection, TomIndexEntry<CalendarAppointment>)>[];
       await tester.pumpWidget(
           host(calendarSection(), onOpenSection: (s, e) => opened.add((s, e))));
 
@@ -435,12 +436,12 @@ void main() {
       expect(decoded.events, events);
       expect(decoded.warnings, isEmpty);
       // The section anchors survive the round-trip.
-      expect(decoded.events.map((e) => e.sectionId),
+      expect(decoded.events.map((e) => e.anchor),
           containsAll([idCal, idTodo]));
     });
 
     test('CAL-4.2: TEXT escaping and 75-octet line folding round-trip', () {
-      final tricky = WebworkAppointment(
+      final tricky = CalendarAppointment(
         id: 'long1',
         title: 'Planning; part 1, part 2\nwith a second line '
             'and a title long enough that the SUMMARY property must be '
@@ -450,7 +451,7 @@ void main() {
         description: r'Back\slash and, commas; semicolons',
       );
       final ics = icalCodec.encode(
-          events: [WebworkICalEvent(appointment: tricky, sectionId: idCal)]);
+          events: [ICalendarEvent(appointment: tricky, anchor: idCal)]);
       // Every physical line respects the 75-octet limit.
       for (final line in ics.split('\r\n')) {
         expect(line.length, lessThanOrEqualTo(75), reason: 'line: "$line"');
@@ -478,11 +479,11 @@ void main() {
       expect(decoded.events.single.appointment.title, 'Foreign event');
       expect(decoded.events.single.appointment.start,
           DateTime.utc(2026, 7, 26, 9));
-      expect(decoded.events.single.sectionId, isNull);
+      expect(decoded.events.single.anchor, isNull);
       // D9 §6.2: unmapped material is never silently discarded.
       expect(
           decoded.warnings.where((w) =>
-              w.kind == WebworkICalWarningKind.droppedProperty &&
+              w.kind == ICalendarWarningKind.droppedProperty &&
               w.message.contains('SEQUENCE')),
           hasLength(1));
     });

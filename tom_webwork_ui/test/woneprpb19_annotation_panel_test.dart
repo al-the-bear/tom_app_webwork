@@ -19,6 +19,7 @@
 /// `tom_webwork_app/test/woneprpb19_annotation_editor_wiring_test.dart`.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
@@ -482,7 +483,7 @@ void main() {
       final start = DateTime.utc(2026, 3, 4, 9);
       await h.store.addAppointment(
         idText,
-        WebworkAppointment(
+        CalendarAppointment(
           id: 'a1',
           title: 'review',
           start: start,

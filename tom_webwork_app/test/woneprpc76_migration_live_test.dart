@@ -40,6 +40,7 @@
 /// fleet has never held one. See `support/github_live_config.dart`.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
@@ -231,7 +232,7 @@ void main() {
       );
       await store.addAppointment(
         sectionId,
-        WebworkAppointment(
+        CalendarAppointment(
           id: _uuid.v4(),
           title: 'Read the report',
           start: DateTime.utc(2026, 9, 23, 10),

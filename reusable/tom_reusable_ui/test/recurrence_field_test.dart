@@ -4,10 +4,10 @@
 /// until the user changes it, and an edit writes the plain form.
 library;
 
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const _apple = 'FREQ=YEARLY;UNTIL=21000826;BYMONTH=8;BYMONTHDAY=26';
 final _birthday = DateTime.utc(1990, 8, 26);
@@ -17,11 +17,11 @@ Future<List<String?>> _pump(WidgetTester tester, String rule) async {
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(
       body: SingleChildScrollView(
-        child: WebworkRecurrenceField(
+        child: TomRecurrenceField(
           value: rule,
           allDay: true,
           seriesStart: _birthday,
-          frame: WebworkTimeFrame.utc,
+          frame: CalendarTimeFrame.utc,
           onChanged: emitted.add,
         ),
       ),
@@ -39,10 +39,10 @@ void main() {
     expect(find.byKey(const ValueKey('recurrence-custom')), findsNothing);
     expect(
       tester
-          .widget<DropdownButtonFormField<WebworkRecurrenceFreq?>>(
+          .widget<DropdownButtonFormField<CalendarRecurrenceFreq?>>(
               find.byKey(const ValueKey('recurrence-freq')))
           .initialValue,
-      WebworkRecurrenceFreq.yearly,
+      CalendarRecurrenceFreq.yearly,
     );
     expect(emitted, isEmpty, reason: 'kept verbatim unless edited');
   });

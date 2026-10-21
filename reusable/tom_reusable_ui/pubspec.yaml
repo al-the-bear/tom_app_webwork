@@ -21,6 +21,10 @@ dependencies:
     path: ../../../tom_ai/basics/tom_basics
   # The platform keychain behind TomPlatformSecretStore (desktop.dart only).
   flutter_secure_storage: ^10.0.0
+  # The recurrence rule, time frame and clock the date, time and repeat
+  # fields edit.
+  tom_core_calendar:
+    path: ../../../tom_ai/core/tom_core_calendar
   # The secret-store port the platform store implements.
   tom_core_settings:
     path: ../../../tom_ai/core/tom_core_settings

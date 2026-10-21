@@ -13,6 +13,7 @@
 /// counts and the grouping are settled by a plain Dart test.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -26,15 +27,15 @@ import '../shell/created_section_notice.dart';
 /// Public because the label *is* the report — a test that asserts the three
 /// classes are on screen must name them the way the dialog does, and a second
 /// copy of these strings in a test file is a second place for them to drift.
-String webworkICalWarningKindLabel(WebworkICalWarningKind kind) =>
+String webworkICalWarningKindLabel(ICalendarWarningKind kind) =>
     switch (kind) {
-      WebworkICalWarningKind.mintedUid => 'Missing UID — one was generated',
-      WebworkICalWarningKind.assumedUtc => 'Local time taken as UTC',
-      WebworkICalWarningKind.unsupportedRecurrence =>
+      ICalendarWarningKind.mintedUid => 'Missing UID — one was generated',
+      ICalendarWarningKind.assumedUtc => 'Local time taken as UTC',
+      ICalendarWarningKind.unsupportedRecurrence =>
         'Recurrence rule not supported',
-      WebworkICalWarningKind.droppedProperty => 'Property not stored',
-      WebworkICalWarningKind.skippedComponent => 'Component skipped',
-      WebworkICalWarningKind.detachedOccurrence =>
+      ICalendarWarningKind.droppedProperty => 'Property not stored',
+      ICalendarWarningKind.skippedComponent => 'Component skipped',
+      ICalendarWarningKind.detachedOccurrence =>
         'Changed occurrence imported as its own appointment',
     };
 

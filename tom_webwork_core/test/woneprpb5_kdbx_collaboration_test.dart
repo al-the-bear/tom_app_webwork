@@ -11,6 +11,7 @@
 /// cannot classify its locator" bug surfaced.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -62,8 +63,8 @@ WebworkAnnotatedTodo annotatedTodo({String id = idTodo}) => WebworkAnnotatedTodo
       envelope: WebworkAnnotationEnvelope(created: t0, author: 'alexis'),
     );
 
-WebworkAppointment appointment({String id = idAppointment}) =>
-    WebworkAppointment(
+CalendarAppointment appointment({String id = idAppointment}) =>
+    CalendarAppointment(
       id: id,
       title: 'Review call',
       start: DateTime.utc(2026, 8, 4, 14),

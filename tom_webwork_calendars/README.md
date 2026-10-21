@@ -1,19 +1,19 @@
 # tom_webwork_calendars
 
-Webwork's **calendar content type** — `table_calendar` over Webwork's own
-appointment model (D9, strategy §2.3 C5):
+Webwork's **calendar content type** — `table_calendar` over the
+`tom_core_calendar` appointment model (D9, strategy §2.3 C5):
 
 - **The timezone boundary (D9 §3.2)** — every surface reads "now" and the
-  reader's frame from one `WebworkClock`: `WebworkCalendarView.clock`, which
+  reader's frame from one `CalendarClock`: `WebworkCalendarView.clock`, which
   the content-view registration sets to the app state's clock — the device's
-  clock and zone (`WebworkClock.system`) unless a host or a test supplies
-  another. `WebworkDateField` and `WebworkTimeField` are where UTC storage
+  clock and zone (`CalendarClock.system`) unless a host or a test supplies
+  another. `tom_reusable_ui`'s `TomDateField` and `TomTimeField` are where UTC storage
   becomes the reader's display and back, through the `frame` they are given:
   `frame.wall` for what is shown, `frame.instant` for what is emitted. They
   are the **only** place it happens — the model, the codec and the §4.2
   expander stay UTC-only, which is what keeps a sync job and an agent
   deterministic. The exception is §3.3: an all-day value is timezone-free, so
-  `WebworkDateField` is given `WebworkTimeFrame.utc` for it, because putting a
+  `TomDateField` is given `CalendarTimeFrame.utc` for it, because putting a
   date-only instant through an offset moves the day itself. The grid follows:
   `WebworkCalendarView` opens on the clock's today, holds its focused and
   selected days as dates in the clock's frame and asks
@@ -33,7 +33,7 @@ appointment model (D9, strategy §2.3 C5):
   in the frame.
 
   The day list and the editor say a time with
-  `webworkDescribeTimes(…, local: clock.frame)`: in UTC, in the reader's
+  `calendarDescribeTimes(…, local: clock.frame)`: in UTC, in the reader's
   frame, and where the appointment was created when that is a third place.
   An appointment made here records the frame's offset as its `createdIn`.
 
@@ -89,9 +89,9 @@ appointment model (D9, strategy §2.3 C5):
   markers take their colours from the theme's colour scheme rather than
   `table_calendar`'s fixed light-theme palette, so the grid reads in both
   themes.
-- **iCalendar (RFC 5545)** export/import lives in `tom_webwork_core`
-  (`WebworkICalendarCodec`), because the codec is needed with no Flutter in
-  scope; `WebworkEventIndex.toICalEvents` (also core) bridges to it with the
+- **iCalendar (RFC 5545)** export/import is `tom_core_calendar`'s
+  `ICalendarCodec`, with Webwork's dialect (`WebworkICalendarCodec`) in
+  `tom_webwork_core`, because the codec is needed with no Flutter in scope; `WebworkEventIndex.toICalEvents` (also core) bridges to it with the
   `X-WEBWORK-SECTION` anchors preserved.
 
 ## Entry point

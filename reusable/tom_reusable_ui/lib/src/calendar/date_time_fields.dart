@@ -19,19 +19,19 @@
 /// user in UTC+8 who typed 17:00 stored 17:00Z and the event landed eight hours
 /// away.
 ///
-/// Both are told the frame they show a value in ([WebworkTimeFrame]): the
+/// Both are told the frame they show a value in ([CalendarTimeFrame]): the
 /// app passes its clock's, which is the device's zone. An **all-day** value is
 /// the exception §3.3 requires — it is timezone-free and is shown in
-/// [WebworkTimeFrame.utc], exactly as stored, because converting a date-only
+/// [CalendarTimeFrame.utc], exactly as stored, because converting a date-only
 /// instant through an offset moves it a day at either end of the world.
 library;
 
 import 'package:flutter/material.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 
 /// Edits the **date** of [value], preserving its time of day.
-class WebworkDateField extends StatefulWidget {
-  const WebworkDateField({
+class TomDateField extends StatefulWidget {
+  const TomDateField({
     super.key,
     required this.label,
     required this.value,
@@ -50,21 +50,21 @@ class WebworkDateField extends StatefulWidget {
   final ValueChanged<DateTime> onChanged;
 
   /// The frame [value] is shown in: the reader's for a point in time (D9
-  /// §3.2), [WebworkTimeFrame.utc] for a **timezone-free date** (§3.3).
+  /// §3.2), [CalendarTimeFrame.utc] for a **timezone-free date** (§3.3).
   ///
   /// All-day values pass `utc`. A date-only instant is not a moment that
   /// happens somewhere — shifting it by an offset moves the day itself, which
   /// is the one conversion §3.3 exists to forbid.
-  final WebworkTimeFrame frame;
+  final CalendarTimeFrame frame;
 
   /// Additional validation on the composed instant, run after the format check.
   final String? Function(DateTime?)? validator;
 
   @override
-  State<WebworkDateField> createState() => _WebworkDateFieldState();
+  State<TomDateField> createState() => _TomDateFieldState();
 }
 
-class _WebworkDateFieldState extends State<WebworkDateField> {
+class _TomDateFieldState extends State<TomDateField> {
   static final RegExp _pattern = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
   late final TextEditingController _controller;
@@ -75,7 +75,7 @@ class _WebworkDateFieldState extends State<WebworkDateField> {
     _controller = TextEditingController(text: _text);
   }
 
-  /// [WebworkDateField.value]'s wall clock in the frame it is shown in.
+  /// [TomDateField.value]'s wall clock in the frame it is shown in.
   DateTime get _shown => widget.frame.wall(widget.value);
 
   String get _text {
@@ -85,7 +85,7 @@ class _WebworkDateFieldState extends State<WebworkDateField> {
   }
 
   @override
-  void didUpdateWidget(WebworkDateField oldWidget) {
+  void didUpdateWidget(TomDateField oldWidget) {
     super.didUpdateWidget(oldWidget);
     // Overwrite only when the text parses to a *different* date than the one
     // now held. Half-typed text is left alone — the validator speaks to that —
@@ -117,7 +117,7 @@ class _WebworkDateFieldState extends State<WebworkDateField> {
     super.dispose();
   }
 
-  /// The typed date carrying [WebworkDateField.value]'s wall clock, or `null`
+  /// The typed date carrying [TomDateField.value]'s wall clock, or `null`
   /// when the text is not a canonical date.
   DateTime? _parse(String text) {
     if (!_pattern.hasMatch(text)) return null;
@@ -180,8 +180,8 @@ class _WebworkDateFieldState extends State<WebworkDateField> {
 /// Seconds are shown because D9 §2.2 stores them: hiding a field the format
 /// keeps would silently zero an imported event's odd start time on the first
 /// unrelated edit.
-class WebworkTimeField extends StatefulWidget {
-  const WebworkTimeField({
+class TomTimeField extends StatefulWidget {
+  const TomTimeField({
     super.key,
     required this.label,
     required this.value,
@@ -197,14 +197,14 @@ class WebworkTimeField extends StatefulWidget {
   final ValueChanged<DateTime> onChanged;
 
   /// The frame the time of day is read in — the reader's (D9 §3.2).
-  final WebworkTimeFrame frame;
+  final CalendarTimeFrame frame;
   final String? Function(DateTime?)? validator;
 
   @override
-  State<WebworkTimeField> createState() => _WebworkTimeFieldState();
+  State<TomTimeField> createState() => _TomTimeFieldState();
 }
 
-class _WebworkTimeFieldState extends State<WebworkTimeField> {
+class _TomTimeFieldState extends State<TomTimeField> {
   static final RegExp _pattern = RegExp(r'^(\d{2}):(\d{2}):(\d{2})$');
 
   late final TextEditingController _controller;
@@ -227,12 +227,12 @@ class _WebworkTimeFieldState extends State<WebworkTimeField> {
   }
 
   @override
-  void didUpdateWidget(WebworkTimeField oldWidget) {
+  void didUpdateWidget(TomTimeField oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_parse(_controller.text) != widget.value.toUtc()) _syncText();
   }
 
-  /// See `_WebworkDateFieldState._syncText` — same hazard, same deferral.
+  /// See `_TomDateFieldState._syncText` — same hazard, same deferral.
   void _syncText() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;

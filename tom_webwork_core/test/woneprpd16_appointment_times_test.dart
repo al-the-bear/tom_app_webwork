@@ -6,14 +6,15 @@
 /// property the serialize visitor exists to keep.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-const tokyo = WebworkTimeFrame.fixed(Duration(hours: 9));
-const berlin = WebworkTimeFrame.fixed(Duration(hours: 2));
+const tokyo = CalendarTimeFrame.fixed(Duration(hours: 9));
+const berlin = CalendarTimeFrame.fixed(Duration(hours: 2));
 
-WebworkAppointment meeting({String? createdIn = '+02:00'}) =>
-    WebworkAppointment(
+CalendarAppointment meeting({String? createdIn = '+02:00'}) =>
+    CalendarAppointment(
       id: 'a',
       title: 'Review',
       start: DateTime.utc(2026, 7, 22, 9),
@@ -29,8 +30,8 @@ void main() {
       expect(map.keys.toList(),
           ['id', 'title', 'start', 'end', 'createdIn']);
       expect(map['createdIn'], '+02:00');
-      expect(WebworkAppointment.fromMap(map), meeting());
-      expect(WebworkAppointment.fromMap(map).createdIn, '+02:00');
+      expect(CalendarAppointment.fromMap(map), meeting());
+      expect(CalendarAppointment.fromMap(map).createdIn, '+02:00');
     });
 
     test('WONEPRPD16-2: an appointment without one says nothing about it',
@@ -42,8 +43,8 @@ void main() {
     test('WONEPRPD16-3: only an offset a place keeps is accepted', () {
       for (final good in ['+00:00', '-12:00', '+14:00', '+05:30', '-03:30']) {
         expect(
-            WebworkAppointment.encodeOffset(
-                WebworkAppointment.parseOffset(good)),
+            CalendarAppointment.encodeOffset(
+                CalendarAppointment.parseOffset(good)),
             good);
       }
       for (final bad in ['02:00', '+2:00', '+15:00', '-13:00', 'Europe/Berlin',
@@ -55,7 +56,7 @@ void main() {
 
     test('WONEPRPD16-4: it travels with the appointment through every '
         'editing transform', () {
-      final series = WebworkAppointment(
+      final series = CalendarAppointment(
         id: 'a',
         title: 'Review',
         start: DateTime.utc(2026, 7, 22, 9),
@@ -67,16 +68,16 @@ void main() {
       expect(series.occurrenceAt(DateTime.utc(2026, 7, 23, 9)).createdIn,
           '+02:00');
       expect(
-          WebworkAppointmentEditing.setAllDay(series, true).createdIn, '+02:00');
+          CalendarAppointmentEditing.setAllDay(series, true).createdIn, '+02:00');
       expect(
-        WebworkOccurrenceEdit.deleteOccurrence(
+        CalendarOccurrenceEdit.deleteOccurrence(
           [series],
           appointmentId: 'a',
           occurrenceStart: DateTime.utc(2026, 7, 23, 9),
         ).single.createdIn,
         '+02:00',
       );
-      final detached = WebworkOccurrenceEdit.detachOccurrence(
+      final detached = CalendarOccurrenceEdit.detachOccurrence(
         [series],
         appointmentId: 'a',
         occurrenceStart: DateTime.utc(2026, 7, 23, 9),
@@ -90,7 +91,7 @@ void main() {
         'stay UTC', () {
       const codec = WebworkICalendarCodec();
       final ics = codec.encode(
-          events: [WebworkICalEvent(appointment: meeting())]);
+          events: [ICalendarEvent(appointment: meeting())]);
       expect(ics, contains('X-WEBWORK-CREATED-IN:+02:00'));
       expect(ics, contains('DTSTART:20260722T090000Z'));
       final decoded = codec.decode(ics);
@@ -102,7 +103,7 @@ void main() {
         'and the event is still imported', () {
       const codec = WebworkICalendarCodec();
       final ics = codec
-          .encode(events: [WebworkICalEvent(appointment: meeting())])
+          .encode(events: [ICalendarEvent(appointment: meeting())])
           .replaceFirst('X-WEBWORK-CREATED-IN:+02:00',
               'X-WEBWORK-CREATED-IN:Europe/Berlin');
       final decoded = codec.decode(ics);
@@ -110,76 +111,6 @@ void main() {
       expect(decoded.events.single.appointment.start,
           DateTime.utc(2026, 7, 22, 9));
       expect(decoded.warnings.single.message, contains('not an offset'));
-    });
-  });
-
-  group('WONEPRPD16 — what is said', () {
-    test('WONEPRPD16-7: with no device, UTC and where it was created', () {
-      expect(webworkDescribeTimes(meeting()),
-          '2026-07-22 09:00–10:00 UTC · '
-          '2026-07-22 11:00–12:00 where created (UTC+02:00)');
-    });
-
-    test('WONEPRPD16-8: on a device elsewhere, all three', () {
-      expect(
-        webworkDescribeTimes(meeting(), local: tokyo),
-        '2026-07-22 09:00–10:00 UTC · '
-        '2026-07-22 18:00–19:00 local (UTC+09:00) · '
-        '2026-07-22 11:00–12:00 where created (UTC+02:00)',
-      );
-    });
-
-    test('WONEPRPD16-9: a device where it was created is one frame, not two',
-        () {
-      expect(
-        webworkDescribeTimes(meeting(), local: berlin),
-        '2026-07-22 09:00–10:00 UTC · '
-        '2026-07-22 11:00–12:00 local (UTC+02:00)',
-      );
-    });
-
-    test('WONEPRPD16-10: a device at UTC adds nothing to UTC, and says that '
-        'UTC is local', () {
-      expect(
-        webworkDescribeTimes(meeting(createdIn: null),
-            local: WebworkTimeFrame.utc),
-        '2026-07-22 09:00–10:00 UTC (local)',
-      );
-      expect(webworkDescribeTimes(meeting(createdIn: '+00:00')),
-          '2026-07-22 09:00–10:00 UTC');
-    });
-
-    test('WONEPRPD16-11: nothing recorded, nothing claimed', () {
-      expect(webworkDescribeTimes(meeting(createdIn: null)),
-          '2026-07-22 09:00–10:00 UTC');
-    });
-
-    test('WONEPRPD16-12: a frame in which it crosses midnight shows both '
-        'dates', () {
-      final late = WebworkAppointment(
-        id: 'a',
-        title: 'Late',
-        start: DateTime.utc(2026, 7, 22, 14),
-        end: DateTime.utc(2026, 7, 22, 16),
-      );
-      expect(
-        webworkDescribeTimes(late, local: tokyo),
-        '2026-07-22 14:00–16:00 UTC · '
-        '2026-07-22 23:00 – 2026-07-23 01:00 local (UTC+09:00)',
-      );
-    });
-
-    test('WONEPRPD16-13: an all-day appointment is a date, in no frame', () {
-      final day = WebworkAppointment(
-        id: 'd',
-        title: 'Holiday',
-        allDay: true,
-        start: DateTime.utc(2026, 7, 22),
-        end: DateTime.utc(2026, 7, 23),
-        createdIn: '+02:00',
-      );
-      expect(webworkDescribeTimes(day, local: tokyo),
-          '2026-07-22 – 2026-07-23 (all day)');
     });
   });
 

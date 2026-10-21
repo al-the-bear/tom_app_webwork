@@ -8,6 +8,7 @@
 /// per section, D11 §7.2 per annotation item) and commits its container.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 import 'dart:typed_data';
@@ -19,7 +20,6 @@ import '../collaboration/annotation_store.dart';
 import '../collaboration/container_codec.dart';
 import '../collaboration/sidecar_store.dart';
 import '../model/annotation.dart';
-import '../model/appointment.dart';
 import '../model/change_event.dart';
 import '../model/collaboration.dart';
 import '../model/comment.dart';
@@ -418,7 +418,7 @@ final class WebworkCollaborationSyncUnit implements TomSyncUnit {
           if (present) await annotations.removeAppointment(sectionId, id);
           return;
         }
-        final value = WebworkAppointment.fromMap(chosen);
+        final value = CalendarAppointment.fromMap(chosen);
         await (present
             ? annotations.updateAppointment(sectionId, value)
             : annotations.addAppointment(sectionId, value));

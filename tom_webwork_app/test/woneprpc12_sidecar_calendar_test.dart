@@ -13,6 +13,7 @@
 /// its own index and so cannot see a root that stopped passing the store.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
@@ -82,8 +83,8 @@ WebworkDocument doc() {
             'title': 'Standup',
             // D9 §2.2 fixes the timed form at **second** precision — an
             // `toIso8601String()` carries milliseconds and is refused.
-            'start': WebworkAppointment.encodeTime(sectionStart),
-            'end': WebworkAppointment.encodeTime(
+            'start': CalendarAppointment.encodeTime(sectionStart),
+            'end': CalendarAppointment.encodeTime(
                 sectionStart.add(const Duration(hours: 1))),
           },
         ],
@@ -159,7 +160,7 @@ Future<({WebworkAppState app, WebworkAnnotationStore store})> openCalendar(
   if (withSidecar) {
     await store.addAppointment(
       idText,
-      WebworkAppointment(
+      CalendarAppointment(
         id: 'anchored',
         title: 'Chapter review',
         start: sidecarStart,
@@ -226,7 +227,7 @@ void main() {
 
     await opened.store.addAppointment(
       idText,
-      WebworkAppointment(
+      CalendarAppointment(
         id: 'anchored',
         title: 'Chapter review',
         start: sidecarStart,
@@ -269,8 +270,8 @@ void main() {
             'title': 'Other meeting',
             // D9 §2.2 fixes the timed form at **second** precision — an
             // `toIso8601String()` carries milliseconds and is refused.
-            'start': WebworkAppointment.encodeTime(sectionStart),
-            'end': WebworkAppointment.encodeTime(
+            'start': CalendarAppointment.encodeTime(sectionStart),
+            'end': CalendarAppointment.encodeTime(
                 sectionStart.add(const Duration(hours: 1))),
           },
         ],

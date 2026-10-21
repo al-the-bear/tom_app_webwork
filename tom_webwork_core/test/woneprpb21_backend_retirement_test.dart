@@ -24,6 +24,7 @@
 /// that is asserted rather than assumed.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:io';
 import 'dart:typed_data';
@@ -67,8 +68,8 @@ WebworkAnnotatedTodo annotatedTodo({String id = idTodo}) => WebworkAnnotatedTodo
       envelope: WebworkAnnotationEnvelope(created: t0, author: 'alexis'),
     );
 
-WebworkAppointment appointment({String id = idAppointment}) =>
-    WebworkAppointment(
+CalendarAppointment appointment({String id = idAppointment}) =>
+    CalendarAppointment(
       id: id,
       title: 'Review call',
       start: DateTime.utc(2026, 8, 4, 14),

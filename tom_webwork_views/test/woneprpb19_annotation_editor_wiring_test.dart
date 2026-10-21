@@ -8,6 +8,7 @@
 /// forgetting to register them would not fail any other test.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
@@ -76,7 +77,7 @@ void main() {
           builder: (context) => TextButton(
             onPressed: () => editor!(
               context,
-              WebworkAppointment(
+              CalendarAppointment(
                 id: 'a',
                 title: 'Standup',
                 start: DateTime.utc(2026, 3, 2, 9),

@@ -7,6 +7,7 @@
 /// `WebworkEventIndex` does.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -137,7 +138,7 @@ void main() {
     const WebworkCalendarCodec().storeAppointmentsInSection(
       doc.sections[idCalendar]!,
       [
-        WebworkAppointment(
+        CalendarAppointment(
           id: 'standup',
           title: 'Standup',
           start: DateTime.utc(2026, 6, 10, 9),

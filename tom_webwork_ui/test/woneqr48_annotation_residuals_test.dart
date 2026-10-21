@@ -20,6 +20,7 @@
 /// `woneqr48_d11_residuals_test.dart`.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
@@ -307,7 +308,7 @@ void main() {
       );
       await h.store.addAppointment(
         idText,
-        WebworkAppointment(
+        CalendarAppointment(
           id: '48480000-0000-4000-8000-0000000000a1',
           title: 'zebraappointment',
           location: 'zebralocation',

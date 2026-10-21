@@ -52,6 +52,9 @@ dependencies:
   # The formula engine: grammar, function library, recalculation, lowering.
   tom_core_formula:
     path: ../../tom_ai/core/tom_core_formula
+  # Calendar values: appointments, recurrence, occurrence edits, iCalendar.
+  tom_core_calendar:
+    path: ../../tom_ai/core/tom_core_calendar
 
 dev_dependencies:
   # KDBX storage: the record store, the settings container and its groups,

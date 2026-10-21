@@ -13,6 +13,7 @@
 /// anything but a script into a script puts prose into source that runs.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:tom_core_formula/tom_core_formula.dart';
 import '../model/asset.dart';
 import '../model/rich_text_sets.dart';
@@ -383,7 +384,7 @@ Map<String, Object?> _intoCalendar(
   for (final appointment in codec.appointmentsFromContent(body)) {
     final map = appointment.toMap();
     if (copying || !taken.add(appointment.id)) map['id'] = newId();
-    all.add(WebworkAppointment.fromMap(map));
+    all.add(CalendarAppointment.fromMap(map));
   }
   return {...host.content, ...codec.contentFromAppointments(all)};
 }

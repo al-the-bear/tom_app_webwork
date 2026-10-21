@@ -2899,6 +2899,159 @@ List<SeamViolation> auditFormulaEngineHome(
 }
 
 // ---------------------------------------------------------------------------
+// Seam — the calendar model's home (CAL-HOME)
+// ---------------------------------------------------------------------------
+
+/// Where the calendar model and its iCalendar codec live, relative to the
+/// workspace root.
+const calendarModelHome = 'tom_ai/core/tom_core_calendar/lib';
+
+/// The public type and function names [calendarModelHome] declares, read from
+/// its source.
+({Set<String> types, Set<String> functions}) calendarModelNames(
+  String workspaceRoot,
+) {
+  final dir = Directory(p.join(workspaceRoot, calendarModelHome));
+  if (!dir.existsSync()) return (types: <String>{}, functions: <String>{});
+  final type = RegExp(
+    r'^(?:abstract\s+|final\s+|sealed\s+|base\s+|interface\s+)*'
+    r'(?:class|enum|mixin|typedef|extension\s+type)\s+([A-Z]\w*)',
+    multiLine: true,
+  );
+  final function = RegExp(
+    r'^[A-Za-z][\w<>?, ]*\s(calendar[A-Z]\w*)\s*\(',
+    multiLine: true,
+  );
+  final types = <String>{};
+  final functions = <String>{};
+  for (final file in dir.listSync(recursive: true).whereType<File>()) {
+    if (!file.path.endsWith('.dart')) continue;
+    final source = stripDartComments(file.readAsStringSync());
+    types.addAll(type.allMatches(source).map((m) => m.group(1)!));
+    functions.addAll(function.allMatches(source).map((m) => m.group(1)!));
+  }
+  return (types: types, functions: functions);
+}
+
+/// Whether the type declared at [match] names the shared type [shared] in
+/// its header or body — extends, implements or delegates to it. A type that
+/// wraps the shared one (Webwork's iCalendar dialect over `ICalendarCodec`) is
+/// built on it; a copy never names what it copies.
+bool _delegatesTo(String source, RegExpMatch match, String shared) {
+  final open = source.indexOf('{', match.end);
+  if (open < 0) return false;
+  var depth = 0;
+  var end = source.length;
+  for (var i = open; i < source.length; i++) {
+    final c = source[i];
+    if (c == '{') depth++;
+    if (c == '}' && --depth == 0) {
+      end = i;
+      break;
+    }
+  }
+  return RegExp(
+    '\\b${RegExp.escape(shared)}\\b',
+  ).hasMatch(source.substring(match.end, end));
+}
+
+/// CAL-HOME: the calendar model — appointments, the recurrence subset, the
+/// occurrence and form transforms, the time frames, times in words, tasks and
+/// the RFC 5545 codec — lives in `tom_core_calendar`, and every Webwork
+/// package is a consumer of it.
+///
+/// The model moved there with its tests and Webwork's copy was deleted, with
+/// no re-export left behind; the obligation is that the copy stays deleted.
+/// The rule is on **declarations**: naming `CalendarAppointment` is the
+/// design. The names are read from `tom_core_calendar` itself, so a type added
+/// there is covered the day it lands. A Webwork name is the shared name bare,
+/// with the `Webwork` prefix, or — for the `Calendar*` names — with `Webwork`
+/// in place of `Calendar` (`WebworkAppointment`, `WebworkRecurrenceRule`),
+/// which is what the copy was called. A function is `calendarX`,
+/// `webworkCalendarX` or `webworkX`. A type that names the shared type it is
+/// called after is built on it and is not reported.
+List<SeamViolation> auditCalendarModelHome(
+  String webworkRoot,
+  String workspaceRoot,
+) {
+  final violations = <SeamViolation>[];
+  final owned = calendarModelNames(workspaceRoot);
+  const anchors = {
+    'CalendarAppointment',
+    'CalendarRecurrenceRule',
+    'ICalendarCodec',
+  };
+  if (!owned.types.containsAll(anchors)) {
+    return [
+      SeamViolation(
+        'CAL-HOME',
+        '$calendarModelHome declares none of ${anchors.join(', ')} — the model '
+            'moved or was renamed, so the walk would prove nothing.',
+      ),
+    ];
+  }
+  final typeOf = <String, String>{};
+  for (final name in owned.types) {
+    typeOf[name] = name;
+    typeOf['Webwork$name'] = name;
+    if (name.startsWith('Calendar') && name.length > 8) {
+      typeOf['Webwork${name.substring(8)}'] = name;
+    }
+  }
+  final functionOf = <String, String>{};
+  for (final name in owned.functions) {
+    final rest = name.substring(8);
+    functionOf[name] = name;
+    functionOf['webworkCalendar$rest'] = name;
+    functionOf['webwork$rest'] = name;
+  }
+  String alternatives(Iterable<String> names) =>
+      names.map(RegExp.escape).join('|');
+  final declaration = RegExp(
+    r'^(?:abstract\s+|final\s+|sealed\s+|base\s+|interface\s+)*'
+    '(?:class|enum|mixin|typedef|extension\\s+type)\\s+'
+    '(${alternatives(typeOf.keys)})\\b'
+    '|^[A-Za-z][\\w<>?, ]*\\s(${alternatives(functionOf.keys)})\\s*\\(',
+    multiLine: true,
+  );
+  var scanned = 0;
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    final lib = Directory(p.join(pubspec.directory, 'lib'));
+    if (!lib.existsSync()) continue;
+    for (final file in lib.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      scanned++;
+      final source = stripDartComments(file.readAsStringSync());
+      for (final match in declaration.allMatches(source)) {
+        final type = match.group(1);
+        final name = type ?? match.group(2)!;
+        final shared = type != null ? typeOf[type]! : functionOf[name]!;
+        if (type != null && _delegatesTo(source, match, shared)) continue;
+        violations.add(
+          SeamViolation(
+            'CAL-HOME',
+            '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)} '
+                'declares $name; the calendar model lives in tom_core_calendar '
+                'as $shared, and Webwork consumes it.',
+          ),
+        );
+      }
+    }
+  }
+  if (scanned == 0) {
+    violations.add(
+      SeamViolation(
+        'CAL-HOME',
+        'no tom_webwork_* library file was found under $webworkRoot — the walk '
+            'found nothing, so it proved nothing.',
+      ),
+    );
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
 // Seam 11 — reference construction is centralized (S2)
 // ---------------------------------------------------------------------------
 
@@ -5542,6 +5695,10 @@ final List<SeamAudit> seamAudits = [
   (
     label: 'S7       the formula engine lives in tom_core_formula',
     run: (w, ws) => auditFormulaEngineHome(w, ws),
+  ),
+  (
+    label: 'CAL-HOME the calendar model lives in tom_core_calendar',
+    run: (w, ws) => auditCalendarModelHome(w, ws),
   ),
   (
     label: 'S8-A     one authoring path to the collaboration store',

@@ -9,12 +9,12 @@ library;
 
 import 'dart:async';
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:meta/meta.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 
 import '../model/annotation.dart';
 import 'annotation_journal.dart';
-import '../model/appointment.dart';
 import '../model/collaboration.dart';
 import '../model/comment.dart';
 
@@ -70,8 +70,8 @@ abstract interface class WebworkAnnotationStore {
   Future<void> updateTodo(String sectionId, WebworkAnnotatedTodo t);
   Future<void> removeTodo(String sectionId, String todoId);
 
-  Future<void> addAppointment(String sectionId, WebworkAppointment a);
-  Future<void> updateAppointment(String sectionId, WebworkAppointment a);
+  Future<void> addAppointment(String sectionId, CalendarAppointment a);
+  Future<void> updateAppointment(String sectionId, CalendarAppointment a);
   Future<void> removeAppointment(String sectionId, String appointmentId);
 
   /// Change notification for incremental index/UI rebuild (D2 §8.2 pattern).
@@ -451,7 +451,7 @@ abstract base class WebworkAnnotationStoreBase
   }
 
   @override
-  Future<void> addAppointment(String sectionId, WebworkAppointment a) async {
+  Future<void> addAppointment(String sectionId, CalendarAppointment a) async {
     await loadSection(sectionId);
     final list = state.bucketFor(sectionId).appointments;
     _requireAbsent(list.map((e) => e.id), a.id, 'appointment', sectionId);
@@ -462,7 +462,7 @@ abstract base class WebworkAnnotationStoreBase
   }
 
   @override
-  Future<void> updateAppointment(String sectionId, WebworkAppointment a) async {
+  Future<void> updateAppointment(String sectionId, CalendarAppointment a) async {
     await loadSection(sectionId);
     final list = state.bucketFor(sectionId).appointments;
     list[_requireIndex(list.map((e) => e.id), a.id, 'appointment', sectionId)] =
@@ -645,7 +645,7 @@ abstract base class WebworkAnnotationStoreBase
       case WebworkAnnotationKind.appointment:
         bucket.appointments.removeWhere((a) => a.id == entry.id);
         if (payload != null) {
-          bucket.appointments.add(WebworkAppointment.fromMap(payload));
+          bucket.appointments.add(CalendarAppointment.fromMap(payload));
         }
     }
     state.pruneEmpty();

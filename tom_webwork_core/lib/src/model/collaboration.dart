@@ -1,3 +1,4 @@
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:tom_basics/utilities.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
@@ -47,12 +48,12 @@ class WebworkCollaboration {
 class WebworkSectionAnnotations {
   final List<WebworkComment> comments;
   final List<WebworkAnnotatedTodo> todos;
-  final List<WebworkAppointment> appointments;
+  final List<CalendarAppointment> appointments;
 
   WebworkSectionAnnotations({
     List<WebworkComment>? comments,
     List<WebworkAnnotatedTodo>? todos,
-    List<WebworkAppointment>? appointments,
+    List<CalendarAppointment>? appointments,
   })  : comments = comments ?? [],
         todos = todos ?? [],
         appointments = appointments ?? [];
@@ -112,7 +113,7 @@ class WebworkSectionAnnotations {
       appointments: [
         if (rawAppointments is List)
           for (final item in rawAppointments)
-            WebworkAppointment.fromMap(item as Map<dynamic, dynamic>),
+            CalendarAppointment.fromMap(item as Map<dynamic, dynamic>),
       ],
     );
   }

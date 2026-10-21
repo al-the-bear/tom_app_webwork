@@ -9,6 +9,7 @@
 /// dispose stops following.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
@@ -51,8 +52,8 @@ WebworkDocument _document() => WebworkDocument.of(rootId: idRoot, sections: [
   ),
 ]);
 
-WebworkAppointment _appointment(String id, String title) =>
-    WebworkAppointment(id: id, title: title, start: at(12), end: at(13));
+CalendarAppointment _appointment(String id, String title) =>
+    CalendarAppointment(id: id, title: title, start: at(12), end: at(13));
 
 Future<WebworkAnnotationStore> _store() async {
   final store = WebworkSidecarAnnotationStore(

@@ -27,6 +27,12 @@ dependencies:
   # The index contract, the property-query evaluator and the backlink index.
   tom_core_query:
     path: ../../tom_ai/core/tom_core_query
+  # Calendar values: appointments, recurrence, occurrence edits, iCalendar.
+  tom_core_calendar:
+    path: ../../tom_ai/core/tom_core_calendar
+  # The date, time and repeat fields the appointment editor is built from.
+  tom_reusable_ui:
+    path: ../reusable/tom_reusable_ui
 
 dev_dependencies:
   # The storage port, media, cache and offline journal.

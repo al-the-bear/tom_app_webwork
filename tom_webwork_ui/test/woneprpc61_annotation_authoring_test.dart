@@ -22,6 +22,7 @@
 /// performed.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
@@ -225,7 +226,7 @@ void main() {
       final edit = await WebworkAppointmentAnnotationEdit.add(
         store,
         idText,
-        WebworkAppointment(
+        CalendarAppointment(
           id: 'c6100000-0000-4000-8000-0000000000a1',
           title: 'Review',
           start: DateTime.utc(2026, 9, 21, 9),

@@ -28,6 +28,8 @@ export 'src/merge_view/merge_view.dart';
 export 'src/sync_status/sync_indicator.dart';
 export 'src/sync_status/sync_presentation.dart';
 export 'src/after_build.dart';
+export 'src/calendar/date_time_fields.dart';
+export 'src/calendar/recurrence_field.dart';
 export 'src/trail/docked_run.dart';
 export 'src/trail/session_picker.dart';
 export 'src/trail/trail_controller.dart';

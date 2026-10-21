@@ -14,6 +14,7 @@
 /// arithmetic is here, without a Flutter binding.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -81,7 +82,7 @@ WebworkICalImportPlan planFor(WebworkDocument document, [String ics = _mixedIcs]
       target: document.sections[_idCalendar]!,
     );
 
-List<WebworkAppointment> appointmentsOf(WebworkDocument d) =>
+List<CalendarAppointment> appointmentsOf(WebworkDocument d) =>
     const WebworkCalendarCodec()
         .appointmentsFromSection(d.sections[_idCalendar]!);
 

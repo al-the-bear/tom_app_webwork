@@ -29,6 +29,7 @@ library;
 
 import 'dart:async';
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -939,13 +940,13 @@ class _WebworkSectionAnnotationPanelState
     final clock = _app.clock;
     final now = clock.now().toUtc();
     final start = DateTime.utc(now.year, now.month, now.day, now.hour);
-    final draft = WebworkAppointment(
+    final draft = CalendarAppointment(
       id: _uuid.v4(),
       title: '',
       start: start,
       end: start.add(const Duration(hours: 1)),
       createdIn:
-          WebworkAppointment.encodeOffset(clock.frame.offsetAt(start)),
+          CalendarAppointment.encodeOffset(clock.frame.offsetAt(start)),
     );
     final result = await edit(context, draft);
     if (result == null) return;
@@ -986,7 +987,7 @@ class _WebworkSectionAnnotationPanelState
             overflow: TextOverflow.ellipsis,
           ),
           subtitle: Text(
-            webworkDescribeTimes(appointment, local: _app.clock.frame),
+            calendarDescribeTimes(appointment, local: _app.clock.frame),
             style: theme.textTheme.labelSmall,
           ),
           onTap: widget.readOnly || edit == null
@@ -1029,7 +1030,7 @@ class _WebworkSectionAnnotationPanelState
   Future<void> _editAppointment(
     WebworkAnnotationStore store,
     WebworkAnnotationAppointmentEditor edit,
-    WebworkAppointment appointment,
+    CalendarAppointment appointment,
   ) async {
     // A detached copy, so a cancelled edit has changed nothing. The model is
     // mutable and the id is the store's update key: handing over the live

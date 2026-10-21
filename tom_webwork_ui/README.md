@@ -1034,7 +1034,7 @@ from a symbol face, then an emoji face, wherever one exists.
 
 `WebworkAppState.clock` is the one "now" and the one frame a day is read in
 for the calendar surfaces: the calendar body, the appointment editor and the
-annotation panel's appointment rows. It is `WebworkClock.system` — the
+annotation panel's appointment rows. It is `CalendarClock.system` — the
 device's clock and zone — unless a host or a test supplies another.
 
 ## The script editor seam (D33 §3)

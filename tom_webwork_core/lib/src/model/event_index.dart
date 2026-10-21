@@ -1,10 +1,9 @@
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:tom_core_query/tom_core_query.dart';
 
 import '../collaboration/annotation_store.dart';
-import '../ical/icalendar.dart';
 import '../query/index_sections.dart';
 import 'appointment.dart';
-import 'calendar_editing.dart';
 import 'change_event.dart';
 import 'document.dart';
 import 'section.dart';
@@ -25,22 +24,22 @@ import 'section_index_target.dart';
 /// The one thing that stayed behind is the widget key for an occurrence
 /// (`webworkCalendarEventKey`), which is exactly the part that needs a widget
 /// tree.
-class WebworkEventIndex with TomIndexQuery<WebworkAppointment> {
+class WebworkEventIndex with TomIndexQuery<CalendarAppointment> {
   static const _codec = WebworkCalendarCodec();
 
   /// The sections this index covers, in the order they were given.
   final List<WebworkSection> _sections;
 
   /// Parsed §5.3 bodies, by section id. Only `calendar` sections appear.
-  final Map<String, List<WebworkAppointment>> _stored;
+  final Map<String, List<CalendarAppointment>> _stored;
 
   /// §6.1 sidecar appointments by the section they are anchored on, in the
   /// store's own `allSections()` order.
-  final Map<String, List<WebworkAppointment>> _anchored;
+  final Map<String, List<CalendarAppointment>> _anchored;
 
   final WebworkAnnotationStore? _annotations;
 
-  List<TomIndexEntry<WebworkAppointment>>? _events;
+  List<TomIndexEntry<CalendarAppointment>>? _events;
 
   late final WebworkIndexSections _sectionFacts = WebworkIndexSections(
     () => _sections,
@@ -65,7 +64,7 @@ class WebworkEventIndex with TomIndexQuery<WebworkAppointment> {
   /// that can change without passing through one of them that was not already
   /// able to go stale in the caches themselves.
   @override
-  List<TomIndexEntry<WebworkAppointment>> get entries =>
+  List<TomIndexEntry<CalendarAppointment>> get entries =>
       _events ??= _materialise();
 
   /// The appointment's own fields by their D9 §2.2 names, and the two section
@@ -85,7 +84,7 @@ class WebworkEventIndex with TomIndexQuery<WebworkAppointment> {
   };
 
   @override
-  Object? valueOf(TomIndexEntry<WebworkAppointment> entry, String key) {
+  Object? valueOf(TomIndexEntry<CalendarAppointment> entry, String key) {
     if (!_sectionFacts.answersFor(entry.ownerId)) return null;
     final appointment = entry.payload;
     return switch (key) {
@@ -101,13 +100,13 @@ class WebworkEventIndex with TomIndexQuery<WebworkAppointment> {
     };
   }
 
-  List<TomIndexEntry<WebworkAppointment>> _materialise() {
-    final out = <TomIndexEntry<WebworkAppointment>>[];
+  List<TomIndexEntry<CalendarAppointment>> _materialise() {
+    final out = <TomIndexEntry<CalendarAppointment>>[];
     for (final section in _sections) {
       for (final appointment
-          in _stored[section.id] ?? const <WebworkAppointment>[]) {
+          in _stored[section.id] ?? const <CalendarAppointment>[]) {
         out.add(
-          TomIndexEntry<WebworkAppointment>(
+          TomIndexEntry<CalendarAppointment>(
             payload: appointment, id: appointment.id,
 
             ownerId: section.id,
@@ -119,7 +118,7 @@ class WebworkEventIndex with TomIndexQuery<WebworkAppointment> {
     for (final bucket in _anchored.entries) {
       for (final appointment in bucket.value) {
         out.add(
-          TomIndexEntry<WebworkAppointment>(
+          TomIndexEntry<CalendarAppointment>(
             payload: appointment, id: appointment.id,
 
             ownerId: bucket.key,
@@ -262,7 +261,7 @@ class WebworkEventIndex with TomIndexQuery<WebworkAppointment> {
   /// [eventsOn] materializes each occurrence as a standalone appointment
   /// (D9 §4.2), so a row alone cannot answer "does this repeat?". The §4.4
   /// occurrence actions all need the series, and this is where they get it.
-  WebworkAppointment? seriesOf(String appointmentId) {
+  CalendarAppointment? seriesOf(String appointmentId) {
     for (final e in entries) {
       if (e.payload.id == appointmentId) return e.payload;
     }
@@ -275,11 +274,11 @@ class WebworkEventIndex with TomIndexQuery<WebworkAppointment> {
   /// materialized as its own event carrying *that occurrence's* start and
   /// end — otherwise a weekly meeting would paint its first start on every
   /// day it recurs. Multi-day appointments appear on every day they span.
-  List<TomIndexEntry<WebworkAppointment>> eventsOn(DateTime day) {
-    final result = <TomIndexEntry<WebworkAppointment>>[
+  List<TomIndexEntry<CalendarAppointment>> eventsOn(DateTime day) {
+    final result = <TomIndexEntry<CalendarAppointment>>[
       for (final e in entries)
         for (final occurrence in e.payload.occurrencesOn(day))
-          TomIndexEntry<WebworkAppointment>(
+          TomIndexEntry<CalendarAppointment>(
             payload: occurrence, id: occurrence.id,
 
             ownerId: e.ownerId,
@@ -307,20 +306,20 @@ class WebworkEventIndex with TomIndexQuery<WebworkAppointment> {
   ///
   /// The §4.2 expander is untouched and stays UTC-only: this computes the UTC
   /// window the day occupies in [frame] and asks the expander about that.
-  List<TomIndexEntry<WebworkAppointment>> eventsOnDayIn(
+  List<TomIndexEntry<CalendarAppointment>> eventsOnDayIn(
     DateTime date,
-    WebworkTimeFrame frame,
+    CalendarTimeFrame frame,
   ) {
     final windowFrom = frame.instant(date.year, date.month, date.day);
     final windowTo = frame.instant(date.year, date.month, date.day + 1);
     final utcDay = DateTime.utc(date.year, date.month, date.day);
 
-    final result = <TomIndexEntry<WebworkAppointment>>[];
+    final result = <TomIndexEntry<CalendarAppointment>>[];
     for (final e in entries) {
       if (e.payload.allDay) {
         for (final occurrence in e.payload.occurrencesOn(utcDay)) {
           result.add(
-            TomIndexEntry<WebworkAppointment>(
+            TomIndexEntry<CalendarAppointment>(
               payload: occurrence, id: occurrence.id,
 
               ownerId: e.ownerId,
@@ -351,7 +350,7 @@ class WebworkEventIndex with TomIndexQuery<WebworkAppointment> {
                 !occurrence.start.isBefore(windowFrom));
         if (!covers) continue;
         result.add(
-          TomIndexEntry<WebworkAppointment>(
+          TomIndexEntry<CalendarAppointment>(
             payload: occurrence, id: occurrence.id,
 
             ownerId: e.ownerId,
@@ -365,16 +364,16 @@ class WebworkEventIndex with TomIndexQuery<WebworkAppointment> {
   }
 
   static int _byStartThenId(
-    TomIndexEntry<WebworkAppointment> a,
-    TomIndexEntry<WebworkAppointment> b,
+    TomIndexEntry<CalendarAppointment> a,
+    TomIndexEntry<CalendarAppointment> b,
   ) {
     final byStart = a.payload.start.compareTo(b.payload.start);
     return byStart != 0 ? byStart : a.payload.id.compareTo(b.payload.id);
   }
 
   /// The events as iCalendar export entries (section anchor preserved).
-  List<WebworkICalEvent> toICalEvents() => [
+  List<ICalendarEvent> toICalEvents() => [
     for (final e in entries)
-      WebworkICalEvent(appointment: e.payload, sectionId: e.ownerId),
+      ICalendarEvent(appointment: e.payload, anchor: e.ownerId),
   ];
 }

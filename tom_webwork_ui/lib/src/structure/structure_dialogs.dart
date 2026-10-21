@@ -5,6 +5,7 @@
 /// something the operation would then refuse on principle.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -116,7 +117,7 @@ List<_Unit>? _unitsOf(WebworkSection section) {
         ))
           _Unit(
             a.id,
-            '${WebworkAppointment.encodeDate(a.start)} — ${_short(a.title)}',
+            '${CalendarAppointment.encodeDate(a.start)} — ${_short(a.title)}',
           ),
       ];
     case WebworkSectionType.container:

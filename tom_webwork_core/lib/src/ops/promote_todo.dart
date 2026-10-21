@@ -169,7 +169,7 @@ Map<String, Object?> _textContent(
 /// **An undated item refuses the whole promotion**, which is D5 §2 rule 1: an
 /// extraction never invents data and is never partial, and where the target
 /// cannot hold the incomplete result it is refused with the items named.
-/// `WebworkAppointment` requires `start` and `end`, so a calendar is such a
+/// `CalendarAppointment` requires `start` and `end`, so a calendar is such a
 /// target — there is no appointment with an unset date to open an editor on.
 /// Inventing a date is forbidden, and extracting only the dated items is the
 /// partial operation `WebworkBoardDrop.plan` also refuses to be.

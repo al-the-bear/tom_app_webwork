@@ -24,6 +24,7 @@ library;
 
 import 'dart:io';
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:test/test.dart';
 import 'package:tom_crypto/protected_value.dart';
@@ -189,15 +190,15 @@ WebworkSection sheetSection() {
   return section;
 }
 
-List<WebworkAppointment> sampleAppointments() => [
-      WebworkAppointment(
+List<CalendarAppointment> sampleAppointments() => [
+      CalendarAppointment(
         id: 'ap-2',
         title: 'Retro',
         start: DateTime.utc(2026, 8, 5, 15),
         end: DateTime.utc(2026, 8, 5, 16),
         location: 'Room 2',
       ),
-      WebworkAppointment(
+      CalendarAppointment(
         id: 'ap-1',
         title: 'Standup',
         start: DateTime.utc(2026, 8, 4, 9),

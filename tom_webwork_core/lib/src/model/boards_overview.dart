@@ -13,10 +13,10 @@
 /// exactly where it would otherwise have grown.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:tom_core_query/tom_core_query.dart';
 
 import '../query/index_sections.dart';
-import 'appointment.dart';
 import 'todo.dart';
 import '../categories/category_resolver.dart';
 import '../collaboration/annotation_store.dart';
@@ -121,7 +121,7 @@ class WebworkWorkspaceTodo {
 /// panel §9 gives the cross-cutting views to.
 class WebworkWorkspaceEvent {
   final String documentLocator;
-  final TomIndexEntry<WebworkAppointment> event;
+  final TomIndexEntry<CalendarAppointment> event;
 
   const WebworkWorkspaceEvent({
     required this.documentLocator,

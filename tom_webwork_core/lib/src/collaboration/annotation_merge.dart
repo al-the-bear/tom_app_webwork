@@ -11,10 +11,10 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:tom_basics/utilities.dart';
 import '../model/annotation.dart';
-import '../model/appointment.dart';
 import '../model/collaboration.dart';
 import '../model/comment.dart';
 
@@ -144,7 +144,7 @@ WebworkAnnotationMergeResult webworkMergeAnnotations(
       conflicts: conflicts,
     );
 
-    _mergeKind<WebworkAppointment>(
+    _mergeKind<CalendarAppointment>(
       sectionId: sectionId,
       kind: WebworkAnnotationKind.appointment,
       base: base.sections[sectionId]?.appointments ?? const [],

@@ -8,23 +8,23 @@
 /// different UTC day than the one displayed.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-Future<WebworkAppointment> edit(
+Future<CalendarAppointment> edit(
   WidgetTester t,
-  WebworkAppointment initial,
+  CalendarAppointment initial,
   Future<void> Function() act,
 ) async {
-  WebworkAppointment? saved;
+  CalendarAppointment? saved;
   await t.pumpWidget(MaterialApp(
     home: Scaffold(
       body: SingleChildScrollView(
         child: WebworkAppointmentEditor(
           initial: initial,
-          frame: WebworkTimeFrame.device,
+          frame: CalendarTimeFrame.device,
           onSubmit: (value) => saved = value,
         ),
       ),
@@ -52,7 +52,7 @@ void main() {
   ]) {
     testWidgets('WONEPRPD14-E1 $name: all-day is the date that was shown',
         (t) async {
-      final initial = WebworkAppointment(
+      final initial = CalendarAppointment(
         id: 'a',
         title: 'Dinner',
         start: local.toUtc(),
@@ -75,7 +75,7 @@ void main() {
 
   testWidgets('WONEPRPD14-E2: back to timed is nine o\'clock on the device',
       (t) async {
-    final initial = WebworkAppointment(
+    final initial = CalendarAppointment(
       id: 'a',
       title: 'Offsite',
       allDay: true,
@@ -89,7 +89,7 @@ void main() {
 
     expect(saved.allDay, isFalse);
     expect(saved.start.toLocal().hour,
-        WebworkAppointmentEditing.defaultStartHour);
+        CalendarAppointmentEditing.defaultStartHour);
     expect(saved.start.toLocal().day, 22);
   });
 
@@ -100,7 +100,7 @@ void main() {
       DateTime(2026, 7, 22, 0, 30),
       DateTime(2026, 7, 22, 23, 30),
     ]) {
-      final initial = WebworkAppointment(
+      final initial = CalendarAppointment(
         id: 'a',
         title: 'Class',
         start: local.toUtc(),
@@ -134,11 +134,11 @@ void main() {
       'and saved back unchanged', (t) async {
     final local = DateTime(2026, 7, 22, 23, 30);
     final start = local.toUtc();
-    final stored = WebworkRecurrenceEditing.shiftDays(
-      WebworkRecurrenceRule.tryParse('FREQ=WEEKLY;BYDAY=WE')!,
-      -WebworkTimeFrame.device.dayShift(start),
+    final stored = CalendarRecurrenceEditing.shiftDays(
+      CalendarRecurrenceRule.tryParse('FREQ=WEEKLY;BYDAY=WE')!,
+      -CalendarTimeFrame.device.dayShift(start),
     ).format();
-    final initial = WebworkAppointment(
+    final initial = CalendarAppointment(
       id: 'a',
       title: 'Class',
       start: start,
@@ -156,7 +156,7 @@ void main() {
   testWidgets('WONEPRPD14-E5: "until" is a day, and a timed series ends when '
       'that day ends on the device', (t) async {
     final local = DateTime(2026, 7, 22, 23, 30);
-    final initial = WebworkAppointment(
+    final initial = CalendarAppointment(
       id: 'a',
       title: 'Class',
       start: local.toUtc(),

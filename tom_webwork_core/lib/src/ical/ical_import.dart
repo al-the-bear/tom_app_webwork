@@ -13,6 +13,7 @@
 /// document. The shell only chooses whether to go ahead.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:meta/meta.dart';
 import 'package:uuid/uuid.dart';
 
@@ -126,11 +127,11 @@ class WebworkICalImportPlan {
   final String targetId;
 
   /// Incoming appointments whose `UID` is not yet in the target.
-  final List<WebworkAppointment> added;
+  final List<CalendarAppointment> added;
 
   /// Incoming appointments whose `UID` already names a stored one, which they
   /// replace field-for-field (§6.2's idempotent re-import).
-  final List<WebworkAppointment> updated;
+  final List<CalendarAppointment> updated;
 
   /// `VTODO`s the codec decoded (§6.3) that a *calendar* section cannot hold.
   ///
@@ -145,16 +146,16 @@ class WebworkICalImportPlan {
 
   /// Appointments anchored on a calendar section **other than the target**,
   /// by that section's id. They go into that section's body.
-  final Map<String, List<WebworkAppointment>> _appointmentsElsewhere;
+  final Map<String, List<CalendarAppointment>> _appointmentsElsewhere;
 
   /// Todos anchored on a C3 section, by that section's id. They go into that
   /// section's body, and the destination picker is not asked about them.
   final Map<String, List<WebworkTodo>> _todosElsewhere;
 
   /// Appointments that go to the folder's annotation store, each anchored on
-  /// the section its [WebworkICalEvent.sectionId] names.
+  /// the section its [ICalendarEvent.sectionId] names.
   @visibleForTesting
-  final List<WebworkICalEvent> annotatedAppointments;
+  final List<ICalendarEvent> annotatedAppointments;
 
   /// Todos that go to the folder's annotation store, anchored likewise.
   @visibleForTesting
@@ -167,7 +168,7 @@ class WebworkICalImportPlan {
   /// The component is still imported — into the target, or offered to the
   /// destination picker — so what is lost is where it belonged, and §6.2's
   /// premise is that a reinterpretation is announced.
-  final List<WebworkICalWarning> _lostAnchors;
+  final List<ICalendarWarning> _lostAnchors;
 
   /// C3 sections in the same document that [unplacedTodos] could be written
   /// into, in document order.
@@ -183,18 +184,18 @@ class WebworkICalImportPlan {
     required this.updated,
     required this.unplacedTodos,
     required this.todoTargets,
-    required Map<String, List<WebworkAppointment>> appointmentsElsewhere,
+    required Map<String, List<CalendarAppointment>> appointmentsElsewhere,
     required Map<String, List<WebworkTodo>> todosElsewhere,
     required this.annotatedAppointments,
     required this.annotatedTodos,
-    required List<WebworkICalWarning> lostAnchors,
+    required List<ICalendarWarning> lostAnchors,
   })  : _appointmentsElsewhere = appointmentsElsewhere,
         _todosElsewhere = todosElsewhere,
         _lostAnchors = lostAnchors;
 
   /// Everything the decode reinterpreted or discarded (D9 §6.2), followed by
   /// the anchors this document could not honour.
-  List<WebworkICalWarning> get warnings => [...import.warnings, ..._lostAnchors];
+  List<ICalendarWarning> get warnings => [...import.warnings, ..._lostAnchors];
 
   /// How many components go back to a section their anchor names, rather than
   /// to the target or the picker.
@@ -227,9 +228,9 @@ class WebworkICalImportPlan {
   /// Ordered here rather than in the dialog so that what a user sees does not
   /// depend on the order the codec happened to discover the defects in — and
   /// so the ordering is testable without a widget.
-  Map<WebworkICalWarningKind, List<WebworkICalWarning>> get warningsByKind {
-    final byKind = <WebworkICalWarningKind, List<WebworkICalWarning>>{};
-    for (final kind in WebworkICalWarningKind.values) {
+  Map<ICalendarWarningKind, List<ICalendarWarning>> get warningsByKind {
+    final byKind = <ICalendarWarningKind, List<ICalendarWarning>>{};
+    for (final kind in ICalendarWarningKind.values) {
       final of = warnings.where((w) => w.kind == kind).toList();
       if (of.isNotEmpty) byKind[kind] = of;
     }
@@ -265,7 +266,7 @@ class WebworkICalImportPlan {
     };
     final storedIds = storedById.keys.toSet();
     final document = target.document;
-    final lostAnchors = <WebworkICalWarning>[];
+    final lostAnchors = <ICalendarWarning>[];
 
     /// Where [anchor] sends a component of [bodyType], or null to treat it as
     /// unanchored.
@@ -294,16 +295,16 @@ class WebworkICalImportPlan {
       return _Route.annotation;
     }
 
-    final added = <WebworkAppointment>[];
-    final updated = <WebworkAppointment>[];
-    final appointmentsElsewhere = <String, List<WebworkAppointment>>{};
-    final annotatedAppointments = <WebworkICalEvent>[];
+    final added = <CalendarAppointment>[];
+    final updated = <CalendarAppointment>[];
+    final appointmentsElsewhere = <String, List<CalendarAppointment>>{};
+    final annotatedAppointments = <ICalendarEvent>[];
     // Last occurrence of a repeated UID wins, so a file that names the same
     // event twice plans one write rather than an order-dependent two.
     final seen = <String, int>{};
     for (final event in import.events) {
       final appointment = event.appointment;
-      final anchor = event.sectionId;
+      final anchor = event.anchor;
       switch (route(anchor, appointment.id, WebworkSectionType.calendar,
           (b) => b.appointments.any((a) => a.id == appointment.id))) {
         case _Route.body:
@@ -333,14 +334,14 @@ class WebworkICalImportPlan {
     // already imported each override as a standalone appointment, and the
     // occurrence it replaces joins the EXDATE of the series this section
     // holds (D9 §4.4). The series is updated, never replaced.
-    final orphanedOverrides = <WebworkICalWarning>[];
-    final exdated = <String, WebworkAppointment>{};
+    final orphanedOverrides = <ICalendarWarning>[];
+    final exdated = <String, CalendarAppointment>{};
     for (final d in import.detachedOccurrences) {
       final stored = exdated[d.seriesId] ?? storedById[d.seriesId];
       if (stored == null || stored.allDay != d.isDate) {
         orphanedOverrides.add(
-          WebworkICalWarning(
-            kind: WebworkICalWarningKind.detachedOccurrence,
+          ICalendarWarning(
+            kind: ICalendarWarningKind.detachedOccurrence,
             uid: d.seriesId,
             message: stored == null
                 ? 'the overridden series ${d.seriesId} is not in this calendar; '
@@ -396,10 +397,10 @@ class WebworkICalImportPlan {
     );
   }
 
-  static WebworkICalWarning _lostAnchor(
+  static ICalendarWarning _lostAnchor(
           String uid, String anchor, String why) =>
-      WebworkICalWarning(
-        kind: WebworkICalWarningKind.droppedProperty,
+      ICalendarWarning(
+        kind: ICalendarWarningKind.droppedProperty,
         uid: uid,
         message: 'X-WEBWORK-SECTION anchors this on section $anchor, $why; '
             'it is imported without the anchor',
@@ -589,7 +590,7 @@ class WebworkICalImportPlan {
     const label = 'Import calendar';
     final edits = <WebworkAnnotationEdit>[];
     for (final event in annotatedAppointments) {
-      final section = event.sectionId!;
+      final section = event.anchor!;
       final held = annotations
           .annotationsFor(section)
           .appointments
@@ -678,7 +679,7 @@ class WebworkICalImportPlan {
     if (isEmpty) return null;
     const codec = WebworkCalendarCodec();
     final incoming = {for (final a in [...updated, ...added]) a.id: a};
-    final merged = <WebworkAppointment>[
+    final merged = <CalendarAppointment>[
       for (final stored in codec.appointmentsFromSection(target))
         incoming.remove(stored.id) ?? stored,
       ...incoming.values,

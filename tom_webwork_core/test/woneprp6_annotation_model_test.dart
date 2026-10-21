@@ -16,6 +16,7 @@
 /// migration. The rest is the shared substrate those guarantees rest on.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -80,8 +81,8 @@ WebworkAnnotatedTodo fullTodo({
       ),
     );
 
-WebworkAppointment appointment({String id = idAppointment}) =>
-    WebworkAppointment(
+CalendarAppointment appointment({String id = idAppointment}) =>
+    CalendarAppointment(
       id: id,
       title: 'Review call',
       start: DateTime.utc(2026, 8, 4, 14),

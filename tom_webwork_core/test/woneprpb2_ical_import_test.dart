@@ -10,6 +10,7 @@
 /// asserted through a widget.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:test/test.dart';
 
@@ -41,7 +42,7 @@ const _idCalendar = 'c0000000-0000-4000-8000-000000000001';
 /// Ownership is load-bearing, not decoration: a §7 inverse is replayed against
 /// the document that recorded it ([WebworkMutation.undo]), so a plan applied to
 /// an orphan section would hand back an inverse nothing could undo.
-WebworkSection calendarSection({List<WebworkAppointment> appointments = const []}) {
+WebworkSection calendarSection({List<CalendarAppointment> appointments = const []}) {
   final document = WebworkDocument(rootId: _idCalendar);
   final section = WebworkSection(
     id: _idCalendar,
@@ -66,10 +67,10 @@ void main() {
 
       expect(
         plan.warningsByKind.keys,
-        containsAll(<WebworkICalWarningKind>[
-          WebworkICalWarningKind.assumedUtc,
-          WebworkICalWarningKind.droppedProperty,
-          WebworkICalWarningKind.skippedComponent,
+        containsAll(<ICalendarWarningKind>[
+          ICalendarWarningKind.assumedUtc,
+          ICalendarWarningKind.droppedProperty,
+          ICalendarWarningKind.skippedComponent,
         ]),
         reason: 'the TZID event, the ORGANIZER and the malformed VEVENT each '
             'raise a distinct kind; a report missing one is the silence '
@@ -89,7 +90,7 @@ void main() {
     test('every grouped warning keeps the UID it came from', () {
       final plan = planFor(_foreignIcs, calendarSection());
       final skipped =
-          plan.warningsByKind[WebworkICalWarningKind.skippedComponent]!;
+          plan.warningsByKind[ICalendarWarningKind.skippedComponent]!;
 
       expect(skipped.single.uid, 'broken@example.com',
           reason: 'D9 §6.2 lists the offending component, not just the count');
@@ -97,8 +98,8 @@ void main() {
 
     test('a clean export produces no warnings but still plans the write', () {
       final clean = const WebworkICalendarCodec().encode(events: [
-        WebworkICalEvent(
-          appointment: WebworkAppointment(
+        ICalendarEvent(
+          appointment: CalendarAppointment(
             id: 'a@example.com',
             title: 'Review',
             start: DateTime.utc(2026, 6, 10, 9),
@@ -124,7 +125,7 @@ void main() {
 
     test('a UID already in the target updates in place (§6.2 idempotence)', () {
       final target = calendarSection(appointments: [
-        WebworkAppointment(
+        CalendarAppointment(
           id: 'standup@example.com',
           title: 'Stale title',
           start: DateTime.utc(2020),
@@ -216,7 +217,7 @@ void main() {
 
     test('revert restores the exact prior content and timestamp', () {
       final target = calendarSection(appointments: [
-        WebworkAppointment(
+        CalendarAppointment(
           id: 'kept@example.com',
           title: 'Untouched',
           start: DateTime.utc(2026),

@@ -107,6 +107,7 @@ library;
 
 import 'dart:io';
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:test/test.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -145,7 +146,7 @@ WebworkSectionAnnotations seedBucket(String sectionId) =>
         ),
       ],
       appointments: [
-        WebworkAppointment(
+        CalendarAppointment(
           id: _uuid.v4(),
           title: 'Corpus appointment',
           start: DateTime.utc(2026, 8, 10, 14),

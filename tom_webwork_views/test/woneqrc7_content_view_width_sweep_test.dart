@@ -29,6 +29,7 @@
 /// text does not hold one line of 22 px text.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
@@ -235,9 +236,9 @@ Map<String, Object?> delta(String text) => {
                 {
                   'id': 'a$n',
                   'title': longTitle(n),
-                  'start': WebworkAppointment.encodeTime(
+                  'start': CalendarAppointment.encodeTime(
                       noon.add(Duration(minutes: 30 * n))),
-                  'end': WebworkAppointment.encodeTime(
+                  'end': CalendarAppointment.encodeTime(
                       noon.add(Duration(minutes: 30 * n + 45))),
                   'location': unbreakable,
                   'description': longTitle(n + 8),
@@ -245,8 +246,8 @@ Map<String, Object?> delta(String text) => {
               {
                 'id': 'allday',
                 'title': 'All-day review — ${longTitle(20)}',
-                'start': WebworkAppointment.encodeDate(noon),
-                'end': WebworkAppointment.encodeDate(
+                'start': CalendarAppointment.encodeDate(noon),
+                'end': CalendarAppointment.encodeDate(
                     noon.add(const Duration(days: 1))),
                 'allDay': true,
               },

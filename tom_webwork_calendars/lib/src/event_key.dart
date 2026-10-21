@@ -1,6 +1,6 @@
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/widgets.dart';
 import 'package:tom_core_query/tom_core_query.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// The widget key an occurrence of [appointmentId] starting at
 /// [occurrenceStart] carries — the one definition, shared by the view and by
@@ -19,7 +19,7 @@ ValueKey<String> webworkCalendarEventKey(
         '${occurrenceStart.toUtc().toIso8601String()}');
 
 /// [webworkCalendarEventKey] for this event's own occurrence.
-extension WebworkCalendarEventKey on TomIndexEntry<WebworkAppointment> {
+extension WebworkCalendarEventKey on TomIndexEntry<CalendarAppointment> {
   ValueKey<String> get key =>
       webworkCalendarEventKey(payload.id, payload.start);
 }

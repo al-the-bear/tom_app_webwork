@@ -8,6 +8,7 @@
 /// here; the widget test asserts only what a widget adds.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -186,7 +187,7 @@ void main() {
       final store = await folderStore();
       await store.addAppointment(
         idTextA,
-        WebworkAppointment(
+        CalendarAppointment(
           id: 'anchored',
           title: 'Chapter review',
           start: DateTime.utc(2026, 7, 22, 14),

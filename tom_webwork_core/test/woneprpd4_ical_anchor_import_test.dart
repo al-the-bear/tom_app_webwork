@@ -13,6 +13,7 @@
 /// honoured is reported, never dropped quietly.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -87,7 +88,7 @@ List<String> todoIds(WebworkDocument doc, String sectionId) => [
         t.id,
     ];
 
-Iterable<WebworkICalWarning> lost(WebworkICalImportPlan p) => p.warnings
+Iterable<ICalendarWarning> lost(WebworkICalImportPlan p) => p.warnings
     .where((w) => w.message.contains('X-WEBWORK-SECTION'));
 
 void main() {
@@ -109,7 +110,7 @@ void main() {
           annotations: store);
 
       expect(p.added, isEmpty, reason: 'it is not the target\'s');
-      expect(p.annotatedAppointments.single.sectionId, idText);
+      expect(p.annotatedAppointments.single.anchor, idText);
       expect(lost(p), isEmpty);
 
       await p.apply(doc.sections[idCalendar]!,
@@ -162,7 +163,7 @@ void main() {
         'updated there, even where the body could hold it', () async {
       await store.addAppointment(
           idOtherCalendar,
-          WebworkAppointment(
+          CalendarAppointment(
             id: 'b@x',
             title: 'Old title',
             start: DateTime.utc(2026, 6, 1, 9),
@@ -205,7 +206,7 @@ void main() {
       expect(p.added.single.id, 'e@x', reason: 're-homed into the target');
       expect(p.unplacedTodos.single.todo.id, 'w@x');
       expect(lost(p), hasLength(2));
-      expect(lost(p).first.kind, WebworkICalWarningKind.droppedProperty);
+      expect(lost(p).first.kind, ICalendarWarningKind.droppedProperty);
       expect(lost(p).first.uid, 'e@x');
       expect(lost(p).first.message, contains(idGone));
       expect(lost(p).first.message, contains('not in this document'));
@@ -228,7 +229,7 @@ void main() {
         'anything is written', () {
       final p = plan(doc, [event('e@x', 'Elsewhere', anchor: idGone)],
           annotations: store);
-      expect(p.warningsByKind[WebworkICalWarningKind.droppedProperty],
+      expect(p.warningsByKind[ICalendarWarningKind.droppedProperty],
           isNotEmpty);
       expect(appointmentIds(doc, idCalendar), isEmpty);
     });
@@ -308,7 +309,7 @@ void main() {
       const WebworkCalendarCodec().storeAppointmentsInSection(
         doc.sections[idCalendar]!,
         [
-          WebworkAppointment(
+          CalendarAppointment(
             id: 'body@x',
             title: 'Standup',
             start: DateTime.utc(2026, 6, 10, 9),
@@ -318,7 +319,7 @@ void main() {
       );
       await store.addAppointment(
           idText,
-          WebworkAppointment(
+          CalendarAppointment(
             id: 'note@x',
             title: 'Review this paragraph',
             start: DateTime.utc(2026, 6, 11, 9),

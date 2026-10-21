@@ -8,7 +8,7 @@
 /// compares it with is derived from the same expression.
 library;
 
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 
 /// The instant at which this machine's clock reads the given wall time.
 DateTime at(int year, int month, int day,
@@ -18,7 +18,7 @@ DateTime at(int year, int month, int day,
 /// [at] in the D9 §2.2 wire form, for a fixture written as stored content.
 String wire(int year, int month, int day,
         [int hour = 0, int minute = 0, int second = 0]) =>
-    WebworkAppointment.encodeTime(at(year, month, day, hour, minute, second));
+    CalendarAppointment.encodeTime(at(year, month, day, hour, minute, second));
 
 /// A calendar day as the grid names it: a date, with no moment in it.
 DateTime day(int year, int month, int day) => DateTime(year, month, day);
@@ -27,9 +27,9 @@ DateTime day(int year, int month, int day) => DateTime(year, month, day);
 /// timed series starting at [start]: the days it names, moved from the
 /// device's days to the UTC days a rule is evaluated on.
 String storedRule(String shown, DateTime start) =>
-    WebworkRecurrenceEditing.shiftDays(
-      WebworkRecurrenceRule.tryParse(shown)!,
-      -WebworkTimeFrame.device.dayShift(start),
+    CalendarRecurrenceEditing.shiftDays(
+      CalendarRecurrenceRule.tryParse(shown)!,
+      -CalendarTimeFrame.device.dayShift(start),
     ).format();
 
 /// The D9 §2.2 canonical form of a timed value.
@@ -38,7 +38,7 @@ final RegExp canonicalTimestamp =
 
 /// A clock stopped at noon on [date] on this machine's wall clock, reading
 /// days in the device's frame — what the calendar opens on in these suites.
-WebworkClock deviceClockOn(DateTime date) => WebworkClock(
+CalendarClock deviceClockOn(DateTime date) => CalendarClock(
       now: () => DateTime(date.year, date.month, date.day, 12),
-      frame: WebworkTimeFrame.device,
+      frame: CalendarTimeFrame.device,
     );

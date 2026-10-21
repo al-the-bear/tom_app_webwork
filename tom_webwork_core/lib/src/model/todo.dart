@@ -4,7 +4,7 @@
 /// content type, and the DeepWork task model. The two enums below are the
 /// single normative source for every todo-shaped thing in Webwork — including
 /// the D11 collaboration todos and the VTODO mapping in D16 §4.2 — which is
-/// why they live in `tom_webwork_core` next to [WebworkAppointment] rather
+/// why they live in `tom_webwork_core` next to [CalendarAppointment] rather
 /// than in the (not yet built) C3 package.
 library;
 

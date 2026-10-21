@@ -115,6 +115,9 @@ dependencies:
   # The formula engine: grammar, function library, recalculation, lowering.
   tom_core_formula:
     path: ../../tom_ai/core/tom_core_formula
+  # Calendar values: appointments, recurrence, occurrence edits, iCalendar.
+  tom_core_calendar:
+    path: ../../tom_ai/core/tom_core_calendar
 
 dev_dependencies:
   # tool/future_expectations.dart reads the suites with their types resolved:

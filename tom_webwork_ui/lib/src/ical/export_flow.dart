@@ -18,6 +18,7 @@
 /// and every task, body and annotation alike.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -192,7 +193,7 @@ String _counted(int events, int todos) {
 /// that a bare `WebworkCalendarCodec` call would also answer. One path, so the
 /// two scopes cannot disagree about what an event *is* — the anchors the
 /// exported `X-WEBWORK-SECTION` carries come from the index in both.
-List<WebworkICalEvent> _eventsFor(
+List<ICalendarEvent> _eventsFor(
   WebworkAppState app,
   String locator,
   WebworkDocument document,

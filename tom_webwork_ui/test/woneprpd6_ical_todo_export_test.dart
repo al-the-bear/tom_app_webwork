@@ -5,6 +5,7 @@
 /// appears with, which scopes each is offered, and what each writes.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
@@ -98,7 +99,7 @@ WebworkDocument _doc() {
   const WebworkCalendarCodec().storeAppointmentsInSection(
     d.sections[_idCalendar]!,
     [
-      WebworkAppointment(
+      CalendarAppointment(
         id: 'standup',
         title: 'Standup',
         start: DateTime.utc(2026, 6, 10, 9),

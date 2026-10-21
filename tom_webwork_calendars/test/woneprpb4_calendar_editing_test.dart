@@ -14,6 +14,7 @@
 /// byte-identically (§4.3, degrade never delete).
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
@@ -91,10 +92,10 @@ final windowTo = at(2026, 8, 12, 23, 59, 59);
 
 const _codec = WebworkCalendarCodec();
 
-List<WebworkAppointment> stored(WebworkSection section) =>
+List<CalendarAppointment> stored(WebworkSection section) =>
     _codec.appointmentsFromSection(section);
 
-WebworkAppointment storedById(WebworkSection section, String id) =>
+CalendarAppointment storedById(WebworkSection section, String id) =>
     stored(section).firstWhere((a) => a.id == id);
 
 /// The calendar mounted over [section] as the *live* object it writes back to.
@@ -241,7 +242,7 @@ void main() {
       // one — visible only as "it stopped repeating".
       final rule = storedById(section, 'a1').recurrenceRule;
       expect(rule, isNotNull);
-      expect(rule!.freq, WebworkRecurrenceFreq.weekly);
+      expect(rule!.freq, CalendarRecurrenceFreq.weekly);
       final occurrences =
           storedById(section, 'a1').occurrencesIn(windowFrom, windowTo);
       expect(occurrences, hasLength(4));

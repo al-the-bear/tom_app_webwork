@@ -13,6 +13,7 @@
 /// cancelling writes nothing, and that applying is one reversible step.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
@@ -140,7 +141,7 @@ Future<WebworkAppState> openCalendar(
   return state;
 }
 
-List<WebworkAppointment> storedIn(WebworkAppState state) =>
+List<CalendarAppointment> storedIn(WebworkAppState state) =>
     const WebworkCalendarCodec().appointmentsFromSection(
         state.workspace.documents[_locator]!.sections[_idCalendar]!);
 
@@ -183,9 +184,9 @@ void main() {
 
     expect(find.byKey(const Key('webwork-ical-review')), findsOneWidget);
     for (final kind in const [
-      WebworkICalWarningKind.assumedUtc,
-      WebworkICalWarningKind.droppedProperty,
-      WebworkICalWarningKind.skippedComponent,
+      ICalendarWarningKind.assumedUtc,
+      ICalendarWarningKind.droppedProperty,
+      ICalendarWarningKind.skippedComponent,
     ]) {
       expect(find.text(webworkICalWarningKindLabel(kind)), findsOneWidget,
           reason: 'D9 §6.2 groups the report by kind — a missing group is the '

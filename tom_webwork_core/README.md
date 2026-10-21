@@ -168,6 +168,15 @@ cannot — and an anchor that cannot be honoured is in the plan's warnings
 before anything is written. `apply` records the document writes and the
 annotation writes as one history entry.
 
+**The calendar model is `tom_core_calendar`'s.** The appointment
+(`CalendarAppointment`), the recurrence subset, the occurrence and form
+transforms, the time frames and clock, times in words, tasks and the RFC 5545
+codec (`ICalendarCodec`) are that package's. What is core's is the §5.3 body
+codec (`WebworkCalendarCodec`), the event index, the import plan, and
+`WebworkICalendarCodec` — Webwork's dialect over the shared codec: its
+`PRODID`, `X-WEBWORK` for the extension properties, and a D8 todo mapped onto a
+`CalendarTask` and back on the §6.3 priority bands.
+
 **An import never aborts (D9 §6.2).** `WebworkICalendarCodec.decode` skips a
 component the model cannot hold — a timed `DTEND`, `DURATION` or `EXDATE` on
 an all-day event — and lists it as `skippedComponent`; the rest of the file is
@@ -186,7 +195,7 @@ appointment of its own, reports its own. The real-provider fixtures under
 the codec to what services actually write; `tool/provider_ics/scrub_ics.py`
 turns a real export into one.
 
-**The recurrence subset is exact (D9 §4.1).** `WebworkRecurrenceRule.tryParse`
+**The recurrence subset is exact (D9 §4.1).** `CalendarRecurrenceRule.tryParse`
 accepts the parts in the combinations §4.1 names and refuses everything
 else — a repeated part, `COUNT` with `UNTIL`, a timed `UNTIL` without `Z`,
 `BYDAY`/`BYMONTHDAY` on `DAILY` or `YEARLY`, `BYMONTHDAY` on `WEEKLY`, and on
@@ -202,7 +211,7 @@ what the editor's custom-recurrence badge announces.
 **A calendar prints its occurrences (D9 §8.2).** `WebworkCalendarCodec.project`
 lists one `<when> — <title> (<location>)` line per occurrence inside the print
 window, date-ordered across appointments, with the description as an indented
-paragraph and the rule in words (`webworkDescribeRecurrence`) under a series'
+paragraph and the rule in words (`calendarDescribeRecurrence`) under a series'
 first printed occurrence. The window is the document's, not a screen's: every
 base occurrence plus every occurrence of a bounded series (capped at
 `WebworkCalendarCodec.maxPrintedOccurrences`, with a "… and N more" line); an
@@ -216,11 +225,11 @@ the frame given, which is what a calendar grid needs — an event at 23:00 in
 UTC+8 is stored on the previous UTC day. All-day events are exempt (§3.3) and
 are matched against their date in both. The §4.2 expander is untouched and
 stays UTC-only; the framed query computes the UTC window the day occupies in
-its frame and asks the expander about that. `WebworkClock` pairs a "now" with
-the frame an editor reads days in: `WebworkClock.system` is the device's clock
-and zone, and `WebworkClock.fixed` stops it at an instant and an offset.
+its frame and asks the expander about that. `CalendarClock` pairs a "now" with
+the frame an editor reads days in: `CalendarClock.system` is the device's clock
+and zone, and `CalendarClock.fixed` stops it at an instant and an offset.
 
-**How an appointment's time is said** is one function, `webworkDescribeTimes`
+**How an appointment's time is said** is one function, `calendarDescribeTimes`
 (D9 §3.5): UTC always; the wall clock of the place it was created in,
 when the appointment's `createdIn` offset records one; and the device's, when
 the caller is a screen and passes its frame. The D5 §7 projection passes none,
@@ -228,11 +237,11 @@ so print, copy, a published site and an agent tool write the same text on
 every machine. `createdIn` travels as `X-WEBWORK-CREATED-IN` in iCalendar.
 
 **A calendar day has a frame.** An instant has no day of its own, so every
-editing transform that turns one into a day takes a `WebworkTimeFrame` —
-`WebworkAppointmentEditing.setAllDay`, `WebworkOccurrenceEdit.replaceSeries` —
-and defaults to `WebworkTimeFrame.utc`, which is what keeps a caller with no
-user in front of it deterministic. An editor passes `WebworkTimeFrame.device`;
-a test passes `WebworkTimeFrame.fixed(offset)`. `WebworkRecurrenceEditing.shiftDays`
+editing transform that turns one into a day takes a `CalendarTimeFrame` —
+`CalendarAppointmentEditing.setAllDay`, `CalendarOccurrenceEdit.replaceSeries` —
+and defaults to `CalendarTimeFrame.utc`, which is what keeps a caller with no
+user in front of it deterministic. An editor passes `CalendarTimeFrame.device`;
+a test passes `CalendarTimeFrame.fixed(offset)`. `CalendarRecurrenceEditing.shiftDays`
 converts the days a rule names between the UTC days it is stored in and the
 days a frame reads.
 
@@ -297,7 +306,7 @@ holds it. The serialize visitor expands an embed once, where the body places
 it.
 
 A calendar target refuses a selection containing an undated unit and names it
-(D5 §2 rule 1): `WebworkAppointment` requires `start` and `end`, so the
+(D5 §2 rule 1): `CalendarAppointment` requires `start` and `end`, so the
 extraction neither invents a date nor extracts only the dated half.
 
 Moving sheet cells needs formulas that can be **read and written back**, so
@@ -943,11 +952,11 @@ encrypted form). The encrypted container keeps each bucket's newest
 `tomHistoryDepth` versions, recycled buckets included.
 
 `tool/check_package_seams.dart` is the command that runs the audit; it reports
-**thirty-two** boundaries. They are one list, `seamAudits` in
+**thirty-three** boundaries. They are one list, `seamAudits` in
 `tool/package_seams.dart`, which the command and `auditAllSeams` both iterate,
 and `test/woneqr58_conformance_audits_test.dart` reads that list from the
 source and fails on any audit no test calls — so an audit cannot again run only
-when somebody runs the command. **UTIL-HOME** keeps the shared utilities in one place: what Webwork takes from `package:tom_basics/utilities.dart` — the cancellation token, the SHA-256 helpers, the slug, the text codec, glob and gitignore matching, the YAML emitters — is declared in no `tom_webwork_*` library, bare or with the `Webwork` prefix, and the names are read from `tom_basics` itself, so a utility added there is covered the day it lands; the same holds for the shared stores, sync, settings, `tom_core_llm`, the `AgentSdk` names of `tom_core_agent_sdk`, the `Agent` names of `tom_core_agent_tools` and the query names of `tom_core_query`; a Webwork type that extends or implements the shared type it is named after (`WebworkBacklinkIndex extends TomBacklinkIndex`) is an instance of it, not a copy. **D35-2R** keeps the D35 tool set closed: `tom_core_agent_tools` lets anyone construct an `AgentToolRegistry`, so Webwork constructs one, in `lib/src/agents/agent_tool_set.dart`, and derives every other set from it with `where`. **AGENT-SDK** keeps the AI transports behind Webwork's wiring: only `tom_webwork_ai` and the composition roots declare or import `tom_core_agent_sdk`, and every other package reaches AI through the `tom_core_llm` provider port. **REUSABLE** keeps the packages under `reusable/` movable: each names no `tom_webwork_*` package and neither `kdbx` nor `appflowy_editor`, imports nothing outside itself, carries a BSD 3-Clause `LICENSE`, and its default entry point reaches neither `dart:io` nor `package:web`. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
+when somebody runs the command. **UTIL-HOME** keeps the shared utilities in one place: what Webwork takes from `package:tom_basics/utilities.dart` — the cancellation token, the SHA-256 helpers, the slug, the text codec, glob and gitignore matching, the YAML emitters — is declared in no `tom_webwork_*` library, bare or with the `Webwork` prefix, and the names are read from `tom_basics` itself, so a utility added there is covered the day it lands; the same holds for the shared stores, sync, settings, `tom_core_llm`, the `AgentSdk` names of `tom_core_agent_sdk`, the `Agent` names of `tom_core_agent_tools` and the query names of `tom_core_query`; a Webwork type that extends or implements the shared type it is named after (`WebworkBacklinkIndex extends TomBacklinkIndex`) is an instance of it, not a copy. **CAL-HOME** keeps the calendar model in `tom_core_calendar`: the appointment, the recurrence subset, the occurrence transforms, the time frames, times in words, tasks and the RFC 5545 codec are declared in no `tom_webwork_*` library — bare, `Webwork`-prefixed, or with `Webwork` in place of `Calendar` — and the names are read from the package; a type that names the shared one it is called after builds on it, which is how `WebworkICalendarCodec` is Webwork's dialect over `ICalendarCodec`. **D35-2R** keeps the D35 tool set closed: `tom_core_agent_tools` lets anyone construct an `AgentToolRegistry`, so Webwork constructs one, in `lib/src/agents/agent_tool_set.dart`, and derives every other set from it with `where`. **AGENT-SDK** keeps the AI transports behind Webwork's wiring: only `tom_webwork_ai` and the composition roots declare or import `tom_core_agent_sdk`, and every other package reaches AI through the `tom_core_llm` provider port. **REUSABLE** keeps the packages under `reusable/` movable: each names no `tom_webwork_*` package and neither `kdbx` nor `appflowy_editor`, imports nothing outside itself, carries a BSD 3-Clause `LICENSE`, and its default entry point reaches neither `dart:io` nor `package:web`. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
 §3 collaboration store, whose nine mutators return `Future<void>` and so leave a
 direct caller with no way back — a human-authored annotation write goes through
 `WebworkAnnotationEdit`, the §8.1 annotation panel and the D8 §3.3 todo
@@ -1068,7 +1077,7 @@ README's packages table to the package directories
 (`_copilot_guidelines/readme_claims.md`).
 
 ```bash
-dart run tool/check_package_seams.dart           # the thirty-two boundaries
+dart run tool/check_package_seams.dart           # the thirty-three boundaries
 dart run tool/check_unreferenced_exports.dart    # every export has a consumer
 ```
 

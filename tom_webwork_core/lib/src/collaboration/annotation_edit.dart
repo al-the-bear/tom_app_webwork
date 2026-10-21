@@ -32,10 +32,10 @@
 /// changed.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:meta/meta.dart';
 
 import '../model/annotation.dart';
-import '../model/appointment.dart';
 import '../model/comment.dart';
 import 'annotation_store.dart';
 
@@ -361,7 +361,7 @@ final class WebworkTodoAnnotationEdit extends _Edit<WebworkAnnotatedTodo> {
 
 /// A sidecar appointment written, edited or deleted from the §8.1 panel.
 final class WebworkAppointmentAnnotationEdit
-    extends _Edit<WebworkAppointment> {
+    extends _Edit<CalendarAppointment> {
   WebworkAppointmentAnnotationEdit({
     required super.store,
     required super.sectionId,
@@ -375,16 +375,16 @@ final class WebworkAppointmentAnnotationEdit
 
   @override
   @protected
-  String idOf(WebworkAppointment value) => value.id;
+  String idOf(CalendarAppointment value) => value.id;
 
   @override
   @protected
-  Future<void> writeAdd(WebworkAppointment v) =>
+  Future<void> writeAdd(CalendarAppointment v) =>
       store.addAppointment(sectionId, v);
 
   @override
   @protected
-  Future<void> writeUpdate(WebworkAppointment v) =>
+  Future<void> writeUpdate(CalendarAppointment v) =>
       store.updateAppointment(sectionId, v);
 
   @override
@@ -395,7 +395,7 @@ final class WebworkAppointmentAnnotationEdit
   @override
   @protected
   WebworkAnnotationEdit withSides(
-          WebworkAppointment? b, WebworkAppointment? a) =>
+          CalendarAppointment? b, CalendarAppointment? a) =>
       WebworkAppointmentAnnotationEdit(
           store: store,
           sectionId: sectionId,
@@ -406,7 +406,7 @@ final class WebworkAppointmentAnnotationEdit
   static Future<WebworkAppointmentAnnotationEdit> add(
     WebworkAnnotationStore store,
     String sectionId,
-    WebworkAppointment appointment, {
+    CalendarAppointment appointment, {
     String label = 'Add appointment',
   }) async {
     await store.addAppointment(sectionId, appointment);
@@ -421,7 +421,7 @@ final class WebworkAppointmentAnnotationEdit
   static Future<WebworkAppointmentAnnotationEdit?> update(
     WebworkAnnotationStore store,
     String sectionId,
-    WebworkAppointment appointment, {
+    CalendarAppointment appointment, {
     String label = 'Edit appointment',
   }) async {
     final previous = _find(store, sectionId, appointment.id);
@@ -452,7 +452,7 @@ final class WebworkAppointmentAnnotationEdit
         after: null);
   }
 
-  static WebworkAppointment? _find(
+  static CalendarAppointment? _find(
           WebworkAnnotationStore store, String sectionId, String id) =>
       store
           .annotationsFor(sectionId)

@@ -8,6 +8,7 @@
 /// shell's Undo button reads.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
@@ -42,7 +43,7 @@ WebworkSection weeklySection() => sectionWith([
       },
     ]);
 
-List<WebworkAppointment> stored(WebworkSection s) =>
+List<CalendarAppointment> stored(WebworkSection s) =>
     _codec.appointmentsFromSection(s);
 
 Widget host(WebworkSection section) => MaterialApp(

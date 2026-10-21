@@ -15,18 +15,18 @@
 /// - [WebworkAppointmentEditor] / [showWebworkAppointmentEditor] — the §7
 ///   overlay: title, all-day toggle, start/end fields with `end >= start`,
 ///   location, description, and the repeat control.
-/// - [WebworkRecurrenceField] — the §4.1 repeat control. It emits only rules
+/// - [TomRecurrenceField] — the §4.1 repeat control. It emits only rules
 ///   the expander can read back, and shows a rule outside the subset
 ///   read-only with a custom-recurrence badge (§4.3, degrade never delete).
-/// - [WebworkDateField] / [WebworkTimeField] — the canonical-form instant
+/// - [TomDateField] / [TomTimeField] — the canonical-form instant
 ///   fields the overlay is built from.
 /// - iCalendar (RFC 5545) export/import lives in `tom_webwork_core`
 ///   (`WebworkICalendarCodec`); `WebworkEventIndex.toICalEvents` bridges to
 ///   it with the section anchors preserved.
 ///
 /// The **model** half of editing is in `tom_webwork_core`, not here:
-/// `WebworkRecurrenceRule.format`, `WebworkOccurrenceEdit` and
-/// `WebworkAppointmentEditing.setAllDay` are string and list transforms that
+/// `CalendarRecurrenceRule.format`, `CalendarOccurrenceEdit` and
+/// `CalendarAppointmentEditing.setAllDay` are string and list transforms that
 /// the plain-Dart D16 sync and D35 agent tools need without a widget binding
 /// (D8 §3.3, D-WONEPRP2-1). This package is scoped to what needs a widget
 /// tree.
@@ -36,6 +36,4 @@ library;
 
 export 'src/appointment_editor.dart';
 export 'src/calendar_view.dart';
-export 'src/datetime_fields.dart';
 export 'src/event_key.dart';
-export 'src/recurrence_field.dart';

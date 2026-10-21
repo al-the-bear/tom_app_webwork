@@ -12,6 +12,7 @@
 /// `woneqr47_d9_recurrence_and_import_test.dart`.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
@@ -82,7 +83,7 @@ WebworkSection customSection(String rule) => sectionWith([
 
 const _codec = WebworkCalendarCodec();
 
-WebworkAppointment storedById(WebworkSection section, String id) =>
+CalendarAppointment storedById(WebworkSection section, String id) =>
     _codec.appointmentsFromSection(section).firstWhere((a) => a.id == id);
 
 WebworkRenderScope testScope(WebworkSection section) => WebworkRenderScope(

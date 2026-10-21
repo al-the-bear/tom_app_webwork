@@ -22,6 +22,7 @@
 /// inject. The panel builds that surface itself.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/widgets.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -73,8 +74,8 @@ typedef WebworkAnnotationTodoBuilder = Widget Function(
 ///
 /// Exactly the signature `showWebworkAppointmentEditor` already has, so the
 /// composition root registers it without an adapter.
-typedef WebworkAnnotationAppointmentEditor = Future<WebworkAppointment?>
-    Function(BuildContext context, WebworkAppointment initial);
+typedef WebworkAnnotationAppointmentEditor = Future<CalendarAppointment?>
+    Function(BuildContext context, CalendarAppointment initial);
 
 /// The two editors the annotation panel borrows from the content-type packages.
 ///

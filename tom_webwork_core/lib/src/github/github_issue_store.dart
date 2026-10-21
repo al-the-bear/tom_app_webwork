@@ -22,6 +22,7 @@
 ///    remote edit merge rather than vanish.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:tom_basics/utilities.dart';
 import 'dart:math' as math;
 
@@ -1534,7 +1535,7 @@ final class WebworkGitHubIssueAnnotationStore extends WebworkAnnotationStoreBase
   /// A recurring appointment is outstanding unconditionally: a series with no
   /// end never stops obliging, and expanding one to prove otherwise would cost
   /// a full recurrence walk on every write.
-  bool _isOutstanding(WebworkAppointment appointment) =>
+  bool _isOutstanding(CalendarAppointment appointment) =>
       appointment.recurrence != null || appointment.end.isAfter(clock());
 
   /// Marker line, then the human prose, then the fenced block.

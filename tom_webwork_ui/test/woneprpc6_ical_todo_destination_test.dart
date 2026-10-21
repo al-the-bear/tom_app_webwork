@@ -9,6 +9,7 @@
 /// tasks as not imported.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
@@ -136,7 +137,7 @@ Future<WebworkAppState> openCalendar(
 WebworkDocument documentOf(WebworkAppState state) =>
     state.workspace.documents[_locator]!;
 
-List<WebworkAppointment> appointmentsIn(WebworkAppState state) =>
+List<CalendarAppointment> appointmentsIn(WebworkAppState state) =>
     const WebworkCalendarCodec()
         .appointmentsFromSection(documentOf(state).sections[_idCalendar]!);
 

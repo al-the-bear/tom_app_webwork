@@ -20,6 +20,7 @@ library;
 
 import 'dart:io';
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
@@ -72,8 +73,8 @@ WebworkAnnotatedTodo todo({String title = 'Original task', DateTime? updated}) =
       ),
     );
 
-WebworkAppointment appointment({String title = 'Original call'}) =>
-    WebworkAppointment(
+CalendarAppointment appointment({String title = 'Original call'}) =>
+    CalendarAppointment(
       id: idAppointment,
       title: title,
       start: DateTime.utc(2026, 10, 9, 14),

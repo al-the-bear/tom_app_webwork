@@ -14,6 +14,7 @@
 /// in `tom_webwork_ui`.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -406,7 +407,7 @@ void main() {
       await store.addComment(idNew, comment('on-part', null));
       await store.addAppointment(
         idNew,
-        WebworkAppointment(
+        CalendarAppointment(
           id: 'ap',
           title: 'Review',
           allDay: true,

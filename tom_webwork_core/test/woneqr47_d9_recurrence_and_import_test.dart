@@ -1,6 +1,6 @@
 /// woneqr47 — D9 correctness, core half.
 ///
-///  (1) §4.1 — `WebworkRecurrenceRule.tryParse` accepts exactly the six-part
+///  (1) §4.1 — `CalendarRecurrenceRule.tryParse` accepts exactly the six-part
 ///      subset; every rule outside it is refused and then takes the §4.3 path
 ///      (base occurrence only, kept verbatim through YAML and iCalendar).
 ///  (3) §6.2 — an import never aborts: a component the model cannot hold is
@@ -22,6 +22,7 @@
 /// the §7 taps — are in `tom_webwork_calendars`.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -41,22 +42,8 @@ String _ics(String body) => 'BEGIN:VCALENDAR\r\n'
     '$body\r\n'
     'END:VCALENDAR\r\n';
 
-WebworkAppointment _series(String rule, {bool allDay = false}) =>
-    WebworkAppointment(
-      id: 'series',
-      title: 'Series',
-      allDay: allDay,
-      start: allDay
-          ? DateTime.utc(2026, 7, 6)
-          : DateTime.utc(2026, 7, 6, 9),
-      end: allDay
-          ? DateTime.utc(2026, 7, 6)
-          : DateTime.utc(2026, 7, 6, 10),
-      recurrence: rule,
-    );
-
 /// A calendar section inside a document, holding [appointments].
-WebworkSection _calendarIn(List<WebworkAppointment> appointments) {
+WebworkSection _calendarIn(List<CalendarAppointment> appointments) {
   final document = WebworkDocument(rootId: _idRoot);
   document.attachSection(WebworkSection(
     id: _idRoot,
@@ -75,123 +62,6 @@ WebworkSection _calendarIn(List<WebworkAppointment> appointments) {
 }
 
 void main() {
-  // -------------------------------------------------------------------------
-  // (1) §4.1 — exactly the subset
-  // -------------------------------------------------------------------------
-  group('WONEQR47-1 tryParse accepts exactly the §4.1 subset', () {
-    /// Asserts [rule] is refused and that a series carrying it takes the §4.3
-    /// path: its base occurrence alone, and the rule kept byte-for-byte.
-    void expectRefused(String rule, {bool allDay = false}) {
-      expect(WebworkRecurrenceRule.tryParse(rule), isNull,
-          reason: '"$rule" is outside the §4.1 subset');
-      final a = _series(rule, allDay: allDay);
-      expect(a.recurrenceRule, isNull);
-      expect(
-        a.occurrencesIn(DateTime.utc(2026), DateTime.utc(2028)),
-        [a.start],
-        reason: '§4.3: a refused rule renders its base occurrence only',
-      );
-      final reread = WebworkAppointment.fromMap(a.toMap());
-      expect(reread.recurrence, rule, reason: '§4.3: kept verbatim in YAML');
-      final decoded = _ical.decode(_ical.encode(events: [
-        WebworkICalEvent(appointment: a),
-      ]));
-      expect(decoded.events.single.appointment.recurrence, rule,
-          reason: '§4.3: kept verbatim through an iCalendar round-trip');
-      expect(
-        decoded.warnings.map((w) => w.kind),
-        contains(WebworkICalWarningKind.unsupportedRecurrence),
-      );
-    }
-
-    test('WONEQR47-1a: COUNT together with UNTIL is refused', () {
-      expectRefused('FREQ=DAILY;COUNT=3;UNTIL=20261231T000000Z');
-    });
-
-    test('WONEQR47-1b: a repeated part is refused', () {
-      expectRefused('FREQ=WEEKLY;BYDAY=MO;BYDAY=TU');
-      expectRefused('FREQ=DAILY;FREQ=WEEKLY');
-      expectRefused('FREQ=DAILY;INTERVAL=2;INTERVAL=3');
-    });
-
-    test('WONEQR47-1c: a timed UNTIL without Z is refused', () {
-      expectRefused('FREQ=DAILY;UNTIL=20261231T090000');
-    });
-
-    test('WONEQR47-1d: MONTHLY with several BYDAY values is refused', () {
-      expectRefused('FREQ=MONTHLY;BYDAY=1MO,3MO');
-    });
-
-    test('WONEQR47-1e: MONTHLY with several BYMONTHDAY values is refused', () {
-      expectRefused('FREQ=MONTHLY;BYMONTHDAY=1,15');
-    });
-
-    test('WONEQR47-1f: MONTHLY with BYDAY and BYMONTHDAY together is refused',
-        () {
-      expectRefused('FREQ=MONTHLY;BYDAY=2TU;BYMONTHDAY=15');
-    });
-
-    test('WONEQR47-1g: a plain weekday on MONTHLY is refused', () {
-      expectRefused('FREQ=MONTHLY;BYDAY=TU');
-    });
-
-    test('WONEQR47-1h: BYDAY on YEARLY is refused', () {
-      expectRefused('FREQ=YEARLY;BYDAY=1MO');
-      expectRefused('FREQ=YEARLY;BYDAY=MO');
-    });
-
-    test('WONEQR47-1i: BYMONTHDAY on YEARLY is refused', () {
-      expectRefused('FREQ=YEARLY;BYMONTHDAY=4');
-    });
-
-    test('WONEQR47-1j: BYMONTHDAY on WEEKLY is refused', () {
-      expectRefused('FREQ=WEEKLY;BYMONTHDAY=3');
-    });
-
-    test('WONEQR47-1k: the subset itself is still accepted and expanded', () {
-      const accepted = [
-        'FREQ=DAILY',
-        'FREQ=DAILY;INTERVAL=2;COUNT=3',
-        'FREQ=DAILY;UNTIL=20261231T235959Z',
-        'FREQ=DAILY;UNTIL=20261231',
-        'FREQ=WEEKLY;BYDAY=MO,WE,FR',
-        'FREQ=WEEKLY;INTERVAL=2;COUNT=6;BYDAY=MO,WE',
-        'FREQ=MONTHLY',
-        'FREQ=MONTHLY;BYDAY=2TU',
-        'FREQ=MONTHLY;BYDAY=-1FR',
-        'FREQ=MONTHLY;BYMONTHDAY=15',
-        'FREQ=MONTHLY;BYMONTHDAY=-1',
-        'FREQ=YEARLY',
-        'FREQ=YEARLY;INTERVAL=2;COUNT=4',
-      ];
-      for (final rule in accepted) {
-        final parsed = WebworkRecurrenceRule.tryParse(rule);
-        expect(parsed, isNotNull, reason: rule);
-        expect(WebworkRecurrenceRule.tryParse(parsed!.format()), parsed,
-            reason: '$rule: format is the inverse of tryParse');
-      }
-      final weekly = _series('FREQ=WEEKLY;COUNT=4;BYDAY=MO,WE');
-      expect(weekly.occurrencesIn(DateTime.utc(2026), DateTime.utc(2028)), [
-        DateTime.utc(2026, 7, 6, 9),
-        DateTime.utc(2026, 7, 8, 9),
-        DateTime.utc(2026, 7, 13, 9),
-        DateTime.utc(2026, 7, 15, 9),
-      ]);
-    });
-
-    test('WONEQR47-1l: a refused rule is not offered to the repeat control',
-        () {
-      // The §7 editor branches on this predicate: a refused rule is shown
-      // read-only behind the badge instead of being loaded into controls that
-      // would re-emit it as a different rule.
-      expect(
-          WebworkRecurrenceEditing.isInterpretable('FREQ=MONTHLY;BYDAY=TU'),
-          isFalse);
-      expect(
-          WebworkRecurrenceEditing.isInterpretable('FREQ=MONTHLY;BYDAY=2TU'),
-          isTrue);
-    });
-  });
 
   // -------------------------------------------------------------------------
   // (3) §6.2 — an import never aborts
@@ -211,7 +81,7 @@ void main() {
       expect(result.events.map((e) => e.appointment.id), ['good'],
           reason: 'the rest of the file is imported');
       final skipped = result.warnings
-          .where((w) => w.kind == WebworkICalWarningKind.skippedComponent)
+          .where((w) => w.kind == ICalendarWarningKind.skippedComponent)
           .toList();
       expect(skipped, hasLength(1));
       expect(skipped.single.uid, uid);
@@ -260,7 +130,7 @@ void main() {
     });
 
     test('WONEQR47-3d: an all-day DURATION is exclusive like DTEND', () {
-      WebworkAppointment decode(String duration) => _ical
+      CalendarAppointment decode(String duration) => _ical
           .decode(_ics('BEGIN:VEVENT\r\n'
               'UID:d\r\n'
               'DTSTART;VALUE=DATE:20260706\r\n'
@@ -343,14 +213,14 @@ void main() {
       expect(detached.exceptions, isEmpty);
 
       final reported = result.warnings
-          .where((w) => w.kind == WebworkICalWarningKind.detachedOccurrence)
+          .where((w) => w.kind == ICalendarWarningKind.detachedOccurrence)
           .single;
       expect(reported.uid, 'standup');
       expect(reported.message, contains('EXDATE'));
       expect(reported.message, contains(detached.id));
       expect(
         result.warnings.map((w) => w.kind),
-        isNot(contains(WebworkICalWarningKind.droppedProperty)),
+        isNot(contains(ICalendarWarningKind.droppedProperty)),
         reason: 'RECURRENCE-ID is mapped, not dropped',
       );
     });
@@ -364,7 +234,7 @@ void main() {
     test('WONEQR47-4c: applied, the day shows the override, not the series',
         () {
       final section = _calendarIn([
-        WebworkAppointment(
+        CalendarAppointment(
           id: 'standup',
           title: 'Standup (kept title)',
           start: DateTime.utc(2026, 7, 6, 9),
@@ -379,7 +249,7 @@ void main() {
       expect(plan.updated.map((a) => a.id), ['standup']);
       expect(plan.added, hasLength(1));
       expect(plan.warningsByKind.keys,
-          contains(WebworkICalWarningKind.detachedOccurrence));
+          contains(ICalendarWarningKind.detachedOccurrence));
       plan.applyTo(section);
 
       final stored = _calendars.appointmentsFromSection(section);
@@ -408,7 +278,7 @@ void main() {
     test('WONEQR47-4e: an override alone updates the series the calendar '
         'holds', () {
       final section = _calendarIn([
-        WebworkAppointment(
+        CalendarAppointment(
           id: 'standup',
           title: 'Standup',
           start: DateTime.utc(2026, 7, 6, 9),
@@ -430,7 +300,7 @@ void main() {
           'Standup (moved)');
       expect(
         plan.warnings
-            .where((w) => w.kind == WebworkICalWarningKind.detachedOccurrence),
+            .where((w) => w.kind == ICalendarWarningKind.detachedOccurrence),
         isNotEmpty,
       );
     });
@@ -443,7 +313,7 @@ void main() {
       expect(plan.added.single.title, 'Standup (moved)');
       expect(
         plan.warnings.where((w) =>
-            w.kind == WebworkICalWarningKind.detachedOccurrence &&
+            w.kind == ICalendarWarningKind.detachedOccurrence &&
             w.message.contains('not in this calendar')),
         hasLength(1),
       );
@@ -467,45 +337,8 @@ void main() {
       expect(result.events.single.appointment.exceptions, isEmpty);
       expect(
         result.warnings.map((w) => w.kind),
-        contains(WebworkICalWarningKind.skippedComponent),
+        contains(ICalendarWarningKind.skippedComponent),
       );
-    });
-  });
-
-  // -------------------------------------------------------------------------
-  // (5) §2.2 — the schema on read, and minted ids
-  // -------------------------------------------------------------------------
-  group('WONEQR47-5 the §2.2 schema', () {
-    Map<String, Object?> map({Object? id = 'a', Object? allDay}) => {
-          'id': id,
-          'title': 'T',
-          'start': '2026-07-22',
-          'end': '2026-07-22',
-          'allDay': ?allDay,
-        };
-
-    test('WONEQR47-5a: an empty id is refused on read', () {
-      expect(() => WebworkAppointment.fromMap(map(id: '', allDay: true)),
-          throwsFormatException);
-    });
-
-    test('WONEQR47-5b: a non-boolean allDay is refused on read', () {
-      for (final bad in ['true', 'yes', 1]) {
-        expect(() => WebworkAppointment.fromMap(map(allDay: bad)),
-            throwsFormatException,
-            reason: 'allDay: $bad');
-      }
-      expect(WebworkAppointment.fromMap(map(allDay: true)).allDay, isTrue);
-    });
-
-    test('WONEQR47-5c: an id the import mints is a UUID', () {
-      final result = _ical.decode(_ics('BEGIN:VEVENT\r\n'
-          'DTSTART:20260722T090000Z\r\n'
-          'SUMMARY:No UID\r\n'
-          'END:VEVENT'));
-      expect(result.events.single.appointment.id, matches(_uuid));
-      expect(result.warnings.map((w) => w.kind),
-          contains(WebworkICalWarningKind.mintedUid));
     });
   });
 
@@ -516,7 +349,7 @@ void main() {
     test('WONEQR47-7a: a calendar adds no TOC entry per appointment', () {
       final section = _calendarIn([
         for (var i = 0; i < 3; i++)
-          WebworkAppointment(
+          CalendarAppointment(
             id: 'a$i',
             title: 'Appointment $i',
             start: DateTime.utc(2026, 7, 22 + i, 9),
@@ -535,7 +368,7 @@ void main() {
         'end': '2026-07-22T10:00:00Z',
         'categories': ['work'],
       };
-      expect(() => WebworkAppointment.fromMap(bad), throwsFormatException);
+      expect(() => CalendarAppointment.fromMap(bad), throwsFormatException);
       expect(
         () => _calendars.appointmentsFromContent({
           'appointments': [bad],
@@ -552,7 +385,7 @@ void main() {
     test('WONEQR47-8a: one line per occurrence, date-ordered, description '
         'indented, rule in words', () {
       final lines = _calendars.plainTextLines([
-        WebworkAppointment(
+        CalendarAppointment(
           id: 'standup',
           title: 'Standup',
           start: DateTime.utc(2026, 7, 6, 9),
@@ -563,7 +396,7 @@ void main() {
           recurrence: 'FREQ=WEEKLY;COUNT=3;BYDAY=MO',
           exceptions: [DateTime.utc(2026, 7, 13, 9)],
         ),
-        WebworkAppointment(
+        CalendarAppointment(
           id: 'review',
           title: 'Review',
           start: DateTime.utc(2026, 7, 8, 14),
@@ -585,7 +418,7 @@ void main() {
     test('WONEQR47-8b: an unbounded series prints its first occurrence and '
         'its rule', () {
       final lines = _calendars.plainTextLines([
-        WebworkAppointment(
+        CalendarAppointment(
           id: 'm',
           title: 'Board',
           start: DateTime.utc(2026, 7, 14, 16),
@@ -601,7 +434,7 @@ void main() {
 
     test('WONEQR47-8c: an all-day bounded series and a custom rule', () {
       final lines = _calendars.plainTextLines([
-        WebworkAppointment(
+        CalendarAppointment(
           id: 'trip',
           title: 'Trip',
           allDay: true,
@@ -609,7 +442,7 @@ void main() {
           end: DateTime.utc(2026, 9, 15),
           recurrence: 'FREQ=YEARLY;UNTIL=20271231',
         ),
-        WebworkAppointment(
+        CalendarAppointment(
           id: 'odd',
           title: 'Odd',
           start: DateTime.utc(2026, 9, 1, 8),
@@ -628,7 +461,7 @@ void main() {
 
     test('WONEQR47-8d: a long bounded series is capped and says so', () {
       final lines = _calendars.plainTextLines([
-        WebworkAppointment(
+        CalendarAppointment(
           id: 'daily',
           title: 'Daily',
           start: DateTime.utc(2026, 1, 1, 7),
@@ -645,7 +478,7 @@ void main() {
 
     test('WONEQR47-8e: print is headless — it names no device frame', () {
       final section = _calendarIn([
-        WebworkAppointment(
+        CalendarAppointment(
           id: 'a',
           title: 'A',
           start: DateTime.utc(2026, 7, 22, 9),

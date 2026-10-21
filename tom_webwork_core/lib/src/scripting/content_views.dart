@@ -32,6 +32,7 @@
 /// compile-time hole here, not a silent no-op.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:tom_core_formula/tom_core_formula.dart';
 import '../model/rich_text_sets.dart';
 import '../model/appointment.dart';
@@ -802,26 +803,26 @@ class WebworkCalendarContentView extends WebworkContentView {
 
   static const _codec = WebworkCalendarCodec();
 
-  List<WebworkAppointment> get _appointments =>
+  List<CalendarAppointment> get _appointments =>
       _codec.appointmentsFromContent(section.content);
 
-  void _store(List<WebworkAppointment> appointments) =>
+  void _store(List<CalendarAppointment> appointments) =>
       section.setContent(_codec.contentFromAppointments(appointments));
 
   /// The appointments this calendar's own body holds, sorted as stored.
   ///
   /// The D9 §6.1 sidecar appointments are **not** here: they live in the
   /// collaboration store, which is not part of the document a run is scoped to.
-  List<WebworkAppointment> get appointments => _appointments;
+  List<CalendarAppointment> get appointments => _appointments;
 
-  WebworkAppointment? appointment(String id) {
+  CalendarAppointment? appointment(String id) {
     for (final appointment in _appointments) {
       if (appointment.id == id) return appointment;
     }
     return null;
   }
 
-  WebworkAppointment add({
+  CalendarAppointment add({
     required String id,
     required String title,
     required DateTime start,
@@ -836,7 +837,7 @@ class WebworkCalendarContentView extends WebworkContentView {
         'Section ${section.id} already has an appointment with id "$id".',
       );
     }
-    final appointment = WebworkAppointment(
+    final appointment = CalendarAppointment(
       id: id,
       title: title,
       start: start,
@@ -868,7 +869,7 @@ class WebworkCalendarContentView extends WebworkContentView {
       );
     }
     final current = appointments[index];
-    appointments[index] = WebworkAppointment(
+    appointments[index] = CalendarAppointment(
       id: current.id,
       title: title ?? current.title,
       start: start ?? current.start,

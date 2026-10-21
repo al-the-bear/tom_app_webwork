@@ -3,6 +3,7 @@
 /// "when" line on every machine, whatever its date and zone.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
@@ -11,7 +12,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const idCal = 'b5000000-0000-4000-8000-000000000001';
 
-WebworkSection sectionWith(List<WebworkAppointment> appointments) {
+WebworkSection sectionWith(List<CalendarAppointment> appointments) {
   final document = WebworkDocument(rootId: idCal);
   final section = WebworkSection(
     id: idCal,
@@ -24,7 +25,7 @@ WebworkSection sectionWith(List<WebworkAppointment> appointments) {
   return section;
 }
 
-Future<void> pump(WidgetTester t, WebworkSection section, WebworkClock clock)
+Future<void> pump(WidgetTester t, WebworkSection section, CalendarClock clock)
     async {
   t.view.physicalSize = const Size(1000, 900);
   t.view.devicePixelRatio = 1;
@@ -47,7 +48,7 @@ Future<void> pump(WidgetTester t, WebworkSection section, WebworkClock clock)
 
 void main() {
   // 23:30Z on 17 March: the 18th at UTC+08:00, still the 17th at UTC.
-  final late = WebworkAppointment(
+  final late = CalendarAppointment(
     id: 'late',
     title: 'Late call',
     start: DateTime.utc(2026, 3, 17, 23, 30),
@@ -60,7 +61,7 @@ void main() {
     await pump(
       t,
       sectionWith([late]),
-      WebworkClock.fixed(DateTime.utc(2026, 3, 17, 20),
+      CalendarClock.fixed(DateTime.utc(2026, 3, 17, 20),
           offset: const Duration(hours: 8)),
     );
     // 20:00Z on the 17th is 04:00 on the 18th at UTC+08:00.
@@ -75,7 +76,7 @@ void main() {
     await pump(
       t,
       sectionWith([late]),
-      WebworkClock.fixed(DateTime.utc(2026, 3, 18, 1),
+      CalendarClock.fixed(DateTime.utc(2026, 3, 18, 1),
           offset: const Duration(hours: 8)),
     );
     expect(find.textContaining('07:30–08:30 local (UTC+08:00)'),
@@ -85,15 +86,15 @@ void main() {
   testWidgets('WONETESTB5-C3: in a UTC clock the same call is on the 17th '
       '[1013]', (t) async {
     await pump(t, sectionWith([late]),
-        WebworkClock.fixed(DateTime.utc(2026, 3, 17, 12)));
+        CalendarClock.fixed(DateTime.utc(2026, 3, 17, 12)));
     expect(find.text('Late call'), findsOneWidget);
   });
 
-  test('WONETESTB5-C4: WebworkClock.system is the device\'s clock and zone '
+  test('WONETESTB5-C4: CalendarClock.system is the device\'s clock and zone '
       '[1013]', () {
-    expect(WebworkClock.system.frame, same(WebworkTimeFrame.device));
+    expect(CalendarClock.system.frame, same(CalendarTimeFrame.device));
     final before = DateTime.now();
-    final now = WebworkClock.system.now();
+    final now = CalendarClock.system.now();
     expect(now.isBefore(before), isFalse);
   });
 }

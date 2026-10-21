@@ -7,6 +7,7 @@ library;
 
 import 'dart:io';
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_core_query/tom_core_query.dart';
@@ -71,7 +72,7 @@ WebworkDocument document() {
   const WebworkCalendarCodec().storeAppointmentsInSection(
     doc.sections[idCalendar]!,
     [
-      WebworkAppointment(
+      CalendarAppointment(
         id: 'standup',
         title: 'Standup',
         start: DateTime.utc(2026, 10, 1, 9),
@@ -104,7 +105,7 @@ void main() {
         ));
     await store.addAppointment(
         idText,
-        WebworkAppointment(
+        CalendarAppointment(
           id: 'review',
           title: 'Review',
           start: DateTime.utc(2026, 10, 2, 9),
@@ -118,7 +119,7 @@ void main() {
   group('one contract', () {
     test('WONEPRPD11-1: both aggregations are instances of it', () {
       expect(todos, isA<TomIndex<WebworkTodo>>());
-      expect(events, isA<TomIndex<WebworkAppointment>>());
+      expect(events, isA<TomIndex<CalendarAppointment>>());
     });
 
     test('WONEPRPD11-2: a consumer written against the contract reads both',

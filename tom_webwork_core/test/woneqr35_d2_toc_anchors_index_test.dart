@@ -17,6 +17,7 @@ library;
 
 import 'dart:io';
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -174,7 +175,7 @@ WebworkAnnotatedTodo todo(String id) => WebworkAnnotatedTodo(
       ),
     );
 
-WebworkAppointment appointment(String id) => WebworkAppointment(
+CalendarAppointment appointment(String id) => CalendarAppointment(
       id: id,
       title: 'call $id',
       start: DateTime.utc(2026, 10, 3, 14),

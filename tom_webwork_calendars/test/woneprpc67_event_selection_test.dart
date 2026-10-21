@@ -14,6 +14,7 @@
 /// section, and its id must resolve in this section's body.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
@@ -57,7 +58,7 @@ Future<WebworkAnnotationStore> annotationStore() async {
       .bucketFor(idTodo)
       .appointments
       .add(
-        WebworkAppointment(
+        CalendarAppointment(
           id: 'c1',
           title: 'Launch review meeting',
           start: at(2026, 7, 22, 14),
@@ -74,7 +75,7 @@ Future<WebworkAnnotationStore> annotationStore() async {
       .bucketFor(idTodo)
       .appointments
       .add(
-        WebworkAppointment(
+        CalendarAppointment(
           id: 'a1',
           title: 'Collides with the body',
           start: at(2026, 7, 22, 12),

@@ -18,13 +18,14 @@ License: BSD-3-Clause (see [LICENSE](LICENSE)).
 | Merge view | `lib/src/merge_view/` | A three-way merge view over any conflicts (`TomMergeView`): a conflict list (a dropdown on a narrow screen), the sides — base, ours, theirs, or two when there is no base — the decision bar and the result. The application supplies the rows (`TomMergeRow`, `TomMergeSide`), draws each row kind's versions through a `TomMergeRendererRegistry`, and writes a confirmed `TomMergeResolution`; a side whose content is unreachable is explained and cannot be taken; `TomMergeFieldTable` is the label/value table for scalar items and masked values. |
 | AI trail | `lib/src/trail/` | The live trails of AI sessions over `tom_core_llm`'s `LlmTrails` (`TomAiTrailView`): an **All** tab and one tab per session, the run header with its instruction, thinking collapsed and dimmed, answers as Markdown (`TomTrailMarkdown`), each tool call a card with its arguments, status and result, retries and notices as lines, and a per-run summary of model, duration, tokens and cost; a filter, Copy, the header saying where a session's trail is written. Sessions are created, renamed and removed from the tab menu, and an application's runs are docked in their session's tab (`TomDockedAiRun`). As a panel below an editing area with a splitter (`TomAiTrailPanel`, `TomAiTrailSplitter`), a status-line chip (`TomAiTrailChip`) and a phone bottom sheet (`showTomAiTrailSheet`), over one `TomAiTrailController`; the host binds its device state, its trail files and its notice surface (`showNotice`). `TomAiSessionPicker` chooses the session a gesture runs in. |
 | Frame | `lib/src/after_build.dart` | Running a change after the frame being built, when a notifier fires mid-build (`tomRunAfterBuild`). |
+| Calendar fields | `lib/src/calendar/` | Date and time entry over `tom_core_calendar`'s UTC storage, shown and read in the `CalendarTimeFrame` the host gives — the device's for a screen, UTC for an all-day date, whose day must not move (`TomDateField`, `TomTimeField`); the repeat control, which builds a rule of the interpreted recurrence subset, writes it back with `CalendarRecurrenceRule.format`, and shows a rule outside the subset read-only and kept exactly as written (`TomRecurrenceField`). |
 | Sync status | `lib/src/sync_status/` | How a `tom_core_sync` status reads to a person (`TomSyncPresentation.of` over a `TomSyncSummary`: one line, a tooltip, a tone, the action it asks for — the key prompt or the merge view — and an upload ring), and the status-line widget that shows it (`TomSyncIndicator`). |
 
 ## Entry points
 
 | Import | Holds | Platforms |
 | --- | --- | --- |
-| `package:tom_reusable_ui/tom_reusable_ui.dart` | `TomClipboardPlacement`, `TomPlaceOnClipboard`, `TomPrintHtml`, `TomFlutterClipboardPort`, the credential prompts, the merge view, the sync status, the AI trail | all (no `dart:io`, no `package:web`) |
+| `package:tom_reusable_ui/tom_reusable_ui.dart` | `TomClipboardPlacement`, `TomPlaceOnClipboard`, `TomPrintHtml`, `TomFlutterClipboardPort`, the credential prompts, the merge view, the sync status, the AI trail, the calendar fields | all (no `dart:io`, no `package:web`) |
 | `package:tom_reusable_ui/desktop.dart` | the above, plus `TomRichClipboard`, `TomDesktopClipboardPort`, `tomPrintHtmlWithPlatform`, `TomPlatformSecretStore`, and the pure builders `tomCfHtml`, `tomWindowsText`, `tomAppleScriptClipboardProgram` | macOS, Linux, Windows |
 | `package:tom_reusable_ui/web.dart` | the above portable part, plus `tomPlaceOnBrowserClipboard`, `tomPrintHtmlInBrowser` | browser (a VM test gets stubs answering "could not") |
 
@@ -145,4 +146,7 @@ kind — seeding, taking a side, deletion, an unreachable side, the narrow
 layout and the renderer registry, and the AI trail view — every entry kind,
 two concurrent sessions, closing a tab, the filter and Copy, collapsing and
 following, the header, sessions created, renamed and removed from the view,
-and a notice reaching the host's surface.
+a notice reaching the host's surface, and the calendar fields — a time
+and a date read and written in the frame given, an all-day date that keeps
+its day, and the repeat control over Apple's yearly rule and a rule it does
+not edit.

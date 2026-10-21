@@ -109,6 +109,9 @@ dependencies:
     path: ../../tom_ai/core/tom_core_formula
 
 dev_dependencies:
+  # Calendar values: appointments, recurrence, occurrence edits, iCalendar.
+  tom_core_calendar:
+    path: ../../tom_ai/core/tom_core_calendar
   # The protected value a password is held in.
   tom_crypto:
     path: ../../tom_ai/basics/tom_crypto

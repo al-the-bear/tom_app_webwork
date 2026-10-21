@@ -15,6 +15,7 @@
 /// rule applied to all three.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:tom_core_formula/tom_core_formula.dart';
 import '../model/rich_text_sets.dart';
 import '../model/appointment.dart';
@@ -414,7 +415,7 @@ DateTime? _dateIn(String text) {
   return null;
 }
 
-Map<String, Object?> _calendarBody(List<WebworkAppointment> appointments) =>
+Map<String, Object?> _calendarBody(List<CalendarAppointment> appointments) =>
     const WebworkCalendarCodec().contentFromAppointments(appointments);
 
 Map<String, Object?> _todoBody(List<WebworkTodo> items) =>
@@ -562,7 +563,7 @@ WebworkExtraction _fromText(_Job job, WebworkBlockRange selection) {
         headline: headline,
         content: _calendarBody([
           for (var i = 0; i < selected.length; i++)
-            WebworkAppointment(
+            CalendarAppointment(
               id: job.newId(),
               title: lines[i].first,
               description:

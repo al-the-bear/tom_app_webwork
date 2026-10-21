@@ -13,6 +13,7 @@
 /// dismiss the import's report unread.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
@@ -29,8 +30,8 @@ const _locator = '/docs/a.webwork';
 /// Three appointments that between them exercise everything the codec has to
 /// carry: a plain timed one, a recurring one with an exception, and an all-day
 /// one whose wire `DTEND` is exclusive.
-List<WebworkAppointment> _stored() => [
-      WebworkAppointment(
+List<CalendarAppointment> _stored() => [
+      CalendarAppointment(
         id: 'standup@example.com',
         title: 'Standup',
         start: DateTime.utc(2026, 6, 10, 9),
@@ -38,7 +39,7 @@ List<WebworkAppointment> _stored() => [
         location: 'Room 3',
         description: 'Daily',
       ),
-      WebworkAppointment(
+      CalendarAppointment(
         id: 'weekly@example.com',
         title: 'Weekly sync',
         start: DateTime.utc(2026, 7, 22, 9),
@@ -46,7 +47,7 @@ List<WebworkAppointment> _stored() => [
         recurrence: 'FREQ=WEEKLY;COUNT=4',
         exceptions: [DateTime.utc(2026, 7, 29, 9)],
       ),
-      WebworkAppointment(
+      CalendarAppointment(
         id: 'offsite@example.com',
         title: 'Offsite',
         start: DateTime.utc(2026, 8, 3),
@@ -57,7 +58,7 @@ List<WebworkAppointment> _stored() => [
 
 /// The §6.1 sidecar appointment — anchored on a *text* section, which is what
 /// makes the aggregate scope a different answer rather than a longer one.
-final _sidecar = WebworkAppointment(
+final _sidecar = CalendarAppointment(
   id: 'review@example.com',
   title: 'Chapter review',
   start: DateTime.utc(2026, 6, 11, 14),
@@ -322,7 +323,7 @@ void main() {
 
     final decoded = const WebworkICalendarCodec().decode(built.actions.ics!);
     final anchors = {
-      for (final e in decoded.events) e.appointment.id: e.sectionId,
+      for (final e in decoded.events) e.appointment.id: e.anchor,
     };
     expect(anchors['review@example.com'], _idText,
         reason: 'the sidecar appointment is anchored on the text section, and '

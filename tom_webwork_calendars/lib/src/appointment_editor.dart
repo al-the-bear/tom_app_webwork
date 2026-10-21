@@ -1,11 +1,10 @@
 /// The D9 §7 appointment overlay.
 library;
 
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-import 'datetime_fields.dart';
-import 'recurrence_field.dart';
 
 /// Edits one appointment: title, all-day form, start/end, location,
 /// description, and — unless suppressed — its recurrence rule.
@@ -15,7 +14,7 @@ import 'recurrence_field.dart';
 /// whether it replaces a series or detaches one occurrence, is a D9 §4.4
 /// question the caller has already answered — the overlay would have to guess.
 ///
-/// The all-day toggle routes through [WebworkAppointmentEditing.setAllDay], so
+/// The all-day toggle routes through [CalendarAppointmentEditing.setAllDay], so
 /// the one place that invents a wall clock stays the one place, and the shown
 /// pickers switch between date-only and date+time as a consequence of the
 /// stored form rather than as a parallel UI state.
@@ -32,13 +31,13 @@ class WebworkAppointmentEditor extends StatefulWidget {
   });
 
   /// The appointment to edit. Never mutated — the draft is a copy.
-  final WebworkAppointment initial;
+  final CalendarAppointment initial;
 
   /// The frame the reader's days and times are in (D9 §3.2) — the app's
   /// clock's, which is the device's zone.
-  final WebworkTimeFrame frame;
+  final CalendarTimeFrame frame;
 
-  final ValueChanged<WebworkAppointment> onSubmit;
+  final ValueChanged<CalendarAppointment> onSubmit;
   final VoidCallback? onCancel;
 
   final String? heading;
@@ -59,7 +58,7 @@ class WebworkAppointmentEditor extends StatefulWidget {
 
 class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
   final _formKey = GlobalKey<FormState>();
-  late WebworkAppointment _draft;
+  late CalendarAppointment _draft;
   late final TextEditingController _title;
   late final TextEditingController _location;
   late final TextEditingController _description;
@@ -83,7 +82,7 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
 
   void _setAllDay(bool allDay) => setState(() {
         // The day the user is reading is the device's (D9 §3.2).
-        _draft = WebworkAppointmentEditing.setAllDay(
+        _draft = CalendarAppointmentEditing.setAllDay(
           _draft,
           allDay,
           frame: widget.frame,
@@ -106,7 +105,7 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
 
   void _submit() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    widget.onSubmit(WebworkAppointment(
+    widget.onSubmit(CalendarAppointment(
       id: _draft.id,
       title: _title.text.trim(),
       allDay: _draft.allDay,
@@ -181,7 +180,7 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
               // The fields above are the device's clock. This is the same
               // moment as everyone else reads it (D9 §3.5).
               child: Text(
-                webworkDescribeTimes(_draft, local: widget.frame),
+                calendarDescribeTimes(_draft, local: widget.frame),
                 key: const ValueKey('appointment-times'),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -201,7 +200,7 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
           ),
           if (widget.showRecurrence) ...[
             const SizedBox(height: 16),
-            WebworkRecurrenceField(
+            TomRecurrenceField(
               // Rebuilt from scratch when the form flips, because `UNTIL` has
               // to change value type with it (RFC 5545 ties it to `DTSTART`).
               //
@@ -259,7 +258,7 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
           children: [
             Expanded(
               flex: 3,
-              child: WebworkDateField(
+              child: TomDateField(
                 key: ValueKey(dateKey),
                 label: label,
                 value: value,
@@ -268,14 +267,14 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
                 // §3.3: an all-day value is timezone-free, so it is shown
                 // exactly as stored. Everything else is a point in time and is
                 // shown in the reader's frame (§3.2).
-                frame: _draft.allDay ? WebworkTimeFrame.utc : widget.frame,
+                frame: _draft.allDay ? CalendarTimeFrame.utc : widget.frame,
               ),
             ),
             if (!_draft.allDay) ...[
               const SizedBox(width: 8),
               Expanded(
                 flex: 2,
-                child: WebworkTimeField(
+                child: TomTimeField(
                   key: ValueKey(timeKey),
                   label: 'Time',
                   value: value,
@@ -292,15 +291,15 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
 
 /// Shows [WebworkAppointmentEditor] in a dialog, returning the edited
 /// appointment or `null` when the user cancelled.
-Future<WebworkAppointment?> showWebworkAppointmentEditor(
+Future<CalendarAppointment?> showWebworkAppointmentEditor(
   BuildContext context, {
-  required WebworkAppointment initial,
-  required WebworkTimeFrame frame,
+  required CalendarAppointment initial,
+  required CalendarTimeFrame frame,
   String? heading,
   bool showRecurrence = true,
   String submitLabel = 'Save',
 }) {
-  return showDialog<WebworkAppointment>(
+  return showDialog<CalendarAppointment>(
     context: context,
     builder: (context) => Dialog(
       key: const ValueKey('appointment-dialog'),

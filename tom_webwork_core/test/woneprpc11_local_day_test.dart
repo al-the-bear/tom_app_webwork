@@ -15,6 +15,7 @@
 /// *requires* a shift says so and skips.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -25,7 +26,7 @@ const _codec = WebworkCalendarCodec();
 /// Whether this process can tell the two frames apart at all.
 final bool _shifted = DateTime.now().timeZoneOffset != Duration.zero;
 
-WebworkSection sectionWith(List<WebworkAppointment> appointments) {
+WebworkSection sectionWith(List<CalendarAppointment> appointments) {
   final document = WebworkDocument(rootId: idCal);
   final section = WebworkSection(
     id: idCal,
@@ -37,12 +38,12 @@ WebworkSection sectionWith(List<WebworkAppointment> appointments) {
   return section;
 }
 
-WebworkEventIndex indexOf(List<WebworkAppointment> appointments) =>
+WebworkEventIndex indexOf(List<CalendarAppointment> appointments) =>
     WebworkEventIndex.build(sections: [sectionWith(appointments)]);
 
 /// An appointment at [hour] **local** on 22 July 2026, stored in UTC.
-WebworkAppointment localAt(String id, int hour, {int minutes = 60}) =>
-    WebworkAppointment(
+CalendarAppointment localAt(String id, int hour, {int minutes = 60}) =>
+    CalendarAppointment(
       id: id,
       title: id,
       start: DateTime(2026, 7, 22, hour).toUtc(),
@@ -56,20 +57,20 @@ void main() {
       final index = indexOf([localAt('late', 23)]);
 
       expect(
-        index.eventsOnDayIn(DateTime(2026, 7, 22), WebworkTimeFrame.device).map((e) => e.payload.id),
+        index.eventsOnDayIn(DateTime(2026, 7, 22), CalendarTimeFrame.device).map((e) => e.payload.id),
         ['late'],
         reason: 'D9 §3.2: the grid square the user reads is a local day',
       );
-      expect(index.eventsOnDayIn(DateTime(2026, 7, 23), WebworkTimeFrame.device), isEmpty);
+      expect(index.eventsOnDayIn(DateTime(2026, 7, 23), CalendarTimeFrame.device), isEmpty);
     });
 
     test('WONEPRPC11-2: and an event at 00:30 local is NOT on the day before',
         () {
       final index = indexOf([localAt('early', 0, minutes: 30)]);
 
-      expect(index.eventsOnDayIn(DateTime(2026, 7, 21), WebworkTimeFrame.device), isEmpty);
+      expect(index.eventsOnDayIn(DateTime(2026, 7, 21), CalendarTimeFrame.device), isEmpty);
       expect(
-        index.eventsOnDayIn(DateTime(2026, 7, 22), WebworkTimeFrame.device).map((e) => e.payload.id),
+        index.eventsOnDayIn(DateTime(2026, 7, 22), CalendarTimeFrame.device).map((e) => e.payload.id),
         ['early'],
       );
     });
@@ -82,7 +83,7 @@ void main() {
       final index = indexOf([localAt('before', 23), localAt('after', 0)]);
 
       final local22 =
-          index.eventsOnDayIn(DateTime(2026, 7, 22), WebworkTimeFrame.device).map((e) => e.payload.id);
+          index.eventsOnDayIn(DateTime(2026, 7, 22), CalendarTimeFrame.device).map((e) => e.payload.id);
       expect(local22, ['after', 'before'],
           reason: 'both were typed on the 22nd, in local hours 00 and 23');
 
@@ -100,7 +101,7 @@ void main() {
       // Timezone-free: converting a date-only instant through an offset moves
       // the day itself, so the stored date is the answer in every zone.
       final index = indexOf([
-        WebworkAppointment(
+        CalendarAppointment(
           id: 'holiday',
           title: 'Company holiday',
           allDay: true,
@@ -110,19 +111,19 @@ void main() {
       ]);
 
       expect(
-        index.eventsOnDayIn(DateTime(2026, 7, 22), WebworkTimeFrame.device).map((e) => e.payload.id),
+        index.eventsOnDayIn(DateTime(2026, 7, 22), CalendarTimeFrame.device).map((e) => e.payload.id),
         ['holiday'],
       );
-      expect(index.eventsOnDayIn(DateTime(2026, 7, 21), WebworkTimeFrame.device), isEmpty,
+      expect(index.eventsOnDayIn(DateTime(2026, 7, 21), CalendarTimeFrame.device), isEmpty,
           reason: 'an all-day event that moved a day at one end of the world '
               'is the defect §3.3 forbids');
-      expect(index.eventsOnDayIn(DateTime(2026, 7, 23), WebworkTimeFrame.device), isEmpty);
+      expect(index.eventsOnDayIn(DateTime(2026, 7, 23), CalendarTimeFrame.device), isEmpty);
     });
 
     test('WONEPRPC11-5: a multi-day timed event covers every local day it '
         'spans', () {
       final index = indexOf([
-        WebworkAppointment(
+        CalendarAppointment(
           id: 'offsite',
           title: 'Offsite',
           start: DateTime(2026, 7, 22, 9).toUtc(),
@@ -135,17 +136,17 @@ void main() {
         DateTime(2026, 7, 23),
         DateTime(2026, 7, 24),
       ]) {
-        expect(index.eventsOnDayIn(day, WebworkTimeFrame.device), hasLength(1),
+        expect(index.eventsOnDayIn(day, CalendarTimeFrame.device), hasLength(1),
             reason: 'day ${day.day} is inside the span');
       }
-      expect(index.eventsOnDayIn(DateTime(2026, 7, 21), WebworkTimeFrame.device), isEmpty);
-      expect(index.eventsOnDayIn(DateTime(2026, 7, 25), WebworkTimeFrame.device), isEmpty);
+      expect(index.eventsOnDayIn(DateTime(2026, 7, 21), CalendarTimeFrame.device), isEmpty);
+      expect(index.eventsOnDayIn(DateTime(2026, 7, 25), CalendarTimeFrame.device), isEmpty);
     });
 
     test('WONEPRPC11-6: an event ending exactly at local midnight belongs to '
         'the day it ran in', () {
       final index = indexOf([
-        WebworkAppointment(
+        CalendarAppointment(
           id: 'evening',
           title: 'Evening',
           start: DateTime(2026, 7, 22, 22).toUtc(),
@@ -153,15 +154,15 @@ void main() {
         ),
       ]);
 
-      expect(index.eventsOnDayIn(DateTime(2026, 7, 22), WebworkTimeFrame.device), hasLength(1));
-      expect(index.eventsOnDayIn(DateTime(2026, 7, 23), WebworkTimeFrame.device), isEmpty,
+      expect(index.eventsOnDayIn(DateTime(2026, 7, 22), CalendarTimeFrame.device), hasLength(1));
+      expect(index.eventsOnDayIn(DateTime(2026, 7, 23), CalendarTimeFrame.device), isEmpty,
           reason: 'half-open on the right — otherwise every evening event '
               'appears twice');
     });
 
     test('WONEPRPC11-7: a recurring series expands into local days too', () {
       final index = indexOf([
-        WebworkAppointment(
+        CalendarAppointment(
           id: 'weekly',
           title: 'Weekly sync',
           start: DateTime(2026, 7, 22, 23).toUtc(),
@@ -175,11 +176,11 @@ void main() {
         DateTime(2026, 7, 29),
         DateTime(2026, 8, 5),
       ]) {
-        expect(index.eventsOnDayIn(day, WebworkTimeFrame.device), hasLength(1),
+        expect(index.eventsOnDayIn(day, CalendarTimeFrame.device), hasLength(1),
             reason: 'the §4.2 expander is untouched and still UTC-only; this '
                 'asks it about the window the local day occupies');
       }
-      expect(index.eventsOnDayIn(DateTime(2026, 8, 12), WebworkTimeFrame.device), isEmpty,
+      expect(index.eventsOnDayIn(DateTime(2026, 8, 12), CalendarTimeFrame.device), isEmpty,
           reason: 'COUNT=3 is still COUNT=3');
     });
 
@@ -188,15 +189,15 @@ void main() {
       // 15:30Z on 22 July is 23:30 on the 22nd at UTC+8 and 01:30 on the
       // 23rd at UTC+10.
       final index = indexOf([
-        WebworkAppointment(
+        CalendarAppointment(
           id: 'late',
           title: 'late',
           start: DateTime.utc(2026, 7, 22, 15, 30),
           end: DateTime.utc(2026, 7, 22, 16),
         ),
       ]);
-      const plus8 = WebworkTimeFrame.fixed(Duration(hours: 8));
-      const plus10 = WebworkTimeFrame.fixed(Duration(hours: 10));
+      const plus8 = CalendarTimeFrame.fixed(Duration(hours: 8));
+      const plus10 = CalendarTimeFrame.fixed(Duration(hours: 10));
       expect(index.eventsOnDayIn(DateTime(2026, 7, 22), plus8), hasLength(1));
       expect(index.eventsOnDayIn(DateTime(2026, 7, 23), plus8), isEmpty);
       expect(index.eventsOnDayIn(DateTime(2026, 7, 22), plus10), isEmpty);

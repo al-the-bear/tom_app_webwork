@@ -22,6 +22,7 @@ library;
 
 import 'dart:io';
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,7 +53,7 @@ final String? goldenSkipReason = Platform.isMacOS
 /// The calendar opens on the app's [WebworkAppState.clock] and shows every
 /// time in its frame (D9 §3.5), so with the clock fixed a shot is the same
 /// whatever the day and the zone of the machine taking it.
-final WebworkClock goldenClock = WebworkClock.fixed(
+final CalendarClock goldenClock = CalendarClock.fixed(
   DateTime.utc(2026, 3, 18, 9),
   offset: const Duration(hours: 1),
 );

@@ -2,9 +2,9 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 
-import 'datetime_fields.dart';
+import 'date_time_fields.dart';
 
 /// How a monthly rule picks its day.
 enum _MonthlyMode { dayOfMonth, ordinalWeekday }
@@ -15,7 +15,7 @@ enum _EndMode { never, count, until }
 /// Edits an RRULE, restricted to exactly the D9 §4.1 subset.
 ///
 /// The control emits **only** rules the expander can read back
-/// ([WebworkRecurrenceRule.format] is the inverse of `tryParse`), which is what
+/// ([CalendarRecurrenceRule.format] is the inverse of `tryParse`), which is what
 /// makes "what you built is what reopens" true rather than hoped for.
 ///
 /// A rule outside the subset is shown **read-only** with a custom-recurrence
@@ -23,8 +23,8 @@ enum _EndMode { never, count, until }
 /// nearest supported rule, and not offered for editing through controls that
 /// could not express it — either would lose the user's `BYSETPOS` the first
 /// time they changed the title.
-class WebworkRecurrenceField extends StatefulWidget {
-  const WebworkRecurrenceField({
+class TomRecurrenceField extends StatefulWidget {
+  const TomRecurrenceField({
     super.key,
     required this.value,
     required this.allDay,
@@ -48,13 +48,13 @@ class WebworkRecurrenceField extends StatefulWidget {
   /// Whose day the controls show. A timed series is stored against its UTC
   /// start, so the days its rule names are UTC days; the user reads the
   /// device's. An all-day series is timezone-free and has no frame (§3.3).
-  final WebworkTimeFrame frame;
+  final CalendarTimeFrame frame;
 
   @override
-  State<WebworkRecurrenceField> createState() => _WebworkRecurrenceFieldState();
+  State<TomRecurrenceField> createState() => _TomRecurrenceFieldState();
 }
 
-class _WebworkRecurrenceFieldState extends State<WebworkRecurrenceField> {
+class _TomRecurrenceFieldState extends State<TomRecurrenceField> {
   static const _weekdayLabels = <int, String>{
     DateTime.monday: 'Mo',
     DateTime.tuesday: 'Tu',
@@ -74,7 +74,7 @@ class _WebworkRecurrenceFieldState extends State<WebworkRecurrenceField> {
     DateTime.sunday: 'SU',
   };
 
-  WebworkRecurrenceFreq? _freq;
+  CalendarRecurrenceFreq? _freq;
   int _interval = 1;
   final Set<int> _weekdays = {};
   _MonthlyMode _monthlyMode = _MonthlyMode.dayOfMonth;
@@ -107,11 +107,11 @@ class _WebworkRecurrenceFieldState extends State<WebworkRecurrenceField> {
 
     final stored = widget.value == null
         ? null
-        : WebworkRecurrenceRule.tryParse(widget.value!,
+        : CalendarRecurrenceRule.tryParse(widget.value!,
             start: widget.seriesStart);
     final rule = stored == null
         ? null
-        : WebworkRecurrenceEditing.shiftDays(stored, _shift);
+        : CalendarRecurrenceEditing.shiftDays(stored, _shift);
     if (rule != null) {
       _freq = rule.freq;
       _interval = rule.interval;
@@ -154,25 +154,25 @@ class _WebworkRecurrenceFieldState extends State<WebworkRecurrenceField> {
       widget.onChanged(null);
       return;
     }
-    final rule = WebworkRecurrenceRule(
+    final rule = CalendarRecurrenceRule(
       freq: freq,
       interval: _interval,
       count: _endMode == _EndMode.count ? _count : null,
       until: _endMode == _EndMode.until ? _boundedUntil() : null,
       byDay: [
-        if (freq == WebworkRecurrenceFreq.weekly)
-          for (final d in _sorted(_weekdays)) WebworkByDay(d),
-        if (freq == WebworkRecurrenceFreq.monthly &&
+        if (freq == CalendarRecurrenceFreq.weekly)
+          for (final d in _sorted(_weekdays)) CalendarByDay(d),
+        if (freq == CalendarRecurrenceFreq.monthly &&
             _monthlyMode == _MonthlyMode.ordinalWeekday)
-          WebworkByDay(_ordinalWeekday, _ordinal),
+          CalendarByDay(_ordinalWeekday, _ordinal),
       ],
       byMonthDay: [
-        if (freq == WebworkRecurrenceFreq.monthly &&
+        if (freq == CalendarRecurrenceFreq.monthly &&
             _monthlyMode == _MonthlyMode.dayOfMonth)
           _monthDay,
       ],
     );
-    widget.onChanged(WebworkRecurrenceEditing.shiftDays(rule, -_shift)
+    widget.onChanged(CalendarRecurrenceEditing.shiftDays(rule, -_shift)
         .format(allDay: widget.allDay));
   }
 
@@ -190,16 +190,16 @@ class _WebworkRecurrenceFieldState extends State<WebworkRecurrenceField> {
   static List<int> _sorted(Set<int> days) => days.toList()..sort();
 
   String get _unit => switch (_freq) {
-        WebworkRecurrenceFreq.daily => _interval == 1 ? 'day' : 'days',
-        WebworkRecurrenceFreq.weekly => _interval == 1 ? 'week' : 'weeks',
-        WebworkRecurrenceFreq.monthly => _interval == 1 ? 'month' : 'months',
-        WebworkRecurrenceFreq.yearly => _interval == 1 ? 'year' : 'years',
+        CalendarRecurrenceFreq.daily => _interval == 1 ? 'day' : 'days',
+        CalendarRecurrenceFreq.weekly => _interval == 1 ? 'week' : 'weeks',
+        CalendarRecurrenceFreq.monthly => _interval == 1 ? 'month' : 'months',
+        CalendarRecurrenceFreq.yearly => _interval == 1 ? 'year' : 'years',
         null => '',
       };
 
   @override
   Widget build(BuildContext context) {
-    if (!WebworkRecurrenceEditing.isInterpretable(widget.value,
+    if (!CalendarRecurrenceEditing.isInterpretable(widget.value,
         start: widget.seriesStart)) {
       return _customBadge(context);
     }
@@ -207,20 +207,20 @@ class _WebworkRecurrenceFieldState extends State<WebworkRecurrenceField> {
       key: const ValueKey('recurrence-editor'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        DropdownButtonFormField<WebworkRecurrenceFreq?>(
+        DropdownButtonFormField<CalendarRecurrenceFreq?>(
           key: const ValueKey('recurrence-freq'),
           initialValue: _freq,
           decoration: const InputDecoration(labelText: 'Repeat'),
           items: const [
             DropdownMenuItem(value: null, child: Text('Does not repeat')),
             DropdownMenuItem(
-                value: WebworkRecurrenceFreq.daily, child: Text('Daily')),
+                value: CalendarRecurrenceFreq.daily, child: Text('Daily')),
             DropdownMenuItem(
-                value: WebworkRecurrenceFreq.weekly, child: Text('Weekly')),
+                value: CalendarRecurrenceFreq.weekly, child: Text('Weekly')),
             DropdownMenuItem(
-                value: WebworkRecurrenceFreq.monthly, child: Text('Monthly')),
+                value: CalendarRecurrenceFreq.monthly, child: Text('Monthly')),
             DropdownMenuItem(
-                value: WebworkRecurrenceFreq.yearly, child: Text('Yearly')),
+                value: CalendarRecurrenceFreq.yearly, child: Text('Yearly')),
           ],
           onChanged: (value) => setState(() {
             _freq = value;
@@ -230,8 +230,8 @@ class _WebworkRecurrenceFieldState extends State<WebworkRecurrenceField> {
         if (_freq != null) ...[
           const SizedBox(height: 8),
           _intervalRow(),
-          if (_freq == WebworkRecurrenceFreq.weekly) _weekdayChips(),
-          if (_freq == WebworkRecurrenceFreq.monthly) ..._monthlyControls(),
+          if (_freq == CalendarRecurrenceFreq.weekly) _weekdayChips(),
+          if (_freq == CalendarRecurrenceFreq.monthly) ..._monthlyControls(),
           const SizedBox(height: 8),
           ..._endControls(),
         ],
@@ -259,7 +259,7 @@ class _WebworkRecurrenceFieldState extends State<WebworkRecurrenceField> {
             ],
           ),
           Text(
-            'This rule uses parts Webwork does not edit. It is kept exactly as '
+            'This rule uses parts this editor does not edit. It is kept exactly as '
             'written and the series shows its first occurrence.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
@@ -432,11 +432,11 @@ class _WebworkRecurrenceFieldState extends State<WebworkRecurrenceField> {
         if (_endMode == _EndMode.until)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: WebworkDateField(
+            child: TomDateField(
               key: const ValueKey('recurrence-until'),
               label: 'Until',
               // A day, not a moment: shown exactly as held.
-              frame: WebworkTimeFrame.utc,
+              frame: CalendarTimeFrame.utc,
               value: _until,
               onChanged: (value) => setState(() {
                 _until = value;

@@ -13,6 +13,7 @@
 /// drawn inside a frame passed every test it had.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
@@ -92,8 +93,8 @@ final DateTime noon = () {
         {
           'id': 'a1',
           'title': 'Embedded review',
-          'start': WebworkAppointment.encodeTime(noon),
-          'end': WebworkAppointment.encodeTime(
+          'start': CalendarAppointment.encodeTime(noon),
+          'end': CalendarAppointment.encodeTime(
             noon.add(const Duration(hours: 1)),
           ),
         },

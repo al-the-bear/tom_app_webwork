@@ -1,3 +1,4 @@
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:tom_core_query/tom_core_query.dart';
 import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
@@ -84,11 +85,11 @@ class WebworkAppState extends ChangeNotifier {
   String get authorId => annotations?.author ?? TomIdentity.unknownAuthorId;
 
   /// What "now" is and whose days the calendar surfaces read (D9 §3.2,
-  /// §3.5): the calendar body opens on [WebworkClock.today], and the
+  /// §3.5): the calendar body opens on [CalendarClock.today], and the
   /// calendar, the appointment editor and the annotation panel's appointment
-  /// rows show instants in [WebworkClock.frame]. [WebworkClock.system] — the
+  /// rows show instants in [CalendarClock.frame]. [CalendarClock.system] — the
   /// device's clock and zone — unless a host or a test supplies another.
-  final WebworkClock clock;
+  final CalendarClock clock;
 
   /// Whether the shell prefetches the documents an opened document refers to
   /// directly (D3 §2.4). On by default; a host that must not read anything the
@@ -535,7 +536,7 @@ class WebworkAppState extends ChangeNotifier {
     this.diagnostics = const TomNullDiagnostics(),
     this.cache,
     this.prefetchReferences = true,
-    this.clock = WebworkClock.system,
+    this.clock = CalendarClock.system,
     WebworkPreferencesController? preferences,
     WebworkDeviceSettingsController? device,
     WebworkContentViewRegistry? registry,

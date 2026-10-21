@@ -53,6 +53,7 @@
 /// than a boundary, and nothing in this file writes git data.
 library;
 
+import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
@@ -183,7 +184,7 @@ void main() {
     );
     await store.addAppointment(
       sectionId,
-      WebworkAppointment(
+      CalendarAppointment(
         id: _uuid.v4(),
         title: 'Review call',
         start: DateTime.utc(2026, 9, 22, 14),
