@@ -33,6 +33,7 @@ export 'src/after_build.dart';
 export 'src/calendar/date_time_fields.dart';
 export 'src/calendar/recurrence_field.dart';
 export 'src/colour/readable_colour.dart';
+export 'src/notices/notices.dart';
 export 'src/todo/todo_badges.dart';
 export 'src/todo/todo_details.dart'
     show TomTodoCandidate, showTomTodoDetails, tomCopyTodoDetails;

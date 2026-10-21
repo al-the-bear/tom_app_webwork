@@ -132,7 +132,7 @@ void main() {
       expect(_status(tester).canRetry, isTrue);
 
       // Once per episode, not per rebuild: gone after its own duration, which
-      // fits its text (webworkNoticeDuration).
+      // fits its text (tomNoticeDuration).
       await tester.pump(_noticeDuration(tester));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('webwork-app-notice')), findsNothing);

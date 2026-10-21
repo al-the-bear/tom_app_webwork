@@ -85,7 +85,7 @@ class WebworkForgeShellActions
 
   @override
   Future<void> newDocument(BuildContext context) async {
-    webworkShowNotice(
+    tomShowNotice(
       ScaffoldMessenger.maybeOf(context),
       kind: 'forge-unavailable',
       textKey: const Key('webwork-forge-new-unavailable'),
@@ -104,7 +104,7 @@ class WebworkForgeShellActions
   /// through Forge's own save action.
   @override
   Future<void> saveDocumentAs(BuildContext context, {String? locator}) async {
-    webworkShowNotice(
+    tomShowNotice(
       ScaffoldMessenger.maybeOf(context),
       kind: 'forge-unavailable',
       textKey: const Key('webwork-forge-save-as-unavailable'),

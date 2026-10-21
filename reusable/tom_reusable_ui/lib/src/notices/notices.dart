@@ -1,4 +1,4 @@
-/// The one way a Webwork surface shows a notice (D4 §6.1).
+/// The one way an application's surface shows a notice.
 ///
 /// A notice says something and goes away. Two Flutter defaults work against
 /// that: a snack bar that carries an action stays until it is pressed, and
@@ -9,7 +9,7 @@
 /// So every notice here:
 ///
 /// - **times out**, action or not (`persist: false`), after a duration that
-///   fits its text ([webworkNoticeDuration]) unless the caller states one;
+///   fits its text ([tomNoticeDuration]) unless the caller states one;
 /// - has a **kind**, and a notice **replaces** an earlier one of its kind,
 ///   whether that one is on screen or still waiting: a burst of creations
 ///   shows the latest. Notices of different kinds still queue, since each
@@ -17,9 +17,9 @@
 ///
 /// Replacing a waiting notice needs to know the queue, which a
 /// `ScaffoldMessenger` does not expose; this keeps a mirror of it per
-/// messenger. The mirror is exact because every Webwork notice goes through
-/// here — a snack bar shown some other way is invisible to it, and is the one
-/// case in which a same-kind replacement also removes it.
+/// messenger. The mirror is exact when every notice goes through here — a
+/// snack bar shown some other way is invisible to it, and is the one case in
+/// which a same-kind replacement also removes it.
 library;
 
 import 'dart:async';
@@ -28,7 +28,7 @@ import 'package:flutter/material.dart';
 
 /// How long a notice saying [message] stays: four seconds for a sentence,
 /// one more for every further ten words, at most ten.
-Duration webworkNoticeDuration(String message) {
+Duration tomNoticeDuration(String message) {
   final words = message.trim().split(RegExp(r'\s+')).length;
   final extra = words <= 12 ? 0 : ((words - 12) / 10).ceil();
   final seconds = 4 + extra;
@@ -41,8 +41,8 @@ Duration webworkNoticeDuration(String message) {
 ///
 /// [key] is the snack bar's, [textKey] the text's — the two places tests and
 /// hosts find a notice by. [action] is offered beside the text and the notice
-/// still times out. [duration] overrides [webworkNoticeDuration].
-void webworkShowNotice(
+/// still times out. [duration] overrides [tomNoticeDuration].
+void tomShowNotice(
   ScaffoldMessengerState? messenger, {
   required String kind,
   required String message,
@@ -56,14 +56,14 @@ void webworkShowNotice(
   final bar = SnackBar(
     key: key,
     content: Text(message, key: textKey),
-    duration: duration ?? webworkNoticeDuration(message),
+    duration: duration ?? tomNoticeDuration(message),
     persist: false,
     action: action,
   );
   queue.show(messenger, kind, bar);
 }
 
-final Expando<_NoticeQueue> _queues = Expando('webwork notices');
+final Expando<_NoticeQueue> _queues = Expando('tom notices');
 
 class _Shown {
   _Shown(this.kind, this.bar);

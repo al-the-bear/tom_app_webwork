@@ -33,7 +33,6 @@ import '../shell/app_state.dart';
 import '../shell/dialogs.dart';
 import 'open_flow.dart';
 import 'save_flow.dart';
-import '../shell/notices.dart';
 
 /// The undo label of the converted document's own Save-as entry.
 const webworkSaveAsLabel = 'Save as';
@@ -213,7 +212,7 @@ Future<WebworkConversionResult?> runWebworkSaveAs(
   }
   if (followed.isNotEmpty && context.mounted) {
     final count = followed.length;
-    webworkShowNotice(
+    tomShowNotice(
       ScaffoldMessenger.maybeOf(context),
       kind: 'save-as',
       key: const Key('webwork-save-as-followed'),

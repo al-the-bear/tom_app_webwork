@@ -15,17 +15,15 @@
 /// * `script_editor_summaries.dart` — whether a root's committed script-editor
 ///   bundles are what the bundler builds now;
 /// * `pump_until.dart` — the wait a widget suite makes for a network-backed
-///   action, framework-free; the `WidgetTester` binding is the suite's;
-/// * `golden_fonts.dart` — the emoji font the golden harnesses draw with.
+///   action, framework-free; the `WidgetTester` binding is the suite's.
 ///
-/// This library exports all eight. The in-memory GitHub is not here: it is
+/// This library exports all seven. The in-memory GitHub is not here: it is
 /// `package:tom_github_api/testing.dart`, beside the client it stands in for.
 library;
 
 export 'dart_cli.dart';
 export 'fake_ai_run.dart';
 export 'github_live_config.dart';
-export 'golden_fonts.dart';
 export 'memory_remote.dart';
 export 'pump_until.dart';
 export 'script_editor_summaries.dart';

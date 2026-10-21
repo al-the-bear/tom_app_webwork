@@ -44,7 +44,7 @@ class WebworkFileTabHost
 
   @override
   void notice(BuildContext context, String message, {required String kind}) =>
-      webworkShowNotice(
+      tomShowNotice(
         ScaffoldMessenger.maybeOf(context),
         kind: kind,
         message: message,

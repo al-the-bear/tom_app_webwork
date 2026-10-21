@@ -263,7 +263,7 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
     }
   }
 
-  void _say(BuildContext context, String message) => webworkShowNotice(
+  void _say(BuildContext context, String message) => tomShowNotice(
         ScaffoldMessenger.maybeOf(context),
         kind: 'workspace-history',
         message: message,

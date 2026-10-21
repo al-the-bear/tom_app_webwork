@@ -723,7 +723,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
       );
 
   void _refuse(String reason) {
-    webworkShowNotice(
+    tomShowNotice(
       ScaffoldMessenger.maybeOf(context),
       kind: 'board-refused',
       message: reason,

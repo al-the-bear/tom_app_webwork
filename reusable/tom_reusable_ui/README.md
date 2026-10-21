@@ -17,6 +17,8 @@ License: BSD-3-Clause (see [LICENSE](LICENSE)).
 | Credentials | `lib/src/credentials/` | Asking for a container key and an access token with the same dialogs everywhere. The key fields (`TomKeyFields`: passphrase with show/hide, a key file through the host's `TomKeyFilePicker`, "remember for this file") over a `TomKeyStepController`; the key step of creating or converting (`TomKeyStep`: the default key or one for this file); the key prompt when no configured key opens a container (`showTomKeyDialog`, answering a `TomKeyRequest` of `tom_core_settings`' `TomKeyMaterial`). The token keeper port (`TomTokenKeeper`, `TomSessionTokenKeeper`), the token dialog (`showTomTokenDialog`) and the flow that asks when a backend needs a token and tries again (`withTomTokenFlow`); the status-line sign-in (`TomSignIn`, `TomSignInIndicator`). No operation returns a secret. |
 | Merge view | `lib/src/merge_view/` | A three-way merge view over any conflicts (`TomMergeView`): a conflict list (a dropdown on a narrow screen), the sides — base, ours, theirs, or two when there is no base — the decision bar and the result. The application supplies the rows (`TomMergeRow`, `TomMergeSide`), draws each row kind's versions through a `TomMergeRendererRegistry`, and writes a confirmed `TomMergeResolution`; a side whose content is unreachable is explained and cannot be taken; `TomMergeFieldTable` is the label/value table for scalar items and masked values. |
 | AI trail | `lib/src/trail/` | The live trails of AI sessions over `tom_core_llm`'s `LlmTrails` (`TomAiTrailView`): an **All** tab and one tab per session, the run header with its instruction, thinking collapsed and dimmed, answers as Markdown (`TomTrailMarkdown`), each tool call a card with its arguments, status and result, retries and notices as lines, and a per-run summary of model, duration, tokens and cost; a filter, Copy, the header saying where a session's trail is written. Sessions are created, renamed and removed from the tab menu, and an application's runs are docked in their session's tab (`TomDockedAiRun`). As a panel below an editing area with a splitter (`TomAiTrailPanel`, `TomAiTrailSplitter`), a status-line chip (`TomAiTrailChip`) and a phone bottom sheet (`showTomAiTrailSheet`), over one `TomAiTrailController`; the host binds its device state, its trail files and its notice surface (`showNotice`). `TomAiSessionPicker` chooses the session a gesture runs in. |
+| Notices | `lib/src/notices/` | The one way a surface shows a notice (`tomShowNotice`): it times out even with an action, after a duration that fits its text (`tomNoticeDuration`), and it has a **kind** — a notice replaces an earlier one of its kind whether on screen or waiting, while notices of other kinds still follow one another. |
+| Golden harness | `lib/src/golden/` | Test support behind `testing.dart`, described below. |
 | Frame | `lib/src/after_build.dart` | Running a change after the frame being built, when a notifier fires mid-build (`tomRunAfterBuild`). |
 | Calendar fields | `lib/src/calendar/` | Date and time entry over `tom_core_calendar`'s UTC storage, shown and read in the `CalendarTimeFrame` the host gives — the device's for a screen, UTC for an all-day date, whose day must not move (`TomDateField`, `TomTimeField`); the repeat control, which builds a rule of the interpreted recurrence subset, writes it back with `CalendarRecurrenceRule.format`, and shows a rule outside the subset read-only and kept exactly as written (`TomRecurrenceField`). |
 | Todo widgets | `lib/src/todo/` | One todo over `tom_worktracker_core`'s shared model: the row (`TomTodoRow` — checkbox, title, badges, row menu; **controlled**, it owns no state and reports every change, so one host writes a document body and another a store), the facet badges a row and a board card both wear (`TomTodoBadges`), and the details editor that edits a copy and returns it (`showTomTodoDetails`, with `TomTodoCandidate` for the dependency picker and `tomCopyTodoDetails`). |
@@ -34,6 +36,7 @@ License: BSD-3-Clause (see [LICENSE](LICENSE)).
 | --- | --- | --- |
 | `package:tom_reusable_ui/tom_reusable_ui.dart` | `TomClipboardPlacement`, `TomPlaceOnClipboard`, `TomPrintHtml`, `TomFlutterClipboardPort`, the credential prompts, the merge view, the sync status, the AI trail, the calendar fields, the todo widgets, the readable colours, the file editors | all (no `dart:io`, no `package:web`) |
 | `package:tom_reusable_ui/desktop.dart` | the above, plus `TomRichClipboard`, `TomDesktopClipboardPort`, `tomPrintHtmlWithPlatform`, `TomPlatformSecretStore`, and the pure builders `tomCfHtml`, `tomWindowsText`, `tomAppleScriptClipboardProgram` | macOS, Linux, Windows |
+| `package:tom_reusable_ui/testing.dart` | the golden harness: `loadTomGoldenFonts`, `tomGoldenEmojiFontFile`, `useTomTestlogComparator`, `tomGoldenTestWidgets`, `tomGoldenSkipFor`, `expectTomGolden`, `expectTomShot`, `expectTomReadable`, `findTomLowContrast`, `expectTomNoMachinePaths`, `tomMachinePathIn`, `tomGoldenHome`, `expectTomTextWhole` | a test (imports `flutter_test` and `dart:io`) |
 | `package:tom_reusable_ui/web.dart` | the above portable part, plus `tomPlaceOnBrowserClipboard`, `tomPrintHtmlInBrowser` | browser (a VM test gets stubs answering "could not") |
 
 ## Usage
@@ -154,6 +157,66 @@ Future<Widget> openEnv(String folder) async {
 }
 ```
 
+## The golden harness
+
+`package:tom_reusable_ui/testing.dart` is for an application's golden suite.
+A golden is only worth having if a person can look at it and say whether it
+is right, so the harness makes a shot readable and every case assert more
+than "the same as last time":
+
+- **Real fonts.** `loadTomGoldenFonts` loads Roboto and the Material icons
+  from the Flutter SDK the test runs on and registers Roboto under the system
+  and monospace family names (the test engine otherwise draws every glyph as a
+  box); it registers the macOS `Apple Symbols` face and a bundled monochrome
+  Noto Emoji (`fonts/`, SIL OFL 1.1, outside `lib/` and declared as no asset)
+  under the names `Apple Symbols` and `Apple Color Emoji`, so a theme that
+  falls back to those draws symbols and emoji from a face. Goldens are compared
+  on macOS only (`tomGoldenSkipReason`): rasterisation differs per platform.
+- **Failures in `testlog/goldens/`.** `useTomTestlogComparator` installs a
+  comparator that writes failure images there (gitignored), never beside the
+  test; `expectTomGolden` refuses to compare without it.
+- **A defect is never a baseline.** `tomGoldenTestWidgets` skips a case listed
+  as known red with the sentence naming the work that fixes it, in the report.
+- **Content before pixels.** `expectTomShot` checks that a marker is drawn in
+  the area that should hold it before comparing, so an empty body fails with
+  its reason.
+- **Readable.** `expectTomGolden` runs the contrast check first: every visible
+  text run and icon reaches WCAG 2.2 AA against the surface painted behind it
+  (4.5:1, or 3:1 for large text and icons), disabled and invisible text
+  exempt; a finding names the colours and the nearest keyed widgets.
+- **No machine paths.** It also refuses a shot that draws the home directory
+  of the account running it or the package's absolute root, in a paragraph or
+  a text field (`expectTomNoMachinePaths`); give anything that shortens a path
+  against the home `tomGoldenHome` so it reads `~/testlog/…` everywhere.
+- **Labels drawn whole.** `expectTomTextWhole` asserts a label is neither cut
+  nor on more lines than it may take — measured here because the real fonts
+  are loaded.
+
+```dart
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_reusable_ui/testing.dart';
+
+void main() {
+  setUpAll(() async {
+    await loadTomGoldenFonts();
+    useTomTestlogComparator('test/goldens/home_test.dart');
+  });
+
+  tomGoldenTestWidgets('the home page', 'home', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Text('Hello')));
+    await expectTomShot(
+      tester,
+      shot: find.byType(MaterialApp),
+      content: find.byType(MaterialApp),
+      marker: 'Hello',
+      reason: 'the greeting is drawn',
+      path: 'macos/home.png',
+    );
+  }, knownRed: const {});
+}
+```
+
 ## What a host application provides
 
 The Dart halves run everywhere; three things need native code in the host
@@ -196,7 +259,10 @@ and a date read and written in the frame given, an all-day date that keeps
 its day, and the repeat control over Apple's yearly rule and a rule it does
 not edit, the todo row reporting a toggle and a commit while changing nothing
 itself, the badges, the details editor returning a copy, the readable
-colours, and the file editors over a test host and an in-memory file system —
+colours, the notice queue's replacing and timing out, the golden harness's
+checks each with a case that must fail (a drawn machine path, light grey on
+white, a cut label, a golden without the comparator, a known-red skip) and
+the emoji face drawing emoji rather than boxes, and the file editors over a test host and an in-memory file system —
 the text editor's format line and splice, the `.env` table with no value on
 screen until asked, the copy through the host and the masked raw view, the
 YAML tree, selection, parse error and schema findings, and the Markdown

@@ -123,7 +123,6 @@ export 'src/actions/new_section_flow.dart';
 export 'src/shell/app_state.dart';
 export 'src/shell/app_theme.dart';
 export 'src/shell/created_section_notice.dart';
-export 'src/shell/notices.dart';
 export 'src/shell/document_properties.dart';
 export 'src/shell/cache_controller.dart';
 export 'src/shell/panels/agent_tools_settings_section.dart';

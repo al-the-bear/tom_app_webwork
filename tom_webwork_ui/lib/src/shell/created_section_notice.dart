@@ -17,10 +17,10 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'app_state.dart';
-import 'notices.dart';
 
 /// Shows the notice for [section], which an action has just created or
 /// written into.
@@ -39,8 +39,8 @@ void showWebworkCreatedSectionNotice(
 }) {
   final locator = app == null ? null : _locatorOf(app, section);
   // A notice of its own kind: a burst of creations shows the latest, and it
-  // times out although it offers Open (webworkShowNotice).
-  webworkShowNotice(
+  // times out although it offers Open (tomShowNotice).
+  tomShowNotice(
     ScaffoldMessenger.maybeOf(context),
     kind: 'created-section',
     message: message,

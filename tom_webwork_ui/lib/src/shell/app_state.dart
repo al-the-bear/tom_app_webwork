@@ -35,7 +35,6 @@ import 'device_settings_controller.dart';
 import 'layout_persistence.dart';
 import 'preferences_controller.dart';
 import 'panels/settings_storage_banner.dart';
-import 'notices.dart';
 import 'shell_actions.dart';
 import '../content/sheet_shift_flow.dart';
 import '../structure/section_picker.dart';
@@ -582,7 +581,7 @@ class WebworkAppState extends ChangeNotifier {
     // The trail view's notices join the shell's one notice queue, so a copy
     // confirmation replaces the previous one of its kind rather than stacking.
     this.aiTrail.showNotice ??=
-        (context, {required kind, required message}) => webworkShowNotice(
+        (context, {required kind, required message}) => tomShowNotice(
           ScaffoldMessenger.maybeOf(context),
           kind: kind,
           message: message,

@@ -45,6 +45,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
+import 'package:tom_reusable_ui/testing.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -54,7 +55,6 @@ import 'package:tom_core_llm/tom_core_llm.dart';
 import 'package:tom_worktracker_core/todo.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
-import '../goldens/support/golden_harness.dart' show loadGoldenFonts;
 import 'support/ui_flow.dart';
 
 // ---------------------------------------------------------------------------
@@ -373,7 +373,7 @@ todos:
 ''';
 
 void main() {
-  setUpAll(loadGoldenFonts);
+  setUpAll(loadTomGoldenFonts);
 
   testWidgets('WONETESTA22-F1: a summarize run fills the trail event by event; '
       'two sessions started from the UI run at once in two tabs; cancelling '

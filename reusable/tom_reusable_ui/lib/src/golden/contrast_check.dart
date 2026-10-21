@@ -1,10 +1,10 @@
-/// The golden harness's contrast check (wonetestb4): every visible text run
-/// and icon in a shot is painted readably against the surface behind it.
+/// The golden harness's contrast check: every visible text run and icon in a
+/// shot is painted readably against the surface behind it.
 ///
 /// A golden says "the same as last time"; a marker says "the content is
-/// there". Neither notices a value drawn light grey on white, which is how
-/// the user's first report ("spreadsheet sections render nothing") reached
-/// them. This states the property on what the eye gets.
+/// there". Neither notices a value drawn light grey on white — a section that
+/// renders "nothing" because everything in it is near-white. This states the
+/// property on what the eye gets.
 ///
 /// **The rule** is WCAG 2.2 AA: 4.5:1 for text, 3:1 for large text (18 pt, or
 /// 14 pt bold — 24 and 18.67 logical pixels) and for icons (1.4.11, non-text
@@ -26,14 +26,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// WCAG relative luminance contrast of [a] on [b] (both opaque).
-double webworkContrast(Color a, Color b) {
-  final la = a.computeLuminance();
-  final lb = b.computeLuminance();
-  final hi = la > lb ? la : lb;
-  final lo = la > lb ? lb : la;
-  return (hi + 0.05) / (lo + 0.05);
-}
+import '../colour/readable_colour.dart';
 
 /// [top] painted over the opaque [bottom].
 Color _over(Color top, Color bottom) {
@@ -48,8 +41,8 @@ Color _over(Color top, Color bottom) {
 }
 
 /// One run that failed the rule.
-class ContrastFinding {
-  ContrastFinding(this.text, this.ratio, this.required, this.fg, this.bg,
+class TomContrastFinding {
+  TomContrastFinding(this.text, this.ratio, this.required, this.fg, this.bg,
       this.where);
   final String text;
   final double ratio;
@@ -133,8 +126,8 @@ bool _exempt(Element element) {
 }
 
 /// Every visible run under [within] that fails the rule.
-List<ContrastFinding> findLowContrast(WidgetTester tester, Finder within) {
-  final findings = <ContrastFinding>[];
+List<TomContrastFinding> findTomLowContrast(WidgetTester tester, Finder within) {
+  final findings = <TomContrastFinding>[];
   final view = tester.view.physicalSize / tester.view.devicePixelRatio;
   final screen = Offset.zero & view;
   final paragraphs = find.descendant(
@@ -168,9 +161,9 @@ List<ContrastFinding> findLowContrast(WidgetTester tester, Finder within) {
           final bold = (style.fontWeight?.value ?? 400) >= 700;
           final large = size >= 24 || (bold && size >= 18.66);
           final required = isIcon || large ? 3.0 : 4.5;
-          final ratio = webworkContrast(fg, bg);
+          final ratio = tomContrastRatio(fg, bg);
           if (ratio + 1e-6 < required) {
-            findings.add(ContrastFinding(
+            findings.add(TomContrastFinding(
               isIcon ? 'icon U+${text.runes.first.toRadixString(16)}' : text,
               ratio,
               required,
@@ -191,25 +184,20 @@ List<ContrastFinding> findLowContrast(WidgetTester tester, Finder within) {
   return findings;
 }
 
-/// A short path naming the nearest keyed or named widgets above [element].
+/// A short path naming the nearest keyed widgets above [element].
 String _where(Element element) {
   final names = <String>[];
   element.visitAncestorElements((a) {
     final key = a.widget.key;
-    if (key is ValueKey<String> && key.value.startsWith('webwork')) {
-      names.add(key.value);
-    } else {
-      final type = a.widget.runtimeType.toString();
-      if (type.startsWith('Webwork')) names.add(type);
-    }
+    if (key is ValueKey<String>) names.add(key.value);
     return names.length < 3;
   });
-  return names.isEmpty ? '(no named ancestor)' : names.join(' < ');
+  return names.isEmpty ? '(no keyed ancestor)' : names.join(' < ');
 }
 
 /// Fails the test when any visible run under [within] is below WCAG AA.
-void expectReadable(WidgetTester tester, Finder within, {String? shot}) {
-  final findings = findLowContrast(tester, within);
+void expectTomReadable(WidgetTester tester, Finder within, {String? shot}) {
+  final findings = findTomLowContrast(tester, within);
   expect(findings, isEmpty,
       reason: 'low contrast${shot == null ? '' : ' in $shot'}:\n'
           '${findings.map((f) => '  $f').join('\n')}');

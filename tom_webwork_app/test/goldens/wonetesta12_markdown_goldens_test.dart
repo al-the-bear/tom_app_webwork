@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_reusable_ui/testing.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_documents/tom_webwork_documents.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -142,7 +143,7 @@ Future<WebworkAppState> _boot(
   final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));
   final browser = (app.workspaceHost! as WebworkLocalWorkspaceHost).browser;
   // The root's path is shown from the package root, the same everywhere.
-  browser.home = goldenHome;
+  browser.home = tomGoldenHome;
   await _real(tester, () => browser.addRoot(_root.path));
   browser.toggle('garden');
   await tester.tap(find.byKey(const Key('webwork-activity-workspace')));
@@ -156,7 +157,7 @@ Future<WebworkAppState> _boot(
 Future<void> _shot(WidgetTester tester, String name) async {
   await settle(tester);
   expect(tester.takeException(), isNull);
-  await expectGolden(tester, find.byKey(_boundary), 'macos/markdown_$name.png');
+  await expectTomGolden(tester, find.byKey(_boundary), 'macos/markdown_$name.png');
 }
 
 void _case(
@@ -166,7 +167,7 @@ void _case(
 ) => testWidgets(
   '$id: $description [1011]',
   (tester) async {
-    if (goldenSkipReason case final reason?) {
+    if (tomGoldenSkipReason case final reason?) {
       markTestSkipped(reason);
       return;
     }
@@ -179,8 +180,8 @@ const _overview = 'garden/overview.garden.md';
 
 void main() {
   setUpAll(() async {
-    await loadGoldenFonts();
-    useTestlogComparator('test/goldens/wonetesta12_markdown_goldens_test.dart');
+    await loadTomGoldenFonts();
+    useTomTestlogComparator('test/goldens/wonetesta12_markdown_goldens_test.dart');
   });
 
   _case(

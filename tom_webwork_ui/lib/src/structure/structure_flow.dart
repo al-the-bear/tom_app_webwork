@@ -14,6 +14,7 @@ library;
 import 'package:tom_core_formula/tom_core_formula.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:uuid/uuid.dart';
 
@@ -22,7 +23,6 @@ import '../shell/app_state.dart';
 import '../shell/created_section_notice.dart';
 import 'section_picker.dart';
 import 'structure_dialogs.dart';
-import '../shell/notices.dart';
 
 const _uuid = Uuid();
 
@@ -248,7 +248,7 @@ Future<bool> runWebworkInline(BuildContext context) async {
             ),
     );
     if (!context.mounted) return true;
-    webworkShowNotice(
+    tomShowNotice(
       ScaffoldMessenger.maybeOf(context),
       kind: 'structure',
       message: switch ((choice.mode, result.partDeleted)) {

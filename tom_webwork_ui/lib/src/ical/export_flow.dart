@@ -20,11 +20,11 @@ library;
 
 import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:flutter/material.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../shell/app_state.dart';
 import '../shell/host_io.dart';
-import '../shell/notices.dart';
 
 /// How much of the calendar an export writes.
 enum WebworkICalExportScope {
@@ -169,7 +169,7 @@ Future<void> runWebworkICalendarExport(
   // are failures the user has to do something else about; this is a
   // confirmation of something that already succeeded, and demanding an
   // acknowledgement for it is how a second export becomes two extra taps.
-  webworkShowNotice(
+  tomShowNotice(
     ScaffoldMessenger.of(context),
     kind: 'export',
     textKey: const Key('webwork-ical-export-done'),

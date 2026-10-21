@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:uuid/uuid.dart';
-import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_worktracker_core/todo.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
@@ -541,7 +540,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
     final transfer = await WebworkTodoClipboard.instance.read();
     if (!mounted) return;
     if (transfer == null) {
-      webworkShowNotice(
+      tomShowNotice(
         ScaffoldMessenger.maybeOf(context),
         kind: 'todo-clipboard',
         message: 'The clipboard holds no todos.',

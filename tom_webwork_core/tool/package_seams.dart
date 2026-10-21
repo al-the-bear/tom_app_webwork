@@ -3341,8 +3341,6 @@ const fileEditorHomes = <String>[
   'app_webwork/reusable/tom_reusable_ui/lib/src/markdown_editor',
 ];
 
-
-
 /// The `Tom`-prefixed type names and `tom`-prefixed function names
 /// [fileEditorHomes] declare, read from their source.
 ({Set<String> types, Set<String> functions}) fileEditorNames(
@@ -3462,6 +3460,140 @@ List<SeamViolation> auditFileEditorHome(
       SeamViolation(
         'EDITORS-HOME',
         'no tom_webwork_* library file was found under $webworkRoot — the walk '
+            'found nothing, so it proved nothing.',
+      ),
+    );
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
+// Seam — the UI helpers' home (UI-HOME)
+// ---------------------------------------------------------------------------
+
+/// Where the notice queue and the golden harness live, relative to the
+/// workspace root.
+const uiHelperHomes = <String>[
+  'app_webwork/reusable/tom_reusable_ui/lib/src/notices',
+  'app_webwork/reusable/tom_reusable_ui/lib/src/golden',
+];
+
+/// The `Tom`-prefixed type names and `tom`-prefixed function names
+/// [uiHelperHomes] declare, read from their source.
+({Set<String> types, Set<String> functions}) uiHelperNames(
+  String workspaceRoot,
+) {
+  final type = RegExp(
+    r'^(?:abstract\s+|final\s+|sealed\s+|base\s+|interface\s+)*'
+    r'(?:class|enum|mixin|typedef|extension\s+type)\s+(Tom[A-Z]\w*)',
+    multiLine: true,
+  );
+  final function = RegExp(
+    r'^[A-Za-z][\w<>?, ()]*\s((?:tom|expectTom|loadTom|findTom|useTom)[A-Z]\w*)\s*\(',
+    multiLine: true,
+  );
+  final types = <String>{};
+  final functions = <String>{};
+  for (final home in uiHelperHomes) {
+    final dir = Directory(p.join(workspaceRoot, home));
+    if (!dir.existsSync()) continue;
+    for (final file in dir.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      final source = stripDartComments(file.readAsStringSync());
+      types.addAll(type.allMatches(source).map((m) => m.group(1)!));
+      functions.addAll(function.allMatches(source).map((m) => m.group(1)!));
+    }
+  }
+  return (types: types, functions: functions);
+}
+
+/// UI-HOME: the notice queue and the golden harness — its fonts, comparator,
+/// known-red skipping, content, contrast, path and text-fit checks — live in
+/// `tom_reusable_ui`; no `tom_webwork_*` library **or test** declares one of
+/// them again.
+///
+/// They moved there with their tests and Webwork's copies were deleted, with
+/// no re-export left behind. The harness lived in a test tree, so the walk
+/// covers `test/` as well as `lib/`: a second contrast check written into a
+/// golden suite is the copy this rule exists to catch. Webwork's own harness
+/// keeps only what is Webwork's (the shell state, the clock, the known-red
+/// list) under names of its own. The names are read from the homes; a Webwork
+/// name is the shared name bare or with `Webwork` in place of `Tom`.
+List<SeamViolation> auditUiHelperHome(
+  String webworkRoot,
+  String workspaceRoot,
+) {
+  final violations = <SeamViolation>[];
+  final owned = uiHelperNames(workspaceRoot);
+  const anchors = {'TomTestlogGoldenComparator', 'TomContrastFinding'};
+  if (!owned.types.containsAll(anchors)) {
+    return [
+      SeamViolation(
+        'UI-HOME',
+        '${uiHelperHomes.join(' and ')} declare none of '
+            '${anchors.join(', ')} — the helpers moved or were renamed, so '
+            'the walk would prove nothing.',
+      ),
+    ];
+  }
+  final typeOf = <String, String>{
+    for (final name in owned.types) ...{
+      name: name,
+      'Webwork${name.substring(3)}': name,
+    },
+  };
+  final functionOf = <String, String>{
+    for (final name in owned.functions) ...{
+      name: name,
+      // tomShowNotice -> webworkShowNotice; expectTomGolden ->
+      // expectWebworkGolden.
+      (name.startsWith('tom')
+          ? 'webwork${name.substring(3)}'
+          : name.replaceFirst('Tom', 'Webwork')): name,
+    },
+  };
+  String alternatives(Iterable<String> names) =>
+      names.map(RegExp.escape).join('|');
+  final declaration = RegExp(
+    r'^(?:abstract\s+|final\s+|sealed\s+|base\s+|interface\s+)*'
+    '(?:class|enum|mixin|typedef|extension\\s+type)\\s+'
+    '(${alternatives(typeOf.keys)})\\b'
+    '|^[A-Za-z][\\w<>?, ()]*\\s(${alternatives(functionOf.keys)})\\s*\\(',
+    multiLine: true,
+  );
+  var scanned = 0;
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    for (final tree in ['lib', 'test']) {
+      final lib = Directory(p.join(pubspec.directory, tree));
+      if (!lib.existsSync()) continue;
+      for (final file in lib.listSync(recursive: true).whereType<File>()) {
+        if (!file.path.endsWith('.dart')) continue;
+        scanned++;
+        final source = stripDartComments(file.readAsStringSync());
+        for (final match in declaration.allMatches(source)) {
+          final type = match.group(1);
+          final name = type ?? match.group(2)!;
+          final shared = type != null ? typeOf[type]! : functionOf[name]!;
+          if (type != null && _delegatesTo(source, match, shared)) continue;
+          violations.add(
+            SeamViolation(
+              'UI-HOME',
+              '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)} '
+                  'declares $name; the UI helpers live in tom_reusable_ui as '
+                  '$shared, and Webwork uses them.',
+            ),
+          );
+        }
+      }
+    }
+  }
+  if (scanned == 0) {
+    violations.add(
+      SeamViolation(
+        'UI-HOME',
+        'no tom_webwork_* library or test file was found under $webworkRoot — '
+            'the walk '
             'found nothing, so it proved nothing.',
       ),
     );
@@ -6125,6 +6257,10 @@ final List<SeamAudit> seamAudits = [
   (
     label: 'EDITORS-HOME the file editors live in tom_reusable_ui',
     run: (w, ws) => auditFileEditorHome(w, ws),
+  ),
+  (
+    label: 'UI-HOME  notices and the golden harness live in tom_reusable_ui',
+    run: (w, ws) => auditUiHelperHome(w, ws),
   ),
   (
     label: 'CAL-HOME the calendar model lives in tom_core_calendar',

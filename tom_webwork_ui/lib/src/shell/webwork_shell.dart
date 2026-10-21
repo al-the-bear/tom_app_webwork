@@ -4,6 +4,7 @@ import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 import '../ai/ai_install_dialog.dart';
 import '../collaboration/annotation_controller.dart';
@@ -14,7 +15,6 @@ import '../lifecycle/save_flow.dart';
 import 'app_state.dart';
 import 'desktop_shell.dart';
 import 'phone_shell.dart';
-import 'notices.dart';
 
 /// The root Webwork shell (spec_app_shell §1.1): picks the desktop/tablet or
 /// phone layout by the **shortest window side** against the 600-lp breakpoint,
@@ -135,7 +135,7 @@ class _WebworkShellState extends State<WebworkShell> {
       final messenger = ScaffoldMessenger.maybeOf(context);
       if (messenger == null) return;
       for (final notice in app.takeNotices()) {
-        webworkShowNotice(
+        tomShowNotice(
           messenger,
           kind: 'app:${notice.operation}',
           message: notice.message,
@@ -184,7 +184,7 @@ class _WebworkShellState extends State<WebworkShell> {
       final messenger = ScaffoldMessenger.maybeOf(context);
       if (messenger == null) return;
       for (final notice in controller.takeNotices()) {
-        webworkShowNotice(
+        tomShowNotice(
           messenger,
           kind: 'annotation:${notice.message}',
           message: notice.message,
@@ -210,7 +210,7 @@ class _WebworkShellState extends State<WebworkShell> {
     // still building.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || ai.pendingNotice != message) return;
-      webworkShowNotice(
+      tomShowNotice(
           ScaffoldMessenger.maybeOf(context),
           kind: 'ai',
           message: message,
@@ -246,7 +246,7 @@ class _WebworkShellState extends State<WebworkShell> {
     if (scripts == null || message == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || scripts.pendingNotice != message) return;
-      webworkShowNotice(
+      tomShowNotice(
         ScaffoldMessenger.maybeOf(context),
         kind: 'script',
         message: message,

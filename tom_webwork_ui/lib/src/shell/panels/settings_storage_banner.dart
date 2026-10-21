@@ -26,9 +26,9 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 import '../app_state.dart';
-import '../notices.dart';
 
 /// Where the settings container stands this session.
 enum WebworkSettingsStorageState {
@@ -291,7 +291,7 @@ Future<void> _confirmStartFresh(
   try {
     await status.startFresh(keepBackup: keep);
   } on Object catch (error) {
-    webworkShowNotice(
+    tomShowNotice(
       messenger,
       kind: 'settings-storage',
       message: 'Fresh settings could not be started: $error',
@@ -310,7 +310,7 @@ Future<void> _retry(
   try {
     final state = await status.retry();
     if (state == WebworkSettingsStorageState.keyUnavailable) {
-      webworkShowNotice(
+      tomShowNotice(
         messenger,
         kind: 'settings-storage',
         key: const Key('webwork-settings-retry-key-still-unavailable'),
@@ -319,7 +319,7 @@ Future<void> _retry(
       );
     }
   } on Object catch (error) {
-    webworkShowNotice(
+    tomShowNotice(
       messenger,
       kind: 'settings-storage',
       message: 'The settings key could not be asked for: $error',

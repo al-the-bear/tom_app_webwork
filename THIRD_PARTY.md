@@ -170,13 +170,14 @@ that is one-way compatible into Webwork's GPL/AGPL terms.
 
 ## Fonts in test support
 
-`tom_webwork_testkit` carries one font file, **not shipped**: Google's
-monochrome Noto Emoji (`lib/fonts/NotoEmoji.ttf`, from
+`reusable/tom_reusable_ui` carries one font file, **not shipped**: Google's
+monochrome Noto Emoji (`fonts/NotoEmoji.ttf`, from
 <https://github.com/google/fonts/tree/main/ofl/notoemoji>, © 2013 Google LLC),
 under the **SIL Open Font License 1.1**, whose text is beside it in
-`lib/fonts/OFL.txt`. The golden harness of `tom_webwork_app` draws emoji with
-it. Nothing a product links names `tom_webwork_testkit`, so the font travels
-with the repository and never with the application.
+`fonts/OFL.txt`. Its golden harness (`testing.dart`) draws emoji with it, and
+so do `tom_webwork_app`'s goldens. The file sits outside `lib/` and is declared
+as no Flutter asset, so it travels with the package's source and never into an
+application's bundle.
 
 ## On the script editor's path
 

@@ -22,6 +22,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_reusable_ui/testing.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -30,8 +31,8 @@ import 'support/golden_harness.dart';
 
 void main() {
   setUpAll(() async {
-    await loadGoldenFonts();
-    useTestlogComparator('test/goldens/wonetesta1_section_goldens_test.dart');
+    await loadTomGoldenFonts();
+    useTomTestlogComparator('test/goldens/wonetesta1_section_goldens_test.dart');
   });
 
   for (final type in WebworkSectionType.values) {
@@ -157,7 +158,7 @@ void main() {
     await tester.tap(find.byTooltip('Todo options').first);
     await tester.pumpAndSettle();
     expect(find.text('Delete todo'), findsOneWidget);
-    await expectGolden(tester, find.byType(MaterialApp), 'macos/todo_row_menu.png');
+    await expectTomGolden(tester, find.byType(MaterialApp), 'macos/todo_row_menu.png');
   });
 
   for (final (name, size) in [
@@ -189,7 +190,7 @@ void main() {
         findsOneWidget,
         reason: 'the dependency is shown by its title',
       );
-      await expectGolden(tester, find.byType(MaterialApp), 'macos/$name.png');
+      await expectTomGolden(tester, find.byType(MaterialApp), 'macos/$name.png');
     });
   }
 
@@ -222,6 +223,6 @@ void main() {
       ),
       findsOneWidget,
     );
-    await expectGolden(tester, find.byType(MaterialApp), 'macos/todo_details_lower.png');
+    await expectTomGolden(tester, find.byType(MaterialApp), 'macos/todo_details_lower.png');
   });
 }

@@ -17,7 +17,6 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../shell/app_state.dart';
 import 'reference_loading.dart';
-import '../shell/notices.dart';
 
 /// Copies [sectionId] (default: the active tab's section) as rich text.
 ///
@@ -100,7 +99,7 @@ void _report(
   String message, {
   List<String> warnings = const [],
 }) {
-  webworkShowNotice(
+  tomShowNotice(
     ScaffoldMessenger.of(context),
     kind: 'export',
     textKey: const Key('webwork-copy-formatted-done'),

@@ -42,12 +42,17 @@ There are two suites, both in `test/goldens/`:
 [`tom_webwork_app/test/goldens/README.md`](../tom_webwork_app/test/goldens/README.md)
 lists the shots one by one.
 
-**Fonts.** The test engine draws an unloaded font as boxes. `loadGoldenFonts`
-(`test/goldens/support/golden_harness.dart`) loads Roboto and the Material icon
-font from the running Flutter SDK. It registers Roboto under every family name
-the bodies ask for, including the Cupertino names Material uses under iOS. A
-symbol Roboto lacks (`⧉`, `⚠`, a list bullet) still draws as a box. That box
-comes from the harness, not the app, so do not file it.
+**The harness.** The checks, fonts, comparator and known-red skipping are
+`tom_reusable_ui`'s golden harness (`package:tom_reusable_ui/testing.dart`);
+`test/goldens/support/golden_harness.dart` adds Webwork's shell state, clock
+and known-red list.
+
+**Fonts.** The test engine draws an unloaded font as boxes.
+`loadTomGoldenFonts` loads Roboto and the Material icon font from the running
+Flutter SDK and registers Roboto under every family name the bodies ask for,
+including the Cupertino names Material uses under iOS. It also registers the
+macOS symbol face and the harness's Noto Emoji under the names the themes fall
+back to, so `⧉`, `⚠`, a list bullet and an emoji are drawn from a face.
 
 **Platform.** The binding's default target platform is Android, which draws
 touch selection handles and Android density. Shell cases therefore pass
@@ -55,7 +60,7 @@ touch selection handles and Android density. Shell cases therefore pass
 
 **Determinism.** A picture must not depend on today:
 
-- The calendar opens on a fixed day (`goldenCalendarDay`).
+- The shell state runs on a stopped clock (`goldenClock`), so the calendar opens on a fixed day.
 - A section that shows a date is built with fixed `created`/`modified` values.
 - The real root's data directory is a fixed path under `testlog/`, cleared on
   every boot.

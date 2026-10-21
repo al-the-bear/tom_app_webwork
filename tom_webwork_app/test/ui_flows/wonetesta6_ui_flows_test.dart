@@ -25,6 +25,7 @@ import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
+import 'package:tom_reusable_ui/testing.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
@@ -32,7 +33,6 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_worktracker_core/todo.dart';
 
 import '../goldens/support/golden_fixture.dart';
-import '../goldens/support/golden_harness.dart' show loadGoldenFonts;
 import 'support/ui_flow.dart';
 
 const _codecTodo = WebworkTodoCodec();
@@ -69,7 +69,7 @@ Future<void> _openTab(
 }
 
 void main() {
-  setUpAll(loadGoldenFonts);
+  setUpAll(loadTomGoldenFonts);
 
   testWidgets('WONETESTA6-1: a bundle document with every authorable section '
       'type, edited, saved, and reopened after a relaunch [1011]',

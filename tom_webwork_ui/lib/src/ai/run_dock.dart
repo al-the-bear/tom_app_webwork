@@ -8,7 +8,6 @@ import 'package:tom_core_llm/tom_core_llm.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 import '../shell/app_state.dart';
-import '../shell/notices.dart';
 import '../shell/phone_shell.dart';
 
 /// Docks [run] in its session's tab and shows it: the docked panel opens on
@@ -28,7 +27,7 @@ bool webworkDockAiRun(
     app.aiTrail.dock(run);
   } on LlmSessionException catch (e) {
     run.dispose();
-    webworkShowNotice(messenger, kind: 'ai-session', message: e.message);
+    tomShowNotice(messenger, kind: 'ai-session', message: e.message);
     return false;
   }
   if (phone) unawaited(showTomAiTrailSheet(context, app.aiTrail));

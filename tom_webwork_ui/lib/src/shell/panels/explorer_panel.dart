@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tom_core_query/tom_core_query.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../../actions/action_focus.dart';
@@ -19,7 +20,6 @@ import '../dialogs.dart';
 import '../document_properties.dart';
 import '../shell_actions.dart';
 import 'toc_panel.dart';
-import '../notices.dart';
 
 /// The Explorer activity area (D4 §6.1, W2): the section tree of every open
 /// document as one root each, the TOC of the active document as a sub-panel,
@@ -431,7 +431,7 @@ class _TreeRowState extends State<_TreeRow> {
       resolver: app.resolver,
     );
     if (refusal == null) return;
-    webworkShowNotice(
+    tomShowNotice(
       ScaffoldMessenger.maybeOf(context),
       kind: 'tree-move-refused',
       key: const Key('webwork-tree-move-refused'),

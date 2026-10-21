@@ -23,6 +23,7 @@
 library;
 
 import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
+import 'package:tom_reusable_ui/testing.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
@@ -46,7 +47,6 @@ import 'package:tom_webwork_views/tom_webwork_views.dart';
 import '../ui_flows/support/ui_flow.dart' show FakeAiTransport, settle;
 import 'support/golden_fixture.dart';
 import 'support/golden_harness.dart';
-import 'support/text_fit_check.dart';
 
 /// The real root's data directory: relative to the package, so the paths a
 /// shot shows read the same on every machine (wonetestb20).
@@ -128,7 +128,7 @@ BuildContext _context(WidgetTester tester) =>
 Future<void> _shot(WidgetTester tester, String name) async {
   await settle(tester);
   expect(tester.takeException(), isNull);
-  await expectGolden(tester, find.byKey(_boundary), 'macos/shell_$name.png');
+  await expectTomGolden(tester, find.byKey(_boundary), 'macos/shell_$name.png');
 }
 
 /// Raises [dialog] without waiting for its answer, and lets it open.
@@ -153,7 +153,7 @@ void _case(
   Future<void> Function(WidgetTester) body, {
   TargetPlatform platform = TargetPlatform.macOS,
 }) => testWidgets('$id: $description [1011]', (tester) async {
-  if (goldenSkipReason case final reason?) {
+  if (tomGoldenSkipReason case final reason?) {
     markTestSkipped(reason);
     return;
   }
@@ -421,8 +421,8 @@ Future<void> _scriptPanel(
 
 void main() {
   setUpAll(() async {
-    await loadGoldenFonts();
-    useTestlogComparator('test/goldens/wonetesta7_shell_goldens_test.dart');
+    await loadTomGoldenFonts();
+    useTomTestlogComparator('test/goldens/wonetesta7_shell_goldens_test.dart');
   });
 
   group('the activity areas (W1, W2, W15, W16)', () {
@@ -475,7 +475,7 @@ void main() {
         'webwork-boards-due',
         'webwork-boards-category',
       ]) {
-        expectTextWhole(tester, find.byKey(Key(key)));
+        expectTomTextWhole(tester, find.byKey(Key(key)));
       }
       await _shot(tester, 'boards');
     });
@@ -487,11 +487,11 @@ void main() {
       await _area(tester, WebworkActivityArea.collaboration);
       // The title names the section and is whole beside its actions; what a
       // new annotation anchors on is a line of its own (wonetestb13).
-      expectTextWhole(
+      expectTomTextWhole(
         tester,
         find.byKey(const Key('webwork-annotation-title')),
       );
-      expectTextWhole(
+      expectTomTextWhole(
         tester,
         find.byKey(const Key('webwork-annotation-anchor')),
         maxLines: 3,
@@ -912,7 +912,7 @@ void main() {
         find.textContaining('sections: 14', findRichText: true),
         findsWidgets,
       );
-      await expectGolden(
+      await expectTomGolden(
         tester,
         find.byKey(_boundary),
         'macos/shell_script_running.png',

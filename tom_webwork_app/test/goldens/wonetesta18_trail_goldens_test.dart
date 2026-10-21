@@ -18,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
+import 'package:tom_reusable_ui/testing.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -216,7 +217,7 @@ void _twoSessions(WebworkAppState app) {
 Future<void> _shot(WidgetTester tester, String name) async {
   await settle(tester);
   expect(tester.takeException(), isNull);
-  await expectGolden(tester, find.byKey(_boundary), 'macos/trail_$name.png');
+  await expectTomGolden(tester, find.byKey(_boundary), 'macos/trail_$name.png');
 }
 
 void _case(
@@ -226,7 +227,7 @@ void _case(
 ) => testWidgets(
   '$id: $description [1012]',
   (tester) async {
-    if (goldenSkipReason case final reason?) {
+    if (tomGoldenSkipReason case final reason?) {
       markTestSkipped(reason);
       return;
     }
@@ -237,8 +238,8 @@ void _case(
 
 void main() {
   setUpAll(() async {
-    await loadGoldenFonts();
-    useTestlogComparator('test/goldens/wonetesta18_trail_goldens_test.dart');
+    await loadTomGoldenFonts();
+    useTomTestlogComparator('test/goldens/wonetesta18_trail_goldens_test.dart');
   });
 
   for (final brightness in Brightness.values) {

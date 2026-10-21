@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 
 import 'docked_run.dart';
+import '../notices/notices.dart';
 import 'trail_controller.dart';
 import 'trail_markdown.dart';
 
@@ -526,9 +527,8 @@ void _notice(
     show(context, kind: kind, message: message);
     return;
   }
-  ScaffoldMessenger.maybeOf(
-    context,
-  )?.showSnackBar(SnackBar(content: Text(message)));
+  tomShowNotice(ScaffoldMessenger.maybeOf(context),
+      kind: kind, message: message);
 }
 
 /// One entry, with its session badge on the **All** tab and its *Copy*.

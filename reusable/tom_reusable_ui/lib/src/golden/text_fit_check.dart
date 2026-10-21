@@ -1,5 +1,5 @@
 /// Whether a label is drawn whole: not cut, and on no more lines than it may
-/// take (wonetestb13).
+/// take.
 ///
 /// Measured here rather than in a package's unit tests because the unit tests
 /// draw with the box test font, whose every glyph is a square one font size
@@ -12,7 +12,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Every paragraph under [finder] is drawn whole on at most [maxLines] lines.
-void expectTextWhole(WidgetTester tester, Finder finder, {int maxLines = 1}) {
+void expectTomTextWhole(WidgetTester tester, Finder finder, {int maxLines = 1}) {
   final paragraphs = tester
       .renderObjectList<RenderParagraph>(
         find.descendant(of: finder, matching: find.byType(RichText)),

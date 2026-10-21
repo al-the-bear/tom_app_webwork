@@ -1226,11 +1226,11 @@ call `showWebworkCreatedSectionNotice`: the active tab stays put, and a notice
 names the new section with an *Open* action. The one exception is the
 spec's — an extraction into a script opens its editor to be finished.
 
-**Every notice goes through `webworkShowNotice`** (D4 §6.1) — the shell's and
-the content packages'; no `tom_webwork_*` library calls `showSnackBar` itself,
-which a test holds. A notice times out even when it offers an action (a snack
+**Every notice goes through `tom_reusable_ui`'s `tomShowNotice`** (D4 §6.1) —
+the shell's and the content packages'; no `tom_webwork_*` library calls
+`showSnackBar` itself, which a test holds. A notice times out even when it offers an action (a snack
 bar with one would otherwise stay until pressed, covering the status line),
-after `webworkNoticeDuration` of its text unless the caller states one. It has
+after `tomNoticeDuration` of its text unless the caller states one. It has
 a **kind**, and replaces an earlier notice of that kind whether on screen or
 waiting, so a burst of section creations shows the latest at once; notices of
 other kinds still follow one another. The AI notice offering *Install…* times

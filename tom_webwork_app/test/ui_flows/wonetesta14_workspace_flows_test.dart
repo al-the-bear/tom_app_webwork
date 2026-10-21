@@ -29,11 +29,11 @@ import 'dart:io';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_reusable_ui/testing.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
-import '../goldens/support/golden_harness.dart' show loadGoldenFonts;
 import 'support/ui_flow.dart';
 
 const String _schema = '''{
@@ -250,7 +250,7 @@ void _noEnvValueOnScreen(WidgetTester tester) {
 }
 
 void main() {
-  setUpAll(loadGoldenFonts);
+  setUpAll(loadTomGoldenFonts);
 
   testWidgets('WONETESTA14-1: a root registered, its tree, and the three '
       'presets with what each hides [1012]', (tester) async {

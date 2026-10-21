@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:uuid/uuid.dart';
@@ -65,7 +66,7 @@ Future<WebworkSection?> runWebworkPromoteTodoItems(
     if (!context.mounted) return null;
     // A refusal is a sentence, not a silent no-op: D5 §2 requires the reason to
     // be named, and the reason here names the items to fix.
-    webworkShowNotice(
+    tomShowNotice(
       ScaffoldMessenger.maybeOf(context),
       kind: 'promote-refused',
       textKey: const Key('webwork-promote-refused'),

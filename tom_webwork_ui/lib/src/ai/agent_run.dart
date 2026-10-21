@@ -19,7 +19,6 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 
 import '../shell/app_state.dart';
-import '../shell/notices.dart';
 import 'agent_grant_dialog.dart';
 import 'ai_actions.dart';
 import 'ai_controller.dart';
@@ -449,7 +448,7 @@ class _AgentRunView extends StatelessWidget {
                 try {
                   app.aiTrail.moveDocked(run, id);
                 } on LlmSessionException catch (e) {
-                  webworkShowNotice(
+                  tomShowNotice(
                     ScaffoldMessenger.maybeOf(context),
                     kind: 'ai-session',
                     message: e.message,

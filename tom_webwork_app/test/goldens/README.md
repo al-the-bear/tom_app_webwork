@@ -118,6 +118,16 @@ them in colour.
 | `quest_todos`, `_todos_dark` | Todos: the aggregate over the quest folder's todo files |
 | `quest_sessions` | the session selector open |
 
+## The harness
+
+The checks, the fonts, the comparator and the known-red mechanism are
+`tom_reusable_ui`'s golden harness (`package:tom_reusable_ui/testing.dart`;
+its README describes each). `support/golden_harness.dart` adds what is
+Webwork's: the shell state (`buildGoldenState`, on `goldenClock`), the window
+sizes, the real shell (`pumpGoldenShell`), the content check scoped to the
+editor area (`expectShot`), and the list of known-red cases
+(`knownRedCases`, used by `goldenTestWidgets`).
+
 ## The rules
 
 - **The marker is the verdict, the picture is the evidence.** Every case first
@@ -129,39 +139,21 @@ them in colour.
   `knownRedCases` (`support/golden_harness.dart`) with the todo that fixes it,
   and is reported as skipped with that sentence. The todo removes its entry,
   regenerates the shot and reviews it.
-- **Every shot is readable.** `expectGolden` (`support/golden_harness.dart`)
-  runs the contrast check (`support/contrast_check.dart`) on the shot's
-  widget before comparing it: every visible text run must reach WCAG 2.2 AA
-  against the surface painted behind it — 4.5:1, or 3:1 for large text
-  (24 px, or 18.67 px bold) and for icons. Disabled controls and text that is
-  offstage, transparent or outside the window are exempt, as WCAG exempts
-  them. The background is the nearest `ColoredBox`, coloured `DecoratedBox`
-  or non-transparent `Material` above the run, composited with any
-  translucent layers between, so a finding names the colour pair and the
-  nearest Webwork widget to change. A golden alone does not notice light grey
-  on white; this does. Under `--update-goldens` the shot is written first and
-  the check runs after, so a failing case still leaves its picture.
-- **A label that must fit is measured here.** `expectTextWhole`
-  (`support/text_fit_check.dart`) asserts that every paragraph under a widget
-  is drawn whole — not ellipsized, not clipped, on no more lines than it may
-  take. It runs in the golden cases rather than in a package's unit tests
-  because those draw with the box test font, whose glyphs are squares one
-  font size wide; here the real fonts are loaded. The Boards filters and the
+- **Every shot is readable.** `expectTomGolden` runs the harness's contrast
+  check on the shot before comparing it: every visible text run must reach
+  WCAG 2.2 AA against the surface painted behind it — 4.5:1, or 3:1 for large
+  text and icons — with disabled and invisible text exempt. A finding names
+  the colour pair and the nearest keyed widgets.
+- **A label that must fit is measured here.** `expectTomTextWhole` asserts
+  that every paragraph under a widget is drawn whole. It runs in the golden
+  cases because they load the real fonts; the Boards filters and the
   annotation panel's title and anchor line are held this way.
-- **No shot names the machine taking it.** `expectGolden` also runs the
-  path check (`support/path_check.dart`): no paragraph and no text field
-  under the shot may contain the home directory of the account running the
-  test or the package's absolute root. A committed picture of
-  `/Users/<account>/…` records a user's path and fails for every other
-  account and checkout, so the real-root cases pass their data and trail
+- **No shot names the machine taking it.** `expectTomGolden` also runs the
+  harness's path check, so the real-root cases pass their data and trail
   directories relative to the package (`testlog/shell_goldens_data`,
   `testlog/trail_goldens_data`, `testlog/trail_goldens_trails`), and the
-  settings shots show those relative paths. The Workspace footer shortens a
-  root's absolute path against a home directory (`~/…`); the harness gives the
-  browser the package root as its home (`goldenHome`), so the footer reads
-  `~/testlog/…` everywhere, and the check refuses any other `~/` path.
-  `wonetestb20_path_check_test.dart`
-  tests the check itself and is not tagged `golden`, so it runs everywhere.
+  Workspace browser is given the package root as its home (`tomGoldenHome`),
+  so its footer reads `~/testlog/…` everywhere.
 - **Baselines are macOS only.** Font rasterisation differs per platform.
 - **Time is fixed, not the machine's.** The shell state is built with
   `goldenClock` (`WebworkAppState.clock`): stopped at 09:00Z on the fixture day
@@ -173,19 +165,13 @@ them in colour.
 
 ## Fonts
 
-The test engine draws glyphs from fonts the test loads, and as boxes
-otherwise, and it has no platform fallback. `loadGoldenFonts` loads Roboto and
-the Material icon font from the Flutter SDK running the test, registers Roboto
-under the system and monospace family names the bodies use, and registers
-macOS's `Apple Symbols` face, which both themes name first in their symbol
-fallback (`fontFamilyFallback`). So the Explorer's `⧉` `↗` `↻` badges and the
-editor's `●` `◯` `□` bullets are drawn from the face a Mac draws them with.
-The themes then name the platform emoji faces; the harness registers Google's
-monochrome Noto Emoji (SIL Open Font License 1.1), bundled in
-`tom_webwork_testkit/lib/fonts/`, under the macOS name `Apple Color Emoji`, so
-every machine draws an emoji the same way. `wonetestb21_emoji_font_test.dart`
-draws each emoji the AI trail writes and fails when one comes out as the
-missing-glyph box. Two consequences to know when reading a shot:
+`loadTomGoldenFonts` loads Roboto and the Material icons from the Flutter SDK,
+registers Roboto under the system and monospace family names, and registers
+macOS's `Apple Symbols` face and the harness's monochrome Noto Emoji under the
+names both Webwork themes name in their fallback (`fontFamilyFallback`). So the
+Explorer's `⧉` `↗` `↻` badges, the editor's `●` `◯` `□` bullets and the AI
+trail's heading emoji are drawn from a face. Two consequences to know when
+reading a shot:
 
 - Code and formulas are drawn in Roboto, not a monospaced face.
 - An emoji is an outline glyph, not the colour picture a Mac shows.
