@@ -13,6 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
+import 'package:tom_forge_core/io.dart';
+import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_documents/tom_webwork_documents.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -142,8 +144,8 @@ void main() {
     test('WONETESTA12-G1: a burst of typing is one history entry; a pause or '
         'another group starts the next [1011]', () async {
       _file('t.md').writeAsStringSync('ab\n');
-      final session = WebworkFileSession(
-          tree: WebworkLocalFileTree(_root.path), path: 't.md');
+      final session = ForgeFileSession(
+          fileSystem: ForgeLocalFileSystem(_root.path), path: 't.md');
       await session.load();
       session
         ..edit('abc\n', 'Edit', group: 'typing')

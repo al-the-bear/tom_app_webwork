@@ -19,6 +19,7 @@ import 'package:path/path.dart' as p;
 import 'package:tom_basics/utilities.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
+import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
@@ -179,7 +180,7 @@ void main() {
     testWidgets('WONETESTA13-T3: a file over the read-only limit opens '
         'read-only with the reason; a binary file is refused [1012]',
         (tester) async {
-      _file('big.log').writeAsStringSync('x' * (webworkReadOnlyAbove + 1));
+      _file('big.log').writeAsStringSync('x' * (forgeReadOnlyAbove + 1));
       _file('blob.bin').writeAsBytesSync([0, 1, 2, 0, 255]);
       final (state, _) = await _open(tester, 'big.log');
       expect(find.byKey(const Key('webwork-text-editor')), findsOneWidget);
@@ -189,8 +190,8 @@ void main() {
 
       state.workspace.openFile(root: _root.path, path: 'blob.bin');
       await _real(tester);
-      expect(find.text('This is not a text file, and Webwork has no editor '
-          'for it.'), findsOneWidget);
+      expect(find.text('This is not a text file, and there is no editor for '
+          'it.'), findsOneWidget);
       expect(find.byKey(const Key('webwork-text-editor')), findsNothing);
     });
   });

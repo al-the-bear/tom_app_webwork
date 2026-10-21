@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
+import 'package:tom_forge_core/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
@@ -171,16 +172,16 @@ void main() {
       'whole line; a missing file is null [1012]', () async {
     final file = File(p.join(ws.path, 'lines.md'))
       ..writeAsStringSync([for (var i = 0; i < 100; i++) 'line $i'].join('\n'));
-    final tree = WebworkLocalFileTree(ws.path);
-    final tail = (await tree.readSlice('lines.md', maxBytes: 40, fromEnd: true))!;
+    final tree = ForgeLocalFileSystem(ws.path);
+    final tail = (await tree.readSlice(tree.uriOf('lines.md'), maxBytes: 40, fromEnd: true))!;
     expect(tail.endsWith('line 99'), isTrue);
     expect(tail.startsWith('line '), isTrue);
-    final head = (await tree.readSlice('lines.md', maxBytes: 40, fromEnd: false))!;
+    final head = (await tree.readSlice(tree.uriOf('lines.md'), maxBytes: 40, fromEnd: false))!;
     expect(head.startsWith('line 0\n'), isTrue);
     expect(head.endsWith('\n'), isTrue);
-    expect(await tree.readSlice('lines.md', maxBytes: 1 << 20, fromEnd: true),
+    expect(await tree.readSlice(tree.uriOf('lines.md'), maxBytes: 1 << 20, fromEnd: true),
         file.readAsStringSync());
-    expect(await tree.readSlice('missing.md', maxBytes: 10, fromEnd: true),
+    expect(await tree.readSlice(tree.uriOf('missing.md'), maxBytes: 10, fromEnd: true),
         isNull);
   });
 

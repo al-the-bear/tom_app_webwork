@@ -2,8 +2,8 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_forge_files/tom_forge_files.dart';
 
-import '../filter.dart';
 import '../workspace_browser.dart';
 
 /// The kinds of rule the editor offers, in its menu's order.
@@ -30,21 +30,21 @@ class _Draft {
   _Draft(this.kind, String text, {this.show = false})
       : text = TextEditingController(text: text);
 
-  factory _Draft.of(WebworkFilterRule rule) => switch (rule) {
-        WebworkGlobRule() => _Draft(
+  factory _Draft.of(ForgeFilterRule rule) => switch (rule) {
+        ForgeGlobRule() => _Draft(
             rule.include ? _RuleKind.include : _RuleKind.exclude,
             rule.glob.pattern,
           ),
-        WebworkExtensionRule() => _Draft(
+        ForgeExtensionRule() => _Draft(
             rule.include
                 ? _RuleKind.includeExtensions
                 : _RuleKind.excludeExtensions,
             rule.extensions.join(', '),
           ),
-        WebworkHiddenRule() => _Draft(_RuleKind.hidden, '', show: rule.show),
-        WebworkGitignoredRule() =>
+        ForgeHiddenRule() => _Draft(_RuleKind.hidden, '', show: rule.show),
+        ForgeGitignoredRule() =>
           _Draft(_RuleKind.gitignored, '', show: rule.show),
-        WebworkTodoSiblingsRule() =>
+        ForgeTodoSiblingsRule() =>
           _Draft(_RuleKind.todoSiblings, '', show: rule.show),
       };
 
@@ -58,7 +58,7 @@ class _Draft {
       };
 
   /// The rule, or null while its text is empty.
-  WebworkFilterRule? toRule() {
+  ForgeFilterRule? toRule() {
     final value = text.text.trim();
     List<String> list() => [
           for (final e in value.split(RegExp(r'[,\s]+')))
@@ -66,16 +66,16 @@ class _Draft {
         ];
     return switch (kind) {
       _RuleKind.include =>
-        value.isEmpty ? null : WebworkGlobRule(value, include: true),
+        value.isEmpty ? null : ForgeGlobRule(value, include: true),
       _RuleKind.exclude =>
-        value.isEmpty ? null : WebworkGlobRule(value, include: false),
+        value.isEmpty ? null : ForgeGlobRule(value, include: false),
       _RuleKind.includeExtensions =>
-        list().isEmpty ? null : WebworkExtensionRule(list(), include: true),
+        list().isEmpty ? null : ForgeExtensionRule(list(), include: true),
       _RuleKind.excludeExtensions =>
-        list().isEmpty ? null : WebworkExtensionRule(list(), include: false),
-      _RuleKind.hidden => WebworkHiddenRule(show: show),
-      _RuleKind.gitignored => WebworkGitignoredRule(show: show),
-      _RuleKind.todoSiblings => WebworkTodoSiblingsRule(show: show),
+        list().isEmpty ? null : ForgeExtensionRule(list(), include: false),
+      _RuleKind.hidden => ForgeHiddenRule(show: show),
+      _RuleKind.gitignored => ForgeGitignoredRule(show: show),
+      _RuleKind.todoSiblings => ForgeTodoSiblingsRule(show: show),
     };
   }
 }
@@ -113,7 +113,7 @@ class _FilterEditorState extends State<_FilterEditor> {
     super.dispose();
   }
 
-  WebworkFilter get _filter => WebworkFilter([
+  ForgeFilter get _filter => ForgeFilter([
         for (final d in _drafts)
           ?d.toRule(),
       ]);
@@ -300,7 +300,7 @@ Future<void> showWebworkPresetManager(
       ),
     );
 
-Future<String?> _rename(BuildContext context, WebworkFilterPreset preset) async {
+Future<String?> _rename(BuildContext context, ForgeFilterPreset preset) async {
   final controller = TextEditingController(text: preset.name);
   try {
     final answer = await showDialog<String>(

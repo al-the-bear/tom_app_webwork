@@ -195,7 +195,7 @@ class WebworkForgeShellActions
       filters: [filter],
     );
     if (target == null) return null;
-    await files.write(target, content);
+    await files.writeText(target, content);
     return target.toFilePath();
   }
 
@@ -206,6 +206,6 @@ class WebworkForgeShellActions
       filters: const [FileFilter(name: 'iCalendar', extensions: ['ics'])],
     );
     if (picked == null || picked.isEmpty) return null;
-    return files.read(picked.first);
+    return files.readText(picked.first);
   }
 }

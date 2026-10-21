@@ -7,6 +7,8 @@
 /// it.
 library;
 
+import 'package:tom_forge_core/files.dart' show forgeLooksLikeText;
+
 /// The D36 §5.1 kinds, in classification order.
 enum WebworkFileKind {
   /// A Webwork document — `*.webwork.zip`, `*.webwork.kdbx`, or a `.webwork`
@@ -63,47 +65,7 @@ WebworkFileKind? webworkFileKindOf(
     return WebworkFileKind.yaml;
   }
   if (head == null) return WebworkFileKind.text;
-  return webworkLooksLikeText(head)
+  return forgeLooksLikeText(head)
       ? WebworkFileKind.text
       : WebworkFileKind.binary;
-}
-
-/// D36 §5.1's text test over a file's first bytes: a UTF-16 byte-order mark,
-/// or no NUL byte in the first 8 KiB and a valid UTF-8 prefix.
-bool webworkLooksLikeText(List<int> head) {
-  if (head.length >= 2 &&
-      ((head[0] == 0xFF && head[1] == 0xFE) ||
-          (head[0] == 0xFE && head[1] == 0xFF))) {
-    return true;
-  }
-  final prefix = head.length > 8192 ? head.sublist(0, 8192) : head;
-  if (prefix.contains(0)) return false;
-  return _validUtf8Prefix(prefix);
-}
-
-/// Whether [bytes] are valid UTF-8, allowing a sequence cut off at the end
-/// (a prefix may end inside a character).
-bool _validUtf8Prefix(List<int> bytes) {
-  var i = 0;
-  while (i < bytes.length) {
-    final b = bytes[i];
-    final int extra;
-    if (b < 0x80) {
-      extra = 0;
-    } else if (b >= 0xC2 && b <= 0xDF) {
-      extra = 1;
-    } else if (b >= 0xE0 && b <= 0xEF) {
-      extra = 2;
-    } else if (b >= 0xF0 && b <= 0xF4) {
-      extra = 3;
-    } else {
-      return false;
-    }
-    for (var k = 1; k <= extra; k++) {
-      if (i + k >= bytes.length) return true;
-      if (bytes[i + k] & 0xC0 != 0x80) return false;
-    }
-    i += extra + 1;
-  }
-  return true;
 }

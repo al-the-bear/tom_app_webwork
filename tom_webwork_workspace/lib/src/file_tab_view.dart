@@ -6,31 +6,55 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-import 'text/file_session.dart';
 
 /// The sentence §5.3 gives a file whose kind has no editor in this build.
 const String webworkNoEditorSentence =
     'No editor for this kind of file in this build — shown read-only.';
 
-/// Hands a file's [WebworkFileSession] to the editor drawing it.
-class WebworkFileSessionScope extends InheritedNotifier<WebworkFileSession> {
-  const WebworkFileSessionScope({
-    super.key,
-    required WebworkFileSession session,
-    required super.child,
-  }) : super(notifier: session);
+/// A [ForgeFileSession] as the [Listenable] Flutter's builders listen to.
+/// Two over one session are equal, so a rebuild keeps its subscription.
+class WebworkFileSessionListenable implements Listenable {
+  const WebworkFileSessionListenable(this.session);
 
-  static WebworkFileSession of(BuildContext context) => context
+  final ForgeFileSession session;
+
+  @override
+  void addListener(VoidCallback listener) => session.addListener(listener);
+
+  @override
+  void removeListener(VoidCallback listener) =>
+      session.removeListener(listener);
+
+  @override
+  bool operator ==(Object other) =>
+      other is WebworkFileSessionListenable && other.session == session;
+
+  @override
+  int get hashCode => session.hashCode;
+}
+
+/// Hands a file's [ForgeFileSession] to the editor drawing it.
+class WebworkFileSessionScope
+    extends InheritedNotifier<WebworkFileSessionListenable> {
+  WebworkFileSessionScope({
+    super.key,
+    required ForgeFileSession session,
+    required super.child,
+  }) : super(notifier: WebworkFileSessionListenable(session));
+
+  static ForgeFileSession of(BuildContext context) => context
       .dependOnInheritedWidgetOfExactType<WebworkFileSessionScope>()!
-      .notifier!;
+      .notifier!
+      .session;
 }
 
 /// A file tab's body over [session].
 class WebworkFileTabView extends StatefulWidget {
   final WebworkFileTab tab;
-  final WebworkFileSession session;
+  final ForgeFileSession session;
 
   const WebworkFileTabView({
     super.key,
@@ -77,7 +101,7 @@ class _FileTabViewState extends State<WebworkFileTabView> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: widget.session,
+        listenable: WebworkFileSessionListenable(widget.session),
         builder: (context, _) => _body(context),
       );
 
@@ -94,14 +118,14 @@ class _FileTabViewState extends State<WebworkFileTabView> {
           ),
         );
     switch (session.state) {
-      case WebworkFileSessionState.loading:
+      case ForgeFileSessionState.loading:
         return const Center(child: CircularProgressIndicator());
-      case WebworkFileSessionState.missing:
+      case ForgeFileSessionState.missing:
         return notice('Deleted on disk: "${widget.tab.path}" is no longer in '
             '${widget.tab.root}.');
-      case WebworkFileSessionState.refused:
+      case ForgeFileSessionState.refused:
         return notice(session.refusal!);
-      case WebworkFileSessionState.ready:
+      case ForgeFileSessionState.ready:
         break;
     }
     final app = WebworkAppState.of(context);
@@ -182,8 +206,8 @@ class _ExternalBar extends StatelessWidget {
     required this.tab,
   });
 
-  final WebworkFileSession session;
-  final WebworkFileExternalChange change;
+  final ForgeFileSession session;
+  final ForgeFileExternalChange change;
   final WebworkFileTab tab;
 
   @override

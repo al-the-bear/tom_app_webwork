@@ -13,24 +13,21 @@ in the editing area like a section is.
 - **Registered roots.** A root is a folder the user chose with the native
   picker, kept in the device settings (`workspaceRoots`), named and switched
   from the area's header. The last root is reopened on launch.
-- **`WebworkFileTree`** — the port every read and write goes through.
-  `WebworkLocalFileTree` is the local implementation: a write goes to a
-  temporary file beside the target and is renamed over it, and is refused with
-  a `WebworkFileConflict` when the file on disk is no longer the revision the
-  caller read (size and SHA-256). A symbolic link that leaves the root is shown
-  and never followed. Deleting moves to the platform's trash: Finder's on
-  macOS; on Linux `gio trash` or `trash-put`, and with neither installed the
-  home trash of the freedesktop.org Trash specification, written directly;
-  on Windows the Recycle Bin, through the shell's `SHFileOperationW`. `readSlice` reads
-  at most a given number of bytes from a file's start or end, cut at a whole
-  line — what the quest view reads a growing log with.
-- **Filters.** Ordered rules — include or exclude a glob, an extension set,
-  hidden entries, gitignored entries, archived and deleted todo siblings — and
-  the last rule that matches an entry decides. A hidden or gitignored folder
-  hides everything inside it. Every hidden entry is counted in the area's
-  header, and the list of them is one click away, so nothing vanishes silently.
-- **Presets.** Three built in — *All files*, *Text files* and *Tom quest
-  folder* — and any number the user saves (`workspacePresets`). A root
+- **The file system.** Every read and write goes through `tom_forge_core`'s
+  `ForgeFileSystem`, and a root is a `ForgeLocalFileSystem` over its folder —
+  the same contract Tom Forge's explorer uses. It writes atomically, refuses a
+  write whose expected revision is no longer the file's (`ForgeFileConflict`),
+  never follows a link that leaves the root, and deletes to the platform's
+  trash; its README says how on each platform. `readSlice` is what the quest
+  view reads a growing log with.
+- **Filters.** `tom_forge_files`'s `ForgeFilter`: ordered rules — include or
+  exclude a glob, an extension set, hidden entries, gitignored entries,
+  archived and deleted todo siblings — and the last rule that matches an entry
+  decides. A hidden or gitignored folder hides everything inside it. Every
+  hidden entry is counted in the area's header, and the list of them is one
+  click away, so nothing vanishes silently.
+- **Presets.** Three built in (`ForgeBuiltInPresets`) — *All files*, *Text
+  files* and *Tom quest folder* — and any number the user saves (`workspacePresets`). A root
   remembers its preset and any unsaved edit of it (`workspaceFilters`).
 - **File kinds.** A Webwork document (`.webwork`, `.webwork.zip`,
   `.webwork.kdbx`) opens through the shell's document lifecycle. Every other
@@ -40,11 +37,10 @@ in the editing area like a section is.
   files and session todo files are told apart by colour, and archived and
   deleted siblings are dimmed and badged.
 - **Watching.** The tree refreshes when the folder changes on disk, and when
-  the app is brought back to the front. On macOS and Windows the platform's
-  own recursive watch is used. On Linux `Directory.watch` is not recursive, so
-  every folder the walk enters is watched on its own, a folder that appears
-  is watched as it appears, and a folder the walk skips (`.git`, a gitignored
-  build folder) is not watched at all. The watch is not trusted alone: on
+  the app is brought back to the front. The file system's watch is told which
+  folders the walk skips (`.git`, a gitignored build folder), so on Linux,
+  where every folder is watched on its own, those are not watched at all. The
+  watch is not trusted alone: on
   macOS a watch can deliver nothing for its whole life while the machine is
   busy, and any watch misses what happens just before it starts. So the
   browser also stats the folders the walk entered, a batch every four seconds
@@ -55,24 +51,19 @@ in the editing area like a section is.
   (`~/…`); a host can name another home (`WebworkWorkspaceBrowser.home`), as
   the golden harness does so its shots read the same on every machine.
 
-## Checking it on Linux and Windows
+## Checking it on Linux
 
-`tool/platform_check/run.sh` runs the parts that differ per platform without
-any machine but the one it is started on, in Docker:
+`tool/platform_check/run.sh` runs the browser on Linux without any machine
+but the one it is started on, in Docker: Flutter in a Linux container runs
+this package's suite and the desktop app itself under Xvfb
+(`tom_webwork_app/integration_test/wonetestb15_workspace_platform_test.dart`)
+— the GTK folder picker answered with `xdotool`, a file deleted from the tree
+found in the trash, a file written outside the app reaching the tree, and each
+preset. It is started by hand and writes its logs to
+`testlog/platform_check/`.
 
-- **linux** — Flutter in a Linux container: this package's suite; the
-  plain-Dart check `tool/platform_check/check.dart` (atomic writes, the
-  watch one folder down and in a folder made later, the trash); and the
-  desktop app itself under Xvfb
-  (`tom_webwork_app/integration_test/wonetestb15_workspace_platform_test.dart`),
-  the GTK folder picker answered with `xdotool`, a file deleted from the tree
-  found in the trash, a file written outside the app reaching the tree, and
-  each preset.
-- **windows** — the same plain-Dart check on the Windows Dart VM under Wine:
-  atomic writes and the Recycle Bin call. Wine reports no file-system events
-  to Dart at all, so the watch is printed as not measured there.
-
-It is started by hand and writes its logs to `testlog/platform_check/`.
+The file system underneath is checked on Linux and on Windows (under Wine) by
+`tom_forge_core`'s own `tool/platform_check/run.sh`.
 - **`WebworkFileTabView`** — a file tab's body. Where this build registers an
   editor for the file's kind (`WebworkAppState.fileEditors`) that editor draws
   it — `registerWebworkWorkspace` registers one for every text kind — and
@@ -82,8 +73,9 @@ It is started by hand and writes its logs to `testlog/platform_check/`.
 
 ## Editing a file (D36 §6)
 
-Every file editor works through one `WebworkFileSession`, shared by every tab
-showing the same file:
+Every file editor works through one `tom_forge_files` `ForgeFileSession`,
+shared by every tab showing the same file; the browser tells it that a file is
+binary when its kind is (`webworkFileKindOf`):
 
 - **Bytes.** The file is decoded once — UTF-8, UTF-8 behind a BOM, or UTF-16
   behind its mark (`tomDecodeTextBytes`) — and a save writes the same
@@ -201,7 +193,7 @@ highlighting.
   section headings and commented-out entries told apart by their checkbox.
   An entry can be added, renamed, deleted, given a new value and toggled
   between active and commented out; each change rewrites the one token or line
-  it concerns (`WebworkEnvFile`), so quoting, `export`, spacing and comments
+  it concerns (`ForgeEnvFile`), so quoting, `export`, spacing and comments
   stay as they were. A new value keeps its line's quotes, and is double-quoted
   when it has no quotes and needs them.
   **Show values** is one switch for every value and is off whenever the file

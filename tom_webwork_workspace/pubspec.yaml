@@ -19,8 +19,12 @@ dependencies:
     path: ../../tom_ai/basics/tom_basics
   flutter:
     sdk: flutter
-  # D36 §2.2: deleting to the Windows Recycle Bin is a shell API call.
-  ffi: ^2.1.0
+  # The file system every read and write goes through.
+  tom_forge_core:
+    path: ../../tom_forge/tom_forge_core
+  # The tree filter, the per-file editing session and the .env codec.
+  tom_forge_files:
+    path: ../../tom_forge/tom_forge_files
   path: ^1.9.0
   tom_webwork_core:
     path: ../tom_webwork_core

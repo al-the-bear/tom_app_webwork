@@ -129,10 +129,6 @@ class AllowedUnreferencedExport {
 /// the reason cites the section that requires it. A test seam is not listed
 /// here: it is marked `@visibleForTesting` where it is declared.
 const unreferencedExportAllowlist = <AllowedUnreferencedExport>[
-  // ── Read inside its own file; tests read it too ──
-  AllowedUnreferencedExport('tom_webwork_workspace', 'WebworkFileRevision.sha256',
-      'D36 §2.2: the revision a write is checked against is compared by '
-      '`==`, which reads it; the file tree never needs the hash on its own'),
   // ── Required by a wave-1 specification for a consumer it does not ship ──
   AllowedUnreferencedExport('tom_webwork_ui', 'WebworkAiController.canEmbed',
       'D13 §6: the gate of the semantic-search affordance; no transport '

@@ -11,10 +11,10 @@ import 'package:tom_basics/utilities.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tom_forge_core/files.dart';
+import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_worktracker_core/todo.dart';
 
-import '../file_tree.dart';
-import '../filter.dart';
 import '../workspace_host.dart';
 
 /// One todo found by the walk.
@@ -43,7 +43,7 @@ class WebworkAggregateTodo {
 /// [includeSiblings] is the root's `todoSiblings` choice. At most [limit]
 /// files are read, so a root pointed at a home folder ends rather than runs.
 Stream<List<WebworkAggregateTodo>> webworkScanTodoFiles(
-  WebworkFileTree tree, {
+  ForgeFileSystem tree, {
   required bool includeSiblings,
   int limit = 2000,
 }) async* {
@@ -51,9 +51,9 @@ Stream<List<WebworkAggregateTodo>> webworkScanTodoFiles(
   var files = 0;
   while (queue.isNotEmpty && files < limit) {
     final dir = queue.removeAt(0);
-    final List<WebworkFileEntry> entries;
+    final List<ForgeFileEntry> entries;
     try {
-      entries = await tree.list(dir);
+      entries = await tree.list(tree.uriOf(dir));
     } on Object {
       continue;
     }
@@ -73,7 +73,7 @@ Stream<List<WebworkAggregateTodo>> webworkScanTodoFiles(
       }
       files++;
       try {
-        final content = await tree.read(entry.path);
+        final content = await tree.read(tree.uriOf(entry.path));
         final file =
             TomTodoFile.parse(tomDecodeTextBytes(content.bytes).text);
         for (final todo in file.todos) {
@@ -140,7 +140,7 @@ class _AggregateState extends State<WebworkTodoAggregateView> {
     final browser = widget.host.browser;
     if (browser.current?.path != widget.root) return true;
     final rule = browser.filter.rules
-        .whereType<WebworkTodoSiblingsRule>()
+        .whereType<ForgeTodoSiblingsRule>()
         .lastOrNull;
     return rule?.show ?? true;
   }

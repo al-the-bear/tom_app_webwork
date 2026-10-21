@@ -9,16 +9,16 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
+import 'package:tom_forge_core/io.dart';
+import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_worktracker_core/todo.dart';
 
-import 'file_tree.dart';
-import 'filter.dart';
 import 'workspace_settings.dart';
 
 /// One row of the tree.
 class WebworkFileTreeNode {
-  final WebworkFileEntry entry;
+  final ForgeFileEntry entry;
 
   /// The D36 §5.1 kind; null for a plain folder.
   final WebworkFileKind? kind;
@@ -87,7 +87,7 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
   WebworkWorkspaceBrowser({
     WebworkWorkspaceSettings settings = const WebworkWorkspaceSettings(),
     this.write,
-    WebworkFileTree Function(String root)? treeFor,
+    ForgeFileSystem Function(String root)? treeFor,
     String? home,
     Duration? verifyEvery = const Duration(seconds: 4),
   })  : _verifyEvery = verifyEvery,
@@ -98,7 +98,7 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
         _filters = {...settings.filters},
         _presets = [...settings.presets],
         _boards = {...settings.boards},
-        _treeFor = treeFor ?? WebworkLocalFileTree.new {
+        _treeFor = treeFor ?? ForgeLocalFileSystem.new {
     final last = settings.lastRoot;
     _currentPath = _roots.any((r) => r.path == last)
         ? last
@@ -142,19 +142,19 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
   /// it once the device file is open, which is after the browser exists.
   WebworkWorkspaceSettingsWriter? write;
 
-  final WebworkFileTree Function(String root) _treeFor;
+  final ForgeFileSystem Function(String root) _treeFor;
 
   final List<WebworkWorkspaceRoot> _roots;
   final Map<String, WebworkRootFilterState> _filters;
-  final List<WebworkFilterPreset> _presets;
+  final List<ForgeFilterPreset> _presets;
   String? _currentPath;
 
-  WebworkFileTree? _tree;
+  ForgeFileSystem? _tree;
   WebworkTreeModel? _model;
   Object? _scanError;
   bool _scanning = false;
   int _generation = 0;
-  StreamSubscription<WebworkFileChange>? _watch;
+  StreamSubscription<ForgeFileChange>? _watch;
   bool _watching = false;
   Timer? _debounce;
   Timer? _verify;
@@ -171,13 +171,18 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
       _roots.where((r) => r.path == _currentPath).firstOrNull;
 
   /// The port over [current].
-  WebworkFileTree? get tree => _tree;
+  ForgeFileSystem? get tree => _tree;
 
   /// The tree as the filter sees it, or null before the first walk ends.
   WebworkTreeModel? get model => _model;
 
   /// Why the last walk failed, or null.
   Object? get scanError => _scanError;
+
+  /// Whether the shown root's folder was missing when it was last walked —
+  /// a missing one stays listed, marked (D36 §2.1).
+  bool get rootMissing => _rootMissing;
+  bool _rootMissing = false;
 
   bool get scanning => _scanning;
 
@@ -188,8 +193,8 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
   bool? get lastWriteLanded => _lastWriteLanded;
 
   /// The three built-ins and then the user's presets (D36 §4.3).
-  List<WebworkFilterPreset> get presets =>
-      [...WebworkBuiltInPresets.all, ..._presets];
+  List<ForgeFilterPreset> get presets =>
+      [...ForgeBuiltInPresets.all, ..._presets];
 
   /// [current]'s filter state.
   WebworkRootFilterState get filterState => _currentPath == null
@@ -198,13 +203,13 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
 
   /// The selected preset, falling back to **All files** when its name no
   /// longer exists.
-  WebworkFilterPreset get preset =>
+  ForgeFilterPreset get preset =>
       presets.where((p) => p.name == filterState.preset).firstOrNull ??
-      WebworkBuiltInPresets.allFiles;
+      ForgeBuiltInPresets.allFiles;
 
   /// The filter in force: the edited rules when there are some, else the
   /// preset's.
-  WebworkFilter get filter => filterState.rules ?? preset.filter;
+  ForgeFilter get filter => filterState.rules ?? preset.filter;
 
   /// The folders open in [current]'s tree.
   Set<String> get expanded =>
@@ -308,10 +313,6 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
     await _persist();
   }
 
-  /// Whether [root]'s folder still exists — a missing one stays listed,
-  /// marked, and is never removed silently (D36 §2.1).
-  bool rootExists(WebworkWorkspaceRoot root) => _treeFor(root.path).exists('');
-
   /// Starts the browser on the last root; a root calls it once.
   Future<void> start() => _show(_currentPath);
 
@@ -344,7 +345,7 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
       _setFilter(WebworkRootFilterState(preset: name));
 
   /// Puts [filter] in force for [current] as an unsaved edit of the preset.
-  Future<void> editFilter(WebworkFilter filter) =>
+  Future<void> editFilter(ForgeFilter filter) =>
       _setFilter(WebworkRootFilterState(preset: preset.name, rules: filter));
 
   /// Saves the filter in force as the user preset [name] and selects it. A
@@ -352,10 +353,10 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
   Future<bool> saveAsPreset(String name) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty ||
-        WebworkBuiltInPresets.all.any((b) => b.name == trimmed)) {
+        ForgeBuiltInPresets.all.any((b) => b.name == trimmed)) {
       return false;
     }
-    final saved = WebworkFilterPreset(trimmed, filter);
+    final saved = ForgeFilterPreset(trimmed, filter);
     final i = _presets.indexWhere((p) => p.name == trimmed);
     if (i == -1) {
       _presets.add(saved);
@@ -388,7 +389,7 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
         presets.any((p) => p.name == trimmed)) {
       return false;
     }
-    _presets[i] = WebworkFilterPreset(trimmed, _presets[i].filter);
+    _presets[i] = ForgeFilterPreset(trimmed, _presets[i].filter);
     for (final e in [..._filters.entries]) {
       if (e.value.preset == from) {
         _filters[e.key] =
@@ -443,6 +444,7 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
     _tree = path == null ? null : _treeFor(path);
     _model = null;
     _scanError = null;
+    _rootMissing = false;
     notifyListeners();
     final tree = _tree;
     if (tree == null) return;
@@ -450,7 +452,7 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
     // enter: on Linux each watched folder is a watch of its own.
     await _rescan();
     if (_tree != tree) return;
-    final changes = tree.exists('')
+    final changes = await tree.exists(tree.uriOf(''))
         ? tree.watch(
             descend: (dir) => !(_model?.skipped.contains(dir) ?? false),
           )
@@ -483,7 +485,7 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
   }
 
   /// One check of the folders the last walk entered (see [_verifyEvery]).
-  Future<void> _verifyTick(WebworkFileTree tree) async {
+  Future<void> _verifyTick(ForgeFileSystem tree) async {
     final model = _model;
     if (_disposed || _verifying || _scanning || model == null ||
         _tree != tree) {
@@ -495,7 +497,7 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
     try {
       for (var i = 0; i < _verifyBatch && i < folders.length; i++) {
         final folder = folders[(_verifyCursor + i) % folders.length];
-        final now = await tree.stat(folder.key);
+        final now = await tree.stat(tree.uriOf(folder.key));
         if (_disposed || _tree != tree || _model != model) return;
         if (now == null || now.modified != folder.value) {
           await _rescan();
@@ -520,6 +522,9 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
     _scanning = true;
     notifyListeners();
     try {
+      final missing = !await tree.exists(tree.root);
+      if (generation != _generation) return;
+      _rootMissing = missing;
       final model = await webworkScanTree(tree, filter, limit: maxEntries);
       if (generation != _generation) return;
       _model = model;
@@ -567,8 +572,8 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
 /// is not descended into; a `.webwork` folder is a document and is not
 /// descended into either.
 Future<WebworkTreeModel> webworkScanTree(
-  WebworkFileTree tree,
-  WebworkFilter filter, {
+  ForgeFileSystem tree,
+  ForgeFilter filter, {
   int limit = WebworkWorkspaceBrowser.maxEntries,
 }) async {
   final children = <String, List<WebworkFileTreeNode>>{};
@@ -578,15 +583,16 @@ Future<WebworkTreeModel> webworkScanTree(
   final directories = <String, DateTime>{};
   var seen = 0;
   var truncated = false;
-  final rootEntry = await tree.stat('');
+  final rootEntry = await tree.stat(tree.uriOf(''));
   if (rootEntry != null) directories[''] = rootEntry.modified;
 
   Future<bool> walk(String dir, List<TomGitignore> ignores) async {
-    final entries = await tree.list(dir);
+    final entries = await tree.list(tree.uriOf(dir));
     final scoped = [...ignores];
     if (entries.any((e) => e.name == '.gitignore' && !e.isDirectory)) {
       try {
-        final file = await tree.read(dir.isEmpty ? '.gitignore' : '$dir/.gitignore');
+        final file = await tree
+            .read(tree.uriOf(dir.isEmpty ? '.gitignore' : '$dir/.gitignore'));
         scoped.add(TomGitignore.parse(dir, utf8.decode(file.bytes,
             allowMalformed: true)));
       } on Object {
@@ -605,7 +611,7 @@ Future<WebworkTreeModel> webworkScanTree(
         final v = g.verdict(entry.path, isDirectory: isDir);
         if (v != null) ignored = v;
       }
-      final subject = WebworkFilterSubject(
+      final subject = ForgeFilterSubject(
         path: entry.path,
         name: entry.name,
         isDirectory: isDir,

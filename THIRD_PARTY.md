@@ -126,7 +126,6 @@ original authors published.
 | `collection` | <https://pub.dev/packages/collection>, the Dart project authors | BSD-3-Clause | `tom_webwork_documents` |
 | `crypto` | <https://pub.dev/packages/crypto>, the Dart project authors | BSD-3-Clause | `tom_webwork_scripts` |
 | `cupertino_icons` | <https://pub.dev/packages/cupertino_icons>, Vladimir Kharlampidi and the Flutter Authors | MIT | `tom_webwork_app`, `tom_webwork_web` |
-| `ffi` | <https://pub.dev/packages/ffi>, the Dart project authors | BSD-3-Clause | `tom_webwork_workspace` — the Windows Recycle Bin call (D36 §2.2) |
 | `file_picker` | <https://pub.dev/packages/file_picker>, Miguel Ruivo | MIT | `tom_webwork_forge` |
 | `file_selector` | <https://pub.dev/packages/file_selector>, the Flutter Authors | BSD-3-Clause | `tom_webwork_app` |
 | `highlight` | <https://pub.dev/packages/highlight>, Rongjian Zhang | MIT | `tom_webwork_workspace` — fenced code in a Markdown file's rendered view (D36 §8.1) |
@@ -159,7 +158,8 @@ original authors published.
 | `tom_kdbx_store` | Tom workspace, `tom_ai/xternal/tom_kdbx_store`, Peter Nicolai Alexis Kyaw | GPL-3.0 | `tom_webwork_core`, `_app`, `_desktop`, `_forge` — the KDBX record store, entry history behind the sync history port, the assets entry, the encrypted settings container with its key, token, location and identity groups, and the KDBX key binding |
 | `tom_crypto` | <https://pub.dev/packages/tom_crypto>, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_passwords` — the protected value a password is held in |
 | `tom_github_api` | Tom workspace, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_app`, `_web` |
-| `tom_forge_core` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `tom_webwork_forge` |
+| `tom_forge_core` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_forge`, `_ui`, `_workspace` — the undo machinery, and the file system every workspace read and write goes through |
+| `tom_forge_files` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_workspace`, `_app` — the per-file editing session, the tree filter with its presets, and the `.env` codec |
 | `tom_forge_ui` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_forge` |
 | `tom_editors_shared` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_forge` |
 | `tom_dart_editor` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_views`, `tom_webwork_app`, `tom_webwork_web` |

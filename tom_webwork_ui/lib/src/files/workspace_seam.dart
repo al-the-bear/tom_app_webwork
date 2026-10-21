@@ -25,7 +25,7 @@ abstract interface class WebworkWorkspaceHost {
 
   /// Whether the file or folder [path] of [root] still exists — what decides
   /// whether a remembered tab is restored (D36 §5.4).
-  bool exists(String root, String path);
+  Future<bool> exists(String root, String path);
 
   /// Notifies whenever a file's unsaved state or history changes, so the tab
   /// row, the icon bar and the status line can redraw.

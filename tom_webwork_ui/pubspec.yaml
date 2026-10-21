@@ -59,6 +59,9 @@ dependencies:
   tom_worktracker_core:
     path: ../../tom_worktracker/tom_worktracker_core
 
+  # The text test a file kind is decided by.
+  tom_forge_core:
+    path: ../../tom_forge/tom_forge_core
 dev_dependencies:
   # KDBX storage: the record store, the settings container and its groups,
   # the KDBX key binding.

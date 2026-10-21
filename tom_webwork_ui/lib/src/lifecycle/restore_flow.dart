@@ -58,10 +58,28 @@ Future<void> restoreWebworkWorkspace(
     // D36 §5.4: a remembered file or view comes back when its root still
     // holds it, and is dropped when the root does not — or when this root
     // registered no Workspace browser to draw it.
+    final host = app.workspaceHost;
+    final present = <(String, String)>{};
+    if (host != null) {
+      for (final pane in layout.panes) {
+        for (final tab in pane.tabs) {
+          final (String, String)? target = switch (tab) {
+            WebworkFileTabLayout(:final root, :final path) => (root, path),
+            WebworkViewTabLayout(:final root, :final path) => (root, path),
+            _ => null,
+          };
+          if (target != null && await host.exists(target.$1, target.$2)) {
+            present.add(target);
+          }
+        }
+      }
+    }
     app.workspace.restoreLayout(
       opened,
       layout,
-      fileExists: app.workspaceHost?.exists,
+      fileExists: host == null
+          ? null
+          : (root, path) => present.contains((root, path)),
     );
   }
   app.layoutPersistence.arm();

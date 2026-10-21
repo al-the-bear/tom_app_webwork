@@ -11,11 +11,11 @@ import 'package:tom_basics/utilities.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import '../file_tab_view.dart';
 import '../workspace_host.dart';
-import 'file_session.dart';
 import 'text_source.dart';
 
 /// The line endings [text] uses, as the header names them.
@@ -57,7 +57,7 @@ class _TextFileEditorState extends State<WebworkTextFileEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final WebworkFileSession session = WebworkFileSessionScope.of(context);
+    final ForgeFileSession session = WebworkFileSessionScope.of(context);
     final theme = Theme.of(context);
     final readOnly = session.readOnlyReason;
     return Column(

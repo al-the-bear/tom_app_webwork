@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
+import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/src/area/workspace_area.dart'
@@ -183,9 +184,10 @@ void main() {
     expect(find.text('Quest: alpha'), findsOneWidget);
 
     // The fixture's root holds no overview of its own name: not quest-shaped.
-    expect(webworkIsQuestShaped(browser.tree!, ''), isFalse);
-    expect(webworkIsQuestShaped(browser.tree!, 'beta'), isTrue);
-    expect(webworkIsQuestShaped(browser.tree!, 'alpha/history'), isFalse);
+    expect(await webworkIsQuestShaped(browser.tree!, ''), isFalse);
+    expect(await webworkIsQuestShaped(browser.tree!, 'beta'), isTrue);
+    expect(await webworkIsQuestShaped(browser.tree!, 'alpha/history'),
+        isFalse);
   });
 
   testWidgets('WONETESTA10-A7: the header names the preset and counts what '
@@ -201,7 +203,7 @@ void main() {
     expect(find.text('$hidden hidden'), findsOneWidget);
     await _real(
       tester,
-      () => browser.selectPreset(WebworkBuiltInPresets.questFolderName),
+      () => browser.selectPreset(ForgeBuiltInPresets.questFolderName),
     );
     expect(find.text('Tom quest folder'), findsOneWidget);
     expect(browser.model!.hiddenTotal, greaterThan(hidden));
@@ -213,6 +215,11 @@ void main() {
     addTearDown(browser.dispose);
     final state = await _pump(tester, browser: browser);
     final path = p.normalize(root.path);
+    final host = state.workspaceHost!;
+    final present = {
+      for (final file in ['README.md', 'gone.md'])
+        if (await host.exists(path, file)) file,
+    };
     state.workspace.restoreLayout(
       const [],
       WebworkWorkspaceLayout(panes: [
@@ -221,7 +228,7 @@ void main() {
           WebworkFileTabLayout(root: path, path: 'gone.md'),
         ]),
       ]),
-      fileExists: state.workspaceHost!.exists,
+      fileExists: (root, file) => present.contains(file),
     );
     final tabs = state.workspace.activePane.tabs;
     expect(tabs, hasLength(1));

@@ -1,15 +1,17 @@
-/// wonetesta11 — D36 §6: the editing contract, over a real folder. Opening
-/// never writes; a save writes the encoding back; the disk is checked before
-/// every save; a file's history is its own; archive and delete relocate.
+/// wonetesta11 — D36 §6–§7 over a real folder: archive and delete relocate
+/// a todo through the session, and a todo file is validated. The session's own
+/// contract (opening never writes, the encoding written back, the disk
+/// checked before every save, a history of its own) is `tom_forge_files`'
+/// SESSION-1..7.
 @Timeout(Duration(seconds: 60))
 library;
 
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:tom_basics/utilities.dart';
+import 'package:tom_forge_core/io.dart';
+import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 import 'package:tom_worktracker_core/todo.dart';
 
@@ -19,9 +21,9 @@ late Directory _dir;
 
 File _file(String path) => File(p.join(_dir.path, path));
 
-Future<WebworkFileSession> _open(String path) async {
+Future<ForgeFileSession> _open(String path) async {
   final session =
-      WebworkFileSession(tree: WebworkLocalFileTree(_dir.path), path: path);
+      ForgeFileSession(fileSystem: ForgeLocalFileSystem(_dir.path), path: path);
   await session.load();
   return session;
 }
@@ -37,126 +39,6 @@ void main() {
       ..writeAsStringSync(todoSchema);
   });
   tearDown(() => _dir.deleteSync(recursive: true));
-
-  group('WONETESTA11-S session', () {
-    test('WONETESTA11-S1: opening never writes, and an edit saves only its '
-        'bytes [1011]', () async {
-      final before = _file('quest/todos.garden.todo.yaml').statSync().modified;
-      final session = await _open('quest/todos.garden.todo.yaml');
-      expect(session.dirty, isFalse);
-      expect(_file('quest/todos.garden.todo.yaml').statSync().modified,
-          before);
-      final file = TomTodoFile.parse(session.text);
-      session.edit(
-        file.withTodo(0, file.entries[0].todo!.copy()..title = 'Plant'),
-        'Retitle',
-      );
-      expect(session.dirty, isTrue);
-      expect(await session.save(), WebworkFileSaveOutcome.saved);
-      expect(_file('quest/todos.garden.todo.yaml').readAsStringSync(),
-          questTodoFile.replaceFirst('title: Plant the beds', 'title: Plant'));
-      expect(session.dirty, isFalse);
-    });
-
-    test('WONETESTA11-S2: a BOM and UTF-16 are written back as they were '
-        '[1011]', () async {
-      _file('bom.yaml').writeAsBytesSync(
-          [0xEF, 0xBB, 0xBF, ...utf8.encode('todos: []\n')]);
-      final utf16 = <int>[0xFF, 0xFE];
-      for (final unit in 'todos: []\n'.codeUnits) {
-        utf16.addAll([unit & 0xFF, unit >> 8]);
-      }
-      _file('wide.yaml').writeAsBytesSync(utf16);
-      for (final name in ['bom.yaml', 'wide.yaml']) {
-        final session = await _open(name);
-        final text = TomTodoFile.parse(session.text)
-            .withInserted(TomTodo(id: 'a_ajka', title: 'A'));
-        session.edit(text, 'Add');
-        await session.save();
-        final decoded =
-            tomDecodeTextBytes(_file(name).readAsBytesSync());
-        expect(decoded.text, text);
-        expect(decoded.encoding,
-            name == 'bom.yaml'
-                ? TomTextEncoding.utf8Bom
-                : TomTextEncoding.utf16le);
-      }
-    });
-
-    test('WONETESTA11-S3: undo and redo walk the file\'s own history, one '
-        'entry per edit [1011]', () async {
-      final session = await _open('quest/todos.garden.todo.yaml');
-      final original = session.text;
-      var file = TomTodoFile.parse(session.text);
-      session.edit(file.withTodo(0,
-          file.entries[0].todo!.copy()..status = TomTodoStatus.blocked),
-          'Set status');
-      final afterFirst = session.text;
-      file = TomTodoFile.parse(session.text);
-      session.edit(file.withoutTodo(1), 'Remove');
-      expect(session.history.map((e) => e.label), ['Set status', 'Remove']);
-      await session.undo();
-      expect(session.text, afterFirst);
-      await session.undo();
-      expect(session.text, original);
-      expect(session.dirty, isFalse);
-      await session.redo();
-      expect(session.text, afterFirst);
-    });
-
-    test('WONETESTA11-S4: a clean tab reloads a file changed on disk; a dirty '
-        'one is asked, and save does not write over it [1011]', () async {
-      final session = await _open('quest/todos.garden.todo.yaml');
-      final changed = questTodoFile.replaceFirst('Water', 'Water well');
-      _file('quest/todos.garden.todo.yaml').writeAsStringSync(changed);
-      await session.checkExternal();
-      expect(session.text, changed);
-      expect(session.takeNotice(), 'Reloaded: changed on disk');
-
-      session.edit('${session.text}# mine\n', 'Mine');
-      _file('quest/todos.garden.todo.yaml')
-          .writeAsStringSync('$changed# theirs\n');
-      expect(await session.save(), WebworkFileSaveOutcome.conflict);
-      expect(session.external?.theirs, '$changed# theirs\n');
-      expect(_file('quest/todos.garden.todo.yaml').readAsStringSync(),
-          '$changed# theirs\n');
-
-      expect(await session.saveMerged('$changed# both\n'),
-          WebworkFileSaveOutcome.saved);
-      expect(_file('quest/todos.garden.todo.yaml').readAsStringSync(),
-          '$changed# both\n');
-    });
-
-    test('WONETESTA11-S5: take theirs drops mine; a deleted file is marked '
-        'and recreated by save [1011]', () async {
-      final session = await _open('quest/todos.garden.todo.yaml');
-      session.edit('${session.text}# mine\n', 'Mine');
-      _file('quest/todos.garden.todo.yaml').writeAsStringSync('todos: []\n');
-      await session.checkExternal();
-      session.takeTheirs();
-      expect(session.text, 'todos: []\n');
-      expect(session.canUndo, isFalse);
-
-      _file('quest/todos.garden.todo.yaml').deleteSync();
-      await session.checkExternal();
-      expect(session.deletedOnDisk, isTrue);
-      expect(session.dirty, isFalse);
-      expect(await session.save(), WebworkFileSaveOutcome.saved);
-      expect(_file('quest/todos.garden.todo.yaml').readAsStringSync(),
-          'todos: []\n');
-    });
-
-    test('WONETESTA11-S6: a large file opens read-only, a binary one does '
-        'not open [1011]', () async {
-      _file('big.txt').writeAsStringSync('a' * (webworkReadOnlyAbove + 1));
-      _file('blob.bin').writeAsBytesSync([1, 0, 2, 0]);
-      final big = await _open('big.txt');
-      expect(big.readOnlyReason, contains('2 MiB'));
-      expect(() => big.edit('b', 'x'), throwsStateError);
-      final blob = await _open('blob.bin');
-      expect(blob.state, WebworkFileSessionState.refused);
-    });
-  });
 
   group('WONETESTA11-R relocation', () {
     WebworkTodoRelocator relocator() =>
@@ -252,7 +134,7 @@ void main() {
           .relocate(session, 2, TomTodoRelocationKind.archive);
       _file('quest/todos-archived.garden.todo.yaml')
           .writeAsStringSync('todos: []\n');
-      expect(session.undo, throwsA(isA<WebworkFileConflict>()));
+      expect(session.undo, throwsA(isA<ForgeFileConflict>()));
       expect(_file('quest/todos.garden.todo.yaml').readAsStringSync(),
           isNot(questTodoFile));
     });

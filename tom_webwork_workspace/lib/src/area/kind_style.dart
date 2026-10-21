@@ -2,10 +2,10 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_forge_core/files.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_worktracker_core/todo.dart';
 
-import '../file_tree.dart';
 import '../workspace_browser.dart';
 
 /// The icon, colour and dimming of [node]'s row.
@@ -21,7 +21,7 @@ import '../workspace_browser.dart';
 ) {
   if (node.isFolder) {
     return (
-      icon: node.entry.kind == WebworkFileEntryKind.link
+      icon: node.entry.kind == ForgeFileEntryKind.link
           ? Icons.folder_special_outlined
           : Icons.folder_outlined,
       color: null,

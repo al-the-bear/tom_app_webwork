@@ -2,7 +2,8 @@
 /// roots, the last root, the per-root filter state and the user's presets.
 library;
 
-import 'filter.dart';
+import 'package:tom_forge_files/tom_forge_files.dart';
+
 
 /// A registered root (D36 §2.1).
 class WebworkWorkspaceRoot {
@@ -36,13 +37,13 @@ class WebworkRootFilterState {
   final String preset;
 
   /// The edited rules, or null when the preset is used as it is.
-  final WebworkFilter? rules;
+  final ForgeFilter? rules;
 
   const WebworkRootFilterState({required this.preset, this.rules});
 
   /// A new root's state (D36 §13).
   static const initial =
-      WebworkRootFilterState(preset: WebworkBuiltInPresets.allFilesName);
+      WebworkRootFilterState(preset: ForgeBuiltInPresets.allFilesName);
 
   bool get modified => rules != null;
 
@@ -57,9 +58,9 @@ class WebworkRootFilterState {
     return WebworkRootFilterState(
       preset: preset is String && preset.isNotEmpty
           ? preset
-          : WebworkBuiltInPresets.allFilesName,
+          : ForgeBuiltInPresets.allFilesName,
       rules: value.containsKey('rules')
-          ? WebworkFilter.decode(value['rules'])
+          ? ForgeFilter.decode(value['rules'])
           : null,
     );
   }
@@ -70,7 +71,7 @@ class WebworkWorkspaceSettings {
   final List<WebworkWorkspaceRoot> roots;
   final String? lastRoot;
   final Map<String, WebworkRootFilterState> filters;
-  final List<WebworkFilterPreset> presets;
+  final List<ForgeFilterPreset> presets;
 
   /// D36 §7.5: per todo file, by absolute path, the board the user made over
   /// it — a kanban section body, `{columns: [...]}`, stored as it is.
@@ -104,7 +105,7 @@ class WebworkWorkspaceSettings {
         },
         presets: [
           for (final r in presets ?? const [])
-            ?WebworkFilterPreset.decode(r),
+            ?ForgeFilterPreset.decode(r),
         ],
         boards: {
           for (final e in (boards ?? const {}).entries)

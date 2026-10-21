@@ -14,9 +14,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
+import 'package:tom_forge_core/files.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-import '../file_tree.dart';
 import '../markdown/markdown_highlight.dart';
 import '../markdown/markdown_render.dart';
 import '../todo_file/todo_aggregate.dart';
@@ -28,7 +28,7 @@ import 'quest_files.dart';
 class WebworkQuestViewController extends ChangeNotifier {
   WebworkQuestViewController({
     required this.quest,
-    required WebworkFileTree Function(String directory) treeFor,
+    required ForgeFileSystem Function(String directory) treeFor,
     this.pollInterval = const Duration(seconds: 2),
   }) : _treeFor = treeFor;
 
@@ -38,7 +38,7 @@ class WebworkQuestViewController extends ChangeNotifier {
   /// How often the view looks for a changed file.
   final Duration pollInterval;
 
-  final WebworkFileTree Function(String directory) _treeFor;
+  final ForgeFileSystem Function(String directory) _treeFor;
   Timer? _timer;
   bool _disposed = false;
 
@@ -132,8 +132,9 @@ class WebworkQuestViewController extends ChangeNotifier {
       history: await _names(p.join(quest, 'history')),
     );
     final bucket = webworkQuestTrailBucket(quest);
+    final bucketTree = _treeFor(p.dirname(bucket));
     final bucketExists =
-        await _treeFor(p.dirname(bucket)).stat(p.basename(bucket)) != null;
+        await bucketTree.stat(bucketTree.uriOf(p.basename(bucket))) != null;
     var changed = false;
     if (!_listEquals(sessions, _sessions)) {
       _sessions = sessions;
@@ -146,7 +147,7 @@ class WebworkQuestViewController extends ChangeNotifier {
     final file = this.file;
     if (file != null) {
       final tree = _treeFor(file.directory);
-      final entry = await tree.stat(file.name);
+      final entry = await tree.stat(tree.uriOf(file.name));
       final key = entry == null
           ? 'missing:$file'
           : '$file:${entry.size}:${entry.modified.microsecondsSinceEpoch}';
@@ -154,7 +155,7 @@ class WebworkQuestViewController extends ChangeNotifier {
         final text = entry == null
             ? null
             : await tree.readSlice(
-                file.name,
+                tree.uriOf(file.name),
                 maxBytes: webworkQuestLogMaxBytes,
                 fromEnd: _tab.newestAtEnd,
               );
@@ -172,7 +173,8 @@ class WebworkQuestViewController extends ChangeNotifier {
 
   Future<List<String>> _names(String directory) async {
     try {
-      final entries = await _treeFor(directory).list('');
+      final tree = _treeFor(directory);
+      final entries = await tree.list(tree.root);
       return [for (final e in entries) e.name];
     } on Object {
       return const [];

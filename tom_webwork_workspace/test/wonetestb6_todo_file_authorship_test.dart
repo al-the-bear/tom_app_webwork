@@ -7,6 +7,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:tom_forge_core/io.dart';
+import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 import 'package:tom_worktracker_core/todo.dart';
 
@@ -16,8 +18,8 @@ late Directory _root;
 const _todoPath = 'quest/todos.garden.todo.yaml';
 
 Future<WebworkTodoFileController> _controller({String? author}) async {
-  final session = WebworkFileSession(
-    tree: WebworkLocalFileTree(_root.path),
+  final session = ForgeFileSession(
+    fileSystem: ForgeLocalFileSystem(_root.path),
     path: _todoPath,
   );
   await session.load();

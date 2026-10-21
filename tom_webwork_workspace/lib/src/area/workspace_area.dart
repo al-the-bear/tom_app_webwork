@@ -105,7 +105,7 @@ class _WorkspaceAreaState extends State<WebworkWorkspaceArea> {
               ),
       );
     }
-    if (!_browser.rootExists(root)) {
+    if (_browser.rootMissing) {
       return message('The folder "${root.path}" does not exist any more. '
           'It stays listed until you remove it.');
     }
@@ -567,7 +567,8 @@ class _Row extends StatelessWidget {
     final tree = browser.tree!;
     final quest = node.isFolder &&
         app.paneViews.has(webworkQuestViewId) &&
-        webworkIsQuestShaped(tree, node.path);
+        await webworkIsQuestShaped(tree, node.path);
+    if (!context.mounted) return;
     final choice = await showMenu<String>(
       context: context,
       position: RelativeRect.fromLTRB(at.dx, at.dy, at.dx, at.dy),
@@ -608,7 +609,7 @@ class _Row extends StatelessWidget {
             label: 'Name');
         if (name == null || name.contains('/') || !context.mounted) return;
         await _guard(context, () async {
-          await tree.create('${node.path}/$name',
+          await tree.create(tree.uriOf('${node.path}/$name'),
               directory: choice == 'newFolder');
           browser.expanded.add(node.path);
           await browser.refresh();
@@ -625,17 +626,17 @@ class _Row extends StatelessWidget {
         final parent = p.posix.dirname(node.path);
         await _guard(context, () async {
           final target = parent == '.' ? name : '$parent/$name';
-          await tree.rename(node.path, target);
+          await tree.rename(tree.uriOf(node.path), tree.uriOf(target));
           // A todo file's board lives beside it, by path (D36 §7.5).
           await browser.moveBoards(
-            p.join(tree.root, node.path),
-            p.join(tree.root, target),
+            p.join(tree.root.toFilePath(), node.path),
+            p.join(tree.root.toFilePath(), target),
           );
           await browser.refresh();
         });
       case 'delete':
         await _guard(context, () async {
-          if (!await tree.trash(node.path)) {
+          if (!await tree.trash(tree.uriOf(node.path))) {
             if (!context.mounted) return;
             final sure = await showDialog<bool>(
               context: context,
@@ -658,7 +659,7 @@ class _Row extends StatelessWidget {
               ),
             );
             if (sure != true) return;
-            await tree.deletePermanently(node.path);
+            await tree.delete(tree.uriOf(node.path));
           }
           await browser.refresh();
         });

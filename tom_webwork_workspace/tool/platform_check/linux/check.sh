@@ -11,11 +11,6 @@ tar -cf - --exclude=build --exclude=.dart_tool --exclude=testlog \
   $(cat /check/closure.txt) | tar -xf - -C /work
 cd /work/app_webwork
 
-echo "== kernel check (tool/platform_check/check.dart)"
-dart /check/check.dill /tmp/kernel-check
-echo "trash after the kernel check:"
-find "$HOME/.local/share/Trash" -maxdepth 2 | sort
-
 echo "== tom_webwork_workspace: flutter test"
 (cd tom_webwork_workspace && flutter pub get >/dev/null && flutter test --reporter compact 2>&1 | tail -15)
 

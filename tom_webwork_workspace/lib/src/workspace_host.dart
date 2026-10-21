@@ -7,15 +7,15 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
+import 'package:tom_forge_core/io.dart';
+import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'area/workspace_area.dart';
 import 'file_tab_view.dart';
-import 'file_tree.dart';
 import 'env/env_file_editor.dart';
 import 'markdown/markdown_file_editor.dart';
 import 'quest/quest_view.dart';
-import 'text/file_session.dart';
 import 'text/schema_cache.dart';
 import 'text/text_file_editor.dart';
 import 'todo_file/todo_file_editor.dart';
@@ -26,7 +26,7 @@ import 'yaml/yaml_file_editor.dart';
 
 /// The [WebworkWorkspaceHost] over a local [browser].
 ///
-/// It holds one [WebworkFileSession] per open file — shared by every tab that
+/// It holds one [ForgeFileSession] per open file — shared by every tab that
 /// shows it, so two tabs on one file edit one text with one history — and
 /// lets a session go when the last tab on its file closes.
 class WebworkLocalWorkspaceHost extends ChangeNotifier
@@ -35,10 +35,10 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
     required this.app,
     required this.browser,
     this.pickFolder,
-    WebworkFileTree Function(String root)? treeFor,
+    ForgeFileSystem Function(String root)? treeFor,
     DateTime Function()? clock,
     WebworkSchemaReader? readSchema,
-  })  : _treeFor = treeFor ?? WebworkLocalFileTree.new,
+  })  : _treeFor = treeFor ?? ForgeLocalFileSystem.new,
         clock = clock ?? DateTime.now,
         schemas = WebworkSchemaCache(read: readSchema ?? _readFile) {
     app.workspace.addListener(_prune);
@@ -64,9 +64,9 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
   late final WebworkTodoRelocator relocator =
       WebworkTodoRelocator(clock: clock);
 
-  final WebworkFileTree Function(String root) _treeFor;
-  final Map<String, WebworkFileTree> _trees = {};
-  final Map<String, WebworkFileSession> _sessions = {};
+  final ForgeFileSystem Function(String root) _treeFor;
+  final Map<String, ForgeFileSystem> _trees = {};
+  final Map<String, ForgeFileSession> _sessions = {};
 
   /// A todo to select when its file's editor next draws (D36 §7.5: an
   /// aggregate row opens its file with the todo selected).
@@ -80,19 +80,23 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
   static String _key(String root, String path) => '$root\u0000$path';
 
   /// The tree over [root] — the browser's when it shows that root.
-  WebworkFileTree treeFor(String root) {
+  ForgeFileSystem treeFor(String root) {
     final shown = browser.tree;
-    if (shown != null && shown.root == root) return shown;
+    if (shown != null && shown.root == Uri.directory(root)) return shown;
     return _trees.putIfAbsent(root, () => _treeFor(root));
   }
 
   /// The session for [tab]'s file, opened on first use.
-  WebworkFileSession _sessionFor(WebworkFileTab tab) {
+  ForgeFileSession _sessionFor(WebworkFileTab tab) {
     final key = _key(tab.root, tab.path);
     final existing = _sessions[key];
     if (existing != null) return existing;
-    final session = WebworkFileSession(tree: treeFor(tab.root), path: tab.path)
-      ..addListener(notifyListeners);
+    final session = ForgeFileSession(
+      fileSystem: treeFor(tab.root),
+      path: tab.path,
+      isBinary: (name, bytes) =>
+          webworkFileKindOf(name, head: bytes) == WebworkFileKind.binary,
+    )..addListener(notifyListeners);
     _sessions[key] = session;
     unawaited(session.load());
     return session;
@@ -100,7 +104,7 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
 
   /// The session for [tab]'s file, when one is open.
   @visibleForTesting
-  WebworkFileSession? openSessionFor(WebworkFileTab tab) =>
+  ForgeFileSession? openSessionFor(WebworkFileTab tab) =>
       _sessions[_key(tab.root, tab.path)];
 
   /// Opens [path] of [root] in a tab and asks its editor to select the todo
@@ -160,7 +164,10 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
       );
 
   @override
-  bool exists(String root, String path) => treeFor(root).exists(path);
+  Future<bool> exists(String root, String path) {
+    final tree = treeFor(root);
+    return tree.exists(tree.uriOf(path));
+  }
 
   @override
   bool isDirty(WebworkFileTab tab) => openSessionFor(tab)?.dirty ?? false;
@@ -183,14 +190,14 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
     final outcome = await session.save();
     if (!context.mounted) return false;
     switch (outcome) {
-      case WebworkFileSaveOutcome.saved:
-      case WebworkFileSaveOutcome.clean:
+      case ForgeFileSaveOutcome.saved:
+      case ForgeFileSaveOutcome.clean:
         return true;
-      case WebworkFileSaveOutcome.conflict:
+      case ForgeFileSaveOutcome.conflict:
         _say(context, '"${tab.name}" changed on disk. Choose in the bar above '
             'the file before saving.');
         return false;
-      case WebworkFileSaveOutcome.refused:
+      case ForgeFileSaveOutcome.refused:
         if (session.readOnlyReason != null) {
           _say(context, session.readOnlyReason!);
         }
@@ -250,9 +257,10 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
       await (redo ? session.redo() : session.undo());
     } on StateError catch (e) {
       if (context.mounted) _say(context, e.message);
-    } on WebworkFileConflict catch (e) {
+    } on ForgeFileConflict catch (e) {
       if (context.mounted) {
-        _say(context, '${e.path} changed on disk since; the step was not '
+        final path = session.fileSystem.pathOf(e.uri) ?? e.uri.path;
+        _say(context, '$path changed on disk since; the step was not '
             '${redo ? 'redone' : 'undone'}.');
       }
     }

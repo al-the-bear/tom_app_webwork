@@ -17,7 +17,7 @@ class _StubHost implements WebworkWorkspaceHost {
       Text('stub file ${tab.path}');
 
   @override
-  bool exists(String root, String path) => true;
+  Future<bool> exists(String root, String path) async => true;
 
   @override
   bool isDirty(WebworkFileTab tab) => false;

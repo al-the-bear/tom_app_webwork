@@ -1,6 +1,6 @@
 /// D36 §7: the todo-file editor's logic, apart from its widgets.
 ///
-/// One controller per open todo file, over the file's [WebworkFileSession].
+/// One controller per open todo file, over the file's [ForgeFileSession].
 /// It reads the session's text into a [TomTodoFile], validates it, and
 /// turns each gesture — a status, a title, the details, an added todo, a
 /// move, a header key, an archive — into one text edit with one label, which
@@ -12,9 +12,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
+import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_worktracker_core/todo.dart';
 
-import '../text/file_session.dart';
 import 'todo_relocation.dart';
 import 'todo_validation.dart';
 
@@ -33,7 +33,7 @@ class WebworkTodoFileController extends ChangeNotifier {
     _onSession();
   }
 
-  final WebworkFileSession session;
+  final ForgeFileSession session;
 
   /// The file's absolute path: where its schema is resolved from.
   final String absolutePath;
@@ -70,7 +70,7 @@ class WebworkTodoFileController extends ChangeNotifier {
   bool get editable => session.readOnlyReason == null && _file != null;
 
   void _onSession() {
-    if (session.state != WebworkFileSessionState.ready) return;
+    if (session.state != ForgeFileSessionState.ready) return;
     final text = session.text;
     if (text == _parsedText) return;
     _parsedText = text;
@@ -222,13 +222,14 @@ class WebworkTodoFileController extends ChangeNotifier {
   /// warning and the next base (D36 §7.3).
   Future<Set<String>> folderIds() async {
     final dir = p.posix.dirname(session.path);
-    final listing = await session.tree.list(dir == '.' ? '' : dir);
+    final fs = session.fileSystem;
+    final listing = await fs.list(fs.uriOf(dir == '.' ? '' : dir));
     final ids = <String>{...?_file?.entries.map((e) => e.id)};
     for (final entry in listing) {
       if (entry.isDirectory || !entry.name.endsWith('.todo.yaml')) continue;
       if (entry.path == session.path) continue;
       try {
-        final content = await session.tree.read(entry.path);
+        final content = await fs.read(entry.uri);
         final file =
             TomTodoFile.parse(tomDecodeTextBytes(content.bytes).text);
         ids.addAll(file.entries.map((e) => e.id));

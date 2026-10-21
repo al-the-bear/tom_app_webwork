@@ -34,6 +34,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
@@ -150,9 +151,9 @@ void main() {
 
     // 4. Each built-in preset.
     for (final (name, hidden) in [
-      (WebworkBuiltInPresets.textFilesName, 'garden/photo.png'),
-      (WebworkBuiltInPresets.questFolderName, 'garden/log.txt'),
-      (WebworkBuiltInPresets.allFilesName, null),
+      (ForgeBuiltInPresets.textFilesName, 'garden/photo.png'),
+      (ForgeBuiltInPresets.questFolderName, 'garden/log.txt'),
+      (ForgeBuiltInPresets.allFilesName, null),
     ]) {
       await tester.tap(find.byKey(const Key('webwork-workspace-preset-menu')));
       await tester.pumpAndSettle();

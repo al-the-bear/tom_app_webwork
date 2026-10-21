@@ -43,7 +43,7 @@ class WebworkForgeExampleHost {
     TomSecretStore? secrets,
   }) {
     final shell = DefaultShellApi.withDefaultsAndFileSystem(
-      fileSystem: RealFileSystem(rootDirectory: workspace),
+      fileSystem: ForgeLocalFileSystem(workspace.path),
       appName: 'Webwork in Forge',
       navigatorKey: navigatorKey,
     );

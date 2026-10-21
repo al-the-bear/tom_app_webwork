@@ -12,13 +12,12 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import '../file_tab_view.dart';
-import '../text/file_session.dart';
 import '../text/text_source.dart';
 import '../workspace_host.dart';
-import 'env_file.dart';
 
 /// The mask a hidden value is shown as.
 const String webworkEnvMask = '•••';
@@ -47,14 +46,14 @@ class _EnvEditorState extends State<WebworkEnvFileEditor> {
   final Set<String> _shown = {};
 
   String? _parsedText;
-  WebworkEnvFile? _env;
+  ForgeEnvFile? _env;
 
-  WebworkFileSession get _session => WebworkFileSessionScope.of(context);
+  ForgeFileSession get _session => WebworkFileSessionScope.of(context);
 
-  WebworkEnvFile _parse(String text) {
+  ForgeEnvFile _parse(String text) {
     if (_parsedText != text) {
       _parsedText = text;
-      _env = WebworkEnvFile.parse(text);
+      _env = ForgeEnvFile.parse(text);
     }
     return _env!;
   }
@@ -78,7 +77,7 @@ class _EnvEditorState extends State<WebworkEnvFileEditor> {
         message: text,
       );
 
-  Future<void> _copy(WebworkEnvLine line) async {
+  Future<void> _copy(ForgeEnvLine line) async {
     final app = WebworkAppState.of(context);
     await app.protectedClipboard.copy(line.value);
     if (mounted) _say('Copied the value of ${line.key}.');
@@ -151,7 +150,7 @@ class _EnvEditorState extends State<WebworkEnvFileEditor> {
     ),
   );
 
-  Widget _rawView(WebworkEnvFile env, bool readOnly) {
+  Widget _rawView(ForgeEnvFile env, bool readOnly) {
     if (!_showValues) {
       return WebworkTextSource(
         key: const ValueKey('masked'),
@@ -171,14 +170,14 @@ class _EnvEditorState extends State<WebworkEnvFileEditor> {
     );
   }
 
-  Widget _table(BuildContext context, WebworkEnvFile env, bool readOnly) {
+  Widget _table(BuildContext context, ForgeEnvFile env, bool readOnly) {
     final theme = Theme.of(context);
     final rows = <Widget>[];
     for (final line in env.lines) {
       switch (line.kind) {
-        case WebworkEnvLineKind.blank:
+        case ForgeEnvLineKind.blank:
           rows.add(const SizedBox(height: 12));
-        case WebworkEnvLineKind.section:
+        case ForgeEnvLineKind.section:
           rows.add(
             Padding(
               key: Key('webwork-env-section-${line.index}'),
@@ -191,7 +190,7 @@ class _EnvEditorState extends State<WebworkEnvFileEditor> {
               ),
             ),
           );
-        case WebworkEnvLineKind.unreadable:
+        case ForgeEnvLineKind.unreadable:
           rows.add(
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -201,7 +200,7 @@ class _EnvEditorState extends State<WebworkEnvFileEditor> {
               ),
             ),
           );
-        case WebworkEnvLineKind.entry || WebworkEnvLineKind.commented:
+        case ForgeEnvLineKind.entry || ForgeEnvLineKind.commented:
           rows.add(
             _EnvRow(
               key: ValueKey('webwork-env-row-${line.index}'),
@@ -229,7 +228,7 @@ class _EnvEditorState extends State<WebworkEnvFileEditor> {
               },
               onToggle: () => _edit(
                 env.withToggled(line.index),
-                line.kind == WebworkEnvLineKind.entry
+                line.kind == ForgeEnvLineKind.entry
                     ? 'Comment out ${line.key}'
                     : 'Activate ${line.key}',
               ),
@@ -248,8 +247,8 @@ class _EnvEditorState extends State<WebworkEnvFileEditor> {
 
   Future<void> _editValue(
     BuildContext context,
-    WebworkEnvFile env,
-    WebworkEnvLine line,
+    ForgeEnvFile env,
+    ForgeEnvLine line,
   ) async {
     final value = await showDialog<String>(
       context: context,
@@ -300,7 +299,7 @@ class _EnvRow extends StatelessWidget {
     required this.onDelete,
   });
 
-  final WebworkEnvLine line;
+  final ForgeEnvLine line;
   final bool reveal;
   final bool readOnly;
   final VoidCallback onShow;
@@ -314,7 +313,7 @@ class _EnvRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final active = line.kind == WebworkEnvLineKind.entry;
+    final active = line.kind == ForgeEnvLineKind.entry;
     final mono = TextStyle(
       fontFamily: 'monospace',
       fontSize: 13,
@@ -578,7 +577,7 @@ class _AddDialogState extends State<_AddDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final valid = webworkIsEnvKey(_key.text.trim());
+    final valid = forgeIsEnvKey(_key.text.trim());
     return AlertDialog(
       key: const Key('webwork-env-add-dialog'),
       title: const Text('Add entry'),

@@ -1,5 +1,6 @@
 /// Webwork's Workspace browser (D36): registered local folders, the
-/// file-tree port, filters and presets, and the Workspace area of the shell.
+/// filter presets in the device settings, the file editors, and the Workspace
+/// area of the shell, over `tom_forge_core`'s file system.
 ///
 /// A composition root with a local file system builds a
 /// [WebworkWorkspaceBrowser] over the device settings and calls
@@ -16,16 +17,12 @@ export 'src/file_tab_view.dart'
         WebworkFileTabView,
         webworkLineDiff,
         webworkNoEditorSentence;
-export 'src/env/env_file.dart';
 export 'src/env/env_file_editor.dart';
-export 'src/file_tree.dart';
-export 'src/filter.dart';
 export 'src/markdown/markdown_file_editor.dart';
 export 'src/markdown/markdown_outline.dart';
 export 'src/markdown/markdown_render.dart';
 export 'src/quest/quest_files.dart';
 export 'src/quest/quest_view.dart';
-export 'src/text/file_session.dart';
 export 'src/text/schema_cache.dart';
 export 'src/text/text_file_editor.dart';
 export 'src/text/text_source.dart';

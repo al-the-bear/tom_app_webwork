@@ -370,7 +370,7 @@ void main() {
       await run;
       expect(asked.single, endsWith('.ics'));
       final ics = (await tester.runAsync(
-        () => h.shell.fileSystem.read(target),
+        () => h.shell.fileSystem.readText(target),
       ))!;
       expect(ics, startsWith('BEGIN:VCALENDAR'));
       expect(ics, contains('SUMMARY:Standup'));

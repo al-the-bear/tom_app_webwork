@@ -13,11 +13,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:tom_basics/utilities.dart';
+import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:yaml/yaml.dart';
 
 import '../file_tab_view.dart';
-import '../text/file_session.dart';
 import '../text/schema_cache.dart';
 import '../text/text_source.dart';
 import '../workspace_host.dart';
@@ -85,7 +85,7 @@ class _YamlEditorState extends State<WebworkYamlFileEditor> {
   String? _note;
   bool _validating = false;
 
-  WebworkFileSession get _session => WebworkFileSessionScope.of(context);
+  ForgeFileSession get _session => WebworkFileSessionScope.of(context);
 
   void _parse(String text) {
     if (_parsedText == text) return;

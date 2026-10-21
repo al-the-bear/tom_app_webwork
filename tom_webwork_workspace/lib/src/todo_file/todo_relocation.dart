@@ -13,10 +13,10 @@ library;
 
 import 'package:tom_basics/utilities.dart';
 import 'package:path/path.dart' as p;
+import 'package:tom_forge_core/files.dart';
+import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_worktracker_core/todo.dart';
 
-import '../file_tree.dart';
-import '../text/file_session.dart';
 
 /// A relocation the file or the todo does not allow.
 class WebworkTodoRelocationRefused implements Exception {
@@ -49,14 +49,14 @@ class WebworkTodoRelocator {
   /// hold no unsaved edits: the act writes the file. Records the act in the
   /// session's history.
   Future<void> relocate(
-    WebworkFileSession session,
+    ForgeFileSession session,
     int index,
     TomTodoRelocationKind kind,
   ) async {
     if (session.dirty) {
       throw StateError('Save or discard the unsaved edits first.');
     }
-    final tree = session.tree;
+    final tree = session.fileSystem;
     final source = TomTodoFile.parse(session.text);
     final fileName = p.posix.basename(session.path);
     final refused = refusal(source, fileName, index, kind);
@@ -103,27 +103,27 @@ class WebworkTodoRelocator {
     final journalText = plan.journalText;
     final sourceText = plan.sourceText;
 
-    final sourceBefore = WebworkFileContent(
+    final sourceBefore = ForgeFileContent(
       tomEncodeText(session.text, session.encoding),
       session.revision!,
     );
 
     // The writes, target first.
     final targetAfter = await tree.write(
-        targetPath, tomEncodeText(targetText, encoding),
+        tree.uriOf(targetPath), tomEncodeText(targetText, encoding),
         expected: targetBefore?.revision);
-    WebworkFileRevision? journalAfter;
+    ForgeFileRevision? journalAfter;
     if (journalPath != null) {
       journalAfter = await tree.write(
-          journalPath, tomEncodeText(journalText!, TomTextEncoding.utf8),
+          tree.uriOf(journalPath), tomEncodeText(journalText!, TomTextEncoding.utf8),
           expected: journalBefore?.revision);
     }
     final sourceBytes = tomEncodeText(sourceText, session.encoding);
-    final WebworkFileRevision sourceAfter;
+    final ForgeFileRevision sourceAfter;
     try {
-      sourceAfter = await tree.write(session.path, sourceBytes,
+      sourceAfter = await tree.write(tree.uriOf(session.path), sourceBytes,
           expected: session.revision);
-    } on WebworkFileConflict {
+    } on ForgeFileConflict {
       await _restore(tree, targetPath, targetBefore, targetAfter);
       if (journalPath != null) {
         await _restore(tree, journalPath, journalBefore, journalAfter!);
@@ -140,7 +140,7 @@ class WebworkTodoRelocator {
     var journalNow = journalAfter;
     final label = '${kind.verb} `${entry.id}`';
     session.recordDiskAct(
-      WebworkFileDiskAct(
+      ForgeFileDiskAct(
         label,
         undo: () async {
           await _expect(tree, session.path, sourceNow);
@@ -150,55 +150,55 @@ class WebworkTodoRelocator {
           if (journalPath != null) {
             await _restore(tree, journalPath, journalBefore, journalNow!);
           }
-          final rev = await tree.write(session.path, sourceBefore.bytes,
+          final rev = await tree.write(tree.uriOf(session.path), sourceBefore.bytes,
               expected: sourceNow);
           sourceNow = rev;
-          return WebworkFileContent(sourceBefore.bytes, rev);
+          return ForgeFileContent(sourceBefore.bytes, rev);
         },
         redo: () async {
           await _expect(tree, session.path, sourceNow);
-          targetNow = await tree.write(targetPath, targetBytes,
+          targetNow = await tree.write(tree.uriOf(targetPath), targetBytes,
               expected: targetBefore?.revision);
           if (journalPath != null) {
-            journalNow = await tree.write(journalPath, journalBytes!,
+            journalNow = await tree.write(tree.uriOf(journalPath), journalBytes!,
                 expected: journalBefore?.revision);
           }
-          final rev = await tree.write(session.path, sourceBytes,
+          final rev = await tree.write(tree.uriOf(session.path), sourceBytes,
               expected: sourceNow);
           sourceNow = rev;
-          return WebworkFileContent(sourceBytes, rev);
+          return ForgeFileContent(sourceBytes, rev);
         },
       ),
-      WebworkFileContent(sourceBytes, sourceAfter),
+      ForgeFileContent(sourceBytes, sourceAfter),
     );
   }
 
-  static Future<WebworkFileContent?> _readOrNull(
-      WebworkFileTree tree, String path) async {
-    if (await tree.stat(path) == null) return null;
-    return tree.read(path);
+  static Future<ForgeFileContent?> _readOrNull(
+      ForgeFileSystem tree, String path) async {
+    if (await tree.stat(tree.uriOf(path)) == null) return null;
+    return tree.read(tree.uriOf(path));
   }
 
   /// Refuses when [path] is no longer the revision this act left it at.
   static Future<void> _expect(
-      WebworkFileTree tree, String path, WebworkFileRevision? revision) async {
+      ForgeFileSystem tree, String path, ForgeFileRevision? revision) async {
     final now = await _readOrNull(tree, path);
     if (now?.revision != revision) {
-      throw WebworkFileConflict(path, now?.revision);
+      throw ForgeFileConflict(tree.uriOf(path), now?.revision);
     }
   }
 
   /// Puts [path] back as [before] — or removes it, when the act created it.
   static Future<void> _restore(
-    WebworkFileTree tree,
+    ForgeFileSystem tree,
     String path,
-    WebworkFileContent? before,
-    WebworkFileRevision written,
+    ForgeFileContent? before,
+    ForgeFileRevision written,
   ) async {
     if (before == null) {
-      await tree.deletePermanently(path);
+      await tree.delete(tree.uriOf(path));
     } else {
-      await tree.write(path, before.bytes, expected: written);
+      await tree.write(tree.uriOf(path), before.bytes, expected: written);
     }
   }
 }

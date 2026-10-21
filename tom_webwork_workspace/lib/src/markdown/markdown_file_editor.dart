@@ -13,12 +13,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
+import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_webwork_documents/tom_webwork_documents.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import '../file_tab_view.dart';
 import '../reveal.dart';
-import '../text/file_session.dart';
 import '../text/text_source.dart';
 import '../workspace_host.dart';
 import 'markdown_outline.dart';
@@ -74,7 +74,7 @@ class _MarkdownEditorState extends State<WebworkMarkdownFileEditor> {
     super.dispose();
   }
 
-  WebworkFileSession get _session => WebworkFileSessionScope.of(context);
+  ForgeFileSession get _session => WebworkFileSessionScope.of(context);
 
   WebworkMarkdownRoundTrip _gateFor(String text) {
     if (_gateText != text) {
@@ -155,7 +155,7 @@ class _MarkdownEditorState extends State<WebworkMarkdownFileEditor> {
       return;
     }
     final tree = widget.host.treeFor(widget.tab.root);
-    final entry = await tree.stat(target == '.' ? '' : target);
+    final entry = await tree.stat(tree.uriOf(target == '.' ? '' : target));
     if (!mounted) return;
     if (entry == null) {
       say('Not found: $target');
