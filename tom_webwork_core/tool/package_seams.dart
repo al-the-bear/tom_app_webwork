@@ -2483,7 +2483,7 @@ List<SeamViolation> auditCalendarModelHome(
 /// Where the shared todo model, its file codec and the todo widgets live,
 /// relative to the workspace root.
 const todoModelHomes = <String>[
-  'tom_worktracker/tom_worktracker_core/lib/src/todo',
+  'tom_modules/tom_todo_model/lib/src',
   'app_webwork/reusable/tom_reusable_ui/lib/src/todo',
 ];
 
@@ -2518,7 +2518,7 @@ const todoModelHomes = <String>[
 
 /// TODO-HOME: the shared todo model — the schema's field set and enums, the
 /// `*.todo.yaml` file codec, the date-code ids, the decisions journal, the
-/// relocation plan and the todo file names — lives in `tom_worktracker_core`,
+/// relocation plan and the todo file names — lives in `tom_todo_model`,
 /// and the todo row, badges and details editor in `tom_reusable_ui`; no
 /// `tom_webwork_*` library declares one of them again.
 ///
@@ -2586,7 +2586,7 @@ List<SeamViolation> auditTodoModelHome(
           SeamViolation(
             'TODO-HOME',
             '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)} '
-                'declares $name; the todo model lives in tom_worktracker_core '
+                'declares $name; the todo model lives in tom_todo_model '
                 'and the todo widgets in tom_reusable_ui as $shared, and '
                 'Webwork consumes them.',
           ),
@@ -5612,7 +5612,7 @@ final List<SeamAudit> seamAudits = [
     run: (w, ws) => auditFormulaEngineHome(w, ws),
   ),
   (
-    label: 'TODO-HOME the todo model lives in tom_worktracker_core',
+    label: 'TODO-HOME the todo model lives in tom_todo_model',
     run: (w, ws) => auditTodoModelHome(w, ws),
   ),
   (

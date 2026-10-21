@@ -1,5 +1,5 @@
 /// wonecmps21 — the TODO-HOME seam: the shared todo model and its file codec
-/// live in `tom_worktracker_core`, the todo widgets in `tom_reusable_ui`, and
+/// live in `tom_todo_model`, the todo widgets in `tom_reusable_ui`, and
 /// no Webwork library declares them again.
 ///
 /// Exercised against the real tree, where it holds, and against synthetic
@@ -35,7 +35,7 @@ void main() {
     return root;
   }
 
-  const model = 'tom_worktracker/tom_worktracker_core/lib/src/todo/todo.dart';
+  const model = 'tom_modules/tom_todo_model/lib/src/todo.dart';
   const widgets = 'app_webwork/reusable/tom_reusable_ui/lib/src/todo/row.dart';
   const modelSource =
       'class TomTodo {}\n'
@@ -100,8 +100,7 @@ void main() {
     test('WONECMPS21-S4: a tree whose homes declare no model fails rather '
         'than passing empty', () {
       final root = fixture({
-        'tom_worktracker/tom_worktracker_core/lib/src/todo/x.dart':
-            'class Unrelated {}\n',
+        'tom_modules/tom_todo_model/lib/src/x.dart': 'class Unrelated {}\n',
         'app_webwork/tom_webwork_core/pubspec.yaml': 'name: tom_webwork_core\n',
         'app_webwork/tom_webwork_core/lib/a.dart': 'class A {}\n',
       });
