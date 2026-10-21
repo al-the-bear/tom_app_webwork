@@ -9,7 +9,7 @@ library;
 import 'package:flutter/scheduler.dart';
 
 /// Runs [change] now, or after the frame when one is being built.
-void webworkRunAfterBuild(VoidCallback change) {
+void tomRunAfterBuild(VoidCallback change) {
   final phase = SchedulerBinding.instance.schedulerPhase;
   if (phase == SchedulerPhase.idle ||
       phase == SchedulerPhase.postFrameCallbacks) {

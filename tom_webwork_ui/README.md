@@ -1052,15 +1052,18 @@ the section's own source and are wrong for any name a spliced section supplies.
 
 ## The AI trail (D13 §12.5)
 
-`WebworkAiTrailController`, on `WebworkAppState.aiTrail`, holds the panel's
-state and reads the AI sessions' consolidated trails (`LlmTrails`, core),
-which the composition root hands in. A root with no AI transport hands in none,
+The trail's widgets and controller are `tom_reusable_ui`'s (`lib/src/trail/`);
+this package places them, binds them and docks its runs in them.
+`TomAiTrailController`, on `WebworkAppState.aiTrail`, holds the panel's
+state and reads the AI sessions' consolidated trails (`LlmTrails` of
+`tom_core_llm`), which the composition root hands in; the app state binds its
+`showNotice` to the shell's notice queue. A root with no AI transport hands in none,
 and then the panel, its splitter, its status-line chip and its row in Settings
 are all absent.
 
-- **Where it is.** On the desktop, `WebworkAiTrailPanel` is docked below the
+- **Where it is.** On the desktop, `TomAiTrailPanel` is docked below the
   editing area across every pane, under a splitter. On the phone the trail is a
-  bottom sheet (`showWebworkAiTrailSheet`). `WebworkAiTrailChip` in the status
+  bottom sheet (`showTomAiTrailSheet`). `TomAiTrailChip` in the status
   line counts the running sessions and opens either.
 - **What it keeps.** Its open state and height are the device key
   `aiTrailPanel`, written once a splitter drag ends and cleared by *Reset pane
@@ -1069,7 +1072,7 @@ are all absent.
   writing it back.
 - **What it shows.** An All tab and one tab per session, running ones marked
   and ones whose run waits for a decision marked differently. A run started
-  from the shell (`WebworkDockedAiRun`) is drawn in its session's tab above
+  from the shell (`TomDockedAiRun`) is drawn in its session's tab above
   the trail, its view scrolling and its buttons always in reach; the All tab
   lists every such run with where it is, and selecting one opens its tab. A
   session holds one run at a time: starting a second in a busy session is
@@ -1080,7 +1083,7 @@ are all absent.
   entries are core's fold (`llmTrailEntries`):
   - a run header with the instruction;
   - thinking, collapsed and dimmed;
-  - the answer as Markdown (`WebworkTrailMarkdown`, over `package:markdown`);
+  - the answer as Markdown (`TomTrailMarkdown`, over `package:markdown`);
   - each tool call as a card with its arguments, status and result;
   - notices, and a run summary of model, duration, tokens and cost.
 
@@ -1088,10 +1091,10 @@ are all absent.
   auto-scroll that stops while the reader has scrolled up. A record can
   arrive while a frame is being built — closing a tab cancels its run while
   the tab row rebuilds — so the controller tells the panel after that frame,
-  once (`webworkRunAfterBuild`), rather than marking widgets dirty in a locked
+  once (`tomRunAfterBuild`), rather than marking widgets dirty in a locked
   tree.
 - **The header** names where a session's trail file is written, from the
-  `WebworkAiTrailFileStatus` the root returns through `trailFileFor`. Without
+  `TomAiTrailFileStatus` the root returns through `trailFileFor`. Without
   one it says the trail is kept in memory. For a memory-only session it offers
   the switch that keeps the trail on disk, after a warning naming the file.
 - **Encrypted runs.** `webworkDrawsOnEncryptedDocument` decides, at both
@@ -1100,7 +1103,7 @@ are all absent.
   reach every open document — any open one. The request carries the answer as
   `drawsOnEncryptedDocument`, and the trail writer keeps such a run in memory.
 - **Where the files go** is shown under This device → AI trail
-  (`WebworkAiTrailController.directory`), which also moves them
+  (`TomAiTrailController.directory`), which also moves them
   (`applyDirectory`, bound by the root).
 - **Sessions of the user's own** (D13 §12.8). *New session* in the tab row
   creates one beside `default` and `chat`: an internal session, or a quest

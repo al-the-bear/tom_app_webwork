@@ -343,7 +343,7 @@ WebworkAppState buildState({
   WebworkDiagnosticsLog? diagnosticsLog,
   bool settingsFull = false,
   WebworkAiController? ai,
-  WebworkAiTrailController? aiTrail,
+  TomAiTrailController? aiTrail,
 }) {
   final provider = TomKdbxKeyProvider();
   final keyStore = TomInMemoryKeyStore();
@@ -1484,7 +1484,7 @@ void main() {
                           ),
                         ),
                         Expanded(
-                          child: WebworkAiTrailView(controller: app.aiTrail),
+                          child: TomAiTrailView(controller: app.aiTrail),
                         ),
                       ],
                     ),
@@ -1497,7 +1497,7 @@ void main() {
           await tester.pump();
           await tapLauncher(tester);
           expect(
-            find.byKey(Key('webwork-ai-trail-dock-$sessionId')),
+            find.byKey(Key('tom-ai-trail-dock-$sessionId')),
             findsOneWidget,
             reason: '$name drew nothing at $size',
           );
@@ -1953,8 +1953,8 @@ void main() {
 
       dialog(
         'WONEQRC7-39',
-        'showWebworkAiTrailSheet, a long instruction, tool and result',
-        (context, app) => showWebworkAiTrailSheet(context, app.aiTrail),
+        'showTomAiTrailSheet, a long instruction, tool and result',
+        (context, app) => showTomAiTrailSheet(context, app.aiTrail),
         state: () {
           final trails = LlmTrails();
           const run = 'r';
@@ -2005,9 +2005,9 @@ void main() {
               ),
               runId: run,
             );
-          return buildState(aiTrail: WebworkAiTrailController(trails: trails));
+          return buildState(aiTrail: TomAiTrailController(trails: trails));
         },
-        reaches: () => find.byKey(const Key('webwork-ai-trail-sheet')),
+        reaches: () => find.byKey(const Key('tom-ai-trail-sheet')),
       );
     },
   );

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
-import '../ai/trail/trail_view.dart';
 import '../controller/workspace_controller.dart';
 import 'app_state.dart';
 import 'editor_pane.dart';
@@ -178,7 +178,7 @@ class _EditingAreaWithTrail extends StatelessWidget {
           children: [
             const Expanded(child: _EditingArea()),
             if (trail.isAvailable && trail.isOpen)
-              WebworkAiTrailPanel(
+              TomAiTrailPanel(
                 controller: trail,
                 available: constraints.maxHeight,
               ),

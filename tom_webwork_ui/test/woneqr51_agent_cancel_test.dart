@@ -189,7 +189,7 @@ void main() {
 
     // wonetestb22: the run is docked in its session's trail tab; closing the
     // tab is the rejection dismissing the dialog used to be.
-    await tester.tap(find.byKey(const Key('webwork-ai-trail-tab-close-chat')));
+    await tester.tap(find.byKey(const Key('tom-ai-trail-tab-close-chat')));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('webwork-agent-run')), findsNothing);

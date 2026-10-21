@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/fake_ai_run.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -112,28 +113,28 @@ void main() {
       ..record('default',
           const LlmRunStarted(purpose: 'summarize', providerId: 'hosted'),
           runId: 'r1');
-    final controller = WebworkAiTrailController(trails: trails);
+    final controller = TomAiTrailController(trails: trails);
     addTearDown(controller.dispose);
     Widget host({required bool dialog}) => MaterialApp(
           home: Scaffold(
             body: Column(children: [
               if (dialog) _RecordsOnDispose(trails),
               Expanded(
-                child: WebworkAiTrailView(controller: controller, onClose: () {}),
+                child: TomAiTrailView(controller: controller, onClose: () {}),
               ),
             ]),
           ),
         );
     await tester.pumpWidget(host(dialog: true));
-    expect(find.byKey(const Key('webwork-ai-trail-running-default')),
+    expect(find.byKey(const Key('tom-ai-trail-running-default')),
         findsOneWidget);
 
     await tester.pumpWidget(host(dialog: false));
     expect(tester.takeException(), isNull);
     await tester.pump();
-    expect(find.byKey(const Key('webwork-ai-trail-running-default')),
+    expect(find.byKey(const Key('tom-ai-trail-running-default')),
         findsNothing);
-    expect(find.byKey(const Key('webwork-ai-trail-summary')), findsOneWidget);
+    expect(find.byKey(const Key('tom-ai-trail-summary')), findsOneWidget);
   });
 
   testWidgets('WONETESTA22-N2: the created-section notice offers Open and '

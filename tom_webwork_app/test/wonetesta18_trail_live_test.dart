@@ -102,7 +102,7 @@ void main() {
       () => app.ai.isAvailable && app.aiTrail.isAvailable,
       what: 'AI to be available',
     );
-    expect(find.byKey(const Key('webwork-ai-trail-panel')), findsNothing);
+    expect(find.byKey(const Key('tom-ai-trail-panel')), findsNothing);
 
     // A §5 action, through the shell's own controller.
     final summary = app.ai.start(
@@ -119,7 +119,7 @@ void main() {
     final run = transport.runs.first;
 
     // Opened by the run starting (auto-open is on by default).
-    expect(find.byKey(const Key('webwork-ai-trail-panel')), findsOneWidget);
+    expect(find.byKey(const Key('tom-ai-trail-panel')), findsOneWidget);
     expect(find.text('Summarize the notes.'), findsOneWidget);
 
     run.add(
@@ -143,7 +143,7 @@ void main() {
     expect(
       tester
           .widget<Text>(
-            find.byKey(const Key('webwork-ai-trail-tool-status-c1')),
+            find.byKey(const Key('tom-ai-trail-tool-status-c1')),
           )
           .data,
       'running',
@@ -163,7 +163,7 @@ void main() {
     expect(
       tester
           .widget<Text>(
-            find.byKey(const Key('webwork-ai-trail-tool-status-c1')),
+            find.byKey(const Key('tom-ai-trail-tool-status-c1')),
           )
           .data,
       'done',
@@ -185,16 +185,16 @@ void main() {
       what: 'the chat run to reach the transport',
     );
     expect(
-      find.byKey(const Key('webwork-ai-trail-tab-default')),
+      find.byKey(const Key('tom-ai-trail-tab-default')),
       findsOneWidget,
     );
-    expect(find.byKey(const Key('webwork-ai-trail-tab-chat')), findsOneWidget);
+    expect(find.byKey(const Key('tom-ai-trail-tab-chat')), findsOneWidget);
     expect(
-      find.byKey(const Key('webwork-ai-trail-running-default')),
+      find.byKey(const Key('tom-ai-trail-running-default')),
       findsOneWidget,
     );
     expect(
-      find.byKey(const Key('webwork-ai-trail-running-chat')),
+      find.byKey(const Key('tom-ai-trail-running-chat')),
       findsOneWidget,
     );
     expect(app.aiTrail.runningCount, 2);
@@ -212,11 +212,11 @@ void main() {
     );
     await settle(tester);
     expect(
-      find.byKey(const Key('webwork-ai-trail-running-default')),
+      find.byKey(const Key('tom-ai-trail-running-default')),
       findsNothing,
     );
     expect(find.text('Three short notes.'), findsOneWidget);
-    expect(find.byKey(const Key('webwork-ai-trail-summary')), findsNWidgets(2));
+    expect(find.byKey(const Key('tom-ai-trail-summary')), findsNWidgets(2));
 
     // The panel's open state reached the device file.
     await waitFor(tester, () {

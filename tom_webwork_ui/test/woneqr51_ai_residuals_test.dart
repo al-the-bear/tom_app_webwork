@@ -293,7 +293,7 @@ void main() {
       // wonetestb22: the run is docked in its session's trail tab, and closing
       // the tab is the rejection the barrier used to be.
       await tester.tap(
-          find.byKey(const Key('webwork-ai-trail-tab-close-default')));
+          find.byKey(const Key('tom-ai-trail-tab-close-default')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('webwork-ai-streaming')), findsNothing);
       expect(h.provider.cancels, 1);

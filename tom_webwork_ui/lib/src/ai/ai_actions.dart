@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:uuid/uuid.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
@@ -14,8 +15,6 @@ import 'agent_run.dart';
 import 'ai_controller.dart';
 import 'encrypted_runs.dart';
 import 'run_dock.dart';
-import 'trail/docked_run.dart';
-import 'trail/session_picker.dart';
 
 /// The D13 §5 integration points wave 1 ships.
 ///
@@ -291,7 +290,7 @@ enum WebworkAiActionPhase {
 /// user decides on the whole of it, and an accepted answer is written inside
 /// the run's group, so it is one undo entry. Discarding is the rejection, and
 /// it cancels a request still in flight.
-class WebworkAiActionRun extends WebworkDockedAiRun {
+class WebworkAiActionRun extends TomDockedAiRun {
   WebworkAiActionRun({
     required this.app,
     required this.locator,
@@ -708,8 +707,8 @@ class _AiActionRunView extends StatelessWidget {
       children: [
         Text(run.action.label, style: theme.textTheme.titleSmall),
         Text(
-          webworkAiSessionLine(registry, run.sessionId),
-          key: const Key('webwork-ai-session-line'),
+          tomAiSessionLine(registry, run.sessionId),
+          key: const Key('tom-ai-session-line'),
           style: theme.textTheme.bodySmall,
         ),
         const SizedBox(height: 6),

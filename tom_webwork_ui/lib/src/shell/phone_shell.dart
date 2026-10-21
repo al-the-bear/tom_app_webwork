@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../ai/ai_indicator.dart';
-import '../ai/trail/trail_view.dart';
 import '../sync/sync_status_binding.dart';
 import '../controller/workspace_controller.dart';
 import '../merge/merge_view.dart';
@@ -237,7 +236,7 @@ class _CompactStatus extends StatelessWidget {
             WebworkAiIndicator(controller: app.ai, iconOnly: true),
             // D4 §3.1 (amended): the trail is a bottom sheet here, opened from
             // this chip, which counts the running sessions.
-            WebworkAiTrailChip(controller: app.aiTrail, phone: true),
+            TomAiTrailChip(controller: app.aiTrail, phone: true),
             if (app.signIn case final signIn?)
               TomSignInIndicator(controller: signIn, iconOnly: true),
             IconButton(

@@ -171,15 +171,15 @@ void main() {
     final trail = h.app.aiTrail;
     expect(trail.isRunning(llmDefaultSession), isTrue);
     expect(trail.isRunning(llmChatSession), isTrue);
-    expect(find.byKey(const Key('webwork-ai-trail-running-default')),
+    expect(find.byKey(const Key('tom-ai-trail-running-default')),
         findsOneWidget);
-    expect(find.byKey(const Key('webwork-ai-trail-running-chat')),
+    expect(find.byKey(const Key('tom-ai-trail-running-chat')),
         findsOneWidget);
 
     // The first run still streams while the second works.
     h.provider.live[llmDefaultSession]!.add(', two paths.');
     await _frames(tester);
-    await tester.tap(find.byKey(const Key('webwork-ai-trail-tab-default')));
+    await tester.tap(find.byKey(const Key('tom-ai-trail-tab-default')));
     await _frames(tester);
     expect(
       tester.widget<Text>(find.byKey(const Key('webwork-ai-streaming'))).data,
@@ -191,14 +191,14 @@ void main() {
     await h.provider.live[llmDefaultSession]!.close();
     await _frames(tester);
     expect(trail.needsDecision(llmDefaultSession), isTrue);
-    expect(find.byKey(const Key('webwork-ai-trail-deciding-default')),
+    expect(find.byKey(const Key('tom-ai-trail-deciding-default')),
         findsOneWidget);
     expect(find.byKey(const Key('webwork-ai-result')), findsOneWidget);
     expect(trail.isRunning(llmChatSession), isTrue);
 
     await h.provider.live[llmChatSession]!.close();
     await _frames(tester);
-    await tester.tap(find.byKey(const Key('webwork-ai-trail-tab-chat')));
+    await tester.tap(find.byKey(const Key('tom-ai-trail-tab-chat')));
     await _frames(tester);
     expect(find.byKey(const Key('webwork-agent-run-accept')), findsOneWidget);
   });
@@ -229,14 +229,14 @@ void main() {
       'Half an instruction',
     );
 
-    await tester.tap(find.byKey(const Key('webwork-ai-trail-tab-all')));
+    await tester.tap(find.byKey(const Key('tom-ai-trail-tab-all')));
     await _frames(tester);
-    expect(find.byKey(const Key('webwork-ai-trail-run-default')),
+    expect(find.byKey(const Key('tom-ai-trail-run-default')),
         findsOneWidget);
-    expect(find.byKey(const Key('webwork-ai-trail-run-chat')), findsOneWidget);
+    expect(find.byKey(const Key('tom-ai-trail-run-chat')), findsOneWidget);
     expect(find.text('Agent: waiting for an instruction.'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('webwork-ai-trail-run-chat')));
+    await tester.tap(find.byKey(const Key('tom-ai-trail-run-chat')));
     await _frames(tester);
     expect(h.app.aiTrail.selected, llmChatSession);
     expect(
@@ -283,11 +283,11 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(h.app.aiTrail.isAvailable, isFalse);
-    expect(find.byKey(const Key('webwork-ai-trail-panel')), findsNothing);
+    expect(find.byKey(const Key('tom-ai-trail-panel')), findsNothing);
 
     await _menu(tester, 'webwork-ai-summarize');
-    expect(find.byKey(const Key('webwork-ai-trail-panel')), findsOneWidget);
-    expect(find.byKey(const Key('webwork-ai-trail-dock-default')),
+    expect(find.byKey(const Key('tom-ai-trail-panel')), findsOneWidget);
+    expect(find.byKey(const Key('tom-ai-trail-dock-default')),
         findsOneWidget);
   });
 
@@ -307,8 +307,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await _menu(tester, 'webwork-ai-summarize');
-    expect(find.byKey(const Key('webwork-ai-trail-sheet')), findsOneWidget);
-    expect(find.byKey(const Key('webwork-ai-trail-dock-default')),
+    expect(find.byKey(const Key('tom-ai-trail-sheet')), findsOneWidget);
+    expect(find.byKey(const Key('tom-ai-trail-dock-default')),
         findsOneWidget);
 
     // Closing the sheet leaves the run running.
@@ -316,7 +316,7 @@ void main() {
     await _frames(tester);
     await tester.tapAt(const Offset(195, 40));
     await _frames(tester);
-    expect(find.byKey(const Key('webwork-ai-trail-sheet')), findsNothing);
+    expect(find.byKey(const Key('tom-ai-trail-sheet')), findsNothing);
     expect(h.provider.cancels, 0);
     expect(h.app.aiTrail.isRunning(llmDefaultSession), isTrue);
   });

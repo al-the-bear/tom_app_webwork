@@ -251,13 +251,13 @@ void main() {
         final app = await _boot(tester, brightness: brightness);
         _twoSessions(app);
         await settle(tester);
-        expect(find.byKey(const Key('webwork-ai-trail-panel')), findsOneWidget);
+        expect(find.byKey(const Key('tom-ai-trail-panel')), findsOneWidget);
         expect(
-          find.byKey(const Key('webwork-ai-trail-tab-chat')),
+          find.byKey(const Key('tom-ai-trail-tab-chat')),
           findsOneWidget,
         );
         expect(
-          find.byKey(const Key('webwork-ai-trail-running-chat')),
+          find.byKey(const Key('tom-ai-trail-running-chat')),
           findsOneWidget,
         );
         // Scrolled to the newest entries: the chat run's failed call.
@@ -278,15 +278,15 @@ void main() {
           ..select('default');
         await settle(tester);
         await tester.tap(
-          find.byKey(const Key('webwork-ai-trail-thinking-toggle')),
+          find.byKey(const Key('tom-ai-trail-thinking-toggle')),
         );
         await settle(tester);
         expect(
-          find.byKey(const Key('webwork-ai-trail-thinking-text')),
+          find.byKey(const Key('tom-ai-trail-thinking-text')),
           findsOneWidget,
         );
         expect(
-          find.byKey(const Key('webwork-ai-trail-summary')),
+          find.byKey(const Key('tom-ai-trail-summary')),
           findsOneWidget,
         );
         expect(find.text('Summarize the garden notes.'), findsOneWidget);
@@ -309,14 +309,14 @@ void main() {
         expect(
           tester
               .widget<Text>(
-                find.byKey(const Key('webwork-ai-trail-chip-count')),
+                find.byKey(const Key('tom-ai-trail-chip-count')),
               )
               .data,
           '1',
         );
-        await tester.tap(find.byKey(const Key('webwork-ai-trail-chip')));
+        await tester.tap(find.byKey(const Key('tom-ai-trail-chip')));
         await settle(tester);
-        expect(find.byKey(const Key('webwork-ai-trail-sheet')), findsOneWidget);
+        expect(find.byKey(const Key('tom-ai-trail-sheet')), findsOneWidget);
         await _shot(tester, dark ? 'phone_dark' : 'phone');
       },
     );

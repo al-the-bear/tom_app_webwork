@@ -12,6 +12,7 @@ import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
@@ -650,7 +651,7 @@ class _WebworkAppState extends State<WebworkApp> {
       // only place that can do it.
       // D13 §12.5: the trail panel shows the sessions' trails. A root that
       // configured no AI transport has no panel (D4 §2.2), so no trails.
-      aiTrail: WebworkAiTrailController(
+      aiTrail: TomAiTrailController(
         trails: _aiTransports.candidates.isEmpty ? null : _aiSessions.trails,
       ),
       ai: WebworkAiController(
@@ -1039,7 +1040,7 @@ class _WebworkAppState extends State<WebworkApp> {
       );
     }
     _app.aiTrail.showDirectory(
-      WebworkAiTrailDirectoryInfo(
+      TomAiTrailDirectoryInfo(
         path: directory.path,
         reason: directory.rule.reason,
         setting: setting,
@@ -1055,7 +1056,7 @@ class _WebworkAppState extends State<WebworkApp> {
     trail
       ..trailFileFor = (session) {
         final memoryOnly = _trailWriter.isMemoryOnly(session);
-        return WebworkAiTrailFileStatus(
+        return TomAiTrailFileStatus(
           path: _trailWriter.fileFor(session),
           memoryOnly: memoryOnly,
           reason: memoryOnly

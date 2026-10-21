@@ -2,7 +2,7 @@ import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_basics/utilities.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
@@ -12,7 +12,6 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import '../actions/action_focus.dart';
 import '../actions/context_menu_seam.dart';
 import '../ai/ai_controller.dart';
-import '../ai/trail/trail_controller.dart';
 import '../collaboration/annotation_controller.dart';
 import '../collaboration/annotation_editors.dart';
 import '../content/content_view_registry.dart';
@@ -34,6 +33,7 @@ import 'device_settings_controller.dart';
 import 'layout_persistence.dart';
 import 'preferences_controller.dart';
 import 'panels/settings_storage_banner.dart';
+import 'notices.dart';
 import 'shell_actions.dart';
 import '../content/sheet_shift_flow.dart';
 import '../structure/section_picker.dart';
@@ -117,7 +117,7 @@ class WebworkAppState extends ChangeNotifier {
   /// Non-null for [ai]'s reason, and without trails by default — which is the
   /// D4 §2.2 "a root with no AI transport has no panel": the panel, its
   /// splitter and its status-line chip are all absent then.
-  final WebworkAiTrailController aiTrail;
+  final TomAiTrailController aiTrail;
 
   /// The D32/D33 §5 scripting surface: the §1.2 gate every run affordance reads,
   /// the one place a script is asked to run, and the device-local run state the
@@ -543,7 +543,7 @@ class WebworkAppState extends ChangeNotifier {
     WebworkTreeBuilder? treeBuilder,
     WebworkSyncController? sync,
     WebworkAiController? ai,
-    WebworkAiTrailController? aiTrail,
+    TomAiTrailController? aiTrail,
     WebworkScriptController? scripts,
     AgentAuditLog? audit,
     TomClipboardPort clipboardPort = const TomFlutterClipboardPort(),
@@ -557,7 +557,7 @@ class WebworkAppState extends ChangeNotifier {
        treeBuilder = treeBuilder ?? const WebworkTreeBuilder(),
        sync = sync ?? WebworkSyncController.unsynced(),
        ai = ai ?? WebworkAiController(),
-       aiTrail = aiTrail ?? WebworkAiTrailController(),
+       aiTrail = aiTrail ?? TomAiTrailController(),
        scripts = scripts ?? WebworkScriptController(),
        preferences = preferences ?? WebworkPreferencesController(),
        device = device ?? WebworkDeviceSettingsController() {
@@ -577,6 +577,14 @@ class WebworkAppState extends ChangeNotifier {
     this.scripts.saveDocument = _saveForScript;
     this.ai.addListener(_onAgentToolSettings);
     _onAgentToolSettings();
+    // The trail view's notices join the shell's one notice queue, so a copy
+    // confirmation replaces the previous one of its kind rather than stacking.
+    this.aiTrail.showNotice ??=
+        (context, {required kind, required message}) => webworkShowNotice(
+          ScaffoldMessenger.maybeOf(context),
+          kind: kind,
+          message: message,
+        );
     richText.addListener(notifyListeners);
     _syncIndex();
   }

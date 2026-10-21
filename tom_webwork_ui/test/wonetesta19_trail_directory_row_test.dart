@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_testkit/memory_remote.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -19,12 +20,12 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     final applied = <String?>[];
-    final trail = WebworkAiTrailController(trails: LlmTrails())
-      ..showDirectory(const WebworkAiTrailDirectoryInfo(
+    final trail = TomAiTrailController(trails: LlmTrails())
+      ..showDirectory(const TomAiTrailDirectoryInfo(
           path: '/home/u/notes', reason: 'the directory the app was opened from'));
     trail.applyDirectory = (path) async {
       applied.add(path);
-      trail.showDirectory(WebworkAiTrailDirectoryInfo(
+      trail.showDirectory(TomAiTrailDirectoryInfo(
         path: path ?? '/home/u/notes',
         reason: path == null
             ? 'the directory the app was opened from'

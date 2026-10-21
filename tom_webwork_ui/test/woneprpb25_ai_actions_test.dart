@@ -567,7 +567,7 @@ void main() {
 
       expect(h.provider.requests.single.options.sessionId, 'research');
       expect(
-          tester.widget<Text>(find.byKey(const Key('webwork-ai-session-line'))).data,
+          tester.widget<Text>(find.byKey(const Key('tom-ai-session-line'))).data,
           'Runs in the Research session.');
     });
 

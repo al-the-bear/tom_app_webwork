@@ -1,14 +1,15 @@
-/// D13 §12.8: the session an AI gesture runs in, chosen where the gesture is
+/// The session an AI gesture runs in, chosen where the gesture is
 /// made.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 
-/// A dropdown of every session (§12.1, §12.8); choosing one makes it the
-/// session the agent runs in when [agent], and the §5 actions' otherwise.
-class WebworkAiSessionPicker extends StatelessWidget {
-  const WebworkAiSessionPicker({
+/// A dropdown of every session; choosing one makes it the
+/// session the agent runs in when [agent], and the session of the other AI
+/// actions otherwise.
+class TomAiSessionPicker extends StatelessWidget {
+  const TomAiSessionPicker({
     super.key,
     required this.registry,
     required this.agent,
@@ -31,7 +32,7 @@ class WebworkAiSessionPicker extends StatelessWidget {
           // phone's width and double text the label and the menu do not fit
           // side by side.
           return DropdownButtonFormField<String>(
-            key: ValueKey('webwork-ai-session-picker-$current'),
+            key: ValueKey('tom-ai-session-picker-$current'),
             isExpanded: true,
             initialValue: current,
             decoration: const InputDecoration(labelText: 'Session'),
@@ -59,7 +60,7 @@ class WebworkAiSessionPicker extends StatelessWidget {
 }
 
 /// The line a run's view shows to say which session it is in.
-String webworkAiSessionLine(LlmSessionRegistry registry, String id) {
+String tomAiSessionLine(LlmSessionRegistry registry, String id) {
   final session = registry.byId(id);
   final name = session?.name ?? id;
   return session?.kind == LlmSessionKind.quest

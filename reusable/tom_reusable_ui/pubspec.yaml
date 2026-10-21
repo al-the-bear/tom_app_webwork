@@ -30,6 +30,11 @@ dependencies:
   # The sync states and status the sync indicator presents.
   tom_core_sync:
     path: ../../../tom_ai/core/tom_core_sync
+  # The trail view's answers, rendered as Markdown.
+  markdown: ^7.3.1
+  # The AI sessions and trails the trail view shows.
+  tom_core_llm:
+    path: ../../../tom_ai/core/tom_core_llm
   # The browser halves of printing and the clipboard (web.dart only).
   web: ^1.1.0
 

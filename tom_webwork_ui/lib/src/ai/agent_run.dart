@@ -14,6 +14,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 
@@ -24,8 +25,6 @@ import 'ai_actions.dart';
 import 'ai_controller.dart';
 import 'encrypted_runs.dart';
 import 'run_dock.dart';
-import 'trail/docked_run.dart';
-import 'trail/session_picker.dart';
 
 /// The binding for one agent request over the documents [app] has open.
 ///
@@ -104,7 +103,7 @@ enum WebworkAgentRunPhase {
 }
 
 /// One agent run in its session's tab.
-class WebworkDockedAgentRun extends WebworkDockedAiRun {
+class WebworkDockedAgentRun extends TomDockedAiRun {
   WebworkDockedAgentRun({
     required this.app,
     required this.locator,
@@ -443,7 +442,7 @@ class _AgentRunView extends StatelessWidget {
             ),
             // D13 §12.8: the session the run is traced in. Choosing another
             // moves this run to that session's tab.
-            WebworkAiSessionPicker(
+            TomAiSessionPicker(
               registry: app.aiTrail.registry,
               agent: true,
               onChanged: (id) {

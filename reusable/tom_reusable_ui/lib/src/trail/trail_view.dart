@@ -1,6 +1,6 @@
-/// D13 §12.5 / D4 §2.2: the AI trail view — the live trails of the AI
-/// sessions, docked below the editing area on the desktop and a bottom sheet
-/// on the phone.
+/// The AI trail view — the live trails of the AI sessions, as a panel docked
+/// below an application's editing area on the desktop and a bottom sheet on
+/// the phone.
 ///
 /// Rendering follows the VS Code extension's trail: a run header with the
 /// user's instruction; thinking, collapsed and dimmed; the answer as Markdown;
@@ -13,16 +13,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 
-import '../../shell/notices.dart';
 import 'docked_run.dart';
 import 'trail_controller.dart';
 import 'trail_markdown.dart';
 
 /// How many characters of a tool result show before *Expand*.
-const int webworkTrailResultPreview = 600;
+const int tomTrailResultPreview = 600;
 
 /// The words for each entry kind, in the filter menu.
-String webworkTrailKindLabel(LlmTrailEntryKind kind) => switch (kind) {
+String tomTrailKindLabel(LlmTrailEntryKind kind) => switch (kind) {
       LlmTrailEntryKind.run => 'Run headers',
       LlmTrailEntryKind.thinking => 'Thinking',
       LlmTrailEntryKind.text => 'Answer text',
@@ -32,25 +31,25 @@ String webworkTrailKindLabel(LlmTrailEntryKind kind) => switch (kind) {
     };
 
 /// The key of [entry] for its expansion state and its widget.
-String webworkTrailEntryKey(LlmTrailEntry entry) =>
+String tomTrailEntryKey(LlmTrailEntry entry) =>
     '${entry.sessionId}/${entry.runId}/${entry.at.microsecondsSinceEpoch}/'
     '${entry.kind.name}';
 
 /// The trail view: tabs, header, filter and the entries.
-class WebworkAiTrailView extends StatefulWidget {
-  final WebworkAiTrailController controller;
+class TomAiTrailView extends StatefulWidget {
+  final TomAiTrailController controller;
 
   /// Closes the view — the panel's close button, or the sheet's. Null shows
   /// none.
   final VoidCallback? onClose;
 
-  const WebworkAiTrailView({super.key, required this.controller, this.onClose});
+  const TomAiTrailView({super.key, required this.controller, this.onClose});
 
   @override
-  State<WebworkAiTrailView> createState() => _TrailViewState();
+  State<TomAiTrailView> createState() => _TrailViewState();
 }
 
-class _TrailViewState extends State<WebworkAiTrailView> {
+class _TrailViewState extends State<TomAiTrailView> {
   final ScrollController _scroll = ScrollController();
 
   /// Whether the view follows new entries: true until the reader scrolls up,
@@ -98,24 +97,24 @@ class _TrailViewState extends State<WebworkAiTrailView> {
           final selected = c.selected;
           final docked = selected == null ? null : c.dockedRun(selected);
           final overview =
-              selected == null ? c.dockedRuns : const <WebworkDockedAiRun>[];
+              selected == null ? c.dockedRuns : const <TomDockedAiRun>[];
           _followToEnd();
           return Column(
-            key: const Key('webwork-ai-trail'),
+            key: const Key('tom-ai-trail'),
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _Tabs(controller: c, onClose: widget.onClose),
               _Header(controller: c),
               const Divider(height: 1),
-              // The run started from the shell in this session: its preview
-              // and decision, above the trail it writes (§12.5, §7). Loose,
+              // The run started from the application in this session: its preview
+              // and decision, above the trail it writes. Loose,
               // so a short run leaves the trail its room and a long one
               // scrolls within three fifths of the view.
               if (docked != null) ...[
                 Flexible(
                   flex: 3,
                   child: Column(
-                    key: Key('webwork-ai-trail-dock-${docked.sessionId}'),
+                    key: Key('tom-ai-trail-dock-${docked.sessionId}'),
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -147,17 +146,17 @@ class _TrailViewState extends State<WebworkAiTrailView> {
                           c.sessions.isEmpty
                               ? 'No AI run yet. Runs show here as they happen.'
                               : 'Nothing to show with this filter.',
-                          key: const Key('webwork-ai-trail-empty'),
+                          key: const Key('tom-ai-trail-empty'),
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       )
                     : ListView.builder(
-                        key: const Key('webwork-ai-trail-list'),
+                        key: const Key('tom-ai-trail-list'),
                         controller: _scroll,
                         padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
                         itemCount: entries.length,
                         itemBuilder: (context, i) => _Entry(
-                          key: ValueKey(webworkTrailEntryKey(entries[i])),
+                          key: ValueKey(tomTrailEntryKey(entries[i])),
                           entry: entries[i],
                           controller: c,
                           showSession: c.selected == null,
@@ -173,7 +172,7 @@ class _TrailViewState extends State<WebworkAiTrailView> {
 /// The tab row: **All**, one tab per session (running ones marked, each
 /// closable), then the filter, *Copy all* and close.
 class _Tabs extends StatelessWidget {
-  final WebworkAiTrailController controller;
+  final TomAiTrailController controller;
   final VoidCallback? onClose;
 
   const _Tabs({required this.controller, this.onClose});
@@ -193,14 +192,14 @@ class _Tabs extends StatelessWidget {
               child: Row(
                 children: [
                   _Tab(
-                    key: const Key('webwork-ai-trail-tab-all'),
+                    key: const Key('tom-ai-trail-tab-all'),
                     label: 'All',
                     selected: c.selected == null,
                     onTap: () => c.select(null),
                   ),
                   for (final id in c.sessions)
                     _Tab(
-                      key: Key('webwork-ai-trail-tab-$id'),
+                      key: Key('tom-ai-trail-tab-$id'),
                       id: id,
                       label: c.sessionName(id),
                       selected: c.selected == id,
@@ -215,13 +214,13 @@ class _Tabs extends StatelessWidget {
             ),
           ),
           IconButton(
-            key: const Key('webwork-ai-trail-new-session'),
+            key: const Key('tom-ai-trail-new-session'),
             tooltip: 'New session',
             icon: const Icon(Icons.add, size: 18),
             onPressed: () => _newSession(context, c),
           ),
           PopupMenuButton<LlmTrailEntryKind>(
-            key: const Key('webwork-ai-trail-filter'),
+            key: const Key('tom-ai-trail-filter'),
             tooltip: 'Filter by kind',
             icon: Icon(
               c.hidden.isEmpty ? Icons.filter_list : Icons.filter_list_alt,
@@ -231,24 +230,24 @@ class _Tabs extends StatelessWidget {
             itemBuilder: (context) => [
               for (final kind in LlmTrailEntryKind.values)
                 CheckedPopupMenuItem(
-                  key: Key('webwork-ai-trail-filter-${kind.name}'),
+                  key: Key('tom-ai-trail-filter-${kind.name}'),
                   value: kind,
                   checked: !c.hidden.contains(kind),
-                  child: Text(webworkTrailKindLabel(kind)),
+                  child: Text(tomTrailKindLabel(kind)),
                 ),
             ],
           ),
           IconButton(
-            key: const Key('webwork-ai-trail-copy-all'),
+            key: const Key('tom-ai-trail-copy-all'),
             tooltip: 'Copy the whole trail',
             icon: const Icon(Icons.copy_all, size: 18),
             onPressed: c.entries.isEmpty
                 ? null
-                : () => _copy(context, c.plainText, 'Trail copied.'),
+                : () => _copy(context, c, c.plainText, 'Trail copied.'),
           ),
           if (onClose != null)
             IconButton(
-              key: const Key('webwork-ai-trail-close'),
+              key: const Key('tom-ai-trail-close'),
               tooltip: 'Close the trail',
               icon: const Icon(Icons.close, size: 18),
               onPressed: onClose,
@@ -305,7 +304,7 @@ class _Tab extends StatelessWidget {
           children: [
             if (running) ...[
               SizedBox(
-                key: Key('webwork-ai-trail-running-${id.isEmpty ? label : id}'),
+                key: Key('tom-ai-trail-running-${id.isEmpty ? label : id}'),
                 width: 10,
                 height: 10,
                 child: CircularProgressIndicator(strokeWidth: 1.5, color: color),
@@ -317,7 +316,7 @@ class _Tab extends StatelessWidget {
                 message: 'Waits for your decision',
                 child: Icon(
                   Icons.pending_actions,
-                  key: Key('webwork-ai-trail-deciding-$id'),
+                  key: Key('tom-ai-trail-deciding-$id'),
                   size: 14,
                   color: theme.colorScheme.tertiary,
                 ),
@@ -328,7 +327,7 @@ class _Tab extends StatelessWidget {
             if (onMenu case final menu?)
               Builder(
                 builder: (context) => InkWell(
-                  key: Key('webwork-ai-trail-tab-menu-$id'),
+                  key: Key('tom-ai-trail-tab-menu-$id'),
                   onTap: () => menu(context),
                   child: Tooltip(
                     message: 'Session',
@@ -338,7 +337,7 @@ class _Tab extends StatelessWidget {
               ),
             if (onClose != null)
               InkWell(
-                key: Key('webwork-ai-trail-tab-close-${id.isEmpty ? label : id}'),
+                key: Key('tom-ai-trail-tab-close-${id.isEmpty ? label : id}'),
                 onTap: onClose,
                 child: Tooltip(
                   message: 'Close this tab and clear its trail in memory',
@@ -357,11 +356,11 @@ class _Tab extends StatelessWidget {
   }
 }
 
-/// The **All** tab's overview of the runs started from the shell: one line
+/// The **All** tab's overview of the runs started from the application: one line
 /// each, saying where it is; selecting one shows its session's tab.
 class _RunsOverview extends StatelessWidget {
-  final WebworkAiTrailController controller;
-  final List<WebworkDockedAiRun> runs;
+  final TomAiTrailController controller;
+  final List<TomDockedAiRun> runs;
 
   const _RunsOverview({required this.controller, required this.runs});
 
@@ -371,13 +370,13 @@ class _RunsOverview extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Column(
-        key: const Key('webwork-ai-trail-runs'),
+        key: const Key('tom-ai-trail-runs'),
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final run in runs)
             InkWell(
-              key: Key('webwork-ai-trail-run-${run.sessionId}'),
+              key: Key('tom-ai-trail-run-${run.sessionId}'),
               onTap: () => controller.select(run.sessionId),
               child: Padding(
                 padding:
@@ -417,9 +416,9 @@ class _RunsOverview extends StatelessWidget {
   }
 }
 
-/// Where the selected session's trail is written, and why (§12.6, §12.7).
+/// Where the selected session's trail is written, and why.
 class _Header extends StatelessWidget {
-  final WebworkAiTrailController controller;
+  final TomAiTrailController controller;
 
   const _Header({required this.controller});
 
@@ -435,7 +434,7 @@ class _Header extends StatelessWidget {
     } else if (status == null) {
       body = Text(
         'Kept in memory: no trail file is written for this session.',
-        key: const Key('webwork-ai-trail-memory'),
+        key: const Key('tom-ai-trail-memory'),
         style: style,
       );
     } else if (status.memoryOnly) {
@@ -445,11 +444,11 @@ class _Header extends StatelessWidget {
           const SizedBox(width: 4),
           Expanded(
             child: Text('Kept in memory only: ${status.reason}',
-                key: const Key('webwork-ai-trail-memory'), style: style),
+                key: const Key('tom-ai-trail-memory'), style: style),
           ),
           if (status.keepOnDisk case final keep?)
             TextButton(
-              key: const Key('webwork-ai-trail-keep-on-disk'),
+              key: const Key('tom-ai-trail-keep-on-disk'),
               onPressed: () => _confirmKeep(context, status.path, keep),
               child: const Text('Keep this session\'s trail on disk'),
             ),
@@ -458,7 +457,7 @@ class _Header extends StatelessWidget {
     } else {
       body = Text(
         'Written to ${status.path} (${status.reason}).',
-        key: const Key('webwork-ai-trail-file'),
+        key: const Key('tom-ai-trail-file'),
         style: style,
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
@@ -478,7 +477,7 @@ class _Header extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        key: const Key('webwork-ai-trail-keep-confirm'),
+        key: const Key('tom-ai-trail-keep-confirm'),
         title: const Text('Write this trail to disk?'),
         content: Text(
           "This session's runs drew on an encrypted document. Its trail — "
@@ -492,7 +491,7 @@ class _Header extends StatelessWidget {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            key: const Key('webwork-ai-trail-keep-confirm-ok'),
+            key: const Key('tom-ai-trail-keep-confirm-ok'),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Write to disk'),
           ),
@@ -503,20 +502,39 @@ class _Header extends StatelessWidget {
   }
 }
 
-Future<void> _copy(BuildContext context, String text, String done) async {
+Future<void> _copy(
+  BuildContext context,
+  TomAiTrailController controller,
+  String text,
+  String done,
+) async {
   await Clipboard.setData(ClipboardData(text: text));
   if (!context.mounted) return;
-  webworkShowNotice(
-    ScaffoldMessenger.maybeOf(context),
-    kind: 'trail-copied',
-    message: done,
-  );
+  _notice(context, controller, kind: 'trail-copied', message: done);
+}
+
+/// Shows a notice of the view through the host's surface
+/// ([TomAiTrailController.showNotice]), or as a plain snack bar.
+void _notice(
+  BuildContext context,
+  TomAiTrailController controller, {
+  required String kind,
+  required String message,
+}) {
+  final show = controller.showNotice;
+  if (show != null) {
+    show(context, kind: kind, message: message);
+    return;
+  }
+  ScaffoldMessenger.maybeOf(
+    context,
+  )?.showSnackBar(SnackBar(content: Text(message)));
 }
 
 /// One entry, with its session badge on the **All** tab and its *Copy*.
 class _Entry extends StatelessWidget {
   final LlmTrailEntry entry;
-  final WebworkAiTrailController controller;
+  final TomAiTrailController controller;
   final bool showSession;
 
   const _Entry({
@@ -529,7 +547,7 @@ class _Entry extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final key = webworkTrailEntryKey(entry);
+    final key = tomTrailEntryKey(entry);
     final body = switch (entry) {
       final LlmTrailRunEntry e => _RunHeader(entry: e),
       final LlmTrailThinkingEntry e => _Thinking(
@@ -537,7 +555,7 @@ class _Entry extends StatelessWidget {
           expanded: controller.isExpanded(key),
           onToggle: () => controller.toggleExpanded(key),
         ),
-      final LlmTrailTextEntry e => WebworkTrailMarkdown(e.text),
+      final LlmTrailTextEntry e => TomTrailMarkdown(e.text),
       final LlmTrailToolEntry e => _ToolCard(
           entry: e,
           expanded: controller.isExpanded(key),
@@ -571,12 +589,12 @@ class _Entry extends StatelessWidget {
             ),
           Expanded(child: body),
           IconButton(
-            key: Key('webwork-ai-trail-copy-$key'),
+            key: Key('tom-ai-trail-copy-$key'),
             tooltip: 'Copy',
             visualDensity: VisualDensity.compact,
             iconSize: 14,
             icon: Icon(Icons.copy, color: theme.colorScheme.onSurfaceVariant),
-            onPressed: () => _copy(context, entry.plainText, 'Copied.'),
+            onPressed: () => _copy(context, controller, entry.plainText, 'Copied.'),
           ),
         ],
       ),
@@ -670,7 +688,7 @@ class _Thinking extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         InkWell(
-          key: const Key('webwork-ai-trail-thinking-toggle'),
+          key: const Key('tom-ai-trail-thinking-toggle'),
           onTap: onToggle,
           child: Row(
             children: [
@@ -691,7 +709,7 @@ class _Thinking extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(left: 16, top: 2),
             child: SelectableText(entry.text,
-                key: const Key('webwork-ai-trail-thinking-text'), style: dim),
+                key: const Key('tom-ai-trail-thinking-text'), style: dim),
           ),
       ],
     );
@@ -737,12 +755,12 @@ class _ToolCard extends StatelessWidget {
         ),
     };
     final text = result?.text ?? '';
-    final long = text.length > webworkTrailResultPreview;
+    final long = text.length > tomTrailResultPreview;
     final shown = long && !expanded
-        ? '${text.substring(0, webworkTrailResultPreview)}…'
+        ? '${text.substring(0, tomTrailResultPreview)}…'
         : text;
     return Card(
-      key: Key('webwork-ai-trail-tool-${entry.callId}'),
+      key: Key('tom-ai-trail-tool-${entry.callId}'),
       margin: const EdgeInsets.symmetric(vertical: 2),
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -770,7 +788,7 @@ class _ToolCard extends StatelessWidget {
                 statusIcon,
                 const SizedBox(width: 4),
                 Text(statusLabel,
-                    key: Key('webwork-ai-trail-tool-status-${entry.callId}'),
+                    key: Key('tom-ai-trail-tool-status-${entry.callId}'),
                     style: theme.textTheme.labelSmall
                         ?.copyWith(color: statusColor)),
               ],
@@ -792,7 +810,7 @@ class _ToolCard extends StatelessWidget {
               ),
               SelectableText(
                 shown,
-                key: Key('webwork-ai-trail-tool-result-${entry.callId}'),
+                key: Key('tom-ai-trail-tool-result-${entry.callId}'),
                 style: mono?.copyWith(
                   color: result.isError ? scheme.error : null,
                 ),
@@ -807,7 +825,7 @@ class _ToolCard extends StatelessWidget {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton(
-                    key: Key('webwork-ai-trail-tool-expand-${entry.callId}'),
+                    key: Key('tom-ai-trail-tool-expand-${entry.callId}'),
                     onPressed: onToggle,
                     child: Text(expanded
                         ? 'Collapse'
@@ -883,7 +901,7 @@ class _Summary extends StatelessWidget {
         Expanded(
           child: Text(
             entry.line,
-            key: const Key('webwork-ai-trail-summary'),
+            key: const Key('tom-ai-trail-summary'),
             style: theme.textTheme.labelSmall?.copyWith(color: color),
           ),
         ),
@@ -894,13 +912,13 @@ class _Summary extends StatelessWidget {
 
 /// The splitter above the docked panel: dragging it sets the panel's height,
 /// written once the drag ends.
-class WebworkAiTrailSplitter extends StatelessWidget {
-  final WebworkAiTrailController controller;
+class TomAiTrailSplitter extends StatelessWidget {
+  final TomAiTrailController controller;
 
   /// The tallest the panel may be — the space the editing area can give up.
   final double maxHeight;
 
-  const WebworkAiTrailSplitter({
+  const TomAiTrailSplitter({
     super.key,
     required this.controller,
     required this.maxHeight,
@@ -910,7 +928,7 @@ class WebworkAiTrailSplitter extends StatelessWidget {
   Widget build(BuildContext context) => MouseRegion(
         cursor: SystemMouseCursors.resizeRow,
         child: GestureDetector(
-          key: const Key('webwork-ai-trail-splitter'),
+          key: const Key('tom-ai-trail-splitter'),
           behavior: HitTestBehavior.opaque,
           onVerticalDragUpdate: (details) {
             final next = controller.height - details.delta.dy;
@@ -927,16 +945,16 @@ class WebworkAiTrailSplitter extends StatelessWidget {
       );
 }
 
-/// The panel docked below the editing area (D4 §2.2): the splitter and the
+/// The panel docked below the editing area: the splitter and the
 /// view, at the stored height — never more than [available] leaves the
 /// editing area room for.
-class WebworkAiTrailPanel extends StatelessWidget {
-  final WebworkAiTrailController controller;
+class TomAiTrailPanel extends StatelessWidget {
+  final TomAiTrailController controller;
 
   /// The height the editing area and the panel share.
   final double available;
 
-  const WebworkAiTrailPanel({
+  const TomAiTrailPanel({
     super.key,
     required this.controller,
     required this.available,
@@ -947,7 +965,7 @@ class WebworkAiTrailPanel extends StatelessWidget {
   /// editor on a short one.
   static double _drawnHeight(double stored, double available) {
     final cap = available * 2 / 3;
-    final floor = WebworkAiTrailController.minHeight;
+    final floor = TomAiTrailController.minHeight;
     final max = cap < floor ? floor : cap;
     return stored > max ? max : stored;
   }
@@ -959,11 +977,11 @@ class WebworkAiTrailPanel extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        WebworkAiTrailSplitter(controller: controller, maxHeight: max),
+        TomAiTrailSplitter(controller: controller, maxHeight: max),
         SizedBox(
-          key: const Key('webwork-ai-trail-panel'),
+          key: const Key('tom-ai-trail-panel'),
           height: _drawnHeight(controller.height, available),
-          child: WebworkAiTrailView(
+          child: TomAiTrailView(
             controller: controller,
             onClose: () => controller.setOpen(false),
           ),
@@ -973,19 +991,19 @@ class WebworkAiTrailPanel extends StatelessWidget {
   }
 }
 
-/// Opens the trail as a bottom sheet — the phone layout (D4 §3.1).
-Future<void> showWebworkAiTrailSheet(
+/// Opens the trail as a bottom sheet — the phone layout.
+Future<void> showTomAiTrailSheet(
   BuildContext context,
-  WebworkAiTrailController controller,
+  TomAiTrailController controller,
 ) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (sheetContext) => SizedBox(
-        key: const Key('webwork-ai-trail-sheet'),
+        key: const Key('tom-ai-trail-sheet'),
         height: MediaQuery.sizeOf(sheetContext).height * 0.75,
-        child: WebworkAiTrailView(
+        child: TomAiTrailView(
           controller: controller,
           onClose: () => Navigator.pop(sheetContext),
         ),
@@ -995,13 +1013,13 @@ Future<void> showWebworkAiTrailSheet(
 /// The status-line chip: the AI trail and how many sessions are running.
 /// On the desktop it opens and closes the docked panel; on the phone it opens
 /// the bottom sheet. Absent on a root with no AI transport.
-class WebworkAiTrailChip extends StatelessWidget {
-  final WebworkAiTrailController controller;
+class TomAiTrailChip extends StatelessWidget {
+  final TomAiTrailController controller;
 
   /// Whether this is the phone layout, where the trail is a bottom sheet.
   final bool phone;
 
-  const WebworkAiTrailChip({
+  const TomAiTrailChip({
     super.key,
     required this.controller,
     this.phone = false,
@@ -1025,9 +1043,9 @@ class WebworkAiTrailChip extends StatelessWidget {
                   ? 'Hide the AI trail'
                   : 'Show the AI trail',
           child: InkWell(
-            key: const Key('webwork-ai-trail-chip'),
+            key: const Key('tom-ai-trail-chip'),
             onTap: phone
-                ? () => showWebworkAiTrailSheet(context, controller)
+                ? () => showTomAiTrailSheet(context, controller)
                 : controller.toggle,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -1039,7 +1057,7 @@ class WebworkAiTrailChip extends StatelessWidget {
                     const SizedBox(width: 3),
                     Text(
                       '$running',
-                      key: const Key('webwork-ai-trail-chip-count'),
+                      key: const Key('tom-ai-trail-chip-count'),
                       style: theme.textTheme.labelSmall?.copyWith(color: color),
                     ),
                   ],
@@ -1060,11 +1078,11 @@ class WebworkAiTrailChip extends StatelessWidget {
 }
 
 
-/// A session tab's menu (D13 §12.8): which gestures run in it, and for a
+/// A session tab's menu: which gestures run in it, and for a
 /// session the user created, rename and remove.
 Future<void> _sessionMenu(
   BuildContext context,
-  WebworkAiTrailController c,
+  TomAiTrailController c,
   String id,
 ) async {
   final session = c.registry.byId(id);
@@ -1076,13 +1094,13 @@ Future<void> _sessionMenu(
     position: RelativeRect.fromLTRB(at.dx, at.dy, at.dx, at.dy),
     items: [
       CheckedPopupMenuItem(
-        key: const Key('webwork-ai-trail-session-actions'),
+        key: const Key('tom-ai-trail-session-actions'),
         value: 'actions',
         checked: c.registry.actionSession == id,
         child: const Text('Run AI actions here'),
       ),
       CheckedPopupMenuItem(
-        key: const Key('webwork-ai-trail-session-agent'),
+        key: const Key('tom-ai-trail-session-agent'),
         value: 'agent',
         checked: c.registry.agentSession == id,
         child: const Text('Run the agent here'),
@@ -1090,12 +1108,12 @@ Future<void> _sessionMenu(
       if (!session.isBuiltIn) ...[
         const PopupMenuDivider(),
         const PopupMenuItem(
-          key: Key('webwork-ai-trail-session-rename'),
+          key: Key('tom-ai-trail-session-rename'),
           value: 'rename',
           child: Text('Rename…'),
         ),
         const PopupMenuItem(
-          key: Key('webwork-ai-trail-session-remove'),
+          key: Key('tom-ai-trail-session-remove'),
           value: 'remove',
           child: Text('Remove session'),
         ),
@@ -1123,18 +1141,17 @@ Future<void> _sessionMenu(
         await c.removeSession(id);
       } on LlmSessionException catch (e) {
         if (context.mounted) {
-          webworkShowNotice(ScaffoldMessenger.maybeOf(context),
-              kind: 'ai-session', message: e.message);
+          _notice(context, c, kind: 'ai-session', message: e.message);
         }
       }
   }
 }
 
-/// Creates a session (D13 §12.8): an internal one, or one bound to a quest
+/// Creates a session: an internal one, or one bound to a quest
 /// folder of a registered Workspace root.
 Future<void> _newSession(
   BuildContext context,
-  WebworkAiTrailController c,
+  TomAiTrailController c,
 ) async {
   final folders = await c.questFolders?.call() ?? const <String>[];
   if (!context.mounted) return;
@@ -1150,8 +1167,7 @@ Future<void> _newSession(
     await c.createSession(result.$1, questFolder: result.$2);
   } on LlmSessionException catch (e) {
     if (context.mounted) {
-      webworkShowNotice(ScaffoldMessenger.maybeOf(context),
-          kind: 'ai-session', message: e.message);
+      _notice(context, c, kind: 'ai-session', message: e.message);
     }
   }
 }
@@ -1185,7 +1201,7 @@ class _NameDialogState extends State<_NameDialog> {
   Widget build(BuildContext context) => AlertDialog(
         title: Text(widget.title),
         content: TextField(
-          key: const Key('webwork-ai-session-name'),
+          key: const Key('tom-ai-session-name'),
           controller: _name,
           autofocus: true,
           decoration: const InputDecoration(labelText: 'Name'),
@@ -1197,7 +1213,7 @@ class _NameDialogState extends State<_NameDialog> {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            key: const Key('webwork-ai-session-ok'),
+            key: const Key('tom-ai-session-ok'),
             onPressed: () => Navigator.of(context).pop(_name.text),
             child: Text(widget.action),
           ),
@@ -1234,7 +1250,7 @@ class _NewSessionDialogState extends State<_NewSessionDialog> {
     final style = Theme.of(context).textTheme.bodySmall;
     final canCreate = _name.text.trim().isNotEmpty && (!_quest || _folder != null);
     return AlertDialog(
-      key: const Key('webwork-ai-new-session'),
+      key: const Key('tom-ai-new-session'),
       title: const Text('New AI session'),
       content: SizedBox(
         width: 460,
@@ -1243,7 +1259,7 @@ class _NewSessionDialogState extends State<_NewSessionDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             TextField(
-              key: const Key('webwork-ai-session-name'),
+              key: const Key('tom-ai-session-name'),
               controller: _name,
               autofocus: true,
               decoration: const InputDecoration(labelText: 'Name'),
@@ -1256,14 +1272,14 @@ class _NewSessionDialogState extends State<_NewSessionDialog> {
               child: Column(
                 children: [
                   const RadioListTile<bool>(
-                    key: Key('webwork-ai-session-kind-internal'),
+                    key: Key('tom-ai-session-kind-internal'),
                     contentPadding: EdgeInsets.zero,
                     value: false,
                     title: Text('Internal'),
                     subtitle: Text('Its trail goes to the trail directory.'),
                   ),
                   RadioListTile<bool>(
-                    key: const Key('webwork-ai-session-kind-quest'),
+                    key: const Key('tom-ai-session-kind-quest'),
                     contentPadding: EdgeInsets.zero,
                     value: true,
                     enabled: widget.questAvailable,
@@ -1280,11 +1296,11 @@ class _NewSessionDialogState extends State<_NewSessionDialog> {
                   ? Text(
                       'No quest folder was found under the Workspace roots. A '
                       'quest folder holds overview.<folder>.md.',
-                      key: const Key('webwork-ai-session-no-quests'),
+                      key: const Key('tom-ai-session-no-quests'),
                       style: style,
                     )
                   : DropdownButton<String>(
-                      key: const Key('webwork-ai-session-quest-folder'),
+                      key: const Key('tom-ai-session-quest-folder'),
                       isExpanded: true,
                       hint: const Text('Quest folder'),
                       value: _folder,
@@ -1307,7 +1323,7 @@ class _NewSessionDialogState extends State<_NewSessionDialog> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          key: const Key('webwork-ai-session-create'),
+          key: const Key('tom-ai-session-create'),
           onPressed: canCreate
               ? () => Navigator.of(context)
                   .pop((_name.text, _quest ? _folder : null))

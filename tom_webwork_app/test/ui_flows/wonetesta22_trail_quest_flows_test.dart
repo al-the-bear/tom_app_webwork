@@ -257,18 +257,18 @@ Future<void> _aiMenu(WidgetTester tester, String item) async {
 /// The trail list's scrollable.
 final Finder _trailScroll = find
     .descendant(
-      of: find.byKey(const Key('webwork-ai-trail-list')),
+      of: find.byKey(const Key('tom-ai-trail-list')),
       matching: find.byType(Scrollable),
     )
     .first;
 
 String _toolStatus(WidgetTester tester, String callId) => tester
-    .widget<Text>(find.byKey(Key('webwork-ai-trail-tool-status-$callId')))
+    .widget<Text>(find.byKey(Key('tom-ai-trail-tool-status-$callId')))
     .data!;
 
 List<String> _summaries(WidgetTester tester) => [
       for (final t in tester.widgetList<Text>(
-          find.byKey(const Key('webwork-ai-trail-summary'))))
+          find.byKey(const Key('tom-ai-trail-summary'))))
         t.data!,
     ];
 
@@ -390,7 +390,7 @@ void main() {
         rootId: '00000000-0000-4000-8000-000000a22002', title: 'Kitchen', headline: 'Kitchen list');
     app.workspace.openSection(locator: garden, sectionId: notes);
     await settle(tester);
-    expect(find.byKey(const Key('webwork-ai-trail-panel')), findsNothing);
+    expect(find.byKey(const Key('tom-ai-trail-panel')), findsNothing);
     await flow.shot(tester, 'two_documents');
 
     // --- One run, watched as it fills. -----------------------------------
@@ -398,9 +398,9 @@ void main() {
     await waitFor(tester, () => ai.runs.length == 1,
         what: 'the summarize run to reach the transport');
     final rich = ai.runs.single;
-    expect(find.byKey(const Key('webwork-ai-trail-panel')), findsOneWidget,
+    expect(find.byKey(const Key('tom-ai-trail-panel')), findsOneWidget,
         reason: 'a starting run opens the panel');
-    expect(find.byKey(const Key('webwork-ai-trail-running-default')),
+    expect(find.byKey(const Key('tom-ai-trail-running-default')),
         findsOneWidget);
     await flow.shot(tester, 'run_started');
 
@@ -425,7 +425,7 @@ void main() {
     rich.releaseThrough(
         (e) => e is LlmToolResult && e.callId == 'replay-toc');
     await settle(tester);
-    expect(find.byKey(const Key('webwork-ai-trail-tool-expand-replay-toc')),
+    expect(find.byKey(const Key('tom-ai-trail-tool-expand-replay-toc')),
         findsOneWidget,
         reason: 'a result longer than the preview is cut with Expand');
     await flow.shot(tester, 'long_result');
@@ -442,7 +442,7 @@ void main() {
       () => find.byKey(const Key('webwork-ai-result')).evaluate().isNotEmpty,
       what: 'the summary to be shown',
     );
-    expect(find.byKey(const Key('webwork-ai-trail-running-default')),
+    expect(find.byKey(const Key('tom-ai-trail-running-default')),
         findsNothing);
     expect(_summaries(tester).single, startsWith('completed'));
     expect(_summaries(tester).single, contains('3 tool calls'));
@@ -451,7 +451,7 @@ void main() {
     await tapOn(tester, find.byKey(const Key('webwork-ai-cancel')));
     expect(find.byKey(const Key('webwork-ai-result')), findsNothing);
     final expand =
-        find.byKey(const Key('webwork-ai-trail-tool-expand-replay-toc'));
+        find.byKey(const Key('tom-ai-trail-tool-expand-replay-toc'));
     await tester.scrollUntilVisible(expand, -200, scrollable: _trailScroll);
     await tapOn(tester, expand);
     expect(find.textContaining('part 40'), findsOneWidget);
@@ -492,19 +492,19 @@ void main() {
     second.release();
     await settle(tester);
     expect(app.aiTrail.runningCount, 2);
-    expect(find.byKey(const Key('webwork-ai-trail-running-default')),
+    expect(find.byKey(const Key('tom-ai-trail-running-default')),
         findsOneWidget);
-    expect(find.byKey(const Key('webwork-ai-trail-running-chat')),
+    expect(find.byKey(const Key('tom-ai-trail-running-chat')),
         findsOneWidget);
     await flow.shot(tester, 'two_sessions_running');
 
     // The All tab says where each run is, and opens its tab.
-    await tapOn(tester, find.byKey(const Key('webwork-ai-trail-tab-all')));
-    expect(find.byKey(const Key('webwork-ai-trail-run-default')),
+    await tapOn(tester, find.byKey(const Key('tom-ai-trail-tab-all')));
+    expect(find.byKey(const Key('tom-ai-trail-run-default')),
         findsOneWidget);
-    expect(find.byKey(const Key('webwork-ai-trail-run-chat')), findsOneWidget);
+    expect(find.byKey(const Key('tom-ai-trail-run-chat')), findsOneWidget);
     await flow.shot(tester, 'all_runs_overview');
-    await tapOn(tester, find.byKey(const Key('webwork-ai-trail-run-default')));
+    await tapOn(tester, find.byKey(const Key('tom-ai-trail-run-default')));
     expect(app.aiTrail.selected, 'default');
 
     // Cancelling the summarize in its tab stops that run only.
@@ -512,16 +512,16 @@ void main() {
     await waitFor(tester, () => second.cancelled,
         what: 'the summarize run to be cancelled');
     await settle(tester);
-    expect(find.byKey(const Key('webwork-ai-trail-running-default')),
+    expect(find.byKey(const Key('tom-ai-trail-running-default')),
         findsNothing);
-    expect(find.byKey(const Key('webwork-ai-trail-running-chat')),
+    expect(find.byKey(const Key('tom-ai-trail-running-chat')),
         findsOneWidget);
     expect(agentRun.cancelled, isFalse);
     expect(app.aiTrail.selected, 'default');
     expect(_summaries(tester).last, startsWith('cancelled'));
     await flow.shot(tester, 'summarize_cancelled');
 
-    await tapOn(tester, find.byKey(const Key('webwork-ai-trail-tab-chat')));
+    await tapOn(tester, find.byKey(const Key('tom-ai-trail-tab-chat')));
     expect(app.aiTrail.selected, 'chat');
     agentRun.releaseAll();
     await waitFor(
@@ -532,9 +532,9 @@ void main() {
           .isNotEmpty,
       what: 'the agent run to be previewed',
     );
-    expect(find.byKey(const Key('webwork-ai-trail-running-chat')),
+    expect(find.byKey(const Key('tom-ai-trail-running-chat')),
         findsNothing);
-    expect(find.byKey(const Key('webwork-ai-trail-deciding-chat')),
+    expect(find.byKey(const Key('tom-ai-trail-deciding-chat')),
         findsOneWidget);
     expect(_summaries(tester).single, startsWith('completed'));
     await flow.shot(tester, 'tab_chat_completed');
@@ -542,7 +542,7 @@ void main() {
     await tapOn(tester, find.byKey(const Key('webwork-agent-run-close')));
     expect(find.byKey(const Key('webwork-agent-run')), findsNothing);
 
-    await tapOn(tester, find.byKey(const Key('webwork-ai-trail-tab-all')));
+    await tapOn(tester, find.byKey(const Key('tom-ai-trail-tab-all')));
     expect(app.aiTrail.selected, isNull);
     // Three runs, each closed by its summary (the list builds only what is
     // on screen, so they are counted in what it shows).
@@ -552,20 +552,20 @@ void main() {
 
     // --- The panel: resized, closed, reopened. ---------------------------
     final before = app.aiTrail.height;
-    await tester.drag(find.byKey(const Key('webwork-ai-trail-splitter')),
+    await tester.drag(find.byKey(const Key('tom-ai-trail-splitter')),
         const Offset(0, -160));
     await settle(tester);
     expect(app.aiTrail.height, greaterThan(before + 100));
     final resized = app.aiTrail.height;
     await flow.shot(tester, 'panel_resized');
 
-    await tapOn(tester, find.byKey(const Key('webwork-ai-trail-close')));
-    expect(find.byKey(const Key('webwork-ai-trail-panel')), findsNothing);
+    await tapOn(tester, find.byKey(const Key('tom-ai-trail-close')));
+    expect(find.byKey(const Key('tom-ai-trail-panel')), findsNothing);
     expect(app.aiTrail.isOpen, isFalse);
     await flow.shot(tester, 'panel_closed');
 
-    await tapOn(tester, find.byKey(const Key('webwork-ai-trail-chip')));
-    expect(find.byKey(const Key('webwork-ai-trail-panel')), findsOneWidget);
+    await tapOn(tester, find.byKey(const Key('tom-ai-trail-chip')));
+    expect(find.byKey(const Key('tom-ai-trail-panel')), findsOneWidget);
     expect(app.aiTrail.height, resized);
     await flow.shot(tester, 'panel_reopened');
 
@@ -631,7 +631,7 @@ void main() {
           File('$quest/live-trail.chat.md').existsSync(),
       what: 'the app to write both trail files',
     );
-    await tapOn(tester, find.byKey(const Key('webwork-ai-trail-close')));
+    await tapOn(tester, find.byKey(const Key('tom-ai-trail-close')));
 
     await _addRoot(tester, app, flow, root, ['quests', 'quests/garden']);
     await flow.shot(tester, 'tree');

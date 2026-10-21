@@ -1,44 +1,43 @@
-/// D13 §12.5: the AI trail panel's state — which session is shown, what the
-/// filter hides, whether the panel is open and how tall it is.
+/// The AI trail panel's state — which session is shown, what the filter
+/// hides, whether the panel is open and how tall it is.
 ///
-/// The trails themselves are the session manager's (`LlmTrails`, core),
-/// which the composition root hands in: the shell may not name
-/// `tom_webwork_ai` (S26). A root with no AI transport hands in none, and then
-/// there is no panel at all (D4 §2.2, amended) — [isAvailable] is false.
+/// The trails themselves are the session manager's (`LlmTrails` of
+/// `tom_core_llm`), which the application's composition root hands in, so the
+/// view names no AI implementation. A root with no AI transport hands in
+/// none, and then there is no panel at all — [isAvailable] is false.
 ///
-/// The panel's open state and height are device state (`aiTrailPanel`), and
-/// whether a starting run opens it is `aiTrailAutoOpen`. As with the other
-/// device keys, the root binds the writers; [adopt] takes what was read
-/// without writing it back.
+/// The panel's open state and height, and whether a starting run opens it,
+/// are the host's device state: the host binds the writers, and [adopt] takes
+/// what was read without writing it back.
 library;
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:tom_core_llm/tom_core_llm.dart';
 
-import '../../shell/after_build.dart';
+import '../after_build.dart';
 import 'docked_run.dart';
 
 /// Where a session's trail file is written, as the panel header says it
-/// (§12.6, §12.7). Supplied by the root, which owns the trail files.
-class WebworkAiTrailFileStatus {
+///. Supplied by the root, which owns the trail files.
+class TomAiTrailFileStatus {
   /// The trail file — written, or for a memory-only session the one that
   /// would be written once persistence is turned on.
   final String path;
 
-  /// Whether the session's trail is kept in memory only (§12.7 rule 2).
+  /// Whether the session's trail is kept in memory only.
   final bool memoryOnly;
 
-  /// Why: the §12.6 rule that chose the directory ("set in settings", …), or
+  /// Why: the rule that chose the directory ("set in settings", …), or
   /// for a memory-only session, why it is kept in memory.
   final String reason;
 
-  /// Turns persistence on for a memory-only session (§12.7 rule 2), after the
+  /// Turns persistence on for a memory-only session, after the
   /// view has warned and the user confirmed. Null where it cannot be offered.
   final Future<void> Function()? keepOnDisk;
 
-  const WebworkAiTrailFileStatus({
+  const TomAiTrailFileStatus({
     required this.path,
     required this.reason,
     this.memoryOnly = false,
@@ -46,28 +45,38 @@ class WebworkAiTrailFileStatus {
   });
 }
 
-/// Where the trail files go on this device (§12.6), as the Settings row says
+/// Where the trail files go on this device, as the Settings row says
 /// it.
-class WebworkAiTrailDirectoryInfo {
+class TomAiTrailDirectoryInfo {
   /// The directory the files are written to.
   final String path;
 
-  /// The §12.6 rule that chose it ("set in settings", …).
+  /// The rule that chose it ("set in settings", …).
   final String reason;
 
   /// The directory this device's setting names, or null when it names none
   /// and a later rule decides.
   final String? setting;
 
-  const WebworkAiTrailDirectoryInfo({
+  const TomAiTrailDirectoryInfo({
     required this.path,
     required this.reason,
     this.setting,
   });
 }
 
+/// How the trail view shows a notice — a copy confirmed, a session that could
+/// not be created or removed. [kind] names the notice for a host that queues
+/// or replaces notices by kind.
+typedef TomAiTrailNotice =
+    void Function(
+      BuildContext context, {
+      required String kind,
+      required String message,
+    });
+
 /// The trail panel's state.
-class WebworkAiTrailController extends ChangeNotifier {
+class TomAiTrailController extends ChangeNotifier {
   /// The default height of the panel, in logical pixels.
   @visibleForTesting
   static const double defaultHeight = 260;
@@ -75,7 +84,7 @@ class WebworkAiTrailController extends ChangeNotifier {
   /// The smallest height the splitter allows.
   static const double minHeight = 96;
 
-  WebworkAiTrailController({this.trails, LlmSessionRegistry? registry})
+  TomAiTrailController({this.trails, LlmSessionRegistry? registry})
       : registry = registry ?? LlmSessionRegistry() {
     final source = trails;
     if (source != null) {
@@ -85,17 +94,21 @@ class WebworkAiTrailController extends ChangeNotifier {
     _registryChanges = this.registry.changes.listen((_) => _changed());
   }
 
-  /// The sessions: the two built-ins and those the user created (§12.1,
-  /// §12.8), and which one an AI gesture runs in.
+  /// The sessions: the two built-ins and those the user created, and which
+  /// one an AI gesture runs in.
   final LlmSessionRegistry registry;
 
   StreamSubscription<void>? _registryChanges;
 
-  /// The quest folders a quest session can be bound to (§12.8): every
+  /// The quest folders a quest session can be bound to: every
   /// quest-shaped folder under a registered Workspace root. Bound by a root
   /// that has a Workspace area; null where there is none, and then only
   /// internal sessions can be created.
   Future<List<String>> Function()? questFolders;
+
+  /// The host's notice surface for the view's notices; a plain snack bar when
+  /// unbound.
+  TomAiTrailNotice? showNotice;
 
   /// Creates a session named [name] — a quest session when [questFolder] is
   /// given — and shows its tab.
@@ -138,15 +151,15 @@ class WebworkAiTrailController extends ChangeNotifier {
   /// manager still shows its runs somewhere).
   bool get isAvailable => trails != null || _docked.isNotEmpty;
 
-  /// The runs started from the shell, by the session they run in (§12.1: one
-  /// at a time per session, any number of sessions at once).
-  final Map<String, WebworkDockedAiRun> _docked = {};
+  /// The runs started from the application, by the session they run in (one at a
+  /// time per session, any number of sessions at once).
+  final Map<String, TomDockedAiRun> _docked = {};
 
   /// The run docked in [sessionId]'s tab, or null.
-  WebworkDockedAiRun? dockedRun(String sessionId) => _docked[sessionId];
+  TomDockedAiRun? dockedRun(String sessionId) => _docked[sessionId];
 
   /// Every docked run, in the order their sessions' tabs show.
-  List<WebworkDockedAiRun> get dockedRuns => [
+  List<TomDockedAiRun> get dockedRuns => [
         for (final id in sessions) ?_docked[id],
       ];
 
@@ -157,10 +170,9 @@ class WebworkAiTrailController extends ChangeNotifier {
 
   /// Docks [run] in its session's tab, shows that tab and opens the panel.
   ///
-  /// Refused while the session is busy: §12.1 runs one run at a time per
-  /// session, and the refusal names the way out — another session. A run
+  /// Refused while the session is busy: a session runs one run at a time, and the refusal names the way out — another session. A run
   /// that has ended in that tab is replaced.
-  void dock(WebworkDockedAiRun run) {
+  void dock(TomDockedAiRun run) {
     final id = run.sessionId;
     if (_isBusy(id)) {
       throw LlmSessionException(
@@ -178,7 +190,7 @@ class WebworkAiTrailController extends ChangeNotifier {
 
   /// Moves [run], not yet started, to [sessionId] and shows that tab — the
   /// agent run's session picker. Refused when that session is busy.
-  void moveDocked(WebworkDockedAiRun run, String sessionId) {
+  void moveDocked(TomDockedAiRun run, String sessionId) {
     if (run.sessionId == sessionId) return;
     if (_isBusy(sessionId)) {
       throw LlmSessionException(
@@ -193,7 +205,7 @@ class WebworkAiTrailController extends ChangeNotifier {
   }
 
   /// Discards the run docked in [sessionId], if any: a request still
-  /// streaming is cancelled and a proposal is rejected (§7).
+  /// streaming is cancelled and a proposal is rejected.
   void undock(String sessionId) {
     _release(sessionId);
     _changed();
@@ -214,9 +226,9 @@ class WebworkAiTrailController extends ChangeNotifier {
   /// Writes `aiTrailAutoOpen`, answering whether it landed.
   Future<bool> Function(bool autoOpen)? persistAutoOpen;
 
-  /// Where a session's trail file is written (§12.6). Null until a root binds
+  /// Where a session's trail file is written. Null until a root binds
   /// it; the header then says the trail is kept in memory.
-  WebworkAiTrailFileStatus? Function(String sessionId)? trailFileFor;
+  TomAiTrailFileStatus? Function(String sessionId)? trailFileFor;
 
   bool _open = false;
   double _height = defaultHeight;
@@ -326,7 +338,7 @@ class WebworkAiTrailController extends ChangeNotifier {
     return write == null ? false : await write(autoOpen);
   }
 
-  /// D4 §5's layout reset: the panel back to closed at its default height.
+  /// The layout reset: the panel back to closed at its default height.
   /// The device keys are cleared by the reset itself.
   void resetLayout() {
     _open = false;
@@ -342,7 +354,7 @@ class WebworkAiTrailController extends ChangeNotifier {
   }
 
   /// Closes [sessionId]'s tab: drops its in-memory trail and discards a run
-  /// docked there (§7: closing is the rejection). Touches no file (§12.5).
+  /// docked there (closing is the rejection). Touches no file.
   void closeSession(String sessionId) {
     if (_selected == sessionId) _selected = null;
     _release(sessionId);
@@ -394,8 +406,8 @@ class WebworkAiTrailController extends ChangeNotifier {
   }
 
   /// Where the trail files go, or null on a build that writes none.
-  WebworkAiTrailDirectoryInfo? get directory => _directory;
-  WebworkAiTrailDirectoryInfo? _directory;
+  TomAiTrailDirectoryInfo? get directory => _directory;
+  TomAiTrailDirectoryInfo? _directory;
 
   /// Sets the device's trail directory (null hands the choice back to the
   /// later rules), answering whether the setting was written. Bound by a root
@@ -403,13 +415,13 @@ class WebworkAiTrailController extends ChangeNotifier {
   Future<bool> Function(String? path)? applyDirectory;
 
   /// Shows where the trail files now go.
-  void showDirectory(WebworkAiTrailDirectoryInfo directory) {
+  void showDirectory(TomAiTrailDirectoryInfo directory) {
     _directory = directory;
     notifyListeners();
   }
 
   /// What the header says about the selected session's trail file.
-  WebworkAiTrailFileStatus? get fileStatus {
+  TomAiTrailFileStatus? get fileStatus {
     final selected = _selected;
     if (selected == null) return null;
     return trailFileFor?.call(selected);
@@ -427,7 +439,7 @@ class WebworkAiTrailController extends ChangeNotifier {
 
   bool _disposed = false;
 
-  /// A record can arrive while the tree is locked — closing the §5 dialog
+  /// A record can arrive while the tree is locked — closing an AI action's dialog
   /// cancels its run from the dialog's `dispose`, and the cancellation is
   /// recorded at once — so the panel is told after that frame, once however
   /// many records arrived in it.
@@ -436,7 +448,7 @@ class WebworkAiTrailController extends ChangeNotifier {
     if (selected != null && !sessions.contains(selected)) _selected = null;
     if (_notifyPending) return;
     _notifyPending = true;
-    webworkRunAfterBuild(() {
+    tomRunAfterBuild(() {
       _notifyPending = false;
       if (!_disposed) notifyListeners();
     });

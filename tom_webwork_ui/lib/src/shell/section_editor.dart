@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../ai/ai_actions.dart';
@@ -15,7 +16,6 @@ import '../actions/action_focus.dart';
 import '../actions/context_menu_seam.dart';
 import '../actions/action_table.dart';
 import '../structure/structure_flow.dart';
-import 'after_build.dart';
 import 'app_state.dart';
 import 'section_source_view.dart';
 import 'webwork_shell.dart';
@@ -58,10 +58,10 @@ class _WebworkSectionEditorState extends State<WebworkSectionEditor> {
   /// that registration only, so a body replaced by another cannot withdraw
   /// its successor's. Deferred like every report a body makes while it builds.
   VoidCallback _registerFrameCommands(WebworkFrameCommandSource source) {
-    webworkRunAfterBuild(() {
+    tomRunAfterBuild(() {
       if (mounted) _frameCommands.value = source;
     });
-    return () => webworkRunAfterBuild(() {
+    return () => tomRunAfterBuild(() {
           if (mounted && identical(_frameCommands.value, source)) {
             _frameCommands.value = null;
           }
@@ -192,7 +192,7 @@ class _WebworkSectionEditorState extends State<WebworkSectionEditor> {
           // for a tablet, which has no right-click.
           onFrameCommands: _registerFrameCommands,
           // D12 §3.3: where the user is in the body, for the action table.
-          onActionFocus: (focus) => webworkRunAfterBuild(() =>
+          onActionFocus: (focus) => tomRunAfterBuild(() =>
               app.reportBodyFocus(tab.documentLocator, section.id, focus)),
           // D12 §3.3: when a host draws the context menus, a body's menu is
           // asked of it at the focus the body names — the pointer is in the
@@ -214,7 +214,7 @@ class _WebworkSectionEditorState extends State<WebworkSectionEditor> {
           // document's one history — the icon bar's, the shell's Ctrl-Z's
           // and Forge's `forge.edit.undo`'s — and no history of the body's.
           history: app.historyFor(tab.documentLocator),
-          onRichTextBody: (body) => webworkRunAfterBuild(() {
+          onRichTextBody: (body) => tomRunAfterBuild(() {
             if (body == null) {
               final held =
                   app.richText.sinkFor(tab.documentLocator, section.id);
@@ -909,4 +909,4 @@ IconData webworkViewModeIcon(WebworkViewMode mode) => switch (mode) {
 /// would be four chances to omit one, and the omission only shows up under the
 /// particular timing that triggers it.
 void _reportBlockSelection(WebworkAppState app, WebworkBlockSelection? value) =>
-    webworkRunAfterBuild(() => app.setBlockSelection(value));
+    tomRunAfterBuild(() => app.setBlockSelection(value));

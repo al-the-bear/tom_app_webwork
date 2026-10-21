@@ -3,6 +3,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 /// The active tab's editor above the trail view.
@@ -21,7 +22,7 @@ class AiRunHost extends StatelessWidget {
               : WebworkSectionEditor(tab: tab),
         ),
         // Half the window: a tall test window shows a docked run whole.
-        Expanded(child: WebworkAiTrailView(controller: app.aiTrail)),
+        Expanded(child: TomAiTrailView(controller: app.aiTrail)),
       ],
     );
   }

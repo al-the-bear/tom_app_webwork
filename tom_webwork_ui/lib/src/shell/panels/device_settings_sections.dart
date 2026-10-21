@@ -7,9 +7,9 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-import '../../ai/trail/trail_controller.dart';
 import '../app_state.dart';
 import '../device_settings_controller.dart';
 import 'settings_scope.dart';
@@ -272,7 +272,7 @@ class _AiTrailSectionState extends State<WebworkAiTrailSettingsSection> {
   }
 
   Future<void> _applyDirectory(
-    WebworkAiTrailController trail,
+    TomAiTrailController trail,
     String? path,
   ) async {
     final apply = trail.applyDirectory;

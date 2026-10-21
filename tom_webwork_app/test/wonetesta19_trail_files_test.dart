@@ -128,7 +128,7 @@ void main() {
     app.aiTrail.select('chat');
     await tester.pump();
     expect(
-      tester.widget<Text>(find.byKey(const Key('webwork-ai-trail-file'))).data,
+      tester.widget<Text>(find.byKey(const Key('tom-ai-trail-file'))).data,
       'Written to ${chatFile.path} (from the command line).',
     );
 

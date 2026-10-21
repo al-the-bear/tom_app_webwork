@@ -1,10 +1,10 @@
-/// D13 §12.5: a model's answer text, rendered as Markdown in the trail view.
+/// A model's answer text, rendered as Markdown in the trail view.
 ///
 /// A compact renderer over `package:markdown`'s AST — headings, paragraphs,
 /// lists, quotes, code blocks, rules, tables as rows, and the inline marks.
-/// It is not the Workspace browser's file renderer: that one resolves links
-/// and images against a folder on disk, which a trail has none of, and it
-/// reaches `dart:io`, which the shell may not (the browser root links it).
+/// It is not a file renderer: it resolves no links or images against a
+/// folder, which a trail has none of, and it reaches no `dart:io`, so a
+/// browser build links it.
 ///
 /// Text is selectable, so a reader can lift a sentence out of an answer
 /// without copying the whole entry.
@@ -14,10 +14,10 @@ import 'package:flutter/material.dart';
 import 'package:markdown/markdown.dart' as md;
 
 /// [markdown] rendered as widgets.
-class WebworkTrailMarkdown extends StatelessWidget {
+class TomTrailMarkdown extends StatelessWidget {
   final String markdown;
 
-  const WebworkTrailMarkdown(this.markdown, {super.key});
+  const TomTrailMarkdown(this.markdown, {super.key});
 
   @override
   Widget build(BuildContext context) {

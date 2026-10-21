@@ -16,13 +16,15 @@ License: BSD-3-Clause (see [LICENSE](LICENSE)).
 | Print | `lib/src/print/` | Printing one self-contained HTML document through the platform's own print dialog, which also saves a PDF (`tomPrintHtmlWithPlatform`, `tomPrintHtmlInBrowser`). |
 | Credentials | `lib/src/credentials/` | Asking for a container key and an access token with the same dialogs everywhere. The key fields (`TomKeyFields`: passphrase with show/hide, a key file through the host's `TomKeyFilePicker`, "remember for this file") over a `TomKeyStepController`; the key step of creating or converting (`TomKeyStep`: the default key or one for this file); the key prompt when no configured key opens a container (`showTomKeyDialog`, answering a `TomKeyRequest` of `tom_core_settings`' `TomKeyMaterial`). The token keeper port (`TomTokenKeeper`, `TomSessionTokenKeeper`), the token dialog (`showTomTokenDialog`) and the flow that asks when a backend needs a token and tries again (`withTomTokenFlow`); the status-line sign-in (`TomSignIn`, `TomSignInIndicator`). No operation returns a secret. |
 | Merge view | `lib/src/merge_view/` | A three-way merge view over any conflicts (`TomMergeView`): a conflict list (a dropdown on a narrow screen), the sides — base, ours, theirs, or two when there is no base — the decision bar and the result. The application supplies the rows (`TomMergeRow`, `TomMergeSide`), draws each row kind's versions through a `TomMergeRendererRegistry`, and writes a confirmed `TomMergeResolution`; a side whose content is unreachable is explained and cannot be taken; `TomMergeFieldTable` is the label/value table for scalar items and masked values. |
+| AI trail | `lib/src/trail/` | The live trails of AI sessions over `tom_core_llm`'s `LlmTrails` (`TomAiTrailView`): an **All** tab and one tab per session, the run header with its instruction, thinking collapsed and dimmed, answers as Markdown (`TomTrailMarkdown`), each tool call a card with its arguments, status and result, retries and notices as lines, and a per-run summary of model, duration, tokens and cost; a filter, Copy, the header saying where a session's trail is written. Sessions are created, renamed and removed from the tab menu, and an application's runs are docked in their session's tab (`TomDockedAiRun`). As a panel below an editing area with a splitter (`TomAiTrailPanel`, `TomAiTrailSplitter`), a status-line chip (`TomAiTrailChip`) and a phone bottom sheet (`showTomAiTrailSheet`), over one `TomAiTrailController`; the host binds its device state, its trail files and its notice surface (`showNotice`). `TomAiSessionPicker` chooses the session a gesture runs in. |
+| Frame | `lib/src/after_build.dart` | Running a change after the frame being built, when a notifier fires mid-build (`tomRunAfterBuild`). |
 | Sync status | `lib/src/sync_status/` | How a `tom_core_sync` status reads to a person (`TomSyncPresentation.of` over a `TomSyncSummary`: one line, a tooltip, a tone, the action it asks for — the key prompt or the merge view — and an upload ring), and the status-line widget that shows it (`TomSyncIndicator`). |
 
 ## Entry points
 
 | Import | Holds | Platforms |
 | --- | --- | --- |
-| `package:tom_reusable_ui/tom_reusable_ui.dart` | `TomClipboardPlacement`, `TomPlaceOnClipboard`, `TomPrintHtml`, `TomFlutterClipboardPort`, the credential prompts, the merge view, the sync status | all (no `dart:io`, no `package:web`) |
+| `package:tom_reusable_ui/tom_reusable_ui.dart` | `TomClipboardPlacement`, `TomPlaceOnClipboard`, `TomPrintHtml`, `TomFlutterClipboardPort`, the credential prompts, the merge view, the sync status, the AI trail | all (no `dart:io`, no `package:web`) |
 | `package:tom_reusable_ui/desktop.dart` | the above, plus `TomRichClipboard`, `TomDesktopClipboardPort`, `tomPrintHtmlWithPlatform`, `TomPlatformSecretStore`, and the pure builders `tomCfHtml`, `tomWindowsText`, `tomAppleScriptClipboardProgram` | macOS, Linux, Windows |
 | `package:tom_reusable_ui/web.dart` | the above portable part, plus `tomPlaceOnBrowserClipboard`, `tomPrintHtmlInBrowser` | browser (a VM test gets stubs answering "could not") |
 
@@ -90,6 +92,22 @@ Widget review(List<NoteRow> rows) => TomMergeView(
     );
 ```
 
+The AI trail over an application's sessions:
+
+```dart
+import 'package:flutter/material.dart';
+import 'package:tom_core_llm/tom_core_llm.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+
+final trails = LlmTrails(); // the session manager's, in an application
+final trail = TomAiTrailController(trails: trails)
+  ..showNotice = (context, {required kind, required message}) =>
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+
+Widget panel() => TomAiTrailView(controller: trail);
+```
+
 ## What a host application provides
 
 The Dart halves run everywhere; three things need native code in the host
@@ -124,4 +142,7 @@ and key prompt, the token dialog, flow and session keeper, and the sign-in
 item through sign-in and sign-out, the sync presentation's
 branch order and the indicator's actions, and the merge view over a test row
 kind — seeding, taking a side, deletion, an unreachable side, the narrow
-layout and the renderer registry.
+layout and the renderer registry, and the AI trail view — every entry kind,
+two concurrent sessions, closing a tab, the filter and Copy, collapsing and
+following, the header, sessions created, renamed and removed from the view,
+and a notice reaching the host's surface.
