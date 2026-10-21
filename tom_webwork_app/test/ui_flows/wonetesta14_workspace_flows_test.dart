@@ -446,13 +446,13 @@ void main() {
     final app = await _bootWithRoot(tester, flow, root);
 
     await _openFromTree(tester, 'quests/garden/notes.md');
-    expect(find.byKey(const Key('webwork-markdown-editor')), findsOneWidget);
+    expect(find.byKey(const Key('tom-markdown-editor')), findsOneWidget);
     await flow.shot(tester, 'markdown_rendered');
     app.workspace.setViewMode(
         app.workspace.activeItem! as WebworkFileTab, WebworkViewMode.split);
     await _realTime(tester);
     final edited = _notes.replaceFirst('A plain note.', 'A plain note, edited.');
-    await tester.enterText(find.byKey(const Key('webwork-text-source')), edited);
+    await tester.enterText(find.byKey(const Key('tom-text-source')), edited);
     await _realTime(tester);
     await flow.shot(tester, 'markdown_split_edited');
     await _save(tester, app);
@@ -460,22 +460,22 @@ void main() {
     await flow.shot(tester, 'markdown_saved');
 
     await _openFromTree(tester, 'quests/garden/service.env');
-    expect(find.byKey(const Key('webwork-env-table')), findsOneWidget);
+    expect(find.byKey(const Key('tom-env-table')), findsOneWidget);
     expect(
         tester
-            .widget<Switch>(find.byKey(const Key('webwork-env-show-values')))
+            .widget<Switch>(find.byKey(const Key('tom-env-show-values')))
             .value,
         isFalse);
     _noEnvValueOnScreen(tester);
     await flow.shot(tester, 'env_table');
-    await tapOn(tester, find.byKey(const Key('webwork-env-active-OLD_TOKEN')));
-    await tapOn(tester, find.byKey(const Key('webwork-env-add')));
+    await tapOn(tester, find.byKey(const Key('tom-env-active-OLD_TOKEN')));
+    await tapOn(tester, find.byKey(const Key('tom-env-add')));
     await tester.enterText(
-        find.byKey(const Key('webwork-env-add-key')), 'PORT');
+        find.byKey(const Key('tom-env-add-key')), 'PORT');
     await tester.enterText(
-        find.byKey(const Key('webwork-env-add-value')), '8080');
+        find.byKey(const Key('tom-env-add-value')), '8080');
     await settle(tester);
-    await tapOn(tester, find.byKey(const Key('webwork-env-add-confirm')));
+    await tapOn(tester, find.byKey(const Key('tom-env-add-confirm')));
     _noEnvValueOnScreen(tester);
     await flow.shot(tester, 'env_edited');
     await tapOn(tester, find.text('Raw'));
@@ -491,8 +491,8 @@ void main() {
         'PORT=8080\n');
 
     await _openFromTree(tester, 'quests/garden/beds.yaml');
-    expect(find.byKey(const Key('webwork-yaml-tree')), findsOneWidget);
-    await tapOn(tester, find.byKey(const Key('webwork-yaml-node-/watering')));
+    expect(find.byKey(const Key('tom-yaml-tree')), findsOneWidget);
+    await tapOn(tester, find.byKey(const Key('tom-yaml-node-/watering')));
     await flow.shot(tester, 'yaml_tree');
   });
 
@@ -506,7 +506,7 @@ void main() {
 
     // A clean tab reloads when the browser learns the disk changed.
     await _openFromTree(tester, 'quests/garden/log.txt');
-    expect(find.byKey(const Key('webwork-text-editor')), findsOneWidget);
+    expect(find.byKey(const Key('tom-text-editor')), findsOneWidget);
     await flow.shot(tester, 'text_open');
     _file(root, 'quests/garden/log.txt')
         .writeAsStringSync('first line\nwritten outside\n');
@@ -514,7 +514,7 @@ void main() {
     await waitFor(
       tester,
       () => tester
-          .widget<TextField>(find.byKey(const Key('webwork-text-source')))
+          .widget<TextField>(find.byKey(const Key('tom-text-source')))
           .controller!
           .text
           .contains('written outside'),
@@ -528,7 +528,7 @@ void main() {
         app.workspace.activeItem! as WebworkFileTab, WebworkViewMode.source);
     await _realTime(tester);
     final mine = _notes.replaceFirst('A plain note.', 'Mine.');
-    await tester.enterText(find.byKey(const Key('webwork-text-source')), mine);
+    await tester.enterText(find.byKey(const Key('tom-text-source')), mine);
     await _realTime(tester);
     _file(root, 'quests/garden/notes.md')
         .writeAsStringSync(_notes.replaceFirst('A plain note.', 'Theirs.'));
@@ -569,8 +569,8 @@ void main() {
         'quests/garden/notes.md']));
     await waitFor(
       tester,
-      () => tester.any(find.byKey(const Key('webwork-text-source'))) ||
-          tester.any(find.byKey(const Key('webwork-markdown-editor'))),
+      () => tester.any(find.byKey(const Key('tom-text-source'))) ||
+          tester.any(find.byKey(const Key('tom-markdown-editor'))),
       what: 'the reopened tab to draw',
     );
     await flow.shot(tester, 'relaunched');

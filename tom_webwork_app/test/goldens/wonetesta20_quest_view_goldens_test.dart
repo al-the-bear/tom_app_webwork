@@ -250,7 +250,7 @@ void main() {
       (tester) async {
         await _boot(tester, brightness: brightness);
         expect(
-          find.byKey(const Key('webwork-markdown-rendered')),
+          find.byKey(const Key('tom-markdown-rendered')),
           findsOneWidget,
         );
         expect(

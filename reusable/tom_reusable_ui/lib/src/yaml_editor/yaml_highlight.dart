@@ -1,4 +1,4 @@
-/// D36 §9.3: YAML highlighting for the source editor — comments, keys,
+/// YAML highlighting for the source editor — comments, keys,
 /// sequence dashes, document markers, quoted strings and literal scalars.
 library;
 
@@ -10,7 +10,7 @@ final RegExp _key = RegExp(
 final RegExp _comment = RegExp(r'(^|\s)#.*$');
 
 /// Spans covering [text], highlighted as YAML.
-List<InlineSpan> webworkYamlHighlight(String text, ColorScheme colors) {
+List<InlineSpan> tomYamlHighlight(String text, ColorScheme colors) {
   final spans = <InlineSpan>[];
   final lines = text.split('\n');
   final keyStyle = TextStyle(

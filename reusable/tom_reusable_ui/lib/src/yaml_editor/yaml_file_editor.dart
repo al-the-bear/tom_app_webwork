@@ -1,4 +1,4 @@
-/// D36 §9.3: a YAML file as a collapsible tree beside its source.
+/// A YAML file as a collapsible tree beside its source.
 ///
 /// Edits happen in the source; the tree follows the last good parse, and
 /// selecting a node selects its source range. The file is validated against
@@ -14,18 +14,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:tom_basics/utilities.dart';
 import 'package:tom_forge_files/tom_forge_files.dart';
-import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:yaml/yaml.dart';
 
-import '../file_tab_view.dart';
-import '../text/schema_cache.dart';
-import '../text/text_source.dart';
-import '../workspace_host.dart';
+import '../file_editor/file_editor_host.dart';
+import '../file_editor/session_listenable.dart';
+import '../file_editor/schema_cache.dart';
+import '../file_editor/text_source.dart';
 import 'yaml_highlight.dart';
 
 /// One finding of a YAML file's validation, at its 1-based [line].
-class WebworkYamlIssue {
-  const WebworkYamlIssue(this.message, {this.line, this.start, this.end});
+class TomYamlIssue {
+  const TomYamlIssue(this.message, {this.line, this.start, this.end});
 
   final String message;
   final int? line;
@@ -36,7 +35,7 @@ class WebworkYamlIssue {
 }
 
 /// The node at JSON pointer [pointer] (`/a/0/b`) of [root], or null.
-YamlNode? webworkYamlNodeAt(YamlNode root, String pointer) {
+YamlNode? tomYamlNodeAt(YamlNode root, String pointer) {
   var node = root;
   if (pointer.isEmpty) return node;
   for (final raw in pointer.substring(1).split('/')) {
@@ -57,22 +56,20 @@ YamlNode? webworkYamlNodeAt(YamlNode root, String pointer) {
 }
 
 /// A YAML file's editor, inside its file tab.
-class WebworkYamlFileEditor extends StatefulWidget {
-  const WebworkYamlFileEditor({
+class TomYamlFileEditor extends StatefulWidget {
+  const TomYamlFileEditor({
     super.key,
     required this.host,
-    required this.tab,
   });
 
-  final WebworkLocalWorkspaceHost host;
-  final WebworkFileTab tab;
+  final TomYamlEditorHost host;
 
   @override
-  State<WebworkYamlFileEditor> createState() => _YamlEditorState();
+  State<TomYamlFileEditor> createState() => _YamlEditorState();
 }
 
-class _YamlEditorState extends State<WebworkYamlFileEditor> {
-  final GlobalKey<WebworkTextSourceState> _source = GlobalKey();
+class _YamlEditorState extends State<TomYamlFileEditor> {
+  final GlobalKey<TomTextSourceState> _source = GlobalKey();
   final Set<String> _collapsed = {};
 
   String? _parsedText;
@@ -81,11 +78,11 @@ class _YamlEditorState extends State<WebworkYamlFileEditor> {
   int? _errorLine;
 
   String? _validatedText;
-  List<WebworkYamlIssue> _issues = const [];
+  List<TomYamlIssue> _issues = const [];
   String? _note;
   bool _validating = false;
 
-  ForgeFileSession get _session => WebworkFileSessionScope.of(context);
+  ForgeFileSession get _session => widget.host.session;
 
   void _parse(String text) {
     if (_parsedText == text) return;
@@ -104,28 +101,27 @@ class _YamlEditorState extends State<WebworkYamlFileEditor> {
   Future<void> _validate(String text) async {
     final node = _good;
     if (_error != null || node == null) {
-      setStateIfMounted(() {
-        _issues = const [];
-        _validatedText = text;
-      });
+      // Reached from the build that parsed [text], so no rebuild is asked.
+      _issues = const [];
+      _validatedText = text;
       return;
     }
     _validating = true;
     final resolution = await widget.host.schemas.resolve(
       tomYamlSchemaRefOf(text),
-      widget.host.absolutePath(widget.tab),
+      widget.host.filePath,
       instead: 'no schema was',
     );
     _validating = false;
     if (!mounted || _session.text != text) return;
     final schema = resolution.schema;
-    final issues = <WebworkYamlIssue>[];
+    final issues = <TomYamlIssue>[];
     if (schema != null) {
-      final result = schema.validate(webworkJsonOf(node.value));
+      final result = schema.validate(tomJsonOf(node.value));
       for (final error in result.errors) {
-        final at = webworkYamlNodeAt(node, error.instancePath);
+        final at = tomYamlNodeAt(node, error.instancePath);
         issues.add(
-          WebworkYamlIssue(
+          TomYamlIssue(
             '${error.instancePath.isEmpty ? '' : '${error.instancePath}: '}'
             '${error.message}',
             line: at == null ? null : at.span.start.line + 1,
@@ -146,15 +142,16 @@ class _YamlEditorState extends State<WebworkYamlFileEditor> {
     });
   }
 
-  void setStateIfMounted(VoidCallback fn) {
-    if (mounted) setState(fn);
-  }
-
   void _select(int start, int end) =>
       _source.currentState?.selectRange(start, end);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: TomFileSessionListenable(_session),
+        builder: (context, _) => _build(context),
+      );
+
+  Widget _build(BuildContext context) {
     final session = _session;
     final text = session.text;
     _parse(text);
@@ -163,7 +160,7 @@ class _YamlEditorState extends State<WebworkYamlFileEditor> {
     final valid = _error == null && _issues.isEmpty;
     final checked = _validatedText == text && !_validating;
     return Column(
-      key: const Key('webwork-yaml-editor'),
+      key: const Key('tom-yaml-editor'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
@@ -174,7 +171,7 @@ class _YamlEditorState extends State<WebworkYamlFileEditor> {
                 Tooltip(
                   message: _note ?? 'The file names no schema',
                   child: Chip(
-                    key: const Key('webwork-yaml-validity'),
+                    key: const Key('tom-yaml-validity'),
                     visualDensity: VisualDensity.compact,
                     avatar: Icon(
                       valid ? Icons.check_circle_outline : Icons.error_outline,
@@ -205,7 +202,7 @@ class _YamlEditorState extends State<WebworkYamlFileEditor> {
               else
                 const Spacer(),
               IconButton(
-                key: const Key('webwork-yaml-find'),
+                key: const Key('tom-yaml-find'),
                 tooltip: 'Find in file',
                 onPressed: () => _source.currentState?.openSearch(),
                 icon: const Icon(Icons.search, size: 18),
@@ -225,7 +222,7 @@ class _YamlEditorState extends State<WebworkYamlFileEditor> {
                   children: [
                     if (_error != null)
                       Material(
-                        key: const Key('webwork-yaml-error'),
+                        key: const Key('tom-yaml-error'),
                         color: theme.colorScheme.errorContainer,
                         child: Padding(
                           padding: const EdgeInsets.all(8),
@@ -248,7 +245,7 @@ class _YamlEditorState extends State<WebworkYamlFileEditor> {
                                 // only drawn where it is scrolled to.
                                 final rows = _treeRows(_good!, '', null, 0);
                                 return ListView.builder(
-                                  key: const Key('webwork-yaml-tree'),
+                                  key: const Key('tom-yaml-tree'),
                                   padding: const EdgeInsets.all(8),
                                   itemCount: rows.length,
                                   itemBuilder: (context, i) => rows[i],
@@ -261,7 +258,7 @@ class _YamlEditorState extends State<WebworkYamlFileEditor> {
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxHeight: 160),
                         child: ListView(
-                          key: const Key('webwork-yaml-issues'),
+                          key: const Key('tom-yaml-issues'),
                           shrinkWrap: true,
                           children: [
                             for (final issue in _issues)
@@ -292,20 +289,20 @@ class _YamlEditorState extends State<WebworkYamlFileEditor> {
               ),
               const VerticalDivider(width: 1),
               Expanded(
-                child: WebworkTextSource(
+                child: TomTextSource(
                   key: _source,
                   text: text,
                   readOnly: readOnly,
-                  highlighter: webworkYamlHighlight,
+                  highlighter: tomYamlHighlight,
                   onChanged: (next) => session.edit(
                     next,
-                    'Edit ${widget.tab.name}',
+                    'Edit ${widget.host.name}',
                     group: 'typing',
                   ),
                   onUndo: () =>
-                      unawaited(widget.host.undo(context, widget.tab)),
+                      unawaited(widget.host.undo(context)),
                   onRedo: () =>
-                      unawaited(widget.host.redo(context, widget.tab)),
+                      unawaited(widget.host.redo(context)),
                 ),
               ),
             ],
@@ -339,7 +336,7 @@ class _YamlEditorState extends State<WebworkYamlFileEditor> {
     if (label != null) {
       rows.add(
         InkWell(
-          key: Key('webwork-yaml-node-$path'),
+          key: Key('tom-yaml-node-$path'),
           onTap: () => _select(node.span.start.offset, node.span.end.offset),
           child: Padding(
             padding: EdgeInsets.only(left: 14.0 * depth, top: 2, bottom: 2),

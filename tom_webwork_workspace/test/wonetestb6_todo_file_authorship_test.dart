@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:tom_forge_core/io.dart';
 import 'package:tom_forge_files/tom_forge_files.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 import 'package:tom_worktracker_core/todo.dart';
 
@@ -27,7 +28,7 @@ Future<WebworkTodoFileController> _controller({String? author}) async {
     session: session,
     absolutePath: p.join(_root.path, _todoPath),
     validator: WebworkTodoFileValidator(
-      schemas: WebworkSchemaCache(read: (_) async => null),
+      schemas: TomSchemaCache(read: (_) async => null),
     ),
     relocator: WebworkTodoRelocator(),
     clock: () => DateTime(2026, 10, 13, 10),

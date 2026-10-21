@@ -11,14 +11,14 @@
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:tom_forge_core/files.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-import '../markdown/markdown_highlight.dart';
-import '../markdown/markdown_render.dart';
 import '../todo_file/todo_aggregate.dart';
 import '../workspace_host.dart';
 import 'quest_files.dart';
@@ -286,6 +286,16 @@ class _QuestViewState extends State<WebworkQuestView> {
         ),
       );
 
+  /// An image a quest document names, read through the folder's tree.
+  Future<Uint8List?> _image(WebworkQuestLogFile file, String src) async {
+    final tree = widget.host.treeFor(file.directory);
+    final uri = p.isAbsolute(src)
+        ? Uri.file(src)
+        : tree.uriOf(p.posix.normalize(src));
+    if (await tree.stat(uri) == null) return null;
+    return (await tree.read(uri)).bytes;
+  }
+
   Widget _body(BuildContext context) {
     final c = _controller;
     final theme = Theme.of(context);
@@ -321,10 +331,10 @@ class _QuestViewState extends State<WebworkQuestView> {
     }
     _scrollToNewest();
     if (c.tab.presentation == WebworkQuestLogPresentation.rendered) {
-      return WebworkMarkdownRendered(
+      return TomMarkdownRendered(
         key: ValueKey('quest-rendered-$file'),
         markdown: text,
-        directory: file.directory,
+        images: (src) => _image(file, src),
         controller: _scroll,
       );
     }
@@ -339,7 +349,7 @@ class _QuestViewState extends State<WebworkQuestView> {
       child: SelectableText.rich(
         TextSpan(
           style: mono,
-          children: webworkMarkdownHighlight(text, theme.colorScheme),
+          children: tomMarkdownHighlight(text, theme.colorScheme),
         ),
         key: const Key('webwork-quest-source'),
       ),

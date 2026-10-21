@@ -240,9 +240,9 @@ void main() {
       );
       await _real(tester);
       expect(app.workspace.activeItem, isA<WebworkFileTab>());
-      expect(find.byKey(const Key('webwork-text-editor')), findsOneWidget);
+      expect(find.byKey(const Key('tom-text-editor')), findsOneWidget);
       expect(
-        tester.widget<Text>(find.byKey(const Key('webwork-text-format'))).data,
+        tester.widget<Text>(find.byKey(const Key('tom-text-format'))).data,
         'UTF-8 · LF',
       );
       await _shot(tester, 'file_tab');

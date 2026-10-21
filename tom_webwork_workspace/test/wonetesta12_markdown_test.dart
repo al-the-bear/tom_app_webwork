@@ -1,8 +1,10 @@
-/// wonetesta12 — D36 §8: a Markdown file in a tab. The outline, the
-/// session's grouping of typing, and the editor in the real shell: rendered
-/// with front matter and comments kept, read-only with its reason when the
-/// file would not round-trip, source editing that saves only the typed bytes,
-/// split, the outline, find, links, and WYSIWYG where the file round-trips.
+/// wonetesta12 — D36 §8: a Markdown file in a tab, as the shell hosts
+/// `tom_reusable_ui`'s Markdown editor (whose own behaviour is FILE-ED-M*):
+/// rendered and editable through the D6 block model where the file
+/// round-trips, read-only with its reason where it does not, Edit source
+/// through the tab's view mode with the shell's Save writing only the typed
+/// bytes, links opening files and revealing folders in the workspace, and
+/// the rich editor's edits going through the file's history.
 @Timeout(Duration(seconds: 120))
 library;
 
@@ -13,8 +15,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
-import 'package:tom_forge_core/io.dart';
-import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_documents/tom_webwork_documents.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -124,54 +124,18 @@ void main() {
   });
   tearDown(() => _root.deleteSync(recursive: true));
 
-  group('WONETESTA12-O outline', () {
-    test('WONETESTA12-O1: headings by line and anchor, none from front '
-        'matter or code [1011]', () {
-      final outline = webworkMarkdownOutline(
-          '$questDoc\n```\n# not a heading\n```\nSetext\n===\n## Beds\n');
-      expect(outline.map((h) => (h.level, h.text, h.slug)), [
-        (1, 'Garden Quest', 'garden-quest'),
-        (2, 'Beds', 'beds'),
-        (2, 'Watering', 'watering'),
-        (1, 'Setext', 'setext'),
-        (2, 'Beds', 'beds-1'),
-      ]);
-      expect(outline.first.line, 5);
-    });
-  });
-
-  group('WONETESTA12-G grouped typing', () {
-    test('WONETESTA12-G1: a burst of typing is one history entry; a pause or '
-        'another group starts the next [1011]', () async {
-      _file('t.md').writeAsStringSync('ab\n');
-      final session = ForgeFileSession(
-          fileSystem: ForgeLocalFileSystem(_root.path), path: 't.md');
-      await session.load();
-      session
-        ..edit('abc\n', 'Edit', group: 'typing')
-        ..edit('abcd\n', 'Edit', group: 'typing')
-        ..edit('abcde\n', 'Edit', group: 'typing');
-      expect(session.history, hasLength(1));
-      session.edit('Xabcde\n', 'Other', group: 'other');
-      expect(session.history, hasLength(2));
-      await session.undo();
-      await session.undo();
-      expect(session.text, 'ab\n');
-    });
-  });
-
   group('WONETESTA12-E the editor', () {
     testWidgets('WONETESTA12-E1: a quest document — front matter, the '
         'docspec comment, a table, code — opens editable in its rendered '
         'view, the front matter and the comment kept as written [1019]',
         (tester) async {
       final (state, host) = await _open(tester, 'garden/overview.md');
-      expect(find.byKey(const Key('webwork-markdown-editor')), findsOneWidget);
+      expect(find.byKey(const Key('tom-markdown-editor')), findsOneWidget);
       expect(host.isDirty(_tab(state)), isFalse,
           reason: 'opening the editable view writes nothing');
       expect(find.byType(WebworkMarkdownWysiwyg), findsOneWidget,
           reason: 'wonetestb17: the file round-trips, so it is editable');
-      expect(find.byKey(const Key('webwork-markdown-readonly')), findsNothing);
+      expect(find.byKey(const Key('tom-markdown-readonly')), findsNothing);
       expect(find.byKey(const Key('webwork-markdown-verbatim')), findsNWidgets(2),
           reason: 'the front matter and the docspec comment');
       expect(find.textContaining('title: Garden overview', findRichText: true),
@@ -187,16 +151,16 @@ void main() {
         'endings — keeps front matter, the comment, the table and the code '
         'in the reader, read-only with its reason [1019]', (tester) async {
       await _open(tester, 'garden/windows.md');
-      expect(find.byKey(const Key('webwork-markdown-front-matter')),
+      expect(find.byKey(const Key('tom-markdown-front-matter')),
           findsOneWidget);
-      expect(find.byKey(const Key('webwork-markdown-comment-0')), findsOneWidget);
-      expect(find.byKey(const Key('webwork-markdown-table-0')), findsOneWidget);
-      expect(find.byKey(const Key('webwork-markdown-code-0')), findsOneWidget);
+      expect(find.byKey(const Key('tom-markdown-comment-0')), findsOneWidget);
+      expect(find.byKey(const Key('tom-markdown-table-0')), findsOneWidget);
+      expect(find.byKey(const Key('tom-markdown-code-0')), findsOneWidget);
       expect(find.byType(WebworkMarkdownWysiwyg), findsNothing);
       expect(
         tester
             .widget<Text>(
-                find.byKey(const Key('webwork-markdown-readonly-reason')))
+                find.byKey(const Key('tom-markdown-readonly-reason')))
             .data,
         'Read-only here: editing in this view would rewrite Windows line '
         'endings (CRLF) on line 1.',
@@ -206,10 +170,10 @@ void main() {
     testWidgets('WONETESTA12-E2: Edit source opens the source; typing is one '
         'entry; Save writes only the typed bytes [1011]', (tester) async {
       final (state, host) = await _open(tester, 'garden/windows.md');
-      await tester.tap(find.byKey(const Key('webwork-markdown-edit-source')));
+      await tester.tap(find.byKey(const Key('tom-markdown-edit-source')));
       await _real(tester);
       expect(_tab(state).viewMode, WebworkViewMode.source);
-      final field = find.byKey(const Key('webwork-text-source'));
+      final field = find.byKey(const Key('tom-text-source'));
       final edited = crlfDoc.replaceFirst(
           'The beds and the', 'The raised beds and the');
       await tester.enterText(field, edited);
@@ -220,39 +184,6 @@ void main() {
       expect(_file('garden/windows.md').readAsStringSync(), edited,
           reason: 'the file keeps its line endings (D36 §6)');
       expect(host.isDirty(_tab(state)), isFalse);
-    });
-
-    testWidgets('WONETESTA12-E3: split shows both; the outline jumps; find '
-        'counts matches [1011]', (tester) async {
-      final (state, _) = await _open(tester, 'garden/overview.md');
-      state.workspace.setViewMode(_tab(state), WebworkViewMode.split);
-      await _real(tester);
-      expect(find.byKey(const Key('webwork-text-source')), findsOneWidget);
-      expect(find.byKey(const Key('webwork-markdown-rendered')), findsOneWidget);
-
-      await tester.tap(find.byKey(const Key('webwork-markdown-outline')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('webwork-markdown-outline-2')));
-      await tester.pumpAndSettle();
-      final source = tester.widget<TextField>(
-          find.byKey(const Key('webwork-text-source')));
-      final caret = source.controller!.selection.baseOffset;
-      expect(questDoc.substring(caret).startsWith('## Watering'), isTrue);
-
-      await tester.tap(find.byKey(const Key('webwork-markdown-find')));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-          find.byKey(const Key('webwork-text-search')), 'bed');
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('webwork-text-search-next')));
-      await tester.pump();
-      expect(
-        tester
-            .widget<Text>(
-                find.byKey(const Key('webwork-text-search-count')))
-            .data,
-        '1 of 3',
-      );
     });
 
     testWidgets('WONETESTA12-E4: in the reader a relative link opens its '
@@ -286,7 +217,7 @@ void main() {
       final (state, host) = await _open(tester, 'garden/notes.md');
       final wysiwyg = find.byType(WebworkMarkdownWysiwyg);
       expect(wysiwyg, findsOneWidget);
-      expect(find.byKey(const Key('webwork-markdown-readonly')), findsNothing);
+      expect(find.byKey(const Key('tom-markdown-readonly')), findsNothing);
       tester
           .widget<WebworkMarkdownWysiwyg>(wysiwyg)
           .onChanged('# Notes\n\nA plain note.\n\n- one\n- two\n- three\n');

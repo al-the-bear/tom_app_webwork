@@ -147,70 +147,33 @@ way.
   the list and the file's board. Inserting and removing several todos is one
   history entry each (`insertMany`, `removeMany`).
 
-## Markdown files (D36 §8)
+## The file editors (D36 §8, §9)
 
-A `*.md` file opens in `WebworkMarkdownFileEditor`, with the view switch a
-section has: *Rendered*, *Source* and *Split*.
+The text, `.env`, YAML and Markdown editors are `tom_reusable_ui`'s
+(`TomTextFileEditor`, `TomEnvFileEditor`, `TomYamlFileEditor`,
+`TomMarkdownFileEditor`); its README says what each does. This package hosts
+them: `registerWebworkWorkspace` registers each for its file kind, over a
+`WebworkFileTabHost` for the tab, which gives the editor
 
-- **Rendered** is drawn from the `markdown` package's GitHub-flavoured AST —
-  headings, lists and task lists, tables with their alignment, block quotes,
-  fenced code with highlighting, links and images. Front matter is a muted
-  block at the top and HTML comments (a `<!-- docspec: … -->` line) are muted
-  notes: shown, never dropped. A `<details><summary>…</summary>` line is drawn
-  as its label and `</details>` as nothing, with the content between them
-  shown, so an AI trail's tool results read as results rather than as tags.
-  Every code block, table, comment and image carries its own key
-  (`webwork-markdown-<kind>-<n>`). A relative link opens its file in a tab,
-  reveals a folder in the tree or, with `#anchor`, scrolls to the heading;
-  a web address opens outside; images resolve against the file's folder.
-- **Source** is the editing surface: monospaced, with line numbers,
-  highlighting and *Find in file*. A burst of typing is one entry in the
-  file's history, and Undo and Redo inside the editor reach that history.
-- **Split** shows both, the rendered side following the source's scroll.
-- **The outline** of the headings is in all three and jumps to a heading.
-- **Editing in the rendered view** is offered only when the file survives the
-  round trip through the D6 block model byte for byte — which every file
-  does except one with CRLF line endings, because unedited blocks are written
-  back as they were read. Front matter and comments show as "kept as written"
-  blocks; a link is followed with Cmd/Ctrl-click, as a click follows it in the
-  reader. A CRLF file's rendered view is read-only and says why, with *Edit
-  source* beside it — so opening a file never rewrites it and a save writes
-  only the bytes that were typed.
+- the file's `ForgeFileSession` — shared by every tab on the file — and its
+  path;
+- Undo and Redo through the host's history steps, so the editor's shortcuts
+  and the shell's icon bar agree, and notices through the shell;
+- the app's protected clipboard for the `.env` editor's *Copy*;
+- the `TomSchemaCache` the todo-file validator shares, for the YAML editor;
+- for Markdown, the tab's view mode (*Rendered*, *Source*, *Split*), the todo
+  or heading a link asked the file to open at, and links: a relative link
+  opens its file in a tab — at a todo when it names one — reveals a folder in
+  the tree, and a web address opens outside;
+- and Markdown editing in the rendered view through the D6 block model
+  (`WebworkMarkdownRichEditing`, over `tom_webwork_documents`'
+  `webworkMarkdownRoundTrip` and `WebworkMarkdownWysiwyg`): offered only when
+  the file survives the round trip byte for byte, which every file does except
+  one with CRLF line endings, so opening a file never rewrites it.
 
-## Text, `.env` and YAML files (D36 §9)
-
-All three edit in `WebworkTextSource`, the one source editor this package has —
-monospaced, with line numbers, *Find in file*, and Undo and Redo reaching the
-file's history. The Markdown source view is the same editor with Markdown
-highlighting.
-
-- **Text.** Any other text file opens in `WebworkTextFileEditor`. Its header
-  names the encoding and the line endings the file has (*UTF-8 · CRLF*), and
-  both are written back as they were. A file over 2 MiB opens read-only with
-  the reason; a binary file is refused.
-- **`.env`.** A `.env` file opens in `WebworkEnvFileEditor` as a table — key,
-  value, inline comment — with comment lines that are not entries shown as
-  section headings and commented-out entries told apart by their checkbox.
-  An entry can be added, renamed, deleted, given a new value and toggled
-  between active and commented out; each change rewrites the one token or line
-  it concerns (`ForgeEnvFile`), so quoting, `export`, spacing and comments
-  stay as they were. A new value keeps its line's quotes, and is double-quoted
-  when it has no quotes and needs them.
-  **Show values** is one switch for every value and is off whenever the file
-  is opened. While it is off, a value is a three-dot link offering *Copy*
-  (through the protected clipboard, which clears it again), *Show* (that one
-  value) and *Edit…* (in a masked field); the *Raw* view shows the file with
-  every value as `•••` and is read-only. No value reaches a label, the file's
-  history, a notice or an error: a line that cannot be read is named by its
-  number.
-- **YAML.** A `*.yaml` file that is not a todo file opens in
-  `WebworkYamlFileEditor`: a collapsible tree of the document beside its
-  source. Edits are made in the source and the tree follows; selecting a node
-  selects its text. A parse error is shown at its line with the last good tree
-  greyed beneath it. The file is validated against the schema its
-  `# yaml-language-server: $schema=` comment names (`WebworkSchemaCache`,
-  shared with the todo editor), and each finding is listed at its line. A todo
-  file's *Source* view is this editor over the same file.
+A todo file's *Source* view is the YAML editor over the same file. The quest
+view draws its Markdown documents with `TomMarkdownRendered`, reading their
+images through the folder's tree.
 
 The shell names this package nowhere. It declares a host seam,
 `WebworkWorkspaceHost`, and shows the Workspace area only when a root has set

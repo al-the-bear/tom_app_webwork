@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:tom_forge_files/tom_forge_files.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 
@@ -14,36 +15,14 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 const String webworkNoEditorSentence =
     'No editor for this kind of file in this build — shown read-only.';
 
-/// A [ForgeFileSession] as the [Listenable] Flutter's builders listen to.
-/// Two over one session are equal, so a rebuild keeps its subscription.
-class WebworkFileSessionListenable implements Listenable {
-  const WebworkFileSessionListenable(this.session);
-
-  final ForgeFileSession session;
-
-  @override
-  void addListener(VoidCallback listener) => session.addListener(listener);
-
-  @override
-  void removeListener(VoidCallback listener) =>
-      session.removeListener(listener);
-
-  @override
-  bool operator ==(Object other) =>
-      other is WebworkFileSessionListenable && other.session == session;
-
-  @override
-  int get hashCode => session.hashCode;
-}
-
 /// Hands a file's [ForgeFileSession] to the editor drawing it.
 class WebworkFileSessionScope
-    extends InheritedNotifier<WebworkFileSessionListenable> {
+    extends InheritedNotifier<TomFileSessionListenable> {
   WebworkFileSessionScope({
     super.key,
     required ForgeFileSession session,
     required super.child,
-  }) : super(notifier: WebworkFileSessionListenable(session));
+  }) : super(notifier: TomFileSessionListenable(session));
 
   static ForgeFileSession of(BuildContext context) => context
       .dependOnInheritedWidgetOfExactType<WebworkFileSessionScope>()!
@@ -101,7 +80,7 @@ class _FileTabViewState extends State<WebworkFileTabView> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: WebworkFileSessionListenable(widget.session),
+        listenable: TomFileSessionListenable(widget.session),
         builder: (context, _) => _body(context),
       );
 

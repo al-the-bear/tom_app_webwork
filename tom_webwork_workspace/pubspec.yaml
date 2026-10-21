@@ -37,16 +37,6 @@ dependencies:
   # with the same widgets as a todo section (D36 §7.2).
   tom_webwork_todos:
     path: ../tom_webwork_todos
-  # D36 §7.3: a todo file is read for the spans of its nodes, so an edit
-  # rewrites one todo's changed keys and every other byte stays as it was.
-  yaml: ^3.1.0
-  # D36 §7.3: a todo file is validated against the schema it names.
-  json_schema: ^5.2.2
-  # D36 §8: a Markdown file's rendered view is drawn from this parser's AST,
-  # so front matter and HTML comments are shown rather than dropped.
-  markdown: ^7.3.1
-  # D36 §8.1: syntax highlighting of fenced code in the rendered view.
-  highlight: ^0.7.0
   # D36 §8.2: the round trip through the D6 block model that decides whether
   # a Markdown file may be edited in its rendered view, and the editor that
   # does it — the D6 package owns both, and the appflowy fork they stand on.
@@ -55,7 +45,8 @@ dependencies:
   # The shared todo model and the *.todo.yaml file codec.
   tom_worktracker_core:
     path: ../../tom_worktracker/tom_worktracker_core
-  # The todo row, details editor and badges.
+  # The todo row, details editor and badges, and the text, `.env`, YAML and
+  # Markdown editors (D36 §8, §9) with the schema cache.
   tom_reusable_ui:
     path: ../reusable/tom_reusable_ui
 

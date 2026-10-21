@@ -1,4 +1,4 @@
-/// D36 §7.3, §9.3: the schema a YAML file names, found and compiled once.
+/// The schema a YAML file names, found and compiled once.
 ///
 /// A file names its schema in a `# yaml-language-server: $schema=` comment,
 /// resolved against the file's own folder. The todo editor and the YAML
@@ -12,11 +12,11 @@ import 'package:json_schema/json_schema.dart';
 import 'package:path/path.dart' as p;
 
 /// Reads a schema file by absolute path; null when it is not there.
-typedef WebworkSchemaReader = Future<String?> Function(String absolutePath);
+typedef TomSchemaReader = Future<String?> Function(String absolutePath);
 
 /// What looking for a file's schema found.
-class WebworkSchemaResolution {
-  const WebworkSchemaResolution({this.schema, this.path, this.note});
+class TomSchemaResolution {
+  const TomSchemaResolution({this.schema, this.path, this.note});
 
   /// The compiled schema, or null when none applies.
   final JsonSchema? schema;
@@ -29,22 +29,22 @@ class WebworkSchemaResolution {
 }
 
 /// Finds and compiles schemas, once per path and text.
-class WebworkSchemaCache {
-  WebworkSchemaCache({required this.read});
+class TomSchemaCache {
+  TomSchemaCache({required this.read});
 
-  final WebworkSchemaReader read;
+  final TomSchemaReader read;
   final Map<String, (String, JsonSchema)> _compiled = {};
 
   /// The schema [ref] names for the file at [filePath]. [instead] says what
   /// applies when it cannot be used ("the todo model's rules").
-  Future<WebworkSchemaResolution> resolve(
+  Future<TomSchemaResolution> resolve(
     String? ref,
     String filePath, {
     required String instead,
   }) async {
-    if (ref == null) return const WebworkSchemaResolution();
+    if (ref == null) return const TomSchemaResolution();
     if (Uri.tryParse(ref)?.hasScheme ?? false) {
-      return WebworkSchemaResolution(
+      return TomSchemaResolution(
         note:
             'The schema $ref is not a local file; $instead applied '
             'instead.',
@@ -53,7 +53,7 @@ class WebworkSchemaCache {
     final path = p.normalize(p.join(p.dirname(filePath), ref));
     final source = await read(path);
     if (source == null) {
-      return WebworkSchemaResolution(
+      return TomSchemaResolution(
         note:
             'The schema the file names, $path, was not found; $instead '
             'applied instead.',
@@ -62,13 +62,13 @@ class WebworkSchemaCache {
     try {
       final cached = _compiled[path];
       if (cached != null && cached.$1 == source) {
-        return WebworkSchemaResolution(schema: cached.$2, path: path);
+        return TomSchemaResolution(schema: cached.$2, path: path);
       }
       final schema = JsonSchema.create(jsonDecode(source));
       _compiled[path] = (source, schema);
-      return WebworkSchemaResolution(schema: schema, path: path);
+      return TomSchemaResolution(schema: schema, path: path);
     } on Object catch (e) {
-      return WebworkSchemaResolution(
+      return TomSchemaResolution(
         note:
             'The schema $path could not be read ($e); $instead applied '
             'instead.',
@@ -78,8 +78,8 @@ class WebworkSchemaCache {
 }
 
 /// YAML values as the JSON a schema validates: maps keyed by strings.
-Object? webworkJsonOf(Object? value) => switch (value) {
-  Map() => {for (final e in value.entries) '${e.key}': webworkJsonOf(e.value)},
-  List() => [for (final v in value) webworkJsonOf(v)],
+Object? tomJsonOf(Object? value) => switch (value) {
+  Map() => {for (final e in value.entries) '${e.key}': tomJsonOf(e.value)},
+  List() => [for (final v in value) tomJsonOf(v)],
   _ => value,
 };

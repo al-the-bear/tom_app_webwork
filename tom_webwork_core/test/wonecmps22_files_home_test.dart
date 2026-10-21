@@ -105,7 +105,7 @@ void main() {
         'app_webwork/tom_webwork_workspace/pubspec.yaml':
             'name: tom_webwork_workspace\n',
         'app_webwork/tom_webwork_workspace/lib/src/a.dart':
-            'class WebworkFileSessionListenable {\n'
+            'class TomFileSessionListenable {\n'
             '  final ForgeFileSession session = ForgeFileSession();\n'
             '}\n'
             'class WebworkFileSystem {\n'

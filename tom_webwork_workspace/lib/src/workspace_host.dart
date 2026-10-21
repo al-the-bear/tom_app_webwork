@@ -9,20 +9,17 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:tom_forge_core/io.dart';
 import 'package:tom_forge_files/tom_forge_files.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'area/workspace_area.dart';
+import 'file_tab_host.dart';
 import 'file_tab_view.dart';
-import 'env/env_file_editor.dart';
-import 'markdown/markdown_file_editor.dart';
 import 'quest/quest_view.dart';
-import 'text/schema_cache.dart';
-import 'text/text_file_editor.dart';
 import 'todo_file/todo_file_editor.dart';
 import 'todo_file/todo_relocation.dart';
 import 'todo_file/todo_validation.dart';
 import 'workspace_browser.dart';
-import 'yaml/yaml_file_editor.dart';
 
 /// The [WebworkWorkspaceHost] over a local [browser].
 ///
@@ -37,10 +34,10 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
     this.pickFolder,
     ForgeFileSystem Function(String root)? treeFor,
     DateTime Function()? clock,
-    WebworkSchemaReader? readSchema,
+    TomSchemaReader? readSchema,
   })  : _treeFor = treeFor ?? ForgeLocalFileSystem.new,
         clock = clock ?? DateTime.now,
-        schemas = WebworkSchemaCache(read: readSchema ?? _readFile) {
+        schemas = TomSchemaCache(read: readSchema ?? _readFile) {
     app.workspace.addListener(_prune);
     browser.addListener(_onBrowser);
   }
@@ -55,7 +52,7 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
   final DateTime Function() clock;
 
   /// The schemas the files it opens name (D36 §7.3, §9.3).
-  final WebworkSchemaCache schemas;
+  final TomSchemaCache schemas;
 
   /// Validates every todo file the host opens (D36 §7.3).
   late final WebworkTodoFileValidator validator =
@@ -87,7 +84,7 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
   }
 
   /// The session for [tab]'s file, opened on first use.
-  ForgeFileSession _sessionFor(WebworkFileTab tab) {
+  ForgeFileSession fileSessionFor(WebworkFileTab tab) {
     final key = _key(tab.root, tab.path);
     final existing = _sessions[key];
     if (existing != null) return existing;
@@ -160,7 +157,7 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
       WebworkFileTabView(
         key: ValueKey('${tab.root}/${tab.path}'),
         tab: tab,
-        session: _sessionFor(tab),
+        session: fileSessionFor(tab),
       );
 
   @override
@@ -301,7 +298,7 @@ WebworkLocalWorkspaceHost registerWebworkWorkspace(
   required WebworkWorkspaceBrowser browser,
   Future<String?> Function()? pickFolder,
   DateTime Function()? clock,
-  WebworkSchemaReader? readSchema,
+  TomSchemaReader? readSchema,
 }) {
   final host = WebworkLocalWorkspaceHost(
     app: app,
@@ -318,19 +315,27 @@ WebworkLocalWorkspaceHost registerWebworkWorkspace(
     )
     ..register(
       WebworkFileKind.markdown,
-      (context, tab) => WebworkMarkdownFileEditor(host: host, tab: tab),
+      (context, tab) => TomMarkdownFileEditor(
+        host: WebworkFileTabHost(workspace: host, tab: tab),
+      ),
     )
     ..register(
       WebworkFileKind.yaml,
-      (context, tab) => WebworkYamlFileEditor(host: host, tab: tab),
+      (context, tab) => TomYamlFileEditor(
+        host: WebworkFileTabHost(workspace: host, tab: tab),
+      ),
     )
     ..register(
       WebworkFileKind.env,
-      (context, tab) => WebworkEnvFileEditor(host: host, tab: tab),
+      (context, tab) => TomEnvFileEditor(
+        host: WebworkFileTabHost(workspace: host, tab: tab),
+      ),
     )
     ..register(
       WebworkFileKind.text,
-      (context, tab) => WebworkTextFileEditor(host: host, tab: tab),
+      (context, tab) => TomTextFileEditor(
+        host: WebworkFileTabHost(workspace: host, tab: tab),
+      ),
     );
   app.paneViews.register(WebworkPaneView(
     id: webworkQuestViewId,

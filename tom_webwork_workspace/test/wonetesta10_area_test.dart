@@ -124,7 +124,7 @@ void main() {
     expect(state.workspace.activeTab, isNull,
         reason: 'a file tab is not a section tab');
     expect(find.text('notes.txt'), findsWidgets);
-    expect(find.byKey(const Key('webwork-text-editor')), findsOneWidget);
+    expect(find.byKey(const Key('tom-text-editor')), findsOneWidget);
     expect(find.text(webworkNoEditorSentence), findsNothing);
   });
 

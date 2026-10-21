@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:tom_forge_core/io.dart';
 import 'package:tom_forge_files/tom_forge_files.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 import 'package:tom_worktracker_core/todo.dart';
 
@@ -142,7 +143,7 @@ void main() {
 
   group('WONETESTA11-V validation', () {
     final validator = WebworkTodoFileValidator(
-      schemas: WebworkSchemaCache(read: (path) async {
+      schemas: TomSchemaCache(read: (path) async {
         final f = File(path);
         return f.existsSync() ? f.readAsString() : null;
       }),

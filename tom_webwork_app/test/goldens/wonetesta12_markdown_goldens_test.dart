@@ -191,7 +191,7 @@ void main() {
     (tester) async {
       await _boot(tester, path: _overview);
       expect(find.byType(WebworkMarkdownWysiwyg), findsOneWidget);
-      expect(find.byKey(const Key('webwork-markdown-readonly')), findsNothing);
+      expect(find.byKey(const Key('tom-markdown-readonly')), findsNothing);
       expect(
         find.byKey(const Key('webwork-markdown-verbatim')),
         findsNWidgets(2),
@@ -206,16 +206,16 @@ void main() {
         'and highlighting',
     (tester) async {
       await _boot(tester, path: _overview, mode: WebworkViewMode.source);
-      expect(find.byKey(const Key('webwork-text-gutter')), findsOneWidget);
-      expect(find.byKey(const Key('webwork-text-source')), findsOneWidget);
+      expect(find.byKey(const Key('tom-text-gutter')), findsOneWidget);
+      expect(find.byKey(const Key('tom-text-source')), findsOneWidget);
       await _shot(tester, 'source');
     },
   );
 
   _case('WONETESTA12-G3', 'the same document in split', (tester) async {
     await _boot(tester, path: _overview, mode: WebworkViewMode.split);
-    expect(find.byKey(const Key('webwork-text-source')), findsOneWidget);
-    expect(find.byKey(const Key('webwork-markdown-rendered')), findsOneWidget);
+    expect(find.byKey(const Key('tom-text-source')), findsOneWidget);
+    expect(find.byKey(const Key('tom-markdown-rendered')), findsOneWidget);
     await _shot(tester, 'split');
   });
 
@@ -224,7 +224,7 @@ void main() {
   ) async {
     await _boot(tester, path: 'garden/notes.md');
     expect(find.byType(WebworkMarkdownWysiwyg), findsOneWidget);
-    expect(find.byKey(const Key('webwork-markdown-readonly')), findsNothing);
+    expect(find.byKey(const Key('tom-markdown-readonly')), findsNothing);
     await _shot(tester, 'wysiwyg');
   });
 
@@ -247,12 +247,12 @@ void main() {
     (tester) async {
       await _boot(tester, path: 'garden/windows.md');
       expect(
-        find.byKey(const Key('webwork-markdown-front-matter')),
+        find.byKey(const Key('tom-markdown-front-matter')),
         findsOneWidget,
       );
-      expect(find.byKey(const Key('webwork-markdown-table-0')), findsOneWidget);
+      expect(find.byKey(const Key('tom-markdown-table-0')), findsOneWidget);
       expect(
-        find.byKey(const Key('webwork-markdown-readonly')),
+        find.byKey(const Key('tom-markdown-readonly')),
         findsOneWidget,
       );
       expect(find.textContaining('Windows line endings'), findsOneWidget);

@@ -1,4 +1,4 @@
-/// D36 §8.1: the headings of a Markdown file, read from its source.
+/// The headings of a Markdown file, read from its source.
 ///
 /// The outline is read from the text, not from a rendering, because it serves
 /// all three view modes: in the source view a heading is a line to jump to,
@@ -7,8 +7,8 @@
 library;
 
 /// One heading of a Markdown file.
-class WebworkMarkdownHeading {
-  const WebworkMarkdownHeading({
+class TomMarkdownHeading {
+  const TomMarkdownHeading({
     required this.level,
     required this.text,
     required this.line,
@@ -32,7 +32,7 @@ final RegExp _atx = RegExp(r'^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$
 final RegExp _setext = RegExp(r'^ {0,3}(=+|-+)[ \t]*$');
 
 /// The length of the front matter in [lines], or 0 when there is none.
-int webworkFrontMatterLines(List<String> lines) {
+int tomFrontMatterLines(List<String> lines) {
   if (lines.isEmpty || lines.first.trimRight() != '---') return 0;
   for (var i = 1; i < lines.length; i++) {
     final t = lines[i].trimRight();
@@ -42,9 +42,9 @@ int webworkFrontMatterLines(List<String> lines) {
 }
 
 /// The headings of [markdown], in order.
-List<WebworkMarkdownHeading> webworkMarkdownOutline(String markdown) {
+List<TomMarkdownHeading> tomMarkdownOutline(String markdown) {
   final lines = markdown.split('\n').map((l) => l.replaceAll('\r', '')).toList();
-  final out = <WebworkMarkdownHeading>[];
+  final out = <TomMarkdownHeading>[];
   final slugs = <String, int>{};
   String unique(String slug) {
     final n = slugs[slug] ?? 0;
@@ -53,7 +53,7 @@ List<WebworkMarkdownHeading> webworkMarkdownOutline(String markdown) {
   }
 
   var fence = '';
-  for (var i = webworkFrontMatterLines(lines); i < lines.length; i++) {
+  for (var i = tomFrontMatterLines(lines); i < lines.length; i++) {
     final line = lines[i];
     final t = line.trimLeft();
     if (fence.isEmpty && (t.startsWith('```') || t.startsWith('~~~'))) {
@@ -67,11 +67,11 @@ List<WebworkMarkdownHeading> webworkMarkdownOutline(String markdown) {
     final atx = _atx.firstMatch(line);
     if (atx != null) {
       final text = _plain(atx.group(2) ?? '');
-      out.add(WebworkMarkdownHeading(
+      out.add(TomMarkdownHeading(
         level: atx.group(1)!.length,
         text: text,
         line: i,
-        slug: unique(webworkMarkdownSlug(text)),
+        slug: unique(tomMarkdownSlug(text)),
       ));
       continue;
     }
@@ -81,11 +81,11 @@ List<WebworkMarkdownHeading> webworkMarkdownOutline(String markdown) {
         !_atx.hasMatch(lines[i - 1]) &&
         !lines[i - 1].trimLeft().startsWith(RegExp(r'[-*+>|]'))) {
       final text = _plain(lines[i - 1].trim());
-      out.add(WebworkMarkdownHeading(
+      out.add(TomMarkdownHeading(
         level: line.trim().startsWith('=') ? 1 : 2,
         text: text,
         line: i - 1,
-        slug: unique(webworkMarkdownSlug(text)),
+        slug: unique(tomMarkdownSlug(text)),
       ));
     }
   }
@@ -100,7 +100,7 @@ String _plain(String text) => text
 
 /// GitHub's anchor for a heading: lower case, punctuation dropped, spaces
 /// as `-`.
-String webworkMarkdownSlug(String text) => text
+String tomMarkdownSlug(String text) => text
     .toLowerCase()
     .replaceAll(RegExp(r'[^\p{L}\p{N}\s_-]', unicode: true), '')
     .trim()

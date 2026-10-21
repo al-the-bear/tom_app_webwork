@@ -1,4 +1,4 @@
-/// D36 §9.2: a `.env` file as a table of its entries, values hidden behind
+/// A `.env` file as a table of its entries, values hidden behind
 /// one switch.
 ///
 /// **Show values** is off whenever the file is opened. While it is off a
@@ -13,32 +13,29 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:tom_forge_files/tom_forge_files.dart';
-import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-import '../file_tab_view.dart';
-import '../text/text_source.dart';
-import '../workspace_host.dart';
+import '../file_editor/file_editor_host.dart';
+import '../file_editor/session_listenable.dart';
+import '../file_editor/text_source.dart';
 
 /// The mask a hidden value is shown as.
-const String webworkEnvMask = '•••';
+const String tomEnvMask = '•••';
 
 /// A `.env` file's editor, inside its file tab.
-class WebworkEnvFileEditor extends StatefulWidget {
-  const WebworkEnvFileEditor({
+class TomEnvFileEditor extends StatefulWidget {
+  const TomEnvFileEditor({
     super.key,
     required this.host,
-    required this.tab,
   });
 
-  final WebworkLocalWorkspaceHost host;
-  final WebworkFileTab tab;
+  final TomFileEditorHost host;
 
   @override
-  State<WebworkEnvFileEditor> createState() => _EnvEditorState();
+  State<TomEnvFileEditor> createState() => _EnvEditorState();
 }
 
-class _EnvEditorState extends State<WebworkEnvFileEditor> {
-  /// D36 §9.2: off on every open — this state is new per opened tab.
+class _EnvEditorState extends State<TomEnvFileEditor> {
+  /// off on every open — this state is new per opened tab.
   bool _showValues = false;
   bool _raw = false;
 
@@ -48,7 +45,7 @@ class _EnvEditorState extends State<WebworkEnvFileEditor> {
   String? _parsedText;
   ForgeEnvFile? _env;
 
-  ForgeFileSession get _session => WebworkFileSessionScope.of(context);
+  ForgeFileSession get _session => widget.host.session;
 
   ForgeEnvFile _parse(String text) {
     if (_parsedText != text) {
@@ -71,25 +68,25 @@ class _EnvEditorState extends State<WebworkEnvFileEditor> {
     }
   }
 
-  void _say(String text) => webworkShowNotice(
-        ScaffoldMessenger.maybeOf(context),
-        kind: 'env-file',
-        message: text,
-      );
+  void _say(String text) => widget.host.notice(context, text, kind: 'env-file');
 
   Future<void> _copy(ForgeEnvLine line) async {
-    final app = WebworkAppState.of(context);
-    await app.protectedClipboard.copy(line.value);
+    await widget.host.copyProtected(line.value);
     if (mounted) _say('Copied the value of ${line.key}.');
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: TomFileSessionListenable(_session),
+        builder: (context, _) => _build(context),
+      );
+
+  Widget _build(BuildContext context) {
     final session = _session;
     final env = _parse(session.text);
     final readOnly = session.readOnlyReason != null;
     return Column(
-      key: const Key('webwork-env-editor'),
+      key: const Key('tom-env-editor'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _header(context, readOnly),
@@ -100,7 +97,7 @@ class _EnvEditorState extends State<WebworkEnvFileEditor> {
               // Line numbers only: a line's text may be a value.
               'Not readable as an entry: line '
               '${env.unreadableLines.join(', ')}.',
-              key: const Key('webwork-env-unreadable'),
+              key: const Key('tom-env-unreadable'),
               style: TextStyle(
                 color: Theme.of(context).colorScheme.error,
                 fontSize: 12,
@@ -122,7 +119,7 @@ class _EnvEditorState extends State<WebworkEnvFileEditor> {
     child: Row(
       children: [
         SegmentedButton<bool>(
-          key: const Key('webwork-env-view'),
+          key: const Key('tom-env-view'),
           showSelectedIcon: false,
           segments: const [
             ButtonSegment(value: false, label: Text('Table')),
@@ -134,14 +131,14 @@ class _EnvEditorState extends State<WebworkEnvFileEditor> {
         const SizedBox(width: 16),
         const Text('Show values'),
         Switch(
-          key: const Key('webwork-env-show-values'),
+          key: const Key('tom-env-show-values'),
           value: _showValues,
           onChanged: _setShowValues,
         ),
         const Spacer(),
         if (!_raw)
           FilledButton.tonalIcon(
-            key: const Key('webwork-env-add'),
+            key: const Key('tom-env-add'),
             onPressed: readOnly ? null : () => unawaited(_add(context)),
             icon: const Icon(Icons.add, size: 16),
             label: const Text('Add entry'),
@@ -152,21 +149,21 @@ class _EnvEditorState extends State<WebworkEnvFileEditor> {
 
   Widget _rawView(ForgeEnvFile env, bool readOnly) {
     if (!_showValues) {
-      return WebworkTextSource(
+      return TomTextSource(
         key: const ValueKey('masked'),
         text: env.masked(),
         readOnly: true,
         onChanged: (_) {},
       );
     }
-    return WebworkTextSource(
+    return TomTextSource(
       key: const ValueKey('raw'),
       text: env.text,
       readOnly: readOnly,
       onChanged: (text) =>
-          _session.edit(text, 'Edit ${widget.tab.name}', group: 'typing'),
-      onUndo: () => unawaited(widget.host.undo(context, widget.tab)),
-      onRedo: () => unawaited(widget.host.redo(context, widget.tab)),
+          _session.edit(text, 'Edit ${widget.host.name}', group: 'typing'),
+      onUndo: () => unawaited(widget.host.undo(context)),
+      onRedo: () => unawaited(widget.host.redo(context)),
     );
   }
 
@@ -180,7 +177,7 @@ class _EnvEditorState extends State<WebworkEnvFileEditor> {
         case ForgeEnvLineKind.section:
           rows.add(
             Padding(
-              key: Key('webwork-env-section-${line.index}'),
+              key: Key('tom-env-section-${line.index}'),
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
               child: Text(
                 line.comment,
@@ -203,7 +200,7 @@ class _EnvEditorState extends State<WebworkEnvFileEditor> {
         case ForgeEnvLineKind.entry || ForgeEnvLineKind.commented:
           rows.add(
             _EnvRow(
-              key: ValueKey('webwork-env-row-${line.index}'),
+              key: ValueKey('tom-env-row-${line.index}'),
               line: line,
               reveal: _showValues || _shown.contains(line.key),
               readOnly: readOnly,
@@ -239,7 +236,7 @@ class _EnvEditorState extends State<WebworkEnvFileEditor> {
       }
     }
     return ListView(
-      key: const Key('webwork-env-table'),
+      key: const Key('tom-env-table'),
       padding: const EdgeInsets.only(bottom: 24),
       children: rows,
     );
@@ -327,7 +324,7 @@ class _EnvRow extends StatelessWidget {
           Tooltip(
             message: active ? 'Comment out' : 'Activate',
             child: Checkbox(
-              key: Key('webwork-env-active-${line.key}'),
+              key: Key('tom-env-active-${line.key}'),
               value: active,
               onChanged: readOnly ? null : (_) => onToggle(),
             ),
@@ -335,7 +332,7 @@ class _EnvRow extends StatelessWidget {
           SizedBox(
             width: 220,
             child: _CommitText(
-              key: Key('webwork-env-key-${line.key}'),
+              key: Key('tom-env-key-${line.key}'),
               value: line.key,
               style: mono.copyWith(fontWeight: FontWeight.w600),
               enabled: !readOnly,
@@ -346,7 +343,7 @@ class _EnvRow extends StatelessWidget {
           Expanded(
             child: reveal
                 ? _CommitText(
-                    key: Key('webwork-env-value-${line.key}'),
+                    key: Key('tom-env-value-${line.key}'),
                     value: line.value,
                     style: mono,
                     enabled: !readOnly,
@@ -355,7 +352,7 @@ class _EnvRow extends StatelessWidget {
                 : Align(
                     alignment: Alignment.centerLeft,
                     child: PopupMenuButton<int>(
-                      key: Key('webwork-env-hidden-${line.key}'),
+                      key: Key('tom-env-hidden-${line.key}'),
                       tooltip: 'Value hidden',
                       onSelected: (choice) => switch (choice) {
                         0 => onCopy(),
@@ -364,18 +361,18 @@ class _EnvRow extends StatelessWidget {
                       },
                       itemBuilder: (context) => [
                         PopupMenuItem(
-                          key: Key('webwork-env-copy-${line.key}'),
+                          key: Key('tom-env-copy-${line.key}'),
                           value: 0,
                           child: const Text('Copy'),
                         ),
                         PopupMenuItem(
-                          key: Key('webwork-env-show-${line.key}'),
+                          key: Key('tom-env-show-${line.key}'),
                           value: 1,
                           child: const Text('Show'),
                         ),
                         if (!readOnly)
                           PopupMenuItem(
-                            key: Key('webwork-env-edit-${line.key}'),
+                            key: Key('tom-env-edit-${line.key}'),
                             value: 2,
                             child: const Text('Edit…'),
                           ),
@@ -386,7 +383,7 @@ class _EnvRow extends StatelessWidget {
                           vertical: 6,
                         ),
                         child: Text(
-                          line.value.isEmpty ? '(empty)' : webworkEnvMask,
+                          line.value.isEmpty ? '(empty)' : tomEnvMask,
                           style: mono.copyWith(
                             color: theme.colorScheme.primary,
                             decoration: TextDecoration.underline,
@@ -404,7 +401,7 @@ class _EnvRow extends StatelessWidget {
                 ? null
                 : Text(
                     '# ${line.comment}',
-                    key: Key('webwork-env-comment-${line.key}'),
+                    key: Key('tom-env-comment-${line.key}'),
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
@@ -419,7 +416,7 @@ class _EnvRow extends StatelessWidget {
               icon: const Icon(Icons.copy, size: 16),
             ),
           IconButton(
-            key: Key('webwork-env-delete-${line.key}'),
+            key: Key('tom-env-delete-${line.key}'),
             tooltip: 'Delete',
             onPressed: readOnly ? null : onDelete,
             icon: const Icon(Icons.delete_outline, size: 18),
@@ -528,12 +525,12 @@ class _ValueDialogState extends State<_ValueDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    key: const Key('webwork-env-value-dialog'),
+    key: const Key('tom-env-value-dialog'),
     title: Text(widget.title),
     content: SizedBox(
       width: 420,
       child: TextField(
-        key: const Key('webwork-env-value-field'),
+        key: const Key('tom-env-value-field'),
         controller: _value,
         obscureText: widget.masked,
         autofocus: true,
@@ -545,7 +542,7 @@ class _ValueDialogState extends State<_ValueDialog> {
         child: const Text('Cancel'),
       ),
       FilledButton(
-        key: const Key('webwork-env-value-save'),
+        key: const Key('tom-env-value-save'),
         onPressed: () => Navigator.pop(context, _value.text),
         child: const Text('Apply'),
       ),
@@ -579,7 +576,7 @@ class _AddDialogState extends State<_AddDialog> {
   Widget build(BuildContext context) {
     final valid = forgeIsEnvKey(_key.text.trim());
     return AlertDialog(
-      key: const Key('webwork-env-add-dialog'),
+      key: const Key('tom-env-add-dialog'),
       title: const Text('Add entry'),
       content: SizedBox(
         width: 420,
@@ -587,14 +584,14 @@ class _AddDialogState extends State<_AddDialog> {
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
-              key: const Key('webwork-env-add-key'),
+              key: const Key('tom-env-add-key'),
               controller: _key,
               autofocus: true,
               decoration: const InputDecoration(labelText: 'Key'),
               onChanged: (_) => setState(() {}),
             ),
             TextField(
-              key: const Key('webwork-env-add-value'),
+              key: const Key('tom-env-add-value'),
               controller: _value,
               obscureText: widget.masked,
               decoration: const InputDecoration(labelText: 'Value'),
@@ -608,7 +605,7 @@ class _AddDialogState extends State<_AddDialog> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          key: const Key('webwork-env-add-confirm'),
+          key: const Key('tom-env-add-confirm'),
           onPressed: valid
               ? () => Navigator.pop(context, (_key.text.trim(), _value.text))
               : null,

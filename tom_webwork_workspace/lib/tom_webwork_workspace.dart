@@ -11,21 +11,15 @@ export 'src/area/filter_editor.dart'
     show showWebworkFilterEditor, showWebworkPresetManager;
 export 'src/area/workspace_area.dart'
     show WebworkWorkspaceArea, webworkQuestViewId;
+export 'src/file_tab_host.dart';
 export 'src/file_tab_view.dart'
     show
         WebworkFileSessionScope,
         WebworkFileTabView,
         webworkLineDiff,
         webworkNoEditorSentence;
-export 'src/env/env_file_editor.dart';
-export 'src/markdown/markdown_file_editor.dart';
-export 'src/markdown/markdown_outline.dart';
-export 'src/markdown/markdown_render.dart';
 export 'src/quest/quest_files.dart';
 export 'src/quest/quest_view.dart';
-export 'src/text/schema_cache.dart';
-export 'src/text/text_file_editor.dart';
-export 'src/text/text_source.dart';
 export 'src/todo_file/todo_aggregate.dart';
 export 'src/todo_file/todo_file_board.dart';
 export 'src/todo_file/todo_file_controller.dart';
@@ -34,7 +28,5 @@ export 'src/todo_file/todo_relocation.dart';
 export 'src/todo_file/todo_transfer_file.dart';
 export 'src/todo_file/todo_validation.dart';
 export 'src/workspace_browser.dart';
-export 'src/yaml/yaml_file_editor.dart';
-export 'src/yaml/yaml_highlight.dart';
 export 'src/workspace_host.dart';
 export 'src/workspace_settings.dart';

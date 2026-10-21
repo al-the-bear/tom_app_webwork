@@ -1,31 +1,34 @@
-/// D36 §8.1: a Markdown file drawn for reading.
+/// A Markdown file drawn for reading.
 ///
 /// Drawn from the `markdown` package's GitHub-flavoured AST, with the two
 /// things a quest document carries that a Markdown renderer usually throws
 /// away kept visible: front matter, as a muted block at the top, and HTML
 /// comments — the `<!-- docspec: … -->` lines the document checks read — as
 /// muted notes where they stand. Links are handed to the host, which opens a
-/// file in a tab, reveals a folder or scrolls to an anchor; images resolve
-/// against the file's own folder.
+/// file in a tab, reveals a folder or scrolls to an anchor; an image on the
+/// web is fetched, and any other is read through [TomMarkdownRendered.images].
 library;
 
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:highlight/highlight.dart' as hl;
 import 'package:markdown/markdown.dart' as md;
-import 'package:path/path.dart' as p;
 
+import '../colour/readable_colour.dart';
 import 'markdown_outline.dart';
 
+/// Reads the image a Markdown file names by [src], as the file writes it —
+/// relative to the file, or absolute. Null when there is none.
+typedef TomMarkdownImageLoader = Future<Uint8List?> Function(String src);
+
 /// A Markdown file's rendered body.
-class WebworkMarkdownRendered extends StatefulWidget {
-  const WebworkMarkdownRendered({
+class TomMarkdownRendered extends StatefulWidget {
+  const TomMarkdownRendered({
     super.key,
     required this.markdown,
-    required this.directory,
+    this.images,
     this.onLink,
     this.controller,
     this.headingKeys,
@@ -33,8 +36,9 @@ class WebworkMarkdownRendered extends StatefulWidget {
 
   final String markdown;
 
-  /// The file's folder, absolute: what relative images resolve against.
-  final String directory;
+  /// Reads an image that is not on the web; without it such an image is shown
+  /// as its alternative text.
+  final TomMarkdownImageLoader? images;
 
   /// A link was followed — its target as written.
   final ValueChanged<String>? onLink;
@@ -46,10 +50,10 @@ class WebworkMarkdownRendered extends StatefulWidget {
   final List<GlobalKey>? headingKeys;
 
   @override
-  State<WebworkMarkdownRendered> createState() => _RenderedState();
+  State<TomMarkdownRendered> createState() => _RenderedState();
 }
 
-class _RenderedState extends State<WebworkMarkdownRendered> {
+class _RenderedState extends State<TomMarkdownRendered> {
   final List<TapGestureRecognizer> _recognizers = [];
 
   @override
@@ -72,7 +76,7 @@ class _RenderedState extends State<WebworkMarkdownRendered> {
         .split('\n')
         .map((l) => l.endsWith('\r') ? l.substring(0, l.length - 1) : l)
         .toList();
-    final front = webworkFrontMatterLines(lines);
+    final front = tomFrontMatterLines(lines);
     final nodes = md.Document(
       extensionSet: md.ExtensionSet.gitHubFlavored,
       encodeHtml: false,
@@ -81,13 +85,13 @@ class _RenderedState extends State<WebworkMarkdownRendered> {
     keys?.clear();
     final painter = _Painter(
       context: context,
-      directory: widget.directory,
+      images: widget.images,
       onLink: widget.onLink,
       recognizers: _recognizers,
       headingKeys: keys,
     );
     return SingleChildScrollView(
-      key: const Key('webwork-markdown-rendered'),
+      key: const Key('tom-markdown-rendered'),
       controller: widget.controller,
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
       child: SelectionArea(
@@ -97,7 +101,7 @@ class _RenderedState extends State<WebworkMarkdownRendered> {
             if (front > 0)
               painter.muted(
                 lines.sublist(0, front).join('\n'),
-                key: const Key('webwork-markdown-front-matter'),
+                key: const Key('tom-markdown-front-matter'),
                 monospace: true,
               ),
             for (final node in nodes) ...painter.block(node, 0),
@@ -111,7 +115,7 @@ class _RenderedState extends State<WebworkMarkdownRendered> {
 class _Painter {
   _Painter({
     required this.context,
-    required this.directory,
+    required this.images,
     required this.onLink,
     required this.recognizers,
     required this.headingKeys,
@@ -119,7 +123,7 @@ class _Painter {
         scheme = Theme.of(context).colorScheme;
 
   final BuildContext context;
-  final String directory;
+  final TomMarkdownImageLoader? images;
   final ValueChanged<String>? onLink;
   final List<TapGestureRecognizer> recognizers;
   final List<GlobalKey>? headingKeys;
@@ -128,14 +132,14 @@ class _Painter {
 
   final Map<String, int> _counts = {};
 
-  /// A key for the next block of [kind]: `webwork-markdown-<kind>-<n>`,
+  /// A key for the next block of [kind]: `tom-markdown-<kind>-<n>`,
   /// numbered from 0 in the order the blocks appear. Numbered because a
   /// document holds many code blocks, tables, comments and images, and
   /// siblings may not share a key.
   Key _key(String kind) {
     final n = _counts[kind] ?? 0;
     _counts[kind] = n + 1;
-    return Key('webwork-markdown-$kind-$n');
+    return Key('tom-markdown-$kind-$n');
   }
 
   TextStyle get _body => theme.textTheme.bodyLarge!
@@ -498,17 +502,16 @@ class _Painter {
     if (uri.hasScheme && uri.scheme != 'file') {
       return Image.network(src, errorBuilder: (_, _, _) => fallback());
     }
-    final path = p.normalize(p.isAbsolute(Uri.decodeFull(uri.path))
-        ? Uri.decodeFull(uri.path)
-        : p.join(directory, Uri.decodeFull(uri.path)));
+    final load = images;
+    if (load == null) return fallback();
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Align(
         alignment: Alignment.centerLeft,
-        child: Image.file(
-          File(path),
+        child: _LoadedImage(
           key: _key('image'),
-          errorBuilder: (_, _, _) => fallback(),
+          load: () => load(Uri.decodeFull(uri.path)),
+          fallback: fallback,
         ),
       ),
     );
@@ -613,4 +616,39 @@ class _Painter {
       .replaceAll('&gt;', '>')
       .replaceAll('&quot;', '"')
       .replaceAll('&#39;', "'");
+}
+
+/// An image read once, drawn when its bytes arrive.
+class _LoadedImage extends StatefulWidget {
+  const _LoadedImage({super.key, required this.load, required this.fallback});
+
+  final Future<Uint8List?> Function() load;
+  final Widget Function() fallback;
+
+  @override
+  State<_LoadedImage> createState() => _LoadedImageState();
+}
+
+class _LoadedImageState extends State<_LoadedImage> {
+  late final Future<Uint8List?> _bytes = widget.load().then(
+        (bytes) => bytes,
+        onError: (Object _) => null,
+      );
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Uint8List?>(
+        future: _bytes,
+        builder: (context, snapshot) {
+          final bytes = snapshot.data;
+          if (bytes == null) {
+            return snapshot.connectionState == ConnectionState.done
+                ? widget.fallback()
+                : const SizedBox(height: 24);
+          }
+          return Image.memory(
+            bytes,
+            errorBuilder: (_, _, _) => widget.fallback(),
+          );
+        },
+      );
 }

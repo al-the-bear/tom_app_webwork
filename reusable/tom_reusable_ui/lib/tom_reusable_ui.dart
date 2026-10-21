@@ -4,7 +4,9 @@
 /// the clipboard placement result and the place/print function shapes, the
 /// protected-value clipboard binding over Flutter's own clipboard, the key,
 /// token and sign-in prompts, the
-/// three-way merge view, and the sync status presentation and indicator.
+/// three-way merge view, the sync status presentation and indicator, and the
+/// byte-preserving file editors — text, `.env`, YAML and Markdown — over a
+/// host the application implements (`TomFileEditorHost`).
 ///
 /// Platform halves have entry points of their own:
 /// `package:tom_reusable_ui/desktop.dart` (the two-flavour clipboard, the
@@ -40,3 +42,15 @@ export 'src/trail/session_picker.dart';
 export 'src/trail/trail_controller.dart';
 export 'src/trail/trail_markdown.dart';
 export 'src/trail/trail_view.dart';
+export 'src/file_editor/file_editor_host.dart';
+export 'src/file_editor/schema_cache.dart';
+export 'src/file_editor/session_listenable.dart';
+export 'src/file_editor/text_source.dart';
+export 'src/text_editor/text_file_editor.dart';
+export 'src/env_editor/env_file_editor.dart';
+export 'src/yaml_editor/yaml_file_editor.dart';
+export 'src/yaml_editor/yaml_highlight.dart';
+export 'src/markdown_editor/markdown_file_editor.dart';
+export 'src/markdown_editor/markdown_highlight.dart';
+export 'src/markdown_editor/markdown_outline.dart';
+export 'src/markdown_editor/markdown_render.dart';

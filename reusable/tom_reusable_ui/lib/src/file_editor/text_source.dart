@@ -1,4 +1,4 @@
-/// D36 §8.1, §9.1: a file's source — a monospaced editor with line numbers,
+/// A file's source — a monospaced editor with line numbers,
 /// the file kind's highlighting and search in the file. The Markdown source,
 /// the plain-text editor, the `.env` raw view and the YAML source are all
 /// this editor.
@@ -20,12 +20,12 @@ const double _lineHeight = 1.45;
 const double _fontSize = 13;
 
 /// Spans covering the whole of [text], styled for its kind of file.
-typedef WebworkSourceHighlighter =
+typedef TomSourceHighlighter =
     List<InlineSpan> Function(String text, ColorScheme colors);
 
 /// A source editor.
-class WebworkTextSource extends StatefulWidget {
-  const WebworkTextSource({
+class TomTextSource extends StatefulWidget {
+  const TomTextSource({
     super.key,
     required this.text,
     required this.onChanged,
@@ -45,15 +45,15 @@ class WebworkTextSource extends StatefulWidget {
   /// The vertical scroll position, for a split view to follow.
   final ScrollController? verticalController;
 
-  /// The kind's highlighting; none for plain text (D36 §9.1).
-  final WebworkSourceHighlighter? highlighter;
+  /// The kind's highlighting; none for plain text.
+  final TomSourceHighlighter? highlighter;
 
   @override
-  State<WebworkTextSource> createState() => WebworkTextSourceState();
+  State<TomTextSource> createState() => TomTextSourceState();
 }
 
 /// The source editor's state: what an outline, a tree or the shell reach.
-class WebworkTextSourceState extends State<WebworkTextSource> {
+class TomTextSourceState extends State<TomTextSource> {
   late final _HighlightController _text = _HighlightController(
     text: widget.text,
   );
@@ -73,7 +73,7 @@ class WebworkTextSourceState extends State<WebworkTextSource> {
   }
 
   @override
-  void didUpdateWidget(WebworkTextSource oldWidget) {
+  void didUpdateWidget(TomTextSource oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.text != _text.text) {
       final selection = _text.selection;
@@ -126,7 +126,7 @@ class WebworkTextSourceState extends State<WebworkTextSource> {
   }
 
   /// Selects [start]..[end] and scrolls its first line into view — a YAML
-  /// tree node selecting its source (D36 §9.3). The source takes focus, since
+  /// tree node selecting its source. The source takes focus, since
   /// an unfocused field does not draw its selection: a node that selected its
   /// text invisibly would look as though the click did nothing.
   void selectRange(int start, int end) {
@@ -141,7 +141,7 @@ class WebworkTextSourceState extends State<WebworkTextSource> {
     );
   }
 
-  /// Opens the find bar (D36 §8.1).
+  /// Opens the find bar.
   void openSearch() {
     setState(() => _searching = true);
     WidgetsBinding.instance.addPostFrameCallback(
@@ -238,7 +238,7 @@ class WebworkTextSourceState extends State<WebworkTextSource> {
                   SizedBox(
                     width: 240,
                     child: TextField(
-                      key: const Key('webwork-text-search'),
+                      key: const Key('tom-text-search'),
                       controller: _query,
                       focusNode: _queryFocus,
                       decoration: const InputDecoration(
@@ -256,7 +256,7 @@ class WebworkTextSourceState extends State<WebworkTextSource> {
                         : matches.isEmpty
                         ? 'No matches'
                         : '${_match < 0 ? 0 : _match + 1} of ${matches.length}',
-                    key: const Key('webwork-text-search-count'),
+                    key: const Key('tom-text-search-count'),
                     style: theme.textTheme.labelSmall,
                   ),
                   IconButton(
@@ -265,7 +265,7 @@ class WebworkTextSourceState extends State<WebworkTextSource> {
                     icon: const Icon(Icons.keyboard_arrow_up, size: 18),
                   ),
                   IconButton(
-                    key: const Key('webwork-text-search-next'),
+                    key: const Key('tom-text-search-next'),
                     tooltip: 'Next',
                     onPressed: () => _step(1),
                     icon: const Icon(Icons.keyboard_arrow_down, size: 18),
@@ -289,7 +289,7 @@ class WebworkTextSourceState extends State<WebworkTextSource> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
-                      key: const Key('webwork-text-gutter'),
+                      key: const Key('tom-text-gutter'),
                       color: scheme.surfaceContainerLow,
                       padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
                       child: Text(
@@ -313,7 +313,7 @@ class WebworkTextSourceState extends State<WebworkTextSource> {
                           child: Focus(
                             onKeyEvent: _onKey,
                             child: TextField(
-                              key: const Key('webwork-text-source'),
+                              key: const Key('tom-text-source'),
                               controller: _text,
                               focusNode: _focus,
                               readOnly: widget.readOnly,
@@ -348,7 +348,7 @@ class _HighlightController extends TextEditingController {
   _HighlightController({super.text});
 
   ColorScheme? scheme;
-  WebworkSourceHighlighter? highlighter;
+  TomSourceHighlighter? highlighter;
   String query = '';
 
   @override

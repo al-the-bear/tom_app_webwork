@@ -21,13 +21,18 @@ License: BSD-3-Clause (see [LICENSE](LICENSE)).
 | Calendar fields | `lib/src/calendar/` | Date and time entry over `tom_core_calendar`'s UTC storage, shown and read in the `CalendarTimeFrame` the host gives — the device's for a screen, UTC for an all-day date, whose day must not move (`TomDateField`, `TomTimeField`); the repeat control, which builds a rule of the interpreted recurrence subset, writes it back with `CalendarRecurrenceRule.format`, and shows a rule outside the subset read-only and kept exactly as written (`TomRecurrenceField`). |
 | Todo widgets | `lib/src/todo/` | One todo over `tom_worktracker_core`'s shared model: the row (`TomTodoRow` — checkbox, title, badges, row menu; **controlled**, it owns no state and reports every change, so one host writes a document body and another a store), the facet badges a row and a board card both wear (`TomTodoBadges`), and the details editor that edits a copy and returns it (`showTomTodoDetails`, with `TomTodoCandidate` for the dependency picker and `tomCopyTodoDetails`). |
 | Readable colours | `lib/src/colour/` | A hue kept and its lightness moved until it meets WCAG AA on its background (`tomReadableOn`), a tinted chip's three colours from one hue (`tomTintedChip`), and the ratio both use (`tomContrastRatio`). |
+| File editor host | `lib/src/file_editor/` | What a file editor asks of the application: the file's `tom_forge_files` session, its name and path, undo and redo routed through the application, a notice, the protected clipboard (`TomFileEditorHost`); for YAML the schema cache (`TomYamlEditorHost`, `TomSchemaCache` — the schema a file names in its `# yaml-language-server: $schema=` comment, resolved against the file and compiled once); for Markdown the view mode, an anchor to open at, links and optional rich editing (`TomMarkdownEditorHost`, `TomMarkdownRichEditing`). The source editor every file editor edits in (`TomTextSource`: monospaced, line numbers, highlighting, find, undo and redo reaching the host), and the session as a `Listenable` (`TomFileSessionListenable`). |
+| Text editor | `lib/src/text_editor/` | Any text file (`TomTextFileEditor`): the header names the encoding and line endings the session writes back (`tomEncodingLabel`, `tomLineEndingsOf`); a file over the session's size limit is read-only with the reason. |
+| `.env` editor | `lib/src/env_editor/` | A `.env` file as a table of entries (`TomEnvFileEditor`) over `tom_forge_files`' codec: section headings, commented-out entries by their checkbox, every edit one line. **Show values** is off on every open; a hidden value is a link offering *Copy* through the host's protected clipboard, *Show* for that one value and *Edit…* in a masked field; the raw view is masked and read-only while the switch is off. No value reaches a label, a history entry, a notice or an error. |
+| YAML editor | `lib/src/yaml_editor/` | A YAML file as a collapsible tree beside its source (`TomYamlFileEditor`): a node selects its text, a parse error stands at its line over the greyed last good tree, and the schema the file names is applied with each finding listed at its line. |
+| Markdown editor | `lib/src/markdown_editor/` | A Markdown file rendered, as source, or split with the rendered side following (`TomMarkdownFileEditor`), with an outline of its headings in all three (`tomMarkdownOutline`). The reader (`TomMarkdownRendered`) draws the GitHub-flavoured AST and keeps front matter and HTML comments visible; an image on the web is fetched and any other read through the file's own file system. An anchor link scrolls; every other link is the host's. Rich editing in the rendered view is offered only when the host has it and its check says the file comes back byte for byte; otherwise the reader names what would change and offers the source. |
 | Sync status | `lib/src/sync_status/` | How a `tom_core_sync` status reads to a person (`TomSyncPresentation.of` over a `TomSyncSummary`: one line, a tooltip, a tone, the action it asks for — the key prompt or the merge view — and an upload ring), and the status-line widget that shows it (`TomSyncIndicator`). |
 
 ## Entry points
 
 | Import | Holds | Platforms |
 | --- | --- | --- |
-| `package:tom_reusable_ui/tom_reusable_ui.dart` | `TomClipboardPlacement`, `TomPlaceOnClipboard`, `TomPrintHtml`, `TomFlutterClipboardPort`, the credential prompts, the merge view, the sync status, the AI trail, the calendar fields, the todo widgets, the readable colours | all (no `dart:io`, no `package:web`) |
+| `package:tom_reusable_ui/tom_reusable_ui.dart` | `TomClipboardPlacement`, `TomPlaceOnClipboard`, `TomPrintHtml`, `TomFlutterClipboardPort`, the credential prompts, the merge view, the sync status, the AI trail, the calendar fields, the todo widgets, the readable colours, the file editors | all (no `dart:io`, no `package:web`) |
 | `package:tom_reusable_ui/desktop.dart` | the above, plus `TomRichClipboard`, `TomDesktopClipboardPort`, `tomPrintHtmlWithPlatform`, `TomPlatformSecretStore`, and the pure builders `tomCfHtml`, `tomWindowsText`, `tomAppleScriptClipboardProgram` | macOS, Linux, Windows |
 | `package:tom_reusable_ui/web.dart` | the above portable part, plus `tomPlaceOnBrowserClipboard`, `tomPrintHtmlInBrowser` | browser (a VM test gets stubs answering "could not") |
 
@@ -111,6 +116,44 @@ final trail = TomAiTrailController(trails: trails)
 Widget panel() => TomAiTrailView(controller: trail);
 ```
 
+A file editor over an application's own file:
+
+```dart
+import 'package:flutter/material.dart';
+import 'package:tom_forge_core/io.dart';
+import 'package:tom_forge_files/tom_forge_files.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+
+class NotesHost implements TomFileEditorHost {
+  NotesHost(this.session, this.clipboard);
+  @override
+  final ForgeFileSession session;
+  final Future<void> Function(String) clipboard;
+  @override
+  String get name => session.path.split('/').last;
+  @override
+  String get filePath =>
+      session.fileSystem.root.resolve(session.path).toFilePath();
+  @override
+  Future<void> undo(BuildContext context) => session.undo();
+  @override
+  Future<void> redo(BuildContext context) => session.redo();
+  @override
+  void notice(BuildContext context, String message, {required String kind}) =>
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+  @override
+  Future<void> copyProtected(String value) => clipboard(value);
+}
+
+Future<Widget> openEnv(String folder) async {
+  final session = ForgeFileSession(
+      fileSystem: ForgeLocalFileSystem(folder), path: '.env');
+  await session.load();
+  return TomEnvFileEditor(host: NotesHost(session, (v) async {}));
+}
+```
+
 ## What a host application provides
 
 The Dart halves run everywhere; three things need native code in the host
@@ -152,5 +195,10 @@ a notice reaching the host's surface, and the calendar fields — a time
 and a date read and written in the frame given, an all-day date that keeps
 its day, and the repeat control over Apple's yearly rule and a rule it does
 not edit, the todo row reporting a toggle and a commit while changing nothing
-itself, the badges, the details editor returning a copy, and the readable
-colours.
+itself, the badges, the details editor returning a copy, the readable
+colours, and the file editors over a test host and an in-memory file system —
+the text editor's format line and splice, the `.env` table with no value on
+screen until asked, the copy through the host and the masked raw view, the
+YAML tree, selection, parse error and schema findings, and the Markdown
+reader, outline, find, links through the host, images read through the file
+system, and rich editing offered only where its check passes.

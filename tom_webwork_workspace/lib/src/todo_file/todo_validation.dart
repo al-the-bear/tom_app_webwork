@@ -6,7 +6,7 @@
 /// to, so the editor shows it on that row.
 library;
 
-import '../text/schema_cache.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_worktracker_core/todo.dart';
 
 /// One finding: on todo [index], or on the file when [index] is null.
@@ -49,11 +49,11 @@ class WebworkTodoFileValidation {
 
 /// Validates [file], whose absolute path is [filePath].
 ///
-/// The schema is found and compiled by the shared [WebworkSchemaCache].
+/// The schema is found and compiled by the shared [TomSchemaCache].
 class WebworkTodoFileValidator {
   WebworkTodoFileValidator({required this.schemas});
 
-  final WebworkSchemaCache schemas;
+  final TomSchemaCache schemas;
 
   Future<WebworkTodoFileValidation> validate(
     TomTodoFile file,
@@ -92,7 +92,7 @@ class WebworkTodoFileValidator {
       ...file.header,
       'todos': [for (final e in file.entries) e.raw],
     };
-    final result = schema.validate(webworkJsonOf(instance));
+    final result = schema.validate(tomJsonOf(instance));
     for (final error in result.errors) {
       final m = RegExp(r'^/todos/(\d+)(.*)$').firstMatch(error.instancePath);
       issues.add(

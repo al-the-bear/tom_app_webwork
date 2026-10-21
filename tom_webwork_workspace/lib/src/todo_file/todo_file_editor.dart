@@ -19,7 +19,7 @@ import 'package:tom_worktracker_core/todo.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 import '../file_tab_view.dart';
-import '../yaml/yaml_file_editor.dart';
+import '../file_tab_host.dart';
 import '../workspace_host.dart';
 import 'todo_aggregate.dart';
 import 'todo_file_board.dart';
@@ -209,9 +209,11 @@ class _TodoFileEditorState extends State<WebworkTodoFileEditor> {
                     host: widget.host,
                     root: widget.tab.root,
                   ),
-                WebworkTodoFileView.source => WebworkYamlFileEditor(
-                    host: widget.host,
-                    tab: widget.tab,
+                WebworkTodoFileView.source => TomYamlFileEditor(
+                    host: WebworkFileTabHost(
+                      workspace: widget.host,
+                      tab: widget.tab,
+                    ),
                   ),
               },
             ),

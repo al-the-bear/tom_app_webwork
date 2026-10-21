@@ -193,8 +193,8 @@ void main() {
         'its encoding and line endings named',
     (tester) async {
       await _boot(tester, path: 'garden/water.sh');
-      expect(find.byKey(const Key('webwork-text-editor')), findsOneWidget);
-      expect(find.byKey(const Key('webwork-text-gutter')), findsOneWidget);
+      expect(find.byKey(const Key('tom-text-editor')), findsOneWidget);
+      expect(find.byKey(const Key('tom-text-gutter')), findsOneWidget);
       await _shot(tester, 'text');
     },
   );
@@ -205,10 +205,10 @@ void main() {
         'commented-out entry told apart, every value hidden',
     (tester) async {
       await _boot(tester, path: 'garden/service.env');
-      expect(find.byKey(const Key('webwork-env-table')), findsOneWidget);
+      expect(find.byKey(const Key('tom-env-table')), findsOneWidget);
       expect(
         tester
-            .widget<Switch>(find.byKey(const Key('webwork-env-show-values')))
+            .widget<Switch>(find.byKey(const Key('tom-env-show-values')))
             .value,
         isFalse,
       );
@@ -225,7 +225,7 @@ void main() {
       await _boot(tester, path: 'garden/service.env');
       await tester.tap(find.text('Raw'));
       await _real(tester);
-      expect(find.byKey(const Key('webwork-text-source')), findsOneWidget);
+      expect(find.byKey(const Key('tom-text-source')), findsOneWidget);
       _noSecretOnScreen(tester);
       await _shot(tester, 'env_raw_masked');
     },
@@ -237,8 +237,8 @@ void main() {
         'the schema finding at its line',
     (tester) async {
       await _boot(tester, path: 'garden/service.yaml');
-      expect(find.byKey(const Key('webwork-yaml-tree')), findsOneWidget);
-      expect(find.byKey(const Key('webwork-yaml-issues')), findsOneWidget);
+      expect(find.byKey(const Key('tom-yaml-tree')), findsOneWidget);
+      expect(find.byKey(const Key('tom-yaml-issues')), findsOneWidget);
       expect(find.text('1 problem'), findsOneWidget);
       await _shot(tester, 'yaml');
     },

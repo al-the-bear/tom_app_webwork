@@ -1,68 +1,56 @@
-/// D36 §8: a Markdown file in a tab — rendered, source, or both side by side,
-/// with an outline of its headings in all three.
+/// A Markdown file in a tab — rendered, source, or both side by side, with an
+/// outline of its headings in all three.
 ///
 /// Source is the editing surface. Editing in the rendered view is offered
-/// only when the file survives the round trip through the D6 block model
-/// byte for byte (`webworkMarkdownRoundTrip`); otherwise the rendered view is
-/// a reader that says which construct would change and offers the source.
-/// Every edit goes through the file's session, as one grouped entry per burst
-/// of typing, so a save writes only the bytes that changed.
+/// only when the host offers rich editing and its check says the file comes
+/// back byte for byte; otherwise the rendered view is a reader that says
+/// which construct would change and offers the source. Every edit goes
+/// through the file's session, as one grouped entry per burst of typing, so a
+/// save writes only the bytes that changed.
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:tom_forge_files/tom_forge_files.dart';
-import 'package:tom_webwork_documents/tom_webwork_documents.dart';
-import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-import '../file_tab_view.dart';
-import '../reveal.dart';
-import '../text/text_source.dart';
-import '../workspace_host.dart';
+import '../file_editor/file_editor_host.dart';
+import '../file_editor/session_listenable.dart';
+import '../file_editor/text_source.dart';
+import 'markdown_highlight.dart';
 import 'markdown_outline.dart';
 import 'markdown_render.dart';
-import 'markdown_highlight.dart';
 
-/// A Markdown file's editor, inside its file tab.
-class WebworkMarkdownFileEditor extends StatefulWidget {
-  const WebworkMarkdownFileEditor({
-    super.key,
-    required this.host,
-    required this.tab,
-  });
+/// A Markdown file's editor.
+class TomMarkdownFileEditor extends StatefulWidget {
+  const TomMarkdownFileEditor({super.key, required this.host});
 
-  final WebworkLocalWorkspaceHost host;
-  final WebworkFileTab tab;
+  final TomMarkdownEditorHost host;
 
   @override
-  State<WebworkMarkdownFileEditor> createState() => _MarkdownEditorState();
+  State<TomMarkdownFileEditor> createState() => _MarkdownEditorState();
 }
 
-class _MarkdownEditorState extends State<WebworkMarkdownFileEditor> {
-  final GlobalKey<WebworkTextSourceState> _source = GlobalKey();
-  final GlobalKey<WebworkMarkdownWysiwygState> _wysiwyg = GlobalKey();
+class _MarkdownEditorState extends State<TomMarkdownFileEditor> {
+  final GlobalKey<TomTextSourceState> _source = GlobalKey();
+  final TomMarkdownRichController _rich = TomMarkdownRichController();
   final ScrollController _rendered = ScrollController();
   final ScrollController _sourceScroll = ScrollController();
   final List<GlobalKey> _headingKeys = [];
 
   String? _gateText;
-  WebworkMarkdownRoundTrip? _gate;
+  TomMarkdownRoundTripVerdict? _gate;
 
   @override
   void initState() {
     super.initState();
     _sourceScroll.addListener(_follow);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final anchor = widget.host.takeSelection(widget.tab);
+    final anchor = widget.host.takeAnchor();
     if (anchor != null) {
       WidgetsBinding.instance
-          .addPostFrameCallback((_) => _followLink('#$anchor'));
+          .addPostFrameCallback((_) => unawaited(_followLink('#$anchor')));
     }
   }
 
@@ -74,14 +62,16 @@ class _MarkdownEditorState extends State<WebworkMarkdownFileEditor> {
     super.dispose();
   }
 
-  ForgeFileSession get _session => WebworkFileSessionScope.of(context);
+  ForgeFileSession get _session => widget.host.session;
 
-  WebworkMarkdownRoundTrip _gateFor(String text) {
+  TomMarkdownRoundTripVerdict? _gateFor(String text) {
+    final rich = widget.host.richEditing;
+    if (rich == null) return null;
     if (_gateText != text) {
       _gateText = text;
-      _gate = webworkMarkdownRoundTrip(text);
+      _gate = rich.check(text);
     }
-    return _gate!;
+    return _gate;
   }
 
   /// The split view's rendered pane follows the source's scroll position.
@@ -95,21 +85,17 @@ class _MarkdownEditorState extends State<WebworkMarkdownFileEditor> {
   }
 
   void _edit(String text) =>
-      _session.edit(text, 'Edit ${widget.tab.name}', group: 'typing');
+      _session.edit(text, 'Edit ${widget.host.name}', group: 'typing');
 
-  void _setMode(WebworkViewMode mode) {
-    WebworkAppState.of(context).workspace.setViewMode(widget.tab, mode);
-  }
-
-  void _jump(List<WebworkMarkdownHeading> outline, int index) {
-    final mode = widget.tab.viewMode;
-    if (mode != WebworkViewMode.rendered) {
+  void _jump(List<TomMarkdownHeading> outline, int index) {
+    final mode = widget.host.viewMode;
+    if (mode != TomMarkdownViewMode.rendered) {
       _source.currentState?.jumpToLine(outline[index].line);
     }
-    if (mode != WebworkViewMode.source) {
-      final wysiwyg = _wysiwyg.currentState;
-      if (wysiwyg != null) {
-        wysiwyg.jumpToHeading(index);
+    if (mode != TomMarkdownViewMode.source) {
+      final jump = _rich.jumpToHeading;
+      if (jump != null) {
+        jump(index);
       } else if (index < _headingKeys.length) {
         final ctx = _headingKeys[index].currentContext;
         if (ctx != null) {
@@ -120,25 +106,19 @@ class _MarkdownEditorState extends State<WebworkMarkdownFileEditor> {
     }
   }
 
-  /// D36 §8.1: an anchor scrolls, a relative file opens in a tab, a folder
-  /// is revealed in the tree, a web address opens outside.
+  /// An anchor scrolls to its heading; every other link is the host's.
   Future<void> _followLink(String href) async {
-    final messenger = ScaffoldMessenger.maybeOf(context);
     void say(String text) =>
-        webworkShowNotice(messenger, kind: 'markdown-link', message: text);
+        widget.host.notice(context, text, kind: 'markdown-link');
     final uri = Uri.tryParse(href);
     if (uri == null || href.isEmpty) return;
-    if (uri.hasScheme && uri.scheme != 'file') {
-      if (!await webworkOpenExternal(href)) say('Could not open $href.');
-      return;
-    }
-    final path = Uri.decodeFull(uri.path);
-    final fragment = uri.hasFragment ? uri.fragment : null;
-    if (path.isEmpty) {
-      if (fragment == null) return;
-      final outline = webworkMarkdownOutline(_session.text);
-      final index = outline.indexWhere(
-          (h) => h.slug == fragment.toLowerCase());
+    final local = !uri.hasScheme || uri.scheme == 'file';
+    if (local && uri.path.isEmpty) {
+      if (!uri.hasFragment) return;
+      final fragment = uri.fragment;
+      final outline = tomMarkdownOutline(_session.text);
+      final index =
+          outline.indexWhere((h) => h.slug == fragment.toLowerCase());
       if (index == -1) {
         say('No heading "#$fragment" in this file.');
       } else {
@@ -146,68 +126,65 @@ class _MarkdownEditorState extends State<WebworkMarkdownFileEditor> {
       }
       return;
     }
-    final target = p.posix.normalize(p.posix.join(
-      p.posix.dirname(widget.tab.path),
-      path,
-    ));
-    if (target.startsWith('..') || p.posix.isAbsolute(target)) {
-      say('$path is outside ${widget.tab.root}.');
-      return;
-    }
-    final tree = widget.host.treeFor(widget.tab.root);
-    final entry = await tree.stat(tree.uriOf(target == '.' ? '' : target));
-    if (!mounted) return;
-    if (entry == null) {
-      say('Not found: $target');
-      return;
-    }
-    if (entry.isDirectory &&
-        webworkFileKindOf(entry.name, isDirectory: true) == null) {
-      final app = WebworkAppState.of(context);
-      widget.host.browser.revealFolder(target);
-      app.workspace.setActivityArea(WebworkActivityArea.workspace);
-      return;
-    }
-    if (fragment != null) {
-      widget.host.openTodo(widget.tab.root, target, fragment);
+    final problem = await widget.host.openLink(href);
+    if (problem != null && mounted) say(problem);
+  }
+
+  /// Reads an image the file names, through its own file system.
+  Future<Uint8List?> _image(String src) async {
+    final fs = _session.fileSystem;
+    final Uri uri;
+    if (p.posix.isAbsolute(src)) {
+      uri = Uri.file(src);
     } else {
-      WebworkAppState.of(context)
-          .workspace
-          .openFile(root: widget.tab.root, path: target);
+      final path = p.posix.normalize(
+          p.posix.join(p.posix.dirname(_session.path), src));
+      if (path.startsWith('..')) return null;
+      uri = fs.uriOf(path);
     }
+    if (await fs.stat(uri) == null) return null;
+    return (await fs.read(uri)).bytes;
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: TomFileSessionListenable(_session),
+        builder: (context, _) => _build(context),
+      );
+
+  Widget _build(BuildContext context) {
     final session = _session;
     final text = session.text;
     final readOnly = session.readOnlyReason != null;
-    final mode = widget.tab.viewMode;
-    final outline = webworkMarkdownOutline(text);
-    // The round trip re-encodes the whole file; only the rendered view needs
-    // its answer, so the source view does not pay for it per keystroke.
-    final gate = mode == WebworkViewMode.rendered ? _gateFor(text) : null;
-    final directory = p.dirname(widget.host.absolutePath(widget.tab));
-    Widget reader() => WebworkMarkdownRendered(
+    final mode = widget.host.viewMode;
+    final outline = tomMarkdownOutline(text);
+    // The check re-encodes the whole file; only the rendered view needs its
+    // answer, so the source view does not pay for it per keystroke.
+    final gate = mode == TomMarkdownViewMode.rendered ? _gateFor(text) : null;
+    final rich = widget.host.richEditing;
+    Widget reader() => TomMarkdownRendered(
           markdown: text,
-          directory: directory,
+          images: _image,
           onLink: (href) => unawaited(_followLink(href)),
           controller: _rendered,
           headingKeys: _headingKeys,
         );
-    Widget source() => WebworkTextSource(
+    Widget source() => TomTextSource(
           key: _source,
-          highlighter: webworkMarkdownHighlight,
+          highlighter: tomMarkdownHighlight,
           text: text,
           readOnly: readOnly,
           onChanged: _edit,
-          onUndo: () => unawaited(widget.host.undo(context, widget.tab)),
-          onRedo: () => unawaited(widget.host.redo(context, widget.tab)),
+          onUndo: () => unawaited(widget.host.undo(context)),
+          onRedo: () => unawaited(widget.host.redo(context)),
           verticalController: _sourceScroll,
         );
+    if (mode != TomMarkdownViewMode.rendered || rich == null) {
+      _rich.jumpToHeading = null;
+    }
     final Widget body = switch (mode) {
-      WebworkViewMode.source => source(),
-      WebworkViewMode.split => Row(
+      TomMarkdownViewMode.source => source(),
+      TomMarkdownViewMode.split => Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(child: source()),
@@ -215,39 +192,45 @@ class _MarkdownEditorState extends State<WebworkMarkdownFileEditor> {
             Expanded(child: reader()),
           ],
         ),
-      WebworkViewMode.rendered => !readOnly && gate!.identical
-          ? WebworkMarkdownWysiwyg(
-              key: _wysiwyg,
+      TomMarkdownViewMode.rendered => !readOnly &&
+              rich != null &&
+              gate != null &&
+              gate.identical
+          ? rich.build(
               markdown: text,
               onChanged: (next) => _session.edit(
-                  next, 'Edit ${widget.tab.name}',
+                  next, 'Edit ${widget.host.name}',
                   group: 'wysiwyg'),
               // Cmd/Ctrl-click follows a link as the reader's click does.
               onOpenLink: (href) => unawaited(_followLink(href)),
+              controller: _rich,
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (!readOnly) _readOnlyBanner(context, gate!),
+                if (!readOnly && gate != null) _readOnlyBanner(context, gate),
                 Expanded(child: reader()),
               ],
             ),
     };
     return Column(
-      key: const Key('webwork-markdown-editor'),
+      key: const Key('tom-markdown-editor'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _toolbar(context, mode, outline, readOnly),
+        _toolbar(context, mode, outline, session.readOnlyReason),
         const Divider(height: 1),
         Expanded(child: body),
       ],
     );
   }
 
-  Widget _readOnlyBanner(BuildContext context, WebworkMarkdownRoundTrip gate) {
+  Widget _readOnlyBanner(
+    BuildContext context,
+    TomMarkdownRoundTripVerdict gate,
+  ) {
     final scheme = Theme.of(context).colorScheme;
     return Material(
-      key: const Key('webwork-markdown-readonly'),
+      key: const Key('tom-markdown-readonly'),
       color: scheme.surfaceContainerHighest,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -259,13 +242,14 @@ class _MarkdownEditorState extends State<WebworkMarkdownFileEditor> {
               child: Text(
                 'Read-only here: editing in this view would rewrite '
                 '${gate.construct} on line ${gate.line}.',
-                key: const Key('webwork-markdown-readonly-reason'),
+                key: const Key('tom-markdown-readonly-reason'),
                 style: Theme.of(context).textTheme.labelMedium,
               ),
             ),
             TextButton.icon(
-              key: const Key('webwork-markdown-edit-source'),
-              onPressed: () => _setMode(WebworkViewMode.source),
+              key: const Key('tom-markdown-edit-source'),
+              onPressed: () =>
+                  widget.host.setViewMode(TomMarkdownViewMode.source),
               icon: const Icon(Icons.code, size: 16),
               label: const Text('Edit source'),
             ),
@@ -277,44 +261,44 @@ class _MarkdownEditorState extends State<WebworkMarkdownFileEditor> {
 
   Widget _toolbar(
     BuildContext context,
-    WebworkViewMode mode,
-    List<WebworkMarkdownHeading> outline,
-    bool readOnly,
+    TomMarkdownViewMode mode,
+    List<TomMarkdownHeading> outline,
+    String? readOnlyReason,
   ) =>
       Padding(
         padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
         child: Row(
           children: [
-            SegmentedButton<WebworkViewMode>(
-              key: const Key('webwork-markdown-mode'),
+            SegmentedButton<TomMarkdownViewMode>(
+              key: const Key('tom-markdown-mode'),
               showSelectedIcon: false,
               segments: const [
                 ButtonSegment(
-                  value: WebworkViewMode.rendered,
+                  value: TomMarkdownViewMode.rendered,
                   label: Text('Rendered'),
                 ),
                 ButtonSegment(
-                  value: WebworkViewMode.source,
+                  value: TomMarkdownViewMode.source,
                   label: Text('Source'),
                 ),
                 ButtonSegment(
-                  value: WebworkViewMode.split,
+                  value: TomMarkdownViewMode.split,
                   label: Text('Split'),
                 ),
               ],
               selected: {mode},
-              onSelectionChanged: (v) => _setMode(v.first),
+              onSelectionChanged: (v) => widget.host.setViewMode(v.first),
             ),
             const SizedBox(width: 8),
             PopupMenuButton<int>(
-              key: const Key('webwork-markdown-outline'),
+              key: const Key('tom-markdown-outline'),
               enabled: outline.isNotEmpty,
               tooltip: 'Outline',
               onSelected: (i) => _jump(outline, i),
               itemBuilder: (context) => [
                 for (var i = 0; i < outline.length; i++)
                   PopupMenuItem(
-                    key: Key('webwork-markdown-outline-$i'),
+                    key: Key('tom-markdown-outline-$i'),
                     value: i,
                     child: Padding(
                       padding: EdgeInsets.only(
@@ -336,16 +320,16 @@ class _MarkdownEditorState extends State<WebworkMarkdownFileEditor> {
                 ),
               ),
             ),
-            if (mode != WebworkViewMode.rendered)
+            if (mode != TomMarkdownViewMode.rendered)
               IconButton(
-                key: const Key('webwork-markdown-find'),
+                key: const Key('tom-markdown-find'),
                 tooltip: 'Find in file',
                 onPressed: () => _source.currentState?.openSearch(),
                 icon: const Icon(Icons.search, size: 18),
               ),
             const Spacer(),
-            if (readOnly)
-              Text(WebworkFileSessionScope.of(context).readOnlyReason!,
+            if (readOnlyReason != null)
+              Text(readOnlyReason,
                   style: Theme.of(context).textTheme.labelSmall),
           ],
         ),

@@ -1,4 +1,4 @@
-/// D36 §8.1: Markdown highlighting for the source editor — heading lines,
+/// Markdown highlighting for the source editor — heading lines,
 /// list markers, fences and their code, HTML comments, block quotes, inline
 /// code, emphasis and links.
 library;
@@ -6,7 +6,7 @@ library;
 import 'package:flutter/material.dart';
 
 /// Spans covering [text], highlighted as Markdown.
-List<InlineSpan> webworkMarkdownHighlight(String text, ColorScheme colors) {
+List<InlineSpan> tomMarkdownHighlight(String text, ColorScheme colors) {
   final spans = <InlineSpan>[];
   final lines = text.split('\n');
   var fenced = false;

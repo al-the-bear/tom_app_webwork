@@ -128,9 +128,6 @@ original authors published.
 | `cupertino_icons` | <https://pub.dev/packages/cupertino_icons>, Vladimir Kharlampidi and the Flutter Authors | MIT | `tom_webwork_app`, `tom_webwork_web` |
 | `file_picker` | <https://pub.dev/packages/file_picker>, Miguel Ruivo | MIT | `tom_webwork_forge` |
 | `file_selector` | <https://pub.dev/packages/file_selector>, the Flutter Authors | BSD-3-Clause | `tom_webwork_app` |
-| `highlight` | <https://pub.dev/packages/highlight>, Rongjian Zhang | MIT | `tom_webwork_workspace` — fenced code in a Markdown file's rendered view (D36 §8.1) |
-| `json_schema` | <https://pub.dev/packages/json_schema>, Workiva Inc. | BSL-1.0 | `tom_webwork_workspace` — a todo file is validated against the schema it names (D36 §7.3) |
-| `markdown` | <https://pub.dev/packages/markdown>, the Dart project authors | BSD-3-Clause | `tom_webwork_workspace` — the AST a Markdown file's rendered view is drawn from (D36 §8.1); `tom_reusable_ui` — the AI trail's answer text (D13 §12.5) |
 | `meta` | <https://pub.dev/packages/meta>, the Dart project authors | BSD-3-Clause | `tom_webwork_core` |
 | `path` | <https://pub.dev/packages/path>, the Dart project authors | BSD-3-Clause | `tom_webwork_core`, `tom_webwork_workspace`, `tom_webwork_desktop`, `tom_webwork_testkit`; `tom_webwork_build`, which is CI tooling and is not shipped |
 | `path_provider` | <https://pub.dev/packages/path_provider>, the Flutter Authors | BSD-3-Clause | `tom_webwork_app` |
@@ -140,11 +137,11 @@ original authors published.
 | `url_launcher` | <https://pub.dev/packages/url_launcher>, the Flutter Authors | BSD-3-Clause | `tom_webwork_passwords` — the D10 §5 open-in-browser affordance on a password section's URL field |
 | `uuid` | <https://pub.dev/packages/uuid>, Yulian Kuncheff | MIT | `tom_webwork_core`, `_ui`, `_app`, `_todos`, `_calendars`, `_scripts` |
 | `web` | <https://pub.dev/packages/web>, the Dart project authors | BSD-3-Clause | `tom_webwork_web`; `tom_reusable_ui` — the browser print dialog and clipboard |
-| `yaml` | <https://pub.dev/packages/yaml>, the Dart project authors and Kirill Simonov | MIT | `tom_webwork_core`, `_documents`, `_spreadsheets`, `_workspace`; `tom_webwork_build`, which is CI tooling and is not shipped |
+| `yaml` | <https://pub.dev/packages/yaml>, the Dart project authors and Kirill Simonov | MIT | `tom_webwork_core`, `_documents`, `_spreadsheets`; `tom_webwork_build`, which is CI tooling and is not shipped |
 | `tom_build_base` | <https://pub.dev/packages/tom_build_base>, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_build`, which is CI tooling and is not shipped — the workspace's command-line framework |
 | `tom_d4rt_dcli` | <https://github.com/al-the-bear/tom_d4rt>, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_scripts` |
 | `tom_basics` | <https://pub.dev/packages/tom_basics>, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_ai`, `_app`, `_calendars`, `_desktop`, `_documents`, `_forge`, `_passwords`, `_scripts`, `_spreadsheets`, `_ui`, `_web`, `_workspace`; `tom_reusable_ui` — the structured diagnostics port and its file sink, and the small utilities (cancellation, hashing, YAML, globs, the protected clipboard) |
-| `tom_reusable_ui` | this repository, `reusable/tom_reusable_ui`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_ui`, `_app`, `_desktop`, `_forge`, `_web` — the two-flavour clipboard, the protected-clipboard bindings, the print path and the platform keychain (over `flutter_secure_storage`) |
+| `tom_reusable_ui` | this repository, `reusable/tom_reusable_ui`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_ui`, `_app`, `_desktop`, `_forge`, `_web`, `_workspace` — the two-flavour clipboard, the protected-clipboard bindings, the print path and the platform keychain (over `flutter_secure_storage`), the AI trail view, whose answers are rendered over `markdown`, and the text, `.env`, YAML and Markdown file editors (over `markdown`, MIT `highlight`, BSL-1.0 `json_schema` and `yaml`) |
 | `tom_core_llm` | Tom workspace, `tom_ai/core/tom_core_llm`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_ai`, `_app`, `_testkit`, `_ui`; `tom_reusable_ui` — the provider contract, the run-event union with its run account, the AI sessions and trails, the live-trail and summary-trail formats with their file writer, and the Node search |
 | `tom_core_agent_tools` | Tom workspace, `tom_ai/core/tom_core_agent_tools`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_ai`, `_app`, `_scripts`, `_ui`, `_web` — the agent tool framework: declared tools and their registry, the permission scope and its gate order, the invocation record with execution consent, the audit trail, the native and in-process MCP presentations, and preview-then-apply runs |
 | `tom_core_formula` | Tom workspace, `tom_ai/core/tom_core_formula`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_app`, `_scripts`, `_spreadsheets`, `_ui`; `_forge` and `_views` in tests — the formula engine: the grammar and printer, the function library, dependency-tracked recalculation across sheets, lowering to Dart, the evaluation-backend port, and the conformance corpus |
@@ -159,7 +156,7 @@ original authors published.
 | `tom_crypto` | <https://pub.dev/packages/tom_crypto>, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_passwords` — the protected value a password is held in |
 | `tom_github_api` | Tom workspace, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_app`, `_web` |
 | `tom_forge_core` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_forge`, `_ui`, `_workspace` — the undo machinery, and the file system every workspace read and write goes through |
-| `tom_forge_files` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_workspace`, `_app` — the per-file editing session, the tree filter with its presets, and the `.env` codec |
+| `tom_forge_files` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_workspace`, `_app`; `tom_reusable_ui` — the per-file editing session the file editors edit through, the tree filter with its presets, and the `.env` codec |
 | `tom_forge_ui` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_forge` |
 | `tom_editors_shared` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_forge` |
 | `tom_dart_editor` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_views`, `tom_webwork_app`, `tom_webwork_web` |
