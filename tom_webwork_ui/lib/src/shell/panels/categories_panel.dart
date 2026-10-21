@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tom_core_query/tom_core_query.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../app_state.dart';
@@ -107,7 +108,7 @@ class _WebworkCategoriesPanelState extends State<WebworkCategoriesPanel> {
       [
         for (final entry in entries)
           if (entry.categoriesEffective
-              .any((c) => webworkCoversPath(category, c)))
+              .any((c) => tomCoversPath(category, c)))
             entry,
       ];
 }

@@ -169,7 +169,7 @@ void main() {
 
     expect(
       built.todos.entries
-          .where((e) => e.source == WebworkIndexSource.collaboration)
+          .where((e) => e.origin == WebworkIndexSource.collaboration)
           .single
           .payload
           .id,
@@ -177,7 +177,7 @@ void main() {
     );
     expect(
       built.events.entries
-          .where((e) => e.source == WebworkIndexSource.collaboration)
+          .where((e) => e.origin == WebworkIndexSource.collaboration)
           .single
           .payload
           .id,
@@ -207,7 +207,7 @@ void main() {
 
     expect(
       built.todos.entries
-          .where((e) => e.source == WebworkIndexSource.collaboration)
+          .where((e) => e.origin == WebworkIndexSource.collaboration)
           .single
           .payload
           .title,
@@ -215,7 +215,7 @@ void main() {
     );
     expect(
       built.events.entries
-          .where((e) => e.source == WebworkIndexSource.collaboration)
+          .where((e) => e.origin == WebworkIndexSource.collaboration)
           .single
           .payload
           .title,
@@ -241,7 +241,7 @@ void main() {
     );
     expect(
       built.todos.entries
-          .where((e) => e.source == WebworkIndexSource.collaboration)
+          .where((e) => e.origin == WebworkIndexSource.collaboration)
           .single
           .payload
           .id,

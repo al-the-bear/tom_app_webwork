@@ -117,13 +117,13 @@ void webworkUseFormulaBackend(FormulaEvaluationBackend backend) {
 /// Both backends read cells only through a sheet, so the rule cannot be
 /// applied by one and forgotten by the other.
 final class WebworkLookupSheet implements WebworkFormulaSheet {
-  final FormulaValue Function(CellAddress address) lookup;
+  final FormulaValue Function(CellAddress address) _lookup;
 
-  const WebworkLookupSheet(this.lookup);
+  const WebworkLookupSheet(this._lookup);
 
   @override
   FormulaValue cell(int row, int column) =>
-      webworkScalarCellValue(lookup(CellAddress(column, row + 1)));
+      webworkScalarCellValue(_lookup(CellAddress(column, row + 1)));
 
   @override
   FormulaValue range(
@@ -135,7 +135,7 @@ final class WebworkLookupSheet implements WebworkFormulaSheet {
       FormulaRange([
         for (var r = topRow; r <= bottomRow; r++)
           for (var c = leftColumn; c <= rightColumn; c++)
-            lookup(CellAddress(c, r + 1)),
+            _lookup(CellAddress(c, r + 1)),
       ]);
 }
 

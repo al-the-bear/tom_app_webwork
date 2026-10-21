@@ -253,11 +253,8 @@ void main() {
     test('WONEQR13-7: it is an instance of the D2 §6a contract — query filters '
         'edges by their source section [1001]', () {
       final index = WebworkBacklinkIndex.build(documents: {locA: docA()});
-      final fromContainers = index.query(
-        const WebworkMatchCondition(types: [WebworkSectionType.container]),
-        today: t0,
-      );
-      expect(fromContainers.map((e) => e.sectionId).toSet(), {idRootA, idPlan});
+      final fromContainers = index.query(const WebworkMatchCondition(types: [WebworkSectionType.container]).lower(today: t0));
+      expect(fromContainers.map((e) => e.ownerId).toSet(), {idRootA, idPlan});
     });
 
     test('WONEQR13-8: it is never persisted — a save with an index open '

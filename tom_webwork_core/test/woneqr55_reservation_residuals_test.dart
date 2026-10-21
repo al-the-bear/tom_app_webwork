@@ -349,20 +349,14 @@ void main() {
         ..attachSection(text)
         ..attachSection(password);
       final index = WebworkBacklinkIndex.build(documents: {'d': document});
-      expect(index.entries.map((e) => e.sectionId).toSet(), {idText, idLogin});
-      final byCategory = index.query(
-        WebworkMatchCondition.fromMap({
+      expect(index.entries.map((e) => e.ownerId).toSet(), {idText, idLogin});
+      final byCategory = index.query(WebworkMatchCondition.fromMap({
           'category': ['finance'],
-        }),
-        today: t0,
-      );
-      expect([for (final e in byCategory) e.sectionId], [idText]);
-      final byType = index.query(
-        WebworkMatchCondition.fromMap({
+        }).lower(today: t0));
+      expect([for (final e in byCategory) e.ownerId], [idText]);
+      final byType = index.query(WebworkMatchCondition.fromMap({
           'type': ['password'],
-        }),
-        today: t0,
-      );
+        }).lower(today: t0));
       expect(byType, isEmpty);
     });
   });

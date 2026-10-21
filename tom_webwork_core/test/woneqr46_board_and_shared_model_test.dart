@@ -20,6 +20,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_query/tom_core_query.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const _idRoot = '00000000-0000-4000-8000-000000000001';
@@ -185,7 +186,7 @@ void main() {
       ).lower(today: _today);
       final statusTerm = query.terms.singleWhere((t) =>
           t.key == WebworkMatchCondition.keyStatus);
-      expect((statusTerm.predicate as WebworkAnyOf).values,
+      expect((statusTerm.predicate as TomAnyOf).values,
           contains('decision-needed'));
     });
 
@@ -492,7 +493,7 @@ void main() {
       final document = _document(board: board);
       final index = WebworkTodoIndex.build(
           sections: document.sections.values.toList());
-      expect(index.query(const WebworkMatchCondition(), today: _today),
+      expect(index.query(const WebworkMatchCondition().lower(today: _today)),
           hasLength(3));
     });
   });

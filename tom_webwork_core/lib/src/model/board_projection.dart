@@ -6,11 +6,11 @@
 /// legitimately appear in two columns at once (§6.4).
 library;
 
-import '../query/index_contract.dart';
+import 'package:tom_core_query/tom_core_query.dart';
+
+import '../query/index_sections.dart';
 import '../categories/category_resolver.dart';
 import '../collaboration/annotation_store.dart';
-import '../query/property_query.dart';
-import '../query/property_sort.dart';
 import '../serialize/plain_text_emitter.dart';
 import '../serialize/section_projection.dart';
 import '../serialize/serialized_block.dart';
@@ -376,7 +376,7 @@ class WebworkBoardProjection {
   /// Item facets read as unset, which is exactly right: a section has no
   /// status, and "unset" makes every item predicate fail rather than
   /// accidentally pass.
-  static WebworkPropertyLookup sectionLookup(
+  static TomPropertyLookup sectionLookup(
     WebworkSection section,
     Set<String> categories,
   ) =>
@@ -388,7 +388,7 @@ class WebworkBoardProjection {
 
   /// The property lookup for an **item** candidate: item facets from the item,
   /// section facets from its owning section.
-  static WebworkPropertyLookup itemLookup(
+  static TomPropertyLookup itemLookup(
     WebworkSection section,
     WebworkTodo item,
     Set<String> categories,
@@ -399,10 +399,10 @@ class WebworkBoardProjection {
             _ => webworkTodoProperty(item, key),
           };
 
-  static WebworkPropertySorter<WebworkBoardCard> _sorterFor(
+  static TomPropertySorter<WebworkBoardCard> _sorterFor(
     WebworkBoardSortKey key,
   ) =>
-      WebworkPropertySorter<WebworkBoardCard>(
+      TomPropertySorter<WebworkBoardCard>(
         value: (card) => switch (key) {
           WebworkBoardSortKey.headline => card.title,
           WebworkBoardSortKey.due => card.item?.due,

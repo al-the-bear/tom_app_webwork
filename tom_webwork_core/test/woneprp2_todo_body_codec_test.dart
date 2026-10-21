@@ -420,12 +420,12 @@ void main() async {
 
       expect(index.entries.length, 5);
       expect(
-        index.entries.where((e) => e.source == WebworkIndexSource.collaboration).length,
+        index.entries.where((e) => e.origin == WebworkIndexSource.collaboration).length,
         1,
       );
       final anchored =
-          index.entries.firstWhere((e) => e.source == WebworkIndexSource.collaboration);
-      expect(anchored.sectionId, idOther);
+          index.entries.firstWhere((e) => e.origin == WebworkIndexSource.collaboration);
+      expect(anchored.ownerId, idOther);
       expect(anchored.payload.title, 'Anchored note');
     });
 
@@ -438,8 +438,8 @@ void main() async {
       expect(entry.payload.estimate, 'P1D');
       expect(entry.payload.tags, ['milestone-alpha', 'codec']);
       expect(entry.payload.dependencies, [idItemB, idItemC]);
-      expect(entry.sectionId, idTasks);
-      expect(entry.source, WebworkIndexSource.section);
+      expect(entry.ownerId, idTasks);
+      expect(entry.origin, WebworkIndexSource.section);
     });
 
     test('WONEPRP2-18: the done group is identified by the shared enums [0727]',

@@ -669,7 +669,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
           WebworkTodoCandidate(
             id: e.payload.id,
             title: e.payload.title.isEmpty ? '(untitled)' : e.payload.title,
-            where: widget.document.sections[e.sectionId]?.headline ?? '',
+            where: widget.document.sections[e.ownerId]?.headline ?? '',
           ),
       ],
       author: TomIdentity.attributionOf(widget.author),

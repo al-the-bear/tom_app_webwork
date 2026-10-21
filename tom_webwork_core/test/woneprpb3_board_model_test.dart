@@ -12,7 +12,7 @@
 ///   bytes, so a scrambled input must canonicalize;
 /// * the exactly-one-of `match`/`manual` gate, `sort`-not-on-manual, and
 ///   unknown-key rejection all fire;
-/// * the evaluator is **facet-agnostic** (S6): it knows `WebworkPropertyQuery`
+/// * the evaluator is **facet-agnostic** (S6): it knows `TomPropertyQuery`
 ///   terms and a lookup function, never `status` or `due` by name. The board
 ///   vocabulary reaches it only by *lowering* — derived, never persisted;
 /// * determinism ships in the first release: unset sorts last **regardless of
@@ -20,6 +20,7 @@
 library;
 
 import 'package:test/test.dart';
+import 'package:tom_core_query/tom_core_query.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 const idRoot = 'd1000000-0000-4a5b-8c6d-000000000001';
@@ -264,9 +265,9 @@ void main() {
 
   group('S6 — the evaluator is facet-agnostic', () {
     test('conjunction over terms, disjunction within a term', () {
-      const query = WebworkPropertyQuery([
-        WebworkQueryTerm('colour', WebworkAnyOf(['red', 'blue'])),
-        WebworkQueryTerm('size', WebworkAnyOf(['large'])),
+      const query = TomPropertyQuery([
+        TomQueryTerm('colour', TomAnyOf(['red', 'blue'])),
+        TomQueryTerm('size', TomAnyOf(['large'])),
       ]);
 
       Object? lookup(Map<String, Object?> row) => null;
@@ -290,23 +291,23 @@ void main() {
     });
 
     test('an empty query matches everything', () {
-      const query = WebworkPropertyQuery([]);
+      const query = TomPropertyQuery([]);
       expect(query.matches((_) => null), isTrue);
     });
 
     test('a set-valued property matches when any member is listed', () {
-      const query = WebworkPropertyQuery([
-        WebworkQueryTerm('category', WebworkAnyOf(['docs'])),
+      const query = TomPropertyQuery([
+        TomQueryTerm('category', TomAnyOf(['docs'])),
       ]);
       expect(query.matches((_) => {'code', 'docs'}), isTrue);
       expect(query.matches((_) => {'code'}), isFalse);
     });
 
     test('hierarchical membership expands to descendants', () {
-      const query = WebworkPropertyQuery([
-        WebworkQueryTerm(
+      const query = TomPropertyQuery([
+        TomQueryTerm(
           'category',
-          WebworkAnyOf(['docs'], hierarchical: true),
+          TomAnyOf(['docs'], hierarchical: true),
         ),
       ]);
       expect(query.matches((_) => {'docs/api'}), isTrue);
@@ -315,19 +316,19 @@ void main() {
       expect(query.matches((_) => {'docsets'}), isFalse);
     });
 
-    test('WebworkUnset matches only a null property', () {
-      const query = WebworkPropertyQuery([
-        WebworkQueryTerm('due', WebworkUnset()),
+    test('TomUnset matches only a null property', () {
+      const query = TomPropertyQuery([
+        TomQueryTerm('due', TomUnset()),
       ]);
       expect(query.matches((_) => null), isTrue);
       expect(query.matches((_) => DateTime.utc(2026, 1, 1)), isFalse);
     });
 
     test('a date window is inclusive on both bounds', () {
-      final query = WebworkPropertyQuery([
-        WebworkQueryTerm(
+      final query = TomPropertyQuery([
+        TomQueryTerm(
           'due',
-          WebworkDateWindow(
+          TomDateWindow(
             from: DateTime.utc(2026, 8, 3),
             to: DateTime.utc(2026, 8, 9),
           ),
@@ -462,13 +463,13 @@ void main() {
 
   group('§5.3 sort determinism', () {
     test('unset sorts last regardless of direction', () {
-      final ascending = WebworkPropertySorter<String>(
+      final ascending = TomPropertySorter<String>(
         value: (id) => {'a': 2, 'b': null, 'c': 1}[id],
         tieBreak: (id) => [id],
       );
       expect(ascending.sorted(['a', 'b', 'c']), ['c', 'a', 'b']);
 
-      final descending = WebworkPropertySorter<String>(
+      final descending = TomPropertySorter<String>(
         value: (id) => {'a': 2, 'b': null, 'c': 1}[id],
         tieBreak: (id) => [id],
         descending: true,
@@ -477,13 +478,13 @@ void main() {
     });
 
     test('ties break by the tie-break key ascending, in both directions', () {
-      final ascending = WebworkPropertySorter<String>(
+      final ascending = TomPropertySorter<String>(
         value: (_) => 1,
         tieBreak: (id) => [id],
       );
       expect(ascending.sorted(['c', 'a', 'b']), ['a', 'b', 'c']);
 
-      final descending = WebworkPropertySorter<String>(
+      final descending = TomPropertySorter<String>(
         value: (_) => 1,
         tieBreak: (id) => [id],
         descending: true,
@@ -493,7 +494,7 @@ void main() {
     });
 
     test('the tie-break is a list — section UUID then item UUID', () {
-      final sorter = WebworkPropertySorter<List<String>>(
+      final sorter = TomPropertySorter<List<String>>(
         value: (_) => 1,
         tieBreak: (pair) => pair,
       );
@@ -512,7 +513,7 @@ void main() {
     });
 
     test('headline sort is case-insensitive', () {
-      final sorter = WebworkPropertySorter<String>(
+      final sorter = TomPropertySorter<String>(
         value: (s) => s,
         tieBreak: (s) => [s],
         caseInsensitive: true,

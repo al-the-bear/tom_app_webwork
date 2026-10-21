@@ -13,7 +13,9 @@
 /// exactly where it would otherwise have grown.
 library;
 
-import '../query/index_contract.dart';
+import 'package:tom_core_query/tom_core_query.dart';
+
+import '../query/index_sections.dart';
 import 'appointment.dart';
 import 'todo.dart';
 import '../categories/category_resolver.dart';
@@ -62,12 +64,12 @@ class WebworkBoardListing {
 
 /// One todo the open set aggregates, with the document it is reachable from.
 ///
-/// Wraps [WebworkIndexEntry<WebworkTodo>] rather than restating it: the todo, its section and
+/// Wraps [TomIndexEntry<WebworkTodo>] rather than restating it: the todo, its section and
 /// its origin are the D8 §3 index's answer and stay that answer. What this adds
 /// is the locator, which is the one thing a document-scoped index cannot know.
 class WebworkWorkspaceTodo {
   final String documentLocator;
-  final WebworkIndexEntry<WebworkTodo> entry;
+  final TomIndexEntry<WebworkTodo> entry;
 
   /// The section the todo lives in (C3) or is anchored on (D11), and that
   /// section's **effective** categories — the two inputs D8 §5.2's evaluator
@@ -85,8 +87,8 @@ class WebworkWorkspaceTodo {
     required this.categories,
   });
 
-  String get sectionId => entry.sectionId;
-  WebworkIndexSource get source => entry.source;
+  String get sectionId => entry.ownerId;
+  WebworkIndexSource get source => entry.origin as WebworkIndexSource;
 
   /// Whether [condition] accepts this todo, evaluated through the **D8 §5.2
   /// grammar itself** (seam S6) rather than by reading fields here. A second
@@ -119,15 +121,15 @@ class WebworkWorkspaceTodo {
 /// panel §9 gives the cross-cutting views to.
 class WebworkWorkspaceEvent {
   final String documentLocator;
-  final WebworkIndexEntry<WebworkAppointment> event;
+  final TomIndexEntry<WebworkAppointment> event;
 
   const WebworkWorkspaceEvent({
     required this.documentLocator,
     required this.event,
   });
 
-  String get sectionId => event.sectionId;
-  WebworkIndexSource get source => event.source;
+  String get sectionId => event.ownerId;
+  WebworkIndexSource get source => event.origin as WebworkIndexSource;
 
   @override
   bool operator ==(Object other) =>
@@ -295,7 +297,7 @@ class WebworkBoardsOverview {
             annotations: annotationsFor?.call(locator),
           );
       for (final event in eventIndex.entries) {
-        if (sectionOwner[event.sectionId] != locator) continue;
+        if (sectionOwner[event.ownerId] != locator) continue;
         events.add(
             WebworkWorkspaceEvent(documentLocator: locator, event: event));
       }
@@ -306,12 +308,12 @@ class WebworkBoardsOverview {
         // Containment is the filter, and it is also the de-duplication: a
         // section lives in exactly one document, so each anchored todo is
         // claimed once however many of its folder's documents are open.
-        if (sectionOwner[todo.sectionId] != locator) continue;
+        if (sectionOwner[todo.ownerId] != locator) continue;
         todos.add(WebworkWorkspaceTodo(
           documentLocator: locator,
           entry: todo,
-          section: sectionById[todo.sectionId]!,
-          categories: categoriesById[todo.sectionId]!,
+          section: sectionById[todo.ownerId]!,
+          categories: categoriesById[todo.ownerId]!,
         ));
       }
     }

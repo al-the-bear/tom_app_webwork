@@ -349,16 +349,16 @@ void main() {
       final built = await indexesOver(plaintextStore());
 
       final todo = built.todos.entries
-          .where((e) => e.source == WebworkIndexSource.collaboration)
+          .where((e) => e.origin == WebworkIndexSource.collaboration)
           .single;
       expect(todo.payload.id, idTodo);
-      expect(todo.sectionId, idTasks);
+      expect(todo.ownerId, idTasks);
 
       final event = built.events.entries
-          .where((e) => e.source == WebworkIndexSource.collaboration)
+          .where((e) => e.origin == WebworkIndexSource.collaboration)
           .single;
       expect(event.payload.id, idAppointment);
-      expect(event.sectionId, idTasks);
+      expect(event.ownerId, idTasks);
     });
 
     test(
@@ -402,7 +402,7 @@ void main() {
 
       expect(
         built.todos.entries
-            .where((e) => e.source == WebworkIndexSource.collaboration)
+            .where((e) => e.origin == WebworkIndexSource.collaboration)
             .single
             .payload
             .id,
@@ -410,7 +410,7 @@ void main() {
       );
       expect(
         built.events.entries
-            .where((e) => e.source == WebworkIndexSource.collaboration)
+            .where((e) => e.origin == WebworkIndexSource.collaboration)
             .single
             .payload
             .id,

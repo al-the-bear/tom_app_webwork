@@ -7,7 +7,8 @@
 /// Flutter.
 library;
 
-import '../query/property_query.dart';
+import 'package:tom_core_query/tom_core_query.dart';
+
 import 'document.dart';
 import 'mutation.dart';
 import 'section.dart';
@@ -126,7 +127,7 @@ class WebworkCardAnchor {
 /// One `match:` object — the verbatim facet set (D8 §5.2).
 ///
 /// It stores the facets **as written** so §5.1 can re-encode them byte-for-byte,
-/// and lowers to a [WebworkPropertyQuery] for evaluation. The lowered form is
+/// and lowers to a [TomPropertyQuery] for evaluation. The lowered form is
 /// derived, memo-free, and never persisted.
 class WebworkMatchCondition {
   /// The property keys the lowered query uses. Public because the projection
@@ -304,81 +305,81 @@ class WebworkMatchCondition {
   /// Derived and never persisted — [toMap] remains the stored form. Relative
   /// `due` windows resolve against [today], which is why boards re-project on
   /// render rather than materializing a window into the body.
-  WebworkPropertyQuery lower({required DateTime today}) {
-    final terms = <WebworkQueryTerm>[];
+  TomPropertyQuery lower({required DateTime today}) {
+    final terms = <TomQueryTerm>[];
 
     if (types.isNotEmpty) {
-      terms.add(WebworkQueryTerm(
+      terms.add(TomQueryTerm(
         keyType,
-        WebworkAnyOf(types.map((t) => t.name).toList()),
+        TomAnyOf(types.map((t) => t.name).toList()),
       ));
     }
     if (categories.isNotEmpty) {
-      terms.add(WebworkQueryTerm(
+      terms.add(TomQueryTerm(
         keyCategory,
-        WebworkAnyOf(categories, hierarchical: true),
+        TomAnyOf(categories, hierarchical: true),
       ));
     }
     if (statuses.isNotEmpty) {
-      terms.add(WebworkQueryTerm(
+      terms.add(TomQueryTerm(
         keyStatus,
-        WebworkAnyOf(statuses.map((s) => s.wire).toList()),
+        TomAnyOf(statuses.map((s) => s.wire).toList()),
       ));
     }
     if (priorities.isNotEmpty) {
-      terms.add(WebworkQueryTerm(
+      terms.add(TomQueryTerm(
         keyPriority,
-        WebworkAnyOf(priorities.map((p) => p.wire).toList()),
+        TomAnyOf(priorities.map((p) => p.wire).toList()),
       ));
     }
 
     if (tags.isNotEmpty) {
-      terms.add(WebworkQueryTerm(webworkTodoTagsProperty, WebworkAnyOf(tags)));
+      terms.add(TomQueryTerm(webworkTodoTagsProperty, TomAnyOf(tags)));
     }
 
     final day = DateTime.utc(today.year, today.month, today.day);
     switch (dueKeyword) {
       case null:
         if (dueFrom != null || dueTo != null) {
-          terms.add(WebworkQueryTerm(
+          terms.add(TomQueryTerm(
             keyDue,
-            WebworkDateWindow(from: dueFrom, to: dueTo),
+            TomDateWindow(from: dueFrom, to: dueTo),
           ));
         }
       case WebworkDueKeyword.none:
-        terms.add(const WebworkQueryTerm(keyDue, WebworkUnset()));
+        terms.add(const TomQueryTerm(keyDue, TomUnset()));
       case WebworkDueKeyword.overdue:
-        terms.add(WebworkQueryTerm(
+        terms.add(TomQueryTerm(
           keyDue,
-          WebworkDateWindow(to: day.subtract(const Duration(days: 1))),
+          TomDateWindow(to: day.subtract(const Duration(days: 1))),
         ));
         // "…on items not in the done group" (§5.2). The grammar owns no
         // negation and needs none: the open statuses are a closed set, so the
         // exclusion is a positive term.
-        terms.add(WebworkQueryTerm(
+        terms.add(TomQueryTerm(
           keyStatus,
-          WebworkAnyOf([
+          TomAnyOf([
             for (final s in WebworkTodoStatus.values)
               if (!_isDone(s)) s.wire,
           ]),
         ));
       case WebworkDueKeyword.today:
-        terms.add(WebworkQueryTerm(keyDue, WebworkDateWindow(from: day, to: day)));
+        terms.add(TomQueryTerm(keyDue, TomDateWindow(from: day, to: day)));
       case WebworkDueKeyword.thisWeek:
         // ISO weeks, Monday-start.
         final monday = day.subtract(Duration(days: day.weekday - 1));
-        terms.add(WebworkQueryTerm(
+        terms.add(TomQueryTerm(
           keyDue,
-          WebworkDateWindow(from: monday, to: monday.add(const Duration(days: 6))),
+          TomDateWindow(from: monday, to: monday.add(const Duration(days: 6))),
         ));
       case WebworkDueKeyword.thisMonth:
         final first = DateTime.utc(day.year, day.month, 1);
         final last = DateTime.utc(day.year, day.month + 1, 1)
             .subtract(const Duration(days: 1));
-        terms.add(WebworkQueryTerm(keyDue, WebworkDateWindow(from: first, to: last)));
+        terms.add(TomQueryTerm(keyDue, TomDateWindow(from: first, to: last)));
     }
 
-    return WebworkPropertyQuery(terms);
+    return TomPropertyQuery(terms);
   }
 
   static bool _isDone(WebworkTodoStatus status) =>

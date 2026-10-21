@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:tom_core_query/tom_core_query.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../../actions/action_focus.dart';
@@ -114,7 +115,7 @@ class _WebworkExplorerPanelState extends State<WebworkExplorerPanel> {
         : {
             for (final entry in app.search.entries)
               if (entry.categoriesEffective
-                  .any((c) => webworkCoversPath(filter, c)))
+                  .any((c) => tomCoversPath(filter, c)))
                 entry.sectionId,
           };
 

@@ -830,6 +830,82 @@ List<SeamViolation> auditInterpreterConfinement(String webworkRoot) {
 }
 
 // ---------------------------------------------------------------------------
+// Seam — one condition grammar, lowered in one place (S6)
+// ---------------------------------------------------------------------------
+
+/// The file that lowers the D8 §5.2 `match:` grammar onto the
+/// `tom_core_query` evaluator, relative to the `app_webwork` root.
+const conditionLoweringFile = 'tom_webwork_core/lib/src/model/board.dart';
+
+/// S6: a condition is decided by one evaluator, reached through one grammar.
+///
+/// The evaluator — `TomPropertyQuery` over a property lookup — is
+/// `tom_core_query`'s, and Webwork reaches it only through
+/// `WebworkMatchCondition.lower` in [conditionLoweringFile]. So no other
+/// `tom_webwork_*` library constructs a `TomPropertyQuery` or a
+/// `TomQueryTerm`, and none declares a predicate of its own (a class extending
+/// or implementing `TomPropertyPredicate`). A query built elsewhere is a second
+/// reading of the grammar: the board, the indexes and a script would then
+/// answer `due: this-week` differently. The rule is on construction and
+/// declaration, so a consumer naming the types — taking a lowered query,
+/// sorting with `TomPropertySorter` — is the design. Comments are stripped.
+List<SeamViolation> auditConditionLowering(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  final construction = RegExp(r'\b(TomPropertyQuery|TomQueryTerm)\s*\(');
+  final predicate = RegExp(
+    r'\bclass\s+(\w+)[^{]*\b(?:extends|implements|with)\b[^{]*'
+    r'\bTomPropertyPredicate\b',
+  );
+  var lowered = false;
+  for (final pubspec in packagesIn(webworkRoot)) {
+    if (!pubspec.name.startsWith('tom_webwork_')) continue;
+    final lib = Directory(p.join(pubspec.directory, 'lib'));
+    if (!lib.existsSync()) continue;
+    for (final file in lib.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      final relative = p
+          .relative(file.path, from: webworkRoot)
+          .replaceAll(r'\', '/');
+      final source = stripDartComments(file.readAsStringSync());
+      if (relative == conditionLoweringFile) {
+        lowered = construction.hasMatch(source);
+        continue;
+      }
+      for (final match in construction.allMatches(source)) {
+        violations.add(
+          SeamViolation(
+            'S6',
+            '$relative constructs ${match.group(1)}. A condition is written '
+                'in the D8 §5.2 grammar and lowered by '
+                '`WebworkMatchCondition.lower`, so there is one reading of it.',
+          ),
+        );
+      }
+      for (final match in predicate.allMatches(source)) {
+        violations.add(
+          SeamViolation(
+            'S6',
+            '$relative declares ${match.group(1)}, a predicate of its own. '
+                'The predicates are tom_core_query\'s; a facet the grammar '
+                'lacks is added to the grammar.',
+          ),
+        );
+      }
+    }
+  }
+  if (!lowered) {
+    violations.add(
+      const SeamViolation(
+        'S6',
+        '$conditionLoweringFile builds no TomPropertyQuery — the lowering '
+            'moved, so the rule confines nothing.',
+      ),
+    );
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
 // Seam — the AI transports are reached through Webwork's wiring (AGENT-SDK)
 // ---------------------------------------------------------------------------
 
@@ -3580,8 +3656,13 @@ List<SeamViolation> auditTestRootDerivation(String webworkRoot) {
 // ---------------------------------------------------------------------------
 
 /// The name of the contract, and of the mixin an instance takes it through.
-const indexContract = 'WebworkIndex';
-const indexContractMixin = 'WebworkIndexQuery';
+const indexContract = 'TomIndex';
+const indexContractMixin = 'TomIndexQuery';
+
+/// Where the contract is declared, relative to the workspace root: the shared
+/// `tom_core_query` package, not a Webwork one (wave-1 reusable components
+/// C.3).
+const indexContractHome = 'tom_ai/core/tom_core_query/lib';
 
 /// The instances D2 §6a's table names: the todo index (D8 §3.3), the event
 /// index (D9 §5) and the backlink index (D26). Named, so that one leaving the
@@ -3604,24 +3685,53 @@ const indexContractInstances = {
 /// **What counts as an index** is decided by name — a class whose name ends
 /// in `Index` — because the thing being prevented is somebody writing
 /// `WebworkMilestoneIndex` from the nearest neighbour. It must take the
-/// contract (`with WebworkIndexQuery<…>` or `implements WebworkIndex<…>`)
-/// and declare a `build` factory, which is the part of the contract an
+/// contract (`with TomIndexQuery<…>`, `implements TomIndex<…>`, or by
+/// extending a shared `tom_core_query` class that takes it, such as
+/// `TomBacklinkIndex`) and declare a `build` factory, which is the part of the contract an
 /// interface cannot carry.
 ///
 /// **Which instances must exist** is [indexContractInstances]: each has to be
 /// declared, take the contract and carry `build`. A further instance that
 /// keeps the rule is allowed — the contract was drawn to take one.
 ///
+/// **The contract itself** must be declared under [indexContractHome] in
+/// [workspaceRoot]; a check that found no contract proved nothing.
+///
 /// Comments are stripped first, so prose may name an index that does not
 /// exist yet.
-List<SeamViolation> auditIndexContract(String webworkRoot) {
+List<SeamViolation> auditIndexContract(
+  String webworkRoot,
+  String workspaceRoot,
+) {
   final violations = <SeamViolation>[];
   final declaration = RegExp(
     r'^(?:abstract |final |base |sealed |interface )*class (\w+Index)\b'
     r'([^{]*)\{',
     multiLine: true,
   );
+  // The contract, and every shared class that takes it — a Webwork index may
+  // take the contract through one of those (`extends TomBacklinkIndex<…>`).
+  final contractDir = Directory(p.join(workspaceRoot, indexContractHome));
   var contractSeen = false;
+  final contractTypes = {indexContract, indexContractMixin};
+  if (contractDir.existsSync()) {
+    for (final file
+        in contractDir.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      final source = stripDartComments(file.readAsStringSync());
+      if (RegExp('interface class $indexContract<').hasMatch(source)) {
+        contractSeen = true;
+      }
+      for (final match in RegExp(
+        r'^(?:abstract |final |base |sealed |interface )*class (\w+)'
+        r'[^{]*\b(?:with|implements) (?:\w+<[^>]*>, )*'
+        '(?:$indexContractMixin|$indexContract)<',
+        multiLine: true,
+      ).allMatches(source)) {
+        contractTypes.add(match.group(1)!);
+      }
+    }
+  }
   final instances = <String>[];
   final declared = <String>{};
 
@@ -3638,9 +3748,6 @@ List<SeamViolation> auditIndexContract(String webworkRoot) {
           ..sort((a, b) => a.path.compareTo(b.path));
     for (final file in files) {
       final source = stripDartComments(file.readAsStringSync());
-      if (RegExp('interface class $indexContract<').hasMatch(source)) {
-        contractSeen = true;
-      }
       final relative = p.relative(file.path, from: webworkRoot);
       for (final match in declaration.allMatches(source)) {
         final name = match.group(1)!;
@@ -3648,7 +3755,7 @@ List<SeamViolation> auditIndexContract(String webworkRoot) {
         final clauses = match.group(2)!;
         declared.add(name);
         final takesContract = RegExp(
-          '\\b(?:$indexContractMixin|$indexContract)<',
+          '\\b(?:${contractTypes.join('|')})<',
         ).hasMatch(clauses);
         if (!takesContract) {
           violations.add(
@@ -3682,7 +3789,8 @@ List<SeamViolation> auditIndexContract(String webworkRoot) {
     violations.add(
       SeamViolation(
         'S5',
-        'no $indexContract contract was found under $webworkRoot, so the check '
+        'no $indexContract contract was found under '
+            '${p.join(workspaceRoot, indexContractHome)}, so the check '
             'proved nothing. The contract moved or was renamed.',
       ),
     );
@@ -5108,9 +5216,12 @@ const sharedUtilitiesHome = 'tom_ai/basics/tom_basics/lib/src/utilities';
 /// prefix rather than `Tom`), and the transports, sessions and server install
 /// of `tom_core_agent_sdk` (B.6, prefix `AgentSdk`), and the tool framework,
 /// scope, invocation, audit trail and preview-then-apply of
-/// `tom_core_agent_tools` (B.6, prefix `Agent`) follow the same rule — so a Webwork-prefixed copy
-/// of the engine, the scheduler, the merge or the provider port cannot come
-/// back beside the shared one.
+/// `tom_core_agent_tools` (B.6, prefix `Agent`), and the index contract,
+/// property-query evaluator, sorter and backlink index of `tom_core_query`
+/// (C.3) follow the same rule — so a Webwork-prefixed copy of the engine, the
+/// scheduler, the merge, the provider port or the query evaluator cannot come
+/// back beside the shared one. A Webwork type that extends or implements the
+/// shared type it is named after is an instance of it, not a copy.
 const sharedComponentHomes = <String>[
   sharedUtilitiesHome,
   'tom_ai/core/tom_core_storage/lib/src',
@@ -5121,6 +5232,7 @@ const sharedComponentHomes = <String>[
   'tom_ai/core/tom_core_llm/lib/src',
   'tom_ai/core/tom_core_agent_sdk/lib/src',
   'tom_ai/core/tom_core_agent_tools/lib/src',
+  'tom_ai/core/tom_core_query/lib/src',
 ];
 
 final _tomDeclaration = RegExp(
@@ -5156,6 +5268,20 @@ final _tomDeclaration = RegExp(
     }
   }
   return (types: types, functions: functions);
+}
+
+/// Whether the type [name] declared at [match] builds on the shared type it
+/// is named after — `class WebworkBacklinkIndex extends TomBacklinkIndex<…>`,
+/// `class WebworkRefSource implements TomRefSource<…>`. That is Webwork's
+/// instance of the shared component, not a copy of it.
+bool _buildsOnShared(String source, RegExpMatch match, String name) {
+  final open = source.indexOf('{', match.end);
+  if (open < 0) return false;
+  final header = source.substring(match.end, open);
+  final base = name.startsWith('Webwork') ? name.substring(7) : name;
+  return RegExp(
+    '\\b(?:extends|implements|with)\\b[^;]*\\bTom$base\\b',
+  ).hasMatch(header);
 }
 
 /// UTIL-HOME: no `tom_webwork_*` library declares a utility again that moved
@@ -5211,6 +5337,9 @@ List<SeamViolation> auditSharedUtilityHome(
       final source = stripDartComments(file.readAsStringSync());
       for (final match in declaration.allMatches(source)) {
         final name = match.group(1) ?? match.group(2)!;
+        if (match.group(1) != null && _buildsOnShared(source, match, name)) {
+          continue;
+        }
         violations.add(
           SeamViolation(
             'UTIL-HOME',
@@ -5444,8 +5573,12 @@ final List<SeamAudit> seamAudits = [
     run: (w, _) => auditTestRootDerivation(w),
   ),
   (
+    label: 'S6       one condition grammar, lowered in one place',
+    run: (w, _) => auditConditionLowering(w),
+  ),
+  (
     label: 'S5       one cross-cutting index contract, and no bespoke index',
-    run: (w, _) => auditIndexContract(w),
+    run: (w, ws) => auditIndexContract(w, ws),
   ),
   (
     label: 'TEST-DEADLINE a test that spawns a child bounds itself',

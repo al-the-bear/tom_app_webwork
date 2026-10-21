@@ -1,3 +1,4 @@
+import 'package:tom_core_query/tom_core_query.dart';
 import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
@@ -448,7 +449,7 @@ class WebworkAppState extends ChangeNotifier {
     if (category == null) return null;
     for (final entry in search.entries) {
       if (entry.categoriesEffective.any(
-        (c) => webworkCoversPath(category, c),
+        (c) => tomCoversPath(category, c),
       )) {
         return category;
       }

@@ -12,6 +12,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:table_calendar/table_calendar.dart';
+import 'package:tom_core_query/tom_core_query.dart';
 import 'package:tom_basics/utilities.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
@@ -145,7 +146,7 @@ WebworkSection? resolve(WebworkRef ref) => switch (ref.sectionId) {
 
 Widget host(WebworkSection section,
     {WebworkAnnotationStore? annotations,
-    void Function(WebworkSection, WebworkIndexEntry<WebworkAppointment>)? onOpenSection,
+    void Function(WebworkSection, TomIndexEntry<WebworkAppointment>)? onOpenSection,
     DateTime? focusedDay}) {
   return MaterialApp(
     home: Scaffold(
@@ -301,9 +302,9 @@ void main() {
       expect(row('c1', c1Start), findsOneWidget);
       final collabEvents = index
           .eventsOnDayIn(day(2026, 7, 22), WebworkTimeFrame.device)
-          .where((e) => e.source == WebworkIndexSource.collaboration);
+          .where((e) => e.origin == WebworkIndexSource.collaboration);
       // The sidecar appointment is keyed by (anchored on) the todo section.
-      expect(collabEvents.single.sectionId, idTodo);
+      expect(collabEvents.single.ownerId, idTodo);
     });
 
     testWidgets('CAL-2.3: month / two-week / week format navigation',
@@ -381,7 +382,7 @@ void main() {
   group('CAL-3 selecting an event opens the section (overlay pattern)', () {
     testWidgets('CAL-3.1: section event opens its calendar section',
         (tester) async {
-      final opened = <(WebworkSection, WebworkIndexEntry<WebworkAppointment>)>[];
+      final opened = <(WebworkSection, TomIndexEntry<WebworkAppointment>)>[];
       await tester.pumpWidget(
           host(calendarSection(), onOpenSection: (s, e) => opened.add((s, e))));
 

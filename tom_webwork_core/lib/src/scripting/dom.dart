@@ -1,3 +1,5 @@
+import 'package:tom_core_query/tom_core_query.dart';
+
 import 'package:meta/meta.dart';
 import 'package:uuid/uuid.dart';
 
@@ -12,7 +14,6 @@ import '../model/section.dart';
 import '../ops/instantiate.dart';
 import '../model/tree_path.dart';
 import '../ops/sheet_structure.dart';
-import '../query/property_sort.dart';
 import '../storage/document_format.dart';
 import '../storage/document_store.dart' show WebworkSaveResult;
 import 'content_views.dart';
@@ -622,7 +623,7 @@ class WebworkDocumentHandle {
   ) {
     final sorters = [
       for (final key in keys)
-        WebworkPropertySorter<WebworkSection>(
+        TomPropertySorter<WebworkSection>(
           value: (section) => switch (key) {
             WebworkBoardSortKey.headline => section.headline,
             // Item facets: a section carries neither (§2.2).

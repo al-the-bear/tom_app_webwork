@@ -109,6 +109,9 @@ dependencies:
     path: ../../tom_ai/devops/tom_github_api
   uuid: ^4.0.0
   yaml: ^3.1.0
+  # The index contract, the property-query evaluator and the backlink index.
+  tom_core_query:
+    path: ../../tom_ai/core/tom_core_query
 
 dev_dependencies:
   # tool/future_expectations.dart reads the suites with their types resolved:

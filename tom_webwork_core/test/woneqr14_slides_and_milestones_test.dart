@@ -380,10 +380,7 @@ void main() {
       ], unorderedEquals(['i1', 'i3']));
 
       final index = WebworkTodoIndex.build(sections: [todos]);
-      final hits = index.query(
-        WebworkMatchCondition.fromMap({'tag': 'ga'}),
-        today: t0,
-      );
+      final hits = index.query(WebworkMatchCondition.fromMap({'tag': 'ga'}).lower(today: t0));
       expect([for (final e in hits) e.id], unorderedEquals(['i2', 'i3']));
     });
 

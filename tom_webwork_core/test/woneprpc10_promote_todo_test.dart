@@ -329,7 +329,7 @@ void main() {
       expect(entry, isNotNull,
           reason: 'D5 §2: the result surfaces in the matching cross-cutting '
               'views because they key off section type + id');
-      expect(entry!.sectionId, idNew,
+      expect(entry!.ownerId, idNew,
           reason: 'from its new section, which is where it now lives');
     });
 

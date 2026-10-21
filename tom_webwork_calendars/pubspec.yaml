@@ -24,6 +24,9 @@ dependencies:
     path: ../tom_webwork_ui
   # Mints the UUID of a created or detached appointment (D9 §4.4).
   uuid: ^4.0.0
+  # The index contract, the property-query evaluator and the backlink index.
+  tom_core_query:
+    path: ../../tom_ai/core/tom_core_query
 
 dev_dependencies:
   # The storage port, media, cache and offline journal.

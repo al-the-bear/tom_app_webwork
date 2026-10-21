@@ -438,7 +438,10 @@ void main() {
         'and the repository holds all three [1002]', () {
       expect(indexContractInstances,
           {'WebworkTodoIndex', 'WebworkEventIndex', 'WebworkBacklinkIndex'});
-      expect(auditIndexContract(findWebworkRepoRoot().path), isEmpty);
+      expect(auditIndexContract(
+        findWebworkRepoRoot().path,
+        resolveWorkspaceRoot(findWebworkRepoRoot().path),
+      ), isEmpty);
     });
 
     Directory fixture(String name, Map<String, String> files) {
@@ -453,10 +456,10 @@ void main() {
       return dir;
     }
 
-    const contract = 'abstract interface class WebworkIndex<T> {}\n'
-        'mixin WebworkIndexQuery<T> implements WebworkIndex<T> {}\n';
+    const contract = 'abstract interface class TomIndex<T> {}\n'
+        'mixin TomIndexQuery<T> implements TomIndex<T> {}\n';
     String instance(String name) =>
-        'class $name with WebworkIndexQuery<int> {\n'
+        'class $name with TomIndexQuery<int> {\n'
         '  factory $name.build() => throw 0;\n}\n';
 
     test(
@@ -464,7 +467,7 @@ void main() {
         '[1002]', () {
       final root = fixture('left', {
         'tom_webwork_core/pubspec.yaml': 'name: tom_webwork_core\n',
-        'tom_webwork_core/lib/src/query/index_contract.dart': contract,
+        'tom_ai/core/tom_core_query/lib/src/index.dart': contract,
         'tom_webwork_core/lib/src/model/indexes.dart':
             instance('WebworkTodoIndex') + instance('WebworkEventIndex'),
         // Rewritten without the contract.
@@ -472,7 +475,7 @@ void main() {
             'class WebworkBacklinkIndex {\n'
                 '  factory WebworkBacklinkIndex.build() => throw 0;\n}\n',
       });
-      final found = auditIndexContract(root.path);
+      final found = auditIndexContract(root.path, root.path);
       expect(found.single.seam, 'S5');
       expect(found.single.message, contains('WebworkBacklinkIndex'));
       expect(found.single.message, contains('D2 §6a'));
@@ -483,11 +486,11 @@ void main() {
         'others hold the contract [1002]', () {
       final root = fixture('gone', {
         'tom_webwork_core/pubspec.yaml': 'name: tom_webwork_core\n',
-        'tom_webwork_core/lib/src/query/index_contract.dart': contract,
+        'tom_ai/core/tom_core_query/lib/src/index.dart': contract,
         'tom_webwork_core/lib/src/model/indexes.dart':
             instance('WebworkTodoIndex') + instance('WebworkBacklinkIndex'),
       });
-      final found = auditIndexContract(root.path);
+      final found = auditIndexContract(root.path, root.path);
       expect(found.single.message, contains('WebworkEventIndex'));
     });
 

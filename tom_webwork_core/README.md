@@ -133,11 +133,12 @@ from `tom_webwork_ui`, which may not name a content-type package, and the
 D19/D20 planners are plain Dart.
 
 Both — and D26's `WebworkBacklinkIndex` — are **instances of one contract**,
-`WebworkIndex<T>` (seam S5): `entries`
-is what an index holds, each a `WebworkIndexEntry<T>` carrying its payload, its
-id, the section it belongs to and whether it came from a body or from the
-collaboration file; `query` takes the D8 §5.2 `match:` condition and is
-implemented once, over `valueOf`; `valueOf(entry, key)` is the property lookup
+`TomIndex<T>` from `tom_core_query` (seam S5): `entries`
+is what an index holds, each a `TomIndexEntry<T>` carrying its payload, its
+id, the section it belongs to (`ownerId`) and whether it came from a body or
+from the collaboration file (`origin`, a `WebworkIndexSource`); `query` takes
+the D8 §5.2 `match:` condition lowered — `index.query(condition.lower(today:
+today))` — and is implemented once, in `TomIndexQuery`, over `valueOf`; `valueOf(entry, key)` is the property lookup
 and answers null for an unset property and for a key the instance does not
 carry, `properties` saying which keys it does. `build` is a factory on each
 instance. A consumer written against the contract reads either index, which
@@ -942,11 +943,11 @@ encrypted form). The encrypted container keeps each bucket's newest
 `tomHistoryDepth` versions, recycled buckets included.
 
 `tool/check_package_seams.dart` is the command that runs the audit; it reports
-**thirty-one** boundaries. They are one list, `seamAudits` in
+**thirty-two** boundaries. They are one list, `seamAudits` in
 `tool/package_seams.dart`, which the command and `auditAllSeams` both iterate,
 and `test/woneqr58_conformance_audits_test.dart` reads that list from the
 source and fails on any audit no test calls — so an audit cannot again run only
-when somebody runs the command. **UTIL-HOME** keeps the shared utilities in one place: what Webwork takes from `package:tom_basics/utilities.dart` — the cancellation token, the SHA-256 helpers, the slug, the text codec, glob and gitignore matching, the YAML emitters — is declared in no `tom_webwork_*` library, bare or with the `Webwork` prefix, and the names are read from `tom_basics` itself, so a utility added there is covered the day it lands; the same holds for the shared stores, sync, settings, `tom_core_llm` and the `AgentSdk` names of `tom_core_agent_sdk`. **D35-2R** keeps the D35 tool set closed: `tom_core_agent_tools` lets anyone construct an `AgentToolRegistry`, so Webwork constructs one, in `lib/src/agents/agent_tool_set.dart`, and derives every other set from it with `where`. **AGENT-SDK** keeps the AI transports behind Webwork's wiring: only `tom_webwork_ai` and the composition roots declare or import `tom_core_agent_sdk`, and every other package reaches AI through the `tom_core_llm` provider port. **REUSABLE** keeps the packages under `reusable/` movable: each names no `tom_webwork_*` package and neither `kdbx` nor `appflowy_editor`, imports nothing outside itself, carries a BSD 3-Clause `LICENSE`, and its default entry point reaches neither `dart:io` nor `package:web`. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
+when somebody runs the command. **UTIL-HOME** keeps the shared utilities in one place: what Webwork takes from `package:tom_basics/utilities.dart` — the cancellation token, the SHA-256 helpers, the slug, the text codec, glob and gitignore matching, the YAML emitters — is declared in no `tom_webwork_*` library, bare or with the `Webwork` prefix, and the names are read from `tom_basics` itself, so a utility added there is covered the day it lands; the same holds for the shared stores, sync, settings, `tom_core_llm`, the `AgentSdk` names of `tom_core_agent_sdk`, the `Agent` names of `tom_core_agent_tools` and the query names of `tom_core_query`; a Webwork type that extends or implements the shared type it is named after (`WebworkBacklinkIndex extends TomBacklinkIndex`) is an instance of it, not a copy. **D35-2R** keeps the D35 tool set closed: `tom_core_agent_tools` lets anyone construct an `AgentToolRegistry`, so Webwork constructs one, in `lib/src/agents/agent_tool_set.dart`, and derives every other set from it with `where`. **AGENT-SDK** keeps the AI transports behind Webwork's wiring: only `tom_webwork_ai` and the composition roots declare or import `tom_core_agent_sdk`, and every other package reaches AI through the `tom_core_llm` provider port. **REUSABLE** keeps the packages under `reusable/` movable: each names no `tom_webwork_*` package and neither `kdbx` nor `appflowy_editor`, imports nothing outside itself, carries a BSD 3-Clause `LICENSE`, and its default entry point reaches neither `dart:io` nor `package:web`. Beside S8 and S8-R above: **S8-A**, the same obligation for the D11
 §3 collaboration store, whose nine mutators return `Future<void>` and so leave a
 direct caller with no way back — a human-authored annotation write goes through
 `WebworkAnnotationEdit`, the §8.1 annotation panel and the D8 §3.3 todo
@@ -972,8 +973,12 @@ file of the collaboration store (or a barrel that re-exports it) or names a
 declaration the store makes, the names discovered from the store's own files
 (D31 §10, D13 §7: an agent mutates sections and performs no I/O on the
 collaboration store, reads included) — **S5**, the rule that every class named as an index is an
-instance of the one `WebworkIndex` contract and declares a `build` factory, and
-that the todo, event and backlink indexes are such instances —
+instance of the one `TomIndex` contract — found in `tom_core_query`, and taken
+directly or through a shared class that takes it, as `TomBacklinkIndex` does —
+and declares a `build` factory, and that the todo, event and backlink indexes
+are such instances — **S6**, the rule that a condition is read one way: only
+`WebworkMatchCondition.lower` builds a `TomPropertyQuery` or `TomQueryTerm` in a
+`tom_webwork_*` library, and none declares a predicate of its own —
 **TEST-ROOT**, the one seam about tests rather than about `lib/`: no
 test in any package derives a real directory by climbing a fixed number of
 levels (`Directory('..')`, a `join` with an upward segment, `.parent` off the
@@ -1063,7 +1068,7 @@ README's packages table to the package directories
 (`_copilot_guidelines/readme_claims.md`).
 
 ```bash
-dart run tool/check_package_seams.dart           # the thirty-one boundaries
+dart run tool/check_package_seams.dart           # the thirty-two boundaries
 dart run tool/check_unreferenced_exports.dart    # every export has a consumer
 ```
 
@@ -1195,9 +1200,11 @@ dialog can say what a selection would keep external.
 
 `WebworkBacklinkIndex` answers which child slots, across the **open**
 documents, point at a section: `backrefsOf(locator, sectionId)`,
-`hasBackrefs`, `forwardRefsOf`, and a `changes` stream. Each `WebworkBackref`
-carries the slot's position, its `embedded` marker and its `alias`, plus the
-target it resolved to. Targets are keyed by `(locator, sectionId)`, not by
+`hasBackrefs`, `forwardRefsOf`, and a `changes` stream. The index is
+`tom_core_query`'s `TomBacklinkIndex`, read through `WebworkRefSource` (a
+section's child slots) and fed D2 §8.2 events by `applyEvent`. Each `TomBackref`
+carries the referrer (`sourceLocator`, `sourceId`), the slot's position, its
+`embedded` marker and its `alias`, plus the target it resolved to. Targets are keyed by `(locator, sectionId)`, not by
 bare UUID: a relative locator in a slot is resolved against the document
 holding it by `webworkAbsoluteLocator`, the inverse of
 `webworkRelativeLocator`.
@@ -2578,7 +2585,7 @@ is the typed view as `T`, or an `ArgumentError`.
 order, orphans after by id. `sort` is a list of §5.3 keys applied in turn, with
 unset last whatever the direction and ties by UUID ascending; `due` and
 `priority` are item facets and are unset on a section, exactly as on a board's
-section cards. The sorter is the S6 `WebworkPropertySorter`, not a second one.
+section cards. The sorter is the S6 `TomPropertySorter`, not a second one.
 
 **A category list is validated where every write passes**
 (`webworkApplyDomCommand`): `setCategories` and `createSection` refuse an entry

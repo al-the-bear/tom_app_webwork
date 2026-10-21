@@ -65,7 +65,7 @@ WebworkEventIndex indexOf(WebworkDocument document) =>
     WebworkEventIndex.build(sections: document.sections.values.toList());
 
 List<String> shapeOf(WebworkEventIndex index) => index.entries
-    .map((e) => '${e.sectionId}/${e.payload.title}')
+    .map((e) => '${e.ownerId}/${e.payload.title}')
     .toList();
 
 /// What a from-scratch build reports — the oracle every case is measured
@@ -75,7 +75,7 @@ List<String> fromScratch(WebworkDocument document) => shapeOf(indexOf(document))
 /// The same question asked of a *day*, which goes through the §4.2 expander.
 List<String> dayShape(WebworkEventIndex index, DateTime day) => index
     .eventsOn(day)
-    .map((e) => '${e.sectionId}/${e.payload.title}'
+    .map((e) => '${e.ownerId}/${e.payload.title}'
         '@${e.payload.start.toIso8601String()}')
     .toList();
 

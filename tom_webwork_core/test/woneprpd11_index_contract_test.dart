@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+import 'package:tom_core_query/tom_core_query.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../tool/package_seams.dart';
@@ -116,17 +117,17 @@ void main() {
 
   group('one contract', () {
     test('WONEPRPD11-1: both aggregations are instances of it', () {
-      expect(todos, isA<WebworkIndex<WebworkTodo>>());
-      expect(events, isA<WebworkIndex<WebworkAppointment>>());
+      expect(todos, isA<TomIndex<WebworkTodo>>());
+      expect(events, isA<TomIndex<WebworkAppointment>>());
     });
 
     test('WONEPRPD11-2: a consumer written against the contract reads both',
         () {
       // The reason the seam exists: this function knows nothing about todos
       // or appointments.
-      List<String> idsIn<T>(WebworkIndex<T> index, String sectionId) => [
+      List<String> idsIn<T>(TomIndex<T> index, String sectionId) => [
             for (final entry in index.entries)
-              if (entry.sectionId == sectionId) entry.id,
+              if (entry.ownerId == sectionId) entry.id,
           ];
 
       expect(idsIn(todos, idTodos), ['one', 'two', 'three']);
@@ -140,11 +141,11 @@ void main() {
       final body = todos.entries.first;
       expect(body.payload.title, 'Write the report');
       expect(body.id, 'one');
-      expect(body.source, WebworkIndexSource.section);
+      expect(body.origin, WebworkIndexSource.section);
 
       final anchored = events.entries.singleWhere((e) => e.id == 'review');
-      expect(anchored.source, WebworkIndexSource.collaboration);
-      expect(anchored.sectionId, idText);
+      expect(anchored.origin, WebworkIndexSource.collaboration);
+      expect(anchored.ownerId, idText);
     });
   });
 
@@ -200,52 +201,43 @@ void main() {
   });
 
   group('query', () {
-    List<String> ids<T>(List<WebworkIndexEntry<T>> entries) =>
+    List<String> ids<T>(List<TomIndexEntry<T>> entries) =>
         [for (final e in entries) e.id];
 
     test('WONEPRPD11-8: it takes the D8 §5.2 condition, as written', () {
       final condition = WebworkMatchCondition.fromMap({'priority': 'high'});
-      expect(ids(todos.query(condition, today: today)), ['one', 'note']);
+      expect(ids(todos.query(condition.lower(today: today))), ['one', 'note']);
     });
 
     test('WONEPRPD11-9: facets conjoin, and a relative due is anchored on '
         'the day given', () {
       expect(
-          ids(todos.query(
-              WebworkMatchCondition.fromMap({'due': 'overdue'}),
-              today: today)),
+          ids(todos.query(WebworkMatchCondition.fromMap({'due': 'overdue'}).lower(today: today))),
           ['one']);
       expect(
-          ids(todos.query(
-              WebworkMatchCondition.fromMap({'due': 'overdue'}),
-              today: DateTime.utc(2026, 9, 1))),
+          ids(todos.query(WebworkMatchCondition.fromMap({'due': 'overdue'}).lower(today: DateTime.utc(2026, 9, 1)))),
           isEmpty);
       expect(
-          ids(todos.query(
-              WebworkMatchCondition.fromMap(
-                  {'type': 'text', 'priority': 'high'}),
-              today: today)),
+          ids(todos.query(WebworkMatchCondition.fromMap(
+                  {'type': 'text', 'priority': 'high'}).lower(today: today))),
           ['note']);
     });
 
     test('WONEPRPD11-10: the empty condition matches everything, in entries '
         'order', () {
-      expect(ids(todos.query(const WebworkMatchCondition(), today: today)),
+      expect(ids(todos.query(const WebworkMatchCondition().lower(today: today))),
           ids(todos.entries));
-      expect(ids(events.query(const WebworkMatchCondition(), today: today)),
+      expect(ids(events.query(const WebworkMatchCondition().lower(today: today))),
           ids(events.entries));
     });
 
     test('WONEPRPD11-11: the same grammar queries the events, by the facets '
         'they have', () {
       expect(
-          ids(events.query(
-              WebworkMatchCondition.fromMap({'category': 'project-beta'}),
-              today: today)),
+          ids(events.query(WebworkMatchCondition.fromMap({'category': 'project-beta'}).lower(today: today))),
           ['review']);
       expect(
-          ids(events.query(WebworkMatchCondition.fromMap({'status': 'completed'}),
-              today: today)),
+          ids(events.query(WebworkMatchCondition.fromMap({'status': 'completed'}).lower(today: today))),
           isEmpty,
           reason: 'a facet the instance does not carry matches nothing, and '
               'does not throw');
@@ -267,7 +259,7 @@ void main() {
 
     test('WONEPRPD11-13: the repository holds the contract\'s instances and '
         'no bespoke index', () {
-      expect(auditIndexContract(webworkRoot).map((v) => v.message), isEmpty);
+      expect(auditIndexContract(webworkRoot, resolveWorkspaceRoot(webworkRoot)).map((v) => v.message), isEmpty);
     });
 
     Directory fixture(Map<String, String> files) {
@@ -284,40 +276,40 @@ void main() {
       return dir;
     }
 
-    const contract = 'abstract interface class WebworkIndex<T> {}\n'
-        'mixin WebworkIndexQuery<T> implements WebworkIndex<T> {}\n';
-    const good = 'class WebworkTodoIndex with WebworkIndexQuery<int> {\n'
+    const contract = 'abstract interface class TomIndex<T> {}\n'
+        'mixin TomIndexQuery<T> implements TomIndex<T> {}\n';
+    const good = 'class WebworkTodoIndex with TomIndexQuery<int> {\n'
         '  factory WebworkTodoIndex.build() => throw 0;\n}\n'
-        'class WebworkEventIndex with WebworkIndexQuery<int> {\n'
+        'class WebworkEventIndex with TomIndexQuery<int> {\n'
         '  factory WebworkEventIndex.build() => throw 0;\n}\n'
-        'class WebworkBacklinkIndex with WebworkIndexQuery<int> {\n'
+        'class WebworkBacklinkIndex with TomIndexQuery<int> {\n'
         '  factory WebworkBacklinkIndex.build() => throw 0;\n}\n';
 
     test('WONEPRPD11-14: a further index class that is not an instance fails',
         () {
       final root = fixture({
         'tom_webwork_core/pubspec.yaml': 'name: tom_webwork_core\n',
-        'tom_webwork_core/lib/src/query/index_contract.dart': contract,
+        'tom_ai/core/tom_core_query/lib/src/index.dart': contract,
         'tom_webwork_core/lib/src/model/indexes.dart': good,
         'tom_webwork_core/lib/src/model/milestone_index.dart':
             'class WebworkMilestoneIndex {\n  List<int> get entries => [];\n}\n',
       });
 
-      final found = auditIndexContract(root.path);
+      final found = auditIndexContract(root.path, root.path);
       expect(found.single.seam, 'S5');
       expect(found.single.message, contains('WebworkMilestoneIndex'));
-      expect(found.single.message, contains('WebworkIndex'));
+      expect(found.single.message, contains('TomIndex'));
     });
 
     test('WONEPRPD11-15: an instance with no `build` fails', () {
       final root = fixture({
         'tom_webwork_core/pubspec.yaml': 'name: tom_webwork_core\n',
-        'tom_webwork_core/lib/src/query/index_contract.dart': contract,
+        'tom_ai/core/tom_core_query/lib/src/index.dart': contract,
         'tom_webwork_core/lib/src/model/indexes.dart': good.replaceFirst(
             '  factory WebworkEventIndex.build() => throw 0;\n', ''),
       });
 
-      final found = auditIndexContract(root.path);
+      final found = auditIndexContract(root.path, root.path);
       expect(found.single.message, contains('WebworkEventIndex'));
       expect(found.single.message, contains('build'));
     });
@@ -328,17 +320,17 @@ void main() {
         'tom_webwork_core/pubspec.yaml': 'name: tom_webwork_core\n',
         'tom_webwork_core/lib/src/model/other.dart': 'class Thing {}\n',
       });
-      expect(auditIndexContract(none.path).map((v) => v.message).join(),
-          contains('no WebworkIndex contract'));
+      expect(auditIndexContract(none.path, none.path).map((v) => v.message).join(),
+          contains('no TomIndex contract'));
 
       final one = fixture({
         'tom_webwork_core/pubspec.yaml': 'name: tom_webwork_core\n',
-        'tom_webwork_core/lib/src/query/index_contract.dart': contract,
+        'tom_ai/core/tom_core_query/lib/src/index.dart': contract,
         'tom_webwork_core/lib/src/model/indexes.dart':
-            'class WebworkTodoIndex with WebworkIndexQuery<int> {\n'
+            'class WebworkTodoIndex with TomIndexQuery<int> {\n'
                 '  factory WebworkTodoIndex.build() => throw 0;\n}\n',
       });
-      final missing = auditIndexContract(one.path).map((v) => v.message);
+      final missing = auditIndexContract(one.path, one.path).map((v) => v.message);
       expect(missing, hasLength(2));
       expect(missing.join(), contains('WebworkEventIndex'));
       expect(missing.join(), contains('WebworkBacklinkIndex'));
