@@ -45,7 +45,7 @@ dependencies:
   # profile does not. Registered only when the *resolved* permissions say
   # `dcliBridges`, which is what makes that flag a fact about a program rather
   # than about a data structure.
-  tom_d4rt_dcli: ^1.5.0
+  tom_d4rt_dcli: ^1.8.0
   # The resident worker isolate, one interpreter per bridge set, the parsed-
   # program cache and output capture. Webwork keeps its bridges, the DOM and
   # the permission resolution, and sends its writes on the worker's channel.
