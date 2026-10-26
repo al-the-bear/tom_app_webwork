@@ -15,7 +15,6 @@ library;
 
 import 'dart:io';
 
-import 'package:kdbx/kdbx.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
@@ -205,9 +204,7 @@ void main() async {
         ('00000000-0000-4000-8000-0000000000fe', 'laterReserved'),
         ('00000000-0000-4000-8000-0000000000ff', 'futureThing'),
       ]) {
-        final entry = KdbxEntry.create(file, file.body.rootGroup)
-          ..assignUuid(tomKdbxUuidFromCanonical(uuid));
-        file.body.rootGroup.addEntry(entry);
+        final entry = TomKdbxRecordStore(file).createWithId(uuid);
         entry.setString(KdbxKey('webwork.type'), PlainValue(type));
         entry.setString(KdbxKey('webwork.content'), PlainValue('opaque: $type'));
       }
@@ -668,10 +665,8 @@ void main() async {
     test('W9-30: rejected when a KDBX container carries it', () async {
       final store = WebworkKdbxStore();
       final file = store.create(sampleDoc(), credentials);
-      final entry = KdbxEntry.create(file, file.body.rootGroup)
-        ..assignUuid(
-            tomKdbxUuidFromCanonical(WebworkKdbxStore.preferencesEntryUuid));
-      file.body.rootGroup.addEntry(entry);
+      final entry = TomKdbxRecordStore(file)
+          .createWithId(WebworkKdbxStore.preferencesEntryUuid);
       entry.setString(KdbxKey('webwork.type'), PlainValue('preferences'));
       entry.setString(
         KdbxKey('webwork.content'),

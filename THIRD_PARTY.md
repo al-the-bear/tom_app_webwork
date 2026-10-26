@@ -35,8 +35,10 @@ original authors published.
     put back into a file is not left recorded as deleted.
 - **Where the changes are:** the commits on that branch after upstream's
   2.4.2. Each is a single-purpose commit.
-- **Used by:** `tom_webwork_core`, behind the `tom_webwork_kdbx.dart` entry
-  point only.
+- **Used by:** no `tom_webwork_*` package directly. `tom_kdbx_store` (GPL-3.0,
+  in the Tom workspace at `tom_ai/kdbx_store`) is the one package that declares
+  it, and Webwork reaches KDBX only through that package — `tom_webwork_core`
+  behind its `tom_webwork_kdbx.dart` entry point, and the desktop roots.
 
 ### `appflowy_editor` — AGPL-3.0 or MPL-2.0
 
@@ -118,7 +120,6 @@ original authors published.
 | Package | Upstream | Licence | Used by |
 | --- | --- | --- | --- |
 | `flutter` | The Flutter SDK — <https://github.com/flutter/flutter>, the Flutter Authors | BSD-3-Clause | every Flutter package |
-| `kdbx` | see *Modified third-party work* | GPL-3.0 | `tom_webwork_core` |
 | `appflowy_editor` | see *Modified third-party work* | AGPL-3.0 or MPL-2.0 | `tom_webwork_documents` |
 | `tom_d4rt` | see *Modified third-party work* | MIT | `tom_webwork_scripts` |
 | `analyzer` | <https://pub.dev/packages/analyzer>, the Dart project authors | BSD-3-Clause | `tom_webwork_scripts`, `tom_webwork_views`, `tom_webwork_app`, `tom_webwork_web` |

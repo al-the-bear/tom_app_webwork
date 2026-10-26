@@ -23,7 +23,6 @@ library;
 
 import 'dart:convert';
 
-import 'package:kdbx/kdbx.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
@@ -201,19 +200,15 @@ void main() {
       final store = WebworkKdbxStore();
       final file = store.create(baseDocument(), key);
       // Document-scoped data under an unknown type: no `id`/`type` of its own.
-      final reserved = KdbxEntry.create(file, file.body.rootGroup)
-        ..assignUuid(tomKdbxUuidFromCanonical(
-            '00000000-0000-4000-8000-0000000000fe'));
-      file.body.rootGroup.addEntry(reserved);
+      final reserved = TomKdbxRecordStore(file)
+          .createWithId('00000000-0000-4000-8000-0000000000fe');
       reserved
         ..setString(WebworkKdbxStore.keyType, PlainValue('glossary'))
         ..setString(WebworkKdbxStore.keyContent, PlainValue('terms: {}\n'));
       // Section-shaped, but its id is not the entry's: not this entry's
       // section either.
-      final mismatched = KdbxEntry.create(file, file.body.rootGroup)
-        ..assignUuid(tomKdbxUuidFromCanonical(
-            '00000000-0000-4000-8000-0000000000ff'));
-      file.body.rootGroup.addEntry(mismatched);
+      final mismatched = TomKdbxRecordStore(file)
+          .createWithId('00000000-0000-4000-8000-0000000000ff');
       mismatched
         ..setString(WebworkKdbxStore.keyType, PlainValue('diagram'))
         ..setString(WebworkKdbxStore.keyContent, PlainValue(diagramFragment));

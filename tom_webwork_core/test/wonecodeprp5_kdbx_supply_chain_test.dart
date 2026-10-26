@@ -14,17 +14,18 @@
 /// was wrong, but it was *plausible* precisely because nothing in the tree
 /// could have contradicted it. This suite is what contradicts it.
 ///
-/// Two things are checked, and the second is the one that matters:
+/// Webwork declares no `kdbx` at all: `tom_kdbx_store` is the one package that
+/// does, and its own `test/supply_chain_test.dart` holds that declaration to
+/// the fork and the pinned ref. That no `tom_webwork_*` package names `kdbx` or
+/// `tom_kdbx` is the seam audit's KDBX-STORE rule. What is left here is what
+/// only this repository can see:
 ///
-/// 1. The declared source is the surviving fork at the expected ref, spelled
-///    with the repository's **own** name. A redirect that becomes load-bearing
-///    is a dependency on GitHub's willingness to keep it.
-/// 2. **No other package in the repo names `kdbx` at all** — not as a
-///    dependency, not as an override. `tom_webwork_core` is the single seam
-///    (`tom_webwork_kdbx.dart`); every other package reaches KDBX through it or
-///    not at all. Both scans read `pubspec_overrides.yaml` as well as
-///    `pubspec.yaml`, because an override is the one place a second source can
-///    appear without any dependency block changing.
+/// 1. No `pubspec_overrides.yaml` in the repository brings in a `kdbx` or a
+///    `tom_kdbx` — an override is the one place a second source can appear
+///    without any dependency block changing — and no declared git URL uses the
+///    rename redirect.
+/// 2. **The `kdbx` this package resolves**, through `tom_kdbx_store`, is the
+///    fork at the pinned ref: the resolution, not a declaration.
 library;
 
 import 'dart:io';
@@ -95,26 +96,7 @@ yaml.YamlMap loadYaml(File file) =>
     yaml.loadYaml(file.readAsStringSync()) as yaml.YamlMap;
 
 void main() {
-  group('WONECODEPRP5-1 the declared kdbx source', () {
-    late yaml.YamlMap pubspec;
-
-    setUpAll(() {
-      pubspec = loadYaml(File('pubspec.yaml'));
-    });
-
-    test('is a git dependency on the surviving fork at the pinned ref', () {
-      final kdbx = (pubspec['dependencies'] as yaml.YamlMap)['kdbx'];
-      expect(
-        kdbx,
-        isA<yaml.YamlMap>(),
-        reason: 'kdbx must be a git dependency, not a version string: the '
-            'assignUuid export is not on pub.dev yet.',
-      );
-      final git = (kdbx as yaml.YamlMap)['git'] as yaml.YamlMap;
-      expect(git['url'], kdbxRepoUrl);
-      expect(git['ref'], kdbxRepoRef);
-    });
-
+  group('WONECODEPRP5-1 no second kdbx source in the repository', () {
     test('spells the repository\'s own name, not the rename redirect', () {
       // Scanned across every package's *declared* git URLs rather than one
       // file's raw text: a comment is allowed to name the wrong spelling in
@@ -162,7 +144,7 @@ void main() {
         final overrides = loadYaml(file)['dependency_overrides'];
         if (overrides is! yaml.YamlMap) continue;
         for (final name in overrides.keys.cast<String>()) {
-          if (name == 'kdbx') {
+          if (name == 'kdbx' || name == 'tom_kdbx') {
             offenders.add(
                 '${p.relative(file.path, from: repoRoot.path)} overrides $name');
           }
@@ -176,43 +158,14 @@ void main() {
     });
   });
 
-  group('WONECODEPRP5-2 exactly one package names kdbx', () {
-    test('and it is tom_webwork_core', () {
-      final namers = <String>[];
-      for (final file in [...packagePubspecs, ...packageOverrides]) {
-        final doc = loadYaml(file);
-        final declared = <String>{
-          for (final section in const [
-            'dependencies',
-            'dev_dependencies',
-            'dependency_overrides',
-          ])
-            ...?(doc[section] as yaml.YamlMap?)?.keys.cast<String>(),
-        };
-        if (declared.contains('kdbx')) {
-          namers.add((doc['name'] ??
-              p.relative(file.path, from: repoRoot.path)) as String);
-        }
-      }
-      expect(
-        namers,
-        ['tom_webwork_core'],
-        reason: 'KDBX reaches the rest of the product through '
-            'tom_webwork_kdbx.dart. A second package naming kdbx directly is '
-            'the supply-chain form of a second implementation — and it also '
-            'breaks the entry-point split that keeps a plaintext build free of '
-            'the GPL dependency.',
-      );
-    });
-  });
-
   group('WONECODEPRP5-3 the resolved source', () {
     // pubspec.lock is gitignored, so this asserts on whatever `pub get`
     // actually produced rather than on a committed expectation — which is the
     // stronger check of the two: it is the resolution, not the declaration.
     final lock = File('pubspec.lock');
 
-    test('matches the declaration once resolved', () {
+    test('is the fork at the pinned ref, reached through tom_kdbx_store',
+        () {
       final doc = loadYaml(lock);
       final kdbx = (doc['packages'] as yaml.YamlMap)['kdbx'] as yaml.YamlMap;
       expect(kdbx['source'], 'git');

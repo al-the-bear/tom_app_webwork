@@ -45,6 +45,14 @@ String _serverNodeDir() {
   return p.normalize(p.join(wiring, spec['path'] as String, 'node'));
 }
 
+/// The pubspec of `tom_kdbx_store`, the one package that pins the `kdbx` fork,
+/// found through the `path:` dependency `tom_webwork_core` declares on it.
+String _kdbxStorePubspec() {
+  final core = p.join(_repoRoot.path, 'tom_webwork_core');
+  final spec = _dependenciesAt(core)['tom_kdbx_store'] as YamlMap;
+  return p.normalize(p.join(core, spec['path'] as String, 'pubspec.yaml'));
+}
+
 /// `name -> packages that declare it`, over every package in the repository.
 Map<String, List<String>> _directDependencies() {
   final found = <String, List<String>>{};
@@ -131,7 +139,10 @@ void main() {
       final text = file.readAsStringSync();
       final dependencies = _directDependencies();
       // Anti-vacuity: a walk that found nothing would pass everything.
-      expect(dependencies.keys, containsAll(['kdbx', 'appflowy_editor']));
+      expect(
+        dependencies.keys,
+        containsAll(['tom_kdbx_store', 'appflowy_editor']),
+      );
 
       final missing = {
         for (final entry in dependencies.entries)
@@ -166,14 +177,10 @@ void main() {
         'branch that holds the changes', () {
       final text = file.readAsStringSync();
       for (final pubspecPath in [
-        'tom_webwork_core/pubspec.yaml',
-        'tom_webwork_documents/pubspec.yaml',
+        _kdbxStorePubspec(),
+        p.join(_repoRoot.path, 'tom_webwork_documents/pubspec.yaml'),
       ]) {
-        final yaml =
-            loadYaml(
-                  File(p.join(_repoRoot.path, pubspecPath)).readAsStringSync(),
-                )
-                as YamlMap;
+        final yaml = loadYaml(File(pubspecPath).readAsStringSync()) as YamlMap;
         final git = (yaml['dependencies'] as YamlMap).values
             .whereType<YamlMap>()
             .map((d) => d['git'])

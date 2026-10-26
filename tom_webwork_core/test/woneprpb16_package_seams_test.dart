@@ -156,7 +156,7 @@ void main() {
         'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
         'tom_webwork_core/lib/tom_webwork_core.dart': 'library;\n',
         'tom_webwork_core/lib/tom_webwork_kdbx.dart':
-            "library;\nimport 'package:kdbx/kdbx.dart';\n",
+            "library;\nimport 'package:tom_kdbx_store/tom_kdbx_store.dart';\n",
         'tom_webwork_core/lib/tom_webwork_github.dart':
             "library;\nimport 'package:tom_github_api/tom_github_api.dart';\n",
         'tom_webwork_core/lib/tom_webwork_io.dart':

@@ -263,7 +263,9 @@ const entryPointRules = <EntryPointRule>[
     package: 'tom_webwork_core',
     entryPoint: 'lib/tom_webwork_core.dart',
     banned: {
+      // KDBX is GPL and app-only; tom_kdbx_store is how it is reached.
       'kdbx',
+      'tom_kdbx_store',
       'tom_github_api',
       'http',
       'tom_d4rt',
@@ -301,18 +303,18 @@ const entryPointRules = <EntryPointRule>[
     package: 'tom_webwork_core',
     entryPoint: 'lib/tom_webwork_kdbx.dart',
     banned: {'tom_github_api', 'http'},
-    required: {'kdbx'},
+    required: {'tom_kdbx_store'},
   ),
   EntryPointRule(
     package: 'tom_webwork_core',
     entryPoint: 'lib/tom_webwork_github.dart',
-    banned: {'kdbx'},
+    banned: {'kdbx', 'tom_kdbx_store'},
     required: {'tom_github_api'},
   ),
   EntryPointRule(
     package: 'tom_webwork_core',
     entryPoint: 'lib/tom_webwork_io.dart',
-    banned: {'kdbx', 'tom_github_api'},
+    banned: {'kdbx', 'tom_kdbx_store', 'tom_github_api'},
     required: {'dart:io'},
   ),
 ];
@@ -563,6 +565,132 @@ List<SeamViolation> auditAgentSdkConfinement(String webworkRoot) {
         'AGENT-SDK',
         '$agentSdkWiringPackage does not declare $agentSdkPackage — the AI '
             'transports moved, so the rule confines nothing.',
+      ),
+    );
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
+// Seam — KDBX through tom_kdbx_store (KDBX-STORE)
+// ---------------------------------------------------------------------------
+
+/// The packages that carry the KDBX format: the `kdbx` fork under its
+/// package name, and the name the fork is to be published under.
+const kdbxFormatPackages = {'kdbx', 'tom_kdbx'};
+
+/// The one package Webwork reaches KDBX through.
+const kdbxStorePackage = 'tom_kdbx_store';
+
+/// Folders a package walk never enters: generated output, tool scratch and
+/// dependency caches hold no source of the package's own.
+const _unwalkedFolders = {
+  '.dart_tool',
+  'build',
+  'ztmp',
+  'node_modules',
+  'testlog',
+};
+
+/// Every package under [root] at any depth — the top-level packages,
+/// `reusable/`'s, and the examples and fixtures nested in them — skipping
+/// [_unwalkedFolders] and hidden folders.
+List<Pubspec> _packagesUnder(String root) {
+  final found = <Pubspec>[];
+  void visit(Directory dir) {
+    final pubspec = Pubspec.read(dir.path);
+    if (pubspec != null) found.add(pubspec);
+    for (final child in dir.listSync().whereType<Directory>()) {
+      final name = p.basename(child.path);
+      if (name.startsWith('.') || _unwalkedFolders.contains(name)) continue;
+      visit(child);
+    }
+  }
+
+  if (Directory(root).existsSync()) visit(Directory(root));
+  return found..sort((a, b) => a.directory.compareTo(b.directory));
+}
+
+/// The Dart files of the package at [directory] — every folder, `lib/`,
+/// `test/`, `tool/`, `bin/`, `example/` alike — but not those of a package
+/// nested inside it, which is walked as a package of its own.
+List<File> _dartFilesOf(String directory) {
+  final files = <File>[];
+  void visit(Directory dir) {
+    for (final entity in dir.listSync()) {
+      final name = p.basename(entity.path);
+      if (entity is File && name.endsWith('.dart')) files.add(entity);
+      if (entity is! Directory) continue;
+      if (name.startsWith('.') || _unwalkedFolders.contains(name)) continue;
+      if (File(p.join(entity.path, 'pubspec.yaml')).existsSync()) continue;
+      visit(entity);
+    }
+  }
+
+  visit(Directory(directory));
+  return files;
+}
+
+/// KDBX-STORE: Webwork reaches KDBX only through [kdbxStorePackage].
+///
+/// `tom_kdbx_store` is the one package that declares the `kdbx` fork, and
+/// holds that declaration to the fork and the pinned ref in its own tests.
+/// What it needs from the format, Webwork asks it for, by Tom-named
+/// operations. A Webwork package that declared `kdbx` again — or `tom_kdbx`,
+/// the name the fork is to be published under — would be a second place the
+/// fork is pinned, and the two pins would drift apart without either package
+/// noticing. So no package in this repository names either one: not under
+/// `dependencies`, `dev_dependencies` or `dependency_overrides`, and not in an
+/// import or export of any of its files, tests included. A test that needs
+/// what another KeePass client does to a file uses
+/// `package:tom_kdbx_store/testing.dart`.
+///
+/// Directives are read with [directiveUris], so a test that holds such an
+/// import inside a string fixture is not a finding. The rule fails when
+/// `tom_webwork_core` no longer declares [kdbxStorePackage]: then KDBX either
+/// left the product or arrived some other way, and either way the rule confines
+/// nothing.
+List<SeamViolation> auditKdbxThroughStore(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  var coreTakesStore = false;
+  for (final pubspec in _packagesUnder(webworkRoot)) {
+    final where = p.relative(pubspec.directory, from: webworkRoot);
+    if (pubspec.name == 'tom_webwork_core' &&
+        pubspec.runtimeDependencies.contains(kdbxStorePackage)) {
+      coreTakesStore = true;
+    }
+    for (final name in pubspec.dependencies.intersection(kdbxFormatPackages)) {
+      violations.add(
+        SeamViolation(
+          'KDBX-STORE',
+          '$where (${pubspec.name}) declares $name; Webwork reaches KDBX only '
+              'through $kdbxStorePackage, the one package that pins the fork.',
+        ),
+      );
+    }
+    for (final file in _dartFilesOf(pubspec.directory)) {
+      for (final uri in directiveUris(file.readAsStringSync())) {
+        if (!uri.startsWith('package:')) continue;
+        final package = packageOf(uri);
+        if (!kdbxFormatPackages.contains(package)) continue;
+        violations.add(
+          SeamViolation(
+            'KDBX-STORE',
+            '${p.relative(file.path, from: webworkRoot)} imports $uri; ask '
+                '$kdbxStorePackage for the operation instead (a test reaches '
+                'other clients\' moves through '
+                'package:$kdbxStorePackage/testing.dart).',
+          ),
+        );
+      }
+    }
+  }
+  if (!coreTakesStore) {
+    violations.add(
+      const SeamViolation(
+        'KDBX-STORE',
+        'tom_webwork_core does not declare $kdbxStorePackage, so the rule '
+            'confines nothing.',
       ),
     );
   }
@@ -5587,6 +5715,10 @@ final List<SeamAudit> seamAudits = [
   (
     label: 'AGENT-SDK the AI transports are reached through the wiring',
     run: (w, _) => auditAgentSdkConfinement(w),
+  ),
+  (
+    label: 'KDBX-STORE KDBX is reached only through tom_kdbx_store',
+    run: (w, _) => auditKdbxThroughStore(w),
   ),
   (
     label: 'D12-CI   licence direction',

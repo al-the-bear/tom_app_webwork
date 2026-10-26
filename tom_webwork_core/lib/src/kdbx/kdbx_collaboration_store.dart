@@ -23,7 +23,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
-import 'package:kdbx/kdbx.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 
 import '../collaboration/annotation_merge.dart';
@@ -332,7 +331,8 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
     WebworkCollaboration collaboration, {
     int historyDepth = tomHistoryDepth,
   }) {
-    final group = file.body.rootGroup;
+    final records = TomKdbxRecordStore(file);
+    final group = records.group;
     final existing = <String, KdbxEntry>{
       for (final entry in group.entries)
         if (isBucketEntry(entry)) tomCanonicalFromKdbxUuid(entry.uuid): entry,
@@ -343,20 +343,16 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
     for (final sectionId in collaboration.sections.keys.toList()..sort()) {
       final bucket = collaboration.sections[sectionId]!;
       if (bucket.isEmpty) continue;
-      var entry = existing.remove(sectionId);
-      if (entry == null) {
-        entry = KdbxEntry.create(file, group)
-          ..assignUuid(tomKdbxUuidFromCanonical(sectionId));
-        group.addEntry(entry);
-      }
+      final entry =
+          existing.remove(sectionId) ?? records.createWithId(sectionId);
       writeBucket(entry, sectionId, bucket);
       // The rule the document store keeps: a live entry is not recorded as
       // permanently deleted, whatever another client did to the recycle bin.
-      file.clearDeletion(entry.uuid);
+      records.markLive(entry);
     }
 
     for (final stale in existing.values) {
-      file.deleteEntry(stale);
+      records.delete(stale);
     }
     _pruneHistory(file, historyDepth);
   }
@@ -570,19 +566,16 @@ Future<void> _convertYamlToKdbx({
     }
   }
 
-  final group = file.body.rootGroup;
+  final records = TomKdbxRecordStore(file);
   for (final sectionId in current.sections.keys.toList()..sort()) {
     final bucket = current.sections[sectionId]!;
     if (bucket.isEmpty) continue;
-    final entry = KdbxEntry.create(file, group)
-      ..assignUuid(tomKdbxUuidFromCanonical(sectionId));
-    group.addEntry(entry);
+    final entry = records.createWithId(sectionId);
     // A section whose history exists but which is gone from the current file
     // gets no entry — the same rule the document store applies, and the reason
     // is the same: there is nothing live to hang the history off.
     for (final past in snapshots[sectionId] ?? const []) {
-      final historyEntry = KdbxEntry.create(file, group, isHistoryEntry: true)
-        ..assignUuid(tomKdbxUuidFromCanonical(sectionId));
+      final historyEntry = records.historySnapshot(sectionId);
       WebworkKdbxAnnotationStore.writeBucket(historyEntry, sectionId, past);
       entry.history.add(historyEntry);
     }

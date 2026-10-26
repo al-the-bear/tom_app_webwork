@@ -24,8 +24,8 @@
 /// turn it into a throw, a skip, or a duplicate UUID.
 library;
 
-import 'package:kdbx/kdbx.dart';
 import 'package:test/test.dart';
+import 'package:tom_kdbx_store/testing.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
@@ -146,8 +146,8 @@ void main() {
       // section is an entry *of the root group*, so this is not a section any
       // more however it got there — and it is recyclable by the same rule.
       final group = file.body.rootGroup;
-      final folder = file.createGroup(parent: group, name: 'Filed');
-      file.move(entriesFor(file, idAt(0)).single, folder);
+      final folder = TomKdbxForeignClient(file)
+          .fileUnder(entriesFor(file, idAt(0)).single, 'Filed');
       expect(group.entries.map((e) => tomCanonicalFromKdbxUuid(e.uuid)),
           isNot(contains(idAt(0))));
 
@@ -190,7 +190,7 @@ void main() {
       final entry = entriesFor(file, sectionId).single;
       expect(entry.parent, file.recycleBin, reason: 'purging a live entry '
           'would be a different scenario');
-      file.deletePermanently(entry);
+      TomKdbxForeignClient(file).purge(entry);
       return entry;
     }
 
@@ -247,7 +247,7 @@ void main() {
       purge(file, idAt(0));
       purge(file, idAt(1));
       file = await store.load(await store.saveBytes(file), testKey);
-      expect(file.isDeleted(tomKdbxUuidFromCanonical(idAt(0))), isTrue);
+      expect(TomKdbxRecordStore(file).isRecordedDeleted(idAt(0)), isTrue);
 
       // `DeletedObjects` is how a KDBX client settles a deletion against an
       // edit when it merges two copies: an object last modified before its
@@ -259,9 +259,9 @@ void main() {
       file = await store.load(await store.saveBytes(file), testKey);
 
       expect(entriesFor(file, idAt(0)), hasLength(1));
-      expect(file.isDeleted(tomKdbxUuidFromCanonical(idAt(0))), isFalse);
+      expect(TomKdbxRecordStore(file).isRecordedDeleted(idAt(0)), isFalse);
       expect(
-        file.isDeleted(tomKdbxUuidFromCanonical(idAt(1))),
+        TomKdbxRecordStore(file).isRecordedDeleted(idAt(1)),
         isTrue,
         reason: 'a section that did not return stays recorded as deleted',
       );
@@ -293,11 +293,11 @@ void main() {
       WebworkKdbxAnnotationStore.writeCollaboration(
           file, WebworkCollaboration());
       purge(file, idAt(0));
-      expect(file.isDeleted(tomKdbxUuidFromCanonical(idAt(0))), isTrue);
+      expect(TomKdbxRecordStore(file).isRecordedDeleted(idAt(0)), isTrue);
 
       WebworkKdbxAnnotationStore.writeCollaboration(file, holding('again'));
 
-      expect(file.isDeleted(tomKdbxUuidFromCanonical(idAt(0))), isFalse);
+      expect(TomKdbxRecordStore(file).isRecordedDeleted(idAt(0)), isFalse);
     });
 
     test(

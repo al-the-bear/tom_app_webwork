@@ -126,7 +126,8 @@ class X {}
     String at(String package, String path) => p.join(root, package, path);
 
     /// The files of [closure] that are the KDBX side of core, and the leaves
-    /// that name `package:kdbx`.
+    /// that name `package:kdbx` or `package:tom_kdbx_store`, the one package
+    /// Webwork reaches KDBX through.
     ({List<String> files, List<String> leaves}) kdbxReach(
       Map<String, Set<String>> closure,
     ) {
@@ -141,7 +142,8 @@ class X {}
         leaves: [
           for (final entry in closure.entries)
             for (final uri in entry.value)
-              if (uri.startsWith('package:kdbx/'))
+              if (uri.startsWith('package:kdbx/') ||
+                  uri.startsWith('package:tom_kdbx_store/'))
                 '${p.relative(entry.key, from: root)} -> $uri',
         ],
       );
