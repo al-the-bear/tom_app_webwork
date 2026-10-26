@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:tom_core_query/tom_core_query.dart';
+import 'package:tom_query/tom_query.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 

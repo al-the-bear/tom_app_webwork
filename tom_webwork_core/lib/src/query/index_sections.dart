@@ -1,7 +1,7 @@
 /// Webwork's instances of the one index contract — **seam S5**.
 ///
 /// The contract itself — [TomIndex], its one [TomIndexQuery.query] and the
-/// [TomIndexEntry] it holds — is `tom_core_query`'s. The todo, event and
+/// [TomIndexEntry] it holds — is `tom_query`'s. The todo, event and
 /// backlink aggregations are instances of it, and a D8 §5.2 `match:` condition
 /// reaches an instance lowered, `index.query(condition.lower(today: today))`,
 /// so the grammar is evaluated over [TomIndex.valueOf] (seams S5 and S6 are one
@@ -27,7 +27,7 @@
 /// which every instance consults before it answers.
 library;
 
-import 'package:tom_core_query/tom_core_query.dart';
+import 'package:tom_query/tom_query.dart';
 
 import '../categories/category_resolver.dart';
 import '../model/board.dart';

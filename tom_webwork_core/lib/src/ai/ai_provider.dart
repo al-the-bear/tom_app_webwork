@@ -1,6 +1,6 @@
 /// What Webwork asks a model for, and the one place such a request is built.
 ///
-/// The provider port is `tom_core_llm`'s: a provider implements `LlmProvider`
+/// The provider port is `tom_llm`'s: a provider implements `LlmProvider`
 /// and answers an `LlmRequest` with a stream of `LlmEvent`s (spec_ai_integration
 /// §2). Webwork adds what a request is *for* — the [WebworkAiTask] — and
 /// [webworkAiRequest] builds the request from what an integration point holds:
@@ -16,7 +16,7 @@
 /// produced.
 library;
 
-import 'package:tom_core_llm/tom_core_llm.dart';
+import 'package:tom_llm/tom_llm.dart';
 
 import 'context_assembler.dart';
 

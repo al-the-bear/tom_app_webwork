@@ -1056,7 +1056,7 @@ The trail's widgets and controller are `tom_reusable_ui`'s (`lib/src/trail/`);
 this package places them, binds them and docks its runs in them.
 `TomAiTrailController`, on `WebworkAppState.aiTrail`, holds the panel's
 state and reads the AI sessions' consolidated trails (`LlmTrails` of
-`tom_core_llm`), which the composition root hands in; the app state binds its
+`tom_llm`), which the composition root hands in; the app state binds its
 `showNotice` to the shell's notice queue. A root with no AI transport hands in none,
 and then the panel, its splitter, its status-line chip and its row in Settings
 are all absent.

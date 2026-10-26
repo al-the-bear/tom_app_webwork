@@ -470,7 +470,7 @@ void main() {
         '[1002]', () {
       final root = fixture('left', {
         'tom_webwork_core/pubspec.yaml': 'name: tom_webwork_core\n',
-        'tom_ai/core/tom_core_query/lib/src/index.dart': contract,
+        'tom_ai/basics/tom_query/lib/src/index.dart': contract,
         'tom_webwork_core/lib/src/model/indexes.dart':
             instance('WebworkTodoIndex') + instance('WebworkEventIndex'),
         // Rewritten without the contract.
@@ -489,7 +489,7 @@ void main() {
         'others hold the contract [1002]', () {
       final root = fixture('gone', {
         'tom_webwork_core/pubspec.yaml': 'name: tom_webwork_core\n',
-        'tom_ai/core/tom_core_query/lib/src/index.dart': contract,
+        'tom_ai/basics/tom_query/lib/src/index.dart': contract,
         'tom_webwork_core/lib/src/model/indexes.dart':
             instance('WebworkTodoIndex') + instance('WebworkBacklinkIndex'),
       });

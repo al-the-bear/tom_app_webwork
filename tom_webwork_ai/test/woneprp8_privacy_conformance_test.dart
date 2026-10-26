@@ -41,7 +41,7 @@ import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
-import 'package:tom_core_llm/tom_core_llm.dart';
+import 'package:tom_llm/tom_llm.dart';
 
 import 'package:tom_core_agent_sdk/testing.dart';
 import 'support/stand_in.dart';

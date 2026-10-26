@@ -25,7 +25,7 @@ import 'src/audit_log.dart';
 import 'generated/summary_scopes.g.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
-import 'package:tom_core_llm/io.dart';
+import 'package:tom_llm/io.dart';
 import 'src/diagnostics_log.dart';
 import 'src/formula_backend.dart';
 import 'src/launch_arguments.dart';

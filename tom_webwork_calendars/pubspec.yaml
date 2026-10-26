@@ -25,8 +25,8 @@ dependencies:
   # Mints the UUID of a created or detached appointment (D9 §4.4).
   uuid: ^4.0.0
   # The index contract, the property-query evaluator and the backlink index.
-  tom_core_query:
-    path: ../../tom_ai/core/tom_core_query
+  tom_query:
+    path: ../../tom_ai/basics/tom_query
   # Calendar values: appointments, recurrence, occurrence edits, iCalendar.
   tom_core_calendar:
     path: ../../tom_ai/core/tom_core_calendar

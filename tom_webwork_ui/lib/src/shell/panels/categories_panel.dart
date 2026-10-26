@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:tom_core_query/tom_core_query.dart';
+import 'package:tom_query/tom_query.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../app_state.dart';

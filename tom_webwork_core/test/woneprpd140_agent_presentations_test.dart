@@ -8,7 +8,7 @@ import 'dart:io';
 import 'package:test/test.dart';
 import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_core_llm/tom_core_llm.dart';
+import 'package:tom_llm/tom_llm.dart';
 
 const idRoot = '00000000-0000-4000-8000-0000000014a0';
 const idNote = '00000000-0000-4000-8000-0000000014a1';

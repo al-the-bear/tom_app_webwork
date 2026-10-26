@@ -41,8 +41,8 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 // The key controller is built over the kdbx-side `TomKdbxKeyProvider`; the
 // lifecycle controller wants one whether or not this test opens a kdbx file.
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
-import 'package:tom_core_llm/testing.dart';
-import 'package:tom_core_llm/tom_core_llm.dart';
+import 'package:tom_llm/testing.dart';
+import 'package:tom_llm/tom_llm.dart';
 
 import 'support/ai_run_host.dart';
 

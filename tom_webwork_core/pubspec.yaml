@@ -20,8 +20,8 @@ dependencies:
   # The agent tool framework: tools, scope, invocation, audit, presentations.
   tom_core_agent_tools:
     path: ../../tom_ai/core/tom_core_agent_tools
-  tom_core_llm:
-    path: ../../tom_ai/core/tom_core_llm
+  tom_llm:
+    path: ../../tom_ai/basics/tom_llm
   tom_core_settings:
     path: ../../tom_ai/core/tom_core_settings
   # The protected value a password is held in.
@@ -66,8 +66,8 @@ dependencies:
   uuid: ^4.0.0
   yaml: ^3.1.0
   # The index contract, the property-query evaluator and the backlink index.
-  tom_core_query:
-    path: ../../tom_ai/core/tom_core_query
+  tom_query:
+    path: ../../tom_ai/basics/tom_query
   # The formula engine: grammar, function library, recalculation, lowering.
   tom_core_formula:
     path: ../../tom_ai/core/tom_core_formula

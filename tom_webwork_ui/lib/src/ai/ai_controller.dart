@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_core_llm/tom_core_llm.dart';
+import 'package:tom_llm/tom_llm.dart';
 
 /// The shell's half of D13: the one object every AI affordance reads its gate
 /// from, and the one place a model answer is asked for.

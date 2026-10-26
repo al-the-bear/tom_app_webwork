@@ -50,8 +50,8 @@ dependencies:
     path: ../reusable/tom_reusable_ui
 
 dev_dependencies:
-  tom_core_llm:
-    path: ../../tom_ai/core/tom_core_llm
+  tom_llm:
+    path: ../../tom_ai/basics/tom_llm
   # KDBX storage: the record store, the settings container and its groups,
   # the KDBX key binding.
   tom_kdbx_store:

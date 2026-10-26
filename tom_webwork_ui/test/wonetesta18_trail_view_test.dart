@@ -16,7 +16,7 @@ import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_core_storage/testing.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
-import 'package:tom_core_llm/tom_core_llm.dart';
+import 'package:tom_llm/tom_llm.dart';
 
 const _root = '00000000-0000-4000-8000-0000000018a1';
 const _locator = 'mem:/data/trail.webwork';

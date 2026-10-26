@@ -15,8 +15,8 @@ import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
-import 'package:tom_core_llm/testing.dart';
-import 'package:tom_core_llm/tom_core_llm.dart';
+import 'package:tom_llm/testing.dart';
+import 'package:tom_llm/tom_llm.dart';
 
 const _locator = '/docs/handbook.webwork';
 const _idRoot = '11111111-1111-4111-8111-111111111111';

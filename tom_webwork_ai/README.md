@@ -1,7 +1,7 @@
 # tom_webwork_ai
 
 Webwork's **AI wiring** (D13). The provider port — `LlmProvider`,
-`LlmRequest` and the `LlmEvent` union — is `tom_core_llm`'s; the transports,
+`LlmRequest` and the `LlmEvent` union — is `tom_llm`'s; the transports,
 the sessions, the availability gate and the AI server with its install are
 `tom_core_agent_sdk`'s; the task, the request builder and the context
 assembler are `tom_webwork_core`'s. This package states the three things about
@@ -72,7 +72,7 @@ own startup bound (seam TEST-DEADLINE).
 ```dart
 import 'dart:io';
 
-import 'package:tom_core_llm/io.dart';
+import 'package:tom_llm/io.dart';
 import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';

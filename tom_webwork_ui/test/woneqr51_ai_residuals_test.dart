@@ -27,8 +27,8 @@ import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_test_support/roots.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
-import 'package:tom_core_llm/testing.dart';
-import 'package:tom_core_llm/tom_core_llm.dart';
+import 'package:tom_llm/testing.dart';
+import 'package:tom_llm/tom_llm.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
 
 import 'support/ai_run_host.dart';

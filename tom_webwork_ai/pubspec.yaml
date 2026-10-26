@@ -15,8 +15,8 @@ dependencies:
   # The Agent SDK provider, its transports, sessions and server install.
   tom_core_agent_sdk:
     path: ../../tom_ai/core/tom_core_agent_sdk
-  tom_core_llm:
-    path: ../../tom_ai/core/tom_core_llm
+  tom_llm:
+    path: ../../tom_ai/basics/tom_llm
   # The session-token variable the standalone child must not inherit.
   tom_webwork_core:
     path: ../tom_webwork_core

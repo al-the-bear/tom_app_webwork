@@ -11,7 +11,7 @@ import 'package:tom_core_calendar/tom_core_calendar.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_build_base/seams.dart';
-import 'package:tom_core_query/tom_core_query.dart';
+import 'package:tom_query/tom_query.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../tool/package_seams.dart';
@@ -292,7 +292,7 @@ void main() {
         () {
       final root = fixture({
         'tom_webwork_core/pubspec.yaml': 'name: tom_webwork_core\n',
-        'tom_ai/core/tom_core_query/lib/src/index.dart': contract,
+        'tom_ai/basics/tom_query/lib/src/index.dart': contract,
         'tom_webwork_core/lib/src/model/indexes.dart': good,
         'tom_webwork_core/lib/src/model/milestone_index.dart':
             'class WebworkMilestoneIndex {\n  List<int> get entries => [];\n}\n',
@@ -307,7 +307,7 @@ void main() {
     test('WONEPRPD11-15: an instance with no `build` fails', () {
       final root = fixture({
         'tom_webwork_core/pubspec.yaml': 'name: tom_webwork_core\n',
-        'tom_ai/core/tom_core_query/lib/src/index.dart': contract,
+        'tom_ai/basics/tom_query/lib/src/index.dart': contract,
         'tom_webwork_core/lib/src/model/indexes.dart': good.replaceFirst(
             '  factory WebworkEventIndex.build() => throw 0;\n', ''),
       });
@@ -328,7 +328,7 @@ void main() {
 
       final one = fixture({
         'tom_webwork_core/pubspec.yaml': 'name: tom_webwork_core\n',
-        'tom_ai/core/tom_core_query/lib/src/index.dart': contract,
+        'tom_ai/basics/tom_query/lib/src/index.dart': contract,
         'tom_webwork_core/lib/src/model/indexes.dart':
             'class WebworkTodoIndex with TomIndexQuery<int> {\n'
                 '  factory WebworkTodoIndex.build() => throw 0;\n}\n',

@@ -44,8 +44,8 @@ dependencies:
   # The trail view's answers, rendered as Markdown.
   markdown: ^7.3.1
   # The AI sessions and trails the trail view shows.
-  tom_core_llm:
-    path: ../../../tom_ai/core/tom_core_llm
+  tom_llm:
+    path: ../../../tom_ai/basics/tom_llm
   # The browser halves of printing and the clipboard (web.dart only).
   web: ^1.1.0
   # The shared todo model and the *.todo.yaml file codec.

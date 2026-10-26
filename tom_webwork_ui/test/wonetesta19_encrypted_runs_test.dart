@@ -9,7 +9,7 @@ import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_core_storage/testing.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
-import 'package:tom_core_llm/tom_core_llm.dart';
+import 'package:tom_llm/tom_llm.dart';
 
 const _plainRoot = '00000000-0000-4000-8000-0000000019a1';
 const _vaultRoot = '00000000-0000-4000-8000-0000000019b1';

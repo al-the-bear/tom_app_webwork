@@ -6,7 +6,7 @@
 /// ("What the log records"); this test reads every `tom_webwork_*` package's
 /// `lib/`, and those of `tom_core_storage`, whose cache logs into the same
 /// sink, `tom_core_sync`, whose engine and scheduler do, and
-/// `tom_core_llm` and `tom_core_agent_sdk`, whose AI sessions do, and holds the two to each other in both directions — a name logged
+/// `tom_llm` and `tom_core_agent_sdk`, whose AI sessions do, and holds the two to each other in both directions — a name logged
 /// and not listed, and a name listed that nothing logs any more, both fail.
 ///
 /// A producer is recognised in the four shapes the code uses: an
@@ -46,19 +46,27 @@ void main() {
 
   Set<String> producers() {
     final found = <String>{};
-    const shared = {
-      'tom_core_storage',
-      'tom_core_sync',
-      'tom_core_llm',
-      'tom_core_agent_sdk',
+    // By path, because the shared packages live in different repositories;
+    // a missing one fails rather than silently dropping its names, which is
+    // what a package that moved would otherwise do.
+    const sharedPaths = {
+      'tom_core_storage': 'tom_ai/core/tom_core_storage',
+      'tom_core_sync': 'tom_ai/core/tom_core_sync',
+      'tom_llm': 'tom_ai/basics/tom_llm',
+      'tom_core_agent_sdk': 'tom_ai/core/tom_core_agent_sdk',
     };
+    final shared = sharedPaths.keys.toSet();
     final sharedDirs = [
-      for (final name in shared)
-        Directory('${repo.parent.path}/tom_ai/core/$name'),
+      for (final path in sharedPaths.values)
+        Directory('${repo.parent.path}/$path'),
     ];
+    for (final dir in sharedDirs) {
+      expect(dir.existsSync(), isTrue,
+          reason: '${dir.path} is a producer this catalogue reads');
+    }
     for (final package in [
       ...repo.listSync().whereType<Directory>(),
-      ...sharedDirs.where((d) => d.existsSync()),
+      ...sharedDirs,
     ]) {
       final name = package.uri.pathSegments.reversed.firstWhere(
         (s) => s.isNotEmpty,

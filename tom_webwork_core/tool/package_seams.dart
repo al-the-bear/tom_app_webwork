@@ -437,13 +437,13 @@ List<SeamViolation> auditInterpreterConfinement(String webworkRoot) {
 // ---------------------------------------------------------------------------
 
 /// The file that lowers the D8 §5.2 `match:` grammar onto the
-/// `tom_core_query` evaluator, relative to the `app_webwork` root.
+/// `tom_query` evaluator, relative to the `app_webwork` root.
 const conditionLoweringFile = 'tom_webwork_core/lib/src/model/board.dart';
 
 /// S6: a condition is decided by one evaluator, reached through one grammar.
 ///
 /// The evaluator — `TomPropertyQuery` over a property lookup — is
-/// `tom_core_query`'s, and Webwork reaches it only through
+/// `tom_query`'s, and Webwork reaches it only through
 /// `WebworkMatchCondition.lower` in [conditionLoweringFile]. So no other
 /// `tom_webwork_*` library constructs a `TomPropertyQuery` or a
 /// `TomQueryTerm`, and none declares a predicate of its own (a class extending
@@ -489,7 +489,7 @@ List<SeamViolation> auditConditionLowering(String webworkRoot) {
           SeamViolation(
             'S6',
             '$relative declares ${match.group(1)}, a predicate of its own. '
-                'The predicates are tom_core_query\'s; a facet the grammar '
+                'The predicates are tom_query\'s; a facet the grammar '
                 'lacks is added to the grammar.',
           ),
         );
@@ -525,7 +525,7 @@ const agentSdkWiringPackage = 'tom_webwork_ai';
 /// or import [agentSdkPackage].
 ///
 /// The transports start processes, scan ports and read credentials, and the
-/// D13 §2 provider port in `tom_core_llm` is what every other package talks
+/// D13 §2 provider port in `tom_llm` is what every other package talks
 /// to. A shell or content package that named the transports would hold a
 /// second route to the server beside the provider, and the S26 rule that the
 /// shell names no AI implementation would stop at Webwork's own package while
@@ -546,7 +546,7 @@ List<SeamViolation> auditAgentSdkConfinement(String webworkRoot) {
           'AGENT-SDK',
           '${pubspec.name} declares $agentSdkPackage; only '
               '$agentSdkWiringPackage and a composition root reach the AI '
-              'transports. Everything else talks to the tom_core_llm provider '
+              'transports. Everything else talks to the tom_llm provider '
               'port.',
         ),
       );
@@ -3169,7 +3169,7 @@ List<SeamViolation> auditUiHelperHome(
 const testSupportHomes = <String>[
   'tom_ai/basics/tom_test_support/lib',
   'tom_ai/core/tom_core_storage/lib/src/testing',
-  'tom_ai/core/tom_core_llm/lib/src/testing',
+  'tom_ai/basics/tom_llm/lib/src/testing',
   'app_webwork/reusable/tom_reusable_ui/lib/src/testing',
 ];
 
@@ -3236,7 +3236,7 @@ const testSupportFormerNames = <String, String>{
 /// TESTSUPPORT-HOME: the shared test support — the roots found by landmark,
 /// the Dart CLI resolver, the network wait and its `WidgetTester` binding,
 /// the live-GitHub contract, the in-memory remote and the fake provider run —
-/// lives in `tom_test_support`, `tom_core_storage`, `tom_core_llm` and
+/// lives in `tom_test_support`, `tom_core_storage`, `tom_llm` and
 /// `tom_reusable_ui`; no `tom_webwork_*` library **or test** declares one of
 /// them again.
 ///
@@ -4280,9 +4280,9 @@ const indexContract = 'TomIndex';
 const indexContractMixin = 'TomIndexQuery';
 
 /// Where the contract is declared, relative to the workspace root: the shared
-/// `tom_core_query` package, not a Webwork one (wave-1 reusable components
+/// `tom_query` package, not a Webwork one (wave-1 reusable components
 /// C.3).
-const indexContractHome = 'tom_ai/core/tom_core_query/lib';
+const indexContractHome = 'tom_ai/basics/tom_query/lib';
 
 /// The instances D2 §6a's table names: the todo index (D8 §3.3), the event
 /// index (D9 §5) and the backlink index (D26). Named, so that one leaving the
@@ -4306,7 +4306,7 @@ const indexContractInstances = {
 /// in `Index` — because the thing being prevented is somebody writing
 /// `WebworkMilestoneIndex` from the nearest neighbour. It must take the
 /// contract (`with TomIndexQuery<…>`, `implements TomIndex<…>`, or by
-/// extending a shared `tom_core_query` class that takes it, such as
+/// extending a shared `tom_query` class that takes it, such as
 /// `TomBacklinkIndex`) and declare a `build` factory, which is the part of the contract an
 /// interface cannot carry.
 ///
@@ -5423,12 +5423,12 @@ const sharedUtilitiesHome = 'tom_ai/basics/tom_basics/lib/src/utilities';
 /// `tom_core_settings` with the protected value of `tom_crypto` (B.3), and the
 /// keyed merge, conflict records, history stores and sync loop of
 /// `tom_core_sync` (B.2), and the provider contract, run events, sessions,
-/// trails and Node search of `tom_core_llm` (B.6, whose names carry the `Llm`
+/// trails and Node search of `tom_llm` (B.6, whose names carry the `Llm`
 /// prefix rather than `Tom`), and the transports, sessions and server install
 /// of `tom_core_agent_sdk` (B.6, prefix `AgentSdk`), and the tool framework,
 /// scope, invocation, audit trail and preview-then-apply of
 /// `tom_core_agent_tools` (B.6, prefix `Agent`), and the index contract,
-/// property-query evaluator, sorter and backlink index of `tom_core_query`
+/// property-query evaluator, sorter and backlink index of `tom_query`
 /// (C.3) follow the same rule — so a Webwork-prefixed copy of the engine, the
 /// scheduler, the merge, the provider port or the query evaluator cannot come
 /// back beside the shared one. A Webwork type that extends or implements the
@@ -5440,10 +5440,10 @@ const sharedComponentHomes = <String>[
   'tom_ai/core/tom_core_sync/lib/src',
   'tom_ai/basics/tom_crypto/lib/src',
   'tom_ai/kdbx_store/lib/src',
-  'tom_ai/core/tom_core_llm/lib/src',
+  'tom_ai/basics/tom_llm/lib/src',
   'tom_ai/core/tom_core_agent_sdk/lib/src',
   'tom_ai/core/tom_core_agent_tools/lib/src',
-  'tom_ai/core/tom_core_query/lib/src',
+  'tom_ai/basics/tom_query/lib/src',
 ];
 
 final _tomDeclaration = RegExp(

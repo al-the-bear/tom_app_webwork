@@ -3,7 +3,7 @@
 library;
 
 import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
-import 'package:tom_core_llm/tom_core_llm.dart';
+import 'package:tom_llm/tom_llm.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 /// The in-process MCP server Webwork's agent tools are declared on; the model

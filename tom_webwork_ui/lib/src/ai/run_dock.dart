@@ -4,7 +4,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:tom_core_llm/tom_core_llm.dart';
+import 'package:tom_llm/tom_llm.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 import '../shell/app_state.dart';

@@ -3,7 +3,7 @@
 library;
 
 import 'package:test/test.dart';
-import 'package:tom_core_llm/tom_core_llm.dart';
+import 'package:tom_llm/tom_llm.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 void main() {

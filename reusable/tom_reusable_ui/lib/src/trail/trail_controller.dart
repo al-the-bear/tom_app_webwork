@@ -2,7 +2,7 @@
 /// hides, whether the panel is open and how tall it is.
 ///
 /// The trails themselves are the session manager's (`LlmTrails` of
-/// `tom_core_llm`), which the application's composition root hands in, so the
+/// `tom_llm`), which the application's composition root hands in, so the
 /// view names no AI implementation. A root with no AI transport hands in
 /// none, and then there is no panel at all — [isAvailable] is false.
 ///
@@ -14,7 +14,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
-import 'package:tom_core_llm/tom_core_llm.dart';
+import 'package:tom_llm/tom_llm.dart';
 
 import '../after_build.dart';
 import 'docked_run.dart';

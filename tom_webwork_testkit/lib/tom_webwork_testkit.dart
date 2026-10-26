@@ -7,7 +7,7 @@
 /// Test support that is not Webwork's lives beside what it supports:
 /// `package:tom_test_support` (the roots, the Dart CLI, the network wait, the
 /// live-GitHub contract), `package:tom_core_storage/testing.dart` (the
-/// in-memory remote), `package:tom_core_llm/testing.dart` (a fake run),
+/// in-memory remote), `package:tom_llm/testing.dart` (a fake run),
 /// `package:tom_github_api/testing.dart` (the in-memory GitHub) and
 /// `package:tom_reusable_ui/testing.dart` (the golden harness and the
 /// `WidgetTester` wait).

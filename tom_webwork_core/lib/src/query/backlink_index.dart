@@ -1,14 +1,14 @@
 /// D26 §2 — the reverse index over the `$ref` graph, across open documents.
 ///
 /// The index itself — the edges, pending targets, ordering, the change stream
-/// and the [TomIndex] entries — is `tom_core_query`'s [TomBacklinkIndex]. What
+/// and the [TomIndex] entries — is `tom_query`'s [TomBacklinkIndex]. What
 /// is Webwork's is how a document is read ([WebworkRefSource]: a section's
 /// child slots), which D2 §8.2 events move an edge ([applyEvent]), and the
 /// properties a query can ask of an edge (its source section's `type` and
 /// `category`, through [WebworkIndexSections]).
 library;
 
-import 'package:tom_core_query/tom_core_query.dart';
+import 'package:tom_query/tom_query.dart';
 
 import '../model/change_event.dart';
 import '../model/document.dart';

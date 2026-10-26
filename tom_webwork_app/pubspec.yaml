@@ -18,8 +18,8 @@ dependencies:
     path: ../../tom_ai/core/tom_core_agent_tools
   tom_core_agent_sdk:
     path: ../../tom_ai/core/tom_core_agent_sdk
-  tom_core_llm:
-    path: ../../tom_ai/core/tom_core_llm
+  tom_llm:
+    path: ../../tom_ai/basics/tom_llm
   # KDBX storage: the record store, the settings container and its groups,
   # the KDBX key binding.
   tom_kdbx_store:

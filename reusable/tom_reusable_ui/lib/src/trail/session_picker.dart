@@ -3,7 +3,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:tom_core_llm/tom_core_llm.dart';
+import 'package:tom_llm/tom_llm.dart';
 
 /// A dropdown of every session; choosing one makes it the
 /// session the agent runs in when [agent], and the session of the other AI

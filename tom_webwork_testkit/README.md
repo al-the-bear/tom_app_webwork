@@ -33,7 +33,7 @@ package's suite can use it:
   `dart_cli.dart`, `pump_until.dart` and `github_live.dart`.
 - **The in-memory remote** is `package:tom_core_storage/testing.dart`
   (`TomMemoryRemote`, `TomMemoryStorage`), beside the storage port.
-- **A fake provider run** is `package:tom_core_llm/testing.dart`
+- **A fake provider run** is `package:tom_llm/testing.dart`
   (`llmFakeRun`), beside the provider contract.
 - **The in-memory GitHub** is `package:tom_github_api/testing.dart`, beside the
   client it stands in for.

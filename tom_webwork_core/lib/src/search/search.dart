@@ -1,4 +1,4 @@
-import 'package:tom_core_query/tom_core_query.dart';
+import 'package:tom_query/tom_query.dart';
 
 import 'dart:async';
 

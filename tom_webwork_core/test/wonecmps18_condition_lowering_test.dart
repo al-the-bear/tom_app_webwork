@@ -1,6 +1,6 @@
-/// wonecmps18 — the S6 seam: a condition is decided by `tom_core_query`'s one
+/// wonecmps18 — the S6 seam: a condition is decided by `tom_query`'s one
 /// evaluator, reached only through `WebworkMatchCondition.lower`; and the
-/// index contract and the backlink index are `tom_core_query`'s, with
+/// index contract and the backlink index are `tom_query`'s, with
 /// Webwork's instances built on them.
 ///
 /// Exercised against the real tree, where it holds, and against synthetic
@@ -12,7 +12,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_build_base/seams.dart';
-import 'package:tom_core_query/tom_core_query.dart';
+import 'package:tom_query/tom_query.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../tool/package_seams.dart';

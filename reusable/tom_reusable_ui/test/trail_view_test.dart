@@ -1,4 +1,4 @@
-/// The AI trail view over `tom_core_llm`'s trails.
+/// The AI trail view over `tom_llm`'s trails.
 ///
 /// * TRAIL-V1–V3 — every entry kind, two concurrent sessions in two tabs and
 ///   the All tab, closing a tab, the filter, Copy.
@@ -16,7 +16,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_core_llm/tom_core_llm.dart';
+import 'package:tom_llm/tom_llm.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 void _run(

@@ -1,5 +1,5 @@
 /// wonecmps25 — the TESTSUPPORT-HOME seam: the shared test support lives in
-/// `tom_test_support`, `tom_core_storage`, `tom_core_llm` and
+/// `tom_test_support`, `tom_core_storage`, `tom_llm` and
 /// `tom_reusable_ui`, and no Webwork library or test declares it again.
 ///
 /// Exercised against the real tree, where it holds, and against synthetic
