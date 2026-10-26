@@ -95,7 +95,7 @@ dev_dependencies:
   http: ^1.2.0
   # The roots, the Dart CLI and the live-GitHub contract its suites use.
   tom_test_support:
-    path: ../../tom_ai/devops/tom_test_support
+    path: ../../tom_ai/basics/tom_test_support
   json_schema: ^5.2.2
   lints: ^6.0.0
   test: ^1.25.6

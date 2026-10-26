@@ -32,4 +32,4 @@ dev_dependencies:
   test: ^1.25.6
   # The Dart CLI the transport suites use as a stand-in executable.
   tom_test_support:
-    path: ../../tom_ai/devops/tom_test_support
+    path: ../../tom_ai/basics/tom_test_support

@@ -2774,7 +2774,7 @@ library may reach and whose `io.dart`, `web.dart` and `cipher.dart` it may not:
 **Sharing a test helper between packages.** A package's `test/` directory
 cannot be imported from another package, so a helper two packages' suites need
 lives in a library of its own, named as a dev dependency. Support any Tom
-package's suite can use is in `tom_ai/devops/tom_test_support`: the roots found
+package's suite can use is in `tom_ai/basics/tom_test_support`: the roots found
 by landmark, the Dart CLI resolver, the network wait and the live-GitHub
 contract. A test double lives beside the port it stands in for, in that
 package's `testing.dart`: the in-memory remote in

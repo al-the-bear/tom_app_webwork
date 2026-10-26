@@ -78,7 +78,7 @@ dev_dependencies:
     path: ../tom_webwork_testkit
   # The roots and the Dart CLI its suites use.
   tom_test_support:
-    path: ../../tom_ai/devops/tom_test_support
+    path: ../../tom_ai/basics/tom_test_support
 
 flutter:
   uses-material-design: true

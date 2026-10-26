@@ -68,7 +68,7 @@ File? _contract() {
   final workspace = tomFindWorkspaceRoot();
   if (workspace == null) return null;
   final file = File(
-    '${workspace.path}/tom_ai/devops/tom_test_support/lib/github_live.dart',
+    '${workspace.path}/tom_ai/basics/tom_test_support/lib/github_live.dart',
   );
   return file.existsSync() ? file : null;
 }

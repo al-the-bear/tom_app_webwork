@@ -29,7 +29,7 @@ Test support that is not Webwork's lives beside what it supports, so any
 package's suite can use it:
 
 - **The roots, the Dart CLI, the network wait and the live-GitHub contract**
-  are `tom_test_support` (`tom_ai/devops/tom_test_support`): `roots.dart`,
+  are `tom_test_support` (`tom_ai/basics/tom_test_support`): `roots.dart`,
   `dart_cli.dart`, `pump_until.dart` and `github_live.dart`.
 - **The in-memory remote** is `package:tom_core_storage/testing.dart`
   (`TomMemoryRemote`, `TomMemoryStorage`), beside the storage port.

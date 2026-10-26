@@ -36,9 +36,9 @@ void main() {
   }
 
   const homes = {
-    'tom_ai/devops/tom_test_support/lib/roots.dart':
+    'tom_ai/basics/tom_test_support/lib/roots.dart':
         'Directory tomFindRepositoryRoot() => Directory.current;\n',
-    'tom_ai/devops/tom_test_support/lib/github_live.dart':
+    'tom_ai/basics/tom_test_support/lib/github_live.dart':
         'class TomGitHubLiveConfig {}\n'
         'String tomLiveSkipReason() => "";\n',
     'tom_ai/core/tom_core_storage/lib/src/testing/memory_remote.dart':
@@ -126,7 +126,7 @@ void main() {
     test('WONECMPS25-S4: a tree whose homes declare none of the support fails '
         'rather than passing empty', () {
       final root = fixture({
-        'tom_ai/devops/tom_test_support/lib/x.dart': 'class Unrelated {}\n',
+        'tom_ai/basics/tom_test_support/lib/x.dart': 'class Unrelated {}\n',
         'app_webwork/tom_webwork_core/pubspec.yaml': 'name: tom_webwork_core\n',
         'app_webwork/tom_webwork_core/lib/a.dart': 'class A {}\n',
       });

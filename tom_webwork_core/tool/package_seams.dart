@@ -2008,7 +2008,7 @@ const String testkitPackage = 'tom_webwork_testkit';
 
 /// The package that holds test support any Tom package's suite can use,
 /// relative to the workspace root.
-const String testSupportHome = 'tom_ai/devops/tom_test_support';
+const String testSupportHome = 'tom_ai/basics/tom_test_support';
 
 /// The packages that are test support and nothing else: a suite names them
 /// as dev dependencies, and nothing a product links depends on them.
@@ -3167,7 +3167,7 @@ List<SeamViolation> auditUiHelperHome(
 
 /// Where the shared test support lives, relative to the workspace root.
 const testSupportHomes = <String>[
-  'tom_ai/devops/tom_test_support/lib',
+  'tom_ai/basics/tom_test_support/lib',
   'tom_ai/core/tom_core_storage/lib/src/testing',
   'tom_ai/core/tom_core_llm/lib/src/testing',
   'app_webwork/reusable/tom_reusable_ui/lib/src/testing',

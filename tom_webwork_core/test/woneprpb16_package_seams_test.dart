@@ -278,7 +278,7 @@ void main() {
           '    path: ../tom_webwork_testkit\n';
       final offending = fixture({
         'tom_webwork_testkit/pubspec.yaml': pubspec('tom_webwork_testkit'),
-        'tom_ai/devops/tom_test_support/pubspec.yaml': pubspec('tom_test_support'),
+        'tom_ai/basics/tom_test_support/pubspec.yaml': pubspec('tom_test_support'),
         'tom_webwork_testkit/lib/fake.dart': 'class Fake {}\n',
         'tom_webwork_core/pubspec.yaml':
             withDeps('tom_webwork_core', 'dev_dependencies'),
@@ -318,7 +318,7 @@ void main() {
         'importing it does not [1020]', () {
       final tree = fixture({
         'tom_webwork_testkit/pubspec.yaml': pubspec('tom_webwork_testkit'),
-        'tom_ai/devops/tom_test_support/pubspec.yaml': pubspec('tom_test_support'),
+        'tom_ai/basics/tom_test_support/pubspec.yaml': pubspec('tom_test_support'),
         'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
         'tom_webwork_core/test/store_test.dart':
             "import 'package:tom_github_api/testing.dart';\n",
@@ -342,11 +342,11 @@ void main() {
         'importing them does not [1021]', () {
       final tree = fixture({
         'tom_webwork_testkit/pubspec.yaml': pubspec('tom_webwork_testkit'),
-        'tom_ai/devops/tom_test_support/pubspec.yaml':
+        'tom_ai/basics/tom_test_support/pubspec.yaml':
             pubspec('tom_test_support'),
         'tom_webwork_ui/pubspec.yaml': 'name: tom_webwork_ui\n'
             'dependencies:\n  tom_test_support:\n'
-            '    path: ../tom_ai/devops/tom_test_support\n',
+            '    path: ../tom_ai/basics/tom_test_support\n',
         'tom_webwork_ui/test/a_test.dart':
             "import 'package:tom_test_support/roots.dart';\n"
                 "import 'package:tom_core_storage/testing.dart';\n",
@@ -369,7 +369,7 @@ void main() {
         'WONEPRPD77-3: with no testkit, no tom_test_support, or no tests, '
         'the check fails [0930]', () {
       final noKit = fixture({
-        'tom_ai/devops/tom_test_support/pubspec.yaml': pubspec('tom_test_support'),
+        'tom_ai/basics/tom_test_support/pubspec.yaml': pubspec('tom_test_support'),
         'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
         'tom_webwork_core/test/own_test.dart': 'void main() {}\n',
       });

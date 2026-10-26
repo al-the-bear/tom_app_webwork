@@ -79,7 +79,7 @@ dev_dependencies:
     sdk: flutter
   # The repository root and the workspace scratch folder its suites use.
   tom_test_support:
-    path: ../../tom_ai/devops/tom_test_support
+    path: ../../tom_ai/basics/tom_test_support
   # The offline-queue test builds the Issues store over the fake server and
   # takes the transport down mid-run by lending the client a switchable
   # `http.Client`; both are named by the test and nowhere in `lib/`.

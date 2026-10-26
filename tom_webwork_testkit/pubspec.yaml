@@ -16,7 +16,7 @@ dependencies:
   # The Dart CLI the check spawns, and the workspace scratch folder it builds
   # in.
   tom_test_support:
-    path: ../../tom_ai/devops/tom_test_support
+    path: ../../tom_ai/basics/tom_test_support
 
 dev_dependencies:
   lints: ^6.0.0

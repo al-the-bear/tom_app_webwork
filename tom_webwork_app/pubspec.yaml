@@ -143,7 +143,7 @@ dev_dependencies:
     path: ../tom_webwork_testkit
   # The roots, the Dart CLI and the live-GitHub contract its suites use.
   tom_test_support:
-    path: ../../tom_ai/devops/tom_test_support
+    path: ../../tom_ai/basics/tom_test_support
   # The live panel suite takes the transport down mid-run by lending the API
   # client a switchable `http.Client`. Transitively present through
   # `tom_github_api`; declared because the test imports it directly.

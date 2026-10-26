@@ -59,7 +59,7 @@ void main() {
             ..writeAsStringSync(text);
       write('tom_webwork_core/pubspec.yaml', 'name: tom_webwork_core\n');
       write(
-          'tom_ai/devops/tom_test_support/lib/roots.dart',
+          'tom_ai/basics/tom_test_support/lib/roots.dart',
           'Directory tomFindRepositoryRoot() => Directory.current;\n');
       write('tom_webwork_core/test/counting_test.dart',
           snippet("void main() {\n  Directory('UP');\n}\n"));

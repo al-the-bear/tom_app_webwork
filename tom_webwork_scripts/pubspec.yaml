@@ -70,7 +70,7 @@ dev_dependencies:
   test: ^1.25.6
   # The roots and the Dart CLI its suites use.
   tom_test_support:
-    path: ../../tom_ai/devops/tom_test_support
+    path: ../../tom_ai/basics/tom_test_support
   # Reading this package's own pubspec, to assert what it does NOT depend on:
   # a run happens in a plain-Dart worker isolate, so a Flutter edge here would
   # compile and then fail on every machine without Flutter.
