@@ -45,8 +45,9 @@ String _serverNodeDir() {
   return p.normalize(p.join(wiring, spec['path'] as String, 'node'));
 }
 
-/// The pubspec of `tom_kdbx_store`, the one package that pins the `kdbx` fork,
-/// found through the `path:` dependency `tom_webwork_core` declares on it.
+/// The pubspec of `tom_kdbx_store`, the one package that takes the `kdbx` fork
+/// (`tom_kdbx`), found through the `path:` dependency `tom_webwork_core`
+/// declares on it.
 String _kdbxStorePubspec() {
   final core = p.join(_repoRoot.path, 'tom_webwork_core');
   final spec = _dependenciesAt(core)['tom_kdbx_store'] as YamlMap;
@@ -173,29 +174,39 @@ void main() {
       );
     });
 
-    test('WONECODEPRPD10-4: both forks are stated as modified, with the '
-        'branch that holds the changes', () {
+    test('WONECODEPRPD10-4: both forks are stated as modified, with where '
+        'the changes are', () {
       final text = file.readAsStringSync();
-      for (final pubspecPath in [
-        _kdbxStorePubspec(),
-        p.join(_repoRoot.path, 'tom_webwork_documents/pubspec.yaml'),
-      ]) {
-        final yaml = loadYaml(File(pubspecPath).readAsStringSync()) as YamlMap;
-        final git = (yaml['dependencies'] as YamlMap).values
-            .whereType<YamlMap>()
-            .map((d) => d['git'])
-            .whereType<YamlMap>()
-            .single;
-        // The file must name the fork and the ref the pubspec actually pins,
-        // so moving the pin without moving the attribution fails here.
-        final url = (git['url'] as String).replaceFirst(RegExp(r'\.git$'), '');
-        expect(text, contains(url), reason: '$pubspecPath pins $url');
-        expect(
-          text,
-          contains('`${git['ref']}`'),
-          reason: '$pubspecPath pins ref ${git['ref']}',
-        );
-      }
+      // appflowy_editor is a git dependency on the fork: the file must name
+      // the fork and the ref the pubspec pins, so moving the pin without
+      // moving the attribution fails here.
+      final documents = p.join(_repoRoot.path, 'tom_webwork_documents/pubspec.yaml');
+      final git = ((loadYaml(File(documents).readAsStringSync()) as YamlMap)[
+                  'dependencies']
+              as YamlMap)
+          .values
+          .whereType<YamlMap>()
+          .map((d) => d['git'])
+          .whereType<YamlMap>()
+          .single;
+      final url = (git['url'] as String).replaceFirst(RegExp(r'\.git$'), '');
+      expect(text, contains(url), reason: '$documents pins $url');
+      expect(text, contains('`${git['ref']}`'),
+          reason: '$documents pins ref ${git['ref']}');
+
+      // The kdbx fork is published as tom_kdbx and taken by version: the file
+      // must name the published package and the release the constraint starts
+      // from, so raising the constraint without the attribution fails here.
+      final store = loadYaml(File(_kdbxStorePubspec()).readAsStringSync())
+          as YamlMap;
+      final constraint =
+          (store['dependencies'] as YamlMap)['tom_kdbx'] as String;
+      final release = constraint.replaceFirst(RegExp(r'^[\^>=]+'), '');
+      expect(text, contains('https://pub.dev/packages/tom_kdbx'));
+      expect(text, contains('`$release`'),
+          reason: 'tom_kdbx_store takes tom_kdbx $constraint');
+      expect(text, contains('https://github.com/al-the-bear/tom_kdbx'));
+
       expect('Modified'.allMatches(text).length, greaterThanOrEqualTo(2));
       expect(text, contains('https://github.com/authpass/kdbx.dart'));
       expect(text, contains('https://github.com/AppFlowy-IO/appflowy-editor'));

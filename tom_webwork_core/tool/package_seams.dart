@@ -130,7 +130,12 @@ const toolRegistryHome = 'tom_webwork_core/lib/src/agents/agent_tool_set.dart';
 /// The GPL/AGPL dependencies that must stay on the Webwork side of the licence
 /// boundary (D12 §8 check CI-3): the two upstream ones, and `tom_kdbx_store`,
 /// the GPL-3 package over `kdbx` the extraction created.
-const copyleftPackages = <String>{'kdbx', 'appflowy_editor', 'tom_kdbx_store'};
+const copyleftPackages = <String>{
+  'kdbx',
+  'tom_kdbx',
+  'appflowy_editor',
+  'tom_kdbx_store',
+};
 
 /// The workspace folders whose packages are BSD-3 shared homes (wave-1
 /// reusable components C.1): none of them may depend on, or import, a copyleft
@@ -5581,6 +5586,7 @@ const reusableTree = 'reusable';
 const reusableBannedPrefixes = <String>['tom_webwork_'];
 const reusableBannedPackages = <String>{
   'kdbx',
+  'tom_kdbx',
   'appflowy_editor',
   'tom_kdbx_store',
 };

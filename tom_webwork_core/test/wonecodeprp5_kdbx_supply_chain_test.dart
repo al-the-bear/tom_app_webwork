@@ -3,29 +3,24 @@
 /// Arc obligation 7 says there is exactly one KDBX implementation in the
 /// product. That is normally read as a *code* rule — don't write a second
 /// parser — but it has a supply-chain form that no code review catches: a
-/// second `kdbx` source (another fork, a path override, a pub.dev pin in a
-/// sibling package) yields two implementations in the same build while every
-/// import still reads `package:kdbx/kdbx.dart`.
+/// second KDBX source (upstream `kdbx` beside the fork, a path override, a
+/// second pin in a sibling package) yields two implementations in the same
+/// build.
 ///
-/// wonecodeprp5 was filed on the belief that this had already happened —
-/// that `al-the-bear/tom_kdbx` and `al-the-bear/tom_kdbx.dart` were two forks
-/// drifting apart. They are one repository (id 1155216085) reachable under two
-/// names, because GitHub keeps a redirect from the pre-rename name. The belief
-/// was wrong, but it was *plausible* precisely because nothing in the tree
-/// could have contradicted it. This suite is what contradicts it.
-///
-/// Webwork declares no `kdbx` at all: `tom_kdbx_store` is the one package that
-/// does, and its own `test/supply_chain_test.dart` holds that declaration to
-/// the fork and the pinned ref. That no `tom_webwork_*` package names `kdbx` or
+/// The product's KDBX is `tom_kdbx`, the workspace's fork of `kdbx` published
+/// on pub.dev. Webwork declares neither: `tom_kdbx_store` is the one package
+/// that takes `tom_kdbx`, by version, and its own `test/supply_chain_test.dart`
+/// holds that declaration. That no `tom_webwork_*` package names `kdbx` or
 /// `tom_kdbx` is the seam audit's KDBX-STORE rule. What is left here is what
 /// only this repository can see:
 ///
 /// 1. No `pubspec_overrides.yaml` in the repository brings in a `kdbx` or a
 ///    `tom_kdbx` — an override is the one place a second source can appear
 ///    without any dependency block changing — and no declared git URL uses the
-///    rename redirect.
-/// 2. **The `kdbx` this package resolves**, through `tom_kdbx_store`, is the
-///    fork at the pinned ref: the resolution, not a declaration.
+///    fork's pre-rename name `al-the-bear/tom_kdbx.dart`, which resolves only
+///    through a GitHub redirect.
+/// 2. **What this package resolves**, through `tom_kdbx_store`: `tom_kdbx`
+///    from pub.dev, and no upstream `kdbx` beside it.
 library;
 
 import 'dart:io';
@@ -35,24 +30,6 @@ import 'package:test/test.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 import 'package:tom_test_support/roots.dart';
-
-/// The one repository the product's KDBX implementation comes from.
-///
-/// `tom_kdbx.dart` is deliberately NOT accepted: it is the pre-rename name and
-/// survives only as a redirect (see the library comment).
-const kdbxRepoUrl = 'https://github.com/al-the-bear/tom_kdbx.git';
-
-/// The fork branch carrying this product's patch series on upstream 2.4.2 —
-/// `KdbxObjectUuidControl.assignUuid` and `KdbxCustomData.remove`. Pinned, not
-/// floating: an unpinned ref would let the one dependency the product cannot
-/// swap change under it silently.
-///
-/// Named for the series rather than for a patch. It was
-/// `tom/2.4.2-export-internal` while the series was one commit that exported
-/// internal API; `remove` *adds* API, so that name would have become a claim
-/// the branch no longer honoured — and a pin is the one place a reader learns
-/// what the fork does.
-const kdbxRepoRef = 'tom/2.4.2-patches';
 
 /// The repo root — `app_webwork/`, found by its `tom_repository.yaml` rather
 /// than by counting `..` from wherever the runner was started.
@@ -164,19 +141,20 @@ void main() {
     // stronger check of the two: it is the resolution, not the declaration.
     final lock = File('pubspec.lock');
 
-    test('is the fork at the pinned ref, reached through tom_kdbx_store',
-        () {
-      final doc = loadYaml(lock);
-      final kdbx = (doc['packages'] as yaml.YamlMap)['kdbx'] as yaml.YamlMap;
-      expect(kdbx['source'], 'git');
-      final description = kdbx['description'] as yaml.YamlMap;
-      expect(description['url'], kdbxRepoUrl);
-      expect(description['ref'], kdbxRepoRef);
+    test('is tom_kdbx from pub.dev, reached through tom_kdbx_store, with no '
+        'second KDBX implementation beside it', () {
+      final packages = loadYaml(lock)['packages'] as yaml.YamlMap;
+      final tomKdbx = packages['tom_kdbx'] as yaml.YamlMap;
+      expect(tomKdbx['source'], 'hosted');
+      expect((tomKdbx['description'] as yaml.YamlMap)['url'], 'https://pub.dev');
       expect(
-        description['resolved-ref'],
-        isA<String>().having((s) => s.length, 'full sha', 40),
-        reason: 'A resolved ref proves the branch existed at resolution time.',
+        (tomKdbx['version'] as String).contains('+tom.'),
+        isTrue,
+        reason: 'a release of the fork, not upstream kdbx',
       );
+      expect(packages.containsKey('kdbx'), isFalse,
+          reason: 'upstream kdbx beside tom_kdbx would be two KDBX '
+              'implementations in one build');
     }, skip: lock.existsSync() ? null : 'pubspec.lock absent — run pub get');
   });
 }

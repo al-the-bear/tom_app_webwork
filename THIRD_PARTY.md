@@ -25,19 +25,23 @@ original authors published.
 
 - **Upstream:** <https://github.com/authpass/kdbx.dart>, by the AuthPass
   project. Version 2.4.2.
-- **Modified.** Webwork uses the fork
-  <https://github.com/al-the-bear/tom_kdbx>, branch `tom/2.4.2-patches`,
-  version `2.4.2+tom.3`. The branch is upstream 2.4.2 plus these changes:
+- **Modified.** Webwork uses the fork, published on pub.dev as
+  [`tom_kdbx`](https://pub.dev/packages/tom_kdbx) `2.4.2+tom.4` from
+  <https://github.com/al-the-bear/tom_kdbx>, branch `tom/2.4.2-patches`. The
+  branch is upstream 2.4.2 plus these changes:
   - 2026-07-22 — a public UUID-assignment API on `KdbxObject`;
   - 2026-09-17 — `KdbxCustomData.remove`, completing the map-like surface;
   - 2026-09-29 — a build-tool marker file; no change to the library.
   - 2026-09-30 — `KdbxDao.clearDeletion` and `isDeleted`, so that an object
     put back into a file is not left recorded as deleted.
+  - 2026-10-19 — `xml` 7 allowed (upstream caps it below 7).
+  - 2026-10-26 — the package renamed `tom_kdbx` (main library
+    `tom_kdbx.dart`) so it can be published; no change to the library.
 - **Where the changes are:** the commits on that branch after upstream's
   2.4.2. Each is a single-purpose commit.
 - **Used by:** no `tom_webwork_*` package directly. `tom_kdbx_store` (GPL-3.0,
   in the Tom workspace at `tom_ai/kdbx_store`) is the one package that declares
-  it, and Webwork reaches KDBX only through that package — `tom_webwork_core`
+  `tom_kdbx`, and Webwork reaches KDBX only through that package — `tom_webwork_core`
   behind its `tom_webwork_kdbx.dart` entry point, and the desktop roots.
 
 ### `appflowy_editor` — AGPL-3.0 or MPL-2.0
