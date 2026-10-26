@@ -341,7 +341,10 @@ Future<int> _run(List<String> args) async {
         result.stdout as List<int>,
         result.stderr as List<int>,
       );
-      buffer.writeln('── ${group.package} ─────────────────────────────');
+      buffer.writeln(
+        '$livePackageHeaderPrefix${group.package} '
+        '─────────────────────────────',
+      );
       // Read back by `--history`: a run of one suite prints its test names
       // with no file, and this line is what lets them be joined to the same
       // tests in a run of several.

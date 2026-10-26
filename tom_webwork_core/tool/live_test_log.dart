@@ -66,19 +66,34 @@ class LiveSuiteGroup {
       '$package (${isFlutter ? 'flutter' : 'dart'}): ${suites.length} suite(s)';
 }
 
-/// Every package under [workspaceRoot] holding at least one live suite.
+/// Every package holding at least one live suite: those directly under
+/// [workspaceRoot], and every package they reach through `path:`
+/// dependencies.
+///
+/// The path closure is what keeps the bar whole when code moves: the shared
+/// packages this repository's code moved into took their live suites with
+/// them, and a walk of this repository alone dropped those suites with
+/// nothing failing.
 ///
 /// Sorted by package name so two runs enumerate in the same order, and a
 /// package with no live suite contributes no group at all — an empty group
 /// would print as a package that ran nothing, which reads like a skip.
 List<LiveSuiteGroup> discoverLiveSuiteGroups(Directory workspaceRoot) {
   if (!workspaceRoot.existsSync()) return const [];
+  final pending = [
+    for (final dir in workspaceRoot.listSync().whereType<Directory>())
+      if (File('${dir.path}/pubspec.yaml').existsSync()) dir.absolute,
+  ];
+  final packages = <String, Directory>{};
+  while (pending.isNotEmpty) {
+    final package = pending.removeLast();
+    final key = package.resolveSymbolicLinksSync();
+    if (packages.containsKey(key)) continue;
+    packages[key] = package;
+    pending.addAll(pathDependencies(package));
+  }
   final groups = <LiveSuiteGroup>[];
-  final packages = workspaceRoot.listSync().whereType<Directory>().toList()
-    ..sort((a, b) => a.path.compareTo(b.path));
-  for (final package in packages) {
-    final pubspec = File('${package.path}/pubspec.yaml');
-    if (!pubspec.existsSync()) continue;
+  for (final package in packages.values) {
     final suites = discoverLiveSuites(
       Directory('${package.path}/test'),
     ).map((path) => path.substring(package.path.length + 1)).toList();
@@ -86,13 +101,42 @@ List<LiveSuiteGroup> discoverLiveSuiteGroups(Directory workspaceRoot) {
     groups.add(
       LiveSuiteGroup(
         packageDirectory: package.path,
-        package: package.path.split(Platform.pathSeparator).last,
-        isFlutter: declaresFlutterSdk(pubspec.readAsStringSync()),
+        package: package.absolute.uri.pathSegments.lastWhere(
+          (s) => s.isNotEmpty,
+        ),
+        isFlutter: declaresFlutterSdk(
+          File('${package.path}/pubspec.yaml').readAsStringSync(),
+        ),
         suites: List.unmodifiable(suites),
       ),
     );
   }
+  groups.sort((a, b) => a.package.compareTo(b.package));
   return List.unmodifiable(groups);
+}
+
+/// The packages [package]'s pubspec names by `path:`, those that exist.
+///
+/// A text match for the same reason as [declaresFlutterSdk]. A `path:` value
+/// that is a version constraint (the `path` package itself) names no
+/// directory and falls out with the existence check.
+List<Directory> pathDependencies(Directory package) {
+  final pubspec = File('${package.path}/pubspec.yaml');
+  if (!pubspec.existsSync()) return const [];
+  final base = package.absolute.uri;
+  final found = <Directory>[];
+  for (final match in RegExp(
+    r"""^\s+path:\s*['"]?([^'"\s#]+)""",
+    multiLine: true,
+  ).allMatches(pubspec.readAsStringSync())) {
+    final target = base.resolve('${match.group(1)}/');
+    if (File.fromUri(target.resolve('pubspec.yaml')).existsSync()) {
+      // Without the trailing separator, so suite paths are cut off cleanly.
+      final path = target.toFilePath();
+      found.add(Directory(path.substring(0, path.length - 1)));
+    }
+  }
+  return found;
 }
 
 /// Whether [pubspec] depends on the Flutter SDK.
@@ -183,13 +227,36 @@ List<LiveTestFailure> extractFailures(String output) {
 String decodeProcessOutput(List<int> stdout, List<int> stderr) =>
     const Utf8Decoder(allowMalformed: true).convert([...stdout, ...stderr]);
 
-/// Whether a `dart test` run executed nothing — every case skipped.
+/// The line that opens one package's part of a run log.
+const livePackageHeaderPrefix = '── ';
+
+/// Whether a run executed nothing — every case of every package skipped.
 ///
 /// A run in which nothing ran is not evidence of anything, and the tally must
 /// not let it read as a green. It is the shape an unconfigured live run takes:
 /// `GITHUB_TEST_TOKEN` unset, every suite reports its skip, the exit code is 0.
-bool runWasEntirelySkipped(String output) =>
-    output.contains('All tests skipped.');
+///
+/// A run spans several packages, each opened by a [livePackageHeaderPrefix]
+/// line, and is judged per package: one package whose suites are all gated on
+/// something else does not make the others' passing cases worthless. Output
+/// with no header is one package.
+bool runWasEntirelySkipped(String output) {
+  // Without a header the whole output is one package; with headers, the text
+  // before the first one belongs to no package.
+  final packages = <StringBuffer>[StringBuffer()];
+  var sawHeader = false;
+  for (final line in const LineSplitter().convert(output)) {
+    if (line.startsWith(livePackageHeaderPrefix)) {
+      if (sawHeader) packages.add(StringBuffer());
+      sawHeader = true;
+      packages.last.clear();
+    }
+    packages.last.writeln(line);
+  }
+  return packages.every(
+    (text) => text.toString().contains('All tests skipped.'),
+  );
+}
 
 /// What N runs of the live suites established.
 class LiveRunTally {

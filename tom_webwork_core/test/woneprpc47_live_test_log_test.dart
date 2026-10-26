@@ -171,6 +171,27 @@ void main() {
     });
 
     test(
+        'WONEPRPC47-13: discovery follows path dependencies, because live '
+        'suites move with the code they test [1026]', () {
+      // The shared packages Webwork's code moved into took their live suites
+      // with them: the GitHub client's and git's, the credential contract's,
+      // the Agent SDK transports'. Walking this repository alone dropped them
+      // from the bar with nothing failing — 30 suites became 25.
+      final groups = discoverLiveSuiteGroups(tomFindRepositoryRoot());
+      final byPackage = {for (final g in groups) g.package: g};
+      expect(byPackage.keys,
+          containsAll(['tom_git', 'tom_test_support', 'tom_core_agent_sdk']));
+      expect(byPackage['tom_git']!.suites,
+          contains('test/live_github_test.dart'));
+      // Reached through more than one consumer, still one group.
+      expect(groups.where((g) => g.package == 'tom_test_support'),
+          hasLength(1));
+      // Order is stable across runs.
+      final names = [for (final g in groups) g.package];
+      expect(names, orderedEquals([...names]..sort()));
+    });
+
+    test(
         'WONEPRPC63-02: the runner is chosen from the pubspec, because '
         '`dart test` fails at load in a Flutter package [0921]', () {
       final groups = discoverLiveSuiteGroups(tomFindRepositoryRoot());
@@ -253,6 +274,29 @@ flutter:
       expect(summary, contains('GITHUB_TEST_TOKEN'),
           reason: 'the reader has to be told what to fix, not just that the '
               'run was worthless');
+    });
+
+    test(
+        'WONEPRPC47-12: a run is skipped entirely only when EVERY package '
+        'skipped, not when one package of several did [1026]', () {
+      // A run spans several packages, and one of them can have nothing but
+      // suites gated on something else (the Agent SDK suites need their own
+      // switch). Reading the whole run's text for one package's "All tests
+      // skipped." called a run in which twenty-four suites passed worthless.
+      String section(String package, String summary) =>
+          '$livePackageHeaderPrefix$package ───\n'
+          '${liveSuitesLinePrefix}test/a_live_test.dart\n'
+          '$summary\n';
+
+      final oneSkipped =
+          section('tom_webwork_ai', '00:00 +0 ~2: All tests skipped.') +
+              section('tom_webwork_core', '20:39 +88 ~10: All tests passed!');
+      expect(runWasEntirelySkipped(oneSkipped), isFalse);
+
+      final allSkipped =
+          section('tom_webwork_ai', '00:00 +0 ~2: All tests skipped.') +
+              section('tom_webwork_core', '00:01 +0 ~18: All tests skipped.');
+      expect(runWasEntirelySkipped(allSkipped), isTrue);
     });
 
     test('WONEPRPC47-09: one log directory per invocation, UTC [0918]', () {
