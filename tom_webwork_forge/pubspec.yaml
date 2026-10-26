@@ -12,6 +12,8 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
+  tom_file_system:
+    path: ../../tom_ai/basics/tom_file_system
   # KDBX storage: the record store, the settings container and its groups,
   # the KDBX key binding.
   tom_kdbx_store:

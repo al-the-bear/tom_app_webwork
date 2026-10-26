@@ -79,6 +79,8 @@ dependencies:
   tom_todo_model: ^1.0.1
 
 dev_dependencies:
+  tom_file_system:
+    path: ../../tom_ai/basics/tom_file_system
   # The seam engine the audit's rules are written in (tool/package_seams.dart).
   tom_build_base: ^2.17.0
   # The unreferenced-export audit the real-tree test runs over buildkit.yaml's

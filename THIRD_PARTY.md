@@ -162,7 +162,8 @@ original authors published.
 | `tom_crypto` | <https://pub.dev/packages/tom_crypto>, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_passwords` — the protected value a password is held in |
 | `tom_github_api` | Tom workspace, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_app`, `_web` |
 | `tom_test_support` | Tom workspace, `tom_ai/basics/tom_test_support`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_testkit`, which is test support and is not shipped; `tom_reusable_ui` — the network wait its `testing.dart` binds to a `WidgetTester`, which only a test imports |
-| `tom_forge_core` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_forge`, `_ui`, `_workspace` — the undo machinery, and the file system every workspace read and write goes through |
+| `tom_forge_core` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_forge` — Forge's undo contract, and the Forge shell the adapter plugs into |
+| `tom_file_system` | Tom workspace, `tom_ai/basics/tom_file_system`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_forge`, `_ui`, `_workspace` — the file system every workspace read and write goes through |
 | `tom_forge_files` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_workspace`, `_app`; `tom_reusable_ui` — the per-file editing session the file editors edit through, the tree filter with its presets, and the `.env` codec |
 | `tom_forge_ui` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_forge` |
 | `tom_editors_shared` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_forge` |
@@ -188,16 +189,18 @@ application's bundle.
 
 ## On the script editor's path
 
-The table above is the direct set. One package below it is listed as well,
-because Webwork reaches it through a fork rather than from pub.dev: the D33
-script editor's webview. Its terms are what D33 §3.6 relies on when it says the
-editor's whole dependency path is under licences compatible with Webwork's.
+The table above is the direct set. The packages below it are listed as well,
+because Webwork reaches them by path rather than from pub.dev on the D33
+script editor's path: its undo stack and its webview, a fork. Their terms are
+what D33 §3.6 relies on when it says the editor's whole dependency path is under
+licences compatible with Webwork's.
 `tom_webwork_app/test/woneqr49_editor_licence_path_test.dart` reads the
 `LICENSE` of every package on that path, transitively, and fails on a missing
 or non-permissive one.
 
 | Package | Upstream | Licence | Reached through |
 | --- | --- | --- | --- |
+| `tom_undo` | Tom workspace, `tom_ai/basics/tom_undo`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_dart_editor` → `tom_editors_shared` |
 | `flutter_inappwebview` | see *Modified third-party work*; with its seven federated companions `flutter_inappwebview_platform_interface`, `flutter_inappwebview_android`, `flutter_inappwebview_ios`, `flutter_inappwebview_macos`, `flutter_inappwebview_linux`, `flutter_inappwebview_windows`, `flutter_inappwebview_web` | Apache-2.0 | `tom_dart_editor` → `tom_editors_shared` |
 
 The core test that checks this file holds the table to the pubspecs in both

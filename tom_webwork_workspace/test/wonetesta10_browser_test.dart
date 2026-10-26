@@ -12,7 +12,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:tom_forge_core/io.dart';
+import 'package:tom_file_system/io.dart';
 import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
@@ -32,7 +32,7 @@ void main() {
         'counted, folders first, then names case-insensitively [1011]',
         () async {
       final model = await webworkScanTree(
-        ForgeLocalFileSystem(root.path),
+        TomLocalFileSystem(root.path),
         ForgeBuiltInPresets.allFiles.filter,
       );
       expect(_visible(model, ''), ['alpha', 'beta', 'README.md']);
@@ -49,7 +49,7 @@ void main() {
     test('WONETESTA10-W2: the quest preset — a folder shows only for what is '
         'inside it, archived siblings and history hidden [1011]', () async {
       final model = await webworkScanTree(
-        ForgeLocalFileSystem(root.path),
+        TomLocalFileSystem(root.path),
         ForgeBuiltInPresets.questFolder.filter,
       );
       expect(_visible(model, ''), ['alpha', 'beta', 'README.md']);
@@ -74,7 +74,7 @@ void main() {
     test('WONETESTA10-W3: a filter that hides everything still counts every '
         'hidden entry [1011]', () async {
       final model = await webworkScanTree(
-        ForgeLocalFileSystem(root.path),
+        TomLocalFileSystem(root.path),
         ForgeFilter([ForgeGlobRule('**', include: false)]),
       );
       expect(model.children['']!, isEmpty);
@@ -84,7 +84,7 @@ void main() {
     test('WONETESTA10-W4: the walk stops at its limit and says so [1011]',
         () async {
       final model = await webworkScanTree(
-        ForgeLocalFileSystem(root.path),
+        TomLocalFileSystem(root.path),
         ForgeBuiltInPresets.allFiles.filter,
         limit: 3,
       );
@@ -261,25 +261,25 @@ void main() {
 }
 
 /// A local tree whose watch stream the test drives.
-class _DrivenTree extends ForgeLocalFileSystem {
+class _DrivenTree extends TomLocalFileSystem {
   _DrivenTree(super.root);
 
-  final StreamController<ForgeFileChange> _changes =
-      StreamController<ForgeFileChange>();
+  final StreamController<TomFileChange> _changes =
+      StreamController<TomFileChange>();
 
   /// How many times the root was listed — one per walk.
   int rootListings = 0;
 
-  void report(String path) => _changes.add(ForgeFileChange(path, uriOf(path)));
+  void report(String path) => _changes.add(TomFileChange(path, uriOf(path)));
 
   void fail() => _changes.addError(const FileSystemException('gone'));
 
   @override
-  Stream<ForgeFileChange>? watch({bool Function(String path)? descend}) =>
+  Stream<TomFileChange>? watch({bool Function(String path)? descend}) =>
       _changes.stream;
 
   @override
-  Future<List<ForgeFileEntry>> list(Uri dir) {
+  Future<List<TomFileEntry>> list(Uri dir) {
     if (pathOf(dir)?.isEmpty ?? false) rootListings++;
     return super.list(dir);
   }

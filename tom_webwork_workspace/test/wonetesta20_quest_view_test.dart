@@ -13,7 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_core_storage/io.dart';
-import 'package:tom_forge_core/io.dart';
+import 'package:tom_file_system/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
@@ -172,7 +172,7 @@ void main() {
       'whole line; a missing file is null [1012]', () async {
     final file = File(p.join(ws.path, 'lines.md'))
       ..writeAsStringSync([for (var i = 0; i < 100; i++) 'line $i'].join('\n'));
-    final tree = ForgeLocalFileSystem(ws.path);
+    final tree = TomLocalFileSystem(ws.path);
     final tail = (await tree.readSlice(tree.uriOf('lines.md'), maxBytes: 40, fromEnd: true))!;
     expect(tail.endsWith('line 99'), isTrue);
     expect(tail.startsWith('line '), isTrue);

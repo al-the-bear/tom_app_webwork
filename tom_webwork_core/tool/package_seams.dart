@@ -282,8 +282,7 @@ const entryPointRules = <EntryPointRule>[
     },
     bannedUris: {
       // D2 §7's reuse is the undo contract, not the Forge shell: the default
-      // barrel exports `forge_file_system`, `memory_file_system` and
-      // `gitignore_loader`, all of which import `dart:io`. Only
+      // barrel exports `gitignore_loader`, which imports `dart:io`. Only
       // `tom_forge_undo.dart` may be reached from here.
       'package:tom_forge_core/tom_forge_core.dart',
       // The structured diagnostics port is `tom_basics`' import-free
@@ -2747,29 +2746,29 @@ List<SeamViolation> auditTodoModelHome(
 /// Where the file-system contract, its implementations, the editing session,
 /// the tree filter and the `.env` codec live, relative to the workspace root.
 const fileSystemHomes = <String>[
-  'tom_forge/tom_forge_core/lib/src/files',
+  'tom_ai/basics/tom_file_system/lib/src',
   'tom_forge/tom_forge_files/lib/src',
 ];
 
 /// The names Webwork's own copy of the file system had where they were not
-/// the shared name with `Webwork` in place of `Forge`.
+/// the shared name with `Webwork` in place of `Tom` or `Forge`.
 const _formerFileSystemNames = <String, String>{
-  'WebworkFileTree': 'ForgeFileSystem',
-  'WebworkLocalFileTree': 'ForgeLocalFileSystem',
+  'WebworkFileTree': 'TomFileSystem',
+  'WebworkLocalFileTree': 'TomLocalFileSystem',
 };
 
-/// The `Forge`-prefixed type names and `forge`-prefixed function names
-/// [fileSystemHomes] declare, read from their source.
+/// The `Tom`- and `Forge`-prefixed type names and `tom`- and `forge`-prefixed
+/// function names [fileSystemHomes] declare, read from their source.
 ({Set<String> types, Set<String> functions}) fileSystemNames(
   String workspaceRoot,
 ) {
   final type = RegExp(
     r'^(?:abstract\s+|final\s+|sealed\s+|base\s+|interface\s+)*'
-    r'(?:class|enum|mixin|typedef|extension\s+type)\s+(Forge[A-Z]\w*)',
+    r'(?:class|enum|mixin|typedef|extension\s+type)\s+((?:Tom|Forge)[A-Z]\w*)',
     multiLine: true,
   );
   final function = RegExp(
-    r'^[A-Za-z][\w<>?, ()]*\s(forge[A-Z]\w*)\s*\(',
+    r'^[A-Za-z][\w<>?, ()]*\s((?:tom|forge)[A-Z]\w*)\s*\(',
     multiLine: true,
   );
   final types = <String>{};
@@ -2788,7 +2787,7 @@ const _formerFileSystemNames = <String, String>{
 }
 
 /// FILES-HOME: the file-system contract and its two implementations live in
-/// `tom_forge_core`, and the per-file editing session, the tree filter with
+/// `tom_file_system`, and the per-file editing session, the tree filter with
 /// its presets and the `.env` codec in `tom_forge_files`; no `tom_webwork_*`
 /// library declares one of them again.
 ///
@@ -2797,10 +2796,11 @@ const _formerFileSystemNames = <String, String>{
 /// behind; the obligation is that they stay deleted, because two file systems
 /// are two places for the guarantees — an atomic write, a revision check, a
 /// link that may not leave its root — to hold or to lapse. The rule is on
-/// **declarations**: naming `ForgeFileSystem` is the design. The names are
+/// **declarations**: naming `TomFileSystem` is the design. The names are
 /// read from the two homes, so a name added there is covered the day it
 /// lands. A Webwork name is the shared name bare, with `Webwork` in place of
-/// `Forge` (`WebworkFileSession`, `webworkLooksLikeText`), or one of the
+/// `Tom` or `Forge` (`WebworkFileSystem`, `WebworkFileSession`,
+/// `webworkLooksLikeText`), or one of the
 /// names Webwork's copy had (`WebworkFileTree`). A type that names the shared
 /// type it is called after is built on it and is not reported.
 List<SeamViolation> auditFileSystemHome(
@@ -2810,8 +2810,8 @@ List<SeamViolation> auditFileSystemHome(
   final violations = <SeamViolation>[];
   final owned = fileSystemNames(workspaceRoot);
   const anchors = {
-    'ForgeFileSystem',
-    'ForgeLocalFileSystem',
+    'TomFileSystem',
+    'TomLocalFileSystem',
     'ForgeFileSession',
     'ForgeFilter',
     'ForgeEnvFile',
@@ -2829,7 +2829,7 @@ List<SeamViolation> auditFileSystemHome(
   final typeOf = <String, String>{
     for (final name in owned.types) ...{
       name: name,
-      'Webwork${name.substring(5)}': name,
+      'Webwork${name.replaceFirst(RegExp('^(Tom|Forge)'), '')}': name,
     },
     for (final MapEntry(:key, :value) in _formerFileSystemNames.entries)
       key: value,
@@ -2837,7 +2837,7 @@ List<SeamViolation> auditFileSystemHome(
   final functionOf = <String, String>{
     for (final name in owned.functions) ...{
       name: name,
-      'webwork${name.substring(5)}': name,
+      'webwork${name.replaceFirst(RegExp('^(tom|forge)'), '')}': name,
     },
   };
   String alternatives(Iterable<String> names) =>
@@ -2867,7 +2867,7 @@ List<SeamViolation> auditFileSystemHome(
           SeamViolation(
             'FILES-HOME',
             '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)} '
-                'declares $name; the file system lives in tom_forge_core and '
+                'declares $name; the file system lives in tom_file_system and '
                 'tom_forge_files as $shared, and Webwork consumes it.',
           ),
         );
@@ -5755,7 +5755,8 @@ final List<SeamAudit> seamAudits = [
     run: (w, ws) => auditTodoModelHome(w, ws),
   ),
   (
-    label: 'FILES-HOME the file system lives in tom_forge_core/_files',
+    label:
+        'FILES-HOME the file system lives in tom_file_system, tom_forge_files',
     run: (w, ws) => auditFileSystemHome(w, ws),
   ),
   (

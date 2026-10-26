@@ -10,7 +10,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:tom_forge_core/io.dart';
+import 'package:tom_file_system/io.dart';
 import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
@@ -24,7 +24,7 @@ File _file(String path) => File(p.join(_dir.path, path));
 
 Future<ForgeFileSession> _open(String path) async {
   final session =
-      ForgeFileSession(fileSystem: ForgeLocalFileSystem(_dir.path), path: path);
+      ForgeFileSession(fileSystem: TomLocalFileSystem(_dir.path), path: path);
   await session.load();
   return session;
 }
@@ -135,7 +135,7 @@ void main() {
           .relocate(session, 2, TomTodoRelocationKind.archive);
       _file('quest/todos-archived.garden.todo.yaml')
           .writeAsStringSync('todos: []\n');
-      expect(session.undo, throwsA(isA<ForgeFileConflict>()));
+      expect(session.undo, throwsA(isA<TomFileConflict>()));
       expect(_file('quest/todos.garden.todo.yaml').readAsStringSync(),
           isNot(questTodoFile));
     });

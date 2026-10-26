@@ -10,7 +10,7 @@
 library;
 
 import 'package:path/path.dart' as p;
-import 'package:tom_forge_core/io.dart';
+import 'package:tom_file_system/io.dart';
 
 
 /// How a sub-tab presents its file.
@@ -245,7 +245,7 @@ const Set<String> _notQuestHomes = {
 /// quest folder once found.
 Future<List<String>> webworkQuestFoldersUnder(
   Iterable<String> roots, {
-  ForgeFileSystem Function(String root) treeFor = ForgeLocalFileSystem.new,
+  TomFileSystem Function(String root) treeFor = TomLocalFileSystem.new,
   int maxDepth = 4,
   int maxFolders = 5000,
 }) async {
@@ -263,14 +263,14 @@ Future<List<String>> webworkQuestFoldersUnder(
         continue;
       }
       if (depth >= maxDepth) continue;
-      final List<ForgeFileEntry> entries;
+      final List<TomFileEntry> entries;
       try {
         entries = await tree.list(tree.uriOf(dir));
       } on Object {
         continue;
       }
       for (final entry in entries) {
-        if (!entry.isDirectory || entry.kind == ForgeFileEntryKind.link) {
+        if (!entry.isDirectory || entry.kind == TomFileEntryKind.link) {
           continue;
         }
         if (entry.name.startsWith('.') || _notQuestHomes.contains(entry.name)) {
@@ -285,7 +285,7 @@ Future<List<String>> webworkQuestFoldersUnder(
 
 /// Whether the folder [path] of [tree] is quest-shaped: it holds
 /// `overview.<its name>.md` (§11.1).
-Future<bool> webworkIsQuestShaped(ForgeFileSystem tree, String path) async {
+Future<bool> webworkIsQuestShaped(TomFileSystem tree, String path) async {
   final name =
       path.isEmpty ? p.basename(tree.root.toFilePath()) : path.split('/').last;
   final overview = 'overview.$name.md';

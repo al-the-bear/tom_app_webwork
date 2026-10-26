@@ -124,7 +124,7 @@ A file editor over an application's own file:
 
 ```dart
 import 'package:flutter/material.dart';
-import 'package:tom_forge_core/io.dart';
+import 'package:tom_file_system/io.dart';
 import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
@@ -152,7 +152,7 @@ class NotesHost implements TomFileEditorHost {
 
 Future<Widget> openEnv(String folder) async {
   final session = ForgeFileSession(
-      fileSystem: ForgeLocalFileSystem(folder), path: '.env');
+      fileSystem: TomLocalFileSystem(folder), path: '.env');
   await session.load();
   return TomEnvFileEditor(host: NotesHost(session, (v) async {}));
 }

@@ -13,7 +13,7 @@ library;
 
 import 'package:tom_basics/utilities.dart';
 import 'package:path/path.dart' as p;
-import 'package:tom_forge_core/files.dart';
+import 'package:tom_file_system/tom_file_system.dart';
 import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
 
@@ -103,7 +103,7 @@ class WebworkTodoRelocator {
     final journalText = plan.journalText;
     final sourceText = plan.sourceText;
 
-    final sourceBefore = ForgeFileContent(
+    final sourceBefore = TomFileContent(
       tomEncodeText(session.text, session.encoding),
       session.revision!,
     );
@@ -112,18 +112,18 @@ class WebworkTodoRelocator {
     final targetAfter = await tree.write(
         tree.uriOf(targetPath), tomEncodeText(targetText, encoding),
         expected: targetBefore?.revision);
-    ForgeFileRevision? journalAfter;
+    TomFileRevision? journalAfter;
     if (journalPath != null) {
       journalAfter = await tree.write(
           tree.uriOf(journalPath), tomEncodeText(journalText!, TomTextEncoding.utf8),
           expected: journalBefore?.revision);
     }
     final sourceBytes = tomEncodeText(sourceText, session.encoding);
-    final ForgeFileRevision sourceAfter;
+    final TomFileRevision sourceAfter;
     try {
       sourceAfter = await tree.write(tree.uriOf(session.path), sourceBytes,
           expected: session.revision);
-    } on ForgeFileConflict {
+    } on TomFileConflict {
       await _restore(tree, targetPath, targetBefore, targetAfter);
       if (journalPath != null) {
         await _restore(tree, journalPath, journalBefore, journalAfter!);
@@ -153,7 +153,7 @@ class WebworkTodoRelocator {
           final rev = await tree.write(tree.uriOf(session.path), sourceBefore.bytes,
               expected: sourceNow);
           sourceNow = rev;
-          return ForgeFileContent(sourceBefore.bytes, rev);
+          return TomFileContent(sourceBefore.bytes, rev);
         },
         redo: () async {
           await _expect(tree, session.path, sourceNow);
@@ -166,34 +166,34 @@ class WebworkTodoRelocator {
           final rev = await tree.write(tree.uriOf(session.path), sourceBytes,
               expected: sourceNow);
           sourceNow = rev;
-          return ForgeFileContent(sourceBytes, rev);
+          return TomFileContent(sourceBytes, rev);
         },
       ),
-      ForgeFileContent(sourceBytes, sourceAfter),
+      TomFileContent(sourceBytes, sourceAfter),
     );
   }
 
-  static Future<ForgeFileContent?> _readOrNull(
-      ForgeFileSystem tree, String path) async {
+  static Future<TomFileContent?> _readOrNull(
+      TomFileSystem tree, String path) async {
     if (await tree.stat(tree.uriOf(path)) == null) return null;
     return tree.read(tree.uriOf(path));
   }
 
   /// Refuses when [path] is no longer the revision this act left it at.
   static Future<void> _expect(
-      ForgeFileSystem tree, String path, ForgeFileRevision? revision) async {
+      TomFileSystem tree, String path, TomFileRevision? revision) async {
     final now = await _readOrNull(tree, path);
     if (now?.revision != revision) {
-      throw ForgeFileConflict(tree.uriOf(path), now?.revision);
+      throw TomFileConflict(tree.uriOf(path), now?.revision);
     }
   }
 
   /// Puts [path] back as [before] — or removes it, when the act created it.
   static Future<void> _restore(
-    ForgeFileSystem tree,
+    TomFileSystem tree,
     String path,
-    ForgeFileContent? before,
-    ForgeFileRevision written,
+    TomFileContent? before,
+    TomFileRevision written,
   ) async {
     if (before == null) {
       await tree.delete(tree.uriOf(path));

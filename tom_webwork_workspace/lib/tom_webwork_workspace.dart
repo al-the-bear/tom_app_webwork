@@ -1,6 +1,6 @@
 /// Webwork's Workspace browser (D36): registered local folders, the
 /// filter presets in the device settings, the file editors, and the Workspace
-/// area of the shell, over `tom_forge_core`'s file system.
+/// area of the shell, over `tom_file_system`'s file system.
 ///
 /// A composition root with a local file system builds a
 /// [WebworkWorkspaceBrowser] over the device settings and calls

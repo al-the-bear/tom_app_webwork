@@ -9,7 +9,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
-import 'package:tom_forge_core/io.dart';
+import 'package:tom_file_system/io.dart';
 import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
@@ -18,7 +18,7 @@ import 'workspace_settings.dart';
 
 /// One row of the tree.
 class WebworkFileTreeNode {
-  final ForgeFileEntry entry;
+  final TomFileEntry entry;
 
   /// The D36 §5.1 kind; null for a plain folder.
   final WebworkFileKind? kind;
@@ -87,7 +87,7 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
   WebworkWorkspaceBrowser({
     WebworkWorkspaceSettings settings = const WebworkWorkspaceSettings(),
     this.write,
-    ForgeFileSystem Function(String root)? treeFor,
+    TomFileSystem Function(String root)? treeFor,
     String? home,
     Duration? verifyEvery = const Duration(seconds: 4),
   })  : _verifyEvery = verifyEvery,
@@ -98,7 +98,7 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
         _filters = {...settings.filters},
         _presets = [...settings.presets],
         _boards = {...settings.boards},
-        _treeFor = treeFor ?? ForgeLocalFileSystem.new {
+        _treeFor = treeFor ?? TomLocalFileSystem.new {
     final last = settings.lastRoot;
     _currentPath = _roots.any((r) => r.path == last)
         ? last
@@ -142,19 +142,19 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
   /// it once the device file is open, which is after the browser exists.
   WebworkWorkspaceSettingsWriter? write;
 
-  final ForgeFileSystem Function(String root) _treeFor;
+  final TomFileSystem Function(String root) _treeFor;
 
   final List<WebworkWorkspaceRoot> _roots;
   final Map<String, WebworkRootFilterState> _filters;
   final List<ForgeFilterPreset> _presets;
   String? _currentPath;
 
-  ForgeFileSystem? _tree;
+  TomFileSystem? _tree;
   WebworkTreeModel? _model;
   Object? _scanError;
   bool _scanning = false;
   int _generation = 0;
-  StreamSubscription<ForgeFileChange>? _watch;
+  StreamSubscription<TomFileChange>? _watch;
   bool _watching = false;
   Timer? _debounce;
   Timer? _verify;
@@ -171,7 +171,7 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
       _roots.where((r) => r.path == _currentPath).firstOrNull;
 
   /// The port over [current].
-  ForgeFileSystem? get tree => _tree;
+  TomFileSystem? get tree => _tree;
 
   /// The tree as the filter sees it, or null before the first walk ends.
   WebworkTreeModel? get model => _model;
@@ -485,7 +485,7 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
   }
 
   /// One check of the folders the last walk entered (see [_verifyEvery]).
-  Future<void> _verifyTick(ForgeFileSystem tree) async {
+  Future<void> _verifyTick(TomFileSystem tree) async {
     final model = _model;
     if (_disposed || _verifying || _scanning || model == null ||
         _tree != tree) {
@@ -572,7 +572,7 @@ class WebworkWorkspaceBrowser extends ChangeNotifier {
 /// is not descended into; a `.webwork` folder is a document and is not
 /// descended into either.
 Future<WebworkTreeModel> webworkScanTree(
-  ForgeFileSystem tree,
+  TomFileSystem tree,
   ForgeFilter filter, {
   int limit = WebworkWorkspaceBrowser.maxEntries,
 }) async {

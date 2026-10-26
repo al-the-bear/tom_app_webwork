@@ -17,19 +17,19 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:tom_forge_core/io.dart';
+import 'package:tom_file_system/io.dart';
 import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 
 /// A local tree whose watch is alive and never says anything.
-class _SilentTree extends ForgeLocalFileSystem {
+class _SilentTree extends TomLocalFileSystem {
   _SilentTree(super.root);
 
-  final StreamController<ForgeFileChange> _never =
-      StreamController<ForgeFileChange>.broadcast();
+  final StreamController<TomFileChange> _never =
+      StreamController<TomFileChange>.broadcast();
 
   @override
-  Stream<ForgeFileChange>? watch({bool Function(String path)? descend}) =>
+  Stream<TomFileChange>? watch({bool Function(String path)? descend}) =>
       _never.stream;
 }
 
@@ -69,7 +69,7 @@ void main() {
       Directory(p.join(root.path, 'a', 'b')).createSync(recursive: true);
       Directory(p.join(root.path, '.git')).createSync();
       final model = await webworkScanTree(
-          ForgeLocalFileSystem(root.path), ForgeBuiltInPresets.allFiles.filter);
+          TomLocalFileSystem(root.path), ForgeBuiltInPresets.allFiles.filter);
       expect(model.directories.keys, unorderedEquals(['', 'a', 'a/b']),
           reason: '.git is hidden whole and not entered');
       expect(model.directories['a/b'],

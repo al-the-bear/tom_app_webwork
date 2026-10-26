@@ -64,6 +64,8 @@ dependencies:
   path: ^1.9.0
 
 dev_dependencies:
+  tom_file_system:
+    path: ../../../tom_ai/basics/tom_file_system
   # The in-memory file system the file editors' tests edit through.
   tom_forge_core:
     path: ../../../tom_forge/tom_forge_core

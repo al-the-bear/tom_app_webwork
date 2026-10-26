@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_core_settings/tom_core_settings.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
+import 'package:tom_file_system/io.dart';
 
 /// One running Forge shell with Webwork in it, over [workspace].
 class WebworkForgeExampleHost {
@@ -43,7 +44,7 @@ class WebworkForgeExampleHost {
     TomSecretStore? secrets,
   }) {
     final shell = DefaultShellApi.withDefaultsAndFileSystem(
-      fileSystem: ForgeLocalFileSystem(workspace.path),
+      fileSystem: TomLocalFileSystem(workspace.path),
       appName: 'Webwork in Forge',
       navigatorKey: navigatorKey,
     );

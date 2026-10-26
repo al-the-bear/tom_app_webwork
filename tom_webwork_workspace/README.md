@@ -13,10 +13,10 @@ in the editing area like a section is.
 - **Registered roots.** A root is a folder the user chose with the native
   picker, kept in the device settings (`workspaceRoots`), named and switched
   from the area's header. The last root is reopened on launch.
-- **The file system.** Every read and write goes through `tom_forge_core`'s
-  `ForgeFileSystem`, and a root is a `ForgeLocalFileSystem` over its folder —
+- **The file system.** Every read and write goes through `tom_file_system`'s
+  `TomFileSystem`, and a root is a `TomLocalFileSystem` over its folder —
   the same contract Tom Forge's explorer uses. It writes atomically, refuses a
-  write whose expected revision is no longer the file's (`ForgeFileConflict`),
+  write whose expected revision is no longer the file's (`TomFileConflict`),
   never follows a link that leaves the root, and deletes to the platform's
   trash; its README says how on each platform. `readSlice` is what the quest
   view reads a growing log with.
@@ -63,7 +63,7 @@ preset. It is started by hand and writes its logs to
 `testlog/platform_check/`.
 
 The file system underneath is checked on Linux and on Windows (under Wine) by
-`tom_forge_core`'s own `tool/platform_check/run.sh`.
+`tom_file_system`'s own `tool/platform_check/run.sh`.
 - **`WebworkFileTabView`** — a file tab's body. Where this build registers an
   editor for the file's kind (`WebworkAppState.fileEditors`) that editor draws
   it — `registerWebworkWorkspace` registers one for every text kind — and

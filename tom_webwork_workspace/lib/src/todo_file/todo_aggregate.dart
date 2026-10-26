@@ -11,7 +11,7 @@ import 'package:tom_basics/utilities.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:tom_forge_core/files.dart';
+import 'package:tom_file_system/tom_file_system.dart';
 import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
 
@@ -43,7 +43,7 @@ class WebworkAggregateTodo {
 /// [includeSiblings] is the root's `todoSiblings` choice. At most [limit]
 /// files are read, so a root pointed at a home folder ends rather than runs.
 Stream<List<WebworkAggregateTodo>> webworkScanTodoFiles(
-  ForgeFileSystem tree, {
+  TomFileSystem tree, {
   required bool includeSiblings,
   int limit = 2000,
 }) async* {
@@ -51,7 +51,7 @@ Stream<List<WebworkAggregateTodo>> webworkScanTodoFiles(
   var files = 0;
   while (queue.isNotEmpty && files < limit) {
     final dir = queue.removeAt(0);
-    final List<ForgeFileEntry> entries;
+    final List<TomFileEntry> entries;
     try {
       entries = await tree.list(tree.uriOf(dir));
     } on Object {

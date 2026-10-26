@@ -15,7 +15,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
-import 'package:tom_forge_core/files.dart';
+import 'package:tom_file_system/tom_file_system.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -28,7 +28,7 @@ import 'quest_files.dart';
 class WebworkQuestViewController extends ChangeNotifier {
   WebworkQuestViewController({
     required this.quest,
-    required ForgeFileSystem Function(String directory) treeFor,
+    required TomFileSystem Function(String directory) treeFor,
     this.pollInterval = const Duration(seconds: 2),
   }) : _treeFor = treeFor;
 
@@ -38,7 +38,7 @@ class WebworkQuestViewController extends ChangeNotifier {
   /// How often the view looks for a changed file.
   final Duration pollInterval;
 
-  final ForgeFileSystem Function(String directory) _treeFor;
+  final TomFileSystem Function(String directory) _treeFor;
   Timer? _timer;
   bool _disposed = false;
 

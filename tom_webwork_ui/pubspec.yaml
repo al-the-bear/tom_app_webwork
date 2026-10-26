@@ -15,6 +15,9 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
+  # The text test a file kind is decided by.
+  tom_file_system:
+    path: ../../tom_ai/basics/tom_file_system
   # The agent tool framework: tools, scope, invocation, audit, presentations.
   tom_core_agent_tools:
     path: ../../tom_ai/core/tom_core_agent_tools
@@ -58,9 +61,6 @@ dependencies:
   # The shared todo model and the *.todo.yaml codec (tom_modules).
   tom_todo_model: ^1.0.1
 
-  # The text test a file kind is decided by.
-  tom_forge_core:
-    path: ../../tom_forge/tom_forge_core
 dev_dependencies:
   # KDBX storage: the record store, the settings container and its groups,
   # the KDBX key binding.

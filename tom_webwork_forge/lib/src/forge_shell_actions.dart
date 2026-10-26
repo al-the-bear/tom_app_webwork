@@ -4,6 +4,7 @@ import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_reusable_ui/desktop.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_file_system/tom_file_system.dart';
 
 /// The hosted D3 §1.2 `locations` capability — the Explorer's LOCATIONS rows
 /// and the Settings area's Add, over the module's container (D4 §6.1, §5).
@@ -27,7 +28,7 @@ abstract interface class WebworkForgeLocations
 ///
 /// - **a file a flow writes** — the shell's save dialog
 ///   ([ForgeDialogManager.showSaveDialog]) picks it, and the shell's
-///   [ForgeFileSystem] writes it, so an export lands wherever the host's file
+///   [TomFileSystem] writes it, so an export lands wherever the host's file
 ///   system says (a real disk in the Forge app, the memory file system in a
 ///   test);
 /// - **a file a flow reads** — the shell's open dialog and the same file
@@ -66,7 +67,7 @@ class WebworkForgeShellActions
 
   /// The shell's file system — what writes an exported file and reads an
   /// imported one.
-  final ForgeFileSystem files;
+  final TomFileSystem files;
 
   /// The module's open command, or null when the host offers none.
   final Future<void> Function()? openDocumentCommand;

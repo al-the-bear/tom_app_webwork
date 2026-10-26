@@ -1,5 +1,5 @@
 /// wonecmps22 — the FILES-HOME seam: the file-system contract and its
-/// implementations live in `tom_forge_core`, the editing session, the tree
+/// implementations live in `tom_file_system`, the editing session, the tree
 /// filter and the `.env` codec in `tom_forge_files`, and no Webwork library
 /// declares them again.
 ///
@@ -39,12 +39,12 @@ void main() {
     return root;
   }
 
-  const contract = 'tom_forge/tom_forge_core/lib/src/files/file_system.dart';
+  const contract = 'tom_ai/basics/tom_file_system/lib/src/file_system.dart';
   const editing = 'tom_forge/tom_forge_files/lib/src/file_session.dart';
   const contractSource =
-      'abstract interface class ForgeFileSystem {}\n'
-      'class ForgeLocalFileSystem {}\n'
-      'bool forgeLooksLikeText(List<int> bytes) => true;\n';
+      'abstract interface class TomFileSystem {}\n'
+      'class TomLocalFileSystem {}\n'
+      'bool tomLooksLikeText(List<int> bytes) => true;\n';
   const editingSource =
       'class ForgeFileSession {}\n'
       'class ForgeFilter {}\n'
@@ -58,45 +58,48 @@ void main() {
       expect(
         names.types,
         containsAll([
-          'ForgeFileSystem',
-          'ForgeLocalFileSystem',
-          'ForgeMemoryFileSystem',
+          'TomFileSystem',
+          'TomLocalFileSystem',
+          'TomMemoryFileSystem',
           'ForgeFileSession',
           'ForgeFilter',
           'ForgeEnvFile',
         ]),
       );
-      expect(names.functions, contains('forgeLooksLikeText'));
+      expect(names.functions, contains('tomLooksLikeText'));
     });
 
-    test('WONECMPS22-S2: a copy — bare, with Webwork in place of Forge, or '
-        'under a name Webwork\'s copy had — and a function copy are '
-        'reported', () {
-      final root = fixture({
-        contract: contractSource,
-        editing: editingSource,
-        'app_webwork/tom_webwork_workspace/pubspec.yaml':
-            'name: tom_webwork_workspace\n',
-        'app_webwork/tom_webwork_workspace/lib/src/a.dart':
-            'class WebworkFileSession {}\n'
-            'abstract interface class WebworkFileTree {}\n'
-            'class WebworkLocalFileTree {}\n',
-        'app_webwork/tom_webwork_ui/pubspec.yaml': 'name: tom_webwork_ui\n',
-        'app_webwork/tom_webwork_ui/lib/b.dart':
-            'bool webworkLooksLikeText(List<int> bytes) => true;\n'
-            'class ForgeFilter {}\n',
-      });
-      final found = auditFileSystemHome(p.join(root, 'app_webwork'), root);
-      expect(found.map((v) => v.seam).toSet(), {'FILES-HOME'});
-      final text = found.map((v) => v.message).join('\n');
-      expect(text, contains('declares WebworkFileSession;'));
-      expect(text, contains('declares WebworkFileTree;'));
-      expect(text, contains('as ForgeFileSystem'));
-      expect(text, contains('declares WebworkLocalFileTree;'));
-      expect(text, contains('declares webworkLooksLikeText'));
-      expect(text, contains('declares ForgeFilter;'));
-      expect(found, hasLength(5));
-    });
+    test(
+      'WONECMPS22-S2: a copy — bare, with Webwork in place of Tom or Forge, or '
+      'under a name Webwork\'s copy had — and a function copy are '
+      'reported',
+      () {
+        final root = fixture({
+          contract: contractSource,
+          editing: editingSource,
+          'app_webwork/tom_webwork_workspace/pubspec.yaml':
+              'name: tom_webwork_workspace\n',
+          'app_webwork/tom_webwork_workspace/lib/src/a.dart':
+              'class WebworkFileSession {}\n'
+              'abstract interface class WebworkFileTree {}\n'
+              'class WebworkLocalFileTree {}\n',
+          'app_webwork/tom_webwork_ui/pubspec.yaml': 'name: tom_webwork_ui\n',
+          'app_webwork/tom_webwork_ui/lib/b.dart':
+              'bool webworkLooksLikeText(List<int> bytes) => true;\n'
+              'class ForgeFilter {}\n',
+        });
+        final found = auditFileSystemHome(p.join(root, 'app_webwork'), root);
+        expect(found.map((v) => v.seam).toSet(), {'FILES-HOME'});
+        final text = found.map((v) => v.message).join('\n');
+        expect(text, contains('declares WebworkFileSession;'));
+        expect(text, contains('declares WebworkFileTree;'));
+        expect(text, contains('as TomFileSystem'));
+        expect(text, contains('declares WebworkLocalFileTree;'));
+        expect(text, contains('declares webworkLooksLikeText'));
+        expect(text, contains('declares ForgeFilter;'));
+        expect(found, hasLength(5));
+      },
+    );
 
     test('WONECMPS22-S3: naming the file system, and a type that delegates '
         'to the shared one, are the design', () {
@@ -110,9 +113,9 @@ void main() {
             '  final ForgeFileSession session = ForgeFileSession();\n'
             '}\n'
             'class WebworkFileSystem {\n'
-            '  final ForgeFileSystem inner = ForgeLocalFileSystem();\n'
+            '  final TomFileSystem inner = TomLocalFileSystem();\n'
             '}\n'
-            'bool open(List<int> b) => forgeLooksLikeText(b);\n',
+            'bool open(List<int> b) => tomLooksLikeText(b);\n',
       });
       expect(auditFileSystemHome(p.join(root, 'app_webwork'), root), isEmpty);
     });
@@ -120,7 +123,7 @@ void main() {
     test('WONECMPS22-S4: a tree whose homes declare no file system fails '
         'rather than passing empty', () {
       final root = fixture({
-        'tom_forge/tom_forge_core/lib/src/files/x.dart': 'class Unrelated {}\n',
+        'tom_ai/basics/tom_file_system/lib/src/x.dart': 'class Unrelated {}\n',
         'app_webwork/tom_webwork_core/pubspec.yaml': 'name: tom_webwork_core\n',
         'app_webwork/tom_webwork_core/lib/a.dart': 'class A {}\n',
       });

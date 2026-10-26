@@ -7,7 +7,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
-import 'package:tom_forge_core/io.dart';
+import 'package:tom_file_system/io.dart';
 import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -32,10 +32,10 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
     required this.app,
     required this.browser,
     this.pickFolder,
-    ForgeFileSystem Function(String root)? treeFor,
+    TomFileSystem Function(String root)? treeFor,
     DateTime Function()? clock,
     TomSchemaReader? readSchema,
-  })  : _treeFor = treeFor ?? ForgeLocalFileSystem.new,
+  })  : _treeFor = treeFor ?? TomLocalFileSystem.new,
         clock = clock ?? DateTime.now,
         schemas = TomSchemaCache(read: readSchema ?? _readFile) {
     app.workspace.addListener(_prune);
@@ -61,8 +61,8 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
   late final WebworkTodoRelocator relocator =
       WebworkTodoRelocator(clock: clock);
 
-  final ForgeFileSystem Function(String root) _treeFor;
-  final Map<String, ForgeFileSystem> _trees = {};
+  final TomFileSystem Function(String root) _treeFor;
+  final Map<String, TomFileSystem> _trees = {};
   final Map<String, ForgeFileSession> _sessions = {};
 
   /// A todo to select when its file's editor next draws (D36 §7.5: an
@@ -77,7 +77,7 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
   static String _key(String root, String path) => '$root\u0000$path';
 
   /// The tree over [root] — the browser's when it shows that root.
-  ForgeFileSystem treeFor(String root) {
+  TomFileSystem treeFor(String root) {
     final shown = browser.tree;
     if (shown != null && shown.root == Uri.directory(root)) return shown;
     return _trees.putIfAbsent(root, () => _treeFor(root));
@@ -254,7 +254,7 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
       await (redo ? session.redo() : session.undo());
     } on StateError catch (e) {
       if (context.mounted) _say(context, e.message);
-    } on ForgeFileConflict catch (e) {
+    } on TomFileConflict catch (e) {
       if (context.mounted) {
         final path = session.fileSystem.pathOf(e.uri) ?? e.uri.path;
         _say(context, '$path changed on disk since; the step was not '

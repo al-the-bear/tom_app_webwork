@@ -7,7 +7,7 @@
 /// it.
 library;
 
-import 'package:tom_forge_core/files.dart' show forgeLooksLikeText;
+import 'package:tom_file_system/tom_file_system.dart' show tomLooksLikeText;
 
 /// The D36 §5.1 kinds, in classification order.
 enum WebworkFileKind {
@@ -65,7 +65,5 @@ WebworkFileKind? webworkFileKindOf(
     return WebworkFileKind.yaml;
   }
   if (head == null) return WebworkFileKind.text;
-  return forgeLooksLikeText(head)
-      ? WebworkFileKind.text
-      : WebworkFileKind.binary;
+  return tomLooksLikeText(head) ? WebworkFileKind.text : WebworkFileKind.binary;
 }

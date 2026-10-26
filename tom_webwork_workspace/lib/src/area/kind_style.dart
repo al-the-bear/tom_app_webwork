@@ -2,7 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:tom_forge_core/files.dart';
+import 'package:tom_file_system/tom_file_system.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
 
@@ -21,7 +21,7 @@ import '../workspace_browser.dart';
 ) {
   if (node.isFolder) {
     return (
-      icon: node.entry.kind == ForgeFileEntryKind.link
+      icon: node.entry.kind == TomFileEntryKind.link
           ? Icons.folder_special_outlined
           : Icons.folder_outlined,
       color: null,

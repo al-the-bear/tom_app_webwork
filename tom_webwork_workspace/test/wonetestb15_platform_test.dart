@@ -21,7 +21,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_forge_core/io.dart';
+import 'package:tom_file_system/io.dart';
 import 'package:tom_forge_files/tom_forge_files.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 
@@ -39,7 +39,7 @@ void main() {
     final fixture = webworkWriteFixtureTree();
     addTearDown(() => fixture.deleteSync(recursive: true));
     final model = await webworkScanTree(
-      ForgeLocalFileSystem(fixture.path),
+      TomLocalFileSystem(fixture.path),
       ForgeBuiltInPresets.allFiles.filter,
     );
     expect(model.skipped, contains('beta/build'));
