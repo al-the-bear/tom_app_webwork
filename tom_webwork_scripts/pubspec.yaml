@@ -18,8 +18,7 @@ dependencies:
     path: ../../tom_ai/core/tom_core_agent_tools
   # The structured diagnostics port (package:tom_basics/diagnostics.dart) and,
   # in an io build, its rolling file sink.
-  tom_basics:
-    path: ../../tom_ai/basics/tom_basics
+  tom_basics: ">=3.3.0"
   # `@visibleForTesting`: the test seams this package declares (the
   # unreferenced-export audit, `buildkit :unreferenced` over core's
   # buildkit.yaml).

@@ -13,8 +13,7 @@ environment:
 
 dependencies:
   # Reading YAML back as plain values (tomYamlToPlain).
-  tom_basics:
-    path: ../../tom_ai/basics/tom_basics
+  tom_basics: ">=3.3.0"
   # Published 6.2.0 + compatibility commits only (D6 §8), maintained in our
   # fork per the opensource-quest pattern; everything the fork carries is
   # listed in appflowy_editor_fork.yaml, which a test holds the pin to.

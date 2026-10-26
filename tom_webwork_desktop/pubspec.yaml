@@ -27,8 +27,7 @@ dependencies:
     path: ../../tom_ai/core/tom_core_storage
   # The structured diagnostics port (package:tom_basics/diagnostics.dart) and,
   # in an io build, its rolling file sink.
-  tom_basics:
-    path: ../../tom_ai/basics/tom_basics
+  tom_basics: ">=3.3.0"
   flutter:
     sdk: flutter
   # Joining and normalizing the D13 §12.6 trail directory, on every desktop

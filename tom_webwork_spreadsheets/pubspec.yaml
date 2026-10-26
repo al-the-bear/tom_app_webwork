@@ -37,8 +37,7 @@ dependencies:
     path: ../../tom_ai/core/tom_core_formula
 
 dev_dependencies:
-  tom_basics:
-    path: ../../tom_ai/basics/tom_basics
+  tom_basics: ">=3.3.0"
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0

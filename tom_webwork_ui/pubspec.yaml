@@ -32,8 +32,7 @@ dependencies:
     path: ../../tom_ai/core/tom_core_sync
   # The structured diagnostics port (package:tom_basics/diagnostics.dart) and,
   # in an io build, its rolling file sink.
-  tom_basics:
-    path: ../../tom_ai/basics/tom_basics
+  tom_basics: ">=3.3.0"
   # The clipboard placement and print shapes, and the Flutter clipboard binding.
   tom_reusable_ui:
     path: ../reusable/tom_reusable_ui

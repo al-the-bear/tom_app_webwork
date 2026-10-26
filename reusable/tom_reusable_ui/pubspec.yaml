@@ -25,8 +25,7 @@ dependencies:
   tom_test_support:
     path: ../../../tom_ai/devops/tom_test_support
   # The protected-clipboard port this package binds (TomClipboardPort).
-  tom_basics:
-    path: ../../../tom_ai/basics/tom_basics
+  tom_basics: ">=3.3.0"
   # The platform keychain behind TomPlatformSecretStore (desktop.dart only).
   flutter_secure_storage: ^10.0.0
   # The recurrence rule, time frame and clock the date, time and repeat

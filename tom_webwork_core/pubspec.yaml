@@ -35,8 +35,7 @@ dependencies:
     path: ../../tom_ai/core/tom_core_sync
   # The structured diagnostics port (package:tom_basics/diagnostics.dart) and,
   # in an io build, its rolling file sink.
-  tom_basics:
-    path: ../../tom_ai/basics/tom_basics
+  tom_basics: ">=3.3.0"
   archive: ^4.0.0
   # SHA-256: the D21 asset id and the D32 §6.1 script source hash. One hash
   # implementation for the whole product, in the package every other one

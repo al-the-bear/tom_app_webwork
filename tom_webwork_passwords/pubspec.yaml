@@ -25,8 +25,7 @@ dependencies:
   tom_webwork_ui:
     path: ../tom_webwork_ui
   # The protected clipboard (TomProtectedClipboard) the copy buttons go through.
-  tom_basics:
-    path: ../../tom_ai/basics/tom_basics
+  tom_basics: ">=3.3.0"
   # The D10 §5 open-in-browser affordance on the URL field. The one plugin
   # this package names; it links for the browser root as well as the desktop
   # ones.

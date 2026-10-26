@@ -276,7 +276,7 @@ const entryPointRules = <EntryPointRule>[
     bannedUris: {
       // D2 §7's reuse is the undo contract, not the Forge shell: the default
       // barrel exports `forge_file_system`, `memory_file_system` and
-      // `gitignore_matcher`, all of which import `dart:io`. Only
+      // `gitignore_loader`, all of which import `dart:io`. Only
       // `tom_forge_undo.dart` may be reached from here.
       'package:tom_forge_core/tom_forge_core.dart',
       // The structured diagnostics port is `tom_basics`' import-free
