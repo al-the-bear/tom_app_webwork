@@ -84,7 +84,7 @@ dev_dependencies:
   # takes the transport down mid-run by lending the client a switchable
   # `http.Client`; both are named by the test and nowhere in `lib/`.
   tom_github_api:
-    path: ../../tom_ai/devops/tom_github_api
+    path: ../../tom_ai/basics/tom_github_api
   http: ^1.2.0
   flutter_lints: ^6.0.0
 

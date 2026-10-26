@@ -48,7 +48,7 @@ dependencies:
   # directly: the D11 §6 issue store owns its client (it closes it on dispose),
   # so it cannot share the storage backend's, and something has to build it.
   tom_github_api:
-    path: ../../tom_ai/devops/tom_github_api
+    path: ../../tom_ai/basics/tom_github_api
   tom_webwork_core:
     path: ../tom_webwork_core
   tom_webwork_ui:

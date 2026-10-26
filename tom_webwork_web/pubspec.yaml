@@ -38,7 +38,7 @@ dependencies:
   # The composition root builds the D11 §6 issue store's client, which the
   # store owns and closes — so it cannot share the storage backend's.
   tom_github_api:
-    path: ../../tom_ai/devops/tom_github_api
+    path: ../../tom_ai/basics/tom_github_api
   # Two of the four entry points: the default and `tom_webwork_github.dart`.
   # `tom_webwork_kdbx.dart` stays out — `package:kdbx` links under dart2js and
   # cannot run, and the shell's key surface is typed on a kdbx-free port — and

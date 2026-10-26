@@ -62,7 +62,7 @@ dependencies:
   # The GitHub storage backend (D3 §2.3). Workspace path dependency: the git
   # data API it needs was added there rather than reimplemented here.
   tom_github_api:
-    path: ../../tom_ai/devops/tom_github_api
+    path: ../../tom_ai/basics/tom_github_api
   uuid: ^4.0.0
   yaml: ^3.1.0
   # The index contract, the property-query evaluator and the backlink index.

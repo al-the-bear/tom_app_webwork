@@ -10,7 +10,7 @@
 /// "../../tom_ai/devops/tom_github_api"), version solving failed.
 /// ```
 ///
-/// The web root's dependency closure reaches `tom_devops` and `tom_forge`,
+/// The web root's dependency closure reaches `tom_basics` and `tom_forge`,
 /// which are *different repositories*. A workflow in `tom_app_webwork` checks
 /// out `tom_app_webwork`, so `pub get` cannot resolve and the job dies before
 /// it compiles anything. That is not a bug in the workflow; it is the wrong

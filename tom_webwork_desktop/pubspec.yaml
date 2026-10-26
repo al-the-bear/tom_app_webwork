@@ -51,7 +51,7 @@ dependencies:
   # hosts call has to build one. This is the one Webwork package outside
   # `tom_webwork_core` that names the GitHub client directly.
   tom_github_api:
-    path: ../../tom_ai/devops/tom_github_api
+    path: ../../tom_ai/basics/tom_github_api
 
 dev_dependencies:
   # The keychain plugin a test answers through its method channel; the store
