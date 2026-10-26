@@ -67,7 +67,7 @@ dev_dependencies:
   # KDBX storage: the record store, the settings container and its groups,
   # the KDBX key binding.
   tom_kdbx_store:
-    path: ../../tom_ai/xternal/tom_kdbx_store
+    path: ../../tom_ai/kdbx_store
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0

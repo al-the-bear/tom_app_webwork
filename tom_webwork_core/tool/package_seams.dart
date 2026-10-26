@@ -138,9 +138,10 @@ const copyleftPackages = <String>{'kdbx', 'appflowy_editor', 'tom_kdbx_store'};
 const sharedBsdTrees = <String>[
   'tom_ai/basics',
   'tom_ai/core',
+  'tom_ai/core_extension',
   'tom_ai/d4rt',
   'tom_ai/devops',
-  'tom_modules',
+  'tom_ai/modules',
   'tom_worktracker',
 ];
 
@@ -2483,7 +2484,7 @@ List<SeamViolation> auditCalendarModelHome(
 /// Where the shared todo model, its file codec and the todo widgets live,
 /// relative to the workspace root.
 const todoModelHomes = <String>[
-  'tom_modules/tom_todo_model/lib/src',
+  'tom_ai/modules/tom_todo_model/lib/src',
   'app_webwork/reusable/tom_reusable_ui/lib/src/todo',
 ];
 
@@ -5305,7 +5306,7 @@ const sharedComponentHomes = <String>[
   'tom_ai/core/tom_core_settings/lib/src',
   'tom_ai/core/tom_core_sync/lib/src',
   'tom_ai/basics/tom_crypto/lib/src',
-  'tom_ai/xternal/tom_kdbx_store/lib/src',
+  'tom_ai/kdbx_store/lib/src',
   'tom_ai/core/tom_core_llm/lib/src',
   'tom_ai/core/tom_core_agent_sdk/lib/src',
   'tom_ai/core/tom_core_agent_tools/lib/src',

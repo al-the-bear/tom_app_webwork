@@ -61,7 +61,7 @@ dev_dependencies:
   # KDBX storage: the record store, the settings container and its groups,
   # the KDBX key binding.
   tom_kdbx_store:
-    path: ../../tom_ai/xternal/tom_kdbx_store
+    path: ../../tom_ai/kdbx_store
   # The protected value a password is held in.
   tom_crypto:
     path: ../../tom_ai/basics/tom_crypto

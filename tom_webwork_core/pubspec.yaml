@@ -14,7 +14,7 @@ dependencies:
   # KDBX storage: the record store, the settings container and its groups,
   # the KDBX key binding.
   tom_kdbx_store:
-    path: ../../tom_ai/xternal/tom_kdbx_store
+    path: ../../tom_ai/kdbx_store
   # Settings and secrets: the key port, the secret-store port, device settings,
   # identity and storage locations.
   # The agent tool framework: tools, scope, invocation, audit, presentations.

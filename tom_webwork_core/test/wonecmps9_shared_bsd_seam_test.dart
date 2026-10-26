@@ -1,6 +1,7 @@
 /// wonecmps9 — the licence direction for the shared BSD-3 packages: nothing
-/// under `tom_ai/basics`, `tom_ai/core`, `tom_ai/d4rt`, `tom_ai/devops`,
-/// `tom_modules` or `tom_worktracker` declares or imports
+/// under `tom_ai/basics`, `tom_ai/core`, `tom_ai/core_extension`,
+/// `tom_ai/d4rt`, `tom_ai/devops`, `tom_ai/modules` or `tom_worktracker`
+/// declares or imports
 /// `kdbx`, `appflowy_editor`, `tom_kdbx_store` or a Webwork package.
 ///
 /// Against the real tree, where it holds, and against synthetic trees built to
@@ -42,6 +43,16 @@ void main() {
     expect(auditSharedBsdPackages(workspaceRoot), isEmpty);
   });
 
+  test('WONECMPS9-B6: every listed tree exists in the workspace, so a '
+      'relocated repository fails here instead of dropping out of the walk',
+      () {
+    final missing = [
+      for (final tree in sharedBsdTrees)
+        if (!Directory(p.join(workspaceRoot, tree)).existsSync()) tree,
+    ];
+    expect(missing, isEmpty);
+  });
+
   test('WONECMPS9-B2: negative control — a BSD package over BSD packages '
       'passes', () {
     final root = fixture({
@@ -59,7 +70,7 @@ void main() {
     final root = fixture({
       '$pkg/pubspec.yaml':
           'name: tom_core_thing\ndependencies:\n  tom_kdbx_store:\n'
-          '    path: ../../xternal/tom_kdbx_store\n',
+          '    path: ../../kdbx_store\n',
       '$pkg/lib/a.dart': "import 'package:kdbx/kdbx.dart';\n",
       '$pkg/lib/b.dart':
           "import 'package:tom_webwork_core/tom_webwork_core.dart';\n",
@@ -82,7 +93,7 @@ void main() {
           "import 'package:appflowy_editor/appflowy_editor.dart';\n",
       'tom_worktracker/tom_worktracker_core/pubspec.yaml':
           'name: tom_worktracker_core\n',
-      'tom_modules/tom_todo_model/pubspec.yaml':
+      'tom_ai/modules/tom_todo_model/pubspec.yaml':
           'name: tom_todo_model\ndependencies:\n  tom_webwork_core: any\n',
     });
     final messages = auditSharedBsdPackages(
