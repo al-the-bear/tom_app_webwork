@@ -11,7 +11,7 @@
 /// cannot classify its locator" bug surfaced.
 library;
 
-import 'package:tom_core_calendar/tom_core_calendar.dart';
+import 'package:tom_calendar_model/tom_calendar_model.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:convert';
 import 'dart:io';

@@ -18,7 +18,7 @@
 /// and every task, body and annotation alike.
 library;
 
-import 'package:tom_core_calendar/tom_core_calendar.dart';
+import 'package:tom_calendar_model/tom_calendar_model.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';

@@ -9,7 +9,7 @@
 /// diagnostic backend.
 library;
 
-import 'package:tom_core_formula/tom_core_formula.dart';
+import 'package:tom_formula/tom_formula.dart';
 import 'package:tom_d4rt/d4rt.dart';
 
 /// The import URI the two formula bridges are registered under.

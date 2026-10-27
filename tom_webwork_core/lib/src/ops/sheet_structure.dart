@@ -26,7 +26,7 @@
 /// may drift, which is the documented D7 §6 limitation.
 library;
 
-import 'package:tom_core_formula/tom_core_formula.dart';
+import 'package:tom_formula/tom_formula.dart';
 import '../collaboration/annotation_edit.dart';
 import '../collaboration/annotation_store.dart';
 import '../model/document.dart';

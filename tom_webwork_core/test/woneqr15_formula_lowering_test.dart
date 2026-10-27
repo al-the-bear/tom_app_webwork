@@ -1,11 +1,11 @@
 /// woneqr15 — D34 §3.3 and S29 in core: a spreadsheet section's body never
 /// holds the lowered form, and core names no interpreter. The lowering, the
-/// memo and the port are `tom_core_formula`'s and tested there.
+/// memo and the port are `tom_formula`'s and tested there.
 library;
 
 import 'dart:io';
 
-import 'package:tom_core_formula/tom_core_formula.dart';
+import 'package:tom_formula/tom_formula.dart';
 import 'package:test/test.dart';
 import 'package:tom_basics/utilities.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';

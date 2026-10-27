@@ -408,10 +408,10 @@ shared.contentAs<SheetView>();        // or an ArgumentError
 ## The D4rt formula backend (D34 §4.3)
 
 `D4rtFormulaBackend` evaluates a formula by interpreting its **lowered** Dart
-expression, behind `tom_core_formula`'s `FormulaEvaluationBackend` port. It is here because
+expression, behind `tom_formula`'s `FormulaEvaluationBackend` port. It is here because
 only this package may name an interpreter (S29). Each evaluation runs in an
 interpreter furnished with exactly two bridges under
-`package:webwork/formula.dart` — `formula`, built from `tom_core_formula`'s
+`package:webwork/formula.dart` — `formula`, built from `tom_formula`'s
 name tables and
 holding no catalog function of its own, and `currentSheet` — and granted no
 permission. It never shares the script host's interpreter, which carries the
@@ -421,8 +421,8 @@ nesting depth; values stay in the sealed `FormulaValue` hierarchy throughout.
 
 It is **not the default** and is not offered as one. The D34 §4.4 differential
 suite (`test/woneqr15_differential_suite_test.dart`) runs every row of
-`tom_core_formula`'s conformance corpus (`FormulaCorpus`, from
-`package:tom_core_formula/testing.dart` — seven classes, one row per case)
+`tom_formula`'s conformance corpus (`FormulaCorpus`, from
+`package:tom_formula/testing.dart` — seven classes, one row per case)
 through both backends and requires structurally equal results; a catalog
 addition adds rows, not code. `tool/formula_backend_benchmark.dart` is the §4.5
 promotion gate (G1–G5, `runFormulaPromotionGate`) with the native backend

@@ -11,7 +11,7 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:tom_core_calendar/tom_core_calendar.dart';
+import 'package:tom_calendar_model/tom_calendar_model.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:tom_basics/utilities.dart';
 import '../model/annotation.dart';

@@ -9,7 +9,7 @@
 /// tasks as not imported.
 library;
 
-import 'package:tom_core_calendar/tom_core_calendar.dart';
+import 'package:tom_calendar_model/tom_calendar_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/settings.dart';

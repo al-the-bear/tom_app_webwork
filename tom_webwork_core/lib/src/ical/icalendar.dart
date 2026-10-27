@@ -1,7 +1,7 @@
 /// Webwork's iCalendar dialect (D9 §6.1 export / §6.2 import, D16 §4.2).
 ///
 /// The codec — RFC 5545 parsing and writing, the warnings report, override
-/// detachment — is `tom_core_calendar`'s [ICalendarCodec]. What is Webwork's
+/// detachment — is `tom_calendar_model`'s [ICalendarCodec]. What is Webwork's
 /// is its name on the wire (the `PRODID`, and `X-WEBWORK-` for the extension
 /// properties: `X-WEBWORK-SECTION` is the section a component belongs to) and
 /// its todo model: a `VTODO` is a [CalendarTask], and this maps a
@@ -9,7 +9,7 @@
 library;
 
 import 'package:meta/meta.dart';
-import 'package:tom_core_calendar/tom_core_calendar.dart';
+import 'package:tom_calendar_model/tom_calendar_model.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
 
 

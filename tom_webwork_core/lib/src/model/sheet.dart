@@ -1,4 +1,4 @@
-import 'package:tom_core_formula/tom_core_formula.dart';
+import 'package:tom_formula/tom_formula.dart';
 
 import '../serialize/plain_text_emitter.dart';
 import '../serialize/section_projection.dart';

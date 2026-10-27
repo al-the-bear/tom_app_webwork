@@ -8,7 +8,7 @@
 /// compares it with is derived from the same expression.
 library;
 
-import 'package:tom_core_calendar/tom_core_calendar.dart';
+import 'package:tom_calendar_model/tom_calendar_model.dart';
 
 /// The instant at which this machine's clock reads the given wall time.
 DateTime at(int year, int month, int day,

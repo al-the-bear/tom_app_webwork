@@ -28,8 +28,8 @@ dependencies:
   tom_query:
     path: ../../tom_ai/basics/tom_query
   # Calendar values: appointments, recurrence, occurrence edits, iCalendar.
-  tom_core_calendar:
-    path: ../../tom_ai/core/tom_core_calendar
+  tom_calendar_model:
+    path: ../../tom_ai/modules/tom_calendar_model
   # The date, time and repeat fields the appointment editor is built from.
   tom_reusable_ui:
     path: ../reusable/tom_reusable_ui

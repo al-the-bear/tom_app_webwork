@@ -1,5 +1,5 @@
 import 'package:meta/meta.dart';
-import 'package:tom_core_calendar/tom_core_calendar.dart';
+import 'package:tom_calendar_model/tom_calendar_model.dart';
 
 import '../serialize/plain_text_emitter.dart';
 import '../serialize/section_projection.dart';

@@ -7,7 +7,7 @@
 /// questions about all four, so they are answered from one list.
 library;
 
-import 'package:tom_core_formula/tom_core_formula.dart';
+import 'package:tom_formula/tom_formula.dart';
 import '../model/change_event.dart';
 import '../model/rich_text.dart' show webworkEmbedRef;
 import '../model/rich_text_sets.dart';

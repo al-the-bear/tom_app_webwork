@@ -40,7 +40,7 @@
 /// fleet has never held one. See `package:tom_test_support/github_live.dart`.
 library;
 
-import 'package:tom_core_calendar/tom_core_calendar.dart';
+import 'package:tom_calendar_model/tom_calendar_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';

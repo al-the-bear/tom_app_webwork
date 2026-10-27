@@ -2,7 +2,7 @@
 library;
 
 import 'package:flutter/foundation.dart';
-import 'package:tom_forge_files/tom_forge_files.dart';
+import 'package:tom_file_session/tom_file_session.dart';
 
 /// A [ForgeFileSession] as the [Listenable] Flutter's builders listen to.
 /// Two over one session are equal, so a rebuild keeps its subscription.

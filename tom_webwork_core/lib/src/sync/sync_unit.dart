@@ -8,7 +8,7 @@
 /// per section, D11 §7.2 per annotation item) and commits its container.
 library;
 
-import 'package:tom_core_calendar/tom_core_calendar.dart';
+import 'package:tom_calendar_model/tom_calendar_model.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 import 'dart:typed_data';

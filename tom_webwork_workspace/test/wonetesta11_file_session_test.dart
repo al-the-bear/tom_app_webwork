@@ -1,7 +1,7 @@
 /// wonetesta11 — D36 §6–§7 over a real folder: archive and delete relocate
 /// a todo through the session, and a todo file is validated. The session's own
 /// contract (opening never writes, the encoding written back, the disk
-/// checked before every save, a history of its own) is `tom_forge_files`'
+/// checked before every save, a history of its own) is `tom_file_session`'
 /// SESSION-1..7.
 @Timeout(Duration(seconds: 60))
 library;
@@ -11,7 +11,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:tom_file_system/io.dart';
-import 'package:tom_forge_files/tom_forge_files.dart';
+import 'package:tom_file_session/tom_file_session.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';

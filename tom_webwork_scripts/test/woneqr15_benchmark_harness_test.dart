@@ -2,13 +2,13 @@
 ///
 /// The full-scale run is `tool/formula_backend_benchmark.dart`; at 10 000
 /// cells it is a measurement, not a test. The harness itself is
-/// `tom_core_formula`'s and tested there; this holds that it measures the D4rt
+/// `tom_formula`'s and tested there; this holds that it measures the D4rt
 /// backend and that the two backends compute the same answer.
 library;
 
 import 'package:test/test.dart';
-import 'package:tom_core_formula/testing.dart';
-import 'package:tom_core_formula/tom_core_formula.dart';
+import 'package:tom_formula/testing.dart';
+import 'package:tom_formula/tom_formula.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 
 void main() {

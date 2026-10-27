@@ -1,4 +1,4 @@
-import 'package:tom_core_calendar/tom_core_calendar.dart';
+import 'package:tom_calendar_model/tom_calendar_model.dart';
 import 'package:tom_query/tom_query.dart';
 import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';

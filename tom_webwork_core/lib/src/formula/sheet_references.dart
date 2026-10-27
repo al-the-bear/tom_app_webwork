@@ -1,6 +1,6 @@
 /// D7 §2.3 — how a spreadsheet section's formulas reach other spreadsheets.
 ///
-/// The engine is `tom_core_formula`'s and knows nothing of documents: a quoted
+/// The engine is `tom_formula`'s and knows nothing of documents: a quoted
 /// reference reaches it as a string and is resolved through a
 /// [FormulaReferenceResolver]. This is Webwork's: a reference is a D1 §4
 /// unified reference, resolved from the document that holds it (a locator is
@@ -8,7 +8,7 @@
 /// `spreadsheet` section whose cells the §5.3 codec reads.
 library;
 
-import 'package:tom_core_formula/tom_core_formula.dart';
+import 'package:tom_formula/tom_formula.dart';
 
 import '../model/document.dart';
 import '../model/errors.dart';

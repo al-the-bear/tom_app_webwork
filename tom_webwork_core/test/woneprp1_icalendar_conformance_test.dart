@@ -1,7 +1,7 @@
 /// woneprp1 — Webwork's iCalendar dialect (`WebworkICalendarCodec`): the
 /// VTODO ↔ D8 todo mapping, a calendar body's round trip, and real-provider
 /// files. The codec's own conformance (D9 §2.2, §3, §4, §6) is
-/// `tom_core_calendar`'s `icalendar_codec_test.dart`.
+/// `tom_calendar_model`'s `icalendar_codec_test.dart`.
 ///
 /// This is the promoted swg4 conformance corpus. swg4 measured the shipped
 /// codec against six real-provider-shaped constructs and found **one** of them
@@ -16,7 +16,7 @@ library;
 
 import 'dart:io';
 
-import 'package:tom_core_calendar/tom_core_calendar.dart';
+import 'package:tom_calendar_model/tom_calendar_model.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';

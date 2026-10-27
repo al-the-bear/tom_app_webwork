@@ -1,5 +1,5 @@
 /// wonecmps20 — the CAL-HOME seam: the calendar model and its iCalendar codec
-/// live in `tom_core_calendar`, and no Webwork library declares them again.
+/// live in `tom_calendar_model`, and no Webwork library declares them again.
 ///
 /// Exercised against the real tree, where it holds, and against synthetic
 /// trees built to cross it, including the anti-vacuity branch.
@@ -34,7 +34,7 @@ void main() {
     return root;
   }
 
-  const home = 'tom_ai/core/tom_core_calendar/lib/src/model.dart';
+  const home = 'tom_ai/modules/tom_calendar_model/lib/src/model.dart';
   const model =
       'class CalendarAppointment {}\n'
       'class CalendarRecurrenceRule {}\n'
@@ -101,7 +101,7 @@ void main() {
     test('WONECMPS20-S4: a tree whose shared package declares no model fails '
         'rather than passing empty', () {
       final root = fixture({
-        'tom_ai/core/tom_core_calendar/lib/x.dart': 'class Unrelated {}\n',
+        'tom_ai/modules/tom_calendar_model/lib/x.dart': 'class Unrelated {}\n',
         'tom_webwork_core/pubspec.yaml': 'name: tom_webwork_core\n',
         'tom_webwork_core/lib/a.dart': 'class A {}\n',
       });

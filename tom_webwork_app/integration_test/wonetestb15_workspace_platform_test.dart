@@ -34,7 +34,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_core_storage/settings.dart';
-import 'package:tom_forge_files/tom_forge_files.dart';
+import 'package:tom_file_session/tom_file_session.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';

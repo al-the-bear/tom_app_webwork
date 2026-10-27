@@ -14,7 +14,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
-import 'package:tom_forge_files/tom_forge_files.dart';
+import 'package:tom_file_session/tom_file_session.dart';
 
 import '../file_editor/file_editor_host.dart';
 import '../file_editor/session_listenable.dart';

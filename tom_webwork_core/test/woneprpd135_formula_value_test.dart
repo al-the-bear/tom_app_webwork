@@ -12,7 +12,7 @@ library;
 
 import 'dart:io';
 
-import 'package:tom_core_formula/tom_core_formula.dart';
+import 'package:tom_formula/tom_formula.dart';
 import 'package:test/test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
@@ -111,7 +111,7 @@ void main() {
 
   group('WONEPRPD135 — the D7 §4.3 tokens', () {
     test('WONEPRPD135-6: no lib/ file of core writes a token as a string '
-        'literal — they are tom_core_formula\'s', () {
+        'literal — they are tom_formula\'s', () {
       final literal = RegExp(
         r'''['"]#(DIV/0!|VALUE!|REF!|NAME\?|CYCLE!|ERROR!)['"]''',
       );

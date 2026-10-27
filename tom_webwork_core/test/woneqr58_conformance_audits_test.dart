@@ -157,7 +157,7 @@ class WebworkBackendMigration {
           "final formulaCatalog = {};\n"
           "num call(String n) { switch (n) { case 'SUM': return 1; } "
           "return 0; }\n",
-      'tom_ai/core/tom_core_formula/lib/src/formula_engine.dart':
+      'tom_ai/modules/tom_formula/lib/src/formula_engine.dart':
           'class FunctionCall {}\n',
     };
 
@@ -206,9 +206,9 @@ class WebworkBackendMigration {
     test('WONEQR58-2c5: a missing home file is reported', () {
       final root = fixture({
         'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
-        'tom_ai/core/tom_core_formula/lib/src/formula_engine.dart':
+        'tom_ai/modules/tom_formula/lib/src/formula_engine.dart':
             'class FunctionCall {}\n',
-        'tom_ai/core/tom_core_formula/lib/src/catalog_moved.dart':
+        'tom_ai/modules/tom_formula/lib/src/catalog_moved.dart':
             'final formulaCatalog = {};\n',
       });
       final violations = auditFormulaCatalogDispatch(root, root);

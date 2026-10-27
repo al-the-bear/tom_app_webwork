@@ -1,6 +1,6 @@
 /// wonecmps22 — the FILES-HOME seam: the file-system contract and its
 /// implementations live in `tom_file_system`, the editing session, the tree
-/// filter and the `.env` codec in `tom_forge_files`, and no Webwork library
+/// filter and the `.env` codec in `tom_file_session`, and no Webwork library
 /// declares them again.
 ///
 /// Exercised against the real tree, where it holds, and against synthetic
@@ -40,7 +40,7 @@ void main() {
   }
 
   const contract = 'tom_ai/basics/tom_file_system/lib/src/file_system.dart';
-  const editing = 'tom_forge/tom_forge_files/lib/src/file_session.dart';
+  const editing = 'tom_ai/modules/tom_file_session/lib/src/file_session.dart';
   const contractSource =
       'abstract interface class TomFileSystem {}\n'
       'class TomLocalFileSystem {}\n'

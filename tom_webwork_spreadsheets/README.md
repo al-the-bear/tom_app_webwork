@@ -116,7 +116,7 @@ The **model** (`WebworkSheet` / `WebworkSheetCodec`) lives in
 cross-cutting index belong to core, and only the Flutter-bearing editor belongs
 to the type package. The **formula engine** (`FormulaParser` /
 `FormulaEvaluator` / `SheetEngine`, the cells `FormulaCell` and `CellAddress`)
-is the shared `tom_core_formula`, and core binds it to sections through
+is the shared `tom_formula`, and core binds it to sections through
 `WebworkSheetReferences` and `webworkSheetEngine`.
 
 For the spreadsheet that rule is load-bearing rather than tidy. D5 §7 requires
@@ -136,12 +136,12 @@ G1–G5.
 `package:tom_webwork_spreadsheets/tom_webwork_spreadsheets.dart` — the only one,
 and it exports the grid, its formula bar and its clipboard. It pulls in `pluto_grid` and Flutter; anything
 that wants the sheet model imports `tom_webwork_core`, and the formula engine
-`tom_core_formula`, directly, on any platform, with no Flutter in reach.
+`tom_formula`, directly, on any platform, with no Flutter in reach.
 
 ## Example
 
 ```dart
-import 'package:tom_core_formula/tom_core_formula.dart';
+import 'package:tom_formula/tom_formula.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 void main() {

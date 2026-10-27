@@ -1,4 +1,4 @@
-import 'package:tom_core_formula/tom_core_formula.dart';
+import 'package:tom_formula/tom_formula.dart';
 import '../model/dataset.dart';
 import '../model/rich_text.dart';
 import '../model/section.dart';

@@ -1,6 +1,6 @@
 /// woneqr15 — the D34 §4.4 differential conformance suite.
 ///
-/// Every row of `tom_core_formula`'s conformance corpus is evaluated by the
+/// Every row of `tom_formula`'s conformance corpus is evaluated by the
 /// native backend and by `D4rtFormulaBackend`, through the real scheduler
 /// (`SheetEngine`), and the two results must be **structurally** equal — the
 /// variant and the error code, not the displayed text. The native result must
@@ -8,12 +8,12 @@
 ///
 /// It is also gate G5 of §4.5, which is why the benchmark reads this suite's
 /// verdict rather than re-running the corpus. The corpus's own coverage, and
-/// the lowered form of every row, are `tom_core_formula`'s tests.
+/// the lowered form of every row, are `tom_formula`'s tests.
 library;
 
 import 'package:test/test.dart';
-import 'package:tom_core_formula/testing.dart';
-import 'package:tom_core_formula/tom_core_formula.dart';
+import 'package:tom_formula/testing.dart';
+import 'package:tom_formula/tom_formula.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 
 void main() {

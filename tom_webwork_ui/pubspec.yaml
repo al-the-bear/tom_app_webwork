@@ -49,11 +49,11 @@ dependencies:
   tom_query:
     path: ../../tom_ai/basics/tom_query
   # The formula engine: grammar, function library, recalculation, lowering.
-  tom_core_formula:
-    path: ../../tom_ai/core/tom_core_formula
+  tom_formula:
+    path: ../../tom_ai/modules/tom_formula
   # Calendar values: appointments, recurrence, occurrence edits, iCalendar.
-  tom_core_calendar:
-    path: ../../tom_ai/core/tom_core_calendar
+  tom_calendar_model:
+    path: ../../tom_ai/modules/tom_calendar_model
   # The shared todo model and the *.todo.yaml file codec.
   # The shared todo model and the *.todo.yaml codec (tom_modules).
   tom_todo_model: ^1.0.1

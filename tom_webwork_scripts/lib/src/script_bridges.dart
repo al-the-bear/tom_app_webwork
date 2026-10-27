@@ -11,8 +11,8 @@ library;
 import 'dart:async';
 
 import 'package:tom_basics/utilities.dart';
-import 'package:tom_core_calendar/tom_core_calendar.dart';
-import 'package:tom_core_formula/tom_core_formula.dart';
+import 'package:tom_calendar_model/tom_calendar_model.dart';
+import 'package:tom_formula/tom_formula.dart';
 import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_d4rt/d4rt.dart';
 import 'package:tom_d4rt_dcli/d4rt_bridges.b.dart';

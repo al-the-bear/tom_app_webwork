@@ -2,7 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:tom_forge_files/tom_forge_files.dart';
+import 'package:tom_file_session/tom_file_session.dart';
 
 import '../workspace_browser.dart';
 

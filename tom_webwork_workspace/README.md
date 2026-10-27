@@ -20,7 +20,7 @@ in the editing area like a section is.
   never follows a link that leaves the root, and deletes to the platform's
   trash; its README says how on each platform. `readSlice` is what the quest
   view reads a growing log with.
-- **Filters.** `tom_forge_files`'s `ForgeFilter`: ordered rules — include or
+- **Filters.** `tom_file_session`'s `ForgeFilter`: ordered rules — include or
   exclude a glob, an extension set, hidden entries, gitignored entries,
   archived and deleted todo siblings — and the last rule that matches an entry
   decides. A hidden or gitignored folder hides everything inside it. Every
@@ -73,7 +73,7 @@ The file system underneath is checked on Linux and on Windows (under Wine) by
 
 ## Editing a file (D36 §6)
 
-Every file editor works through one `tom_forge_files` `ForgeFileSession`,
+Every file editor works through one `tom_file_session` `ForgeFileSession`,
 shared by every tab showing the same file; the browser tells it that a file is
 binary when its kind is (`webworkFileKindOf`):
 

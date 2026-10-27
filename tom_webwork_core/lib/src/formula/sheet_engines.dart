@@ -12,7 +12,7 @@
 /// the shell owns one instance and feeds it its open documents.
 library;
 
-import 'package:tom_core_formula/tom_core_formula.dart';
+import 'package:tom_formula/tom_formula.dart';
 import 'dart:async';
 import 'dart:collection';
 

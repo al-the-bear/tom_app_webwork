@@ -22,7 +22,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_file_system/io.dart';
-import 'package:tom_forge_files/tom_forge_files.dart';
+import 'package:tom_file_session/tom_file_session.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 
 import 'support/fixture_tree.dart';

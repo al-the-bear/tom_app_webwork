@@ -2,7 +2,7 @@
 /// roots, the last root, the per-root filter state and the user's presets.
 library;
 
-import 'package:tom_forge_files/tom_forge_files.dart';
+import 'package:tom_file_session/tom_file_session.dart';
 
 
 /// A registered root (D36 §2.1).

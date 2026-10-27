@@ -20,7 +20,7 @@ library;
 
 import '../collaboration/annotation_edit.dart';
 import '../collaboration/annotation_store.dart';
-import 'package:tom_core_formula/tom_core_formula.dart';
+import 'package:tom_formula/tom_formula.dart';
 import 'package:tom_basics/diagnostics.dart';
 import '../model/comment.dart';
 import '../model/ref.dart';

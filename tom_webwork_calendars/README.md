@@ -1,7 +1,7 @@
 # tom_webwork_calendars
 
 Webwork's **calendar content type** — `table_calendar` over the
-`tom_core_calendar` appointment model (D9, strategy §2.3 C5):
+`tom_calendar_model` appointment model (D9, strategy §2.3 C5):
 
 - **The timezone boundary (D9 §3.2)** — every surface reads "now" and the
   reader's frame from one `CalendarClock`: `WebworkCalendarView.clock`, which
@@ -89,7 +89,7 @@ Webwork's **calendar content type** — `table_calendar` over the
   markers take their colours from the theme's colour scheme rather than
   `table_calendar`'s fixed light-theme palette, so the grid reads in both
   themes.
-- **iCalendar (RFC 5545)** export/import is `tom_core_calendar`'s
+- **iCalendar (RFC 5545)** export/import is `tom_calendar_model`'s
   `ICalendarCodec`, with Webwork's dialect (`WebworkICalendarCodec`) in
   `tom_webwork_core`, because the codec is needed with no Flutter in scope; `WebworkEventIndex.toICalEvents` (also core) bridges to it with the
   `X-WEBWORK-SECTION` anchors preserved.

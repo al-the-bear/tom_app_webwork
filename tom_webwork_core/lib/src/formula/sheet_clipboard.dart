@@ -14,7 +14,7 @@
 /// nothing.
 library;
 
-import 'package:tom_core_formula/tom_core_formula.dart';
+import 'package:tom_formula/tom_formula.dart';
 import '../model/document.dart';
 import '../model/locator.dart';
 import '../model/ref.dart';

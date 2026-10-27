@@ -2380,7 +2380,7 @@ List<SeamViolation> auditContextAcrossAwait(String webworkRoot) {
 // ---------------------------------------------------------------------------
 
 /// Where the formula engine lives, relative to the workspace root.
-const formulaEngineHome = 'tom_ai/core/tom_core_formula/lib';
+const formulaEngineHome = 'tom_ai/modules/tom_formula/lib';
 
 /// The public type names [formulaEngineHome] declares, read from its source.
 Set<String> formulaEngineTypeNames(String workspaceRoot) {
@@ -2401,7 +2401,7 @@ Set<String> formulaEngineTypeNames(String workspaceRoot) {
   };
 }
 
-/// S7: the formula engine lives in `tom_core_formula`, and every Webwork
+/// S7: the formula engine lives in `tom_formula`, and every Webwork
 /// package is a **consumer, not an owner**.
 ///
 /// The obligation exists because of who needs the engine. D5 §7 requires a
@@ -2413,7 +2413,7 @@ Set<String> formulaEngineTypeNames(String workspaceRoot) {
 ///
 /// The rule is stated on **declarations**, not imports: a consumer naming
 /// `SheetEngine` is the design, and a consumer *declaring* one is the
-/// divergence. The names are read from `tom_core_formula` itself — every public
+/// divergence. The names are read from `tom_formula` itself — every public
 /// type it declares — so a type added there is covered the day it lands. A
 /// Webwork type named after one, bare or with the `Webwork` prefix, is a copy
 /// unless it extends or implements the shared type, which makes it an instance.
@@ -2455,7 +2455,7 @@ List<SeamViolation> auditFormulaEngineHome(
           SeamViolation(
             'S7',
             '${pubspec.name} declares $name in ${p.basename(file.path)}; the '
-                'formula engine lives in tom_core_formula because D5 §7 '
+                'formula engine lives in tom_formula because D5 §7 '
                 'projects computed values from a headless walk and S28 wants '
                 'one catalog with several callers.',
           ),
@@ -2472,7 +2472,7 @@ List<SeamViolation> auditFormulaEngineHome(
 
 /// Where the calendar model and its iCalendar codec live, relative to the
 /// workspace root.
-const calendarModelHome = 'tom_ai/core/tom_core_calendar/lib';
+const calendarModelHome = 'tom_ai/modules/tom_calendar_model/lib';
 
 /// The public type and function names [calendarModelHome] declares, read from
 /// its source.
@@ -2525,13 +2525,13 @@ bool _delegatesTo(String source, RegExpMatch match, String shared) {
 
 /// CAL-HOME: the calendar model — appointments, the recurrence subset, the
 /// occurrence and form transforms, the time frames, times in words, tasks and
-/// the RFC 5545 codec — lives in `tom_core_calendar`, and every Webwork
+/// the RFC 5545 codec — lives in `tom_calendar_model`, and every Webwork
 /// package is a consumer of it.
 ///
 /// The model moved there with its tests and Webwork's copy was deleted, with
 /// no re-export left behind; the obligation is that the copy stays deleted.
 /// The rule is on **declarations**: naming `CalendarAppointment` is the
-/// design. The names are read from `tom_core_calendar` itself, so a type added
+/// design. The names are read from `tom_calendar_model` itself, so a type added
 /// there is covered the day it lands. A Webwork name is the shared name bare,
 /// with the `Webwork` prefix, or — for the `Calendar*` names — with `Webwork`
 /// in place of `Calendar` (`WebworkAppointment`, `WebworkRecurrenceRule`),
@@ -2600,7 +2600,7 @@ List<SeamViolation> auditCalendarModelHome(
           SeamViolation(
             'CAL-HOME',
             '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)} '
-                'declares $name; the calendar model lives in tom_core_calendar '
+                'declares $name; the calendar model lives in tom_calendar_model '
                 'as $shared, and Webwork consumes it.',
           ),
         );
@@ -2757,7 +2757,7 @@ List<SeamViolation> auditTodoModelHome(
 /// the tree filter and the `.env` codec live, relative to the workspace root.
 const fileSystemHomes = <String>[
   'tom_ai/basics/tom_file_system/lib/src',
-  'tom_forge/tom_forge_files/lib/src',
+  'tom_ai/modules/tom_file_session/lib/src',
 ];
 
 /// The names Webwork's own copy of the file system had where they were not
@@ -2798,7 +2798,7 @@ const _formerFileSystemNames = <String, String>{
 
 /// FILES-HOME: the file-system contract and its two implementations live in
 /// `tom_file_system`, and the per-file editing session, the tree filter with
-/// its presets and the `.env` codec in `tom_forge_files`; no `tom_webwork_*`
+/// its presets and the `.env` codec in `tom_file_session`; no `tom_webwork_*`
 /// library declares one of them again.
 ///
 /// Webwork's file tree, filter, session and `.env` codec moved there with
@@ -2878,7 +2878,7 @@ List<SeamViolation> auditFileSystemHome(
             'FILES-HOME',
             '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)} '
                 'declares $name; the file system lives in tom_file_system and '
-                'tom_forge_files as $shared, and Webwork consumes it.',
+                'tom_file_session as $shared, and Webwork consumes it.',
           ),
         );
       }
@@ -3871,7 +3871,7 @@ const formulaCatalogNames = <String>{
 /// The one file permitted to dispatch on a catalog name, relative to
 /// `tom_webwork_core`.
 const formulaCatalogHome =
-    'tom_ai/core/tom_core_formula/lib/src/formula_functions.dart';
+    'tom_ai/modules/tom_formula/lib/src/formula_functions.dart';
 
 /// A file is *about formulas* when it names one of these. A second catalog
 /// implementation has to receive a parsed call, so it names one too.
@@ -3928,7 +3928,7 @@ List<SeamViolation> auditFormulaCatalogDispatch(
     for (final pubspec in packagesIn(webworkRoot))
       if (pubspec.name.startsWith('tom_webwork_'))
         (pubspec.name, p.join(pubspec.directory, 'lib')),
-    ('tom_core_formula', p.join(workspaceRoot, formulaEngineHome)),
+    ('tom_formula', p.join(workspaceRoot, formulaEngineHome)),
   ];
 
   for (final (package, libPath) in roots) {
@@ -5756,7 +5756,7 @@ final List<SeamAudit> seamAudits = [
     run: (w, _) => auditSingleWalk(w),
   ),
   (
-    label: 'S7       the formula engine lives in tom_core_formula',
+    label: 'S7       the formula engine lives in tom_formula',
     run: (w, ws) => auditFormulaEngineHome(w, ws),
   ),
   (
@@ -5765,7 +5765,7 @@ final List<SeamAudit> seamAudits = [
   ),
   (
     label:
-        'FILES-HOME the file system lives in tom_file_system, tom_forge_files',
+        'FILES-HOME the file system lives in tom_file_system, tom_file_session',
     run: (w, ws) => auditFileSystemHome(w, ws),
   ),
   (
@@ -5793,7 +5793,7 @@ final List<SeamAudit> seamAudits = [
     run: (w, ws) => auditD4rtHostHome(w, ws),
   ),
   (
-    label: 'CAL-HOME the calendar model lives in tom_core_calendar',
+    label: 'CAL-HOME the calendar model lives in tom_calendar_model',
     run: (w, ws) => auditCalendarModelHome(w, ws),
   ),
   (

@@ -57,8 +57,8 @@ void main() {
   String pubspec(String name) =>
       'name: $name\nenvironment:\n  sdk: ^3.10.8\n';
 
-  group('WONEPRPC57 S7 — the formula engine lives in tom_core_formula', () {
-    const engine = 'tom_ai/core/tom_core_formula/lib/src/engine.dart';
+  group('WONEPRPC57 S7 — the formula engine lives in tom_formula', () {
+    const engine = 'tom_ai/modules/tom_formula/lib/src/engine.dart';
     const engineSource =
         'class SheetEngine {}\nclass FormulaParser {}\n'
         'class FormulaEvaluator {}\nclass FormulaSheet {}\n';
@@ -113,12 +113,12 @@ void main() {
       expect(auditFormulaEngineHome(clean, clean), isEmpty);
     });
 
-    test('C57-04: a tree where tom_core_formula declares no engine is '
+    test('C57-04: a tree where tom_formula declares no engine is '
         'reported [0921]', () {
       // Anti-vacuity. Without it the check passes on an empty checkout, and
       // would keep passing if the engine were deleted.
       final empty = fixture({
-        'tom_ai/core/tom_core_formula/lib/nothing.dart': 'class Unrelated {}',
+        'tom_ai/modules/tom_formula/lib/nothing.dart': 'class Unrelated {}',
         'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
       });
       final violations = auditFormulaEngineHome(empty, empty);

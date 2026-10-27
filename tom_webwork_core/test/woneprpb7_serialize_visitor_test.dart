@@ -24,8 +24,8 @@ library;
 
 import 'dart:io';
 
-import 'package:tom_core_calendar/tom_core_calendar.dart';
-import 'package:tom_core_formula/tom_core_formula.dart';
+import 'package:tom_calendar_model/tom_calendar_model.dart';
+import 'package:tom_formula/tom_formula.dart';
 import 'package:test/test.dart';
 import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';

@@ -5,7 +5,7 @@
 /// section transitively embed itself is refused before it is written.
 library;
 
-import 'package:tom_core_formula/tom_core_formula.dart';
+import 'package:tom_formula/tom_formula.dart';
 import '../model/rich_text_sets.dart';
 import '../model/ref.dart';
 import '../model/ref_resolver.dart';

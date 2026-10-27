@@ -53,11 +53,11 @@ dev_dependencies:
   # The shared todo model and the *.todo.yaml codec (tom_modules).
   tom_todo_model: ^1.0.1
   # Calendar values: appointments, recurrence, occurrence edits, iCalendar.
-  tom_core_calendar:
-    path: ../../tom_ai/core/tom_core_calendar
+  tom_calendar_model:
+    path: ../../tom_ai/modules/tom_calendar_model
   # The formula engine: grammar, function library, recalculation, lowering.
-  tom_core_formula:
-    path: ../../tom_ai/core/tom_core_formula
+  tom_formula:
+    path: ../../tom_ai/modules/tom_formula
   # KDBX storage: the record store, the settings container and its groups,
   # the KDBX key binding.
   tom_kdbx_store:
