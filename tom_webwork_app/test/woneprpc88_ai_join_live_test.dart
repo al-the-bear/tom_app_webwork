@@ -106,7 +106,7 @@ List<AgentSdkServerTransport> _transports() => [
       if (_set(_liveVar))
         StandaloneNodeAiTransport(
           node: llmNodeAt(Platform.environment[_nodeVar] ?? 'node'),
-          apiKey: Platform.environment[_keyVar] ?? '',
+          apiKey: _set(_keyVar) ? Platform.environment[_keyVar] : null,
           startupTimeout: const Duration(seconds: 60),
         ),
     ];
