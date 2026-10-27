@@ -104,7 +104,7 @@ class WebworkCiWorkspace {
   /// `tom_forge_core`'s directory, read from the `path:` dependency
   /// `tom_webwork_core` declares on it — so the suite run is the one core
   /// links, wherever the workspace puts Forge.
-  String forgeCoreDir() =>
+  String _forgeCoreDir() =>
       _pathDependencyDir('tom_webwork_core', 'tom_forge_core');
 
   /// The packages outside this repository that Webwork reaches by `path:`
@@ -194,7 +194,7 @@ class WebworkCiWorkspace {
   }
 
   /// The Forge repository: the directory holding `tom_forge_core`.
-  String _forgeRepoDir() => p.dirname(forgeCoreDir());
+  String _forgeRepoDir() => p.dirname(_forgeCoreDir());
 
   /// Every package of the Forge repository (directories with a pubspec).
   List<CiPackage> forgePackages() {

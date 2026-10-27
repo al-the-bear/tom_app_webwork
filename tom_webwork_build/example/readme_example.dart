@@ -14,7 +14,9 @@ void main() {
   for (final package in workspace.discoverPackages()) {
     print('${package.name} (${package.isFlutter ? 'flutter' : 'dart'})');
   }
-  print('forge core: ${workspace.forgeCoreDir()}');
+  for (final package in workspace.sharedPackages()) {
+    print('shared: ${package.name}');
+  }
   print('lock: ${workspace.flutterLockPath()}');
   final stages = resolveCiStages(
     ['all'],

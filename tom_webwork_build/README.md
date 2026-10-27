@@ -203,8 +203,8 @@ the same machinery with its own stage list.
 
 ## Example
 
-What a run would cover, without running anything — the packages, Forge's core
-and the lock:
+What a run would cover, without running anything — the packages, the shared
+packages `:shared` runs and the lock:
 
 ```dart
 import 'package:tom_build_base/ci.dart';

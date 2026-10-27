@@ -109,10 +109,11 @@ void main() {
     });
 
     test('WONEQRC4-5: Forge core is found through core\'s path dependency', () {
-      final dir = ws.forgeCoreDir();
-      expect(p.basename(dir), 'tom_forge_core');
-      expect(File(p.join(dir, 'pubspec.yaml')).existsSync(), isTrue);
-      expect(ws.forgePackages().map((x) => x.name), contains('tom_forge_core'));
+      final core = ws.forgePackages().singleWhere(
+        (x) => x.name == 'tom_forge_core',
+      );
+      expect(p.basename(core.directory), 'tom_forge_core');
+      expect(File(p.join(core.directory, 'pubspec.yaml')).existsSync(), isTrue);
     });
 
     test('WONEQRC4-5b: the AI server package is found through '
