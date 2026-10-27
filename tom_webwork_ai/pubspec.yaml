@@ -15,7 +15,7 @@ dependencies:
   # The Agent SDK provider, its transports, sessions and server install
   # (agent_sdk.dart), and the agent tool framework (agent_tools.dart).
   tom_core_agentic:
-    path: ../../tom_ai/core/tom_core_agentic
+    path: ../../tom_ai/core_extension/tom_core_agentic
   tom_llm:
     path: ../../tom_ai/basics/tom_llm
   # The session-token variable the standalone child must not inherit.

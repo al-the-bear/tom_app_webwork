@@ -23,7 +23,7 @@ dependencies:
     path: ../../tom_ai/core/tom_core_storage
   # The sync engine, scheduler and conflict vocabulary.
   tom_core_sync:
-    path: ../../tom_ai/core/tom_core_sync
+    path: ../../tom_ai/core_extension/tom_core_sync
   # The structured diagnostics port (package:tom_basics/diagnostics.dart) and,
   # in an io build, its rolling file sink.
   tom_basics: ">=3.3.0"

@@ -18,7 +18,7 @@ dependencies:
   # The agent tool framework (agent_tools.dart): tools, scope, invocation,
   # audit, presentations.
   tom_core_agentic:
-    path: ../../tom_ai/core/tom_core_agentic
+    path: ../../tom_ai/core_extension/tom_core_agentic
   tom_llm:
     path: ../../tom_ai/basics/tom_llm
   # The protected value a password is held in.
@@ -29,7 +29,7 @@ dependencies:
     path: ../../tom_ai/core/tom_core_storage
   # The keyed merge, conflict records, history stores and the sync engine.
   tom_core_sync:
-    path: ../../tom_ai/core/tom_core_sync
+    path: ../../tom_ai/core_extension/tom_core_sync
   # The structured diagnostics port (package:tom_basics/diagnostics.dart) and,
   # in an io build, its rolling file sink.
   tom_basics: ">=3.3.0"

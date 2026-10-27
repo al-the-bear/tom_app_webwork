@@ -512,7 +512,7 @@ List<SeamViolation> auditConditionLowering(String webworkRoot) {
 // ---------------------------------------------------------------------------
 
 /// The package that holds the Agent SDK transports, sessions and server
-/// install, as its `agent_sdk.dart` library (`tom_ai/core/tom_core_agentic`).
+/// install, as its `agent_sdk.dart` library (`tom_ai/core_extension/tom_core_agentic`).
 /// The same package carries the agent tool framework, which every Webwork
 /// package may use, so the rule is about the library, not the package.
 const agentSdkPackage = 'tom_core_agentic';
@@ -5446,12 +5446,12 @@ const sharedUtilitiesHome = 'tom_ai/basics/tom_basics/lib/src/utilities';
 const sharedComponentHomes = <String>[
   sharedUtilitiesHome,
   'tom_ai/core/tom_core_storage/lib/src',
-  'tom_ai/core/tom_core_sync/lib/src',
+  'tom_ai/core_extension/tom_core_sync/lib/src',
   'tom_ai/basics/tom_crypto/lib/src',
   'tom_ai/kdbx_store/lib/src',
   'tom_ai/basics/tom_llm/lib/src',
-  'tom_ai/core/tom_core_agentic/lib/src/agent_sdk',
-  'tom_ai/core/tom_core_agentic/lib/src/agent_tools',
+  'tom_ai/core_extension/tom_core_agentic/lib/src/agent_sdk',
+  'tom_ai/core_extension/tom_core_agentic/lib/src/agent_tools',
   'tom_ai/basics/tom_query/lib/src',
 ];
 

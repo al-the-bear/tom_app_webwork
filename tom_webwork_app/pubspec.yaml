@@ -16,7 +16,7 @@ dependencies:
   # The agent tool framework (agent_tools.dart) and the Agent SDK provider,
   # its transports, sessions and server install (agent_sdk.dart).
   tom_core_agentic:
-    path: ../../tom_ai/core/tom_core_agentic
+    path: ../../tom_ai/core_extension/tom_core_agentic
   tom_llm:
     path: ../../tom_ai/basics/tom_llm
   # KDBX storage: the record store, the settings container and its groups,
@@ -28,7 +28,7 @@ dependencies:
     path: ../../tom_ai/core/tom_core_storage
   # The sync engine, scheduler and conflict vocabulary.
   tom_core_sync:
-    path: ../../tom_ai/core/tom_core_sync
+    path: ../../tom_ai/core_extension/tom_core_sync
   # The structured diagnostics port (package:tom_basics/diagnostics.dart) and,
   # in an io build, its rolling file sink.
   tom_basics: ">=3.3.0"

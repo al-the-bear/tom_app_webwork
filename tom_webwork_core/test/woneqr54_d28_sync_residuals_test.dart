@@ -22,12 +22,12 @@ library;
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
-import 'package:tom_test_support/roots.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
@@ -520,9 +520,13 @@ void main() {
     });
 
     test('WONEQR54-9b: the loop never parses or orders a head — no parse and '
-        'no compareTo in the files that handle one [1005]', () {
-      final sync = '${tomFindRepositoryRoot().parent.path}/tom_ai/core/'
-          'tom_core_sync/lib/src';
+        'no compareTo in the files that handle one [1005]', () async {
+      // Found where the package resolves, so the check follows the package
+      // wherever the workspace keeps it.
+      final lib = await Isolate.resolvePackageUri(
+        Uri.parse('package:tom_core_sync/'),
+      );
+      final sync = '${File.fromUri(lib!).path}src';
       for (final path in [
         '$sync/sync_engine.dart',
         '$sync/sync_scheduler.dart',

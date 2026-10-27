@@ -37,7 +37,7 @@ dependencies:
     path: ../../../tom_ai/core/tom_core_storage
   # The sync states and status the sync indicator presents.
   tom_core_sync:
-    path: ../../../tom_ai/core/tom_core_sync
+    path: ../../../tom_ai/core_extension/tom_core_sync
   # The trail view's answers, rendered as Markdown.
   markdown: ^7.3.1
   # The AI sessions and trails the trail view shows.

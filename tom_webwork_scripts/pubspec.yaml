@@ -16,7 +16,7 @@ dependencies:
   # The agent tool framework (agent_tools.dart): tools, scope, invocation,
   # audit, presentations.
   tom_core_agentic:
-    path: ../../tom_ai/core/tom_core_agentic
+    path: ../../tom_ai/core_extension/tom_core_agentic
   # The structured diagnostics port (package:tom_basics/diagnostics.dart) and,
   # in an io build, its rolling file sink.
   tom_basics: ">=3.3.0"

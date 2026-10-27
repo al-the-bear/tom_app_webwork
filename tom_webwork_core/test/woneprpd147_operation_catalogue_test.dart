@@ -51,9 +51,9 @@ void main() {
     // what a package that moved would otherwise do.
     const sharedPaths = {
       'tom_core_storage': 'tom_ai/core/tom_core_storage',
-      'tom_core_sync': 'tom_ai/core/tom_core_sync',
+      'tom_core_sync': 'tom_ai/core_extension/tom_core_sync',
       'tom_llm': 'tom_ai/basics/tom_llm',
-      'tom_core_agentic': 'tom_ai/core/tom_core_agentic',
+      'tom_core_agentic': 'tom_ai/core_extension/tom_core_agentic',
     };
     final shared = sharedPaths.keys.toSet();
     final sharedDirs = [
