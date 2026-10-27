@@ -3,7 +3,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
+import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'ai_controller.dart';

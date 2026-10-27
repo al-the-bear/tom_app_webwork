@@ -13,13 +13,10 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
-  # The agent tool framework: tools, scope, invocation, audit, presentations.
-  tom_core_agent_tools:
-    path: ../../tom_ai/core/tom_core_agent_tools
-  # Settings and secrets: the key port, the secret-store port, device settings,
-  # identity and storage locations.
-  tom_core_settings:
-    path: ../../tom_ai/core/tom_core_settings
+  # The agent tool framework (agent_tools.dart): tools, scope, invocation,
+  # audit, presentations.
+  tom_core_agentic:
+    path: ../../tom_ai/core/tom_core_agentic
   # The storage port, media, cache and offline journal.
   tom_core_storage:
     path: ../../tom_ai/core/tom_core_storage

@@ -1,7 +1,7 @@
 name: tom_webwork_ai
 description: >-
   Webwork AI wiring: the Agent SDK provider and standalone transport of
-  tom_core_agent_sdk configured for Webwork — its agent tools on the `webwork`
+  tom_core_agentic's agent_sdk.dart configured for Webwork — its agent tools on the `webwork`
   in-process MCP server, and its session tokens kept out of the AI server's
   environment. License: GPL-3.0-or-later.
 publish_to: none
@@ -12,9 +12,10 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
-  # The Agent SDK provider, its transports, sessions and server install.
-  tom_core_agent_sdk:
-    path: ../../tom_ai/core/tom_core_agent_sdk
+  # The Agent SDK provider, its transports, sessions and server install
+  # (agent_sdk.dart), and the agent tool framework (agent_tools.dart).
+  tom_core_agentic:
+    path: ../../tom_ai/core/tom_core_agentic
   tom_llm:
     path: ../../tom_ai/basics/tom_llm
   # The session-token variable the standalone child must not inherit.
@@ -22,9 +23,6 @@ dependencies:
     path: ../tom_webwork_core
 
 dev_dependencies:
-  # The agent tool framework: tools, scope, invocation, audit, presentations.
-  tom_core_agent_tools:
-    path: ../../tom_ai/core/tom_core_agent_tools
   # The protected value a password is held in.
   tom_crypto:
     path: ../../tom_ai/basics/tom_crypto

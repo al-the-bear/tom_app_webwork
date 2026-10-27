@@ -28,7 +28,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_build_base/seams.dart';
 import 'package:tom_basics/diagnostics.dart';
-import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -293,12 +293,12 @@ void main() {
         'WONEQR58-3g: anti-vacuity — every accessor is still named somewhere '
         'in the product, so none of the patterns has gone stale',
         () async {
-          // The key material and the secret-store port are tom_core_settings',
+          // The key material and the secret-store port are tom_core_storage's,
           // the KDBX stores tom_kdbx_store's; their sources count as the
           // product's, found where each resolves.
           final sharedLibs = [
             for (final barrel in const [
-              'package:tom_core_settings/tom_core_settings.dart',
+              'package:tom_core_storage/settings.dart',
               'package:tom_kdbx_store/tom_kdbx_store.dart',
             ])
               File.fromUri(

@@ -2,7 +2,7 @@ import 'package:meta/meta.dart';
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/error/error.dart';
 import 'package:tom_basics/diagnostics.dart';
-import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
+import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_d4rt_host/tom_d4rt_host.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:uuid/uuid.dart';

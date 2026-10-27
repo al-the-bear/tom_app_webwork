@@ -17,7 +17,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
 import 'package:tom_basics/diagnostics.dart';
-import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/cipher.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';

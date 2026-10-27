@@ -7,7 +7,7 @@
 /// exactly what a machine with no Node looks like — so build time is the only
 /// moment it is detectable, and only if something asks.
 ///
-/// `tom_core_agent_sdk`'s packaging suite covers the *check*
+/// `tom_core_agentic`'s `agent_sdk.dart` packaging suite covers the *check*
 /// (`verifyAgentSdkPayloadFor`, WONEPRPC91-1..8). This covers the **gate**: that
 /// the command exits non-zero, which is the whole difference between a check
 /// and a thing that stops a build. The two were nearly not the same — a flag
@@ -24,7 +24,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
+import 'package:tom_core_agentic/agent_sdk.dart';
 import 'package:tom_test_support/dart_cli.dart';
 
 void main() {
@@ -149,7 +149,7 @@ String _executableDirIn(String root, String sep) => switch (
       _ => throw UnsupportedError(Platform.operatingSystem),
     };
 
-/// The tracked server source, `tom_core_agent_sdk/node`, or null when it is
+/// The tracked server source, `tom_core_agentic/node`, or null when it is
 /// not found.
 Directory? _sourceNodeDir() {
   final scripts = agentSdkServerScriptCandidates(executableDir: '');

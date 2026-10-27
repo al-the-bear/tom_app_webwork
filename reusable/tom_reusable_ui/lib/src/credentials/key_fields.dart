@@ -10,7 +10,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_core_storage/settings.dart';
 
 /// What a key prompt or a key step collected.
 class TomKeyRequest {

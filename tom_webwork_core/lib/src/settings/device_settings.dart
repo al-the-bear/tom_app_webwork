@@ -2,7 +2,7 @@
 /// `device.webwork.yaml`.
 ///
 /// The file itself — plain YAML, never synced, never a secret, an open
-/// registry written back whole — is `tom_core_settings`' [TomDeviceSettings],
+/// registry written back whole — is `tom_core_storage`'s [TomDeviceSettings],
 /// which also carries the keys every application has: the settings-key handle
 /// (D3 §1.4), the log's path and level (§7.1) and the cache's quota and
 /// sealing (§3). What follows are the keys only Webwork reads: the layout the
@@ -11,7 +11,7 @@
 library;
 
 import 'package:meta/meta.dart';
-import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_core_storage/settings.dart';
 
 import 'roaming_preferences.dart';
 

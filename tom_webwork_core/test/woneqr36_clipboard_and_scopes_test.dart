@@ -15,7 +15,7 @@ import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
-import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_core_storage/settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 void main() {
@@ -46,12 +46,12 @@ void main() {
       'the user scope (group names and fragment keys) [1002]', () async {
     final src = Directory(p.join('lib', 'src'));
     // The device file and the identity and location groups are
-    // tom_core_settings'; its sources are found where the package resolves.
+    // tom_core_storage's; its sources are found where the package resolves.
     final settingsLib = File.fromUri((await Isolate.resolvePackageUri(
-      Uri.parse('package:tom_core_settings/tom_core_settings.dart'),
+      Uri.parse('package:tom_core_storage/settings.dart'),
     ))!)
         .parent;
-    final settingsSrc = Directory(p.join(settingsLib.path, 'src'));
+    final settingsSrc = Directory(p.join(settingsLib.path, 'src', 'settings'));
     final constant = RegExp(r"static const (\w+) =\s*'([A-Za-z][\w.-]*)';");
 
     final device = <String>{

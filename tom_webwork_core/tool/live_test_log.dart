@@ -10,20 +10,26 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
-/// The live suites, by convention: `test/*live*_test.dart`.
+/// The live suites, by convention: `test/**/*live*_test.dart`, the name
+/// deciding and not the folder.
 ///
 /// Discovered rather than listed. A hand-written list is a second register of
 /// a set the directory already holds, and the eleventh suite would be the one
 /// missing from it — which for this tool means silently not being re-run when
-/// somebody is hunting an intermittent.
+/// somebody is hunting an intermittent. The walk is recursive because a
+/// package that holds several libraries keeps each one's suites in a folder
+/// of its own (`tom_core_agentic`'s `test/agent_sdk/`).
 List<String> discoverLiveSuites(Directory testDir) {
   if (!testDir.existsSync()) return const [];
   final found =
       testDir
-          .listSync()
+          .listSync(recursive: true)
           .whereType<File>()
           .map((f) => f.path)
-          .where((p) => p.endsWith('_test.dart') && p.contains('live'))
+          .where((p) {
+            final name = p.split(Platform.pathSeparator).last;
+            return name.endsWith('_test.dart') && name.contains('live');
+          })
           .toList()
         ..sort();
   return List.unmodifiable(found);

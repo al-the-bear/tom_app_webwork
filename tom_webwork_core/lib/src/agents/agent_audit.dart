@@ -1,14 +1,14 @@
 /// The D35 §6 audit trail, as Webwork binds it.
 ///
 /// The entry, the append-only log and the per-call recording are
-/// `tom_core_agent_tools`' ([AgentAuditEntry], [AgentAuditLog],
+/// `tom_core_agentic`'s `agent_tools.dart` ([AgentAuditEntry], [AgentAuditLog],
 /// [AgentAuditRecording]). What is Webwork's: the true reason recorded behind
 /// a refused password section ([webworkAuditPasswordExcluded]), and the
 /// device-local stream's medium — a [TomBundleMedium] of its own, filed by UTC
 /// day ([webworkOpenAuditLog]).
 library;
 
-import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
+import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 
 /// The true deny reason for a password section (D35 §4.3): recorded here even

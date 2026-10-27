@@ -24,7 +24,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_core_storage/settings.dart';
 
 import '../app_state.dart';
 import '../shell_actions.dart';

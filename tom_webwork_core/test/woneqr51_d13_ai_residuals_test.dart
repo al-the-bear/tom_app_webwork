@@ -15,7 +15,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
+import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_test_support/roots.dart';
@@ -721,7 +721,7 @@ void main() {
 
     test('WONEQR51-10g: the agent run and the shell\'s AI actions both go '
         'through the mechanism, and neither keeps a second one', () {
-      // The agent run is tom_core_agent_tools' AgentRun, itself a proposal
+      // The agent run is tom_core_agentic's agent_tools.dart AgentRun, itself a proposal
       // under AgentPreviewThenApply; the shell drives it and opens no group of
       // its own beside it.
       final agent = File(

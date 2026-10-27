@@ -447,7 +447,7 @@ more than one document at once:
   history.
 - **AI surface (D13 §5)** — `WebworkAiController` holds the provider the
   composition root injected, because S26 forbids this package to name
-  `tom_webwork_ai` or `tom_core_agent_sdk`; `WebworkAiActionButton` puts the four shipped points (§5.1
+  `tom_webwork_ai` or `tom_core_agentic`'s `agent_sdk.dart`; `WebworkAiActionButton` puts the four shipped points (§5.1
   generate, §5.2 todo execution, §5.3 categorize, §5.5 summarize) on the section
   frame bar, which is what §5 literally describes and what `WebworkActivityArea`
   being a closed D4 §2.1 enum forbids being an area. Two kinds of "not offered"
@@ -854,7 +854,7 @@ more than one document at once:
 - **Keys (P8)** — `WebworkKeyController`: the *flow* around a key (hydrate,
   prompt, remember, forget), over a `TomKeyStore` the composition root
   supplies. The **port itself is not here** — `TomKeyStore`,
-  `TomKeyMaterial` and `TomKeyRegistry` live in `tom_core_settings`, because the D3 §1.2 `keys` group is read by things with
+  `TomKeyMaterial` and `TomKeyRegistry` live in `tom_core_storage`'s `settings.dart`, because the D3 §1.2 `keys` group is read by things with
   no widget tree: the §1.4 bootstrap runs before any UI exists, and a sync loop
   opens a container with no prompt available. The shell keeps what genuinely
   needs a shell, and **names no `kdbx` type**: the controller is typed on the
@@ -1765,7 +1765,7 @@ Flutter and `tom_webwork_core`, and on nothing else.
 
 ```dart
 import 'package:flutter/material.dart';
-import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_core_storage/settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 

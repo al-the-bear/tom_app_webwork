@@ -1,5 +1,5 @@
 /// woneqr41 — the keys D4 §5's "This device" tab adds to the D3 §1.1 device
-/// file. Its write queue is `tom_core_settings`' (SETTINGS-DEVICE-1, -2).
+/// file. Its write queue is `tom_core_storage`'s (SETTINGS-DEVICE-1, -2).
 library;
 
 import 'dart:async';
@@ -7,7 +7,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
-import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_core_storage/testing.dart';

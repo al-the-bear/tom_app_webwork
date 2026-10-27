@@ -57,10 +57,10 @@ void main() {
       'passes', () {
     final root = fixture({
       '$pkg/pubspec.yaml':
-          'name: tom_core_thing\ndependencies:\n  tom_core_settings:\n'
-          '    path: ../tom_core_settings\n',
+          'name: tom_core_thing\ndependencies:\n  tom_core_storage:\n'
+          '    path: ../tom_core_storage\n',
       '$pkg/lib/a.dart':
-          "import 'package:tom_core_settings/tom_core_settings.dart';\n",
+          "import 'package:tom_core_storage/settings.dart';\n",
     });
     expect(auditSharedBsdPackages(root), isEmpty);
   });

@@ -7,7 +7,7 @@
 ///
 /// **What it adds to the build, and what it never adds.** The build carries the
 /// AI server's three source files — `agent_sdk_server.js`, `package.json` and
-/// `package-lock.json`, all ours, BSD-3-Clause, from `tom_core_agent_sdk` — in
+/// `package-lock.json`, all ours, BSD-3-Clause, from `tom_core_agentic` — in
 /// `<app-executable-dir>/ai/`. It carries **no `node_modules`** and nothing of
 /// Anthropic's Claude Agent SDK: the SDK is proprietary, and the user installs
 /// it under Anthropic's terms by pressing Install in the D13 §8 notice, which
@@ -29,7 +29,7 @@ library;
 
 import 'dart:io';
 
-import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
+import 'package:tom_core_agentic/agent_sdk.dart';
 
 /// The platforms this root is scaffolded for (`macos/`, `linux/`, `windows/`).
 const _platforms = {'macos', 'linux', 'windows'};
@@ -184,14 +184,14 @@ String? _firstExisting(Directory parent, String Function(Directory) layout) {
   return null;
 }
 
-/// `tom_core_agent_sdk/node`, the server's tracked source: found through this
+/// `tom_core_agentic/node`, the server's tracked source: found through this
 /// program's package configuration (`dart run` from this package), so it is the
 /// copy the app links, wherever the workspace puts it.
 String _nodeSourceDir() {
   final scripts = agentSdkServerScriptCandidates(executableDir: '');
   if (scripts.isEmpty) {
     stderr.writeln(
-      'tom_core_agent_sdk/node not found: run this from tom_webwork_app with '
+      'tom_core_agentic/node not found: run this from tom_webwork_app with '
       '`dart run tool/package_app.dart`.',
     );
     exit(1);

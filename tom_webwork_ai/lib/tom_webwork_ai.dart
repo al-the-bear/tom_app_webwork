@@ -2,7 +2,7 @@
 /// with what is Webwork's own.
 ///
 /// The provider, the transports, the sessions and the server install are
-/// `tom_core_agent_sdk`'s. What this package adds is the two things that make
+/// `tom_core_agentic`'s `agent_sdk.dart`. What this package adds is the two things that make
 /// them Webwork's (D13 §2.3, D35 §7.3):
 ///
 /// - Webwork's agent tools are declared on the in-process MCP server

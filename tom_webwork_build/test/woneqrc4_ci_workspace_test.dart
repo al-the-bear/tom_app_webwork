@@ -118,7 +118,7 @@ void main() {
     test('WONEQRC4-5b: the AI server package is found through '
         'tom_webwork_ai\'s path dependency', () {
       final dir = ws.agentSdkDir();
-      expect(p.basename(dir), 'tom_core_agent_sdk');
+      expect(p.basename(dir), 'tom_core_agentic');
       expect(
         File(p.join(dir, 'node', 'package-lock.json')).existsSync(),
         isTrue,

@@ -16,7 +16,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_core_storage/settings.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
 import 'package:tom_file_system/io.dart';

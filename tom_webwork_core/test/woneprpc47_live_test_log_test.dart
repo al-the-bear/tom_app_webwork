@@ -180,7 +180,7 @@ void main() {
       final groups = discoverLiveSuiteGroups(tomFindRepositoryRoot());
       final byPackage = {for (final g in groups) g.package: g};
       expect(byPackage.keys,
-          containsAll(['tom_git', 'tom_test_support', 'tom_core_agent_sdk']));
+          containsAll(['tom_git', 'tom_test_support', 'tom_core_agentic']));
       expect(byPackage['tom_git']!.suites,
           contains('test/live_github_test.dart'));
       // Reached through more than one consumer, still one group.

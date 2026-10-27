@@ -15,7 +15,7 @@
 /// | [auditEntryPoints] | An entry point reaches only what its role permits | §5 + S26 |
 /// | [auditContentTypeIndependence] | Content types depend on core, never on each other | §5 |
 /// | [auditInterpreterConfinement] | `tom_d4rt` is reachable from exactly one package | §5 rule 4 |
-/// | [auditAgentSdkConfinement] | `tom_core_agent_sdk` is reached through `tom_webwork_ai` and the roots | D13 §2, S26 |
+/// | [auditAgentSdkConfinement] | `tom_core_agentic`'s `agent_sdk.dart` is imported only by `tom_webwork_ai` and the roots | D13 §2, S26 |
 /// | [auditLicenceDirection] | No `tom_forge_*` → `tom_webwork_*` edge | D12 §8 |
 /// | [auditWritePath] | Only the mutation API writes a section field | S8, D2 §2.3 |
 /// | [auditReversalPath] | Only the document's recorder receives an inverse | S8, D2 §7 |
@@ -122,7 +122,7 @@ const fullToolSetSymbol = 'webworkAgentTools';
 const scriptToolSetSymbol = 'webworkScriptAgentTools';
 
 /// The one file that constructs an `AgentToolRegistry` — the closed D35 §3
-/// set — relative to the Webwork root. `tom_core_agent_tools` lets anyone
+/// set — relative to the Webwork root. `tom_core_agentic`'s `agent_tools.dart` lets anyone
 /// construct a registry; Webwork's surface is closed because nothing but this
 /// file does, and every other set is derived from it with `where`.
 const toolRegistryHome = 'tom_webwork_core/lib/src/agents/agent_tool_set.dart';
@@ -512,63 +512,73 @@ List<SeamViolation> auditConditionLowering(String webworkRoot) {
 // ---------------------------------------------------------------------------
 
 /// The package that holds the Agent SDK transports, sessions and server
-/// install (`tom_ai/core/tom_core_agent_sdk`).
-const agentSdkPackage = 'tom_core_agent_sdk';
+/// install, as its `agent_sdk.dart` library (`tom_ai/core/tom_core_agentic`).
+/// The same package carries the agent tool framework, which every Webwork
+/// package may use, so the rule is about the library, not the package.
+const agentSdkPackage = 'tom_core_agentic';
 
-/// The Webwork package that configures [agentSdkPackage] for Webwork: the
+/// Whether a `package:` URI names the Agent SDK library of [agentSdkPackage]:
+/// `agent_sdk.dart`, its `agent_sdk_*.dart` entry points, or a file under
+/// `src/agent_sdk/`.
+bool isAgentSdkUri(String uri) {
+  const prefix = 'package:$agentSdkPackage/';
+  if (!uri.startsWith(prefix)) return false;
+  final path = uri.substring(prefix.length);
+  return path.startsWith('agent_sdk') || path.startsWith('src/agent_sdk/');
+}
+
+/// The Webwork package that configures the Agent SDK provider for Webwork: the
 /// tool-server name, the scrubbed environment, the workspace-candidate
 /// mapping.
 const agentSdkWiringPackage = 'tom_webwork_ai';
 
-/// AGENT-SDK: only [agentSdkWiringPackage] and the composition roots declare
-/// or import [agentSdkPackage].
+/// AGENT-SDK: only [agentSdkWiringPackage] and the composition roots import
+/// the Agent SDK library ([isAgentSdkUri]).
 ///
 /// The transports start processes, scan ports and read credentials, and the
 /// D13 §2 provider port in `tom_llm` is what every other package talks
 /// to. A shell or content package that named the transports would hold a
 /// second route to the server beside the provider, and the S26 rule that the
 /// shell names no AI implementation would stop at Webwork's own package while
-/// the implementation sat one package further. Declarations are read from
-/// `dependencies:` only — a test may drive a transport double — and imports
-/// from `lib/`.
+/// the implementation sat one package further. Imports are read from `lib/`
+/// — a test may drive a transport double. Declaring [agentSdkPackage] is not
+/// the question: it also holds `agent_tools.dart`, which core, the shell and
+/// the script host use.
 List<SeamViolation> auditAgentSdkConfinement(String webworkRoot) {
   final violations = <SeamViolation>[];
   const permitted = {agentSdkWiringPackage, ...compositionRootPackages};
-  var wiringDeclares = false;
+  var wiringImports = false;
   for (final pubspec in packagesIn(webworkRoot)) {
-    final declares = pubspec.runtimeDependencies.contains(agentSdkPackage);
-    if (pubspec.name == agentSdkWiringPackage) wiringDeclares = declares;
-    if (permitted.contains(pubspec.name)) continue;
-    if (declares) {
-      violations.add(
-        SeamViolation(
-          'AGENT-SDK',
-          '${pubspec.name} declares $agentSdkPackage; only '
-              '$agentSdkWiringPackage and a composition root reach the AI '
-              'transports. Everything else talks to the tom_llm provider '
-              'port.',
-        ),
-      );
+    final lib = Directory(p.join(webworkRoot, pubspec.name, 'lib'));
+    if (!lib.existsSync()) continue;
+    final importers = <String>{};
+    for (final file in lib.listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      if (directiveUris(file.readAsStringSync()).any(isAgentSdkUri)) {
+        importers.add(p.basename(file.path));
+      }
     }
-    final importers = packageImportsUnder(
-      p.join(webworkRoot, pubspec.name, 'lib'),
-    )[agentSdkPackage];
-    if (importers != null) {
-      violations.add(
-        SeamViolation(
-          'AGENT-SDK',
-          '${pubspec.name}/lib imports package:$agentSdkPackage in '
-              '${importers.toSet().map(p.basename).join(', ')}.',
-        ),
-      );
+    if (pubspec.name == agentSdkWiringPackage) {
+      wiringImports = importers.isNotEmpty;
     }
+    if (permitted.contains(pubspec.name) || importers.isEmpty) continue;
+    violations.add(
+      SeamViolation(
+        'AGENT-SDK',
+        '${pubspec.name}/lib imports the Agent SDK library of '
+            '$agentSdkPackage in ${(importers.toList()..sort()).join(', ')}; '
+            'only $agentSdkWiringPackage and a composition root reach the AI '
+            'transports. Everything else talks to the tom_llm provider port.',
+      ),
+    );
   }
-  if (!wiringDeclares) {
+  if (!wiringImports) {
     violations.add(
       const SeamViolation(
         'AGENT-SDK',
-        '$agentSdkWiringPackage does not declare $agentSdkPackage — the AI '
-            'transports moved, so the rule confines nothing.',
+        '$agentSdkWiringPackage/lib imports no Agent SDK library of '
+            '$agentSdkPackage — the AI transports moved, so the rule confines '
+            'nothing.',
       ),
     );
   }
@@ -5189,7 +5199,7 @@ const consentKey = 'allowScriptExecution';
 /// Webwork's factory that mints a granted invocation.
 const consentFactory = 'webworkAgentInvocationWithScriptExecution';
 
-/// `tom_core_agent_tools`' constructor behind [consentFactory]: called in
+/// `agent_tools.dart`'s constructor behind [consentFactory]: called in
 /// [consentHome] and nowhere else, so the Webwork factory — and the §5.4
 /// statement it checks — is the only way to it.
 const consentConstructor = 'withExecution';
@@ -5210,7 +5220,7 @@ final _consentHolder = RegExp(r'(?:invocation|context)$', caseSensitive: false);
 
 /// **D35-2R — the D35 registry is built once and only narrowed.**
 ///
-/// `tom_core_agent_tools` lets any caller construct an `AgentToolRegistry`;
+/// `tom_core_agentic`'s `agent_tools.dart` lets any caller construct an `AgentToolRegistry`;
 /// Webwork's tool surface is closed (D35 §3.1, §7.1) because nothing but
 /// [toolRegistryHome] constructs one, and every other set — the script
 /// presentation's among them — is derived from it with `where`, which can only
@@ -5419,15 +5429,15 @@ const sharedUtilitiesHome = 'tom_ai/basics/tom_basics/lib/src/utilities';
 /// Every folder holding a shared component Webwork once declared itself, the
 /// first being [sharedUtilitiesHome]: the storage port, media, cache and
 /// journal of `tom_core_storage` (wave-1 reusable components B.1), and the
-/// key port, secret store, device settings, identity and locations of
-/// `tom_core_settings` with the protected value of `tom_crypto` (B.3), and the
+/// key port, secret store, device settings, identity and locations of its
+/// `settings.dart` with the protected value of `tom_crypto` (B.3), and the
 /// keyed merge, conflict records, history stores and sync loop of
 /// `tom_core_sync` (B.2), and the provider contract, run events, sessions,
 /// trails and Node search of `tom_llm` (B.6, whose names carry the `Llm`
 /// prefix rather than `Tom`), and the transports, sessions and server install
-/// of `tom_core_agent_sdk` (B.6, prefix `AgentSdk`), and the tool framework,
-/// scope, invocation, audit trail and preview-then-apply of
-/// `tom_core_agent_tools` (B.6, prefix `Agent`), and the index contract,
+/// of `tom_core_agentic`'s `agent_sdk.dart` (B.6, prefix `AgentSdk`), and the
+/// tool framework, scope, invocation, audit trail and preview-then-apply of
+/// its `agent_tools.dart` (B.6, prefix `Agent`), and the index contract,
 /// property-query evaluator, sorter and backlink index of `tom_query`
 /// (C.3) follow the same rule — so a Webwork-prefixed copy of the engine, the
 /// scheduler, the merge, the provider port or the query evaluator cannot come
@@ -5436,13 +5446,12 @@ const sharedUtilitiesHome = 'tom_ai/basics/tom_basics/lib/src/utilities';
 const sharedComponentHomes = <String>[
   sharedUtilitiesHome,
   'tom_ai/core/tom_core_storage/lib/src',
-  'tom_ai/core/tom_core_settings/lib/src',
   'tom_ai/core/tom_core_sync/lib/src',
   'tom_ai/basics/tom_crypto/lib/src',
   'tom_ai/kdbx_store/lib/src',
   'tom_ai/basics/tom_llm/lib/src',
-  'tom_ai/core/tom_core_agent_sdk/lib/src',
-  'tom_ai/core/tom_core_agent_tools/lib/src',
+  'tom_ai/core/tom_core_agentic/lib/src/agent_sdk',
+  'tom_ai/core/tom_core_agentic/lib/src/agent_tools',
   'tom_ai/basics/tom_query/lib/src',
 ];
 

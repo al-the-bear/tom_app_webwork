@@ -10,7 +10,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
+import 'package:tom_core_agentic/agent_tools.dart';
 
 /// Opens the viewer over [audit].
 Future<void> showWebworkAuditViewer(

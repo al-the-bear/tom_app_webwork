@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:tom_basics/diagnostics.dart';
-import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
+import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_llm/tom_llm.dart';
 
@@ -20,7 +20,7 @@ import 'package:tom_llm/tom_llm.dart';
 /// every call site on the way to the same answer.
 ///
 /// **Notices arrive as plain strings.** `AgentSdkNotice` lives in
-/// `tom_core_agent_sdk`, which the shell may not name, and it carries nothing but
+/// `tom_core_agentic`'s `agent_sdk.dart`, which the shell may not name, and it carries nothing but
 /// its sentence — every transport's reason is already in it. The composition
 /// root therefore maps the selector's stream down to that message. The stream is already deduplicated to one notice per episode by the
 /// selector, so the shell shows what arrives rather than deciding when an

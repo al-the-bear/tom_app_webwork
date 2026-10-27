@@ -107,11 +107,11 @@ class WebworkCiWorkspace {
   String forgeCoreDir() =>
       _pathDependencyDir('tom_webwork_core', 'tom_forge_core');
 
-  /// `tom_core_agent_sdk`'s directory, read from the `path:` dependency
+  /// `tom_core_agentic`'s directory, read from the `path:` dependency
   /// `tom_webwork_ai` declares on it — the package that carries the AI server
-  /// the desktop build stages and installs.
+  /// the desktop build stages and installs (its `agent_sdk.dart`).
   String agentSdkDir() =>
-      _pathDependencyDir('tom_webwork_ai', 'tom_core_agent_sdk');
+      _pathDependencyDir('tom_webwork_ai', 'tom_core_agentic');
 
   /// The directory of [dependency], read from the `path:` dependency the
   /// package [package] of this repository declares on it.

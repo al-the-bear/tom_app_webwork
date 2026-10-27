@@ -1,7 +1,7 @@
 /// The D31 §2.1 permission scope over Webwork sections, and the targets the
 /// §2.2 guard is asked about.
 ///
-/// The scope and the guard are `tom_core_agent_tools`' ([AgentScope],
+/// The scope and the guard are `tom_core_agentic`'s `agent_tools.dart` ([AgentScope],
 /// [agentGuard]): five gates in one fixed order. What is Webwork's is how a
 /// section becomes a target: its kind is its section type's name, and gate 1
 /// — the **structural password exclusion** — is the D35 §4 proxy's own
@@ -10,7 +10,7 @@
 library;
 
 import 'package:meta/meta.dart';
-import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
+import 'package:tom_core_agentic/agent_tools.dart';
 
 import '../model/password_exclusion.dart';
 import '../model/section.dart';

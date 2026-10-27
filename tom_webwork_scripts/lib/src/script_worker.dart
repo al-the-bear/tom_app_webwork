@@ -37,7 +37,7 @@
 /// made every run after the first read the first run's document.
 library;
 
-import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
+import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_d4rt/d4rt.dart';
 import 'package:tom_d4rt_host/tom_d4rt_host.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';

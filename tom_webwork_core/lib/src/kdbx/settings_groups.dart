@@ -25,7 +25,7 @@ import '../collaboration/collaboration_settings.dart';
 import '../settings/scripting_settings.dart';
 import '../settings/agent_tool_settings.dart';
 import '../settings/ai_settings.dart';
-import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_core_storage/settings.dart';
 import '../settings/publishing_settings.dart';
 import '../settings/roaming_preferences.dart';
 import '../sync/sync_settings.dart';

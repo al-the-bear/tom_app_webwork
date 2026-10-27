@@ -1,4 +1,4 @@
-import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
+import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 import 'dart:io';
@@ -8,14 +8,14 @@ import 'package:path_provider/path_provider.dart';
 import 'package:tom_basics/diagnostics_io.dart';
 import 'package:tom_basics/tom_basics.dart'
     show TomDiagnosticsLogOutput, TomLogOutput, tomLog;
-import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
-import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
+import 'package:tom_core_agentic/agent_sdk.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
@@ -646,7 +646,7 @@ class _WebworkAppState extends State<WebworkApp> {
       ),
       // D13: the shell gets the provider and a plain message stream. The
       // notice type and its per-transport diagnostics stay in
-      // `tom_core_agent_sdk`, which the shell may not name (S26) — mapping it down
+      // `tom_core_agentic`'s `agent_sdk.dart`, which the shell may not name (S26) — mapping it down
       // to the sentence the user is shown is this root's job, and it is the
       // only place that can do it.
       // D13 §12.5: the trail panel shows the sessions' trails. A root that
@@ -663,7 +663,7 @@ class _WebworkAppState extends State<WebworkApp> {
         // `.code-workspace` without the extension, which is regularly not the
         // folder name a user would guess. The scan lives in
         // `tom_vscode_scripting_api`; the shell may name neither it nor
-        // `tom_core_agent_sdk` (S26), so this root performs it and hands back the
+        // `tom_core_agentic`'s `agent_sdk.dart` (S26), so this root performs it and hands back the
         // plain result.
         discoverWorkspaces: webworkDiscoverHostedAiWorkspaces,
         // D13 §9 `ai.nodePath` (woneqrb4): the same search the standalone

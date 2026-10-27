@@ -2,7 +2,7 @@
 /// document surface has, the document a call may reach, and the context the
 /// ten tools run against.
 ///
-/// The framework is `tom_core_agent_tools`': the argument schema, the tool and
+/// The framework is `tom_core_agentic`'s `agent_tools.dart`: the argument schema, the tool and
 /// its `call` (validation, the declared write, the §6 audit recording), the
 /// registry and its presentations. Webwork supplies what is about documents.
 ///
@@ -18,7 +18,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
+import 'package:tom_core_agentic/agent_tools.dart';
 
 import '../model/document.dart';
 import '../model/ref_resolver.dart';

@@ -31,7 +31,7 @@ library;
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:tom_basics/diagnostics.dart';
-import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';

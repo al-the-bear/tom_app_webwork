@@ -9,7 +9,7 @@
 library;
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_core_storage/settings.dart';
 
 /// [TomSecretStore] over the platform keychain (Keychain on macOS, libsecret
 /// on Linux, DPAPI-backed credential storage on Windows).

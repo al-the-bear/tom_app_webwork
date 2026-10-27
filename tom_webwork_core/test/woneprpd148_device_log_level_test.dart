@@ -1,5 +1,5 @@
 /// woneprpd148 — D3 §7.1's level taken by a running sink. The level as a
-/// device setting is `tom_core_settings`' (SETTINGS-DEVICE-3).
+/// device setting is `tom_core_storage`'s (SETTINGS-DEVICE-3).
 library;
 
 import 'dart:io';

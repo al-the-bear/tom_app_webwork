@@ -37,7 +37,7 @@
 /// **A satisfied gate is not a credentialed backend.** Both variables mean "a
 /// transport should be reachable", and a reachable transport can still have no
 /// model behind it. So the group probes first (`probeAgentSdkModel`,
-/// `package:tom_core_agent_sdk/live_probe.dart`, where the rule is stated once): a
+/// `package:tom_core_agentic/agent_sdk_live_probe.dart`, where the rule is stated once): a
 /// model answering runs the tests; a transport that connects and has no model
 /// behind it SKIPS them with a sentence naming the credential; a transport that
 /// cannot be reached still fails. Measured 2026-09-30: +2.6 s credentialed, and
@@ -53,11 +53,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
-import 'package:tom_core_agent_sdk/live_probe.dart';
-import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
+import 'package:tom_core_agentic/agent_sdk_live_probe.dart';
+import 'package:tom_core_agentic/agent_sdk.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -74,7 +74,7 @@ const _workspaceVar = 'AGENT_SDK_LIVE_WORKSPACE';
 /// The interpreter to hand the standalone server, for a machine whose PATH
 /// `node` is older than the shipped engine floor.
 ///
-/// A parameter rather than a rediscovery: `tom_core_agent_sdk`'s own suite resolves
+/// A parameter rather than a rediscovery: `tom_core_agentic`'s `agent_sdk.dart` own suite resolves
 /// one with a test-support helper this package cannot import (`woneprpd77`),
 /// and copying that helper to reach it would be the fifth copy of a thing this
 /// quest already tracks as a problem.

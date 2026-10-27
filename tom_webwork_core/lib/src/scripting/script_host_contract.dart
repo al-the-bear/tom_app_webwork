@@ -4,7 +4,7 @@
 // ends in `host.dart` loads as the harness and every importer reads
 // `undefined` (woneqrc5; `tom_webwork_web/test/woneqrc5_no_host_dart_libraries_test.dart`).
 import 'package:tom_basics/utilities.dart';
-import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
+import 'package:tom_core_agentic/agent_tools.dart';
 import 'dart:async';
 
 import '../model/document.dart';

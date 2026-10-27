@@ -23,7 +23,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_build_base/seams.dart';
-import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
+import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -135,7 +135,7 @@ void main() {
     test('WONEQR58-6g: neither Webwork factory takes a credential, an origin '
         'or the flag', () {
       // The framework's own invariant — its constructor is private and its
-      // factories take no origin — is held by tom_core_agent_tools' tests.
+      // factories take no origin — is held by tom_core_agentic's agent_tools.dart tests.
       final source = stripDartComments(
         File(p.join(webworkRoot, consentHome)).readAsStringSync(),
       );

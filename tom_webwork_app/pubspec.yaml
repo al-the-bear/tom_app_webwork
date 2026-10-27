@@ -13,21 +13,16 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
-  # The agent tool framework: tools, scope, invocation, audit, presentations.
-  tom_core_agent_tools:
-    path: ../../tom_ai/core/tom_core_agent_tools
-  tom_core_agent_sdk:
-    path: ../../tom_ai/core/tom_core_agent_sdk
+  # The agent tool framework (agent_tools.dart) and the Agent SDK provider,
+  # its transports, sessions and server install (agent_sdk.dart).
+  tom_core_agentic:
+    path: ../../tom_ai/core/tom_core_agentic
   tom_llm:
     path: ../../tom_ai/basics/tom_llm
   # KDBX storage: the record store, the settings container and its groups,
   # the KDBX key binding.
   tom_kdbx_store:
     path: ../../tom_ai/kdbx_store
-  # Settings and secrets: the key port, the secret-store port, device settings,
-  # identity and storage locations.
-  tom_core_settings:
-    path: ../../tom_ai/core/tom_core_settings
   # The storage port, media, cache and offline journal.
   tom_core_storage:
     path: ../../tom_ai/core/tom_core_storage

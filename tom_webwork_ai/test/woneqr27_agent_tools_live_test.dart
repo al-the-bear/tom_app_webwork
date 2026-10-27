@@ -23,14 +23,14 @@ library;
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:tom_core_agent_sdk/live_probe.dart';
-import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
-import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
+import 'package:tom_core_agentic/agent_sdk_live_probe.dart';
+import 'package:tom_core_agentic/agent_sdk.dart';
+import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_llm/tom_llm.dart';
 
-import 'package:tom_core_agent_sdk/testing.dart';
+import 'package:tom_core_agentic/agent_sdk_testing.dart';
 import 'support/sessions.dart';
 
 const _liveVar = 'AGENT_SDK_LIVE';

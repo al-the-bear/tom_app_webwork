@@ -27,7 +27,7 @@ import '../model/mutation.dart';
 import '../model/section.dart';
 import '../model/todo_list.dart';
 import '../model/undo.dart';
-import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_core_storage/settings.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
 import 'icalendar.dart';
 

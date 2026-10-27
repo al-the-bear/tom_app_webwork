@@ -246,7 +246,7 @@ class WebworkCiStages {
           ], workingDirectory: app.directory),
         ]);
         final agentSdk = CiPackage(
-          name: 'tom_core_agent_sdk',
+          name: 'tom_core_agentic',
           directory: workspace.agentSdkDir(),
           isFlutter: false,
         );
@@ -262,7 +262,7 @@ class WebworkCiStages {
           [
             CiCommand(dart, [
               'run',
-              'tom_core_agent_sdk:install_agent_sdk_server',
+              'tom_core_agentic:install_agent_sdk_server',
               '--app-data',
               appData.path,
             ], workingDirectory: agentSdk.directory),
@@ -270,8 +270,8 @@ class WebworkCiStages {
               dart,
               [
                 'test',
-                'test/server_packaging_test.dart',
-                'test/server_install_test.dart',
+                'test/agent_sdk/server_packaging_test.dart',
+                'test/agent_sdk/server_install_test.dart',
               ],
               workingDirectory: agentSdk.directory,
               environment: {

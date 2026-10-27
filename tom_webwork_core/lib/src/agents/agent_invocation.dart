@@ -1,14 +1,14 @@
 /// The D35 §5.4 residual-risk statement, and the D35 §5.1 invocations Webwork
 /// mints.
 ///
-/// The invocation record is `tom_core_agent_tools`' [AgentInvocation]: consent
+/// The invocation record is `tom_core_agentic`'s `agent_tools.dart` [AgentInvocation]: consent
 /// is minted, not configured, and its one origin is `local-agent`. What is
 /// Webwork's is the statement a grant is checked against
 /// ([webworkAgentExecutionGrant]) and where an invocation's scope and budgets
 /// come from — the D35 §10 `agentTools` settings.
 library;
 
-import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
+import 'package:tom_core_agentic/agent_tools.dart';
 
 import '../settings/agent_tool_settings.dart';
 import 'agent_scope.dart';

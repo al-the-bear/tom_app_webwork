@@ -3,7 +3,7 @@
 Webwork's **AI wiring** (D13). The provider port — `LlmProvider`,
 `LlmRequest` and the `LlmEvent` union — is `tom_llm`'s; the transports,
 the sessions, the availability gate and the AI server with its install are
-`tom_core_agent_sdk`'s; the task, the request builder and the context
+`tom_core_agentic`'s `agent_sdk.dart`; the task, the request builder and the context
 assembler are `tom_webwork_core`'s. This package states the three things about
 that stack that are Webwork's own, and holds the suites that prove Webwork's
 guarantees over the real transports.
@@ -23,10 +23,10 @@ guarantees over the real transports.
   panel's workspace-pin picker offers.
 
 The composition root (`tom_webwork_app`) builds the transports, the selector
-and the session manager from `tom_core_agent_sdk` and hands the shell only the
+and the session manager from `tom_core_agentic`'s `agent_sdk.dart` and hands the shell only the
 provider. Seam **AGENT-SDK** (`tom_webwork_core/tool/package_seams.dart`)
 holds that line: only this package and the composition roots declare or import
-`tom_core_agent_sdk`.
+`tom_core_agentic`'s `agent_sdk.dart`.
 
 ## What the suites here prove
 
@@ -53,7 +53,7 @@ holds that line: only this package and the composition roots declare or import
   `ANTHROPIC_API_KEY` or the ambient Claude Code login) or
   `AGENT_SDK_LIVE_HOSTED=1` (a VS Code window with the Tom extension's CLI
   server started; `AGENT_SDK_LIVE_WORKSPACE` pins the window). Each half probes
-  first with `package:tom_core_agent_sdk/live_probe.dart`: no model behind the
+  first with `package:tom_core_agentic/agent_sdk_live_probe.dart`: no model behind the
   transport skips, an unreachable transport fails.
 
 Run the suite with `dart test`: the standalone-transport tests stand an
@@ -73,7 +73,7 @@ own startup bound (seam TEST-DEADLINE).
 import 'dart:io';
 
 import 'package:tom_llm/io.dart';
-import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
+import 'package:tom_core_agentic/agent_sdk.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 

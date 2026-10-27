@@ -6,7 +6,7 @@
 /// ("What the log records"); this test reads every `tom_webwork_*` package's
 /// `lib/`, and those of `tom_core_storage`, whose cache logs into the same
 /// sink, `tom_core_sync`, whose engine and scheduler do, and
-/// `tom_llm` and `tom_core_agent_sdk`, whose AI sessions do, and holds the two to each other in both directions — a name logged
+/// `tom_llm` and `tom_core_agentic`'s `agent_sdk.dart`, whose AI sessions do, and holds the two to each other in both directions — a name logged
 /// and not listed, and a name listed that nothing logs any more, both fail.
 ///
 /// A producer is recognised in the four shapes the code uses: an
@@ -53,7 +53,7 @@ void main() {
       'tom_core_storage': 'tom_ai/core/tom_core_storage',
       'tom_core_sync': 'tom_ai/core/tom_core_sync',
       'tom_llm': 'tom_ai/basics/tom_llm',
-      'tom_core_agent_sdk': 'tom_ai/core/tom_core_agent_sdk',
+      'tom_core_agentic': 'tom_ai/core/tom_core_agentic',
     };
     final shared = sharedPaths.keys.toSet();
     final sharedDirs = [

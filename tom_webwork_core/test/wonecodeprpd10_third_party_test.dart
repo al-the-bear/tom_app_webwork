@@ -33,7 +33,7 @@ import 'package:tom_test_support/roots.dart';
 
 final Directory _repoRoot = tomFindRepositoryRoot();
 
-/// The AI server's tracked source, `tom_core_agent_sdk/node`, found through the
+/// The AI server's tracked source, `tom_core_agentic/node`, found through the
 /// `path:` dependency `tom_webwork_ai` declares on its package.
 String _serverNodeDir() {
   final wiring = p.join(_repoRoot.path, 'tom_webwork_ai');
@@ -41,7 +41,7 @@ String _serverNodeDir() {
       loadYaml(File(p.join(wiring, 'pubspec.yaml')).readAsStringSync())
           as YamlMap;
   final spec =
-      (yaml['dependencies'] as YamlMap)['tom_core_agent_sdk'] as YamlMap;
+      (yaml['dependencies'] as YamlMap)['tom_core_agentic'] as YamlMap;
   return p.normalize(p.join(wiring, spec['path'] as String, 'node'));
 }
 

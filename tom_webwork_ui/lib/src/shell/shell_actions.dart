@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:tom_basics/diagnostics.dart';
-import 'package:tom_core_settings/tom_core_settings.dart';
+import 'package:tom_core_storage/settings.dart';
 
 /// The host-IO commands the shell chrome (icon bar, phone overlay cluster,
 /// hamburger drawer) invokes. The standalone app host implements them with real

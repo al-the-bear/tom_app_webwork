@@ -32,9 +32,6 @@ dependencies:
   # fields edit.
   tom_core_calendar:
     path: ../../../tom_ai/core/tom_core_calendar
-  # The secret-store port the platform store implements.
-  tom_core_settings:
-    path: ../../../tom_ai/core/tom_core_settings
   # The rate-limit kinds and commit progress a sync status reports.
   tom_core_storage:
     path: ../../../tom_ai/core/tom_core_storage

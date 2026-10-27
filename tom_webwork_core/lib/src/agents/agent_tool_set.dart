@@ -20,7 +20,7 @@ import '../model/section.dart';
 import '../scripting/dom.dart';
 import '../search/search.dart';
 import '../yaml/section_codec.dart';
-import 'package:tom_core_agent_tools/tom_core_agent_tools.dart';
+import 'package:tom_core_agentic/agent_tools.dart';
 
 import 'agent_audit.dart';
 import 'agent_tool.dart';

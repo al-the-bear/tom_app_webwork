@@ -18,15 +18,12 @@ dependencies:
   # The text test a file kind is decided by.
   tom_file_system:
     path: ../../tom_ai/basics/tom_file_system
-  # The agent tool framework: tools, scope, invocation, audit, presentations.
-  tom_core_agent_tools:
-    path: ../../tom_ai/core/tom_core_agent_tools
+  # The agent tool framework (agent_tools.dart): tools, scope, invocation,
+  # audit, presentations.
+  tom_core_agentic:
+    path: ../../tom_ai/core/tom_core_agentic
   tom_llm:
     path: ../../tom_ai/basics/tom_llm
-  # Settings and secrets: the key port, the secret-store port, device settings,
-  # identity and storage locations.
-  tom_core_settings:
-    path: ../../tom_ai/core/tom_core_settings
   # The storage port, media, cache and offline journal.
   tom_core_storage:
     path: ../../tom_ai/core/tom_core_storage

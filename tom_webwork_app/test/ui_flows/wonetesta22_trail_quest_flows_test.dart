@@ -6,7 +6,7 @@
 /// test, so a step can look at the trail between two events. The replayed run
 /// is a real one: `test/fixtures/trail_runs/hosted_agent_run.json` is the
 /// recorded hosted Agent SDK run (wonetesta16), translated by the transports'
-/// own translator (`tom_core_agent_sdk/tool/write_trail_replay.dart`). The §5
+/// own translator (`tom_core_agentic/tool/write_trail_replay.dart`). The §5
 /// summarize run extends it with what a single recording cannot supply on
 /// demand — two more tool calls, one of them failing, a result longer than
 /// the trail's preview, and an API retry — composed in [_richRun] and named as
@@ -44,7 +44,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_core_agent_sdk/tom_core_agent_sdk.dart';
+import 'package:tom_core_agentic/agent_sdk.dart';
 import 'package:tom_reusable_ui/testing.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';

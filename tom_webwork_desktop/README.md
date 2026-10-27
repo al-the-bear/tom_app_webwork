@@ -102,7 +102,7 @@ implementation.
   `TomTokenKeeper`: it lists the hosts held (session and container, no
   secret), stores, and revokes in both places (`WebworkAppSettings.revokeToken`,
   `tokenListings`).
-- `WebworkAppSettings.local` takes the host's `TomDeviceSettings` (`tom_core_settings`) when it
+- `WebworkAppSettings.local` takes the host's `TomDeviceSettings` (`tom_core_storage`'s `settings.dart`) when it
   already holds one: the device file's writes are queued on the object, so a
   process keeps one object per file.
 - **`webworkPlatformSecretStore`** — the D3 §1.4 secret store both desktop
