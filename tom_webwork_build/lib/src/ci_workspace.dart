@@ -107,6 +107,72 @@ class WebworkCiWorkspace {
   String forgeCoreDir() =>
       _pathDependencyDir('tom_webwork_core', 'tom_forge_core');
 
+  /// The packages outside this repository that Webwork reaches by `path:`
+  /// dependency, sorted by name: the `dependencies` and `dev_dependencies` of
+  /// every package [discoverPackages] finds, then, transitively, the
+  /// `dependencies` of each package reached that way. A path dependency puts
+  /// that package's suite on Webwork's correctness surface; its own dev
+  /// dependencies are its suite's business, so the walk does not follow them.
+  /// Each is named by its path relative to the workspace (the repository's
+  /// parent when there is none), so `tom_ai/basics/tom_git`.
+  List<CiPackage> sharedPackages() {
+    final repo = p.normalize(repoRoot);
+    final root = workspaceRoot ?? p.dirname(repo);
+    final reached = <String>{};
+    final queue = <String>[];
+    void visit(String dir, {required bool withDev}) {
+      for (final target in _pathDependencies(dir, withDev: withDev)) {
+        if (target == repo || p.isWithin(repo, target)) continue;
+        if (reached.add(target)) queue.add(target);
+      }
+    }
+
+    for (final pkg in discoverPackages()) {
+      visit(pkg.directory, withDev: true);
+    }
+    while (queue.isNotEmpty) {
+      visit(queue.removeLast(), withDev: false);
+    }
+    return [for (final dir in reached) CiPackage.at(root, dir)]
+      ..sort((a, b) => a.name.compareTo(b.name));
+  }
+
+  /// The `name:` [pkg]'s pubspec declares, which is not always its
+  /// directory's (`tom_ai/kdbx_store` holds `tom_kdbx_store`).
+  String pubspecName(CiPackage pkg) {
+    final yaml = loadYaml(
+      File(p.join(pkg.directory, 'pubspec.yaml')).readAsStringSync(),
+    );
+    final name = yaml is YamlMap ? yaml['name'] : null;
+    return name is String ? name : p.basename(pkg.directory);
+  }
+
+  /// The directories of [dir]'s `path:` dependencies, normalised; with
+  /// [withDev], its `dev_dependencies` too. A target without a `pubspec.yaml`
+  /// is an error naming both ends, since `pub get` would refuse it anyway.
+  List<String> _pathDependencies(String dir, {required bool withDev}) {
+    final yaml = loadYaml(File(p.join(dir, 'pubspec.yaml')).readAsStringSync());
+    if (yaml is! YamlMap) return const [];
+    final targets = <String>[];
+    for (final section in ['dependencies', if (withDev) 'dev_dependencies']) {
+      final deps = yaml[section];
+      if (deps is! YamlMap) continue;
+      for (final spec in deps.values) {
+        final path = spec is YamlMap ? spec['path'] : null;
+        if (path is! String) continue;
+        final target = p.normalize(p.join(dir, path));
+        if (!File(p.join(target, 'pubspec.yaml')).existsSync()) {
+          throw StateError(
+            '${p.join(dir, 'pubspec.yaml')} declares a path dependency on '
+            '$target, which has no pubspec.yaml.',
+          );
+        }
+        targets.add(target);
+      }
+    }
+    return targets;
+  }
+
   /// `tom_core_agentic`'s directory, read from the `path:` dependency
   /// `tom_webwork_ai` declares on it — the package that carries the AI server
   /// the desktop build stages and installs (its `agent_sdk.dart`).

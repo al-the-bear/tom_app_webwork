@@ -37,7 +37,7 @@ Their lessons are built in — see *The serial rule* and *Logs* below.
 cd app_webwork/tom_webwork_build
 ./ci.sh :all              # everything, in order, continuing past a red
 ./ci.sh :test             # one stage
-./ci.sh :seams :forge     # several, in the order given, one summary
+./ci.sh :seams :shared    # several, in the order given, one summary
 ./ci.sh --help            # the stages
 ```
 
@@ -59,7 +59,7 @@ red: a verification run that stops at the first red hides the second.
 | `:web` | `flutter build web --release` in `tom_webwork_web`, and a check that `build/web/main.dart.js` was written | `web.log` |
 | `:desktop` | `dart run tool/package_app.dart <host>` in `tom_webwork_app`: the host's own `flutter build macos`, `linux` or `windows --release`, with the AI server's source staged beside the executable and verified | `desktop.log` |
 | `:package` | `package_app.dart --verify` against the existing release build (the source is there, and no `node_modules` or Agent SDK is); then the AI server's install-then-run: `tom_core_agentic`'s `install_agent_sdk_server` into a fresh app-data folder under `ztmp/`, and the two packaging suites with the payload required | `package.verify.log`, `package.ai-payload.log` |
-| `:forge` | `tom_forge_core`'s suite — found through `tom_webwork_core`'s path dependency on it, since core's undo contract is Forge's code | `forge.log` |
+| `:shared` | the suite of every package **outside this repository** that a Webwork package reaches by `path:` dependency — `tom_forge_core`, `tom_core_storage`, `tom_git`, `tom_core_sync`, the modules, `tom_kdbx_store`, `tom_d4rt_host`, and the rest. Found, never listed: the `dependencies` and `dev_dependencies` of every package `:test` runs, then transitively the `dependencies` of each package reached (a shared package's own dev dependencies are its suite's business). Each is resolved (`pub get`) and run with `dart test` or `flutter test`, except where `webworkCiSharedRunners` names a command: `tom_git` runs through `tool/test_without_git.sh`, with no git binary on `PATH`. A package with no suite — no `test/` directory, or only test files that declare no `main` (the `flutter_inappwebview` fork ships empty placeholders) — is a named skip, and so is each package in `webworkCiSharedSkips` with its reason: `tom_build_kit`, whose integration tests rewrite the workspace itself and run only in a clean container (Webwork's one `buildkit` command runs in `:seams`) | `shared.<path>.log`, e.g. `shared.tom_ai.basics.tom_git.log` |
 | `:all` | all of the above — `:ui` only on macOS | all of the above |
 
 **`:ui` owns the UI tests; `:test` does not repeat them.** A golden is a
@@ -140,7 +140,7 @@ console shows one progress line per step.
 non-zero when any step is red:
 
 ```text
-CI GREEN: analyze test seams licences web desktop package forge — <n> steps, 0 red, in <time> — logs tom_webwork_build/testlog/<timestamp>
+CI GREEN: analyze test seams licences web desktop package shared — <n> steps, 0 red, in <time> — logs tom_webwork_build/testlog/<timestamp>
 CI RED: 1 of <n> steps red — test tom_webwork_ai (tom_webwork_build/testlog/<timestamp>/tom_webwork_ai.log) — in <time>
 ```
 
@@ -181,7 +181,7 @@ from a defect. So:
 | Workflow (deleted) | What it checked | Where it runs now |
 | --- | --- | --- |
 | container `.github/workflows/ai-payload.yaml` | the AI server installs from its lockfile and the installed server runs | `:package` (the install-then-run step) |
-| container `.github/workflows/forge-core-suite.yaml` | `tom_forge_core`'s suite | `:forge` |
+| container `.github/workflows/forge-core-suite.yaml` | `tom_forge_core`'s suite | `:shared` |
 | container `.github/workflows/package-seams.yaml` | `check_package_seams`, including the Webwork → Forge licence direction over every resolved Forge package | `:seams` |
 | `_ai` `.github/workflows/todo-schema.yml` | the todo corpus, the guard suite, schema edits against the corpus | the pre-commit hook, and `validate_todo_corpus.py` / the guard suite run by hand |
 
@@ -215,7 +215,9 @@ void main() {
   for (final package in workspace.discoverPackages()) {
     print('${package.name} (${package.isFlutter ? 'flutter' : 'dart'})');
   }
-  print('forge core: ${workspace.forgeCoreDir()}');
+  for (final package in workspace.sharedPackages()) {
+    print('shared: ${package.name}');
+  }
   print('lock: ${workspace.flutterLockPath()}');
   final stages = resolveCiStages(
     ['all'],

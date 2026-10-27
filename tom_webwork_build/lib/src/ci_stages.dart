@@ -21,7 +21,7 @@ const List<String> webworkCiStages = [
   'web',
   'desktop',
   'package',
-  'forge',
+  'shared',
 ];
 
 /// One-line descriptions, shared by `--help` and the README.
@@ -38,7 +38,9 @@ const Map<String, String> webworkCiStageDescriptions = {
   'web': 'flutter build web --release in tom_webwork_web',
   'desktop': "the host's release build of tom_webwork_app (package_app.dart)",
   'package': 'package_app.dart --verify, and the AI server install-then-run',
-  'forge': "tom_forge_core's suite, which tom_webwork_core path-depends on",
+  'shared':
+      'the suites of every package outside this repository that a Webwork '
+      'package reaches by path dependency, one log per package',
   'all':
       'every stage above, in that order, continuing past a red '
       '(:ui only on macOS)',
@@ -54,6 +56,43 @@ const Map<String, List<String>> webworkCiLicenceTests = {
   ],
   'tom_webwork_app': ['test/woneqr49_editor_licence_path_test.dart'],
 };
+
+/// Shared packages whose suite is not run by a plain `dart test` /
+/// `flutter test`: the command, relative to the package. Checked to exist,
+/// so a renamed script turns the step red instead of quietly running a
+/// different suite. `tom_git` runs with no git binary on PATH, which is the
+/// property its suite exists to prove.
+const Map<String, List<String>> webworkCiSharedRunners = {
+  'tom_git': ['bash', 'tool/test_without_git.sh'],
+};
+
+/// Shared packages `:shared` does not run, each with the reason it prints on
+/// every run — a skip that names itself, never a silent omission.
+const Map<String, String> webworkCiSharedSkips = {
+  'tom_build_kit':
+      'its integration tests rewrite this workspace itself (buildkit_master.yaml, '
+      'the versioner files) and refuse to run unless the whole container is '
+      'clean; Webwork uses one buildkit command, which :seams runs',
+};
+
+/// Why [packageDir] has no suite to run, or null when it has one: no `test/`
+/// directory, or none of its `*_test.dart` files declares a `main` (upstream
+/// packages ship empty placeholders, which `flutter test` refuses to compile).
+String? webworkCiNoSuiteReason(String packageDir) {
+  final test = Directory(p.join(packageDir, 'test'));
+  if (!test.existsSync()) return 'no test/ directory';
+  final files = [
+    for (final e in test.listSync(recursive: true))
+      if (e is File && e.path.endsWith('_test.dart')) e,
+  ];
+  if (files.isEmpty) return 'no *_test.dart under test/';
+  final main = RegExp(r'\bmain\s*\(');
+  if (files.every((f) => !main.hasMatch(f.readAsStringSync()))) {
+    return 'none of its ${files.length} test file(s) declares a main — '
+        'placeholders, not a suite';
+  }
+  return null;
+}
 
 /// Where `:ui` can run: its baselines are macOS rasterisation.
 const String webworkCiUiHost = 'macos';
@@ -283,33 +322,70 @@ class WebworkCiStages {
           ],
           counts: true,
         );
-      case 'forge':
-        final dir = workspace.forgeCoreDir();
-        final forge = CiPackage(
-          name: 'tom_forge_core',
-          directory: dir,
-          isFlutter: workspace
-              .forgePackages()
-              .firstWhere(
-                (f) => f.directory == dir,
-                orElse: () => CiPackage(
-                  name: 'tom_forge_core',
-                  directory: dir,
-                  isFlutter: false,
-                ),
-              )
-              .isFlutter,
-        );
-        await step(
+      case 'shared':
+        await _sharedStage(run, stage);
+    }
+  }
+
+  /// `:shared`: the suite of every package [WebworkCiWorkspace.sharedPackages]
+  /// finds, each resolved first; a named skip for one that has no suite or is
+  /// listed in [webworkCiSharedSkips].
+  Future<void> _sharedStage(CiRun run, String stage) async {
+    final List<CiPackage> shared;
+    try {
+      shared = workspace.sharedPackages();
+    } on StateError catch (e) {
+      run.fail(stage, stage, 'shared.log', e.message);
+      return;
+    }
+    if (shared.isEmpty) {
+      run.fail(
+        stage,
+        stage,
+        'shared.log',
+        'no Webwork package reaches a package outside the repository by '
+            'path dependency, so the discovery found nothing to run',
+      );
+      return;
+    }
+    for (final pkg in shared) {
+      final log = 'shared.${pkg.logName}.log';
+      final name = workspace.pubspecName(pkg);
+      final reason =
+          webworkCiSharedSkips[name] ?? webworkCiNoSuiteReason(pkg.directory);
+      if (reason != null) {
+        run.skip(stage, pkg.name, log, reason);
+        continue;
+      }
+      final runner = webworkCiSharedRunners[name];
+      if (runner != null &&
+          !File(p.join(pkg.directory, runner.last)).existsSync()) {
+        run.fail(
           stage,
-          forge.name,
-          'forge.log',
-          [
-            run.tool(forge, ['test']),
-          ],
-          needsFlutter: forge.isFlutter,
-          counts: true,
+          pkg.name,
+          log,
+          '${runner.last} is gone — update webworkCiSharedRunners',
         );
+        continue;
+      }
+      await run.step(
+        stage,
+        pkg.name,
+        log,
+        [
+          run.tool(pkg, ['pub', 'get']),
+          if (runner == null)
+            run.tool(pkg, ['test'])
+          else
+            CiCommand(
+              runner.first,
+              runner.sublist(1),
+              workingDirectory: pkg.directory,
+            ),
+        ],
+        needsFlutter: pkg.isFlutter,
+        counts: true,
+      );
     }
   }
 

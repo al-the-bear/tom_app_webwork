@@ -6,7 +6,7 @@
 # 2026-10-06; see README.md).
 #
 #   ./ci.sh :all          every stage, in order, past any red
-#   ./ci.sh :test         one stage (several may be named: ./ci.sh :seams :forge)
+#   ./ci.sh :test         one stage (several may be named: ./ci.sh :seams :shared)
 #   ./ci.sh --help        the stages and options
 #
 # The last line of output is the one summary line; the exit code is non-zero

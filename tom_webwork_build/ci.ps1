@@ -5,7 +5,7 @@
 # README.md). From cmd.exe use ci.cmd, which starts this script.
 #
 #   .\ci.ps1 :all        every stage, in order, past any red
-#   .\ci.ps1 :test       one stage (several may be named: .\ci.ps1 :seams :forge)
+#   .\ci.ps1 :test       one stage (several may be named: .\ci.ps1 :seams :shared)
 #   .\ci.ps1 --help      the stages and options
 #
 # The last line of output is the one summary line; the exit code is non-zero

@@ -22,9 +22,9 @@ void main() {
             );
         expect(resolve(['all'], host: 'macos'), webworkCiStages);
         expect(resolve(['web', 'test', 'web']), ['web', 'test']);
-        expect(resolve(['forge', 'all']).first, 'forge');
+        expect(resolve(['shared', 'all']).first, 'shared');
         expect(
-          resolve(['forge', 'all'], host: 'macos'),
+          resolve(['shared', 'all'], host: 'macos'),
           hasLength(webworkCiStages.length),
         );
         expect(() => resolve(['nope']), throwsArgumentError);
@@ -41,7 +41,7 @@ void main() {
         'web',
         'desktop',
         'package',
-        'forge',
+        'shared',
       ]);
       for (final stage in [...webworkCiStages, 'all']) {
         expect(
