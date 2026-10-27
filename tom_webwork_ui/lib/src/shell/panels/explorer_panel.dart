@@ -933,12 +933,6 @@ class _LocationsSection extends StatelessWidget {
 
   const _LocationsSection({required this.expanded});
 
-  static IconData _icon(String locator) =>
-      switch (WebworkStorageTier.of(locator)) {
-        WebworkStorageTier.localFolder => Icons.folder_outlined,
-        WebworkStorageTier.gitHub => Icons.cloud_outlined,
-      };
-
   @override
   Widget build(BuildContext context) {
     final app = WebworkAppState.of(context);
@@ -983,7 +977,7 @@ class _LocationsSection extends StatelessWidget {
                         padding: const EdgeInsets.fromLTRB(24, 4, 8, 4),
                         child: Row(
                           children: [
-                            Icon(_icon(location.locator), size: 16),
+                            Icon(WebworkStorageTier.of(location.locator).icon, size: 16),
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(

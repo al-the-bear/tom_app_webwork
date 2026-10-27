@@ -20,7 +20,7 @@ import 'package:tom_core_storage/web.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
-import 'package:tom_webwork_web/src/github_actions.dart';
+import 'package:tom_webwork_web/src/repository_actions.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -52,7 +52,7 @@ Future<void> main() async {
     ),
     // `ai` omitted: both D13 transports are local processes a tab cannot start.
   );
-  app.actions = WebworkGitHubActions(app);
+  app.actions = WebworkRepositoryActions(app);
   registerWebworkContentViews(app);
 
   runApp(MaterialApp(

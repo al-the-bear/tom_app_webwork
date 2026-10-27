@@ -27,6 +27,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/settings.dart';
+import 'package:tom_core_storage/git.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
@@ -208,8 +209,8 @@ void main() {
 
   group('WONEQRC1 both tiers hosted', () {
     test(
-        'WONEQRC1-3: the session registers the local filesystem and GitHub, '
-        'from the desktop builder, and the D11 factory is given the same set '
+        'WONEQRC1-3: the session registers the local filesystem, GitHub and '
+        'git, from the desktop builder, and the D11 factory is given the same set '
         '[1006]', () async {
       final device = Directory('${dir.path}/device-3')..createSync();
       final server = FakeGitHubServer()..repo(_slug);
@@ -227,9 +228,10 @@ void main() {
       _host(module);
       addTearDown(module.deactivate);
       final backends = module.storageBackends!;
-      expect(backends, hasLength(2));
+      expect(backends, hasLength(3));
       expect(backends[0], isA<TomLocalFileSystemStorage>());
       expect(backends[1], isA<TomGitHubStorage>());
+      expect(backends[2], isA<TomGitStorage>(), reason: 'D3 §2.5');
       expect(givenToFactory, same(backends),
           reason: 'one set for the documents and the sidecar (woneprpc76)');
       expect((backends[1] as TomGitHubStorage).cache,

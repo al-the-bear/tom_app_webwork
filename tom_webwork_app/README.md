@@ -23,13 +23,16 @@ This root binds them.
   even when no token is configured yet: the backend authenticates lazily and
   raises `TomTokenRequiredException`, which is the accurate answer, whereas
   leaving it out would make a `github:` locator look like an unrecognised
-  address. **Both tiers are reachable from the same two commands**:
+  address. **Every tier is reachable from the same two commands**:
   `WebworkLocalFileActions` opens and creates through the shell's location
-  picker, which lists registered places of either tier as one list and then
-  offers "A folder on this computer…" (the platform's file dialogs, behind
-  `WebworkNativeFilePickers` so a test can stand in for them) and "A GitHub
-  repository…" (the shell's locator dialog). The picker is shown even with
-  nothing registered, because here it also asks which tier. A missing or
+  picker and its tier steps (`WebworkLocationSteps`), which list registered
+  places of every tier as one list and then offer "A folder on this
+  computer…" (the platform's file dialogs, behind `WebworkNativeFilePickers`
+  so a test can stand in for them), "A GitHub repository…" (the shell's
+  locator dialog), "A git repository on a server…" and "A git repository on
+  this computer…" (the shell's git dialog, the latter after the directory
+  dialog; D3 §2.5). The picker is shown even with nothing registered, because
+  here it also asks which tier. Git commits are by the D3 §1.2 identity. A missing or
   refused token is asked for by the shell's storage step; `WebworkAppTokenSource`
   keeps the answer for the session ahead of the container — a token just
   typed is the one meant, and it must work when the container is locked — and
@@ -105,7 +108,7 @@ This root binds them.
   registering the direct GitHub backend (D3 §2.3) changed `main.dart`'s backend
   list and not a line of this class. Save as (D4 §4.4) is the shell's
   `runWebworkSaveAs` with the same location picker a new document uses, in
-  either tier, and registers the converted copy's folder; all three formats
+  any tier, and registers the converted copy's folder; all three formats
   are offered, since this root registers the KDBX codec. Its two D9 §6.2 contributions are a file
   picker and a save panel: the `.ics` review, the export's scope choice and the
   encode are all the shell's.
@@ -372,8 +375,8 @@ The staged source is platform-neutral — the platform's Claude Code CLI is
 chosen by the user's own install — so the only cross-build limit is
 `flutter build`'s own.
 
-That is a design statement, not a gap. D3 §5 gives web *GitHub only* — no
-local-filesystem backend — whereas everything distinctive about this app is the
+That is a design statement, not a gap. D3 §5 gives web the *remote tiers
+only* — GitHub and git on a server, no local-filesystem backend — whereas everything distinctive about this app is the
 local filesystem: `WebworkLocalFileActions` picks filesystem locators, and
 `WebworkAppSettings.local` sits in the platform app-support directory. A web
 build is therefore a **different composition root** over the same
@@ -570,11 +573,12 @@ WebworkAppState buildDesktopRoot() {
     store: TomInMemoryKeyStore(),
   );
 
-  // 2. Which storage backends exist. This is a desktop root, so both wave-1
-  //    tiers — the local filesystem and GitHub over the D3 §3 device cache —
-  //    built by the desktop builder the Forge module calls too, so the two
-  //    desktop hosts cannot drift into two tier sets. A web root registers
-  //    GitHub alone and never imports `tom_webwork_io.dart` (D3 §5).
+  // 2. Which storage backends exist. This is a desktop root, so every tier —
+  //    the local filesystem, GitHub over the D3 §3 device cache, and git on a
+  //    server or in a folder (D3 §2.5) — built by the desktop builder the
+  //    Forge module calls too, so the two desktop hosts cannot drift into two
+  //    tier sets. A web root registers GitHub and git on a server, and never
+  //    imports `tom_webwork_io.dart` (D3 §5).
   final tokens = WebworkAppTokenSource(() => settings);
   // Named once and shared: the annotation sidecar has to be built over the
   // backend that can actually reach the folder, so the same set the documents

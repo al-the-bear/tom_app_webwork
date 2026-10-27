@@ -13,6 +13,10 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
+  # The client the git tier reaches servers through (`gitClient`, a test's
+  # in-memory git server); the live panel suite lends the API client a
+  # switchable one too.
+  http: ^1.6.0
   # The agent tool framework (agent_tools.dart) and the Agent SDK provider,
   # its transports, sessions and server install (agent_sdk.dart).
   tom_core_agentic:
@@ -103,6 +107,10 @@ dependencies:
     path: ../../tom_ai/modules/tom_formula
 
 dev_dependencies:
+  # The in-memory git server and a repository on disk, for the git tier's
+  # flow test.
+  tom_git:
+    path: ../../tom_ai/basics/tom_git
   # The Workspace browser's filter presets, named by the integration test.
   tom_file_session:
     path: ../../tom_ai/modules/tom_file_session
@@ -139,10 +147,6 @@ dev_dependencies:
   # The roots, the Dart CLI and the live-GitHub contract its suites use.
   tom_test_support:
     path: ../../tom_ai/basics/tom_test_support
-  # The live panel suite takes the transport down mid-run by lending the API
-  # client a switchable `http.Client`. Transitively present through
-  # `tom_github_api`; declared because the test imports it directly.
-  http: ^1.2.0
 
 flutter:
   uses-material-design: true

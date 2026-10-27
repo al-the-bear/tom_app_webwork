@@ -546,8 +546,13 @@ more than one document at once:
 - **The D3 §1.2 `locations` picker** — `showWebworkLocationPicker`, the sheet
   that stands in front of choosing a place: registered locations of every
   storage tier as one list, then one "somewhere else" row per tier the host
-  can reach (`WebworkStorageTier` — the desktop root offers a folder and a
-  GitHub repository, the browser root GitHub alone). It lives here because
+  can reach (`WebworkStorageTier` — the desktop roots offer a folder, a
+  GitHub repository, a git repository on a server and one on this computer,
+  the browser root the two remote ones). After it, `WebworkLocationSteps`
+  runs each tier's own way of naming a document or a place — the GitHub
+  locator dialog, the git dialog (`showWebworkGitLocatorDialog`, three fields
+  validated by the backend's own `TomGitLocator` parser), a host's file
+  dialogs behind `WebworkLocalPickers` — once for every root. It lives here because
   both composition roots need it and it is ordinary shell chrome, but it is
   raised by a **lifecycle command** and never by the shell: the registry is
   reached through the settings container, which is what `WebworkShellActions`'

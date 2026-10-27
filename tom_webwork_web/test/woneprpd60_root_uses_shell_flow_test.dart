@@ -10,7 +10,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  final source = File('lib/src/github_actions.dart').readAsStringSync();
+  final source = File('lib/src/repository_actions.dart').readAsStringSync();
 
   test('WONEPRPD60-R1: open and create go through the shell\'s flows [0930]',
       () {

@@ -60,11 +60,12 @@ WebworkAppState buildDesktopRoot() {
     store: TomInMemoryKeyStore(),
   );
 
-  // 2. Which storage backends exist. This is a desktop root, so both wave-1
-  //    tiers — the local filesystem and GitHub over the D3 §3 device cache —
-  //    built by the desktop builder the Forge module calls too, so the two
-  //    desktop hosts cannot drift into two tier sets. A web root registers
-  //    GitHub alone and never imports `tom_webwork_io.dart` (D3 §5).
+  // 2. Which storage backends exist. This is a desktop root, so every tier —
+  //    the local filesystem, GitHub over the D3 §3 device cache, and git on a
+  //    server or in a folder (D3 §2.5) — built by the desktop builder the
+  //    Forge module calls too, so the two desktop hosts cannot drift into two
+  //    tier sets. A web root registers GitHub and git on a server, and never
+  //    imports `tom_webwork_io.dart` (D3 §5).
   final tokens = WebworkAppTokenSource(() => settings);
   // Named once and shared: the annotation sidecar has to be built over the
   // backend that can actually reach the folder, so the same set the documents

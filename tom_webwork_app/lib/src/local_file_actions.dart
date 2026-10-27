@@ -5,7 +5,6 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_reusable_ui/desktop.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:uuid/uuid.dart';
@@ -52,18 +51,22 @@ class WebworkNativeFilePickers {
   }
 }
 
-/// The desktop root's [WebworkShellActions], over both wave-1 storage tiers
-/// (D3 §2): a folder on this computer, through the platform's file dialogs,
-/// and a GitHub repository, through a `github:` locator (§2.3).
+/// The desktop root's [WebworkShellActions], over every storage tier a
+/// desktop reaches (D3 §2): a folder on this computer, through the platform's
+/// file dialogs; a GitHub repository, through a `github:` locator (§2.3); and
+/// a git repository, on a server or in a folder on this computer, through a
+/// `git:` locator (§2.5).
 ///
-/// The choice between the two is made **once**, in the `locations` picker:
-/// it lists every registered location of either tier as one list, then
-/// "A folder on this computer…" and "A GitHub repository…". The browser root
-/// offers only the second; this root is the one that offers both.
+/// The choice between them is made **once**, in the `locations` picker: it
+/// lists every registered location as one list, then one "somewhere else"
+/// row per tier ([WebworkLocationSteps]). A GitHub repository is offered
+/// twice on purpose — through GitHub's API, and as a git repository on a
+/// server — and the user picks per location.
 ///
 /// A filesystem locator is a path whose extension picks the format
 /// (`…/doc.webwork/`, `…/doc.webwork.zip`, `…/doc.webwork.kdbx`); a GitHub one
-/// is `github:owner/repo[@branch]/path` with the same extensions. This class
+/// is `github:owner/repo[@branch]/path` and a git one
+/// `git:<repository>[#<branch>]::<path>`, with the same extensions. This class
 /// performs no IO itself: it picks locators, runs the dialogs, and hands the
 /// work to the lifecycle controller, so a save is one compare-and-swap commit
 /// here exactly as it is on any other backend.
@@ -112,11 +115,26 @@ class WebworkLocalFileActions
     this.pickers = const WebworkNativeFilePickers(),
   }) : _uuid = uuid ?? const Uuid();
 
+  /// Every tier, and this computer's file dialogs behind the two local ones.
+  late final WebworkLocationSteps steps = WebworkLocationSteps(
+    tiers: WebworkStorageTier.values,
+    local: WebworkLocalPickers(
+      directory: pickers.directory,
+      containerFile: pickers.openContainerFile,
+      saveFile: pickers.saveLocation,
+      folderLocation: _folderLocation,
+      parentFolder: (path) => File(path).parent.path,
+    ),
+  );
+
   @override
   Future<void> newDocument(BuildContext context) => runWebworkCreate(
     context,
-    pickLocator: (context, request) =>
-        _pickSaveLocation(context, request.format, request.title),
+    pickLocator: (context, request) => _pickSaveLocation(
+      context,
+      request,
+      dialogTitle: 'New document',
+    ),
     newId: _uuid.v4,
     onCreated: remember,
   );
@@ -131,9 +149,8 @@ class WebworkLocalFileActions
       locator: locator,
       pickLocator: (context, request) => _pickSaveLocation(
         context,
-        request.format,
-        request.title,
-        gitHubTitle: 'Save as on GitHub',
+        request,
+        dialogTitle: 'Save as',
       ),
       onSaved: remember,
     );
@@ -172,15 +189,15 @@ class WebworkLocalFileActions
       runWebworkOpen(
         context,
         pickLocator: (context) =>
-            _pickOpenWithin(context, WebworkPickedLocation(locator)),
+            steps.openWithin(context, WebworkPickedLocation(locator)),
         onOpened: remember,
       );
 
   /// Registers the folder [locator] sits in as a D3 §1.2 location — the
-  /// repository folder for a GitHub document, the directory for a local one.
-  /// Every command that lands a document calls it, and so does the root for
-  /// a document opened by `--open` at launch (woneqrb8), which is why it is
-  /// public.
+  /// repository folder for a GitHub or git document, the directory for a
+  /// local one. Every command that lands a document calls it, and so does the
+  /// root for a document opened by `--open` at launch (woneqrb8), which is
+  /// why it is public.
   ///
   /// The **containing folder**, not the document: the group is a list of
   /// places to look, and a list of every document ever opened is the recent-
@@ -189,42 +206,17 @@ class WebworkLocalFileActions
   Future<void> remember(String locator) async {
     final registry = locations;
     if (registry == null) return;
-    if (WebworkStorageTier.of(locator) == WebworkStorageTier.gitHub) {
-      final location = webworkGitHubFolderLocation(locator);
-      if (location != null) await registry.register(location);
-      return;
-    }
-    await registry.register(_folderLocation(File(locator).parent.path));
+    final location = steps.folderOf(locator);
+    if (location != null) await registry.register(location);
   }
 
   /// D4 §5 — the Settings area's Add: the same sheet New and Open start
-  /// from, asking only "a folder or a repository?" — the registered rows are
-  /// left off it, since a place already registered is not one to add — then
-  /// the tier's own way of naming a place: the platform's directory dialog,
-  /// or the GitHub place dialog.
+  /// from, asking only which tier — the registered rows are left off it,
+  /// since a place already registered is not one to add — then the tier's own
+  /// way of naming a place.
   @override
-  Future<TomStorageLocation?> pickLocation(BuildContext context) async {
-    final pick = await showWebworkLocationPicker(
-      context,
-      locations: const [],
-      onForget: forgetLocation,
-      tiers: const [
-        WebworkStorageTier.localFolder,
-        WebworkStorageTier.gitHub,
-      ],
-    );
-    if (pick is! WebworkPickElsewhere || !context.mounted) return null;
-    switch (pick.tier) {
-      case WebworkStorageTier.gitHub:
-        return showWebworkGitHubPlaceDialog(
-          context,
-          title: 'Add a GitHub repository',
-        );
-      case WebworkStorageTier.localFolder:
-        final folder = await pickers.directory();
-        return folder == null ? null : _folderLocation(folder);
-    }
-  }
+  Future<TomStorageLocation?> pickLocation(BuildContext context) =>
+      steps.place(context, onForget: forgetLocation);
 
   /// D4 §5 — a location the Settings area added or renamed. Before the
   /// settings container has been read there is nothing to write to, and
@@ -314,21 +306,17 @@ class WebworkLocalFileActions
 
   // ── Internals ─────────────────────────────────────────────────────────────
 
-  /// Where a document is, in either tier: one location picker, then the
-  /// tier's own way of naming the place.
+  /// Where a document is: one location picker, then the tier's own way of
+  /// naming the place.
   ///
-  /// The picker is shown even with nothing registered — unlike the browser
-  /// root, which has one tier and skips it — because here it is also the
-  /// question "a folder or a repository?", which has to be asked somewhere.
+  /// The picker is shown even with nothing registered — unlike a root with
+  /// one tier — because here it is also the question "which tier?", which
+  /// has to be asked somewhere.
   Future<WebworkLocationPick?> _pickLocation(BuildContext context) =>
-      showWebworkLocationPicker(
+      steps.pick(
         context,
         locations: locations?.locations ?? const [],
         onForget: forgetLocation,
-        tiers: const [
-          WebworkStorageTier.localFolder,
-          WebworkStorageTier.gitHub,
-        ],
       );
 
   static String? _displayNameOf(
@@ -344,33 +332,7 @@ class WebworkLocalFileActions
   Future<String?> _pickOpenLocation(BuildContext context) async {
     final pick = await _pickLocation(context);
     if (pick == null || !context.mounted) return null;
-    return _pickOpenWithin(context, pick);
-  }
-
-  /// The document inside [pick]: the GitHub locator dialog or the native
-  /// file dialogs, starting at the picked location.
-  Future<String?> _pickOpenWithin(
-    BuildContext context,
-    WebworkLocationPick pick,
-  ) async {
-    final (tier, start) = switch (pick) {
-      WebworkPickedLocation(:final locator) => (
-        WebworkStorageTier.of(locator),
-        locator,
-      ),
-      WebworkPickElsewhere(:final tier) => (tier, null),
-    };
-    if (tier == WebworkStorageTier.gitHub) {
-      return showWebworkGitHubLocatorDialog(
-        context,
-        title: 'Open a document from GitHub',
-        initial: start == null ? 'github:' : '$start/',
-      );
-    }
-    // Try a file first (zip/kdbx); fall back to a directory (folder bundle).
-    final file = await pickers.openContainerFile(initialDirectory: start);
-    if (file != null) return file;
-    return pickers.directory(initialDirectory: start);
+    return steps.openWithin(context, pick);
   }
 
   /// Reads a picked `.ics` as text. `text/calendar` files are UTF-8 by
@@ -432,34 +394,17 @@ class WebworkLocalFileActions
 
   Future<String?> _pickSaveLocation(
     BuildContext context,
-    WebworkDocumentFormat format,
-    String title, {
-    String gitHubTitle = 'New document on GitHub',
+    WebworkCreateRequest request, {
+    required String dialogTitle,
   }) async {
     final pick = await _pickLocation(context);
     if (pick == null || !context.mounted) return null;
-    final (tier, start) = switch (pick) {
-      WebworkPickedLocation(:final locator) => (
-        WebworkStorageTier.of(locator),
-        locator,
-      ),
-      WebworkPickElsewhere(:final tier) => (tier, null),
-    };
-    final name = '${webworkDocumentSlug(title)}${format.extension}';
-    if (tier == WebworkStorageTier.gitHub) {
-      return showWebworkGitHubLocatorDialog(
-        context,
-        title: gitHubTitle,
-        // The name and the format's extension filled in, so the one part left
-        // to type is where in which repository.
-        initial: '${start ?? 'github:owner/repo'}/$name',
-      );
-    }
-    if (format == WebworkDocumentFormat.folderBundle) {
-      final dir = await pickers.directory(initialDirectory: start);
-      if (dir == null) return null;
-      return '$dir/$name';
-    }
-    return pickers.saveLocation(suggestedName: name, initialDirectory: start);
+    return steps.newWithin(
+      context,
+      pick,
+      format: request.format,
+      title: request.title,
+      dialogTitle: dialogTitle,
+    );
   }
 }

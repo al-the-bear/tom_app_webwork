@@ -4,6 +4,8 @@ import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:tom_core_storage/git.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/github.dart';
@@ -22,7 +24,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'generated/summary_scopes.g.dart';
 import 'src/annotation_stores.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
-import 'src/github_actions.dart';
+import 'src/repository_actions.dart';
 import 'src/unload_guard.dart';
 
 Future<void> main() async {
@@ -90,6 +92,10 @@ class WebworkWebApp extends StatefulWidget {
   /// backend reaches `api.github.com`.
   final GitHubApiClient Function(String secret)? gitHubClient;
 
+  /// The HTTP client git servers are reached through. Null in production; a
+  /// test passes its in-memory git server's.
+  final http.Client? gitClient;
+
   /// The durable medium behind the D3 §4 commit journal.
   ///
   /// A parameter for the reason the desktop root takes its data directory as
@@ -115,6 +121,7 @@ class WebworkWebApp extends StatefulWidget {
     this.scriptEditor,
     this.tokens,
     this.gitHubClient,
+    this.gitClient,
     this.journalMedium,
   });
 
@@ -159,6 +166,11 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
   late final TomStorageCache _cache;
   late final TomGitHubStorage _github;
 
+  /// Git repositories on servers (D3 §2.5), through clones held in memory for
+  /// the session — a browser has no file system to keep one in, and no
+  /// repository on this computer to open.
+  late final TomGitStorage _git;
+
   /// Browser-local storage — the D3 §4 commit journal and the D11 §7.3
   /// annotation queues both live in it.
   late final TomBundleMedium _deviceMedium;
@@ -190,8 +202,9 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       keeper: TomSessionTokenKeeper(_tokens),
       sessionNote: 'Kept for this tab only; a reload signs you out.',
     );
-    // One backend. Not "the desktop list minus one" — D3 §5's web row is a
-    // list of one, and a root says what its build contains.
+    // Two backends, GitHub and git on a server. Not "the desktop list minus
+    // the local ones" — D3 §5's web row is its own list, and a root says what
+    // its build contains.
     // The store is built here rather than left to the controller's default,
     // which registers the KDBX codec alongside the bundle one. Plaintext
     // bundles only: a `.webwork.kdbx` locator then fails at the store instead
@@ -215,11 +228,20 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       cache: _cache,
       commitMessagePrefix: webworkCommitMessagePrefix,
     );
+    _git = TomGitStorage(
+      openClone: tomGitMemoryClones(),
+      tokens: _tokens,
+      client: widget.gitClient,
+      // D3 §2.5: a commit is by the identity set for this session, read when
+      // the commit is made.
+      committer: () => webworkGitCommitter(_app.annotations?.identity),
+      commitMessagePrefix: webworkCommitMessagePrefix,
+    );
     _lifecycle = WebworkLifecycleController(
       keys: _keys,
       backends: const [],
       store: WebworkDocumentStore(
-        backends: [_github],
+        backends: [_github, _git],
         codecs: const [WebworkBundleDocumentCodec()],
         diagnostics: _diagnostics,
       ),
@@ -295,7 +317,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       // unavailable, and both §2.3 transports are local processes a browser tab
       // cannot start.
     );
-    _app.actions = WebworkGitHubActions(
+    _app.actions = WebworkRepositoryActions(
       _app,
       forgetting: (locations) => TomLocationForgetting(
         locations: locations,
@@ -303,7 +325,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
         keyRegistries: [_keys.provider, _keys.collaborationProvider],
         cache: _cache,
         journal: _journal,
-        backends: [_github],
+        backends: [_github, _git],
       ),
     );
     registerWebworkContentViews(_app);
@@ -327,6 +349,8 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     _removeUnloadGuard();
     unawaited(_scheduler.dispose());
     _app.dispose();
+    // The remote backends hold HTTP clients; the store closes each one.
+    _lifecycle.close();
     _signIn.dispose();
     _settingsStorage.dispose();
     super.dispose();

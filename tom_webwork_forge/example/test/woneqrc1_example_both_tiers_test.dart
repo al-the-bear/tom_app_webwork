@@ -16,6 +16,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/settings.dart';
+import 'package:tom_core_storage/git.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
@@ -49,10 +50,11 @@ void main() {
     await host.webwork.settingsLoaded;
     try {
       final backends = host.webwork.storageBackends!;
-      expect(backends, hasLength(2));
+      expect(backends, hasLength(3));
       expect(backends[0], isA<TomLocalFileSystemStorage>());
       expect(backends[1], isA<TomGitHubStorage>(),
-          reason: 'D3 §5 gives every desktop both tiers; hosted too');
+          reason: 'D3 §5 gives every desktop every tier; hosted too');
+      expect(backends[2], isA<TomGitStorage>(), reason: 'D3 §2.5');
       expect(
         backends.any((b) => b.handles('github:acme/handbook/doc.webwork.zip')),
         isTrue,

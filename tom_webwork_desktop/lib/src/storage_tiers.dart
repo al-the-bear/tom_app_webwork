@@ -1,15 +1,16 @@
-/// The D3 §5 wave-1 storage tiers of a desktop host — the local filesystem
-/// and GitHub over the D3 §3 cache — built once here for both desktop hosts.
+/// The D3 §5 wave-1 storage tiers of a desktop host — the local filesystem,
+/// GitHub over the D3 §3 cache, and git (D3 §2.5) — built once here for both
+/// desktop hosts.
 ///
-/// D3 §5 gives every desktop both tiers, and D12 hosts the same document
-/// capabilities as the standalone app. The standalone root registered both
-/// and the Forge module registered the local filesystem alone, so a `github:`
+/// D3 §5 gives every desktop every tier, and D12 hosts the same document
+/// capabilities as the standalone app. The standalone root once registered
+/// two tiers and the Forge module the local filesystem alone, so a `github:`
 /// document opened in the app and was an unrecognised address in Forge
 /// (woneqrc1). The set is built here, by one function with two callers, for
 /// the reason the D11 builders are: a tier that exists in one desktop host's
 /// list and not the other's is a difference neither root stated.
 ///
-/// Each root still *states* that it registers both — it calls this and hands
+/// Each root still *states* that it registers them — it calls this and hands
 /// the result to its lifecycle controller and its annotation factory. What
 /// this package decides is only what both have already decided: that the
 /// GitHub tier reads through the device cache, that the cache is
@@ -18,8 +19,11 @@
 /// cache because a local file is already where a cached copy of it would be.
 library;
 
+import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_storage/settings.dart';
+import 'package:tom_core_storage/git.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
@@ -41,7 +45,7 @@ class WebworkDesktopStorageTiers {
     required this.cache,
   });
 
-  /// The local filesystem, then GitHub.
+  /// The local filesystem, then GitHub, then git.
   final List<TomStorage> backends;
 
   /// The D3 §3 cache the GitHub tier is given. Inert until the host has told
@@ -49,8 +53,16 @@ class WebworkDesktopStorageTiers {
   final WebworkDeviceCache cache;
 }
 
-/// Both wave-1 tiers for a desktop host (D3 §5): the local filesystem and
-/// GitHub, the latter over the D3 §3 cache under [dataDirectory].
+/// Every tier a desktop host reaches (D3 §5): the local filesystem, GitHub
+/// over the D3 §3 cache under [dataDirectory], and git (D3 §2.5).
+///
+/// **Git** reaches a repository on any server over smart HTTP — GitHub's
+/// included, which the user may choose per location over the GitHub tier —
+/// through a clone under `<data>/git/`, and a repository in a folder on this
+/// computer in place. Its credentials are the same [tokens], by host, so a
+/// `github.com` token serves both tiers. Its commits are authored as
+/// [committer] — the D3 §1.2 identity, read when each commit is made because
+/// the identity is hydrated after this is built.
 ///
 /// GitHub is registered whether or not a token is configured yet: the
 /// backend authenticates lazily through [tokens] and raises
@@ -63,6 +75,9 @@ class WebworkDesktopStorageTiers {
 /// nowhere durable to put it, and says so rather than inventing one.
 /// [secrets] holds the cache's key when the device asks for a sealed cache.
 ///
+/// [gitClient] is the HTTP client git servers are reached through — a test's
+/// in-memory git server; production hosts pass none.
+///
 /// [gitHubClient] is a backend over an already-authenticated client
 /// ([TomGitHubStorage.withClient]) — a test's fake server; production
 /// hosts pass none and the backend builds its own from the token it is
@@ -73,6 +88,8 @@ WebworkDesktopStorageTiers webworkDesktopStorageTiers({
   String? dataDirectory,
   TomDiagnostics diagnostics = const TomNullDiagnostics(),
   GitHubApiClient? gitHubClient,
+  TomIdentity? Function()? committer,
+  http.Client? gitClient,
 }) {
   final cache = dataDirectory == null
       ? WebworkDeviceCache.inMemory(secrets: secrets, diagnostics: diagnostics)
@@ -94,8 +111,18 @@ WebworkDesktopStorageTiers webworkDesktopStorageTiers({
           cache: cache.cache,
           commitMessagePrefix: webworkCommitMessagePrefix,
         );
+  final git = TomGitStorage(
+    openClone: dataDirectory == null
+        ? tomGitMemoryClones()
+        : tomGitDirectoryClones(p.join(dataDirectory, 'git')),
+    openLocal: tomGitLocalRepositories(),
+    tokens: tokens,
+    client: gitClient,
+    committer: () => webworkGitCommitter(committer?.call()),
+    commitMessagePrefix: webworkCommitMessagePrefix,
+  );
   return WebworkDesktopStorageTiers(
-    backends: [const TomLocalFileSystemStorage(), gitHub],
+    backends: [const TomLocalFileSystemStorage(), gitHub, git],
     cache: cache,
   );
 }

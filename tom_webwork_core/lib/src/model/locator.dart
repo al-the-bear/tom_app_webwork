@@ -16,6 +16,17 @@ import 'package:path/path.dart' as p;
 /// authority — `github:owner/repo/a` cannot be written relative to a file on
 /// disk, and an absolute locator is then the only true one.
 String webworkRelativeLocator({required String from, required String to}) {
+  final fromGit = webworkGitLocatorParts(from);
+  final toGit = webworkGitLocatorParts(to);
+  if (fromGit != null || toGit != null) {
+    // A git repository and branch is the container, whatever its URL holds.
+    if (fromGit == null ||
+        toGit == null ||
+        fromGit.repository != toGit.repository) {
+      return to;
+    }
+    return p.posix.relative(toGit.path, from: p.posix.dirname(fromGit.path));
+  }
   final scheme = RegExp(r'^[A-Za-z][A-Za-z0-9+.-]*:');
   final fromScheme = scheme.firstMatch(from)?.group(0);
   final toScheme = scheme.firstMatch(to)?.group(0);
@@ -47,10 +58,57 @@ String webworkRelativeLocator({required String from, required String to}) {
 String webworkAbsoluteLocator({required String base, required String ref}) {
   final scheme = RegExp(r'^[A-Za-z][A-Za-z0-9+.-]*:');
   if (scheme.hasMatch(ref) || ref.startsWith('/')) return ref;
+  final git = webworkGitLocatorParts(base);
+  if (git != null) {
+    final dir = p.posix.dirname(git.path);
+    final joined = p.posix.normalize(p.posix.join(dir, ref));
+    return '${git.repository}::$joined';
+  }
   final prefix = scheme.firstMatch(base)?.group(0) ?? '';
   final basePath = base.substring(prefix.length);
   final joined = p.posix.join(p.posix.dirname(basePath), ref);
   return '$prefix${p.posix.normalize(joined)}';
+}
+
+/// A `git:` locator cut where it divides: the repository and branch before
+/// `::` (`git:<url>[#<branch>]`), the path inside it after. Null for any
+/// other locator.
+///
+/// The cut is at `::` because the repository is a URL — `/` is everywhere in
+/// it — so a rule that reads a folder by the last `/` lands inside the URL for
+/// a document at the repository root. `::` never occurs in a URL.
+({String repository, String path})? webworkGitLocatorParts(String locator) {
+  if (!locator.startsWith('git:')) return null;
+  final split = locator.lastIndexOf('::');
+  if (split < 0) return null;
+  return (
+    repository: locator.substring(0, split),
+    path: locator.substring(split + 2),
+  );
+}
+
+/// A repository as a person names it: `host/path` for a server's, the
+/// folder's own name for one on this device.
+String webworkGitRepositoryName(Uri repository) {
+  final segments = [
+    for (final s in repository.pathSegments)
+      if (s.isNotEmpty) s,
+  ];
+  if (repository.isScheme('file')) {
+    return segments.isEmpty ? repository.toString() : segments.last;
+  }
+  return [repository.host, ...segments].join('/');
+}
+
+/// [name] inside the folder [folder] names: a path segment added after a
+/// `/`, or for a git repository's root (`git:<url>::`) directly after the
+/// `::`. An empty folder is the working directory.
+String webworkJoinLocator(String folder, String name) {
+  if (folder.isEmpty) return name;
+  if (folder.endsWith('::')) return '$folder$name';
+  final trimmed =
+      folder.endsWith('/') ? folder.substring(0, folder.length - 1) : folder;
+  return '$trimmed/$name';
 }
 
 /// Whether [locator] names its document without reference to any holder: a

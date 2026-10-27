@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:tom_basics/diagnostics_io.dart';
 import 'package:tom_basics/tom_basics.dart'
@@ -167,6 +168,11 @@ class WebworkApp extends StatefulWidget {
   /// the developer's Keychain would be asserting a property of the machine.
   final TomSecretStore? secrets;
 
+  /// The HTTP client git servers are reached through. Null in production; a
+  /// test passes its in-memory git server's, for the same reason [secrets] is
+  /// a parameter.
+  final http.Client? gitClient;
+
   /// The device-local directory this installation owns: the D3 §1.1 settings
   /// pair and the D3 §4 commit journal both live under it.
   ///
@@ -248,6 +254,7 @@ class WebworkApp extends StatefulWidget {
     this.device,
     this.aiTransports,
     this.secrets,
+    this.gitClient,
     this.scriptHost,
     this.aiSessions,
     this.scriptEditor,
@@ -460,11 +467,11 @@ class _WebworkAppState extends State<WebworkApp> {
       );
     }
     // The composition root — not the shell — decides which storage backends
-    // exist (D3 §5). This is a desktop build, so it registers both wave-1
-    // tiers: the local filesystem and GitHub (D3 §2.3), built by the desktop
+    // exist (D3 §5). This is a desktop build, so it registers every tier: the
+    // local filesystem, GitHub (D3 §2.3) and git (§2.5), built by the desktop
     // builder the Forge module calls too, so the two desktop hosts cannot
-    // drift into two tier sets (woneqrc1). A web build registers GitHub alone
-    // and does not import `tom_webwork_io.dart` at all.
+    // drift into two tier sets (woneqrc1). A web build registers GitHub and
+    // git on a server, and does not import `tom_webwork_io.dart` at all.
     //
     // GitHub is registered even though no token may be configured yet: the
     // backend authenticates lazily and raises `TomTokenRequiredException`
@@ -483,6 +490,11 @@ class _WebworkAppState extends State<WebworkApp> {
       secrets: widget.secrets ?? webworkPlatformSecretStore,
       dataDirectory: widget.dataDirectory,
       diagnostics: _diagnostics,
+      // D3 §2.5: a git commit is by the identity the user set, read when the
+      // commit is made — the identity is hydrated after this is built and
+      // may be edited in Settings while documents are open.
+      committer: () => _app.annotations?.identity,
+      gitClient: widget.gitClient,
     );
     // Which codecs exist is this root's decision, like the backends above:
     // the desktop build opens encrypted documents, so it registers the KDBX
@@ -1321,6 +1333,8 @@ class _WebworkAppState extends State<WebworkApp> {
     unawaited(_scriptHost.dispose());
     _workspaceBrowser.dispose();
     _app.dispose();
+    // The remote backends hold HTTP clients; the store closes each one.
+    _lifecycle.close();
     _settingsStorage.dispose();
     tomLog.logOutput = _previousTomLogOutput;
     super.dispose();

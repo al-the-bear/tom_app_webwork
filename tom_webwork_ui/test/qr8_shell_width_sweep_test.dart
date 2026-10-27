@@ -1694,6 +1694,32 @@ void main() {
       );
 
       dialog(
+        'WONECMPB25-S1',
+        'showWebworkGitLocatorDialog, a folder repository',
+        (context, _) => showWebworkGitLocatorDialog(
+          context,
+          title: 'Open a document from a git repository on this computer',
+          initial: 'git:file:///Users/somebody/Documents/a-long-folder-name/'
+              'another-folder/notes/#a-long-branch-name::plans/2026/'
+              'a-document-with-a-long-name.webwork.zip',
+          fixedRepository: true,
+          note: longReason,
+        ),
+      );
+
+      dialog(
+        'WONECMPB25-S2',
+        'showWebworkGitPlaceDialog',
+        (context, _) => showWebworkGitPlaceDialog(
+          context,
+          title: 'Register a folder in a git repository as a place',
+          initial: 'git:https://git.example.org/a-team-with-a-long-name/'
+              'a-repository-with-a-long-name.git::',
+          note: longReason,
+        ),
+      );
+
+      dialog(
         'WONEQRC7-20',
         'showWebworkICalExportScopeDialog, every scope',
         (context, _) => showWebworkICalExportScopeDialog(

@@ -43,7 +43,7 @@ class WebworkDocumentConflicts {
 /// `github:` locator the repository (`github:<owner>/<repo>`) — one remote,
 /// one credential, one journal replay path, and the unit D3 §6 forgets — with
 /// the branch dropped, since two branches of a repository are reachable or not
-/// together. For any other locator it is the folder holding the document, with
+/// together; for a `git:` locator likewise the repository (`git:<url>`). For any other locator it is the folder holding the document, with
 /// the scheme kept (`mem:/library`, `/Users/me/notes`). A locator that does not
 /// parse as GitHub falls back to the folder rule rather than failing: grouping
 /// is a presentation, and a status must never be lost to it.
@@ -56,17 +56,33 @@ String webworkSyncLocationOf(String locator) {
       // The folder rule below.
     }
   }
+  if (TomGitLocator.matches(locator)) {
+    try {
+      return '${TomGitLocator.scheme}${TomGitLocator.parse(locator).remote}';
+    } on FormatException {
+      // The folder rule below.
+    }
+  }
   final slash = locator.lastIndexOf('/');
   if (slash <= 0) return locator;
   return locator.substring(0, slash);
 }
 
-/// How a storage location reads in a sentence: `owner/repo` for GitHub, the
-/// location itself otherwise.
-String webworkSyncLocationLabel(String location) =>
-    location.startsWith(TomGitHubLocator.scheme)
-        ? location.substring(TomGitHubLocator.scheme.length)
-        : location;
+/// How a storage location reads in a sentence: `owner/repo` for GitHub, a git
+/// repository by its host and path or its folder's name, the location itself
+/// otherwise.
+String webworkSyncLocationLabel(String location) {
+  if (location.startsWith(TomGitHubLocator.scheme)) {
+    return location.substring(TomGitHubLocator.scheme.length);
+  }
+  if (location.startsWith(TomGitLocator.scheme)) {
+    final repository = Uri.tryParse(
+      location.substring(TomGitLocator.scheme.length),
+    );
+    if (repository != null) return webworkGitRepositoryName(repository);
+  }
+  return location;
+}
 
 /// One storage location that is offline, and how much waits for it.
 class WebworkOfflineLocation {

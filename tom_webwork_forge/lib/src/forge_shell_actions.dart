@@ -41,7 +41,7 @@ abstract interface class WebworkForgeLocations
 /// Opening and creating documents are **Forge's**: one editor tab per
 /// document, opened through the module's commands and switched by Forge's own
 /// tab bar. So [openDocument] runs the module's open command — the location
-/// picker over both wave-1 tiers (D3 §5) — and [newDocument] and
+/// picker over every desktop tier (D3 §5) — and [newDocument] and
 /// [saveDocumentAs] say that a hosted Webwork creates and converts no
 /// documents yet rather than appearing to. (Switching among the documents one
 /// shell holds is the shell's own W9 switcher, not a host command.) The

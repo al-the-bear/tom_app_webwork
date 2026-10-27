@@ -1,10 +1,11 @@
-/// The web root's [WebworkShellActions]: every locator is a GitHub locator.
+/// The web root's [WebworkShellActions]: every locator names a repository —
+/// a GitHub one (`github:`), or a git repository on a server (`git:`).
 ///
 /// The desktop host picks filesystem paths with a native picker; a browser has
-/// neither. D3 §5 gives web **GitHub only**, so "pick a document" here means
-/// naming `owner/repo[@branch]/path` — which is why this is a separate
-/// composition root rather than a flag on the desktop one. Everything
-/// distinctive about `WebworkLocalFileActions` is the filesystem.
+/// neither. D3 §5 gives web the **remote tiers only**, so "pick a document"
+/// here means naming a repository and a path in it — which is why this is a
+/// separate composition root rather than a flag on the desktop one.
+/// Everything distinctive about `WebworkLocalFileActions` is the filesystem.
 ///
 /// Like its desktop counterpart this class performs no IO of its own: it picks
 /// locators, runs the dialogs, and hands the work to the lifecycle controller,
@@ -20,6 +21,26 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'download.dart';
 
+/// Why a browser cannot reach the git repository at [repository], or null.
+///
+/// A page may call a server only if the server allows it (CORS), and
+/// GitHub's git endpoints send no such headers, so a `github.com`
+/// repository is reached through GitHub's API instead — the "A GitHub
+/// repository…" row. Another server is tried; one that does not allow it is
+/// reported as unreachable when it is first asked.
+String? webworkBrowserGitProblem(Uri repository) {
+  final host = repository.host.toLowerCase();
+  if (host == 'github.com' || host.endsWith('.github.com')) {
+    return 'A browser cannot reach GitHub\'s git endpoints. Use "A GitHub '
+        'repository…", which reaches the same repository through GitHub\'s '
+        'API.';
+  }
+  if (repository.isScheme('file')) {
+    return 'A browser cannot open a repository on this computer.';
+  }
+  return null;
+}
+
 /// The formats a browser build can actually read and write.
 ///
 /// KDBX is absent, and not as a policy choice: `package:kdbx` **links** under
@@ -33,7 +54,7 @@ const webSupportedFormats = <WebworkDocumentFormat>{
   WebworkDocumentFormat.zipBundle,
 };
 
-class WebworkGitHubActions
+class WebworkRepositoryActions
     implements
         WebworkShellActions,
         WebworkLocationBrowser,
@@ -60,7 +81,7 @@ class WebworkGitHubActions
   final TomLocationForgetting Function(TomLocationRegistry locations)?
       forgetting;
 
-  WebworkGitHubActions(
+  WebworkRepositoryActions(
     this.app, {
     String Function()? newId,
     TomLocationRegistry? locations,
@@ -68,11 +89,19 @@ class WebworkGitHubActions
   })  : newId = newId ?? _timeOrderedId,
         locations = locations ?? TomInMemoryLocationRegistry();
 
+  /// The two tiers a browser reaches (D3 §5): a GitHub repository through
+  /// GitHub's API, and a git repository on a server.
+  late final WebworkLocationSteps steps = WebworkLocationSteps(
+    tiers: const [WebworkStorageTier.gitHub, WebworkStorageTier.git],
+    remoteProblem: webworkBrowserGitProblem,
+    note: _formatNote,
+  );
+
   @override
   Future<void> newDocument(BuildContext context) => runWebworkCreate(
         context,
         pickLocator: (context, request) =>
-            _pickNewLocator(context, request, title: 'New document on GitHub'),
+            _pickNewLocator(context, request, title: 'New document'),
         newId: newId,
         onCreated: _remember,
       );
@@ -90,8 +119,8 @@ class WebworkGitHubActions
     );
   }
 
-  /// Where a new container goes: a registered repository, then the locator
-  /// dialog with the name and the format's extension filled in.
+  /// Where a new container goes: the location picker, then the tier's dialog
+  /// with the name and the format's extension filled in.
   Future<String?> _pickNewLocator(
     BuildContext context,
     WebworkCreateRequest request, {
@@ -99,21 +128,14 @@ class WebworkGitHubActions
   }) async {
     if (!await _formatIsUsable(context, request.format)) return null;
     if (!context.mounted) return null;
-    // A registered repository if the user picks one, so the only part they
-    // type is the document's own name. `github:owner/repo` is the least
-    // memorable and most typo-prone address in wave 1, and a typo'd locator
-    // is indistinguishable from an unrecognised one.
-    final prefix = await _pickPrefix(context);
-    if (prefix == null || !context.mounted) return null;
-    return showWebworkGitHubLocatorDialog(
+    final pick = await _pick(context);
+    if (pick == null || !context.mounted) return null;
+    return steps.newWithin(
       context,
-      title: title,
-      // The suffix the chosen format requires, pre-filled so the one part the
-      // user cannot get wrong is the one the format layer cares about.
-      initial: '${prefix.isEmpty ? 'github:owner/repo' : prefix}'
-          '/${webworkDocumentSlug(request.title)}'
-          '${request.format.extension}',
-      note: _formatNote,
+      pick,
+      format: request.format,
+      title: request.title,
+      dialogTitle: title,
     );
   }
 
@@ -121,9 +143,9 @@ class WebworkGitHubActions
   Future<void> openDocument(BuildContext context) => runWebworkOpen(
         context,
         pickLocator: (context) async {
-          final prefix = await _pickPrefix(context);
-          if (prefix == null || !context.mounted) return null;
-          return _pickOpenWithin(context, prefix);
+          final pick = await _pick(context);
+          if (pick == null || !context.mounted) return null;
+          return _pickOpenWithin(context, pick);
         },
         onOpened: _remember,
       );
@@ -138,7 +160,8 @@ class WebworkGitHubActions
   Future<void> openFrom(BuildContext context, String locator) =>
       runWebworkOpen(
         context,
-        pickLocator: (context) => _pickOpenWithin(context, locator),
+        pickLocator: (context) =>
+            _pickOpenWithin(context, WebworkPickedLocation(locator)),
         onOpened: _remember,
       );
 
@@ -158,16 +181,13 @@ class WebworkGitHubActions
         ].firstOrNull,
       );
 
-  /// The document inside [prefix] — a registered repository, or the empty
-  /// string for anywhere — through the locator dialog, refusing a format this
-  /// build cannot read.
-  Future<String?> _pickOpenWithin(BuildContext context, String prefix) async {
-    final locator = await showWebworkGitHubLocatorDialog(
-      context,
-      title: 'Open a document from GitHub',
-      initial: prefix.isEmpty ? 'github:' : '$prefix/',
-      note: _formatNote,
-    );
+  /// The document inside [pick], through the tier's dialog, refusing a
+  /// format this build cannot read.
+  Future<String?> _pickOpenWithin(
+    BuildContext context,
+    WebworkLocationPick pick,
+  ) async {
+    final locator = await steps.openWithin(context, pick);
     if (locator == null || !context.mounted) return null;
     final usable = await _formatIsUsable(
       context,
@@ -177,40 +197,21 @@ class WebworkGitHubActions
   }
 
   static const _formatNote = 'The browser build reads and writes plaintext '
-      'bundles (.webwork, .webwork.zip) on GitHub.';
+      'bundles (.webwork, .webwork.zip).';
 
-  /// Offers the registered repositories, or goes straight through when none is.
-  ///
-  /// Null is the dismissal and the empty string is "somewhere else"; see
-  /// `showWebworkLocationPicker`. With nothing registered there is no sheet at
-  /// all — a dialog offering an empty list teaches the user that the step is
-  /// noise, which is the lesson they then apply to the useful one.
-  Future<String?> _pickPrefix(BuildContext context) async {
-    final registered = locations.locations;
-    if (registered.isEmpty) return '';
-    final pick = await showWebworkLocationPicker(
-      context,
-      locations: registered,
-      onForget: forgetLocation,
-      tiers: const [WebworkStorageTier.gitHub],
-    );
-    return switch (pick) {
-      null => null,
-      WebworkPickedLocation(:final locator) => locator,
-      WebworkPickElsewhere() => '',
-    };
-  }
+  /// The location picker: this session's places and one row per tier — the
+  /// question "GitHub or another git server?" has to be asked somewhere, so
+  /// it is shown even with nothing registered.
+  Future<WebworkLocationPick?> _pick(BuildContext context) => steps.pick(
+        context,
+        locations: locations.locations,
+        onForget: forgetLocation,
+      );
 
-  /// D4 §5 — the Settings area's Add: a repository, or a folder in one,
-  /// through the GitHub place dialog. One tier here, so there is no sheet in
-  /// front of it (D3 §5).
+  /// D4 §5 — the Settings area's Add: which tier, then its place dialog.
   @override
   Future<TomStorageLocation?> pickLocation(BuildContext context) =>
-      showWebworkGitHubPlaceDialog(
-        context,
-        title: 'Add a GitHub repository',
-        note: _formatNote,
-      );
+      steps.place(context, onForget: forgetLocation);
 
   /// D4 §5 — a location the Settings area added or renamed, kept for the
   /// session like every other entry here.
@@ -221,11 +222,10 @@ class WebworkGitHubActions
   /// Registers the repository folder [locator] sits in.
   ///
   /// The **containing folder inside the repository**, not the document: the
-  /// group is a list of places to look. A document at the repository root
-  /// registers `github:owner/repo`, which is the address a user would
-  /// otherwise retype.
+  /// group is a list of places to look, and the repository address is the
+  /// least memorable part of a locator to retype.
   Future<void> _remember(String locator) async {
-    final location = webworkGitHubFolderLocation(locator);
+    final location = steps.folderOf(locator);
     if (location != null) await locations.register(location);
   }
 

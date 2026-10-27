@@ -35,7 +35,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_web/main.dart';
-import 'package:tom_webwork_web/src/github_actions.dart';
+import 'package:tom_webwork_web/src/repository_actions.dart';
 
 /// The app under test, with the two things a browser supplies replaced.
 Widget app({

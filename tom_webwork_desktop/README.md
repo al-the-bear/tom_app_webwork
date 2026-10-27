@@ -82,13 +82,16 @@ implementation.
   A host that is not a launched app passes none, so its trails never land in
   the folder it runs in.
 - **`webworkDesktopStorageTiers`** and **`WebworkDeviceCache`** — the D3 §5
-  wave-1 storage tiers both desktop hosts register: the local filesystem and
-  GitHub, the latter over the D3 §3 device cache (`<data>/cache/`, in memory
-  for a host that names no directory) and the host's token source. One builder
-  with two callers, for the reason the D11 builders are: the standalone root
-  registered both tiers and the Forge module the local filesystem alone, so a
+  storage tiers both desktop hosts register: the local filesystem; GitHub,
+  over the D3 §3 device cache (`<data>/cache/`, in memory for a host that
+  names no directory) and the host's token source; and git (D3 §2.5) — a
+  repository on a server through a clone under `<data>/git/`, or one in a
+  folder on this computer in place — over the same tokens by host, its
+  commits by the identity the host's `committer` supplies. One builder with
+  two callers, for the reason the D11 builders are: the standalone root once
+  registered two tiers and the Forge module the local filesystem alone, so a
   `github:` document was an unrecognised address in Forge (woneqrc1). Each
-  root still states that it registers both — it calls this and hands the set
+  root still states that it registers them — it calls this and hands the set
   to its lifecycle controller and its annotation factory. `WebworkDeviceCache`
   owns the cache, its policy and the controller the Settings area's cache
   section edits; it is inert until the host's `adopt(device)` has told it what

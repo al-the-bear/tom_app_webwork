@@ -20,7 +20,7 @@ import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
-import 'package:tom_webwork_web/src/github_actions.dart';
+import 'package:tom_webwork_web/src/repository_actions.dart';
 
 /// A `github:` backend over a map. Enough for a zip bundle, which is what the
 /// create dialog's default format is.
@@ -111,7 +111,7 @@ Widget host(WebworkAppState state) => MaterialApp(
 /// Drives the New-document command to completion at [locator].
 Future<void> create(
   WidgetTester tester,
-  WebworkGitHubActions actions,
+  WebworkRepositoryActions actions,
   BuildContext context, {
   required String locator,
   required String title,
@@ -159,7 +159,7 @@ void main() {
     final state = buildState(storage);
     addTearDown(state.dispose);
     final registry = TomInMemoryLocationRegistry();
-    final actions = WebworkGitHubActions(
+    final actions = WebworkRepositoryActions(
       state,
       newId: () => '00000000-0000-4000-8000-00000000c115',
       locations: registry,
@@ -209,7 +209,7 @@ void main() {
     final state = buildState(storage);
     addTearDown(state.dispose);
     final registry = TomInMemoryLocationRegistry();
-    final actions = WebworkGitHubActions(
+    final actions = WebworkRepositoryActions(
       state,
       newId: () => '00000000-0000-4000-8000-00000000c116',
       locations: registry,
@@ -243,7 +243,7 @@ void main() {
     final state = buildState(storage);
     addTearDown(state.dispose);
     final registry = TomInMemoryLocationRegistry();
-    final actions = WebworkGitHubActions(
+    final actions = WebworkRepositoryActions(
       state,
       newId: () => '00000000-0000-4000-8000-00000000c117',
       locations: registry,

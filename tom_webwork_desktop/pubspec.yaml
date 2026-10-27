@@ -28,6 +28,9 @@ dependencies:
     sdk: flutter
   # Joining and normalizing the D13 §12.6 trail directory, on every desktop
   # platform's separators.
+  # The client the git tier reaches servers through; a test passes its
+  # in-memory git server's.
+  http: ^1.6.0
   path: ^1.9.0
   # The settings container, its bootstrap and its `keys` / `tokens` groups —
   # the last two behind the `tom_webwork_kdbx.dart` entry point, which is why

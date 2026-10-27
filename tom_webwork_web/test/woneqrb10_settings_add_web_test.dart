@@ -12,7 +12,7 @@ import 'package:tom_webwork_web/main.dart';
 
 void main() {
   testWidgets(
-    'WONEQRB10-B8: Add offers a GitHub repository only, refuses a document '
+    'WONEQRB10-B8: Add offers the two remote tiers, refuses a document '
     'name, and registers the place for the session [1005]',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1200, 1600));
@@ -31,11 +31,25 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(add);
       await tester.pumpAndSettle();
+      // Two tiers (D3 §5, §2.5): the sheet asks which, and offers nothing on
+      // this computer.
+      expect(find.byKey(const Key('webwork-location-picker')), findsOneWidget);
       expect(
-        find.byKey(const Key('webwork-location-picker')),
+        find.byKey(const Key('webwork-location-elsewhere-localFolder')),
         findsNothing,
-        reason: 'one tier: no "folder or repository?" sheet',
       );
+      expect(
+        find.byKey(const Key('webwork-location-elsewhere-localGit')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('webwork-location-elsewhere-git')),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byKey(const Key('webwork-location-elsewhere-gitHub')),
+      );
+      await tester.pumpAndSettle();
       expect(
         find.byKey(const Key('webwork-github-locator-dialog')),
         findsOneWidget,

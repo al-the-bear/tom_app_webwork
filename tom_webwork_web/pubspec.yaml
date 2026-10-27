@@ -13,6 +13,10 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
+  # The client the git tier reaches servers through (`gitClient`, a test's
+  # in-memory git server); the browser sign-in test wraps the fake GitHub
+  # server's to record the credential each request carries.
+  http: ^1.6.0
   # The agent tool framework (agent_tools.dart): tools, scope, invocation,
   # audit, presentations.
   tom_core_agentic:
@@ -67,9 +71,6 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  # The browser sign-in test wraps the fake server's client to record the
-  # credential each request carries.
-  http: ^1.2.0
   # The script-editor summary staleness check both roots run.
   tom_webwork_testkit:
     path: ../tom_webwork_testkit

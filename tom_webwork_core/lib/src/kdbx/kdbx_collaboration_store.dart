@@ -29,6 +29,7 @@ import '../collaboration/annotation_merge.dart';
 import '../collaboration/annotation_store.dart';
 import '../collaboration/collaboration_container.dart';
 import '../model/annotation.dart';
+import '../model/locator.dart';
 import '../model/collaboration.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 
@@ -214,13 +215,13 @@ final class WebworkKdbxAnnotationStore extends WebworkAnnotationStoreBase {
     const suffix = '${WebworkCollaborationFiles.retiredMarker}.webwork.kdbx';
     var path = '${WebworkCollaborationFiles.historyDir}/$stamp$suffix';
     var counter = 1;
-    while (await storage.headOf(_join(scope.folder, path)) != null) {
+    while (await storage.headOf(webworkJoinLocator(scope.folder, path)) != null) {
       path = '${WebworkCollaborationFiles.historyDir}/'
           '${stamp}_$counter$suffix';
       counter++;
     }
     await storage.commit(
-      _join(scope.folder, path),
+      webworkJoinLocator(scope.folder, path),
       TomChangeset.singleFile(bytes),
       expectedHead: null,
       message: 'Snapshot the collaboration file before retiring it',
@@ -517,12 +518,6 @@ Future<List<String>> _historyPaths(
     ..sort();
 }
 
-String _join(String folder, String path) {
-  if (folder.isEmpty) return path;
-  final trimmed =
-      folder.endsWith('/') ? folder.substring(0, folder.length - 1) : folder;
-  return '$trimmed/$path';
-}
 
 Future<void> _convertYamlToKdbx({
   required TomStorage storage,
@@ -559,7 +554,7 @@ Future<void> _convertYamlToKdbx({
   final snapshots = <String, List<WebworkSectionAnnotations>>{};
   for (final path in historyPaths) {
     final snapshot = _codec.decode(
-      utf8.decode(await storage.readBytes(_join(scope.folder, path))),
+      utf8.decode(await storage.readBytes(webworkJoinLocator(scope.folder, path))),
     );
     for (final entry in snapshot.sections.entries) {
       snapshots.putIfAbsent(entry.key, () => []).add(entry.value);
@@ -651,7 +646,7 @@ Future<void> _convertKdbxToYaml({
 
   for (final write in writes.entries) {
     await storage.commit(
-      _join(folder, write.key),
+      webworkJoinLocator(folder, write.key),
       TomChangeset.singleFile(write.value),
       expectedHead: null,
       message: 'Carry collaboration history across the conversion',

@@ -52,9 +52,10 @@ WebworkAnnotationStoreFactory webworkWebAnnotationStores({
           throw WebworkAnnotationBackendUnavailable(
             scope: scope,
             requested: backend,
-            reason: 'the browser build has no filesystem to keep a '
-                'collaboration sidecar in — annotations on web are backed by '
-                'GitHub Issues',
+            reason: 'the browser build cannot keep a collaboration file — '
+                'its plaintext form needs a filesystem and its encrypted form '
+                'a KDBX codec — so annotations on web are backed by GitHub '
+                'Issues, which a git repository outside GitHub does not have',
           );
       }
     };

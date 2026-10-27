@@ -112,21 +112,24 @@ they are standalone. `deactivate` disposes the controller, the loop and the
 store; a document still opening at that moment closes its store rather than
 reporting to nobody.
 
-## Both storage tiers when hosted
+## Every storage tier when hosted
 
-D3 §5 gives every desktop both wave-1 tiers, and the module registers both:
-the session's document store resolves locators through the set
+D3 §5 gives every desktop every tier, and the module registers them: the
+session's document store resolves locators through the set
 `tom_webwork_desktop` builds for both desktop hosts
-(`webworkDesktopStorageTiers`) — the local filesystem and GitHub, the latter
-over the D3 §3 device cache under `dataDirectory` (`cache/`, in memory without
-one) and the container's `tokens` group. So a `github:` document opens into a
+(`webworkDesktopStorageTiers`) — the local filesystem; GitHub, over the D3 §3
+device cache under `dataDirectory` (`cache/`, in memory without one) and the
+container's `tokens` group; and git on a server or in a folder (D3 §2.5),
+its commits by the container's `identity`. So a `github:` document opens into a
 Forge tab, saves through Forge's save action and joins the session's sync loop
 exactly as a local one does, and the D11 store factory is given the same set
 (woneprpc76). The open command (`webwork.openDocument`) is the standalone
-root's location picker on the shell's navigator — the registered places of
-either tier, then "a folder on this computer" (the platform's file dialogs) or
-"a GitHub repository" (the shell's locator dialog); without a navigator it is
-the file dialog alone. A `github:` document registers its repository folder in
+root's location picker on the shell's navigator, through the shell's
+`WebworkLocationSteps` — the registered places of every tier, then one row per
+tier: a folder (the platform's file dialogs), a GitHub repository (the shell's
+locator dialog), a git repository on a server or on this computer (the
+shell's git dialog); without a navigator it is the file dialog alone. A
+`github:` or `git:` document registers its repository folder in
 the `locations` group, every hosted state's actions carry the module's
 `locations` ports (`WebworkForgeLocations`: the Explorer's LOCATIONS rows, the
 Settings area's Add, D3 §6 forget), and the Settings area shows the cache

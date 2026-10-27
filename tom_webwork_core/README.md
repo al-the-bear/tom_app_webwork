@@ -2797,12 +2797,12 @@ import in the wrong file would take web away from every consumer, not just the
 one that wanted a file.
 
 D3 §5 is why the io half is *absent* on web rather than present-and-throwing.
-The platform matrix gives web **GitHub only** — there is no local-FS backend
-there — so a stub would convert a link-time guarantee into a runtime surprise
+The platform matrix gives web **the remote tiers only** — GitHub and git on
+a server, no local-FS backend — so a stub would convert a link-time guarantee into a runtime surprise
 and would be the per-platform behaviour fork the same section forbids. Which
 backends a build gets is a **composition-root** decision: the desktop app
 imports this library and registers the local filesystem; a web root registers
-GitHub alone and never imports it.
+GitHub and git on a server and never imports it.
 
 `test/wonecodeprpb3_web_safe_core_test.dart` executes the guarantee rather than
 asserting it, with two guards that catch disjoint failures: a real dart2js

@@ -661,17 +661,43 @@ Future<bool> showWebworkPendingOnExitDialog(
   return leave ?? false;
 }
 
-/// The storage tiers a document can live in (D3 §2).
+/// The storage tiers a document can live in (D3 §2), as the location picker
+/// offers them.
 ///
-/// A host offers the ones it can reach: the desktop root both, the browser
-/// root GitHub alone (D3 §5).
+/// A host offers the ones it can reach (D3 §5): a desktop all four, the
+/// browser root a GitHub repository and a git repository on a server.
+/// [git] and [localGit] are one storage backend (D3 §2.5) and two rows here,
+/// because a place on a server and a folder on this computer are chosen in
+/// different ways.
 enum WebworkStorageTier {
+  /// A folder on this computer.
   localFolder,
-  gitHub;
+
+  /// A GitHub repository, through GitHub's API (D3 §2.3).
+  gitHub,
+
+  /// A git repository on a server, over smart HTTP — GitHub's included
+  /// (D3 §2.5).
+  git,
+
+  /// A git repository in a folder on this computer (D3 §2.5).
+  localGit;
 
   /// The tier [locator] belongs to.
-  static WebworkStorageTier of(String locator) =>
-      locator.startsWith('github:') ? gitHub : localFolder;
+  static WebworkStorageTier of(String locator) {
+    if (locator.startsWith('github:')) return gitHub;
+    if (locator.startsWith('git:file:')) return localGit;
+    if (locator.startsWith('git:')) return git;
+    return localFolder;
+  }
+
+  /// The icon a row of this tier carries.
+  IconData get icon => switch (this) {
+    localFolder => Icons.folder_outlined,
+    gitHub => Icons.cloud_outlined,
+    git => Icons.dns_outlined,
+    localGit => Icons.account_tree_outlined,
+  };
 }
 
 /// What the `locations` picker answered — never confused with a dismissal,
@@ -776,14 +802,11 @@ class _LocationPickerState extends State<_LocationPicker> {
     );
   }
 
-  static IconData _icon(WebworkStorageTier tier) => switch (tier) {
-    WebworkStorageTier.localFolder => Icons.folder_outlined,
-    WebworkStorageTier.gitHub => Icons.cloud_outlined,
-  };
-
   static String _elsewhere(WebworkStorageTier tier) => switch (tier) {
     WebworkStorageTier.localFolder => 'A folder on this computer…',
     WebworkStorageTier.gitHub => 'A GitHub repository…',
+    WebworkStorageTier.git => 'A git repository on a server…',
+    WebworkStorageTier.localGit => 'A git repository on this computer…',
   };
 
   @override
@@ -802,7 +825,7 @@ class _LocationPickerState extends State<_LocationPicker> {
           for (final location in _locations)
             ListTile(
               key: Key('webwork-location-${location.locator}'),
-              leading: Icon(_icon(WebworkStorageTier.of(location.locator))),
+              leading: Icon(WebworkStorageTier.of(location.locator).icon),
               title: Text(
                 location.displayName.isEmpty
                     ? location.locator
@@ -831,7 +854,7 @@ class _LocationPickerState extends State<_LocationPicker> {
           for (final tier in widget.tiers)
             ListTile(
               key: Key('webwork-location-elsewhere-${tier.name}'),
-              leading: Icon(_icon(tier)),
+              leading: Icon(tier.icon),
               title: Text(_elsewhere(tier)),
               onTap: () => Navigator.pop(context, WebworkPickElsewhere(tier)),
             ),

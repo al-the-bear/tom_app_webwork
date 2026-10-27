@@ -4,7 +4,7 @@
 /// WONEQRC5-1/-2) and prove `main.dart`'s wiring: one `TomSignIn` bound as
 /// both the status line's item and the token keeper, over the one in-memory
 /// source the backend reads. This is the same parts compiled for Chrome, where
-/// `dart:io` does not exist: the shell, the web root's `WebworkGitHubActions`
+/// `dart:io` does not exist: the shell, the web root's `WebworkRepositoryActions`
 /// (its locator dialog, then the shell's open flow), the shipping GitHub
 /// backend driven against the testkit's fake server through the backend's
 /// client factory, and the session keeper. What it proves is the DONE WHEN: a
@@ -16,7 +16,7 @@
 /// Not `WebworkWebApp` itself: its import closure carries the D33 script
 /// editor and the analyzer, which the test browser does not bring up and
 /// whose compile alone spends the browser suite's ten-minute budget. The
-/// pieces are the root's — `github_actions.dart` is imported from it — and the
+/// pieces are the root's — `repository_actions.dart` is imported from it — and the
 /// composition is `main.dart`'s, read side by side. (Bringing this closure up
 /// at all needed two libraries renamed — see
 /// `test/woneqrc5_no_host_dart_libraries_test.dart`.)
@@ -35,7 +35,7 @@ import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_github_api/testing.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
-import 'package:tom_webwork_web/src/github_actions.dart';
+import 'package:tom_webwork_web/src/repository_actions.dart';
 import 'package:web/web.dart' as web;
 
 const _locator = 'github:acme/notes/plan.webwork';
@@ -143,7 +143,7 @@ void main() {
       ),
     );
     addTearDown(app.dispose);
-    app.actions = WebworkGitHubActions(app);
+    app.actions = WebworkRepositoryActions(app);
     web.window.localStorage.clear();
     web.window.sessionStorage.clear();
 
@@ -166,10 +166,15 @@ void main() {
     expect(find.byKey(const Key('tom-signed-in')), findsOneWidget);
     expect(find.text('github.com'), findsWidgets);
 
-    // Open through the root's own action: the locator dialog, then the
-    // shell's open flow, then the backend over the fake.
+    // Open through the root's own action: the location picker (GitHub or a
+    // git server), the locator dialog, then the shell's open flow, then the
+    // backend over the fake.
     final context = tester.element(find.byType(WebworkShell));
     final opening = app.actions!.openDocument(context);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const Key('webwork-location-elsewhere-gitHub')),
+    );
     await tester.pumpAndSettle();
     await tester.enterText(
         find.byKey(const Key('webwork-github-locator')), _locator);

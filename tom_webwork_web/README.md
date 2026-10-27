@@ -17,7 +17,7 @@ neither has a web meaning. The shell is shared; the root is not.
 
 | | Desktop (`tom_webwork_app`) | Browser (this package) |
 | --- | --- | --- |
-| Storage backends | local filesystem + GitHub | **GitHub only** |
+| Storage backends | local filesystem + GitHub + git (server or folder) | **GitHub + git on a server** (not `github.com` through git: no CORS) |
 | Document formats | `.webwork`, `.webwork.zip`, `.webwork.kdbx` | **`.webwork`, `.webwork.zip`** |
 | Password sections (P7) | yes, in KDBX | **no** — they live in KDBX |
 | Settings | `settings.webwork.kdbx` + platform keychain | **none persisted** |
@@ -169,12 +169,18 @@ See the D3 §5 amendment recorded in `wave1.spec_technical_design.webwork.md`.
   — and doubly so, since a browser folder is a repository path with no
   collaboration *file* to convert. The D11 §4.2 control is therefore absent
   here rather than present and failing.
-- **`src/github_actions.dart`** — `WebworkShellActions` where every locator is
-  `github:owner/repo[@branch]/path`, named in the shell's GitHub locator
-  dialog — the same one the desktop root uses — which validates with the
-  locator parser itself rather than a second grammar of its own. A token the
-  shell's storage step asks for is kept for the tab. Save as (D4 §4.4) uses the
-  same repository picker a new document does; its W14 dialog offers the two
+- **`src/repository_actions.dart`** — `WebworkRepositoryActions`, the
+  `WebworkShellActions` where every locator names a repository: a GitHub one
+  (`github:owner/repo[@branch]/path`, through GitHub's API) or a git
+  repository on a server (`git:<url>[#<branch>]::<path>`, D3 §2.5). Both are
+  named through the shell's location picker and `WebworkLocationSteps` — the
+  same dialogs the desktop roots use, validated by the backends' own locator
+  parsers. `webworkBrowserGitProblem` refuses `github.com` in the git dialog,
+  whose git endpoints send no CORS headers, naming the GitHub row that
+  reaches the same repository, and a `file:` repository, which a page cannot
+  open. Git clones are held in memory for the tab. A token the shell's
+  storage step asks for is kept for the tab. Save as (D4 §4.4) uses the
+  same location picker a new document does; its W14 dialog offers the two
   plaintext forms only, because this root registers no KDBX codec. An `.ics` import is a paste box,
   which is the browser's stand-in for a file picker; the export needs no
   stand-in at all, because a download **is** the browser's destination picker —
@@ -182,7 +188,8 @@ See the D3 §5 amendment recorded in `wave1.spec_technical_design.webwork.md`.
 - **`src/annotation_stores.dart`** — the D11 factory with one backend. The
   plaintext sidecar needs a `TomBundleMedium` over a folder, which off a filesystem
   there is nothing to make; it is **refused** with the reason rather than
-  silently substituted, the rule D11 §5 sets.
+  silently substituted, the rule D11 §5 sets. A folder in a git repository
+  outside GitHub has no Issues either, so it has no annotations in a browser.
 - **Printing and the clipboard** — the D5 §7/§8 host hooks are
   `tom_reusable_ui`'s browser halves (`package:tom_reusable_ui/web.dart`), and
   both are *better* in a browser than on the desktop. `tomPrintHtmlInBrowser`
@@ -262,7 +269,7 @@ import 'package:tom_core_storage/web.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
-import 'package:tom_webwork_web/src/github_actions.dart';
+import 'package:tom_webwork_web/src/repository_actions.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -294,7 +301,7 @@ Future<void> main() async {
     ),
     // `ai` omitted: both D13 transports are local processes a tab cannot start.
   );
-  app.actions = WebworkGitHubActions(app);
+  app.actions = WebworkRepositoryActions(app);
   registerWebworkContentViews(app);
 
   runApp(MaterialApp(

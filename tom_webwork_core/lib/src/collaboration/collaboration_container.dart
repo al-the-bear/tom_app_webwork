@@ -11,6 +11,7 @@ library;
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import '../model/annotation.dart';
+import '../model/locator.dart';
 
 /// The canonical file names D11 §4.1 discovers, in precedence order.
 class WebworkCollaborationFiles {
@@ -68,12 +69,8 @@ enum WebworkCollaborationForm {
   bool get isEncrypted => this == WebworkCollaborationForm.kdbx;
 
   /// The locator of this form's file inside [folder].
-  String locatorIn(String folder) =>
-      folder.isEmpty ? fileName : '${_trimSlash(folder)}/$fileName';
+  String locatorIn(String folder) => webworkJoinLocator(folder, fileName);
 }
-
-String _trimSlash(String folder) =>
-    folder.endsWith('/') ? folder.substring(0, folder.length - 1) : folder;
 
 /// What §4.1 found in one folder.
 ///

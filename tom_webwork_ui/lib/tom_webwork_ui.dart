@@ -159,5 +159,7 @@ export 'src/shell/panels/device_settings_sections.dart';
 export 'src/shell/panels/location_settings_sections.dart';
 export 'src/shell/panels/account_settings_sections.dart';
 export 'src/shell/device_settings_controller.dart';
+export 'src/lifecycle/git_locations.dart';
 export 'src/lifecycle/github_locations.dart';
+export 'src/lifecycle/location_steps.dart';
 export 'src/shell/panels/toc_panel.dart';

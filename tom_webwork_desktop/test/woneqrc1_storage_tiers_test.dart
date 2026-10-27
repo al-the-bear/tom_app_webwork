@@ -14,6 +14,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/settings.dart';
+import 'package:tom_core_storage/git.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
@@ -29,14 +30,14 @@ void main() {
   tearDown(() => data.deleteSync(recursive: true));
 
   test(
-      'WONEQRC1-1: both wave-1 tiers, the GitHub one over the device cache '
-      'under <data>/cache [1006]', () async {
+      'WONEQRC1-1: every desktop tier — the local filesystem, GitHub over '
+      'the device cache under <data>/cache, and git [1006]', () async {
     final tiers = webworkDesktopStorageTiers(
       tokens: TomInMemoryTokenSource(const []),
       secrets: TomInMemorySecretStore(),
       dataDirectory: data.path,
     );
-    expect(tiers.backends, hasLength(2));
+    expect(tiers.backends, hasLength(3));
     expect(tiers.backends[0], isA<TomLocalFileSystemStorage>(),
         reason: 'the local filesystem resolves first');
     final gitHub = tiers.backends[1];
@@ -47,6 +48,14 @@ void main() {
         '${data.path}/${WebworkDeviceCache.directoryName}');
     expect(gitHub.handles('github:acme/handbook/doc.webwork.zip'), isTrue);
     expect(tiers.backends[0].handles('github:acme/handbook/doc.webwork.zip'),
+        isFalse);
+    // D3 §2.5: git on a server and in a folder, one backend for both.
+    final git = tiers.backends[2];
+    expect(git, isA<TomGitStorage>());
+    expect(git.handles('git:https://git.example.org/r.git::doc.webwork.zip'),
+        isTrue);
+    expect(git.handles('git:file:///Users/me/notes/::doc.webwork.zip'), isTrue);
+    expect(gitHub.handles('git:https://git.example.org/r.git::d.webwork.zip'),
         isFalse);
 
     // Without a token the tier is registered all the same, and says so: a

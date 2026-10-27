@@ -11,6 +11,8 @@ library;
 
 import 'package:tom_todo_model/tom_todo_model.dart';
 
+import 'locator.dart';
+
 /// Canonical annotation timestamp form: UTC, second precision.
 ///
 /// Identical to the D9 appointment time form on purpose — a collaboration file
@@ -279,8 +281,8 @@ class WebworkAnnotationChange {
 /// property of the storage location, and a consumer that could read it off the
 /// scope would eventually branch on it.
 class WebworkAnnotationScope {
-  /// The folder locator — a local directory path, or a `github:` locator
-  /// naming the repository folder the documents live in.
+  /// The folder locator — a local directory path, or a `github:` or `git:`
+  /// locator naming the repository folder the documents live in.
   final String folder;
 
   const WebworkAnnotationScope(this.folder);
@@ -296,10 +298,20 @@ class WebworkAnnotationScope {
   /// A trailing separator is therefore stripped before the segment is dropped;
   /// otherwise `…/handbook.webwork/` would scope to itself and a bundle would
   /// never share a store with the plain files next to it.
+  ///
+  /// A `git:` locator is cut inside its repository path, never inside its URL:
+  /// a document at the root of `git:<url>::doc` is in the folder `git:<url>::`.
   factory WebworkAnnotationScope.forDocument(String documentLocator) {
     var locator = documentLocator;
     while (locator.length > 1 && locator.endsWith('/')) {
       locator = locator.substring(0, locator.length - 1);
+    }
+    final git = webworkGitLocatorParts(locator);
+    if (git != null) {
+      final cut = git.path.lastIndexOf('/');
+      return WebworkAnnotationScope(
+        '${git.repository}::${cut < 0 ? '' : git.path.substring(0, cut)}',
+      );
     }
     final cut = locator.lastIndexOf('/');
     // No separator at all: a bare filename in the working directory, whose

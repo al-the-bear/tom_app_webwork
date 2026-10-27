@@ -36,10 +36,11 @@ import 'forge_webwork_editor.dart';
 /// from the platform secret store, but the bootstrap binds the document
 /// registry it opens — and the module's diagnostics sink, so a container that
 /// cannot be opened is a problem in Forge's Problems panel.
-typedef WebworkForgeSettingsOpener = Future<WebworkAppSettings> Function(
-  TomKdbxKeyProvider keys,
-  TomDiagnostics diagnostics,
-);
+typedef WebworkForgeSettingsOpener =
+    Future<WebworkAppSettings> Function(
+      TomKdbxKeyProvider keys,
+      TomDiagnostics diagnostics,
+    );
 
 /// The production [WebworkForgeSettingsOpener]: the container in [directory],
 /// its key minted into (and read back from) the platform keychain.
@@ -53,11 +54,11 @@ WebworkForgeSettingsOpener webworkForgeDeviceSettings({
   TomSecretStore secrets = webworkPlatformSecretStore,
 }) =>
     (keys, diagnostics) => WebworkAppSettings.local(
-          keys: keys,
-          secrets: secrets,
-          directory: directory,
-          diagnostics: diagnostics,
-        );
+      keys: keys,
+      secrets: secrets,
+      directory: directory,
+      diagnostics: diagnostics,
+    );
 
 /// What every document state the module creates shares: the keys, which
 /// belong to the user's session rather than to one document, the §6
@@ -82,7 +83,7 @@ class WebworkForgeHosting {
   /// Hosting with keys of its own, a local-filesystem store, no sync loop, no
   /// collaboration, no cache and no diagnostics — for a state that is not one
   /// of the module's documents, such as a tool writing a document. The
-  /// module's own sessions register both wave-1 tiers (D3 §5); a tool
+  /// module's own sessions register every desktop tier (D3 §5); a tool
   /// writing a local file needs the one.
   factory WebworkForgeHosting.fresh() {
     final provider = TomKdbxKeyProvider();
@@ -116,7 +117,7 @@ class WebworkForgeHosting {
   final TomDiagnostics diagnostics;
 
   /// The storage backends this host resolves locators through — the set
-  /// [documents] was built over: both wave-1 tiers for a module session
+  /// [documents] was built over: every desktop tier for a module session
   /// (`webworkDesktopStorageTiers`), the local filesystem alone for a
   /// [WebworkForgeHosting.fresh] one.
   final List<TomStorage> backends;
@@ -161,9 +162,7 @@ class WebworkForgeHosting {
 
   /// The D3 §1.2 `collaboration` write, for a state that carries an
   /// annotation controller — pass it as `persistSettings`.
-  Future<bool> persistCollaboration(
-    WebworkCollaborationSettings value,
-  ) async =>
+  Future<bool> persistCollaboration(WebworkCollaborationSettings value) async =>
       await settings()?.persistCollaboration(value) ?? false;
 
   /// The D3 §1.2 `identity` write, for a state that carries an annotation
@@ -383,13 +382,13 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     WebworkForgeAnnotationStores? annotationStores,
     TomPrintHtml? printHtml,
     TomPlaceOnClipboard? placeOnClipboard,
-  })  : _createApp = createApp ?? webworkForgeDefaultApp,
-        _keyStore = keyStore ?? TomInMemoryKeyStore(),
-        _openSettings = openSettings,
-        _storageTiers = storageTiers ?? webworkForgeStorageTiers,
-        _annotationStores = annotationStores ?? webworkForgeAnnotationStores,
-        _printHtml = printHtml,
-        _placeOnClipboard = placeOnClipboard;
+  }) : _createApp = createApp ?? webworkForgeDefaultApp,
+       _keyStore = keyStore ?? TomInMemoryKeyStore(),
+       _openSettings = openSettings,
+       _storageTiers = storageTiers ?? webworkForgeStorageTiers,
+       _annotationStores = annotationStores ?? webworkForgeAnnotationStores,
+       _printHtml = printHtml,
+       _placeOnClipboard = placeOnClipboard;
 
   /// The Forge shell's navigator — the host's dialog surface (D12 §5). The
   /// key prompt is shown on it; without it a document that needs a key is
@@ -435,8 +434,9 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
 
   /// The D3 §1.2 `tokens` group over the container, consulted lazily because
   /// the container opens after the first document may already be showing.
-  late final WebworkAppTokenSource _tokens =
-      WebworkAppTokenSource(() => _settings);
+  late final WebworkAppTokenSource _tokens = WebworkAppTokenSource(
+    () => _settings,
+  );
 
   /// The session's shared objects, built on [activate] and released on
   /// [deactivate]; null in between.
@@ -450,7 +450,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   WebworkSyncController? get sync => _session?.sync;
 
   /// The storage backends every hosted state resolves locators through —
-  /// both wave-1 tiers (D3 §5) — or null while the module is not active.
+  /// every desktop tier (D3 §5) — or null while the module is not active.
   List<TomStorage>? get storageBackends => _session?.tiers.backends;
 
   /// The session's D3 §3 cache, which its GitHub tier reads through, or null
@@ -477,13 +477,13 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   /// every hosted state; null for a module that keeps no container.
   late final WebworkSettingsStorageStatus? _settingsStorage =
       _openSettings == null
-          ? null
-          : WebworkSettingsStorageStatus(
-              state: WebworkSettingsStorageState.keyPending,
-              location: settingsLocation,
-              onStartFresh: _startFreshSettings,
-              onRetry: _retrySettings,
-            );
+      ? null
+      : WebworkSettingsStorageStatus(
+          state: WebworkSettingsStorageState.keyPending,
+          location: settingsLocation,
+          onStartFresh: _startFreshSettings,
+          onRetry: _retrySettings,
+        );
 
   /// The Forge host's shell actions, built on [activate] from the shell's
   /// dialogs and file system and handed to every hosted state.
@@ -557,8 +557,9 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     _subscriptions
       ..add(shell.systemState.onEditorsChanged.listen(_onEditorsChanged))
       ..add(shell.systemState.onFocusChanged.listen((_) => _refreshActive()))
-      ..add(shell.systemState.onDirtyStateChanged
-          .listen((_) => _refreshActive()));
+      ..add(
+        shell.systemState.onDirtyStateChanged.listen((_) => _refreshActive()),
+      );
     _refreshActive();
   }
 
@@ -625,14 +626,16 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
         // that cannot be read or written — and it is reported rather than
         // absorbed, under the catalogued name for a container that would not
         // open (D3 §7); the bootstrap itself failed, so there may be no file.
-        _diagnostics.log(TomDiagnosticEvent(
-          operation: 'settings.container.unreadable',
-          level: TomDiagnosticLevel.warn,
-          fields: {
-            'locator': ?settingsLocation,
-            'reason': '${error.runtimeType}',
-          },
-        ));
+        _diagnostics.log(
+          TomDiagnosticEvent(
+            operation: 'settings.container.unreadable',
+            level: TomDiagnosticLevel.warn,
+            fields: {
+              'locator': ?settingsLocation,
+              'reason': '${error.runtimeType}',
+            },
+          ),
+        );
         _settingsStorage?.state = WebworkSettingsStorageState.unreadable;
         return;
       }
@@ -708,15 +711,18 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   /// because the container opens after this runs.
   _WebworkForgeSession _openSession() {
     final diagnostics = _diagnostics;
-    // D3 §5: both wave-1 tiers, from the builder the standalone root calls
+    // D3 §5: every desktop tier, from the builder the standalone root calls
     // — the GitHub tier over the D3 §3 cache under the module's directory and
     // the container's `tokens` group. One set for the documents and the
     // collaboration sidecar alike (woneprpc76).
-    final tiers = _storageTiers(WebworkForgeStorage(
-      tokens: _tokens,
-      dataDirectory: dataDirectory,
-      diagnostics: diagnostics,
-    ));
+    final tiers = _storageTiers(
+      WebworkForgeStorage(
+        tokens: _tokens,
+        dataDirectory: dataDirectory,
+        diagnostics: diagnostics,
+        identity: () => _settings?.identity,
+      ),
+    );
     final documents = WebworkDocumentStore(
       backends: tiers.backends,
       codecs: [
@@ -739,16 +745,16 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     final annotations = WebworkAnnotationController(
       settings: WebworkCollaborationSettings(),
       diagnostics: diagnostics,
-      createStore: _annotationStores(WebworkForgeCollaboration(
-        keys: _collaborationKeys,
-        tokens: _tokens,
-        journalMedium: _deviceMedium,
-        storageBackends: tiers.backends,
-        diagnostics: diagnostics,
-      )),
-      convertContainer: webworkCollaborationConverter(
-        keys: _collaborationKeys,
+      createStore: _annotationStores(
+        WebworkForgeCollaboration(
+          keys: _collaborationKeys,
+          tokens: _tokens,
+          journalMedium: _deviceMedium,
+          storageBackends: tiers.backends,
+          diagnostics: diagnostics,
+        ),
       ),
+      convertContainer: webworkCollaborationConverter(keys: _collaborationKeys),
       // D28 §9: the folder's container joins the same loop the documents are
       // on, addressed through the same store a save goes through.
       sync: sync,
@@ -790,27 +796,13 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   /// Registers the folder [locator] sits in as a D3 §1.2 location, as the
   /// standalone root does on open: the group is the list of places Webwork
   /// offers, and a place a document was just opened from is one — the
-  /// repository folder for a `github:` document, the directory for a local
-  /// one.
+  /// repository folder for a `github:` or `git:` document, the directory for
+  /// a local one.
   Future<void> _rememberLocation(String locator) async {
     final settings = _settings;
     if (settings == null) return;
-    if (WebworkStorageTier.of(locator) == WebworkStorageTier.gitHub) {
-      final location = webworkGitHubFolderLocation(locator);
-      if (location != null) await settings.register(location);
-      return;
-    }
-    final trimmed = locator.endsWith('/')
-        ? locator.substring(0, locator.length - 1)
-        : locator;
-    final slash = trimmed.lastIndexOf('/');
-    if (slash <= 0) return;
-    final folder = trimmed.substring(0, slash);
-    final name = folder.substring(folder.lastIndexOf('/') + 1);
-    await settings.register(TomStorageLocation(
-      displayName: name.isEmpty ? folder : name,
-      locator: folder,
-    ));
+    final location = _steps.folderOf(locator);
+    if (location != null) await settings.register(location);
   }
 
   void _onEditorsChanged(EditorListChangeEvent event) {
@@ -837,7 +829,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     _status.value = webwork == null
         ? ''
         : '${webwork.title.value}'
-            '${webwork.isDirty.value ? ' — unsaved changes' : ''}';
+              '${webwork.isDirty.value ? ' — unsaved changes' : ''}';
   }
 
   // ── Opening ──
@@ -879,19 +871,21 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     }
     final session = _session;
     if (session == null) return null;
-    final app = _createApp(WebworkForgeHosting(
-      keys: keys,
-      keyProvider: _keyProvider,
-      diagnostics: _diagnostics,
-      backends: session.tiers.backends,
-      documents: session.documents,
-      sync: session.sync,
-      annotations: session.annotations,
-      tokens: _tokens,
-      cache: session.tiers.cache.controller,
-      settings: () => _settings,
-      settingsStorage: _settingsStorage,
-    ));
+    final app = _createApp(
+      WebworkForgeHosting(
+        keys: keys,
+        keyProvider: _keyProvider,
+        diagnostics: _diagnostics,
+        backends: session.tiers.backends,
+        documents: session.documents,
+        sync: session.sync,
+        annotations: session.annotations,
+        tokens: _tokens,
+        cache: session.tiers.cache.controller,
+        settings: () => _settings,
+        settingsStorage: _settingsStorage,
+      ),
+    );
     _bindHosted(app);
     try {
       final open = await _openPrompting(app, locator);
@@ -907,8 +901,9 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
       // it back: its next step reads a file as text, which no editor it has
       // could show a KeePass database as.
       app.dispose();
-      unawaited(shell.notifications
-          .showWarning(webworkForgeDeclinedMessage(locator)));
+      unawaited(
+        shell.notifications.showWarning(webworkForgeDeclinedMessage(locator)),
+      );
       return null;
     } catch (error) {
       app.dispose();
@@ -947,7 +942,9 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   /// cancels, or when there is no navigator to ask on; the latter rethrows so
   /// the caller reports it.
   Future<WebworkOpenDocument?> _openPrompting(
-      WebworkAppState app, String locator) async {
+    WebworkAppState app,
+    String locator,
+  ) async {
     var prompted = false;
     while (true) {
       try {
@@ -1000,29 +997,35 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     required String host,
     required bool rejected,
   }) async {
-    final token =
-        await showTomTokenDialog(context, host: host, rejected: rejected);
+    final token = await showTomTokenDialog(
+      context,
+      host: host,
+      rejected: rejected,
+    );
     if (token == null) return false;
     await _tokens.storeToken(token);
     return true;
   }
 
-  /// Opens what a picker returned: a `github:` locator as the dialog
-  /// validated it, or a local path when [webworkForgeClaim] claims it — the
+  /// Opens what a picker returned: a `github:` or `git:` locator as the
+  /// dialog validated it, or a local path when [webworkForgeClaim] claims it — the
   /// file pickers cannot filter by double extension, so a picked file is
   /// judged as a file handed over by Forge is, and one that is not a Webwork
   /// container is declined with a sentence rather than failed.
   Future<ForgeWebworkEditor?> _openPicked(String path) async {
-    if (WebworkStorageTier.of(path) == WebworkStorageTier.gitHub) {
+    if (WebworkStorageTier.of(path) != WebworkStorageTier.localFolder) {
       return openDocument(path);
     }
     final shell = _shell;
     final locator = webworkForgeClaim(Uri.file(path));
     if (locator == null) {
       if (shell != null) {
-        unawaited(shell.notifications.showWarning(
+        unawaited(
+          shell.notifications.showWarning(
             '"${path.substring(path.lastIndexOf('/') + 1)}" is not a Webwork '
-            'document.'));
+            'document.',
+          ),
+        );
       }
       return null;
     }
@@ -1053,56 +1056,56 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   /// Enabled while the active editor is on screen (its flows raise dialogs
   /// from its rendering) and the table offers the action at its focus.
   ForgeAction _generated(WebworkAction action) => ForgeAction(
-        id: action.id,
-        label: action.label,
-        icon: action.icon,
-        menu: switch (action.group) {
-          WebworkActionGroup.create => ForgeMenuLocation.file,
-          WebworkActionGroup.fold => ForgeMenuLocation.view,
-          _ => ForgeMenuLocation.edit,
-        },
-        group: 'webwork',
-        execute: (parameters) async {
-          // From a context menu: at the target the menu was opened on, which
-          // need not be the active editor's focus — a row of another
-          // document's tree, a cell the pointer is on.
-          final target = WebworkForgeContextTarget.fromParameters(parameters);
-          if (target != null) {
-            final context = target.flowContext;
-            final app = target.editor.app;
-            if (context == null || !action.offeredAt(app, target.focus)) {
-              return null;
-            }
-            await action.invoke(context, app, target.focus);
-            return null;
-          }
-          return _inActive((context) async {
-            final app = activeEditor.value?.app;
-            if (app == null) return null;
-            final focus = WebworkActionFocus.of(app);
-            if (!action.offeredAt(app, focus)) return null;
-            await action.invoke(context, app, focus);
-            return null;
-          });
-        },
-        isEnabled: () {
-          final app = activeEditor.value?.app;
-          return _hasActiveEditor() &&
-              app != null &&
-              action.offeredAt(app, _focus());
-        },
-        isVisible: () => true,
-        defaultShortcut: switch (action.shortcut) {
-          final s? => ForgeShortcutKey(
-              key: s.key,
-              primaryModifier: true,
-              alt: s.alt,
-              shift: s.shift,
-            ),
-          null => null,
-        },
-        showInContextMenu: true,
-      );
+    id: action.id,
+    label: action.label,
+    icon: action.icon,
+    menu: switch (action.group) {
+      WebworkActionGroup.create => ForgeMenuLocation.file,
+      WebworkActionGroup.fold => ForgeMenuLocation.view,
+      _ => ForgeMenuLocation.edit,
+    },
+    group: 'webwork',
+    execute: (parameters) async {
+      // From a context menu: at the target the menu was opened on, which
+      // need not be the active editor's focus — a row of another
+      // document's tree, a cell the pointer is on.
+      final target = WebworkForgeContextTarget.fromParameters(parameters);
+      if (target != null) {
+        final context = target.flowContext;
+        final app = target.editor.app;
+        if (context == null || !action.offeredAt(app, target.focus)) {
+          return null;
+        }
+        await action.invoke(context, app, target.focus);
+        return null;
+      }
+      return _inActive((context) async {
+        final app = activeEditor.value?.app;
+        if (app == null) return null;
+        final focus = WebworkActionFocus.of(app);
+        if (!action.offeredAt(app, focus)) return null;
+        await action.invoke(context, app, focus);
+        return null;
+      });
+    },
+    isEnabled: () {
+      final app = activeEditor.value?.app;
+      return _hasActiveEditor() &&
+          app != null &&
+          action.offeredAt(app, _focus());
+    },
+    isVisible: () => true,
+    defaultShortcut: switch (action.shortcut) {
+      final s? => ForgeShortcutKey(
+        key: s.key,
+        primaryModifier: true,
+        alt: s.alt,
+        shift: s.shift,
+      ),
+      null => null,
+    },
+    showInContextMenu: true,
+  );
 
   /// The shared vocabulary, generated from the table in its order.
   @visibleForTesting
@@ -1125,8 +1128,10 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     bool showInContextMenu = false,
   }) {
     final entry = webworkHostAction(id);
-    assert(entry.hosts.contains(WebworkActionHost.forge),
-        '$id is not one of the Forge host\'s actions');
+    assert(
+      entry.hosts.contains(WebworkActionHost.forge),
+      '$id is not one of the Forge host\'s actions',
+    );
     return ForgeAction(
       id: id,
       label: entry.label,
@@ -1142,8 +1147,8 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   }
 
   /// The open command: the standalone root's location picker — the
-  /// registered places of either tier as one list, then "a folder on this
-  /// computer" or "a GitHub repository" — on the shell's navigator, then the
+  /// registered places of every tier as one list, then one "somewhere else"
+  /// row per tier — on the shell's navigator, then the
   /// tier's own way of naming the document. With no navigator to show the
   /// picker on, the platform's file dialog alone, as a host with one tier
   /// would offer.
@@ -1154,72 +1159,70 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     execute: (_) async {
       final context = _promptContext();
       final locator = context == null
-          ? await _pickLocalDocument(null)
+          ? await _pickLocalDocument()
           : await _pickOpenLocation(context);
       return locator == null ? null : _openPicked(locator);
     },
     isEnabled: () => _shell != null,
     defaultShortcut: const ForgeShortcutKey(
-        key: LogicalKeyboardKey.keyO, primaryModifier: true, alt: true),
+      key: LogicalKeyboardKey.keyO,
+      primaryModifier: true,
+      alt: true,
+    ),
   );
 
   // ── Locations (D3 §1.2, D4 §6.1) ──
 
-  /// The tiers this host offers: both, as the standalone desktop root does.
-  static const _tiers = [
-    WebworkStorageTier.localFolder,
-    WebworkStorageTier.gitHub,
-  ];
+  /// Every tier, as the standalone desktop root offers them, with the
+  /// platform's dialogs behind the two on this computer.
+  late final WebworkLocationSteps _steps = WebworkLocationSteps(
+    tiers: WebworkStorageTier.values,
+    local: WebworkLocalPickers(
+      directory: ({String? initialDirectory}) => FilePicker.getDirectoryPath(
+        dialogTitle: 'Choose a folder',
+        initialDirectory: initialDirectory,
+      ),
+      containerFile: ({String? initialDirectory}) async =>
+          (await FilePicker.pickFile(
+            dialogTitle:
+                'Open a Webwork document (.webwork.zip / .webwork.kdbx)',
+            initialDirectory: initialDirectory,
+          ))?.path,
+      folderLocation: (folder) {
+        final name = folder.substring(folder.lastIndexOf('/') + 1);
+        return TomStorageLocation(
+          displayName: name.isEmpty ? folder : name,
+          locator: folder,
+        );
+      },
+      parentFolder: (path) {
+        final trimmed = path.endsWith('/')
+            ? path.substring(0, path.length - 1)
+            : path;
+        final slash = trimmed.lastIndexOf('/');
+        return slash <= 0 ? trimmed : trimmed.substring(0, slash);
+      },
+    ),
+  );
 
-  /// Where a document is, in either tier: the location picker, then the
-  /// tier's own way of naming the place.
+  /// Where a document is: the location picker, then the tier's own way of
+  /// naming the place.
   Future<String?> _pickOpenLocation(BuildContext context) async {
-    final pick = await showWebworkLocationPicker(
+    final pick = await _steps.pick(
       context,
       locations: registeredLocations,
       onForget: forgetLocation,
-      tiers: _tiers,
     );
     if (pick == null || !context.mounted) return null;
-    return _pickOpenWithin(context, pick);
+    return _steps.openWithin(context, pick);
   }
 
-  /// The document inside [pick]: the GitHub locator dialog, or the platform's
-  /// file dialogs starting at the picked location.
-  Future<String?> _pickOpenWithin(
-    BuildContext context,
-    WebworkLocationPick pick,
-  ) async {
-    final (tier, start) = switch (pick) {
-      WebworkPickedLocation(:final locator) => (
-          WebworkStorageTier.of(locator),
-          locator,
-        ),
-      WebworkPickElsewhere(:final tier) => (tier, null),
-    };
-    if (tier == WebworkStorageTier.gitHub) {
-      return showWebworkGitHubLocatorDialog(
-        context,
-        title: 'Open a document from GitHub',
-        initial: start == null ? 'github:' : '$start/',
-      );
-    }
-    return _pickLocalDocument(start);
-  }
-
-  /// A local container through the platform's dialogs: a file first (zip /
-  /// kdbx), then a directory (folder bundle).
-  Future<String?> _pickLocalDocument(String? start) async {
-    final picked = await FilePicker.pickFile(
-      dialogTitle: 'Open a Webwork document (.webwork.zip / .webwork.kdbx)',
-      initialDirectory: start,
-    );
-    final file = picked?.path;
-    if (file != null) return file;
-    return FilePicker.getDirectoryPath(
-      dialogTitle: 'Open a Webwork folder bundle (.webwork)',
-      initialDirectory: start,
-    );
+  /// A local container through the platform's dialogs, with no navigator to
+  /// show the picker on: a file first (zip / kdbx), then a directory (folder
+  /// bundle).
+  Future<String?> _pickLocalDocument() async {
+    final local = _steps.local!;
+    return await local.containerFile() ?? await local.directory();
   }
 
   /// D4 §6.1 — the Explorer's LOCATIONS rows: the container's `locations`
@@ -1231,39 +1234,18 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   /// D4 §6.1 — a LOCATIONS row: the tier's own step, started at the place.
   @override
   Future<void> openFrom(BuildContext context, String locator) async {
-    final picked = await _pickOpenWithin(context, WebworkPickedLocation(locator));
+    final picked = await _steps.openWithin(
+      context,
+      WebworkPickedLocation(locator),
+    );
     if (picked != null) await _openPicked(picked);
   }
 
-  /// D4 §5 — the Settings area's Add: "a folder or a repository?", then the
-  /// platform's directory dialog or the GitHub place dialog.
+  /// D4 §5 — the Settings area's Add: which tier, then the tier's way of
+  /// naming a place.
   @override
-  Future<TomStorageLocation?> pickLocation(BuildContext context) async {
-    final pick = await showWebworkLocationPicker(
-      context,
-      locations: const [],
-      onForget: forgetLocation,
-      tiers: _tiers,
-    );
-    if (pick is! WebworkPickElsewhere || !context.mounted) return null;
-    switch (pick.tier) {
-      case WebworkStorageTier.gitHub:
-        return showWebworkGitHubPlaceDialog(
-          context,
-          title: 'Add a GitHub repository',
-        );
-      case WebworkStorageTier.localFolder:
-        final folder = await FilePicker.getDirectoryPath(
-          dialogTitle: 'Add a folder',
-        );
-        if (folder == null) return null;
-        final name = folder.substring(folder.lastIndexOf('/') + 1);
-        return TomStorageLocation(
-          displayName: name.isEmpty ? folder : name,
-          locator: folder,
-        );
-    }
-  }
+  Future<TomStorageLocation?> pickLocation(BuildContext context) =>
+      _steps.place(context, onForget: forgetLocation);
 
   /// D4 §5 — a location the Settings area added or renamed; "not saved"
   /// before the container has been read.
@@ -1314,8 +1296,12 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   late final ForgeAction _conflictsAction = _host(
     'webwork.showConflicts',
     menu: ForgeMenuLocation.view,
-    execute: (_) => _inActive((context) => showWebworkMergeView(context,
-        locator: activeEditor.value?.documentLocator)),
+    execute: (_) => _inActive(
+      (context) => showWebworkMergeView(
+        context,
+        locator: activeEditor.value?.documentLocator,
+      ),
+    ),
     isEnabled: _hasActiveEditor,
   );
 
@@ -1325,13 +1311,12 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   /// these menu entries cannot reach different hosts.
   Future<Object?> _hostCommand(
     Future<void> Function(WebworkShellActions actions, BuildContext context)
-        command,
-  ) =>
-      _inActive((context) async {
-        final actions = activeEditor.value?.app.actions;
-        if (actions != null) await command(actions, context);
-        return null;
-      });
+    command,
+  ) => _inActive((context) async {
+    final actions = activeEditor.value?.app.actions;
+    if (actions != null) await command(actions, context);
+    return null;
+  });
 
   /// D5 §8 print/export of the active section, through the platform print
   /// path or to an HTML file the shell's save dialog picks.
@@ -1383,10 +1368,10 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
 
   @override
   List<ForgeShortcutBinding> get shortcuts => [
-        for (final action in actions)
-          if (action.defaultShortcut != null)
-            ForgeShortcutBinding(action: action, key: action.defaultShortcut!),
-      ];
+    for (final action in actions)
+      if (action.defaultShortcut != null)
+        ForgeShortcutBinding(action: action, key: action.defaultShortcut!),
+  ];
 
   /// The tree-node, cell, card and section context menus (D12 §4.1): one
   /// contribution per shared action **per kind of place it is offered at**
@@ -1398,49 +1383,50 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   /// editor answers `contextTargetAt`.
   @override
   List<ForgeContextMenuContribution> get contextMenus => [
-        for (final (index, action) in sharedActions.indexed)
-          for (final kind in webworkActions[index].focuses)
-            _contribution(kind, action, webworkActions[index]),
-        for (final kind in const [
-          WebworkFocusKind.section,
-          WebworkFocusKind.cell,
-          WebworkFocusKind.card,
-        ])
-          for (final action in [
-            printAction,
-            copyFormattedAction,
-            exportICalendarAction,
-          ])
-            ForgeContextMenuContribution(
-              targetKind: webworkForgeTargetKind(kind),
-              actionId: action.id,
-              group: 'host',
-              isApplicable: (target) =>
-                  WebworkForgeContextTarget.of(target) != null,
-            ),
-      ];
+    for (final (index, action) in sharedActions.indexed)
+      for (final kind in webworkActions[index].focuses)
+        _contribution(kind, action, webworkActions[index]),
+    for (final kind in const [
+      WebworkFocusKind.section,
+      WebworkFocusKind.cell,
+      WebworkFocusKind.card,
+    ])
+      for (final action in [
+        printAction,
+        copyFormattedAction,
+        exportICalendarAction,
+      ])
+        ForgeContextMenuContribution(
+          targetKind: webworkForgeTargetKind(kind),
+          actionId: action.id,
+          group: 'host',
+          isApplicable: (target) =>
+              WebworkForgeContextTarget.of(target) != null,
+        ),
+  ];
 
   ForgeContextMenuContribution _contribution(
     WebworkFocusKind kind,
     ForgeAction action,
     WebworkAction entry,
-  ) =>
-      ForgeContextMenuContribution(
-        targetKind: webworkForgeTargetKind(kind),
-        actionId: action.id,
-        group: entry.group.name,
-        isApplicable: (target) {
-          final webwork = WebworkForgeContextTarget.of(target);
-          return webwork != null && entry.appliesTo(webwork.focus);
-        },
-        label: (target) => webworkSheetActionLabel(
-            entry, WebworkForgeContextTarget.of(target)?.focus.cell),
-        unavailableReason: (target) {
-          final webwork = WebworkForgeContextTarget.of(target);
-          if (webwork == null) return 'Not a Webwork target.';
-          return entry.unavailable(webwork.editor.app, webwork.focus);
-        },
-      );
+  ) => ForgeContextMenuContribution(
+    targetKind: webworkForgeTargetKind(kind),
+    actionId: action.id,
+    group: entry.group.name,
+    isApplicable: (target) {
+      final webwork = WebworkForgeContextTarget.of(target);
+      return webwork != null && entry.appliesTo(webwork.focus);
+    },
+    label: (target) => webworkSheetActionLabel(
+      entry,
+      WebworkForgeContextTarget.of(target)?.focus.cell,
+    ),
+    unavailableReason: (target) {
+      final webwork = WebworkForgeContextTarget.of(target);
+      if (webwork == null) return 'Not a Webwork target.';
+      return entry.unavailable(webwork.editor.app, webwork.focus);
+    },
+  );
 
   /// The editor presenting [app], when this module opened it or it is the
   /// one Forge has active.
@@ -1480,45 +1466,65 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   /// view, not the per-editor `supportsFind` (§3.2).
   @override
   late final List<ForgeView> views = [
-    _WebworkPanelView(this, 'Webwork Explorer', Icons.account_tree_outlined,
-        () => const WebworkExplorerPanel()),
-    _WebworkPanelView(this, 'Webwork Search', Icons.search,
-        () => const WebworkSearchPanel()),
-    _WebworkPanelView(this, 'Webwork Outline', Icons.list_alt,
-        () => const WebworkTocPanel()),
-    _WebworkPanelView(this, 'Webwork Boards', Icons.view_kanban_outlined,
-        () => const WebworkBoardsPanel()),
-    _WebworkPanelView(this, 'Webwork Collaboration', Icons.forum_outlined,
-        () => const WebworkCollaborationPanel()),
+    _WebworkPanelView(
+      this,
+      'Webwork Explorer',
+      Icons.account_tree_outlined,
+      () => const WebworkExplorerPanel(),
+    ),
+    _WebworkPanelView(
+      this,
+      'Webwork Search',
+      Icons.search,
+      () => const WebworkSearchPanel(),
+    ),
+    _WebworkPanelView(
+      this,
+      'Webwork Outline',
+      Icons.list_alt,
+      () => const WebworkTocPanel(),
+    ),
+    _WebworkPanelView(
+      this,
+      'Webwork Boards',
+      Icons.view_kanban_outlined,
+      () => const WebworkBoardsPanel(),
+    ),
+    _WebworkPanelView(
+      this,
+      'Webwork Collaboration',
+      Icons.forum_outlined,
+      () => const WebworkCollaborationPanel(),
+    ),
   ];
 
   @override
   List<StatusBarItem> get statusBarItems => [
-        StatusBarItem(
-          text: _status,
-          icon: Icons.account_tree_outlined,
-          alignment: StatusBarAlignment.right,
-          tooltip: 'The active Webwork document',
-          isActive: (state) => state.activeEditor is ForgeWebworkEditor,
-        ),
-      ];
+    StatusBarItem(
+      text: _status,
+      icon: Icons.account_tree_outlined,
+      alignment: StatusBarAlignment.right,
+      tooltip: 'The active Webwork document',
+      isActive: (state) => state.activeEditor is ForgeWebworkEditor,
+    ),
+  ];
 
   @override
   List<ForgeConfigPanel> get configPanels => [
-        ForgeConfigPanel(
-          id: 'webwork',
-          title: 'Webwork',
-          icon: Icons.account_tree_outlined,
-          priority: 100,
-          builder: (context) => _ActiveScope(
-            module: this,
-            // The panel is a list of its own; wrapping it in a scroll view
-            // would hand it an unbounded height.
-            child: () => const WebworkSettingsPanel(),
-            empty: 'Open a Webwork document to see its settings.',
-          ),
-        ),
-      ];
+    ForgeConfigPanel(
+      id: 'webwork',
+      title: 'Webwork',
+      icon: Icons.account_tree_outlined,
+      priority: 100,
+      builder: (context) => _ActiveScope(
+        module: this,
+        // The panel is a list of its own; wrapping it in a scroll view
+        // would hand it an unbounded height.
+        child: () => const WebworkSettingsPanel(),
+        empty: 'Open a Webwork document to see its settings.',
+      ),
+    ),
+  ];
 }
 
 /// What the D3 §5 storage tiers a module is given are built over — the
@@ -1529,10 +1535,15 @@ class WebworkForgeStorage {
     required this.tokens,
     required this.dataDirectory,
     required this.diagnostics,
+    required this.identity,
   });
 
-  /// The D3 §1.2 `tokens` group, for the GitHub tier.
+  /// The D3 §1.2 `tokens` group, for the GitHub and git tiers.
   final TomTokenSource tokens;
+
+  /// The D3 §1.2 `identity`, which git commits are by; null until the
+  /// module's settings have been read.
+  final TomIdentity? Function() identity;
 
   /// Where the cache lives, or null for a cache kept in memory.
   final String? dataDirectory;
@@ -1543,22 +1554,21 @@ class WebworkForgeStorage {
 /// Builds the module's storage tiers. The desktop ones unless a test says
 /// otherwise — the same builder the standalone root calls, so the two desktop
 /// hosts cannot drift into two tier sets (woneqrc1).
-typedef WebworkForgeStorageTiers = WebworkDesktopStorageTiers Function(
-  WebworkForgeStorage storage,
-);
+typedef WebworkForgeStorageTiers =
+    WebworkDesktopStorageTiers Function(WebworkForgeStorage storage);
 
-/// The production [WebworkForgeStorageTiers]: `tom_webwork_desktop`'s both
-/// wave-1 tiers, the cache sealed — when the device asks — under the platform
+/// The production [WebworkForgeStorageTiers]: `tom_webwork_desktop`'s
+/// desktop tiers, the cache sealed — when the device asks — under the platform
 /// keychain.
 WebworkDesktopStorageTiers webworkForgeStorageTiers(
   WebworkForgeStorage storage,
-) =>
-    webworkDesktopStorageTiers(
-      tokens: storage.tokens,
-      secrets: webworkPlatformSecretStore,
-      dataDirectory: storage.dataDirectory,
-      diagnostics: storage.diagnostics,
-    );
+) => webworkDesktopStorageTiers(
+  tokens: storage.tokens,
+  secrets: webworkPlatformSecretStore,
+  dataDirectory: storage.dataDirectory,
+  diagnostics: storage.diagnostics,
+  committer: storage.identity,
+);
 
 /// What the D11 store factory a module is given is built over — the
 /// module's collaboration key registry, its token source, the journal medium
@@ -1591,22 +1601,22 @@ class WebworkForgeCollaboration {
 /// Builds the module's D11 store factory. The desktop one unless a test says
 /// otherwise — the same builder the standalone root calls, so the two desktop
 /// hosts cannot drift into two refusal policies.
-typedef WebworkForgeAnnotationStores = WebworkAnnotationStoreFactory Function(
-  WebworkForgeCollaboration collaboration,
-);
+typedef WebworkForgeAnnotationStores =
+    WebworkAnnotationStoreFactory Function(
+      WebworkForgeCollaboration collaboration,
+    );
 
 /// The production [WebworkForgeAnnotationStores]: `tom_webwork_desktop`'s
 /// factory over the module's transports.
 WebworkAnnotationStoreFactory webworkForgeAnnotationStores(
   WebworkForgeCollaboration collaboration,
-) =>
-    webworkAnnotationStores(
-      keys: collaboration.keys,
-      tokens: collaboration.tokens,
-      journalMedium: collaboration.journalMedium,
-      storageBackends: collaboration.storageBackends,
-      diagnostics: collaboration.diagnostics,
-    );
+) => webworkAnnotationStores(
+  keys: collaboration.keys,
+  tokens: collaboration.tokens,
+  journalMedium: collaboration.journalMedium,
+  storageBackends: collaboration.storageBackends,
+  diagnostics: collaboration.diagnostics,
+);
 
 /// The objects one Forge session shares across every document it hosts.
 class _WebworkForgeSession {
@@ -1674,7 +1684,7 @@ class _ActiveScope extends StatelessWidget {
 /// One of D4's activity areas contributed as a Forge view (§4.1).
 class _WebworkPanelView extends ForgeView {
   _WebworkPanelView(this.module, String title, this.icon, this.panel)
-      : title = ValueNotifier<String>(title);
+    : title = ValueNotifier<String>(title);
 
   final WebworkForgeModule module;
   final Widget Function() panel;
@@ -1693,10 +1703,10 @@ class _WebworkPanelView extends ForgeView {
 
   @override
   Widget buildMain(BuildContext context) => _ActiveScope(
-        module: module,
-        child: panel,
-        empty: 'No Webwork document is active.',
-      );
+    module: module,
+    child: panel,
+    empty: 'No Webwork document is active.',
+  );
 
   @override
   Widget buildCopy(BuildContext context) => buildMain(context);
