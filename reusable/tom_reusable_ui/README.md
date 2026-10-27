@@ -269,3 +269,17 @@ screen until asked, the copy through the host and the masked raw view, the
 YAML tree, selection, parse error and schema findings, and the Markdown
 reader, outline, find, links through the host, images read through the file
 system, and rich editing offered only where its check passes.
+
+`web.dart`'s browser halves are executed on Chrome: `test/browser/` holds
+`@TestOn('browser')` files, and `test/browser_suite_test.dart` runs them with
+`flutter test --platform chrome` from the ordinary `flutter test`
+(`tom_test_support`'s `TomBrowserSuite`; `TOM_SKIP_BROWSER_TESTS=1` turns it
+off on a machine without Chrome). `print_test.dart` checks that
+`tomPrintHtmlInBrowser` appends one hidden frame whose `srcdoc` is the given
+HTML, asks that frame's window to print once, with `print()` replaced by a
+recorder so no dialog opens, and removes the frame afterwards.
+`clipboard_test.dart` checks that `tomPlaceOnBrowserClipboard` hands
+`navigator.clipboard.write` one `ClipboardItem` carrying exactly `text/html`
+and `text/plain` with the given contents, with `write` replaced by a recorder
+so no permission prompt opens and nobody's clipboard is touched, and that a
+rejected write answers `failed`.
