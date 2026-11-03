@@ -23,6 +23,7 @@ import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 
 import 'package:tom_test_support/github_live.dart';
+import 'package:tom_test_support/settle.dart';
 
 export 'package:tom_test_support/github_live.dart';
 
@@ -480,74 +481,13 @@ Future<List<GitHubGitCommit>> gitHubCommitChain(
 
 // ── Settling a read after a write ────────────────────────────────────────────
 
-/// How long a live suite waits for GitHub to serve back something it just
-/// wrote, before declaring that the remote has not converged.
+/// The settles below are `package:tom_test_support/settle.dart`'s one loop
+/// and one policy ([tomLiveSettleTimeout], [tomLiveSettleSlowAfter]), shared
+/// with every other package's live suites: "settled" is a property of the
+/// remote, not of the suite asking.
 ///
-/// **One constant for every settle**, because "settled" is a property of the
-/// remote, not of the caller: two suites disagreeing about how long GitHub is
-/// allowed to take would mean one of them is measuring the other's patience.
-/// Thirty seconds is far beyond anything observed (a replica normally catches
-/// up inside two), so exceeding it is a finding rather than a slow day.
-const liveSettleTimeout = Duration(seconds: 30);
-
-/// Above this, a settle that **succeeded** says what it cost.
-///
-/// The settles are silent on success, so a run in which every one needed
-/// twelve seconds and a run in which every one returned on the first read look
-/// identical — and a read-your-writes window that is widening shows up first as
-/// a [liveSettleTimeout] failure, with no earlier signal that it had been
-/// creeping toward it. Two seconds is above the ordinary case (a replica
-/// normally catches up inside two) and far below the deadline. The line is an
-/// observation, not a warning: colouring a slow settle as a fault teaches
-/// people to filter it.
-const liveSettleSlowAfter = Duration(seconds: 2);
-
-/// The shared poll cadence behind every settle helper.
-///
-/// Backoff rather than a fixed interval so the common case — visible on the
-/// first or second look — costs almost nothing, while a genuinely lagging
-/// replica is not hammered for thirty seconds.
-class _Settle {
-  static const _first = Duration(milliseconds: 200);
-  static const _cap = Duration(seconds: 2);
-
-  final DateTime _deadline;
-  final DateTime _started = DateTime.now();
-  Duration _delay = _first;
-  int attempts = 0;
-
-  _Settle(Duration timeout) : _deadline = DateTime.now().add(timeout);
-
-  /// Says what a successful settle cost, once, when it took longer than
-  /// [slowAfter]; silent otherwise. [what] names what was waited for.
-  void reportIfSlow(String what, Duration slowAfter) {
-    if (elapsed <= slowAfter) return;
-    // ignore: avoid_print — the observation is the point of this line.
-    print('live settle: $what became visible after $spent');
-  }
-
-  Duration get elapsed => DateTime.now().difference(_started);
-
-  bool get expired => !DateTime.now().isBefore(_deadline);
-
-  Future<void> wait() async {
-    attempts++;
-    await Future<void>.delayed(_delay);
-    final next = _delay * 1.5;
-    _delay = next > _cap ? _cap : next;
-  }
-
-  String get spent => '${attempts + 1} reads over '
-      '${(elapsed.inMilliseconds / 1000).toStringAsFixed(1)} s';
-}
-
-/// The one poll loop behind every settle helper.
-///
-/// Reads with [read] until [done] accepts the value, backing off between
-/// looks; fails with [describeFailure]'s message at [timeout], and on success
-/// reports the cost when it exceeded [slowAfter]. One loop, so the three
-/// helpers cannot disagree about how a settle ends — the failure message and
-/// the success report are both said here, from the same numbers.
+/// A timeout is reported through `fail`, so the test framework shows the
+/// settle's own sentence rather than an exception's.
 Future<T> _settleUntil<T>({
   required String what,
   required Future<T> Function() read,
@@ -556,15 +496,17 @@ Future<T> _settleUntil<T>({
   required Duration timeout,
   required Duration slowAfter,
 }) async {
-  final settle = _Settle(timeout);
-  while (true) {
-    final value = await read();
-    if (done(value)) {
-      settle.reportIfSlow(what, slowAfter);
-      return value;
-    }
-    if (settle.expired) fail(describeFailure(value, settle.spent));
-    await settle.wait();
+  try {
+    return await tomSettleUntil<T>(
+      what: what,
+      read: read,
+      done: done,
+      describeFailure: describeFailure,
+      timeout: timeout,
+      slowAfter: slowAfter,
+    );
+  } on TomSettleTimeout catch (e) {
+    fail(e.message);
   }
 }
 
@@ -600,8 +542,8 @@ Future<void> settleObject(
   TomStorage reader,
   String locator, {
   required String expected,
-  Duration timeout = liveSettleTimeout,
-  Duration slowAfter = liveSettleSlowAfter,
+  Duration timeout = tomLiveSettleTimeout,
+  Duration slowAfter = tomLiveSettleSlowAfter,
 }) =>
     _settleUntil<String?>(
       what: locator,
@@ -635,8 +577,8 @@ Future<String> settleBranchPast(
   required String repo,
   required String branch,
   required String previous,
-  Duration timeout = liveSettleTimeout,
-  Duration slowAfter = liveSettleSlowAfter,
+  Duration timeout = tomLiveSettleTimeout,
+  Duration slowAfter = tomLiveSettleSlowAfter,
 }) async =>
     (await _settleUntil<String?>(
       what: 'branch $owner/$repo@$branch',
@@ -667,8 +609,8 @@ Future<List<GitHubGitCommit>> settleCommitCount(
   required String repo,
   required String branch,
   required int expected,
-  Duration timeout = liveSettleTimeout,
-  Duration slowAfter = liveSettleSlowAfter,
+  Duration timeout = tomLiveSettleTimeout,
+  Duration slowAfter = tomLiveSettleSlowAfter,
 }) =>
     _settleUntil<List<GitHubGitCommit>>(
       what: 'history of $owner/$repo@$branch',
