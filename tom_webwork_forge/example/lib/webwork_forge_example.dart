@@ -73,6 +73,7 @@ class WebworkForgeExampleHost {
     ForgeView view(String title) =>
         webwork.views.firstWhere((v) => v.title.value == title);
     final application = ForgeApplication(
+      id: 'webwork-in-forge',
       title: 'Webwork in Forge',
       workspaceFolder: workspace.uri.pathSegments
           .lastWhere((s) => s.isNotEmpty, orElse: () => workspace.path),
@@ -120,6 +121,7 @@ class WebworkForgeExampleHost {
         middlePanels: const [MiddlePanelConfig()],
       ),
     );
+    shell.applications.add(application);
     return WebworkForgeExampleHost._(
       workspace: workspace,
       shell: shell,
@@ -246,7 +248,6 @@ class WebworkForgeExampleAppState extends State<WebworkForgeExampleApp> {
           : ForgeShellScaffold(
               key: ObjectKey(host),
               shell: host.shell,
-              application: host.application,
               layoutController: host.shell.layout as DefaultLayoutController,
               systemState: host.shell.systemState as DefaultSystemState,
               statusBarController: host.shell.statusBar,

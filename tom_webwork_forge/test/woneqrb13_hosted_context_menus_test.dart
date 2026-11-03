@@ -173,6 +173,7 @@ class _Hosted {
       (v) => v.title.value == 'Webwork Explorer',
     );
     final application = ForgeApplication(
+      id: 'woneqrb13',
       title: 'woneqrb13',
       layout: PanelLayout(
         leftPanel: PanelConfig(
@@ -190,6 +191,7 @@ class _Hosted {
         middlePanels: const [MiddlePanelConfig()],
       ),
     );
+    shell.applications.add(application);
     (shell.layout as DefaultLayoutController).openEditor(editor, editor.uri);
     return _Hosted._(shell, module, app, editor, application, navigatorKey);
   }
@@ -198,7 +200,6 @@ class _Hosted {
     navigatorKey: navigatorKey,
     home: ForgeShellScaffold(
       shell: shell,
-      application: application,
       layoutController: shell.layout as DefaultLayoutController,
       systemState: shell.systemState as DefaultSystemState,
       statusBarController: shell.statusBar,
