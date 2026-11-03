@@ -97,13 +97,14 @@ void main() {
 
     final sent = p.transport.received.single;
     expect(
-      sent.context,
+      sent.prompt,
       startsWith('# Chapter\n\nBody.\n\n'),
       reason: 'the material first, the caveat about it second',
     );
-    expect(sent.wirePrompt, contains('sib-1'));
-    expect(sent.wirePrompt, contains('off-1'));
-    expect(sent.wirePrompt, contains('AI is switched off'));
+    expect(sent.prompt, contains('sib-1'));
+    expect(sent.prompt, contains('off-1'));
+    expect(sent.prompt, contains('AI is switched off'));
+    expect(sent.prompt, endsWith('Summarize.'));
   });
 
   test('WONEQR51-4e: a complete context goes out untouched', () async {
@@ -117,7 +118,7 @@ void main() {
         ),
       ),
     ).drain<void>();
-    expect(p.transport.received.single.context, '# Chapter\n\nBody.');
+    expect(p.transport.received.single.prompt, '# Chapter\n\nBody.\n\nGo on.');
   });
 
   test(

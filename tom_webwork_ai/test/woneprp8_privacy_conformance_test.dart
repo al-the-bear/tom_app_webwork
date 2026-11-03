@@ -202,13 +202,13 @@ void main() {
     });
 
     test('the transport seam offers no way to reach a document at all', () {
-      // The structural half of the argument. A completion request carries two
-      // strings and nothing else, so below this line there is no accessor
+      // The structural half of the argument. A completion request carries
+      // text and nothing else, so below this line there is no accessor
       // through which a section — password or otherwise — could be read. The
       // rule is enforced by the shape of the type, not by a check somebody has
       // to remember to write.
-      const request = AgentSdkCompletionRequest(prompt: 'p', context: 'c');
-      expect(request.wirePrompt, 'p\n\n---\n\nc');
+      const request = AgentSdkCompletionRequest(prompt: 'c\n\np');
+      expect(request.prompt, 'c\n\np');
     });
   });
 
