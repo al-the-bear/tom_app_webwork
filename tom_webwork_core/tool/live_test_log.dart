@@ -7,8 +7,10 @@
 /// output was lost once already.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:tom_test_support/process_tree.dart';
 
 /// The live suites, by convention: `test/**/*live*_test.dart`, the name
 /// deciding and not the folder.
@@ -782,4 +784,57 @@ String renderLiveHistory(List<LiveInvocation> history, {DateTime? since}) {
     );
   }
   return out.toString();
+}
+
+/// Runs [executable] with [arguments], and kills what of its process tree
+/// outlives it.
+///
+/// The tree is read every two seconds while the child runs, so a host it
+/// started is known even when the tool itself is killed and the host is
+/// reparented; whatever in the tree is still alive once the child has exited
+/// is killed. Nothing outside the tree is touched. POSIX only: on Windows
+/// nothing is reaped.
+Future<({int exitCode, List<int> stdout, List<int> stderr, List<int> reaped})>
+runReapingOwnTree(
+  String executable,
+  List<String> arguments, {
+  required String workingDirectory,
+  required Map<String, String> environment,
+}) async {
+  final child = await Process.start(
+    executable,
+    arguments,
+    workingDirectory: workingDirectory,
+    environment: environment,
+  );
+  final out = <int>[], err = <int>[];
+  final outDone = child.stdout.listen(out.addAll).asFuture<void>();
+  final errDone = child.stderr.listen(err.addAll).asFuture<void>();
+  final tree = <int>{};
+  Timer? sampler;
+  if (!Platform.isWindows) {
+    void sample() {
+      try {
+        tree.addAll(processTreeOf(child.pid));
+      } on ProcessException {
+        // The child went between two `pgrep`s; what was read stands.
+      }
+    }
+
+    sample();
+    sampler = Timer.periodic(const Duration(seconds: 2), (_) => sample());
+  }
+  final code = await child.exitCode;
+  sampler?.cancel();
+  // Reaped before the output is drained: a process left behind can hold the
+  // child's stdout open, and waiting for the pipes first would wait for it to
+  // end on its own.
+  final reaped = <int>[];
+  if (!Platform.isWindows) {
+    for (final pid in aliveAmong(tree.difference({child.pid}))) {
+      if (Process.killPid(pid, ProcessSignal.sigterm)) reaped.add(pid);
+    }
+  }
+  await Future.wait([outDone, errDone]);
+  return (exitCode: code, stdout: out, stderr: err, reaped: reaped);
 }

@@ -267,11 +267,14 @@ Future<int> _run(List<String> args) async {
       // assertion, no exception and no stderr, which is the shape of a machine
       // running out of something rather than of a test failing.
       //
-      // Reaped by difference, never by pattern: only a tester that appeared
-      // during *this* invocation and outlived it is killed, so a developer's
-      // unrelated `flutter test` in another window is untouched.
-      final before = group.isFlutter ? _liveTesterPids() : const <int>{};
-      final result = await Process.run(
+      // Reaped from the child's own process tree, never by name: the tree is
+      // read while the child runs (a killed tool's host is reparented and can
+      // no longer be found from it), and what in it outlives the child is
+      // killed. Reaping every `flutter_tester` that *appeared* during the run
+      // killed the hosts of any `flutter test` running beside it — another
+      // window's, another session's, a full suite run measured at the same
+      // time (wonecmpc12).
+      final result = await runReapingOwnTree(
         group.isFlutter ? flutter! : Platform.resolvedExecutable,
         [
           'test',
@@ -320,27 +323,16 @@ Future<int> _run(List<String> args) async {
           tomLiveVar: '1',
           if (scale) scaleOptInVar: '1',
         },
-        // Merged, and in order: a failure's message and the request that
-        // caused it are the same story.
-        stdoutEncoding: null,
-        stderrEncoding: null,
       );
-      var leaked = 0;
-      if (group.isFlutter) {
-        final reaped = _reapLeakedTesters(before);
-        leaked = reaped.length;
-        if (reaped.isNotEmpty) {
-          buffer.writeln(
-            'run_live_tests: reaped ${reaped.length} leaked '
-            'flutter_tester process(es) left by `flutter test`: '
-            '${reaped.join(', ')}',
-          );
-        }
+      final leaked = result.reaped.length;
+      if (leaked > 0) {
+        buffer.writeln(
+          'run_live_tests: reaped $leaked leaked process(es) left in '
+          'the `${group.isFlutter ? 'flutter' : 'dart'} test` tree: '
+          '${result.reaped.join(', ')}',
+        );
       }
-      final text = decodeProcessOutput(
-        result.stdout as List<int>,
-        result.stderr as List<int>,
-      );
+      final text = decodeProcessOutput(result.stdout, result.stderr);
       buffer.writeln(
         '$livePackageHeaderPrefix${group.package} '
         '─────────────────────────────',
@@ -470,33 +462,4 @@ String? _flutterExecutable() {
   if (which.exitCode != 0) return null;
   final found = (which.stdout as String).trim().split('\n').first.trim();
   return found.isEmpty ? null : found;
-}
-
-/// The `flutter_tester` processes alive right now.
-///
-/// An empty set is ambiguous — no testers, or no `pgrep` — so the caller only
-/// ever uses it as a *baseline* to subtract, which makes both readings safe:
-/// with no `pgrep` the difference is empty too and nothing is killed.
-Set<int> _liveTesterPids() {
-  if (Platform.isWindows) return const {};
-  try {
-    final result = Process.runSync('pgrep', ['-f', 'flutter_tester']);
-    if (result.exitCode != 0) return const {};
-    return {
-      for (final line in (result.stdout as String).split('\n'))
-        if (int.tryParse(line.trim()) != null) int.parse(line.trim()),
-    };
-  } on ProcessException {
-    return const {};
-  }
-}
-
-/// Kills every `flutter_tester` that appeared since [before] and is still alive.
-List<int> _reapLeakedTesters(Set<int> before) {
-  final leaked = _liveTesterPids().difference(before);
-  final killed = <int>[];
-  for (final pid in leaked) {
-    if (Process.killPid(pid, ProcessSignal.sigterm)) killed.add(pid);
-  }
-  return killed;
 }

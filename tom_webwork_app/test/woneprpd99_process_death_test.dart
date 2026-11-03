@@ -29,17 +29,36 @@
 /// machine by name, which killed whatever test ran beside this one in a
 /// parallel run (WONEPRPD156-A1's "did not complete") and other sessions'
 /// runs as well. A process is never matched by its name.
+///
+/// **What a probe takes, and its bound.** One budget per probe, from spawning
+/// the child `flutter test` to its exit, so a slow compile is not handed a
+/// second full deadline; when it runs out the child's tree is killed and the
+/// failure names the phase and the time spent. Measured on mbp on 2026-11-03
+/// across fifteen full `tom_webwork_app` runs, five of them with a full live run
+/// beside them: the child's test started after 2.8–15.0 s (compiling the
+/// probe is the load-dependent part) and the child exited after 3.1–18.1 s.
+/// The bound, [_childDeadline], is 90 s — about five times the worst — and
+/// the file's harness bound six minutes, more than twice that (seam
+/// TEST-DEADLINE). The last five runs, on the file as it stands, passed
+/// D99-03 consecutively.
+///
+/// Two of the five runs beside a live run failed for a reason that was not
+/// this file: the live runner beside them reaped every `flutter_tester` that
+/// appeared during its own run, by name, and killed theirs. It now reaps only its own child's
+/// tree (`runReapingOwnTree`), so a full run beside a live run is not cut off.
 @Timeout(Duration(minutes: 6))
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'support/process_tree.dart';
+import 'package:tom_test_support/process_tree.dart';
 
-/// The longest this file waits for one child `flutter test` to settle.
+/// The longest one probe may take, from spawning the child `flutter test` to
+/// its exit: compile, start, and end.
 const _childDeadline = Duration(seconds: 90);
 
 void main() {
@@ -53,6 +72,7 @@ void main() {
   /// SIGKILLed tool's children are reparented and cannot be found from it
   /// afterwards. What outlives the tool is what leaked, and is reaped.
   Future<_Outcome> probe(String mode, {ProcessSignal? signal}) async {
+    final clock = Stopwatch()..start();
     final child = await Process.start(
       flutter,
       [
@@ -66,16 +86,27 @@ void main() {
     final out = <int>[], err = <int>[];
     final outDone = child.stdout.listen(out.addAll).asFuture<void>();
     final errDone = child.stderr.listen(err.addAll).asFuture<void>();
-    final deadline = DateTime.now().add(_childDeadline);
-    while (!utf8.decode(out, allowMalformed: true).contains('P1:')) {
-      if (DateTime.now().isAfter(deadline)) {
-        for (final pid in processTreeOf(child.pid)) {
-          Process.killPid(pid, ProcessSignal.sigkill);
-        }
-        fail('the probe never started its test');
+
+    /// Ends a child that overran [_childDeadline]: its whole tree, so a
+    /// timed-out probe leaves nothing running, and a failure that says which
+    /// phase it was in and how long it had taken.
+    Never overran(String phase) {
+      for (final pid in processTreeOf(child.pid)) {
+        Process.killPid(pid, ProcessSignal.sigkill);
       }
+      fail(
+        'the probe ($mode) overran ${_childDeadline.inSeconds} s $phase, '
+        'after ${clock.elapsed.inSeconds} s',
+      );
+    }
+
+    // Phase 1: the child compiles the probe and starts its test. Under a full
+    // run this is the slow, load-dependent part.
+    while (!utf8.decode(out, allowMalformed: true).contains('P1:')) {
+      if (clock.elapsed > _childDeadline) overran('before its test started');
       await Future<void>.delayed(const Duration(milliseconds: 200));
     }
+    final started = clock.elapsed;
     final tree = processTreeOf(child.pid);
     if (signal != null) {
       // Into the test body, so the host is busy when the tool goes.
@@ -83,7 +114,21 @@ void main() {
       tree.addAll(processTreeOf(child.pid));
       Process.killPid(child.pid, signal);
     }
-    final code = await child.exitCode.timeout(_childDeadline);
+    // Phase 2: the child ends — on its own, or on the signal. One budget for
+    // both phases, so a slow compile is not given a second full deadline.
+    int? code;
+    unawaited(child.exitCode.then((c) => code = c));
+    while (code == null) {
+      if (clock.elapsed > _childDeadline) overran('before it exited');
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    final exited = clock.elapsed;
+    // ignore: avoid_print
+    print(
+      'D99 timing ($mode${signal == null ? '' : ', $signal'}): test started '
+      'after ${started.inMilliseconds} ms, child exited after '
+      '${exited.inMilliseconds} ms',
+    );
     await Future.wait([
       outDone,
       errDone,
@@ -96,7 +141,7 @@ void main() {
       Process.killPid(pid, ProcessSignal.sigkill);
     }
     return _Outcome(
-      exitCode: code,
+      exitCode: code!,
       stdout: utf8.decode(out, allowMalformed: true),
       stderr: utf8.decode(err, allowMalformed: true),
       leakedHosts: leaked.length,
