@@ -59,6 +59,13 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  # The in-memory git server and a bare repository on disk, for the git
+  # folder's collaboration-file test.
+  tom_git:
+    path: ../../tom_ai/basics/tom_git
+  # The D28 engine the folder's sync unit runs under, in the same test.
+  tom_core_sync:
+    path: ../../tom_ai/core_extension/tom_core_sync
   # The repository-root walk the runner check uses.
   tom_test_support:
     path: ../../tom_ai/basics/tom_test_support
