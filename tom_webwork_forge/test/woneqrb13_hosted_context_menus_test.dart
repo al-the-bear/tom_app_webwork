@@ -174,7 +174,7 @@ class _Hosted {
     );
     final application = ForgeApplication(
       title: 'woneqrb13',
-      layout: ApplicationLayout(
+      layout: PanelLayout(
         leftPanel: PanelConfig(
           initialSize: 320,
           tabs: [

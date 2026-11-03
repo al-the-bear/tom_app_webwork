@@ -76,7 +76,7 @@ class WebworkForgeExampleHost {
       title: 'Webwork in Forge',
       workspaceFolder: workspace.uri.pathSegments
           .lastWhere((s) => s.isNotEmpty, orElse: () => workspace.path),
-      layout: ApplicationLayout(
+      layout: PanelLayout(
         leftPanel: PanelConfig(
           initialSize: 260,
           tabs: [
