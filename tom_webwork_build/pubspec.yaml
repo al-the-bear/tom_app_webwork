@@ -5,7 +5,7 @@ description: >-
   repository by a person, with every package's full log kept. Tooling; not
   part of any shipped root. License: GPL-3.0-or-later.
 publish_to: none
-version: 0.3.0
+version: 0.4.0
 repository: https://github.com/al-the-bear/tom_app_webwork
 
 environment:

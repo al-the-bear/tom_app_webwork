@@ -21,18 +21,26 @@
 /// two callers is what keeps a tier from existing in one host's list and not
 /// the other's (woneqrc1).
 ///
+/// The D34 §4.1 formula backend a desktop root chooses before its first frame
+/// (`selectWebworkFormulaBackend`, from the device's settings) and the D35 §6
+/// audit stream it opens (`openWebworkAuditLog`) are here for the same
+/// reason: both desktop roots — the standalone app and Webforge — call them.
+///
 /// What is **not** here is anything a composition root decides on its own —
 /// no codec registration, no AI transport, no choice of collaboration
-/// backend. A host still states what its build contains; this package
+/// backend. A host still states what its build contains — it is the root
+/// that calls the formula-backend selection or does not; this package
 /// supplies capabilities it binds, and builds what both hosts have already
 /// decided to register.
 library;
 
 export 'src/annotation_stores.dart';
 export 'src/app_settings.dart';
+export 'src/audit_log.dart';
 export 'src/clipboard_channel.dart';
 export 'src/device_binding.dart';
 export 'src/device_cache.dart';
+export 'src/formula_backend.dart';
 export 'src/secret_store.dart';
 export 'src/storage_tiers.dart';
 export 'src/trail_directory.dart';

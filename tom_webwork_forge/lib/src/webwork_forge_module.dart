@@ -59,14 +59,21 @@ typedef WebworkForgeSettingsOpener =
 /// Webwork device state lives — exactly as it is the standalone root's. The
 /// container is Webwork's own file in Webwork's own format; nothing reaches
 /// Forge's configuration, module storage or secret store.
+///
+/// [device] is the host's object for the device file, when the host read it
+/// before the first frame (the formula-backend choice does): one object per
+/// file, because its writes are queued on the object and two would refuse
+/// each other's. Null reads the file here.
 WebworkForgeSettingsOpener webworkForgeDeviceSettings({
   required String directory,
   TomSecretStore secrets = webworkPlatformSecretStore,
+  TomDeviceSettings? device,
 }) =>
     (keys, diagnostics) => WebworkAppSettings.local(
       keys: keys,
       secrets: secrets,
       directory: directory,
+      device: device,
       diagnostics: diagnostics,
     );
 

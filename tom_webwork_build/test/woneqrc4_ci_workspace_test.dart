@@ -99,7 +99,7 @@ void main() {
         containsAll([
           'tom_webwork_core',
           'tom_webwork_build',
-          'tom_webwork_forge/example',
+          'tom_webwork_webforge',
           'reusable/tom_reusable_ui',
         ]),
       );

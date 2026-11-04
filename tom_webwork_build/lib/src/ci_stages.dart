@@ -36,8 +36,12 @@ const Map<String, String> webworkCiStageDescriptions = {
       'the golden suites and the UI flows (tags golden, ui-flow) on macOS; '
       'prints where the failure diffs and the screenshots are',
   'web': 'flutter build web --release in tom_webwork_web',
-  'desktop': "the host's release build of tom_webwork_app (package_app.dart)",
-  'package': 'package_app.dart --verify, and the AI server install-then-run',
+  'desktop':
+      "the host's release build of each desktop root (tom_webwork_app and "
+      'Webforge, package_app.dart)',
+  'package':
+      'package_app.dart --verify in each desktop root, and the AI server '
+      'install-then-run',
   'shared':
       'the suites of every package outside this repository that a Webwork '
       'package reaches by path dependency, one log per package',
@@ -55,7 +59,15 @@ const Map<String, List<String>> webworkCiLicenceTests = {
     'test/wonecodeprpb4_package_readme_test.dart',
   ],
   'tom_webwork_app': ['test/woneqr49_editor_licence_path_test.dart'],
+  'tom_webwork_webforge': ['test/woneqr49_editor_licence_path_test.dart'],
 };
+
+/// The desktop composition roots, each released by its own
+/// `tool/package_app.dart`: the standalone application and Webforge.
+const List<String> webworkCiDesktopRoots = [
+  'tom_webwork_app',
+  'tom_webwork_webforge',
+];
 
 /// Shared packages whose suite is not run by a plain `dart test` /
 /// `flutter test`: the command, relative to the package. Checked to exist,
@@ -254,7 +266,6 @@ class WebworkCiStages {
           produces: p.join(web.directory, 'build', 'web', 'main.dart.js'),
         );
       case 'desktop':
-        final app = workspace.package('tom_webwork_app');
         final host = Platform.operatingSystem;
         if (!const {'macos', 'linux', 'windows'}.contains(host)) {
           run.fail(
@@ -268,22 +279,32 @@ class WebworkCiStages {
         // package_app.dart is the release procedure: it removes the previous
         // build's staged AI source (codesign refuses a bundle carrying it),
         // runs `flutter build $host --release`, stages the source, verifies.
-        await step(stage, host, 'desktop.log', [
-          CiCommand(dart, [
-            'run',
-            'tool/package_app.dart',
-            host,
-          ], workingDirectory: app.directory),
-        ], needsFlutter: true);
+        for (final root in webworkCiDesktopRoots) {
+          final app = workspace.package(root);
+          await step(stage, '$root $host', 'desktop.${app.logName}.log', [
+            CiCommand(dart, [
+              'run',
+              'tool/package_app.dart',
+              host,
+            ], workingDirectory: app.directory),
+          ], needsFlutter: true);
+        }
       case 'package':
-        final app = workspace.package('tom_webwork_app');
-        await step(stage, 'package_app --verify', 'package.verify.log', [
-          CiCommand(dart, [
-            'run',
-            'tool/package_app.dart',
-            '--verify',
-          ], workingDirectory: app.directory),
-        ]);
+        for (final root in webworkCiDesktopRoots) {
+          final app = workspace.package(root);
+          await step(
+            stage,
+            '$root package_app --verify',
+            'package.verify.${app.logName}.log',
+            [
+              CiCommand(dart, [
+                'run',
+                'tool/package_app.dart',
+                '--verify',
+              ], workingDirectory: app.directory),
+            ],
+          );
+        }
         final agentSdk = CiPackage(
           name: 'tom_core_agentic',
           directory: workspace.agentSdkDir(),

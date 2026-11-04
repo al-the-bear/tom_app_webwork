@@ -72,6 +72,24 @@ void main() {
       }
     });
 
+    test('WONECMPC33-8: :desktop and :package release every desktop root, '
+        'each through the shared packaging [1104]', () {
+      final ws = WebworkCiWorkspace.find();
+      expect(webworkCiDesktopRoots, ['tom_webwork_app', 'tom_webwork_webforge']);
+      for (final root in webworkCiDesktopRoots) {
+        final tool = File(p.join(ws.repoRoot, root, 'tool', 'package_app.dart'));
+        expect(tool.existsSync(), isTrue, reason: root);
+        expect(tool.readAsStringSync(),
+            contains('package:tom_webwork_ai/packaging.dart'),
+            reason: '$root releases through the one packaging');
+        for (final runner in ['macos', 'linux', 'windows']) {
+          expect(Directory(p.join(ws.repoRoot, root, runner)).existsSync(),
+              isTrue,
+              reason: '$root/$runner');
+        }
+      }
+    });
+
     test('WONEQRC4-19: each entry script exists and starts the same tool', () {
       for (final script in ['ci.sh', 'ci.ps1', 'ci.cmd']) {
         expect(File(script).existsSync(), isTrue, reason: script);

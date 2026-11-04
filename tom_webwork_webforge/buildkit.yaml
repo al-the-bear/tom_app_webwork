@@ -1,0 +1,29 @@
+# D33 §3.2 — the script editor's summary scope.
+#
+# One scope, `webwork-script`, built from the analysis stub of the two script
+# libraries (`tom_webwork_scripts/script_api`, generated from the
+# interpreter's own bridges). `package:webwork/webwork.dart` is imported
+# implicitly, so an author writes `document.require(...)` with no import line;
+# `package:webwork/agents.dart` is not, because it exists only under the
+# `agentsApi` permission and an implicit import would claim otherwise.
+#
+# Regenerate after a bridge change, from this directory:
+#
+#   (cd ../tom_webwork_scripts && dart run tool/write_script_api.dart)
+#   dart run ../../tom_forge/tom_dart_editor_bundler/bin/dart_editor_bundler.dart \
+#     --config buildkit.yaml --bundle webwork-script
+#
+# test/woneprpd143_script_editor_scope_test.dart fails while the committed
+# bundle lags the stub.
+dart-editor-bundler:
+  out-dir: assets/summaries
+  generated-helper: lib/generated/summary_scopes.g.dart
+  sdk-summary: sdk_summary.sum
+  bundles:
+    - name: webwork-script
+      packages:
+        - ../tom_webwork_scripts/script_api
+      implicit-imports:
+        - package:webwork/webwork.dart
+      allowed-package-prefixes:
+        - package:webwork/

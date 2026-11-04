@@ -1,0 +1,167 @@
+/// The composition of Webforge (D37 §1.2): Tom Forge with all of its
+/// functionality, from Forge's suite library, with Webwork added as an
+/// extension.
+///
+/// What Webforge decides, and nothing else:
+///
+/// - **Forge, whole.** [ForgeSuiteLauncher] composes Forge's modules and the
+///   tom_forge application exactly as Tom Forge's own app does; the Dart
+///   editor reads the summaries `tom_forge_app` carries.
+/// - **Webwork, as an extension.** One [WebworkForgeModule], which adds the
+///   Webwork full-screen application to Forge's application switcher, and
+///   whose editors and views Forge's applications open too.
+/// - **The process-level choices** a composition root makes: where this
+///   application's device data lives, the D13 transports, the D33 script
+///   editor, the D34 formula backend and the D35 audit stream.
+///
+/// The quest extension's modules join [webforgeExtensions] as they land.
+library;
+
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:tom_basics/diagnostics.dart';
+import 'package:tom_core_agentic/agent_tools.dart';
+import 'package:tom_core_storage/settings.dart';
+import 'package:tom_forge_app/forge_suite.dart';
+import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_webwork_forge/tom_webwork_forge.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_webwork_views/tom_webwork_views.dart';
+
+/// The application's name: the window title and the shell's.
+const webforgeAppName = 'Webforge';
+
+/// What Webforge adds to Tom Forge: the Webwork module.
+///
+/// [dataDirectory] is this application's device-local directory: Webwork's
+/// D3 §1.1 settings container, the D3 §4 commit journal, the D11 queues, the
+/// D3 §3 cache and the AI server install all live under it — never in
+/// Forge's configuration. [device] is the root's object for the device file,
+/// read before the first frame. [secrets] holds the container's key; the
+/// platform keychain when null. [aiTransports] null runs the standalone
+/// desktop root's transports; a test passes none, since probing them is a
+/// port scan.
+List<ForgeSuiteExtension> webforgeExtensions({
+  required String dataDirectory,
+  TomDeviceSettings? device,
+  TomSecretStore? secrets,
+  WebworkAiTransportsFor Function(TomDiagnostics diagnostics)? aiTransports,
+  WebworkScriptEditorOpening? scriptEditor,
+  AgentAuditLog? auditLog,
+  WebworkFormulaBackendChoice? formulaBackend,
+}) => [
+  ForgeSuiteExtension(
+    modules: (suite) => [
+      WebworkForgeModule(
+        navigatorKey: suite.navigatorKey,
+        openSettings: secrets == null
+            ? webworkForgeDeviceSettings(
+                directory: dataDirectory,
+                device: device,
+              )
+            : webworkForgeDeviceSettings(
+                directory: dataDirectory,
+                secrets: secrets,
+                device: device,
+              ),
+        settingsLocation: dataDirectory,
+        dataDirectory: dataDirectory,
+        aiTransports:
+            aiTransports ??
+            (diagnostics) => webworkDesktopAiTransports(
+              dataDirectory: dataDirectory,
+              diagnostics: diagnostics,
+            ),
+        scriptEditor: scriptEditor,
+        auditLog: auditLog,
+        formulaBackend: formulaBackend,
+      ),
+    ],
+  ),
+];
+
+/// The Webwork module of a composed [suite].
+@visibleForTesting
+WebworkForgeModule webforgeWebworkModule(ForgeSuite suite) =>
+    suite.extensionModules.whereType<WebworkForgeModule>().single;
+
+/// What the command line asks for: a workspace folder to open at once, and
+/// documents to open in it.
+@immutable
+class WebforgeLaunch {
+  const WebforgeLaunch({this.workspace, this.documents = const []});
+
+  /// The folder Forge opens; null shows the welcome page.
+  final Directory? workspace;
+
+  /// Webwork documents (or folder bundles) and other files to open once the
+  /// workspace is up, through Forge's own open path.
+  final List<String> documents;
+
+  /// Reads [arguments]: `--workspace=<folder>` (or `--workspace <folder>`)
+  /// names the folder; every other argument is a file to open. With files and
+  /// no folder, the folder is the first file's.
+  factory WebforgeLaunch.parse(List<String> arguments) {
+    String? workspace;
+    final documents = <String>[];
+    for (var i = 0; i < arguments.length; i++) {
+      final argument = arguments[i];
+      if (argument.startsWith('--workspace=')) {
+        workspace = argument.substring('--workspace='.length);
+      } else if (argument == '--workspace' && i + 1 < arguments.length) {
+        workspace = arguments[++i];
+      } else if (!argument.startsWith('-')) {
+        documents.add(argument);
+      }
+    }
+    if (workspace == null && documents.isNotEmpty) {
+      workspace = File(documents.first).absolute.parent.path;
+    }
+    return WebforgeLaunch(
+      workspace: workspace == null ? null : Directory(workspace),
+      documents: [for (final d in documents) File(d).absolute.path],
+    );
+  }
+}
+
+/// Opens [path] in [suite] through Forge's own open path, so a Webwork
+/// container reaches the module and any other file Forge's editors.
+void webforgeOpen(ForgeSuite suite, String path) {
+  final uri = FileSystemEntity.isDirectorySync(path)
+      ? Uri.directory(path)
+      : Uri.file(path);
+  suite.shell.layout.openFile(uri);
+}
+
+/// The application: Forge's welcome page until a folder is chosen (or the
+/// launch names one), then Forge over that folder with Webwork in it.
+class WebforgeApp extends StatelessWidget {
+  const WebforgeApp({
+    super.key,
+    required this.extensions,
+    this.launch = const WebforgeLaunch(),
+    this.onComposed,
+  });
+
+  final List<ForgeSuiteExtension> extensions;
+  final WebforgeLaunch launch;
+
+  /// Called with each composed suite, after the launch's documents were asked
+  /// to open — a test's hold on the running shell.
+  final void Function(ForgeSuite suite)? onComposed;
+
+  @override
+  Widget build(BuildContext context) => ForgeSuiteLauncher(
+    appName: webforgeAppName,
+    extensions: extensions,
+    workspace: launch.workspace,
+    dartSummaryAssets: forgeSuiteDartSummaries,
+    onComposed: (suite) {
+      for (final document in launch.documents) {
+        webforgeOpen(suite, document);
+      }
+      onComposed?.call(suite);
+    },
+  );
+}

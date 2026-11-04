@@ -3,7 +3,8 @@ description: >-
   Webwork AI wiring: the Agent SDK provider and standalone transport of
   tom_core_agentic's agent_sdk.dart configured for Webwork — its agent tools on the `webwork`
   in-process MCP server, and its session tokens kept out of the AI server's
-  environment. License: GPL-3.0-or-later.
+  environment; and the release packaging both desktop applications run
+  (packaging.dart). License: GPL-3.0-or-later.
 publish_to: none
 version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork

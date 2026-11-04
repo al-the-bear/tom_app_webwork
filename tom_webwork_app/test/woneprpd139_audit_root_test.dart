@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_webwork_app/main.dart';
-import 'package:tom_webwork_app/src/audit_log.dart';
+import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 AgentAuditEntry _entry(String op) => AgentAuditEntry(

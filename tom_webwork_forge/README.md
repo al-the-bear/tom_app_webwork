@@ -289,12 +289,13 @@ every document it opened, its editor and its state; it saves nothing. Embedded,
 `buildMain` is the editor pane alone — no D4 shell, icon bar, status line or
 activity bar, which are Forge's to provide.
 
-**The runnable Forge-hosted application is [`example/`](example/)**
-(`tom_webwork_forge_example`): a Forge shell with Forge's built-in editors and
-this module registered, the five views docked, documents named on the command
-line opened through `openUri`, and Webwork's settings container in the
-application's own app-support directory. It is a separate project from the
-standalone `tom_webwork_app`; both depend on Forge, never the reverse.
+**The application that hosts this module is Webforge,
+[`tom_webwork_webforge`](../tom_webwork_webforge/)**: Tom Forge whole, from
+`tom_forge_app`'s suite library, with this module added as an extension —
+documents named on the command line opened through `openUri`, and Webwork's
+settings container in the application's own app-support directory. It is a
+separate project from the standalone `tom_webwork_app`; both depend on Forge,
+never the reverse.
 
 The two hosts share `WebworkAppState` and `WebworkEditorPane`, not a fork:
 whether a capability exists is the composition root's decision. The formula

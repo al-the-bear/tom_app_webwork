@@ -33,6 +33,16 @@ guarantees over the real transports.
   server, then the standalone Node child under the root's data directory) and
   `webworkDesktopNodeResolver` the Node search it runs, logged to D3 §7.
 
+**The release packaging both desktop applications run** is here too, behind
+its own plain-Dart entry point (`packaging.dart`, `webworkPackageDesktopApp`):
+`flutter build`, then the AI server's three BSD-3 source files staged in
+`<app-executable-dir>/ai/`, then the check that the build carries exactly that
+source — no `node_modules`, nothing of the Agent SDK. Each desktop root's
+`tool/package_app.dart` is one call into it, so the standalone application and
+Webforge are gated by one procedure. It lives here because staging the server
+means reaching `agent_sdk.dart`, which seam AGENT-SDK confines to this package
+and the roots.
+
 A composition root chooses the transports (`WebworkAiTransportsFor`) and hands
 the shell only the provider. Seam **AGENT-SDK** (`tom_webwork_core/tool/package_seams.dart`)
 holds that line: only this package and the composition roots declare or import
@@ -74,8 +84,10 @@ own startup bound (seam TEST-DEADLINE).
 
 ## Entry point
 
-`package:tom_webwork_ai/tom_webwork_ai.dart` — the only one. It is plain Dart
-(no Flutter).
+`package:tom_webwork_ai/tom_webwork_ai.dart` — the AI wiring; and
+`package:tom_webwork_ai/packaging.dart` — the release packaging a root's
+`tool/package_app.dart` runs with `dart run`. Both are plain Dart (no
+Flutter).
 
 ## Example
 

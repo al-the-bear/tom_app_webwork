@@ -14,6 +14,9 @@
 ///
 /// * `script_editor_summaries.dart` — whether a composition root's committed
 ///   script-editor bundles are what the bundler builds now.
+/// * `editor_licence_path.dart` — D33 §3.6's licence audit of the script
+///   editor's dependency path, over the packages a root resolves.
 library;
 
+export 'editor_licence_path.dart';
 export 'script_editor_summaries.dart';

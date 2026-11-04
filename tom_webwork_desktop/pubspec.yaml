@@ -4,7 +4,8 @@ description: >-
   standalone tom_webwork_app and the Tom Forge adapter tom_webwork_forge): the
   D3 §1.4 settings bootstrap and WebworkAppSettings over settings.webwork.kdbx,
   the platform secret store, the D3 §5 wave-1 storage tiers over the D3 §3
-  device cache, and the clipboard bound to the runners' channel.
+  device cache, the clipboard bound to the runners' channel, the D34 formula
+  backend choice and the D35 audit stream a root opens.
   License: GPL-3.0-or-later.
 publish_to: none
 version: 0.1.0
@@ -57,6 +58,15 @@ dependencies:
   # `tom_webwork_core` that names the GitHub client directly.
   tom_github_api:
     path: ../../tom_ai/basics/tom_github_api
+  # The D34 §4.1 formula backends a desktop root chooses between at start-up
+  # (`selectWebworkFormulaBackend`): native, and the interpreter-backed one.
+  tom_formula:
+    path: ../../tom_ai/modules/tom_formula
+  tom_webwork_scripts:
+    path: ../tom_webwork_scripts
+  # The D35 §6 audit stream a desktop root opens (`openWebworkAuditLog`).
+  tom_core_agentic:
+    path: ../../tom_ai/core_extension/tom_core_agentic
 
 dev_dependencies:
   # The keychain plugin a test answers through its method channel; the store

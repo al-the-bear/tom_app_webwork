@@ -148,11 +148,14 @@ void main() {
         File('$repo/tom_webwork_app/lib/main.dart').readAsStringSync();
     expect(standaloneRoot, contains('formulaBackend: widget.formulaBackend'),
         reason: 'the standalone root is where the capability is switched on');
+    final webforgeRoot =
+        File('$repo/tom_webwork_webforge/lib/main.dart').readAsStringSync();
+    expect(webforgeRoot, contains('selectWebworkFormulaBackend(device)'),
+        reason: 'Webforge owns its process, so Webforge chooses the backend');
 
     final forgeSources = [
       for (final root in [
         '$repo/tom_webwork_forge/lib',
-        '$repo/tom_webwork_forge/example/lib',
       ])
         if (Directory(root).existsSync())
           for (final file in Directory(root)

@@ -19,6 +19,9 @@ unreferenced:
   exclude: [tom_webwork_testkit]
   consumer-repositories: [../../tom_forge]
   allow:
+    - package: tom_webwork_ai
+      symbol: webworkPackageDesktopApp
+      reason: "release tooling: the packaging each desktop root's tool/package_app.dart runs with `dart run`"
     - package: tom_webwork_ui
       symbol: WebworkAiController.canEmbed
       reason: "D13 §6: the gate of the semantic-search affordance; no transport embeds, so no surface offers the affordance and only tests read it"

@@ -1,0 +1,92 @@
+name: tom_webwork_webforge
+description: >-
+  Webforge, the desktop application (D37 §1.2): Tom Forge with all of its
+  functionality — the tom_forge application — and the Webwork full-screen
+  application, switched by Forge's application switcher; the quest
+  extension's modules join as they land. Desktop only (macOS, Linux,
+  Windows). License: GPL-3.0-or-later.
+publish_to: none
+version: 0.1.0
+repository: https://github.com/al-the-bear/tom_app_webwork
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Where this application keeps its device data: its app-support directory.
+  path_provider: ^2.1.5
+  # Tom Forge as a library (forge_suite.dart): its modules, the tom_forge
+  # application and the launcher an app built on Forge starts from. BSD-3,
+  # reached in the permitted direction (Webwork -> Forge, D12 §8).
+  tom_forge_app:
+    path: ../../tom_forge/tom_forge_app
+  # Webwork in Forge: WebworkForgeModule, which adds the Webwork full-screen
+  # application, and the settings opener over this application's directory.
+  tom_webwork_forge:
+    path: ../tom_webwork_forge
+  # The D13 transports this root hands the module — the hosted VS Code CLI
+  # server and the standalone Node child, as the standalone root runs them —
+  # and the release packaging both desktop roots run (packaging.dart).
+  tom_webwork_ai:
+    path: ../tom_webwork_ai
+  # The desktop capabilities both desktop roots bind: the formula-backend
+  # choice and the D35 audit stream.
+  tom_webwork_desktop:
+    path: ../tom_webwork_desktop
+  # D33 §3's analyzer-backed script editor, opened at start-up over this
+  # root's summary scope.
+  tom_webwork_views:
+    path: ../tom_webwork_views
+  # The generated summary-scope helper registers through it.
+  tom_dart_editor:
+    path: ../../tom_forge/tom_dart_editor
+  # D33 §3.6: the editor reaches `package:analyzer/src/…`, so the analyzer is
+  # pinned exactly, as in the standalone root.
+  analyzer: 10.2.0
+  # The device settings file, read before the first frame.
+  tom_core_storage:
+    path: ../../tom_ai/core/tom_core_storage
+  tom_webwork_core:
+    path: ../tom_webwork_core
+  # The formula-backend choice the composition hands the module.
+  tom_webwork_ui:
+    path: ../tom_webwork_ui
+  # The D13 transport type the composition passes through.
+  tom_basics: ">=3.3.0"
+  # The AI server's source, which tool/package_app.dart stages beside the
+  # executable.
+  tom_core_agentic:
+    path: ../../tom_ai/core_extension/tom_core_agentic
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  # The shell types the tests read (ForgeShellScaffold, the registries).
+  tom_forge_ui:
+    path: ../../tom_forge/tom_forge_ui
+  # Forge's preferences sit on shared_preferences; the boot test gives it an
+  # in-memory store instead of this machine's.
+  shared_preferences: ^2.3.0
+  # The rich clipboard whose native halves are this application's runners
+  # (D5 §7), for the payload tests.
+  tom_reusable_ui:
+    path: ../reusable/tom_reusable_ui
+  # The script-editor summary staleness check and the D33 §3.6 editor
+  # licence-path audit both desktop roots run.
+  tom_webwork_testkit:
+    path: ../tom_webwork_testkit
+  # The repository-root walk, the workspace ztmp and the Dart CLI.
+  tom_test_support:
+    path: ../../tom_ai/basics/tom_test_support
+
+flutter:
+  uses-material-design: true
+  # D33 §3.2 — the script editor's summary scope, built by
+  # tom_dart_editor_bundler from buildkit.yaml. Forge's own Dart editor reads
+  # the summaries tom_forge_app carries (forgeSuiteDartSummaries).
+  assets:
+    - assets/summaries/
+    - assets/summaries/webwork-script/

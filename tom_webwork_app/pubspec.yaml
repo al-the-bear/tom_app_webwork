@@ -138,10 +138,10 @@ dev_dependencies:
       ref: tom/6.2.0-flutter-3.44
   flutter_lints: ^6.0.0
   path: ^1.9.0
-  # The D33 §3.6 licence check reads the pubspec of every package on the
-  # script editor's path.
+  # The trail and quest flows read the todo files they write.
   yaml: ^3.1.2
-  # The script-editor summary staleness check both roots run.
+  # The script-editor summary staleness check and the D33 §3.6 editor
+  # licence-path audit both desktop roots run.
   tom_webwork_testkit:
     path: ../tom_webwork_testkit
   # The roots, the Dart CLI and the live-GitHub contract its suites use.

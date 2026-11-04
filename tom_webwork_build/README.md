@@ -6,7 +6,7 @@ License: GPL-3.0-or-later.
 Quest context: `_ai/quests/webwork/` (`specification.webwork.md`, conformance:
 how the gates are run).
 
-Status: 0.3.0 — every stage runs on macOS; the Linux and Windows entry
+Status: 0.4.0 — every stage runs on macOS; the Linux and Windows entry
 scripts exist and parse, and have not yet been run on a Linux or Windows host.
 
 ## Why it is shaped like this
@@ -54,11 +54,11 @@ red: a verification run that stops at the first red hides the second.
 | `:analyze` | in every package: `pub get`, then `flutter analyze` (Flutter packages) or `dart analyze --fatal-infos` (Dart packages) — infos are fatal in both | `analyze.<package>.log` |
 | `:test` | in every package: `flutter test` or `dart test`, the package's default suite **less its UI tests** (`--exclude-tags "golden \|\| ui-flow"` where the package has them) | `<package>.log` |
 | `:seams` | `flutter pub get` in every Tom Forge package (the licence-direction audit follows their resolved graphs, and reports an unresolved one as unverifiable), then `tom_webwork_core`'s `tool/check_package_seams.dart` — the package boundaries, including the D12 Webwork → Forge licence direction — and `buildkit -p . :unreferenced` in `tom_webwork_core` (the unreferenced-export audit `tom_build_kit` runs over the `unreferenced:` section of core's `buildkit.yaml`) | `seams.forge-pub-get.log`, `seams.log`, `unreferenced_exports.log` |
-| `:licences` | the licence tests by name: core's `wonecodeprpd10_third_party_test.dart` (`THIRD_PARTY.md` against every pubspec) and `wonecodeprpb4_package_readme_test.dart` (the GPL line and text in every package), and the app's `woneqr49_editor_licence_path_test.dart` (the script editor's path is permissively licensed). A listed file that no longer exists turns the stage red | `licences.<package>.log` |
+| `:licences` | the licence tests by name: core's `wonecodeprpd10_third_party_test.dart` (`THIRD_PARTY.md` against every pubspec) and `wonecodeprpb4_package_readme_test.dart` (the GPL line and text in every package), and each desktop root's `woneqr49_editor_licence_path_test.dart` (the script editor's path, as that root resolves it, is permissively licensed — the audit is `tom_webwork_testkit`'s). A listed file that no longer exists turns the stage red | `licences.<package>.log` |
 | `:ui` | **macOS only.** In every package whose tests declare `@Tags(['golden'])` or `@Tags(['ui-flow'])`: `flutter test --tags "golden \|\| ui-flow"` — the pixel comparisons and the UI flows. After each package it names where a failed golden's diff images are (`<package>/testlog/goldens/`, cleared before the run) and where the flows' screenshots are (`<package>/testlog/ui_flows/`). On another host it is a named skip | `ui.<package>.log` |
 | `:web` | `flutter build web --release` in `tom_webwork_web`, and a check that `build/web/main.dart.js` was written | `web.log` |
-| `:desktop` | `dart run tool/package_app.dart <host>` in `tom_webwork_app`: the host's own `flutter build macos`, `linux` or `windows --release`, with the AI server's source staged beside the executable and verified | `desktop.log` |
-| `:package` | `package_app.dart --verify` against the existing release build (the source is there, and no `node_modules` or Agent SDK is); then the AI server's install-then-run: `tom_core_agentic`'s `install_agent_sdk_server` into a fresh app-data folder under `ztmp/`, and the two packaging suites with the payload required | `package.verify.log`, `package.ai-payload.log` |
+| `:desktop` | `dart run tool/package_app.dart <host>` in each desktop root (`webworkCiDesktopRoots`: `tom_webwork_app` and Webforge, `tom_webwork_webforge`) — both run `tom_webwork_ai`'s `packaging.dart`: the host's own `flutter build macos`, `linux` or `windows --release`, with the AI server's source staged beside the executable and verified | `desktop.<package>.log` |
+| `:package` | `package_app.dart --verify` in each desktop root against its existing release build (the source is there, and no `node_modules` or Agent SDK is); then the AI server's install-then-run: `tom_core_agentic`'s `install_agent_sdk_server` into a fresh app-data folder under `ztmp/`, and the two packaging suites with the payload required | `package.verify.<package>.log`, `package.ai-payload.log` |
 | `:shared` | the suite of every package **outside this repository** that a Webwork package reaches by `path:` dependency — `tom_forge_core`, `tom_core_storage`, `tom_git`, `tom_core_sync`, the modules, `tom_kdbx_store`, `tom_d4rt_host`, and the rest. Found, never listed: the `dependencies` and `dev_dependencies` of every package `:test` runs, then transitively the `dependencies` of each package reached (a shared package's own dev dependencies are its suite's business). Each is resolved (`pub get`) and run with `dart test` or `flutter test`, except where `webworkCiSharedRunners` names a command: `tom_git` runs through `tool/test_without_git.sh`, with no git binary on `PATH`. A package with no suite — no `test/` directory, or only test files that declare no `main` (the `flutter_inappwebview` fork ships empty placeholders) — is a named skip, and so is each package in `webworkCiSharedSkips` with its reason: `tom_build_kit`, whose integration tests rewrite the workspace itself and run only in a clean container (Webwork's one `buildkit` command runs in `:seams`) | `shared.<path>.log`, e.g. `shared.tom_ai.basics.tom_git.log` |
 | `:all` | all of the above — `:ui` only on macOS | all of the above |
 
@@ -92,9 +92,9 @@ Visual Studio's C++ workload on Windows); Node.js and the network for
 
 Found, never listed: every `tom_webwork_*` directory that holds a
 `pubspec.yaml`, plus a package nested one level inside one of them when it has
-its own `test/` directory — `tom_webwork_forge/example` — because the parent's
-suite does not reach it. A nested package without a suite
-(`tom_webwork_scripts/script_api`) is analysed as part of its parent. Every
+its own `test/` directory, because the parent's suite does not reach it. A
+nested package without a suite (`tom_webwork_scripts/script_api`) is analysed
+as part of its parent. Every
 package under `reusable/` is one too (`reusable/tom_reusable_ui`). This
 package is one of the packages: its own analysis and suite run in `:analyze`
 and `:test` like any other.

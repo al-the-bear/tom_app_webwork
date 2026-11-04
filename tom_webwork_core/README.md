@@ -1071,8 +1071,8 @@ is *not* audited says so rather than being missing.
 `unreferenced:` section of this package's `buildkit.yaml`: every public
 symbol a `tom_webwork_*` package exports from `lib/` — a top-level declaration
 or a public member of an exported type — that no other `lib/` or `bin/` file
-of this repository or the Forge repository names (nor the Forge-hosted
-application in `tom_webwork_forge/example`). The audit is `tom_build_kit`'s;
+of this repository or the Forge repository names (Webforge,
+`tom_webwork_webforge`, included). The audit is `tom_build_kit`'s;
 the configuration and the allowlist are Webwork's. Built by tests and nowhere else is the shape it
 was written for: a panel, a getter and a setting that each looked finished and
 reached no user. A symbol a test needs to drive or observe what production

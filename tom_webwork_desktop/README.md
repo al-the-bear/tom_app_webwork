@@ -149,6 +149,14 @@ implementation.
   after the `keys` group is hydrated. With no device file the browser starts on
   its defaults and the layout comes from the shell's.
 
+- **What a desktop root chooses before its first frame** — `selectWebworkFormulaBackend`
+  reads the device settings file the root holds and makes the D34 §4.1 formula
+  backend it names the process's (native, or the interpreter-backed one), and
+  `openWebworkAuditLog` opens the D35 §6 audit stream under the root's data
+  directory. Both desktop roots — the standalone app and Webforge — call them;
+  whether to call the first is still the root's decision, since the backend is
+  per process and only the process's owner may choose it (S25).
+
 ## What is deliberately not here
 
 - **Nothing a composition root decides on its own.** No codec registration,

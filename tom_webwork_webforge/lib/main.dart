@@ -1,0 +1,57 @@
+/// Webforge (D37 §1.2): Tom Forge with the Webwork full-screen application.
+///
+/// ```bash
+/// flutter run -d macos                                   # pick a folder
+/// flutter run -d macos --dart-entrypoint-args --workspace=$HOME/notes
+/// flutter run -d macos --dart-entrypoint-args $HOME/notes/handbook.webwork.zip
+/// ```
+library;
+
+import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:tom_core_storage/io.dart';
+import 'package:tom_core_storage/settings.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
+import 'package:tom_webwork_views/tom_webwork_views.dart';
+
+import 'generated/summary_scopes.g.dart';
+import 'webforge.dart';
+
+Future<void> main(List<String> arguments) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // This application's own directory: Webwork's device state for Webforge
+  // lives here, beside nothing of the standalone app's and nothing of
+  // Forge's configuration.
+  final data = await getApplicationSupportDirectory();
+  // D35 §6: opened before the first frame, so an agent tool call in the first
+  // frames lands in the persisted stream.
+  final audit = await openWebworkAuditLog(data.path);
+  // D33 §3.3: the summary scope is registered once, at start-up, and proved to
+  // analyse before any section is offered the editor.
+  final scriptEditor = await openWebworkDartScriptEditor(
+    initializeScopes: SummaryScopes.initialize,
+  );
+  // D3 §1.1: the device file, read once and handed to the settings container
+  // too — one object per file.
+  final device = TomDeviceSettings(
+    locator: '${data.path}/${WebworkDeviceKeys.fileName}',
+    storage: const TomLocalFileSystemStorage(),
+  );
+  await device.load();
+  // D34 §4.1: the process's one formula backend, chosen before any sheet is
+  // evaluated. Webforge owns the process, so Webforge chooses.
+  final formulaBackend = selectWebworkFormulaBackend(device);
+  runApp(
+    WebforgeApp(
+      launch: WebforgeLaunch.parse(arguments),
+      extensions: webforgeExtensions(
+        dataDirectory: data.path,
+        device: device,
+        scriptEditor: scriptEditor,
+        auditLog: audit,
+        formulaBackend: formulaBackend,
+      ),
+    ),
+  );
+}

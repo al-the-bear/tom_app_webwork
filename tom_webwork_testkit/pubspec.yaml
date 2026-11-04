@@ -1,8 +1,8 @@
 name: tom_webwork_testkit
 description: >-
   Webwork's own test fixtures that more than one Webwork package's suite
-  needs: the script-editor summary staleness check both composition roots
-  run. A dev dependency only; nothing a product links.
+  needs: the script-editor summary staleness check and the editor
+  licence-path audit both desktop composition roots run. A dev dependency only; nothing a product links.
   License: GPL-3.0-or-later.
 publish_to: none
 version: 0.1.0
@@ -13,6 +13,8 @@ environment:
 
 dependencies:
   path: ^1.9.0
+  # Each package's pubspec, read by the editor licence-path audit.
+  yaml: ^3.1.2
   # The Dart CLI the check spawns, and the workspace scratch folder it builds
   # in.
   tom_test_support:

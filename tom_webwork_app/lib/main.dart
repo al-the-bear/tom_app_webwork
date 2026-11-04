@@ -22,13 +22,11 @@ import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-import 'src/audit_log.dart';
 import 'generated/summary_scopes.g.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 import 'package:tom_llm/io.dart';
 import 'src/diagnostics_log.dart';
-import 'src/formula_backend.dart';
 import 'src/launch_arguments.dart';
 import 'src/local_file_actions.dart';
 

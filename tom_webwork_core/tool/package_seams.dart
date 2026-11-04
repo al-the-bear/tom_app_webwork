@@ -81,6 +81,7 @@ const compositionRootPackages = <String>{
   'tom_webwork_app',
   'tom_webwork_web',
   'tom_webwork_forge',
+  'tom_webwork_webforge',
 };
 
 /// The packages that may name a concrete annotation store or container codec
