@@ -1,9 +1,11 @@
-/// The D9 §7 appointment overlay.
+/// An appointment editor over `tom_calendar_model`'s [CalendarAppointment].
 library;
 
-import 'package:tom_reusable_ui/tom_reusable_ui.dart';
-import 'package:tom_calendar_model/tom_calendar_model.dart';
 import 'package:flutter/material.dart';
+import 'package:tom_calendar_model/tom_calendar_model.dart';
+
+import 'date_time_fields.dart';
+import 'recurrence_field.dart';
 
 
 /// Edits one appointment: title, all-day form, start/end, location,
@@ -11,15 +13,15 @@ import 'package:flutter/material.dart';
 ///
 /// The editor holds a **draft** and hands the finished appointment to
 /// [onSubmit]; it writes nothing itself. Which list the result belongs in, and
-/// whether it replaces a series or detaches one occurrence, is a D9 §4.4
-/// question the caller has already answered — the overlay would have to guess.
+/// whether it replaces a series or detaches one occurrence, is a question
+/// the caller has already answered — the overlay would have to guess.
 ///
 /// The all-day toggle routes through [CalendarAppointmentEditing.setAllDay], so
 /// the one place that invents a wall clock stays the one place, and the shown
 /// pickers switch between date-only and date+time as a consequence of the
 /// stored form rather than as a parallel UI state.
-class WebworkAppointmentEditor extends StatefulWidget {
-  const WebworkAppointmentEditor({
+class TomAppointmentEditor extends StatefulWidget {
+  const TomAppointmentEditor({
     super.key,
     required this.initial,
     required this.onSubmit,
@@ -33,7 +35,7 @@ class WebworkAppointmentEditor extends StatefulWidget {
   /// The appointment to edit. Never mutated — the draft is a copy.
   final CalendarAppointment initial;
 
-  /// The frame the reader's days and times are in (D9 §3.2) — the app's
+  /// The frame the reader's days and times are in — the app's
   /// clock's, which is the device's zone.
   final CalendarTimeFrame frame;
 
@@ -44,7 +46,7 @@ class WebworkAppointmentEditor extends StatefulWidget {
 
   /// Whether the repeat control is offered.
   ///
-  /// False when editing a **single occurrence** (§4.4): the result is detached
+  /// False when editing a **single occurrence** : the result is detached
   /// from its series and by definition does not recur, so a repeat control
   /// there would offer to create a second series out of an exception.
   final bool showRecurrence;
@@ -52,11 +54,11 @@ class WebworkAppointmentEditor extends StatefulWidget {
   final String submitLabel;
 
   @override
-  State<WebworkAppointmentEditor> createState() =>
-      _WebworkAppointmentEditorState();
+  State<TomAppointmentEditor> createState() =>
+      _TomAppointmentEditorState();
 }
 
-class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
+class _TomAppointmentEditorState extends State<TomAppointmentEditor> {
   final _formKey = GlobalKey<FormState>();
   late CalendarAppointment _draft;
   late final TextEditingController _title;
@@ -81,7 +83,7 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
   }
 
   void _setAllDay(bool allDay) => setState(() {
-        // The day the user is reading is the device's (D9 §3.2).
+        // The day the user is reading is the device's.
         _draft = CalendarAppointmentEditing.setAllDay(
           _draft,
           allDay,
@@ -119,7 +121,7 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
     ));
   }
 
-  /// D9 §2.3 omits empty optional fields, so a field the user cleared must come
+  /// The model omits empty optional fields, so a field the user cleared must come
   /// back as absent rather than as `''` — otherwise clearing a description
   /// changes the bytes without changing the meaning.
   static String? _emptyToNull(String text) {
@@ -178,7 +180,7 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               // The fields above are the device's clock. This is the same
-              // moment as everyone else reads it (D9 §3.5).
+              // moment as everyone else reads it.
               child: Text(
                 calendarDescribeTimes(_draft, local: widget.frame),
                 key: const ValueKey('appointment-times'),
@@ -264,9 +266,9 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
                 value: value,
                 onChanged: onChanged,
                 validator: validator,
-                // §3.3: an all-day value is timezone-free, so it is shown
+                // An all-day value is timezone-free, so it is shown
                 // exactly as stored. Everything else is a point in time and is
-                // shown in the reader's frame (§3.2).
+                // shown in the reader's frame.
                 frame: _draft.allDay ? CalendarTimeFrame.utc : widget.frame,
               ),
             ),
@@ -289,9 +291,9 @@ class _WebworkAppointmentEditorState extends State<WebworkAppointmentEditor> {
       ];
 }
 
-/// Shows [WebworkAppointmentEditor] in a dialog, returning the edited
+/// Shows [TomAppointmentEditor] in a dialog, returning the edited
 /// appointment or `null` when the user cancelled.
-Future<CalendarAppointment?> showWebworkAppointmentEditor(
+Future<CalendarAppointment?> showTomAppointmentEditor(
   BuildContext context, {
   required CalendarAppointment initial,
   required CalendarTimeFrame frame,
@@ -307,7 +309,7 @@ Future<CalendarAppointment?> showWebworkAppointmentEditor(
         constraints: const BoxConstraints(maxWidth: 520),
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
-          child: WebworkAppointmentEditor(
+          child: TomAppointmentEditor(
             initial: initial,
             frame: frame,
             heading: heading,

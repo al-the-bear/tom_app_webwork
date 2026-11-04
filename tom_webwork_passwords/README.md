@@ -35,7 +35,7 @@ visitor and the scripting DOM read them and cannot depend on Flutter (D2
   The body reads the secret in exactly two places, both through
   `WebworkPasswordFields.revealPassword()`: to draw the revealed text, and to
   hand it to the protected clipboard. It is marked as a
-  `WebworkEditingSurfaceKind.password` surface, so a host offers no clipboard
+  `TomEditingSurfaceKind.password` surface, so a host offers no clipboard
   action over it (D12 §3.1).
 
 - **Read-only, by decision.** Wave 1's goal for passwords is reading: a

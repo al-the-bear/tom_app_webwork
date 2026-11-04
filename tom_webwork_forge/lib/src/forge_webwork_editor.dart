@@ -7,6 +7,7 @@ import 'package:tom_forge_core/tom_forge_core.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 import 'forge_context_target.dart';
 
@@ -54,10 +55,10 @@ class ForgeWebworkEditor extends ForgeSchemaEditor
   /// The editing surface the keyboard is in, inside this editor's rendering,
   /// or null when the focus is structural (D12 §3.1). Followed from the real
   /// focus rather than set by anyone.
-  WebworkEditingSurface? _focused;
+  TomEditingSurface? _focused;
 
   void _onFocusChanged() {
-    final next = webworkFocusedEditingSurface(within: _mainKey.currentContext);
+    final next = tomFocusedEditingSurface(within: _mainKey.currentContext);
     if (next?.kind == _focused?.kind &&
         identical(next?.perform, _focused?.perform)) {
       return;
@@ -69,17 +70,17 @@ class ForgeWebworkEditor extends ForgeSchemaEditor
   /// The surface the clipboard set is offered for: a rich-text body or a cell
   /// editor that can perform it. A password field never is — its copy is a
   /// password-domain action with auto-clear, not a `forge.edit.*` one.
-  WebworkEditingSurface? get _clipboardSurface {
+  TomEditingSurface? get _clipboardSurface {
     final surface = _focused;
     if (surface == null || surface.perform == null) return null;
-    return surface.kind == WebworkEditingSurfaceKind.password ? null : surface;
+    return surface.kind == TomEditingSurfaceKind.password ? null : surface;
   }
 
   static const _clipboardCommands = {
-    StandardEditingActions.cutActionId: WebworkEditingCommand.cut,
-    StandardEditingActions.copyActionId: WebworkEditingCommand.copy,
-    StandardEditingActions.pasteActionId: WebworkEditingCommand.paste,
-    StandardEditingActions.selectAllActionId: WebworkEditingCommand.selectAll,
+    StandardEditingActions.cutActionId: TomEditingCommand.cut,
+    StandardEditingActions.copyActionId: TomEditingCommand.copy,
+    StandardEditingActions.pasteActionId: TomEditingCommand.paste,
+    StandardEditingActions.selectAllActionId: TomEditingCommand.selectAll,
   };
 
   /// The session state the module hosts every Webwork document in — the

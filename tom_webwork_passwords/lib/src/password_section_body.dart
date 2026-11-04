@@ -6,6 +6,7 @@ import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:url_launcher/url_launcher.dart' as launcher;
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 /// Opens [url] outside the application — the D10 §5 open-in-browser
 /// affordance. True when the platform took it.
@@ -39,7 +40,7 @@ Future<bool> webworkOpenUrlExternally(Uri url) =>
 ///   name; a protected one is masked, a plain one is a name alone. Attachments
 ///   are a count. The values stay on the entry (§2.2).
 ///
-/// Marked as a [WebworkEditingSurfaceKind.password] surface so a host offers
+/// Marked as a [TomEditingSurfaceKind.password] surface so a host offers
 /// no clipboard action over it (D12 §3.1).
 class WebworkPasswordSectionBody extends StatefulWidget {
   const WebworkPasswordSectionBody({
@@ -123,8 +124,8 @@ class _WebworkPasswordSectionBodyState
     final url = fields.url;
     final parsedUrl = url == null || url.isEmpty ? null : Uri.tryParse(url);
 
-    return WebworkEditingSurface(
-      kind: WebworkEditingSurfaceKind.password,
+    return TomEditingSurface(
+      kind: TomEditingSurfaceKind.password,
       child: SingleChildScrollView(
         key: Key('webwork-password-body-${section.id}'),
         padding: const EdgeInsets.all(16),

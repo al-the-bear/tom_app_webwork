@@ -7,8 +7,8 @@ import 'package:tom_query/tom_query.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:uuid/uuid.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
-import 'appointment_editor.dart';
 import 'calendar_theme.dart';
 import 'event_key.dart';
 
@@ -370,7 +370,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
       day.day,
       CalendarAppointmentEditing.defaultStartHour,
     );
-    final draft = await showWebworkAppointmentEditor(
+    final draft = await showTomAppointmentEditor(
       context,
       initial: CalendarAppointment(
         id: _mintId(),
@@ -425,7 +425,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
               CalendarOccurrenceEdit.deleteSeries(current, appointmentId: id),
         );
       case _OccurrenceAction.editOccurrence:
-        final edited = await showWebworkAppointmentEditor(
+        final edited = await showTomAppointmentEditor(
           context,
           initial: event.payload,
           frame: widget.clock.frame,
@@ -448,7 +448,7 @@ class WebworkCalendarViewState extends State<WebworkCalendarView> {
           ),
         );
       case _OccurrenceAction.editSeries:
-        final edited = await showWebworkAppointmentEditor(
+        final edited = await showTomAppointmentEditor(
           context,
           initial: series,
           frame: widget.clock.frame,

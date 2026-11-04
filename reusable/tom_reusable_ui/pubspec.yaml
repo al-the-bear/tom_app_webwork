@@ -59,11 +59,11 @@ dependencies:
   # Highlighting of fenced code in the Markdown reader.
   highlight: ^0.7.0
   path: ^1.9.0
-
-dev_dependencies:
-  # The in-memory file system the file editors' tests edit through.
+  # The tree the todo aggregate walks and a relocation writes through.
   tom_file_system:
     path: ../../../tom_ai/basics/tom_file_system
+
+dev_dependencies:
   flutter_lints: ^6.0.0
 
 flutter:

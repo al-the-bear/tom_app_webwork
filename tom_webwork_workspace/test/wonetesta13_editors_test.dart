@@ -254,7 +254,7 @@ void main() {
           'quest: garden\ntodos:\n  - id: water\n    title: Water\n'
           '    description: Water the beds\n    status: not-started\n');
       await _open(tester, 'todos.garden.todo.yaml');
-      expect(find.byKey(const Key('webwork-todo-file-editor')), findsOneWidget);
+      expect(find.byKey(const Key('tom-todo-file-editor')), findsOneWidget);
       await tester.tap(find.text('Source'));
       await _real(tester);
       expect(find.byKey(const Key('tom-yaml-editor')), findsOneWidget);

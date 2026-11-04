@@ -1,4 +1,4 @@
-/// D36 §7.4: archive and delete as **relocation** — a todo moves to the
+/// archive and delete as **relocation** — a todo moves to the
 /// file's `-archived` or `-deleted` sibling, stamped with the date, and a
 /// completed todo's decisions are copied to the quest's decisions journal.
 ///
@@ -19,8 +19,8 @@ import 'package:tom_todo_model/tom_todo_model.dart';
 
 
 /// A relocation the file or the todo does not allow.
-class WebworkTodoRelocationRefused implements Exception {
-  WebworkTodoRelocationRefused(this.message);
+class TomTodoRelocationRefused implements Exception {
+  TomTodoRelocationRefused(this.message);
 
   final String message;
 
@@ -29,8 +29,8 @@ class WebworkTodoRelocationRefused implements Exception {
 }
 
 /// Moves todos out of a file into its siblings.
-class WebworkTodoRelocator {
-  WebworkTodoRelocator({DateTime Function()? clock})
+class TomTodoRelocator {
+  TomTodoRelocator({DateTime Function()? clock})
       : _clock = clock ?? DateTime.now;
 
   final DateTime Function() _clock;
@@ -60,7 +60,7 @@ class WebworkTodoRelocator {
     final source = TomTodoFile.parse(session.text);
     final fileName = p.posix.basename(session.path);
     final refused = refusal(source, fileName, index, kind);
-    if (refused != null) throw WebworkTodoRelocationRefused(refused);
+    if (refused != null) throw TomTodoRelocationRefused(refused);
     final entry = source.entries[index];
     final now = _clock();
     final dir = p.posix.dirname(session.path);
@@ -74,7 +74,7 @@ class WebworkTodoRelocator {
     if (targetBefore != null) {
       final decoded = tomDecodeTextBytes(targetBefore.bytes);
       if (!decoded.encoding.writable) {
-        throw WebworkTodoRelocationRefused(
+        throw TomTodoRelocationRefused(
             '$targetPath is not UTF-8 or UTF-16; it is not written.');
       }
       encoding = decoded.encoding;

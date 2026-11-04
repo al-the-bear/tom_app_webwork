@@ -24,6 +24,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 const _locator = 'mem:/vault/doc.webwork.zip';
 const _idRoot = 'b1200000-0000-4000-8000-000000000001';
@@ -112,8 +113,8 @@ void main() {
     await tester.tap(
         find.textContaining('Hello world', findRichText: true).first);
     await tester.pumpAndSettle();
-    expect(webworkFocusedEditingSurface()?.kind,
-        WebworkEditingSurfaceKind.richText);
+    expect(tomFocusedEditingSurface()?.kind,
+        TomEditingSurfaceKind.richText);
     h.app.workspace.documents[_locator]!.updateHeadline(_idRoot, 'Renamed');
     await tester.pump();
     expect(_headline(h.app), 'Renamed');
@@ -138,8 +139,8 @@ void main() {
 
     // The editor still has the keyboard, so its redo key reaches it, and the
     // entry Forge's action undid is what it redoes.
-    expect(webworkFocusedEditingSurface()?.kind,
-        WebworkEditingSurfaceKind.richText);
+    expect(tomFocusedEditingSurface()?.kind,
+        TomEditingSurfaceKind.richText);
     await _press(tester, shift: true);
     expect(_headline(h.app), 'Renamed');
     expect((stack.undoCount, stack.redoCount), (1, 0));

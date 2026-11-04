@@ -325,7 +325,7 @@ void main() {
     const session = 'quests/garden/session-todo.mbp.garden.todo.yaml';
 
     await _openFromTree(tester, quest);
-    expect(find.byKey(const Key('webwork-todo-file-editor')), findsOneWidget);
+    expect(find.byKey(const Key('tom-todo-file-editor')), findsOneWidget);
     expect(_todo('gx1_ajka-plant'), findsOneWidget);
     await flow.shot(tester, 'quest_todo_file');
 
@@ -346,24 +346,24 @@ void main() {
     expect(_todo('gx1_ajka-plant'), findsOneWidget);
 
     // Add.
-    await tapOn(tester, find.byKey(const Key('webwork-todo-file-add')));
+    await tapOn(tester, find.byKey(const Key('tom-todo-file-add')));
     // The dialog opens once the folder's ids are read, a file at a time.
     await waitFor(
       tester,
-      () => tester.any(find.byKey(const Key('webwork-todo-file-add-dialog'))),
+      () => tester.any(find.byKey(const Key('tom-todo-file-add-dialog'))),
       timeout: const Duration(seconds: 20),
       what: 'the add dialog',
     );
     await tester.enterText(
-        find.byKey(const Key('webwork-todo-file-add-base')), 'gx6');
+        find.byKey(const Key('tom-todo-file-add-base')), 'gx6');
     await tester.enterText(
-        find.byKey(const Key('webwork-todo-file-add-title')), 'Weed the paths');
+        find.byKey(const Key('tom-todo-file-add-title')), 'Weed the paths');
     await tester.enterText(
-        find.byKey(const Key('webwork-todo-file-add-description')),
+        find.byKey(const Key('tom-todo-file-add-description')),
         'Between the beds.');
     await settle(tester);
     await flow.shot(tester, 'add_dialog');
-    await tapOn(tester, find.byKey(const Key('webwork-todo-file-add-confirm')));
+    await tapOn(tester, find.byKey(const Key('tom-todo-file-add-confirm')));
     await _realTime(tester);
     expect(find.text('Weed the paths'), findsOneWidget);
     await flow.shot(tester, 'added');
@@ -395,14 +395,14 @@ void main() {
     if (tester.any(find.byKey(const Key('webwork-todo-delete-confirm')))) {
       await tapOn(tester, find.byKey(const Key('webwork-todo-delete-confirm')));
     }
-    await tapOn(tester, find.byKey(const Key('webwork-todo-file-relocate')));
+    await tapOn(tester, find.byKey(const Key('tom-todo-file-relocate')));
     await waitFor(tester, () => !tester.any(_todo('gx4_ajka-fence')),
         timeout: const Duration(seconds: 20), what: 'gx4_ajka-fence to leave the file');
     await flow.shot(tester, 'deleted');
 
     // Archive the completed one.
     await _rowMenu(tester, 'gx5_ajka-order', 'tom-todo-archive');
-    await tapOn(tester, find.byKey(const Key('webwork-todo-file-relocate')));
+    await tapOn(tester, find.byKey(const Key('tom-todo-file-relocate')));
     await waitFor(tester, () => !tester.any(_todo('gx5_ajka-order')),
         timeout: const Duration(seconds: 20), what: 'gx5_ajka-order to leave the file');
     await flow.shot(tester, 'archived');
@@ -425,14 +425,14 @@ void main() {
       tester,
       () =>
           tester.any(find.byKey(
-              const Key('webwork-todo-aggregate-row-kx1_ajka-shelf'))) &&
+              const Key('tom-todo-aggregate-row-kx1_ajka-shelf'))) &&
           !tester.any(find.textContaining('Scanning')),
       timeout: const Duration(seconds: 20),
       what: 'the aggregate to read every todo file',
     );
     await flow.shot(tester, 'aggregate');
     await tapOn(tester,
-        find.byKey(const Key('webwork-todo-aggregate-row-kx1_ajka-shelf')));
+        find.byKey(const Key('tom-todo-aggregate-row-kx1_ajka-shelf')));
     await _realTime(tester);
     expect((app.workspace.activeItem! as WebworkFileTab).path,
         'quests/kitchen/todos.kitchen.todo.yaml');

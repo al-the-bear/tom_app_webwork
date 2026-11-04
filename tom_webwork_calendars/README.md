@@ -62,7 +62,7 @@ Webwork's **calendar content type** — `table_calendar` over the
   week formats plus a selected-day event list. A tap does what D9 §7 says:
   on an **empty day** it creates an appointment there (the editor opens on
   that day at 09:00 local, with a fresh UUID); on a **standalone** appointment
-  it opens the appointment editor; on an **occurrence of a series** it opens
+  it opens the appointment editor (`tom_reusable_ui`'s `showTomAppointmentEditor`); on an **occurrence of a series** it opens
   the §4.4 four-action menu at the row — edit or delete this occurrence, edit
   or delete the series — because which of the two the user means is theirs to
   say. The same menu is the row's trailing button. The add button is the

@@ -12,9 +12,9 @@
 ///   (selecting an event opens its section over the calendar), and the D9 §7
 ///   editing surface: an "add" action on the selected day and a per-row
 ///   occurrence menu carrying the §4.4 actions.
-/// - [WebworkAppointmentEditor] / [showWebworkAppointmentEditor] — the §7
-///   overlay: title, all-day toggle, start/end fields with `end >= start`,
-///   location, description, and the repeat control.
+/// - The §7 overlay is `tom_reusable_ui`'s [TomAppointmentEditor] /
+///   [showTomAppointmentEditor]: title, all-day toggle, start/end fields
+///   with `end >= start`, location, description, and the repeat control.
 /// - [TomRecurrenceField] — the §4.1 repeat control. It emits only rules
 ///   the expander can read back, and shows a rule outside the subset
 ///   read-only with a custom-recurrence badge (§4.3, degrade never delete).
@@ -34,6 +34,5 @@
 /// License: GPL-3.0-or-later.
 library;
 
-export 'src/appointment_editor.dart';
 export 'src/calendar_view.dart';
 export 'src/event_key.dart';

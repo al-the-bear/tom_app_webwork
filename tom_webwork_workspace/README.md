@@ -96,9 +96,14 @@ binary when its kind is (`webworkFileKindOf`):
 
 ## Todo files (D36 §7)
 
-A `*.todo.yaml` opens in `WebworkTodoFileEditor`, which reads the file into
-the shared todo model and draws it with `tom_reusable_ui`'s row, menu and
-details editor — the same widgets a todo section uses. The model and the file
+A `*.todo.yaml` opens in `tom_reusable_ui`'s `TomTodoFileEditor`, which
+reads the file into the shared todo model and draws it with the row, menu and
+details editor a todo section uses. Its host here is `WebworkTodoFileTabHost`
+(the tab's session, save, schemas, the workspace's validator, relocator and
+clock, and the D3 §1.2 identity as author), which adds what is Webwork's: the
+board (`WebworkTodoFileBoard`), *All files* over the root
+(`WebworkTodoAggregateSource`, following the root's `todoSiblings` rule) and
+moving and copying todos to sections and boards (`WebworkTodoFileTransfer`). The model and the file
 codec are `tom_todo_model`'s, so Worktracker edits a todo file the same
 way.
 
@@ -123,7 +128,7 @@ way.
   stamped with the date, and an archived completed todo's decisions are copied
   to `decisions.<quest>.md` in the workspace tooling's format. What the three
   files read afterwards is `tom_todo_model`'s `tomPlanTodoRelocation`;
-  `WebworkTodoRelocator` writes them, target first. The move is one
+  `TomTodoRelocator` writes them, target first. The move is one
   entry in the file's history; undoing it puts all three files back, and
   refuses when one of them changed since.
 - **Views.** The list (filters, drag to reorder, the header's file-level keys),

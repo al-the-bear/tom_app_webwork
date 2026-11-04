@@ -18,8 +18,8 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
-import 'todo_file_controller.dart';
 import 'todo_transfer_file.dart';
 
 const String _rootId = '00000000-0000-4000-8000-0000000d3601';
@@ -67,7 +67,7 @@ class WebworkTodoFileBoard extends StatefulWidget {
     this.onBoardChanged,
   });
 
-  final WebworkTodoFileController controller;
+  final TomTodoFileController controller;
   final Map<String, Object?>? board;
   final void Function(Map<String, Object?> board)? onBoardChanged;
 

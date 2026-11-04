@@ -11,7 +11,7 @@ library;
 import 'package:tom_calendar_model/tom_calendar_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 Future<CalendarAppointment> edit(
   WidgetTester t,
@@ -22,7 +22,7 @@ Future<CalendarAppointment> edit(
   await t.pumpWidget(MaterialApp(
     home: Scaffold(
       body: SingleChildScrollView(
-        child: WebworkAppointmentEditor(
+        child: TomAppointmentEditor(
           initial: initial,
           frame: CalendarTimeFrame.device,
           onSubmit: (value) => saved = value,

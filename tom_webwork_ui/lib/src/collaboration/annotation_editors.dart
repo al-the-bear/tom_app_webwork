@@ -73,7 +73,7 @@ typedef WebworkAnnotationTodoBuilder = Widget Function(
 /// Opens the D9 §7 appointment editor over [initial] and resolves to the edited
 /// appointment, or to null when the user cancelled.
 ///
-/// Exactly the signature `showWebworkAppointmentEditor` already has, so the
+/// Exactly the signature `showTomAppointmentEditor` already has, so the
 /// composition root registers it without an adapter.
 typedef WebworkAnnotationAppointmentEditor = Future<CalendarAppointment?>
     Function(BuildContext context, CalendarAppointment initial);

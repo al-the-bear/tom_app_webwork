@@ -13,7 +13,6 @@ import 'package:path/path.dart' as p;
 import 'package:tom_file_system/io.dart';
 import 'package:tom_file_session/tom_file_session.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
-import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
 
 import 'support/todo_fixtures.dart';
@@ -42,8 +41,8 @@ void main() {
   tearDown(() => _dir.deleteSync(recursive: true));
 
   group('WONETESTA11-R relocation', () {
-    WebworkTodoRelocator relocator() =>
-        WebworkTodoRelocator(clock: () => DateTime(2026, 10, 11, 19, 5, 3));
+    TomTodoRelocator relocator() =>
+        TomTodoRelocator(clock: () => DateTime(2026, 10, 11, 19, 5, 3));
 
     test('WONETESTA11-R1: archive moves a completed todo, stamps it, journals '
         'its decisions, and is one undoable entry [1011]', () async {
@@ -103,12 +102,12 @@ void main() {
       expect(
         () => relocator()
             .relocate(session, 0, TomTodoRelocationKind.archive),
-        throwsA(isA<WebworkTodoRelocationRefused>()),
+        throwsA(isA<TomTodoRelocationRefused>()),
       );
       expect(
         () => relocator()
             .relocate(session, 2, TomTodoRelocationKind.delete),
-        throwsA(isA<WebworkTodoRelocationRefused>()),
+        throwsA(isA<TomTodoRelocationRefused>()),
       );
       session.edit('${session.text}# x\n', 'x');
       expect(
@@ -124,7 +123,7 @@ void main() {
       expect(
         () => relocator()
             .relocate(sibling, 2, TomTodoRelocationKind.archive),
-        throwsA(isA<WebworkTodoRelocationRefused>()),
+        throwsA(isA<TomTodoRelocationRefused>()),
       );
     });
 
@@ -142,7 +141,7 @@ void main() {
   });
 
   group('WONETESTA11-V validation', () {
-    final validator = WebworkTodoFileValidator(
+    final validator = TomTodoFileValidator(
       schemas: TomSchemaCache(read: (path) async {
         final f = File(path);
         return f.existsSync() ? f.readAsString() : null;

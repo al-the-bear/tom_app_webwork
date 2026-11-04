@@ -6,6 +6,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 import 'blocks_codec.dart';
 import 'code_block.dart';
@@ -198,7 +199,7 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
     final previous = _editorState.selection;
     final focused =
         previous != null &&
-        webworkFocusedEditingSurface(within: context) != null;
+        tomFocusedEditingSurface(within: context) != null;
     _dispose();
     _load();
     if (focused) _restoreAfterReload(previous);
@@ -369,19 +370,19 @@ class _WebworkDocumentEditorState extends State<WebworkDocumentEditor> {
     // Marked as a rich-text editing surface, so a host can tell the keyboard is
     // in a text body (D12 §3.1) and hand it the clipboard commands, which the
     // editor's own command events perform against its own selection.
-    return WebworkEditingSurface(
-      kind: WebworkEditingSurfaceKind.richText,
+    return TomEditingSurface(
+      kind: TomEditingSurfaceKind.richText,
       perform: widget.data.readOnly ? null : _perform,
       child: _editor(),
     );
   }
 
-  bool _perform(WebworkEditingCommand command) {
+  bool _perform(TomEditingCommand command) {
     final event = switch (command) {
-      WebworkEditingCommand.cut => cutCommand,
-      WebworkEditingCommand.copy => copyCommand,
-      WebworkEditingCommand.paste => pasteCommand,
-      WebworkEditingCommand.selectAll => selectAllCommand,
+      TomEditingCommand.cut => cutCommand,
+      TomEditingCommand.copy => copyCommand,
+      TomEditingCommand.paste => pasteCommand,
+      TomEditingCommand.selectAll => selectAllCommand,
     };
     return event.handler(_editorState) == KeyEventResult.handled;
   }

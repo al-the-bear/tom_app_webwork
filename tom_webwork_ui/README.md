@@ -59,11 +59,11 @@ more than one document at once:
   lists such a document with every section disabled and the backend named.
   `webworkInsertReference` is given the holder's locator, so the refusal is
   typed (`WebworkReferenceRefusal.crossBackend`) whichever path asked.
-- **`WebworkEditingSurface`** — a content body marks the subtree the keyboard
+- **`TomEditingSurface`** — a content body marks the subtree the keyboard
   edits in, naming its kind (rich text, a cell editor, a password field) and a
-  `perform` over the closed `WebworkEditingCommand` set. A host reads the real
-  focus through `webworkFocusedEditingSurface` rather than asking the body;
-  `webworkPerformFocusedTextCommand` is the performer for a surface built on a
+  `perform` over the closed `TomEditingCommand` set. A host reads the real
+  focus through `tomFocusedEditingSurface` rather than asking the body;
+  `tomPerformFocusedTextCommand` is the performer for a surface built on a
   Flutter text field. The Forge adapter's action set rests on it (D12 §3.1).
 - **`WebworkContentViewRegistry`** — the seam that keeps this package on
   `tom_webwork_core` alone. A content package registers a body builder per

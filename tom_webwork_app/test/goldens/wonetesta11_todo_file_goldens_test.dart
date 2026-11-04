@@ -219,7 +219,7 @@ void main() {
         'todo as the D8 row',
     (tester) async {
       await _boot(tester);
-      expect(find.byKey(const Key('webwork-todo-file-editor')), findsOneWidget);
+      expect(find.byKey(const Key('tom-todo-file-editor')), findsOneWidget);
       for (final id in [
         'gx1_ajka-plant',
         'gx3_ajka-compost',
@@ -255,7 +255,7 @@ void main() {
     await _boot(tester);
     await tester.tap(
       find.descendant(
-        of: find.byKey(const Key('webwork-todo-file-view')),
+        of: find.byKey(const Key('tom-todo-file-view')),
         matching: find.text('Board'),
       ),
     );
@@ -272,18 +272,18 @@ void main() {
     await _boot(tester);
     await tester.tap(
       find.descendant(
-        of: find.byKey(const Key('webwork-todo-file-view')),
+        of: find.byKey(const Key('tom-todo-file-view')),
         matching: find.text('All files'),
       ),
     );
     await _real(tester);
     await _real(tester);
     expect(
-      find.byKey(const Key('webwork-todo-aggregate-row-kx1_ajka-shelf')),
+      find.byKey(const Key('tom-todo-aggregate-row-kx1_ajka-shelf')),
       findsOneWidget,
     );
     expect(
-      find.byKey(const Key('webwork-todo-aggregate-row-sx1_ajka-ask')),
+      find.byKey(const Key('tom-todo-aggregate-row-sx1_ajka-ask')),
       findsOneWidget,
     );
     await _shot(tester, 'aggregate');

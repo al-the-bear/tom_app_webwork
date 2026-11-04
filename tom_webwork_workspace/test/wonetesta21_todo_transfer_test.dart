@@ -308,7 +308,7 @@ void main() {
     final (state, document, host) = await _open(tester);
     final undoBefore = state.undoFor(_locator)!.undoCount;
     await _drag(tester, find.byKey(const Key('webwork-todo-drag-$_b')),
-        find.byKey(const Key('webwork-todo-file-list')));
+        find.byKey(const Key('tom-todo-file-list')));
     expect(find.byKey(const Key('webwork-todo-transfer-links')), findsOneWidget);
     expect(find.textContaining('$_a (dependencies) names $_b'), findsOneWidget);
     await _confirm(tester);

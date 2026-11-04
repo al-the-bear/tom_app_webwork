@@ -10,7 +10,6 @@ import 'package:path/path.dart' as p;
 import 'package:tom_file_system/io.dart';
 import 'package:tom_file_session/tom_file_session.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
-import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
 
 import 'support/todo_fixtures.dart';
@@ -18,19 +17,19 @@ import 'support/todo_fixtures.dart';
 late Directory _root;
 const _todoPath = 'quest/todos.garden.todo.yaml';
 
-Future<WebworkTodoFileController> _controller({String? author}) async {
+Future<TomTodoFileController> _controller({String? author}) async {
   final session = ForgeFileSession(
     fileSystem: TomLocalFileSystem(_root.path),
     path: _todoPath,
   );
   await session.load();
-  final controller = WebworkTodoFileController(
+  final controller = TomTodoFileController(
     session: session,
     absolutePath: p.join(_root.path, _todoPath),
-    validator: WebworkTodoFileValidator(
+    validator: TomTodoFileValidator(
       schemas: TomSchemaCache(read: (_) async => null),
     ),
-    relocator: WebworkTodoRelocator(),
+    relocator: TomTodoRelocator(),
     clock: () => DateTime(2026, 10, 13, 10),
     author: () => author,
   );
@@ -38,7 +37,7 @@ Future<WebworkTodoFileController> _controller({String? author}) async {
   return controller;
 }
 
-TomTodo _todo(WebworkTodoFileController c, String id) =>
+TomTodo _todo(TomTodoFileController c, String id) =>
     c.file!.todos.firstWhere((t) => t.id == id);
 
 void main() {

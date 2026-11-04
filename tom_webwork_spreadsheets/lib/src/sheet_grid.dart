@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:pluto_grid/pluto_grid.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 import 'formula_bar.dart';
 import 'grid_style.dart';
@@ -980,10 +981,10 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
     // place with a bottom — and never in an embed.
     // A cell *editor* is a text field, and a host offers text actions for it
     // (D12 §3.1); focus on the grid itself stays structural, which
-    // `webworkFocusedEditingSurface` decides.
-    return WebworkEditingSurface(
-      kind: WebworkEditingSurfaceKind.sheetCell,
-      perform: widget.readOnly ? null : webworkPerformFocusedTextCommand,
+    // `tomFocusedEditingSurface` decides.
+    return TomEditingSurface(
+      kind: TomEditingSurfaceKind.sheetCell,
+      perform: widget.readOnly ? null : tomPerformFocusedTextCommand,
       child: LayoutBuilder(
         builder: (context, constraints) {
           if (!constraints.hasBoundedHeight) {

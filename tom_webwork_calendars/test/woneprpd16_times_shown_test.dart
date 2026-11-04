@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 import 'support/frame.dart';
 
@@ -110,7 +111,7 @@ void main() {
     await t.pumpWidget(MaterialApp(
       home: Scaffold(
         body: SingleChildScrollView(
-          child: WebworkAppointmentEditor(
+          child: TomAppointmentEditor(
             initial: initial,
             frame: CalendarTimeFrame.device,
             onSubmit: (value) => saved = value,

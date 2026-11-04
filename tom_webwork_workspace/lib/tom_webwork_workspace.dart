@@ -20,13 +20,9 @@ export 'src/file_tab_view.dart'
         webworkNoEditorSentence;
 export 'src/quest/quest_files.dart';
 export 'src/quest/quest_view.dart';
-export 'src/todo_file/todo_aggregate.dart';
 export 'src/todo_file/todo_file_board.dart';
-export 'src/todo_file/todo_file_controller.dart';
-export 'src/todo_file/todo_file_editor.dart';
-export 'src/todo_file/todo_relocation.dart';
+export 'src/todo_file/todo_file_host.dart';
 export 'src/todo_file/todo_transfer_file.dart';
-export 'src/todo_file/todo_validation.dart';
 export 'src/workspace_browser.dart';
 export 'src/workspace_host.dart';
 export 'src/workspace_settings.dart';

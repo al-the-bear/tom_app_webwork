@@ -30,6 +30,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_documents/tom_webwork_documents.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 const idHost = 'b1200000-0000-4000-8000-000000000001';
 const idPart = 'b1200000-0000-4000-8000-000000000002';
@@ -190,8 +191,8 @@ Future<void> focusAt(WidgetTester tester, Selection selection) async {
     reason: SelectionUpdateReason.uiEvent,
   ));
   await tester.pumpAndSettle();
-  expect(webworkFocusedEditingSurface()?.kind,
-      WebworkEditingSurfaceKind.richText,
+  expect(tomFocusedEditingSurface()?.kind,
+      TomEditingSurfaceKind.richText,
       reason: 'the keyboard is in the editor');
 }
 
@@ -357,8 +358,8 @@ void main() {
     await press(tester, LogicalKeyboardKey.keyZ);
     expect(textAt(r.document, 0), 'First');
     final reloaded = stateOf(tester);
-    expect(webworkFocusedEditingSurface()?.kind,
-        WebworkEditingSurfaceKind.richText,
+    expect(tomFocusedEditingSurface()?.kind,
+        TomEditingSurfaceKind.richText,
         reason: 'the reload stood up a new keyboard service, and the focus '
             'went to it');
     expect(reloaded.selection,
@@ -371,8 +372,8 @@ void main() {
     await type(tester, [0], 5, '?');
     expect(textAt(r.document, 0), 'First?');
     expect((r.stack.undoCount, r.stack.redoCount), (1, 0));
-    expect(webworkFocusedEditingSurface()?.kind,
-        WebworkEditingSurfaceKind.richText);
+    expect(tomFocusedEditingSurface()?.kind,
+        TomEditingSurfaceKind.richText);
   });
 
   testWidgets('WONEQRB12-4b: an undo from outside the editor leaves the focus '

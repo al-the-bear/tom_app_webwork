@@ -111,12 +111,12 @@ void main() {
   testWidgets('WONETESTA11-W1: a todo file opens as rows of the D8 row, its '
       'header and its validity [1011]', (tester) async {
     await _open(tester);
-    expect(find.byKey(const Key('webwork-todo-file-editor')), findsOneWidget);
+    expect(find.byKey(const Key('tom-todo-file-editor')), findsOneWidget);
     expect(_row('gx1_ajka-plant'), findsOneWidget);
     expect(_row('gx3_ajka-harvest'), findsOneWidget);
     expect(find.text('Valid'), findsOneWidget);
     final quest = tester.widget<TextField>(find.descendant(
-        of: find.byKey(const Key('webwork-todo-file-header-quest')),
+        of: find.byKey(const Key('tom-todo-file-header-quest')),
         matching: find.byType(TextField)));
     expect(quest.controller!.text, 'garden');
   });
@@ -149,21 +149,21 @@ void main() {
   testWidgets('WONETESTA11-W3: Add todo mints the id by the date code and '
       'warns about a reused stem [1011]', (tester) async {
     final (state, host) = await _open(tester);
-    await tester.tap(find.byKey(const Key('webwork-todo-file-add')));
+    await tester.tap(find.byKey(const Key('tom-todo-file-add')));
     await _real(tester);
-    final base = find.byKey(const Key('webwork-todo-file-add-base'));
+    final base = find.byKey(const Key('tom-todo-file-add-base'));
     expect(tester.widget<TextField>(base).controller!.text, 'gx4');
     await tester.enterText(base, 'gx2');
     await tester.enterText(
-        find.byKey(const Key('webwork-todo-file-add-title')), 'Weed');
+        find.byKey(const Key('tom-todo-file-add-title')), 'Weed');
     await tester.enterText(
-        find.byKey(const Key('webwork-todo-file-add-description')),
+        find.byKey(const Key('tom-todo-file-add-description')),
         'Pull the weeds.');
     await tester.pump();
     expect(find.text('Id: gx2_ajkt-weed'), findsOneWidget);
-    expect(find.byKey(const Key('webwork-todo-file-add-warning')),
+    expect(find.byKey(const Key('tom-todo-file-add-warning')),
         findsOneWidget);
-    await tester.tap(find.byKey(const Key('webwork-todo-file-add-confirm')));
+    await tester.tap(find.byKey(const Key('tom-todo-file-add-confirm')));
     await _real(tester);
     expect(_row('gx2_ajkt-weed'), findsOneWidget);
     final tab = state.workspace.activeItem! as WebworkFileTab;
@@ -180,7 +180,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('tom-todo-archive')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('webwork-todo-file-relocate')));
+    await tester.tap(find.byKey(const Key('tom-todo-file-relocate')));
     await _real(tester);
     expect(_row('gx3_ajka-harvest'), findsNothing);
     expect(
@@ -221,18 +221,18 @@ void main() {
     await tester.tap(find.text('All files'));
     await _real(tester);
     expect(
-        find.byKey(const Key('webwork-todo-aggregate-row-sx1_ajka-ask')),
+        find.byKey(const Key('tom-todo-aggregate-row-sx1_ajka-ask')),
         findsOneWidget);
     expect(
-        find.byKey(const Key('webwork-todo-aggregate-row-gx1_ajka-plant')),
+        find.byKey(const Key('tom-todo-aggregate-row-gx1_ajka-plant')),
         findsOneWidget);
     await tester.tap(find.text('Decision needed'));
     await tester.pump();
     expect(
-        find.byKey(const Key('webwork-todo-aggregate-row-gx1_ajka-plant')),
+        find.byKey(const Key('tom-todo-aggregate-row-gx1_ajka-plant')),
         findsNothing);
     await tester.tap(
-        find.byKey(const Key('webwork-todo-aggregate-row-sx1_ajka-ask')));
+        find.byKey(const Key('tom-todo-aggregate-row-sx1_ajka-ask')));
     await _real(tester);
     final tab = state.workspace.activeItem! as WebworkFileTab;
     expect(tab.path, 'other/session-todo.mbp.garden.todo.yaml');
@@ -261,12 +261,12 @@ void main() {
     _file(_todoPath).writeAsStringSync(questTodoFile.replaceFirst(
         '    description: Plant the spring beds.\n', ''));
     final (state, host) = await _open(tester);
-    expect(find.byKey(const Key('webwork-todo-file-issue-0')), findsWidgets);
+    expect(find.byKey(const Key('tom-todo-file-issue-0')), findsWidgets);
     await tester.tap(find.byKey(const Key('todo-done-gx2_ajka-water')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('webwork-action-save')));
     await _real(tester);
-    expect(find.byKey(const Key('webwork-todo-file-invalid')), findsOneWidget);
+    expect(find.byKey(const Key('tom-todo-file-invalid')), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await _real(tester);
     final tab = state.workspace.activeItem! as WebworkFileTab;
@@ -274,7 +274,7 @@ void main() {
     await tester.tap(find.byKey(const Key('webwork-action-save')));
     await _real(tester);
     await tester.tap(
-        find.byKey(const Key('webwork-todo-file-save-anyway')));
+        find.byKey(const Key('tom-todo-file-save-anyway')));
     await _real(tester);
     expect(host.isDirty(tab), isFalse);
   });

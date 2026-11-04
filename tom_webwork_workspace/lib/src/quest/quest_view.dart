@@ -19,7 +19,7 @@ import 'package:tom_file_system/tom_file_system.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
-import '../todo_file/todo_aggregate.dart';
+import '../todo_file/todo_file_host.dart';
 import '../workspace_host.dart';
 import 'quest_files.dart';
 
@@ -300,10 +300,12 @@ class _QuestViewState extends State<WebworkQuestView> {
     final c = _controller;
     final theme = Theme.of(context);
     if (c.tab == WebworkQuestLogTab.todos) {
-      return WebworkTodoAggregateView(
+      return TomTodoAggregateView(
         key: ValueKey('quest-todos-${c.quest}'),
-        host: widget.host,
-        root: c.quest,
+        source: WebworkTodoAggregateSource(
+          workspace: widget.host,
+          root: c.quest,
+        ),
       );
     }
     if (!c.loaded) return const Center(child: CircularProgressIndicator());

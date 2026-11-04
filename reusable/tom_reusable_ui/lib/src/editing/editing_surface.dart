@@ -2,18 +2,18 @@ import 'package:flutter/material.dart';
 
 /// What kind of editing surface holds the keyboard focus.
 ///
-/// A host — Tom Forge (D12 §3.1) — offers different actions depending on it,
-/// and the kind is the whole of what it needs to know. It is read from the
-/// **real** focus: see [webworkFocusedEditingSurface].
-enum WebworkEditingSurfaceKind {
-  /// A D6 rich-text body.
+/// A host — a Forge editor adapter, say — offers different actions depending
+/// on it, and the kind is the whole of what it needs to know. It is read from the
+/// **real** focus: see [tomFocusedEditingSurface].
+enum TomEditingSurfaceKind {
+  /// A rich-text body.
   richText,
 
-  /// A D7 spreadsheet cell **editor** — the cell's text field, not the grid.
-  /// A grid-level range operation is a Webwork action, not a text one.
+  /// A spreadsheet cell **editor** — the cell's text field, not the grid.
+  /// A grid-level range operation is the grid's action, not a text one.
   sheetCell,
 
-  /// A D10 password field. Clipboard actions are never offered for it: its
+  /// A password field. Clipboard actions are never offered for it: its
   /// reveal / copy / clear are password-domain affordances with auto-clear.
   password,
 }
@@ -21,25 +21,25 @@ enum WebworkEditingSurfaceKind {
 /// The editing commands a surface may perform for a host, closed on purpose:
 /// a host maps its own action ids onto these, and a surface answers only
 /// these.
-enum WebworkEditingCommand { cut, copy, paste, selectAll }
+enum TomEditingCommand { cut, copy, paste, selectAll }
 
 /// Marks the subtree of a content body that is an editing surface.
 ///
-/// Built by the body itself — the document editor around its rich-text editor,
-/// the grid around PlutoGrid — so the shell and a host can tell which kind of
-/// surface the keyboard is in without naming the content package (S26).
+/// Built by the body itself — a document editor around its rich-text editor,
+/// a grid around its cell editor — so a shell and a host can tell which kind
+/// of surface the keyboard is in without naming the package that draws it.
 /// [perform] runs a command against the surface; null means the surface
 /// performs none, whatever its kind.
-class WebworkEditingSurface extends StatelessWidget {
-  const WebworkEditingSurface({
+class TomEditingSurface extends StatelessWidget {
+  const TomEditingSurface({
     super.key,
     required this.kind,
     required this.child,
     this.perform,
   });
 
-  final WebworkEditingSurfaceKind kind;
-  final bool Function(WebworkEditingCommand command)? perform;
+  final TomEditingSurfaceKind kind;
+  final bool Function(TomEditingCommand command)? perform;
   final Widget child;
 
   @override
@@ -50,21 +50,21 @@ class WebworkEditingSurface extends StatelessWidget {
 ///
 /// Read from `FocusManager.instance.primaryFocus` — the focus the keyboard
 /// actually has, not a flag a body sets — by walking up from the focused
-/// node to the nearest [WebworkEditingSurface]. When [within] is given, a
+/// node to the nearest [TomEditingSurface]. When [within] is given, a
 /// surface outside that subtree does not count: a host asks about its own
 /// rendering, not about another pane that happens to hold focus.
 ///
-/// A [WebworkEditingSurfaceKind.sheetCell] surface counts only while a text
+/// A [TomEditingSurfaceKind.sheetCell] surface counts only while a text
 /// field inside it has the focus — the cell editor. Focus on the grid itself is
 /// structural.
-WebworkEditingSurface? webworkFocusedEditingSurface({BuildContext? within}) {
+TomEditingSurface? tomFocusedEditingSurface({BuildContext? within}) {
   final context = FocusManager.instance.primaryFocus?.context;
   if (context == null || !context.mounted) return null;
   if (within != null && !_isWithin(context, within)) return null;
   final surface = context
-      .findAncestorWidgetOfExactType<WebworkEditingSurface>();
+      .findAncestorWidgetOfExactType<TomEditingSurface>();
   if (surface == null) return null;
-  if (surface.kind == WebworkEditingSurfaceKind.sheetCell &&
+  if (surface.kind == TomEditingSurfaceKind.sheetCell &&
       context.widget is! EditableText &&
       context.findAncestorWidgetOfExactType<EditableText>() == null) {
     return null;
@@ -87,19 +87,19 @@ bool _isWithin(BuildContext context, BuildContext within) {
 
 /// Performs [command] on the text field that has the focus, through the text
 /// intents Flutter's own text fields answer — what a cell editor built on a
-/// `TextField` passes as its [WebworkEditingSurface.perform].
-bool webworkPerformFocusedTextCommand(WebworkEditingCommand command) {
+/// `TextField` passes as its [TomEditingSurface.perform].
+bool tomPerformFocusedTextCommand(TomEditingCommand command) {
   final context = FocusManager.instance.primaryFocus?.context;
   if (context == null) return false;
   final Intent intent = switch (command) {
-    WebworkEditingCommand.cut => CopySelectionTextIntent.cut(
+    TomEditingCommand.cut => CopySelectionTextIntent.cut(
       SelectionChangedCause.keyboard,
     ),
-    WebworkEditingCommand.copy => CopySelectionTextIntent.copy,
-    WebworkEditingCommand.paste => const PasteTextIntent(
+    TomEditingCommand.copy => CopySelectionTextIntent.copy,
+    TomEditingCommand.paste => const PasteTextIntent(
       SelectionChangedCause.keyboard,
     ),
-    WebworkEditingCommand.selectAll => const SelectAllTextIntent(
+    TomEditingCommand.selectAll => const SelectAllTextIntent(
       SelectionChangedCause.keyboard,
     ),
   };

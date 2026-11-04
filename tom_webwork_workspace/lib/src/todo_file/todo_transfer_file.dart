@@ -8,8 +8,8 @@ import 'package:flutter/widgets.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
-import 'todo_file_controller.dart';
 
 /// [transfer]'s todos as they land in a todo file whose folder already uses
 /// [existingIds]: the first gets `<base>_<date code>-<slug of its title>`,
@@ -53,7 +53,7 @@ List<TomTodo> webworkTodosIntoFile(
 /// a todo reaching a file by either gets the file's id rule.
 Future<List<TomTodo>?> webworkReceiveTodosIntoFile(
   BuildContext context,
-  WebworkTodoFileController controller,
+  TomTodoFileController controller,
   WebworkTodoTransfer transfer, {
   String? after,
 }) async {

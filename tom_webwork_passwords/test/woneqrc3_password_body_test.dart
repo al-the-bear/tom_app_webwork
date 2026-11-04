@@ -12,6 +12,7 @@ import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_passwords/tom_webwork_passwords.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 const idLogin = 'c3b00000-0000-4000-8000-000000000001';
 const idOther = 'c3b00000-0000-4000-8000-000000000002';
@@ -112,9 +113,9 @@ void main() {
     // Marked as a password surface for a host (D12 §3.1).
     expect(
       tester
-          .widget<WebworkEditingSurface>(find.byType(WebworkEditingSurface))
+          .widget<TomEditingSurface>(find.byType(TomEditingSurface))
           .kind,
-      WebworkEditingSurfaceKind.password,
+      TomEditingSurfaceKind.password,
     );
   });
 

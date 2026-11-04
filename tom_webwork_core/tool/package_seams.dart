@@ -2730,11 +2730,12 @@ List<SeamViolation> auditCalendarModelHome(
 // Seam — the shared todo model's home (TODO-HOME)
 // ---------------------------------------------------------------------------
 
-/// Where the shared todo model, its file codec and the todo widgets live,
-/// relative to the workspace root.
+/// Where the shared todo model, its file codec, the todo widgets and the
+/// todo-file editor live, relative to the workspace root.
 const todoModelHomes = <String>[
   'tom_ai/modules/tom_todo_model/lib/src',
   'app_webwork/reusable/tom_reusable_ui/lib/src/todo',
+  'app_webwork/reusable/tom_reusable_ui/lib/src/todo_file',
 ];
 
 /// The `Tom`-prefixed type names and `tom`-prefixed function names
@@ -3147,11 +3148,14 @@ List<SeamViolation> auditFileEditorHome(
 // Seam — the UI helpers' home (UI-HOME)
 // ---------------------------------------------------------------------------
 
-/// Where the notice queue and the golden harness live, relative to the
-/// workspace root.
+/// Where the notice queue, the golden harness, the editing-surface marker and
+/// the calendar fields and appointment editor live, relative to the workspace
+/// root.
 const uiHelperHomes = <String>[
   'app_webwork/reusable/tom_reusable_ui/lib/src/notices',
   'app_webwork/reusable/tom_reusable_ui/lib/src/golden',
+  'app_webwork/reusable/tom_reusable_ui/lib/src/editing',
+  'app_webwork/reusable/tom_reusable_ui/lib/src/calendar',
 ];
 
 /// The `Tom`-prefixed type names and `tom`-prefixed function names

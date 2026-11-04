@@ -18,6 +18,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 const _locator = 'mem:/vault/doc.webwork.zip';
 const _idRoot = 'd1270000-0000-4000-8000-000000000001';
@@ -99,9 +100,9 @@ WebworkDocument _doc() => WebworkDocument.of(rootId: _idRoot, sections: [
   // The password body: a field the host must treat as a password surface.
   app.registry.register(
     WebworkSectionType.password,
-    (context, data) => WebworkEditingSurface(
-      kind: WebworkEditingSurfaceKind.password,
-      perform: webworkPerformFocusedTextCommand,
+    (context, data) => TomEditingSurface(
+      kind: TomEditingSurfaceKind.password,
+      perform: tomPerformFocusedTextCommand,
       child: const TextField(key: Key('password-field')),
     ),
   );

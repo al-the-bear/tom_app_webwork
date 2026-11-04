@@ -31,6 +31,9 @@ dependencies:
   # embed rendering everywhere).
   tom_webwork_ui:
     path: ../tom_webwork_ui
+  # The editing-surface marker a host reads the keyboard focus from.
+  tom_reusable_ui:
+    path: ../reusable/tom_reusable_ui
   yaml: ^3.1.0
   # The formula engine: grammar, function library, recalculation, lowering.
   tom_formula:

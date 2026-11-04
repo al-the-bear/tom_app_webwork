@@ -1,9 +1,9 @@
-/// D36 §7.5: every todo file under the current root, as one list.
+/// Every todo file under a root, as one list.
 ///
 /// Scanned lazily — a background walk that fills the list as it finds files
 /// and never enters a hidden folder — and filtered by status, priority, tags,
 /// quest, file subkind, blocked and decision-needed. Archived and deleted
-/// siblings are included only while the root's filter shows them. Choosing a
+/// siblings are included only while the source says so. Choosing a
 /// row opens its file with the todo selected.
 library;
 
@@ -12,14 +12,24 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:tom_file_system/tom_file_system.dart';
-import 'package:tom_file_session/tom_file_session.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
 
-import '../workspace_host.dart';
+/// Where the aggregate view reads its todo files from, as one host has them.
+abstract interface class TomTodoAggregateSource {
+  /// The tree under the root, walked for `*.todo.yaml` files.
+  TomFileSystem get tree;
+
+  /// Whether the `-archived` / `-deleted` siblings are included — a root's
+  /// own choice, where its host keeps one.
+  bool get includeSiblings;
+
+  /// Opens [id] of the todo file at [path] under the root.
+  void openTodo(String path, String id);
+}
 
 /// One todo found by the walk.
-class WebworkAggregateTodo {
-  const WebworkAggregateTodo({
+class TomAggregateTodo {
+  const TomAggregateTodo({
     required this.todo,
     required this.path,
     required this.name,
@@ -42,7 +52,7 @@ class WebworkAggregateTodo {
 ///
 /// [includeSiblings] is the root's `todoSiblings` choice. At most [limit]
 /// files are read, so a root pointed at a home folder ends rather than runs.
-Stream<List<WebworkAggregateTodo>> webworkScanTodoFiles(
+Stream<List<TomAggregateTodo>> tomScanTodoFiles(
   TomFileSystem tree, {
   required bool includeSiblings,
   int limit = 2000,
@@ -57,7 +67,7 @@ Stream<List<WebworkAggregateTodo>> webworkScanTodoFiles(
     } on Object {
       continue;
     }
-    final found = <WebworkAggregateTodo>[];
+    final found = <TomAggregateTodo>[];
     for (final entry in entries) {
       if (entry.name.startsWith('.') || entry.name == 'node_modules') continue;
       if (entry.isDirectory) {
@@ -77,7 +87,7 @@ Stream<List<WebworkAggregateTodo>> webworkScanTodoFiles(
         final file =
             TomTodoFile.parse(tomDecodeTextBytes(content.bytes).text);
         for (final todo in file.todos) {
-          found.add(WebworkAggregateTodo(
+          found.add(TomAggregateTodo(
             todo: todo,
             path: entry.path,
             name: name,
@@ -93,23 +103,18 @@ Stream<List<WebworkAggregateTodo>> webworkScanTodoFiles(
 }
 
 /// The aggregate view over [root].
-class WebworkTodoAggregateView extends StatefulWidget {
-  const WebworkTodoAggregateView({
-    super.key,
-    required this.host,
-    required this.root,
-  });
+class TomTodoAggregateView extends StatefulWidget {
+  const TomTodoAggregateView({super.key, required this.source});
 
-  final WebworkLocalWorkspaceHost host;
-  final String root;
+  final TomTodoAggregateSource source;
 
   @override
-  State<WebworkTodoAggregateView> createState() => _AggregateState();
+  State<TomTodoAggregateView> createState() => _AggregateState();
 }
 
-class _AggregateState extends State<WebworkTodoAggregateView> {
-  final List<WebworkAggregateTodo> _todos = [];
-  StreamSubscription<List<WebworkAggregateTodo>>? _scan;
+class _AggregateState extends State<TomTodoAggregateView> {
+  final List<TomAggregateTodo> _todos = [];
+  StreamSubscription<List<TomAggregateTodo>>? _scan;
   bool _scanning = false;
 
   TomTodoStatus? _status;
@@ -134,26 +139,15 @@ class _AggregateState extends State<WebworkTodoAggregateView> {
     super.dispose();
   }
 
-  /// The root's `todoSiblings` choice: the last such rule of its filter, and
-  /// shown when it states none (D36 §7.5).
-  bool get _includeSiblings {
-    final browser = widget.host.browser;
-    if (browser.current?.path != widget.root) return true;
-    final rule = browser.filter.rules
-        .whereType<ForgeTodoSiblingsRule>()
-        .lastOrNull;
-    return rule?.show ?? true;
-  }
-
   void _rescan() {
     unawaited(_scan?.cancel());
     setState(() {
       _todos.clear();
       _scanning = true;
     });
-    _scan = webworkScanTodoFiles(
-      widget.host.treeFor(widget.root),
-      includeSiblings: _includeSiblings,
+    _scan = tomScanTodoFiles(
+      widget.source.tree,
+      includeSiblings: widget.source.includeSiblings,
     ).listen(
       (batch) {
         if (mounted) setState(() => _todos.addAll(batch));
@@ -164,7 +158,7 @@ class _AggregateState extends State<WebworkTodoAggregateView> {
     );
   }
 
-  bool _matches(WebworkAggregateTodo row) {
+  bool _matches(TomAggregateTodo row) {
     final t = row.todo;
     if (_status != null && t.status != _status) return false;
     if (_priority != null && t.priority != _priority) return false;
@@ -196,7 +190,7 @@ class _AggregateState extends State<WebworkTodoAggregateView> {
       ..sort();
     final theme = Theme.of(context);
     return Column(
-      key: const Key('webwork-todo-aggregate'),
+      key: const Key('tom-todo-aggregate'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
@@ -223,7 +217,7 @@ class _AggregateState extends State<WebworkTodoAggregateView> {
               SizedBox(
                 width: 140,
                 child: TextField(
-                  key: const Key('webwork-todo-aggregate-tag'),
+                  key: const Key('tom-todo-aggregate-tag'),
                   controller: _tag,
                   decoration:
                       const InputDecoration(isDense: true, hintText: 'Tag'),
@@ -254,7 +248,7 @@ class _AggregateState extends State<WebworkTodoAggregateView> {
                 _scanning
                     ? 'Scanning… ${rows.length} of ${_todos.length}'
                     : '${rows.length} of ${_todos.length} todos',
-                key: const Key('webwork-todo-aggregate-count'),
+                key: const Key('tom-todo-aggregate-count'),
                 style: theme.textTheme.labelSmall,
               ),
             ],
@@ -268,9 +262,9 @@ class _AggregateState extends State<WebworkTodoAggregateView> {
               final row = rows[i];
               final t = row.todo;
               return ListTile(
-                key: Key('webwork-todo-aggregate-row-${t.id}'),
+                key: Key('tom-todo-aggregate-row-${t.id}'),
                 dense: true,
-                leading: WebworkTodoStatusIcon(status: t.status),
+                leading: TomTodoStatusIcon(status: t.status),
                 title: Text(t.title.isEmpty ? (t.description ?? '') : t.title,
                     maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Text(
@@ -283,7 +277,7 @@ class _AggregateState extends State<WebworkTodoAggregateView> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                onTap: () => widget.host.openTodo(widget.root, row.path, t.id),
+                onTap: () => widget.source.openTodo(row.path, t.id),
               );
             },
           ),
@@ -312,8 +306,8 @@ class _AggregateState extends State<WebworkTodoAggregateView> {
 }
 
 /// A status as an icon, for lists where the row's checkbox does not fit.
-class WebworkTodoStatusIcon extends StatelessWidget {
-  const WebworkTodoStatusIcon({super.key, required this.status});
+class TomTodoStatusIcon extends StatelessWidget {
+  const TomTodoStatusIcon({super.key, required this.status});
 
   final TomTodoStatus status;
 

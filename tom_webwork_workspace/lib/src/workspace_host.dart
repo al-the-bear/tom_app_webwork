@@ -14,11 +14,9 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'area/workspace_area.dart';
 import 'file_tab_host.dart';
+import 'todo_file/todo_file_host.dart';
 import 'file_tab_view.dart';
 import 'quest/quest_view.dart';
-import 'todo_file/todo_file_editor.dart';
-import 'todo_file/todo_relocation.dart';
-import 'todo_file/todo_validation.dart';
 import 'workspace_browser.dart';
 
 /// The [WebworkWorkspaceHost] over a local [browser].
@@ -55,11 +53,11 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
   final TomSchemaCache schemas;
 
   /// Validates every todo file the host opens (D36 §7.3).
-  late final WebworkTodoFileValidator validator =
-      WebworkTodoFileValidator(schemas: schemas);
+  late final TomTodoFileValidator validator =
+      TomTodoFileValidator(schemas: schemas);
 
-  late final WebworkTodoRelocator relocator =
-      WebworkTodoRelocator(clock: clock);
+  late final TomTodoRelocator relocator =
+      TomTodoRelocator(clock: clock);
 
   final TomFileSystem Function(String root) _treeFor;
   final Map<String, TomFileSystem> _trees = {};
@@ -311,7 +309,9 @@ WebworkLocalWorkspaceHost registerWebworkWorkspace(
   app.fileEditors
     ..register(
       WebworkFileKind.todoFile,
-      (context, tab) => WebworkTodoFileEditor(host: host, tab: tab),
+      (context, tab) => TomTodoFileEditor(
+        host: WebworkTodoFileTabHost(workspace: host, tab: tab),
+      ),
     )
     ..register(
       WebworkFileKind.markdown,

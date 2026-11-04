@@ -18,6 +18,7 @@ import 'package:tom_webwork_passwords/tom_webwork_passwords.dart';
 import 'package:tom_webwork_spreadsheets/tom_webwork_spreadsheets.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 
 /// Wires the production content-type editors into the shell's
 /// [WebworkContentViewRegistry].
@@ -256,7 +257,7 @@ void registerWebworkContentViews(WebworkSectionEditorHost host) {
   host.annotationEditors.todoBuilder = (context, data) =>
       WebworkAnnotationTodoRow(key: ValueKey(data.todo.id), data: data);
   host.annotationEditors.appointmentEditor = (context, initial) =>
-      showWebworkAppointmentEditor(
+      showTomAppointmentEditor(
         context,
         initial: initial,
         frame: host.clock.frame,
