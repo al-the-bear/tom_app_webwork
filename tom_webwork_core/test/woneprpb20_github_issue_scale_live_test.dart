@@ -202,6 +202,15 @@ class Measurement {
   final int requests;
   final int searches;
   final int throttled;
+
+  /// The searches GitHub refused (`403`/`429`) and the retry policy sent
+  /// again. Each is counted in [searches] twice — the refusal and the retry —
+  /// for one search the store decided to make.
+  final int throttledSearches;
+
+  /// The searches the store decided to make: [searches] less the refused
+  /// attempts the retry policy repeated.
+  int get searchesMade => searches - throttledSearches;
   final Duration elapsed;
   final Map<String, int> byShape;
 
@@ -210,6 +219,7 @@ class Measurement {
     required this.requests,
     required this.searches,
     required this.throttled,
+    required this.throttledSearches,
     required this.elapsed,
     required this.byShape,
   });
@@ -334,6 +344,11 @@ void main() {
           .where((r) => r.shape.startsWith('/search/'))
           .length,
       throttled: counter.throttled,
+      throttledSearches: counter.requests
+          .where((r) =>
+              r.shape.startsWith('/search/') &&
+              (r.status == 403 || r.status == 429))
+          .length,
       elapsed: elapsed,
       byShape: counter.byShape,
     );
@@ -448,7 +463,8 @@ void main() {
       report.line('- ${(m.elapsed.inMilliseconds / missing).round()} ms per '
           'created issue, end to end');
       if (m.throttled > 0) {
-        report.line('- **${m.throttled} requests were throttled and retried** — '
+        report.line('- **${m.throttled} requests were throttled and retried** '
+            '(${m.throttledSearches} of them searches) — '
             'the secondary-limit backoff completed the seed rather than '
             'refusing it');
       } else {
@@ -530,7 +546,7 @@ void main() {
       // repository, in place of the 2 searches per new section a create-flush
       // used to pay. That is the trade the amendment records.
       final pages = (corpus.length / 100).ceil();
-      expect(m.searches, lessThanOrEqualTo(pages + 1),
+      expect(m.searchesMade, lessThanOrEqualTo(pages + 1),
           reason: 'the marker enumeration is one search per page of 100, not '
               'one per section');
       expect(m.requests, lessThanOrEqualTo(pages * 2 + 3),
@@ -710,7 +726,10 @@ void main() {
             // for a cold store the enumeration's pages (at most ten). A third
             // per section is the first pass searching again once the edit's
             // negative expired — woneprpd167, measured at ~3 for fifty.
-            expect(m.searches, lessThanOrEqualTo(2 * n + (loaded ? 0 : 10)),
+            // Counted as searches MADE: a search GitHub's secondary limit
+            // refused and the retry policy sent again is one search, not two
+            // (2026-11-04: 102 requests for fifty, two of them refusals).
+            expect(m.searchesMade, lessThanOrEqualTo(2 * n + (loaded ? 0 : 10)),
                 reason: 'more than two searches per new section with the '
                     'index behind');
           }
@@ -727,11 +746,11 @@ void main() {
                 '${coverage.known} known — '
                 '${store.markerIndexComplete ? 'complete' : '**behind**'}');
             if (store.markerIndexComplete) {
-              expect(m.searches, 0,
+              expect(m.searchesMade, 0,
                   reason: 'the load enumerated every marker, so a create '
                       'resolves without asking the search index anything');
             } else {
-              expect(m.searches, greaterThan(0),
+              expect(m.searchesMade, greaterThan(0),
                   reason: 'the index was behind, so the per-section search is '
                       'the transfer-recovery path and MUST still run — a zero '
                       'here would mean the incomplete flag was ignored, which '
