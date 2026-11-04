@@ -446,3 +446,150 @@ class ForgeWebworkEditor extends ForgeSchemaEditor
     }
   }
 }
+
+/// One **section** of a Webwork document presented to Forge as a tab of its
+/// own (D37 §2.3): the section frame and its registered body, as the
+/// standalone shell's tab draws it, in any Forge application's panels.
+///
+/// Its URI is `<locator>#<sectionId>`. It is the document editor narrowed to
+/// one section, not a second editor: the sections of one document share the
+/// session's one document state and its one D2 §7 history, so undo and redo
+/// (Forge's `forge.edit.*`), the dirty indicator and an explicit save act on
+/// the document, exactly as the document editor's do, and nothing is pushed
+/// into Forge's manager. [getUndoHistoryMetadata] stays null (D2 §7).
+///
+/// Its view state is the view mode it shows and the block last selected in
+/// it — ids, never content.
+class ForgeWebworkSectionEditor extends ForgeWebworkEditor {
+  ForgeWebworkSectionEditor({
+    required super.app,
+    required super.documentLocator,
+    required this.sectionId,
+  }) {
+    _sectionTitle = ValueNotifier<String>(_headline());
+    _sectionExtension = ValueNotifier<String?>(
+      ForgeWebworkEditor._titleFor(documentLocator),
+    );
+  }
+
+  /// The section this tab shows.
+  final String sectionId;
+
+  /// The section as a frame and its host name it.
+  WebworkSectionTarget get target =>
+      WebworkSectionTarget(documentLocator, sectionId);
+
+  late final ValueNotifier<String> _sectionTitle;
+  late final ValueNotifier<String?> _sectionExtension;
+
+  /// What the tab shows: rendered, source or side by side (D4 §1.3).
+  WebworkViewMode get viewMode => _viewMode;
+  set viewMode(WebworkViewMode mode) => _setViewMode(mode);
+  WebworkViewMode _viewMode = WebworkViewMode.rendered;
+
+  /// The section's headline, falling back to its id.
+  String _headline() =>
+      app.workspace.sectionAt(target)?.headline ?? sectionId;
+
+  @override
+  void _onAppChanged() {
+    _sectionTitle.value = _headline();
+    super._onAppChanged();
+  }
+
+  @override
+  void dispose() {
+    super.dispose();
+    _sectionTitle.dispose();
+    _sectionExtension.dispose();
+    _rebuild.dispose();
+  }
+
+  @override
+  ValueListenable<String> get title => _sectionTitle;
+
+  /// The document the section is in.
+  @override
+  ValueListenable<String?> get titleExtension => _sectionExtension;
+
+  @override
+  IconData get icon => Icons.article_outlined;
+
+  @override
+  Uri get uri => Uri.parse('$documentLocator#$sectionId');
+
+  void _setViewMode(WebworkViewMode mode) {
+    if (_viewMode == mode) return;
+    _viewMode = mode;
+    if (!_stateChanges.isClosed) _stateChanges.add(null);
+    _rebuild.value++;
+  }
+
+  /// Bumped when the view mode changes, so both renderings redraw.
+  final ValueNotifier<int> _rebuild = ValueNotifier(0);
+
+  Widget _section() => ValueListenableBuilder<int>(
+    valueListenable: _rebuild,
+    builder: (context, _, _) => WebworkSectionEditor(
+      target: target,
+      viewMode: _viewMode,
+      onViewMode: _setViewMode,
+    ),
+  );
+
+  @override
+  Widget buildMain(BuildContext context) => WebworkAppScope(
+    state: app,
+    child: KeyedSubtree(key: _mainKey, child: _section()),
+  );
+
+  @override
+  Widget buildCopy(BuildContext context) =>
+      WebworkAppScope(state: app, child: _section());
+
+  /// The section, when its body reports no finer unit.
+  @override
+  ForgeContextTarget? contextTargetAt(Offset globalPosition) {
+    final focus = WebworkActionFocus.at(app, target);
+    if (focus.kind != WebworkFocusKind.section) return null;
+    final context = hostContext;
+    if (context == null) return null;
+    app.setTreeFocus(null);
+    return WebworkForgeContextTarget(
+      editor: this,
+      focus: focus,
+      context: context,
+    ).toForgeTarget();
+  }
+
+  /// The view mode and the block last selected in the section.
+  @override
+  Map<String, dynamic>? saveState() {
+    final selection = app.blockSelection;
+    return {
+      'version': ForgeWebworkEditor.viewStateVersion,
+      'viewMode': _viewMode.name,
+      if (selection != null && selection.appliesTo(documentLocator, sectionId))
+        'block': selection.blockId,
+    };
+  }
+
+  /// Restores the view mode, and the selected block as the anchor an
+  /// annotation is written against (D2 §4.1).
+  @override
+  void restoreState(Map<String, dynamic> state) {
+    if (state['version'] != ForgeWebworkEditor.viewStateVersion) return;
+    final mode = WebworkViewMode.values.asNameMap()[state['viewMode']];
+    if (mode != null) _setViewMode(mode);
+    final block = state['block'];
+    if (block is String) {
+      app.setBlockSelection(
+        WebworkBlockSelection(
+          documentLocator: documentLocator,
+          sectionId: sectionId,
+          blockId: block,
+        ),
+      );
+    }
+  }
+}

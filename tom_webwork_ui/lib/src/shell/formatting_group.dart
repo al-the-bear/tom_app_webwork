@@ -210,12 +210,9 @@ class WebworkFormattingGroup extends StatelessWidget {
     BuildContext context,
     WebworkRichTextCommandSink sink,
   ) async {
-    final result = await showDialog<_LinkResult>(
-      context: context,
-      builder: (context) => const _LinkDialog(),
-    );
+    final result = await showWebworkLinkDialog(context);
     if (result == null) return;
-    await sink.apply(WebworkSetLink(result.href));
+    await sink.apply(WebworkSetLink(result.$1));
   }
 }
 
@@ -324,11 +321,13 @@ class _ColorMenu extends StatelessWidget {
   );
 }
 
-class _LinkResult {
-  final String? href;
-
-  const _LinkResult(this.href);
-}
+/// Asks for a link address: a record holding the address, or null to remove
+/// the link; null when dismissed.
+Future<(String?,)?> showWebworkLinkDialog(BuildContext context) =>
+    showDialog<(String?,)>(
+      context: context,
+      builder: (context) => const _LinkDialog(),
+    );
 
 class _LinkDialog extends StatefulWidget {
   const _LinkDialog();
@@ -364,7 +363,7 @@ class _LinkDialogState extends State<_LinkDialog> {
       ),
       TextButton(
         key: const Key('webwork-format-link-remove'),
-        onPressed: () => Navigator.pop(context, const _LinkResult(null)),
+        onPressed: () => Navigator.pop(context, (null,)),
         child: const Text('Remove link'),
       ),
       FilledButton(
@@ -378,7 +377,7 @@ class _LinkDialogState extends State<_LinkDialog> {
   void _confirm() {
     final address = _address.text.trim();
     if (address.isEmpty) return;
-    Navigator.pop(context, _LinkResult(address));
+    Navigator.pop(context, (address,));
   }
 }
 

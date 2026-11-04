@@ -516,6 +516,15 @@ const List<WebworkHostAction> webworkHostActions = [
     why: 'Writing a file is a host capability.',
   ),
   WebworkHostAction(
+    id: 'webwork.openSectionTab',
+    label: 'Open section in its own tab',
+    icon: Icons.tab,
+    hosts: {WebworkActionHost.forge},
+    why:
+        'In Forge a section can be a tab of its own in any application '
+        '(D37 §2.3); the standalone shell opens sections as its own tabs.',
+  ),
+  WebworkHostAction(
     id: 'webwork.showConflicts',
     label: 'Show merge conflicts',
     icon: Icons.merge_type,

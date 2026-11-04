@@ -110,8 +110,31 @@ class WebworkUndoStack implements WebworkMutationRecorder {
     DefaultUndoManager? manager,
     this.onFailure = _discardFailure,
   }) : manager =
-            manager ?? DefaultUndoManager(maxEntries: webworkUndoHistoryDepth) {
+           manager ?? DefaultUndoManager(maxEntries: webworkUndoHistoryDepth) {
     document.recorder = this;
+    _seenSaves = document.saveCount;
+    _savedAt = document.dirty ? null : this.manager.undoCount;
+  }
+
+  // ── The saved state (Forge's history contract) ──
+  //
+  // Dirty is measured against the saved state: undoing back to what was last
+  // stored makes the document clean again, and undoing past it dirty. The
+  // stack knows where that state is — the number of entries applied when the
+  // last save landed — and marks the document level when an undo or redo
+  // returns there. A save is noticed by the document's save count, at the
+  // next step, which is the first moment the position can have moved since.
+
+  /// How many entries were applied when the document last matched what is
+  /// stored, or null when no position in the history does — the saved state
+  /// was in a redo future that a new edit discarded, or was trimmed off.
+  int? _savedAt;
+  int _seenSaves = 0;
+
+  void _noteSave() {
+    if (document.saveCount == _seenSaves) return;
+    _seenSaves = document.saveCount;
+    _savedAt = manager.undoCount;
   }
 
   bool get canUndo => manager.undoCount > 0;
@@ -134,14 +157,18 @@ class WebworkUndoStack implements WebworkMutationRecorder {
     Future<void> Function() step,
     String? Function() label,
   ) async {
+    _noteSave();
     try {
       await step();
+      if (manager.undoCount == _savedAt) document.markAtStoredState();
     } on WebworkReversalRefused catch (refused) {
       onFailure(refused.notice);
     } catch (error) {
       // Read after the failure: the entry is still on its stack, so the
       // manager names it.
-      onFailure(webworkDocumentReversalNotice(label: label() ?? '', error: error));
+      onFailure(
+        webworkDocumentReversalNotice(label: label() ?? '', error: error),
+      );
     }
   }
 
@@ -149,7 +176,11 @@ class WebworkUndoStack implements WebworkMutationRecorder {
   ///
   /// Not called on save: §7 makes the history span saves, and a stack cleared
   /// at every save is a stack that is empty whenever a user reaches for it.
-  void clear() => manager.clear();
+  void clear() {
+    manager.clear();
+    _seenSaves = document.saveCount;
+    _savedAt = document.dirty ? null : 0;
+  }
 
   /// Receives a completed top-level inverse from [document] (S8: the document
   /// computes inverses, something else keeps them).
@@ -164,22 +195,24 @@ class WebworkUndoStack implements WebworkMutationRecorder {
     // Twice the history's depth: an entry the manager has dropped can no
     // longer change state, and one this old has been dropped.
     if (_applied.length > webworkUndoHistoryDepth * 2) _applied.removeAt(0);
-    _push(UndoEntry(
-      label: mutation.label,
-      undo: () async {
-        await reversible.flip();
-        applied.undoneAt = document.saveCount;
-      },
-      redo: () async {
-        await reversible.flip();
-        // Undone and redone with no save in between: what is stored is what
-        // it was, so the entry is as saved or unsaved as it was before.
-        if (applied.undoneAt != document.saveCount) {
-          applied.since = document.saveCount;
-        }
-        applied.undoneAt = null;
-      },
-    ));
+    _push(
+      UndoEntry(
+        label: mutation.label,
+        undo: () async {
+          await reversible.flip();
+          applied.undoneAt = document.saveCount;
+        },
+        redo: () async {
+          await reversible.flip();
+          // Undone and redone with no save in between: what is stored is what
+          // it was, so the entry is as saved or unsaved as it was before.
+          if (applied.undoneAt != document.saveCount) {
+            applied.since = document.saveCount;
+          }
+          applied.undoneAt = null;
+        },
+      ),
+    );
   }
 
   final List<_Applied> _applied = [];
@@ -194,10 +227,12 @@ class WebworkUndoStack implements WebworkMutationRecorder {
   ///
   /// Collaboration entries are never counted. They are delivered when they are
   /// made and are not part of what a document save writes.
-  bool hasUnsaved(String label) => _applied.any((entry) =>
-      entry.label == label &&
-      entry.undoneAt == null &&
-      entry.since == document.saveCount);
+  bool hasUnsaved(String label) => _applied.any(
+    (entry) =>
+        entry.label == label &&
+        entry.undoneAt == null &&
+        entry.since == document.saveCount,
+  );
 
   /// Receives the reversal of a **collaboration** write (D11 §3).
   ///
@@ -215,11 +250,13 @@ class WebworkUndoStack implements WebworkMutationRecorder {
   @override
   void recordAnnotation(WebworkAnnotationEdit edit) {
     final reversible = _ReversibleAnnotation(edit, onFailure);
-    _push(UndoEntry(
-      label: edit.label,
-      undo: reversible.flip,
-      redo: reversible.flip,
-    ));
+    _push(
+      UndoEntry(
+        label: edit.label,
+        undo: reversible.flip,
+        redo: reversible.flip,
+      ),
+    );
   }
 
   /// Receives the reversal of a write to **another** document that this
@@ -232,11 +269,13 @@ class WebworkUndoStack implements WebworkMutationRecorder {
   /// flips [other], so undoing here restores the formulas there too.
   void recordForeign(WebworkDocument other, WebworkMutation mutation) {
     final reversible = _Reversible(other, mutation);
-    _push(UndoEntry(
-      label: mutation.label,
-      undo: reversible.flip,
-      redo: reversible.flip,
-    ));
+    _push(
+      UndoEntry(
+        label: mutation.label,
+        undo: reversible.flip,
+        redo: reversible.flip,
+      ),
+    );
   }
 
   /// Runs [body] so that everything it records is **one** history entry.
@@ -281,8 +320,33 @@ class WebworkUndoStack implements WebworkMutationRecorder {
     final open = Zone.current[_groupZone] as List<UndoEntry>?;
     if (open != null) {
       open.add(entry);
-    } else {
-      manager.push(entry);
+      return;
+    }
+    final before = manager.undoCount;
+    manager.push(entry);
+    if (document.saveCount != _seenSaves) {
+      // A save landed since the last step: before this entry's change, or —
+      // a Save as recorded once its write is done — after it, which the
+      // document's flag tells apart (a change after the save left it dirty).
+      _seenSaves = document.saveCount;
+      final trimmed = manager.undoCount == before;
+      _savedAt = !document.dirty
+          ? manager.undoCount
+          : !trimmed
+          ? before
+          : before == 0
+          ? null
+          : before - 1;
+      return;
+    }
+    final saved = _savedAt;
+    if (saved == null) return;
+    if (saved > before) {
+      // The saved state was in the redo future this entry discarded.
+      _savedAt = null;
+    } else if (manager.undoCount == before) {
+      // The oldest entry was trimmed off: every position moves down one.
+      _savedAt = saved == 0 ? null : saved - 1;
     }
   }
 
@@ -330,7 +394,6 @@ class _Reversible {
   }
 }
 
-
 /// [_Reversible] for an annotation: the same cell, and the same one call for
 /// both directions.
 ///
@@ -352,12 +415,14 @@ class _ReversibleAnnotation {
       // keeps the entry and a composite puts back the document's half of the
       // step, so the step is whole and can be tried again; the stack catches
       // this at the top and reports it. The edit keeps its direction.
-      throw WebworkReversalRefused(webworkAnnotationReversalNotice(
-        scope: _current.store.scope.folder,
-        sectionId: _current.sectionId,
-        label: _current.label,
-        error: error,
-      ));
+      throw WebworkReversalRefused(
+        webworkAnnotationReversalNotice(
+          scope: _current.store.scope.folder,
+          sectionId: _current.sectionId,
+          label: _current.label,
+          error: error,
+        ),
+      );
     }
     try {
       await _current.store.flush();
@@ -365,12 +430,14 @@ class _ReversibleAnnotation {
       // The reversal has happened; only its delivery has not. Letting this
       // escape would put the step back (see [WebworkUndoStack.onFailure]),
       // which turns a failed *send* into a reversed *act*.
-      _onDeliveryFailure(webworkAnnotationDeliveryNotice(
-        scope: _current.store.scope.folder,
-        sectionId: _current.sectionId,
-        label: _current.label,
-        error: error,
-      ));
+      _onDeliveryFailure(
+        webworkAnnotationDeliveryNotice(
+          scope: _current.store.scope.folder,
+          sectionId: _current.sectionId,
+          label: _current.label,
+          error: error,
+        ),
+      );
     }
   }
 }
@@ -403,17 +470,15 @@ class WebworkReversalRefused implements Exception {
 TomDiagnosticNotice webworkDocumentReversalNotice({
   required String label,
   required Object error,
-}) =>
-    TomDiagnosticNotice(
-      operation: 'document.reverse',
-      level: TomDiagnosticLevel.error,
-      fields: {
-        'error': error.runtimeType.toString(),
-      },
-      message: '“$label” could not be reversed: $error. Nothing in the step '
-          'was changed, and it is still in the history; reversing it again '
-          'will retry.',
-    );
+}) => TomDiagnosticNotice(
+  operation: 'document.reverse',
+  level: TomDiagnosticLevel.error,
+  fields: {'error': error.runtimeType.toString()},
+  message:
+      '“$label” could not be reversed: $error. Nothing in the step '
+      'was changed, and it is still in the history; reversing it again '
+      'will retry.',
+);
 
 /// The D3 §7 finding for an annotation reversal the store **refused**.
 ///
@@ -427,21 +492,21 @@ TomDiagnosticNotice webworkAnnotationReversalNotice({
   required String sectionId,
   required String label,
   required Object error,
-}) =>
-    TomDiagnosticNotice(
-      operation: 'annotation.reverse',
-      level: TomDiagnosticLevel.error,
-      fields: {
-        'scope': scope,
-        'section': sectionId,
-        'error': error.runtimeType.toString(),
-      },
-      message: '“$label” could not be reversed for the annotation on section '
-          '$sectionId in $scope: $error. Nothing in the step was changed — '
-          'the annotation keeps its value and any change to the document in '
-          'the same step was put back — and it is still in the history; '
-          'reversing it again will retry.',
-    );
+}) => TomDiagnosticNotice(
+  operation: 'annotation.reverse',
+  level: TomDiagnosticLevel.error,
+  fields: {
+    'scope': scope,
+    'section': sectionId,
+    'error': error.runtimeType.toString(),
+  },
+  message:
+      '“$label” could not be reversed for the annotation on section '
+      '$sectionId in $scope: $error. Nothing in the step was changed — '
+      'the annotation keeps its value and any change to the document in '
+      'the same step was put back — and it is still in the history; '
+      'reversing it again will retry.',
+);
 
 /// The D3 §7 finding for an annotation write that was applied locally and
 /// refused or lost on the way to its backend.
@@ -458,15 +523,15 @@ TomDiagnosticNotice webworkAnnotationDeliveryNotice({
   required String sectionId,
   required String label,
   required Object error,
-}) =>
-    TomDiagnosticNotice(
-      operation: 'annotation.deliver',
-      level: TomDiagnosticLevel.error,
-      fields: {
-        'scope': scope,
-        'section': sectionId,
-        'error': error.runtimeType.toString(),
-      },
-      message: '“$label” was applied here but could not be sent to the '
-          'collaboration backend: $error',
-    );
+}) => TomDiagnosticNotice(
+  operation: 'annotation.deliver',
+  level: TomDiagnosticLevel.error,
+  fields: {
+    'scope': scope,
+    'section': sectionId,
+    'error': error.runtimeType.toString(),
+  },
+  message:
+      '“$label” was applied here but could not be sent to the '
+      'collaboration backend: $error',
+);

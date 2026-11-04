@@ -197,6 +197,32 @@ is a port scan), `scriptEditor` (the D33 analyzer-backed editor, whose summary
 bundles are the host's assets), `auditLog` and `formulaBackend`. The module
 forwards each and decides none.
 
+## Webwork's editors and views in any Forge application
+
+A section opens as a Forge tab of its own — `ForgeWebworkSectionEditor`, URI
+`<locator>#<sectionId>` — in whichever panel application is shown, beside its
+document's tab: through `WebworkForgeModule.openSection`, the
+`webwork.openSectionTab` action ("Open section in its own tab", on an Explorer
+row's or a section's context menu and in the View menu), or a
+`<locator>#<sectionId>` URI handed to `openUri`, which is how Forge brings a
+section tab back. The sections of one document share its one history: Forge's
+undo and redo, the dirty indicator and an explicit save act on the document,
+nothing is pushed into Forge's manager, and the history is not handed out
+(`getUndoHistoryMetadata` is null). Dirty is measured against the saved state,
+so undoing back to the last save clears it. The tab's view state is its view
+mode and the selected block. Closing a section tab leaves the document open;
+the document closing closes it, and a Save as moves it to the copy. Forge's
+undo conformance harness runs over a section editor
+(`test/wonecmpc31_section_editor_conformance_test.dart`).
+
+The module's views — Explorer, Search, Outline, Categories, Boards, AI Trail,
+Collaboration — render the session state. The status line's background
+indicators are status-bar items: the workspace's sync state (select to sync
+now), undelivered annotations (select to retry) and why AI is unavailable
+(select to retry), each shown while it has something to say. The formatting
+group is Forge actions in the Edit menu, one per `webworkFormattingActions`
+entry, sent to the focused rich-text body.
+
 ## Registering it with a Forge shell
 
 `WebworkForgeModule` is the D12 §4 module. Register and activate it, and Forge

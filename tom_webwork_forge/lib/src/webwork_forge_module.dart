@@ -35,6 +35,7 @@ import 'package:uuid/uuid.dart';
 import 'forge_context_target.dart';
 import 'forge_diagnostics.dart';
 import 'forge_shell_actions.dart';
+import 'forge_status_items.dart';
 import 'forge_webwork_editor.dart';
 import 'webwork_application.dart';
 
@@ -636,6 +637,14 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   ForgeDiagnosticCollection? _collection;
   ForgeShellApi? _shell;
   final Map<String, ForgeWebworkEditor> _open = {};
+
+  /// The sections open as Forge tabs of their own (D37 §2.3), by locator and
+  /// section id.
+  final Map<(String, String), ForgeWebworkSectionEditor> _sections = {};
+
+  /// Each open document's model, by locator — what tells a Save as (the same
+  /// model under a new locator) from a close and an open.
+  final Map<String, WebworkDocument> _models = {};
   final List<StreamSubscription<Object?>> _subscriptions = [];
 
   /// The session state: every document this module has open, the session's
@@ -660,8 +669,18 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
 
   final ValueNotifier<String> _status = ValueNotifier('');
 
+  /// The status line's background indicators as status-bar items.
+  final WebworkForgeStatus _statusItems = WebworkForgeStatus();
+
+  void _refreshStatusItems() => _statusItems.update(_app);
+
   /// The documents open through this module, by locator.
   Map<String, ForgeWebworkEditor> get openEditors => Map.unmodifiable(_open);
+
+  /// The sections open as Forge tabs of their own, by locator and section id.
+  @visibleForTesting
+  Map<(String, String), ForgeWebworkSectionEditor> get openSectionEditors =>
+      Map.unmodifiable(_sections);
 
   @override
   String get displayName => 'Webwork';
@@ -766,6 +785,8 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     );
     unawaited(ai.initialize());
     app.workspace.addListener(_onWorkspaceChanged);
+    app.addListener(_refreshStatusItems);
+    _refreshStatusItems();
     shell.applications.listenable.addListener(_onApplicationsChanged);
     // Added once per shell: a re-activation on the same shell finds it there,
     // its view following this module's state.
@@ -812,6 +833,11 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
       editor.dispose();
     }
     _open.clear();
+    for (final editor in _sections.values) {
+      editor.dispose();
+    }
+    _sections.clear();
+    _models.clear();
     activeEditor.value = null;
     _status.value = '';
     // The application stays in the registry: deactivation is the shell going
@@ -821,6 +847,8 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     _appState.value = null;
     if (app != null) {
       app.workspace.removeListener(_onWorkspaceChanged);
+      app.removeListener(_refreshStatusItems);
+      _statusItems.update(null);
       _shell?.applications.listenable.removeListener(_onApplicationsChanged);
       _shownApplication = null;
     }
@@ -1070,6 +1098,15 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
 
   void _onEditorsChanged(EditorListChangeEvent event) {
     for (final closed in event.closed) {
+      // A section's tab closes the tab, not the document.
+      if (closed is ForgeWebworkSectionEditor) {
+        final key = (closed.documentLocator, closed.sectionId);
+        if (identical(_sections[key], closed)) {
+          _sections.remove(key);
+          closed.dispose();
+        }
+        continue;
+      }
       if (closed is ForgeWebworkEditor &&
           identical(_open[closed.documentLocator], closed)) {
         _open.remove(closed.documentLocator);
@@ -1108,7 +1145,16 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     if (_fullScreenActive) return;
     _following = true;
     try {
-      final documents = app.workspace.documents.keys.toList();
+      final open = app.workspace.documents;
+      final documents = open.keys.toList();
+      // A Save as keeps the model under a new locator: the section tabs of
+      // the old locator move to the new one, keeping their view mode.
+      final moved = <String, String>{
+        for (final entry in _models.entries)
+          if (!open.containsKey(entry.key))
+            for (final now in open.entries)
+              if (identical(now.value, entry.value)) entry.key: now.key,
+      };
       for (final gone in [
         for (final locator in _open.keys)
           if (!documents.contains(locator)) locator,
@@ -1117,6 +1163,23 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
         shell.layout.closeEditor(editor);
         editor.dispose();
       }
+      for (final key in _sections.keys.toList()) {
+        final (locator, sectionId) = key;
+        final document = open[locator];
+        if (document != null && document.sections.containsKey(sectionId)) {
+          continue;
+        }
+        final editor = _sections.remove(key)!;
+        shell.layout.closeEditor(editor);
+        editor.dispose();
+        final to = moved[locator];
+        if (to != null && open[to]!.sections.containsKey(sectionId)) {
+          _hostSection(to, sectionId, shell, viewMode: editor.viewMode);
+        }
+      }
+      _models
+        ..clear()
+        ..addAll(open);
       final front = app.workspace.activeTab?.documentLocator;
       // The front document's tab last, so it is the one left active.
       for (final locator in [
@@ -1195,10 +1258,63 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   /// ([openDocument]).
   @override
   bool openUri(Uri uri, {int? middlePanelIndex}) {
-    final locator = webworkForgeClaim(uri);
+    // `<locator>#<sectionId>` is one section of the document as a tab of its
+    // own — how a section tab comes back when Forge restores its tabs.
+    final sectionId = uri.hasFragment && uri.fragment.isNotEmpty
+        ? uri.fragment
+        : null;
+    final locator = webworkForgeClaim(uri.removeFragment());
     if (locator == null) return false;
-    unawaited(openDocument(locator));
+    unawaited(
+      sectionId == null
+          ? openDocument(locator)
+          : openSection(locator, sectionId),
+    );
     return true;
+  }
+
+  /// Opens [sectionId] of the document at [locator] as a Forge tab of its
+  /// own, opening the document first when the session does not hold it, or
+  /// activates the tab when it is already open. Null when the document could
+  /// not be opened or has no such section.
+  Future<ForgeWebworkSectionEditor?> openSection(
+    String locator,
+    String sectionId,
+  ) async {
+    final shell = _shell;
+    final app = _app;
+    if (shell == null || app == null) return null;
+    if (app.workspace.documentAt(locator) == null &&
+        await openDocument(locator) == null) {
+      return null;
+    }
+    final document = app.workspace.documentAt(locator);
+    if (document == null || !document.sections.containsKey(sectionId)) {
+      return null;
+    }
+    final existing = _sections[(locator, sectionId)];
+    if (existing != null) {
+      shell.layout.openEditor(existing, existing.uri);
+      return existing;
+    }
+    return _hostSection(locator, sectionId, shell);
+  }
+
+  ForgeWebworkSectionEditor _hostSection(
+    String locator,
+    String sectionId,
+    ForgeShellApi shell, {
+    WebworkViewMode? viewMode,
+  }) {
+    final editor = ForgeWebworkSectionEditor(
+      app: _app!,
+      documentLocator: locator,
+      sectionId: sectionId,
+    );
+    if (viewMode != null) editor.viewMode = viewMode;
+    _sections[(locator, sectionId)] = editor;
+    shell.layout.openEditor(editor, editor.uri);
+    return editor;
   }
 
   /// Opens the document at [locator] into the session state and hands its
@@ -1398,10 +1514,17 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     return flow(context);
   }
 
-  /// The D12 §3.3 focus of the active Webwork editor's state, or none.
+  /// The D12 §3.3 focus of the active Webwork editor's state, or none: the
+  /// Explorer row last pointed at, else — in a section's own tab — that
+  /// section, else the session's front tab.
   WebworkActionFocus _focus() {
-    final app = activeEditor.value?.app;
-    return app == null ? WebworkActionFocus.none : WebworkActionFocus.of(app);
+    final editor = activeEditor.value;
+    final app = editor?.app;
+    if (app == null) return WebworkActionFocus.none;
+    if (editor is ForgeWebworkSectionEditor && app.treeFocus == null) {
+      return WebworkActionFocus.at(app, editor.target);
+    }
+    return WebworkActionFocus.of(app);
   }
 
   /// One `ForgeAction` for a shared [WebworkAction] — generated, never written
@@ -1437,7 +1560,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
       return _inActive((context) async {
         final app = activeEditor.value?.app;
         if (app == null) return null;
-        final focus = WebworkActionFocus.of(app);
+        final focus = _focus();
         if (!action.offeredAt(app, focus)) return null;
         await action.invoke(context, app, focus);
         return null;
@@ -1706,6 +1829,27 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     isEnabled: () => _shell != null,
   );
 
+  /// D37 §2.3: a section as a Forge tab of its own — the Explorer row's or
+  /// the section's the menu was opened on, else the focused section.
+  @visibleForTesting
+  late final ForgeAction openSectionTabAction = _host(
+    'webwork.openSectionTab',
+    menu: ForgeMenuLocation.view,
+    execute: (parameters) async {
+      final target = WebworkForgeContextTarget.fromParameters(parameters);
+      final focus = target?.focus ?? _focus();
+      final locator = focus.locator ?? focus.treeLocator;
+      final section = focus.section;
+      if (locator == null || section == null) return null;
+      return openSection(
+        _app?.holderOf(locator, section.id) ?? locator,
+        section.id,
+      );
+    },
+    isEnabled: () => _focus().section != null,
+    showInContextMenu: true,
+  );
+
   late final ForgeAction _conflictsAction = _host(
     'webwork.showConflicts',
     menu: ForgeMenuLocation.view,
@@ -1770,14 +1914,46 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   late final List<ForgeAction> hostActions = [
     openDocumentAction,
     _openBundleAction,
+    openSectionTabAction,
     _conflictsAction,
     printAction,
     copyFormattedAction,
     exportICalendarAction,
   ];
 
+  /// D6 §4's formatting group as Forge actions — one per command of
+  /// [webworkFormattingActions], sent to the rich-text body that has focus,
+  /// in a document's tab or a section's own. Enabled while that body can take
+  /// the command now. No default keys: the body handles its own (Cmd+B in
+  /// the text editor), and Forge's are taken.
+  @visibleForTesting
+  late final List<ForgeAction> formattingActions = [
+    for (final format in webworkFormattingActions)
+      ForgeAction(
+        id: format.id,
+        label: format.label,
+        icon: format.icon,
+        menu: ForgeMenuLocation.edit,
+        group: 'webwork.format',
+        execute: (_) => _inActive((context) async {
+          final sink = _app?.richText.sink;
+          if (sink != null) await format.run(context, sink);
+          return null;
+        }),
+        isEnabled: () {
+          final sink = _app?.richText.sink;
+          return _hasActiveEditor() && sink != null && format.offeredBy(sink);
+        },
+        isVisible: () => true,
+      ),
+  ];
+
   @override
-  List<ForgeAction> get actions => [...sharedActions, ...hostActions];
+  List<ForgeAction> get actions => [
+    ...sharedActions,
+    ...hostActions,
+    ...formattingActions,
+  ];
 
   @override
   List<ForgeShortcutBinding> get shortcuts => [
@@ -1816,6 +1992,17 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
           isApplicable: (target) =>
               WebworkForgeContextTarget.of(target) != null,
         ),
+    for (final kind in const [
+      WebworkFocusKind.treeNode,
+      WebworkFocusKind.section,
+    ])
+      ForgeContextMenuContribution(
+        targetKind: webworkForgeTargetKind(kind),
+        actionId: openSectionTabAction.id,
+        group: 'host',
+        isApplicable: (target) =>
+            WebworkForgeContextTarget.of(target)?.focus.section != null,
+      ),
   ];
 
   ForgeContextMenuContribution _contribution(
@@ -1896,9 +2083,26 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     ),
     _WebworkPanelView(
       this,
+      'Webwork Categories',
+      Icons.label_outline,
+      () => const WebworkCategoriesPanel(),
+    ),
+    _WebworkPanelView(
+      this,
       'Webwork Boards',
       Icons.view_kanban_outlined,
       () => const WebworkBoardsPanel(),
+    ),
+    // D13 §12.5: the sessions' trails, as the standalone shell docks them
+    // below its editing area.
+    _WebworkPanelView(
+      this,
+      'Webwork AI Trail',
+      Icons.auto_awesome_outlined,
+      () => Builder(
+        builder: (context) =>
+            TomAiTrailView(controller: WebworkAppState.of(context).aiTrail),
+      ),
     ),
     _WebworkPanelView(
       this,
@@ -1917,6 +2121,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
       tooltip: 'The active Webwork document',
       isActive: (state) => state.activeEditor is ForgeWebworkEditor,
     ),
+    ..._statusItems.items,
   ];
 
   @override

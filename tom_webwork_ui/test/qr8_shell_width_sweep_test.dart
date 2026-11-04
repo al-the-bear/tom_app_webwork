@@ -1978,6 +1978,20 @@ void main() {
       );
 
       dialog(
+        'WONEQRC7-40',
+        'showWebworkLinkDialog',
+        (context, _) => showWebworkLinkDialog(context),
+        reaches: () => find.byKey(const Key('webwork-format-link-dialog')),
+      );
+
+      dialog(
+        'WONEQRC7-41',
+        'showWebworkColorDialog',
+        (context, _) => showWebworkColorDialog(context, title: longHeadline),
+        reaches: () => find.byKey(const Key('webwork-format-color-dialog')),
+      );
+
+      dialog(
         'WONEQRC7-39',
         'showTomAiTrailSheet, a long instruction, tool and result',
         (context, app) => showTomAiTrailSheet(context, app.aiTrail),

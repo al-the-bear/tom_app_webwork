@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:tom_reusable_ui/tom_reusable_ui.dart' show tomCaretAtChange;
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../content/content_view_registry.dart';
@@ -276,14 +277,12 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
       return;
     }
     if (_text.text == stored) return;
-    // The caret is restored where it can be. A reconciliation is somebody
-    // else's edit landing underneath this one, so there is no honest mapping
-    // of the old offset onto the new text — clamping keeps it in range rather
-    // than pretending.
-    final offset = _text.selection.baseOffset.clamp(0, stored.length);
+    // The caret goes to the change — the end of what an undo or a redo put
+    // back, or where it took text away — as every text editor in the
+    // workspace puts it (Forge's history contract).
     _text.value = TextEditingValue(
       text: stored,
-      selection: TextSelection.collapsed(offset: offset),
+      selection: tomCaretAtChange(_text.text, stored),
     );
   }
 

@@ -138,6 +138,7 @@ export 'src/shell/phone_shell.dart';
 export 'src/shell/editor_pane.dart';
 export 'src/shell/section_editor.dart';
 export 'src/shell/section_source_view.dart';
+export 'src/shell/formatting_actions.dart';
 export 'src/shell/formatting_group.dart';
 export 'src/shell/icon_bar.dart';
 export 'src/shell/status_line.dart';

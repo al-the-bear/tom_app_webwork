@@ -362,6 +362,8 @@ void main() {
       expect(module.actions.map((a) => a.id).toSet(), {
         ...shared,
         ...forgeHost,
+        // D6 §4's formatting group, from its own table (wonecmpc31).
+        for (final f in webworkFormattingActions) f.id,
       });
       expect(module.contextMenus.map((c) => c.actionId), containsAll(shared));
       final shortcuts = {for (final s in module.shortcuts) s.action.id};

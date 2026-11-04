@@ -867,7 +867,13 @@ model; a merge is an entry in it rather than a reason to drop it. Its depth is a
 rather than the manager's default — `webworkUndoHistoryDepth`, 1000, measured
 through the real C1 editor, where `appflowy_editor` does not coalesce keystrokes
 so ten characters are ten entries and the inherited 100 was about one sentence
-of typing. Past the bound the oldest entry is dropped silently, because every
+of typing. **Dirty is measured against the saved state** (Forge's history
+contract): the stack notes the position each save landed at — at the next step,
+from the document's `saveCount`, or as the entry that made the save when a Save
+as records itself afterwards — and when an undo or redo returns there the
+document is level with what is stored again (`markAtStoredState`, which counts
+no save). A saved state an edit discarded from the redo future is not returned
+to. Past the bound the oldest entry is dropped silently, because every
 further write drops another and a notice would be permanently on.
 
 **A script creates no password section.** Wave 1 ships the password type

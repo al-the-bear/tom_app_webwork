@@ -121,6 +121,8 @@ void main() {
         'webwork.print',
         'webwork.copyFormatted',
         'webwork.exportICalendar',
+        // wonecmpc31: a section as a Forge tab of its own.
+        'webwork.openSectionTab',
       });
       for (final action in webworkActions) {
         expect(
@@ -137,8 +139,11 @@ void main() {
         contains('Webwork Search'),
         reason: 'cross-document search is a module view (§3.2)',
       );
-      expect(module.views, hasLength(5));
-      expect(module.statusBarItems, hasLength(1));
+      // wonecmpc31: Explorer, Search, Outline, Categories, Boards, AI Trail,
+      // Collaboration; and the status line's sync, annotation and AI
+      // indicators beside the active-document item.
+      expect(module.views, hasLength(7));
+      expect(module.statusBarItems, hasLength(4));
       expect(module.configPanels.single.priority, greaterThanOrEqualTo(100));
     });
 

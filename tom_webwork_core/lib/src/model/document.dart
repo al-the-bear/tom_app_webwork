@@ -184,6 +184,17 @@ class WebworkDocument {
     _saveCount++;
   }
 
+  /// The document is back at the content last brought level with what is
+  /// stored — an undo or redo returned to it ([WebworkUndoStack]) — so it is
+  /// clean again, as Forge's history contract measures dirty: against the
+  /// saved state, not against "something was edited since".
+  ///
+  /// Not a save: [saveCount] is unchanged, since nothing was written.
+  void markAtStoredState() {
+    _dirty = false;
+    _unsavedSections.clear();
+  }
+
   /// The sections a user or an undo has changed since the document was last
   /// brought level with what is stored — the list D4 §4.5's close prompt
   /// names.

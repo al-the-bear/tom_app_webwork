@@ -683,6 +683,10 @@ class WebworkAppState extends ChangeNotifier
     final stack = undoFor(locator);
     if (stack == null) return;
     await act(stack);
+    // A step back to the saved state makes the document clean without a
+    // change event (`WebworkDocument.markAtStoredState`); the dirty
+    // indicators read the flag on the next notification.
+    if (!_disposed) notifyListeners();
   }
 
   /// The rendering scope for [document] — registry, resolver and rooting
@@ -796,7 +800,9 @@ class WebworkAppState extends ChangeNotifier
   /// to.
   @override
   void setBlockSelection(WebworkBlockSelection? selection) {
-    if (_blockSelection == selection) return;
+    // A body's withdrawal is deferred past the frame it was disposed in, and
+    // the state may have gone with it.
+    if (_disposed || _blockSelection == selection) return;
     _blockSelection = selection;
     notifyListeners();
   }

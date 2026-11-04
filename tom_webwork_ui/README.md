@@ -1221,6 +1221,14 @@ With no body registered the group is disabled, not absent. Losing focus does
 not withdraw a body. On the phone the row has one Formatting button, which
 opens the same group as a sheet (`showWebworkFormattingSheet`).
 
+A host that offers formatting through its own menus reads the same commands as
+a table: `webworkFormattingActions`, one `WebworkFormattingAction` per command
+(an id `webwork.format.<name>`, a label, an icon, whether it needs selected
+text), each run on a sink with `run` and offered with `offeredBy`. The link and
+the two colours ask through `showWebworkLinkDialog` and
+`showWebworkColorDialog`, the same dialogs the toolbar raises. The Forge module
+turns each entry into a `ForgeAction`.
+
 ## Three surfaces that say what happened
 
 **Why AI is unavailable is on the status line** (D4 §2.3, D13 §8).
