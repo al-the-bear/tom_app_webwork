@@ -5,8 +5,10 @@
 ///
 /// The editor holds no history of its own. Every change is reported, and the
 /// host writes it through the file's session as a grouped edit, so a burst of
-/// typing is one entry in the file's history; the undo and redo keys are
-/// routed to that history instead of the text field's.
+/// typing is one entry in the file's history; a caret move ends the burst
+/// ([TomTextSource.onSelectionMoved]). The undo and redo keys are routed to
+/// that history, and the text field's own undo is off. Text changed from
+/// outside (an undo, a redo, another view) puts the caret at the change.
 library;
 
 import 'dart:math' as math;
@@ -32,6 +34,7 @@ class TomTextSource extends StatefulWidget {
     required this.readOnly,
     this.onUndo,
     this.onRedo,
+    this.onSelectionMoved,
     this.verticalController,
     this.highlighter,
   });
@@ -41,6 +44,10 @@ class TomTextSource extends StatefulWidget {
   final bool readOnly;
   final VoidCallback? onUndo;
   final VoidCallback? onRedo;
+
+  /// The caret moved, or the selection changed, without the text changing:
+  /// the typing burst in progress ends.
+  final VoidCallback? onSelectionMoved;
 
   /// The vertical scroll position, for a split view to follow.
   final ScrollController? verticalController;
@@ -76,17 +83,13 @@ class TomTextSourceState extends State<TomTextSource> {
   void didUpdateWidget(TomTextSource oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.text != _text.text) {
-      final selection = _text.selection;
-      final length = widget.text.length;
+      _showing = true;
       _text.value = TextEditingValue(
         text: widget.text,
-        selection: selection.isValid
-            ? TextSelection(
-                baseOffset: math.min(selection.baseOffset, length),
-                extentOffset: math.min(selection.extentOffset, length),
-              )
-            : TextSelection.collapsed(offset: length),
+        selection: tomCaretAtChange(_text.text, widget.text),
       );
+      _lastSelection = _text.selection;
+      _showing = false;
     }
   }
 
@@ -102,8 +105,19 @@ class TomTextSourceState extends State<TomTextSource> {
     super.dispose();
   }
 
+  /// True while the source shows text from outside.
+  var _showing = false;
+  TextSelection? _lastSelection;
+
   void _onText() {
-    if (_text.text != widget.text) widget.onChanged(_text.text);
+    if (_showing) return;
+    if (_text.text != widget.text) {
+      _lastSelection = _text.selection;
+      widget.onChanged(_text.text);
+    } else if (_text.selection != _lastSelection) {
+      _lastSelection = _text.selection;
+      widget.onSelectionMoved?.call();
+    }
   }
 
   double get _rowHeight => _fontSize * _lineHeight;
@@ -312,20 +326,38 @@ class TomTextSourceState extends State<TomTextSource> {
                           ),
                           child: Focus(
                             onKeyEvent: _onKey,
-                            child: TextField(
-                              key: const Key('tom-text-source'),
-                              controller: _text,
-                              focusNode: _focus,
-                              readOnly: widget.readOnly,
-                              maxLines: null,
-                              style: style,
-                              strutStyle: strut,
-                              scrollPhysics:
-                                  const NeverScrollableScrollPhysics(),
-                              decoration: const InputDecoration(
-                                border: InputBorder.none,
-                                isCollapsed: true,
-                                contentPadding: EdgeInsets.all(8),
+                            // The file's history is the only one: the text
+                            // field's own undo answers nothing.
+                            child: Actions(
+                              actions: <Type, Action<Intent>>{
+                                UndoTextIntent: CallbackAction<UndoTextIntent>(
+                                  onInvoke: (_) {
+                                    widget.onUndo?.call();
+                                    return null;
+                                  },
+                                ),
+                                RedoTextIntent: CallbackAction<RedoTextIntent>(
+                                  onInvoke: (_) {
+                                    widget.onRedo?.call();
+                                    return null;
+                                  },
+                                ),
+                              },
+                              child: TextField(
+                                key: const Key('tom-text-source'),
+                                controller: _text,
+                                focusNode: _focus,
+                                readOnly: widget.readOnly,
+                                maxLines: null,
+                                style: style,
+                                strutStyle: strut,
+                                scrollPhysics:
+                                    const NeverScrollableScrollPhysics(),
+                                decoration: const InputDecoration(
+                                  border: InputBorder.none,
+                                  isCollapsed: true,
+                                  contentPadding: EdgeInsets.all(8),
+                                ),
                               ),
                             ),
                           ),
@@ -341,6 +373,24 @@ class TomTextSourceState extends State<TomTextSource> {
       ],
     );
   }
+}
+
+/// Where the caret goes when [before] became [after] from outside: at the end
+/// of what was inserted, or where text was removed.
+TextSelection tomCaretAtChange(String before, String after) {
+  final limit = math.min(before.length, after.length);
+  var prefix = 0;
+  while (prefix < limit &&
+      before.codeUnitAt(prefix) == after.codeUnitAt(prefix)) {
+    prefix++;
+  }
+  var suffix = 0;
+  while (suffix < limit - prefix &&
+      before.codeUnitAt(before.length - 1 - suffix) ==
+          after.codeUnitAt(after.length - 1 - suffix)) {
+    suffix++;
+  }
+  return TextSelection.collapsed(offset: after.length - suffix);
 }
 
 /// The source's text: the highlighter's spans, and the find bar's matches.

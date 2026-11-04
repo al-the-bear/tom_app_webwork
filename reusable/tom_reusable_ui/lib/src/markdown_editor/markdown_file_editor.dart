@@ -177,6 +177,7 @@ class _MarkdownEditorState extends State<TomMarkdownFileEditor> {
           onChanged: _edit,
           onUndo: () => unawaited(widget.host.undo(context)),
           onRedo: () => unawaited(widget.host.redo(context)),
+          onSelectionMoved: widget.host.session.endGesture,
           verticalController: _sourceScroll,
         );
     if (mode != TomMarkdownViewMode.rendered || rich == null) {

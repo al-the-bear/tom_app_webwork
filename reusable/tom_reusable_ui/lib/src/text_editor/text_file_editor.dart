@@ -106,6 +106,7 @@ class _TextFileEditorState extends State<TomTextFileEditor> {
                 session.edit(text, 'Edit ${widget.host.name}', group: 'typing'),
             onUndo: () => unawaited(widget.host.undo(context)),
             onRedo: () => unawaited(widget.host.redo(context)),
+            onSelectionMoved: session.endGesture,
           ),
         ),
       ],

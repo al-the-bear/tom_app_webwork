@@ -293,6 +293,7 @@ class _YamlEditorState extends State<TomYamlFileEditor> {
                   key: _source,
                   text: text,
                   readOnly: readOnly,
+                  onSelectionMoved: session.endGesture,
                   highlighter: tomYamlHighlight,
                   onChanged: (next) => session.edit(
                     next,

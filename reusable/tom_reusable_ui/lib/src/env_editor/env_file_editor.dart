@@ -114,9 +114,14 @@ class _EnvEditorState extends State<TomEnvFileEditor> {
     );
   }
 
+  // A Wrap, not a Row: in a narrow pane the switch and the button go to the
+  // next line instead of off the edge.
   Widget _header(BuildContext context, bool readOnly) => Padding(
     padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-    child: Row(
+    child: Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 4,
       children: [
         SegmentedButton<bool>(
           key: const Key('tom-env-view'),
@@ -128,14 +133,17 @@ class _EnvEditorState extends State<TomEnvFileEditor> {
           selected: {_raw},
           onSelectionChanged: (v) => setState(() => _raw = v.first),
         ),
-        const SizedBox(width: 16),
-        const Text('Show values'),
-        Switch(
-          key: const Key('tom-env-show-values'),
-          value: _showValues,
-          onChanged: _setShowValues,
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Show values'),
+            Switch(
+              key: const Key('tom-env-show-values'),
+              value: _showValues,
+              onChanged: _setShowValues,
+            ),
+          ],
         ),
-        const Spacer(),
         if (!_raw)
           FilledButton.tonalIcon(
             key: const Key('tom-env-add'),
@@ -164,6 +172,7 @@ class _EnvEditorState extends State<TomEnvFileEditor> {
           _session.edit(text, 'Edit ${widget.host.name}', group: 'typing'),
       onUndo: () => unawaited(widget.host.undo(context)),
       onRedo: () => unawaited(widget.host.redo(context)),
+      onSelectionMoved: _session.endGesture,
     );
   }
 
