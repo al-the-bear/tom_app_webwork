@@ -121,7 +121,7 @@ class WebworkBoardView extends StatefulWidget {
   final WebworkAnnotationStore? annotations;
 
   /// The D8 §3.3 index a drop routes its write through — the shell's
-  /// **converged** one for this document (`WebworkAppState.todoIndexFor`), so
+  /// **converged** one for this document (`WebworkSectionEditorHost.todoIndexFor`), so
   /// the board and the Boards area read one index and cannot give two answers
   /// about one todo (seam S5).
   ///

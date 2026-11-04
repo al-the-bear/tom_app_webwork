@@ -12,9 +12,13 @@ place both can depend on.
 
 ## What is here
 
-- **`registerWebworkContentViews(app)`** — registers the editors for the seven
-  section types that have one, and fills the annotation panel's two editor
-  slots:
+- **`registerWebworkContentViews(host)`** — registers the editors for the
+  seven section types that have one into a `WebworkSectionEditorHost`'s
+  registry (Webwork's `WebworkAppState` is one), and fills the annotation
+  panel's two editor slots. What a body needs from the application at build
+  time — the board's todo index, the calendar's clock, the password body's
+  protected clipboard — it reads from its render scope's `host`, so the bodies
+  render under any host:
 
   | Section type | Editor | From |
   | --- | --- | --- |

@@ -593,14 +593,19 @@ class WebworkSheetGridState extends State<WebworkSheetGrid> {
       engine: _engine,
       resolver: widget.scope.documents,
     ),
+    _clipboard,
   );
+
+  /// The host's plain-text clipboard; the system's where there is no host.
+  WebworkTextClipboard get _clipboard =>
+      widget.scope.host?.clipboard ?? const WebworkSystemTextClipboard();
 
   /// Pastes the clipboard with its top-left at [at], as one undo entry.
   /// Returns whether the body changed. A refused paste — a section that
   /// would embed itself — says why and writes nothing.
   Future<bool> paste(CellAddress at) async {
     if (widget.readOnly) return false;
-    final clip = await WebworkSheetClipboard.take(at);
+    final clip = await WebworkSheetClipboard.take(at, _clipboard);
     if (clip == null || !mounted) return false;
     final before = widget.section.content;
     try {
@@ -1302,7 +1307,10 @@ Future<void> showWebworkFormulaAsDart(
           if (lowered != null)
             TextButton(
               key: const Key('webwork-sheet-dart-copy'),
-              onPressed: () => Clipboard.setData(ClipboardData(text: lowered)),
+              onPressed: () => (WebworkSectionEditorHost.maybeOf(context)
+                          ?.clipboard ??
+                      const WebworkSystemTextClipboard())
+                  .setText(lowered),
               child: const Text('Copy'),
             ),
           TextButton(

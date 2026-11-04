@@ -50,15 +50,15 @@ Widget host(WebworkAppState state) => MaterialApp(
 void main() {
   group('layoutFor', () {
     test('a phone-width window (shortest side < 600) is the phone shell', () {
-      expect(WebworkShell.layoutFor(const Size(400, 900)),
+      expect(webworkLayoutModeFor(const Size(400, 900)),
           WebworkLayoutMode.phone);
     });
 
     test('a tablet/desktop window is the desktop shell', () {
-      expect(WebworkShell.layoutFor(const Size(1200, 800)),
+      expect(webworkLayoutModeFor(const Size(1200, 800)),
           WebworkLayoutMode.desktop);
       // A rotated tablet keeps the desktop shell (shortest side still ≥ 600).
-      expect(WebworkShell.layoutFor(const Size(1024, 768)),
+      expect(webworkLayoutModeFor(const Size(1024, 768)),
           WebworkLayoutMode.desktop);
     });
   });

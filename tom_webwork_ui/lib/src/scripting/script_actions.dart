@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-import '../controller/workspace_controller.dart';
-import '../content/sheet_shift_flow.dart';
+import '../actions/sheet_shift_flow.dart';
 import '../shell/app_state.dart';
+import '../content/section_editor_hosting.dart';
 
 /// What the D33 §5.1 affordance offers.
 enum WebworkScriptAction {
@@ -39,14 +39,15 @@ enum WebworkScriptAction {
 /// it then is "refused with an 'already running' notice rather than queued" —
 /// a refusal a user can hear, rather than a control that has quietly gone grey.
 class WebworkScriptActionButton extends StatelessWidget {
-  final WebworkTab tab;
+  /// The section the button acts on.
+  final WebworkSectionTarget target;
 
-  const WebworkScriptActionButton({super.key, required this.tab});
+  const WebworkScriptActionButton({super.key, required this.target});
 
   @override
   Widget build(BuildContext context) {
     final app = WebworkAppState.of(context);
-    final section = app.workspace.sectionFor(tab);
+    final section = app.workspace.sectionAt(target);
     if (section == null || section.type != WebworkSectionType.script) {
       return const SizedBox.shrink();
     }
@@ -54,7 +55,7 @@ class WebworkScriptActionButton extends StatelessWidget {
     if (!scripts.isAvailable) return const SizedBox.shrink();
 
     final refusal = scripts.cannotRunReason(section);
-    final running = scripts.isRunning(tab.documentLocator, section.id);
+    final running = scripts.isRunning(target.documentLocator, section.id);
     return PopupMenuButton<WebworkScriptAction>(
       key: const Key('webwork-action-script'),
       enabled: refusal == null,
@@ -88,11 +89,11 @@ class WebworkScriptActionButton extends StatelessWidget {
       onSelected: (action) => switch (action) {
         WebworkScriptAction.run => runWebworkScriptSection(
             app,
-            locator: tab.documentLocator,
+            locator: target.documentLocator,
             section: section,
           ),
         WebworkScriptAction.cancel =>
-          scripts.cancel(tab.documentLocator, section.id),
+          scripts.cancel(target.documentLocator, section.id),
       },
     );
   }
@@ -144,11 +145,3 @@ void runWebworkScriptSection(
   }).then((edits) => deliverWebworkSheetShiftAnnotations(
       app, locator, history, edits, label)));
 }
-
-/// The locator [document] is open under, or null.
-///
-/// Exposed for the bodies that hold a [WebworkContentViewContext] and therefore
-/// a document but no locator — the context carries the render scope, which is
-/// about *where a rendering is rooted* and not about which file it came from.
-String? webworkLocatorOf(WebworkAppState app, WebworkDocument document) =>
-    app.workspace.locatorOf(document);

@@ -9,6 +9,7 @@ library;
 export 'src/script_editor.dart';
 
 import 'package:flutter/material.dart';
+import 'package:tom_calendar_model/tom_calendar_model.dart' show CalendarClock;
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
@@ -102,7 +103,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// S8 exists to prevent. What a gesture spanning two bodies needs is a *group*
 /// on the document (`runGroupAsync`), not a collector in the host: a group is
 /// the only form the undo stack can observe.
-void registerWebworkContentViews(WebworkAppState app) {
+void registerWebworkContentViews(WebworkSectionEditorHost host) {
   // The D6 editor at depth 0; the §3.7 read-only body inside a host.
   //
   // That an embed is read-only is D6 §3.3 as amended: an embed is a view, and
@@ -122,7 +123,7 @@ void registerWebworkContentViews(WebworkAppState app) {
               child: WebworkTextSectionBody(data: data),
             );
 
-  app.registry
+  host.registry
     ..register(WebworkSectionType.text, documentBody)
     // A container's children are its content (D4 §3.7): each through the
     // §3.7 frame, embedded children first, then sub-sections — the D5 §7
@@ -159,8 +160,11 @@ void registerWebworkContentViews(WebworkAppState app) {
         annotations: data.annotations,
         // The shell's converged index for the document the board is in, so
         // a drop and the Boards area read one index (D8 §3.3, seam S5).
-        todoIndex: switch (app.workspace.locatorOf(data.document)) {
-          final locator? => app.todoIndexFor(locator),
+        todoIndex: switch (data.scope.host) {
+          final h? => switch (h.locatorOf(data.document)) {
+              final locator? => h.todoIndexFor(locator),
+              null => null,
+            },
           null => null,
         },
         author: data.author,
@@ -216,7 +220,7 @@ void registerWebworkContentViews(WebworkAppState app) {
       (context, data) => WebworkPasswordSectionBody(
         key: ValueKey(data.section.id),
         data: data,
-        clipboard: app.protectedClipboard,
+        clipboard: data.scope.host?.protectedClipboard,
       ),
     )
     ..register(
@@ -234,8 +238,9 @@ void registerWebworkContentViews(WebworkAppState app) {
         onChanged: data.onChanged,
         // D12 §3.3: the new appointment, performed by the calendar.
         onActionFocus: data.onActionFocus,
-        // Today and the reader's frame (D9 §3.2) come from the app's clock.
-        clock: app.clock,
+        // Today and the reader's frame (D9 §3.2) come from the host's clock;
+        // with none, the device's.
+        clock: data.scope.host?.clock ?? CalendarClock.system,
       ),
     );
 
@@ -248,13 +253,13 @@ void registerWebworkContentViews(WebworkAppState app) {
   // Two statements, not a cascade: a trailing `..` after an arrow body binds to
   // the expression the arrow returns, so the second assignment would land on
   // the widget instead of the registry.
-  app.annotationEditors.todoBuilder = (context, data) =>
+  host.annotationEditors.todoBuilder = (context, data) =>
       WebworkAnnotationTodoRow(key: ValueKey(data.todo.id), data: data);
-  app.annotationEditors.appointmentEditor = (context, initial) =>
+  host.annotationEditors.appointmentEditor = (context, initial) =>
       showWebworkAppointmentEditor(
         context,
         initial: initial,
-        frame: app.clock.frame,
+        frame: host.clock.frame,
         heading: 'Appointment',
       );
 }

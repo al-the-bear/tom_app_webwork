@@ -145,7 +145,12 @@ class WebworkEditorPane extends StatelessWidget {
 Widget webworkPaneTabBody(
         BuildContext context, WebworkAppState app, WebworkPaneTab item) =>
     switch (item) {
-      WebworkTab() => WebworkSectionEditor(tab: item),
+      WebworkTab() => WebworkSectionEditor(
+          target: item.target,
+          viewMode: item.viewMode,
+          onViewMode: (mode) =>
+              WebworkAppState.of(context).workspace.setViewMode(item, mode),
+        ),
       WebworkFileTab() => app.workspaceHost?.buildFileTab(context, item) ??
           const Center(child: Text('No Workspace browser in this build')),
       WebworkViewTab() => app.paneViews[item.viewId]?.build(context, item) ??

@@ -23,8 +23,9 @@ export 'src/content/render_scope.dart';
 export 'src/content/editing_surface.dart';
 export 'src/content/history_commands.dart';
 export 'src/content/rich_text_commands.dart';
+export 'src/content/section_editor_hosting.dart';
 export 'src/content/section_renderer.dart';
-export 'src/content/sheet_shift_flow.dart';
+export 'src/actions/sheet_shift_flow.dart';
 
 // Navigation: the tree, the Explorer's view state, its moves and bulk
 // operations (D4 §6.1), and the breadcrumb's sibling dropdown (§6.2).

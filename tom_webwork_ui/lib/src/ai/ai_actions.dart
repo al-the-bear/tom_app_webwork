@@ -9,13 +9,13 @@ import 'package:uuid/uuid.dart';
 import 'package:tom_llm/tom_llm.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
 
-import '../controller/workspace_controller.dart';
 import '../shell/app_state.dart';
 import '../shell/created_section_notice.dart';
 import 'agent_run.dart';
 import 'ai_controller.dart';
 import 'encrypted_runs.dart';
 import 'run_dock.dart';
+import '../content/section_editor_hosting.dart';
 
 /// The D13 §5 integration points wave 1 ships.
 ///
@@ -116,15 +116,16 @@ extension on WebworkAiAction {
 /// What never happens is the third thing: an enabled action that fails when
 /// pressed.
 class WebworkAiActionButton extends StatelessWidget {
-  final WebworkTab tab;
+  /// The section the button acts on.
+  final WebworkSectionTarget target;
 
-  const WebworkAiActionButton({super.key, required this.tab});
+  const WebworkAiActionButton({super.key, required this.target});
 
   @override
   Widget build(BuildContext context) {
     final app = WebworkAppState.of(context);
-    final doc = app.workspace.documentFor(tab);
-    final section = app.workspace.sectionFor(tab);
+    final doc = app.workspace.documentAt(target.documentLocator);
+    final section = app.workspace.sectionAt(target);
     if (doc == null || section == null) return const SizedBox.shrink();
     if (section.type == WebworkSectionType.password) {
       return const SizedBox.shrink();
@@ -147,7 +148,7 @@ class WebworkAiActionButton extends StatelessWidget {
     // The D13 §4.2 gate, not the app-wide one: a document may opt out of AI
     // while the transport is perfectly reachable, and §4.2 makes that opt-out
     // disable **all** AI features for that document.
-    final available = ai.isAvailableFor(doc, locator: tab.documentLocator);
+    final available = ai.isAvailableFor(doc, locator: target.documentLocator);
     return PopupMenuButton<WebworkAiAction>(
       key: const Key('webwork-action-ai'),
       enabled: available,
@@ -159,7 +160,7 @@ class WebworkAiActionButton extends StatelessWidget {
       // ten closed ports, and a greyed-out button that blamed "no provider".
       tooltip: available
           ? 'AI actions'
-          : ai.unavailableReasonFor(doc, locator: tab.documentLocator) ??
+          : ai.unavailableReasonFor(doc, locator: target.documentLocator) ??
                 'AI is unavailable.',
       icon: const Icon(Icons.auto_awesome_outlined, size: 18),
       // Compact, because the frame bar's height is the editor body's loss: an
@@ -184,12 +185,12 @@ class WebworkAiActionButton extends StatelessWidget {
       onSelected: (action) => action == WebworkAiAction.agent
           ? startWebworkAgentRun(
               context,
-              locator: tab.documentLocator,
+              locator: target.documentLocator,
               sectionId: section.id,
             )
           : startWebworkAiAction(
               context,
-              locator: tab.documentLocator,
+              locator: target.documentLocator,
               sectionId: section.id,
               action: action,
             ),

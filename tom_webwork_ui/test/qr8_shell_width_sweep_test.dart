@@ -1149,7 +1149,7 @@ void main() {
     /// forced pump at desktop width would be testing a configuration that
     /// cannot ship.
     bool isPhone(Size size) =>
-        WebworkShell.layoutFor(size) == WebworkLayoutMode.phone;
+        webworkLayoutModeFor(size) == WebworkLayoutMode.phone;
 
     sweep('QR8-11', 'the hamburger drawer lays out', (tester, size) async {
       final state = buildState();

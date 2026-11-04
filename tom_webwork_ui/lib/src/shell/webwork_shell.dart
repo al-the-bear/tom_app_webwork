@@ -41,12 +41,6 @@ import 'phone_shell.dart';
 class WebworkShell extends StatefulWidget {
   const WebworkShell({super.key});
 
-  /// The layout mode for a window of [size] (§1.1).
-  static WebworkLayoutMode layoutFor(Size size) =>
-      size.shortestSide < kWebworkPhoneBreakpoint
-          ? WebworkLayoutMode.phone
-          : WebworkLayoutMode.desktop;
-
   @override
   State<WebworkShell> createState() => _WebworkShellState();
 }
@@ -325,7 +319,7 @@ class _WebworkShellState extends State<WebworkShell> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final size = Size(constraints.maxWidth, constraints.maxHeight);
-              return switch (WebworkShell.layoutFor(size)) {
+              return switch (webworkLayoutModeFor(size)) {
                 WebworkLayoutMode.desktop => const WebworkDesktopShell(),
                 WebworkLayoutMode.phone => const WebworkPhoneShell(),
               };

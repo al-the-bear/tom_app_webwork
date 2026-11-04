@@ -413,6 +413,7 @@ void main() {
       rig.document.attachSection(holder);
       await WebworkSheetClipboard.put(
         webworkCopySheetCells(holder, CellRect.parse('A1')),
+        const WebworkSystemTextClipboard(),
       );
       final before = Map.of(rig.sheet.content);
       final undos = rig.history.undoCount;

@@ -1,7 +1,7 @@
 import 'package:tom_formula/tom_formula.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_ui/tom_webwork_ui.dart' show WebworkTextClipboard;
 
 /// The grid's clipboard (D7 §5.4).
 ///
@@ -19,11 +19,14 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 abstract final class WebworkSheetClipboard {
   static WebworkSheetClip? _held;
 
-  /// Places [clip] on the clipboard.
-  static Future<void> put(WebworkSheetClip clip) async {
+  /// Places [clip] on [clipboard] (the host's plain-text clipboard).
+  static Future<void> put(
+    WebworkSheetClip clip,
+    WebworkTextClipboard clipboard,
+  ) async {
     _held = clip;
     try {
-      await Clipboard.setData(ClipboardData(text: clip.text));
+      await clipboard.setText(clip.text);
     } on Object {
       // A host with no clipboard keeps the held clip: a paste in this window
       // still works, which is the case a grid-to-grid copy cares about.
@@ -32,10 +35,13 @@ abstract final class WebworkSheetClipboard {
 
   /// What a paste with its top-left at [at] pastes, or null when the
   /// clipboard holds nothing a grid can take.
-  static Future<WebworkSheetClip?> take(CellAddress at) async {
+  static Future<WebworkSheetClip?> take(
+    CellAddress at,
+    WebworkTextClipboard clipboard,
+  ) async {
     String? text;
     try {
-      text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+      text = await clipboard.getText();
     } on Object {
       text = null;
     }

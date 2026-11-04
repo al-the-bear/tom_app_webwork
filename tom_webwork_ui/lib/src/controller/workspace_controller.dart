@@ -1,7 +1,10 @@
+import 'dart:ui' show Size;
+
 import 'package:flutter/foundation.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import 'workspace_layout.dart';
+import '../content/section_editor_hosting.dart';
 
 export 'workspace_layout.dart';
 
@@ -65,6 +68,12 @@ enum WebworkLayoutMode { desktop, phone }
 
 /// The 600-lp breakpoint between the two layout modes (§1.1).
 const double kWebworkPhoneBreakpoint = 600;
+
+/// The layout mode for a window of [size] (§1.1).
+WebworkLayoutMode webworkLayoutModeFor(Size size) =>
+    size.shortestSide < kWebworkPhoneBreakpoint
+        ? WebworkLayoutMode.phone
+        : WebworkLayoutMode.desktop;
 
 /// What a pane's tab row holds: one of the four D4 §2.2 tab kinds (D36 §5.4).
 ///
@@ -145,6 +154,10 @@ class WebworkTab extends WebworkPaneTab {
   String _documentLocator;
 
   final String sectionId;
+
+  /// The section this tab views, as a frame and its host name it.
+  WebworkSectionTarget get target =>
+      WebworkSectionTarget(_documentLocator, sectionId);
 
   WebworkTab({
     required String documentLocator,
@@ -334,6 +347,13 @@ class WebworkWorkspaceController extends ChangeNotifier {
   /// The section a tab views, or `null` if it no longer resolves.
   WebworkSection? sectionFor(WebworkTab tab) =>
       documentFor(tab)?.sections[tab.sectionId];
+
+  /// The open document at [locator], or `null`.
+  WebworkDocument? documentAt(String locator) => _documents[locator]?.document;
+
+  /// The section [target] names, or `null` if it no longer resolves.
+  WebworkSection? sectionAt(WebworkSectionTarget target) =>
+      documentAt(target.documentLocator)?.sections[target.sectionId];
 
   // --- Documents -----------------------------------------------------------
 

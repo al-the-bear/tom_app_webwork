@@ -19,7 +19,11 @@ class AiRunHost extends StatelessWidget {
         Expanded(
           child: tab == null
               ? const SizedBox.shrink()
-              : WebworkSectionEditor(tab: tab),
+              : WebworkSectionEditor(
+                  target: tab.target,
+                  viewMode: tab.viewMode,
+                  onViewMode: (mode) => app.workspace.setViewMode(tab, mode),
+                ),
         ),
         // Half the window: a tall test window shows a docked run whole.
         Expanded(child: TomAiTrailView(controller: app.aiTrail)),

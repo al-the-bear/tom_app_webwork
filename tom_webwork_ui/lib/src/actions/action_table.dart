@@ -24,7 +24,7 @@ import 'package:flutter/services.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../collaboration/section_annotation_panel.dart';
-import '../content/sheet_shift_flow.dart';
+import 'sheet_shift_flow.dart';
 import '../shell/app_state.dart';
 import '../structure/structure_dialogs.dart';
 import '../structure/structure_flow.dart';

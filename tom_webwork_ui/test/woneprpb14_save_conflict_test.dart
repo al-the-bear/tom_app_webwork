@@ -243,7 +243,7 @@ void main() {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    expect(WebworkShell.layoutFor(size), WebworkLayoutMode.phone,
+    expect(webworkLayoutModeFor(size), WebworkLayoutMode.phone,
         reason: 'these cases are about the phone shell; if the breakpoint '
             'moves they must fail rather than quietly test the desktop one');
   }

@@ -1038,6 +1038,96 @@ List<SeamViolation> auditWritePath(String webworkRoot) {
 }
 
 // ---------------------------------------------------------------------------
+// Seam SECTION-HOST — a section frame and its bodies reach only their host
+// ---------------------------------------------------------------------------
+
+/// The files that draw a section: the frame and its source view, the content
+/// seam (`lib/src/content/`), the script body and its panel — all in
+/// `tom_webwork_ui` — and every content-type package's `lib/`.
+List<File> _sectionDrawingFiles(String webworkRoot) {
+  final ui = p.join(webworkRoot, 'tom_webwork_ui', 'lib', 'src');
+  final files = <File>[
+    File(p.join(ui, 'shell', 'section_editor.dart')),
+    File(p.join(ui, 'shell', 'section_source_view.dart')),
+    File(p.join(ui, 'scripting', 'script_section_body.dart')),
+    File(p.join(ui, 'scripting', 'script_result_panel.dart')),
+  ];
+  final content = Directory(p.join(ui, 'content'));
+  if (content.existsSync()) {
+    files.addAll(content.listSync(recursive: true).whereType<File>());
+  }
+  for (final package in const [
+    'tom_webwork_documents',
+    'tom_webwork_spreadsheets',
+    'tom_webwork_calendars',
+    'tom_webwork_todos',
+    'tom_webwork_passwords',
+    'tom_webwork_views',
+  ]) {
+    final lib = Directory(p.join(webworkRoot, package, 'lib'));
+    if (lib.existsSync()) {
+      files.addAll(lib.listSync(recursive: true).whereType<File>());
+    }
+  }
+  return [
+    for (final f in files)
+      if (f.path.endsWith('.dart') && f.existsSync()) f,
+  ];
+}
+
+/// Checks that no section frame or body names `WebworkAppState` or imports
+/// `app_state.dart`: they reach the application only through
+/// `WebworkSectionEditorHost` (their render scope's `host`, or the
+/// `WebworkSectionEditorScope` above the frame), so a section renders in any
+/// host — Webwork's panes, a Forge editor, a test — and never only in the
+/// shell it was written in.
+List<SeamViolation> auditSectionHost(String webworkRoot) {
+  final violations = <SeamViolation>[];
+  final named = RegExp(r'\bWebworkAppState\b');
+  final imported = RegExp(r"""import\s+['"][^'"]*app_state\.dart['"]""");
+  final files = _sectionDrawingFiles(webworkRoot);
+  for (final file in files) {
+    final stripped = stripDartComments(file.readAsStringSync());
+    var lineNumber = 0;
+    for (final line in const LineSplitter().convert(stripped)) {
+      lineNumber++;
+      if (named.hasMatch(line) || imported.hasMatch(line)) {
+        violations.add(
+          SeamViolation(
+            'SECTION-HOST',
+            '${p.relative(file.path, from: webworkRoot)}:$lineNumber reaches '
+                "the shell's state. A section frame or body reaches the "
+                'application only through WebworkSectionEditorHost (its render '
+                "scope's host, or WebworkSectionEditorHost.of above the "
+                'frame).',
+          ),
+        );
+      }
+    }
+  }
+  // Anti-vacuity: the host still exists, and the frame is among the files.
+  final host = File(
+    p.join(
+      webworkRoot,
+      'tom_webwork_ui/lib/src/content/section_editor_hosting.dart',
+    ),
+  );
+  final declared = host.existsSync() &&
+      RegExp(r'abstract\s+interface\s+class\s+WebworkSectionEditorHost')
+          .hasMatch(stripDartComments(host.readAsStringSync()));
+  if (!declared || !files.any((f) => f.path.endsWith('section_editor.dart'))) {
+    violations.add(
+      const SeamViolation(
+        'SECTION-HOST',
+        'section_editor_hosting.dart no longer declares WebworkSectionEditorHost, '
+            'or the frame is gone; the rule above passes vacuously.',
+      ),
+    );
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
 // Seam 6 — one reversal path (obligation S8, D2 §7)
 // ---------------------------------------------------------------------------
 
@@ -5758,6 +5848,10 @@ final List<SeamAudit> seamAudits = [
   ),
   (label: 'S8       one write path', run: (w, _) => auditWritePath(w)),
   (label: 'S8-R     one reversal path', run: (w, _) => auditReversalPath(w)),
+  (
+    label: 'SECTION-HOST a section frame and its bodies reach only their host',
+    run: (w, _) => auditSectionHost(w),
+  ),
   (
     label: 'D32-4.3.2 narrowing is stated, not framed as containment',
     run: (w, _) => auditFramingVocabulary(w),

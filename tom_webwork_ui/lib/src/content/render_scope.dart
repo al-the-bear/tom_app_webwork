@@ -4,6 +4,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import '../lifecycle/referenced_documents.dart';
 import 'content_view_registry.dart';
 import 'embed_ref.dart';
+import 'section_editor_hosting.dart';
 
 /// Everything rendering a section needs that is not the section itself.
 ///
@@ -60,7 +61,7 @@ class WebworkRenderScope {
   /// against — a board's `category:` columns, today.
   ///
   /// The shell supplies the workspace's configured defaults
-  /// (`WebworkAppState.categoryDefaults`); a rendering with no shell above it
+  /// (`WebworkSectionEditorHost.categoryDefaults`); a rendering with no shell above it
   /// has no workspace to take them from and resolves against none, which is
   /// what the empty default states.
   final Set<String> categoryDefaults;
@@ -95,6 +96,11 @@ class WebworkRenderScope {
   final Future<WebworkRef?> Function(BuildContext context, WebworkSection host)?
   pickSheetReference;
 
+  /// The application around the rendering, or null where there is none: what
+  /// a body reaches for the clock, the todo index, the clipboards, notices
+  /// and the script services. A body drawn without one works with what it has.
+  final WebworkSectionEditorHost? host;
+
   const WebworkRenderScope({
     required this.document,
     required this.registry,
@@ -106,6 +112,7 @@ class WebworkRenderScope {
     this.restructureSheet,
     this.sheetEngines,
     this.pickSheetReference,
+    this.host,
   });
 
   /// The scope over [document] whose [resolver] reads a reference as written
@@ -124,6 +131,7 @@ class WebworkRenderScope {
     WebworkSheetEngines? sheetEngines,
     Future<WebworkRef?> Function(BuildContext context, WebworkSection host)?
         pickSheetReference,
+    WebworkSectionEditorHost? host,
   }) : this(
           document: document,
           registry: registry,
@@ -135,6 +143,7 @@ class WebworkRenderScope {
           restructureSheet: restructureSheet,
           sheetEngines: sheetEngines,
           pickSheetReference: pickSheetReference,
+          host: host,
         );
 
   /// This scope, re-rooted in [owner] — the document a section being drawn
@@ -157,5 +166,6 @@ class WebworkRenderScope {
               restructureSheet: restructureSheet,
               sheetEngines: sheetEngines,
               pickSheetReference: pickSheetReference,
+              host: host,
             );
 }

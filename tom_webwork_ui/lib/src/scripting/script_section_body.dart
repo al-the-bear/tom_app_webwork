@@ -4,14 +4,13 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../content/content_view_registry.dart';
 import '../content/section_renderer.dart';
-import '../shell/app_state.dart';
-import 'script_actions.dart';
+import '../content/section_editor_hosting.dart';
 import 'script_controller.dart';
 import 'script_result_panel.dart';
 import 'script_source_editor.dart';
 
 /// The body of a D33 `script` section: the §3 analyzer-backed editor where the
-/// composition root supplies one ([WebworkAppState.scriptSourceEditor]), and
+/// composition root supplies one ([WebworkSectionEditorHost.scriptSourceEditor]), and
 /// the §3.7 **degraded editor** — plain monospaced source with line numbers,
 /// no analyzer — where it does not, or where the one it supplied declines or
 /// fails.
@@ -112,7 +111,7 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
     // run that is **in flight**: output arrives, elapsed time advances and the
     // verdict lands with nothing else in the tree rebuilding.
     _openSession();
-    final scripts = WebworkAppState.maybeOf(context)?.scripts;
+    final scripts = widget.data.scope.host?.scripts;
     if (identical(scripts, _scripts)) return;
     _scripts?.removeListener(_onScripts);
     _scripts = scripts;
@@ -132,7 +131,7 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
   /// will take this section.
   void _openSession() {
     if (_session != null || _fellBack) return;
-    final editor = WebworkAppState.maybeOf(context)?.scriptSourceEditor;
+    final editor = widget.data.scope.host?.scriptSourceEditor;
     if (editor == null) return;
     final WebworkScriptEditorSession? session;
     try {
@@ -210,21 +209,21 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
   /// Opens the spliced section [sectionId] as a tab and leaves it the reveal.
   /// Answers whether it could.
   bool _openSpliced(String sectionId, WebworkScriptFrame frame) {
-    final app = WebworkAppState.maybeOf(context);
-    if (app == null) return false;
-    final locator = webworkLocatorOf(app, widget.data.document);
+    final host = widget.data.scope.host;
+    if (host == null) return false;
+    final locator = host.locatorOf(widget.data.document);
     if (locator == null) return false;
     final target = widget.data.document.sections[sectionId];
     if (target == null || target.type != WebworkSectionType.script) {
       return false;
     }
-    app.scripts.requestReveal(
+    host.scripts.requestReveal(
       locator,
       sectionId,
       line: frame.line,
       column: frame.column,
     );
-    app.workspace.openSection(locator: locator, sectionId: sectionId);
+    host.openSection(WebworkSectionTarget(locator, sectionId));
     return true;
   }
 
@@ -233,11 +232,11 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
   /// section is not where the reader was sent.
   void _takeReveal() {
     if (!mounted || !_isOwnEditor) return;
-    final app = WebworkAppState.maybeOf(context);
-    if (app == null) return;
-    final locator = webworkLocatorOf(app, widget.data.document);
+    final host = widget.data.scope.host;
+    if (host == null) return;
+    final locator = host.locatorOf(widget.data.document);
     if (locator == null) return;
-    final reveal = app.scripts.takeReveal(locator, widget.data.section.id);
+    final reveal = host.scripts.takeReveal(locator, widget.data.section.id);
     if (reveal != null) _revealAt(reveal.line, reveal.column);
   }
 
@@ -362,7 +361,7 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
     // editor rather than a run button. Where there is no controller there is
     // nothing for the shortcut to reach, and no menu either — the §5.1
     // affordance lives on the shell's own frame bar.
-    final app = WebworkAppState.maybeOf(context);
+    final host = widget.data.scope.host;
 
     // §5.1 — "plus a keyboard shortcut". Scoped to the editor rather than
     // installed on the shell, so it means "run the thing I am looking at": a
@@ -370,11 +369,11 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
     // second answer to a question the focused body already has.
     return CallbackShortcuts(
       bindings: {
-        if (app != null && _isOwnEditor) ...{
+        if (host != null && _isOwnEditor) ...{
           const SingleActivator(LogicalKeyboardKey.enter, control: true):
-              () => _run(app),
+              () => _run(host),
           const SingleActivator(LogicalKeyboardKey.enter, meta: true):
-              () => _run(app),
+              () => _run(host),
         },
       },
       child: LayoutBuilder(
@@ -415,7 +414,7 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
               else
                 _markerEmbeds(theme, markers, mismatch),
             if (_diagnostics.isNotEmpty) _diagnosticsStrip(theme),
-            if (app != null && _isOwnEditor) _panel(app),
+            if (host != null && _isOwnEditor) _panel(host),
           ],
         ),
       ),
@@ -660,9 +659,9 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
   /// editor" — so it is built here, by the body, and not by the frame: the
   /// frame dispatches over every section type and a `script` case in it would
   /// be the parallel `switch` the content-view registry exists to retire.
-  Widget _panel(WebworkAppState app) {
-    final scripts = app.scripts;
-    final locator = webworkLocatorOf(app, widget.data.document);
+  Widget _panel(WebworkSectionEditorHost host) {
+    final scripts = host.scripts;
+    final locator = host.locatorOf(widget.data.document);
     if (locator == null) return const SizedBox.shrink();
     final id = widget.data.section.id;
     return WebworkScriptResultPanel(
@@ -683,14 +682,10 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
     );
   }
 
-  void _run(WebworkAppState app) {
-    final locator = webworkLocatorOf(app, widget.data.document);
+  void _run(WebworkSectionEditorHost host) {
+    final locator = host.locatorOf(widget.data.document);
     if (locator == null) return;
-    runWebworkScriptSection(
-      app,
-      locator: locator,
-      section: widget.data.section,
-    );
+    host.runScript(WebworkSectionTarget(locator, widget.data.section.id));
   }
 }
 

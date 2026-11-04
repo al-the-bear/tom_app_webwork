@@ -11,7 +11,6 @@ import '../sync/sync_status_binding.dart';
 import 'app_state.dart';
 import 'clipboard_clear_chip.dart';
 import 'section_editor.dart';
-import 'webwork_shell.dart';
 
 /// The bottom status line (spec_app_shell §2.3, W4), left to right:
 ///
@@ -391,7 +390,7 @@ class _ViewModeField extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = WebworkAppState.of(context);
     final section = this.section;
-    final layout = WebworkShell.layoutFor(MediaQuery.sizeOf(context));
+    final layout = webworkLayoutModeFor(MediaQuery.sizeOf(context));
     final current = section == null
         ? tab.viewMode
         : webworkEffectiveViewMode(tab.viewMode, section.type, layout);

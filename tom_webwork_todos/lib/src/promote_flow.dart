@@ -53,13 +53,21 @@ Future<WebworkSection?> runWebworkPromoteTodoItems(
     // an Open action. Silence here left the items simply gone from the list.
     if (context.mounted) {
       final n = itemIds.length;
-      showWebworkCreatedSectionNotice(
-        context,
-        WebworkAppState.maybeOf(context),
-        section: result.section,
-        message: 'Moved $n item${n == 1 ? '' : 's'} to '
-            '${webworkQuotedHeadline(result.section)}.',
-      );
+      final message = 'Moved $n item${n == 1 ? '' : 's'} to '
+          '${webworkQuotedHeadline(result.section)}.';
+      // With a host the notice offers to open the new section; without one
+      // the sentence is still said.
+      final host = WebworkSectionEditorHost.maybeOf(context);
+      if (host != null) {
+        host.sectionCreated(context, result.section, message: message);
+      } else {
+        tomShowNotice(
+          ScaffoldMessenger.maybeOf(context),
+          kind: 'created-section',
+          message: message,
+          key: const Key('webwork-created-section-notice'),
+        );
+      }
     }
     return result.section;
   } on WebworkExtractionRefused catch (refusal) {

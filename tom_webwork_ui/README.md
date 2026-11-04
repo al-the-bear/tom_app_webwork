@@ -1366,6 +1366,20 @@ What it does to the open state:
 
 ## The section frame, the source view and the status line (D4 §1.2–§2.4)
 
+**The frame and its host.** `WebworkSectionEditor` names a section by a
+`WebworkSectionTarget` (document locator, section id) and is given its view
+mode, and it reaches the application only through the
+`WebworkSectionEditorHost` above it (`WebworkSectionEditorScope`; the app
+scope installs `WebworkAppState`, which implements it). The host carries the
+documents and render scope, the history sink, the annotation store, the
+author, focus and selection, the context menu, opening a section, the category
+defaults and tree path, the frame's application-drawn parts (the AI and Run
+actions, the shared overflow commands, the breadcrumb siblings, embedding) and
+ports for bodies (a plain-text clipboard, the protected clipboard, notices, the
+clock, the todo index, the script services); bodies reach it as their render
+scope's `host`. Seam SECTION-HOST holds that no frame or body names the app
+state.
+
 **The frame bar** (`WebworkSectionEditor`, W3) carries the breadcrumb and the
 view-mode toggle on its first line and, on a second line drawn only when it
 has something to say, the section's **effective** categories as chips and its

@@ -190,6 +190,11 @@ void main() {
               'The arrow runs Webwork -> Forge only.');
     });
 
+    test('WONECMPC28-S2: no section frame or body reaches the app state', () {
+      final found = auditSectionHost(webworkRoot);
+      expect(found, isEmpty, reason: found.map((v) => v.message).join('\n'));
+    });
+
     test(
         'WONEPRPB16-3a: no package hands a mutation out (S8-R, D2 §7) [0918]',
         () {
@@ -1012,6 +1017,36 @@ void main() {
           reason: 'applying an inverse is a write, not a second handle on one');
       expect(messages, isNot(contains('undo.dart')),
           reason: 'the mechanism has to be able to name its own shape');
+    });
+
+    test(
+        'WONECMPC28-S1: a frame or body that reaches the app state fails; one '
+        'reaching its host passes; a missing host fails rather than passing '
+        'vacuously', () {
+      const host = 'abstract interface class WebworkSectionEditorHost {}';
+      final offending = fixture({
+        'tom_webwork_ui/lib/src/content/section_editor_hosting.dart': host,
+        'tom_webwork_ui/lib/src/shell/section_editor.dart':
+            "import 'app_state.dart';\n"
+            'void f(Object c) => WebworkSectionEditorHost.of(c);',
+        'tom_webwork_ui/lib/src/content/body.dart':
+            '// WebworkAppState is mentioned only here, in a comment.\n'
+            'void g() {}',
+        'tom_webwork_calendars/lib/src/view.dart':
+            'void h(c) => WebworkAppState.of(c).clock;',
+      });
+      final violations = auditSectionHost(offending);
+      final messages = violations.map((v) => v.message).join('\n');
+      expect(violations, hasLength(2));
+      expect(messages, contains('section_editor.dart:1'));
+      expect(messages, contains('view.dart:1'));
+      expect(messages, isNot(contains('body.dart')),
+          reason: 'a comment is not a dependency');
+
+      final gutted = fixture({
+        'tom_webwork_ui/lib/src/shell/section_editor.dart': 'void f() {}',
+      });
+      expect(auditSectionHost(gutted).single.message, contains('vacuously'));
     });
 
     test(

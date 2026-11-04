@@ -151,7 +151,7 @@ Future<(WebworkAppState, WebworkDocument)> _phoneShell(
   tester.view.physicalSize = _phone;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
-  expect(WebworkShell.layoutFor(_phone), WebworkLayoutMode.phone);
+  expect(webworkLayoutModeFor(_phone), WebworkLayoutMode.phone);
   final state = _state(actions: actions, pending: pending);
   addTearDown(state.dispose);
   final handbook = _handbook();

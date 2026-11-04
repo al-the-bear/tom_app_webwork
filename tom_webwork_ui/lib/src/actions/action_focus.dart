@@ -9,9 +9,9 @@ library;
 import 'package:tom_formula/tom_formula.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-import '../controller/workspace_controller.dart';
 import '../navigation/tree.dart';
 import '../shell/app_state.dart';
+import '../content/section_editor_hosting.dart';
 
 /// The kind of place the user is on.
 enum WebworkFocusKind {
@@ -113,17 +113,21 @@ class WebworkActionFocus {
   /// The active tab's focus, ignoring the Explorer.
   factory WebworkActionFocus.editorOf(WebworkAppState app) {
     final tab = app.workspace.activeTab;
-    return tab == null ? none : WebworkActionFocus.forTab(app, tab);
+    return tab == null ? none : WebworkActionFocus.at(app, tab.target);
   }
 
   /// [tab]'s section, with whatever unit its body last reported.
-  factory WebworkActionFocus.forTab(WebworkAppState app, WebworkTab tab) {
-    final section = app.workspace.sectionFor(tab);
+  /// [target]'s section, with whatever unit its body last reported.
+  factory WebworkActionFocus.at(
+    WebworkAppState app,
+    WebworkSectionTarget target,
+  ) {
+    final section = app.workspace.sectionAt(target);
     if (section == null) return none;
-    final body = app.bodyFocusFor(tab.documentLocator, section.id);
+    final body = app.bodyFocusFor(target.documentLocator, section.id);
     return WebworkActionFocus._(
       kind: body?.kind ?? WebworkFocusKind.section,
-      locator: tab.documentLocator,
+      locator: target.documentLocator,
       section: section,
       unit: body?.unit,
       perform: body?.perform ?? const {},

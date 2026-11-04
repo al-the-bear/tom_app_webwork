@@ -303,15 +303,21 @@ class WebworkFrameCommand {
 
   final Future<void> Function() run;
 
+  final String? _group;
+
   const WebworkFrameCommand({
     required this.id,
     required this.label,
     required this.run,
     this.enabled = true,
-  });
+    String? group,
+  }) : _group = group;
 
-  /// The group [id] names.
+  /// The group a menu divides by: the one given, else the part of [id]
+  /// before its first `.`.
   String get group {
+    final given = _group;
+    if (given != null) return given;
     final dot = id.indexOf('.');
     return dot < 0 ? id : id.substring(0, dot);
   }

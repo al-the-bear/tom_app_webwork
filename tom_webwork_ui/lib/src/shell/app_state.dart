@@ -20,6 +20,13 @@ import '../content/content_view_registry.dart';
 import '../content/history_commands.dart';
 import '../content/render_scope.dart';
 import '../content/rich_text_commands.dart';
+import '../content/section_editor_hosting.dart';
+import '../ai/ai_actions.dart';
+import '../actions/action_table.dart';
+import '../navigation/breadcrumb.dart';
+import '../scripting/script_actions.dart';
+import '../structure/structure_flow.dart';
+import 'created_section_notice.dart';
 import '../controller/workspace_controller.dart';
 import '../files/workspace_seam.dart';
 import '../keys/key_controller.dart';
@@ -36,7 +43,7 @@ import 'layout_persistence.dart';
 import 'preferences_controller.dart';
 import 'panels/settings_storage_banner.dart';
 import 'shell_actions.dart';
-import '../content/sheet_shift_flow.dart';
+import '../actions/sheet_shift_flow.dart';
 import '../structure/section_picker.dart';
 import 'panels/settings_navigator.dart';
 
@@ -48,10 +55,12 @@ import 'panels/settings_navigator.dart';
 /// It listens to the [WebworkWorkspaceController] and mirrors document
 /// open/close into the [WebworkSearch] index so the Search panel and Explorer
 /// always reflect exactly the open set.
-class WebworkAppState extends ChangeNotifier {
+class WebworkAppState extends ChangeNotifier
+    implements WebworkSectionEditorHost {
   final WebworkWorkspaceController workspace;
   final WebworkLifecycleController lifecycle;
   final WebworkKeyController keys;
+  @override
   final WebworkContentViewRegistry registry;
   final WebworkSearch search;
   final WebworkTreeBuilder treeBuilder;
@@ -81,6 +90,7 @@ class WebworkAppState extends ChangeNotifier {
   /// The D3 §1.2 identity's author id — who what this user writes is
   /// attributed to — or [TomIdentity.unknownAuthorId] when no identity
   /// is set or no annotation controller is bound.
+  @override
   String get authorId => annotations?.author ?? TomIdentity.unknownAuthorId;
 
   /// What "now" is and whose days the calendar surfaces read (D9 §3.2,
@@ -88,7 +98,13 @@ class WebworkAppState extends ChangeNotifier {
   /// calendar, the appointment editor and the annotation panel's appointment
   /// rows show instants in [CalendarClock.frame]. [CalendarClock.system] — the
   /// device's clock and zone — unless a host or a test supplies another.
+  @override
   final CalendarClock clock;
+
+  /// The plain-text clipboard bodies copy to and paste from (a spreadsheet's
+  /// cells); the system's unless a root gives another.
+  @override
+  final WebworkTextClipboard clipboard;
 
   /// Whether the shell prefetches the documents an opened document refers to
   /// directly (D3 §2.4). On by default; a host that must not read anything the
@@ -128,6 +144,7 @@ class WebworkAppState extends ChangeNotifier {
   /// difference from [ai] is what a false gate *means*: D32 §1.2 makes it "no
   /// host is linked", which is the S25 capability seam and cannot change while
   /// the app runs, so the affordance is hidden rather than disabled.
+  @override
   final WebworkScriptController scripts;
 
   /// The D3 §1.2 roaming `preferences` group.
@@ -152,6 +169,7 @@ class WebworkAppState extends ChangeNotifier {
   /// value concealed where the platform can; the default compares text over
   /// Flutter's `Clipboard`. The password field's copy (D10) consumes it; no
   /// surface copies a protected value any other way.
+  @override
   late final TomProtectedClipboard protectedClipboard = TomProtectedClipboard(
     port: _clipboardPort,
     clearAfter: () => preferences.preferences.clipboardClearAfter,
@@ -167,6 +185,7 @@ class WebworkAppState extends ChangeNotifier {
   /// nowhere else — a headless caller (an export, a D35 tool) resolves against
   /// the empty set, so its answer does not depend on whose settings it ran
   /// under.
+  @override
   Set<String> get categoryDefaults =>
       preferences.preferences.canonicalCategories.toSet();
 
@@ -246,6 +265,7 @@ class WebworkAppState extends ChangeNotifier {
   /// of a build that wired no editors, and the panel degrades per slot. A null
   /// registry would only force every call site to null-check its way to the
   /// same answer.
+  @override
   final WebworkAnnotationEditorRegistry annotationEditors;
 
   /// Findings the composition root wants a person to see once.
@@ -409,10 +429,12 @@ class WebworkAppState extends ChangeNotifier {
   /// plain editor. A root decision rather than a shell dependency, because the
   /// editor is a Forge package whose adoption D33 §3.6 conditions on the
   /// build — its licence path, its platforms, in-memory analysis.
+  @override
   WebworkScriptSourceEditor? scriptSourceEditor;
 
   /// The rich-text body the formatting group commands (D6 §4), when one is
   /// registered.
+  @override
   final WebworkRichTextFocus richText = WebworkRichTextFocus();
 
   /// The Explorer's folds, selection and sub-panels (D4 §6.1), kept here so
@@ -536,6 +558,7 @@ class WebworkAppState extends ChangeNotifier {
     this.cache,
     this.prefetchReferences = true,
     this.clock = CalendarClock.system,
+    this.clipboard = const WebworkSystemTextClipboard(),
     WebworkPreferencesController? preferences,
     WebworkDeviceSettingsController? device,
     WebworkContentViewRegistry? registry,
@@ -657,6 +680,7 @@ class WebworkAppState extends ChangeNotifier {
   /// second history. It reads the stack through [undoFor] on every call rather
   /// than holding it, for the reason [_bindModel] gives: re-opening the locator
   /// binds a new stack, and a held one would outlive its model.
+  @override
   WebworkHistoryCommandSink? historyFor(String locator) =>
       _undo.containsKey(locator) ? _DocumentHistorySink(this, locator) : null;
 
@@ -702,6 +726,7 @@ class WebworkAppState extends ChangeNotifier {
   /// spec §4.1), through the workspace's open set; a section drawn from
   /// another document re-roots the scope in that one
   /// ([WebworkRenderScope.rootedIn]).
+  @override
   WebworkRenderScope renderScopeFor(WebworkDocument document) =>
       WebworkRenderScope.over(
         document,
@@ -714,6 +739,7 @@ class WebworkAppState extends ChangeNotifier {
             runWebworkSheetShift(this, section, shift),
         sheetEngines: sheetEngines,
         pickSheetReference: _pickSheetReference,
+        host: this,
       );
 
   /// D7 §2.3: the section picker over the open documents, restricted to the
@@ -755,6 +781,7 @@ class WebworkAppState extends ChangeNotifier {
 
   /// The converged D8 §3.3 todo index for [locator], or null when it is not
   /// open. What the Boards panel aggregates over.
+  @override
   WebworkTodoIndex? todoIndexFor(String locator) => _todoIndexes[locator];
 
   /// The converged D9 §5 workspace event index for [locator], or null when it
@@ -765,6 +792,7 @@ class WebworkAppState extends ChangeNotifier {
   ///
   /// The one place the shell resolves a document to its store, so the content
   /// views, the panels and the status line all read the same answer.
+  @override
   WebworkAnnotationStore? annotationsFor(String locator) =>
       annotations?.storeFor(locator);
 
@@ -792,6 +820,7 @@ class WebworkAppState extends ChangeNotifier {
   /// the next report overwrites it, and [WebworkBlockSelection.appliesTo]
   /// makes a selection from elsewhere invisible to a panel it does not belong
   /// to.
+  @override
   void setBlockSelection(WebworkBlockSelection? selection) {
     if (_blockSelection == selection) return;
     _blockSelection = selection;
@@ -826,15 +855,12 @@ class WebworkAppState extends ChangeNotifier {
   /// Kept per section rather than as one value, unlike [blockSelection]: a
   /// split shows two bodies at once, and the action focus is the *active*
   /// tab's — a report from the other pane must not stand in for it.
-  void reportBodyFocus(
-    String locator,
-    String sectionId,
-    WebworkBodyFocus? focus,
-  ) {
+  @override
+  void reportBodyFocus(WebworkSectionTarget target, WebworkBodyFocus? focus) {
     // A body's withdrawal is deferred past the frame it was disposed in, and
     // the state may have gone with it.
     if (_disposed) return;
-    final key = (locator, sectionId);
+    final key = (target.documentLocator, target.sectionId);
     if (focus == null) {
       if (_bodyFocus.remove(key) == null) return;
     } else {
@@ -842,6 +868,139 @@ class WebworkAppState extends ChangeNotifier {
     }
     notifyListeners();
   }
+
+  // ── WebworkSectionEditorHost ──
+
+  @override
+  WebworkDocument? documentAt(String locator) => workspace.documentAt(locator);
+
+  @override
+  String? locatorOf(WebworkDocument document) => workspace.locatorOf(document);
+
+  @override
+  void clearTreeFocus() => setTreeFocus(null);
+
+  @override
+  WebworkBodyContextMenu? contextMenuFor(
+    BuildContext context,
+    WebworkSectionTarget target,
+  ) {
+    final drawer = contextMenuHost;
+    if (drawer == null) return null;
+    // The pointer is in the editor, so the Explorer row no longer stands for
+    // the focus; the body's report is the focus the menu opens at.
+    return (focus, at, own) {
+      setTreeFocus(null);
+      reportBodyFocus(target, focus);
+      return drawer(WebworkContextMenuRequest(
+        context: context,
+        focus: WebworkActionFocus.at(this, target),
+        at: at,
+        own: own,
+      ));
+    };
+  }
+
+  @override
+  void openSection(WebworkSectionTarget target) => workspace.openSection(
+        locator: target.documentLocator,
+        sectionId: target.sectionId,
+      );
+
+  @override
+  List<WebworkTreeNode> pathTo(WebworkDocument document, String sectionId) =>
+      treeBuilder.pathTo(document, sectionId, resolver: resolver);
+
+  @override
+  Widget breadcrumbSiblings(
+    BuildContext context,
+    WebworkSectionTarget target,
+    List<WebworkTreeNode> trail,
+  ) =>
+      WebworkBreadcrumbSiblings(target: target, trail: trail);
+
+  @override
+  List<Widget> frameActions(
+    BuildContext context,
+    WebworkSectionTarget target,
+  ) => [
+    // The D13 §5 points: hidden where AI can never apply (§4 password
+    // sections), disabled where it merely cannot right now (§8).
+    WebworkAiActionButton(target: target),
+    // D33 §5.1: absent unless this build links a script host and the section
+    // is a `script` section.
+    WebworkScriptActionButton(target: target),
+  ];
+
+  @override
+  List<WebworkHostFrameCommand> sharedFrameCommands(
+    BuildContext context,
+    WebworkSectionTarget target,
+  ) {
+    final focus = WebworkActionFocus.at(this, target);
+    return [
+      // Everything but the Structure group, which the icon bar carries.
+      for (final action in webworkActionsAt(focus))
+        if (action.group != WebworkActionGroup.structure)
+          WebworkHostFrameCommand(
+            WebworkFrameCommand(
+              id: action.id,
+              label: webworkSheetActionLabel(action, focus.cell),
+              group: action.group.name,
+              run: () => action.invoke(context, this, focus),
+            ),
+            unavailable: action.unavailable(this, focus),
+          ),
+    ];
+  }
+
+  @override
+  Future<void> embedSection(
+    BuildContext context,
+    WebworkSectionTarget target, {
+    String? afterBlockId,
+  }) async {
+    final section = workspace.sectionAt(target);
+    if (section == null) return;
+    await runWebworkEmbedSection(
+      context,
+      locator: target.documentLocator,
+      section: section,
+      afterBlockId: afterBlockId,
+    );
+  }
+
+  @override
+  void runScript(WebworkSectionTarget target) {
+    final section = workspace.sectionAt(target);
+    if (section == null) return;
+    runWebworkScriptSection(
+      this,
+      locator: target.documentLocator,
+      section: section,
+    );
+  }
+
+  @override
+  void notice(BuildContext context, String message, {required String kind}) =>
+      tomShowNotice(
+        ScaffoldMessenger.maybeOf(context),
+        kind: kind,
+        message: message,
+      );
+
+  @override
+  void sectionCreated(
+    BuildContext context,
+    WebworkSection section, {
+    required String message,
+  }) =>
+      showWebworkCreatedSectionNotice(
+        context,
+        this,
+        section: section,
+        message: message,
+      );
 
   void _onWorkspaceChanged() {
     _syncIndex();
@@ -1221,7 +1380,11 @@ class WebworkAppScope extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: state,
-    builder: (context, _) => _WebworkAppScope(state: state, child: child),
+    builder: (context, _) => _WebworkAppScope(
+      state: state,
+      // The frames and bodies below reach the application only through this.
+      child: WebworkSectionEditorScope(host: state, child: child),
+    ),
   );
 }
 

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
-import '../controller/workspace_controller.dart';
 import '../shell/app_state.dart';
 import 'tree.dart';
+import '../content/section_editor_hosting.dart';
 
 /// One sibling the breadcrumb's last crumb offers (D4 §6.2): a child slot of
 /// the open section's parent, resolved.
@@ -67,19 +67,20 @@ List<WebworkBreadcrumbSibling> webworkBreadcrumbSiblings(
 ///
 /// Absent when there is nothing to choose — a root, an only child.
 class WebworkBreadcrumbSiblings extends StatelessWidget {
-  final WebworkTab tab;
+  /// The section the trail ends at.
+  final WebworkSectionTarget target;
   final List<WebworkTreeNode> trail;
 
   const WebworkBreadcrumbSiblings({
     super.key,
-    required this.tab,
+    required this.target,
     required this.trail,
   });
 
   @override
   Widget build(BuildContext context) {
     final app = WebworkAppState.of(context);
-    final document = app.workspace.documentFor(tab);
+    final document = app.workspace.documentAt(target.documentLocator);
     if (document == null) return const SizedBox.shrink();
     final siblings = webworkBreadcrumbSiblings(app, document, trail);
     if (siblings.isEmpty) return const SizedBox.shrink();

@@ -103,7 +103,13 @@ class _Surfaces extends StatelessWidget {
         Expanded(
           child: tab == null
               ? const SizedBox.shrink()
-              : WebworkSectionEditor(tab: tab),
+              : WebworkSectionEditor(
+                  target: tab.target,
+                  viewMode: tab.viewMode,
+                  onViewMode: (mode) => WebworkAppState.of(context)
+                      .workspace
+                      .setViewMode(tab, mode),
+                ),
         ),
         const WebworkStatusLine(),
       ],
@@ -112,11 +118,11 @@ class _Surfaces extends StatelessWidget {
 }
 
 Widget _host(WebworkAppState state) => MaterialApp(
-      home: WebworkAppScope(
-        state: state,
-        child: const Scaffold(body: SafeArea(child: _Surfaces())),
-      ),
-    );
+  home: WebworkAppScope(
+    state: state,
+    child: const Scaffold(body: SafeArea(child: _Surfaces())),
+  ),
+);
 
 /// Opens [locator] and shows [sectionId], at a desktop size by default.
 Future<(WebworkAppState, WebworkOpenDocument, WebworkTab)> _open(
