@@ -207,7 +207,7 @@ subscribes once to the root's notice stream, into which whichever selector is
 current is forwarded. Tests pass `(_) => const []` to boot with AI absent.
 
 The D35 §6 audit trail follows the same rule. `main()` opens it under
-`<data>/audit/` (`openWebworkAuditLog`) before the first frame and passes it in as
+`<data>/audit/` (`openWebworkAuditLog`, `tom_webwork_desktop`'s, which Webforge calls too) before the first frame and passes it in as
 the **required** `auditLog`, because the only default the widget could write is
 the in-memory log, which is not a record. It has a folder of its own because
 opening the stream lists its medium, and the data directory also holds the cache.
@@ -245,7 +245,8 @@ package on the editor's transitive path — resolved from this app's package
 configuration, so `tom_dart_editor`, `tom_editors_shared`, `tom_forge_core`,
 the webview fork and everything pub.dev supplies below them — and fails on a
 missing or non-permissive one (§3.6). A package of the Flutter SDK is judged
-by the SDK's licence. Run `flutter pub get` first: the configuration is what it
+by the SDK's licence. The audit is `tom_webwork_testkit`'s
+(`editor_licence_path.dart`); Webforge runs it over the packages it resolves. Run `flutter pub get` first: the configuration is what it
 reads.
 
 ## The on-disk cache (D3 §3)
@@ -322,7 +323,9 @@ dart run tool/package_app.dart          # this host's platform
 dart run tool/package_app.dart --verify # check a build, change nothing
 ```
 
-The step runs the Flutter build and then stages the D13 §2.3 AI server's
+The procedure is `tom_webwork_ai`'s `packaging.dart`, which Webforge's
+`tool/package_app.dart` runs too, so the two desktop applications are released
+and gated by one step. It runs the Flutter build and then stages the D13 §2.3 AI server's
 **source** — `agent_sdk_server.js`, `package.json` and `package-lock.json`,
 from `tom_core_agentic/node` — into `<app-executable-dir>/ai/`. Pass `--no-flutter-build` to refresh only that
 folder. A previous run's staged folder is removed **before** the build: on
