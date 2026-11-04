@@ -45,6 +45,12 @@ dependencies:
   # to the runners' channel.
   tom_reusable_ui:
     path: ../reusable/tom_reusable_ui
+  # The device binding both desktop roots use: the D36 Workspace browser's
+  # roots and the D13 §12.6 trail writer it binds to device settings.
+  tom_webwork_workspace:
+    path: ../tom_webwork_workspace
+  tom_llm:
+    path: ../../tom_ai/basics/tom_llm
   # The D11 §6 issue store owns its GitHub client (it closes it on dispose), so
   # it cannot share a storage backend's, and the store factory both desktop
   # hosts call has to build one. This is the one Webwork package outside

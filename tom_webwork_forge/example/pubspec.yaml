@@ -31,6 +31,12 @@ dependencies:
   # The adapter this application exists to host.
   tom_webwork_forge:
     path: ..
+  # The D13 transports this host hands the module: the ones the standalone
+  # desktop root runs.
+  tom_webwork_ai:
+    path: ../../tom_webwork_ai
+  # The D3 §7 diagnostics port the transports log through.
+  tom_basics: ">=3.3.0"
   # The settings container's secret-store port, and the model the README
   # example builds.
   tom_webwork_core:

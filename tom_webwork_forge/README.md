@@ -153,17 +153,49 @@ editor is on screen like the shared actions, and the Explorer view's row
 menu offers print and copy for the row it was opened on. The flows are the
 shell's own; only the host capabilities differ from the standalone root's.
 
-Save as (D4 §4.4) is not offered as a conversion here. Its converted copy
-becomes the open document, and a hosted document is a Forge tab bound to its
-file — moving a tab to another file is Forge's to do. The row menu's *Save
-as…* says to use the Webwork app, as creating a document does. Saving in place
-is unaffected.
+New, Open and Save as (D4 §4.1, §4.2, §4.4) are the shell's own flows
+(`runWebworkCreate`, `runWebworkOpen`, `runWebworkSaveAs`) over the module's
+location picker, the new save location through the platform's save panel.
+What they produce lands in the session, and the module gives it its Forge
+tab: a Save as moves the open document to the copy, and its tab moves with it.
 
 The clipboard's native halves on Linux and Windows are an application's
 runners: the standalone application's, and the Forge-hosted application's in
 [`example/`](example/), which carries the same native code. A Forge build whose
 runner does not answer the `tom_webwork_app/clipboard` channel places the plain
 flavor and says so; macOS places both through `osascript`.
+
+## The Webwork full-screen application
+
+Activating the module adds a static Forge application, `webwork`
+(`webworkApplicationId`), with a `FullScreenLayout` whose view
+(`WebworkApplicationView`) is **Webwork's own shell** — `WebworkShell` over
+the module's session state, in Webwork's light or dark theme as the
+`preferences` group and this device's theme say. Forge keeps its title bar,
+with the application switcher and the command search, and its status bar; its
+panels and in-window menu bar are absent (D37 §2). The view stays mounted while
+another application is shown, so switching back finds the shell as it was. On
+`deactivate` the application stays in the registry and its view says Webwork
+is not active.
+
+Every document of the session has exactly one Forge tab, however it arrived —
+Forge's open command, the shell's Open or New, a Save as that moved it. The
+module makes, moves and closes the tabs by following the session workspace,
+but only while a panel application is shown, because Forge keeps open editors
+per application; switching to one catches its tabs up.
+
+The hosted state is wired as the standalone desktop root wires its own, through
+the same objects, so the two show the same features (D12 §1 has the checklist
+against D4): D13 AI through `WebworkDesktopAi` (`tom_webwork_ai`), the trail
+files and the device settings — the theme override, the trail panel, the AI
+sessions, the Workspace roots, the pane layout — through
+`WebworkDesktopDeviceBinding` (`tom_webwork_desktop`), the D32 script host and
+the D36 Workspace browser. The host passes the process-level choices, as a
+standalone root makes them: `aiTransports` (the production pair is
+`webworkDesktopAiTransports`; none configures no AI, since probing a transport
+is a port scan), `scriptEditor` (the D33 analyzer-backed editor, whose summary
+bundles are the host's assets), `auditLog` and `formulaBackend`. The module
+forwards each and decides none.
 
 ## Registering it with a Forge shell
 

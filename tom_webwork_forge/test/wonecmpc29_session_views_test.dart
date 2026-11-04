@@ -121,6 +121,9 @@ class _Hosted {
           middlePanels: const [MiddlePanelConfig()],
         ),
       ),
+      // The module's Webwork full-screen application was added first; the
+      // Forge tabs live in this panel application.
+      activate: true,
     );
     return _Hosted(shell, module, navigatorKey);
   }

@@ -7,8 +7,10 @@
 /// render, and it shows itself only when the composition root handed the
 /// state a `WebworkFormulaBackendChoice`. The standalone desktop root does
 /// (`tom_webwork_app/lib/main.dart` chooses the process's backend before the
-/// first frame); the Forge module's hosted state does not, because a Forge
-/// process does not own the formula backend. So whether the capability exists
+/// first frame). The Forge module forwards the choice its host gives it
+/// (`WebworkForgeModule.formulaBackend`) and never makes one: the backend is
+/// per process, so the host that owns the process — Webforge's root — decides,
+/// and a module given none shows no section. So whether the capability exists
 /// is a composition-root decision — the S25 mechanism — and the settings code
 /// is the same object in both.
 ///
@@ -139,7 +141,8 @@ void main() {
   });
 
   test('WONEQR50-7b: the difference is one composition-root argument, and '
-      'the Forge side declares no settings code of its own [1004]', () {
+      'the Forge side neither chooses the backend nor declares settings code '
+      'of its own [1004] [1104]', () {
     final repo = tomFindRepositoryRoot().path;
     final standaloneRoot =
         File('$repo/tom_webwork_app/lib/main.dart').readAsStringSync();
@@ -164,8 +167,9 @@ void main() {
         multiLine: true);
     for (final file in forgeSources) {
       final source = file.readAsStringSync();
-      expect(source, isNot(contains('formulaBackend:')),
-          reason: '${file.path} switches the capability on in Forge');
+      expect(source, isNot(contains('selectWebworkFormulaBackend(')),
+          reason: '${file.path} chooses the process\'s backend in Forge, '
+              'which is the host\'s choice');
       expect(declaration.allMatches(source).map((m) => m.group(1)), isEmpty,
           reason: '${file.path} declares settings UI of its own — a fork of '
               'the shared panel');

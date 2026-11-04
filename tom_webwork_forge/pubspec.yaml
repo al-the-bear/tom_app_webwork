@@ -61,8 +61,26 @@ dependencies:
   # registers the same content views both standalone roots register.
   tom_webwork_views:
     path: ../tom_webwork_views
+  # What the standalone desktop root wires and the hosted shell offers too
+  # (D37 §2.1): D13 AI over the Agent SDK transports, the D32 script host, the
+  # D36 Workspace browser, and the D13 §12.6 trail files.
+  tom_webwork_ai:
+    path: ../tom_webwork_ai
+  tom_webwork_scripts:
+    path: ../tom_webwork_scripts
+  tom_webwork_workspace:
+    path: ../tom_webwork_workspace
+  tom_core_agentic:
+    path: ../../tom_ai/core_extension/tom_core_agentic
+  tom_llm:
+    path: ../../tom_ai/basics/tom_llm
   # The open-document actions' pickers; the version Forge itself uses.
   file_picker: ^12.0.0
+  # Where a new document or a Save-as copy goes: the native save panel, which
+  # names a location without writing a file (file_picker's writes bytes).
+  file_selector: ^1.0.3
+  # A new document's root id (D4 §4.1).
+  uuid: ^4.5.1
 
 dev_dependencies:
   # The shared todo model and the *.todo.yaml codec (tom_modules).

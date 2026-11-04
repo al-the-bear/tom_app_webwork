@@ -95,55 +95,6 @@ Future<void> main(List<String> arguments) async {
 /// The alternative, a `FutureBuilder` gate over the whole shell, would trade a
 /// brief period of default settings for a splash screen on every launch,
 /// including the many launches where there is nothing to read.
-/// The D13 §2.3 transports for one D3 §1.2 `ai` group, in preference order.
-///
-/// A function of the settings rather than a list, because two of its inputs
-/// are settings: the hosted transport is pinned to the workspace
-/// `ai.hostedWorkspace` names (§9), the standalone one runs on the Node
-/// `ai.nodePath` names or the search finds, and a list built before the
-/// settings container is read could only ever be unpinned and undirected.
-typedef WebworkAiTransportsFor =
-    List<AgentSdkServerTransport> Function(WebworkAiSettings settings);
-
-/// The Node search this desktop root hands its standalone transport and its
-/// settings section (D13 §2.3, §9; woneqrb4): the machine as this process
-/// sees it, honouring `ai.nodePath`, with what it found written to the D3 §7
-/// log — the one place a Finder-launched app can be asked what `PATH` it
-/// got and which Node it chose.
-///
-/// A top-level function rather than a method, so the wiring can be tested
-/// without booting the root over the production transports.
-LlmNodeResolver webworkDesktopNodeResolver(
-  WebworkAiSettings settings, {
-  required TomDiagnostics diagnostics,
-}) {
-  final search = llmNodeResolverFor(nodePath: settings.nodePath);
-  return () async {
-    final resolution = await search();
-    diagnostics.log(
-      TomDiagnosticEvent(
-        operation: 'ai.node.resolved',
-        level: resolution.found
-            ? TomDiagnosticLevel.info
-            : TomDiagnosticLevel.warn,
-        fields: {
-          'executable': resolution.executable,
-          'version': resolution.version,
-          'setting': resolution.setting,
-          'path': resolution.pathEntries,
-          'looked': [
-            for (final c in resolution.looked)
-              '${c.source.name}: ${c.path} → ${c.outcome.name}'
-                  '${c.version == null ? '' : ' ${c.version}'}',
-          ],
-          'report': resolution.report,
-        },
-      ),
-    );
-    return resolution;
-  };
-}
-
 class WebworkApp extends StatefulWidget {
   /// The D13 §2.3 transports, or null for the production pair.
   ///
@@ -305,24 +256,10 @@ class _WebworkAppState extends State<WebworkApp> {
   /// open it.
   WebworkDeviceCache get _cache => _storage.cache;
 
-  /// The D13 §2.3 selector, rebuilt whenever the `ai.hostedWorkspace` pin
-  /// or the `ai.nodePath` changes ([_onAiSettings]).
-  late AgentSdkTransportSelector _aiTransports;
-
-  /// The pin and the Node path [_aiTransports] was built with.
-  (String?, String?) _aiPin = (null, null);
-
-  /// The notices of whichever selector is current, as the shell's one stream.
-  /// The controller subscribes once; a rebuilt selector is forwarded here.
-  final StreamController<String> _aiNotices =
-      StreamController<String>.broadcast();
-  StreamSubscription<AgentSdkNotice>? _aiNoticeForward;
-
-  /// Selector work — probing, disposing — in the order it was asked for, so a
-  /// selector being replaced is never initialized after it was disposed and
-  /// two selectors never probe at once.
-  Future<void> _aiQueue = Future<void>.value();
-  bool _aiClosed = false;
+  /// D13 on this desktop: the transports, their selector, the sessions and
+  /// the re-pinning a settings change asks for — the one wiring the Forge
+  /// module holds too ([WebworkDesktopAi], `tom_webwork_ai`).
+  late final WebworkDesktopAi _desktopAi;
 
   /// The D32 §4.1 script host this build links.
   ///
@@ -334,13 +271,8 @@ class _WebworkAppState extends State<WebworkApp> {
   /// it.
   late final WebworkD4rtScriptHost _scriptHost;
 
-  /// The AI sessions every provider this root builds runs on — one set for
-  /// the root's lifetime, so a selector rebuilt by a settings change does not
-  /// strand the isolates of the sessions it replaced.
-  late final AgentSdkSessionManager _aiSessions;
-
   /// D13 §12.6: where the trail files go, and their writer.
-  late WebworkAiTrailDirectory _trailDirectory;
+  late final WebworkDesktopDeviceBinding _deviceBinding;
   late final LlmTrailFileWriter _trailWriter;
   late final WebworkAppState _app;
 
@@ -540,22 +472,31 @@ class _WebworkAppState extends State<WebworkApp> {
     // Built unpinned here: the pin is a setting, and the settings container is
     // read after the first frame. [_onAiSettings] rebuilds the selector when
     // the pin it holds arrives, and again whenever the user changes it.
-    _aiTransports = _selectorFor(WebworkAiSettings.defaults);
     // D13 §12.4: a session's isolate is spawned by its first run, so building
     // the manager costs nothing until then.
-    _aiSessions =
-        widget.aiSessions ?? AgentSdkSessionManager(diagnostics: _diagnostics);
+    _desktopAi = WebworkDesktopAi(
+      transportsFor:
+          widget.aiTransports ??
+          webworkDesktopAiTransports(
+            dataDirectory: widget.dataDirectory,
+            diagnostics: _diagnostics,
+          ),
+      sessions: widget.aiSessions,
+      diagnostics: _diagnostics,
+    );
     // D13 §12.6: the main isolate writes each session's trail file. Resolved
     // now from what is known before the first frame, and again once the
     // device file is hydrated, should it name a directory.
-    _trailDirectory = _resolveTrailDirectory(widget.device?.aiTrailDirectory);
+    final trailDirectory = _resolveTrailDirectory(
+      widget.device?.aiTrailDirectory,
+    );
     _trailWriter = LlmTrailFileWriter(
-      trails: _aiSessions.trails,
+      trails: _desktopAi.sessions.trails,
       medium: WebworkBundleTrailMedium(
-        TomDirectoryBundleMedium(Directory(_trailDirectory.path)),
+        TomDirectoryBundleMedium(Directory(trailDirectory.path)),
       ),
-      directory: _trailDirectory.path,
-      reason: _trailDirectory.rule.reason,
+      directory: trailDirectory.path,
+      reason: trailDirectory.rule.reason,
       log: webworkTrailLog(_diagnostics),
     );
     // The D32 host. Built eagerly and cheaply: the worker isolate is spawned on
@@ -663,12 +604,10 @@ class _WebworkAppState extends State<WebworkApp> {
       // only place that can do it.
       // D13 §12.5: the trail panel shows the sessions' trails. A root that
       // configured no AI transport has no panel (D4 §2.2), so no trails.
-      aiTrail: TomAiTrailController(
-        trails: _aiTransports.candidates.isEmpty ? null : _aiSessions.trails,
-      ),
+      aiTrail: TomAiTrailController(trails: _desktopAi.trails),
       ai: WebworkAiController(
-        provider: _aiProvider(_aiTransports),
-        notices: _aiNotices.stream,
+        provider: _desktopAi.provider(agentToolsEnabled: _agentToolsEnabled),
+        notices: _desktopAi.notices,
         diagnostics: _diagnostics,
         // The D13 §9 workspace pin is chosen from what is answering, never
         // typed — a window's identity is the basename of its
@@ -690,19 +629,15 @@ class _WebworkAppState extends State<WebworkApp> {
         // D13 §8's explicit retry, behind the status-line indicator
         // (woneprpd106). The selector re-reports its outcome, so a retry that
         // fails says why again.
-        retryAvailability: () => _aiTransports.retry(),
+        retryAvailability: _desktopAi.retry,
         // D13 §8 / §2.3 (woneqr26): when the gate is shut because the AI
         // server is not installed, the notice offers Install. The selector
         // installs and then retries, so success opens the gate; the shell is
         // told either way because the gate is read live.
         serverInstall: WebworkAiServerInstall(
-          isNeeded: () => _aiTransports.needsInstall,
+          isNeeded: () => _desktopAi.needsInstall,
           explanationUrl: agentSdkInstallExplanationUrl,
-          run: (onProgress) async {
-            final outcome = await _aiTransports.install(onProgress: onProgress);
-            if (mounted) _app.ai.refresh();
-            return outcome.failure;
-          },
+          run: (onProgress) => _desktopAi.install(onProgress: onProgress),
         ),
       ),
       // D32/D33 §5. The shell gets the **port**; the interpreter stays behind
@@ -722,6 +657,9 @@ class _WebworkAppState extends State<WebworkApp> {
     // controller notifies when its settings are adopted at hydration and when
     // the panel applies a new pin; either way a changed pin rebuilds the
     // selector.
+    _desktopAi.onChanged = () {
+      if (mounted) _app.ai.refresh();
+    };
     _app.ai.addListener(_onAiSettings);
     // Wire the local-filesystem lifecycle commands into the shell chrome.
     // D3 §6's forget scrubs every trace this root keeps for a location, so it
@@ -763,6 +701,15 @@ class _WebworkAppState extends State<WebworkApp> {
       browser: _workspaceBrowser,
       pickFolder: () => const WebworkNativeFilePickers().directory(),
     );
+    // What this device keeps — the theme, the trail panel and files, the AI
+    // sessions, the Workspace roots, the pane layout — bound at hydration by
+    // the binding the Forge module uses too.
+    _deviceBinding = WebworkDesktopDeviceBinding(
+      app: _app,
+      trailWriter: _trailWriter,
+      resolveTrailDirectory: _resolveTrailDirectory,
+      workspace: _workspaceBrowser,
+    );
     _scheduler.start();
     unawaited(_hydrate());
     // Probed independently of `_hydrate`, because it depends on nothing the
@@ -770,7 +717,7 @@ class _WebworkAppState extends State<WebworkApp> {
     // affordance disabled for no reason. `initialize` never throws — an
     // unreachable transport is the ordinary offline case and reports itself
     // through the notice stream.
-    unawaited(_probeAi());
+    unawaited(_desktopAi.initialize());
   }
 
   /// Opens the settings container, then loads the P8 keys it holds, then hands
@@ -821,10 +768,7 @@ class _WebworkAppState extends State<WebworkApp> {
     if (!mounted) return;
     _settings = settings;
     _adoptSettings(settings);
-    _bindDeviceTheme(settings.device);
-    _bindAiTrail(settings.device);
-    await _bindWorkspace(settings.device);
-    await _restoreLayout(settings.device);
+    await _deviceBinding.bind(settings.device);
     await _openOnLaunch();
     await _reconcileLogLocation(settings);
   }
@@ -936,97 +880,9 @@ class _WebworkAppState extends State<WebworkApp> {
         error: error,
       ).message;
 
-  /// D4 §5 "Appearance": this device's theme, the one device key that
-  /// shadows a user setting (`preferences.themeMode`). Adopted from the file,
-  /// and written back through the file's one writer queue.
-  void _bindDeviceTheme(TomDeviceSettings? device) {
-    if (device == null) return;
-    _app.device
-      ..adoptThemeOverride(device.appearanceThemeMode)
-      ..persistThemeOverride = (mode) async {
-        device.appearanceThemeMode = mode;
-        try {
-          await device.save(message: 'Set the Webwork theme for this device');
-          return true;
-        } on TomStorageException {
-          return false;
-        }
-      };
-  }
-
-  /// D13 §12.5: the trail panel's open state and height (`aiTrailPanel`) and
-  /// whether a run opens it (`aiTrailAutoOpen`) are **device** settings —
-  /// adopted from the file, written through its one writer queue.
-  void _bindAiTrail(TomDeviceSettings? device) {
-    _bindTrailFiles(device);
-    _bindAiSessions(device);
-    if (device == null) return;
-    Future<bool> save(String message) async {
-      try {
-        await device.save(message: message);
-        return true;
-      } on TomStorageException {
-        return false;
-      }
-    }
-
-    _app.aiTrail
-      ..adopt(
-        open: device.aiTrailPanelOpen,
-        height: device.aiTrailPanelHeight,
-        autoOpen: device.aiTrailAutoOpen,
-      )
-      ..persistPanel = (open, height) {
-        device.setAiTrailPanel(open: open, height: height);
-        return save('Record the Webwork AI trail panel');
-      }
-      ..persistAutoOpen = (autoOpen) {
-        // The default states nothing, so "on" removes the key.
-        device.aiTrailAutoOpen = autoOpen ? null : false;
-        return save('Set whether an AI run opens the Webwork trail');
-      };
-  }
-
-  /// D13 §12.8: the sessions the user created are **device** settings
-  /// (`aiSessions`), because a quest session names a folder on this machine.
-  /// A quest session's trail and history go into its quest folder, and the
-  /// quest folders offered are those under the registered Workspace roots.
-  void _bindAiSessions(TomDeviceSettings? device) {
-    final trail = _app.aiTrail;
-    if (!trail.isAvailable) return;
-    final registry = trail.registry;
-    final media = <String, LlmTrailMedium>{};
-    _trailWriter.questTargetFor = (session) {
-      final folder = registry.byId(session)?.questFolder;
-      if (folder == null) return null;
-      return LlmQuestTarget(
-        folder: folder,
-        medium: media.putIfAbsent(
-          folder,
-          () => WebworkBundleTrailMedium(
-            TomDirectoryBundleMedium(Directory(folder)),
-          ),
-        ),
-      );
-    };
-    trail.questFolders = () => webworkQuestFoldersUnder([
-      for (final root in _workspaceBrowser.settings.roots) root.path,
-    ]);
-    if (device == null) return;
-    registry
-      ..adopt(device.aiSessions)
-      ..persist = (sessions) async {
-        device.aiSessions = sessions;
-        try {
-          await device.save(message: 'Record the Webwork AI sessions');
-          return true;
-        } on TomStorageException {
-          return false;
-        }
-      };
-  }
-
-  /// D13 §12.6: the trail directory for the device setting [setting].
+  /// D13 §12.6: the trail directory for the device setting [setting], by this
+  /// root's rules: the setting, then `--trail-dir`, then the folder the app
+  /// was opened from, then `<data>/trails`.
   WebworkAiTrailDirectory _resolveTrailDirectory(String? setting) =>
       webworkResolveAiTrailDirectory(
         setting: setting,
@@ -1034,155 +890,6 @@ class _WebworkAppState extends State<WebworkApp> {
         workingDirectory: widget.workingDirectory,
         dataDirectory: widget.dataDirectory,
       );
-
-  /// Points the writer at [directory] and tells the panel and Settings.
-  Future<void> _useTrailDirectory(
-    WebworkAiTrailDirectory directory,
-    String? setting,
-  ) async {
-    if (directory.path != _trailDirectory.path ||
-        directory.rule != _trailDirectory.rule) {
-      _trailDirectory = directory;
-      await _trailWriter.retarget(
-        medium: WebworkBundleTrailMedium(
-          TomDirectoryBundleMedium(Directory(directory.path)),
-        ),
-        directory: directory.path,
-        reason: directory.rule.reason,
-      );
-    }
-    _app.aiTrail.showDirectory(
-      TomAiTrailDirectoryInfo(
-        path: directory.path,
-        reason: directory.rule.reason,
-        setting: setting,
-      ),
-    );
-  }
-
-  /// D13 §12.6 / §12.7: the header's trail file per session, the memory-only
-  /// switch, and the Settings row that moves the directory.
-  void _bindTrailFiles(TomDeviceSettings? device) {
-    final trail = _app.aiTrail;
-    if (!trail.isAvailable) return;
-    trail
-      ..trailFileFor = (session) {
-        final memoryOnly = _trailWriter.isMemoryOnly(session);
-        return TomAiTrailFileStatus(
-          path: _trailWriter.fileFor(session),
-          memoryOnly: memoryOnly,
-          reason: memoryOnly
-              ? "this session's latest run drew on an encrypted document."
-              : trail.registry.byId(session)?.questFolder != null
-              ? "the session's quest folder"
-              : _trailWriter.reason,
-          keepOnDisk: memoryOnly
-              ? () => _trailWriter.keepOnDisk(session)
-              : null,
-        );
-      }
-      ..applyDirectory = (path) async {
-        var saved = false;
-        if (device != null) {
-          device.aiTrailDirectory = path;
-          try {
-            await device.save(message: 'Set the Webwork AI trail directory');
-            saved = true;
-          } on TomStorageException {
-            saved = false;
-          }
-        }
-        await _useTrailDirectory(_resolveTrailDirectory(path), path);
-        return saved;
-      };
-    final setting = device?.aiTrailDirectory;
-    unawaited(_useTrailDirectory(_resolveTrailDirectory(setting), setting));
-  }
-
-  /// D36 §13: the Workspace browser's roots, filters, presets and todo-file
-  /// boards live in **device** settings — adopted from the file without
-  /// writing it, then written through the file's one writer queue as they
-  /// change.
-  Future<void> _bindWorkspace(TomDeviceSettings? device) async {
-    if (device == null) {
-      await _workspaceBrowser.start();
-      return;
-    }
-    _workspaceBrowser.write = (settings) async {
-      device
-        ..workspaceRoots = settings.encodeRoots()
-        ..workspaceLastRoot = settings.lastRoot
-        ..workspaceFilters = settings.encodeFilters()
-        ..workspacePresets = settings.encodePresets()
-        ..workspaceBoards = settings.encodeBoards();
-      try {
-        await device.save(message: 'Record the Webwork workspace roots');
-        return true;
-      } on TomStorageException {
-        return false;
-      }
-    };
-    await _workspaceBrowser.adopt(
-      WebworkWorkspaceSettings.decode(
-        roots: device.workspaceRoots,
-        lastRoot: device.workspaceLastRoot,
-        filters: device.workspaceFilters,
-        presets: device.workspacePresets,
-        boards: device.workspaceBoards,
-      ),
-    );
-  }
-
-  /// D4 §2.1/§2.2/§3.2: the side panel's width, the pane and tab arrangement
-  /// and the phone overlay cluster's corner and arrangement live in **device**
-  /// settings, written as they change and restored here.
-  ///
-  /// After the `keys` group is hydrated, on purpose: the restore opens each
-  /// remembered document through the lifecycle without prompting, so a KDBX
-  /// document comes back exactly when a key this device remembers opens it.
-  Future<void> _restoreLayout(TomDeviceSettings? device) async {
-    if (device == null) {
-      await restoreWebworkWorkspace(_app, null);
-      return;
-    }
-    _app.layoutPersistence.write = (layout) async {
-      device
-        ..sidePanelWidth = layout.sidePanelWidth
-        ..overlayClusterCorner = layout.overlayCorner?.name
-        ..overlayClusterArrangement = layout.overlayArrangement?.name
-        ..workspaceLayout = layout.encode();
-      try {
-        await device.save(message: 'Record the Webwork workspace layout');
-        return true;
-      } on TomStorageException {
-        // The layout is a convenience: a device file that cannot be written
-        // leaves the next start on the arrangement it had before.
-        return false;
-      }
-    };
-    // D4 §5's "Reset pane layout": the five layout keys go, so the next start
-    // lays the shell out from its defaults as this one now is.
-    _app.layoutPersistence.clear = () async {
-      device.clearLayout();
-      try {
-        await device.save(message: 'Reset the Webwork workspace layout');
-        return true;
-      } on TomStorageException {
-        return false;
-      }
-    };
-    await restoreWebworkWorkspace(
-      _app,
-      WebworkWorkspaceLayout.decode(
-        device.workspaceLayout,
-        sidePanelWidth: device.sidePanelWidth,
-        overlayCorner: WebworkOverlayCorner.named(device.overlayClusterCorner),
-        overlayArrangement: WebworkOverlayArrangement.named(
-          device.overlayClusterArrangement,
-        ),
-      ),
-    );
-  }
 
   /// D3 §7.1: the log's location lives in **device** settings.
   ///
@@ -1220,113 +927,26 @@ class _WebworkAppState extends State<WebworkApp> {
     }
   }
 
-  /// Selects a transport, then tells the controller the verdict changed.
-  ///
-  /// The second half is not optional: the §8 gate reads the provider live, so
-  /// the affordances that are disabled right now only re-enable when something
-  /// notifies. This is that something.
-  Future<void> _probeAi() {
-    final selector = _aiTransports;
-    return _enqueueAi(selector.initialize);
-  }
+  /// Whether the D35 §10 `agentTools` switch is on, read live.
+  bool _agentToolsEnabled() => _app.ai.agentToolSettings.enabled;
 
-  /// The transports for [settings]: the injected ones, or the production pair
-  /// with the hosted transport pinned to `ai.hostedWorkspace`.
-  List<AgentSdkServerTransport> _transportsFor(WebworkAiSettings settings) =>
-      widget.aiTransports?.call(settings) ??
-      [
-        HostedCliServerAiTransport(workspaceName: settings.hostedWorkspace),
-        // woneqr26: the server runs from `<data>/ai`, where the user's Install
-        // put it — the build ships its source, never the Agent SDK. woneqrb4:
-        // on the Node the search finds or `ai.nodePath` names, never a bare
-        // `node` — a Finder-launched app has no Node on its PATH.
-        webworkStandaloneAiTransport(
-          appDataDirectory: widget.dataDirectory,
-          node: webworkDesktopNodeResolver(settings, diagnostics: _diagnostics),
-        ),
-      ];
-
-  /// A selector over [settings]' transports, its notices forwarded to the
-  /// shell's one stream.
-  AgentSdkTransportSelector _selectorFor(WebworkAiSettings settings) {
-    final selector = AgentSdkTransportSelector(_transportsFor(settings));
-    _aiPin = (settings.hostedWorkspace, settings.nodePath);
-    unawaited(_aiNoticeForward?.cancel());
-    _aiNoticeForward = selector.notices.listen((notice) {
-      if (!_aiNotices.isClosed) _aiNotices.add(notice.message);
-    });
-    return selector;
-  }
-
-  /// D13 §2.3 / §9: a changed `ai.hostedWorkspace` pin or `ai.nodePath`
-  /// rebuilds the selector over the pinned transport and the newly resolved
-  /// Node, then probes it.
-  ///
-  /// Rebuilt rather than re-pinned: the hosted transport resolves its port
-  /// when it connects, so a pin is a property of the transport from its
-  /// construction, and a selector already holding a connected one would keep
-  /// answering from the old window; the standalone transport keeps the Node
-  /// it resolved for its lifetime, so a new path is a new transport. The
-  /// replaced selector is disposed before the new one probes, in the order
-  /// the work was asked for.
-  /// The D13 provider over [selector], holding the D35 §10 `agentTools`
-  /// switch: off, it reports no tool use and neither transport is handed a
-  /// tool declaration. Read live, so a switch flipped in the settings panel
-  /// takes effect on the next request.
-  AgentSdkSessionProvider _aiProvider(AgentSdkTransportSelector selector) =>
-      webworkAiProvider(
-        selector: selector,
-        sessions: _aiSessions,
-        agentToolsEnabled: () => _app.ai.agentToolSettings.enabled,
-      );
-
+  /// D13 §2.3 / §9: a changed pin rebuilds the selector; the controller
+  /// notifies, and lands back here with the pin already current.
   void _onAiSettings() {
-    if (_aiClosed) return;
-    final settings = _app.ai.settings;
-    if ((settings.hostedWorkspace, settings.nodePath) == _aiPin) return;
-    final previous = _aiTransports;
-    final next = _selectorFor(settings);
-    _aiTransports = next;
-    // Notifies, and lands back here with the pin already current.
-    _app.ai.provider = _aiProvider(next);
-    unawaited(
-      _enqueueAi(() async {
-        await previous.dispose();
-        await next.initialize();
-      }),
+    final provider = _desktopAi.repin(
+      _app.ai.settings,
+      agentToolsEnabled: _agentToolsEnabled,
     );
+    if (provider != null) _app.ai.provider = provider;
   }
-
-  /// Runs [step] after the selector work already asked for, then tells the
-  /// controller the verdict may have changed — the §8 gate reads the provider
-  /// live, so the affordances that are disabled right now only re-enable when
-  /// something notifies.
-  Future<void> _enqueueAi(Future<void> Function() step) =>
-      _aiQueue = _aiQueue.then((_) async {
-        if (_aiClosed) return;
-        await step();
-        if (mounted && !_aiClosed) _app.ai.refresh();
-      });
 
   @override
   void dispose() {
     unawaited(_scheduler.dispose());
-    _aiClosed = true;
     _app.ai.removeListener(_onAiSettings);
-    final selector = _aiTransports;
-    final forward = _aiNoticeForward;
-    if (forward != null) unawaited(forward.cancel());
-    unawaited(
-      _aiQueue.then((_) async {
-        // The sessions first: each holds a connection to what the selector
-        // started, and a standalone session holds a Node child of its own.
-        // The trail writer before them: it flushes what the runs left.
-        await _trailWriter.dispose();
-        await _aiSessions.dispose();
-        await selector.dispose();
-        await _aiNotices.close();
-      }),
-    );
+    // The trail writer first: it flushes what the runs left, before the
+    // sessions it reads from go.
+    unawaited(_desktopAi.dispose(before: _trailWriter.dispose));
     // Before the app state, which holds the controller that points at it: the
     // host owns a resident isolate and nothing else in the process will free
     // it.

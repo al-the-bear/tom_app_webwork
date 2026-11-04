@@ -16,6 +16,8 @@ dependencies:
   # (agent_sdk.dart), and the agent tool framework (agent_tools.dart).
   tom_core_agentic:
     path: ../../tom_ai/core_extension/tom_core_agentic
+  # The D3 §7 diagnostics port the desktop wiring logs the Node search to.
+  tom_basics: ">=3.3.0"
   tom_llm:
     path: ../../tom_ai/basics/tom_llm
   # The session-token variable the standalone child must not inherit.

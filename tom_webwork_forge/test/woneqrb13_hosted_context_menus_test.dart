@@ -161,7 +161,9 @@ class _Hosted {
         middlePanels: const [MiddlePanelConfig()],
       ),
     );
-    shell.applications.add(application);
+    // Activated: the module's Webwork full-screen application was added
+    // first, and these menus are drawn in a panel application.
+    shell.applications.add(application, activate: true);
     // The module's session state, as `openDocument` gives every document
     // once it is read; the document is built here instead of read.
     final editor = module.hostOpened(

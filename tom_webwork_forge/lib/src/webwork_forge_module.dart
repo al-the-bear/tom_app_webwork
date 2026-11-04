@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:file_selector/file_selector.dart' show getSaveLocation;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -23,11 +24,19 @@ import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
+import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
+import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
+import 'package:tom_core_agentic/agent_sdk.dart' show agentSdkInstallExplanationUrl;
+import 'package:tom_core_agentic/agent_tools.dart' show AgentAuditLog;
+import 'package:tom_llm/tom_llm.dart' show LlmTrailFileWriter;
+import 'package:uuid/uuid.dart';
 
 import 'forge_context_target.dart';
 import 'forge_diagnostics.dart';
 import 'forge_shell_actions.dart';
 import 'forge_webwork_editor.dart';
+import 'webwork_application.dart';
 
 /// Opens the D3 §1.1 device settings container a hosted Webwork keeps its
 /// settings and remembered keys in (D12 §5).
@@ -76,6 +85,12 @@ class WebworkForgeHosting {
     this.cache,
     this.settings = _noSettings,
     this.settingsStorage,
+    this.ai,
+    this.scriptHost,
+    this.scriptEditor,
+    this.auditLog,
+    this.formulaBackend,
+    this.deviceLocation,
   });
 
   /// Hosting with keys of its own, a local-filesystem store, no sync loop, no
@@ -158,6 +173,31 @@ class WebworkForgeHosting {
   /// null when the module keeps no container.
   final WebworkSettingsStorageStatus? settingsStorage;
 
+  /// D13 on this host — the transports, their selector and the sessions —
+  /// the wiring the standalone desktop root holds too; null for a state with
+  /// no AI.
+  final WebworkDesktopAi? ai;
+
+  /// The D32 script host; null for a state that runs no scripts, which then
+  /// shows no Run affordance (D32 §1.2).
+  final WebworkScriptHost? scriptHost;
+
+  /// D33 §3's analyzer-backed script editor, as the host proved it at
+  /// start-up — the summary bundles are a root's assets — or null, which
+  /// leaves the §3.7 editor.
+  final WebworkScriptEditorOpening? scriptEditor;
+
+  /// The D35 §6 audit trail, persisted by the host; null keeps it in memory.
+  final AgentAuditLog? auditLog;
+
+  /// The D34 §4.1 formula backend the host chose before any sheet was
+  /// evaluated; null for a host that offers no choice (S25).
+  final WebworkFormulaBackendChoice? formulaBackend;
+
+  /// Where this device's settings file is, for the Settings area's "This
+  /// device" tab; null for a host that keeps none.
+  final String? deviceLocation;
+
   /// The D3 §1.2 `collaboration` write, for a state that carries an
   /// annotation controller — pass it as `persistSettings`.
   Future<bool> persistCollaboration(WebworkCollaborationSettings value) async =>
@@ -184,6 +224,11 @@ class WebworkForgeHosting {
 /// bound once by the module on the shared controllers.
 WebworkAppState webworkForgeDefaultApp(WebworkForgeHosting hosting) {
   final settings = hosting.settings;
+  // The D35 §10 switch, read live once the state exists.
+  bool Function() agentTools = () => false;
+  // Discovery and install exist only where a transport is configured: a
+  // window scan is a port scan, and a build without AI offers none.
+  final ai = hosting.ai != null && hosting.ai!.configured ? hosting.ai : null;
   final app = WebworkAppState(
     workspace: WebworkWorkspaceController(),
     // D3 §6: the desktop clipboard binding — concealed where this host's
@@ -201,11 +246,33 @@ WebworkAppState webworkForgeDefaultApp(WebworkForgeHosting hosting) {
     settingsStorage: hosting.settingsStorage,
     cache: hosting.cache,
     sync: hosting.sync,
+    audit: hosting.auditLog,
+    formulaBackend: hosting.formulaBackend,
+    device: WebworkDeviceSettingsController(location: hosting.deviceLocation),
     // D11: the session's controller. The state retains its document's folder
     // on open and releases it on close, as the standalone state does; the
     // store is shared with every other hosted document in that folder.
     annotations: hosting.annotations,
+    aiTrail: TomAiTrailController(trails: hosting.ai?.trails),
     ai: WebworkAiController(
+      provider: hosting.ai?.provider(agentToolsEnabled: () => agentTools()),
+      notices: hosting.ai?.notices,
+      discoverWorkspaces: ai == null ? null : webworkDiscoverHostedAiWorkspaces,
+      discoverNode: ai == null
+          ? null
+          : (settings) => webworkDesktopNodeResolver(
+              settings,
+              diagnostics: hosting.diagnostics,
+            )(),
+      retryAvailability: ai?.retry,
+      serverInstall: switch (ai) {
+        final ai? => WebworkAiServerInstall(
+          isNeeded: () => ai.needsInstall,
+          explanationUrl: agentSdkInstallExplanationUrl,
+          run: (onProgress) => ai.install(onProgress: onProgress),
+        ),
+        null => null,
+      },
       diagnostics: hosting.diagnostics,
       persistSettings: (value) async =>
           await settings()?.persistAi(value) ?? false,
@@ -213,6 +280,7 @@ WebworkAppState webworkForgeDefaultApp(WebworkForgeHosting hosting) {
           await settings()?.persistAgentTools(value) ?? false,
     ),
     scripts: WebworkScriptController(
+      host: hosting.scriptHost,
       diagnostics: hosting.diagnostics,
       persistSettings: (value) async =>
           await settings()?.persistScripting(value) ?? false,
@@ -220,6 +288,17 @@ WebworkAppState webworkForgeDefaultApp(WebworkForgeHosting hosting) {
   );
   app.preferences.persist = (value) async =>
       await settings()?.persistPreferences(value) ?? false;
+  agentTools = () => app.ai.agentToolSettings.enabled;
+  // D13 §2.3 / §9: a changed pin rebuilds the selector; the controller
+  // notifies, and the provider over the new selector replaces the old.
+  if (ai != null) {
+    ai.onChanged = app.ai.refresh;
+    app.ai.addListener(() {
+      final provider = ai.repin(app.ai.settings, agentToolsEnabled: agentTools);
+      if (provider != null) app.ai.provider = provider;
+    });
+  }
+  app.scriptSourceEditor = hosting.scriptEditor?.editor;
   registerWebworkContentViews(app);
   return app;
 }
@@ -387,7 +466,14 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     WebworkForgeAnnotationStores? annotationStores,
     TomPrintHtml? printHtml,
     TomPlaceOnClipboard? placeOnClipboard,
+    WebworkAiTransportsFor Function(TomDiagnostics diagnostics)? aiTransports,
+    WebworkScriptHost Function(TomDiagnostics diagnostics)? scriptHost,
+    this.scriptEditor,
+    this.auditLog,
+    this.formulaBackend,
   }) : _createApp = createApp ?? webworkForgeDefaultApp,
+       _aiTransports = aiTransports,
+       _scriptHostFor = scriptHost,
        _keyStore = keyStore ?? TomInMemoryKeyStore(),
        _openSettings = openSettings,
        _storageTiers = storageTiers ?? webworkForgeStorageTiers,
@@ -409,6 +495,43 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
 
   /// Where the container is, for the Settings area's banner — display only.
   final String? settingsLocation;
+
+  /// The D13 §2.3 transports for an `ai` settings value — the host's
+  /// decision, like the standalone root's: a desktop host passes
+  /// `webworkDesktopAiTransports` over its data directory (the hosted VS Code
+  /// CLI server and the standalone Node child), given the module's §6
+  /// diagnostics, so the Node search is logged into Forge's Problems panel. Null configures none, and the
+  /// hosted shell then shows no AI, as a build without transports does: which
+  /// transports exist is a parameter rather than a literal because probing
+  /// one is a port scan.
+  final WebworkAiTransportsFor Function(TomDiagnostics diagnostics)?
+  _aiTransports;
+
+  /// Builds the D32 script host; null takes the D4rt host the standalone root
+  /// runs. Built per activation and disposed on [deactivate]: it holds a
+  /// resident worker isolate once a script has run.
+  final WebworkScriptHost Function(TomDiagnostics diagnostics)? _scriptHostFor;
+
+  /// D33 §3's analyzer-backed script editor as the host proved it at
+  /// start-up (the summary bundles are the host's assets); null leaves the
+  /// §3.7 editor.
+  final WebworkScriptEditorOpening? scriptEditor;
+
+  /// The D35 §6 audit trail the host persists; null keeps it in memory.
+  final AgentAuditLog? auditLog;
+
+  /// The D34 §4.1 formula backend the host chose before the first frame;
+  /// null offers no choice (S25).
+  final WebworkFormulaBackendChoice? formulaBackend;
+
+  /// This activation's AI wiring, script host, Workspace browser, trail
+  /// writer and device binding — what the standalone root builds in its
+  /// `initState`, built here per activation.
+  WebworkDesktopAi? _desktopAi;
+  WebworkScriptHost? _scriptHost;
+  WebworkWorkspaceBrowser? _workspaceBrowser;
+  LlmTrailFileWriter? _trailWriter;
+  WebworkDesktopDeviceBinding? _deviceBinding;
 
   /// This module's device-local directory: the D3 §4 commit journal, the D11
   /// §7.3 annotation queues and the §7.1.1 unpushed queues, and the D3 §3
@@ -518,8 +641,18 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   /// The session state: every document this module has open, the session's
   /// search, explorer, categories, sync, annotations, keys, settings and AI.
   /// Built on [activate] and disposed on [deactivate]; null in between.
-  WebworkAppState? get app => _app;
-  WebworkAppState? _app;
+  WebworkAppState? get app => _appState.value;
+  WebworkAppState? get _app => _appState.value;
+  final ValueNotifier<WebworkAppState?> _appState = ValueNotifier(null);
+
+  /// The Webwork full-screen application (D37 §2) — Webwork's shell over [app]
+  /// as one view filling Forge's content area — added to Forge's registry on
+  /// [activate] as a static application, once per shell; its view shows that
+  /// Webwork is not active after [deactivate]. Null before the first
+  /// activation.
+  @visibleForTesting
+  ForgeApplication? get webworkApplication => _webworkApplication;
+  ForgeApplication? _webworkApplication;
 
   /// The Webwork editor Forge has active, or null. The views, the status item
   /// and the config panel all follow it.
@@ -547,15 +680,48 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     _shellActions = WebworkForgeShellActions(
       dialogs: shell.dialogs,
       files: shell.fileSystem,
-      openDocumentCommand: () async {
-        await openDocumentAction.execute(const <String, Object>{});
-      },
+      openDocumentCommand: _openInSession,
+      newDocumentCommand: _newInSession,
+      saveAsCommand: _saveAsInSession,
       locations: this,
       printHtml: _printHtml,
       placeOnClipboard: _placeOnClipboard,
     );
     final session = _openSession();
     _session = session;
+    final data = dataDirectory;
+    final ai = WebworkDesktopAi(
+      transportsFor: _aiTransports?.call(_diagnostics) ?? (_) => const [],
+      diagnostics: _diagnostics,
+    );
+    _desktopAi = ai;
+    // D13 §12.6: the session trails go to a directory on this device — the
+    // device setting, else `<data>/trails`; with no directory, nowhere.
+    WebworkAiTrailDirectory trailDirectory(String? setting) =>
+        webworkResolveAiTrailDirectory(
+          setting: setting,
+          workingDirectory: null,
+          dataDirectory: data ?? '',
+        );
+    final trails = data == null || !ai.configured
+        ? null
+        : trailDirectory(null);
+    final trailWriter = trails == null
+        ? null
+        : LlmTrailFileWriter(
+            trails: ai.sessions.trails,
+            medium: WebworkBundleTrailMedium(
+              TomDirectoryBundleMedium(Directory(trails.path)),
+            ),
+            directory: trails.path,
+            reason: trails.rule.reason,
+            log: webworkTrailLog(_diagnostics),
+          );
+    _trailWriter = trailWriter;
+    final scriptHost =
+        _scriptHostFor?.call(_diagnostics) ??
+        WebworkD4rtScriptHost(diagnostics: _diagnostics);
+    _scriptHost = scriptHost;
     final app = _createApp(
       WebworkForgeHosting(
         keys: keys,
@@ -569,16 +735,57 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
         cache: session.tiers.cache.controller,
         settings: () => _settings,
         settingsStorage: _settingsStorage,
+        ai: ai,
+        scriptHost: scriptHost,
+        scriptEditor: scriptEditor,
+        auditLog: auditLog,
+        formulaBackend: formulaBackend,
+        deviceLocation: settingsLocation == null
+            ? null
+            : '$settingsLocation/${WebworkDeviceKeys.fileName}',
       ),
     );
-    _app = app;
+    _appState.value = app;
     _bindHosted(app);
+    // D36: the Workspace area over local folders, its roots in device
+    // settings once the container is read.
+    final browser = WebworkWorkspaceBrowser();
+    _workspaceBrowser = browser;
+    registerWebworkWorkspace(
+      app,
+      browser: browser,
+      pickFolder: () => FilePicker.getDirectoryPath(
+        dialogTitle: 'Choose a folder',
+      ),
+    );
+    _deviceBinding = WebworkDesktopDeviceBinding(
+      app: app,
+      trailWriter: trailWriter,
+      resolveTrailDirectory: trailDirectory,
+      workspace: browser,
+    );
+    unawaited(ai.initialize());
     app.workspace.addListener(_onWorkspaceChanged);
+    shell.applications.listenable.addListener(_onApplicationsChanged);
+    // Added once per shell: a re-activation on the same shell finds it there,
+    // its view following this module's state.
+    var application = shell.applications.byId(webworkApplicationId);
+    if (application == null) {
+      application = ForgeApplication(
+        id: webworkApplicationId,
+        title: 'Webwork',
+        icon: Icons.account_tree_outlined,
+        layout: FullScreenLayout(view: WebworkApplicationView(_appState)),
+      );
+      shell.applications.add(application);
+    }
+    _webworkApplication = application;
     if (_settingsLoaded.isCompleted) _settingsLoaded = Completer<void>();
     if (_openSettings == null) {
       // No container, so no device settings: the cache runs on the platform
       // defaults, told so at once because every read waits on it.
       unawaited(session.tiers.cache.adopt(null));
+      unawaited(_deviceBinding!.bind(null));
       _settingsLoaded.complete();
     } else {
       unawaited(_loadSettings(shell, session));
@@ -607,12 +814,30 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     _open.clear();
     activeEditor.value = null;
     _status.value = '';
+    // The application stays in the registry: deactivation is the shell going
+    // away, and the last application of a registry cannot be closed. Its view
+    // follows the state to null and says Webwork is not active.
     final app = _app;
-    _app = null;
+    _appState.value = null;
     if (app != null) {
       app.workspace.removeListener(_onWorkspaceChanged);
-      app.dispose();
+      _shell?.applications.listenable.removeListener(_onApplicationsChanged);
+      _shownApplication = null;
     }
+    // The script host before the state: it owns a resident isolate nothing
+    // else will free. The trail writer flushes before the sessions go.
+    final scriptHost = _scriptHost;
+    if (scriptHost is WebworkD4rtScriptHost) unawaited(scriptHost.dispose());
+    _scriptHost = null;
+    final ai = _desktopAi;
+    final trailWriter = _trailWriter;
+    if (ai != null) unawaited(ai.dispose(before: trailWriter?.dispose));
+    _desktopAi = null;
+    _trailWriter = null;
+    _workspaceBrowser?.dispose();
+    _workspaceBrowser = null;
+    _deviceBinding = null;
+    app?.dispose();
     // After the states, which listen to these; before the diagnostics, which
     // the loop's last events go to.
     _session?.close();
@@ -672,6 +897,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
           ),
         );
         _settingsStorage?.state = WebworkSettingsStorageState.unreadable;
+        await _deviceBinding?.bind(null);
         return;
       }
       if (!identical(_shell, shell)) return;
@@ -685,6 +911,10 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
       _session?.adopt(settings);
       final app = _app;
       if (app != null) webworkForgeAdoptSettings(app, settings);
+      // What this device keeps — the theme, the trail panel and files, the AI
+      // sessions, the Workspace roots, the pane layout — by the binding the
+      // standalone root uses.
+      await _deviceBinding?.bind(settings.device);
       // The sentences the settings layer queued for the user; their events
       // are already in the §6 log, and so in the Problems panel.
       for (final notice in settings.takeNotices()) {
@@ -857,18 +1087,69 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     _app?.workspace.closeDocument(editor.documentLocator);
   }
 
-  /// A section of another document came to the front of the session
-  /// workspace — the Explorer, a search hit, a board card — so that
-  /// document's Forge tab comes forward with it.
+  /// Whether a re-entrant workspace notification is being answered.
+  bool _following = false;
+
+  /// Keeps Forge's tabs equal to the session's open documents: **every open
+  /// document has exactly one Forge tab**, however it was opened — through
+  /// Forge's open command, through the Webwork full-screen application's
+  /// Open or New, or a Save as that moved it. A document the session closed
+  /// or moved loses its tab; one it gained gets a tab. And a section of
+  /// another document coming to the session's front — the Explorer, a search
+  /// hit, a board card — brings that document's tab forward.
   void _onWorkspaceChanged() {
     final shell = _shell;
-    final tab = _app?.workspace.activeTab;
-    if (shell == null || tab == null) return;
-    if (activeEditor.value?.documentLocator == tab.documentLocator) return;
-    final editor = _open[tab.documentLocator];
-    if (editor == null) return;
-    shell.layout.openEditor(editor, editor.uri);
+    final app = _app;
+    if (shell == null || app == null || _following) return;
+    // Forge keeps open editors per panel application, so tabs are made and
+    // closed only while one is shown; switching to one catches up
+    // ([_onApplicationsChanged]). The full-screen application shows the
+    // session through its own panes.
+    if (_fullScreenActive) return;
+    _following = true;
+    try {
+      final documents = app.workspace.documents.keys.toList();
+      for (final gone in [
+        for (final locator in _open.keys)
+          if (!documents.contains(locator)) locator,
+      ]) {
+        final editor = _open.remove(gone)!;
+        shell.layout.closeEditor(editor);
+        editor.dispose();
+      }
+      final front = app.workspace.activeTab?.documentLocator;
+      // The front document's tab last, so it is the one left active.
+      for (final locator in [
+        for (final locator in documents)
+          if (locator != front) locator,
+        ?front,
+      ]) {
+        if (!_open.containsKey(locator)) _hostEditor(locator, shell);
+      }
+      if (front != null && activeEditor.value?.documentLocator != front) {
+        final editor = _open[front];
+        if (editor != null) shell.layout.openEditor(editor, editor.uri);
+      }
+    } finally {
+      _following = false;
+    }
+    _refreshActive();
   }
+
+  /// The shown application changed: a panel application catches its tabs up
+  /// with the session.
+  void _onApplicationsChanged() {
+    final active = _shell?.applications.active;
+    if (active == null || active.id == _shownApplication) return;
+    _shownApplication = active.id;
+    if (!active.isFullScreen) _onWorkspaceChanged();
+  }
+
+  String? _shownApplication;
+
+  /// Whether the Webwork full-screen application is the one shown.
+  bool get _fullScreenActive =>
+      _shell?.applications.active?.id == webworkApplicationId;
 
   void _refreshActive() {
     final editor = _shell?.systemState.activeEditor;
@@ -878,7 +1159,10 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     // latest section, so the views, the actions and the status line read the
     // document the user is looking at.
     final app = _app;
-    if (webwork != null && app != null) {
+    // Not while the Webwork full-screen application is shown: there the
+    // shell's own panes and tabs decide the front, and Forge's hidden tabs
+    // only follow it.
+    if (webwork != null && app != null && !_fullScreenActive) {
       final front = app.workspace.activeTab;
       if (front?.documentLocator != webwork.documentLocator) {
         final latest = app.workspace.latestTabFor(webwork.documentLocator);
@@ -942,6 +1226,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
         shell.layout.openEditor(raced, raced.uri);
         return raced;
       }
+      // The workspace listener gives it its tab.
       app.workspace.openDocument(open);
     } on WebworkForeignContainerException {
       // D12 §2.1's decline, met only now because the markers are encrypted:
@@ -967,7 +1252,9 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
       return null;
     }
     unawaited(_rememberLocation(locator));
-    return _hostEditor(open, shell);
+    // An open through Forge — its open command, a file Forge handed over —
+    // is a Forge tab, whichever application is shown.
+    return _open[open.locator] ?? _hostEditor(open.locator, shell);
   }
 
   /// Hosts [open] — a document already read — in the session and hands its
@@ -985,20 +1272,13 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
       return existing;
     }
     app.workspace.openDocument(open);
-    return _hostEditor(open, shell);
+    return _open[open.locator] ?? _hostEditor(open.locator, shell);
   }
 
-  ForgeWebworkEditor _hostEditor(
-    WebworkOpenDocument open,
-    ForgeShellApi shell,
-  ) {
-    final editor = ForgeWebworkEditor(
-      app: _app!,
-      documentLocator: open.locator,
-    );
-    _open[open.locator] = editor;
+  ForgeWebworkEditor _hostEditor(String locator, ForgeShellApi shell) {
+    final editor = ForgeWebworkEditor(app: _app!, documentLocator: locator);
+    _open[locator] = editor;
     shell.layout.openEditor(editor, editor.uri);
-    _refreshActive();
     return editor;
   }
 
@@ -1263,6 +1543,11 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
                 'Open a Webwork document (.webwork.zip / .webwork.kdbx)',
             initialDirectory: initialDirectory,
           ))?.path,
+      saveFile: ({required String suggestedName, String? initialDirectory}) async =>
+          (await getSaveLocation(
+            suggestedName: suggestedName,
+            initialDirectory: initialDirectory,
+          ))?.path,
       folderLocation: (folder) {
         final name = folder.substring(folder.lastIndexOf('/') + 1);
         return TomStorageLocation(
@@ -1279,6 +1564,59 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
       },
     ),
   );
+
+  /// D4 §4.2 Open from a hosted shell — the Webwork full-screen application's
+  /// icon bar, the Explorer's Open: the shell's own flow, keys and refusals
+  /// included, into the session; the document's Forge tab follows.
+  Future<void> _openInSession(BuildContext context) => runWebworkOpen(
+    context,
+    pickLocator: _pickOpenLocation,
+    onOpened: _rememberLocation,
+  );
+
+  /// D4 §4.1 New: the shell's create flow, the document landing in the
+  /// session.
+  Future<void> _newInSession(BuildContext context) => runWebworkCreate(
+    context,
+    pickLocator: (context, request) =>
+        _pickSaveLocation(context, request, dialogTitle: 'New document'),
+    newId: const Uuid().v4,
+    onCreated: _rememberLocation,
+  );
+
+  /// D4 §4.4 Save as: the shell's conversion; the session moves the open
+  /// document to the copy, and its Forge tab moves with it.
+  Future<void> _saveAsInSession(BuildContext context, {String? locator}) async {
+    await runWebworkSaveAs(
+      context,
+      locator: locator,
+      pickLocator: (context, request) =>
+          _pickSaveLocation(context, request, dialogTitle: 'Save as'),
+      onSaved: _rememberLocation,
+    );
+  }
+
+  /// Where a new document or a copy goes: the location picker, then the
+  /// tier's own way of naming it.
+  Future<String?> _pickSaveLocation(
+    BuildContext context,
+    WebworkCreateRequest request, {
+    required String dialogTitle,
+  }) async {
+    final pick = await _steps.pick(
+      context,
+      locations: registeredLocations,
+      onForget: forgetLocation,
+    );
+    if (pick == null || !context.mounted) return null;
+    return _steps.newWithin(
+      context,
+      pick,
+      format: request.format,
+      title: request.title,
+      dialogTitle: dialogTitle,
+    );
+  }
 
   /// Where a document is: the location picker, then the tier's own way of
   /// naming the place.

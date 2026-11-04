@@ -38,15 +38,14 @@ abstract interface class WebworkForgeLocations
 ///   ([webworkRichClipboard.place]). Forge's own `ForgeClipboard` carries text
 ///   only, and §7 forbids the shortcut of placing just the plain flavor.
 ///
-/// Opening and creating documents are **Forge's**: one editor tab per
-/// document, opened through the module's commands and switched by Forge's own
-/// tab bar. So [openDocument] runs the module's open command — the location
-/// picker over every desktop tier (D3 §5) — and [newDocument] and
-/// [saveDocumentAs] say that a hosted Webwork creates and converts no
-/// documents yet rather than appearing to. (Switching among the documents one
-/// shell holds is the shell's own W9 switcher, not a host command.) The
-/// `locations` group is [locations]' — the module's — and the browser and
-/// picker ports delegate to it.
+/// Opening, creating and converting documents are the shell's own flows
+/// (`runWebworkOpen`, `runWebworkCreate`, `runWebworkSaveAs`) into the
+/// module's session state, with the module's location picker over every
+/// desktop tier (D3 §5): [openDocumentCommand], [newDocumentCommand] and
+/// [saveAsCommand]. A document that lands in the session gets its Forge tab
+/// from the module, which keeps one tab per open document. The `locations`
+/// group is [locations]' — the module's — and the browser and picker ports
+/// delegate to it.
 ///
 /// Nothing here writes to Forge's configuration, module storage or secret
 /// store (D12 §5): a written file is a file the user chose.
@@ -56,6 +55,8 @@ class WebworkForgeShellActions
     required this.dialogs,
     required this.files,
     this.openDocumentCommand,
+    this.newDocumentCommand,
+    this.saveAsCommand,
     this.locations,
     TomPrintHtml? printHtml,
     TomPlaceOnClipboard? placeOnClipboard,
@@ -70,7 +71,15 @@ class WebworkForgeShellActions
   final TomFileSystem files;
 
   /// The module's open command, or null when the host offers none.
-  final Future<void> Function()? openDocumentCommand;
+  final Future<void> Function(BuildContext context)? openDocumentCommand;
+
+  /// D4 §4.1 New, into the session; null for a host that creates nothing.
+  final Future<void> Function(BuildContext context)? newDocumentCommand;
+
+  /// D4 §4.4 Save as, of [locator] or the active document; null for a host
+  /// that converts nothing.
+  final Future<void> Function(BuildContext context, {String? locator})?
+  saveAsCommand;
 
   /// The module's `locations` group and place picker, or null when the host
   /// keeps none — then nothing is listed and nothing is registered.
@@ -85,38 +94,16 @@ class WebworkForgeShellActions
   final TomPlaceOnClipboard placeOnClipboard;
 
   @override
-  Future<void> newDocument(BuildContext context) async {
-    tomShowNotice(
-      ScaffoldMessenger.maybeOf(context),
-      kind: 'forge-unavailable',
-      textKey: const Key('webwork-forge-new-unavailable'),
-      message:
-          'Create Webwork documents in the Webwork app, then open them here.',
-    );
-  }
+  Future<void> newDocument(BuildContext context) async =>
+      newDocumentCommand?.call(context);
 
-  /// Says that Save as is the Webwork app's, as [newDocument] does for
-  /// creating.
-  ///
-  /// A converted copy "becomes the open document" (D4 §4.4), and here the
-  /// open document is a Forge tab bound to its file: moving a tab to another
-  /// file is Forge's to do, not a hosted editor's. Saving in place is
-  /// unaffected — it is the shell's `runWebworkSaveDocument`, reached
-  /// through Forge's own save action.
   @override
-  Future<void> saveDocumentAs(BuildContext context, {String? locator}) async {
-    tomShowNotice(
-      ScaffoldMessenger.maybeOf(context),
-      kind: 'forge-unavailable',
-      textKey: const Key('webwork-forge-save-as-unavailable'),
-      message: 'Convert Webwork documents with Save as in the Webwork app, '
-          'then open the copy here.',
-    );
-  }
+  Future<void> saveDocumentAs(BuildContext context, {String? locator}) async =>
+      saveAsCommand?.call(context, locator: locator);
 
   @override
   Future<void> openDocument(BuildContext context) async =>
-      openDocumentCommand?.call();
+      openDocumentCommand?.call(context);
 
   @override
   List<TomStorageLocation> get registeredLocations =>

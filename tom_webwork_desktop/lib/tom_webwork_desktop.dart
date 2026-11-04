@@ -31,6 +31,7 @@ library;
 export 'src/annotation_stores.dart';
 export 'src/app_settings.dart';
 export 'src/clipboard_channel.dart';
+export 'src/device_binding.dart';
 export 'src/device_cache.dart';
 export 'src/secret_store.dart';
 export 'src/storage_tiers.dart';

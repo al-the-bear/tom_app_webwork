@@ -28,4 +28,5 @@
 /// ```
 library;
 
+export 'src/desktop_ai.dart';
 export 'src/wiring.dart';

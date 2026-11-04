@@ -16,8 +16,10 @@ library;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
+import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
 import 'package:tom_file_system/io.dart';
 
@@ -42,6 +44,7 @@ class WebworkForgeExampleHost {
     required String settingsDirectory,
     required GlobalKey<NavigatorState> navigatorKey,
     TomSecretStore? secrets,
+    WebworkAiTransportsFor Function(TomDiagnostics diagnostics)? aiTransports,
   }) {
     final shell = DefaultShellApi.withDefaultsAndFileSystem(
       fileSystem: TomLocalFileSystem(workspace.path),
@@ -66,6 +69,14 @@ class WebworkForgeExampleHost {
             ),
       settingsLocation: settingsDirectory,
       dataDirectory: settingsDirectory,
+      // D13: the transports the standalone desktop root runs, the AI server
+      // installed under this application's own directory.
+      aiTransports:
+          aiTransports ??
+          (diagnostics) => webworkDesktopAiTransports(
+            dataDirectory: settingsDirectory,
+            diagnostics: diagnostics,
+          ),
     );
     registry.register(webwork);
     webwork.activate(shell);
@@ -160,6 +171,7 @@ class WebworkForgeExampleApp extends StatefulWidget {
     this.workspace,
     this.open = const [],
     this.secrets,
+    this.aiTransports,
     this.preferences,
   });
 
@@ -175,6 +187,11 @@ class WebworkForgeExampleApp extends StatefulWidget {
 
   /// The settings container's secret store; the platform keychain when null.
   final TomSecretStore? secrets;
+
+  /// The D13 transports; null for the ones the standalone desktop root runs.
+  /// A test passes none, since probing them is a port scan.
+  final WebworkAiTransportsFor Function(TomDiagnostics diagnostics)?
+  aiTransports;
 
   /// Forge's preferences; the process-wide instance when null.
   final ForgePreferencesService? preferences;
@@ -205,6 +222,7 @@ class WebworkForgeExampleAppState extends State<WebworkForgeExampleApp> {
       settingsDirectory: widget.settingsDirectory,
       navigatorKey: _navigatorKey,
       secrets: widget.secrets,
+      aiTransports: widget.aiTransports,
     );
     _host = host;
     for (final path in widget.open) {

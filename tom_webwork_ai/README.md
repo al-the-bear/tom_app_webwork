@@ -22,9 +22,19 @@ guarantees over the real transports.
   server answers right now, as the `WebworkAiWorkspaceCandidate`s the settings
   panel's workspace-pin picker offers.
 
-The composition root (`tom_webwork_app`) builds the transports, the selector
-and the session manager from `tom_core_agentic`'s `agent_sdk.dart` and hands the shell only the
-provider. Seam **AGENT-SDK** (`tom_webwork_core/tool/package_seams.dart`)
+- **`WebworkDesktopAi`** — a desktop root's D13 wiring as one object, which
+  both desktop composition roots hold (`tom_webwork_app` and the Forge
+  module): the selector over the root's transports, built unpinned and
+  rebuilt by `repin` when `ai.hostedWorkspace` or `ai.nodePath` changes, the
+  session isolates, the notices as sentences, the provider, the retry and the
+  server install — every selector step queued behind the last and followed by
+  `onChanged`, so the shell re-reads the §8 gate.
+  `webworkDesktopAiTransports` is the production pair (the hosted VS Code CLI
+  server, then the standalone Node child under the root's data directory) and
+  `webworkDesktopNodeResolver` the Node search it runs, logged to D3 §7.
+
+A composition root chooses the transports (`WebworkAiTransportsFor`) and hands
+the shell only the provider. Seam **AGENT-SDK** (`tom_webwork_core/tool/package_seams.dart`)
 holds that line: only this package and the composition roots declare or import
 `tom_core_agentic`'s `agent_sdk.dart`.
 

@@ -46,6 +46,8 @@ void main() {
       settingsDirectory: settings.path,
       navigatorKey: GlobalKey<NavigatorState>(),
       secrets: TomInMemorySecretStore(),
+      // No AI: probing the transports is a port scan.
+      aiTransports: (_) => (_) => const [],
     );
     await host.webwork.settingsLoaded;
     try {

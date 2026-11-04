@@ -89,6 +89,8 @@ void main() {
         workspace: workspace,
         open: [zip],
         secrets: TomInMemorySecretStore(),
+        // No AI: probing the transports is a port scan.
+        aiTransports: (_) => (_) => const [],
       ));
       final host = tester
           .state<WebworkForgeExampleAppState>(
