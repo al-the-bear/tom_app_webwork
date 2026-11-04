@@ -140,7 +140,7 @@ final class _Session implements WebworkScriptEditorSession {
 
   @override
   void replaceSource(String source) {
-    if (_controller.userCode != source) _controller.userCode = source;
+    if (_controller.userCode != source) _controller.replaceCode(source);
   }
 
   @override
