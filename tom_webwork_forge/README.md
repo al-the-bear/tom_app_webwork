@@ -104,7 +104,7 @@ package, and a folder's container joins the session's loop through
 `trackUnit`, as the standalone shell's does. Pass `dataDirectory:` — in the
 production host the settings directory — and the D11 §7.3 annotation queue,
 the §7.1.1 unpushed queue and the commit journal live under it; without it they
-are in memory, which is honest rather than convenient. Every hosted state
+are in memory, which is honest rather than convenient. The session state
 carries the controller, so the D11 §8.1 annotation panel (the `webwork.annotate`
 action, from the editor's frame or the Explorer row), the Collaboration view
 and the Collaboration and Identity settings sections are present in Forge as
@@ -130,7 +130,7 @@ tier: a folder (the platform's file dialogs), a GitHub repository (the shell's
 locator dialog), a git repository on a server or on this computer (the
 shell's git dialog); without a navigator it is the file dialog alone. A
 `github:` or `git:` document registers its repository folder in
-the `locations` group, every hosted state's actions carry the module's
+the `locations` group, the session state's actions carry the module's
 `locations` ports (`WebworkForgeLocations`: the Explorer's LOCATIONS rows, the
 Settings area's Add, D3 §6 forget), and the Settings area shows the cache
 section. A token the hosted prompt is given — the shell's own token dialog,
@@ -142,7 +142,7 @@ own tiers through `storageTiers:`, as it hands `annotationStores:`.
 
 ## Print, copy with formatting, iCalendar export
 
-Every hosted state carries a `WebworkForgeShellActions`, built from what a Forge
+The session state carries a `WebworkForgeShellActions`, built from what a Forge
 host has: the shell's save and open dialogs and its file system for files a
 flow writes or reads, and the desktop print path and two-flavor clipboard
 channel from `tom_webwork_desktop` (both injectable — `printHtml`,
@@ -170,13 +170,21 @@ flavor and says so; macOS places both through `osascript`.
 `WebworkForgeModule` is the D12 §4 module. Register and activate it, and Forge
 opens the three container forms — a `.webwork` folder, a `.webwork.zip`, a
 `.webwork.kdbx` — through the module's `openUri`, which Forge asks before it
-reads a file as text (see "Which files it claims" below). Each document opens into its own `WebworkAppState`
-(`webworkForgeDefaultApp`: both storage tiers, both codecs, the content
-views), so two Webwork tabs show two documents; closing a tab releases its
-state. The module contributes the `webwork.*` actions with shortcuts and
-context menus, five side-panel views (Explorer, Search, Outline, Boards,
-Collaboration), a status item and a settings panel — all following the active
-Webwork editor. The Collaboration view and the two collaboration settings
+reads a file as text (see "Which files it claims" below). Every document
+opens into the module's one session `WebworkAppState` (`webworkForgeDefaultApp`:
+every storage tier, both codecs, the content views), built on `activate` and
+disposed on `deactivate`, and gets a Forge tab of its own: a
+`ForgeWebworkEditor` that renders that document's section tabs and the one last
+in front. Closing the tab closes the document in the session. The module
+contributes the `webwork.*` actions with shortcuts and context menus, five
+side-panel views (Explorer, Search, Outline, Boards, Collaboration), a status
+item and a settings panel. The views render the session state, so the
+Explorer, Search and Boards list every open document, as the standalone
+shell's areas do; the actions and the status item follow the active Webwork
+editor. The two fronts follow each other: activating a Forge tab puts its
+document's latest section in front of the session, and opening a section of
+another document — an Explorer row, a search hit, a board card — brings that
+document's tab forward. The Collaboration view and the two collaboration settings
 sections render over the session's annotation controller (see "Collaboration
 when hosted").
 

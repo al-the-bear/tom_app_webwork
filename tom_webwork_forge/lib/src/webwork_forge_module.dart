@@ -60,11 +60,9 @@ WebworkForgeSettingsOpener webworkForgeDeviceSettings({
       diagnostics: diagnostics,
     );
 
-/// What every document state the module creates shares: the keys, which
-/// belong to the user's session rather than to one document, the §6
+/// What the module's session state is built over: the keys, the §6
 /// diagnostics sink, the §5 settings container — and the session's document
-/// store, sync loop and annotation controller, which are one per Forge
-/// session rather than one per document (D11 §1.1, D28 §9).
+/// store, sync loop and annotation controller (D11 §1.1, D28 §9).
 class WebworkForgeHosting {
   const WebworkForgeHosting({
     required this.keys,
@@ -122,7 +120,7 @@ class WebworkForgeHosting {
   /// [WebworkForgeHosting.fresh] one.
   final List<TomStorage> backends;
 
-  /// The one document store of the session: every hosted state's lifecycle
+  /// The one document store of the session: the session state's lifecycle
   /// opens and saves through it, the sync loop converges through it, and a
   /// folder's collaboration sync unit addresses its container through it —
   /// so a save and a sync cannot reconcile different files.
@@ -230,9 +228,9 @@ WebworkAppState webworkForgeDefaultApp(WebworkForgeHosting hosting) {
 /// runs on it — by the **adopting** path, so reading the container does not
 /// commit it back.
 ///
-/// The same hand-off the standalone root makes after its container opens, per
-/// hosted state: every document Forge has open shares the one container, so
-/// a theme chosen in one tab is the theme of the next document opened.
+/// The same hand-off the standalone root makes after its container opens, to
+/// the session state every document Forge has open lives in, so a theme
+/// chosen in one tab is the theme of every other.
 void webworkForgeAdoptSettings(
   WebworkAppState app,
   WebworkAppSettings settings,
@@ -317,11 +315,18 @@ String webworkForgeDeclinedMessage(String locator) {
 
 /// D12 §4: registers Webwork with a Forge shell.
 ///
-/// **One `WebworkAppState` per opened document.** Forge owns the panes and
-/// tabs (§4.2), and each `ForgeWebworkEditor` renders its app state's editor
-/// pane; one shared state would show every Webwork tab the same document. So
-/// the module opens each document into its own state, and disposes it when
-/// Forge closes the tab.
+/// **One `WebworkAppState` per session, one editor per document.** The
+/// session state ([app]) holds every document Forge has open — what the
+/// standalone shell's state holds — so the Explorer, Search and Boards views
+/// span all of them, as they do standalone. Forge owns the tabs (§4.2): each
+/// `ForgeWebworkEditor` renders one document of that state
+/// (`WebworkEditorPane.documentLocator`), its sections' tabs and the one last
+/// in front. The two fronts follow each other: activating a Forge tab puts its
+/// document's latest section in front of the session workspace, and opening a
+/// section of another document — from the Explorer, a search hit, a board
+/// card — brings that document's Forge tab forward. Closing a Forge tab closes
+/// its document in the session; the state lives from [activate] to
+/// [deactivate].
 ///
 /// **`editors` is empty, by decision.** Forge routes a file to an editor
 /// *instance* by `canHandle`, and returns that instance for any file it
@@ -334,7 +339,7 @@ String webworkForgeDeclinedMessage(String locator) {
 /// (§5).** Given [openSettings], the module opens the D3 §1.1 device
 /// container on [activate] — the same `WebworkAppSettings` the standalone
 /// root binds, from `tom_webwork_desktop` — moves [keys] onto its `keys`
-/// group, and binds every hosted document state's settings callbacks over
+/// group, and binds the session state's settings callbacks over
 /// that one object. Without it, nothing outlives the process, and the
 /// Settings panel says each edit was applied but not saved. Forge's own
 /// configuration, module storage and secret store are never written.
@@ -366,7 +371,7 @@ String webworkForgeDeclinedMessage(String locator) {
 /// supplies to both desktop hosts, the §7.3 annotation queue and the §7.1.1
 /// unpushed queue in the module's [dataDirectory], the §4.2 converter and the
 /// collaboration sync units, each joining the loop through `trackUnit` as the
-/// standalone shell's do. Every hosted state carries that controller, so the
+/// standalone shell's do. The session state carries that controller, so the
 /// D11 §8.1 annotation panel (`webwork.annotate`), the Collaboration view
 /// and the Collaboration and Identity settings sections are present in Forge
 /// as they are standalone.
@@ -449,7 +454,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   /// The session's sync loop, or null while the module is not active.
   WebworkSyncController? get sync => _session?.sync;
 
-  /// The storage backends every hosted state resolves locators through —
+  /// The storage backends the session state resolves locators through —
   /// every desktop tier (D3 §5) — or null while the module is not active.
   List<TomStorage>? get storageBackends => _session?.tiers.backends;
 
@@ -474,7 +479,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   Completer<void> _settingsLoaded = Completer<void>();
 
   /// The Settings area's banner over the container (D3 §1.3/§1.4), shared by
-  /// every hosted state; null for a module that keeps no container.
+  /// the session state; null for a module that keeps no container.
   late final WebworkSettingsStorageStatus? _settingsStorage =
       _openSettings == null
       ? null
@@ -486,7 +491,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
         );
 
   /// The Forge host's shell actions, built on [activate] from the shell's
-  /// dialogs and file system and handed to every hosted state.
+  /// dialogs and file system and handed to the session state.
   WebworkForgeShellActions? _shellActions;
 
   /// The registry collaboration containers open through (D11 §2.3): P8
@@ -509,6 +514,12 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   ForgeShellApi? _shell;
   final Map<String, ForgeWebworkEditor> _open = {};
   final List<StreamSubscription<Object?>> _subscriptions = [];
+
+  /// The session state: every document this module has open, the session's
+  /// search, explorer, categories, sync, annotations, keys, settings and AI.
+  /// Built on [activate] and disposed on [deactivate]; null in between.
+  WebworkAppState? get app => _app;
+  WebworkAppState? _app;
 
   /// The Webwork editor Forge has active, or null. The views, the status item
   /// and the config panel all follow it.
@@ -545,6 +556,24 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     );
     final session = _openSession();
     _session = session;
+    final app = _createApp(
+      WebworkForgeHosting(
+        keys: keys,
+        keyProvider: _keyProvider,
+        diagnostics: _diagnostics,
+        backends: session.tiers.backends,
+        documents: session.documents,
+        sync: session.sync,
+        annotations: session.annotations,
+        tokens: _tokens,
+        cache: session.tiers.cache.controller,
+        settings: () => _settings,
+        settingsStorage: _settingsStorage,
+      ),
+    );
+    _app = app;
+    _bindHosted(app);
+    app.workspace.addListener(_onWorkspaceChanged);
     if (_settingsLoaded.isCompleted) _settingsLoaded = Completer<void>();
     if (_openSettings == null) {
       // No container, so no device settings: the cache runs on the platform
@@ -573,11 +602,17 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     }
     _subscriptions.clear();
     for (final editor in _open.values) {
-      _release(editor);
+      editor.dispose();
     }
     _open.clear();
     activeEditor.value = null;
     _status.value = '';
+    final app = _app;
+    _app = null;
+    if (app != null) {
+      app.workspace.removeListener(_onWorkspaceChanged);
+      app.dispose();
+    }
     // After the states, which listen to these; before the diagnostics, which
     // the loop's last events go to.
     _session?.close();
@@ -648,9 +683,8 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
       if (keyStore != null) await keys.adoptStore(keyStore);
       _settings = settings;
       _session?.adopt(settings);
-      for (final editor in _open.values) {
-        webworkForgeAdoptSettings(editor.app, settings);
-      }
+      final app = _app;
+      if (app != null) webworkForgeAdoptSettings(app, settings);
       // The sentences the settings layer queued for the user; their events
       // are already in the §6 log, and so in the Problems panel.
       for (final notice in settings.takeNotices()) {
@@ -663,7 +697,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
 
   /// The banner's "Try again" over a secret store that could not be asked
   /// (woneqrb9): the §1.4 bootstrap again and, if the store now answers, the
-  /// container read and every hosted state told, as [_loadSettings] tells
+  /// container read and the session state told, as [_loadSettings] tells
   /// them. The `keys` group is adopted too, so a key remembered while the
   /// store was down is carried into it. Hosted, the sentence goes to Forge's
   /// notifications as the load-time notices do.
@@ -676,9 +710,8 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     final keyStore = settings.keyStore;
     if (keyStore != null) await keys.adoptStore(keyStore);
     _session?.adopt(settings);
-    for (final editor in _open.values) {
-      webworkForgeAdoptSettings(editor.app, settings);
-    }
+    final app = _app;
+    if (app != null) webworkForgeAdoptSettings(app, settings);
     final shell = _shell;
     for (final notice in settings.takeNotices()) {
       if (shell != null) {
@@ -788,7 +821,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     // D12 §3.3: the hosted document's context menus are Forge's. The
     // Explorer row and the bodies hand their menus here instead of drawing
     // them, and the shell draws this module's contributions at the focus.
-    app.contextMenuHost ??= showContextMenu;
+    app.contextMenuHost ??= _showContextMenu;
     final settings = _settings;
     if (settings != null) webworkForgeAdoptSettings(app, settings);
   }
@@ -816,16 +849,42 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     _refreshActive();
   }
 
+  /// Closes [editor]'s document in the session: its tabs, its history and
+  /// its indexes go, and the views stop listing it. Nothing is saved — Forge's
+  /// close prompt has asked about unsaved work.
   void _release(ForgeWebworkEditor editor) {
-    final app = editor.app;
     editor.dispose();
-    app.dispose();
+    _app?.workspace.closeDocument(editor.documentLocator);
+  }
+
+  /// A section of another document came to the front of the session
+  /// workspace — the Explorer, a search hit, a board card — so that
+  /// document's Forge tab comes forward with it.
+  void _onWorkspaceChanged() {
+    final shell = _shell;
+    final tab = _app?.workspace.activeTab;
+    if (shell == null || tab == null) return;
+    if (activeEditor.value?.documentLocator == tab.documentLocator) return;
+    final editor = _open[tab.documentLocator];
+    if (editor == null) return;
+    shell.layout.openEditor(editor, editor.uri);
   }
 
   void _refreshActive() {
     final editor = _shell?.systemState.activeEditor;
     final webwork = editor is ForgeWebworkEditor ? editor : null;
     activeEditor.value = webwork;
+    // The Forge tab in front decides the session's front: its document's
+    // latest section, so the views, the actions and the status line read the
+    // document the user is looking at.
+    final app = _app;
+    if (webwork != null && app != null) {
+      final front = app.workspace.activeTab;
+      if (front?.documentLocator != webwork.documentLocator) {
+        final latest = app.workspace.latestTabFor(webwork.documentLocator);
+        if (latest != null) app.workspace.activateTab(latest);
+      }
+    }
     _status.value = webwork == null
         ? ''
         : '${webwork.title.value}'
@@ -858,8 +917,8 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     return true;
   }
 
-  /// Opens the document at [locator] into its own state and hands its editor
-  /// to Forge, or activates it when it is already open. Null when it could not
+  /// Opens the document at [locator] into the session state and hands its
+  /// editor to Forge, or activates it when it is already open. Null when it could not
   /// be opened; the shell's notifications say why.
   Future<ForgeWebworkEditor?> openDocument(String locator) async {
     final shell = _shell;
@@ -869,29 +928,19 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
       shell.layout.openEditor(existing, existing.uri);
       return existing;
     }
-    final session = _session;
-    if (session == null) return null;
-    final app = _createApp(
-      WebworkForgeHosting(
-        keys: keys,
-        keyProvider: _keyProvider,
-        diagnostics: _diagnostics,
-        backends: session.tiers.backends,
-        documents: session.documents,
-        sync: session.sync,
-        annotations: session.annotations,
-        tokens: _tokens,
-        cache: session.tiers.cache.controller,
-        settings: () => _settings,
-        settingsStorage: _settingsStorage,
-      ),
-    );
-    _bindHosted(app);
+    final app = _app;
+    if (app == null) return null;
+    final WebworkOpenDocument open;
     try {
-      final open = await _openPrompting(app, locator);
-      if (open == null) {
-        app.dispose();
-        return null;
+      final opened = await _openPrompting(app, locator);
+      if (opened == null) return null;
+      open = opened;
+      // Re-checked: a second open of the same locator may have finished
+      // while this one was prompting.
+      final raced = _open[locator];
+      if (raced != null) {
+        shell.layout.openEditor(raced, raced.uri);
+        return raced;
       }
       app.workspace.openDocument(open);
     } on WebworkForeignContainerException {
@@ -900,13 +949,11 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
       // told which file it was and where it belongs. Forge cannot be handed
       // it back: its next step reads a file as text, which no editor it has
       // could show a KeePass database as.
-      app.dispose();
       unawaited(
         shell.notifications.showWarning(webworkForgeDeclinedMessage(locator)),
       );
       return null;
     } catch (error) {
-      app.dispose();
       // One notice, two destinations, as in the standalone shell: the event to
       // the §6 log (and so to Forge's Problems panel), the sentence to the
       // user.
@@ -919,9 +966,37 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
       await shell.notifications.showError(notice.message);
       return null;
     }
-    final editor = ForgeWebworkEditor(app: app, documentLocator: locator);
-    _open[locator] = editor;
     unawaited(_rememberLocation(locator));
+    return _hostEditor(open, shell);
+  }
+
+  /// Hosts [open] — a document already read — in the session and hands its
+  /// editor to Forge: what [openDocument] does once the storage step is done,
+  /// for a test that built the document itself. An open locator's editor is
+  /// activated instead.
+  @visibleForTesting
+  ForgeWebworkEditor? hostOpened(WebworkOpenDocument open) {
+    final shell = _shell;
+    final app = _app;
+    if (shell == null || app == null) return null;
+    final existing = _open[open.locator];
+    if (existing != null) {
+      shell.layout.openEditor(existing, existing.uri);
+      return existing;
+    }
+    app.workspace.openDocument(open);
+    return _hostEditor(open, shell);
+  }
+
+  ForgeWebworkEditor _hostEditor(
+    WebworkOpenDocument open,
+    ForgeShellApi shell,
+  ) {
+    final editor = ForgeWebworkEditor(
+      app: _app!,
+      documentLocator: open.locator,
+    );
+    _open[open.locator] = editor;
     shell.layout.openEditor(editor, editor.uri);
     _refreshActive();
     return editor;
@@ -1305,7 +1380,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     isEnabled: _hasActiveEditor,
   );
 
-  /// Runs one of the active hosted state's [WebworkShellActions] from its
+  /// Runs one of the session state's [WebworkShellActions] from its
   /// editor's rendering — the same host commands the standalone icon bar
   /// runs, through the state's own actions so the Explorer's row menu and
   /// these menu entries cannot reach different hosts.
@@ -1379,7 +1454,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
   /// — applicable where the table says the action applies, labelled as the
   /// table labels it there, and disabled with the table's reason; then the
   /// host commands on the editor-reported kinds. Forge draws them when a
-  /// hosted surface reports its target through [showContextMenu] or the
+  /// hosted surface reports its target through [_showContextMenu] or the
   /// editor answers `contextTargetAt`.
   @override
   List<ForgeContextMenuContribution> get contextMenus => [
@@ -1428,28 +1503,25 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     },
   );
 
-  /// The editor presenting [app], when this module opened it or it is the
-  /// one Forge has active.
-  ForgeWebworkEditor? _editorOf(WebworkAppState app) {
-    for (final editor in _open.values) {
-      if (identical(editor.app, app)) return editor;
-    }
-    final active = activeEditor.value;
-    return active != null && identical(active.app, app) ? active : null;
+  /// The editor presenting the document [focus] is in — a hosted body's, or
+  /// an Explorer row's in the session views — else the active one. Null for a
+  /// state this module does not present.
+  ForgeWebworkEditor? _editorOf(WebworkAppState app, WebworkActionFocus focus) {
+    if (!identical(app, _app)) return null;
+    return _open[focus.locator ?? focus.treeLocator] ?? activeEditor.value;
   }
 
   /// A hosted surface's context menu, drawn by Forge (D12 §3.3): the
   /// request's focus becomes a Forge target of the matching kind, with the
   /// surface's own commands as the target's items, and the shell draws this
-  /// module's contributions at it. The host every hosted state is bound to.
+  /// module's contributions at it. The host the session state is bound to.
   /// False — and the surface draws its own menu — while no Forge shell is on
   /// screen to draw on, or for a state this module does not present.
-  @visibleForTesting
-  Future<bool> showContextMenu(WebworkContextMenuRequest request) async {
+  Future<bool> _showContextMenu(WebworkContextMenuRequest request) async {
     final shell = _shell;
     if (shell == null) return false;
     final app = WebworkAppState.maybeOf(request.context);
-    final editor = app == null ? null : _editorOf(app);
+    final editor = app == null ? null : _editorOf(app, request.focus);
     if (editor == null) return false;
     final target = WebworkForgeContextTarget(
       editor: editor,
@@ -1658,8 +1730,9 @@ class _WebworkForgeSession {
   }
 }
 
-/// Renders [child] inside the active Webwork editor's [WebworkAppScope], and
-/// [empty] when none is active.
+/// Renders [child] inside the session's [WebworkAppScope] — every open
+/// document, as the standalone shell's areas show them — and [empty] while no
+/// Webwork document is open.
 class _ActiveScope extends StatelessWidget {
   const _ActiveScope({
     required this.module,
@@ -1672,13 +1745,15 @@ class _ActiveScope extends StatelessWidget {
   final String empty;
 
   @override
-  Widget build(BuildContext context) =>
-      ValueListenableBuilder<ForgeWebworkEditor?>(
-        valueListenable: module.activeEditor,
-        builder: (context, editor, _) => editor == null
-            ? Padding(padding: const EdgeInsets.all(16), child: Text(empty))
-            : WebworkAppScope(state: editor.app, child: child()),
-      );
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([module.activeEditor, ?module.app?.workspace]),
+    builder: (context, _) {
+      final app = module.app;
+      return app == null || module.openEditors.isEmpty
+          ? Padding(padding: const EdgeInsets.all(16), child: Text(empty))
+          : WebworkAppScope(state: app, child: child());
+    },
+  );
 }
 
 /// One of D4's activity areas contributed as a Forge view (§4.1).
@@ -1705,7 +1780,7 @@ class _WebworkPanelView extends ForgeView {
   Widget buildMain(BuildContext context) => _ActiveScope(
     module: module,
     child: panel,
-    empty: 'No Webwork document is active.',
+    empty: 'No Webwork document is open.',
   );
 
   @override

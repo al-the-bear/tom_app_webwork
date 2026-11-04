@@ -261,12 +261,18 @@ Future<Set<String>> _forge(
   _Gesture gesture,
 ) async {
   _size(tester);
-  final app = _state();
-  app.workspace.openSection(locator: _locator, sectionId: section);
-  final editor = ForgeWebworkEditor(app: app, documentLocator: _locator);
-  addTearDown(editor.dispose);
-  addTearDown(app.dispose);
-  final module = WebworkForgeModule();
+  // The Forge side is the module's own session state, as `openDocument`
+  // gives every document once it is read; the document is built here.
+  final shell = DefaultShellApi.withDefaults(
+    fileSystemSeed: const {},
+    appName: 'woneqr50',
+    navigatorKey: GlobalKey<NavigatorState>(),
+  );
+  final module = WebworkForgeModule()..activate(shell);
+  final editor = module.hostOpened(
+    WebworkOpenDocument(locator: _locator, document: _doc()),
+  )!;
+  module.app!.workspace.openSection(locator: _locator, sectionId: section);
   module.activeEditor.value = editor;
   final explorer = module.views.firstWhere(
     (v) => v.title.value == 'Webwork Explorer',
@@ -289,7 +295,13 @@ Future<Set<String>> _forge(
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
   }
-  return _forgeOffers(module);
+  final offers = _forgeOffers(module);
+  // Released inside the body: the session's sync loop holds a timer, which
+  // the test binding checks for before any tear-down runs.
+  await tester.pumpWidget(const SizedBox());
+  module.deactivate();
+  await tester.pump(const Duration(seconds: 1));
+  return offers;
 }
 
 void main() {

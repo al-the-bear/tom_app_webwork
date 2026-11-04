@@ -8,7 +8,14 @@ more than one document at once:
   its layout by the window's **shortest side** against the 600-lp breakpoint
   (§1.1), so a rotated tablet stays on the desktop shell but a phone gets the
   phone shell in either orientation. `WebworkAppState` is the composition root
-  the widgets read: workspace, lifecycle, keys, registry, search, tree, sync.
+  the widgets read, and it is the **session**: every open document, and what
+  spans them — workspace, lifecycle, keys, registry, search, tree, categories,
+  sync, annotations, settings, AI. What belongs to one open document is one
+  `WebworkDocumentState`: its D2 §7 history, its
+  search subscription, its todo and event indexes and the shell's reactions to
+  its change stream, bound when its model is bound and released together when
+  it closes. A host has one session state; the Forge adapter too, with one
+  Forge editor per document over it.
 - **`WebworkWorkspaceController`** — panes and tabs. Up to **four** side-by-side
   panes (a fifth split is refused, §2.2), each with its own tabs and its own
   share of the width (`WebworkPane.weight`), tabs draggable between panes and
@@ -1678,6 +1685,13 @@ carries it.
 **The side panel** has one draggable separator against the editing area. Its
 width is `WebworkWorkspaceController.sidePanelWidth`, clamped to 180–640 and
 drawn at most half the window (`webworkSidePanelWidth`).
+
+**One document's pane.** Given a `documentLocator`, `WebworkEditorPane` shows
+that document only: its tab row holds that document's section tabs, its body
+the one of them last in front (`WebworkWorkspaceController.latestTabFor`, which
+the workspace records on every change), and the row offers no split. That is
+how a host that gives each document an editor of its own — Forge — renders each
+over the one session workspace; `activateTab` puts a given tab in front.
 
 **Panes** carry the §2.2 drag-and-drop matrix in `WebworkEditorPane`:
 

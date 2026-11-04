@@ -16,15 +16,11 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_core_storage/settings.dart';
-import 'package:tom_forge_core/tom_forge_core.dart'
-    show ForgeContextTarget;
+import 'package:tom_forge_core/tom_forge_core.dart' show ForgeContextTarget;
 import 'package:tom_forge_ui/tom_forge_ui.dart';
-import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
-import 'package:tom_webwork_views/tom_webwork_views.dart';
 
 const _locator = 'mem:/vault/menus.webwork.zip';
 const _idRoot = 'e0b13000-0000-4000-8000-000000000001';
@@ -108,23 +104,6 @@ WebworkDocument _doc() => WebworkDocument.of(
   ],
 );
 
-WebworkAppState _state() {
-  final keys = WebworkKeyController(
-    provider: TomKdbxKeyProvider(),
-    store: TomInMemoryKeyStore(),
-  );
-  final app = WebworkAppState(
-    workspace: WebworkWorkspaceController(),
-    lifecycle: WebworkLifecycleController(keys: keys, backends: const []),
-    keys: keys,
-  );
-  registerWebworkContentViews(app);
-  app.workspace.openDocument(
-    WebworkOpenDocument(locator: _locator, document: _doc()),
-  );
-  return app;
-}
-
 /// A hosted document inside a real Forge shell: the module registered and
 /// active, its Explorer docked, the document's editor open in the middle.
 class _Hosted {
@@ -160,15 +139,6 @@ class _Hosted {
     (shell.modules as DefaultModuleRegistry).register(module);
     addTearDown(module.deactivate);
 
-    final app = _state();
-    app.workspace.openSection(locator: _locator, sectionId: section);
-    final editor = ForgeWebworkEditor(app: app, documentLocator: _locator);
-    addTearDown(editor.dispose);
-    addTearDown(app.dispose);
-    // What `openDocument` binds to every state it opens; this state is
-    // assembled by the test, so it is bound here.
-    app.contextMenuHost = module.showContextMenu;
-
     final explorer = module.views.firstWhere(
       (v) => v.title.value == 'Webwork Explorer',
     );
@@ -192,7 +162,13 @@ class _Hosted {
       ),
     );
     shell.applications.add(application);
-    (shell.layout as DefaultLayoutController).openEditor(editor, editor.uri);
+    // The module's session state, as `openDocument` gives every document
+    // once it is read; the document is built here instead of read.
+    final editor = module.hostOpened(
+      WebworkOpenDocument(locator: _locator, document: _doc()),
+    )!;
+    final app = module.app!;
+    app.workspace.openSection(locator: _locator, sectionId: section);
     return _Hosted._(shell, module, app, editor, application, navigatorKey);
   }
 
@@ -363,7 +339,10 @@ void main() {
         find.byKey(const Key('forge-context-menu:$webworkBoardMoveCardId')),
       );
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('webwork-board-move-dialog')), findsOneWidget);
+      expect(
+        find.byKey(const Key('webwork-board-move-dialog')),
+        findsOneWidget,
+      );
       await tester.tap(find.byKey(const Key('webwork-board-move-to-1')));
       await tester.pumpAndSettle();
       expect(hosted.app.undoFor(_locator)!.undoCount, 1);
@@ -443,11 +422,9 @@ void main() {
           for (final c in module.contextMenus)
             if (c.actionId == action.id) c.targetKind,
         };
-        expect(
-          kinds,
-          {for (final k in action.focuses) webworkForgeTargetKind(k)},
-          reason: action.id,
-        );
+        expect(kinds, {
+          for (final k in action.focuses) webworkForgeTargetKind(k),
+        }, reason: action.id);
       }
       final host = {
         for (final c in module.contextMenus)

@@ -21,10 +21,10 @@ enum WebworkViewMode {
 
   /// The status-line and toggle label.
   String get label => switch (this) {
-        WebworkViewMode.rendered => 'rendered',
-        WebworkViewMode.source => 'source',
-        WebworkViewMode.split => 'side by side',
-      };
+    WebworkViewMode.rendered => 'rendered',
+    WebworkViewMode.source => 'source',
+    WebworkViewMode.split => 'side by side',
+  };
 
   /// Whether the canonical source editor is on screen in this mode.
   bool get showsSource => this != WebworkViewMode.rendered;
@@ -72,8 +72,8 @@ const double kWebworkPhoneBreakpoint = 600;
 /// The layout mode for a window of [size] (§1.1).
 WebworkLayoutMode webworkLayoutModeFor(Size size) =>
     size.shortestSide < kWebworkPhoneBreakpoint
-        ? WebworkLayoutMode.phone
-        : WebworkLayoutMode.desktop;
+    ? WebworkLayoutMode.phone
+    : WebworkLayoutMode.desktop;
 
 /// What a pane's tab row holds: one of the four D4 §2.2 tab kinds (D36 §5.4).
 ///
@@ -101,17 +101,14 @@ class WebworkFileTab extends WebworkPaneTab {
   /// The file's path relative to [root], with `/` separators.
   final String path;
 
-  WebworkFileTab({
-    required this.root,
-    required this.path,
-    super.viewMode,
-  });
+  WebworkFileTab({required this.root, required this.path, super.viewMode});
 
   /// The file's own name — the tab's title (D36 §5.4).
   String get name => path.split('/').last;
 
   /// Whether [other] names the same file.
-  bool sameFile(WebworkFileTab other) => other.root == root && other.path == path;
+  bool sameFile(WebworkFileTab other) =>
+      other.root == root && other.path == path;
 }
 
 /// A view a registered host draws over a folder of a Workspace root — the
@@ -126,7 +123,11 @@ class WebworkViewTab extends WebworkPaneTab {
   /// The folder's path relative to [root].
   final String path;
 
-  WebworkViewTab({required this.viewId, required this.root, required this.path});
+  WebworkViewTab({
+    required this.viewId,
+    required this.root,
+    required this.path,
+  });
 
   bool sameView(WebworkViewTab other) =>
       other.viewId == viewId && other.root == root && other.path == path;
@@ -183,15 +184,17 @@ class WebworkPane {
 
   /// The tab in front, whatever its kind.
   WebworkPaneTab? get activeItem =>
-      (activeIndex >= 0 && activeIndex < tabs.length) ? tabs[activeIndex] : null;
+      (activeIndex >= 0 && activeIndex < tabs.length)
+      ? tabs[activeIndex]
+      : null;
 
   /// The tab in front when it is a **section** tab, else null — what every
   /// section command (format, structure, AI, print) acts on, so a file tab in
   /// front leaves them with nothing to act on rather than a wrong target.
   WebworkTab? get activeTab => switch (activeItem) {
-        final WebworkTab tab => tab,
-        _ => null,
-      };
+    final WebworkTab tab => tab,
+    _ => null,
+  };
 
   /// The section tabs, in order.
   Iterable<WebworkTab> get sectionTabs => tabs.whereType<WebworkTab>();
@@ -249,8 +252,9 @@ class WebworkWorkspaceController extends ChangeNotifier {
 
   /// The open document models by locator — what navigation, search and the
   /// content views read.
-  Map<String, WebworkDocument> get documents =>
-      {for (final e in _documents.entries) e.key: e.value.document};
+  Map<String, WebworkDocument> get documents => {
+    for (final e in _documents.entries) e.key: e.value.document,
+  };
 
   /// The open documents as a **resolver**, for anything that follows a
   /// cross-document `$ref`.
@@ -303,6 +307,55 @@ class WebworkWorkspaceController extends ChangeNotifier {
   /// The tab in front of the active pane, whatever its kind.
   WebworkPaneTab? get activeItem => activePane.activeItem;
 
+  /// The section tab of each document that was last in front, by locator —
+  /// what a host that shows one document at a time renders for it (D12 §2.2:
+  /// a Forge editor per document over the one session workspace).
+  final Map<String, WebworkTab> _latestTabs = {};
+
+  /// Records the tab in front as its document's latest on every change, so
+  /// no mutating method has to remember to.
+  @override
+  void notifyListeners() {
+    final tab = activeTab;
+    if (tab != null) _latestTabs[tab.documentLocator] = tab;
+    super.notifyListeners();
+  }
+
+  /// The section tab of [locator] that was last in front and is still open,
+  /// else its first open section tab, else null.
+  ///
+  /// By the tab's current locator, so a Save as — which moves the tabs to the
+  /// new locator — keeps the answer.
+  WebworkTab? latestTabFor(String locator) {
+    bool open(WebworkTab tab) =>
+        tab.documentLocator == locator &&
+        _panes.any((pane) => pane.tabs.any((t) => identical(t, tab)));
+    for (final tab in _latestTabs.values) {
+      if (open(tab)) return tab;
+    }
+    for (final pane in _panes) {
+      for (final tab in pane.sectionTabs) {
+        if (tab.documentLocator == locator) return tab;
+      }
+    }
+    return null;
+  }
+
+  /// Puts [tab] in front of its pane and makes that pane the active one.
+  /// False when [tab] is not open.
+  bool activateTab(WebworkTab tab) {
+    for (var p = 0; p < _panes.length; p++) {
+      final at = _panes[p].tabs.indexWhere((t) => identical(t, tab));
+      if (at == -1) continue;
+      if (_activePaneIndex == p && _panes[p].activeIndex == at) return true;
+      _panes[p].activeIndex = at;
+      _activePaneIndex = p;
+      notifyListeners();
+      return true;
+    }
+    return false;
+  }
+
   /// Whether [locator]'s document has unsaved work.
   ///
   /// A **projection of the document's own flag**, never a set the shell keeps.
@@ -330,9 +383,9 @@ class WebworkWorkspaceController extends ChangeNotifier {
   bool isDirty(String locator) => _documents[locator]?.document.dirty ?? false;
 
   Set<String> get dirtyDocuments => {
-        for (final entry in _documents.entries)
-          if (entry.value.document.dirty) entry.key,
-      };
+    for (final entry in _documents.entries)
+      if (entry.value.document.dirty) entry.key,
+  };
 
   bool get hasDirtyDocuments =>
       _documents.values.any((open) => open.document.dirty);
@@ -375,8 +428,10 @@ class WebworkWorkspaceController extends ChangeNotifier {
   void relocateDocument(String from, WebworkOpenDocument to) {
     final previous = _documents[from];
     if (previous == null) return;
-    assert(identical(previous.document, to.document),
-        'a relocation keeps the model; a new model is an openDocument');
+    assert(
+      identical(previous.document, to.document),
+      'a relocation keeps the model; a new model is an openDocument',
+    );
     final entries = _documents.entries.toList();
     _documents.clear();
     for (final entry in entries) {
@@ -402,11 +457,14 @@ class WebworkWorkspaceController extends ChangeNotifier {
     // No dirty bookkeeping: a closed document is not in [_documents], so the
     // projection stops reporting it by virtue of the close itself.
     _documents.remove(locator);
+    _latestTabs.remove(locator);
     for (final pane in _panes) {
       pane.tabs.removeWhere(
         (t) => t is WebworkTab && t.documentLocator == locator,
       );
-      pane.activeIndex = pane.tabs.isEmpty ? 0 : pane.activeIndex.clamp(0, pane.tabs.length - 1);
+      pane.activeIndex = pane.tabs.isEmpty
+          ? 0
+          : pane.activeIndex.clamp(0, pane.tabs.length - 1);
     }
     _pruneEmptyPanes();
     notifyListeners();
@@ -471,7 +529,9 @@ class WebworkWorkspaceController extends ChangeNotifier {
     final wanted = WebworkFileTab(root: root, path: path);
     final existing = newTab
         ? -1
-        : pane.tabs.indexWhere((t) => t is WebworkFileTab && t.sameFile(wanted));
+        : pane.tabs.indexWhere(
+            (t) => t is WebworkFileTab && t.sameFile(wanted),
+          );
     final WebworkFileTab tab;
     if (existing != -1) {
       tab = pane.tabs[existing] as WebworkFileTab;
@@ -497,8 +557,9 @@ class WebworkWorkspaceController extends ChangeNotifier {
     final target = paneIndex ?? _activePaneIndex;
     final pane = _panes[target];
     final wanted = WebworkViewTab(viewId: viewId, root: root, path: path);
-    final existing = pane.tabs
-        .indexWhere((t) => t is WebworkViewTab && t.sameView(wanted));
+    final existing = pane.tabs.indexWhere(
+      (t) => t is WebworkViewTab && t.sameView(wanted),
+    );
     final WebworkViewTab tab;
     if (existing != -1) {
       tab = pane.tabs[existing] as WebworkViewTab;
@@ -569,8 +630,11 @@ class WebworkWorkspaceController extends ChangeNotifier {
     int? toTabIndex,
   }) {
     if (fromPaneIndex == toPaneIndex) {
-      _reorderTab(fromPaneIndex, fromTabIndex,
-          toTabIndex ?? _panes[toPaneIndex].tabs.length);
+      _reorderTab(
+        fromPaneIndex,
+        fromTabIndex,
+        toTabIndex ?? _panes[toPaneIndex].tabs.length,
+      );
       return;
     }
     final from = _panes[fromPaneIndex];
@@ -611,7 +675,10 @@ class WebworkWorkspaceController extends ChangeNotifier {
     if (_panes.length >= maxPanes) return -1;
     final index = at.clamp(0, _panes.length);
     final neighbour =
-        _panes[(beside ?? (index == 0 ? 0 : index - 1)).clamp(0, _panes.length - 1)];
+        _panes[(beside ?? (index == 0 ? 0 : index - 1)).clamp(
+          0,
+          _panes.length - 1,
+        )];
     final half = neighbour.weight / 2;
     neighbour.weight = half;
     _panes.insert(index, WebworkPane(weight: half));
@@ -643,7 +710,9 @@ class WebworkWorkspaceController extends ChangeNotifier {
     final created = _insertPane(at, beside: beside);
     if (created == -1) return false;
     moveTab(
-      fromPaneIndex: fromPaneIndex >= created ? fromPaneIndex + 1 : fromPaneIndex,
+      fromPaneIndex: fromPaneIndex >= created
+          ? fromPaneIndex + 1
+          : fromPaneIndex,
       fromTabIndex: fromTabIndex,
       toPaneIndex: created,
       toTabIndex: 0,
@@ -662,8 +731,9 @@ class WebworkWorkspaceController extends ChangeNotifier {
     final total = _panes.fold<double>(0, (sum, p) => sum + p.weight);
     final pair = left.weight + right.weight;
     final floor = (minPaneWidth / width * total).clamp(0, pair / 2).toDouble();
-    final next =
-        (left.weight + delta / width * total).clamp(floor, pair - floor).toDouble();
+    final next = (left.weight + delta / width * total)
+        .clamp(floor, pair - floor)
+        .toDouble();
     if (next == left.weight) return;
     left.weight = next;
     right.weight = pair - next;
@@ -705,7 +775,6 @@ class WebworkWorkspaceController extends ChangeNotifier {
     notifyListeners();
   }
 
-
   /// Reports that [locator]'s document was written, so the derived dirty view
   /// repaints.
   ///
@@ -723,40 +792,40 @@ class WebworkWorkspaceController extends ChangeNotifier {
 
   /// The arrangement as it stands, for device settings.
   WebworkWorkspaceLayout get layout => WebworkWorkspaceLayout(
-        sidePanelWidth: _sidePanelWidth,
-        overlayCorner: _overlayCorner,
-        overlayArrangement: _overlayArrangement,
-        documents: _documents.keys.toList(),
-        activePane: _activePaneIndex,
-        panes: [
-          for (final pane in _panes)
-            WebworkPaneLayout(
-              weight: pane.weight,
-              activeIndex: pane.activeIndex,
-              tabs: [
-                for (final tab in pane.tabs)
-                  switch (tab) {
-                    WebworkTab() => WebworkSectionTabLayout(
-                        document: tab.documentLocator,
-                        section: tab.sectionId,
-                        viewMode: tab.viewMode,
-                      ),
-                    WebworkFileTab() => WebworkFileTabLayout(
-                        root: tab.root,
-                        path: tab.path,
-                        viewMode: tab.viewMode,
-                      ),
-                    WebworkViewTab() => WebworkViewTabLayout(
-                        viewId: tab.viewId,
-                        root: tab.root,
-                        path: tab.path,
-                      ),
-                    WebworkSettingsTab() => const WebworkSettingsTabLayout(),
-                  },
-              ],
-            ),
-        ],
-      );
+    sidePanelWidth: _sidePanelWidth,
+    overlayCorner: _overlayCorner,
+    overlayArrangement: _overlayArrangement,
+    documents: _documents.keys.toList(),
+    activePane: _activePaneIndex,
+    panes: [
+      for (final pane in _panes)
+        WebworkPaneLayout(
+          weight: pane.weight,
+          activeIndex: pane.activeIndex,
+          tabs: [
+            for (final tab in pane.tabs)
+              switch (tab) {
+                WebworkTab() => WebworkSectionTabLayout(
+                  document: tab.documentLocator,
+                  section: tab.sectionId,
+                  viewMode: tab.viewMode,
+                ),
+                WebworkFileTab() => WebworkFileTabLayout(
+                  root: tab.root,
+                  path: tab.path,
+                  viewMode: tab.viewMode,
+                ),
+                WebworkViewTab() => WebworkViewTabLayout(
+                  viewId: tab.viewId,
+                  root: tab.root,
+                  path: tab.path,
+                ),
+                WebworkSettingsTab() => const WebworkSettingsTabLayout(),
+              },
+          ],
+        ),
+    ],
+  );
 
   /// D4 §5's "Reset pane layout": the arrangement back to the shell's
   /// defaults, with nothing closed.
@@ -813,8 +882,9 @@ class WebworkWorkspaceController extends ChangeNotifier {
       _documents[open.locator] = open;
     }
     if (layout.sidePanelWidth case final width?) {
-      _sidePanelWidth =
-          width.clamp(minSidePanelWidth, maxSidePanelWidth).toDouble();
+      _sidePanelWidth = width
+          .clamp(minSidePanelWidth, maxSidePanelWidth)
+          .toDouble();
     }
     if (layout.overlayCorner case final corner?) _overlayCorner = corner;
     if (layout.overlayArrangement case final arrangement?) {
@@ -831,10 +901,9 @@ class WebworkWorkspaceController extends ChangeNotifier {
         for (var t = 0; t < remembered.tabs.length; t++) {
           final WebworkPaneTab? tab = switch (remembered.tabs[t]) {
             final WebworkSectionTabLayout tab
-                when _documents[tab.document]
-                        ?.document
-                        .sections
-                        .containsKey(tab.section) ??
+                when _documents[tab.document]?.document.sections.containsKey(
+                      tab.section,
+                    ) ??
                     false =>
               WebworkTab(
                 documentLocator: tab.document,
@@ -850,7 +919,11 @@ class WebworkWorkspaceController extends ChangeNotifier {
               ),
             final WebworkViewTabLayout tab
                 when fileExists?.call(tab.root, tab.path) ?? false =>
-              WebworkViewTab(viewId: tab.viewId, root: tab.root, path: tab.path),
+              WebworkViewTab(
+                viewId: tab.viewId,
+                root: tab.root,
+                path: tab.path,
+              ),
             WebworkSettingsTabLayout() => WebworkSettingsTab(),
             _ => null,
           };
@@ -860,11 +933,13 @@ class WebworkWorkspaceController extends ChangeNotifier {
         }
         if (tabs.isEmpty) continue;
         if (p <= layout.activePane) activePane = restored.length;
-        restored.add(WebworkPane(
-          tabs: tabs,
-          activeIndex: active.clamp(0, tabs.length - 1),
-          weight: remembered.weight,
-        ));
+        restored.add(
+          WebworkPane(
+            tabs: tabs,
+            activeIndex: active.clamp(0, tabs.length - 1),
+            weight: remembered.weight,
+          ),
+        );
       }
       if (restored.isNotEmpty) {
         _panes
@@ -919,7 +994,6 @@ class WebworkWorkspaceController extends ChangeNotifier {
     return index;
   }
 }
-
 
 /// The live view behind [WebworkWorkspaceController.resolver]: reads the
 /// controller's own handle map, so a document opened after the resolver was

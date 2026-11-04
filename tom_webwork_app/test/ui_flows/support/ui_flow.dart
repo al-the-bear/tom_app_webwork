@@ -220,7 +220,7 @@ Future<String> newSection(
   final running = webworkAction('webwork.newSection').run(
     tester.element(find.byType(WebworkShell)),
     app,
-    WebworkActionFocus.editorOf(app),
+    WebworkActionFocus.at(app, app.workspace.activeTab!.target),
   );
   await settle(tester);
   expect(find.byKey(const Key('webwork-new-section-dialog')), findsOneWidget);

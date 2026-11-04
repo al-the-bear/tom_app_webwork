@@ -107,16 +107,10 @@ class WebworkActionFocus {
       final focus = WebworkActionFocus.treeNode(app, tree.locator, tree.node);
       if (focus.section != null) return focus;
     }
-    return WebworkActionFocus.editorOf(app);
-  }
-
-  /// The active tab's focus, ignoring the Explorer.
-  factory WebworkActionFocus.editorOf(WebworkAppState app) {
     final tab = app.workspace.activeTab;
     return tab == null ? none : WebworkActionFocus.at(app, tab.target);
   }
 
-  /// [tab]'s section, with whatever unit its body last reported.
   /// [target]'s section, with whatever unit its body last reported.
   factory WebworkActionFocus.at(
     WebworkAppState app,

@@ -22,13 +22,16 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const _idRoot = 'd1280000-0000-4000-8000-000000000001';
 
-WebworkDocument _doc() => WebworkDocument.of(rootId: _idRoot, sections: [
-  WebworkSection(
-    id: _idRoot,
-    headline: 'Handbook',
-    type: WebworkSectionType.container,
-  ),
-]);
+WebworkDocument _doc() => WebworkDocument.of(
+  rootId: _idRoot,
+  sections: [
+    WebworkSection(
+      id: _idRoot,
+      headline: 'Handbook',
+      type: WebworkSectionType.container,
+    ),
+  ],
+);
 
 /// A Forge shell with the module registered and activated, over documents
 /// written to [dir].
@@ -150,8 +153,9 @@ void main() {
   });
 
   group('WONEPRPD128 opening a document', () {
-    test('WONEPRPD128-3: a zip and a folder bundle open as Forge editors, '
-        'each with its own state [0930]', () async {
+    test('WONEPRPD128-3: a zip and a folder bundle open as Forge editors '
+        'over the one session state, each showing its own document '
+        '[0930] [1104]', () async {
       final h = _shell();
       addTearDown(h.module.deactivate);
 
@@ -166,8 +170,18 @@ void main() {
       expect(opened.map((e) => e.documentLocator), containsAll([zip, bundle]));
       expect(
         identical(opened.first.app, opened.last.app),
-        isFalse,
-        reason: 'one state per document, so two tabs show two documents',
+        isTrue,
+        reason: 'one session state, so the views span both documents',
+      );
+      expect(identical(opened.first.app, h.module.app), isTrue);
+      expect(
+        h.module.app!.workspace.documents.keys,
+        containsAll([zip, bundle]),
+      );
+      expect(
+        opened.map((e) => e.documentLocator).toSet(),
+        {zip, bundle},
+        reason: 'each editor shows its own document',
       );
       expect(h.module.activeEditor.value, isNotNull);
       await _settle();
@@ -237,7 +251,7 @@ void main() {
         find.text('Open a Webwork document to see its settings.'),
         findsOneWidget,
       );
-      expect(find.text('No Webwork document is active.'), findsOneWidget);
+      expect(find.text('No Webwork document is open.'), findsOneWidget);
 
       await tester.runAsync(() async {
         await h.module.openDocument(zip);
@@ -252,9 +266,7 @@ void main() {
         'the editor is on screen [0930]', (tester) async {
       final h = (await tester.runAsync(() async => _shell()))!;
       addTearDown(h.module.deactivate);
-      final editor = (await tester.runAsync(
-        () => h.module.openDocument(zip),
-      ))!;
+      final editor = (await tester.runAsync(() => h.module.openDocument(zip)))!;
       await tester.runAsync(_settle);
       expect(
         h.module.sharedAction('webwork.insertReference').isEnabled(),
@@ -267,8 +279,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(h.module.sharedAction('webwork.insertReference').isEnabled(),
-          isTrue);
+      expect(
+        h.module.sharedAction('webwork.insertReference').isEnabled(),
+        isTrue,
+      );
       // woneqr50 item 3: the standalone predicates, not "an editor is on
       // screen" alone — a root that embeds nothing has nothing to inline.
       expect(h.module.sharedAction('webwork.inline').isEnabled(), isFalse);

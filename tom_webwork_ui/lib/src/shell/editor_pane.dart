@@ -40,10 +40,25 @@ String? _holderOf(WebworkAppState app, Object? data) =>
 /// slot only from their own document and only where it can move, and the
 /// panes are elsewhere on the screen, so where the pointer is when it is
 /// released says which was meant.
+///
+/// Given a [documentLocator], the pane shows **one document**: its tab row
+/// holds only that document's section tabs, and its body is the one of them
+/// last in front ([WebworkWorkspaceController.latestTabFor]) whether or not
+/// the pane's own front tab is another document's. That is how a host that
+/// gives every document an editor of its own — Forge (D12 §2.2) — renders
+/// each over the one session workspace. Splitting is the host's then, so the
+/// row offers no split.
 class WebworkEditorPane extends StatelessWidget {
   final int paneIndex;
 
-  const WebworkEditorPane({super.key, required this.paneIndex});
+  /// The one document this pane shows, or null for all of the pane's tabs.
+  final String? documentLocator;
+
+  const WebworkEditorPane({
+    super.key,
+    required this.paneIndex,
+    this.documentLocator,
+  });
 
   /// How wide an edge drop zone is: a band a pointer can find, never more than
   /// a fifth of the pane, so the pane's own body stays the larger target.
@@ -56,6 +71,10 @@ class WebworkEditorPane extends StatelessWidget {
     final pane = app.workspace.panes[paneIndex];
     final isActive = app.workspace.activePaneIndex == paneIndex;
     final scheme = Theme.of(context).colorScheme;
+    final only = documentLocator;
+    final WebworkPaneTab? front = only == null
+        ? pane.activeItem
+        : app.workspace.latestTabFor(only);
 
     return DragTarget<Object>(
       key: Key('webwork-pane-drop-$paneIndex'),
@@ -100,16 +119,17 @@ class WebworkEditorPane extends StatelessWidget {
                 Positioned.fill(
                   child: Column(
                     children: [
-                      _TabRow(paneIndex: paneIndex),
+                      _TabRow(paneIndex: paneIndex, documentLocator: only),
                       const Divider(height: 1),
                       Expanded(
-                        child: switch (pane.activeItem) {
+                        child: switch (front) {
                           null => const Center(child: Text('Empty pane')),
                           final item => GestureDetector(
-                              onTap: () =>
-                                  app.workspace.setActivePane(paneIndex),
-                              child: webworkPaneTabBody(context, app, item),
-                            ),
+                            onTap: () => item is WebworkTab && only != null
+                                ? app.workspace.activateTab(item)
+                                : app.workspace.setActivePane(paneIndex),
+                            child: webworkPaneTabBody(context, app, item),
+                          ),
                         },
                       ),
                     ],
@@ -143,20 +163,24 @@ class WebworkEditorPane extends StatelessWidget {
 /// the Settings page (D4 §5). The desktop pane and the phone draw a tab
 /// through this one switch.
 Widget webworkPaneTabBody(
-        BuildContext context, WebworkAppState app, WebworkPaneTab item) =>
-    switch (item) {
-      WebworkTab() => WebworkSectionEditor(
-          target: item.target,
-          viewMode: item.viewMode,
-          onViewMode: (mode) =>
-              WebworkAppState.of(context).workspace.setViewMode(item, mode),
-        ),
-      WebworkFileTab() => app.workspaceHost?.buildFileTab(context, item) ??
-          const Center(child: Text('No Workspace browser in this build')),
-      WebworkViewTab() => app.paneViews[item.viewId]?.build(context, item) ??
-          const Center(child: Text('No such view in this build')),
-      WebworkSettingsTab() => const WebworkSettingsPanel(),
-    };
+  BuildContext context,
+  WebworkAppState app,
+  WebworkPaneTab item,
+) => switch (item) {
+  WebworkTab() => WebworkSectionEditor(
+    target: item.target,
+    viewMode: item.viewMode,
+    onViewMode: (mode) =>
+        WebworkAppState.of(context).workspace.setViewMode(item, mode),
+  ),
+  WebworkFileTab() =>
+    app.workspaceHost?.buildFileTab(context, item) ??
+        const Center(child: Text('No Workspace browser in this build')),
+  WebworkViewTab() =>
+    app.paneViews[item.viewId]?.build(context, item) ??
+        const Center(child: Text('No such view in this build')),
+  WebworkSettingsTab() => const WebworkSettingsPanel(),
+};
 
 /// A pane's left or right edge as a drop zone (§2.2, W3): a tab or an
 /// Explorer node dropped here opens in a new pane on that side.
@@ -262,7 +286,8 @@ class WebworkEmptyPaneTarget extends StatelessWidget {
 
 class _TabRow extends StatelessWidget {
   final int paneIndex;
-  const _TabRow({required this.paneIndex});
+  final String? documentLocator;
+  const _TabRow({required this.paneIndex, this.documentLocator});
 
   @override
   Widget build(BuildContext context) {
@@ -278,19 +303,30 @@ class _TabRow extends StatelessWidget {
         child: Row(
           children: [
             for (var i = 0; i < pane.tabs.length; i++)
-              _TabChip(paneIndex: paneIndex, tabIndex: i),
-            IconButton(
-              tooltip: 'Split right',
-              // As tall as the row's floor, not Material's 48 px: the row
-              // is sized by its content now, and this is its tallest child.
-              style: IconButton.styleFrom(
-                minimumSize: const Size(36, 36),
-                padding: EdgeInsets.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              if (documentLocator == null ||
+                  switch (pane.tabs[i]) {
+                    final WebworkTab tab =>
+                      tab.documentLocator == documentLocator,
+                    _ => false,
+                  })
+                _TabChip(
+                  paneIndex: paneIndex,
+                  tabIndex: i,
+                  documentLocator: documentLocator,
+                ),
+            if (documentLocator == null)
+              IconButton(
+                tooltip: 'Split right',
+                // As tall as the row's floor, not Material's 48 px: the row
+                // is sized by its content now, and this is its tallest child.
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(36, 36),
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                icon: const Icon(Icons.splitscreen, size: 16),
+                onPressed: () => app.workspace.splitRight(),
               ),
-              icon: const Icon(Icons.splitscreen, size: 16),
-              onPressed: () => app.workspace.splitRight(),
-            ),
           ],
         ),
       ),
@@ -301,8 +337,13 @@ class _TabRow extends StatelessWidget {
 class _TabChip extends StatelessWidget {
   final int paneIndex;
   final int tabIndex;
+  final String? documentLocator;
 
-  const _TabChip({required this.paneIndex, required this.tabIndex});
+  const _TabChip({
+    required this.paneIndex,
+    required this.tabIndex,
+    this.documentLocator,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -311,26 +352,28 @@ class _TabChip extends StatelessWidget {
     final tab = pane.tabs[tabIndex];
     final (title, tooltip, dirty) = switch (tab) {
       WebworkTab() => (
-          app.workspace.sectionFor(tab)?.headline ?? tab.sectionId,
-          null,
-          app.workspace.isDirty(tab.documentLocator),
-        ),
+        app.workspace.sectionFor(tab)?.headline ?? tab.sectionId,
+        null,
+        app.workspace.isDirty(tab.documentLocator),
+      ),
       // D36 §5.4: titled by the file name, the path in the tooltip.
       WebworkFileTab() => (
-          tab.name,
-          '${tab.root}/${tab.path}',
-          app.workspaceHost?.isDirty(tab) ?? false,
-        ),
+        tab.name,
+        '${tab.root}/${tab.path}',
+        app.workspaceHost?.isDirty(tab) ?? false,
+      ),
       WebworkViewTab() => (
-          app.paneViews[tab.viewId]?.title(tab) ?? tab.path,
-          '${tab.root}/${tab.path}',
-          false,
-        ),
+        app.paneViews[tab.viewId]?.title(tab) ?? tab.path,
+        '${tab.root}/${tab.path}',
+        false,
+      ),
       WebworkSettingsTab() => ('Settings', null, false),
     };
-    final selected =
-        pane.activeIndex == tabIndex &&
-        app.workspace.activePaneIndex == paneIndex;
+    final only = documentLocator;
+    final selected = only == null
+        ? pane.activeIndex == tabIndex &&
+              app.workspace.activePaneIndex == paneIndex
+        : identical(app.workspace.latestTabFor(only), tab);
 
     return DragTarget<WebworkTabDrag>(
       onAcceptWithDetails: (details) => app.workspace.moveTab(

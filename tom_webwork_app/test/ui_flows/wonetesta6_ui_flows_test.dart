@@ -480,7 +480,7 @@ void main() {
     final running = webworkAction(webworkInsertReferenceId).run(
       tester.element(find.byType(WebworkShell)),
       app,
-      WebworkActionFocus.editorOf(app),
+      WebworkActionFocus.at(app, app.workspace.activeTab!.target),
     );
     await settle(tester);
     expect(find.byKey(const Key('webwork-section-picker')), findsOneWidget);
@@ -503,7 +503,7 @@ void main() {
     final extract = webworkAction(webworkExtractId).run(
       tester.element(find.byType(WebworkShell)),
       app,
-      WebworkActionFocus.editorOf(app),
+      WebworkActionFocus.at(app, app.workspace.activeTab!.target),
     );
     await settle(tester);
     if (tester.any(find.byKey(const Key('webwork-extract-dialog')))) {

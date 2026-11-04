@@ -39,6 +39,7 @@ import '../scripting/script_controller.dart';
 import '../sync/sync_controller.dart';
 import 'cache_controller.dart';
 import 'device_settings_controller.dart';
+import 'document_state.dart';
 import 'layout_persistence.dart';
 import 'preferences_controller.dart';
 import 'panels/settings_storage_banner.dart';
@@ -189,7 +190,7 @@ class WebworkAppState extends ChangeNotifier
   Set<String> get categoryDefaults =>
       preferences.preferences.canonicalCategories.toSet();
 
-  /// The defaults the search subscriptions in [_indexFeeds] were opened with.
+  /// The defaults the documents' search subscriptions were opened with.
   ///
   /// `WebworkSearch.follow` holds its defaults for the life of the
   /// subscription, so a change to the setting is not seen by an index that is
@@ -470,9 +471,7 @@ class WebworkAppState extends ChangeNotifier
     final category = _categoryFilter;
     if (category == null) return null;
     for (final entry in search.entries) {
-      if (entry.categoriesEffective.any(
-        (c) => tomCoversPath(category, c),
-      )) {
+      if (entry.categoriesEffective.any((c) => tomCoversPath(category, c))) {
         return category;
       }
     }
@@ -505,43 +504,10 @@ class WebworkAppState extends ChangeNotifier
 
   final Set<String> _indexed = {};
 
-  /// The D2 §7 undo history, one per open document.
-  ///
-  /// Per document rather than per workspace because §7 scopes the history to a
-  /// document and D4 opens several at once: a shared stack would let Ctrl-Z in
-  /// one tab undo an edit in another, which is not an undo but a surprise.
-  final Map<String, WebworkUndoStack> _undo = {};
-
-  /// One subscription per open document, relaying its §8.4 conflict records
-  /// into the shell's queue. Keyed on locator and rebuilt when the locator is
-  /// re-opened with a new model, for the reason [_bindModel] gives.
-  final Map<String, StreamSubscription<WebworkChangeEvent>> _conflictFeeds = {};
-
-  /// The D8 §3.3 todo index per open document, converged from the same §8.2
-  /// subscription the conflicts and the repaint ride.
-  ///
-  /// Held rather than built per frame because the Boards panel rebuilds on
-  /// every change event — which, since the repaint moved onto the stream, is
-  /// every keystroke — and building one re-parses every C3 body in every open
-  /// document. Seam S4 forbids the coarse "document changed" event precisely
-  /// so an index need not do that.
-  final Map<String, WebworkTodoIndex> _todoIndexes = {};
-
-  /// The D9 §5 event index per open document, converged from the same §8.2
-  /// subscription the todo index rides.
-  ///
-  /// Document-scoped, which is the **workspace** half of D9 §5. A calendar
-  /// *section's* editor gets its own index over that one body plus the folder's
-  /// §6.1 sidecar, which is a different scope and not a filter of this one.
-  final Map<String, WebworkEventIndex> _eventIndexes = {};
-
-  /// The D2 §5 search index's subscription per open document.
-  ///
-  /// Separate from [_conflictFeeds] because `WebworkSearch.follow` owns its
-  /// own — the initial index and the subscription are inseparable there, since
-  /// a listener opened after the index would miss the events in between and
-  /// one opened before it would have its work overwritten.
-  final Map<String, StreamSubscription<WebworkChangeEvent>> _indexFeeds = {};
+  /// The document layer: one [WebworkDocumentState] per open document —
+  /// its history, its search subscription, its indexes and the shell's
+  /// reactions to it, bound together when its model is bound.
+  final Map<String, WebworkDocumentState> _documentStates = {};
 
   WebworkAppState({
     required this.workspace,
@@ -603,8 +569,8 @@ class WebworkAppState extends ChangeNotifier
     _onAgentToolSettings();
     // The trail view's notices join the shell's one notice queue, so a copy
     // confirmation replaces the previous one of its kind rather than stacking.
-    this.aiTrail.showNotice ??=
-        (context, {required kind, required message}) => tomShowNotice(
+    this.aiTrail.showNotice ??= (context, {required kind, required message}) =>
+        tomShowNotice(
           ScaffoldMessenger.maybeOf(context),
           kind: kind,
           message: message,
@@ -632,7 +598,8 @@ class WebworkAppState extends ChangeNotifier
   /// open document as one entry of this history (D2 §7), so the history
   /// survives it and Undo reverses it in one step. Only re-opening the locator
   /// replaces the model, and [_syncIndex] then binds a fresh history to it.
-  WebworkUndoStack? undoFor(String locator) => _undo[locator];
+  WebworkUndoStack? undoFor(String locator) =>
+      _documentStates[locator]?.history;
 
   /// Histories on their way to a new locator, by that locator — see
   /// [relocateDocument].
@@ -652,8 +619,11 @@ class WebworkAppState extends ChangeNotifier
   /// The source's D1 §9.3 strip notice is not repeated for the new locator:
   /// the person who converted it has just been asked about exactly that.
   void relocateDocument(String from, WebworkOpenDocument to) {
-    final stack = _undo.remove(from);
-    if (stack != null) _carried[to.locator] = stack;
+    final state = _documentStates.remove(from);
+    if (state != null) {
+      state.release();
+      _carried[to.locator] = state.history;
+    }
     _strippedReported.add(to.locator);
     workspace.relocateDocument(from, to);
   }
@@ -682,7 +652,9 @@ class WebworkAppState extends ChangeNotifier
   /// binds a new stack, and a held one would outlive its model.
   @override
   WebworkHistoryCommandSink? historyFor(String locator) =>
-      _undo.containsKey(locator) ? _DocumentHistorySink(this, locator) : null;
+      _documentStates.containsKey(locator)
+      ? _DocumentHistorySink(this, locator)
+      : null;
 
   /// The save a script's `document.save()` reaches (D32 §2.2): the
   /// lifecycle's, the D3 path the Save button takes — commit, advance the
@@ -708,7 +680,7 @@ class WebworkAppState extends ChangeNotifier
     String locator,
     Future<void> Function(WebworkUndoStack stack) act,
   ) async {
-    final stack = _undo[locator];
+    final stack = undoFor(locator);
     if (stack == null) return;
     await act(stack);
   }
@@ -782,11 +754,13 @@ class WebworkAppState extends ChangeNotifier
   /// The converged D8 §3.3 todo index for [locator], or null when it is not
   /// open. What the Boards panel aggregates over.
   @override
-  WebworkTodoIndex? todoIndexFor(String locator) => _todoIndexes[locator];
+  WebworkTodoIndex? todoIndexFor(String locator) =>
+      _documentStates[locator]?.todos;
 
   /// The converged D9 §5 workspace event index for [locator], or null when it
   /// is not open.
-  WebworkEventIndex? eventIndexFor(String locator) => _eventIndexes[locator];
+  WebworkEventIndex? eventIndexFor(String locator) =>
+      _documentStates[locator]?.events;
 
   /// The annotation store serving [locator]'s folder, if one is open.
   ///
@@ -892,20 +866,22 @@ class WebworkAppState extends ChangeNotifier
     return (focus, at, own) {
       setTreeFocus(null);
       reportBodyFocus(target, focus);
-      return drawer(WebworkContextMenuRequest(
-        context: context,
-        focus: WebworkActionFocus.at(this, target),
-        at: at,
-        own: own,
-      ));
+      return drawer(
+        WebworkContextMenuRequest(
+          context: context,
+          focus: WebworkActionFocus.at(this, target),
+          at: at,
+          own: own,
+        ),
+      );
     };
   }
 
   @override
   void openSection(WebworkSectionTarget target) => workspace.openSection(
-        locator: target.documentLocator,
-        sectionId: target.sectionId,
-      );
+    locator: target.documentLocator,
+    sectionId: target.sectionId,
+  );
 
   @override
   List<WebworkTreeNode> pathTo(WebworkDocument document, String sectionId) =>
@@ -916,8 +892,7 @@ class WebworkAppState extends ChangeNotifier
     BuildContext context,
     WebworkSectionTarget target,
     List<WebworkTreeNode> trail,
-  ) =>
-      WebworkBreadcrumbSiblings(target: target, trail: trail);
+  ) => WebworkBreadcrumbSiblings(target: target, trail: trail);
 
   @override
   List<Widget> frameActions(
@@ -994,13 +969,12 @@ class WebworkAppState extends ChangeNotifier
     BuildContext context,
     WebworkSection section, {
     required String message,
-  }) =>
-      showWebworkCreatedSectionNotice(
-        context,
-        this,
-        section: section,
-        message: message,
-      );
+  }) => showWebworkCreatedSectionNotice(
+    context,
+    this,
+    section: section,
+    message: message,
+  );
 
   void _onWorkspaceChanged() {
     _syncIndex();
@@ -1053,14 +1027,10 @@ class WebworkAppState extends ChangeNotifier
     _indexed.removeAll(departed);
     for (final locator in departed) {
       search.removeDocument(locator);
-      _todoIndexes.remove(locator);
-      _eventIndexes.remove(locator);
-      unawaited(_indexFeeds.remove(locator)?.cancel());
+      _documentStates.remove(locator)?.dispose();
       sheetEngines.unfollow(locator);
       unawaited(sync.untrack(locator));
       unawaited(annotations?.release(locator) ?? Future.value());
-      _undo.remove(locator)?.dispose();
-      unawaited(_conflictFeeds.remove(locator)?.cancel());
       // D33 §5.4: a run's verdict is device state and is "discarded when the
       // tab closes". Kept here with the rest of the per-document teardown
       // rather than on the tab, because a section may be open in two panes and
@@ -1112,7 +1082,7 @@ class WebworkAppState extends ChangeNotifier
   /// locator that is already open, which hands over a new handle.
   void _bindModel(String locator, WebworkDocument document) {
     _reportStripped(locator, document);
-    final existing = _undo[locator];
+    final existing = _documentStates[locator];
     if (existing != null && identical(existing.document, document)) return;
     existing?.dispose();
     final carried = _carried.remove(locator);
@@ -1124,24 +1094,29 @@ class WebworkAppState extends ChangeNotifier
     // not one a Save as moved here: the W14 dialog already said the part was
     // not carried.
     if (!relocated) _reportPartLoadErrors(locator, document);
-    _undo[locator] = relocated
-        ? carried
-        : WebworkUndoStack(
-            document,
-            // An undo that could not be delivered is reported, never thrown:
-            // the manager drops an entry whose undo throws, so letting a
-            // failed *send* escape would cost the *act* its place in the
-            // history. Routed to the same surface the panel's own write
-            // failures use — the folder the document is in *now*, which a
-            // Save as may have changed since the stack was made.
-            onFailure: (notice) {
-              final store = annotations?.storeFor(
-                workspace.locatorOf(document) ?? locator,
-              );
-              if (store == null) return;
-              annotations!.reportDeliveryFailure(store.scope, notice);
-            },
-          );
+    final state = WebworkDocumentState(
+      locator: locator,
+      document: document,
+      history: relocated
+          ? carried
+          : WebworkUndoStack(
+              document,
+              // An undo that could not be delivered is reported, never thrown:
+              // the manager drops an entry whose undo throws, so letting a
+              // failed *send* escape would cost the *act* its place in the
+              // history. Routed to the same surface the panel's own write
+              // failures use — the folder the document is in *now*, which a
+              // Save as may have changed since the stack was made.
+              onFailure: (notice) {
+                final store = annotations?.storeFor(
+                  workspace.locatorOf(document) ?? locator,
+                );
+                if (store == null) return;
+                annotations!.reportDeliveryFailure(store.scope, notice);
+              },
+            ),
+    );
+    _documentStates[locator] = state;
     // `follow`, not `addDocument`: the D2 §5 index is a **function of the
     // §8.2 stream**, so an edit converges it without any surface remembering
     // to ask. `follow` owns the initial index as well as the subscription,
@@ -1150,15 +1125,18 @@ class WebworkAppState extends ChangeNotifier
     // its work overwritten by the index that followed.
     _follow(locator, document);
     sheetEngines.follow(locator, document);
-    _todoIndexes[locator] = _buildTodoIndex(locator, document);
-    _eventIndexes[locator] = _buildEventIndex(locator, document);
+    state
+      ..todos = _buildTodoIndex(locator, document)
+      ..events = _buildEventIndex(locator, document);
     _bindShellReactions(locator, document);
   }
 
   /// (Re-)opens [locator]'s search subscription against [_followedDefaults].
   void _follow(String locator, WebworkDocument document) {
-    unawaited(_indexFeeds.remove(locator)?.cancel());
-    _indexFeeds[locator] = search.follow(
+    final state = _documentStates[locator];
+    if (state == null) return;
+    unawaited(state.searchFeed?.cancel());
+    state.searchFeed = search.follow(
       locator,
       document,
       documentDefaults: _followedDefaults,
@@ -1176,9 +1154,8 @@ class WebworkAppState extends ChangeNotifier
     final next = categoryDefaults;
     if (!_sameSet(next, _followedDefaults)) {
       _followedDefaults = next;
-      for (final locator in _indexFeeds.keys.toList()) {
-        final document = workspace.documents[locator];
-        if (document != null) _follow(locator, document);
+      for (final state in _documentStates.values.toList()) {
+        _follow(state.locator, state.document);
       }
     }
     notifyListeners();
@@ -1214,10 +1191,12 @@ class WebworkAppState extends ChangeNotifier
   /// cannot fix that, because the store is what it reads *from*; only a
   /// rebuild can.
   void _refreshIndexAnnotations() {
-    for (final locator in _todoIndexes.keys.toList()) {
+    for (final state in _documentStates.values.toList()) {
+      final locator = state.locator;
       final store = annotationsFor(locator);
-      final todos = _todoIndexes[locator]!;
-      final events = _eventIndexes[locator];
+      final todos = state.todos;
+      if (todos == null) continue;
+      final events = state.events;
       final matches =
           identical(todos.annotationStore, store) &&
           (events == null || identical(events.annotationStore, store));
@@ -1226,10 +1205,9 @@ class WebworkAppState extends ChangeNotifier
         events?.refreshAnnotations();
         continue;
       }
-      final document = workspace.documents[locator];
-      if (document == null) continue;
-      _todoIndexes[locator] = _buildTodoIndex(locator, document);
-      _eventIndexes[locator] = _buildEventIndex(locator, document);
+      state
+        ..todos = _buildTodoIndex(locator, state.document)
+        ..events = _buildEventIndex(locator, state.document);
     }
   }
 
@@ -1263,16 +1241,18 @@ class WebworkAppState extends ChangeNotifier
   /// document itself, so it reaches the queue through this subscription; only
   /// a re-open, which replaces the model, needs a new one.
   void _bindShellReactions(String locator, WebworkDocument document) {
-    unawaited(_conflictFeeds.remove(locator)?.cancel());
-    _conflictFeeds[locator] = document.changes.listen((event) {
+    final state = _documentStates[locator];
+    if (state == null) return;
+    unawaited(state.reactions?.cancel());
+    state.reactions = document.changes.listen((event) {
       if (event.kind == WebworkChangeKind.conflictsChanged) {
         _relayConflicts(locator, document);
       }
       // The todo index rides this subscription rather than opening its own:
       // one stream, one listener, and no way for the two to disagree about
       // which events a document produced.
-      _todoIndexes[locator]?.applyEvent(event, document);
-      _eventIndexes[locator]?.applyEvent(event, document);
+      state.todos?.applyEvent(event, document);
+      state.events?.applyEvent(event, document);
       // Every event, not only the conflict ones. The shell repaints because a
       // document changed, and §8.2 is the only channel that says so — the
       // alternative was six call sites remembering to ask, which is the same
@@ -1328,25 +1308,15 @@ class WebworkAppState extends ChangeNotifier
     // The controller's own state only; the **host** belongs to whoever built
     // it (D32 §1.2, and the resident worker isolate it holds).
     scripts.dispose();
-    for (final stack in _undo.values) {
-      stack.dispose();
+    for (final state in _documentStates.values) {
+      state.dispose();
     }
-    _undo.clear();
+    _documentStates.clear();
     for (final stack in _carried.values) {
       stack.dispose();
     }
     _carried.clear();
-    for (final feed in _conflictFeeds.values) {
-      unawaited(feed.cancel());
-    }
-    _conflictFeeds.clear();
-    for (final feed in _indexFeeds.values) {
-      unawaited(feed.cancel());
-    }
-    _indexFeeds.clear();
     sheetEngines.dispose();
-    _todoIndexes.clear();
-    _eventIndexes.clear();
     super.dispose();
   }
 

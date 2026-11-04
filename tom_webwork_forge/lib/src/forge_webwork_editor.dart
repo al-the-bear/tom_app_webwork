@@ -34,8 +34,8 @@ import 'forge_context_target.dart';
 /// [WebworkUndoStack] — the *same* history the standalone shell's icon bar and
 /// Ctrl-Z drive, reached the same way, through [WebworkAppState.undo]. The two
 /// hosts therefore share a history implementation and not a history: each drives
-/// its own `WebworkAppState`, and within one host there is exactly one stack per
-/// open document.
+/// its own `WebworkAppState` — in Forge the module's one session state — and
+/// within one host there is exactly one stack per open document.
 ///
 /// **Nothing is pushed into Forge's `DefaultUndoManager`:** Forge's manager
 /// holds only shell actions, and every editor owns its document's history.
@@ -44,10 +44,7 @@ import 'forge_context_target.dart';
 /// asks the active editor, as the keystroke does.
 class ForgeWebworkEditor extends ForgeSchemaEditor
     implements ForgeContextTargetProvider {
-  ForgeWebworkEditor({
-    required this.app,
-    required this.documentLocator,
-  }) {
+  ForgeWebworkEditor({required this.app, required this.documentLocator}) {
     _title = ValueNotifier<String>(_titleFor(documentLocator));
     _dirty.value = app.workspace.isDirty(documentLocator);
     app.addListener(_onAppChanged);
@@ -85,16 +82,19 @@ class ForgeWebworkEditor extends ForgeSchemaEditor
     StandardEditingActions.selectAllActionId: WebworkEditingCommand.selectAll,
   };
 
-  /// The hosted workspace. The **same** object a standalone build assembles:
-  /// this adapter chooses no implementations of its own.
+  /// The session state the module hosts every Webwork document in — the
+  /// **same** object a standalone build assembles, and the same one every
+  /// other Webwork editor of the session renders: this adapter chooses no
+  /// implementations of its own and holds no state of its document's.
   final WebworkAppState app;
 
   /// Which open document this editor tab is bound to.
   final String documentLocator;
 
   late final ValueNotifier<String> _title;
-  final ValueNotifier<String?> _titleExtension =
-      ValueNotifier<String?>('Webwork');
+  final ValueNotifier<String?> _titleExtension = ValueNotifier<String?>(
+    'Webwork',
+  );
   final ValueNotifier<bool> _dirty = ValueNotifier<bool>(false);
   final StreamController<void> _stateChanges =
       StreamController<void>.broadcast();
@@ -152,25 +152,26 @@ class ForgeWebworkEditor extends ForgeSchemaEditor
   ForgeComponentSizeHints get sizeHints => const ForgeComponentSizeHints();
 
   /// The **same widget tree the standalone app renders** (§2.2): a Webwork
-  /// editor pane, scoped to the same [WebworkAppState]. Forge supplies the tab,
-  /// the status line and the menus, so the D4 shell chrome around the pane is
-  /// deliberately not rendered here.
+  /// editor pane over the session's [WebworkAppState], showing this
+  /// document's section tabs and the one last in front. Forge supplies the
+  /// tab, the status line and the menus, so the D4 shell chrome around the
+  /// pane is deliberately not rendered here.
   @override
   Widget buildMain(BuildContext context) => WebworkAppScope(
-        state: app,
-        child: KeyedSubtree(
-          key: _mainKey,
-          child: const WebworkEditorPane(paneIndex: 0),
-        ),
-      );
+    state: app,
+    child: KeyedSubtree(
+      key: _mainKey,
+      child: WebworkEditorPane(paneIndex: 0, documentLocator: documentLocator),
+    ),
+  );
 
   /// A second rendering of the same pane. Unkeyed, because a key may be in
   /// the tree once; the save runs from the main one.
   @override
   Widget buildCopy(BuildContext context) => WebworkAppScope(
-        state: app,
-        child: const WebworkEditorPane(paneIndex: 0),
-      );
+    state: app,
+    child: WebworkEditorPane(paneIndex: 0, documentLocator: documentLocator),
+  );
 
   /// Where a save's dialogs are raised from: the main rendering's context,
   /// which sits below the [WebworkAppScope] the save flow reads.
@@ -247,8 +248,8 @@ class ForgeWebworkEditor extends ForgeSchemaEditor
   @override
   FileHandlingResult canHandleContent(Uri uri, List<int> bytes) =>
       WebworkDocumentFormat.probe(uri.path, bytes) == null
-          ? FileHandlingResult.reject
-          : FileHandlingResult.accept;
+      ? FileHandlingResult.reject
+      : FileHandlingResult.accept;
 
   // ── ForgeContextTargetProvider (D12 §3.3) ──
 
@@ -261,7 +262,9 @@ class ForgeWebworkEditor extends ForgeSchemaEditor
   /// right-click on them is one menu, not the shell's and the body's.
   @override
   ForgeContextTarget? contextTargetAt(Offset globalPosition) {
-    final focus = WebworkActionFocus.editorOf(app);
+    final tab = app.workspace.latestTabFor(documentLocator);
+    if (tab == null) return null;
+    final focus = WebworkActionFocus.at(app, tab.target);
     if (focus.kind != WebworkFocusKind.section) return null;
     final context = hostContext;
     if (context == null) return null;
@@ -286,22 +289,22 @@ class ForgeWebworkEditor extends ForgeSchemaEditor
   /// the shell enables.
   @override
   Set<String> get supportedActionIds => {
-        StandardEditingActions.undoActionId,
-        StandardEditingActions.redoActionId,
-        StandardEditingActions.saveActionId,
-        if (_clipboardSurface != null) ..._clipboardCommands.keys,
-      };
+    StandardEditingActions.undoActionId,
+    StandardEditingActions.redoActionId,
+    StandardEditingActions.saveActionId,
+    if (_clipboardSurface != null) ..._clipboardCommands.keys,
+  };
 
   /// §3.2: the same signal. Never a text buffer — a rich-text body is not one
   /// string and a cell is not the document.
   @override
   EditorCapabilities get capabilities => EditorCapabilities(
-        hasTextBuffer: false,
-        supportsUndoRedo: true,
-        supportsClipboard: _clipboardSurface != null,
-        supportsLineEditing: false,
-        supportsSelection: _clipboardSurface != null,
-      );
+    hasTextBuffer: false,
+    supportsUndoRedo: true,
+    supportsClipboard: _clipboardSurface != null,
+    supportsLineEditing: false,
+    supportsSelection: _clipboardSurface != null,
+  );
 
   /// Selection is not tracked per surface, so while a surface offers the
   /// clipboard set it is reported as selectable text: an advertised action is
@@ -405,7 +408,7 @@ class ForgeWebworkEditor extends ForgeSchemaEditor
         if (tab.documentLocator == documentLocator) tab.sectionId,
     ];
     if (ids.isEmpty) return null;
-    final active = pane.activeTab;
+    final active = app.workspace.latestTabFor(documentLocator);
     return {
       'version': viewStateVersion,
       'sections': ids,
@@ -427,13 +430,19 @@ class ForgeWebworkEditor extends ForgeSchemaEditor
     for (final id in ids) {
       if (document.sections.containsKey(id)) {
         app.workspace.openSection(
-            locator: documentLocator, sectionId: id, paneIndex: 0);
+          locator: documentLocator,
+          sectionId: id,
+          paneIndex: 0,
+        );
       }
     }
     final active = state['active'];
     if (active is String && document.sections.containsKey(active)) {
       app.workspace.openSection(
-          locator: documentLocator, sectionId: active, paneIndex: 0);
+        locator: documentLocator,
+        sectionId: active,
+        paneIndex: 0,
+      );
     }
   }
 }
