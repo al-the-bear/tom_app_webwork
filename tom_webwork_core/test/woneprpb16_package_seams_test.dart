@@ -1015,6 +1015,27 @@ void main() {
     });
 
     test(
+        'WONECMPC27-S1: a surface that type-tests the concrete undo stack '
+        'fails; one using the recorder passes', () {
+      final offending = fixture({
+        'tom_webwork_core/pubspec.yaml': pubspec('tom_webwork_core'),
+        'tom_webwork_core/lib/src/model/mutation.dart':
+            'abstract interface class WebworkMutationRecorder {\n'
+            '  void record(WebworkMutation m);\n}',
+        'tom_webwork_todos/pubspec.yaml': pubspec('tom_webwork_todos'),
+        'tom_webwork_todos/lib/src/board_view.dart':
+            'void f(Object h) { if (h is WebworkUndoStack) h.clear(); }',
+        'tom_webwork_ui/pubspec.yaml': pubspec('tom_webwork_ui'),
+        'tom_webwork_ui/lib/src/card.dart':
+            'void g(WebworkMutationRecorder? h) => h?.group("x", () async {});',
+      });
+      final violations = auditReversalPath(offending);
+      expect(violations, hasLength(1));
+      expect(violations.single.message,
+          allOf(contains('board_view.dart:1'), contains('WebworkUndoStack')));
+    });
+
+    test(
         'WONEPRPB16-13b: a removed recorder fails rather than passing '
         'vacuously [0918]', () {
       // Same shape as -13: delete the one legitimate receiver and every ban is

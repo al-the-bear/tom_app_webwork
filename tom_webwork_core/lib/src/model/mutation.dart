@@ -1,4 +1,6 @@
 import 'package:tom_core_sync/tom_core_sync.dart';
+
+import '../collaboration/annotation_edit.dart';
 import 'change_event.dart';
 import 'document.dart';
 import 'section.dart';
@@ -386,8 +388,23 @@ const webworkMergeLabel = 'Merge changes';
 /// session-scoped, listenable thing that D2 §7 assigns to `tom_forge_core`'s
 /// `ForgeUndoManager`. Binding one here would mean two answers to "what is
 /// undoable", and the shell would have to pick.
+///
+/// It is also the document's **history sink** for what a surface writes
+/// outside the document: an annotation edit ([recordAnnotation]) and a
+/// gesture spanning both ([group]). A surface asks the recorder, never the
+/// concrete history behind it.
 abstract interface class WebworkMutationRecorder {
+  /// Records a completed top-level mutation (its inverse).
   void record(WebworkMutation mutation);
+
+  /// Records an annotation write a surface made through the folder's store,
+  /// which the document does not see on its own, so that it is undone with
+  /// the document's other edits (D2 §7, D11 §3.5).
+  void recordAnnotation(WebworkAnnotationEdit edit);
+
+  /// Runs [body] so that everything it records — mutations and annotation
+  /// writes — is one entry labelled [label].
+  Future<T> group<T>(String label, Future<T> Function() body);
 }
 
 bool _sameStrings(List<String> a, List<String> b) {

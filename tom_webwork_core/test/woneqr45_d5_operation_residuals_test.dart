@@ -103,6 +103,13 @@ class _Recorder implements WebworkMutationRecorder {
 
   @override
   void record(WebworkMutation mutation) => entries.add(mutation);
+
+  @override
+  void recordAnnotation(WebworkAnnotationEdit edit) =>
+      throw UnsupportedError('no annotation is recorded in this test');
+
+  @override
+  Future<T> group<T>(String label, Future<T> Function() body) => body();
 }
 
 /// The D2 §2.3 calls behind [mutation], named as D5 §9 names them.

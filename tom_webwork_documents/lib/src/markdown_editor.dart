@@ -3,7 +3,9 @@
 /// The same `appflowy_editor` the D6 text body uses, over the file's Markdown
 /// instead of a section body. Every transaction is turned back into Markdown
 /// and reported; the host writes it through the file's session, so the
-/// file's history and save are the file's, not a document's. The host only
+/// file's history and save are the file's, not a document's. The editor keeps
+/// no history of its own ([WebworkEditorState]): its undo and redo keys call
+/// the host's, and what they change comes back as a new [markdown]. The host only
 /// mounts this editor for a file whose round trip is byte-identical, which is
 /// what makes "write the whole re-encoded file" an edit of the changed bytes
 /// only.
@@ -17,6 +19,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'code_block.dart';
+import 'document_editor.dart';
+import 'editor_state.dart';
 import 'editor_style.dart';
 import 'markdown_codec.dart';
 
@@ -27,6 +31,8 @@ class WebworkMarkdownWysiwyg extends StatefulWidget {
     required this.markdown,
     required this.onChanged,
     this.onOpenLink,
+    this.onUndo,
+    this.onRedo,
   });
 
   /// The file's text. A different value from outside — an undo, a reload,
@@ -41,6 +47,11 @@ class WebworkMarkdownWysiwyg extends StatefulWidget {
   /// its editor follow a relative link the same way; null leaves appflowy's own
   /// behaviour, which hands the address to the platform.
   final ValueChanged<String>? onOpenLink;
+
+  /// The file's undo and redo, which the editor's undo and redo keys call;
+  /// null leaves the keys to the application around the editor.
+  final VoidCallback? onUndo;
+  final VoidCallback? onRedo;
 
   @override
   State<WebworkMarkdownWysiwyg> createState() => WebworkMarkdownWysiwygState();
@@ -66,7 +77,9 @@ class WebworkMarkdownWysiwygState extends State<WebworkMarkdownWysiwyg> {
     if (_loaded) _state.selectionNotifier.removeListener(_keepOutOfVerbatim);
     _loaded = true;
     _text = markdown;
-    _state = EditorState(document: webworkDocumentFromMarkdown(markdown));
+    _state = WebworkEditorState(
+      document: webworkDocumentFromMarkdown(markdown),
+    );
     _state.selectionNotifier.addListener(_keepOutOfVerbatim);
     _transactions = _state.transactionStream.listen((event) {
       if (event.$1 != TransactionTime.after) return;
@@ -121,6 +134,18 @@ class WebworkMarkdownWysiwygState extends State<WebworkMarkdownWysiwyg> {
   static bool _isVerbatim(Node node) =>
       node.attributes[webworkMarkdownVerbatimKey] is String;
 
+  /// The command shortcuts, built once, with the undo and redo keys reaching
+  /// the file's history (the D6 editor's set).
+  late final List<CommandShortcutEvent> _commands =
+      WebworkDocumentEditor.commandShortcutsFor(_reverse);
+
+  KeyEventResult _reverse(bool redo) {
+    final call = redo ? widget.onRedo : widget.onUndo;
+    if (call == null) return KeyEventResult.ignored;
+    call();
+    return KeyEventResult.handled;
+  }
+
   /// Puts the caret at the start of the [index]-th heading (0-based), which
   /// the editor scrolls into view.
   void jumpToHeading(int index) {
@@ -162,6 +187,7 @@ class WebworkMarkdownWysiwygState extends State<WebworkMarkdownWysiwyg> {
       key: ObjectKey(_state),
       editorState: _state,
       // Enter inside a code block stays inside it, as in a section body.
+      commandShortcutEvents: _commands,
       characterShortcutEvents: [
         webworkInsertNewLineInCodeBlock,
         ...standardCharacterShortcutEvents,

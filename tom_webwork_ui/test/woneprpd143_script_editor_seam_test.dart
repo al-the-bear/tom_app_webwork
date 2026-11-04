@@ -46,6 +46,7 @@ class _Session implements WebworkScriptEditorSession {
 typedef _Open = ({
   String initialSource,
   bool readOnly,
+  WebworkHistoryCommandSink? history,
   ValueChanged<String> onChanged,
   ValueChanged<List<WebworkScriptDiagnostic>> onDiagnostics,
   VoidCallback onUnavailable,
@@ -62,6 +63,7 @@ class _Editor implements WebworkScriptSourceEditor {
   WebworkScriptEditorSession? open({
     required String initialSource,
     required bool readOnly,
+    required WebworkHistoryCommandSink? history,
     required ValueChanged<String> onChanged,
     required ValueChanged<List<WebworkScriptDiagnostic>> onDiagnostics,
     required VoidCallback onUnavailable,
@@ -71,6 +73,7 @@ class _Editor implements WebworkScriptSourceEditor {
     final session = _Session((
       initialSource: initialSource,
       readOnly: readOnly,
+      history: history,
       onChanged: onChanged,
       onDiagnostics: onDiagnostics,
       onUnavailable: onUnavailable,
@@ -129,6 +132,15 @@ void main() {
         isEmpty,
         reason: 'its own edit is not reflected back at it',
       );
+
+      // D6 §4: the editor's undo is the document's history, the only one.
+      final history = session.request.history!;
+      expect(history.canUndo, isTrue);
+      await history.undo();
+      await tester.pump();
+      expect(_source(state), 'int main() => 2;');
+      expect(session.replaced.last, 'int main() => 2;',
+          reason: 'what the undo wrote comes back to the editor');
     },
   );
 

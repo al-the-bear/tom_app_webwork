@@ -139,6 +139,7 @@ class _WebworkScriptSectionBodyState extends State<WebworkScriptSectionBody> {
       session = editor.open(
         initialSource: _lastStored,
         readOnly: widget.data.readOnly,
+        history: widget.data.history,
         onChanged: _writeSource,
         onDiagnostics: (found) {
           if (mounted) setState(() => _diagnostics = found);

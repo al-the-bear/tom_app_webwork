@@ -42,6 +42,9 @@ dependencies:
   # dependency path (D33 §3.6).
   tom_dart_editor:
     path: ../../tom_forge/tom_dart_editor
+  # Where the caret goes when the document's history changes the source.
+  tom_editors_shared:
+    path: ../../tom_forge/tom_editors_shared
   # D33 §3.6: the editor reaches `package:analyzer/src/…`, which carries no
   # compatibility promise, so the analyzer is pinned to an exact version and
   # moved only as a deliberate, tested change.

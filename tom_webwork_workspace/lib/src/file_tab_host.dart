@@ -133,12 +133,16 @@ class WebworkMarkdownRichEditing implements TomMarkdownRichEditing {
     required String markdown,
     required ValueChanged<String> onChanged,
     required ValueChanged<String> onOpenLink,
+    required VoidCallback onUndo,
+    required VoidCallback onRedo,
     required TomMarkdownRichController controller,
   }) =>
       _RichEditor(
         markdown: markdown,
         onChanged: onChanged,
         onOpenLink: onOpenLink,
+        onUndo: onUndo,
+        onRedo: onRedo,
         controller: controller,
       );
 }
@@ -149,12 +153,16 @@ class _RichEditor extends StatefulWidget {
     required this.markdown,
     required this.onChanged,
     required this.onOpenLink,
+    required this.onUndo,
+    required this.onRedo,
     required this.controller,
   });
 
   final String markdown;
   final ValueChanged<String> onChanged;
   final ValueChanged<String> onOpenLink;
+  final VoidCallback onUndo;
+  final VoidCallback onRedo;
   final TomMarkdownRichController controller;
 
   @override
@@ -192,5 +200,7 @@ class _RichEditorState extends State<_RichEditor> {
         markdown: widget.markdown,
         onChanged: widget.onChanged,
         onOpenLink: widget.onOpenLink,
+        onUndo: widget.onUndo,
+        onRedo: widget.onRedo,
       );
 }

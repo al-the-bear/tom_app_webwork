@@ -557,7 +557,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
           );
           if (edit is WebworkCollaborationTodoEdit) {
             stored = edit.annotationEdit;
-            if (history is WebworkUndoStack) history.recordAnnotation(stored!);
+            history?.recordAnnotation(stored!);
           }
           if (!mounted) return;
           _mutateBoard(
@@ -572,9 +572,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
         });
 
     try {
-      await (history is WebworkUndoStack
-          ? history.group(label, gesture)
-          : gesture());
+      await (history == null ? gesture() : history.group(label, gesture));
     } catch (error) {
       // The document group rolled itself back, so nothing of the gesture is
       // left in the document. An annotation write that landed before the
@@ -685,9 +683,8 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
       // document's recorder does not see on its own; recording it there is
       // what puts it in the same history as every other edit (D2 §7).
       final history = widget.document.recorder;
-      if (edit is WebworkCollaborationTodoEdit &&
-          history is WebworkUndoStack) {
-        history.recordAnnotation(edit.annotationEdit);
+      if (edit is WebworkCollaborationTodoEdit) {
+        history?.recordAnnotation(edit.annotationEdit);
       }
     } on Object catch (error) {
       if (!mounted) return;

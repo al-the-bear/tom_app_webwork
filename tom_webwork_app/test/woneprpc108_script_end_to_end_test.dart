@@ -419,4 +419,11 @@ class _LabelRecorder implements WebworkMutationRecorder {
 
   @override
   void record(WebworkMutation mutation) => labels.add(mutation.label);
+
+  @override
+  void recordAnnotation(WebworkAnnotationEdit edit) =>
+      throw UnsupportedError('no annotation is recorded in this test');
+
+  @override
+  Future<T> group<T>(String label, Future<T> Function() body) => body();
 }

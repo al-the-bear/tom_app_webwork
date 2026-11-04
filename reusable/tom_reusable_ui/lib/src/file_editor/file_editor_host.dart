@@ -98,11 +98,16 @@ abstract interface class TomMarkdownRichEditing {
   TomMarkdownRoundTripVerdict check(String markdown);
 
   /// The rich editor over [markdown]. [onChanged] receives the whole new
-  /// text; [onOpenLink] a link the user followed.
+  /// text; [onOpenLink] a link the user followed. The rich editor keeps no
+  /// history of its own: its undo and redo keys call [onUndo] and [onRedo],
+  /// the file's history, and what they change comes back as a new
+  /// [markdown].
   Widget build({
     required String markdown,
     required ValueChanged<String> onChanged,
     required ValueChanged<String> onOpenLink,
+    required VoidCallback onUndo,
+    required VoidCallback onRedo,
     required TomMarkdownRichController controller,
   });
 }

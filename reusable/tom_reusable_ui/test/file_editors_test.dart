@@ -165,6 +165,8 @@ class _Rich implements TomMarkdownRichEditing {
     required String markdown,
     required ValueChanged<String> onChanged,
     required ValueChanged<String> onOpenLink,
+    required VoidCallback onUndo,
+    required VoidCallback onRedo,
     required TomMarkdownRichController controller,
   }) {
     controller.jumpToHeading = jumps.add;

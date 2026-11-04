@@ -204,6 +204,9 @@ class _MarkdownEditorState extends State<TomMarkdownFileEditor> {
                   group: 'wysiwyg'),
               // Cmd/Ctrl-click follows a link as the reader's click does.
               onOpenLink: (href) => unawaited(_followLink(href)),
+              // The file's history is the only one.
+              onUndo: () => unawaited(widget.host.undo(context)),
+              onRedo: () => unawaited(widget.host.redo(context)),
               controller: _rich,
             )
           : Column(

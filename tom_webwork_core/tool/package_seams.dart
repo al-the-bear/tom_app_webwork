@@ -1042,7 +1042,8 @@ List<SeamViolation> auditWritePath(String webworkRoot) {
 // ---------------------------------------------------------------------------
 
 /// Checks that no `tom_webwork_*` type declares a callback that hands a
-/// [WebworkMutation] out.
+/// [WebworkMutation] out, and that no surface type-tests the concrete
+/// `WebworkUndoStack` instead of using the recorder interface.
 ///
 /// **The companion to [auditWritePath], and it guards the other half of the
 /// same property.** S8 makes the document the only thing that *writes*; D2 §7
@@ -1070,6 +1071,10 @@ List<SeamViolation> auditReversalPath(String webworkRoot) {
   // A declaration, not a call: `Function(WebworkMutation` as a *type* — the
   // shape of a sink — rather than an argument that happens to be one.
   final sink = RegExp(r'\bFunction\s*\(\s*WebworkMutation\w*\s');
+  // A surface reaches the history through the recorder interface; a type test
+  // on the concrete stack is a second, private path to it — the board had
+  // three until wonecmpc27.
+  final concrete = RegExp(r'\b(is|as)\s+WebworkUndoStack\b');
   final exempt = p.normalize(
     p.join(webworkRoot, 'tom_webwork_core', 'lib', 'src', 'model'),
   );
@@ -1088,6 +1093,18 @@ List<SeamViolation> auditReversalPath(String webworkRoot) {
       for (final line in const LineSplitter().convert(stripped)) {
         lineNumber++;
         if (sink.hasMatch(line)) offenders.add('$lineNumber');
+        if (concrete.hasMatch(line)) {
+          violations.add(
+            SeamViolation(
+              'S8-R',
+              '${pubspec.name}/${p.relative(path, from: pubspec.directory)}:'
+                  '$lineNumber type-tests the concrete WebworkUndoStack. A '
+                  "surface records through the document's recorder "
+                  '(WebworkMutationRecorder: record, recordAnnotation, group), '
+                  'never through the class behind it.',
+            ),
+          );
+        }
       }
       if (offenders.isEmpty) continue;
       violations.add(

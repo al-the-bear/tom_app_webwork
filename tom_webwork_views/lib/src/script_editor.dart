@@ -13,6 +13,8 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_dart_editor/tom_dart_editor.dart';
+import 'package:tom_editors_shared/tom_editors_shared.dart'
+    show forgeCaretAtChange;
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 /// The D33 §3.2 scope id every root's `buildkit.yaml` declares.
@@ -88,33 +90,94 @@ final class WebworkDartScriptEditor implements WebworkScriptSourceEditor {
   WebworkScriptEditorSession open({
     required String initialSource,
     required bool readOnly,
+    required WebworkHistoryCommandSink? history,
     required ValueChanged<String> onChanged,
     required ValueChanged<List<WebworkScriptDiagnostic>> onDiagnostics,
     required VoidCallback onUnavailable,
-  }) => _Session(
-    DartCodeController(
+  }) {
+    final host = _DocumentHistory(history, onChanged);
+    final controller = DartCodeController(
       initialCode: initialSource,
       // The scope's, so the controller's line offset matches the one the
       // analysis was run with and a diagnostic lands on its own line.
       implicitImports: webworkScriptEditorImplicitImports,
-    ),
-    readOnly: readOnly,
-    onChanged: onChanged,
-    onDiagnostics: onDiagnostics,
-  );
+      // D6 §4: the body keeps no history; the document's is the editor's.
+      historyHost: host,
+    );
+    return _Session(
+      controller,
+      host,
+      readOnly: readOnly,
+      onDiagnostics: onDiagnostics,
+    );
+  }
+}
+
+/// The document's D2 §7 history as the Dart editor's history (its external
+/// history mode): every edit is written into the document at once — one
+/// entry in the document's history per write — and the editor's undo and
+/// redo are the document's. What an undo writes comes back through
+/// [_Session.replaceSource].
+final class _DocumentHistory implements DartCodeHistoryHost {
+  _DocumentHistory(this._sink, this._write);
+
+  final WebworkHistoryCommandSink? _sink;
+  final ValueChanged<String> _write;
+  final _changed = _Changes();
+
+  @override
+  void edited(String code, TextSelection selection) {
+    _write(code);
+    _poke();
+  }
+
+  /// The document records each write as it lands: there is no gesture in
+  /// progress to end.
+  @override
+  void flush() {}
+
+  @override
+  bool get canUndo => _sink?.canUndo ?? false;
+
+  @override
+  bool get canRedo => _sink?.canRedo ?? false;
+
+  @override
+  void undo() => _step(_sink?.undo);
+
+  @override
+  void redo() => _step(_sink?.redo);
+
+  Future<void> _step(Future<void> Function()? move) async {
+    if (move == null) return;
+    await move();
+    _poke();
+  }
+
+  void _poke() => _changed.poke();
+
+  @override
+  Listenable get changed => _changed;
+
+  void dispose() => _changed.dispose();
+}
+
+/// Tells the editor its Undo and Redo may have changed.
+final class _Changes extends ChangeNotifier {
+  void poke() => notifyListeners();
 }
 
 final class _Session implements WebworkScriptEditorSession {
   _Session(
-    this._controller, {
+    this._controller,
+    this._history, {
     required this.readOnly,
-    required this.onChanged,
     required this.onDiagnostics,
   });
 
   final DartCodeController _controller;
+  final _DocumentHistory _history;
   final bool readOnly;
-  final ValueChanged<String> onChanged;
   final ValueChanged<List<WebworkScriptDiagnostic>> onDiagnostics;
 
   @override
@@ -122,10 +185,6 @@ final class _Session implements WebworkScriptEditorSession {
     controller: _controller,
     scope: webworkScriptEditorScope,
     readOnly: readOnly,
-    // Every edit, straight through: the section body writes it into the
-    // document at once (no debounce on the write), and the editor
-    // debounces only its own analysis.
-    onChanged: onChanged,
     onErrorsChanged: (errors) => onDiagnostics([
       for (final e in errors)
         WebworkScriptDiagnostic(
@@ -140,12 +199,18 @@ final class _Session implements WebworkScriptEditorSession {
 
   @override
   void replaceSource(String source) {
-    if (_controller.userCode != source) _controller.replaceCode(source);
+    final shown = _controller.userCode;
+    if (shown == source) return;
+    _controller.showCode(source, selection: forgeCaretAtChange(shown, source));
+    _history._poke();
   }
 
   @override
   void revealLine(int line, int column) => _controller.revealLine(line);
 
   @override
-  void dispose() => _controller.dispose();
+  void dispose() {
+    _controller.dispose();
+    _history.dispose();
+  }
 }

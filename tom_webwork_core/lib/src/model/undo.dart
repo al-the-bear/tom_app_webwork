@@ -212,6 +212,7 @@ class WebworkUndoStack implements WebworkMutationRecorder {
   /// serves several documents (D11 §1.1) and the store is shared between them,
   /// but the *gesture* happened in one document's pane, so that is where its
   /// reversal belongs.
+  @override
   void recordAnnotation(WebworkAnnotationEdit edit) {
     final reversible = _ReversibleAnnotation(edit, onFailure);
     _push(UndoEntry(
@@ -255,6 +256,7 @@ class WebworkUndoStack implements WebworkMutationRecorder {
   /// run can be recorded while it is open, and the manager's own group would
   /// take those too. The body runs in a zone of its own and an entry joins
   /// the group only when it is recorded there.
+  @override
   Future<T> group<T>(String label, Future<T> Function() body) async {
     final collected = <UndoEntry>[];
     final T result;
