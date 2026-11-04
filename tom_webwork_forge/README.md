@@ -23,20 +23,20 @@ reach the active editor:
 | Entry point | Registered by | Goes to |
 | --- | --- | --- |
 | `forge.edit.undo` | the standard editing action set | `DefaultShellApi` → the **active editor**'s `EditorActionProvider` |
-| `edit.undo` | `tom_forge_app`'s Edit menu | the active editor's `forge.edit.undo`, through the same route; Forge's own `DefaultUndoManager` only when no editor is active |
+| `edit.undo` | `tom_forge_app`'s Edit menu | the active editor's `forge.edit.undo`, through the same route; disabled when no editor is active |
 
 This editor answers both against the hosted document's D2 §7
 `WebworkUndoStack`, reached through `WebworkAppState.undo` — the *same* call the
 standalone icon bar and Ctrl-Z make. The two hosts therefore share a history
 implementation and not a history.
 
-**No shadow entry is pushed into Forge's manager**, and that is a decision. The
-text editors bridge (`ShellEditorIntegration.notifyTextEdit`). Webwork does not, because its history is per *document* and
-composite-grouped: a shadow stack would be a second record of the same facts,
-and the two diverge the first time somebody uses Webwork's own undo button,
-which pops one and leaves the other standing. One history with one owner is the
-rule Webwork already applies to writes. The Edit menu needs no bridge: it asks
-the active editor, as the keystroke does.
+**No entry is pushed into Forge's manager**: Forge's `DefaultUndoManager`
+holds shell actions only, and no Forge editor pushes into it. Webwork's history
+is per *document* and composite-grouped, so a second record in Forge would
+diverge the first time somebody used Webwork's own undo button. The undo keys
+(Primary+Z, Shift+Primary+Z, Ctrl+Y on Windows and Linux) and the Edit menu
+both reach this editor through the shell's binding table and the active
+editor.
 
 ## What is deliberately not handed to Forge
 

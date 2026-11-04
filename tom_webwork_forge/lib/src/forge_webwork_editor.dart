@@ -37,17 +37,11 @@ import 'forge_context_target.dart';
 /// its own `WebworkAppState`, and within one host there is exactly one stack per
 /// open document.
 ///
-/// **No bridge entry is pushed into Forge's `DefaultUndoManager`,** and that is
-/// a decision rather than an omission. The text editors bridge — they call
-/// `ShellEditorIntegration.notifyTextEdit()`, which pushes a shadow `UndoEntry`
-/// whose undo delegates back to the editor. Webwork does not, because its
-/// history is per *document* and
-/// composite-grouped: a shadow stack would be a second record of the same
-/// facts, and the two would diverge the first time a user pressed Webwork's own
-/// undo button, which pops Webwork's stack and leaves the shadow entry standing.
-/// One history with one owner is the same rule Webwork applies to writes (S8).
-/// The Edit menu needs no bridge: it asks the active editor, as the keystroke
-/// does.
+/// **Nothing is pushed into Forge's `DefaultUndoManager`:** Forge's manager
+/// holds only shell actions, and every editor owns its document's history.
+/// Webwork's history is per *document* and composite-grouped; one history with
+/// one owner is the same rule Webwork applies to writes (S8). The Edit menu
+/// asks the active editor, as the keystroke does.
 class ForgeWebworkEditor extends ForgeSchemaEditor
     implements ForgeContextTargetProvider {
   ForgeWebworkEditor({

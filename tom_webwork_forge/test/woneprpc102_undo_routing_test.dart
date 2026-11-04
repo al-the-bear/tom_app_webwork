@@ -295,7 +295,6 @@ void main() {
     for (final file in files) {
       for (final (index, line) in _stripComments(file.readAsStringSync())) {
         for (final banned in const [
-          'notifyTextEdit',
           'ShellEditorIntegration',
           'UndoManager',
           'undoManager',
