@@ -186,7 +186,7 @@ void main() {
         '[0803]', () {
       expect(auditLicenceDirection(workspaceRoot), isEmpty,
           reason: 'Forge is BSD-3-Clause and every tom_webwork_* package is '
-              'GPL/AGPL, so a single edge in this direction relicenses Forge. '
+              'GPL, so a single edge in this direction relicenses Forge. '
               'The arrow runs Webwork -> Forge only.');
     });
 

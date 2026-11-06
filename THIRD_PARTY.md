@@ -44,12 +44,25 @@ original authors published.
   `tom_kdbx`, and Webwork reaches KDBX only through that package — `tom_webwork_core`
   behind its `tom_webwork_kdbx.dart` entry point, and the desktop roots.
 
-### `appflowy_editor` — AGPL-3.0 or MPL-2.0
+### `appflowy_editor` — used under MPL-2.0
 
 - **Upstream:** <https://github.com/AppFlowy-IO/appflowy-editor>, by AppFlowy
   and its contributors. Version 6.2.0. Upstream releases all of its code under
   both the GNU Affero General Public License version 3 and the Mozilla Public
   License 2.0.
+- **Used under MPL-2.0.** Of the two licences upstream offers, Webwork takes
+  the editor under the Mozilla Public License 2.0, in Webwork and in
+  Webforge. Webwork's own licence is set by `tom_kdbx` (GPL-3.0), and taking
+  the editor under the AGPL would add its network-use clause (AGPL §13) for
+  no gain. The MPL is file-level: the editor's files, those the fork modified
+  included, stay under MPL-2.0, while the application they are built into is
+  conveyed under GPL-3.0-or-later as a Larger Work (MPL §3.3; the editor
+  carries no *Incompatible With Secondary Licenses* notice).
+- **With every release:** the fork's `LICENSE`, which carries the MPL-2.0 text
+  beside the AGPL's and which a Flutter build collects into the application's
+  licence page; and the Source Code Form of the editor as built (MPL §3.2) —
+  the fork's branch below at the commit the release's lockfiles resolve (the
+  `resolved-ref` of `appflowy_editor`), which is public on GitHub.
 - **Modified.** Webwork uses the fork
   <https://github.com/al-the-bear/tom_appflowy_editor>, branch
   `tom/6.2.0-flutter-3.44`. The branch is the published 6.2.0 plus three
@@ -60,8 +73,8 @@ original authors published.
   - 2026-10-05 — `file_picker` raised to `^12`, and the editor's internal
     picker service adapted to its API.
 - **Where the changes are:** the commits on that branch after the 6.2.0
-  import. The modified source files remain under upstream's terms; the MPL-2.0
-  text is at <https://mozilla.org/MPL/2.0/>.
+  import. The modified source files remain under MPL-2.0; its text is at
+  <https://mozilla.org/MPL/2.0/> and in the fork's `LICENSE`.
 - **Used by:** `tom_webwork_documents`.
 
 ### `pluto_grid` — MIT
@@ -124,7 +137,7 @@ original authors published.
 | Package | Upstream | Licence | Used by |
 | --- | --- | --- | --- |
 | `flutter` | The Flutter SDK — <https://github.com/flutter/flutter>, the Flutter Authors | BSD-3-Clause | every Flutter package |
-| `appflowy_editor` | see *Modified third-party work* | AGPL-3.0 or MPL-2.0 | `tom_webwork_documents` |
+| `appflowy_editor` | see *Modified third-party work* | MPL-2.0 (used under; offered as AGPL-3.0 or MPL-2.0) | `tom_webwork_documents` |
 | `tom_d4rt` | see *Modified third-party work* | MIT | `tom_webwork_scripts` |
 | `analyzer` | <https://pub.dev/packages/analyzer>, the Dart project authors | BSD-3-Clause | `tom_webwork_scripts`, `tom_webwork_views`, `tom_webwork_app`, `tom_webwork_web`, `tom_webwork_webforge` |
 | `archive` | <https://pub.dev/packages/archive>, Brendan Duncan | MIT | `tom_webwork_core` |
@@ -176,7 +189,7 @@ are separate works with their own terms: Webwork depends on them and they
 never depend on Webwork, so Webwork's licence does not extend to them.
 Every package of the Tom Forge repository is BSD-3-Clause, so the whole Forge
 path that `tom_webwork_forge` and the D33 script editor link is under a licence
-that is one-way compatible into Webwork's GPL/AGPL terms.
+that is one-way compatible into Webwork's GPL terms.
 
 ## Fonts in test support
 

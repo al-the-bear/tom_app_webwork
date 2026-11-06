@@ -76,7 +76,8 @@ composition happens in the two roots, `tom_webwork_app` and
 ## License
 
 **GPL-3.0-or-later** for every `tom_webwork_*` package — the product adopts the
-license of `kdbx` (GPL-3.0) and `appflowy_editor` (AGPL-3.0). This is a hard
+license of `kdbx` (GPL-3.0); `appflowy_editor`, offered as AGPL-3.0 or
+MPL-2.0, is used under MPL-2.0 (`THIRD_PARTY.md`). This is a hard
 constraint, not a default: the dependency arrow therefore runs **Webwork →
 Tom Forge and never the reverse**, so that Tom Forge stays
 BSD-3-Clause/proprietary. The Forge integration lives in a Webwork-side

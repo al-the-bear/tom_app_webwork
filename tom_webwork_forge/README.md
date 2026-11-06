@@ -7,7 +7,7 @@ It lives on the Webwork side of the licence boundary, and that placement is the
 whole reason the package exists. The built-in Forge editors keep their thin
 adapters inside `tom_forge_ui`; Webwork cannot, because an adapter must depend
 on `tom_forge_ui` *and* `tom_webwork_ui`, and every `tom_webwork_*` package is
-GPL/AGPL while Forge is BSD-3-Clause. The arrow runs `Webwork → Forge` and never
+GPL while Forge is BSD-3-Clause. The arrow runs `Webwork → Forge` and never
 back, so the adapter sits here and the copyleft stays on this side of it.
 
 ## What is here today

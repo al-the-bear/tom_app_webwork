@@ -128,9 +128,11 @@ const scriptToolSetSymbol = 'webworkScriptAgentTools';
 /// file does, and every other set is derived from it with `where`.
 const toolRegistryHome = 'tom_webwork_core/lib/src/agents/agent_tool_set.dart';
 
-/// The GPL/AGPL dependencies that must stay on the Webwork side of the licence
-/// boundary (D12 §8 check CI-3): the two upstream ones, and `tom_kdbx_store`,
-/// the GPL-3 package over `kdbx` the extraction created.
+/// The copyleft dependencies that must stay on the Webwork side of the licence
+/// boundary (D12 §8 check CI-3): `kdbx` and its fork `tom_kdbx` (GPL-3.0),
+/// `appflowy_editor` (used under MPL-2.0, whose file-level copyleft a BSD
+/// package would carry along), and `tom_kdbx_store`, the GPL-3 package over
+/// `kdbx` the extraction created.
 const copyleftPackages = <String>{
   'kdbx',
   'tom_kdbx',
@@ -746,7 +748,7 @@ List<Pubspec> forgeRootPackagesIn(String workspaceRoot) {
 ///
 /// This is the one seam that is a licence boundary rather than an architectural
 /// preference: Forge is BSD-3-Clause and every `tom_webwork_*` package is
-/// GPL/AGPL, so a single edge in the wrong direction relicenses Forge. It is
+/// GPL, so a single edge in the wrong direction relicenses Forge. It is
 /// therefore also the one that fails when it finds **nothing** to check — a
 /// silent pass on a missing checkout is exactly how a licence guard stops
 /// guarding.
@@ -782,7 +784,7 @@ List<SeamViolation> auditLicenceDirection(String workspaceRoot) {
           SeamViolation(
             'D12-CI-1',
             '${pubspec.name} declares $dependency. Every tom_webwork_* package '
-                'is GPL/AGPL; Forge is BSD-3-Clause. The arrow runs '
+                'is GPL; Forge is BSD-3-Clause. The arrow runs '
                 'Webwork -> Forge only.',
           ),
         );
@@ -871,7 +873,7 @@ List<SeamViolation> auditSharedBsdPackages(String workspaceRoot) {
         violations.add(
           SeamViolation(
             'D12-BSD',
-            '$tree: ${pubspec.name} declares $dependency, which is GPL/AGPL; '
+            '$tree: ${pubspec.name} declares $dependency, which is copyleft; '
                 'a shared BSD-3 package never depends on it.',
           ),
         );
@@ -5722,7 +5724,7 @@ bool _bannedForReusable(String package) =>
 ///
 /// Four facts make that true, and each is checked: its pubspec names no
 /// `tom_webwork_*` package and neither `kdbx` nor `appflowy_editor` (GPL and
-/// AGPL — a BSD package that depended on either would not be BSD); no file in
+/// MPL — a BSD package that depended on either would not be BSD alone); no file in
 /// it imports one; no relative import leaves the package directory; and it
 /// carries a BSD 3-Clause `LICENSE`. A fifth keeps it usable by every
 /// platform: the default entry point (`lib/<name>.dart`) reaches neither

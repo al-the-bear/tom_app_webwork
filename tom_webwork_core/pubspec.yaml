@@ -44,7 +44,7 @@ dependencies:
   meta: ^1.15.0
   path: ^1.9.0
   # The D2 §7 undo contract (`ForgeUndoManager` + `DefaultUndoManager`), reused
-  # rather than redefined. Webwork (GPL/AGPL) → Forge (BSD-3-Clause) is the
+  # rather than redefined. Webwork (GPL) → Forge (BSD-3-Clause) is the
   # permitted licence direction (D12 §8); the reverse arrow is what
   # `tool/package_seams.dart` forbids.
   #

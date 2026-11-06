@@ -359,7 +359,7 @@ void main() {
           // GPL-3 §4/§5 require the licence text to *accompany* the work, so a
           // package that ships the sentence without the text has made a
           // copyleft claim it does not grant — and overview constraint 3 makes
-          // GPL/AGPL a hard rule for every `tom_webwork_*` package, not a
+          // GPL a hard rule for every `tom_webwork_*` package, not a
           // preference. Publishing to pub.dev, vendoring, or a source drop
           // would each carry the claim and not the grant.
           //

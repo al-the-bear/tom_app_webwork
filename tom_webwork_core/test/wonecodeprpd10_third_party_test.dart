@@ -40,8 +40,7 @@ String _serverNodeDir() {
   final yaml =
       loadYaml(File(p.join(wiring, 'pubspec.yaml')).readAsStringSync())
           as YamlMap;
-  final spec =
-      (yaml['dependencies'] as YamlMap)['tom_core_agentic'] as YamlMap;
+  final spec = (yaml['dependencies'] as YamlMap)['tom_core_agentic'] as YamlMap;
   return p.normalize(p.join(wiring, spec['path'] as String, 'node'));
 }
 
@@ -180,36 +179,81 @@ void main() {
       // appflowy_editor is a git dependency on the fork: the file must name
       // the fork and the ref the pubspec pins, so moving the pin without
       // moving the attribution fails here.
-      final documents = p.join(_repoRoot.path, 'tom_webwork_documents/pubspec.yaml');
-      final git = ((loadYaml(File(documents).readAsStringSync()) as YamlMap)[
-                  'dependencies']
-              as YamlMap)
-          .values
-          .whereType<YamlMap>()
-          .map((d) => d['git'])
-          .whereType<YamlMap>()
-          .single;
+      final documents = p.join(
+        _repoRoot.path,
+        'tom_webwork_documents/pubspec.yaml',
+      );
+      final git =
+          ((loadYaml(File(documents).readAsStringSync())
+                      as YamlMap)['dependencies']
+                  as YamlMap)
+              .values
+              .whereType<YamlMap>()
+              .map((d) => d['git'])
+              .whereType<YamlMap>()
+              .single;
       final url = (git['url'] as String).replaceFirst(RegExp(r'\.git$'), '');
       expect(text, contains(url), reason: '$documents pins $url');
-      expect(text, contains('`${git['ref']}`'),
-          reason: '$documents pins ref ${git['ref']}');
+      expect(
+        text,
+        contains('`${git['ref']}`'),
+        reason: '$documents pins ref ${git['ref']}',
+      );
 
       // The kdbx fork is published as tom_kdbx and taken by version: the file
       // must name the published package and the release the constraint starts
       // from, so raising the constraint without the attribution fails here.
-      final store = loadYaml(File(_kdbxStorePubspec()).readAsStringSync())
-          as YamlMap;
+      final store =
+          loadYaml(File(_kdbxStorePubspec()).readAsStringSync()) as YamlMap;
       final constraint =
           (store['dependencies'] as YamlMap)['tom_kdbx'] as String;
       final release = constraint.replaceFirst(RegExp(r'^[\^>=]+'), '');
       expect(text, contains('https://pub.dev/packages/tom_kdbx'));
-      expect(text, contains('`$release`'),
-          reason: 'tom_kdbx_store takes tom_kdbx $constraint');
+      expect(
+        text,
+        contains('`$release`'),
+        reason: 'tom_kdbx_store takes tom_kdbx $constraint',
+      );
       expect(text, contains('https://github.com/al-the-bear/tom_kdbx'));
 
       expect('Modified'.allMatches(text).length, greaterThanOrEqualTo(2));
       expect(text, contains('https://github.com/authpass/kdbx.dart'));
       expect(text, contains('https://github.com/AppFlowy-IO/appflowy-editor'));
+    });
+
+    test('WONECODEPRPD10-6: appflowy_editor is used under MPL-2.0, and the '
+        'file says so in its row and in its section', () {
+      // Upstream offers the editor under AGPL-3.0 or MPL-2.0; Webwork elects
+      // the MPL so the AGPL's network clause stays out of Webwork and
+      // Webforge. An election nobody wrote down is no election: the row must
+      // name the licence used, and the section must state it with what a
+      // release carries for it.
+      final text = file.readAsStringSync();
+      final row = RegExp(
+        r'^\| `appflowy_editor` \|[^|]*\|([^|]*)\|',
+        multiLine: true,
+      ).firstMatch(text);
+      expect(row, isNotNull, reason: 'no appflowy_editor row');
+      final licence = row!.group(1)!.trim();
+      expect(
+        licence,
+        startsWith('MPL-2.0'),
+        reason: 'the row names the licence used first, not the offer',
+      );
+      expect(licence, contains('used under'));
+
+      final section = text.substring(
+        text.indexOf('### `appflowy_editor`'),
+        text.indexOf('\n### ', text.indexOf('### `appflowy_editor`') + 4),
+      );
+      expect(section, startsWith('### `appflowy_editor` — used under MPL-2.0'));
+      expect(section, contains('**Used under MPL-2.0.**'));
+      expect(
+        section,
+        contains('MPL §3.2'),
+        reason: 'what a release carries for the MPL: the source form',
+      );
+      expect(section, contains('https://mozilla.org/MPL/2.0/'));
     });
 
     test('WONECODEPRPD10-5: every dependency of the AI server payload has '
