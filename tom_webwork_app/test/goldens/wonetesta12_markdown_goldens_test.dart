@@ -1,9 +1,8 @@
-/// wonetesta12 — golden shots of the D36 §8 Markdown editor in the real
-/// desktop root: a quest document in its editable rendered view (front
-/// matter and the docspec comment kept as written, wonetestb17), in source
-/// and in split, a plain note edited in place, the rendered view in the dark
-/// theme, and a file the round trip still refuses — Windows line endings —
-/// in the read-only reader with its reason.
+/// wonetesta12 — golden shots of a D36 §8 Markdown file in the real desktop
+/// root: a quest document in Webwork's rich view (front matter and the
+/// docspec comment kept as written, wonetestb17), the same document in
+/// Forge's Markdown editor, a plain note edited in place, and both views in
+/// the dark theme.
 ///
 /// The root folder is a fixture written at a fixed path under `testlog/` and
 /// removed when each case ends. Every case asserts what it shows before it
@@ -17,6 +16,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_md_editor/tom_md_editor.dart';
 import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_reusable_ui/testing.dart';
@@ -186,13 +186,12 @@ void main() {
 
   _case(
     'WONETESTA12-G1',
-    'a quest document in its editable rendered view: '
-        'front matter and the docspec comment kept as written, the table, the '
-        'code [1019]',
+    'a quest document in the rich view: front matter and the docspec '
+        'comment kept as written, the table, the code [1019]',
     (tester) async {
       await _boot(tester, path: _overview);
       expect(find.byType(WebworkMarkdownWysiwyg), findsOneWidget);
-      expect(find.byKey(const Key('tom-markdown-readonly')), findsNothing);
+      expect(find.byKey(const Key('webwork-markdown-readonly')), findsNothing);
       expect(
         find.byKey(const Key('webwork-markdown-verbatim')),
         findsNWidgets(2),
@@ -203,33 +202,25 @@ void main() {
 
   _case(
     'WONETESTA12-G2',
-    'the same document in source, with line numbers '
-        'and highlighting',
+    'the same document in Forge\'s Markdown editor',
     (tester) async {
       await _boot(tester, path: _overview, mode: WebworkViewMode.source);
-      expect(find.byKey(const Key('tom-text-gutter')), findsOneWidget);
-      expect(find.byKey(const Key('tom-text-source')), findsOneWidget);
-      await _shot(tester, 'source');
+      expect(find.byKey(const Key('webwork-markdown-editor')), findsOneWidget);
+      expect(find.byType(MdEditor), findsOneWidget);
+      await _shot(tester, 'editor');
     },
   );
 
-  _case('WONETESTA12-G3', 'the same document in split', (tester) async {
-    await _boot(tester, path: _overview, mode: WebworkViewMode.split);
-    expect(find.byKey(const Key('tom-text-source')), findsOneWidget);
-    expect(find.byKey(const Key('tom-markdown-rendered')), findsOneWidget);
-    await _shot(tester, 'split');
-  });
-
-  _case('WONETESTA12-G4', 'a plain note edited in its rendered view', (
+  _case('WONETESTA12-G4', 'a plain note edited in the rich view', (
     tester,
   ) async {
     await _boot(tester, path: 'garden/notes.md');
     expect(find.byType(WebworkMarkdownWysiwyg), findsOneWidget);
-    expect(find.byKey(const Key('tom-markdown-readonly')), findsNothing);
+    expect(find.byKey(const Key('webwork-markdown-readonly')), findsNothing);
     await _shot(tester, 'wysiwyg');
   });
 
-  _case('WONETESTA12-G5', 'the quest document rendered in the dark theme', (
+  _case('WONETESTA12-G5', 'the quest document in the rich view, dark theme', (
     tester,
   ) async {
     await _boot(tester, path: _overview, brightness: Brightness.dark);
@@ -243,21 +234,16 @@ void main() {
 
   _case(
     'WONETESTA12-G6',
-    'a file the round trip refuses — Windows line '
-        'endings — in the read-only reader with its reason [1019]',
+    'the quest document in Forge\'s Markdown editor, dark theme',
     (tester) async {
-      await _boot(tester, path: 'garden/windows.md');
-      expect(
-        find.byKey(const Key('tom-markdown-front-matter')),
-        findsOneWidget,
+      await _boot(
+        tester,
+        path: _overview,
+        mode: WebworkViewMode.source,
+        brightness: Brightness.dark,
       );
-      expect(find.byKey(const Key('tom-markdown-table-0')), findsOneWidget);
-      expect(
-        find.byKey(const Key('tom-markdown-readonly')),
-        findsOneWidget,
-      );
-      expect(find.textContaining('Windows line endings'), findsOneWidget);
-      await _shot(tester, 'rendered_readonly');
+      expect(find.byType(MdEditor), findsOneWidget);
+      await _shot(tester, 'editor_dark');
     },
   );
 }

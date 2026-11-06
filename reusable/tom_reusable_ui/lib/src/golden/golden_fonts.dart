@@ -51,6 +51,14 @@ const List<String> tomGoldenTextFamilies = [
   'Menlo',
   'RobotoMono',
   'Roboto Mono',
+  // What Forge's Markdown and YAML editors ask for (`tom_md_editor`,
+  // `tom_yaml_editor`), which a host shows in a tab.
+  'Segoe UI',
+  'Georgia',
+  'Cascadia Code',
+  'JetBrains Mono',
+  '.SF Mono',
+  'SF Mono',
 ];
 
 /// The bundled Noto Emoji font file.

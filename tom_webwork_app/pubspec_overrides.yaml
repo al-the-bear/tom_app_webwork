@@ -1,0 +1,13 @@
+# Source unification, not an API workaround.
+#
+# `tom_md_editor` (Forge's Markdown editor, which Webwork's file tabs show,
+# D36 §8) takes `tom_doc_scanner` as a path dependency, while `tom_doc_specs`
+# — which `tom_md_editor` also depends on — declares the same package as
+# **hosted**, because it is published. Pub refuses to unify a hosted and a path
+# source for one package, so every resolution root that reaches
+# `tom_md_editor` points the two at one checkout: the identical, tracked file
+# `tom_forge_ui`, `tom_md_editor`, `tom_forge_app` and `tom_webwork_webforge`
+# carry. Nothing here reaches for an unpublished API.
+dependency_overrides:
+  tom_doc_scanner:
+    path: ../../tom_ai/ai_build/tom_doc_scanner

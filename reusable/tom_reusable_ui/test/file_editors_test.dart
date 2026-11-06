@@ -1,12 +1,8 @@
 /// The file editors over a host the test plays: the text editor names the
 /// encoding and line endings it writes back; the `.env` table hides every
 /// value until asked, copies through the host's protected clipboard and
-/// changes one line per edit; the YAML editor draws the tree beside the
-/// source, selects a node's range, reports a parse error over the last good
-/// tree and the schema's findings at their lines; the Markdown editor reads
-/// front matter and comments, jumps by outline, finds, follows links through
-/// the host, reads images through the file system, and offers rich editing
-/// only for a text its check passes.
+/// changes one line per edit; the Markdown reader keeps front matter and
+/// comments visible, keys its blocks, and reads images through its callback.
 @Timeout(Duration(seconds: 120))
 library;
 
@@ -76,34 +72,16 @@ final Uint8List _pixel = base64Decode(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
 
 /// The host the editors talk to, recording what they ask of it.
-class _Host implements TomMarkdownEditorHost, TomYamlEditorHost {
-  _Host(this.session, {this.richEditing, this.anchor})
-      : schemas = TomSchemaCache(read: (path) async {
-          final fs = session.fileSystem;
-          final uri = Uri.file(path);
-          if (await fs.stat(uri) == null) return null;
-          return fs.readText(uri);
-        });
+class _Host implements TomFileEditorHost {
+  _Host(this.session);
 
   @override
   final ForgeFileSession session;
 
-  @override
-  final TomSchemaCache schemas;
-
-  @override
-  TomMarkdownRichEditing? richEditing;
-
-  String? anchor;
-
   final List<String> notices = [];
   final List<String> copied = [];
-  final List<String> links = [];
   int undos = 0;
   int redos = 0;
-
-  @override
-  TomMarkdownViewMode viewMode = TomMarkdownViewMode.rendered;
 
   @override
   String get name => session.path.split('/').last;
@@ -130,52 +108,6 @@ class _Host implements TomMarkdownEditorHost, TomYamlEditorHost {
 
   @override
   Future<void> copyProtected(String value) async => copied.add(value);
-
-  @override
-  void setViewMode(TomMarkdownViewMode mode) => viewMode = mode;
-
-  @override
-  String? takeAnchor() {
-    final a = anchor;
-    anchor = null;
-    return a;
-  }
-
-  @override
-  Future<String?> openLink(String href) async {
-    links.add(href);
-    return href == 'gone.md' ? 'Not found: gone.md' : null;
-  }
-}
-
-/// A rich editor stand-in: a text field holding the whole text.
-class _Rich implements TomMarkdownRichEditing {
-  _Rich({this.refuse});
-
-  final String? refuse;
-  final List<int> jumps = [];
-
-  @override
-  TomMarkdownRoundTripVerdict check(String markdown) => refuse == null
-      ? const TomMarkdownRoundTripVerdict.identical()
-      : TomMarkdownRoundTripVerdict.changes(refuse!, 3);
-
-  @override
-  Widget build({
-    required String markdown,
-    required ValueChanged<String> onChanged,
-    required ValueChanged<String> onOpenLink,
-    required VoidCallback onUndo,
-    required VoidCallback onRedo,
-    required TomMarkdownRichController controller,
-  }) {
-    controller.jumpToHeading = jumps.add;
-    return TextButton(
-      key: const Key('rich'),
-      onPressed: () => onChanged('$markdown\nmore\n'),
-      child: const Text('rich editor'),
-    );
-  }
 }
 
 late TomMemoryFileSystem _fs;
@@ -183,19 +115,15 @@ late TomMemoryFileSystem _fs;
 Future<_Host> _open(
   WidgetTester tester,
   String path,
-  Widget Function(_Host host) editor, {
-  TomMarkdownRichEditing? rich,
-  String? anchor,
-  TomMarkdownViewMode mode = TomMarkdownViewMode.rendered,
-}) async {
+  Widget Function(_Host host) editor,
+) async {
   tester.view.physicalSize = const Size(1400, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final session = ForgeFileSession(fileSystem: _fs, path: path);
   await tester.runAsync(session.load);
   addTearDown(session.dispose);
-  final host = _Host(session, richEditing: rich, anchor: anchor)
-    ..viewMode = mode;
+  final host = _Host(session);
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(
       body: StatefulBuilder(builder: (context, setState) => editor(host)),
@@ -211,13 +139,6 @@ Future<void> _settle(WidgetTester tester) async {
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pump();
   }
-}
-
-Future<void> _redraw(WidgetTester tester, _Host host) async {
-  await tester.pumpWidget(MaterialApp(
-    home: Scaffold(body: TomMarkdownFileEditor(host: host)),
-  ));
-  await _settle(tester);
 }
 
 TextField _field(WidgetTester tester) =>
@@ -414,48 +335,7 @@ void main() {
     });
   });
 
-  group('FILE-ED-Y YAML', () {
-    testWidgets('FILE-ED-Y1: the tree beside the source; a node selects its '
-        'range; a branch collapses', (tester) async {
-      await _open(tester, 'service.yaml', (host) => TomYamlFileEditor(host: host));
-      expect(find.byKey(const Key('tom-yaml-tree')), findsOneWidget);
-      expect(find.byKey(const Key('tom-yaml-node-/paths/1')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('tom-yaml-node-/name')));
-      await tester.pump();
-      final sel = _field(tester).controller!.selection;
-      expect(yamlText.substring(sel.start, sel.end), 'garden');
-      await tester.tap(find.descendant(
-          of: find.byKey(const Key('tom-yaml-node-/paths')),
-          matching: find.byIcon(Icons.expand_more)));
-      await tester.pump();
-      expect(find.byKey(const Key('tom-yaml-node-/paths/1')), findsNothing);
-    });
-
-    testWidgets('FILE-ED-Y2: the schema the file names, read through the '
-        'host\'s cache, finds the wrong type at its line; a fix makes it '
-        'valid', (tester) async {
-      await _open(tester, 'service.yaml', (host) => TomYamlFileEditor(host: host));
-      expect(find.text('1 problem'), findsOneWidget);
-      expect(find.text('Line 3'), findsOneWidget);
-      await tester.enterText(find.byKey(const Key('tom-text-source')),
-          yamlText.replaceFirst('eighty', '80'));
-      await _settle(tester);
-      expect(find.text('Valid'), findsOneWidget);
-    });
-
-    testWidgets('FILE-ED-Y3: a parse error is shown at its line over the '
-        'greyed tree of the last good parse', (tester) async {
-      await _open(tester, 'service.yaml', (host) => TomYamlFileEditor(host: host));
-      await tester.enterText(find.byKey(const Key('tom-text-source')),
-          '$yamlText  bad: [unclosed\n');
-      await _settle(tester);
-      expect(find.byKey(const Key('tom-yaml-error')), findsOneWidget);
-      expect(find.text('Does not parse'), findsOneWidget);
-      expect(find.byKey(const Key('tom-yaml-node-/paths/1')), findsOneWidget);
-    });
-  });
-
-  group('FILE-ED-M Markdown', () {
+  group('FILE-ED-M Markdown rendering', () {
     test('FILE-ED-M1: the outline names headings by line and anchor, none '
         'from front matter or code', () {
       final outline = tomMarkdownOutline(
@@ -470,108 +350,29 @@ void main() {
       expect(outline.first.line, 5);
     });
 
-    testWidgets('FILE-ED-M2: without rich editing the rendered view is the '
-        'reader — front matter, the comment, the table and the code kept — '
-        'and no banner', (tester) async {
-      await _open(tester, 'garden/overview.md',
-          (host) => TomMarkdownFileEditor(host: host));
-      expect(find.byKey(const Key('tom-markdown-front-matter')), findsOneWidget);
-      expect(find.byKey(const Key('tom-markdown-comment-0')), findsOneWidget);
-      expect(find.byKey(const Key('tom-markdown-table-0')), findsOneWidget);
-      expect(find.byKey(const Key('tom-markdown-code-0')), findsOneWidget);
-      expect(find.byKey(const Key('tom-markdown-readonly')), findsNothing);
-    });
-
-    testWidgets('FILE-ED-M3: rich editing is offered for a text its check '
-        'passes, edits go to the session, and the outline drives it',
+    testWidgets('FILE-ED-M7: an image is drawn from the bytes the caller '
+        'reads; one it cannot read reads as its alternative text',
         (tester) async {
-      final rich = _Rich();
-      final host = await _open(tester, 'garden/notes.md',
-          (host) => TomMarkdownFileEditor(host: host),
-          rich: rich);
-      await tester.tap(find.byKey(const Key('rich')));
-      await tester.pump();
-      expect(host.session.text, endsWith('more\n'));
-      expect(host.session.history.single.label, 'Edit notes.md');
-      await tester.tap(find.byKey(const Key('tom-markdown-outline')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('tom-markdown-outline-0')));
-      await tester.pumpAndSettle();
-      expect(rich.jumps, [0]);
-    });
+      Future<void> render(String markdown) async {
+        // A fresh tree per document, as a newly opened file is.
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: TomMarkdownRendered(
+              markdown: markdown,
+              images: (src) async => src == 'img/bed.png' ? _pixel : null,
+            ),
+          ),
+        ));
+        for (var i = 0; i < 5; i++) {
+          await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+          await tester.pump();
+        }
+      }
 
-    testWidgets('FILE-ED-M4: a text the check refuses is read-only in the '
-        'rendered view with the reason; Edit source asks the host for the '
-        'source view', (tester) async {
-      final host = await _open(tester, 'garden/overview.md',
-          (host) => TomMarkdownFileEditor(host: host),
-          rich: _Rich(refuse: 'a table'));
-      expect(find.byKey(const Key('rich')), findsNothing);
-      expect(
-        tester.widget<Text>(find.byKey(const Key('tom-markdown-readonly-reason'))).data,
-        'Read-only here: editing in this view would rewrite a table on line 3.',
-      );
-      await tester.tap(find.byKey(const Key('tom-markdown-edit-source')));
-      await tester.pump();
-      expect(host.viewMode, TomMarkdownViewMode.source);
-    });
-
-    testWidgets('FILE-ED-M5: split shows both; the outline jumps the source; '
-        'find counts matches', (tester) async {
-      final host = await _open(tester, 'garden/overview.md',
-          (host) => TomMarkdownFileEditor(host: host),
-          mode: TomMarkdownViewMode.split);
-      expect(find.byKey(const Key('tom-text-source')), findsOneWidget);
-      expect(find.byKey(const Key('tom-markdown-rendered')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('tom-markdown-outline')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('tom-markdown-outline-2')));
-      await tester.pumpAndSettle();
-      final caret = _field(tester).controller!.selection.baseOffset;
-      expect(questDoc.substring(caret).startsWith('## Watering'), isTrue);
-      await tester.tap(find.byKey(const Key('tom-markdown-find')));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('tom-text-search')), 'bed');
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('tom-text-search-next')));
-      await tester.pump();
-      expect(
-          tester.widget<Text>(find.byKey(const Key('tom-text-search-count'))).data,
-          '1 of 5');
-      expect(host.viewMode, TomMarkdownViewMode.split);
-    });
-
-    testWidgets('FILE-ED-M6: a link to a file is the host\'s, and what it '
-        'says comes back as a notice; an anchor the file does not have is '
-        'said too', (tester) async {
-      await tester.runAsync(() => _fs.writeText(_fs.uriOf('garden/links.md'),
-          '# Top\n\n[the notes](notes.md) [gone](gone.md) [nowhere](#none)\n'));
-      final host = await _open(tester, 'garden/links.md',
-          (host) => TomMarkdownFileEditor(host: host));
-      await tester.tapOnText(find.textRange.ofSubstring('the notes'));
-      await _settle(tester);
-      await tester.tapOnText(find.textRange.ofSubstring('gone'));
-      await _settle(tester);
-      await tester.tapOnText(find.textRange.ofSubstring('nowhere'));
-      await _settle(tester);
-      expect(host.links, ['notes.md', 'gone.md']);
-      expect(host.notices,
-          ['Not found: gone.md', 'No heading "#none" in this file.']);
-    });
-
-    testWidgets('FILE-ED-M7: an image is read through the file\'s own file '
-        'system; one that is not there reads as its alternative text',
-        (tester) async {
-      await tester.runAsync(
-          () => _fs.write(_fs.uriOf('garden/img/bed.png'), _pixel));
-      await _open(tester, 'garden/overview.md',
-          (host) => TomMarkdownFileEditor(host: host));
+      await render('![bed](img/bed.png)\n');
       expect(find.byType(Image), findsOneWidget);
-      await tester.runAsync(() => _fs.delete(_fs.uriOf('garden/img/bed.png')));
-      await tester.runAsync(() => _fs.writeText(_fs.uriOf('garden/other.md'),
-          '![bed](img/bed.png)\n'));
-      await _open(tester, 'garden/other.md',
-          (host) => TomMarkdownFileEditor(host: host));
+      await render('![bed](img/gone.png)\n');
       expect(find.text('[image: bed]'), findsOneWidget);
     });
 
@@ -596,18 +397,6 @@ void main() {
       }
       expect(find.text('📤 result'), findsOneWidget);
       expect(find.textContaining('</details>'), findsNothing);
-    });
-
-    testWidgets('FILE-ED-M9: an anchor the host hands over is scrolled to '
-        'once, after the first frame', (tester) async {
-      final host = await _open(tester, 'garden/overview.md',
-          (host) => TomMarkdownFileEditor(host: host),
-          mode: TomMarkdownViewMode.source,
-          anchor: 'watering');
-      final caret = _field(tester).controller!.selection.baseOffset;
-      expect(questDoc.substring(caret).startsWith('## Watering'), isTrue);
-      expect(host.takeAnchor(), isNull, reason: 'taken once');
-      await _redraw(tester, host);
     });
   });
 }

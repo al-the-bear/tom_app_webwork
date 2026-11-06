@@ -9,11 +9,16 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:tom_file_system/io.dart';
 import 'package:tom_file_session/tom_file_session.dart';
+import 'package:tom_md_editor/tom_md_editor.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_yaml_editor/tom_yaml_editor.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'area/workspace_area.dart';
+import 'editor_file.dart';
 import 'file_tab_host.dart';
+import 'markdown_file_view.dart';
+import 'yaml_file_view.dart';
 import 'todo_file/todo_file_host.dart';
 import 'file_tab_view.dart';
 import 'quest/quest_view.dart';
@@ -23,7 +28,9 @@ import 'workspace_browser.dart';
 ///
 /// It holds one [ForgeFileSession] per open file — shared by every tab that
 /// shows it, so two tabs on one file edit one text with one history — and
-/// lets a session go when the last tab on its file closes.
+/// lets a session go when the last tab on its file closes. A Markdown or YAML
+/// file shown in one of Forge's editors also has a [WebworkEditorFile], whose
+/// controller keeps that file's history; undo and redo go to it.
 class WebworkLocalWorkspaceHost extends ChangeNotifier
     implements WebworkWorkspaceHost {
   WebworkLocalWorkspaceHost({
@@ -62,6 +69,7 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
   final TomFileSystem Function(String root) _treeFor;
   final Map<String, TomFileSystem> _trees = {};
   final Map<String, ForgeFileSession> _sessions = {};
+  final Map<String, WebworkEditorFile> _editorFiles = {};
 
   /// A todo to select when its file's editor next draws (D36 §7.5: an
   /// aggregate row opens its file with the todo selected).
@@ -97,6 +105,23 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
     return session;
   }
 
+  /// [tab]'s Markdown file in Forge's Markdown editor, bound on first use.
+  WebworkEditorFile<MdEditorController> markdownFileFor(WebworkFileTab tab) =>
+      _editorFiles.putIfAbsent(
+        _key(tab.root, tab.path),
+        () => WebworkEditorFile.markdown(fileSessionFor(tab), name: tab.name),
+      ) as WebworkEditorFile<MdEditorController>;
+
+  /// [tab]'s YAML file in Forge's YAML editor, bound on first use.
+  WebworkEditorFile<YamlEditorController> yamlFileFor(WebworkFileTab tab) =>
+      _editorFiles.putIfAbsent(
+        _key(tab.root, tab.path),
+        () => WebworkEditorFile.yaml(fileSessionFor(tab), name: tab.name),
+      ) as WebworkEditorFile<YamlEditorController>;
+
+  WebworkEditorFile? _editorFileOf(WebworkFileTab tab) =>
+      _editorFiles[_key(tab.root, tab.path)];
+
   /// The session for [tab]'s file, when one is open.
   @visibleForTesting
   ForgeFileSession? openSessionFor(WebworkFileTab tab) =>
@@ -127,6 +152,9 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
       for (final key in _sessions.keys)
         if (!open.contains(key)) key,
     ];
+    for (final key in gone) {
+      _editorFiles.remove(key)?.dispose();
+    }
     for (final key in gone) {
       _sessions.remove(key)!
         ..removeListener(notifyListeners)
@@ -231,10 +259,12 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
   }
 
   @override
-  bool canUndo(WebworkFileTab tab) => openSessionFor(tab)?.canUndo ?? false;
+  bool canUndo(WebworkFileTab tab) =>
+      _editorFileOf(tab)?.canUndo ?? openSessionFor(tab)?.canUndo ?? false;
 
   @override
-  bool canRedo(WebworkFileTab tab) => openSessionFor(tab)?.canRedo ?? false;
+  bool canRedo(WebworkFileTab tab) =>
+      _editorFileOf(tab)?.canRedo ?? openSessionFor(tab)?.canRedo ?? false;
 
   @override
   Future<void> undo(BuildContext context, WebworkFileTab tab) =>
@@ -246,6 +276,10 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
 
   Future<void> _step(BuildContext context, WebworkFileTab tab,
       {required bool redo}) async {
+    if (_editorFileOf(tab) case final file?) {
+      redo ? file.redo() : file.undo();
+      return;
+    }
     final session = openSessionFor(tab);
     if (session == null) return;
     try {
@@ -275,6 +309,10 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
   void dispose() {
     app.workspace.removeListener(_prune);
     browser.removeListener(_onBrowser);
+    for (final file in _editorFiles.values) {
+      file.dispose();
+    }
+    _editorFiles.clear();
     for (final session in _sessions.values) {
       session
         ..removeListener(notifyListeners)
@@ -286,9 +324,10 @@ class WebworkLocalWorkspaceHost extends ChangeNotifier
 }
 
 /// Gives [app] a Workspace area over [browser] (D36 §1.3), the file editors
-/// this package carries — the todo-file editor (D36 §7), the Markdown editor
-/// (D36 §8), and the text, `.env` and YAML editors (D36 §9) — and the quest
-/// view (D36 §11). What a composition
+/// this package carries — the todo-file editor (D36 §7), Markdown in
+/// Webwork's rich editor and Forge's Markdown editor (D36 §8), YAML in
+/// Forge's YAML editor, and the text and `.env` editors (D36 §9) — and the
+/// quest view (D36 §11). What a composition
 /// root that has a local file system calls. A root that does not call it — the
 /// browser root, the Forge host — has no Workspace area (D36 §12).
 WebworkLocalWorkspaceHost registerWebworkWorkspace(
@@ -315,15 +354,14 @@ WebworkLocalWorkspaceHost registerWebworkWorkspace(
     )
     ..register(
       WebworkFileKind.markdown,
-      (context, tab) => TomMarkdownFileEditor(
+      (context, tab) => WebworkMarkdownFileView(
         host: WebworkFileTabHost(workspace: host, tab: tab),
+        file: host.markdownFileFor(tab),
       ),
     )
     ..register(
       WebworkFileKind.yaml,
-      (context, tab) => TomYamlFileEditor(
-        host: WebworkFileTabHost(workspace: host, tab: tab),
-      ),
+      (context, tab) => WebworkYamlFileView(file: host.yamlFileFor(tab)),
     )
     ..register(
       WebworkFileKind.env,

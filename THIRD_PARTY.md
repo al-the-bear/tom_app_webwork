@@ -168,6 +168,8 @@ original authors published.
 | `tom_specs_editor` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_webforge` — the TomSpecs document editor, offered for a `*.docspecs.yaml` / `*.tomspecs.yaml` beside the YAML editor |
 | `tom_editors_shared` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_forge` |
 | `tom_dart_editor` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_views`, `tom_webwork_app`, `tom_webwork_web`, `tom_webwork_webforge` |
+| `tom_md_editor` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_workspace` — the Markdown editor a `*.md` file's second view is; `_app` in tests |
+| `tom_yaml_editor` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_workspace` — the YAML editor a `*.yaml` file opens in; `_app` in tests |
 
 The rows from `tom_build_base` on are by Webwork's own author. They are listed because they
 are separate works with their own terms: Webwork depends on them and they

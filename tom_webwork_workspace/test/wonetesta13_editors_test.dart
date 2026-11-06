@@ -3,8 +3,9 @@
 /// what is held here is Webwork's wiring: a text file opens in the text
 /// editor and the shell's Save writes CRLF back, the §6.5 limits and the
 /// binary refusal, the `.env` Copy reaching the app's protected clipboard,
-/// the shell's Save writing the `.env` edits, and the todo editor's Source
-/// view being the YAML editor.
+/// the shell's Save writing the `.env` edits, a YAML file in Forge's YAML
+/// editor with its history reached by the shell's Undo, and the todo
+/// editor's Source view being the file's YAML text over the same session.
 @Timeout(Duration(seconds: 120))
 library;
 
@@ -18,6 +19,7 @@ import 'package:tom_basics/utilities.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_file_session/tom_file_session.dart';
+import 'package:tom_yaml_editor/tom_yaml_editor.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
@@ -248,8 +250,33 @@ void main() {
   });
 
   group('WONETESTA13-Y YAML', () {
-    testWidgets('WONETESTA13-Y4: the todo editor\'s Source view is the YAML '
-        'editor over the same file [1012]', (tester) async {
+    testWidgets('WONETESTA13-Y1: a YAML file opens in Forge\'s YAML editor; an '
+        'edit there dirties the tab, Save writes it, and the shell\'s Undo '
+        'is the editor\'s [1012]', (tester) async {
+      final (state, host) = await _open(tester, 'service.yaml');
+      expect(find.byKey(const Key('webwork-yaml-editor')), findsOneWidget);
+      expect(find.byType(YamlSchemaEditor), findsOneWidget);
+      final tab = state.workspace.activeItem! as WebworkFileTab;
+      final file = host.yamlFileFor(tab);
+      expect(file.text, yamlText);
+      expect(host.isDirty(tab), isFalse, reason: 'opening writes nothing');
+      final edited = yamlText.replaceFirst('name: garden', 'name: orchard');
+      expect(edited, isNot(yamlText));
+      file.controller.editSource(
+          edited, TextSelection.collapsed(offset: edited.length));
+      await tester.pump();
+      expect(host.isDirty(tab), isTrue);
+      await tester.tap(find.byKey(const Key('webwork-action-save')));
+      await _real(tester);
+      expect(_file('service.yaml').readAsStringSync(), edited);
+      await tester.tap(find.byKey(const Key('webwork-action-undo')));
+      await _real(tester);
+      expect(file.text, yamlText);
+      expect(host.isDirty(tab), isTrue);
+    });
+
+    testWidgets('WONETESTA13-Y4: the todo editor\'s Source view is the file\'s '
+        'YAML text over the same session [1012]', (tester) async {
       _file('todos.garden.todo.yaml').writeAsStringSync(
           'quest: garden\ntodos:\n  - id: water\n    title: Water\n'
           '    description: Water the beds\n    status: not-started\n');
@@ -257,9 +284,9 @@ void main() {
       expect(find.byKey(const Key('tom-todo-file-editor')), findsOneWidget);
       await tester.tap(find.text('Source'));
       await _real(tester);
-      expect(find.byKey(const Key('tom-yaml-editor')), findsOneWidget);
-      expect(find.byKey(const Key('tom-yaml-node-/todos/0/id')),
-          findsOneWidget);
+      expect(find.byKey(const Key('tom-todo-file-source')), findsOneWidget);
+      expect(find.textContaining('id: water', findRichText: true),
+          findsWidgets);
     });
   });
 }

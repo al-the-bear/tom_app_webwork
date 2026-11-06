@@ -44,8 +44,7 @@ void main() {
         'class TomTextFileEditor {}\n'
         'String tomLineEndingsOf(String text) => text;\n',
     '$ui/env_editor/env.dart': 'class TomEnvFileEditor {}\n',
-    '$ui/yaml_editor/yaml.dart': 'class TomYamlFileEditor {}\n',
-    '$ui/markdown_editor/markdown.dart': 'class TomMarkdownFileEditor {}\n',
+    '$ui/markdown_editor/markdown.dart': 'class TomMarkdownRendered {}\n',
   };
 
   group('EDITORS-HOME', () {
@@ -57,18 +56,17 @@ void main() {
         names.types,
         containsAll([
           'TomFileEditorHost',
-          'TomMarkdownEditorHost',
           'TomTextSource',
           'TomSchemaCache',
           'TomTextFileEditor',
           'TomEnvFileEditor',
-          'TomYamlFileEditor',
-          'TomMarkdownFileEditor',
           'TomMarkdownRendered',
         ]),
       );
-      expect(names.functions,
-          containsAll(['tomMarkdownOutline', 'tomLineEndingsOf']));
+      expect(
+          names.functions,
+          containsAll(
+              ['tomMarkdownOutline', 'tomLineEndingsOf', 'tomYamlHighlight']));
     });
 
     test('WONECMPS23-S2: a copy — bare, or with Webwork in place of Tom — '
@@ -99,7 +97,7 @@ void main() {
             'name: tom_webwork_workspace\n',
         'app_webwork/tom_webwork_workspace/lib/src/a.dart':
             'class WebworkFileEditorHost implements TomFileEditorHost {}\n'
-            'Object open() => TomMarkdownFileEditor();\n',
+            'Object open() => TomTextFileEditor();\n',
       });
       expect(auditFileEditorHome(p.join(root, 'app_webwork'), root), isEmpty);
     });

@@ -30,6 +30,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_reusable_ui/testing.dart';
+import 'package:tom_webwork_documents/tom_webwork_documents.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';
@@ -440,21 +441,24 @@ void main() {
   });
 
   testWidgets('WONETESTA14-3: a Markdown file and a .env entry edited and '
-      'saved, and a YAML file read as its tree [1012]', (tester) async {
+      'saved, and a YAML file opened in Forge\'s YAML editor [1012]',
+      (tester) async {
     final flow = UiFlow('14_3_markdown_env_yaml');
     final root = _writeFixture(flow);
     final app = await _bootWithRoot(tester, flow, root);
 
     await _openFromTree(tester, 'quests/garden/notes.md');
-    expect(find.byKey(const Key('tom-markdown-editor')), findsOneWidget);
+    expect(find.byKey(const Key('webwork-markdown-file')), findsOneWidget);
+    expect(find.byType(WebworkMarkdownWysiwyg), findsOneWidget);
     await flow.shot(tester, 'markdown_rendered');
-    app.workspace.setViewMode(
-        app.workspace.activeItem! as WebworkFileTab, WebworkViewMode.split);
-    await _realTime(tester);
+    await tapOn(tester, find.text('Markdown editor'));
+    expect(find.byKey(const Key('webwork-markdown-editor')), findsOneWidget);
+    final tab = app.workspace.activeItem! as WebworkFileTab;
     final edited = _notes.replaceFirst('A plain note.', 'A plain note, edited.');
-    await tester.enterText(find.byKey(const Key('tom-text-source')), edited);
+    // The edit as Forge's editor makes it: through the file's controller.
+    _host(app).markdownFileFor(tab).controller.applyEdit(edited);
     await _realTime(tester);
-    await flow.shot(tester, 'markdown_split_edited');
+    await flow.shot(tester, 'markdown_editor_edited');
     await _save(tester, app);
     expect(_file(root, 'quests/garden/notes.md').readAsStringSync(), edited);
     await flow.shot(tester, 'markdown_saved');
@@ -491,9 +495,8 @@ void main() {
         'PORT=8080\n');
 
     await _openFromTree(tester, 'quests/garden/beds.yaml');
-    expect(find.byKey(const Key('tom-yaml-tree')), findsOneWidget);
-    await tapOn(tester, find.byKey(const Key('tom-yaml-node-/watering')));
-    await flow.shot(tester, 'yaml_tree');
+    expect(find.byKey(const Key('webwork-yaml-editor')), findsOneWidget);
+    await flow.shot(tester, 'yaml_editor');
   });
 
   testWidgets('WONETESTA14-4: files changed outside the app while open — a '
@@ -524,12 +527,15 @@ void main() {
 
     // A dirty tab is not touched: a save finds the change and asks.
     await _openFromTree(tester, 'quests/garden/notes.md');
-    app.workspace.setViewMode(
-        app.workspace.activeItem! as WebworkFileTab, WebworkViewMode.source);
+    final notesTab = app.workspace.activeItem! as WebworkFileTab;
+    app.workspace.setViewMode(notesTab, WebworkViewMode.source);
     await _realTime(tester);
+    expect(find.byKey(const Key('webwork-markdown-editor')), findsOneWidget);
     final mine = _notes.replaceFirst('A plain note.', 'Mine.');
-    await tester.enterText(find.byKey(const Key('tom-text-source')), mine);
+    _host(app).markdownFileFor(notesTab).controller.applyEdit(mine);
     await _realTime(tester);
+    expect(_host(app).markdownFileFor(notesTab).session.dirty, isTrue,
+        reason: 'the edit reached the file');
     _file(root, 'quests/garden/notes.md')
         .writeAsStringSync(_notes.replaceFirst('A plain note.', 'Theirs.'));
     await tapOn(tester, find.byKey(const Key('webwork-action-save')));
@@ -570,7 +576,7 @@ void main() {
     await waitFor(
       tester,
       () => tester.any(find.byKey(const Key('tom-text-source'))) ||
-          tester.any(find.byKey(const Key('tom-markdown-editor'))),
+          tester.any(find.byKey(const Key('webwork-markdown-file'))),
       what: 'the reopened tab to draw',
     );
     await flow.shot(tester, 'relaunched');

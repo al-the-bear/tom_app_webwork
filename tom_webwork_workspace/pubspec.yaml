@@ -48,6 +48,12 @@ dependencies:
   # Markdown editors (D36 §8, §9) with the schema cache.
   tom_reusable_ui:
     path: ../reusable/tom_reusable_ui
+  # Forge's Markdown and YAML editors, which Webwork's file tabs show (D36
+  # §8, §9): BSD-3, the permitted direction (Webwork → Forge).
+  tom_md_editor:
+    path: ../../tom_forge/tom_md_editor
+  tom_yaml_editor:
+    path: ../../tom_forge/tom_yaml_editor
 
 dev_dependencies:
   tom_llm:

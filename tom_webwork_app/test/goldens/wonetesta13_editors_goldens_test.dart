@@ -16,6 +16,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_yaml_editor/tom_yaml_editor.dart';
 import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_reusable_ui/testing.dart';
@@ -234,13 +235,11 @@ void main() {
 
   _case(
     'WONETESTA13-G4',
-    'a YAML file as its tree beside its source, with '
-        'the schema finding at its line',
+    'a YAML file in Forge\'s YAML editor',
     (tester) async {
       await _boot(tester, path: 'garden/service.yaml');
-      expect(find.byKey(const Key('tom-yaml-tree')), findsOneWidget);
-      expect(find.byKey(const Key('tom-yaml-issues')), findsOneWidget);
-      expect(find.text('1 problem'), findsOneWidget);
+      expect(find.byKey(const Key('webwork-yaml-editor')), findsOneWidget);
+      expect(find.byType(YamlSchemaEditor), findsOneWidget);
       await _shot(tester, 'yaml');
     },
   );

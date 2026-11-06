@@ -15,10 +15,13 @@ import 'package:flutter/material.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
 
 import '../file_editor/file_editor_host.dart';
+import '../file_editor/schema_cache.dart';
+import '../file_editor/session_listenable.dart';
+import '../file_editor/text_source.dart';
 import '../notices/notices.dart';
 import '../todo/todo_details.dart';
 import '../todo/todo_row.dart';
-import '../yaml_editor/yaml_file_editor.dart';
+import '../yaml_editor/yaml_highlight.dart';
 import 'todo_aggregate.dart';
 import 'todo_file_controller.dart';
 import 'todo_relocation.dart';
@@ -28,9 +31,12 @@ import 'todo_validation.dart';
 enum TomTodoFileView { list, board, aggregate, source }
 
 /// What the todo-file editor asks of the place it is hosted in: the file's
-/// session, name, path, history, notices and schemas
-/// ([TomYamlEditorHost]), and the todo file's own needs.
-abstract interface class TomTodoFileEditorHost implements TomYamlEditorHost {
+/// session, name, path, history and notices ([TomFileEditorHost]), the
+/// schemas, and the todo file's own needs.
+abstract interface class TomTodoFileEditorHost implements TomFileEditorHost {
+  /// The schemas the files it opens name.
+  TomSchemaCache get schemas;
+
   /// Checks the file against the schema it names, or the todo model.
   TomTodoFileValidator get validator;
 
@@ -277,7 +283,7 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
                 ),
               ),
               const Divider(height: 1),
-              Expanded(child: TomYamlFileEditor(host: widget.host)),
+              Expanded(child: TomTodoFileSource(host: widget.host)),
             ],
           );
         }
@@ -302,7 +308,7 @@ class _TodoFileEditorState extends State<TomTodoFileEditor> {
                   final source? => TomTodoAggregateView(source: source),
                   null => const SizedBox.shrink(),
                 },
-                TomTodoFileView.source => TomYamlFileEditor(host: widget.host),
+                TomTodoFileView.source => TomTodoFileSource(host: widget.host),
               },
             ),
           ],
@@ -1176,4 +1182,31 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
       ],
     );
   }
+}
+
+/// A todo file's YAML source: the file's text, edited through its session as
+/// the todos are, so the list and the source share the file's one history.
+class TomTodoFileSource extends StatelessWidget {
+  const TomTodoFileSource({super.key, required this.host});
+
+  final TomFileEditorHost host;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: TomFileSessionListenable(host.session),
+        builder: (context, _) {
+          final session = host.session;
+          return TomTextSource(
+            key: const Key('tom-todo-file-source'),
+            highlighter: tomYamlHighlight,
+            text: session.text,
+            readOnly: session.readOnlyReason != null,
+            onChanged: (text) =>
+                session.edit(text, 'Edit ${host.name}', group: 'typing'),
+            onUndo: () => unawaited(host.undo(context)),
+            onRedo: () => unawaited(host.redo(context)),
+            onSelectionMoved: session.endGesture,
+          );
+        },
+      );
 }

@@ -3048,16 +3048,17 @@ const fileEditorHomes = <String>[
   return (types: types, functions: functions);
 }
 
-/// EDITORS-HOME: the text, `.env`, YAML and Markdown editors, the host
-/// interface they reach the application through, the source editor and the
-/// schema cache live in `tom_reusable_ui`; no `tom_webwork_*` library
-/// declares one of them again.
+/// EDITORS-HOME: the text and `.env` editors, the host interface they reach
+/// the application through, the source editor, the Markdown renderer and its
+/// outline, the highlighters and the schema cache live in `tom_reusable_ui`;
+/// no `tom_webwork_*` library declares one of them again. (Markdown and YAML
+/// files are edited in Forge's editors, D36 §8, §9.)
 ///
 /// The editors moved there with their tests and Webwork's copies were
 /// deleted, with no re-export left behind; Webwork keeps the host
-/// (`WebworkFileEditorHost`) and the rich Markdown editing over the D6 block
-/// model, which name the shared types and are therefore not reported. The
-/// rule is on **declarations**: naming `TomMarkdownFileEditor` is the design.
+/// (`WebworkFileTabHost`), which names the shared types and is therefore not
+/// reported. The rule is on **declarations**: naming `TomTextFileEditor` is
+/// the design.
 /// The names are read from the homes, so a name added there is covered the
 /// day it lands. A Webwork name is the shared name bare or with `Webwork` in
 /// place of `Tom` (`WebworkTextSource`, `webworkMarkdownOutline`). A type that
@@ -3074,8 +3075,7 @@ List<SeamViolation> auditFileEditorHome(
     'TomTextSource',
     'TomTextFileEditor',
     'TomEnvFileEditor',
-    'TomYamlFileEditor',
-    'TomMarkdownFileEditor',
+    'TomMarkdownRendered',
   };
   if (!owned.types.containsAll(anchors)) {
     return [

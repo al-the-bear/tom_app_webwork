@@ -88,6 +88,12 @@ dependencies:
   analyzer: 10.2.0
 
 dev_dependencies:
+  # The Markdown and YAML files' editors the goldens and flows drive (D36
+  # §8, §9), Forge's, shown by tom_webwork_workspace.
+  tom_md_editor:
+    path: ../../tom_forge/tom_md_editor
+  tom_yaml_editor:
+    path: ../../tom_forge/tom_yaml_editor
   # The live annotation suites build the D11 §6 issue store's GitHub client.
   tom_github_api:
     path: ../../tom_ai/basics/tom_github_api

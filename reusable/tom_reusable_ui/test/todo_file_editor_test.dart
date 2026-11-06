@@ -247,9 +247,9 @@ void main() {
     });
     final host = await _open(tester);
     expect(find.byKey(const Key('tom-todo-file-unreadable')), findsOneWidget);
-    expect(find.byType(TomYamlFileEditor), findsOneWidget);
+    expect(find.byType(TomTodoFileSource), findsOneWidget);
     final field = find.descendant(
-        of: find.byType(TomYamlFileEditor), matching: find.byType(EditableText));
+        of: find.byType(TomTodoFileSource), matching: find.byType(EditableText));
     await tester.enterText(field.first, todoFile);
     await _real(tester);
     expect(host.session.text, todoFile);

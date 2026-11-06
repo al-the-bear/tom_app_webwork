@@ -154,31 +154,44 @@ way.
 
 ## The file editors (D36 §8, §9)
 
-The text, `.env`, YAML and Markdown editors are `tom_reusable_ui`'s
-(`TomTextFileEditor`, `TomEnvFileEditor`, `TomYamlFileEditor`,
-`TomMarkdownFileEditor`); its README says what each does. This package hosts
-them: `registerWebworkWorkspace` registers each for its file kind, over a
-`WebworkFileTabHost` for the tab, which gives the editor
+`registerWebworkWorkspace` registers an editor for each file kind. Every
+file tab stands on the file's `ForgeFileSession` — shared by every tab on the
+file — which holds the text, says whether it is dirty, saves it as splices of
+the changed bytes, and notices a change on disk.
 
-- the file's `ForgeFileSession` — shared by every tab on the file — and its
-  path;
-- Undo and Redo through the host's history steps, so the editor's shortcuts
-  and the shell's icon bar agree, and notices through the shell;
-- the app's protected clipboard for the `.env` editor's *Copy*;
-- the `TomSchemaCache` the todo-file validator shares, for the YAML editor;
-- for Markdown, the tab's view mode (*Rendered*, *Source*, *Split*), the todo
-  or heading a link asked the file to open at, and links: a relative link
-  opens its file in a tab — at a todo when it names one — reveals a folder in
-  the tree, and a web address opens outside;
-- and Markdown editing in the rendered view through the D6 block model
-  (`WebworkMarkdownRichEditing`, over `tom_webwork_documents`'
-  `webworkMarkdownRoundTrip` and `WebworkMarkdownWysiwyg`): offered only when
-  the file survives the round trip byte for byte, which every file does except
-  one with CRLF line endings, so opening a file never rewrites it.
+- **Text and `.env`** are `tom_reusable_ui`'s editors (`TomTextFileEditor`,
+  `TomEnvFileEditor`; its README says what each does), over a
+  `WebworkFileTabHost` for the tab: the session and its path, Undo and Redo
+  through the session's history so the editor's shortcuts and the shell's
+  icon bar agree, notices through the shell, and the app's protected
+  clipboard for the `.env` editor's *Copy*.
+- **Markdown** opens in `WebworkMarkdownFileView`, in two views chosen on its
+  toolbar. *Rich text*, the default, is Webwork's rich editor over the D6
+  block model (`tom_webwork_documents`' `WebworkMarkdownWysiwyg`), offered
+  when the file comes back from it byte for byte
+  (`webworkMarkdownRoundTrip`); a file that would not is read there —
+  rendered with `TomMarkdownRendered` under a banner naming the construct and
+  its line — and a read-only file is read the same way. *Markdown editor* is
+  Forge's (`tom_md_editor`'s `MdEditor`: the outline, the rendered sections,
+  the raw text and reviews). Both views edit through one
+  `MdEditorController`, which keeps the file's one history; a link opens its
+  file in a tab — at a todo when it names one — reveals a folder in the tree,
+  scrolls to a heading of the same file, and opens a web address outside.
+- **YAML** opens in Forge's YAML editor (`tom_yaml_editor`'s
+  `YamlSchemaEditor`, the tree beside the source, both editable), in
+  `WebworkYamlFileView`, its history kept by a `YamlEditorController`.
 
-A todo file's *Source* view is the YAML editor over the same file. The quest
-view draws its Markdown documents with `TomMarkdownRendered`, reading their
-images through the folder's tree.
+`WebworkEditorFile` binds a Forge editor's controller to the session: every
+change of the controller's text goes into the session, and a text that comes
+into the session from outside — a reload, *Take theirs*, a discard — is taken
+by the controller with its history cleared. The controllers see `\n` line
+endings and a CRLF file is written back with CRLF. The host's Undo and Redo
+reach the controller for these tabs and the session for every other.
+
+A todo file's *Source* view is `tom_reusable_ui`'s `TomTodoFileSource`, the
+one source editor over the same session. The quest view draws its Markdown
+documents with `TomMarkdownRendered`, reading their images through the
+folder's tree.
 
 The shell names this package nowhere. It declares a host seam,
 `WebworkWorkspaceHost`, and shows the Workspace area only when a root has set
