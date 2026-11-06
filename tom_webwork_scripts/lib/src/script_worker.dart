@@ -250,7 +250,7 @@ class WebworkScriptWorkerDelegate extends D4rtWorkerDelegate<Object?> {
           ? null
           : dom.currentDocument.section(sectionId),
       currentSheet: currentSheet,
-      args: run.request.arguments,
+      args: run.runRequest.arguments,
     );
     // Every tool call the script makes is recorded (D35 §6.3); the owner holds
     // the log, so each batch goes back as it is made.
