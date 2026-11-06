@@ -39,7 +39,7 @@ License: BSD-3-Clause (see [LICENSE](LICENSE)).
 | --- | --- | --- |
 | `package:tom_reusable_ui/tom_reusable_ui.dart` | `TomClipboardPlacement`, `TomPlaceOnClipboard`, `TomPrintHtml`, `TomFlutterClipboardPort`, the credential prompts, the merge view, the sync status, the AI trail, the calendar fields, the todo widgets, the todo-file editor, the appointment editor, the editing surface, the readable colours, the file editors | all (no `dart:io`, no `package:web`) |
 | `package:tom_reusable_ui/desktop.dart` | the above, plus `TomRichClipboard`, `TomDesktopClipboardPort`, `tomPrintHtmlWithPlatform`, `TomPlatformSecretStore`, and the pure builders `tomCfHtml`, `tomWindowsText`, `tomAppleScriptClipboardProgram` | macOS, Linux, Windows |
-| `package:tom_reusable_ui/testing.dart` | the golden harness: `loadTomGoldenFonts`, `tomGoldenEmojiFontFile`, `useTomTestlogComparator`, `tomGoldenTestWidgets`, `tomGoldenSkipFor`, `expectTomGolden`, `expectTomShot`, `expectTomReadable`, `findTomLowContrast`, `expectTomNoMachinePaths`, `tomMachinePathIn`, `tomGoldenHome`, `expectTomTextWhole`; the network wait: `TomPumpUntil`, `describeTomScreen`, `tomDefaultPumpUntilTimeout`, `tomDefaultPumpUntilStep` | a test (imports `flutter_test` and `dart:io`) |
+| `package:tom_reusable_ui/testing.dart` | the golden harness: `loadTomGoldenFonts`, `tomGoldenEmojiFontFile`, `useTomTestlogComparator`, `tomGoldenTestWidgets`, `tomGoldenSkipFor`, `expectTomGolden`, `expectTomShot`, `expectTomReadable`, `findTomLowContrast`, `tomContrastScan`, `expectTomNoMachinePaths`, `tomMachinePathIn`, `tomGoldenHome`, `expectTomTextWhole`; the network wait: `TomPumpUntil`, `describeTomScreen`, `tomDefaultPumpUntilTimeout`, `tomDefaultPumpUntilStep` | a test (imports `flutter_test` and `dart:io`) |
 | `package:tom_reusable_ui/web.dart` | the above portable part, plus `tomPlaceOnBrowserClipboard`, `tomPrintHtmlInBrowser` | browser (a VM test gets stubs answering "could not") |
 
 ## Usage
@@ -186,7 +186,12 @@ than "the same as last time":
 - **Readable.** `expectTomGolden` runs the contrast check first: every visible
   text run and icon reaches WCAG 2.2 AA against the surface painted behind it
   (4.5:1, or 3:1 for large text and icons), disabled and invisible text
-  exempt; a finding names the colours and the nearest keyed widgets.
+  exempt; a finding names the colours and the nearest keyed widgets. A
+  disabled control is a Material control switched off, an `InkWell` /
+  `InkResponse` nothing can press, or anything whose semantics say it is not
+  enabled. `tomContrastScan` returns the findings and the runs an exemption
+  skipped, each with its reason (`tomContrastDisabled`, `tomContrastHidden`),
+  so a case can assert why a faint control was not held to the rule.
 - **No machine paths.** It also refuses a shot that draws the home directory
   of the account running it or the package's absolute root, in a paragraph or
   a text field (`expectTomNoMachinePaths`); give anything that shortens a path

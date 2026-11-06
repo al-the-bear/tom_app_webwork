@@ -157,6 +157,49 @@ void main() {
       expectTomReadable(tester, finder);
     });
 
+    testWidgets('GOLDEN-C4: an ink response nothing can press is a disabled '
+        'control — exempt, and reported with that reason', (tester) async {
+      final finder = await _pump(
+        tester,
+        const ColoredBox(
+          color: Colors.white,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              key: ValueKey('toolbar-undo'),
+              child: Icon(Icons.undo, color: Color(0xFFEEEEEE)),
+            ),
+          ),
+        ),
+      );
+      final scan = tomContrastScan(tester, finder);
+      expect(scan.findings, isEmpty);
+      expect(scan.exempted, hasLength(1));
+      expect(scan.exempted.single.reason, tomContrastDisabled);
+      expect('${scan.exempted.single}', contains('toolbar-undo'));
+      expectTomReadable(tester, finder);
+    });
+
+    testWidgets('GOLDEN-C5: the same ink response with a handler is held to '
+        'the rule', (tester) async {
+      final finder = await _pump(
+        tester,
+        ColoredBox(
+          color: Colors.white,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: () {},
+              child: const Icon(Icons.undo, color: Color(0xFFEEEEEE)),
+            ),
+          ),
+        ),
+      );
+      final scan = tomContrastScan(tester, finder);
+      expect(scan.exempted, isEmpty);
+      expect(scan.findings, hasLength(1));
+    });
+
     test('GOLDEN-C3: the ratio is the readable-colour helper\'s', () {
       expect(tomContrastRatio(Colors.black, Colors.white), closeTo(21, 0.01));
     });

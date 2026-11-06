@@ -429,10 +429,21 @@ void main() {
         await tester.pumpAndSettle();
         await hosted.module.openSection(_locator, _text);
         await tester.pumpAndSettle();
+        // The whole Forge window: Forge's chrome is held to the contrast
+        // rule too (qim_none-7, tom_forge quest). Its disabled toolbar
+        // buttons are exempt, as WCAG exempts inactive components — and the
+        // harness says that is why they were skipped.
+        final window = find.byType(ForgeShellScaffold);
+        final scan = tomContrastScan(tester, window);
+        expect(scan.findings, isEmpty, reason: scan.findings.join('\n'));
+        expect(scan.exempted, isNotEmpty,
+            reason: 'the toolbar\'s disabled buttons are on show');
+        for (final skipped in scan.exempted) {
+          expect(skipped.reason, tomContrastDisabled, reason: '$skipped');
+        }
         await expectTomShot(
           tester,
-          // The tab's content — Forge's own chrome is Forge's to photograph.
-          shot: find.byType(WebworkAppScope).last,
+          shot: window,
           content: find.byType(WebworkSectionEditor),
           marker: 'Ships come in at dawn.',
           reason: 'the section body is drawn in its Forge tab',
