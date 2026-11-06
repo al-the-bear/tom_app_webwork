@@ -29,9 +29,9 @@ dependencies:
   # than re-exporting a minter, so each composition site depends on it directly
   # — the same call the app's document-creation flow makes.
   uuid: ^4.0.0
-  # The shared todo model and the *.todo.yaml file codec.
-  # The shared todo model and the *.todo.yaml codec (tom_modules).
-  tom_todo_model: ^1.0.1
+  # The shared todo model and the *.todo.yaml codec (tom_modules), at its
+  # latest version: every reader of todo files takes the newest fields.
+  tom_todo_model: ^1.3.0
   # The todo row, details editor and badges.
   tom_reusable_ui:
     path: ../reusable/tom_reusable_ui

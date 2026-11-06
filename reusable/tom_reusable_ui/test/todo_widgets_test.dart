@@ -138,6 +138,144 @@ void main() {
     });
   });
 
+  group('what the extension shows (qim_none-2)', () {
+    Widget row(TomTodo item, {bool readOnly = false}) {
+      final controller = TextEditingController(text: item.title);
+      final focus = FocusNode();
+      addTearDown(controller.dispose);
+      addTearDown(focus.dispose);
+      return _host(TomTodoRow(
+        item: item,
+        readOnly: readOnly,
+        controller: controller,
+        focusNode: focus,
+        onToggleDone: () {},
+        onCommitTitle: (_) {},
+      ));
+    }
+
+    testWidgets('a user_action todo wears 👤 and a purple title, editable '
+        'and read-only alike', (tester) async {
+      final item = TomTodo(id: 'u1', title: 'Look at it', userAction: true);
+      await tester.pumpWidget(row(item));
+      expect(find.byKey(const Key('tom-todo-user-action-u1')), findsOneWidget);
+      expect(find.text('👤'), findsOneWidget);
+      final surface =
+          Theme.of(tester.element(find.byType(TextField))).colorScheme.surface;
+      final purple = tomReadableOn(Colors.purple, surface);
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.style?.color, purple);
+
+      await tester.pumpWidget(row(item, readOnly: true));
+      expect(tester.widget<Text>(find.text('Look at it')).style?.color, purple);
+    });
+
+    testWidgets('a todo nobody has to do keeps the default title colour and no '
+        'mark', (tester) async {
+      await tester.pumpWidget(row(TomTodo(id: 'a1', title: 'Agent work')));
+      expect(find.byKey(const Key('tom-todo-user-action-a1')), findsNothing);
+      expect(tester.widget<TextField>(find.byType(TextField)).style?.color,
+          isNull);
+    });
+
+    testWidgets('a todo that blocks others wears ⛓️ with their number, and '
+        'its tooltip names them', (tester) async {
+      final item = TomTodo(
+          id: 'b1', title: 'Publish', blocking: ['c1', 'other/c2']);
+      await tester.pumpWidget(_host(TomTodoBadges(item: item)));
+      expect(find.text('⛓️ 2'), findsOneWidget);
+      final tip = tester.widget<Tooltip>(
+          find.byKey(const Key('tom-todo-blocks-b1')));
+      expect(tip.message, 'Blocks 2 todos:\nc1\nother/c2');
+      expect(TomTodoBadges.hasAny(item), isTrue);
+    });
+
+    Future<TomTodo?> openDetails(WidgetTester tester, TomTodo todo,
+        Future<void> Function() inDialog) async {
+      TomTodo? result;
+      tester.view.physicalSize = const Size(1200, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => result = await showTomTodoDetails(
+              context,
+              todo: todo,
+              candidates: const [
+                TomTodoCandidate(id: 'c1', title: 'Consume it', where: 'here'),
+              ],
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await inDialog();
+      await tester.tap(find.byKey(const Key('tom-todo-details-save')));
+      await tester.pumpAndSettle();
+      return result;
+    }
+
+    testWidgets('the details edit user_action', (tester) async {
+      final todo = TomTodo(id: 'd1', title: 'Decide');
+      final result = await openDetails(tester, todo, () async {
+        final toggle = find.byKey(const Key('tom-todo-details-user-action'));
+        await tester.ensureVisible(toggle);
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+      });
+      expect(result?.userAction, isTrue);
+      expect(todo.userAction, isFalse);
+    });
+
+    testWidgets('the details show what the todo blocks, read-only, and the '
+        'last answer as Markdown under its label', (tester) async {
+      final todo = TomTodo(
+        id: 'd2',
+        title: 'Publish',
+        blocking: ['c1', 'other/c9'],
+        lastAnswer: '## Published\n\nVersion **1.3.0** is on pub.dev.',
+      );
+      final result = await openDetails(tester, todo, () async {
+        final known = find.byKey(const Key('tom-todo-details-blocks-c1'));
+        expect(known, findsOneWidget);
+        expect(find.descendant(of: known, matching: find.text('Consume it')),
+            findsOneWidget, reason: 'a known todo is named by its title');
+        expect(find.byKey(const Key('tom-todo-details-blocks-other/c9')),
+            findsOneWidget, reason: 'one in another quest by its reference');
+        expect(tester.widget<Chip>(known).onDeleted, isNull,
+            reason: 'blocking is derived: it is not edited here');
+        final answer = find.byKey(const Key('tom-todo-details-last-answer'));
+        await tester.ensureVisible(answer);
+        expect(find.descendant(of: answer, matching: find.text('Answer')),
+            findsOneWidget);
+        expect(find.descendant(of: answer, matching: find.text('Published')),
+            findsOneWidget, reason: 'the heading is rendered, not shown raw');
+        expect(find.textContaining('##'), findsNothing);
+      });
+      expect(result?.blocking, ['c1', 'other/c9']);
+      expect(result?.lastAnswer, todo.lastAnswer);
+    });
+
+    testWidgets('a todo with neither shows no blocks list and no answer', (
+      tester,
+    ) async {
+      await openDetails(tester, TomTodo(id: 'd3', title: 'Plain'), () async {
+        expect(find.text('Blocks'), findsNothing);
+        expect(find.byKey(const Key('tom-todo-details-last-answer')),
+            findsNothing);
+      });
+    });
+
+    test('tomCopyTodoDetails carries user_action', () {
+      final to = TomTodo(id: 'x', title: 'x');
+      tomCopyTodoDetails(TomTodo(id: 'x', title: 'x', userAction: true), to);
+      expect(to.userAction, isTrue);
+    });
+  });
+
   group('readable colours', () {
     test('a tinted chip\'s foreground is readable on its background', () {
       final chip = tomTintedChip(Colors.orange, Colors.white);

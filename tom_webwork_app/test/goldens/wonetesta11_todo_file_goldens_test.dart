@@ -67,11 +67,14 @@ todos:
     due: "2026-10-20"
     tags:
       - beds
+    blocking:
+      - gx4_ajka-fence
   - id: gx2_ajka-water
     title: Water twice a week
     description: Mornings, before nine.
     status: not-started
     estimate: PT1H
+    user_action: true
   - id: gx3_ajka-compost
     title: Turn the compost
     description: The left bin first.
@@ -90,6 +93,10 @@ todos:
     description: From the usual shop.
     status: completed
     completed_date: "2026-10-02"
+    last_answer: |-
+      ## Ordered
+
+      Beans, peas and lettuce from **the usual shop**; delivery on Friday.
 ''',
   'garden/session-todo.mbp.garden.todo.yaml': '''quest: garden
 todos:
@@ -247,6 +254,48 @@ void main() {
     await settle(tester);
     expect(find.text('Which bin'), findsWidgets);
     await _shot(tester, 'details');
+  });
+
+  // What the VS Code extension shows on a todo and the shared widgets show
+  // too (qim_none-2): the todos a todo blocks, read-only, and the answer of
+  // the queue run that executed it, rendered.
+  _case('WONETESTA11-G6', 'the details of a todo that blocks another', (
+    tester,
+  ) async {
+    await _boot(tester);
+    await tester.tap(
+      find.descendant(
+        of: _row('gx1_ajka-plant'),
+        matching: find.byIcon(Icons.more_horiz),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('tom-todo-details')));
+    await settle(tester);
+    final blocks = find.byKey(const Key('tom-todo-details-blocks-gx4_ajka-fence'));
+    expect(blocks, findsOneWidget);
+    await tester.ensureVisible(blocks);
+    await _shot(tester, 'details_blocks');
+  });
+
+  _case('WONETESTA11-G7', 'the details of a todo with its last answer', (
+    tester,
+  ) async {
+    await _boot(tester);
+    await tester.tap(
+      find.descendant(
+        of: _row('gx5_ajka-order'),
+        matching: find.byIcon(Icons.more_horiz),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('tom-todo-details')));
+    await settle(tester);
+    final answer = find.byKey(const Key('tom-todo-details-last-answer'));
+    expect(find.descendant(of: answer, matching: find.text('Ordered')),
+        findsOneWidget);
+    await tester.ensureVisible(answer);
+    await _shot(tester, 'details_answer');
   });
 
   _case('WONETESTA11-G3', 'the board over the file, a column per status', (

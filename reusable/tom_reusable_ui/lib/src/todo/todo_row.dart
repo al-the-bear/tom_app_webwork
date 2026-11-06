@@ -12,6 +12,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
 
+import '../colour/readable_colour.dart';
 import 'todo_badges.dart';
 
 /// One todo rendered as a row: checkbox, title field, badges, row menu, and —
@@ -171,12 +172,18 @@ class _TomTodoRowState extends State<TomTodoRow> {
     final onSelectedChanged = widget.onSelectedChanged;
     final index = widget.index;
     final dragHandle = widget.dragHandle;
-    final title = Text(
-      item.title,
-      style: item.isDone
-          ? const TextStyle(decoration: TextDecoration.lineThrough)
-          : null,
-    );
+    // A todo that is the user's to do has a purple title, as in the VS Code
+    // extension, moved until it reads on the surface in either theme.
+    final titleColor = item.userAction
+        ? tomReadableOn(Colors.purple, Theme.of(context).colorScheme.surface)
+        : null;
+    final titleStyle = item.isDone || titleColor != null
+        ? TextStyle(
+            decoration: item.isDone ? TextDecoration.lineThrough : null,
+            color: titleColor,
+          )
+        : null;
+    final title = Text(item.title, style: titleStyle);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -233,11 +240,7 @@ class _TomTodoRowState extends State<TomTodoRow> {
                           border: InputBorder.none,
                           hintText: 'Todo',
                         ),
-                        style: item.isDone
-                            ? const TextStyle(
-                                decoration: TextDecoration.lineThrough,
-                              )
-                            : null,
+                        style: titleStyle,
                         // No rich-text toolbar binds to a title — it is a
                         // plain single-line string, and this is the whole editor
                         // for it.

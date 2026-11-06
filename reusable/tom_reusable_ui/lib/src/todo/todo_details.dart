@@ -1,8 +1,11 @@
 /// The todo details editor: every field of a todo in one place.
 ///
 /// The row stays a line — checkbox, title, badges — and this dialog is where a
-/// todo's facets are edited: status, priority, due date, estimate, tags, the
-/// description, the dependencies, blockers, decisions, scope and references.
+/// todo's facets are edited: whose it is, status, priority, due date,
+/// estimate, tags, the description, the dependencies, blockers, decisions,
+/// scope and references. What other todos it blocks and the last queue run's
+/// answer are shown, never edited: the first is derived, the second written
+/// by the run.
 /// It is one surface for every host: each opens it and writes what it returns
 /// through its own one write path, so a todo is edited the same way wherever
 /// it is shown.
@@ -13,6 +16,8 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
+
+import '../trail/trail_markdown.dart';
 
 /// A todo the dependency picker can offer: its id, its title, and where it
 /// lives, so two todos with the same title can be told apart.
@@ -35,6 +40,7 @@ void tomCopyTodoDetails(TomTodo from, TomTodo to) {
   to
     ..title = copy.title
     ..description = copy.description
+    ..userAction = copy.userAction
     ..status = copy.status
     ..priority = copy.priority
     ..due = copy.due
@@ -433,7 +439,18 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                SwitchListTile(
+                  key: const Key('tom-todo-details-user-action'),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('👤 Yours to do'),
+                  subtitle: const Text(
+                    'An agent only prepares and reports; a queue walk passes '
+                    'it by',
+                  ),
+                  value: _draft.userAction,
+                  onChanged: (v) => setState(() => _draft.userAction = v),
+                ),
+                const SizedBox(height: 8),
                 Text('Tags', style: theme.textTheme.labelLarge),
                 const SizedBox(height: 4),
                 Wrap(
@@ -521,6 +538,10 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                 ),
                 const SizedBox(height: 16),
                 ..._blockerFields(theme),
+                if (_draft.blocking.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  ..._blockingList(theme),
+                ],
                 const SizedBox(height: 16),
                 ..._decisionFields(theme),
                 const SizedBox(height: 16),
@@ -536,6 +557,11 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
                     border: OutlineInputBorder(),
                   ),
                 ),
+                if (_draft.lastAnswer case final answer?
+                    when answer.trim().isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  _lastAnswer(theme, answer),
+                ],
                 const SizedBox(height: 8),
                 _scopeTile(),
                 _referencesTile(),
@@ -624,6 +650,45 @@ class _TodoDetailsEditorState extends State<_TodoDetailsEditor> {
       ),
     ];
   }
+
+  /// The todos whose `blocked_by` names this one: derived, kept in step by
+  /// the todo writers, so shown here and never edited. A todo the candidates
+  /// know is named by its title, one in another quest by its reference.
+  List<Widget> _blockingList(ThemeData theme) => [
+        Text('Blocks', style: theme.textTheme.labelLarge),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final id in _draft.blocking)
+              Chip(
+                key: Key('tom-todo-details-blocks-$id'),
+                avatar: const Text('⛓️'),
+                label: Text(_candidate(id)?.title ?? id),
+              ),
+          ],
+        ),
+      ];
+
+  /// The final answer of the queue run that executed the todo (Markdown),
+  /// written by the run and replaced by the next one.
+  Widget _lastAnswer(ThemeData theme, String answer) => Container(
+        key: const Key('tom-todo-details-last-answer'),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          border: Border.all(color: theme.colorScheme.outlineVariant),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Answer', style: theme.textTheme.labelLarge),
+            const SizedBox(height: 4),
+            TomTrailMarkdown(answer),
+          ],
+        ),
+      );
 
   List<Widget> _decisionFields(ThemeData theme) => [
         Row(

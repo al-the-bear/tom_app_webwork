@@ -113,8 +113,9 @@ dev_dependencies:
   # The Workspace browser's filter presets, named by the integration test.
   tom_file_session:
     path: ../../tom_ai/modules/tom_file_session
-  # The shared todo model and the *.todo.yaml codec (tom_modules).
-  tom_todo_model: ^1.0.1
+  # The shared todo model and the *.todo.yaml codec (tom_modules), at its
+  # latest version: every reader of todo files takes the newest fields.
+  tom_todo_model: ^1.3.0
   # Calendar values: appointments, recurrence, occurrence edits, iCalendar.
   tom_calendar_model:
     path: ../../tom_ai/modules/tom_calendar_model
