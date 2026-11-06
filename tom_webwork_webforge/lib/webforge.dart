@@ -25,6 +25,7 @@ import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_forge_app/forge_suite.dart';
+import 'package:tom_specs_editor/tom_specs_editor.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -33,7 +34,8 @@ import 'package:tom_webwork_views/tom_webwork_views.dart';
 /// The application's name: the window title and the shell's.
 const webforgeAppName = 'Webforge';
 
-/// What Webforge adds to Tom Forge: the Webwork module.
+/// What Webforge adds to Tom Forge: the Webwork module, and the TomSpecs
+/// editor for spec documents ([webforgeTomSpecsEditor]).
 ///
 /// [dataDirectory] is this application's device-local directory: Webwork's
 /// D3 §1.1 settings container, the D3 §4 commit journal, the D11 queues, the
@@ -79,8 +81,34 @@ List<ForgeSuiteExtension> webforgeExtensions({
         formulaBackend: formulaBackend,
       ),
     ],
+    fileEditorAlternatives: (_) => [webforgeTomSpecsEditor()],
   ),
 ];
+
+/// The id of the TomSpecs editor among a file's Open With choices.
+const webforgeTomSpecsEditorId = 'tomspecs';
+
+/// The TomSpecs document editor, offered for a `*.docspecs.yaml` or
+/// `*.tomspecs.yaml` beside the YAML editor (Open With): the spec model is
+/// read once, from the editor package's asset, when it is first opened.
+ForgeFileEditorAlternative webforgeTomSpecsEditor({
+  Future<SpecModel> Function()? model,
+}) {
+  Future<SpecModel>? loaded;
+  return ForgeFileEditorAlternative(
+    id: webforgeTomSpecsEditorId,
+    label: 'TomSpecs Editor',
+    description: 'Edit the specification as a document',
+    icon: Icons.article_outlined,
+    matches: isTomSpecsFile,
+    build: (uri, shell) => SpecFileEditor(
+      uri: uri,
+      fileSystem: shell.fileSystem,
+      model: loaded ??= (model ??
+              () => loadSpecModelFromAsset(key: specModelPackageAssetKey))(),
+    ),
+  );
+}
 
 /// The Webwork module of a composed [suite].
 @visibleForTesting

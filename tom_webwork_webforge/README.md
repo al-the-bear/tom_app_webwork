@@ -18,6 +18,13 @@ on Forge, and nothing in Forge depends on either (D12 §8).
   `WebworkForgeModule`, which adds the Webwork full-screen application
   (`webwork`) after the tom_forge application, and whose section editors and
   views Forge's applications open too.
+- **The TomSpecs editor, for spec documents** (`webforgeTomSpecsEditor`). A
+  `*.docspecs.yaml` or `*.tomspecs.yaml` opens in Forge's YAML editor; Open
+  With offers the TomSpecs document editor (`tom_specs_editor`'s
+  `SpecFileEditor`) beside it, which edits the file over the spec model the
+  editor package carries and saves it back through Forge. The TomSpecs editor
+  itself, as an app, has no quest applications: quests are worked in Tom Forge
+  and Webforge.
 - **The process-level choices**, made in `main.dart` before the first frame,
   as the standalone root makes them: the D35 §6 audit stream
   (`openWebworkAuditLog`), D33 §3's analyzer-backed script editor over this

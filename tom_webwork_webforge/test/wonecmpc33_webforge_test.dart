@@ -142,6 +142,9 @@ void main() {
     // quest): their factory is registered, so the quest applications open at
     // the last exit come back, and the Open Quest picker is there.
     expect(shell.applications.hasFactory(questApplicationKind), isTrue);
+    // The TomSpecs editor is offered for spec documents (qim_none-9).
+    expect(suite.fileEditorsModule.alternatives.map((a) => a.id),
+        contains(webforgeTomSpecsEditorId));
     expect(shell.isActionEnabled(forgeOpenQuestActionId), isTrue);
     expect(find.byType(ForgeShellScaffold), findsOneWidget);
     expect(shell.applications.active?.id, forgeApplicationId);

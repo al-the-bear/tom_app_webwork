@@ -22,6 +22,11 @@ dependencies:
   # reached in the permitted direction (Webwork -> Forge, D12 §8).
   tom_forge_app:
     path: ../../tom_forge/tom_forge_app
+  # The TomSpecs document editor, offered for a `*.docspecs.yaml` /
+  # `*.tomspecs.yaml` beside the YAML editor (Open With). BSD-3, reached in the
+  # permitted direction.
+  tom_specs_editor:
+    path: ../../tom_forge/tom_specs_editor
   # Webwork in Forge: WebworkForgeModule, which adds the Webwork full-screen
   # application, and the settings opener over this application's directory.
   tom_webwork_forge:

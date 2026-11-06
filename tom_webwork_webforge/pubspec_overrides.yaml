@@ -16,3 +16,13 @@
 dependency_overrides:
   tom_doc_scanner:
     path: ../../tom_ai/ai_build/tom_doc_scanner
+  # The same unification for the TomSpecs editor: it reaches `tom_spec_engine`
+  # → `tom_som_dart_v0`, whose pubspec declares the hosted
+  # `tom_som_dart_runtime`, while the editor depends on the same package by
+  # path — two sources for one published package, not a missing API.
+  tom_som_dart_runtime:
+    path: ../../tom_ai/ai_build/tom_som_dart_runtime
+  # And `tom_crypto`: `tom_webwork_core` takes it by path, `tom_core_kernel`
+  # (reached through the TomSpecs editor's engine) as hosted.
+  tom_crypto:
+    path: ../../tom_ai/basics/tom_crypto

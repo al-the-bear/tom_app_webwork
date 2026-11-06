@@ -165,6 +165,7 @@ original authors published.
 | `tom_file_session` | Tom workspace, `tom_ai/modules/tom_file_session`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_workspace`, `_app`; `tom_reusable_ui` — the per-file editing session the file editors edit through, the tree filter with its presets, and the `.env` codec |
 | `tom_forge_ui` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_forge`; `_webforge` in tests |
 | `tom_forge_app` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_webforge` — Tom Forge as a library: its modules, the tom_forge application, the launcher an app built on Forge starts from, and the Dart editor's summaries it carries |
+| `tom_specs_editor` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_webforge` — the TomSpecs document editor, offered for a `*.docspecs.yaml` / `*.tomspecs.yaml` beside the YAML editor |
 | `tom_editors_shared` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_forge` |
 | `tom_dart_editor` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_views`, `tom_webwork_app`, `tom_webwork_web`, `tom_webwork_webforge` |
 
