@@ -12,32 +12,30 @@
 /// It matters because it is the first thing a new user does: point Webwork at a
 /// repository they just made and press save.
 ///
-/// ## These tests have never executed
+/// ## What the runs have answered
 ///
-/// **WONEPRPB37-L1, L2 and L3 have not run once, anywhere.** Nothing below is a
-/// finding; each is a question the suite is written to answer and has not yet
-/// answered. The reason is a credential, not a defect: creating and deleting
-/// repositories needs a token that no fleet machine holds. Measured
-/// 2026-09-28, `GITHUB_TEST_ADMIN_TOKEN` is set on none of mbp, bomber,
-/// bigbeast or legiondary01, and the shared fleet token (classic, `repo` without
-/// `delete_repo`) is refused by the preflight before anything is created — so
-/// the suite reports **skipped**, naming the variable, and the bootstrap path is
-/// verified offline only (WONEPRP11-01..03 against `FakeGitHubServer`). Minting
-/// the token is a human act on the account's settings page; until it is done,
-/// read every test title below as the *expected* answer, not an observed one.
+/// **First run, 2026-11-06** (mbp, a fine-grained `GITHUB_TEST_ADMIN_TOKEN` of
+/// the test account `al-the-bear-automated`): **L1, L2 and L3 passed**, each
+/// repository was created and deleted (the account held only its three
+/// permanent repositories afterwards), and the tests took 21 s, 22 s and 37 s
+/// end to end. The account's new-repository default was not changed for the
+/// run — the setting is on the web settings page only — and every repository
+/// of the account declares `main`, so L1 shows the save lands on the declared
+/// branch and says nothing yet about whether `main` is assumed (question 1
+/// below).
 ///
-/// The one fact here that *was* observed on the real service is the precondition
-/// the whole path rests on: a repository with no commits refuses every git-data
-/// write with `409`, so the contents API has to author the first commit.
+/// The precondition the whole path rests on was observed before the suite
+/// ran: a repository with no commits refuses every git-data write with `409`,
+/// so the contents API has to author the first commit.
 ///
-/// The three open questions:
+/// The three questions, and what each answer says:
 ///
 /// 1. Does the contents API create the repository's **declared** default
 ///    branch, or `main` regardless? [WONEPRPB37-L1] compares the branch that
 ///    appears against the `default_branch` GitHub declared while the repository
 ///    still had none.
 ///
-///    **Even once it runs, that comparison discriminates only on an account
+///    **That comparison discriminates only on an account
 ///    whose new-repository default is not `main`, and a test cannot arrange
 ///    one.** GitHub refuses to change `default_branch` on a repository with no
 ///    commits — `422`, "Cannot update default branch for an empty repository.
@@ -57,13 +55,13 @@
 /// 2. What happens when the locator names a branch that is **not** the default?
 ///    [WONEPRPB37-L2] expects the repository to end with two unrelated
 ///    histories — the initializing commit on the default branch, and a separate
-///    root commit on the named one. That is what the offline fake encodes; the
-///    real service has not been asked.
+///    root commit on the named one. That is what the offline fake encodes, and
+///    the real service answered the same on 2026-11-06.
 /// 3. Does a second device, saving into the repository the first one just
 ///    initialized, see the commit and **not** bootstrap again? [WONEPRPB37-L3]
 ///    counts initializing commits to find out. The risk it is written against is
 ///    replica lag: a second device whose read misses the first commit would
-///    take the empty-repository path a second time.
+///    take the empty-repository path a second time. On 2026-11-06 it did not.
 ///
 /// ## Running it
 ///

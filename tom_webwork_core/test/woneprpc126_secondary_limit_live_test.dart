@@ -51,8 +51,13 @@
 /// * block, 2026-10-07 (23:12 UTC the evening before) — one run: 81 comments
 ///   in 13 s; no `Retry-After`; **cleared by 71 s** at the first probe. A
 ///   git-data commit went through during it.
+/// * throttle, 2026-11-06 — 904 reads in 34 s (893 `304`); **cleared by 67 s**
+///   at the first probe.
+/// * block, 2026-11-06 — one run: 83 comments in 19 s; no `Retry-After`;
+///   **cleared by 71 s** at the first probe. A git-data commit went through
+///   during it.
 ///
-/// Seven of seven blocks, on three days, were over within two minutes for a
+/// Eight of eight blocks, on four days, were over within two minutes for a
 /// client that stopped at the first refusal, which is why
 /// `TomBackoffPolicy.blockFallback` is five minutes: the D11 Issues store
 /// pauses for it (woneprpd161), and one that kept sending was earlier seen to
