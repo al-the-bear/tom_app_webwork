@@ -10,6 +10,10 @@ repository: https://github.com/al-the-bear/tom_app_webwork
 environment:
   sdk: ^3.10.8
 
+# Workspace packages are taken by relative path: the workspace is one tree,
+# always cloned whole, and its packages are developed together. A package
+# reaches pub.dev through the staged copy (`_bin/publishing/`), which writes
+# these paths as version constraints in the published pubspec.
 dependencies:
   # KDBX storage: the record store, the settings container and its groups,
   # the KDBX key binding.
@@ -34,10 +38,6 @@ dependencies:
   # in an io build, its rolling file sink.
   tom_basics: ">=3.3.0"
   archive: ^4.0.0
-  # SHA-256: the D21 asset id and the D32 §6.1 script source hash. One hash
-  # implementation for the whole product, in the package every other one
-  # depends on. Pure Dart, so the default barrel stays web-linkable.
-  crypto: ^3.0.7
   # `@internal` on `WebworkSection`'s apply-hand: the D2 §2.3 write path is
   # unreachable from outside this package by analyzer warning, and unreachable
   # from inside it by `tool/package_seams.dart`.
@@ -71,13 +71,10 @@ dependencies:
   # Calendar values: appointments, recurrence, occurrence edits, iCalendar.
   tom_calendar_model:
     path: ../../tom_ai/modules/tom_calendar_model
-  # The shared todo model and the *.todo.yaml file codec.
   # The shared todo model and the *.todo.yaml codec (tom_modules).
   tom_todo_model: ^1.0.1
 
 dev_dependencies:
-  tom_file_system:
-    path: ../../tom_ai/basics/tom_file_system
   # The seam engine the audit's rules are written in (tool/package_seams.dart).
   tom_build_base: ^2.17.0
   # The unreferenced-export audit the real-tree test runs over buildkit.yaml's

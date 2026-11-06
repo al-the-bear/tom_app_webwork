@@ -34,12 +34,13 @@ dependencies:
   # The editing-surface marker a host reads the keyboard focus from.
   tom_reusable_ui:
     path: ../reusable/tom_reusable_ui
-  yaml: ^3.1.0
   # The formula engine: grammar, function library, recalculation, lowering.
   tom_formula:
     path: ../../tom_ai/modules/tom_formula
 
 dev_dependencies:
+  # The tests read the stored body back as YAML.
+  yaml: ^3.1.0
   tom_basics: ">=3.3.0"
   flutter_test:
     sdk: flutter

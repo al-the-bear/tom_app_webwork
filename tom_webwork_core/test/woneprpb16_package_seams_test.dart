@@ -248,9 +248,8 @@ void main() {
 
     test(
         'WONEPRPD74-S1: the default barrel reaching an HTTP stack is caught, '
-        'and its one hash dependency is not (S26) [1001]', () {
-      // `crypto` is the default barrel's SHA-256 — the D21 asset id and the
-      // D32 script source hash — and pure Dart, so it links on the web. Its
+        'and a pure-Dart dependency beside it is not (S26) [1001]', () {
+      // `crypto` stands for a pure-Dart package, which links on the web. Its
       // presence beside the banned import is what shows the rule is about
       // what a package *does*, not about its name.
       final root = fixture({

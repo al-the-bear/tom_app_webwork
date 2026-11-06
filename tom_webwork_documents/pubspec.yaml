@@ -36,9 +36,10 @@ dependencies:
   # The editing-surface marker a host reads the keyboard focus from.
   tom_reusable_ui:
     path: ../reusable/tom_reusable_ui
-  yaml: ^3.1.0
 
 dev_dependencies:
+  # The tests read the stored body back as YAML.
+  yaml: ^3.1.0
   # KDBX storage: the record store, the settings container and its groups,
   # the KDBX key binding.
   tom_kdbx_store:
