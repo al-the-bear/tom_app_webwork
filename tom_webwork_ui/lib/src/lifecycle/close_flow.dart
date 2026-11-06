@@ -217,10 +217,33 @@ Future<int> runWebworkSaveAll(BuildContext context) async {
 /// browser tab's `beforeunload` — where [runWebworkExitGuard] asks the two
 /// halves separately.
 bool webworkWorkAtRisk(WebworkAppState app) =>
-    app.workspace.hasDirtyDocuments ||
-    (app.workspaceHost?.dirtyFiles.isNotEmpty ?? false) ||
-    app.sync.aggregate.pendingCount > 0 ||
-    (app.annotations?.offlineFailureCount ?? 0) > 0;
+    webworkWorkAtRiskReason(app) != null;
+
+/// What [webworkWorkAtRisk] finds, one sentence per kind of work, or null
+/// when nothing is at risk: the reason a host that asks once for every
+/// application (Tom Forge's quit, through the Webwork application's
+/// `closing`) shows for Webwork.
+String? webworkWorkAtRiskReason(WebworkAppState app) {
+  String count(int n, String one, String many) => n == 1 ? one : '$n $many';
+  final documents = app.workspace.dirtyDocuments.length;
+  final files = app.workspaceHost?.dirtyFiles.length ?? 0;
+  final commits = app.sync.aggregate.pendingCount;
+  final annotations = app.annotations?.offlineFailureCount ?? 0;
+  final lines = [
+    if (documents > 0)
+      '${count(documents, 'One document has', 'documents have')} unsaved '
+          'changes.',
+    if (files > 0)
+      '${count(files, 'One file has', 'files have')} unsaved changes.',
+    if (commits > 0)
+      '${count(commits, 'One saved change is', 'saved changes are')} not yet '
+          'sent to the remote.',
+    if (annotations > 0)
+      '${count(annotations, 'One section has', 'sections have')} comments or '
+          'tasks not yet delivered.',
+  ];
+  return lines.isEmpty ? null : lines.join(' ');
+}
 
 /// Whether the app may exit (D4 §4.5).
 ///

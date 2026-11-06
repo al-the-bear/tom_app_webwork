@@ -178,6 +178,13 @@ another application is shown, so switching back finds the shell as it was. On
 `deactivate` the application stays in the registry and its view says Webwork
 is not active.
 
+Quitting Forge asks one question for everything it shows. The hosted shell
+does not guard the exit itself (`WebworkShell(guardsExit: false)`); the
+application's lifecycle (`WebworkApplicationLifecycle`) answers Forge's quit,
+and a close of the application, with `webworkWorkAtRiskReason` — unsaved
+documents and file tabs, changes not yet sent, annotations not yet delivered —
+and Forge's quit dialog lists it with the other applications' objections.
+
 Every document of the session has exactly one Forge tab, however it arrived —
 Forge's open command, the shell's Open or New, a Save as that moved it. The
 module makes, moves and closes the tabs by following the session workspace,

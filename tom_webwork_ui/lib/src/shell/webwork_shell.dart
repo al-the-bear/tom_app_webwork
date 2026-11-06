@@ -39,7 +39,14 @@ import 'phone_shell.dart';
 /// means an affordance has quietly disabled itself, which is worth saying once
 /// and never worth blocking on.
 class WebworkShell extends StatefulWidget {
-  const WebworkShell({super.key});
+  const WebworkShell({super.key, this.guardsExit = true});
+
+  /// Whether the shell answers the platform's exit request with D4 §4.5's
+  /// exit guard. True where Webwork is the app; false where a host asks one
+  /// question for everything it shows (Tom Forge's quit, to which the Webwork
+  /// application answers through its lifecycle's `closing`), so the user is
+  /// not asked twice.
+  final bool guardsExit;
 
   @override
   State<WebworkShell> createState() => _WebworkShellState();
@@ -66,6 +73,7 @@ class _WebworkShellState extends State<WebworkShell> {
   bool _exiting = false;
 
   Future<AppExitResponse> _onExitRequested() async {
+    if (!widget.guardsExit) return AppExitResponse.exit;
     if (_exiting || !mounted) return AppExitResponse.cancel;
     _exiting = true;
     try {

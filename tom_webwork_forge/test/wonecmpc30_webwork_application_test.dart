@@ -12,6 +12,8 @@
 @Timeout(Duration(minutes: 5))
 library;
 
+import 'dart:ui' show AppExitResponse;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_agentic/agent_sdk.dart';
@@ -374,6 +376,55 @@ void main() {
 
       module.deactivate();
       await tester.pump(const Duration(seconds: 1));
+    },
+  );
+
+  testWidgets(
+    'WONECMPC30-Q: quitting Forge asks once — the Webwork application objects '
+    'through its lifecycle with an unsaved document, and the shell inside '
+    'Forge raises no exit prompt of its own (qim_none-2) [1106]',
+    (tester) async {
+      final hosted = _Hosted.create(tester);
+      await tester.pumpWidget(hosted.widget());
+      hosted.shell.applications.activate(webworkApplicationId);
+      await tester.pumpAndSettle();
+      final application = hosted.module.webworkApplication!;
+      expect(await application.lifecycle.closing(application), isNull);
+
+      hosted.open();
+      hosted.app.workspace.documents[_locator]!.updateHeadline(_text, 'Beds');
+      await tester.pumpAndSettle();
+
+      final response = tester.binding.handleRequestAppExit();
+      await tester.pumpAndSettle();
+      final dialog = find.byKey(const Key('forge-quit-dialog'));
+      expect(dialog, findsOneWidget);
+      expect(
+        find.descendant(of: dialog, matching: find.text('Webwork')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: dialog,
+          matching: find.text('One document has unsaved changes.'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('forge-quit-cancel')));
+      await tester.pumpAndSettle();
+      // The exit request asks every listener in turn: Webwork's own exit
+      // prompts — the unsaved-document question and the not-yet-sent
+      // warning — would follow Forge's here, and are not raised.
+      for (final key in [
+        'webwork-dirty-plain',
+        'webwork-dirty-with-resolution',
+        'webwork-pending-on-exit',
+      ]) {
+        expect(find.byKey(Key(key)), findsNothing, reason: key);
+      }
+      expect(await response, AppExitResponse.cancel);
+      expect(dialog, findsNothing);
+      await hosted.close(tester);
     },
   );
 

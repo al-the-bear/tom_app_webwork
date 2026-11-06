@@ -804,6 +804,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
         title: 'Webwork',
         icon: Icons.account_tree_outlined,
         layout: FullScreenLayout(view: WebworkApplicationView(_appState)),
+        lifecycle: WebworkApplicationLifecycle(_appState),
       );
       shell.applications.add(application);
     }

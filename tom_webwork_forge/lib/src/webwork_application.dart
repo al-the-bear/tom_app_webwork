@@ -56,6 +56,25 @@ class WebworkApplicationView extends ForgeView {
   Widget buildCopy(BuildContext context) => buildMain(context);
 }
 
+/// The lifecycle of the Webwork full-screen application: asked to close —
+/// and so asked when Forge quits — it objects with what
+/// [webworkWorkAtRiskReason] finds (unsaved documents and file tabs, changes
+/// not yet sent, annotations not yet delivered). The shell inside Forge does
+/// not guard the exit itself ([WebworkShell.guardsExit] false), so Forge's one
+/// quit dialog is the only question.
+class WebworkApplicationLifecycle extends ForgeApplicationLifecycle {
+  WebworkApplicationLifecycle(this.state);
+
+  /// The session state; null while the module is not active.
+  final ValueListenable<WebworkAppState?> state;
+
+  @override
+  Future<String?> closing(ForgeApplication application) async {
+    final app = state.value;
+    return app == null ? null : webworkWorkAtRiskReason(app);
+  }
+}
+
 class _WebworkApplicationShell extends StatelessWidget {
   const _WebworkApplicationShell({required this.app});
 
@@ -80,7 +99,7 @@ class _WebworkApplicationShell extends StatelessWidget {
           state: app,
           child: const Scaffold(
             key: Key('webwork-application'),
-            body: WebworkShell(),
+            body: WebworkShell(guardsExit: false),
           ),
         ),
       );

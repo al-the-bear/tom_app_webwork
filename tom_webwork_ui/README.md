@@ -1279,7 +1279,10 @@ through the shell's `AppLifecycleListener`: every dirty document first, then —
 in a separate dialog that allows quitting — commits and annotations not yet
 delivered, since both survive a restart. `webworkWorkAtRisk` is the one
 question for a host with no dialogs of its own; the browser root asks it from
-`beforeunload`.
+`beforeunload`. `webworkWorkAtRiskReason` says the same in a sentence per kind
+of work, for a host that asks one question for everything it shows: inside
+Tom Forge the shell is built with `WebworkShell(guardsExit: false)` and the
+Webwork application answers Forge's quit through its lifecycle's `closing`.
 
 **File tabs (D36 §6.2).** A file tab's unsaved work is its host's
 (`WebworkWorkspaceHost.isDirty` / `dirtyFiles` / `save` / `settle`), and every

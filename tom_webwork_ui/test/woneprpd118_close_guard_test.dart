@@ -392,6 +392,29 @@ void main() {
       },
     );
 
+    test(
+      'WONEPRPD118-13: the reason names each kind of work at risk, and is null '
+      'when none is (qim_none-2: what Tom Forge\'s quit shows for Webwork)',
+      () async {
+        final state = await _state([locatorA], sync: _PendingSync(2));
+        addTearDown(state.dispose);
+        expect(
+          webworkWorkAtRiskReason(state),
+          '2 saved changes are not yet sent to the remote.',
+        );
+        state.workspace.documents[locatorA]!.updateHeadline(idChild, 'x');
+        expect(
+          webworkWorkAtRiskReason(state),
+          'One document has unsaved changes. 2 saved changes are not yet '
+          'sent to the remote.',
+        );
+
+        final clean = await _state([locatorA]);
+        addTearDown(clean.dispose);
+        expect(webworkWorkAtRiskReason(clean), isNull);
+      },
+    );
+
     testWidgets('WONEPRPD118-10: nothing unsaved or pending exits at once '
         '[0930]', (tester) async {
       final state = await tester.runAsync(() => _state([locatorA]));
