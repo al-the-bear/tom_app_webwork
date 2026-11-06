@@ -14,7 +14,8 @@
 ///   application's device data lives, the D13 transports, the D33 script
 ///   editor, the D34 formula backend and the D35 audit stream.
 ///
-/// The quest extension's modules join [webforgeExtensions] as they land.
+/// The quest applications are Forge's own (`ForgeSuite.questsModule`): Webforge
+/// has them as every app built on Forge does, and adds nothing for them.
 library;
 
 import 'dart:io';

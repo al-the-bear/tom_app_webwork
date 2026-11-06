@@ -130,8 +130,19 @@ void main() {
 
     expect(shell.applications.all.map((a) => a.id),
         [forgeApplicationId, webworkApplicationId]);
-    expect(shell.modules.allModules,
-        containsAll(<ForgeModule>[suite.shellModule, suite.appModule, webwork]));
+    expect(
+        shell.modules.allModules,
+        containsAll(<ForgeModule>[
+          suite.shellModule,
+          suite.appModule,
+          suite.questsModule,
+          webwork,
+        ]));
+    // Forge's quest applications come with Forge (qim_none-4, tom_forge
+    // quest): their factory is registered, so the quest applications open at
+    // the last exit come back, and the Open Quest picker is there.
+    expect(shell.applications.hasFactory(questApplicationKind), isTrue);
+    expect(shell.isActionEnabled(forgeOpenQuestActionId), isTrue);
     expect(find.byType(ForgeShellScaffold), findsOneWidget);
     expect(shell.applications.active?.id, forgeApplicationId);
     expect(
