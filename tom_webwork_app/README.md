@@ -245,9 +245,9 @@ package on the editor's transitive path — resolved from this app's package
 configuration, so `tom_dart_editor`, `tom_editors_shared`, `tom_forge_core`,
 the webview fork and everything pub.dev supplies below them — and fails on a
 missing or non-permissive one (§3.6). A package of the Flutter SDK is judged
-by the SDK's licence. The audit is `tom_webwork_testkit`'s
-(`editor_licence_path.dart`); Webforge runs it over the packages it resolves. Run `flutter pub get` first: the configuration is what it
-reads.
+by the SDK's licence. The audit is `tom_test_support`'s
+(`licence_audit.dart`); Webforge runs it over the packages it resolves. Run
+`flutter pub get` first: the configuration is what it reads.
 
 ## The on-disk cache (D3 §3)
 

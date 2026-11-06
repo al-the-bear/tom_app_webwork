@@ -8,7 +8,7 @@
 /// from `tom_dart_editor`, transitively, and fails on one that is missing or
 /// that does not grant the permissive terms a GPL/AGPL product can take in.
 ///
-/// The audit is `tom_webwork_testkit`'s (`editor_licence_path.dart`), run here
+/// The audit is `tom_test_support`'s (`licence_audit.dart`), run here
 /// over the packages this application resolves; Webforge runs it over its
 /// own.
 library;
@@ -17,16 +17,16 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:tom_test_support/licence_audit.dart';
 import 'package:tom_test_support/roots.dart';
-import 'package:tom_webwork_testkit/editor_licence_path.dart';
 
 void main() {
   group('WONEQR49-2 — D33 §3.6 the editor path is licensed', () {
     test(
         'WONEQR49-2a: every package on the script editor\'s transitive path '
         'carries a permissive LICENSE', () {
-      final packages = resolvedPackages('tom_webwork_app');
-      final path = transitivePath('tom_dart_editor', packages);
+      final packages = tomResolvedPackages('tom_webwork_app');
+      final path = tomLinkedPackages('tom_dart_editor', packages);
       final names = path.map((e) => e.name).toSet();
 
       // Anti-vacuity: the four packages D33 names are on the path walked.
@@ -39,7 +39,7 @@ void main() {
             'flutter_inappwebview',
           ]));
 
-      final audit = auditLicences(path);
+      final audit = tomAuditLicences(path, admitted: TomLicence.permissive);
       expect(audit.problems, isEmpty, reason: audit.problems.join('\n'));
       expect(audit.granted.keys.toSet(), names);
 
@@ -49,12 +49,12 @@ void main() {
         'tom_editors_shared',
         'tom_forge_core',
       ]) {
-        expect(audit.granted[forge], PermissiveLicence.bsd3, reason: forge);
+        expect(audit.granted[forge], TomLicence.bsd3, reason: forge);
       }
-      expect(audit.granted['flutter_inappwebview'], PermissiveLicence.apache2);
+      expect(audit.granted['flutter_inappwebview'], TomLicence.apache2);
       for (final platform
           in names.where((n) => n.startsWith('flutter_inappwebview_'))) {
-        expect(audit.granted[platform], PermissiveLicence.apache2,
+        expect(audit.granted[platform], TomLicence.apache2,
             reason: platform);
       }
     });
@@ -74,7 +74,7 @@ void main() {
         return dir;
       }
 
-      final path = <PathPackage>[
+      final path = <TomLinkedPackage>[
         (
           name: 'granted',
           root: make('granted',
@@ -95,8 +95,8 @@ void main() {
           sdk: false,
         ),
       ];
-      final audit = auditLicences(path);
-      expect(audit.granted, {'granted': PermissiveLicence.mit});
+      final audit = tomAuditLicences(path, admitted: TomLicence.permissive);
+      expect(audit.granted, {'granted': TomLicence.mit});
       expect(audit.problems, hasLength(3));
       expect(audit.problems[0], contains('bare'));
       expect(audit.problems[0], contains('carries no LICENSE'));

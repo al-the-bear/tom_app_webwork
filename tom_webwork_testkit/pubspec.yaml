@@ -13,8 +13,6 @@ environment:
 
 dependencies:
   path: ^1.9.0
-  # Each package's pubspec, read by the editor licence-path audit.
-  yaml: ^3.1.2
   # The Dart CLI the check spawns, and the workspace scratch folder it builds
   # in.
   tom_test_support:
