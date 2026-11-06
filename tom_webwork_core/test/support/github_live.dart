@@ -871,6 +871,9 @@ class LiveGitHubLock {
     } on GitHubException {
       // Already gone, or unreachable: a lock nobody moves goes stale and is
       // broken by the next waiter, which is exactly the crashed-run path.
+    } on http.ClientException {
+      // The network itself is down (a DNS failure, a dropped connection —
+      // `package:http` reports a socket error so): the same stale path.
     } finally {
       _released = true;
       if (_ownsClient) _client.close();
@@ -916,6 +919,11 @@ class LiveGitHubLock {
           'over after it stopped moving');
     } on GitHubException {
       // A transient failure: the next beat tries again, well inside staleAfter.
+    } on http.ClientException {
+      // The network dropped (`package:http` reports a socket error so). A beat
+      // runs on a timer nobody awaits, so an error escaping here would fail
+      // the `setUpAll` that took the lock, whatever the suite measured; the
+      // next beat tries again, well inside staleAfter.
     }
   }
 

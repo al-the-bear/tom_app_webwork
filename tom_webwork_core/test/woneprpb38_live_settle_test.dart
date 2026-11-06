@@ -33,6 +33,7 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_github_api/tom_github_api.dart';
@@ -425,5 +426,76 @@ void main() {
       await other.release();
       expect(head(), isNull);
     });
+
+    // A heartbeat runs on a timer nobody awaits, so whatever it throws lands
+    // in the zone of the `setUpAll` that took the lock: a DNS failure in the
+    // scale run of 2026-11-06 failed a run whose every stage had passed. A
+    // dropped connection is the transient failure the next beat recovers
+    // from, well inside `staleAfter`.
+    test(
+        'QIMLIVE2-1: a heartbeat that loses the network neither throws nor '
+        'loses the lock, and the next one moves it [0928]', () async {
+      final transport = _SwitchableClient(server.client);
+      final client = GitHubApiClient(
+        token: 'test-token',
+        httpClient: transport,
+        baseUrl: FakeGitHubServer.baseUrl,
+        retryPolicy: GitHubRetryPolicy.none,
+        minMutativeInterval: Duration.zero,
+      );
+      final lock = await take('suite-offline', client,
+          heartbeat: const Duration(hours: 1));
+      final before = head();
+
+      transport.offline = true;
+      await lock.beatForTest();
+      expect(lock.lost, isFalse);
+      expect(head(), before, reason: 'nothing reached the remote');
+
+      transport.offline = false;
+      await lock.beatForTest();
+      expect(head(), isNot(before), reason: 'the next beat moves the ref');
+      await lock.release();
+      expect(head(), isNull);
+    });
+
+    test(
+        'QIMLIVE2-2: a release that cannot reach the remote returns and leaves '
+        'the lock to go stale [0928]', () async {
+      final transport = _SwitchableClient(server.client);
+      final client = GitHubApiClient(
+        token: 'test-token',
+        httpClient: transport,
+        baseUrl: FakeGitHubServer.baseUrl,
+        retryPolicy: GitHubRetryPolicy.none,
+        minMutativeInterval: Duration.zero,
+      );
+      final lock = await take('suite-offline', client,
+          heartbeat: const Duration(hours: 1));
+
+      transport.offline = true;
+      await lock.release();
+      expect(head(), isNotNull,
+          reason: 'unreachable: the ref stays, and the next waiter breaks it '
+              'once it has not moved for staleAfter');
+    });
   });
+}
+
+/// An HTTP client that fails every request the way a dropped connection does
+/// (`package:http` reports a socket error as a [http.ClientException]) while
+/// [offline] is set.
+class _SwitchableClient extends http.BaseClient {
+  final http.Client _inner;
+  bool offline = false;
+
+  _SwitchableClient(this._inner);
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    if (offline) {
+      throw http.ClientException('Failed host lookup: offline', request.url);
+    }
+    return _inner.send(request);
+  }
 }

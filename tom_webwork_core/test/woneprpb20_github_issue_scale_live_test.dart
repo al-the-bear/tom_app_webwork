@@ -226,7 +226,8 @@ class Measurement {
 
   @override
   String toString() => '$what: $requests requests '
-      '($searches search, $throttled throttled) '
+      '($searches search, $throttled throttled'
+      '${throttled > 0 ? ', $throttledSearches of them searches' : ''}) '
       'in ${(elapsed.inMilliseconds / 1000).toStringAsFixed(1)} s';
 }
 
