@@ -93,6 +93,8 @@ const probeTitle = 'Webwork secondary-limit probe (woneprpc126)';
 /// Found by label, not by title: the scratch repository holds hundreds of
 /// issues, and a title match on the first page would miss an old probe issue
 /// and mint a second one every run.
+/// Only an issue the token's own account opened is used (see setUpAll), so the
+/// burst never mails a person subscribed as the issue's author.
 const probeLabel = 'webwork-secondary-probe';
 
 /// Bursts are capped: a run that cannot earn a limit inside these bounds has
@@ -112,22 +114,26 @@ const probeEvery = Duration(minutes: 1);
 WebworkDocument sampleDoc() {
   final t0 = DateTime.utc(2026, 9, 28, 9);
   final doc = WebworkDocument(rootId: idRoot);
-  doc.attachSection(WebworkSection(
-    id: idRoot,
-    headline: 'Secondary limit probe',
-    type: WebworkSectionType.container,
-    created: t0,
-    modified: t0,
-    children: [WebworkChild(ref: WebworkRef(sectionId: idIntro))],
-  ));
-  doc.attachSection(WebworkSection(
-    id: idIntro,
-    headline: 'Body',
-    type: WebworkSectionType.text,
-    created: t0,
-    modified: t0,
-    content: {'text': 'v0'},
-  ));
+  doc.attachSection(
+    WebworkSection(
+      id: idRoot,
+      headline: 'Secondary limit probe',
+      type: WebworkSectionType.container,
+      created: t0,
+      modified: t0,
+      children: [WebworkChild(ref: WebworkRef(sectionId: idIntro))],
+    ),
+  );
+  doc.attachSection(
+    WebworkSection(
+      id: idIntro,
+      headline: 'Body',
+      type: WebworkSectionType.text,
+      created: t0,
+      modified: t0,
+      content: {'text': 'v0'},
+    ),
+  );
   return doc;
 }
 
@@ -138,7 +144,8 @@ void main() {
       'WONEPRPC126-LIVE',
       'the live secondary-limit probe',
       extraVars: ['$tomEarnSecondaryLimitVar=1', '$tomWideTokenVar=1'],
-      because: 'This suite deliberately earns an account-wide secondary rate '
+      because:
+          'This suite deliberately earns an account-wide secondary rate '
           'limit, refusing every other client of the token until it clears',
     );
     return;
@@ -166,12 +173,18 @@ void main() {
       suite: 'secondary',
     );
     branchMade = true;
-    final found = await observer.listIssues(
+    // Only an issue this token's own account opened: GitHub subscribes an
+    // issue's author to it, so a probe issue opened by a person mails that
+    // person once per burst comment — #711, opened by the owner's account,
+    // had sent 725 such mails by 2026-11-06. An issue the test account
+    // opened notifies nobody else.
+    final me = (await observer.credential()).login;
+    final found = (await observer.listIssues(
       owner: owner,
       repo: repo,
       state: 'all',
       labels: [probeLabel],
-    );
+    )).where((issue) => issue.user.login == me).toList();
     probeIssue = found.isNotEmpty
         ? found.first.number
         : (await observer.createIssue(
@@ -179,11 +192,11 @@ void main() {
             repo: repo,
             title: probeTitle,
             labels: [probeLabel],
-            body: 'Comment target for the woneprpc126 live test. Each run '
+            body:
+                'Comment target for the woneprpc126 live test. Each run '
                 'posts a burst of comments here to earn a secondary rate '
                 'limit on purpose.',
-          ))
-            .number;
+          )).number;
   });
 
   tearDownAll(() async {
@@ -216,30 +229,34 @@ void main() {
       try {
         await attempt();
         final cleared = DateTime.now().toUtc().difference(refusedAt);
-        line('OBSERVED: $what cleared after ${cleared.inSeconds}s '
-            '($probes probe(s))');
+        line(
+          'OBSERVED: $what cleared after ${cleared.inSeconds}s '
+          '($probes probe(s))',
+        );
         return cleared;
       } on GitHubSecondaryRateLimitException {
         wait = probeEvery;
       } on TomRateLimitException {
         wait = probeEvery;
       }
-      line('$what: probe $probes at '
-          '${DateTime.now().toUtc().difference(refusedAt).inSeconds}s still '
-          'refused');
+      line(
+        '$what: probe $probes at '
+        '${DateTime.now().toUtc().difference(refusedAt).inSeconds}s still '
+        'refused',
+      );
     }
-    fail('THE CREDENTIAL IS STILL REFUSED ($what) ${clearCap.inMinutes} '
-        'minutes after the burst. Anything using this token for that kind of '
-        'request will be refused until GitHub lifts it.');
+    fail(
+      'THE CREDENTIAL IS STILL REFUSED ($what) ${clearCap.inMinutes} '
+      'minutes after the burst. Anything using this token for that kind of '
+      'request will be refused until GitHub lifts it.',
+    );
   }
 
-  test(
-      'WONEPRPC126-L1: a real throttle on the storage path reaches the loop '
+  test('WONEPRPC126-L1: a real throttle on the storage path reaches the loop '
       'as a wait and defers the backend [0928]', () async {
-    final storage = TomGitHubStorage.withClient(GitHubApiClient(
-      token: token,
-      retryPolicy: GitHubRetryPolicy.none,
-    ));
+    final storage = TomGitHubStorage.withClient(
+      GitHubApiClient(token: token, retryPolicy: GitHubRetryPolicy.none),
+    );
     addTearDown(storage.close);
     final store = WebworkDocumentStore(
       backends: [storage],
@@ -257,8 +274,11 @@ void main() {
     final scheduler = TomSyncScheduler()..add(engine);
     addTearDown(scheduler.dispose);
     await engine.syncNow();
-    expect(engine.state, TomSyncState.clean,
-        reason: 'the document must be on the remote before the burst');
+    expect(
+      engine.state,
+      TomSyncState.clean,
+      reason: 'the document must be on the remote before the burst',
+    );
 
     // Earn it: unpaced conditional head reads, stopping at the first refusal.
     var sent = 0;
@@ -282,33 +302,55 @@ void main() {
     final earned = refusal;
     final counts = storage.requestCounts;
     if (earned == null) {
-      fail('no throttle after $sent conditional reads in '
-          '${refusedAt.difference(started).inSeconds}s — the points budget '
-          'moved, or the refusal is no longer recognised ($counts)');
+      fail(
+        'no throttle after $sent conditional reads in '
+        '${refusedAt.difference(started).inSeconds}s — the points budget '
+        'moved, or the refusal is no longer recognised ($counts)',
+      );
     }
-    line('L1 earned a ${earned.kind.name} limit after $sent reads in '
-        '${refusedAt.difference(started).inSeconds}s ($counts); resetAt '
-        '${earned.resetAt?.toIso8601String()}');
+    line(
+      'L1 earned a ${earned.kind.name} limit after $sent reads in '
+      '${refusedAt.difference(started).inSeconds}s ($counts); resetAt '
+      '${earned.resetAt?.toIso8601String()}',
+    );
 
     try {
-      expect(earned.kind, isNot(TomRateLimitKind.quota),
-          reason: 'a 304 costs no primary quota, so this must be a secondary '
-              'limit — a quota refusal here means the premise has changed');
-      expect(earned.resetAt, isNotNull,
-          reason: 'a refusal must carry a reset instant, stated or chosen');
+      expect(
+        earned.kind,
+        isNot(TomRateLimitKind.quota),
+        reason:
+            'a 304 costs no primary quota, so this must be a secondary '
+            'limit — a quota refusal here means the premise has changed',
+      );
+      expect(
+        earned.resetAt,
+        isNotNull,
+        reason: 'a refusal must carry a reset instant, stated or chosen',
+      );
 
       // The loop meets it through the scheduler's batched read.
       await scheduler.tick();
       final status = engine.status;
-      line('L1 engine after tick: offline=${status.offline}, '
-          'rateLimitedUntil=${status.rateLimitedUntil?.toIso8601String()}, '
-          'kind=${status.rateLimitKind?.name}');
-      expect(status.lastError, isA<TomRateLimitException>(),
-          reason: 'the batched head read must be refused as a wait');
-      expect(status.offline, isFalse,
-          reason: 'the remote answered; it is refusing, not absent');
-      expect(scheduler.deferredUntil, isNotNull,
-          reason: 'the backend must be deferred, or every tick re-earns it');
+      line(
+        'L1 engine after tick: offline=${status.offline}, '
+        'rateLimitedUntil=${status.rateLimitedUntil?.toIso8601String()}, '
+        'kind=${status.rateLimitKind?.name}',
+      );
+      expect(
+        status.lastError,
+        isA<TomRateLimitException>(),
+        reason: 'the batched head read must be refused as a wait',
+      );
+      expect(
+        status.offline,
+        isFalse,
+        reason: 'the remote answered; it is refusing, not absent',
+      );
+      expect(
+        scheduler.deferredUntil,
+        isNotNull,
+        reason: 'the backend must be deferred, or every tick re-earns it',
+      );
     } finally {
       await waitForClear(
         'L1 throttle',
@@ -321,12 +363,14 @@ void main() {
     // And the loop itself works again once the account does.
     open.document.updateContent(idIntro, {'text': 'after the throttle'});
     await engine.syncNow();
-    expect(engine.state, TomSyncState.clean,
-        reason: 'the credential must be usable for the next run');
+    expect(
+      engine.state,
+      TomSyncState.clean,
+      reason: 'the credential must be usable for the next run',
+    );
   });
 
-  test(
-      'WONEPRPC126-L2: a real content-creation block is recognised from its '
+  test('WONEPRPC126-L2: a real content-creation block is recognised from its '
       'body text, and does not block git-data writes [0928]', () async {
     final burster = GitHubApiClient(
       token: token,
@@ -351,8 +395,10 @@ void main() {
         } on GitHubSecondaryRateLimitException catch (error) {
           refusal ??= error;
         } on GitHubRateLimitException catch (error) {
-          fail('the burst met the PRIMARY hourly quota instead '
-              '(${error.message}) — not the limit this test is about');
+          fail(
+            'the burst met the PRIMARY hourly quota instead '
+            '(${error.message}) — not the limit this test is about',
+          );
         }
       }
     }
@@ -361,24 +407,31 @@ void main() {
     final refusedAt = DateTime.now().toUtc();
     final earned = refusal;
     if (earned == null) {
-      fail('no secondary limit after $sent comments in '
-          '${refusedAt.difference(started).inSeconds}s — the threshold has '
-          'moved, or the refusal is no longer recognised as secondary');
+      fail(
+        'no secondary limit after $sent comments in '
+        '${refusedAt.difference(started).inSeconds}s — the threshold has '
+        'moved, or the refusal is no longer recognised as secondary',
+      );
     }
-    line('L2 earned a ${earned.kind.name} limit after $sent comments in '
-        '${refusedAt.difference(started).inSeconds}s; Retry-After: '
-        '${earned.retryAfter?.inSeconds ?? 'none'}; "${earned.message}"');
+    line(
+      'L2 earned a ${earned.kind.name} limit after $sent comments in '
+      '${refusedAt.difference(started).inSeconds}s; Retry-After: '
+      '${earned.retryAfter?.inSeconds ?? 'none'}; "${earned.message}"',
+    );
 
     try {
-      expect(earned.kind, GitHubSecondaryLimitKind.blocked,
-          reason: 'an unpaced comment burst earns the content-creation block; '
-              'anything else means GitHub reworded it or changed the limit');
+      expect(
+        earned.kind,
+        GitHubSecondaryLimitKind.blocked,
+        reason:
+            'an unpaced comment burst earns the content-creation block; '
+            'anything else means GitHub reworded it or changed the limit',
+      );
 
       // The finding this suite rests on: a git-data write goes through.
-      final storage = TomGitHubStorage.withClient(GitHubApiClient(
-        token: token,
-        retryPolicy: GitHubRetryPolicy.none,
-      ));
+      final storage = TomGitHubStorage.withClient(
+        GitHubApiClient(token: token, retryPolicy: GitHubRetryPolicy.none),
+      );
       addTearDown(storage.close);
       final store = WebworkDocumentStore(
         backends: [storage],
@@ -391,22 +444,35 @@ void main() {
       // Content unique to this run: git objects are content-addressed, so a
       // fixed document on the same parent produces a commit that may already
       // exist, and "it landed" would then prove nothing about the block.
-      open.document.updateContent(
-          idIntro, {'text': 'written during the block at $refusedAt'});
-      final base = await observer.git
-          .getRef(owner: owner, repo: repo, ref: 'heads/${branch.name}');
+      open.document.updateContent(idIntro, {
+        'text': 'written during the block at $refusedAt',
+      });
+      final base = await observer.git.getRef(
+        owner: owner,
+        repo: repo,
+        ref: 'heads/${branch.name}',
+      );
       final saved = await store.save(open);
-      final after = await observer.git
-          .getRef(owner: owner, repo: repo, ref: 'heads/${branch.name}');
-      line('L2 git-data commit during the block: ${base.sha} -> ${after.sha} '
-          '(save reported ${saved.head})');
+      final after = await observer.git.getRef(
+        owner: owner,
+        repo: repo,
+        ref: 'heads/${branch.name}',
+      );
+      line(
+        'L2 git-data commit during the block: ${base.sha} -> ${after.sha} '
+        '(save reported ${saved.head})',
+      );
       // Only "moved", not "moved to exactly `saved.head`": a second client
       // reading a ref just after a write can be served a lagging replica
       // (wonecodeprpc11/13), which is that suite's subject, not this one's.
-      expect(after.sha, isNot(base.sha),
-          reason: 'git-data writes are not content creation — the branch '
-              'must move during the block. If this starts failing, the '
-              'storage block fallback is no longer dormant.');
+      expect(
+        after.sha,
+        isNot(base.sha),
+        reason:
+            'git-data writes are not content creation — the branch '
+            'must move during the block. If this starts failing, the '
+            'storage block fallback is no longer dormant.',
+      );
     } finally {
       await waitForClear(
         'L2 block',
@@ -416,7 +482,8 @@ void main() {
           owner: owner,
           repo: repo,
           issueNumber: probeIssue,
-          body: 'clear probe after '
+          body:
+              'clear probe after '
               '${DateTime.now().toUtc().difference(refusedAt).inSeconds}s',
         ),
       );
