@@ -85,8 +85,11 @@ never shipped.
 
 **Prerequisites:** a Flutter SDK; Chrome (the web suite's browser tests); the
 host's desktop toolchain (Xcode on macOS, the GTK and clang packages on Linux,
-Visual Studio's C++ workload on Windows); Node.js and the network for
-`:package`.
+Visual Studio's C++ workload on Windows); on macOS also CocoaPods on `PATH`,
+because Webforge's terminal plugin `flutter_pty` has no Swift Package Manager
+support (without `pod` the Webforge build in `:desktop` stops with "CocoaPods
+not installed", and `:package` then has no build to verify); Node.js and the
+network for `:package`.
 
 ### The packages a stage runs over
 
