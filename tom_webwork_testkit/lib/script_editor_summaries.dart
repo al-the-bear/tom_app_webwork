@@ -15,6 +15,16 @@ import 'package:tom_test_support/tom_test_support.dart';
 
 /// The two committed bundle files every root carries, relative to its
 /// `assets/summaries/`.
+/// How long the bundler may take before the check calls it hung.
+///
+/// It builds the whole SDK summary. Measured on mbp (2026-11-09, Flutter
+/// 3.47.9, load average about 190): 1 min 51 s with the check run alone, and
+/// over 3 min inside a root's full parallel suite, where it competes with every
+/// other test file — the bound the check had then, which it overran. Eight
+/// minutes catches a hang and not a busy machine; a test file running the
+/// check sets its own deadline to at least twice this.
+const webworkScriptSummaryBuildBound = Duration(minutes: 8);
+
 const webworkScriptSummaryFiles = [
   'sdk_summary.sum',
   'webwork-script/packages.sum',
@@ -67,7 +77,7 @@ dart-editor-bundler:
       bundler,
       '--config',
       config.path,
-    ]).timeout(const Duration(minutes: 3));
+    ]).timeout(webworkScriptSummaryBuildBound);
     if (result.exitCode != 0) {
       throw StateError(
         'the bundler failed (exit ${result.exitCode}):\n'

@@ -7,7 +7,8 @@
 /// register the scope id and implicit imports `tom_webwork_views` assumes —
 /// the session maps an analyzer line back to the author's line through those
 /// imports, so a disagreement puts every diagnostic on the wrong line.
-@Timeout(Duration(minutes: 6))
+// TEST-DEADLINE: the bundler may take webworkScriptSummaryBuildBound (8 min).
+@Timeout(Duration(minutes: 16))
 library;
 
 import 'dart:io';

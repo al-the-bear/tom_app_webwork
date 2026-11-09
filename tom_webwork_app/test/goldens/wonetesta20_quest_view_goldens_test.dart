@@ -206,17 +206,13 @@ void _case(
   String id,
   String description,
   Future<void> Function(WidgetTester) body,
-) => testWidgets(
-  '$id: $description [1012]',
-  (tester) async {
-    if (tomGoldenSkipReason case final reason?) {
-      markTestSkipped(reason);
-      return;
-    }
-    await body(tester);
-  },
-  variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-);
+) => testWidgets('$id: $description [1012]', (tester) async {
+  if (tomGoldenSkipReason case final reason?) {
+    markTestSkipped(reason);
+    return;
+  }
+  await body(tester);
+}, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
 /// What each file sub-tab must show before its shot is taken.
 const Map<WebworkQuestLogTab, String> _markers = {
@@ -250,10 +246,7 @@ void main() {
           '(${brightness.name})',
       (tester) async {
         await _boot(tester, brightness: brightness);
-        expect(
-          find.byKey(const Key('tom-markdown-rendered')),
-          findsOneWidget,
-        );
+        expect(find.byKey(const Key('tom-markdown-rendered')), findsOneWidget);
         expect(
           find.textContaining('Garden plan', findRichText: true),
           findsWidgets,
@@ -289,6 +282,12 @@ void main() {
         await tester.tap(find.text('chat').last);
         await _real(tester);
       }
+      // The tab reads its file from disk; wait for the text rather than a
+      // fixed time, which a loaded machine outlasts.
+      await tester.pumpUntilTrue(
+        () => _shown(tester).contains(entry.value),
+        what: '${tab.label} showing its file',
+      );
       expect(_shown(tester), contains(entry.value));
       await _shot(tester, tab.name);
     });

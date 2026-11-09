@@ -150,7 +150,7 @@ void main() {
     expect(shell.applications.active?.id, forgeApplicationId);
     expect(
       (shell.layout as DefaultLayoutController).dartSummaryAssets.sdkSummary,
-      'packages/tom_forge_app/assets/sdk_summary.sum',
+      'packages/tom_forge_app/assets/summaries/sdk_summary.sum',
     );
 
     // The command line's document, in the session state.

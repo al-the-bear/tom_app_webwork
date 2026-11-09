@@ -61,7 +61,7 @@ dependencies:
   tom_dart_editor:
     path: ../../tom_forge/tom_dart_editor
   # D33 §3.6: pinned exactly, because the editor reaches analyzer internals.
-  analyzer: 10.2.0
+  analyzer: 14.7.0
 
 dev_dependencies:
   # KDBX storage: the record store, the settings container and its groups,

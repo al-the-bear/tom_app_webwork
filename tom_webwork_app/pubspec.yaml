@@ -85,7 +85,7 @@ dependencies:
   # D33 §3.6: the editor reaches `package:analyzer/src/…`, which carries no
   # compatibility promise, so the analyzer is pinned to an exact version and
   # moved only as a deliberate, tested change — never as a transitive float.
-  analyzer: 10.2.0
+  analyzer: 14.7.0
 
 dev_dependencies:
   # The Markdown and YAML files' editors the goldens and flows drive (D36

@@ -200,17 +200,13 @@ void _case(
   String id,
   String description,
   Future<void> Function(WidgetTester) body,
-) => testWidgets(
-  '$id: $description [1011]',
-  (tester) async {
-    if (tomGoldenSkipReason case final reason?) {
-      markTestSkipped(reason);
-      return;
-    }
-    await body(tester);
-  },
-  variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-);
+) => testWidgets('$id: $description [1011]', (tester) async {
+  if (tomGoldenSkipReason case final reason?) {
+    markTestSkipped(reason);
+    return;
+  }
+  await body(tester);
+}, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
 void main() {
   setUpAll(() async {
@@ -272,7 +268,9 @@ void main() {
     await settle(tester);
     await tester.tap(find.byKey(const Key('tom-todo-details')));
     await settle(tester);
-    final blocks = find.byKey(const Key('tom-todo-details-blocks-gx4_ajka-fence'));
+    final blocks = find.byKey(
+      const Key('tom-todo-details-blocks-gx4_ajka-fence'),
+    );
     expect(blocks, findsOneWidget);
     await tester.ensureVisible(blocks);
     await _shot(tester, 'details_blocks');
@@ -292,8 +290,10 @@ void main() {
     await tester.tap(find.byKey(const Key('tom-todo-details')));
     await settle(tester);
     final answer = find.byKey(const Key('tom-todo-details-last-answer'));
-    expect(find.descendant(of: answer, matching: find.text('Ordered')),
-        findsOneWidget);
+    expect(
+      find.descendant(of: answer, matching: find.text('Ordered')),
+      findsOneWidget,
+    );
     await tester.ensureVisible(answer);
     await _shot(tester, 'details_answer');
   });
@@ -325,8 +325,13 @@ void main() {
         matching: find.text('All files'),
       ),
     );
-    await _real(tester);
-    await _real(tester);
+    // The aggregate reads every todo file under the root from disk; wait for
+    // its rows rather than a fixed time, which a loaded machine outlasts.
+    await tester.pumpUntil(
+      find.byKey(const Key('tom-todo-aggregate-row-kx1_ajka-shelf')),
+      what: 'the aggregate over the root',
+    );
+    await settle(tester);
     expect(
       find.byKey(const Key('tom-todo-aggregate-row-kx1_ajka-shelf')),
       findsOneWidget,

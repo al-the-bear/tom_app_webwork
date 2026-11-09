@@ -26,7 +26,7 @@ dependencies:
   meta: ^1.15.0
   # `ScriptHost.analyze`'s syntactic gate (`parseString`). Already a transitive
   # dependency through `tom_d4rt`, named directly because this package calls it.
-  analyzer: ^10.0.0
+  analyzer: ^14.5.0
   # Fresh run ids, and the section ids a script mints.
   uuid: ^4.0.0
   # The interpreter. Resolved from **pub.dev, not by path**, and deliberately:

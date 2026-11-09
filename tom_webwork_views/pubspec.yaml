@@ -54,7 +54,7 @@ dependencies:
   # D33 §3.6: the editor reaches `package:analyzer/src/…`, which carries no
   # compatibility promise, so the analyzer is pinned to an exact version and
   # moved only as a deliberate, tested change.
-  analyzer: 10.2.0
+  analyzer: 14.7.0
 
 dev_dependencies:
   # The protected-clipboard type a test host names.
