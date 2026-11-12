@@ -1,7 +1,7 @@
 /// woneqr41 — the browser root's Settings (D4 §5): it keeps no device file,
 /// so "This device" says that nothing on it is kept and offers no device
-/// theme; it opens no encrypted document, so there is no Keys section; its
-/// tokens last for the tab.
+/// theme; it opens encrypted documents (kpass2), so there is a Keys section;
+/// until the settings passphrase is typed its tokens last for the tab.
 library;
 
 import 'package:flutter/material.dart';
@@ -13,8 +13,8 @@ import 'package:tom_webwork_web/main.dart';
 
 void main() {
   testWidgets(
-    'WONEQR41-B18: This device says nothing is kept, Keys is absent, and a '
-    'token is kept for the tab only [1003]',
+    'WONEQR41-B18: This device says nothing is kept, Keys is present, and a '
+    'token is kept for the tab only while the settings are locked [1113]',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1200, 1600));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -28,7 +28,7 @@ void main() {
       app.workspace.openSettings();
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('webwork-settings-tokens')), findsOneWidget);
-      expect(find.byKey(const Key('webwork-settings-keys')), findsNothing);
+      expect(find.byKey(const Key('webwork-settings-keys')), findsOneWidget);
 
       final keeper = app.tokens!;
       expect(keeper.keepsBeyondSession, isFalse);
@@ -37,7 +37,7 @@ void main() {
           const TomToken(host: 'github.com', secret: 'ghp_x'),
         ),
         isFalse,
-        reason: 'nothing is recorded beyond the tab',
+        reason: 'nothing is recorded beyond the tab until the settings open',
       );
       expect(await keeper.listTokens(), const [
         TomTokenListing(host: 'github.com'),

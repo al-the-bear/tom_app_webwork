@@ -28,6 +28,20 @@ implementation.
   A container it cannot open is **reported, not absorbed**: both exits log an
   event and queue a sentence (`takeNotices`) that says the documents are
   unaffected.
+- **The same container under a passphrase, for the browser root (kpass2).**
+  A browser has no platform secret store, so D3 §1.4 makes the container's
+  key a passphrase typed once per session. The browser root builds
+  `WebworkAppSettings` over its own `TomKdbxSettingsContainer` (in IndexedDB,
+  through `TomMediumFileStorage`) with no bootstrap, and drives it with
+  `unlockWithPassphrase` — which registers the passphrase, reads the
+  container, writes it at once when it did not exist yet, and withdraws a
+  passphrase the file refuses, leaving the state `passphraseRequired` — and
+  `replaceWithPassphrase`, the forgotten-passphrase way out: fresh settings
+  under a new passphrase through `startFresh`, the old file kept beside them
+  when asked. `containerExists` tells the prompt whether it is choosing a
+  passphrase or asking for one. `WebworkAppTokenSource` takes the root's
+  session source and whether a token is kept beyond the session, which in a
+  browser changes at unlock.
 - **A secret store that fails is a state, not a crash (woneqrb9).** The §1.4
   bootstrap reaches the platform keychain, and a keychain can be locked or
   denied, missing an entitlement, or behind a channel that errors. `local`
@@ -169,17 +183,21 @@ implementation.
 - **No directory choice.** `WebworkAppSettings.local` takes the directory as an
   argument: resolving the platform app-support path is a platform channel, and
   where a host keeps device state is that host's decision.
-- **Nothing the browser root links.** The container reaches the KDBX layer
-  (`tom_kdbx_store`) behind `tom_webwork_core`'s `tom_webwork_kdbx.dart` entry
-  point, and the clipboard
-  binding uses `tom_reusable_ui`'s `dart:io` entry point. The browser root and the shell do not depend
-  on this package.
+- **Nothing in `portable.dart` that needs `dart:io`.** The browser root
+  imports only that entry point; the clipboard binding, the storage tiers,
+  the device cache, the secret store and the store factory stay behind the
+  default one. The shell does not depend on this package.
 
 ## Entry point
 
-`package:tom_webwork_desktop/tom_webwork_desktop.dart` — the only one. It pulls
-in Flutter, the shell, `flutter_secure_storage` and the KDBX side of
-`tom_webwork_core`.
+`package:tom_webwork_desktop/tom_webwork_desktop.dart` — everything above. It
+pulls in Flutter, the shell, `flutter_secure_storage`, `dart:io` and the KDBX
+side of `tom_webwork_core`.
+
+`package:tom_webwork_desktop/portable.dart` — `WebworkAppSettings` with
+`WebworkAppTokenSource`, and the D28 §9 collaboration sync-unit factory
+(`webworkCollaborationSyncUnits`): the part a root without a file system
+binds too. It links under dart2js; the browser root is its other caller.
 
 ## Example
 

@@ -1,9 +1,9 @@
 name: tom_webwork_web
 description: >-
   Webwork web application: the tom_webwork_ui shell hosted in a browser over
-  the GitHub storage backend alone (D3 §5). A separate composition root from
-  tom_webwork_app rather than a build flag on it — web has no local filesystem,
-  no platform secret store and no KDBX, so the backends, the settings posture
+  the GitHub and git-server storage backends (D3 §5). A separate composition
+  root from tom_webwork_app rather than a build flag on it — web has no local
+  filesystem and no platform secret store, so the backends, the settings key
   and the session model all differ. License: GPL-3.0-or-later.
 publish_to: none
 version: 0.1.0
@@ -40,15 +40,21 @@ dependencies:
   # store owns and closes — so it cannot share the storage backend's.
   tom_github_api:
     path: ../../tom_ai/basics/tom_github_api
-  # Two of the four entry points: the default and `tom_webwork_github.dart`.
-  # `tom_webwork_kdbx.dart` stays out — this root registers no KDBX codec
-  # (kpass2 decides whether it should), and the shell's key surface is typed
-  # on a KDBX-free port — and
-  # so does `tom_webwork_io.dart`, which imports `dart:io` and would not link.
+  # Three of the four entry points: the default, `tom_webwork_github.dart` and
+  # `tom_webwork_kdbx.dart` (encrypted documents and sidecars, kpass2).
+  # `tom_webwork_io.dart` stays out: it imports `dart:io` and would not link.
   tom_webwork_core:
     path: ../tom_webwork_core
   tom_webwork_ui:
     path: ../tom_webwork_ui
+  # KDBX storage: the settings container and its groups, the KDBX key
+  # binding the document and collaboration providers are.
+  tom_kdbx_store:
+    path: ../../tom_ai/kdbx_store
+  # The settings binding and the collaboration sync units both desktop roots
+  # use, through `portable.dart` — the entry point that needs no `dart:io`.
+  tom_webwork_desktop:
+    path: ../tom_webwork_desktop
   # The browser's print dialog and two-flavour clipboard (web.dart).
   tom_reusable_ui:
     path: ../reusable/tom_reusable_ui
@@ -65,10 +71,10 @@ dependencies:
   analyzer: 14.7.0
 
 dev_dependencies:
-  # KDBX storage: the record store, the settings container and its groups,
-  # the KDBX key binding.
-  tom_kdbx_store:
-    path: ../../tom_ai/kdbx_store
+  # The protected value a password section's secret is, for the browser test
+  # that saves and reopens one in a `.webwork.kdbx` (kpass2).
+  tom_crypto:
+    path: ../../tom_ai/basics/tom_crypto
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0

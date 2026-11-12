@@ -12,13 +12,15 @@ import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_core_storage/web.dart';
 import 'package:tom_github_api/tom_github_api.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-// No `tom_webwork_kdbx.dart`: this root registers no KDBX codec (whether it
-// should, now that `tom_kdbx_store` runs in a browser, is the webwork quest's
-// kpass2) — and since the shell's P8 surface is typed on the KDBX-free
-// `TomKeyRegistry` port, it does not link the KDBX layer either. The import
-// closure of this file is asserted not to reach it
-// (`tom_webwork_core/test/wonecodeprpd7_key_port_test.dart`).
+// The KDBX container format (D1 §6), which runs in a browser since
+// `tom_kdbx_store` moved onto `tom_kpasslib` — encrypted documents, encrypted
+// collaboration sidecars and the settings container (kpass2).
+import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
+// The settings binding and the collaboration sync units the desktop roots
+// use, from the entry point that needs no `dart:io`.
+import 'package:tom_webwork_desktop/portable.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'generated/summary_scopes.g.dart';
@@ -50,23 +52,24 @@ Future<void> main() async {
 /// A separate composition root from `tom_webwork_app`, not a build flag on it,
 /// because everything a root decides differs here:
 ///
-/// * **Backends.** GitHub only. D3 §5 gives web no local-filesystem backend,
-///   and the backend set is a composition-root decision.
-/// * **Formats.** Plaintext bundles only. The KDBX codec is not registered, so
-///   P7 password sections are unreachable here; the KDBX layer runs in a
-///   browser now, and whether this root takes it is kpass2's decision. See the
-///   README and the D3 §5 amendment.
-/// * **Settings.** There are none that persist. D3 §1.3 keeps the settings in
-///   `settings.webwork.kdbx`, which this root does not open — so
-///   this root holds the session's GitHub token in memory, keeps P8 keys in the
-///   in-session store, and persists nothing. §1.4's rule that a web build MUST
-///   NOT write a key to localStorage in plaintext is honoured by there being no
-///   key to write.
-/// * **Sign-in.** A pasted personal access token, held for the tab: the status
-///   line's "Sign in" raises the shell's token dialog outside any open, the
-///   same dialog a `github:` open raises when no token is held, and then shows
-///   the host the session is signed into and that a reload signs it out. The
-///   smallest thing that works and the only thing §1.4 allows; an OAuth device
+/// * **Backends.** GitHub and git on a server. D3 §5 gives web no
+///   local-filesystem backend, and the backend set is a composition-root
+///   decision.
+/// * **Formats.** Plaintext bundles and KDBX containers (kpass2): encrypted
+///   documents and encrypted collaboration sidecars open and save here, and
+///   P7 password sections are readable. The plaintext sidecar is the one form
+///   absent — it needs a folder on a file system.
+/// * **Settings.** `settings.webwork.kdbx` in IndexedDB (D3 §1.3), under a
+///   passphrase typed once per session and held in memory only (D3 §1.4: a
+///   browser has no platform secret store to mint a key into). Until it is
+///   typed the session runs on the defaults, tokens and P8 keys are held for
+///   the tab, and the Settings area leads with an "Unlock…" banner; once it
+///   is, every group, the `keys` group and the `tokens` group are read from
+///   the container and written back to it.
+/// * **Sign-in.** A pasted personal access token: the status line's "Sign
+///   in" raises the shell's token dialog outside any open, the same dialog a
+///   `github:` open raises when no token is held. Held for the tab, and kept
+///   in the `tokens` group once the settings are unlocked. An OAuth device
 ///   flow needs a client id and a server, and is D15's (wave 3).
 /// * **AI.** Absent. Both D13 §2.3 transports are local processes — a VS Code
 ///   server on a port, a Node child — and a browser tab can start neither. The
@@ -103,6 +106,10 @@ class WebworkWebApp extends StatefulWidget {
   /// `main` leaves it null and gets IndexedDB.
   final TomBundleMedium? journalMedium;
 
+  /// The medium the settings container (`settings.webwork.kdbx`) is kept on.
+  /// `main` leaves it null and gets IndexedDB; a test passes an in-memory one.
+  final TomBundleMedium? settingsMedium;
+
   /// The D35 §6 audit trail — IndexedDB in [main], and required for the
   /// reason the desktop root's is: the only default a widget could write is
   /// the in-memory log, which is not a record.
@@ -122,6 +129,7 @@ class WebworkWebApp extends StatefulWidget {
     this.gitHubClient,
     this.gitClient,
     this.journalMedium,
+    this.settingsMedium,
   });
 
   @override
@@ -132,9 +140,27 @@ class WebworkWebApp extends StatefulWidget {
 /// it is sized like memory rather than like a disk.
 const _sessionCacheBytes = 64 << 20;
 
+/// The locator scheme of what this root keeps on its device medium, and the
+/// settings container's locator under it (D3 §1.3).
+const webworkBrowserPrefix = 'browser:';
+const webworkBrowserSettingsLocator =
+    '$webworkBrowserPrefix$webworkSettingsFileName';
+
 class _WebworkWebAppState extends State<WebworkWebApp> {
   late final WebworkKeyController _keys;
-  late final TomInMemoryTokenSource _tokens;
+  late final TomKdbxKeyProvider _documentKeys;
+  late final TomKdbxKeyProvider _collaborationKeys;
+
+  /// The session's tokens, ahead of the `tokens` group once the settings are
+  /// unlocked — the desktop roots' source, over this root's settings.
+  late final WebworkAppTokenSource _tokens;
+
+  /// The settings container in IndexedDB, under the session's passphrase.
+  late final WebworkAppSettings _settings;
+
+  /// Whether the passphrase has opened [_settings] this session. Until then
+  /// no group is read from it or written to it.
+  bool _unlocked = false;
 
   /// The status line's sign-in over [_tokens], and the shell's token keeper:
   /// one object, so the item and the backend's credential cannot disagree.
@@ -154,10 +180,15 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
   /// to reveal a file that cannot exist.
   final TomDiagnostics _diagnostics = TomInMemoryDiagnostics();
 
-  /// D3 §1.3 — never writable in a browser build: the Settings area's banner.
-  final WebworkSettingsStorageStatus _settingsStorage =
+  /// D3 §1.3/§1.4 — the Settings area's banner: "passphrase required" until
+  /// the session's passphrase opens the container, then writable.
+  late final WebworkSettingsStorageStatus _settingsStorage =
       WebworkSettingsStorageStatus(
-        state: WebworkSettingsStorageState.notPersisted,
+        state: WebworkSettingsStorageState.passphraseRequired,
+        location: 'this browser (IndexedDB)',
+        onUnlock: _unlockSettings,
+        passphraseExists: () => _settings.containerExists(),
+        onReplacePassphrase: _replaceSettings,
       );
   late final TomCommitJournal _journal;
 
@@ -181,34 +212,52 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
   @override
   void initState() {
     super.initState();
-    // In-session only, and permanently so. The desktop root starts here too and
-    // swaps in the D3 §1.2 `keys` group once the settings container is open;
-    // there is no container to open here, so this *is* the store. A P8 key
-    // supplied through the W11 prompt lasts the session, which is the honest
-    // behaviour for a build that must not persist key material (§1.4).
+    // Two providers, as on the desktop: P8 gives documents and collaboration
+    // sidecars separate default keys. The store starts in-session and is
+    // replaced with the D3 §1.2 `keys` group once the passphrase opens the
+    // settings container — a key the W11 prompt was told to remember before
+    // then is carried into the group at that point.
+    _documentKeys = TomKdbxKeyProvider();
+    _collaborationKeys = TomKdbxKeyProvider();
     _keys = WebworkKeyController(
-      // Holds what the W11 prompt collects and opens nothing: there is no
-      // KDBX codec in this build for a key to be used by.
-      provider: TomMemoryKeyRegistry(),
+      provider: _documentKeys,
+      collaborationProvider: _collaborationKeys,
       store: TomInMemoryKeyStore(),
     );
-    _tokens = widget.tokens ?? TomInMemoryTokenSource();
-    // D3 §5: the session's sign-in. The keeper beneath it holds the token in
-    // [_tokens] and nowhere else — every write answers "not recorded", which
-    // is true — and the note is what the status line says beside the host.
+    // D3 §1.3: the settings container, in IndexedDB. Its own key is not a P8
+    // key and not on the providers above: D3 §1.4 gives a browser no secret
+    // store, so the key is the passphrase the user types, registered on a
+    // provider of its own and held in memory for the session only.
+    _settings = WebworkAppSettings(
+      TomKdbxSettingsContainer(
+        locator: webworkBrowserSettingsLocator,
+        storage: TomMediumFileStorage(
+          medium:
+              widget.settingsMedium ?? tomOpenBrowserMedium('webwork.settings'),
+          prefix: webworkBrowserPrefix,
+        ),
+        keys: TomKdbxKeyProvider(),
+        namespace: webworkSettingsNamespace,
+      ),
+      diagnostics: _diagnostics,
+    );
+    _tokens = WebworkAppTokenSource(
+      () => _unlocked ? _settings : null,
+      session: widget.tokens,
+      keepsBeyondSession: () => _unlocked,
+    );
+    // D3 §5: the session's sign-in, over the same source — so the item, the
+    // backends and the Settings area's Tokens section read one place. The
+    // note is what the status line says beside the host, and it changes when
+    // the settings are unlocked and a token starts to be kept.
     _signIn = TomSignIn(
       host: TomGitHubStorage.host,
-      keeper: TomSessionTokenKeeper(_tokens),
-      sessionNote: 'Kept for this tab only; a reload signs you out.',
+      keeper: _tokens,
+      sessionNote: _tabOnlyNote,
     );
     // Two backends, GitHub and git on a server. Not "the desktop list minus
     // the local ones" — D3 §5's web row is its own list, and a root says what
     // its build contains.
-    // The store is built here rather than left to the controller's default,
-    // which registers the KDBX codec alongside the bundle one. Plaintext
-    // bundles only: a `.webwork.kdbx` locator then fails at the store instead
-    // of part-way through a read that cannot finish — and the actions refuse it
-    // in front of the dialog, with the reason, so it never gets that far.
     // The D3 §3 cache, held in memory for the session. D3 §3.2 wants a web
     // cache sealed under a key in the platform secret store, and a browser
     // has none: a key kept in the storage the cache is in seals nothing. So
@@ -241,7 +290,10 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       backends: const [],
       store: WebworkDocumentStore(
         backends: [_github, _git],
-        codecs: const [WebworkBundleDocumentCodec()],
+        codecs: [
+          const WebworkBundleDocumentCodec(),
+          WebworkKdbxDocumentCodec(keys: _documentKeys),
+        ],
         diagnostics: _diagnostics,
       ),
     );
@@ -260,14 +312,13 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       lifecycle: _lifecycle,
       keys: _keys,
       diagnostics: _diagnostics,
-      // D3 §1.3: settings are kept only in a KDBX container, which this root
-      // does not open (no KDBX codec) — so this build keeps none, and
-      // the Settings area says so rather than looking like one that saves.
+      // D3 §1.3/§1.4: the container in IndexedDB, locked until the session's
+      // passphrase is typed — the banner says so and offers "Unlock…".
       settingsStorage: _settingsStorage,
       // A token typed into the status line's sign-in, the shell's prompt or
-      // the Settings area lives for this tab, like every other credential here
-      // (D3 §5): there is no container to keep it in. The sign-in is the
-      // keeper, so all three write to the one source and the item follows.
+      // the Settings area is held for the tab and, once the settings are
+      // unlocked, kept in the `tokens` group. The sign-in is the keeper, so
+      // all three write to the one source and the item follows.
       signIn: _signIn,
       // No `device`: a browser tab has no device settings file, and the
       // Settings area's "This device" tab says that nothing on it is kept.
@@ -275,40 +326,37 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
         scheduler: _scheduler,
         journal: _journal,
         documentStore: _lifecycle.store,
-        // Nothing to persist to. Reported as `false` rather than silently
-        // swallowed: the settings panel shows the write failed, which is true,
-        // instead of showing a saved value that will not survive the tab.
-        persistSettings: (_) async => false,
+        // `false` while the settings are locked: the panel then says
+        // "applied, but not saved", which is true until the passphrase is in.
+        persistSettings: (settings) async =>
+            _unlocked && await _settings.persistSync(settings),
       ),
-      // D11 on web is GitHub Issues or nothing — see `annotation_stores.dart`.
-      // No `sync`/`syncUnits`, and the absence is measured rather than an
-      // omission (D28 §9, woneprpc65). A collaboration *container* is a file in
-      // a folder, and this root can build neither sidecar form: the plaintext
-      // one needs a `TomBundleMedium` over a folder, which off a filesystem there
-      // is nothing to make, and this root registers no KDBX codec. So
-      // every folder here is issue-backed, every `WebworkAnnotationStoreResult`
-      // carries a null container, and a unit factory bound here would never be
-      // called — which is a worse way to say the same thing.
+      // D11 on web: GitHub Issues, or the encrypted collaboration sidecar in
+      // the folder's repository — see `annotation_stores.dart`. The sidecar
+      // joins the D28 §9 loop through the desktop roots' unit factory; the
+      // plaintext form cannot exist off a file system.
       annotations: WebworkAnnotationController(
         settings: WebworkCollaborationSettings(),
         createStore: webworkWebAnnotationStores(
+          keys: _collaborationKeys,
           tokens: _tokens,
           journalMedium: _deviceMedium,
+          storageBackends: [_github, _git],
           diagnostics: _diagnostics,
         ),
-        // No `convertContainer`: the D11 §4.2 conversion writes a KDBX
-        // container, and this root registers no KDBX codec. Unbound, the shell
-        // does not offer the action at all — which is also honest, because a
-        // browser folder is a repository path with no collaboration *file* to
-        // convert in the first place.
+        syncUnits: webworkCollaborationSyncUnits(
+          documents: _lifecycle.store,
+          keys: _collaborationKeys,
+        ),
+        // No `convertContainer`: the D11 §4.2 conversion moves a folder
+        // between its plaintext and its encrypted form, and a browser folder
+        // can hold only the encrypted one. Unbound, the shell does not offer
+        // the action.
         diagnostics: _diagnostics,
-        persistSettings: (_) async => false,
-        // Nothing to persist to, for the reason the line above says false:
-        // this root registers no KDBX codec, so there is no settings container
-        // and the identity lives for the session. Reported rather than
-        // swallowed, so the settings panel says "applied, but not saved"
-        // instead of showing a value that will not survive the tab.
-        persistIdentity: (_) async => false,
+        persistSettings: (settings) async =>
+            _unlocked && await _settings.persistCollaboration(settings),
+        persistIdentity: (identity) async =>
+            _unlocked && await _settings.persistIdentity(identity),
       ),
       // `ai` is deliberately omitted: the controller's default provider reports
       // unavailable, and both §2.3 transports are local processes a browser tab
@@ -316,6 +364,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     );
     _app.actions = WebworkRepositoryActions(
       _app,
+      locations: _locations,
       forgetting: (locations) => TomLocationForgetting(
         locations: locations,
         keyStore: _keys.store,
@@ -338,7 +387,101 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       );
     }
     _scheduler.start();
+    unawaited(_announceLockedSettings());
     _removeUnloadGuard = installUnloadGuard(() => webworkWorkAtRisk(_app));
+  }
+
+  /// The D3 §1.2 `locations` group: held for the tab until the settings are
+  /// unlocked, read from and written to the container after.
+  late final _WebLocations _locations = _WebLocations(
+    () => _unlocked ? _settings : null,
+  );
+
+  static const _tabOnlyNote = 'Kept for this tab only; a reload signs you out.';
+
+  /// Says once, at start, that the settings exist and are locked — the one
+  /// moment a returning user needs to hear it. A first visit has no
+  /// container and nothing to say; the banner offers to choose a passphrase.
+  Future<void> _announceLockedSettings() async {
+    final bool exists;
+    try {
+      exists = await _settings.containerExists();
+    } on Object catch (error) {
+      _diagnostics.log(TomDiagnosticEvent(
+        operation: 'settings.container.unreadable',
+        level: TomDiagnosticLevel.warn,
+        fields: {
+          'locator': webworkBrowserSettingsLocator,
+          'error': '${error.runtimeType}',
+        },
+      ));
+      return;
+    }
+    if (!exists || !mounted || _unlocked) return;
+    final notice = TomDiagnosticNotice(
+      operation: 'settings.passphrase.required',
+      level: TomDiagnosticLevel.info,
+      fields: {'locator': webworkBrowserSettingsLocator},
+      message: 'Your settings in this browser are locked. Unlock them from '
+          'the Settings area with your settings passphrase; until then '
+          'Webwork runs on its defaults.',
+    );
+    _diagnostics.log(notice.event);
+    _app.reportNotice(notice);
+  }
+
+  /// The banner's "Unlock…": the passphrase opens (or, on a first visit,
+  /// creates) the container, and every group is adopted from it.
+  Future<bool> _unlockSettings(String passphrase) async {
+    final opened = await _settings.unlockWithPassphrase(passphrase);
+    if (opened) await _adoptSettings();
+    return opened;
+  }
+
+  /// The forgotten-passphrase way out: fresh settings under a new passphrase.
+  Future<String?> _replaceSettings(
+    String passphrase, {
+    required bool keepBackup,
+  }) async {
+    final backup = await _settings.replaceWithPassphrase(
+      passphrase,
+      keepBackup: keepBackup,
+    );
+    if (_settings.storageState == WebworkSettingsStorageState.writable) {
+      await _adoptSettings();
+    }
+    return backup;
+  }
+
+  /// Hands each D3 §1.2 group to the object that runs on it, as the desktop
+  /// roots do at launch — here at unlock, the first moment the container can
+  /// be read. What the tab held until then (a remembered key, a typed token,
+  /// a registered location) is carried into the container.
+  Future<void> _adoptSettings() async {
+    _unlocked = true;
+    for (final notice in _settings.takeNotices()) {
+      _app.reportNotice(notice);
+    }
+    final keyStore = _settings.keyStore;
+    if (keyStore != null) await _keys.adoptStore(keyStore);
+    await _locations.carryInto(_settings);
+    for (final listing in await _tokens.listTokens()) {
+      final token = await _tokens.tokenFor(listing.host);
+      if (token != null && await _settings.tokenFor(listing.host) == null) {
+        await _settings.persistToken(token);
+      }
+    }
+    if (!mounted) return;
+    _signIn.sessionNote = null;
+    final settings = _settings;
+    if (!settings.identity.isUnknown) {
+      _app.annotations?.identity = settings.identity;
+    }
+    _app.preferences
+      ..adopt(settings.preferences)
+      ..persist = settings.persistPreferences;
+    _app.sync.adoptSettings(settings.sync);
+    _app.annotations?.adoptSettings(settings.collaboration);
   }
 
   @override
@@ -380,4 +523,35 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       ),
     ),
   );
+}
+
+
+/// The `locations` group for a root whose settings open during the session:
+/// held in memory until [_settings] answers, then the container's.
+class _WebLocations implements TomLocationRegistry {
+  _WebLocations(this._settings);
+
+  final TomLocationRegistry? Function() _settings;
+  final TomInMemoryLocationRegistry _session = TomInMemoryLocationRegistry();
+
+  TomLocationRegistry get _current => _settings() ?? _session;
+
+  @override
+  List<TomStorageLocation> get locations => _current.locations;
+
+  @override
+  Future<bool> register(TomStorageLocation location) =>
+      _current.register(location);
+
+  @override
+  Future<bool> forget(String locator) => _current.forget(locator);
+
+  /// Registers in [settings] what the tab registered before it was unlocked.
+  Future<void> carryInto(TomLocationRegistry settings) async {
+    for (final location in _session.locations) {
+      if (settings.locations.every((l) => l.locator != location.locator)) {
+        await settings.register(location);
+      }
+    }
+  }
 }

@@ -16,8 +16,8 @@ import 'package:tom_core_storage/settings.dart';
 /// type. Which binding a build has — the KDBX provider that opens containers,
 /// or the in-memory one for a build with no KDBX codec — is decided by the
 /// composition root, like its storage backends and document codecs. That is
-/// what lets the browser root build this controller without linking the KDBX
-/// layer, which it registers no codec for.
+/// what lets a root that registers no KDBX codec build this controller
+/// without linking the KDBX layer.
 ///
 /// **Two registries, one flow.** P8 gives documents and collaboration files
 /// *separate* default keys — the `keys` group stores them as two scopes — but

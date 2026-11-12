@@ -235,7 +235,7 @@ class _TokenListState extends State<_TokenList> {
 /// key beside the fact of it.
 ///
 /// Absent on a build that opens no encrypted document: a key it holds would
-/// unlock nothing (the browser root registers no KDBX codec).
+/// unlock nothing (a root that registers no KDBX codec).
 class WebworkKeysSettingsSection extends StatelessWidget {
   const WebworkKeysSettingsSection({super.key});
 

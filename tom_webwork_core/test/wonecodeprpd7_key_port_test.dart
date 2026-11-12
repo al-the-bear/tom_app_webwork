@@ -6,15 +6,14 @@
 /// (`tom_kdbx_store` and the library under it), the browser build included,
 /// whatever it registered. Seam S26 keeps KDBX behind a non-default entry
 /// point precisely so a composition root can choose not to link it, and the
-/// shell's own types took that choice away. (The browser root registers no
-/// KDBX codec today; whether it should, now that the store runs in a browser,
-/// is the webwork quest's kpass2.)
+/// shell's own types took that choice away. (The browser root has since
+/// chosen to link it — kpass2 — which is the choice this keeps a root's.)
 ///
 /// The port is [TomKeyRegistry], stated in [TomKeyMaterial]; the KDBX
 /// provider is one binding of it and [TomMemoryKeyRegistry] the other.
 /// Three groups: the two bindings behave alike through the port, the KDBX one
-/// still opens containers, and — the claim the change exists for — neither the
-/// browser root nor the shell reaches the KDBX layer.
+/// still opens containers, and — the claim the change exists for — the shell
+/// does not reach the KDBX layer, while the roots that chose it do.
 library;
 
 import 'dart:io';
@@ -151,7 +150,8 @@ class X {}
       );
     }
 
-    test('6: the browser root does not reach the KDBX layer [0929]', () {
+    test('6: the browser root reaches the KDBX layer from its own files, as '
+        'its kpass2 decision has it [1113]', () {
       final closure = siblingImportClosureOf(
         at('tom_webwork_web', p.join('lib', 'main.dart')),
         root,
@@ -165,10 +165,15 @@ class X {}
           p.join('lib', 'src', 'keys', 'key_controller.dart'))));
 
       final reach = kdbxReach(closure);
-      expect(reach.files, isEmpty,
-          reason: 'the browser root links the KDBX side of core');
-      expect(reach.leaves, isEmpty,
-          reason: 'the browser root links the KDBX layer');
+      expect(reach.files, isNotEmpty,
+          reason: 'the browser root registers the KDBX codec (kpass2)');
+      // The link is the root's choice, made in the root: the key controller
+      // the root hands a KDBX provider to stays typed on the port.
+      expect(
+        reach.leaves.where((l) => l.startsWith('tom_webwork_ui')),
+        isEmpty,
+        reason: 'the shell itself links the KDBX layer',
+      );
     });
 
     test('7: nor does the shell, or any content-type package [0929]', () {
@@ -178,8 +183,8 @@ class X {}
         'tom_webwork_spreadsheets',
         'tom_webwork_todos',
         'tom_webwork_calendars',
-        // The composition package both roots call: the browser root reaches
-        // the editors through it, so it has to stay KDBX-free too.
+        // The composition package both roots call: it registers editors and
+        // decides nothing about formats, so it stays KDBX-free.
         'tom_webwork_views',
       ]) {
         final barrel = at(package, p.join('lib', '$package.dart'));
@@ -193,8 +198,8 @@ class X {}
     });
 
     test('8: the desktop root does — the walk can see a KDBX link [0929]', () {
-      // The control for 6 and 7: a walk that could not find KDBX anywhere
-      // would pass them by blindness.
+      // The control for 7: a walk that could not find KDBX anywhere would
+      // pass it by blindness.
       final reach = kdbxReach(siblingImportClosureOf(
         at('tom_webwork_app', p.join('lib', 'main.dart')),
         root,

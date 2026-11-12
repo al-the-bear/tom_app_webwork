@@ -1,55 +1,68 @@
 # tom_webwork_web
 
 The **Webwork browser application** — the `tom_webwork_ui` shell (D4) hosted
-over the GitHub storage backend alone (D3 §5). Like `tom_webwork_app` this
+over the GitHub and git-server storage backends (D3 §5). Like `tom_webwork_app` this
 package is a composition root and almost nothing else: it picks the concrete
 implementations the shell's seams ask for, and everything it picks differs from
 the desktop root's choices.
 
 It is a **separate root rather than a flag** on `tom_webwork_app` because the
-backend set is a composition-root decision and web's is a list of one.
-Everything distinctive about the desktop root is the local filesystem —
-`WebworkLocalFileActions` picks filesystem paths with a native picker,
-`WebworkAppSettings.local` sits in the platform app-support directory — and
-neither has a web meaning. The shell is shared; the root is not.
+backend set is a composition-root decision and web's has no local tier.
+Everything distinctive about the desktop root is the local filesystem and the
+platform keychain — `WebworkLocalFileActions` picks filesystem paths with a
+native picker, `WebworkAppSettings.local` sits in the platform app-support
+directory under a key minted into the keychain — and neither has a web
+meaning. The shell is shared; the root is not.
 
 ## What a browser build is
 
 | | Desktop (`tom_webwork_app`) | Browser (this package) |
 | --- | --- | --- |
 | Storage backends | local filesystem + GitHub + git (server or folder) | **GitHub + git on a server** (not `github.com` through git: no CORS) |
-| Document formats | `.webwork`, `.webwork.zip`, `.webwork.kdbx` | **`.webwork`, `.webwork.zip`** |
-| Password sections (P7) | yes, in KDBX | **no** — they live in KDBX |
-| Settings | `settings.webwork.kdbx` + platform keychain | **none persisted** |
-| GitHub credential | settings container | session only, in memory |
-| P8 document keys | persisted `keys` group | in-session only |
-| Annotations (D11) | issues, YAML sidecar, KDBX sidecar | **GitHub Issues only** |
+| Document formats | `.webwork`, `.webwork.zip`, `.webwork.kdbx` | the same three |
+| Password sections (P7) | yes, in KDBX | yes, in KDBX (read-only in wave 1, as on the desktop) |
+| Settings | `settings.webwork.kdbx` + platform keychain | **`settings.webwork.kdbx` in IndexedDB + a passphrase per session** |
+| GitHub credential | settings container | the tab; the settings container once unlocked |
+| P8 document keys | persisted `keys` group | the tab; the `keys` group once unlocked |
+| Annotations (D11) | issues, YAML sidecar, KDBX sidecar | **issues, KDBX sidecar** |
 | AI (D13) | VS Code server / Node child | **absent** |
 | Content views | text, todo, kanban, spreadsheet, calendar | **the same five** |
 
-## Why there is no KDBX here
+## KDBX in the browser
 
-This root registers no KDBX codec, and that is now a product decision rather
-than a technical limit.
+This root registers the KDBX codec (kpass2): `.webwork.kdbx` documents open,
+are edited and saved here, their password sections read (D10 is read-only in
+wave 1 on every root), and a folder's annotations may live in its encrypted
+collaboration sidecar. The KDBX library Webwork once sat on (`kdbx`,
+AuthPass's) threw under dart2js on the KDBX4 header's 64-bit fields;
+`tom_kdbx_store`'s own KDBX types over `tom_kpasslib` run in a browser, and
+`test/browser/kpass2_kdbx_test.dart` creates, opens, edits and saves a
+`.webwork.kdbx` over real IndexedDB in Chrome, reads its password back and
+refuses a wrong key.
 
-It used to be a measured limit. The KDBX library Webwork once sat on
-(`kdbx`, AuthPass's) *linked* under dart2js and then threw
-`Unsupported operation: Uint64 accessor not supported by dart2js` on the first
-container it touched, reading or writing, because the KDBX4 header's 64-bit
-fields went through `ByteData.setUint64` / `getUint64`. Since the store moved
-onto its own KDBX types over `tom_kpasslib` (tom_core `tsmlic4`),
-`tom_kdbx_store` compiles and runs in a browser — its own suite runs its
-`dart:io`-free tests in Chrome. Whether this root should now open encrypted
-documents, show password sections and keep a settings container is the
-webwork quest's `kpass2`; until it is decided, the root stays as described
-below.
-
-Without a KDBX codec there is no settings container either (D3 §1.3 keeps the
-settings in `settings.webwork.kdbx`):
-this root holds the session's GitHub token in memory, keeps P8 keys in the
-in-session store, and persists nothing. §1.4's rule that a web build MUST NOT
-write a key to browser storage in plaintext is honoured by there being no key
-to write.
+**The settings container is in IndexedDB, under a passphrase (D3 §1.3,
+§1.4).** `settings.webwork.kdbx` sits in the `webwork.settings` database,
+reached through `tom_core_storage`'s `TomMediumFileStorage` — single-file
+containers on a keyed medium, with a compare-and-swap on the content's hash, so
+a second tab that wrote first is detected rather than overwritten. A browser
+has no platform secret store to mint the container's key into, so the key is a
+**passphrase typed once per session**, held in memory and never written
+anywhere. Until it is typed the session runs on the defaults, a token or key
+entered is kept for the tab only, and the Settings area leads with "Settings
+are locked for this session" and an **Unlock…** button; a returning visit is
+told once, at start, that its settings are locked. The first unlock chooses
+the passphrase (typed twice) and writes the container at once, so the next
+visit asks for it. A wrong passphrase is refused and changes nothing. A
+forgotten one has one way out, **Forgotten it? Start fresh…** in the same
+dialog: confirmed, it replaces the container with an empty one under a new
+passphrase, keeping the old file beside it (`settings.webwork.kdbx.locked-…`)
+unless the box is unticked. Once unlocked, every group is read from the
+container and written back to it — the theme, identity, sync, collaboration,
+locations, the `tokens` group and the `keys` group — and what the tab held
+until then (a token, a remembered key, a registered place) is carried in. The
+binding is the desktop roots' `WebworkAppSettings`, reached through
+`tom_webwork_desktop`'s `portable.dart`, which exports nothing that needs
+`dart:io`.
 
 **The D3 §3 cache is held in memory, for the session.** D3 §3.2 wants a web
 cache sealed under a key in the platform secret store, and a browser has none;
@@ -63,29 +76,31 @@ be opened offline after a reload. The Settings panel has no cache section here.
 tab says at its top that nothing on it is kept, and offers no device theme; the
 layout reset still resets the live arrangement, and "Kept for each location"
 forgets what this tab holds for a repository. On "My settings", tokens come
-through a `TomSessionTokenKeeper` — listed, replaced and revoked for this
-tab only — and the Keys section is absent, since this build opens no encrypted
-document.
+through the root's token source — listed, replaced and revoked for this tab
+until the settings are unlocked, and kept in the `tokens` group after — and the
+Keys section holds the default document and collaboration keys and the
+per-file ones, kept in the `keys` group once unlocked.
 
-**Sign-in is a pasted token, held for the tab (D3 §5, woneqrc5).** The status
-line carries **Sign in**, which raises the shell's token dialog — the same one
-a `github:` open raises when no token is held — and afterwards the host and
-account the session is signed into, with the note that it is kept for this
-tab only and a reload signs it out; its popover offers *Replace the token…*
-and *Sign out*. The root binds one `TomSignIn` over the session keeper as
-both `WebworkAppState.signIn` and the token keeper, so the status line, the
-storage prompt and the Settings area's Tokens section write to the one
-in-memory source the GitHub backend reads — and the backend re-reads it on
-every request, so a sign-out stops the next request rather than waiting for a
-401. Nothing about the token reaches `localStorage`, `sessionStorage` or
-IndexedDB; the browser suite's `test/browser/sign_in_test.dart` signs in on
+**Sign-in is a pasted token (D3 §5, woneqrc5).** The status line carries
+**Sign in**, which raises the shell's token dialog — the same one a `github:`
+open raises when no token is held — and afterwards the host and account the
+session is signed into; while the settings are locked it adds that the token is
+kept for this tab only and a reload signs it out. Its popover offers *Replace
+the token…* and *Sign out*. The root binds one `TomSignIn` over its token
+source as both `WebworkAppState.signIn` and the token keeper, so the status
+line, the storage prompt and the Settings area's Tokens section write to the
+one source the GitHub backend reads — and the backend re-reads it on every
+request, so a sign-out stops the next request rather than waiting for a 401.
+A token reaches browser storage only inside the encrypted settings container,
+never in `localStorage`, `sessionStorage` or a plaintext IndexedDB record; the
+browser suite's `test/browser/sign_in_test.dart` signs in on
 Chrome, opens a document from the in-memory GitHub of
 `package:tom_github_api/testing.dart` through the
 root's `gitHubClient` factory, and checks every store the browser has. An
 OAuth device flow needs a client id and a server, and is wave 3 (D15 §2).
 
-**The journals are the only things a browser build persists, and they are
-tested in a browser.** D3 §4's commit queue and the D11 §7.3 annotation
+**The journals and the settings container are what a browser build persists,
+and they are tested in a browser.** D3 §4's commit queue and the D11 §7.3 annotation
 queues ride `TomIndexedDbBundleMedium`, and so does the D35 §6 agent audit
 trail, in a database of its own (`webwork/webwork.audit`) that `main()` opens
 before the first frame. IndexedDB rather than `localStorage`: the latter held
@@ -120,48 +135,39 @@ namespace: a database whose name only starts like this one's is another
 database. `full_store_test.dart` shows a refused write reaching the sync
 engine as "not queued", in the browser's own words.
 
-The D3 §1.2 `locations` group is **in-session** here for the same reason, and
-that is the honest answer rather than a shortfall: a registry that claimed to
-persist would be claiming something the platform cannot do. Opening a second
-document from the same repository in one sitting is the case it serves — and
-`github:<owner>/<repo>` is the least memorable address in wave 1, so it is the
-case that matters most on this root.
+The D3 §1.2 `locations` group is held for the tab until the settings are
+unlocked and kept in the container after; what the tab registered before is
+carried in at unlock. `github:<owner>/<repo>` is the least memorable address in
+wave 1, so it is the group that matters most on this root.
 
-The settings **panel** is nevertheless the same panel, and every write it makes
-here is refused — which the sections report as "applied, but not saved". That
-sentence has two halves, and the second is this root's to keep: the value is in
-effect *now*. So the roaming `preferences` group's theme is read from
-`WebworkAppState.preferences` rather than hardcoded, and a theme chosen on this
-platform changes the screen for the session and is gone at reload. A hardcoded
-`ThemeMode.system` — which is what stood here — would have made the panel's
-claim a lie on this platform alone.
+While the settings are locked every write the panel makes is refused — which
+the sections report as "applied, but not saved". That sentence has two halves,
+and the second is this root's to keep: the value is in effect *now*. So the
+roaming `preferences` group's theme is read from `WebworkAppState.preferences`
+rather than hardcoded, and a theme chosen before unlocking changes the screen
+for the session.
 
-The KDBX layer is **not linked** by this build. `WebworkKeyController` — the
-shell's P8 surface, which every root builds — is typed on the KDBX-free
-`TomKeyRegistry` port, and this root gives it `TomMemoryKeyRegistry`,
-which holds what the key prompt collects and opens nothing. No KDBX codec is
-registered, the actions refuse an encrypted locator in front of the dialog with
-the reason, and the store refuses it behind. That this root's import closure
-does not reach the KDBX layer (`tom_kdbx_store`, `tom_kpasslib`) is asserted by
-`tom_webwork_core/test/wonecodeprpd7_key_port_test.dart`.
-
-See the D3 §5 amendment recorded in `wave1.spec_technical_design.webwork.md`.
+See the D3 §1.3, §1.4 and §5 amendments recorded in
+`wave1.spec_technical_design.webwork.md`.
 
 ## The files
 
-- **`main.dart`** — assembles `WebworkAppState`: a `WebworkDocumentStore` built
-  explicitly (the controller's default would register the KDBX codec), the D28
-  sync scheduler, the D3 §4 commit journal over browser storage, and the D11
-  annotation controller. `ai` is omitted, so the controller's default provider
+- **`main.dart`** — assembles `WebworkAppState`: a `WebworkDocumentStore` over
+  the two remote backends with the bundle and KDBX codecs, two
+  `TomKdbxKeyProvider`s (documents and collaboration sidecars) under the key
+  controller, the settings container in IndexedDB with its passphrase unlock,
+  the D28 sync scheduler, the D3 §4 commit journal over browser storage, and
+  the D11 annotation controller with the desktop roots' collaboration sync-unit
+  factory. `ai` is omitted, so the controller's default provider
   reports unavailable — truthful, since both D13 §2.3 transports are local
   processes a tab cannot start. The annotation controller is given a bounded
   in-memory `TomDiagnostics`, and unlike the desktop root that is where it
   **stays**: §7.1's device-local rolling file wants a filesystem, which a tab
   does not have, so this is the browser's answer rather than a placeholder. It
-  is given **no** `convertContainer`, for the reason it registers no KDBX codec
-  — and doubly so, since a browser folder is a repository path with no
-  collaboration *file* to convert. The D11 §4.2 control is therefore absent
-  here rather than present and failing.
+  is given **no** `convertContainer`: the D11 §4.2 conversion moves a folder
+  between its plaintext and its encrypted form, and a browser folder can hold
+  only the encrypted one. The control is therefore absent here rather than
+  present and failing.
 - **`src/repository_actions.dart`** — `WebworkRepositoryActions`, the
   `WebworkShellActions` where every locator names a repository: a GitHub one
   (`github:owner/repo[@branch]/path`, through GitHub's API) or a git
@@ -173,16 +179,18 @@ See the D3 §5 amendment recorded in `wave1.spec_technical_design.webwork.md`.
   reaches the same repository, and a `file:` repository, which a page cannot
   open. Git clones are held in memory for the tab. A token the shell's
   storage step asks for is kept for the tab. Save as (D4 §4.4) uses the
-  same location picker a new document does; its W14 dialog offers the two
-  plaintext forms only, because this root registers no KDBX codec. An `.ics` import is a paste box,
+  same location picker a new document does; its W14 dialog offers the formats
+  the store writes, `.webwork.kdbx` included. An `.ics` import is a paste box,
   which is the browser's stand-in for a file picker; the export needs no
   stand-in at all, because a download **is** the browser's destination picker —
   the user chooses where it lands afterwards, in their own chrome.
-- **`src/annotation_stores.dart`** — the D11 factory with one backend. The
-  plaintext sidecar needs a `TomBundleMedium` over a folder, which off a filesystem
-  there is nothing to make; it is **refused** with the reason rather than
-  silently substituted, the rule D11 §5 sets. A folder in a git repository
-  outside GitHub has no Issues either, so it has no annotations in a browser.
+- **`src/annotation_stores.dart`** — the D11 factory with two backends: GitHub
+  Issues, and the encrypted sidecar `collaboration.webwork.kdbx` in the
+  folder's repository, through the backend that reaches the folder. The
+  plaintext sidecar needs a `TomBundleMedium` over a folder, which off a
+  filesystem there is nothing to make; it is **refused** with the reason rather
+  than silently substituted, the rule D11 §5 sets, and a folder that states no
+  form gets the encrypted one.
 - **Printing and the clipboard** — the D5 §7/§8 host hooks are
   `tom_reusable_ui`'s browser halves (`package:tom_reusable_ui/web.dart`), and
   both are *better* in a browser than on the desktop. `tomPrintHtmlInBrowser`
@@ -259,17 +267,21 @@ import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_core_storage/web.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_web/src/repository_actions.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final tokens = TomInMemoryTokenSource(); // session only — no container
+  final tokens = TomInMemoryTokenSource(); // the tab, until settings unlock
+  final documentKeys = TomKdbxKeyProvider(); // opens .webwork.kdbx
   final keys = WebworkKeyController(
-    provider: TomMemoryKeyRegistry(), // holds keys, opens nothing
-    store: TomInMemoryKeyStore(), // in-session, permanently
+    provider: documentKeys,
+    collaborationProvider: TomKdbxKeyProvider(),
+    store: TomInMemoryKeyStore(), // the `keys` group replaces it at unlock
   );
 
   final app = WebworkAppState(
@@ -281,8 +293,11 @@ Future<void> main() async {
       keys: keys,
       backends: const [],
       store: WebworkDocumentStore(
-        backends: [TomGitHubStorage(tokens: tokens)], // the only backend
-        codecs: const [WebworkBundleDocumentCodec()], // no KDBX codec
+        backends: [TomGitHubStorage(tokens: tokens)], // remote tiers only
+        codecs: [
+          const WebworkBundleDocumentCodec(),
+          WebworkKdbxDocumentCodec(keys: documentKeys), // runs in a browser
+        ],
       ),
     ),
     sync: WebworkSyncController(
@@ -290,7 +305,7 @@ Future<void> main() async {
       journal: TomMediumCommitJournal(
         medium: tomOpenBrowserMedium('webwork.journal'), // IndexedDB
       ),
-      persistSettings: (_) async => false, // nothing to persist
+      persistSettings: (_) async => false, // until the passphrase is typed
     ),
     // `ai` omitted: both D13 transports are local processes a tab cannot start.
   );
@@ -314,8 +329,8 @@ rather than a reader.
 License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
 `kdbx` / `appflowy_editor` license as the product license).
 
-Quest context: `_ai/quests/webwork/` (D3 §1.3, §1.4, §5 and its
-wonecodeprpc6 amendment; D4; D11 §5, §6; constraint 2).
+Quest context: `_ai/quests/webwork/` (D3 §1.3, §1.4, §5 and their
+amendments; D4; D10; D11 §5, §6; constraint 2).
 
 Status: 0.1.0 — green under `flutter test` and `flutter build web --release`,
 with no network, credential or device needed.

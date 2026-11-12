@@ -21,8 +21,9 @@ import '../shell/app_state.dart';
 
 /// The key-file picker the host behind [context] offers, if any — the
 /// composition root's [WebworkShellActions] when it can reach a local file.
-/// A root with no KDBX codec (the browser) never shows a key dialog and
-/// implements nothing; without a picker the key-file row is not shown.
+/// A root that cannot reach a local file (the browser) implements nothing,
+/// and a root with no KDBX codec never shows a key dialog; without a picker
+/// the key-file row is not shown.
 TomKeyFilePicker? webworkKeyFilePickerOf(BuildContext context) {
   final actions = WebworkAppState.maybeOf(context)?.actions;
   return actions is TomKeyFilePicker ? actions as TomKeyFilePicker : null;

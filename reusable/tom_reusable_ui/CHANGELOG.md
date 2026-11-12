@@ -1,5 +1,8 @@
 ## 0.1.0
 
+- `TomSignIn.sessionNote` is settable and repaints the item: an
+  application whose tokens become kept once a settings store opens drops the
+  "kept for this tab only" note then.
 - The network wait (`testing.dart`): `tester.pumpUntil(finder)`,
   `pumpUntilGone` and `pumpUntilTrue` (`TomPumpUntil`) over
   `tom_test_support`'s `tomPumpUntil`, and `describeTomScreen`. It came from

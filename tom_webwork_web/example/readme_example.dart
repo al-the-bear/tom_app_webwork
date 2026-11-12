@@ -17,17 +17,21 @@ import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_core_storage/web.dart';
+import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_web/src/repository_actions.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final tokens = TomInMemoryTokenSource(); // session only — no container
+  final tokens = TomInMemoryTokenSource(); // the tab, until settings unlock
+  final documentKeys = TomKdbxKeyProvider(); // opens .webwork.kdbx
   final keys = WebworkKeyController(
-    provider: TomMemoryKeyRegistry(), // holds keys, opens nothing
-    store: TomInMemoryKeyStore(), // in-session, permanently
+    provider: documentKeys,
+    collaborationProvider: TomKdbxKeyProvider(),
+    store: TomInMemoryKeyStore(), // the `keys` group replaces it at unlock
   );
 
   final app = WebworkAppState(
@@ -39,8 +43,11 @@ Future<void> main() async {
       keys: keys,
       backends: const [],
       store: WebworkDocumentStore(
-        backends: [TomGitHubStorage(tokens: tokens)], // the only backend
-        codecs: const [WebworkBundleDocumentCodec()], // no KDBX codec
+        backends: [TomGitHubStorage(tokens: tokens)], // remote tiers only
+        codecs: [
+          const WebworkBundleDocumentCodec(),
+          WebworkKdbxDocumentCodec(keys: documentKeys), // runs in a browser
+        ],
       ),
     ),
     sync: WebworkSyncController(
@@ -48,7 +55,7 @@ Future<void> main() async {
       journal: TomMediumCommitJournal(
         medium: tomOpenBrowserMedium('webwork.journal'), // IndexedDB
       ),
-      persistSettings: (_) async => false, // nothing to persist
+      persistSettings: (_) async => false, // until the passphrase is typed
     ),
     // `ai` omitted: both D13 transports are local processes a tab cannot start.
   );

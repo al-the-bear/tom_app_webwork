@@ -251,6 +251,23 @@ void main() {
       expect(signIn.signedIn, isNull);
       expect(find.byKey(const Key('tom-sign-in-label')), findsOneWidget);
     });
+
+    test('CRED-SIGNIN-2: the session note can change, and a change notifies '
+        'once', () {
+      final signIn = TomSignIn(
+        host: 'github.com',
+        keeper: TomSessionTokenKeeper(TomInMemoryTokenSource()),
+        sessionNote: 'Kept for this tab only.',
+      );
+      addTearDown(signIn.dispose);
+      var notified = 0;
+      signIn.addListener(() => notified++);
+      signIn.sessionNote = 'Kept for this tab only.';
+      expect(notified, 0, reason: 'the same note is no change');
+      signIn.sessionNote = null;
+      expect(signIn.sessionNote, isNull);
+      expect(notified, 1);
+    });
   });
 }
 

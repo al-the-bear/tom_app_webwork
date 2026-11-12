@@ -2231,11 +2231,13 @@ map is **data**: nothing is interpolated into a sentence on the way in.
 | `ai.unavailable` | warn | the AI controller | The §8 gate closed: `reason` |
 | `ai.transport.unmapped` | debug | the AI session manager | A far end sent a message type D13 §12.3 does not map, logged once per run by its type alone: `transport`, `type` |
 | `ai.node.resolved` | info / warn | the desktop root | The Node search the standalone transport runs on finished (woneqrb4): `executable` and `version` (null when none at or above the floor was found — then warn), `setting` (`ai.nodePath`, when set), `path` (the entries searched), `looked` (every place and its outcome), `report` (the gate's sentence fragment) |
-| `settings.container.locked`, `settings.container.unreadable` | warn | the desktop root | The D3 §1.4 settings container would not open: `locator`, `reason` |
+| `settings.container.locked`, `settings.container.unreadable` | warn | the desktop root; `unreadable` also the browser root, when IndexedDB cannot be asked whether the container exists | The D3 §1.4 settings container would not open: `locator`, `reason` (the browser root: `error`, the failure's type) |
 | `settings.container.newer-version` | warn | the desktop root | The settings container was written by a newer major layout and is refused (D3 §7.2): `locator`, `found`, `supported` |
 | `settings.group.unreadable` | warn | the desktop root | One settings group could not be read: `group`, `reason` |
 | `settings.write.locked`, `settings.write.unreadable` | warn | the desktop root | A settings write was refused: `locator`, `action`, `reason` |
 | `settings.container.reset` | warn | the desktop root | A locked settings container was replaced with fresh settings, confirmed in the Settings area: `locator`, `backup` when the old file was kept |
+| `settings.passphrase.required` | info | the browser root | A returning session found its settings container in IndexedDB and was told once that it is locked until the passphrase is typed (D3 §1.4 kpass2): `locator` |
+| `settings.passphrase.refused` | info | the browser root, through `tom_webwork_desktop`'s `WebworkAppSettings.unlockWithPassphrase` | A typed passphrase did not open the settings container and was withdrawn: `locator` — never the passphrase |
 | `settings.key.unavailable` | warn | the desktop root | The D3 §1.4 secret store could not be asked, so the session runs on in-memory settings until the Settings area's "Try again" finds it answering (woneqrb9): `locator`, `step` (`read` / `write`), `error` (the failure's type), `code` (the platform's, when it gave one) — never the secret, and never the store's message |
 | `token.session` | info | the standalone root | A credential the process was launched with (`WEBWORK_GITHUB_TOKEN`, woneqrb8) is held for the session and never written: `host`, `source` (`environment`) |
 | `launch.open`, `launch.open.failed` | info, warn | the standalone root | A document named on the command line was opened at launch, or was not — a key or token it would have had to prompt for, or a storage failure — and the reason was said (woneqrb8): `locator` |
@@ -2361,9 +2363,10 @@ behind `tom_webwork_kdbx.dart`. `TomKeyRegistry` is what the shell's key
 controller drives; `TomKdbxKeyProvider` is its KDBX binding, which opens
 containers, and `TomMemoryKeyRegistry` the binding for a build with no KDBX
 codec, which holds keys and opens nothing. Which one a build has is a
-composition-root decision, so a root that registers no KDBX codec — the
-browser one — does not link the KDBX layer; `wonecodeprpd7_key_port_test.dart` walks that
-root's import closure across packages to keep it so. `TomKeyMaterial` keeps `isEmpty` and
+composition-root decision, so a root that registers no KDBX codec does not
+link the KDBX layer, and the shell never does; `wonecodeprpd7_key_port_test.dart`
+walks the shell's and the content packages' import closures across packages to
+keep it so, and the two roots', which both register the codec, as its control. `TomKeyMaterial` keeps `isEmpty` and
 `isResolvable` apart because a `keys` entry stores a key file's *locator*, never
 its bytes (§1.3), so material read back from settings routinely names a file it
 has not opened; that is what lets a start-up skip such an entry rather than

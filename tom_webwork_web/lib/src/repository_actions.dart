@@ -16,7 +16,6 @@ library;
 import 'package:flutter/material.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_reusable_ui/web.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'download.dart';
@@ -41,17 +40,6 @@ String? webworkBrowserGitProblem(Uri repository) {
   return null;
 }
 
-/// The formats a browser build can actually read and write.
-///
-/// KDBX is absent because this root registers no KDBX codec. The KDBX layer
-/// runs in a browser since `tom_kdbx_store` moved onto `tom_kpasslib`; whether
-/// this root takes it is the webwork quest's kpass2. See this package's README
-/// and the D3 §5 amendment.
-const webSupportedFormats = <WebworkDocumentFormat>{
-  WebworkDocumentFormat.folderBundle,
-  WebworkDocumentFormat.zipBundle,
-};
-
 class WebworkRepositoryActions
     implements
         WebworkShellActions,
@@ -65,12 +53,9 @@ class WebworkRepositoryActions
 
   /// The D3 §1.2 `locations` group.
   ///
-  /// **In-session on this root**, and that is the honest answer rather than a
-  /// shortfall: D3 §5 leaves a browser build no settings container, so a
-  /// registry that claimed to persist would be claiming something the platform
-  /// cannot do. Opening a second document from the same repository in one
-  /// sitting is the case it serves, and it is the same decision already made
-  /// for P8 keys here.
+  /// The root passes one that holds what the tab registers until the
+  /// settings passphrase is typed and keeps it in the settings container
+  /// after (D3 §1.4); without one, the places last for the session.
   final TomLocationRegistry locations;
 
   /// Builds D3 §6's "Forget this repo/location" over [locations] and the
@@ -92,7 +77,6 @@ class WebworkRepositoryActions
   late final WebworkLocationSteps steps = WebworkLocationSteps(
     tiers: const [WebworkStorageTier.gitHub, WebworkStorageTier.git],
     remoteProblem: webworkBrowserGitProblem,
-    note: _formatNote,
   );
 
   @override
@@ -105,7 +89,7 @@ class WebworkRepositoryActions
       );
 
   /// D4 §4.4 Save as, with the same repository picker a new document uses.
-  /// W14 offers no KDBX here: this root registers no KDBX codec.
+  /// W14 offers every format this root's store writes, KDBX included.
   @override
   Future<void> saveDocumentAs(BuildContext context, {String? locator}) async {
     await runWebworkSaveAs(
@@ -124,8 +108,6 @@ class WebworkRepositoryActions
     WebworkCreateRequest request, {
     required String title,
   }) async {
-    if (!await _formatIsUsable(context, request.format)) return null;
-    if (!context.mounted) return null;
     final pick = await _pick(context);
     if (pick == null || !context.mounted) return null;
     return steps.newWithin(
@@ -148,7 +130,7 @@ class WebworkRepositoryActions
         onOpened: _remember,
       );
 
-  /// D4 §6.1 — the Explorer's LOCATIONS rows: this session's repositories.
+  /// D4 §6.1 — the Explorer's LOCATIONS rows: the registered repositories.
   @override
   List<TomStorageLocation> get registeredLocations => locations.locations;
 
@@ -185,19 +167,10 @@ class WebworkRepositoryActions
     BuildContext context,
     WebworkLocationPick pick,
   ) async {
-    final locator = await steps.openWithin(context, pick);
-    if (locator == null || !context.mounted) return null;
-    final usable = await _formatIsUsable(
-      context,
-      WebworkDocumentFormat.fromLocator(locator),
-    );
-    return usable ? locator : null;
+    return steps.openWithin(context, pick);
   }
 
-  static const _formatNote = 'The browser build reads and writes plaintext '
-      'bundles (.webwork, .webwork.zip).';
-
-  /// The location picker: this session's places and one row per tier — the
+  /// The location picker: the registered places and one row per tier — the
   /// question "GitHub or another git server?" has to be asked somewhere, so
   /// it is shown even with nothing registered.
   Future<WebworkLocationPick?> _pick(BuildContext context) => steps.pick(
@@ -211,8 +184,8 @@ class WebworkRepositoryActions
   Future<TomStorageLocation?> pickLocation(BuildContext context) =>
       steps.place(context, onForget: forgetLocation);
 
-  /// D4 §5 — a location the Settings area added or renamed, kept for the
-  /// session like every other entry here.
+  /// D4 §5 — a location the Settings area added or renamed, kept in
+  /// [locations].
   @override
   Future<bool> registerLocation(TomStorageLocation location) =>
       locations.register(location);
@@ -281,39 +254,6 @@ class WebworkRepositoryActions
   }
 
   // ── Internals ─────────────────────────────────────────────────────────────
-
-  /// Whether this build can actually carry [format], reporting why when not.
-  ///
-  /// Refused here, in front of the dialog, rather than left to fail at the
-  /// codec: an unregistered codec reports that the locator names no known
-  /// format, which reads as a typo. The real reason is worth a sentence.
-  Future<bool> _formatIsUsable(
-    BuildContext context,
-    WebworkDocumentFormat format,
-  ) async {
-    if (webSupportedFormats.contains(format)) return true;
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        key: const Key('webwork-web-format-unsupported'),
-        title: const Text('Not available in the browser'),
-        content: Text(
-          'Encrypted ${format.extension} documents cannot be opened in the '
-          'browser build: the KDBX container format uses 64-bit integer fields '
-          'that JavaScript cannot represent.\n\n'
-          'Open this document in the desktop app, or use a plaintext '
-          '.webwork or .webwork.zip bundle here.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
-    return false;
-  }
 
   Future<String?> _pasteIcs(BuildContext context) => showDialog<String>(
         context: context,

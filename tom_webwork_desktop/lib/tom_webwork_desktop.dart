@@ -26,6 +26,11 @@
 /// audit stream it opens (`openWebworkAuditLog`) are here for the same
 /// reason: both desktop roots — the standalone app and Webforge — call them.
 ///
+/// The settings binding and the collaboration sync-unit factory are also
+/// reachable through `portable.dart`, which needs no `dart:io`: the browser
+/// root binds the same `WebworkAppSettings` over a container in IndexedDB,
+/// unlocked by a passphrase per session (kpass2).
+///
 /// What is **not** here is anything a composition root decides on its own —
 /// no codec registration, no AI transport, no choice of collaboration
 /// backend. A host still states what its build contains — it is the root
@@ -38,6 +43,7 @@ export 'src/annotation_stores.dart';
 export 'src/app_settings.dart';
 export 'src/audit_log.dart';
 export 'src/clipboard_channel.dart';
+export 'src/collaboration_sync_units.dart';
 export 'src/device_binding.dart';
 export 'src/device_cache.dart';
 export 'src/formula_backend.dart';

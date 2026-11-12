@@ -28,8 +28,16 @@ class TomSignIn extends ChangeNotifier implements TomTokenKeeper {
   /// What the status line says about how long the credential lasts, shown
   /// beside the signed-in host and in the sign-in tooltip — e.g. "kept for
   /// this tab only; a reload signs you out". Null when there is nothing to
-  /// warn about.
-  final String? sessionNote;
+  /// warn about. Settable, for an application whose tokens start out held
+  /// for the session and become kept once a settings store opens (the browser
+  /// root, once its settings passphrase is typed); a change repaints the item.
+  String? get sessionNote => _sessionNote;
+  String? _sessionNote;
+  set sessionNote(String? note) {
+    if (note == _sessionNote) return;
+    _sessionNote = note;
+    notifyListeners();
+  }
 
   final TomTokenKeeper _keeper;
 
@@ -41,8 +49,9 @@ class TomSignIn extends ChangeNotifier implements TomTokenKeeper {
   TomSignIn({
     required this.host,
     required TomTokenKeeper keeper,
-    this.sessionNote,
-  }) : _keeper = keeper {
+    String? sessionNote,
+  }) : _keeper = keeper,
+       _sessionNote = sessionNote {
     unawaited(_refresh());
   }
 

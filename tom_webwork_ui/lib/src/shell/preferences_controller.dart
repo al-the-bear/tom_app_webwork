@@ -28,8 +28,9 @@ class WebworkPreferencesController extends ChangeNotifier {
   /// Writes the group to wherever this build keeps settings, answering whether
   /// it landed.
   ///
-  /// Null when the build persists nothing — the browser root, where D3 §5
-  /// leaves no container to write to. Null and "the write was refused" are
+  /// Null when the build persists nothing, or before its container is open —
+  /// the browser root until its settings passphrase is typed (D3 §1.4). Null
+  /// and "the write was refused" are
   /// deliberately the same answer to the panel (`false`), because they are the
   /// same answer to the user: the preference is live and will not survive a
   /// restart.

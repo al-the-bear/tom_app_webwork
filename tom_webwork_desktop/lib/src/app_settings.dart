@@ -32,12 +32,13 @@ import 'package:tom_reusable_ui/tom_reusable_ui.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_storage/settings.dart';
-import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+
+import 'settings_storage/default_storage.dart';
 
 /// Reads and writes the D3 §1.2 groups the desktop hosts use.
 ///
@@ -159,9 +160,10 @@ class WebworkAppSettings implements TomLocationRegistry {
     required TomSecretStore secrets,
     required String directory,
     TomDeviceSettings? device,
-    TomStorage storage = const TomLocalFileSystemStorage(),
+    TomStorage? storage,
     TomDiagnostics diagnostics = const TomNullDiagnostics(),
   }) async {
+    storage ??= webworkDefaultSettingsStorage();
     device ??= TomDeviceSettings(
       locator: '$directory/${WebworkDeviceKeys.fileName}',
       storage: storage,
@@ -259,6 +261,81 @@ class WebworkAppSettings implements TomLocationRegistry {
     if (!await _ensureKey()) return;
     await hydrate();
   }
+
+  /// Opens the container with a passphrase — D3 §1.4's web rule, where there
+  /// is no platform secret store to mint a key into: the settings key is a
+  /// passphrase typed once per session, held in memory for the session and
+  /// never written anywhere.
+  ///
+  /// Registers [passphrase] as the container's key and reads it as a launch
+  /// would. A container that does not exist yet is created under it and
+  /// written at once — the passphrase is then the file's, and the next
+  /// session asks for it rather than offering to choose one — so the same
+  /// call both chooses a passphrase and unlocks with one. A passphrase the container refuses is withdrawn again — a wrong
+  /// guess must not stay registered, where the next write would try to commit
+  /// under it — and [storageState] goes back to
+  /// [WebworkSettingsStorageState.passphraseRequired]; the dialog that asked
+  /// says why, so the locked notice [hydrate] queues for a reset keychain is
+  /// dropped and an event is logged instead. Answers whether it opened.
+  Future<bool> unlockWithPassphrase(String passphrase) async {
+    container.keys.setKeyFor(
+      container.locator,
+      Credentials(ProtectedValue.fromString(passphrase)),
+    );
+    final existed = await containerExists();
+    final before = _notices.length;
+    await hydrate();
+    if (storageState != WebworkSettingsStorageState.locked) {
+      if (storageState != WebworkSettingsStorageState.writable) return false;
+      return existed || await _persist('Choose the settings passphrase', (_) {});
+    }
+    container.keys.removeKeyFor(container.locator);
+    _notices.removeRange(before, _notices.length);
+    diagnostics.log(TomDiagnosticEvent(
+      operation: 'settings.passphrase.refused',
+      level: TomDiagnosticLevel.info,
+      fields: {'locator': container.locator},
+    ));
+    storageState = WebworkSettingsStorageState.passphraseRequired;
+    return false;
+  }
+
+  /// The forgotten-passphrase way out on the web: fresh settings under the
+  /// new [passphrase] in place of a container no passphrase typed this
+  /// session opens, the old file kept beside them when [keepBackup] is set.
+  /// Answers the backup's locator or null.
+  ///
+  /// [startFresh] re-proves that the file does not open under the configured
+  /// key before it touches it, and the new passphrase is that key — so a
+  /// "new" passphrase that is in fact the old one opens the container
+  /// instead of replacing it, and nothing is discarded.
+  Future<String?> replaceWithPassphrase(
+    String passphrase, {
+    required bool keepBackup,
+  }) async {
+    container.keys.setKeyFor(
+      container.locator,
+      Credentials(ProtectedValue.fromString(passphrase)),
+    );
+    if (!await containerExists()) {
+      await hydrate();
+      return null;
+    }
+    try {
+      await container.load();
+    } on TomKeyRequiredException {
+      final backup = await startFresh(keepBackup: keepBackup);
+      await hydrate();
+      return backup;
+    }
+    await hydrate();
+    return null;
+  }
+
+  /// Whether the container exists yet, so a passphrase prompt can say whether
+  /// it is choosing a passphrase or asking for the one already chosen.
+  Future<bool> containerExists() async =>
+      await container.storage.headOf(container.locator) != null;
 
   /// The D3 §1.2 `keys` group, once the container is open.
   ///
@@ -715,9 +792,22 @@ class WebworkAppTokenSource extends TomTokenSource
   /// Ahead of it on purpose: a token the user has just typed — after the one
   /// on file was refused, typically — is the one they mean, and it must work
   /// whether or not the container could take it (a locked container cannot).
-  final TomInMemoryTokenSource _session = TomInMemoryTokenSource();
+  ///
+  /// [session] names the source when a caller already holds one — the browser
+  /// root keeps a test's tokens there — and a fresh one is made otherwise.
+  final TomInMemoryTokenSource _session;
 
-  WebworkAppTokenSource(this._settings);
+  /// Whether a token stored now outlives the session; null means always, the
+  /// desktop's answer. The browser root answers by whether its settings are
+  /// unlocked, which can change during the session.
+  final bool Function()? _keepsBeyondSession;
+
+  WebworkAppTokenSource(
+    this._settings, {
+    TomInMemoryTokenSource? session,
+    bool Function()? keepsBeyondSession,
+  }) : _session = session ?? TomInMemoryTokenSource(),
+       _keepsBeyondSession = keepsBeyondSession;
 
   @override
   Future<TomToken?> tokenFor(String host) async =>
@@ -726,7 +816,7 @@ class WebworkAppTokenSource extends TomTokenSource
   /// A desktop has a settings container; a token is kept beyond the session
   /// whenever the container can be written.
   @override
-  bool get keepsBeyondSession => true;
+  bool get keepsBeyondSession => _keepsBeyondSession?.call() ?? true;
 
   /// The hosts held this session and in the container, once each; the
   /// session's account wins, for the reason [tokenFor] consults it first.

@@ -4,13 +4,11 @@
 /// tests are about *which* it picked. Three claims matter here, and each is one
 /// D3 §5 sentence made executable:
 ///
-/// 1. **GitHub is the only backend.** Web has no local filesystem, so a
+/// 1. **Remote backends only.** Web has no local filesystem, so a
 ///    filesystem locator must not resolve — and must fail as an address this
 ///    build does not handle, not as a file that happens to be missing.
-/// 2. **KDBX is not registered.** This root has no KDBX codec (the README says
-///    why, and kpass2 whether that changes), so a browser build that offered
-///    an encrypted locator would offer a document it cannot open. The actions
-///    refuse it in front of the dialog; the store refuses it behind.
+/// 2. **KDBX is registered** (kpass2): every document form has a codec, and
+///    the formats Save as and New offer are the store's, KDBX included.
 /// 3. **The same content views as the desktop root.** The todo that asked for
 ///    this root said registering them is the point: a content view that does
 ///    not build for web is the finding a web build exists to produce.
@@ -20,9 +18,11 @@
 ///
 /// woneqrc5 adds the fourth claim, D3 §5's web sign-in: the status line's
 /// "Sign in" raises the shell's token dialog, the answer lands in the session's
-/// in-memory source and nowhere else, the line then names the signed-in host
-/// and that a reload signs it out, and "Sign out" empties it again. Still no
-/// network: what is driven is the dialog and the source it fills.
+/// in-memory source and — while the settings are locked — nowhere else, the
+/// line then names the signed-in host and that a reload signs it out, and
+/// "Sign out" empties it again. Still no network: what is driven is the dialog
+/// and the source it fills. What a token does once the settings passphrase is
+/// typed is `kpass2_browser_settings_test.dart`'s.
 library;
 
 import 'package:flutter/material.dart';
@@ -35,7 +35,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_web/main.dart';
-import 'package:tom_webwork_web/src/repository_actions.dart';
+import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
 /// The app under test, with the two things a browser supplies replaced.
 Widget app({
@@ -117,20 +117,16 @@ void main() {
     );
   });
 
-  testWidgets('WONECODEPRPC6-2: no KDBX codec is registered, so an encrypted '
-      'locator is refused rather than half-read [0917]', (tester) async {
+  testWidgets('KPASS2-R1: the KDBX codec is registered beside the bundle one, '
+      'so every document form opens here [1113]', (tester) async {
     await tester.pumpWidget(app());
     await tester.pump();
     final state = stateOf(tester);
 
     expect(
-      () => state.lifecycle.store.codecFor('github:o/r/doc.webwork.kdbx'),
-      throwsA(isA<TomStorageException>()),
-      reason:
-          'this root registers no KDBX codec — a browser build must not '
-          'offer a document it cannot open',
+      state.lifecycle.store.codecFor('github:o/r/doc.webwork.kdbx'),
+      isA<WebworkKdbxDocumentCodec>(),
     );
-    // The two plaintext bundle forms are the ones that work, and both do.
     expect(state.lifecycle.store.codecFor('github:o/r/doc.webwork'), isNotNull);
     expect(
       state.lifecycle.store.codecFor('github:o/r/doc.webwork.zip'),
@@ -201,8 +197,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // In the session source — the one the backend reads — and recorded
-      // nowhere: the keeper answers false, and the only settings posture this
-      // root has is "not persisted".
+      // nowhere: the settings are locked until their passphrase is typed, so
+      // the keeper answers false.
       expect(tokens.listings, const [
         TomTokenListing(host: 'github.com', account: 'octocat'),
       ]);
@@ -214,7 +210,7 @@ void main() {
       );
       expect(
         state.settingsStorage!.state,
-        WebworkSettingsStorageState.notPersisted,
+        WebworkSettingsStorageState.passphraseRequired,
       );
       final github =
           state.lifecycle.store.storageFor('github:owner/repo/doc.webwork')
@@ -260,16 +256,13 @@ void main() {
     },
   );
 
-  test('WONECODEPRPC6-4: the supported-format set is the plaintext pair, and '
-      'says so in one place [0917]', () {
-    // The actions and the store must agree about what this build carries. This
-    // is the set the actions check before opening a dialog; WONECODEPRPC6-2
-    // asserts the store's half, and a disagreement between them would show up
-    // as a dialog that accepts a document the store then refuses.
-    expect(webSupportedFormats, {
-      WebworkDocumentFormat.folderBundle,
-      WebworkDocumentFormat.zipBundle,
-    });
-    expect(webSupportedFormats.contains(WebworkDocumentFormat.kdbx), isFalse);
+  testWidgets('KPASS2-R2: New and Save as offer the formats of the store, the '
+      'encrypted one included [1113]', (tester) async {
+    await tester.pumpWidget(app());
+    await tester.pump();
+    expect(
+      webworkWritableFormats(stateOf(tester).lifecycle.store),
+      contains(WebworkDocumentFormat.kdbx),
+    );
   });
 }
