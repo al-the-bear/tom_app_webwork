@@ -211,7 +211,7 @@ void main() {
 
     test('WONEQRC3-4c: a save that changed nothing of the password section '
         'pushes no history onto its entry [1006]', () async {
-      // Through a save and a load first: the kdbx library snapshots an entry
+      // Through a save and a load first: the KDBX layer snapshots an entry
       // on its first modification after a load, and never one it just created.
       final file = await store.load(
           await store.saveBytes(store.create(doc(), creds)), creds);

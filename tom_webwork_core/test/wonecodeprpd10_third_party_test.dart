@@ -44,8 +44,8 @@ String _serverNodeDir() {
   return p.normalize(p.join(wiring, spec['path'] as String, 'node'));
 }
 
-/// The pubspec of `tom_kdbx_store`, the one package that takes the `kdbx` fork
-/// (`tom_kdbx`), found through the `path:` dependency `tom_webwork_core`
+/// The pubspec of `tom_kdbx_store`, the one package that takes the KDBX
+/// library (`tom_kpasslib`, the workspace's fork of `kpasslib`), found through the `path:` dependency `tom_webwork_core`
 /// declares on it.
 String _kdbxStorePubspec() {
   final core = p.join(_repoRoot.path, 'tom_webwork_core');
@@ -200,24 +200,29 @@ void main() {
         reason: '$documents pins ref ${git['ref']}',
       );
 
-      // The kdbx fork is published as tom_kdbx and taken by version: the file
-      // must name the published package and the release the constraint starts
-      // from, so raising the constraint without the attribution fails here.
+      // The kpasslib fork is published as tom_kpasslib and taken by version
+      // by tom_kdbx_store: the file must name the published package and the
+      // release the constraint starts from, so raising the constraint without
+      // the attribution fails here.
       final store =
           loadYaml(File(_kdbxStorePubspec()).readAsStringSync()) as YamlMap;
       final constraint =
-          (store['dependencies'] as YamlMap)['tom_kdbx'] as String;
+          (store['dependencies'] as YamlMap)['tom_kpasslib'] as String;
       final release = constraint.replaceFirst(RegExp(r'^[\^>=]+'), '');
-      expect(text, contains('https://pub.dev/packages/tom_kdbx'));
+      expect(text, contains('https://pub.dev/packages/tom_kpasslib'));
       expect(
         text,
         contains('`$release`'),
-        reason: 'tom_kdbx_store takes tom_kdbx $constraint',
+        reason: 'tom_kdbx_store takes tom_kpasslib $constraint',
       );
-      expect(text, contains('https://github.com/al-the-bear/tom_kdbx'));
+      expect(text, contains('https://github.com/al-the-bear/tom_kpasslib'));
+      expect(text, contains('`tom/1.1.2-patches`'));
 
       expect('Modified'.allMatches(text).length, greaterThanOrEqualTo(2));
-      expect(text, contains('https://github.com/authpass/kdbx.dart'));
+      expect(text, contains('https://github.com/korovan-software/kpasslib'));
+      // The retired library is gone from the attribution, not just unused.
+      expect(text, isNot(contains('tom_kdbx`')));
+      expect(text, isNot(contains('authpass/kdbx.dart')));
       expect(text, contains('https://github.com/AppFlowy-IO/appflowy-editor'));
     });
 

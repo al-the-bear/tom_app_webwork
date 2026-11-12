@@ -1,18 +1,20 @@
-/// wonecodeprpd7 — the shell's P8 key surface is typed on a `kdbx`-free port.
+/// wonecodeprpd7 — the shell's P8 key surface is typed on a KDBX-free port.
 ///
 /// `WebworkKeyController` used to hold a `TomKdbxKeyProvider`, a class that
-/// keeps `kdbx`'s `Credentials` and is exported only from
-/// `tom_webwork_kdbx.dart`. So every build of the shell linked `package:kdbx`,
-/// including the browser build, which links it cleanly and cannot run a line
-/// of it. Seam S26 keeps `kdbx` behind a non-default entry point precisely so a
-/// consumer can choose not to link it, and the shell's own types took that
-/// choice away.
+/// keeps the KDBX layer's `Credentials` and is exported only from
+/// `tom_webwork_kdbx.dart`. So every build of the shell linked the KDBX layer
+/// (`tom_kdbx_store` and the library under it), the browser build included,
+/// whatever it registered. Seam S26 keeps KDBX behind a non-default entry
+/// point precisely so a composition root can choose not to link it, and the
+/// shell's own types took that choice away. (The browser root registers no
+/// KDBX codec today; whether it should, now that the store runs in a browser,
+/// is the webwork quest's kpass2.)
 ///
 /// The port is [TomKeyRegistry], stated in [TomKeyMaterial]; the KDBX
 /// provider is one binding of it and [TomMemoryKeyRegistry] the other.
 /// Three groups: the two bindings behave alike through the port, the KDBX one
 /// still opens containers, and — the claim the change exists for — neither the
-/// browser root nor the shell reaches `package:kdbx` any more.
+/// browser root nor the shell reaches the KDBX layer.
 library;
 
 import 'dart:io';
@@ -106,7 +108,7 @@ import 'a.dart';
 import 'stub.dart'
     if (dart.library.js_interop) 'web.dart'
     if (dart.library.io) 'io.dart';
-import 'package:kdbx/kdbx.dart'
+import 'package:tom_kdbx_store/tom_kdbx_store.dart'
     show Credentials;
 
 class X {}
@@ -116,7 +118,7 @@ class X {}
         'stub.dart',
         'web.dart',
         'io.dart',
-        'package:kdbx/kdbx.dart',
+        'package:tom_kdbx_store/tom_kdbx_store.dart',
       ]);
     });
   });
@@ -126,8 +128,8 @@ class X {}
     String at(String package, String path) => p.join(root, package, path);
 
     /// The files of [closure] that are the KDBX side of core, and the leaves
-    /// that name `package:kdbx` or `package:tom_kdbx_store`, the one package
-    /// Webwork reaches KDBX through.
+    /// that name `package:tom_kdbx_store`, the one package Webwork reaches KDBX
+    /// through, or `package:tom_kpasslib`, the library under it.
     ({List<String> files, List<String> leaves}) kdbxReach(
       Map<String, Set<String>> closure,
     ) {
@@ -142,14 +144,14 @@ class X {}
         leaves: [
           for (final entry in closure.entries)
             for (final uri in entry.value)
-              if (uri.startsWith('package:kdbx/') ||
+              if (uri.startsWith('package:tom_kpasslib/') ||
                   uri.startsWith('package:tom_kdbx_store/'))
                 '${p.relative(entry.key, from: root)} -> $uri',
         ],
       );
     }
 
-    test('6: the browser root does not reach package:kdbx [0929]', () {
+    test('6: the browser root does not reach the KDBX layer [0929]', () {
       final closure = siblingImportClosureOf(
         at('tom_webwork_web', p.join('lib', 'main.dart')),
         root,
@@ -166,7 +168,7 @@ class X {}
       expect(reach.files, isEmpty,
           reason: 'the browser root links the KDBX side of core');
       expect(reach.leaves, isEmpty,
-          reason: 'the browser root links package:kdbx');
+          reason: 'the browser root links the KDBX layer');
     });
 
     test('7: nor does the shell, or any content-type package [0929]', () {
@@ -177,7 +179,7 @@ class X {}
         'tom_webwork_todos',
         'tom_webwork_calendars',
         // The composition package both roots call: the browser root reaches
-        // the editors through it, so it has to stay kdbx-free too.
+        // the editors through it, so it has to stay KDBX-free too.
         'tom_webwork_views',
       ]) {
         final barrel = at(package, p.join('lib', '$package.dart'));
@@ -186,12 +188,12 @@ class X {}
           siblingImportClosureOf(barrel, root, followPrefix: 'tom_webwork_'),
         );
         expect(reach.files, isEmpty, reason: '$package links the KDBX side');
-        expect(reach.leaves, isEmpty, reason: '$package links package:kdbx');
+        expect(reach.leaves, isEmpty, reason: '$package links the KDBX layer');
       }
     });
 
     test('8: the desktop root does — the walk can see a KDBX link [0929]', () {
-      // The control for 6 and 7: a walk that could not find `kdbx` anywhere
+      // The control for 6 and 7: a walk that could not find KDBX anywhere
       // would pass them by blindness.
       final reach = kdbxReach(siblingImportClosureOf(
         at('tom_webwork_app', p.join('lib', 'main.dart')),

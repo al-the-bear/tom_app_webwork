@@ -36,7 +36,7 @@
 ///
 /// **Why source-level and not a package-graph check.** A `pubspec.yaml` cannot
 /// say "this dependency is reachable from one entry point only" — the whole
-/// point of the core seams is that `kdbx` and `tom_github_api` *are* legitimate
+/// point of the core seams is that `tom_kdbx_store` and `tom_github_api` *are* legitimate
 /// dependencies of `tom_webwork_core`, just not of its default barrel. The
 /// constraint is a property of the import graph, so it has to be checked there.
 /// The pubspec is still read where the rule genuinely is about declarations
@@ -261,8 +261,8 @@ const nonRecordingWriteAllowList = <String, Set<String>>{
 ///
 /// Core's default barrel is the operative one: it is the entry point every
 /// consumer gets by writing the package name, so anything it reaches is
-/// something the whole product links. `kdbx` is GPL and app-only, the GitHub
-/// tier is network, and `dart:io` is what a web build cannot honour — the last
+/// something the whole product links. The KDBX layer is an entry point of its
+/// own (a plaintext-only build links none of it), the GitHub tier is network, and `dart:io` is what a web build cannot honour — the last
 /// is why the web platform survives this audit rather than a compile. dart2js
 /// links `dart:io` against stubs that throw when called, so the failure would
 /// otherwise be a browser crash on a code path nobody exercised in CI.
@@ -271,8 +271,9 @@ const entryPointRules = <EntryPointRule>[
     package: 'tom_webwork_core',
     entryPoint: 'lib/tom_webwork_core.dart',
     banned: {
-      // KDBX is GPL and app-only; tom_kdbx_store is how it is reached.
-      'kdbx',
+      // KDBX has an entry point of its own; tom_kdbx_store is how it is
+      // reached, and tom_kpasslib is the library under it.
+      'tom_kpasslib',
       'tom_kdbx_store',
       'tom_github_api',
       'http',
@@ -315,13 +316,13 @@ const entryPointRules = <EntryPointRule>[
   EntryPointRule(
     package: 'tom_webwork_core',
     entryPoint: 'lib/tom_webwork_github.dart',
-    banned: {'kdbx', 'tom_kdbx_store'},
+    banned: {'tom_kpasslib', 'tom_kdbx_store'},
     required: {'tom_github_api'},
   ),
   EntryPointRule(
     package: 'tom_webwork_core',
     entryPoint: 'lib/tom_webwork_io.dart',
-    banned: {'kdbx', 'tom_kdbx_store', 'tom_github_api'},
+    banned: {'tom_kpasslib', 'tom_kdbx_store', 'tom_github_api'},
     required: {'dart:io'},
   ),
 ];
@@ -592,9 +593,9 @@ List<SeamViolation> auditAgentSdkConfinement(String webworkRoot) {
 // Seam — KDBX through tom_kdbx_store (KDBX-STORE)
 // ---------------------------------------------------------------------------
 
-/// The packages that carry the KDBX format: the `kdbx` fork under its
-/// package name, and the name the fork is to be published under.
-const kdbxFormatPackages = {'kdbx', 'tom_kdbx'};
+/// The packages that carry the KDBX format: `tom_kpasslib`, the library under
+/// `tom_kdbx_store`, upstream `kpasslib`, and the retired `tom_kdbx` / `kdbx`.
+const kdbxFormatPackages = {'tom_kpasslib', 'kpasslib', 'tom_kdbx', 'kdbx'};
 
 /// The one package Webwork reaches KDBX through.
 const kdbxStorePackage = 'tom_kdbx_store';
@@ -650,13 +651,14 @@ List<File> _dartFilesOf(String directory) {
 
 /// KDBX-STORE: Webwork reaches KDBX only through [kdbxStorePackage].
 ///
-/// `tom_kdbx_store` is the one package that declares the `kdbx` fork, and
-/// holds that declaration to the fork and the pinned ref in its own tests.
-/// What it needs from the format, Webwork asks it for, by Tom-named
-/// operations. A Webwork package that declared `kdbx` again — or `tom_kdbx`,
-/// the name the fork is to be published under — would be a second place the
-/// fork is pinned, and the two pins would drift apart without either package
-/// noticing. So no package in this repository names either one: not under
+/// `tom_kdbx_store` is the one package that declares the KDBX library
+/// (`tom_kpasslib`), under KDBX types of its own, and holds that declaration
+/// in its own tests. What it needs from the format, Webwork asks it for, by
+/// Tom-named operations and the store's own types. A Webwork package that
+/// declared a KDBX library itself — `tom_kpasslib`, upstream `kpasslib`, or
+/// the retired `tom_kdbx` / `kdbx` — would be a second place the format is
+/// pinned, and the two would drift apart without either package noticing. So
+/// no package in this repository names any of them: not under
 /// `dependencies`, `dev_dependencies` or `dependency_overrides`, and not in an
 /// import or export of any of its files, tests included. A test that needs
 /// what another KeePass client does to a file uses
@@ -681,7 +683,8 @@ List<SeamViolation> auditKdbxThroughStore(String webworkRoot) {
         SeamViolation(
           'KDBX-STORE',
           '$where (${pubspec.name}) declares $name; Webwork reaches KDBX only '
-              'through $kdbxStorePackage, the one package that pins the fork.',
+              'through $kdbxStorePackage, the one package that takes the '
+              'KDBX library.',
         ),
       );
     }

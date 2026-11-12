@@ -1,11 +1,12 @@
 /// woneprpb17 — **one** merge contract governs both serializations.
 ///
-/// D1 §8.3 describes a per-UUID *three-way* classification. Mode b used to
-/// carry a second, entirely different merge — `KdbxFile.merge`, wrapped as
-/// `WebworkKdbxStore.merge` — under a spec clause claiming the two were
-/// equivalent. Group B measures that claim rather than restating it, and it is
-/// false in three independent ways; group A shows what replaced it, and group C
-/// checks the §8.2 history rule against the classification in both formats.
+/// D1 §8.3 describes a per-UUID *three-way* classification, and it is the only
+/// merge either serialization has: there is no container-level merge for a
+/// `.webwork.kdbx` (the KDBX types of `tom_kdbx_store` offer none). Group A
+/// shows the one contract in both formats; group B holds the three cases a
+/// container-level merge once got wrong (two-way and entry-scoped, measured
+/// under woneprpb17 against the old library); group C checks the §8.2 history
+/// rule against the classification in both formats.
 ///
 /// The conclusion is the same one D11 §7.2 already reached for the
 /// collaboration sidecar: **KDBX entries supply per-section history, not merge
@@ -14,7 +15,6 @@ library;
 
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:test/test.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
@@ -197,75 +197,36 @@ void main() async {
     });
   });
 
-  group('woneprpb17 B — why the kdbx-native merge is not that contract', () {
-    /// Two divergent KDBX copies of [seedDoc], each already saved once.
-    Future<(KdbxFile, KdbxFile)> divergentPair(
-      WebworkDocument a,
-      WebworkDocument b,
-    ) async {
-      final store = WebworkKdbxStore();
-      final bytes = await store.saveBytes(store.create(seedDoc(), testKey));
-      final fileA = await store.load(Uint8List.fromList(bytes), testKey);
-      final fileB = await store.load(Uint8List.fromList(bytes), testKey);
-      store.writeInto(a, fileA);
-      store.writeInto(b, fileB);
-      return (fileA, fileB);
-    }
+  group('woneprpb17 B — the three cases a container-level merge got wrong',
+      () {
+    // The KDBX library Webwork used to sit on offered a two-way, entry-scoped
+    // `KdbxFile.merge`; measured under woneprpb17 it left the document
+    // version unmoved, settled a both-sides conflict silently and let a
+    // deletion outrank an edit. The KDBX types `tom_kdbx_store` has today
+    // offer no container-level merge at all, so there is nothing to measure
+    // on that side any more (kpass1). What stays is the contract: the §8.3
+    // classification settles each of those three cases as the spec says, for
+    // a `.webwork.kdbx` exactly as for a bundle.
 
     test(
-        'WONEPRPB17-03: the kdbx-native merge does not merge meta custom-data, '
-        'so §8.3 rule 4 and §8.4 have no counterpart in mode b [0809]',
-        () async {
-      final store = WebworkKdbxStore();
-
-      // Their side is two saves ahead of ours and carries an unresolved §8.4
-      // record. Both of those live in meta custom-data (`webwork.version`,
-      // `webwork.conflicts`), which is document-scoped and so belongs to no
-      // entry — and `KdbxFile.merge` reconciles entries.
+        'WONEPRPB17-03: the merged version is the maximum of both sides and '
+        'an unsettled §8.4 record comes across [0809]', () {
       final ours = edited(idIntro, 'A intro', DateTime.utc(2026, 8, 9, 13));
       final theirs = edited(idTasks, 'B tasks', DateTime.utc(2026, 8, 9, 13))
         ..recordConflict(TomConflictRecord<WebworkSection>(
           key: idTasks,
           retained: seedDoc().sections[idTasks]!,
         ));
-      final (fileA, fileB) = await divergentPair(ours, theirs);
+      // Their side is two writes ahead of ours: both start from the seed.
+      final store = WebworkKdbxStore();
+      final fileA = store.create(seedDoc(), testKey);
+      final fileB = store.create(seedDoc(), testKey);
+      store.writeInto(ours, fileA);
       store.writeInto(theirs, fileB);
+      store.writeInto(theirs, fileB);
+      expect(store.read(fileB).version,
+          greaterThan(store.read(fileA).version));
 
-      final ourVersion = store.read(fileA).version;
-      expect(store.read(fileB).version, greaterThan(ourVersion));
-      expect(store.read(fileB).conflictFor(idTasks), isNotNull);
-
-      fileA.merge(fileB);
-      final native = store.read(fileA);
-
-      // Rule 4: "the merged document's `version` is the maximum of both
-      // sides". Measured: ours is unmoved, so the next CAS save writes a
-      // counter that has already been used.
-      expect(
-        native.version,
-        ourVersion,
-        reason: 'measured, not desired: this is the divergence',
-      );
-      // And their unsettled section arrives with its §8.4 record **dangling**,
-      // which is worse than arriving without one.
-      //
-      // Corrected under woneprpc58, which measured what this case had only
-      // inferred. The record does come across — meta custom-data *is* merged —
-      // and the merged entry's history is not the history the index was
-      // written against, so the record points at a snapshot that is not there.
-      // The old reading ("the record is stripped") was our own loader dropping
-      // the dangling pointer, not the merge declining to carry it. The
-      // conclusion is unchanged and the reason is stronger: a native merge
-      // hands the reader a pointer into the wrong history.
-      expect(native.sections[idTasks]!.content['text'], 'B tasks');
-      final carried = native.conflictFor(idTasks);
-      expect(carried, isNotNull,
-          reason: 'the conflicts key is carried onto the target');
-      expect(carried!.retained, isNull,
-          reason: 'and its index does not address the merged history, so the '
-              'three-way view has no superseded side to show');
-
-      // The same divergence, classified.
       final classified = webworkMergeDocuments(
         store.read(fileA),
         store.read(fileB),
@@ -273,32 +234,13 @@ void main() async {
       );
       expect(classified.merged.version, store.read(fileB).version);
       expect(classified.merged.conflictFor(idTasks), isNotNull);
+      expect(classified.merged.sections[idTasks]!.content['text'], 'B tasks');
+      expect(classified.merged.sections[idIntro]!.content['text'], 'A intro');
     });
 
     test(
-        'WONEPRPB17-04: the kdbx-native merge settles a genuine both-sides '
-        'conflict silently — nothing to record under §8.4 [0809]', () async {
-      final ours = edited(idIntro, 'A intro', DateTime.utc(2026, 8, 9, 13));
-      final theirs =
-          edited(idIntro, 'B intro', DateTime.utc(2026, 8, 9, 13, 30));
-      final (fileA, fileB) = await divergentPair(ours, theirs);
-
-      final context = fileA.merge(fileB);
-      final native = WebworkKdbxStore().read(fileA);
-
-      // It picks the newer side, which happens to agree with §8.3's tie-break
-      // — but it reports the pick as an ordinary *change*, not a conflict, so
-      // no §8.4 record exists and the D5 §5 three-way view is never raised.
-      expect(native.sections[idIntro]!.content['text'], 'B intro');
-      expect(context.changes, isNotEmpty);
-      expect(
-        native.conflicts,
-        isEmpty,
-        reason: 'measured: the user is never told the two sides disagreed',
-      );
-
-      // The same divergence, classified: a surfaced conflict with a retained
-      // loser and a record the container carries.
+        'WONEPRPB17-04: a genuine both-sides conflict is surfaced and recorded, '
+        'not settled silently [0809]', () {
       final classified = webworkMergeDocuments(
         edited(idIntro, 'A intro', DateTime.utc(2026, 8, 9, 13)),
         edited(idIntro, 'B intro', DateTime.utc(2026, 8, 9, 13, 30)),
@@ -306,24 +248,14 @@ void main() async {
       );
       expect(classified.conflicts, hasLength(1));
       expect(classified.merged.conflictFor(idIntro), isNotNull);
+      expect(classified.merged.sections[idIntro]!.content['text'], 'B intro');
     });
 
     test(
-        'WONEPRPB17-05: the kdbx-native merge lets a deletion outrank an edit, '
-        'which §8.3 rule 3 forbids outright [0809]', () async {
+        'WONEPRPB17-05: an edit outranks a deletion, which §8.3 rule 3 requires '
+        '[0809]', () {
       // We edit; they delete the same section. §8.3: the edit wins, always —
       // the deleting user can delete again, the editing user cannot retype.
-      final ours = edited(idTasks, 'A tasks', DateTime.utc(2026, 8, 9, 13));
-      final (fileA, fileB) = await divergentPair(ours, deleted(idTasks));
-
-      fileB.merge(fileA);
-      final native = WebworkKdbxStore().read(fileB);
-      expect(
-        native.sections.containsKey(idTasks),
-        isFalse,
-        reason: "measured: their deletion swallowed our edit",
-      );
-
       final classified = webworkMergeDocuments(
         edited(idTasks, 'A tasks', DateTime.utc(2026, 8, 9, 13)),
         deleted(idTasks),

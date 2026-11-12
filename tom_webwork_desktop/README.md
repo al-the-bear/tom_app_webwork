@@ -169,8 +169,9 @@ implementation.
 - **No directory choice.** `WebworkAppSettings.local` takes the directory as an
   argument: resolving the platform app-support path is a platform channel, and
   where a host keeps device state is that host's decision.
-- **Nothing a browser can link.** The container reaches `package:kdbx` behind
-  `tom_webwork_core`'s `tom_webwork_kdbx.dart` entry point, and the clipboard
+- **Nothing the browser root links.** The container reaches the KDBX layer
+  (`tom_kdbx_store`) behind `tom_webwork_core`'s `tom_webwork_kdbx.dart` entry
+  point, and the clipboard
   binding uses `tom_reusable_ui`'s `dart:io` entry point. The browser root and the shell do not depend
   on this package.
 

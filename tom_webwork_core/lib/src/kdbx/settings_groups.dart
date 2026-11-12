@@ -16,7 +16,7 @@
 /// rather than as fragment pairs.
 ///
 /// The group's *meaning* is not here either. [WebworkSyncSettings] is plain
-/// Dart with no `kdbx` import, so a plaintext-only build reads and writes the
+/// Dart with no KDBX import, so a plaintext-only build reads and writes the
 /// same settings from the same fragment without linking this file at all. All
 /// this adds is where the fragment is parked.
 library;

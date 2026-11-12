@@ -2,7 +2,7 @@
 /// iframe may show.
 ///
 /// A **consumer** of `TomKdbxSettingsStore`, not an extension of it (seam
-/// S23) — plain Dart with no `kdbx` import, bound in `settings_groups.dart`
+/// S23) — plain Dart with no KDBX import, bound in `settings_groups.dart`
 /// like every other group.
 ///
 /// Wave 1 carries one key and no settings UI: there is no authoring surface

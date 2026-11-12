@@ -14,7 +14,7 @@
 ///
 /// Behind `tom_webwork_kdbx.dart` (seam S26). The port it implements lives in
 /// core's default barrel, so the plaintext build names the seam without linking
-/// `kdbx`, and a composition root supplies this the way it supplies the store
+/// the KDBX layer, and a composition root supplies this the way it supplies the store
 /// factory and the §4.2 converter.
 library;
 

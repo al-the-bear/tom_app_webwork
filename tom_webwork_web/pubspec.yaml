@@ -41,8 +41,9 @@ dependencies:
   tom_github_api:
     path: ../../tom_ai/basics/tom_github_api
   # Two of the four entry points: the default and `tom_webwork_github.dart`.
-  # `tom_webwork_kdbx.dart` stays out — `package:kdbx` links under dart2js and
-  # cannot run, and the shell's key surface is typed on a kdbx-free port — and
+  # `tom_webwork_kdbx.dart` stays out — this root registers no KDBX codec
+  # (kpass2 decides whether it should), and the shell's key surface is typed
+  # on a KDBX-free port — and
   # so does `tom_webwork_io.dart`, which imports `dart:io` and would not link.
   tom_webwork_core:
     path: ../tom_webwork_core

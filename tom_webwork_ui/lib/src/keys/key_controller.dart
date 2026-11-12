@@ -12,12 +12,12 @@ import 'package:tom_core_storage/settings.dart';
 /// * expose the same flow for both documents and collaboration sidecars.
 ///
 /// **Typed on the port, not on a binding.** The registries are
-/// [TomKeyRegistry], stated in key material, so the shell names no `kdbx`
+/// [TomKeyRegistry], stated in key material, so the shell names no KDBX
 /// type. Which binding a build has — the KDBX provider that opens containers,
 /// or the in-memory one for a build with no KDBX codec — is decided by the
 /// composition root, like its storage backends and document codecs. That is
-/// what lets the browser root build this controller without linking
-/// `package:kdbx`, which it could link and never run.
+/// what lets the browser root build this controller without linking the KDBX
+/// layer, which it registers no codec for.
 ///
 /// **Two registries, one flow.** P8 gives documents and collaboration files
 /// *separate* default keys — the `keys` group stores them as two scopes — but

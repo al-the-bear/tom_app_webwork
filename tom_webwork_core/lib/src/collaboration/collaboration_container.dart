@@ -1,9 +1,9 @@
 /// D11 §4.1 discovery and §4.2 creation for the folder's collaboration
 /// container — the part that is the same whichever form the container takes.
 ///
-/// Deliberately **kdbx-free**. Deciding *which* container a folder has is a
+/// Deliberately **KDBX-free**. Deciding *which* container a folder has is a
 /// question about file names and heads; only opening the encrypted one needs
-/// `package:kdbx`. Keeping the decision on this side of the seam is what lets a
+/// the KDBX layer (`tom_kdbx_store`). Keeping the decision on this side of the seam is what lets a
 /// plaintext-only build discover an encrypted sidecar and say so, instead of
 /// being unable to name the situation at all.
 library;

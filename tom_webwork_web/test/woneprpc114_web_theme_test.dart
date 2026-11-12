@@ -1,7 +1,7 @@
 /// woneprpc114 — the browser root honours a theme it cannot save.
 ///
-/// This root persists nothing (D3 §5: `package:kdbx` does not run under
-/// dart2js), so every settings write here is refused and the panel says
+/// This root persists nothing (D3 §5: it registers no KDBX codec, so it has
+/// no settings container), so every settings write here is refused and the panel says
 /// "applied, but not saved". That sentence has two halves and the second one
 /// is this root's to keep: the value is *in effect now*. A hardcoded
 /// `ThemeMode.system` — which is what stood here — made the first half true

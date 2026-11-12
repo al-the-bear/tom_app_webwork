@@ -1,28 +1,22 @@
-/// wonecodeprpd2 — `KdbxFile.isDirty` cannot see meta changes, and nothing
-/// here may ask it.
+/// wonecodeprpd2 — what a `.webwork.kdbx` save relies on, with no dirty flag.
 ///
-/// Measured against the fork this package pins (`tom/2.4.2-patches`):
-/// `KdbxFile.isDirty` is `dirtyObjects.isNotEmpty`, `dirtyObjects` holds
-/// `KdbxObject`s, and `KdbxObject` is groups and entries. Meta is a `KdbxNode`,
-/// not a `KdbxObject`, so a write to `meta.customData` registers nothing — and
-/// meta custom-data is where this format keeps every document-scoped key:
-/// `webwork.rootEntry`, `webwork.formatVersion`, `webwork.version` and the §8.4
-/// `webwork.conflicts` list. A document whose only change this cycle is a
-/// version bump or a conflict record is a document `isDirty` calls clean.
+/// `tom_kdbx_store`'s KDBX types keep no dirty flag: a save serializes the
+/// whole container, and whether a write was needed is the CAS's question, not
+/// the file's. What Webwork relies on instead is narrower and is held here
+/// across a real save and re-read (kpass1):
 ///
-/// The gap runs the other way too: `onSaved` cleans `dirtyObjects` only, so
-/// `meta.isDirty` — set from birth by `KdbxNode.create` — stays true for the
-/// life of the file. Neither flag means what its name says about meta.
+/// - a write of a document whose section did not change pushes no history
+///   onto that section's entry, and a changed one pushes exactly one — the
+///   store compares before it writes, so per-entry history is the per-section
+///   history D1 §6 promises and not a snapshot per save;
+/// - document-scoped keys live in meta custom-data (`webwork.rootEntry`,
+///   `webwork.formatVersion`, the §8.4 `webwork.conflicts` list), which belongs
+///   to no entry, and a save carries a change there even when no entry changed.
 ///
-/// The decision (wonecodeprpd2): **leave the fork alone and never consult the
-/// flag here.** Registering meta with the file would change when `isDirty`
-/// fires for every consumer of the fork, TomPass included, which is not a
-/// change to make while closing wave 1 — and nothing in this package needs the
-/// flag, because `KdbxFile.save()` serializes unconditionally and so does
-/// `WebworkKdbxDocumentCodec.serialize`. What has to be prevented is the obvious
-/// later "optimization": save only if dirty. The last test names that at the
-/// source level; the first three keep the measurement from turning back into
-/// folklore.
+/// The old library's flag missed exactly that second case (its `isDirty` never
+/// saw meta), which is why the rule was "never save only if dirty". The new
+/// types have no flag to consult, so the rule holds by construction; the last
+/// test keeps the KDBX code from growing one of its own.
 library;
 
 import 'dart:io';
@@ -30,51 +24,99 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
+import 'package:tom_webwork_core/tom_webwork_core.dart';
+import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 
-Credentials get _creds => Credentials(ProtectedValue.fromString('pw'));
+const _idRoot = 'd2000000-1111-4a5b-8c6d-000000000000';
+const _idA = 'd2000000-2222-4a5b-8c6d-00000000000a';
+const _idB = 'd2000000-2222-4a5b-8c6d-00000000000b';
+final _t0 = DateTime.utc(2026, 11, 12, 12);
+
+Credentials get _key => Credentials(ProtectedValue.fromString('wonecodeprpd2'));
+
+WebworkDocument _doc({String bodyA = 'alpha', String bodyB = 'beta'}) {
+  final doc = WebworkDocument(rootId: _idRoot);
+  doc.attachSection(WebworkSection(
+    id: _idRoot,
+    headline: 'Handbook',
+    type: WebworkSectionType.container,
+    created: _t0,
+    children: const [
+      WebworkChild(ref: WebworkRef(sectionId: _idA)),
+      WebworkChild(ref: WebworkRef(sectionId: _idB)),
+    ],
+  ));
+  for (final (id, body) in [(_idA, bodyA), (_idB, bodyB)]) {
+    doc.attachSection(WebworkSection(
+      id: id,
+      headline: 'Section $id',
+      type: WebworkSectionType.text,
+      created: _t0,
+      content: {'text': body},
+    ));
+  }
+  return doc;
+}
+
+KdbxEntry _entry(KdbxFile file, String sectionId) => file.body.rootGroup
+    .getAllEntries()
+    .singleWhere((e) => tomCanonicalFromKdbxUuid(e.uuid) == sectionId);
 
 void main() {
-  group('WONECODEPRPD2 the fork\'s dirty flag, measured', () {
-    test('1: a meta custom-data write after save leaves isDirty false [0929]',
-        () async {
-      final file = KdbxFormat().create(_creds, 'probe');
-      await file.save();
-      expect(file.isDirty, isFalse, reason: 'baseline: saved, nothing dirty');
+  group('WONECODEPRPD2 a .webwork.kdbx save without a dirty flag', () {
+    test('1: after a save and re-read, rewriting an unchanged document pushes '
+        'no history [1112]', () async {
+      final store = WebworkKdbxStore();
+      final bytes = await store.saveBytes(store.create(_doc(), _key));
+      final file = await store.load(bytes, _key);
 
-      file.body.meta.customData['webwork.version'] = '7';
+      store.writeInto(_doc(), file);
+      final again = await store.load(await store.saveBytes(file), _key);
 
-      expect(file.isDirty, isFalse,
-          reason: 'meta is a KdbxNode, not a KdbxObject — never registered');
-      expect(file.dirtyObjects, isEmpty);
-      // The write is real: a save carries it, so the flag is wrong, not the
-      // write.
-      final back = await KdbxFormat().read(await file.save(), _creds);
-      expect(back.body.meta.customData['webwork.version'], '7');
+      expect(_entry(again, _idA).history, isEmpty);
+      expect(_entry(again, _idB).history, isEmpty);
     });
 
-    test('2: an entry change is what isDirty sees [0929]', () async {
-      final file = KdbxFormat().create(_creds, 'probe');
-      await file.save();
-      final entry = KdbxEntry.create(file, file.body.rootGroup);
-      file.body.rootGroup.addEntry(entry);
-      expect(file.isDirty, isTrue);
-      await file.save();
-      expect(file.isDirty, isFalse, reason: 'onSaved cleans objects');
+    test('2: only the changed section gains one history snapshot, holding '
+        'its previous content [1112]', () async {
+      final store = WebworkKdbxStore();
+      final bytes = await store.saveBytes(store.create(_doc(), _key));
+      final file = await store.load(bytes, _key);
+
+      store.writeInto(_doc(bodyA: 'alpha, edited'), file);
+      final again = await store.load(await store.saveBytes(file), _key);
+
+      expect(_entry(again, _idA).history, hasLength(1));
+      expect(_entry(again, _idB).history, isEmpty,
+          reason: 'an untouched section is not rewritten');
+      final previous = _entry(again, _idA)
+          .history
+          .single
+          .getString(WebworkKdbxStore.keyContent)
+          ?.getText();
+      expect(previous, contains('alpha'));
+      expect(previous, isNot(contains('edited')));
+      expect(store.read(again).sections[_idA]!.content['text'],
+          'alpha, edited');
     });
 
-    test('3: meta.isDirty is set from birth and no save clears it [0929]',
-        () async {
-      final file = KdbxFormat().create(_creds, 'probe');
-      expect(file.body.meta.isDirty, isTrue);
-      await file.save();
-      expect(file.body.meta.isDirty, isTrue,
-          reason: 'onSaved walks dirtyObjects, which never holds meta');
+    test('3: a save carries a meta custom-data change when no entry changed '
+        '[1112]', () async {
+      final store = WebworkKdbxStore();
+      final file = await store.load(
+          await store.saveBytes(store.create(_doc(), _key)), _key);
+
+      file.body.meta.customData['webwork.probe'] = '7';
+      final again = await store.load(await store.saveBytes(file), _key);
+
+      expect(again.body.meta.customData['webwork.probe'], '7');
+      expect(_entry(again, _idA).history, isEmpty);
     });
   });
 
   group('WONECODEPRPD2 the rule', () {
-    test('4: no KDBX code in this package reads the file\'s dirty flag [0929]',
-        () {
+    test('4: no KDBX code in this package keeps or consults a dirty flag '
+        '[1112]', () {
       final dir = Directory(p.join('lib', 'src', 'kdbx'));
       final files = dir
           .listSync(recursive: true)
@@ -90,19 +132,16 @@ void main() {
       for (final file in files) {
         final lines = file.readAsLinesSync();
         for (var i = 0; i < lines.length; i++) {
-          final line = lines[i];
-          final code = line.replaceFirst(RegExp(r'//.*$'), '');
-          if (RegExp(r'\.isDirty\b|dirtyObjects|dirtyObjectsChanged')
-              .hasMatch(code)) {
-            offenders.add('${p.basename(file.path)}:${i + 1}: $line');
+          final code = lines[i].replaceFirst(RegExp(r'//.*$'), '');
+          if (RegExp(r'\bisDirty\b|dirtyObjects').hasMatch(code)) {
+            offenders.add('${p.basename(file.path)}:${i + 1}: ${lines[i]}');
           }
         }
       }
       expect(offenders, isEmpty,
-          reason: 'KdbxFile.isDirty cannot see meta changes (tests 1 and 3), '
-              'so a "save only if dirty" here would drop a version bump or a '
-              '§8.4 conflict record. Save unconditionally; the CAS decides '
-              'whether the write was needed.');
+          reason: 'a save serializes the whole container and the CAS decides '
+              'whether the write was needed; a "save only if dirty" would '
+              'drop a change that lives in meta custom-data (test 3).');
     });
   });
 }

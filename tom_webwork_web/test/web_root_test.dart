@@ -7,10 +7,10 @@
 /// 1. **GitHub is the only backend.** Web has no local filesystem, so a
 ///    filesystem locator must not resolve — and must fail as an address this
 ///    build does not handle, not as a file that happens to be missing.
-/// 2. **KDBX is not registered.** `package:kdbx` links under dart2js and then
-///    throws on the first container it touches, in both directions, so a
-///    browser build that offered it would offer a document it cannot open. The
-///    actions refuse it in front of the dialog; the store refuses it behind.
+/// 2. **KDBX is not registered.** This root has no KDBX codec (the README says
+///    why, and kpass2 whether that changes), so a browser build that offered
+///    an encrypted locator would offer a document it cannot open. The actions
+///    refuse it in front of the dialog; the store refuses it behind.
 /// 3. **The same content views as the desktop root.** The todo that asked for
 ///    this root said registering them is the point: a content view that does
 ///    not build for web is the finding a web build exists to produce.
@@ -127,8 +127,8 @@ void main() {
       () => state.lifecycle.store.codecFor('github:o/r/doc.webwork.kdbx'),
       throwsA(isA<TomStorageException>()),
       reason:
-          'package:kdbx links under dart2js but throws Uint64 on the '
-          'first container it touches — a browser build must not offer it',
+          'this root registers no KDBX codec — a browser build must not '
+          'offer a document it cannot open',
     );
     // The two plaintext bundle forms are the ones that work, and both do.
     expect(state.lifecycle.store.codecFor('github:o/r/doc.webwork'), isNotNull);

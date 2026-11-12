@@ -1451,10 +1451,10 @@ packages:
     dependency: transitive
     description:
       name: tom_basics_console
-      sha256: "5afcd8d103ecf23cd300338a5f28fc29c3dea6017545a1d062be651c1aef0d6f"
+      sha256: b423820e317bb508bbe939fd18b56d0b59dfc3d3749f64880fb330ae264ad8f9
       url: "https://pub.dev"
     source: hosted
-    version: "1.0.0"
+    version: "1.0.1"
   tom_brain_memory:
     dependency: transitive
     description:

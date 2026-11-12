@@ -86,12 +86,20 @@ void main() {
         final pkg = queue.removeAt(0);
         final r = await _analyze(pkg);
         if (r.exitCode != 0) {
-          final lines = '${r.stdout}${r.stderr}'
+          final output = '${r.stdout}${r.stderr}'
               .split('\n')
-              .where((l) => l.contains(' - '))
-              .take(8)
-              .join('\n    ');
-          broken.add('${p.basename(pkg.path)} (exit ${r.exitCode}):\n    $lines');
+              .where((l) => l.trim().isNotEmpty)
+              .toList();
+          // Diagnostics read ` - `; anything else (a crashed analysis
+          // server, a resolution failure: an exit 4 with no diagnostic) is
+          // shown as the output's tail, never dropped, so a failure always
+          // carries its cause.
+          final diagnostics = output.where((l) => l.contains(' - ')).take(8);
+          final shown = diagnostics.isNotEmpty
+              ? diagnostics
+              : output.skip(output.length > 12 ? output.length - 12 : 0);
+          broken.add('${p.basename(pkg.path)} (exit ${r.exitCode}):\n    '
+              '${shown.join('\n    ')}');
         }
       }
     }

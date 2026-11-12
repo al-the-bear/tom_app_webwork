@@ -81,8 +81,8 @@ This root binds them.
   transports (a `TomBundleMedium`; a `TomStorage` plus a
   `TomKdbxKeyProvider`; a `GitHubApiClient`), and two of them sit behind
   non-default `tom_webwork_core` entry points — a shell that built them would
-  drag `kdbx` and an HTTP stack into every build, including the web one that
-  cannot link either. It never *chooses* a backend
+  drag the KDBX layer and an HTTP stack into every build, including the browser
+  one, which registers neither. It never *chooses* a backend
   (`webworkResolveAnnotationBackend` already did, inside the controller, from the
   settings), and it reads no settings of its own: the §4.2 form the settings
   ask for is handed to it with the backend. It builds what was chosen and
@@ -566,7 +566,7 @@ WebworkAppState buildDesktopRoot() {
   //    *inside* `settings.webwork.kdbx`, so there is nothing to bind until the
   //    §1.4 bootstrap has minted the key that opens it. Two providers, because
   //    documents and collaboration sidecars have independent defaults — and
-  //    held by name, because the controller is typed on the `kdbx`-free port
+  //    held by name, because the controller is typed on the KDBX-free port
   //    while the codec and the stores below need the binding itself.
   final documentKeys = TomKdbxKeyProvider();
   final collaborationKeys = TomKdbxKeyProvider();
@@ -645,7 +645,7 @@ WebworkAppState buildDesktopRoot() {
         storageBackends: storageBackends,
       ),
       // The D11 §4.2 container-form conversion, bound on the same terms: it
-      // runs over `package:kdbx`, behind an entry point the shell may not name.
+      // runs over the KDBX layer (`tom_kdbx_store`), behind an entry point the shell may not name.
       // A build without KDBX binds none, and the action is absent there rather
       // than present and failing.
       convertContainer: webworkCollaborationConverter(

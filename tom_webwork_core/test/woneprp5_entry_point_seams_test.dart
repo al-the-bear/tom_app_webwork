@@ -1,7 +1,8 @@
 /// woneprp5 — the core entry points' dependency seams, enforced.
 ///
 /// `tom_webwork_core` carries dependencies its default entry point must not
-/// link: `kdbx` (GPL-3.0 — strategy §2.1 constraint 4), `tom_github_api` + an
+/// link: the KDBX layer (`tom_kdbx_store` over `tom_kpasslib` — strategy §2.1
+/// constraint 4), `tom_github_api` + an
 /// HTTP stack (overarching spec §5, obligation **S26**: *core stays
 /// network-free*), and `dart:io` (D3 §5 — a library that imports it does not
 /// link under dart2js at all, so the web platform depends on its absence).
@@ -75,10 +76,10 @@ void main() {
     });
 
     test(
-        'WONEPRP5-36: the collaboration layer is kdbx-free file by file, not '
+        'WONEPRP5-36: the collaboration layer is KDBX-free file by file, not '
         'merely as a whole [0803]', () {
       // -34 checks the barrel, which only proves that *nothing exported today*
-      // reaches `kdbx`. It says nothing about a file that is kdbx-free by
+      // reaches the KDBX layer. It says nothing about a file that is KDBX-free by
       // accident because no one has exported it yet.
       //
       // `lib/src/collaboration/` is the one place the distinction bites. D11
@@ -87,16 +88,17 @@ void main() {
       // point of keeping discovery on this side of S26 is that a plaintext-only
       // build can say "this folder's annotations are encrypted" instead of
       // being unable to name the situation. The moment one file here imports
-      // `kdbx`, that capability is gone and nothing else notices.
+      // `tom_kdbx_store`, that capability is gone and nothing else notices.
       final directory = p.join(lib, 'src', 'collaboration');
       expect(Directory(directory).existsSync(), isTrue,
           reason: 'a moved or renamed folder must fail here, not pass '
               'vacuously');
 
-      final importers = packageImportsUnder(directory)['kdbx'];
+      final importers = packageImportsUnder(directory)['tom_kdbx_store'];
       expect(importers, isNull,
           reason: '${importers?.map(p.basename).toSet().join(', ')} reaches '
-              'package:kdbx — the encrypted store belongs in lib/src/kdbx/, '
+              'package:tom_kdbx_store — the encrypted store belongs in '
+              'lib/src/kdbx/, '
               'behind tom_webwork_kdbx.dart');
     });
   });

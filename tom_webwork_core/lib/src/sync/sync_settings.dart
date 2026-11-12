@@ -4,7 +4,7 @@
 /// This is a **consumer** of `TomKdbxSettingsStore`, not an extension of
 /// it (seam S23). The store is handed a group name and a fragment and knows
 /// nothing else; everything that makes `sync` mean something lives here. That
-/// is why this file is plain Dart with no `kdbx` import — the settings a
+/// is why this file is plain Dart with no KDBX import — the settings a
 /// plaintext-only workspace uses are the same settings, read from the same
 /// fragment, by a build that never links the KDBX seam.
 library;

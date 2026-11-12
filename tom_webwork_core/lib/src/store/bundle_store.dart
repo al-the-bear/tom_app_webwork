@@ -27,7 +27,7 @@ class WebworkBundleSaveResult {
 /// Plaintext YAML bundle store — one section per file, `webwork.yaml` root
 /// manifest, `.history/<uuid>/<timestamp>.webwork.yaml` prior versions.
 ///
-/// This store is the plaintext serialization path and carries **no** `kdbx`
+/// This store is the plaintext serialization path and carries **no** KDBX
 /// dependency (the KDBX serializer lives behind its own library entry point,
 /// `tom_webwork_kdbx.dart`).
 class WebworkBundleStore {

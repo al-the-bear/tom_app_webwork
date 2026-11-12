@@ -20,7 +20,7 @@ import 'kdbx_store.dart';
 /// a retry after a lost race cannot resurrect state from before the race.
 ///
 /// This file is reachable only through `tom_webwork_kdbx.dart` — the plaintext
-/// path never imports `package:kdbx` (GPL-3.0).
+/// path never imports the KDBX layer (`tom_kdbx_store`).
 class WebworkKdbxDocumentCodec extends WebworkDocumentCodec {
   final WebworkKdbxStore store;
   final TomKdbxKeyProvider keys;

@@ -119,8 +119,7 @@ void webworkForgetSessionKey(WebworkKeyController keys, String locator) {
 
 /// The formats a document can be written in through [store]: every format a
 /// codec is registered for. KDBX is offered only by a root that links its
-/// codec — the browser root does not, because `package:kdbx` cannot run under
-/// dart2js. The W10 create dialog and the W14 Save-as dialog both offer these.
+/// codec — the browser root does not (D3 §5). The W10 create dialog and the W14 Save-as dialog both offer these.
 Set<WebworkDocumentFormat> webworkWritableFormats(WebworkDocumentStore store) =>
     {
       for (final format in WebworkDocumentFormat.values)

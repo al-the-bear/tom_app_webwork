@@ -21,28 +21,28 @@ nothing declares.
 Webwork consumes five packages in a form that differs from what their
 original authors published.
 
-### `kdbx` — GPL-3.0
+### `kpasslib` — MIT
 
-- **Upstream:** <https://github.com/authpass/kdbx.dart>, by the AuthPass
-  project. Version 2.4.2.
-- **Modified.** Webwork uses the fork, published on pub.dev as
-  [`tom_kdbx`](https://pub.dev/packages/tom_kdbx) `2.4.2+tom.4` from
-  <https://github.com/al-the-bear/tom_kdbx>, branch `tom/2.4.2-patches`. The
-  branch is upstream 2.4.2 plus these changes:
-  - 2026-07-22 — a public UUID-assignment API on `KdbxObject`;
-  - 2026-09-17 — `KdbxCustomData.remove`, completing the map-like surface;
-  - 2026-09-29 — a build-tool marker file; no change to the library.
-  - 2026-09-30 — `KdbxDao.clearDeletion` and `isDeleted`, so that an object
-    put back into a file is not left recorded as deleted.
-  - 2026-10-19 — `xml` 7 allowed (upstream caps it below 7).
-  - 2026-10-26 — the package renamed `tom_kdbx` (main library
-    `tom_kdbx.dart`) so it can be published; no change to the library.
+- **Upstream:** <https://github.com/korovan-software/kpasslib>, by Vladimir
+  Skorokhodov. Version 1.1.2.
+- **Modified.** `tom_kdbx_store` uses the fork, published on pub.dev as
+  [`tom_kpasslib`](https://pub.dev/packages/tom_kpasslib) `1.1.2+tom.3` from
+  <https://github.com/al-the-bear/tom_kpasslib>, branch `tom/1.1.2-patches`.
+  The branch is upstream 1.1.2 plus these changes:
+  - 2026-11-12 — runs on the web (no `dart:io` in the library), the KDF
+    parameters of a new database can be set, and `xml` 7 is allowed; published
+    as `tom_kpasslib`.
+  - 2026-11-12 — a KDBX 4 binary's protected flag is read the right way round
+    (upstream read it inverted, so every save flipped it).
+  - 2026-11-12 — KDBX 3: the XML is built in document order, so a protected
+    binary keeps the protected values readable.
 - **Where the changes are:** the commits on that branch after upstream's
-  2.4.2. Each is a single-purpose commit.
-- **Used by:** no `tom_webwork_*` package directly. `tom_kdbx_store` (GPL-3.0,
-  in the Tom workspace at `tom_ai/kdbx_store`) is the one package that declares
-  `tom_kdbx`, and Webwork reaches KDBX only through that package — `tom_webwork_core`
-  behind its `tom_webwork_kdbx.dart` entry point, and the desktop roots.
+  1.1.2. Each is a single-purpose commit.
+- **Used by:** no `tom_webwork_*` package directly. `tom_kdbx_store` (in the
+  Tom workspace at `tom_ai/kdbx_store`) is the one package that declares
+  `tom_kpasslib`, under KDBX types of its own, and Webwork reaches KDBX only
+  through that package — `tom_webwork_core` behind its `tom_webwork_kdbx.dart`
+  entry point, and the desktop roots.
 
 ### `appflowy_editor` — used under MPL-2.0
 
@@ -52,7 +52,7 @@ original authors published.
   License 2.0.
 - **Used under MPL-2.0.** Of the two licences upstream offers, Webwork takes
   the editor under the Mozilla Public License 2.0, in Webwork and in
-  Webforge. Webwork's own licence is set by `tom_kdbx` (GPL-3.0), and taking
+  Webforge. Webwork's own licence is GPL-3.0, and taking
   the editor under the AGPL would add its network-use clause (AGPL §13) for
   no gain. The MPL is file-level: the editor's files, those the fork modified
   included, stay under MPL-2.0, while the application they are built into is
@@ -169,7 +169,7 @@ original authors published.
 | `tom_query` | Tom workspace, `tom_ai/basics/tom_query`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_calendars`, `_ui` — querying indexed records: the condition evaluator the D8 §5.2 grammar lowers to, the property sorter, the index contract, and the backlink index |
 | `tom_core_storage` | Tom workspace, `tom_ai/core/tom_core_storage`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_app`, `_calendars`, `_desktop`, `_documents`, `_forge`, `_todos`, `_ui`, `_views`, `_web`, `_webforge`, `_workspace`, `tom_reusable_ui` — the storage port, media, on-disk cache and offline commit journal, the local filesystem, the GitHub backend, the IndexedDB medium and the cache cipher; and, in `settings.dart`, the key port, the secret-store port, the device settings file and the settings-key bootstrap, identity and storage locations |
 | `tom_core_sync` | Tom workspace, `tom_ai/core_extension/tom_core_sync`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_app`, `_forge`, `_ui`, `_web` — the keyed three-way merge, conflict records, the history port and its file-medium store, and the sync engine and scheduler |
-| `tom_kdbx_store` | Tom workspace, `tom_ai/kdbx_store`, Peter Nicolai Alexis Kyaw | GPL-3.0 | `tom_webwork_core`, `_app`, `_desktop`, `_forge` — the KDBX record store, entry history behind the sync history port, the assets entry, the encrypted settings container with its key, token, location and identity groups, and the KDBX key binding |
+| `tom_kdbx_store` | Tom workspace, `tom_ai/kdbx_store`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_app`, `_desktop`, `_forge` — the KDBX record store, entry history behind the sync history port, the assets entry, the encrypted settings container with its key, token, location and identity groups, and the KDBX key binding |
 | `tom_crypto` | <https://pub.dev/packages/tom_crypto>, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_passwords` — the protected value a password is held in |
 | `tom_github_api` | Tom workspace, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_app`, `_web` |
 | `tom_test_support` | Tom workspace, `tom_ai/basics/tom_test_support`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_testkit`, which is test support and is not shipped; `tom_reusable_ui` — the network wait its `testing.dart` binds to a `WidgetTester`, which only a test imports |

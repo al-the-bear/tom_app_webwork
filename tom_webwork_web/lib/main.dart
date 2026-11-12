@@ -13,12 +13,12 @@ import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_core_storage/web.dart';
 import 'package:tom_github_api/tom_github_api.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-// No `tom_webwork_kdbx.dart`. `package:kdbx` links under dart2js and then
-// throws on the first container it touches, so this root registers no KDBX
-// codec — and since the shell's P8 surface is typed on the `kdbx`-free
-// `TomKeyRegistry` port, it does not link the library either. The import
+// No `tom_webwork_kdbx.dart`: this root registers no KDBX codec (whether it
+// should, now that `tom_kdbx_store` runs in a browser, is the webwork quest's
+// kpass2) — and since the shell's P8 surface is typed on the KDBX-free
+// `TomKeyRegistry` port, it does not link the KDBX layer either. The import
 // closure of this file is asserted not to reach it
-// (`test/wonecodeprpd7_kdbx_free_root_test.dart`).
+// (`tom_webwork_core/test/wonecodeprpd7_key_port_test.dart`).
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'generated/summary_scopes.g.dart';
@@ -52,13 +52,12 @@ Future<void> main() async {
 ///
 /// * **Backends.** GitHub only. D3 §5 gives web no local-filesystem backend,
 ///   and the backend set is a composition-root decision.
-/// * **Formats.** Plaintext bundles only. `package:kdbx` *links* under dart2js
-///   and then throws `Uint64 accessor not supported by dart2js` on the first
-///   container it touches, reading or writing — so the KDBX codec is not
-///   registered, and P7 password sections are unreachable here by consequence
-///   rather than by policy. See the README and the D3 §5 amendment.
+/// * **Formats.** Plaintext bundles only. The KDBX codec is not registered, so
+///   P7 password sections are unreachable here; the KDBX layer runs in a
+///   browser now, and whether this root takes it is kpass2's decision. See the
+///   README and the D3 §5 amendment.
 /// * **Settings.** There are none that persist. D3 §1.3 keeps the settings in
-///   `settings.webwork.kdbx`, which is exactly the thing that cannot run — so
+///   `settings.webwork.kdbx`, which this root does not open — so
 ///   this root holds the session's GitHub token in memory, keeps P8 keys in the
 ///   in-session store, and persists nothing. §1.4's rule that a web build MUST
 ///   NOT write a key to localStorage in plaintext is honoured by there being no
@@ -261,8 +260,8 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       lifecycle: _lifecycle,
       keys: _keys,
       diagnostics: _diagnostics,
-      // D3 §1.3: settings are kept only in a KDBX container, which `kdbx`
-      // cannot run under dart2js — so this build keeps none, permanently, and
+      // D3 §1.3: settings are kept only in a KDBX container, which this root
+      // does not open (no KDBX codec) — so this build keeps none, and
       // the Settings area says so rather than looking like one that saves.
       settingsStorage: _settingsStorage,
       // A token typed into the status line's sign-in, the shell's prompt or
@@ -286,7 +285,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       // omission (D28 §9, woneprpc65). A collaboration *container* is a file in
       // a folder, and this root can build neither sidecar form: the plaintext
       // one needs a `TomBundleMedium` over a folder, which off a filesystem there
-      // is nothing to make, and `package:kdbx` does not run under dart2js. So
+      // is nothing to make, and this root registers no KDBX codec. So
       // every folder here is issue-backed, every `WebworkAnnotationStoreResult`
       // carries a null container, and a unit factory bound here would never be
       // called — which is a worse way to say the same thing.
@@ -297,13 +296,11 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
           journalMedium: _deviceMedium,
           diagnostics: _diagnostics,
         ),
-        // No `convertContainer`, and that is the measured limit rather than an
-        // omission: the D11 §4.2 conversion writes a KDBX container, and
-        // `package:kdbx` throws on `ByteData`'s 64-bit accessors under dart2js.
-        // A converter bound here would compile and then fail on the first
-        // folder. Unbound, the shell does not offer the action at all — which
-        // is also honest, because a browser folder is a repository path with no
-        // collaboration *file* to convert in the first place.
+        // No `convertContainer`: the D11 §4.2 conversion writes a KDBX
+        // container, and this root registers no KDBX codec. Unbound, the shell
+        // does not offer the action at all — which is also honest, because a
+        // browser folder is a repository path with no collaboration *file* to
+        // convert in the first place.
         diagnostics: _diagnostics,
         persistSettings: (_) async => false,
         // Nothing to persist to, for the reason the line above says false:

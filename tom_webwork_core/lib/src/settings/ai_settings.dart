@@ -1,7 +1,7 @@
 /// The D3 §1.2 `ai` settings group: which AI backend a machine should use.
 ///
 /// A **consumer** of `TomKdbxSettingsStore`, not an extension of it (seam
-/// S23) — plain Dart with no `kdbx` import, so a plaintext-only build reads the
+/// S23) — plain Dart with no KDBX import, so a plaintext-only build reads the
 /// same settings from the same fragment without linking the KDBX seam.
 ///
 /// The group exists because its first key cannot be a free-text field. `hostedWorkspace` pins which VS Code window's CLI

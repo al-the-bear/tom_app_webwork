@@ -1,6 +1,7 @@
 /// wonecmpb6 — KDBX-STORE: Webwork reaches KDBX only through
-/// `tom_kdbx_store`. No package in the repository declares `kdbx` or
-/// `tom_kdbx`, and no file of one imports them, tests included.
+/// `tom_kdbx_store`. No package in the repository declares a KDBX library
+/// (`tom_kpasslib`, upstream `kpasslib`, the retired `tom_kdbx` / `kdbx`), and
+/// no file of one imports one, tests included.
 ///
 /// Against the real tree, where it holds, and against synthetic trees built to
 /// cross it, including the anti-vacuity branch.
@@ -59,7 +60,7 @@ void main() {
       'tom_webwork_core/test/a_test.dart':
           "import 'package:test/test.dart';\n\n"
           "const source = '''\n"
-          "import 'package:kdbx/kdbx.dart';\n"
+          "import 'package:tom_kpasslib/kpasslib.dart';\n"
           "''';\n",
       'tom_webwork_core/test/b_test.dart':
           "import 'package:tom_kdbx_store/testing.dart';\n",
@@ -71,28 +72,29 @@ void main() {
       'and in reusable/ too', () {
     final root = fixture({
       'tom_webwork_ui/pubspec.yaml':
-          'name: tom_webwork_ui\ndependencies:\n  kdbx: ^2.4.0\n',
+          'name: tom_webwork_ui\ndependencies:\n  tom_kpasslib: ^1.1.2\n',
       'tom_webwork_app/pubspec.yaml':
           'name: tom_webwork_app\ndev_dependencies:\n  tom_kdbx: any\n',
       'tom_webwork_web/pubspec.yaml':
-          'name: tom_webwork_web\ndependency_overrides:\n  kdbx:\n'
-          '    path: ../../tom_ai/xternal/tom_kdbx\n',
+          'name: tom_webwork_web\ndependency_overrides:\n  tom_kpasslib:\n'
+          '    path: ../../tom_ai/xternal/tom_kpasslib\n',
       'tom_webwork_forge/example/pubspec.yaml':
-          'name: forge_example\ndependencies:\n  kdbx: any\n',
+          'name: forge_example\ndependencies:\n  kpasslib: any\n',
       'reusable/tom_reusable_ui/pubspec.yaml':
           'name: tom_reusable_ui\ndependencies:\n  tom_kdbx: any\n',
     });
     final text = messages(root);
-    expect(text, contains('(tom_webwork_ui) declares kdbx'));
+    expect(text, contains('(tom_webwork_ui) declares tom_kpasslib'));
     expect(text, contains('(tom_webwork_app) declares tom_kdbx'));
-    expect(text, contains('(tom_webwork_web) declares kdbx'));
-    expect(text, contains('(forge_example) declares kdbx'));
+    expect(text, contains('(tom_webwork_web) declares tom_kpasslib'));
+    expect(text, contains('(forge_example) declares kpasslib'));
     expect(text, contains('(tom_reusable_ui) declares tom_kdbx'));
   });
 
   test('WONECMPB6-4: an import or export in lib, test or tool fires', () {
     final root = fixture({
-      'tom_webwork_core/lib/src/x.dart': "import 'package:kdbx/kdbx.dart';\n",
+      'tom_webwork_core/lib/src/x.dart':
+          "import 'package:tom_kpasslib/kpasslib.dart';\n",
       'tom_webwork_core/test/x_test.dart':
           "import 'package:kdbx/kdbx.dart' show KdbxDao;\n",
       'tom_webwork_core/tool/x.dart': "export 'package:tom_kdbx/kdbx.dart';\n",

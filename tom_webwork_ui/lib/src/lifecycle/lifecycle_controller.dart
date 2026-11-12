@@ -24,7 +24,7 @@ import '../keys/key_controller.dart';
 ///
 /// The same holds for **codecs**. The shell registers none of its own: the
 /// encrypted codec lives behind `tom_webwork_kdbx.dart`, which a build that
-/// cannot run `package:kdbx` must be able to leave unlinked, so a root that
+/// registers no KDBX codec must be able to leave unlinked, so a root that
 /// wants `.webwork.kdbx` documents passes the KDBX codec in [codecs]. Left
 /// empty, the store serves plaintext bundles only and **refuses an encrypted
 /// locator by name** ("No document codec handles … containers") — a root that

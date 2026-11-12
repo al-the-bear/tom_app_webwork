@@ -36,7 +36,7 @@ place both can depend on.
   The `password` body is drawn in the section's own tab and in a merge pane;
   a password section inside a host is the frame's D10 §1 projection (headline
   and a line saying where the fields are), whatever the registry holds. Both
-  roots register it — the body links no `kdbx` — and the browser root, which
+  roots register it — the body links no KDBX code — and the browser root, which
   opens no encrypted document (D3 §5), never reaches it.
 
   The `text` split by depth is D6 §3.3: a section embedded in a host is a

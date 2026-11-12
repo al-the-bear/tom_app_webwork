@@ -7,8 +7,8 @@
 /// transports — a `TomBundleMedium`, a `TomStorage` plus a
 /// `TomKdbxKeyProvider`, a `GitHubApiClient` — and two of them sit behind
 /// non-default `tom_webwork_core` entry points. A shell that built them would
-/// drag `kdbx` and an HTTP stack into every build, including the web one that
-/// cannot link either. So `WebworkAnnotationController` takes a callback and
+/// drag the KDBX layer and an HTTP stack into every build, including the browser
+/// one, which registers neither. So `WebworkAnnotationController` takes a callback and
 /// this file supplies it, exactly as `WebworkLifecycleController.backends`
 /// takes its storage backends from a root rather than defaulting them. One
 /// builder with two callers, rather than a copy in each root: the seam audit
@@ -265,7 +265,7 @@ Future<WebworkAnnotationStoreResult> _sidecarStore({
 /// The D11 §4.2 container-form conversion, for the desktop hosts.
 ///
 /// Here rather than in the shell for exactly the reason the store factory is:
-/// `webworkConvertCollaborationContainer` is implemented over `package:kdbx` and sits
+/// `webworkConvertCollaborationContainer` is implemented over the KDBX layer (`tom_kdbx_store`) and sits
 /// behind `tom_webwork_core/tom_webwork_kdbx.dart`, which seam S26 forbids
 /// `tom_webwork_ui` to import. A build that has no KDBX supplies no converter
 /// and the action is simply absent there.

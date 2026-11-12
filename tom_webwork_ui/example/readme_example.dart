@@ -15,7 +15,7 @@ void main() {
   final keys = WebworkKeyController(
     // Which key registry a build has is a composition-root decision. This
     // one holds what the key prompt collects and opens nothing, so the
-    // example links no `kdbx`.
+    // example links no KDBX code.
     provider: TomMemoryKeyRegistry(),
     store: TomInMemoryKeyStore(),
   );

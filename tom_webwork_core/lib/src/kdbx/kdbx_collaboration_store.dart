@@ -15,7 +15,7 @@
 ///
 /// Behind `tom_webwork_kdbx.dart` (seam S26): the plaintext path discovers,
 /// names and reports an encrypted sidecar (`collaboration_container.dart`) but
-/// links no `kdbx`.
+/// links no KDBX code.
 library;
 
 import 'package:tom_core_sync/tom_core_sync.dart';

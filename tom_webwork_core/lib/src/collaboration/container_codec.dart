@@ -28,7 +28,7 @@
 /// ## Why both halves are asynchronous
 ///
 /// Opening an encrypted container is a key lookup and a decrypt, and saving one
-/// is a re-encrypt; `package:kdbx` exposes both as futures. A synchronous port
+/// is a re-encrypt; the KDBX layer exposes both as futures. A synchronous port
 /// would have been implementable for YAML and not for KDBX, which is the wrong
 /// way round — the port exists to describe what *both* forms do.
 library;

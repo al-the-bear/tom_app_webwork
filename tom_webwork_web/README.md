@@ -29,30 +29,23 @@ neither has a web meaning. The shell is shared; the root is not.
 
 ## Why there is no KDBX here
 
-This is the one limitation that is not a platform convention but a measured
-fact, and it is worth stating exactly because the obvious test gives the wrong
-answer.
+This root registers no KDBX codec, and that is now a product decision rather
+than a technical limit.
 
-`package:kdbx` **links** under dart2js. `dart compile js` over a program that
-imports `tom_webwork_core/tom_webwork_kdbx.dart` succeeds with no diagnostics —
-so a probe that only compiles concludes, wrongly, that KDBX works in a browser.
+It used to be a measured limit. The KDBX library Webwork once sat on
+(`kdbx`, AuthPass's) *linked* under dart2js and then threw
+`Unsupported operation: Uint64 accessor not supported by dart2js` on the first
+container it touched, reading or writing, because the KDBX4 header's 64-bit
+fields went through `ByteData.setUint64` / `getUint64`. Since the store moved
+onto its own KDBX types over `tom_kpasslib` (tom_core `tsmlic4`),
+`tom_kdbx_store` compiles and runs in a browser — its own suite runs its
+`dart:io`-free tests in Chrome. Whether this root should now open encrypted
+documents, show password sections and keep a settings container is the
+webwork quest's `kpass2`; until it is decided, the root stays as described
+below.
 
-Running it is where it fails. The first container it touches throws:
-
-```
-Unsupported operation: Uint64 accessor not supported by dart2js.
-```
-
-The KDBX4 header carries its KDF parameters in a variant dictionary whose
-64-bit fields are written with `ByteData.setUint64` and read back with
-`getUint64` (`kdbx/lib/src/utils/byte_utils.dart`). JavaScript has no 64-bit
-integer for either to use, so the accessors are unimplemented on the web
-platform. This was confirmed in **both directions** — creating and saving a new
-container, and reading a container written on the VM — so it is not a
-write-only limitation that a read-only browser build could work around.
-
-The consequence reaches further than documents. D3 §1.3 keeps the settings in
-`settings.webwork.kdbx`, so a browser build has no settings container either:
+Without a KDBX codec there is no settings container either (D3 §1.3 keeps the
+settings in `settings.webwork.kdbx`):
 this root holds the session's GitHub token in memory, keeps P8 keys in the
 in-session store, and persists nothing. §1.4's rule that a web build MUST NOT
 write a key to browser storage in plaintext is honoured by there being no key
@@ -143,13 +136,13 @@ platform changes the screen for the session and is gone at reload. A hardcoded
 `ThemeMode.system` — which is what stood here — would have made the panel's
 claim a lie on this platform alone.
 
-`package:kdbx` is **not linked** by this build. `WebworkKeyController` — the
-shell's P8 surface, which every root builds — is typed on the `kdbx`-free
+The KDBX layer is **not linked** by this build. `WebworkKeyController` — the
+shell's P8 surface, which every root builds — is typed on the KDBX-free
 `TomKeyRegistry` port, and this root gives it `TomMemoryKeyRegistry`,
 which holds what the key prompt collects and opens nothing. No KDBX codec is
 registered, the actions refuse an encrypted locator in front of the dialog with
 the reason, and the store refuses it behind. That this root's import closure
-does not reach `package:kdbx` is asserted by
+does not reach the KDBX layer (`tom_kdbx_store`, `tom_kpasslib`) is asserted by
 `tom_webwork_core/test/wonecodeprpd7_key_port_test.dart`.
 
 See the D3 §5 amendment recorded in `wave1.spec_technical_design.webwork.md`.

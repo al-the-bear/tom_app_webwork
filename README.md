@@ -67,7 +67,7 @@ stage, where the logs land, and how to report a red.
 Flutter — which is why a content type's normative model, codec and
 cross-cutting index live there and only its editor lives in the type package.
 The KDBX serializer sits behind its own library entry point, so a plaintext
-build links no `kdbx`. Content editors reach the shell through a registry, so
+build links no KDBX code. Content editors reach the shell through a registry, so
 `tom_webwork_ui` depends on `tom_webwork_core` and nothing else. The
 composition happens in the two roots, `tom_webwork_app` and
 `tom_webwork_web`, which register the same editors through

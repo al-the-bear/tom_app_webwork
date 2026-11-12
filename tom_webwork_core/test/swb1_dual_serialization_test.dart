@@ -517,7 +517,7 @@ void main() async {
 
   group('swb1 assertion 9 - kdbx seam', () {
     test('SWB1-14: the plaintext path (tom_webwork_core.dart + everything '
-        'outside src/kdbx) never imports package:kdbx [0720]', () {
+        'outside src/kdbx) never imports the KDBX layer [0720]', () {
       final libDir = Directory('lib');
       final offending = <String>[];
       for (final file in libDir.listSync(recursive: true).whereType<File>()) {
@@ -526,12 +526,12 @@ void main() async {
         final isKdbxSide = normalized.contains('lib/src/kdbx/') ||
             normalized.endsWith('lib/tom_webwork_kdbx.dart');
         if (isKdbxSide) continue;
-        if (file.readAsStringSync().contains('package:kdbx/')) {
+        if (file.readAsStringSync().contains('package:tom_kdbx_store/')) {
           offending.add(normalized);
         }
       }
       expect(offending, isEmpty,
-          reason: 'plaintext-path files importing kdbx: $offending');
+          reason: 'plaintext-path files importing the KDBX layer: $offending');
     });
   });
 

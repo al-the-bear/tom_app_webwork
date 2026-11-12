@@ -37,8 +37,9 @@ import '../yaml/section_codec.dart';
 /// * meta custom-data: `webwork.rootEntry`, `webwork.formatVersion`,
 ///   `webwork.version`, `webwork.conflicts` (§8.4).
 ///
-/// This library entry point (`tom_webwork_kdbx.dart`) is the only place `kdbx`
-/// (GPL-3.0) is imported — the plaintext path stays kdbx-free.
+/// This library entry point (`tom_webwork_kdbx.dart`) is the only place the
+/// KDBX layer (`tom_kdbx_store`) is imported — the plaintext path stays
+/// KDBX-free.
 class WebworkKdbxStore {
   static final keyType = KdbxKey('webwork.type');
   static final keyContent = KdbxKey('webwork.content');
@@ -49,8 +50,8 @@ class WebworkKdbxStore {
   static const keyVersion = 'webwork.version';
 
   /// The native KDBX `Notes` string field — a password section's
-  /// `content.notes` (§6.2, §7.6). The `kdbx` library names no constant for
-  /// it, so it is spelled here once.
+  /// `content.notes` (§6.2, §7.6). The KDBX layer names no constant for it,
+  /// so it is spelled here once.
   static final keyNotes = KdbxKey('Notes');
 
   /// The §8.4 unresolved-conflict list, as a canonical YAML fragment.

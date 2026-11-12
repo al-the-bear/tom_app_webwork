@@ -7,8 +7,8 @@
 /// * **The plaintext sidecar (§4.2)** — needs a `TomBundleMedium` over the
 ///   *folder*, which off a filesystem there is nothing to make. A GitHub folder
 ///   is a repository path, not a directory one can open.
-/// * **The KDBX sidecar** — `package:kdbx` cannot run under dart2js at all
-///   (see the README).
+/// * **The KDBX sidecar** — this root registers no KDBX codec (see the
+///   README; whether it should is the webwork quest's kpass2).
 ///
 /// So the other two are **refused**, with the reason, through the same
 /// `WebworkAnnotationBackendUnavailable` the desktop factory raises for a
@@ -30,7 +30,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// [journalMedium] backs the D11 §7.3 offline queue. Required here for the
 /// same reason it is on the desktop — §7.3 promises durability — and it is the
 /// one thing this root persists at all: everything else a browser build holds
-/// is in-session (see the README on `package:kdbx` under dart2js), so an
+/// is in-session (see the README on KDBX in this root), so an
 /// offline comment is the only user work that has somewhere to survive to.
 WebworkAnnotationStoreFactory webworkWebAnnotationStores({
   TomDiagnostics diagnostics = const TomNullDiagnostics(),

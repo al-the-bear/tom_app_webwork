@@ -337,7 +337,7 @@ more than one document at once:
   codec, so there is nothing to compare afterwards. It is therefore confirmed
   before it runs, and the confirmation names what will be gone. The converter is
   a **callback** (`convertContainer`), for the reason the store factory is: the
-  implementation is over `package:kdbx`, behind an entry point seam S26 forbids
+  implementation is over the KDBX layer (`tom_kdbx_store`), behind an entry point seam S26 forbids
   this package to name. Three reasons the control might not be usable are kept
   apart — no converter bound and a backend with no collaboration file are both
   **absent**, while the §4.1 both-present folder is **present and refusing**,
@@ -869,7 +869,7 @@ more than one document at once:
   `TomKeyMaterial` and `TomKeyRegistry` live in `tom_core_storage`'s `settings.dart`, because the D3 §1.2 `keys` group is read by things with
   no widget tree: the §1.4 bootstrap runs before any UI exists, and a sync loop
   opens a container with no prompt available. The shell keeps what genuinely
-  needs a shell, and **names no `kdbx` type**: the controller is typed on the
+  needs a shell, and **names no KDBX type**: the controller is typed on the
   registry port, and whether a build binds the KDBX provider or the in-memory
   registry is its root's decision. For the same reason
   `WebworkLifecycleController` registers no codec of its own — a root that
@@ -1817,7 +1817,7 @@ void main() {
   final keys = WebworkKeyController(
     // Which key registry a build has is a composition-root decision. This
     // one holds what the key prompt collects and opens nothing, so the
-    // example links no `kdbx`.
+    // example links no KDBX code.
     provider: TomMemoryKeyRegistry(),
     store: TomInMemoryKeyStore(),
   );

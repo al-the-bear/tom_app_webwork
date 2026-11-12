@@ -8,7 +8,7 @@
 /// grounds only the first. This grounds the second, which the decision makes
 /// the only way a Webwork document ever changes key.
 ///
-/// The re-key is done the way a foreign app does it: `package:kdbx` reads the
+/// The re-key is done the way a foreign app does it: the KDBX layer reads the
 /// container with the old credentials, replaces them, and writes it back as a
 /// new revision. No Webwork code is involved on that side.
 library;

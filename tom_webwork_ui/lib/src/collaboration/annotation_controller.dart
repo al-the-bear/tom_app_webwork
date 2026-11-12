@@ -20,7 +20,7 @@
 /// take three unrelated transports (a `TomBundleMedium`, a `TomStorage` plus a
 /// `TomKdbxKeyProvider`, a `GitHubApiClient`), and two of them sit behind
 /// non-default `tom_webwork_core` entry points (seam S26). A shell that
-/// constructed them would drag `kdbx` and an HTTP stack into every build,
+/// constructed them would drag the KDBX layer and an HTTP stack into every build,
 /// including the web one that cannot link them — so which backends exist stays
 /// a composition-root decision, exactly as `WebworkLifecycleController.backends`
 /// does for storage.
@@ -162,7 +162,7 @@ class WebworkAnnotationNotice {
 /// (D11 §4.2), returning the form it ends up in.
 ///
 /// A callback for the reason [WebworkAnnotationStoreFactory] is one: the
-/// conversion is implemented over `package:kdbx`, behind a non-default
+/// conversion is implemented over the KDBX layer (`tom_kdbx_store`), behind a non-default
 /// `tom_webwork_core` entry point that seam S26 forbids this package to name.
 /// It is also a genuine deployment decision — the browser root has no KDBX at
 /// all, so it supplies none, and the action is simply not offered there rather

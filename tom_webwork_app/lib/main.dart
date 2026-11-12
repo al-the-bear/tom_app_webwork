@@ -231,7 +231,7 @@ class _WebworkAppState extends State<WebworkApp> {
   late final WebworkKeyController _keys;
 
   /// The KDBX binding of the two P8 registries. Held here, not read back off
-  /// the controller: the shell's key surface is typed on the `kdbx`-free port,
+  /// the controller: the shell's key surface is typed on the KDBX-free port,
   /// and the codecs and stores below need the binding itself.
   late final TomKdbxKeyProvider _documentKeys;
   late final TomKdbxKeyProvider _collaborationKeys;
@@ -565,7 +565,7 @@ class _WebworkAppState extends State<WebworkApp> {
           diagnostics: _diagnostics,
         ),
         // The D11 §4.2 conversion, bound for the same reason the factory is:
-        // it runs over `package:kdbx`, behind an entry point the shell may not
+        // it runs over the KDBX layer (`tom_kdbx_store`), behind an entry point the shell may not
         // name. A build without KDBX binds none and the action is absent there
         // rather than present and failing.
         convertContainer: webworkCollaborationConverter(

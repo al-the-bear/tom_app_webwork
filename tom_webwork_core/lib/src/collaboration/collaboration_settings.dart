@@ -3,7 +3,7 @@
 /// takes when one is first created (D11 §4.2).
 ///
 /// A **consumer** of `TomKdbxSettingsStore`, not an extension of it (seam
-/// S23) — and, like `WebworkSyncSettings`, plain Dart with no `kdbx` import, so
+/// S23) — and, like `WebworkSyncSettings`, plain Dart with no KDBX import, so
 /// a plaintext-only build reads the same settings from the same fragment.
 ///
 /// The two maps answer different questions and neither implies the other: a

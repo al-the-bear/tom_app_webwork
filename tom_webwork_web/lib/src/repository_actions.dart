@@ -43,12 +43,10 @@ String? webworkBrowserGitProblem(Uri repository) {
 
 /// The formats a browser build can actually read and write.
 ///
-/// KDBX is absent, and not as a policy choice: `package:kdbx` **links** under
-/// dart2js but throws `Unsupported operation: Uint64 accessor not supported by
-/// dart2js` the moment it touches a container, in both directions — the KDBX4
-/// header's variant dictionary is written with `ByteData.setUint64` and read
-/// with `getUint64`, and JavaScript has no 64-bit integer for either to use.
-/// See this package's README and the D3 §5 amendment.
+/// KDBX is absent because this root registers no KDBX codec. The KDBX layer
+/// runs in a browser since `tom_kdbx_store` moved onto `tom_kpasslib`; whether
+/// this root takes it is the webwork quest's kpass2. See this package's README
+/// and the D3 §5 amendment.
 const webSupportedFormats = <WebworkDocumentFormat>{
   WebworkDocumentFormat.folderBundle,
   WebworkDocumentFormat.zipBundle,

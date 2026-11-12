@@ -3,9 +3,9 @@
 /// This entry point is the **plaintext, network-free, platform-neutral path**,
 /// and it is kept that way by three seams rather than by three packages:
 ///
-/// - it must never import `package:kdbx` (GPL-3.0) — the KDBX serializer lives
-///   behind `package:tom_webwork_core/tom_webwork_kdbx.dart` (strategy §2.1,
-///   constraint 4);
+/// - it must never import the KDBX layer (`package:tom_kdbx_store`) — the KDBX
+///   serializer lives behind `package:tom_webwork_core/tom_webwork_kdbx.dart`
+///   (strategy §2.1, constraint 4);
 /// - it must never import `package:tom_github_api` or an HTTP stack — the
 ///   GitHub storage backend lives behind
 ///   `package:tom_webwork_core/tom_webwork_github.dart` (overarching spec §5,

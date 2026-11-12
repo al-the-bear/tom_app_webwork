@@ -2,7 +2,7 @@
 /// that lacks either `webwork.rootEntry` or `webwork.formatVersion`, with a
 /// [WebworkForeignContainerException] naming the file.
 ///
-/// The first case is a **real KeePass database**: made by `package:kdbx`
+/// The first case is a **real KeePass database**: made by the KDBX layer
 /// itself, holding one ordinary password entry and none of Webwork's meta
 /// data — the file a user who named a KeePass database `*.webwork.kdbx` would
 /// hand Webwork. The markers are inside the encrypted body, so the refusal is
