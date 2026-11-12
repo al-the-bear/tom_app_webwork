@@ -28,7 +28,8 @@ class WebworkCiWorkspace {
   WebworkCiWorkspace({required this.repoRoot, this.workspaceRoot});
 
   /// Finds the repository from [from] (default: the current directory) by its
-  /// `tom_repository.yaml` landmark, and the workspace by `.tom_metadata`.
+  /// `tom_repository.yaml` landmark, and the workspace by
+  /// `buildkit_master.yaml`.
   factory WebworkCiWorkspace.find({String? from}) {
     final start = Directory(from ?? Directory.current.path).absolute.path;
     final String repo;

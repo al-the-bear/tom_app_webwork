@@ -29,22 +29,16 @@ void main() {
   });
   tearDown(() => sandbox.deleteSync(recursive: true));
 
-  /// Makes [dir] a workspace root: `.tom_metadata/` and `tom_workspace.yaml`.
+  /// Makes [dir] a workspace root: its `buildkit_master.yaml`.
   void makeWorkspaceRoot(Directory dir) {
-    Directory(p.join(dir.path, tomWorkspaceMarker)).createSync(recursive: true);
-    File(p.join(dir.path, tomWorkspaceFile)).writeAsStringSync('');
+    File(p.join(dir.path, tomWorkspaceMarker)).writeAsStringSync('');
   }
 
-  /// `<sandbox>/root/a/b/c` with [landmark] at `root` — the workspace
-  /// landmarks when it is [tomWorkspaceMarker], else a file of that name —
-  /// returning the deepest directory.
+  /// `<sandbox>/root/a/b/c` with a file named [landmark] at `root`, returning
+  /// the deepest directory.
   Directory treeWith(String landmark) {
     final root = Directory(p.join(sandbox.path, 'root'))..createSync();
-    if (landmark == tomWorkspaceMarker) {
-      makeWorkspaceRoot(root);
-    } else {
-      File(p.join(root.path, landmark)).writeAsStringSync('');
-    }
+    File(p.join(root.path, landmark)).writeAsStringSync('');
     return Directory(p.join(root.path, 'a', 'b', 'c'))
       ..createSync(recursive: true);
   }
@@ -111,31 +105,39 @@ void main() {
     );
   });
 
-  test('WONECODEPRPC16-07: a .tom_metadata/ without tom_workspace.yaml is not '
-      'a workspace root, so the walk goes on past it [2026-11-09]', () {
+  test('WONECODEPRPC16-07: the retired markers (.tom_metadata/, '
+      'tom_workspace.yaml) are no workspace root, so the walk goes on past '
+      'them to buildkit_master.yaml [2026-11-13]', () {
     // Tools wrote `.tom_metadata/` state folders into the directories they ran
-    // in (`tom_ai/`, `_scripts/`); the walk stopped there and put the suite's
+    // in (`tom_ai/`, `_scripts/`); a walk that stopped there put the suite's
     // ztmp inside the tree.
     final outer = Directory(p.join(sandbox.path, 'outer'))..createSync();
     makeWorkspaceRoot(outer);
     final stray = Directory(p.join(outer.path, 'stray'))..createSync();
-    Directory(p.join(stray.path, tomWorkspaceMarker)).createSync();
+    Directory(p.join(stray.path, '.tom_metadata')).createSync();
+    File(p.join(stray.path, 'tom_workspace.yaml')).writeAsStringSync('');
     final deep = Directory(p.join(stray.path, 'a', 'b'))
       ..createSync(recursive: true);
 
     expect(tomFindWorkspaceRoot(from: deep)?.path, outer.absolute.path);
   });
 
-  test('WONECODEPRPC16-05: the repository marker is a FILE and the workspace '
-      'marker a DIRECTORY, and neither answers for the other [0802]', () {
-    // They are different kinds on disk, so a walk that tested the wrong kind
-    // would find nothing — a failure mode that looks exactly like "not in a
-    // workspace" and would reintroduce the same untrue skip.
+  test('WONECODEPRPC16-05: the repository marker and the workspace marker '
+      'are different files, and neither answers for the other [0802]', () {
+    // A walk that tested the wrong file would find nothing — a failure mode
+    // that looks exactly like "not in a workspace" and would reintroduce the
+    // same untrue skip.
     final metadataTree = treeWith(tomWorkspaceMarker);
     expect(tomFindWorkspaceRoot(from: metadataTree), isNotNull);
     expect(() => tomFindRepositoryRoot(from: metadataTree),
         throwsA(isA<StateError>()),
         reason: 'a workspace landmark must not satisfy the repository walk');
+    sandbox.listSync().forEach((e) => e.deleteSync(recursive: true));
+    final repositoryTree = treeWith(tomRepositoryMarker);
+    expect(tomFindRepositoryRoot(from: repositoryTree), isNotNull);
+    expect(tomFindWorkspaceRoot(from: repositoryTree)?.path,
+        isNot(p.join(sandbox.absolute.path, 'root')),
+        reason: 'a repository landmark must not satisfy the workspace walk');
   });
 
   test('WONECODEPRPC16-06: the real tree resolves both, and they are not the '
