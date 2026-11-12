@@ -32,6 +32,7 @@ class TomTodoBadges extends StatelessWidget {
     TomTodoStatus.inProgress ||
     TomTodoStatus.blocked ||
     TomTodoStatus.decisionNeeded ||
+    TomTodoStatus.waitingForRepeat ||
     TomTodoStatus.cancelled => true,
   };
 

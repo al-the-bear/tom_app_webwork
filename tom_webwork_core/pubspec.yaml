@@ -73,11 +73,11 @@ dependencies:
     path: ../../tom_ai/modules/tom_calendar_model
   # The shared todo model and the *.todo.yaml codec (tom_modules), at its
   # latest version: every reader of todo files takes the newest fields.
-  tom_todo_model: ^1.3.0
+  tom_todo_model: ^2.0.0
 
 dev_dependencies:
   # The seam engine the audit's rules are written in (tool/package_seams.dart).
-  tom_build_base: ^2.17.0
+  tom_build_base: ^2.19.1
   # The unreferenced-export audit the real-tree test runs over buildkit.yaml's
   # `unreferenced:` section, and the `buildkit :unreferenced` the CI runs.
   tom_build_kit:

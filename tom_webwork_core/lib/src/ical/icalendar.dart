@@ -210,13 +210,15 @@ class WebworkICalendarCodec {
 
   static CalendarTaskStatus _statusToWire(TomTodoStatus status) =>
       switch (status) {
-        // `blocked` and `decision-needed` have no RFC 5545 form; D16 §4.2
-        // projects both onto NEEDS-ACTION — work has not started — and
-        // restores the exact level from the connector's correspondence facet.
-        // A plain import reads NEEDS-ACTION back as `not-started` (D8 §2.1).
+        // `blocked`, `decision-needed` and `waiting-for-repeat` have no
+        // RFC 5545 form; D16 §4.2 projects them onto NEEDS-ACTION — the next
+        // piece of work has not started — and restores the exact level from
+        // the connector's correspondence facet. A plain import reads
+        // NEEDS-ACTION back as `not-started` (D8 §2.1).
         TomTodoStatus.notStarted ||
         TomTodoStatus.blocked ||
-        TomTodoStatus.decisionNeeded => CalendarTaskStatus.needsAction,
+        TomTodoStatus.decisionNeeded ||
+        TomTodoStatus.waitingForRepeat => CalendarTaskStatus.needsAction,
         TomTodoStatus.inProgress => CalendarTaskStatus.inProcess,
         TomTodoStatus.completed => CalendarTaskStatus.completed,
         TomTodoStatus.cancelled => CalendarTaskStatus.cancelled,

@@ -15,8 +15,9 @@ is scoped to exactly what needs a widget tree.
 
 - **`WebworkTodoChecklist`** — the §4 checklist editor. One row per item:
   checkbox, inline title field, facet badges, row menu, drag handle. The
-  checkbox is the `not-started` ↔ `completed` control *only*; the other four
-  statuses (`in-progress`, `blocked`, `decision-needed`, `cancelled`) come from
+  checkbox is the `not-started` ↔ `completed` control *only*; the other five
+  statuses (`in-progress`, `blocked`, `decision-needed`, `waiting-for-repeat`,
+  `cancelled`) come from
   the details editor and render as badges, so a blocked item's box is
   unchecked and stays that way. **The details editor** (`Details…` in the row
   menu, `Details` on a board card's overlay, the same in the D11 annotation

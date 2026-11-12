@@ -319,6 +319,7 @@ class TomTodoStatusIcon extends StatelessWidget {
       TomTodoStatus.inProgress => (Icons.timelapse, scheme.primary),
       TomTodoStatus.blocked => (Icons.block, scheme.error),
       TomTodoStatus.decisionNeeded => (Icons.help_outline, scheme.tertiary),
+      TomTodoStatus.waitingForRepeat => (Icons.event_repeat, scheme.secondary),
       TomTodoStatus.completed => (Icons.check_circle, scheme.primary),
       TomTodoStatus.cancelled => (Icons.cancel_outlined, scheme.outline),
     };

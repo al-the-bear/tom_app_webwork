@@ -1290,9 +1290,11 @@ documents' sections included through a `WebworkDocumentResolver`, in tree
 order; a section the map holds and no slot reaches is not projected, and a pin
 resolves over the same scope.
 
-`TomTodoStatus` (`tom_todo_model`) has the workspace schema's six
-values, `decision-needed` included (an open status; a VTODO carries it as
-`NEEDS-ACTION`). The workspace script `_bin/check_todo_model.py` holds both
+`TomTodoStatus` (`tom_todo_model` 2.x) has the workspace schema's seven
+values, `decision-needed` and `waiting-for-repeat` included (open statuses; a
+VTODO carries both as `NEEDS-ACTION`). A C3 item round-trips the repeat
+fields (`repeat`, `next_repeat`, `repeat_count`) with the rest of the shared
+model; nothing in Webwork computes the next repetition. The workspace script `_bin/check_todo_model.py` holds both
 enums and the field names to `_ai/schemas/yaml/todo.schema.json`, which this
 package may not read.
 

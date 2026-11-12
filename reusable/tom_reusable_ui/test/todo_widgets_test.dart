@@ -102,6 +102,24 @@ void main() {
     test('a plain not-started todo wears none', () {
       expect(TomTodoBadges.hasAny(TomTodo(id: 'x', title: 'x')), isFalse);
     });
+
+    testWidgets('a repeated todo waiting for its next repetition wears '
+        'waiting-for-repeat, and the aggregate shows it as a repeat', (
+      tester,
+    ) async {
+      final item = TomTodo(
+        id: 'w',
+        title: 'Water the plants',
+        status: TomTodoStatus.waitingForRepeat,
+      );
+      expect(TomTodoBadges.hasAny(item), isTrue);
+      await tester.pumpWidget(_host(Column(children: [
+        TomTodoBadges(item: item),
+        const TomTodoStatusIcon(status: TomTodoStatus.waitingForRepeat),
+      ])));
+      expect(find.text('waiting-for-repeat'), findsOneWidget);
+      expect(find.byIcon(Icons.event_repeat), findsOneWidget);
+    });
   });
 
   group('the details editor', () {

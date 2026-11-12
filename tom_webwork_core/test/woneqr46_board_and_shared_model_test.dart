@@ -124,13 +124,15 @@ const _everyType = {
 
 void main() {
   group('(1) decision-needed joins the shared status enum', () {
-    test('WONEQR46-1a: the enum lists six statuses, wire "decision-needed" '
-        '[1004]', () {
+    test('WONEQR46-1a: the enum lists the workspace statuses, wire '
+        '"decision-needed" [1004]', () {
+      // tom_todo_model 2.0 added `waiting-for-repeat` (applock1).
       expect(TomTodoStatus.values.map((s) => s.wire), [
         'not-started',
         'in-progress',
         'blocked',
         'decision-needed',
+        'waiting-for-repeat',
         'completed',
         'cancelled',
       ]);
