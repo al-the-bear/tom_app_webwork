@@ -31,7 +31,7 @@ if (-not $dart) {
     if ($plain) { $dart = $plain.Source }
 }
 if (-not $dart) {
-    [Console]::Error.WriteLine(ci.ps1: no Flutter SDK found - put flutter on PATH or set FLUTTER_ROOT)
+    [Console]::Error.WriteLine('ci.ps1: no Flutter SDK found - put flutter on PATH or set FLUTTER_ROOT')
     exit 2
 }
 
