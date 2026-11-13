@@ -1,6 +1,6 @@
 # Third-party software
 
-Webwork is licensed under GPL-3.0-or-later; the text is in
+Webwork is licensed under the BSD 3-Clause License; the text is in
 [`LICENSE`](LICENSE). That licence covers Webwork's own code. This file lists
 the work of others that Webwork is built on, and the terms each of them set.
 
@@ -52,12 +52,12 @@ original authors published.
   License 2.0.
 - **Used under MPL-2.0.** Of the two licences upstream offers, Webwork takes
   the editor under the Mozilla Public License 2.0, in Webwork and in
-  Webforge. Webwork's own licence is GPL-3.0, and taking
-  the editor under the AGPL would add its network-use clause (AGPL §13) for
-  no gain. The MPL is file-level: the editor's files, those the fork modified
-  included, stay under MPL-2.0, while the application they are built into is
-  conveyed under GPL-3.0-or-later as a Larger Work (MPL §3.3; the editor
-  carries no *Incompatible With Secondary Licenses* notice).
+  Webforge. Webwork's own licence is BSD-3-Clause, and the AGPL would
+  extend its copyleft — network-use clause (AGPL §13) included — over the
+  whole application. The MPL is file-level: the editor's files, those the
+  fork modified included, stay under MPL-2.0 and their source must stay
+  available, while the application they are built into, a Larger Work (MPL
+  §3.3), is conveyed under BSD-3-Clause.
 - **With every release:** the fork's `LICENSE`, which carries the MPL-2.0 text
   beside the AGPL's and which a Flutter build collects into the application's
   licence page; and the Source Code Form of the editor as built (MPL §3.2) —
@@ -188,8 +188,29 @@ The rows from `tom_build_base` on are by Webwork's own author. They are listed b
 are separate works with their own terms: Webwork depends on them and they
 never depend on Webwork, so Webwork's licence does not extend to them.
 Every package of the Tom Forge repository is BSD-3-Clause, so the whole Forge
-path that `tom_webwork_forge` and the D33 script editor link is under a licence
-that is one-way compatible into Webwork's GPL terms.
+path that `tom_webwork_forge` and the D33 script editor link is under the same
+terms as Webwork.
+
+## Copyleft beyond the direct set
+
+`tom_webwork_core/test/kpass3_copyleft_locks_test.dart` reads every package in
+every lock of this repository and every package each `tom_webwork_*` package
+links: a GPL, AGPL or LGPL package fails it, and an MPL-2.0 one must be named
+here. Two transitive packages are copyleft today:
+
+- **`dbus` — MPL-2.0.** <https://github.com/canonical/dbus.dart>, by
+  Canonical, unmodified from pub.dev; the Linux half of `file_picker`
+  (`file_picker_linux`) talks to the desktop portal through it. Its files stay
+  under MPL-2.0 and their source is the published package on pub.dev
+  (MPL §3.2).
+- **`ini` — LGPL-3.0, a stated exception.** <https://gitlab.com/matthewfranglen/dart-ini>,
+  by Matthew Franglen, version 2.1.0, unmodified. It enters through
+  `tom_webwork_scripts` → `tom_d4rt_dcli` → `dcli` 10.4.7, whose file parser
+  reads INI files with it. LGPL-3.0 asks that a recipient can relink the
+  application against a modified `ini` (LGPL §4), which an ahead-of-time
+  build does not offer, so it is not admitted beside a BSD-3 product: taking
+  it out is the webwork quest's `kpass4_akmb-ini-lgpl-via-dcli`, and the check
+  names it as its one exception until then.
 
 ## Fonts in test support
 
@@ -252,4 +273,4 @@ Webwork neither distributes them nor relicenses them. See
 The rest of the installed tree is what those packages depend on, under MIT,
 ISC, BSD-2-Clause, BSD-3-Clause or Unlicense terms, each installed with the
 licence files its publisher shipped. The Claude Agent SDK is neither covered by the server's BSD-3-Clause
-licence nor by Webwork's GPL-3.0 licence, nor relicensed by either.
+licence nor by Webwork's BSD-3-Clause licence, nor relicensed by either.

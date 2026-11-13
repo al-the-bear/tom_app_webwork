@@ -17,7 +17,7 @@
 /// The synthetic trees are the load-bearing half. Three of the four seams are
 /// currently *clean by construction* rather than by enforcement —
 /// `tom_webwork_scripts` does not exist yet, so the interpreter rule has no
-/// real dependant to find, and the licence direction has never been crossed.
+/// real dependant to find, and the dependency direction has never been crossed.
 /// Without a fixture, those two tests would pass on an empty checkout.
 library;
 
@@ -184,10 +184,9 @@ void main() {
     test(
         'WONEPRPB16-3: no tom_forge_* package reaches tom_webwork_* (D12 §8) '
         '[0803]', () {
-      expect(auditLicenceDirection(workspaceRoot), isEmpty,
-          reason: 'Forge is BSD-3-Clause and every tom_webwork_* package is '
-              'GPL, so a single edge in this direction relicenses Forge. '
-              'The arrow runs Webwork -> Forge only.');
+      expect(auditDependencyDirection(workspaceRoot), isEmpty,
+          reason: 'Forge is the platform and Webwork an application composed '
+              'into it; the arrow runs Webwork -> Forge only (D12 §8).');
     });
 
     test('WONECMPC28-S2: no section frame or body reaches the app state', () {
@@ -586,7 +585,7 @@ void main() {
     });
 
     test(
-        'WONEPRPB16-9: all three D12 §8 licence checks fire (CI-1, CI-2, CI-3) '
+        'WONEPRPB16-9: all three D12 §8 direction checks fire (CI-1, CI-2, CI-3) '
         '[0803]', () {
       final root = fixture({
         'tom_forge/tom_forge_ui/pubspec.yaml': pubspec(
@@ -599,7 +598,7 @@ void main() {
         'tom_forge/tom_forge_ui/lib/src/webwork_editor.dart':
             'class ForgeWebworkEditor {}\n',
         // The transitive hop: nothing in tom_forge_ui names kdbx, but a path
-        // dependency does, and GPL travels the whole chain. Outside the Forge
+        // dependency does, and copyleft travels the whole chain. Outside the Forge
         // repository, so it is a hop and not a Forge root of its own.
         'shared/some_shared/pubspec.yaml':
             pubspec('some_shared', hosted: {'kdbx': '^2.0.0'}),
@@ -612,7 +611,7 @@ void main() {
       });
 
       final byCheck = <String, List<SeamViolation>>{};
-      for (final violation in auditLicenceDirection(root)) {
+      for (final violation in auditDependencyDirection(root)) {
         byCheck.putIfAbsent(violation.seam, () => []).add(violation);
       }
 
@@ -636,9 +635,9 @@ void main() {
 
       expect(auditContentTypeIndependence(empty).map((v) => v.message).join(),
           contains('no content-type package was found'));
-      expect(auditLicenceDirection(empty).single.seam, 'D12-CI-1');
-      expect(auditLicenceDirection(empty).single.message,
-          contains('unverified licence boundary is a failure, not a skip'));
+      expect(auditDependencyDirection(empty).single.seam, 'D12-CI-1');
+      expect(auditDependencyDirection(empty).single.message,
+          contains('unverified boundary is a failure, not a skip'));
 
       // The interpreter seam has no such guard, deliberately: an empty tree
       // genuinely satisfies "at most one package depends on tom_d4rt", and the

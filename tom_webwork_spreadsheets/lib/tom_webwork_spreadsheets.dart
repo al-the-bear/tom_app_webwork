@@ -17,7 +17,7 @@
 /// D34's "one function library, three callers" needs the same reach for the
 /// script `formula` namespace.
 ///
-/// License: GPL-3.0-or-later.
+/// License: BSD-3-Clause.
 library;
 
 export 'src/formula_bar.dart';

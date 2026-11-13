@@ -1446,7 +1446,7 @@ packages:
       path: "../../tom_ai/basics/tom_test_support"
       relative: true
     source: path
-    version: "0.6.2"
+    version: "0.8.0"
   tom_todo_model:
     dependency: "direct dev"
     description:

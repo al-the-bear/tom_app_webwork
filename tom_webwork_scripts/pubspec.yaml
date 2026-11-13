@@ -4,7 +4,7 @@ description: >-
   package in the product that may name an interpreter (arc §5 rule 4). Runs a
   D33 script section in a worker isolate against a document replica and streams
   its writes back through the D2 §2.3 mutation API.
-  License: GPL-3.0-or-later.
+  License: BSD-3-Clause.
 publish_to: none
 version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork

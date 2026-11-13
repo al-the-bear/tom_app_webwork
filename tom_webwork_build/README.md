@@ -2,7 +2,7 @@
 
 Webwork's continuous integration — complete, and driven by hand.
 
-License: GPL-3.0-or-later.
+License: BSD-3-Clause.
 Quest context: `_ai/quests/webwork/` (`specification.webwork.md`, conformance:
 how the gates are run).
 
@@ -53,8 +53,8 @@ red: a verification run that stops at the first red hides the second.
 | --- | --- | --- |
 | `:analyze` | in every package: `pub get`, then `flutter analyze` (Flutter packages) or `dart analyze --fatal-infos` (Dart packages) — infos are fatal in both | `analyze.<package>.log` |
 | `:test` | in every package: `flutter test` or `dart test`, the package's default suite **less its UI tests** (`--exclude-tags "golden \|\| ui-flow"` where the package has them) | `<package>.log` |
-| `:seams` | `flutter pub get` in every Tom Forge package (the licence-direction audit follows their resolved graphs, and reports an unresolved one as unverifiable), then `tom_webwork_core`'s `tool/check_package_seams.dart` — the package boundaries, including the D12 Webwork → Forge licence direction — and `buildkit -p . :unreferenced` in `tom_webwork_core` (the unreferenced-export audit `tom_build_kit` runs over the `unreferenced:` section of core's `buildkit.yaml`) | `seams.forge-pub-get.log`, `seams.log`, `unreferenced_exports.log` |
-| `:licences` | the licence tests by name: core's `wonecodeprpd10_third_party_test.dart` (`THIRD_PARTY.md` against every pubspec) and `wonecodeprpb4_package_readme_test.dart` (the GPL line and text in every package), and each desktop root's `woneqr49_editor_licence_path_test.dart` (the script editor's path, as that root resolves it, is permissively licensed — the audit is `tom_webwork_testkit`'s). A listed file that no longer exists turns the stage red | `licences.<package>.log` |
+| `:seams` | `flutter pub get` in every Tom Forge package (the dependency-direction audit follows their resolved graphs, and reports an unresolved one as unverifiable), then `tom_webwork_core`'s `tool/check_package_seams.dart` — the package boundaries, including the D12 Webwork → Forge dependency direction — and `buildkit -p . :unreferenced` in `tom_webwork_core` (the unreferenced-export audit `tom_build_kit` runs over the `unreferenced:` section of core's `buildkit.yaml`) | `seams.forge-pub-get.log`, `seams.log`, `unreferenced_exports.log` |
+| `:licences` | the licence tests by name: core's `wonecodeprpd10_third_party_test.dart` (`THIRD_PARTY.md` against every pubspec), `wonecodeprpb4_package_readme_test.dart` (the BSD-3 line and text in every package and the root) and `kpass3_copyleft_locks_test.dart` (no GPL, AGPL or LGPL package in any lock beyond the stated exception; every linked package's licence admitted, every MPL-2.0 one named in `THIRD_PARTY.md`), and each desktop root's `woneqr49_editor_licence_path_test.dart` (the script editor's path, as that root resolves it, is permissively licensed — the audit is `tom_test_support`'s). A listed file that no longer exists turns the stage red | `licences.<package>.log` |
 | `:ui` | **macOS only.** In every package whose tests declare `@Tags(['golden'])` or `@Tags(['ui-flow'])`: `flutter test --tags "golden \|\| ui-flow"` — the pixel comparisons and the UI flows. After each package it names where a failed golden's diff images are (`<package>/testlog/goldens/`, cleared before the run) and where the flows' screenshots are (`<package>/testlog/ui_flows/`). On another host it is a named skip | `ui.<package>.log` |
 | `:web` | `flutter build web --release` in `tom_webwork_web`, and a check that `build/web/main.dart.js` was written | `web.log` |
 | `:desktop` | `dart run tool/package_app.dart <host>` in each desktop root (`webworkCiDesktopRoots`: `tom_webwork_app` and Webforge, `tom_webwork_webforge`) — both run `tom_webwork_ai`'s `packaging.dart`: the host's own `flutter build macos`, `linux` or `windows --release`, with the AI server's source staged beside the executable and verified | `desktop.<package>.log` |
@@ -185,7 +185,7 @@ from a defect. So:
 | --- | --- | --- |
 | container `.github/workflows/ai-payload.yaml` | the AI server installs from its lockfile and the installed server runs | `:package` (the install-then-run step) |
 | container `.github/workflows/forge-core-suite.yaml` | `tom_forge_core`'s suite | `:shared` |
-| container `.github/workflows/package-seams.yaml` | `check_package_seams`, including the Webwork → Forge licence direction over every resolved Forge package | `:seams` |
+| container `.github/workflows/package-seams.yaml` | `check_package_seams`, including the Webwork → Forge dependency direction over every resolved Forge package | `:seams` |
 | `_ai` `.github/workflows/todo-schema.yml` | the todo corpus, the guard suite, schema edits against the corpus | the pre-commit hook, and `validate_todo_corpus.py` / the guard suite run by hand |
 
 ## Entry point

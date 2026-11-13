@@ -2,7 +2,7 @@ name: tom_webwork_core
 description: >-
   Webwork core document model with dual serialization: plaintext YAML bundle
   (directory/ZIP with per-section history) and encrypted KDBX container.
-  License: GPL-3.0-or-later (Webwork product license, see quest constraints).
+  License: BSD-3-Clause.
 publish_to: none
 version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork
@@ -44,9 +44,9 @@ dependencies:
   meta: ^1.15.0
   path: ^1.9.0
   # The D2 §7 undo contract (`ForgeUndoManager` + `DefaultUndoManager`), reused
-  # rather than redefined. Webwork (GPL) → Forge (BSD-3-Clause) is the
-  # permitted licence direction (D12 §8); the reverse arrow is what
-  # `tool/package_seams.dart` forbids.
+  # rather than redefined. Webwork → Forge is the permitted direction
+  # (D12 §8: Forge is the platform, Webwork an application on it); the reverse
+  # arrow is what `tool/package_seams.dart` forbids.
   #
   # Imported through `package:tom_forge_core/tom_forge_undo.dart`, never the
   # default barrel: that barrel exports three file-system libraries that import

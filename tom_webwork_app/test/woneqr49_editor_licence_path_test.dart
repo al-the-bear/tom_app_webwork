@@ -6,7 +6,7 @@
 /// package BSD-3-Clause, the webview fork Apache-2.0 — and this is what keeps
 /// that sentence true: it reads the `LICENSE` file of every package reached
 /// from `tom_dart_editor`, transitively, and fails on one that is missing or
-/// that does not grant the permissive terms a GPL product can take in.
+/// that does not grant permissive terms.
 ///
 /// The audit is `tom_test_support`'s (`licence_audit.dart`), run here
 /// over the packages this application resolves; Webforge runs it over its

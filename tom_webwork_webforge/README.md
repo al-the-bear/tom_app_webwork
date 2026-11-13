@@ -121,8 +121,7 @@ The snippet is compiled as
 [`example/readme_example.dart`](example/readme_example.dart): every fence above
 appears there verbatim.
 
-License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
-`kdbx` / `appflowy_editor` licence).
+License: BSD-3-Clause (see `LICENSE`).
 
 Quest context: `_ai/quests/webwork/` (D37 §1.2, §5; D12).
 

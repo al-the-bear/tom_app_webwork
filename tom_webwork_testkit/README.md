@@ -2,7 +2,7 @@
 
 Webwork's own test fixtures that more than one Webwork package's suite needs.
 
-License: GPL-3.0-or-later.
+License: BSD-3-Clause.
 Quest context: `_ai/quests/webwork/` (D33 §3.2; testing).
 
 A Dart package's `test/` directory cannot be imported from another package.

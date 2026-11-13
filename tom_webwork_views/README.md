@@ -127,8 +127,7 @@ void main() {
 
 The compiled form is `example/readme_example.dart`.
 
-License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
-`kdbx` / `appflowy_editor` license as the product license).
+License: BSD-3-Clause (see `LICENSE`).
 
 Quest context: `_ai/quests/webwork/` (D4 §1.2, the content-view registry seam).
 

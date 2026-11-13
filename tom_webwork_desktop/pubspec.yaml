@@ -6,7 +6,7 @@ description: >-
   the platform secret store, the D3 §5 wave-1 storage tiers over the D3 §3
   device cache, the clipboard bound to the runners' channel, the D34 formula
   backend choice and the D35 audit stream a root opens.
-  License: GPL-3.0-or-later.
+  License: BSD-3-Clause.
 publish_to: none
 version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork

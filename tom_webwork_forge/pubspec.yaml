@@ -2,8 +2,8 @@ name: tom_webwork_forge
 description: >-
   Webwork's Tom Forge adapter (D12): ForgeWebworkEditor and the module that
   registers Webwork with the Forge shell. It lives on the Webwork side of the
-  licence boundary because it depends on both tom_forge_ui and tom_webwork_ui,
-  and the arrow runs Webwork -> Forge only. License: GPL-3.0-or-later.
+  dependency arrow because it depends on both tom_forge_ui and tom_webwork_ui,
+  and the arrow runs Webwork -> Forge only. License: BSD-3-Clause.
 publish_to: none
 version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork

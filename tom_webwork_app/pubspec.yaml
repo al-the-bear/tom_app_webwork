@@ -4,7 +4,7 @@ description: >-
   shell hosted over a local-filesystem storage backend, an in-session key
   store, the content-view registry with the document, spreadsheet, calendar,
   todo and kanban editors wired in, and the D13 Anthropic AI provider.
-  License: GPL-3.0-or-later.
+  License: BSD-3-Clause.
 publish_to: none
 version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork

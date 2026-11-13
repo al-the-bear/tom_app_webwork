@@ -2,7 +2,7 @@ name: tom_webwork_workspace
 description: >-
   Webwork's Workspace browser (D36): registered local folders, a file-tree
   port with atomic, revision-checked writes, ordered filter rules and presets,
-  file kinds and the Workspace area of the shell. License: GPL-3.0-or-later.
+  file kinds and the Workspace area of the shell. License: BSD-3-Clause.
 publish_to: none
 version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork

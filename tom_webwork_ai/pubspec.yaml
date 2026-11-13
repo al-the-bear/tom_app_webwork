@@ -4,7 +4,7 @@ description: >-
   tom_core_agentic's agent_sdk.dart configured for Webwork — its agent tools on the `webwork`
   in-process MCP server, and its session tokens kept out of the AI server's
   environment; and the release packaging both desktop applications run
-  (packaging.dart). License: GPL-3.0-or-later.
+  (packaging.dart). License: BSD-3-Clause.
 publish_to: none
 version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork

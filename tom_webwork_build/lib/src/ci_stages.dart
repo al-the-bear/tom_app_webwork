@@ -31,7 +31,7 @@ const Map<String, String> webworkCiStageDescriptions = {
   'seams':
       'check_package_seams (incl. the Webwork -> Forge licence '
       'direction) and buildkit :unreferenced',
-  'licences': 'the THIRD_PARTY, per-package GPL and editor licence-path tests',
+  'licences': 'the THIRD_PARTY, per-package licence, copyleft-lock and editor licence-path tests',
   'ui':
       'the golden suites and the UI flows (tags golden, ui-flow) on macOS; '
       'prints where the failure diffs and the screenshots are',
@@ -57,6 +57,7 @@ const Map<String, List<String>> webworkCiLicenceTests = {
   'tom_webwork_core': [
     'test/wonecodeprpd10_third_party_test.dart',
     'test/wonecodeprpb4_package_readme_test.dart',
+    'test/kpass3_copyleft_locks_test.dart',
   ],
   'tom_webwork_app': ['test/woneqr49_editor_licence_path_test.dart'],
   'tom_webwork_webforge': ['test/woneqr49_editor_licence_path_test.dart'],

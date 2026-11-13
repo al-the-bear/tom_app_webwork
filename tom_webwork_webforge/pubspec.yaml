@@ -4,7 +4,7 @@ description: >-
   functionality — the tom_forge application — and the Webwork full-screen
   application, switched by Forge's application switcher; the quest
   extension's modules join as they land. Desktop only (macOS, Linux,
-  Windows). License: GPL-3.0-or-later.
+  Windows). License: BSD-3-Clause.
 publish_to: none
 version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork

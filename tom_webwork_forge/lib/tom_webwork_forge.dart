@@ -1,8 +1,9 @@
 /// Webwork's Tom Forge adapter (D12).
 ///
-/// The adapter lives here, on the Webwork side of the licence boundary, because
-/// it depends on `tom_forge_ui` *and* `tom_webwork_ui`: the arrow runs
-/// `Webwork -> Forge` and never back, so the GPL stays on this side.
+/// The adapter lives here, on the Webwork side, because it depends on
+/// `tom_forge_ui` *and* `tom_webwork_ui`: the arrow runs `Webwork -> Forge` and
+/// never back — Forge is the platform and Webwork an application composed into
+/// it (D12 §8).
 library;
 
 export 'src/forge_context_target.dart';

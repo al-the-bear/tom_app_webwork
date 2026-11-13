@@ -31,7 +31,7 @@
 /// (D8 §3.3, D-WONEPRP2-1). This package is scoped to what needs a widget
 /// tree.
 ///
-/// License: GPL-3.0-or-later.
+/// License: BSD-3-Clause.
 library;
 
 export 'src/calendar_view.dart';

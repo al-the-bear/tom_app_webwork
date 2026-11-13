@@ -16,7 +16,7 @@
 /// | [auditContentTypeIndependence] | Content types depend on core, never on each other | §5 |
 /// | [auditInterpreterConfinement] | `tom_d4rt` is reachable from exactly one package | §5 rule 4 |
 /// | [auditAgentSdkConfinement] | `tom_core_agentic`'s `agent_sdk.dart` is imported only by `tom_webwork_ai` and the roots | D13 §2, S26 |
-/// | [auditLicenceDirection] | No `tom_forge_*` → `tom_webwork_*` edge | D12 §8 |
+/// | [auditDependencyDirection] | No `tom_forge_*` → `tom_webwork_*` edge | D12 §8 |
 /// | [auditWritePath] | Only the mutation API writes a section field | S8, D2 §2.3 |
 /// | [auditReversalPath] | Only the document's recorder receives an inverse | S8, D2 §7 |
 /// | [auditFramingVocabulary] | No scripting message claims containment | D32 §4.3.2 |
@@ -40,8 +40,8 @@
 /// dependencies of `tom_webwork_core`, just not of its default barrel. The
 /// constraint is a property of the import graph, so it has to be checked there.
 /// The pubspec is still read where the rule genuinely is about declarations
-/// (the licence direction, the interpreter confinement), because a declared
-/// edge is a licence fact whether or not any file imports it yet.
+/// (the dependency direction, the interpreter confinement), because a
+/// declared edge is a dependency fact whether or not any file imports it yet.
 library;
 
 import 'dart:convert';
@@ -128,17 +128,13 @@ const scriptToolSetSymbol = 'webworkScriptAgentTools';
 /// file does, and every other set is derived from it with `where`.
 const toolRegistryHome = 'tom_webwork_core/lib/src/agents/agent_tool_set.dart';
 
-/// The copyleft dependencies that must stay on the Webwork side of the licence
-/// boundary (D12 §8 check CI-3): `kdbx` and its fork `tom_kdbx` (GPL-3.0),
-/// `appflowy_editor` (used under MPL-2.0, whose file-level copyleft a BSD
-/// package would carry along), and `tom_kdbx_store`, the GPL-3 package over
-/// `kdbx` the extraction created.
-const copyleftPackages = <String>{
-  'kdbx',
-  'tom_kdbx',
-  'appflowy_editor',
-  'tom_kdbx_store',
-};
+/// The copyleft packages no Forge package and no shared package may reach
+/// (D12 §8 check CI-3): `kdbx` and its retired fork `tom_kdbx` (GPL-3.0), kept
+/// here so neither comes back, and `appflowy_editor` (used under MPL-2.0),
+/// whose file-level copyleft stays confined to the Webwork packages that edit
+/// rich text. `tom_kdbx_store` is BSD-3 over `tom_kpasslib` (MIT) since
+/// tom_core `tsmlic6`, so it is not on this list (webwork `kpass3`).
+const copyleftPackages = <String>{'kdbx', 'tom_kdbx', 'appflowy_editor'};
 
 /// The workspace folders whose packages are BSD-3 shared homes (wave-1
 /// reusable components C.1): none of them may depend on, or import, a copyleft
@@ -718,7 +714,7 @@ List<SeamViolation> auditKdbxThroughStore(String webworkRoot) {
 }
 
 // ---------------------------------------------------------------------------
-// Seam 4 — the licence direction (D12 §8, quest constraint 3)
+// Seam 4 — the dependency direction (D12 §8, quest constraint 3)
 // ---------------------------------------------------------------------------
 
 /// Every `tom_forge_*` package under [workspaceRoot].
@@ -729,12 +725,11 @@ List<Pubspec> forgePackagesIn(String workspaceRoot, {int maxDepth = 3}) =>
 /// that holds a `tom_forge_*` package — the Forge repository's root, whatever
 /// its packages are called.
 ///
-/// The Forge repository is BSD-3-Clause as a whole, not only its
-/// `tom_forge_*`-named members: `tom_editors_shared`, `tom_md_editor`,
-/// `tom_yaml_editor` and the rest ship in it and under its licence, and a
-/// Webwork edge from any of them relicenses that package exactly as one from
-/// `tom_forge_ui` would. Checking only the prefix left them unwatched (D12 §8,
-/// woneqr50 item 5).
+/// The Forge repository is one platform, not only its `tom_forge_*`-named
+/// members: `tom_editors_shared`, `tom_md_editor`, `tom_yaml_editor` and the
+/// rest ship in it, and a Webwork edge from any of them inverts the layering
+/// exactly as one from `tom_forge_ui` would. Checking only the prefix left
+/// them unwatched (D12 §8, woneqr50 item 5).
 List<Pubspec> forgeRootPackagesIn(String workspaceRoot) {
   final repositories = {
     for (final pubspec in forgePackagesIn(workspaceRoot))
@@ -749,12 +744,13 @@ List<Pubspec> forgeRootPackagesIn(String workspaceRoot) {
 
 /// D12 §8 checks CI-1, CI-2 and CI-3, in one pass over the Forge packages.
 ///
-/// This is the one seam that is a licence boundary rather than an architectural
-/// preference: Forge is BSD-3-Clause and every `tom_webwork_*` package is
-/// GPL, so a single edge in the wrong direction relicenses Forge. It is
-/// therefore also the one that fails when it finds **nothing** to check — a
-/// silent pass on a missing checkout is exactly how a licence guard stops
-/// guarding.
+/// The arrow is an architecture rule (D12 §8, kpass3 decision (a)): Forge is
+/// the platform and Webwork an application composed into it, so a Forge
+/// package that named a Webwork one would make the platform depend on one of
+/// its applications. Both are BSD-3 now; the rule never was only about the
+/// licence. CI-3 keeps the copyleft packages ([copyleftPackages]) out of
+/// Forge's graph. Like every guard here it fails when it finds **nothing** to
+/// check — a silent pass on a missing checkout is how a guard stops guarding.
 ///
 /// - **CI-1** walks every Forge root package ([forgeRootPackagesIn]), not only
 ///   the `tom_forge_*`-named ones.
@@ -765,16 +761,16 @@ List<Pubspec> forgeRootPackagesIn(String workspaceRoot) {
 /// - **CI-3** follows path dependencies as declared and hosted ones through
 ///   each root's resolved graph ([resolvedPackagesOf]); a root with hosted
 ///   dependencies and no resolution cannot be verified, which is a failure.
-List<SeamViolation> auditLicenceDirection(String workspaceRoot) {
+List<SeamViolation> auditDependencyDirection(String workspaceRoot) {
   final violations = <SeamViolation>[];
   final forge = forgeRootPackagesIn(workspaceRoot);
   if (forge.isEmpty) {
     return [
       SeamViolation(
         'D12-CI-1',
-        'no tom_forge_* package found under $workspaceRoot; the licence '
-            'direction cannot be verified, and an unverified licence boundary '
-            'is a failure, not a skip.',
+        'no tom_forge_* package found under $workspaceRoot; the dependency '
+            'direction cannot be verified, and an unverified boundary is a '
+            'failure, not a skip.',
       ),
     ];
   }
@@ -786,15 +782,15 @@ List<SeamViolation> auditLicenceDirection(String workspaceRoot) {
         violations.add(
           SeamViolation(
             'D12-CI-1',
-            '${pubspec.name} declares $dependency. Every tom_webwork_* package '
-                'is GPL; Forge is BSD-3-Clause. The arrow runs '
+            '${pubspec.name} declares $dependency. Forge is the platform and '
+                'Webwork an application composed into it: the arrow runs '
                 'Webwork -> Forge only.',
           ),
         );
       }
     }
     // CI-1 (source form) — a declared edge is the usual way in, but an import
-    // without a declaration is the same licence fact and a resolvable build.
+    // without a declaration is the same layering fact and a resolvable build.
     final imports = packageImportsUnder(p.join(pubspec.directory, 'lib'));
     for (final imported in imports.keys) {
       if (imported.startsWith('tom_webwork_')) {
@@ -815,11 +811,11 @@ List<SeamViolation> auditLicenceDirection(String workspaceRoot) {
         SeamViolation(
           'D12-CI-2',
           '${pubspec.name} declares $symbol; the Webwork adapter lives in '
-              'tom_webwork_forge, on the Webwork side of the boundary.',
+              'tom_webwork_forge, on the Webwork side of the arrow.',
         ),
       );
     }
-    // CI-3 — neither copyleft dependency is transitively reachable, through
+    // CI-3 — no copyleft package is transitively reachable, through
     // path dependencies or hosted ones.
     final reach = dependencyReach(
       pubspec,
@@ -843,7 +839,7 @@ List<SeamViolation> auditLicenceDirection(String workspaceRoot) {
               'package_config.json), so its hosted dependencies '
               '${(reach.unresolved.toList()..sort()).join(', ')} cannot be '
               'followed. Run `pub get` in ${pubspec.directory}; an unfollowed '
-              'dependency is an unverified licence boundary.',
+              'dependency is an unverified boundary.',
         ),
       );
     }
@@ -853,13 +849,14 @@ List<SeamViolation> auditLicenceDirection(String workspaceRoot) {
   return violations;
 }
 
-/// The licence direction for the shared BSD-3 packages under [sharedBsdTrees]:
-/// no pubspec there names a copyleft package or a `tom_webwork_*` one, and no
-/// library under a package's `lib/` imports one. `tom_kdbx_store` is GPL-3
-/// because it imports `kdbx`; a BSD package that used it would be GPL-3 too.
+/// The direction for the shared BSD-3 packages under [sharedBsdTrees]: no
+/// pubspec there names a copyleft package ([copyleftPackages]) or a
+/// `tom_webwork_*` one, and no library under a package's `lib/` imports one.
+/// A shared package is a layer below every application, so it names none of
+/// them; and it carries no copyleft, so it stays BSD-3 alone.
 ///
 /// It fails when it finds no package to check, for the reason the Forge half
-/// does: a silent pass on a missing checkout is how a licence guard stops
+/// does: a silent pass on a missing checkout is how a guard stops
 /// guarding.
 List<SeamViolation> auditSharedBsdPackages(String workspaceRoot) {
   bool banned(String name) =>
@@ -971,7 +968,7 @@ List<SeamViolation> _auditAdapterPlacement(String workspaceRoot) {
 /// write". A file that reaches the setter has crossed the seam whether or not
 /// it declared anything to get there.
 ///
-/// Like the licence seam it fails on finding **nothing**, and it does so
+/// Like the direction seam it fails on finding **nothing**, and it does so
 /// **per setter**: a hand in which one member has been renamed away leaves the
 /// ban on that member satisfied by a tree in which it is entirely unguarded.
 /// Checking the list wholesale would notice only a total rename.
@@ -5726,8 +5723,8 @@ bool _bannedForReusable(String package) =>
 /// extraction).
 ///
 /// Four facts make that true, and each is checked: its pubspec names no
-/// `tom_webwork_*` package and neither `kdbx` nor `appflowy_editor` (GPL and
-/// MPL — a BSD package that depended on either would not be BSD alone); no file in
+/// `tom_webwork_*` package and neither `kdbx` nor `appflowy_editor` (GPL-3.0 and
+/// MPL-2.0 — a BSD package that depended on either would not be BSD alone); no file in
 /// it imports one; no relative import leaves the package directory; and it
 /// carries a BSD 3-Clause `LICENSE`. A fifth keeps it usable by every
 /// platform: the default entry point (`lib/<name>.dart`) reaches neither
@@ -5853,8 +5850,8 @@ final List<SeamAudit> seamAudits = [
     run: (w, _) => auditKdbxThroughStore(w),
   ),
   (
-    label: 'D12-CI   licence direction',
-    run: (_, ws) => auditLicenceDirection(ws),
+    label: 'D12-CI   dependency direction (Webwork -> Forge)',
+    run: (_, ws) => auditDependencyDirection(ws),
   ),
   (label: 'S8       one write path', run: (w, _) => auditWritePath(w)),
   (label: 'S8-R     one reversal path', run: (w, _) => auditReversalPath(w)),

@@ -3,7 +3,7 @@ description: >-
   Manually driven CI for app_webwork: every stage (analyze, test, seams,
   licences, web, desktop, package, forge) run strictly serially from the
   repository by a person, with every package's full log kept. Tooling; not
-  part of any shipped root. License: GPL-3.0-or-later.
+  part of any shipped root. License: BSD-3-Clause.
 publish_to: none
 version: 0.4.0
 repository: https://github.com/al-the-bear/tom_app_webwork

@@ -15,7 +15,7 @@
 /// ergonomic path, not a capability — nothing here, and no message derived from
 /// it, may describe a preference as containing a script.
 ///
-/// License: GPL-3.0-or-later.
+/// License: BSD-3-Clause.
 library;
 
 export 'src/d4rt_formula_backend.dart';

@@ -4,7 +4,7 @@ description: >-
   the GitHub and git-server storage backends (D3 §5). A separate composition
   root from tom_webwork_app rather than a build flag on it — web has no local
   filesystem and no platform secret store, so the backends, the settings key
-  and the session model all differ. License: GPL-3.0-or-later.
+  and the session model all differ. License: BSD-3-Clause.
 publish_to: none
 version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork

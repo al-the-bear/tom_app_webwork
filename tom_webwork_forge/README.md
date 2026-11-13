@@ -3,12 +3,12 @@
 Webwork's **Tom Forge adapter** (D12): the seam that presents the standalone
 Webwork editor to the Forge shell without duplicating it.
 
-It lives on the Webwork side of the licence boundary, and that placement is the
+It lives on the Webwork side of the dependency arrow, and that placement is the
 whole reason the package exists. The built-in Forge editors keep their thin
 adapters inside `tom_forge_ui`; Webwork cannot, because an adapter must depend
-on `tom_forge_ui` *and* `tom_webwork_ui`, and every `tom_webwork_*` package is
-GPL while Forge is BSD-3-Clause. The arrow runs `Webwork → Forge` and never
-back, so the adapter sits here and the copyleft stays on this side of it.
+on `tom_forge_ui` *and* `tom_webwork_ui`, and the arrow runs `Webwork → Forge`
+and never back: Forge is the platform and Webwork an application composed into
+it (D12 §8). So the adapter sits here.
 
 ## What is here today
 
@@ -411,8 +411,7 @@ The compiled form of this section is
 appears there verbatim, so a snippet that drifts from the API fails a test
 rather than a reader.
 
-License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
-`kdbx` / `appflowy_editor` license as the product license).
+License: BSD-3-Clause (see `LICENSE`).
 
 Quest context: `_ai/quests/webwork/` (D12, the Forge integration spec; D2 §7 for
 the history it routes to; constraint 3 for the direction the dependency runs).

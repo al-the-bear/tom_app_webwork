@@ -3,7 +3,7 @@ description: >-
   Webwork spreadsheet content type: PlutoGrid over the Webwork §5.3
   spreadsheet body — Excel-style formula engine with dependency tracking
   and section-embedded-in-cell rendering.
-  License: GPL-3.0-or-later.
+  License: BSD-3-Clause.
 publish_to: none
 version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork

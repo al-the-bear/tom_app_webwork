@@ -32,6 +32,7 @@
 library;
 
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -45,6 +46,18 @@ import 'package:tom_test_support/roots.dart';
 /// instead — which is the arrangement where the right answer exists and does
 /// not spread.
 final Directory _repoRoot = tomFindRepositoryRoot();
+
+/// The workspace's one BSD-3 text, as `tom_core_storage` carries it — read
+/// through this package's own resolution of that dependency, so the test needs
+/// no workspace around the repository.
+final String _bsdText = () {
+  final library = Isolate.resolvePackageUriSync(
+    Uri.parse('package:tom_core_storage/tom_core_storage.dart'),
+  )!;
+  return File(
+    p.join(p.dirname(p.dirname(library.toFilePath())), 'LICENSE'),
+  ).readAsStringSync();
+}();
 
 /// Every directory under the repo root that declares a Dart/Flutter package.
 ///
@@ -183,11 +196,11 @@ void main() {
 
         test('carries the license line', () {
           final readme = readmeFile.readAsStringSync();
-          expect(readme, contains('\nLicense: GPL-3.0-or-later'),
-              reason: 'every tom_webwork_* package is GPL-3.0-or-later — a '
-                  'hard constraint (the product adopts the kdbx / '
-                  'appflowy_editor license), not a default worth restating '
-                  'loosely.');
+          expect(readme, contains('\nLicense: BSD-3-Clause'),
+              reason: 'every tom_webwork_* package is BSD-3-Clause, like the '
+                  "rest of the user's packages (kpass3).");
+          expect(readme, isNot(contains('GPL-3.0')),
+              reason: 'no Webwork package is GPL any more.');
         });
 
         test('carries a quest-context line', () {
@@ -354,35 +367,19 @@ void main() {
                   'a paragraph below the blank line.');
         });
 
-        test('carries the GPL-3 text, not just the claim', () {
+        test('carries the BSD-3 text, not just the claim', () {
           // The README line and this file say the same thing at two strengths.
-          // GPL-3 §4/§5 require the licence text to *accompany* the work, so a
-          // package that ships the sentence without the text has made a
-          // copyleft claim it does not grant — and overview constraint 3 makes
-          // GPL a hard rule for every `tom_webwork_*` package, not a
-          // preference. Publishing to pub.dev, vendoring, or a source drop
-          // would each carry the claim and not the grant.
-          //
-          // This defect existed in all of them at once, which is what an
-          // unchecked convention looks like from the outside.
+          // BSD-3's first two conditions travel with the notice, so a package
+          // that ships the sentence without the text has made a claim it does
+          // not grant. The text is the workspace's one BSD-3 text — the one
+          // `tom_core_storage` carries — byte for byte.
           final license = File(p.join(package.path, 'LICENSE'));
           expect(license.existsSync(), isTrue,
-              reason: "$name claims GPL-3.0-or-later in its README and ships "
-                  'no LICENSE. Copy the same text every other package carries.');
-
-          final text = license.readAsStringSync();
-          // Length first, because a stub or a one-line SPDX identifier is the
-          // shape this check exists to refuse — the requirement is the
-          // accompanying text, not a machine-readable label.
-          expect(text.length, greaterThan(30000),
-              reason: "$name's LICENSE is too short to be the GPL-3 text. An "
-                  'SPDX identifier or a stub does not satisfy §4/§5.');
-          expect(text, contains('GNU GENERAL PUBLIC LICENSE'));
-          expect(text, contains('Version 3, 29 June 2007'));
-          // The operative half, not just the cover: a file truncated after the
-          // preamble would pass every check above it.
-          expect(text, contains('TERMS AND CONDITIONS'));
-          expect(text, contains('END OF TERMS AND CONDITIONS'));
+              reason: "$name claims BSD-3-Clause in its README and ships "
+                  'no LICENSE. Copy the text every other package carries.');
+          expect(license.readAsStringSync(), _bsdText,
+              reason: "$name's LICENSE is not the workspace's BSD-3 text "
+                  '(tom_ai/core/tom_core_storage/LICENSE).');
         });
       });
     }
@@ -425,7 +422,8 @@ void main() {
     test('the repository README names the licence file it relies on', () {
       final readme =
           File(p.join(_repoRoot.path, 'README.md')).readAsStringSync();
-      expect(readme, contains('GPL-3.0-or-later'));
+      expect(readme, contains('BSD-3-Clause'));
+      expect(readme, isNot(contains('GPL-3.0-or-later')));
       expect(readme, contains('[`LICENSE`](LICENSE)'),
           reason: 'the root README states the licence and should point at '
               'the text that grants it');

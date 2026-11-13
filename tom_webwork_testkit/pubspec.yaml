@@ -3,7 +3,7 @@ description: >-
   Webwork's own test fixtures that more than one Webwork package's suite
   needs: the script-editor summary staleness check and the editor
   licence-path audit both desktop composition roots run. A dev dependency only; nothing a product links.
-  License: GPL-3.0-or-later.
+  License: BSD-3-Clause.
 publish_to: none
 version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork

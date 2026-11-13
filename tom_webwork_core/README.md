@@ -975,7 +975,7 @@ direct caller with no way back — a human-authored annotation write goes throug
 `WebworkAnnotationEdit`, the §8.1 annotation panel and the D8 §3.3 todo
 write-through alike, so the four callers it exempts are the four that are not
 authoring at all. Then entry-point confinement, content-type
-independence, interpreter confinement, the Webwork→Forge licence direction
+independence, interpreter confinement, the Webwork→Forge dependency direction
 (D12 §8: CI-1 over every package in the Forge repository — `tom_editors_shared`,
 `tom_md_editor` and `tom_yaml_editor` as well as the `tom_forge_*` ones; CI-2
 that the adapter is declared in `tom_webwork_forge` and nowhere else; CI-3
@@ -1098,7 +1098,7 @@ dart run tom_build_kit:buildkit -p . :unreferenced   # every export has a consum
 
 Both are the `:seams` stage of the manually driven CI
 (`tom_webwork_build/ci.sh :seams`), which resolves every Forge package first so
-the licence-direction audit has graphs to follow.
+the dependency-direction audit has graphs to follow.
 
 The D5 one (S10, "one walk") is the same species as the two above it, one
 subsystem over. §7 ends with "backends MUST NOT re-implement the walk", and
@@ -2856,8 +2856,7 @@ The compiled form of this section is
 appears there verbatim, so a snippet that drifts from the API fails a test
 rather than a reader.
 
-License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt
-the `kdbx` / `appflowy_editor` license as the product license).
+License: BSD-3-Clause (see `LICENSE`).
 
 Quest context: `_ai/quests/webwork/` (D1, D2, D3, D28; strategy §2.1, §5.1).
 

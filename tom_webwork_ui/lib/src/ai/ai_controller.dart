@@ -36,7 +36,7 @@ import 'package:tom_llm/tom_llm.dart';
 /// The D13 §8 install action, as the shell sees it (spec_ai_integration §2.3).
 ///
 /// A packaged desktop build does not ship Anthropic's Claude Agent SDK — it is
-/// proprietary, and the payload it would ship in is GPL — so the standalone
+/// proprietary and not ours to redistribute — so the standalone
 /// transport's server is installed by the user, from the app. The installer
 /// lives in `tom_webwork_ai`, which the shell may not name (S26), so the
 /// composition root hands it down as three plain members, the way it hands down

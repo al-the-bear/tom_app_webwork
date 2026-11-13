@@ -22,7 +22,7 @@
 /// section, so there is no mutation path to hold to the D2 §2.3 API — the body
 /// hands no inverse out because it makes no change.
 ///
-/// License: GPL-3.0-or-later.
+/// License: BSD-3-Clause.
 library;
 
 export 'src/password_section_body.dart';

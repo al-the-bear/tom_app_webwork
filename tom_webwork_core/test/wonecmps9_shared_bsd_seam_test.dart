@@ -1,8 +1,9 @@
-/// wonecmps9 — the licence direction for the shared BSD-3 packages: nothing
-/// under `tom_ai/basics`, `tom_ai/core`, `tom_ai/core_extension`,
-/// `tom_ai/d4rt`, `tom_ai/devops`, `tom_ai/modules` or `tom_worktracker`
-/// declares or imports
-/// `kdbx`, `appflowy_editor`, `tom_kdbx_store` or a Webwork package.
+/// wonecmps9 — the direction for the shared BSD-3 packages: nothing under
+/// `tom_ai/basics`, `tom_ai/core`, `tom_ai/core_extension`, `tom_ai/d4rt`,
+/// `tom_ai/devops`, `tom_ai/modules` or `tom_worktracker` declares or imports
+/// a copyleft package (`kdbx`, its retired fork `tom_kdbx`, `appflowy_editor`)
+/// or a Webwork package. `tom_kdbx_store` is BSD-3 over `tom_kpasslib` (MIT)
+/// and may be used (kpass3).
 ///
 /// Against the real tree, where it holds, and against synthetic trees built to
 /// cross it, including the anti-vacuity branch.
@@ -65,12 +66,12 @@ void main() {
     expect(auditSharedBsdPackages(root), isEmpty);
   });
 
-  test('WONECMPS9-B3: a tom_kdbx_store dependency, a kdbx import and a '
-      'Webwork import each fire', () {
+  test('WONECMPS9-B3: a tom_kdbx dependency, a kdbx import and a '
+      'Webwork import each fire [1113]', () {
     final root = fixture({
       '$pkg/pubspec.yaml':
-          'name: tom_core_thing\ndependencies:\n  tom_kdbx_store:\n'
-          '    path: ../../kdbx_store\n',
+          'name: tom_core_thing\ndependencies:\n  tom_kdbx:\n'
+          '    path: ../../xternal/tom_kdbx\n',
       '$pkg/lib/a.dart': "import 'package:kdbx/kdbx.dart';\n",
       '$pkg/lib/b.dart':
           "import 'package:tom_webwork_core/tom_webwork_core.dart';\n",
@@ -78,9 +79,21 @@ void main() {
     final messages = auditSharedBsdPackages(
       root,
     ).map((v) => v.message).join('\n');
-    expect(messages, contains('declares tom_kdbx_store'));
+    expect(messages, contains('declares tom_kdbx,'));
     expect(messages, contains('imports package:kdbx'));
     expect(messages, contains('imports package:tom_webwork_core'));
+  });
+
+  test('KPASS3-B7: tom_kdbx_store is BSD-3 and a shared package may use it '
+      '[1113]', () {
+    final root = fixture({
+      '$pkg/pubspec.yaml':
+          'name: tom_core_thing\ndependencies:\n  tom_kdbx_store:\n'
+          '    path: ../../kdbx_store\n',
+      '$pkg/lib/a.dart':
+          "import 'package:tom_kdbx_store/tom_kdbx_store.dart';\n",
+    });
+    expect(auditSharedBsdPackages(root), isEmpty);
   });
 
   test('WONECMPS9-B5: the script worker, the todo model and Worktracker are '

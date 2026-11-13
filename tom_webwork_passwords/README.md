@@ -137,8 +137,7 @@ The compiled form of this section is
 appears there verbatim, so a snippet that drifts from the API fails a test
 rather than a reader.
 
-License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
-`kdbx` / `appflowy_editor` license as the product license).
+License: BSD-3-Clause (see `LICENSE`).
 
 Quest context: `_ai/quests/webwork/` (D10 §1, §2, §5, §7–§9; strategy §2.3 C8;
 the woneqrc3 amendment for the wave-1 read-only scope).

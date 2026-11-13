@@ -38,7 +38,7 @@
 /// writes two bodies, is one entry because the board runs both writes inside
 /// `WebworkDocument.runGroupAsync`.
 ///
-/// License: GPL-3.0-or-later.
+/// License: BSD-3-Clause.
 library;
 
 import 'package:tom_reusable_ui/tom_reusable_ui.dart';

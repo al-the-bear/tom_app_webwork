@@ -3,7 +3,7 @@ description: >-
   Webwork calendar content type: table_calendar over Webwork's own
   appointment model — §5.3 calendar sections and §6.1 sidecar-collaboration
   appointments aggregated on one calendar, with iCalendar export.
-  License: GPL-3.0-or-later.
+  License: BSD-3-Clause.
 publish_to: none
 version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork

@@ -13,7 +13,7 @@
 ///   hosted dependencies through each root's resolved graph, and a root that
 ///   was never resolved is a failure rather than a pass.
 ///
-/// No new CI job: these are the existing `auditLicenceDirection` checks, run
+/// No new CI job: these are the existing `auditDependencyDirection` checks, run
 /// by the existing `Package Seams` workflow, which now resolves the Forge
 /// packages before it audits.
 library;
@@ -102,7 +102,7 @@ void main() {
         'tom_forge/tom_yaml_editor/lib/yaml.dart':
             'final class WebworkForgeModule {}\n',
       });
-      final found = bySeam(auditLicenceDirection(root));
+      final found = bySeam(auditDependencyDirection(root));
       expect(found['D12-CI-1']!.join('\n'),
           allOf(contains('tom_editors_shared declares tom_webwork_core'),
               contains('tom_md_editor/lib imports package:tom_webwork_ui')));
@@ -121,7 +121,7 @@ void main() {
         'tom_yaml_editor',
       ]));
       expect(names.where((n) => !n.startsWith('tom_forge_')), isNotEmpty);
-      expect(auditLicenceDirection(workspaceRoot), isEmpty);
+      expect(auditDependencyDirection(workspaceRoot), isEmpty);
     });
   });
 
@@ -135,7 +135,7 @@ void main() {
         'app_webwork/tom_webwork_forge/lib/editor.dart':
             'class ForgeWebworkEditor {}\n',
       });
-      expect(bySeam(auditLicenceDirection(root))['D12-CI-2']!.single,
+      expect(bySeam(auditDependencyDirection(root))['D12-CI-2']!.single,
           contains('tom_webwork_forge does not declare WebworkForgeModule'));
     });
 
@@ -143,7 +143,7 @@ void main() {
       final root = fixture({
         'tom_forge/tom_forge_ui/pubspec.yaml': pubspec('tom_forge_ui'),
       });
-      expect(bySeam(auditLicenceDirection(root))['D12-CI-2']!.single,
+      expect(bySeam(auditDependencyDirection(root))['D12-CI-2']!.single,
           contains('no tom_webwork_forge package found'));
     });
 
@@ -156,7 +156,7 @@ void main() {
         'app_webwork/tom_webwork_ui/lib/copy.dart':
             'class ForgeWebworkEditor {}\n',
       });
-      expect(bySeam(auditLicenceDirection(root))['D12-CI-2']!.single,
+      expect(bySeam(auditDependencyDirection(root))['D12-CI-2']!.single,
           contains('tom_webwork_ui declares ForgeWebworkEditor'));
     });
   });
@@ -187,7 +187,7 @@ void main() {
         'markdown_widgets',
         pubspec('markdown_widgets', hosted: {'appflowy_editor': '^5.0.0'}),
       );
-      expect(bySeam(auditLicenceDirection(root))['D12-CI-3']!.single,
+      expect(bySeam(auditDependencyDirection(root))['D12-CI-3']!.single,
           allOf(contains('appflowy_editor'),
               contains('tom_forge_ui -> markdown_widgets')));
     });
@@ -198,7 +198,7 @@ void main() {
         'markdown_widgets',
         pubspec('markdown_widgets', dev: {'kdbx': '^2.0.0'}),
       );
-      expect(bySeam(auditLicenceDirection(root))['D12-CI-3'], isNull);
+      expect(bySeam(auditDependencyDirection(root))['D12-CI-3'], isNull);
     });
 
     test('WONEQR50-5h: a root with hosted dependencies and no resolution '
@@ -211,7 +211,7 @@ void main() {
         'tom_forge/tom_forge_core/pubspec.yaml':
             pubspec('tom_forge_core', flutter: true),
       });
-      final ci3 = bySeam(auditLicenceDirection(root))['D12-CI-3']!;
+      final ci3 = bySeam(auditDependencyDirection(root))['D12-CI-3']!;
       expect(ci3.single,
           allOf(contains('tom_forge_ui has not been resolved'),
               contains('collection')));

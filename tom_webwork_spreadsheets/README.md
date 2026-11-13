@@ -175,8 +175,7 @@ Rendering that sheet — into a printed page, a PDF, an HTML file or the
 clipboard — goes through `WebworkSerializeVisitor` in core, which prints `42`,
 never `=SUM(A1:A2)`.
 
-License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
-`kdbx` / `appflowy_editor` license as the product license).
+License: BSD-3-Clause (see `LICENSE`).
 
 Quest context: `_ai/quests/webwork/` (D7, D34; strategy §2.3 C2, §5.3).
 

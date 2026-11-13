@@ -6,7 +6,7 @@ description: >-
   lifecycle dialogs, and the P8 key-prompt flow — over the tom_webwork_core
   model. Content-type editors are injected through a view registry so the
   heavy content packages never become hard shell dependencies.
-  License: GPL-3.0-or-later.
+  License: BSD-3-Clause.
 publish_to: none
 version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork

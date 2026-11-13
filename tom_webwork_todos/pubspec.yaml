@@ -3,7 +3,7 @@ description: >-
   Webwork todo + kanban content types: the D8 §4 checklist editor and the §7
   board, over the todo and board models that live in tom_webwork_core.
   This package is exactly the part that needs Flutter.
-  License: GPL-3.0-or-later.
+  License: BSD-3-Clause.
 publish_to: none
 version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork

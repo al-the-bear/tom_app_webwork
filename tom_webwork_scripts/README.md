@@ -500,8 +500,7 @@ requires. And the tool context grants no execution consent, so
 is created. Authoring *is* offered, because §3.4's point is that an
 agent-written script is a reviewable artefact before it is a running program.
 
-License: GPL-3.0-or-later (all `tom_webwork_*` packages adopt the
-`kdbx` / `appflowy_editor` license as the product license). The dependency arrow
+License: BSD-3-Clause (see `LICENSE`). The dependency arrow
 is Webwork → Forge, never the reverse.
 
 Quest context: `_ai/quests/webwork/` (D32 §4; D33; arc §5 rule 4, seam S30).

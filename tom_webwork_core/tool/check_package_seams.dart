@@ -2,7 +2,7 @@
 /// seams are [seamAudits], the one list this command and the test suite
 /// share; the engine that runs them is `package:tom_build_base/seams.dart`.
 ///
-/// D12 §8 requires the licence direction to be enforced mechanically rather
+/// D12 §8 requires the dependency direction to be enforced mechanically rather
 /// than by convention, so it needs a command with an exit code — a test suite
 /// is the right place for a developer to meet a violation, but not the right
 /// thing for a build to gate on. The other seams ride along, because the

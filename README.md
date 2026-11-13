@@ -75,16 +75,19 @@ composition happens in the two roots, `tom_webwork_app` and
 
 ## License
 
-**GPL-3.0-or-later** for every `tom_webwork_*` package — the product adopts the
-license of `kdbx` (GPL-3.0); `appflowy_editor`, offered as AGPL-3.0 or
-MPL-2.0, is used under MPL-2.0 (`THIRD_PARTY.md`). This is a hard
-constraint, not a default: the dependency arrow therefore runs **Webwork →
-Tom Forge and never the reverse**, so that Tom Forge stays
-BSD-3-Clause/proprietary. The Forge integration lives in a Webwork-side
+**BSD-3-Clause** for every package in this repository, like the rest of the
+Tom workspace. One third-party dependency is file-level copyleft:
+`appflowy_editor`, offered as AGPL-3.0 or MPL-2.0, is used under MPL-2.0 from
+a fork whose modified files stay MPL-2.0 with their source available
+(`THIRD_PARTY.md`). No GPL, AGPL or LGPL package may enter a lock here beyond
+the one stated in `THIRD_PARTY.md`, and a test fails when one does.
+
+The dependency arrow runs **Webwork → Tom Forge and never the reverse** — an
+architecture rule, not a licence one: Forge is the platform and Webwork an
+application composed into it. The Forge integration lives in a Webwork-side
 package (`tom_webwork_forge`), not inside `tom_forge_ui`.
-`reusable/tom_reusable_ui` is the exception inside this repository: it is
-BSD-3-Clause, depends on no `tom_webwork_*` package and carries its own
-`LICENSE`.
+`reusable/tom_reusable_ui` depends on no `tom_webwork_*` package so that it
+can leave this repository.
 
 The full text is in [`LICENSE`](LICENSE), and every package carries the same
 text beside its own README, so a package taken out of this repository still

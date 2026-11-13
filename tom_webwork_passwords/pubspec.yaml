@@ -3,7 +3,7 @@ description: >-
   Webwork password content type: the D10 read-only body — the §2.1 field set
   over the protected value that lives in tom_webwork_core, the §5 reveal and
   the protected-clipboard copy, the §2.2 foreign fields by name. This package
-  is exactly the part that needs Flutter. License: GPL-3.0-or-later.
+  is exactly the part that needs Flutter. License: BSD-3-Clause.
 publish_to: none
 version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork

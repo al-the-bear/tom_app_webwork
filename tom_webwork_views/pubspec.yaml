@@ -2,7 +2,7 @@ name: tom_webwork_views
 description: >-
   Webwork content-view registration: the one function that wires the
   content-type editors into the tom_webwork_ui shell's registry, called by
-  every composition root. License: GPL-3.0-or-later.
+  every composition root. License: BSD-3-Clause.
 publish_to: none
 version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork
