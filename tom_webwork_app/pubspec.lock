@@ -1266,7 +1266,7 @@ packages:
       path: "../../tom_ai/core/tom_core_storage"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.1.1"
   tom_core_sync:
     dependency: "direct main"
     description:
@@ -1381,14 +1381,14 @@ packages:
       path: "../../tom_ai/basics/tom_github_api"
       relative: true
     source: path
-    version: "1.3.0"
+    version: "1.4.0"
   tom_kdbx_store:
     dependency: "direct main"
     description:
       path: "../../tom_ai/kdbx_store"
       relative: true
     source: path
-    version: "0.2.2"
+    version: "0.2.3"
   tom_kpasslib:
     dependency: transitive
     description:
