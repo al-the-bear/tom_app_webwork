@@ -112,6 +112,7 @@ const interpreterPackages = <String>{
   'tom_d4rt',
   'tom_d4rt_dcli',
   'tom_d4rt_host',
+  'tom_dcli',
   'dcli',
 };
 
@@ -274,7 +275,7 @@ const entryPointRules = <EntryPointRule>[
       'tom_github_api',
       'http',
       'tom_d4rt',
-      'dcli',
+      'tom_dcli',
       'flutter',
       'dart:io',
       // D3 §3.2's cipher is optional, so its implementation is too.
@@ -389,7 +390,7 @@ List<SeamViolation> auditContentTypeIndependence(String webworkRoot) {
 /// that the one package is [interpreterHostPackage].
 ///
 /// `tom_webwork_scripts` is that package: it declares `tom_d4rt`,
-/// `tom_d4rt_dcli` and `dcli`, and every other package — `tom_webwork_core`
+/// `tom_d4rt_dcli` and `tom_d4rt_host`, and every other package — `tom_webwork_core`
 /// included, which declares the `ScriptHost` and `FormulaEvaluationBackend`
 /// ports — reaches an interpreter only through those ports. The seam is
 /// non-vacuous on the real tree: removing the exemption below reports the

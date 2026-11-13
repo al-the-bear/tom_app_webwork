@@ -182,7 +182,7 @@ void main() {
       final record = resultOf(resolution).record;
 
       expect(record.documentNarrowingSummary,
-          'This document withholds the shell and file commands (package:dcli) '
+          'This document withholds the shell and file commands (package:tom_dcli) '
           'for full scripts.');
       // One wording, two readers. The panel is handed the record and the
       // resolver holds the resolution; if these could drift, the sentence the

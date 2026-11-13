@@ -346,7 +346,7 @@ String? webworkDocumentNarrowingSummary(
 }
 
 const _capabilityWords = {
-  'dcliBridges': 'the shell and file commands (package:dcli)',
+  'dcliBridges': 'the shell and file commands (package:tom_dcli)',
   'agentsApi': 'the agent tools (package:webwork/agents.dart)',
   'allowSave': 'saving the document',
   'timeout': 'the longer time limit',

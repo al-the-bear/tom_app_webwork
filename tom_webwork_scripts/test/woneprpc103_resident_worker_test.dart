@@ -303,14 +303,14 @@ int main() {
         () async {
       // Residency's other hazard: a registered corpus cannot be withdrawn, so
       // an interpreter that served a `full` run would resolve
-      // `package:dcli/dcli.dart` for every later script — including an `agent`
+      // `package:tom_dcli/dcli.dart` for every later script — including an `agent`
       // one whose resolved permissions withheld it. §4.3.1 stays a fact about
       // a program because the worker keeps one interpreter per flag.
       final host = WebworkD4rtScriptHost();
       addTearDown(host.dispose);
 
       const dcli = '''
-import 'package:dcli/dcli.dart';
+import 'package:tom_dcli/dcli.dart';
 String main() => exists('.') ? 'reached' : 'reached';
 ''';
 

@@ -218,7 +218,14 @@ void main() {
       expect(text, contains('https://github.com/al-the-bear/tom_kpasslib'));
       expect(text, contains('`tom/1.1.2-patches`'));
 
-      expect('Modified'.allMatches(text).length, greaterThanOrEqualTo(2));
+      // The dcli fork is published as tom_dcli, without the LGPL-3.0 ini
+      // package, and reaches Webwork through tom_d4rt_dcli (kpass4).
+      expect(text, contains('https://pub.dev/packages/tom_dcli'));
+      expect(text, contains('https://github.com/al-the-bear/tom_dcli'));
+      expect(text, contains('`tom/10.4.7-no-ini`'));
+      expect(text, contains('https://github.com/onepub-dev/dcli'));
+
+      expect('Modified'.allMatches(text).length, greaterThanOrEqualTo(3));
       expect(text, contains('https://github.com/korovan-software/kpasslib'));
       // The retired library is gone from the attribution, not just unused.
       expect(text, isNot(contains('tom_kdbx`')));

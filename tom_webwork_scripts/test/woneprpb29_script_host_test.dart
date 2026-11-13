@@ -73,12 +73,12 @@ Future<WebworkScriptResult> runScript(
       settings: settings,
     ));
 
-/// A program whose only requirement is that `package:dcli/dcli.dart` resolves.
+/// A program whose only requirement is that `package:tom_dcli/dcli.dart` resolves.
 ///
 /// It imports and *names* a member rather than merely importing, so a build
 /// that registered the library but nothing in it would fail here too.
 const dcliProgram = '''
-import 'package:dcli/dcli.dart';
+import 'package:tom_dcli/dcli.dart';
 
 String main() {
   return exists('.') ? 'reached' : 'reached';
@@ -204,7 +204,7 @@ void main() {
       expect(result.record.permissions.dcliBridges, isFalse);
       // The import does not resolve, so it fails at load rather than at first
       // use — which is what an unregistered library means in d4rt.
-      expect(result.error!.message, contains('package:dcli/dcli.dart'));
+      expect(result.error!.message, contains('package:tom_dcli/dcli.dart'));
     });
 
     test('B29-7: a document that withholds dcliBridges makes a full run '
@@ -217,7 +217,7 @@ void main() {
       final result = await runScript(doc, dcliProgram);
 
       expect(result.status, ScriptRunStatus.failed);
-      expect(result.error!.message, contains('package:dcli/dcli.dart'));
+      expect(result.error!.message, contains('package:tom_dcli/dcli.dart'));
       // The record and the run cannot disagree: the same resolution built both.
       expect(result.record.profile, ScriptProfile.full);
       expect(result.record.permissions.dcliBridges, isFalse);

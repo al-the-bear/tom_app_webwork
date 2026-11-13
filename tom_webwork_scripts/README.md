@@ -18,7 +18,7 @@ level rather than at the pubspec, if that ever stops being true.
   when the resolved permissions say `dcliBridges`. That gate is what makes
   `dcliBridges: false` a fact about a *program* rather than about a data
   structure: an unregistered library does not resolve, so
-  `import 'package:dcli/dcli.dart'` fails at load rather than at first use.
+  `import 'package:tom_dcli/dcli.dart'` fails at load rather than at first use.
 - **`WebworkScriptWorkerDelegate`** (`script_worker.dart`) — Webwork's part of
   the far side of §6.2: the replica, the DOM and the command channel, inside
   `tom_d4rt_host`'s resident worker.

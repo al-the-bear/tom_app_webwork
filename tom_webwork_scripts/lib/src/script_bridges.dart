@@ -29,7 +29,7 @@ const webworkScriptLibrary = 'package:webwork/webwork.dart';
 
 /// The import URI the dcli corpus is registered under — the one `full`-profile
 /// scripts use and `agent`-profile ones cannot resolve.
-const webworkDcliLibrary = 'package:dcli/dcli.dart';
+const webworkDcliLibrary = 'package:tom_dcli/dcli.dart';
 
 /// The import URI the D35 agent tools are registered under.
 ///
@@ -111,7 +111,7 @@ void webworkGrantScriptPermissions(D4rt interpreter) {
 /// corpus is registered **only** when [permissions] says so, which is what makes
 /// `dcliBridges: false` a fact about a program rather than about a data
 /// structure — an unregistered library does not resolve, so
-/// `import 'package:dcli/dcli.dart'` fails at load with d4rt's own
+/// `import 'package:tom_dcli/dcli.dart'` fails at load with d4rt's own
 /// "Package module source not preloaded" error rather than at first use.
 ///
 /// Withholding it removes an ergonomic path, not a capability (D-D32-5): a

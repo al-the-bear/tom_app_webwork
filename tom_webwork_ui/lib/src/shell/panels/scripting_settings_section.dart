@@ -43,7 +43,7 @@ class WebworkScriptingSettingsSection extends StatelessWidget {
 
 /// What each capability is called here.
 const _capabilityLabels = {
-  'dcliBridges': 'Shell and file commands (package:dcli)',
+  'dcliBridges': 'Shell and file commands (package:tom_dcli)',
   'agentsApi': 'Agent tools (package:webwork/agents.dart)',
   'allowSave': 'Saving the document',
 };

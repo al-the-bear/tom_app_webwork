@@ -15,7 +15,8 @@
 ///   package in it is one `dependencies:` edit away from shipping — is read
 ///   through the package's own resolution and its licence file classified by
 ///   `tom_test_support`'s licence audit. A GNU-family licence fails, unless
-///   [statedExceptions] names the package with the todo that removes it.
+///   [statedExceptions] names the package, the todo that removes it and the
+///   locks it may be in.
 /// - **L2, what ships.** The packages each `tom_webwork_*` package links
 ///   through `dependencies:` carry a licence file, and it is permissive or
 ///   MPL-2.0. MPL-2.0 is file-level copyleft that a BSD-3 product may link,
@@ -35,11 +36,16 @@ import 'package:tom_test_support/licence_audit.dart';
 import 'package:tom_test_support/roots.dart';
 import 'package:yaml/yaml.dart';
 
-/// GNU-family packages that are in a Webwork lock today, each with the todo
-/// that removes it. THIRD_PARTY.md states each one.
-const statedExceptions = <String, String>{
-  // LGPL-3.0, through tom_webwork_scripts -> tom_d4rt_dcli -> dcli 10.4.7.
-  'ini': 'kpass4_akmb-ini-lgpl-via-dcli',
+/// GNU-family packages that are in a Webwork lock today: the todo that removes
+/// each, and the only locks it may be found in. THIRD_PARTY.md states each one.
+const statedExceptions = <String, ({String todo, Set<String> locks})>{
+  // LGPL-3.0, through tom_build_base 2.26.1 -> dcli 10.4.7, in the two tooling
+  // locks that take tom_build_base from pub.dev. tom_build_base 2.27.0 is on
+  // tom_dcli (the fork without ini) and waits for pub.dev's daily limit.
+  'ini': (
+    todo: 'kpass5_akmb-publish-tom-build-base-on-tom-dcli',
+    locks: {'tom_webwork_core', 'tom_webwork_build'},
+  ),
 };
 
 /// Packages that are tooling, not product: their dependencies ship nowhere.
@@ -120,7 +126,9 @@ void main() {
     expect(read, greaterThan(200), reason: 'the walk read the locks');
     final unstated = {
       for (final entry in found.entries)
-        if (!statedExceptions.containsKey(entry.key)) entry.key: entry.value,
+        if (statedExceptions[entry.key] == null ||
+            !statedExceptions[entry.key]!.locks.containsAll(entry.value))
+          entry.key: entry.value,
     };
     expect(
       unstated,
@@ -181,7 +189,7 @@ void main() {
       'that removes it [1113]', () {
     for (final entry in statedExceptions.entries) {
       expect(thirdParty, contains('`${entry.key}`'), reason: entry.key);
-      expect(thirdParty, contains(entry.value), reason: entry.key);
+      expect(thirdParty, contains(entry.value.todo), reason: entry.key);
     }
   });
 }

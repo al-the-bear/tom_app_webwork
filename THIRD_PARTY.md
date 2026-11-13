@@ -18,7 +18,7 @@ nothing declares.
 
 ## Modified third-party work
 
-Webwork consumes five packages in a form that differs from what their
+Webwork consumes six packages in a form that differs from what their
 original authors published.
 
 ### `kpasslib` — MIT
@@ -104,6 +104,21 @@ original authors published.
   and developed at <https://github.com/al-the-bear/tom_d4rt>, whose history
   holds the changes.
 - **Used by:** `tom_webwork_scripts`.
+
+### `dcli` — MIT
+
+- **Upstream:** <https://github.com/onepub-dev/dcli>, by S. Brett Sutton and
+  contributors. Version 10.4.7.
+- **Modified.** Published on pub.dev as
+  [`tom_dcli`](https://pub.dev/packages/tom_dcli) `10.4.7+tom.1` from
+  <https://github.com/al-the-bear/tom_dcli>, branch `tom/10.4.7-no-ini`:
+  upstream 10.4.7 plus two commits — `Parser.iniDecode()` reads INI files with
+  dcli's own `IniConfig` instead of the `ini` package, which is LGPL-3.0
+  (offered upstream from the branch `pr/drop-ini`), and the package renamed to
+  `tom_dcli`, its libraries `package:tom_dcli/...`.
+- **Used by:** no `tom_webwork_*` package directly. `tom_d4rt_dcli` 2.0.0, the
+  bridge corpus `tom_webwork_scripts` grants a `full`-profile script, is built
+  on it; a script imports it as `package:tom_dcli/dcli.dart`.
 
 ### `flutter_inappwebview` — Apache-2.0
 
@@ -203,14 +218,18 @@ here. Two transitive packages are copyleft today:
   (`file_picker_linux`) talks to the desktop portal through it. Its files stay
   under MPL-2.0 and their source is the published package on pub.dev
   (MPL §3.2).
-- **`ini` — LGPL-3.0, a stated exception.** <https://gitlab.com/matthewfranglen/dart-ini>,
-  by Matthew Franglen, version 2.1.0, unmodified. It enters through
-  `tom_webwork_scripts` → `tom_d4rt_dcli` → `dcli` 10.4.7, whose file parser
-  reads INI files with it. LGPL-3.0 asks that a recipient can relink the
-  application against a modified `ini` (LGPL §4), which an ahead-of-time
-  build does not offer, so it is not admitted beside a BSD-3 product: taking
-  it out is the webwork quest's `kpass4_akmb-ini-lgpl-via-dcli`, and the check
-  names it as its one exception until then.
+- **`ini` — LGPL-3.0, a stated exception in two tooling locks only.**
+  <https://gitlab.com/matthewfranglen/dart-ini>, by Matthew Franglen, version
+  2.1.0, unmodified. LGPL-3.0 asks that a recipient can relink the application
+  against a modified `ini` (LGPL §4), which an ahead-of-time build does not
+  offer, so it is not admitted beside a BSD-3 product, and no product lock
+  holds it: the dcli Webwork's scripts use is `tom_dcli` (above), which reads
+  INI files without it. It is still in `tom_webwork_core`'s lock (a dev
+  dependency, the seam engine) and `tom_webwork_build`'s (the manual CI),
+  through `tom_build_base` 2.26.1 → `dcli` 10.4.7; `tom_build_base` 2.27.0 is
+  on `tom_dcli` and waits for pub.dev's daily publication limit. Taking it out
+  of those two is the webwork quest's `kpass5_akmb-publish-tom-build-base-on-tom-dcli`,
+  and the check admits it in those two locks and nowhere else until then.
 
 ## Fonts in test support
 
