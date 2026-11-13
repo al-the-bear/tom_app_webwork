@@ -38,15 +38,9 @@ import 'package:yaml/yaml.dart';
 
 /// GNU-family packages that are in a Webwork lock today: the todo that removes
 /// each, and the only locks it may be found in. THIRD_PARTY.md states each one.
-const statedExceptions = <String, ({String todo, Set<String> locks})>{
-  // LGPL-3.0, through tom_build_base 2.26.1 -> dcli 10.4.7, in the two tooling
-  // locks that take tom_build_base from pub.dev. tom_build_base 2.27.0 is on
-  // tom_dcli (the fork without ini) and waits for pub.dev's daily limit.
-  'ini': (
-    todo: 'kpass5_akmb-publish-tom-build-base-on-tom-dcli',
-    locks: {'tom_webwork_core', 'tom_webwork_build'},
-  ),
-};
+/// None is today; dcli, which brought LGPL-3.0 `ini`, is `tom_dcli`, the fork
+/// without it, both directly and under `tom_build_base`.
+const statedExceptions = <String, ({String todo, Set<String> locks})>{};
 
 /// Packages that are tooling, not product: their dependencies ship nowhere.
 const _tooling = {'tom_webwork_build', 'tom_webwork_testkit'};

@@ -15,7 +15,7 @@ dependencies:
   # The workspace rule for CLI tools: argument parsing, --help/--version and
   # command resolution come from tom_build_base, and so do the CI run, the
   # lock, the logs and the summary line (ci.dart).
-  tom_build_base: ^2.19.1
+  tom_build_base: ^2.27.0
   path: ^1.9.0
   yaml: ^3.1.3
 

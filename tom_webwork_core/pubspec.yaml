@@ -77,7 +77,7 @@ dependencies:
 
 dev_dependencies:
   # The seam engine the audit's rules are written in (tool/package_seams.dart).
-  tom_build_base: ^2.19.1
+  tom_build_base: ^2.27.0
   # The unreferenced-export audit the real-tree test runs over buildkit.yaml's
   # `unreferenced:` section, and the `buildkit :unreferenced` the CI runs.
   tom_build_kit:

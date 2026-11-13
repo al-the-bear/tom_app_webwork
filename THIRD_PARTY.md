@@ -211,25 +211,13 @@ terms as Webwork.
 `tom_webwork_core/test/kpass3_copyleft_locks_test.dart` reads every package in
 every lock of this repository and every package each `tom_webwork_*` package
 links: a GPL, AGPL or LGPL package fails it, and an MPL-2.0 one must be named
-here. Two transitive packages are copyleft today:
+here. One transitive package is copyleft today:
 
 - **`dbus` — MPL-2.0.** <https://github.com/canonical/dbus.dart>, by
   Canonical, unmodified from pub.dev; the Linux half of `file_picker`
   (`file_picker_linux`) talks to the desktop portal through it. Its files stay
   under MPL-2.0 and their source is the published package on pub.dev
   (MPL §3.2).
-- **`ini` — LGPL-3.0, a stated exception in two tooling locks only.**
-  <https://gitlab.com/matthewfranglen/dart-ini>, by Matthew Franglen, version
-  2.1.0, unmodified. LGPL-3.0 asks that a recipient can relink the application
-  against a modified `ini` (LGPL §4), which an ahead-of-time build does not
-  offer, so it is not admitted beside a BSD-3 product, and no product lock
-  holds it: the dcli Webwork's scripts use is `tom_dcli` (above), which reads
-  INI files without it. It is still in `tom_webwork_core`'s lock (a dev
-  dependency, the seam engine) and `tom_webwork_build`'s (the manual CI),
-  through `tom_build_base` 2.26.1 → `dcli` 10.4.7; `tom_build_base` 2.27.0 is
-  on `tom_dcli` and waits for pub.dev's daily publication limit. Taking it out
-  of those two is the webwork quest's `kpass5_akmb-publish-tom-build-base-on-tom-dcli`,
-  and the check admits it in those two locks and nowhere else until then.
 
 ## Fonts in test support
 

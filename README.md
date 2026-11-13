@@ -79,8 +79,8 @@ composition happens in the two roots, `tom_webwork_app` and
 Tom workspace. One third-party dependency is file-level copyleft:
 `appflowy_editor`, offered as AGPL-3.0 or MPL-2.0, is used under MPL-2.0 from
 a fork whose modified files stay MPL-2.0 with their source available
-(`THIRD_PARTY.md`). No GPL, AGPL or LGPL package may enter a lock here beyond
-the one stated in `THIRD_PARTY.md`, and a test fails when one does.
+(`THIRD_PARTY.md`). No GPL, AGPL or LGPL package may enter a lock here, and a
+test fails when one does.
 
 The dependency arrow runs **Webwork → Tom Forge and never the reverse** — an
 architecture rule, not a licence one: Forge is the platform and Webwork an
