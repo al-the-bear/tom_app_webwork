@@ -1171,7 +1171,7 @@ packages:
       path: "../../tom_ai/core/tom_core_storage"
       relative: true
     source: path
-    version: "0.1.1"
+    version: "0.1.2"
   tom_core_sync:
     dependency: "direct main"
     description:
