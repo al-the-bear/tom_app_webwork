@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../../.tom/json-schema/buildkit/buildkit.schema.json
 # D33 §3.2 — the script editor's summary scope.
 #
 # One scope, `webwork-script`, built from the analysis stub of the two script
