@@ -19,7 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_yaml_editor/tom_yaml_editor.dart';
 import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_core_storage/settings.dart';
-import 'package:tom_reusable_ui/testing.dart';
+import 'package:tom_ui_testing/tom_ui_testing.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';

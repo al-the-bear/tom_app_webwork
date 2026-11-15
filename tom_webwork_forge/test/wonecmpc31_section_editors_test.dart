@@ -17,7 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_editors_shared/tom_editors_shared.dart'
     show StandardEditingActions;
 import 'package:tom_forge_ui/tom_forge_ui.dart';
-import 'package:tom_reusable_ui/testing.dart';
+import 'package:tom_ui_testing/tom_ui_testing.dart';
 import 'package:tom_test_support/roots.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';

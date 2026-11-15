@@ -30,7 +30,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_documents/tom_webwork_documents.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
-import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_ui_support/tom_ui_support.dart';
 
 const idHost = 'b1200000-0000-4000-8000-000000000001';
 const idPart = 'b1200000-0000-4000-8000-000000000002';

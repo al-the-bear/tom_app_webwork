@@ -15,7 +15,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
-import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_credentials_ui/tom_credentials_ui.dart';
 
 import '../shell/app_state.dart';
 
@@ -29,7 +29,7 @@ TomKeyFilePicker? webworkKeyFilePickerOf(BuildContext context) {
   return actions is TomKeyFilePicker ? actions as TomKeyFilePicker : null;
 }
 
-/// Shows the W11 key prompt (`tom_reusable_ui`'s [showTomKeyDialog]) for
+/// Shows the W11 key prompt (`tom_credentials_ui`'s [showTomKeyDialog]) for
 /// [locator] and registers what the user supplies.
 ///
 /// Returns whether a key was provided — a cancelled prompt is a decision, not a

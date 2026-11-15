@@ -1,5 +1,5 @@
 /// wonecmps21 — the TODO-HOME seam: the shared todo model and its file codec
-/// live in `tom_todo_model`, the todo widgets in `tom_reusable_ui`, and
+/// live in `tom_todo_model`, the todo widgets in `tom_todo_ui`, and
 /// no Webwork library declares them again.
 ///
 /// Exercised against the real tree, where it holds, and against synthetic
@@ -36,7 +36,7 @@ void main() {
   }
 
   const model = 'tom_ai/modules/tom_todo_model/lib/src/todo.dart';
-  const widgets = 'app_webwork/reusable/tom_reusable_ui/lib/src/todo/row.dart';
+  const widgets = 'tom_ai/modules/tom_todo_ui/lib/src/todo/row.dart';
   const modelSource =
       'class TomTodo {}\n'
       'enum TomTodoStatus { a }\n'

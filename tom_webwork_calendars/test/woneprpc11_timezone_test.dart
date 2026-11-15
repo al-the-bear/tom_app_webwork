@@ -1,6 +1,6 @@
 /// woneprpc11 — the D9 §3.2 timezone boundary in the calendar view: the day
 /// list groups by the local day. The two fields that convert are
-/// `tom_reusable_ui`'s and tested there.
+/// `tom_calendar_ui`'s and tested there.
 ///
 /// §3 makes UTC the *canonical storage* form and local the *display* form:
 /// "the editor converts to the device's local timezone for rendering and

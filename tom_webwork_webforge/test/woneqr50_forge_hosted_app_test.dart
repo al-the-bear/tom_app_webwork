@@ -16,7 +16,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_reusable_ui/desktop.dart';
+import 'package:tom_host_ui/desktop.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_test_support/roots.dart';
 

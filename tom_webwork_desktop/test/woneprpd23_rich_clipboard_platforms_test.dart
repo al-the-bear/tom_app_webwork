@@ -1,6 +1,6 @@
 /// woneprpd23 — the runners carry the clipboard code the Dart half calls.
 ///
-/// The Dart half is `tom_reusable_ui`'s `TomRichClipboard`, whose suite holds
+/// The Dart half is `tom_host_ui`'s `TomRichClipboard`, whose suite holds
 /// the CF_HTML payload, the Windows line endings and what the flow does with
 /// each runner answer (WONEPRPD23-1…15). What stays here is the one thing that
 /// crosses into this application: the channel name and method written in the

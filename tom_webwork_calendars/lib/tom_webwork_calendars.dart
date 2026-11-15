@@ -12,7 +12,7 @@
 ///   (selecting an event opens its section over the calendar), and the D9 §7
 ///   editing surface: an "add" action on the selected day and a per-row
 ///   occurrence menu carrying the §4.4 actions.
-/// - The §7 overlay is `tom_reusable_ui`'s [TomAppointmentEditor] /
+/// - The §7 overlay is `tom_calendar_ui`'s [TomAppointmentEditor] /
 ///   [showTomAppointmentEditor]: title, all-day toggle, start/end fields
 ///   with `end >= start`, location, description, and the repeat control.
 /// - [TomRecurrenceField] — the §4.1 repeat control. It emits only rules

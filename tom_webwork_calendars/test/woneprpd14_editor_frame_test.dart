@@ -11,7 +11,7 @@ library;
 import 'package:tom_calendar_model/tom_calendar_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_calendar_ui/tom_calendar_ui.dart';
 
 Future<CalendarAppointment> edit(
   WidgetTester t,

@@ -207,7 +207,7 @@ more than one document at once:
   counts documents instead, "N documents unsynced", so the line never shows
   the document's words twice. The controller is always present and simply
   empty for a local-only workspace, so no call site null-checks it. The line
-  and the widget are `tom_reusable_ui`'s (`TomSyncPresentation`,
+  and the widget are `tom_sync_ui`'s (`TomSyncPresentation`,
   `TomSyncIndicator`); `WebworkSyncIndicator` binds them to the controller —
   which statuses are summarised (`webworkSyncPresentationForDocument`,
   `…ForLocation`, `…ForWorkspace`) and where a click goes.
@@ -220,7 +220,7 @@ more than one document at once:
 - **Three-way merge view (D5 §5)** — `showWebworkMergeView` renders base / ours
   / theirs through this same content-view registry with `readOnly: true`, and
   degrades to two panes when the base is missing. The view is
-  `tom_reusable_ui`'s `TomMergeView`; Webwork supplies its three row kinds
+  `tom_sync_ui`'s `TomMergeView`; Webwork supplies its three row kinds
   (a merge conflict, a §8.4 record, an annotation conflict), registers its two
   renderers (`webworkMergeRenderers`: a section through the content-view
   registry, a password or annotation item as a `TomMergeFieldTable`) and
@@ -578,7 +578,7 @@ more than one document at once:
   step every open, create and save runs through prompts for a missing or
   refused token and keeps it through `WebworkAppState.tokens`, the
   `TomTokenKeeper` the root binds. A root whose credential lives for the
-  session binds a `TomSignIn` instead (`tom_reusable_ui`'s credentials
+  session binds a `TomSignIn` instead (`tom_credentials_ui`'s credentials
   component, as are the token dialog and `withTomTokenFlow`): a keeper over
   the root's own, plus the host it signs into and a note on how long the
   token lasts, which `WebworkAppState` takes as `tokens` when no other keeper
@@ -604,7 +604,7 @@ more than one document at once:
   value — a password, a token, a key — reaches the clipboard; it clears the
   value after the delay, only while the clipboard still holds it, and once more
   when the app state is disposed. The root binds the port
-  (`clipboardPort:`): the default, `tom_reusable_ui`'s
+  (`clipboardPort:`): the default, `tom_host_ui`'s
   `TomFlutterClipboardPort`, places plain text and recognises its value by
   comparing text; the desktop roots bind `tom_webwork_desktop`'s
   `webworkDesktopClipboardPort`, the concealed one. The D10 password body's copy
@@ -1030,7 +1030,7 @@ Every body draws its colours from the theme's colour scheme. Secondary text is
 `onSurfaceVariant`, never `outline`, which the scheme intends for borders and
 which reads below 4.5:1 as text. A colour that carries meaning the scheme has
 no role for — a priority's orange, a syntax hue — goes through
-`tom_reusable_ui`'s `tomReadableOn(colour, background)`, which keeps the hue and moves only
+`tom_ui_support`'s `tomReadableOn(colour, background)`, which keeps the hue and moves only
 its lightness until it reaches WCAG AA (4.5:1, or a `ratio` of 3 for icons and
 large text). `tomTintedChip(hue, surface)` gives a badge its tinted
 background, a readable foreground and a border from one hue;
@@ -1064,7 +1064,7 @@ the section's own source and are wrong for any name a spliced section supplies.
 
 ## The AI trail (D13 §12.5)
 
-The trail's widgets and controller are `tom_reusable_ui`'s (`lib/src/trail/`);
+The trail's widgets and controller are `tom_ai_trail_ui`'s (`lib/src/trail/`);
 this package places them, binds them and docks its runs in them.
 `TomAiTrailController`, on `WebworkAppState.aiTrail`, holds the panel's
 state and reads the AI sessions' consolidated trails (`LlmTrails` of
@@ -1246,7 +1246,7 @@ call `showWebworkCreatedSectionNotice`: the active tab stays put, and a notice
 names the new section with an *Open* action. The one exception is the
 spec's — an extraction into a script opens its editor to be finished.
 
-**Every notice goes through `tom_reusable_ui`'s `tomShowNotice`** (D4 §6.1) —
+**Every notice goes through `tom_ui_support`'s `tomShowNotice`** (D4 §6.1) —
 the shell's and the content packages'; no `tom_webwork_*` library calls
 `showSnackBar` itself, which a test holds. A notice times out even when it offers an action (a snack
 bar with one would otherwise stay until pressed, covering the status line),
@@ -1492,7 +1492,7 @@ tab to rendered. Disabled on a password section, with the reason as tooltip.
   one. Changing the format clears it, because a place carries its format's
   extension; a place whose extension names another offered format switches
   the format to it.
-- **Key** (KDBX only) — `TomKeyStep` (`tom_reusable_ui`'s credentials
+- **Key** (KDBX only) — `TomKeyStep` (`tom_credentials_ui`'s credentials
   component, with the key fields and the W11 prompt `showTomKeyDialog`; Webwork
   keeps the key controller and the flow that registers what is entered): the
   P8 default document key, preselected when one is set, or a key for this file

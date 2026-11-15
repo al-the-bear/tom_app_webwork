@@ -1,5 +1,5 @@
 /// wonetesta13 — D36 §9: the text, `.env` and YAML editors as the shell
-/// hosts them. The editors' own behaviour is `tom_reusable_ui`'s FILE-ED-*;
+/// hosts them. The editors' own behaviour is `tom_file_editors`'s FILE-ED-*;
 /// what is held here is Webwork's wiring: a text file opens in the text
 /// editor and the shell's Save writes CRLF back, the §6.5 limits and the
 /// binary refusal, the `.env` Copy reaching the app's protected clipboard,

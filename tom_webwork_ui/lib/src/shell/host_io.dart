@@ -11,7 +11,7 @@
 /// with one shape is how two flows come to disagree about what `null` means.
 ///
 /// The print and clipboard shapes are not here: printing an HTML document and
-/// placing both clipboard flavours are `tom_reusable_ui`'s `TomPrintHtml` and
+/// placing both clipboard flavours are `tom_host_ui`'s `TomPrintHtml` and
 /// `TomPlaceOnClipboard`, whose desktop and browser implementations live in
 /// that package.
 library;

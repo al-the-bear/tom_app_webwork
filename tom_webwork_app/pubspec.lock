@@ -1238,18 +1238,32 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.7.12"
+  tom_ai_trail_ui:
+    dependency: "direct main"
+    description:
+      path: "../../tom_ai/modules/tom_ai_trail_ui"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_basics:
     dependency: "direct main"
     description:
       name: tom_basics
-      sha256: "643aa9402345c40d4ca7beba645c733b662c37288aa5048f71b4b116b248bec7"
+      sha256: "0a0a8cc6909e23d3a8922b563ce74d67a30c8ad696c5296e928b0a641959b5dc"
       url: "https://pub.dev"
     source: hosted
-    version: "3.3.0"
+    version: "3.3.1"
   tom_calendar_model:
     dependency: "direct dev"
     description:
       path: "../../tom_ai/modules/tom_calendar_model"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_calendar_ui:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_calendar_ui"
       relative: true
     source: path
     version: "0.1.0"
@@ -1271,6 +1285,13 @@ packages:
     dependency: "direct main"
     description:
       path: "../../tom_ai/core_extension/tom_core_sync"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_credentials_ui:
+    dependency: "direct main"
+    description:
+      path: "../../tom_ai/modules/tom_credentials_ui"
       relative: true
     source: path
     version: "0.1.0"
@@ -1340,6 +1361,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  tom_file_editors:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_file_editors"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_file_session:
     dependency: "direct dev"
     description:
@@ -1382,6 +1410,13 @@ packages:
       relative: true
     source: path
     version: "1.4.0"
+  tom_host_ui:
+    dependency: "direct main"
+    description:
+      path: "../../tom_ai/modules/tom_host_ui"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_kdbx_store:
     dependency: "direct main"
     description:
@@ -1418,13 +1453,6 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
-  tom_reusable_ui:
-    dependency: "direct main"
-    description:
-      path: "../reusable/tom_reusable_ui"
-      relative: true
-    source: path
-    version: "0.1.0"
   tom_som_dart_runtime:
     dependency: transitive
     description:
@@ -1432,6 +1460,13 @@ packages:
       relative: true
     source: path
     version: "1.12.0"
+  tom_sync_ui:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_sync_ui"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_test_support:
     dependency: "direct dev"
     description:
@@ -1447,6 +1482,27 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.2.0"
+  tom_todo_ui:
+    dependency: "direct dev"
+    description:
+      path: "../../tom_ai/modules/tom_todo_ui"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_ui_support:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_ui_support"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_ui_testing:
+    dependency: "direct dev"
+    description:
+      path: "../../tom_ai/modules/tom_ui_testing"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_undo:
     dependency: transitive
     description:

@@ -9,7 +9,7 @@
 /// live-GitHub contract, the licence audit of a root's resolved packages), `package:tom_core_storage/testing.dart` (the
 /// in-memory remote), `package:tom_llm/testing.dart` (a fake run),
 /// `package:tom_github_api/testing.dart` (the in-memory GitHub) and
-/// `package:tom_reusable_ui/testing.dart` (the golden harness and the
+/// `package:tom_ui_testing/tom_ui_testing.dart` (the golden harness and the
 /// `WidgetTester` wait).
 ///
 /// * `script_editor_summaries.dart` — whether a composition root's committed

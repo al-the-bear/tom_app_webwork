@@ -14,7 +14,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:tom_core_agentic/agent_tools.dart';
-import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_ai_trail_ui/tom_ai_trail_ui.dart';
+import 'package:tom_ui_support/tom_ui_support.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_llm/tom_llm.dart';
 

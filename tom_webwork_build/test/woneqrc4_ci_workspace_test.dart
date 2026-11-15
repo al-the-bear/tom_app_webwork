@@ -100,7 +100,6 @@ void main() {
           'tom_webwork_core',
           'tom_webwork_build',
           'tom_webwork_webforge',
-          'reusable/tom_reusable_ui',
         ]),
       );
       expect(names.length, greaterThanOrEqualTo(17));

@@ -33,9 +33,9 @@ dependencies:
     path: ../tom_webwork_core
   tom_webwork_ui:
     path: ../tom_webwork_ui
-  # The editing-surface marker a host reads the keyboard focus from.
-  tom_reusable_ui:
-    path: ../reusable/tom_reusable_ui
+  # Readable colours, the editing-surface marker, the notice queue.
+  tom_ui_support:
+    path: ../../tom_ai/modules/tom_ui_support
 
 dev_dependencies:
   # The tests read the stored body back as YAML.

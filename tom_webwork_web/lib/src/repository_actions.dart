@@ -15,7 +15,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_core_storage/settings.dart';
-import 'package:tom_reusable_ui/web.dart';
+import 'package:tom_host_ui/web.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'download.dart';

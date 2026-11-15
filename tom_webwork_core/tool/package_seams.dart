@@ -2738,8 +2738,8 @@ List<SeamViolation> auditCalendarModelHome(
 /// todo-file editor live, relative to the workspace root.
 const todoModelHomes = <String>[
   'tom_ai/modules/tom_todo_model/lib/src',
-  'app_webwork/reusable/tom_reusable_ui/lib/src/todo',
-  'app_webwork/reusable/tom_reusable_ui/lib/src/todo_file',
+  'tom_ai/modules/tom_todo_ui/lib/src/todo',
+  'tom_ai/modules/tom_todo_ui/lib/src/todo_file',
 ];
 
 /// The `Tom`-prefixed type names and `tom`-prefixed function names
@@ -2774,7 +2774,7 @@ const todoModelHomes = <String>[
 /// TODO-HOME: the shared todo model — the schema's field set and enums, the
 /// `*.todo.yaml` file codec, the date-code ids, the decisions journal, the
 /// relocation plan and the todo file names — lives in `tom_todo_model`,
-/// and the todo row, badges and details editor in `tom_reusable_ui`; no
+/// and the todo row, badges and details editor in `tom_todo_ui`; no
 /// `tom_webwork_*` library declares one of them again.
 ///
 /// The model and the codec moved there with their tests and Webwork's copies
@@ -2842,7 +2842,7 @@ List<SeamViolation> auditTodoModelHome(
             'TODO-HOME',
             '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)} '
                 'declares $name; the todo model lives in tom_todo_model '
-                'and the todo widgets in tom_reusable_ui as $shared, and '
+                'and the todo widgets in tom_todo_ui as $shared, and '
                 'Webwork consumes them.',
           ),
         );
@@ -3015,11 +3015,11 @@ List<SeamViolation> auditFileSystemHome(
 /// Where the file editors, their host interface, the source editor and the
 /// schema cache live, relative to the workspace root.
 const fileEditorHomes = <String>[
-  'app_webwork/reusable/tom_reusable_ui/lib/src/file_editor',
-  'app_webwork/reusable/tom_reusable_ui/lib/src/text_editor',
-  'app_webwork/reusable/tom_reusable_ui/lib/src/env_editor',
-  'app_webwork/reusable/tom_reusable_ui/lib/src/yaml_editor',
-  'app_webwork/reusable/tom_reusable_ui/lib/src/markdown_editor',
+  'tom_ai/modules/tom_file_editors/lib/src/file_editor',
+  'tom_ai/modules/tom_file_editors/lib/src/text_editor',
+  'tom_ai/modules/tom_file_editors/lib/src/env_editor',
+  'tom_ai/modules/tom_file_editors/lib/src/yaml_editor',
+  'tom_ai/modules/tom_file_editors/lib/src/markdown_editor',
 ];
 
 /// The `Tom`-prefixed type names and `tom`-prefixed function names
@@ -3053,7 +3053,7 @@ const fileEditorHomes = <String>[
 
 /// EDITORS-HOME: the text and `.env` editors, the host interface they reach
 /// the application through, the source editor, the Markdown renderer and its
-/// outline, the highlighters and the schema cache live in `tom_reusable_ui`;
+/// outline, the highlighters and the schema cache live in `tom_file_editors`;
 /// no `tom_webwork_*` library declares one of them again. (Markdown and YAML
 /// files are edited in Forge's editors, D36 §8, §9.)
 ///
@@ -3129,7 +3129,7 @@ List<SeamViolation> auditFileEditorHome(
           SeamViolation(
             'EDITORS-HOME',
             '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)} '
-                'declares $name; the file editors live in tom_reusable_ui as '
+                'declares $name; the file editors live in tom_file_editors as '
                 '$shared, and Webwork hosts them.',
           ),
         );
@@ -3156,10 +3156,10 @@ List<SeamViolation> auditFileEditorHome(
 /// the calendar fields and appointment editor live, relative to the workspace
 /// root.
 const uiHelperHomes = <String>[
-  'app_webwork/reusable/tom_reusable_ui/lib/src/notices',
-  'app_webwork/reusable/tom_reusable_ui/lib/src/golden',
-  'app_webwork/reusable/tom_reusable_ui/lib/src/editing',
-  'app_webwork/reusable/tom_reusable_ui/lib/src/calendar',
+  'tom_ai/modules/tom_ui_support/lib/src/notices',
+  'tom_ai/modules/tom_ui_testing/lib/src/golden',
+  'tom_ai/modules/tom_ui_support/lib/src/editing',
+  'tom_ai/modules/tom_calendar_ui/lib/src/calendar',
 ];
 
 /// The `Tom`-prefixed type names and `tom`-prefixed function names
@@ -3193,7 +3193,7 @@ const uiHelperHomes = <String>[
 
 /// UI-HOME: the notice queue and the golden harness — its fonts, comparator,
 /// known-red skipping, content, contrast, path and text-fit checks — live in
-/// `tom_reusable_ui`; no `tom_webwork_*` library **or test** declares one of
+/// `tom_ui_support` and `tom_ui_testing`; no `tom_webwork_*` library **or test** declares one of
 /// them again.
 ///
 /// They moved there with their tests and Webwork's copies were deleted, with
@@ -3265,7 +3265,7 @@ List<SeamViolation> auditUiHelperHome(
             SeamViolation(
               'UI-HOME',
               '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)} '
-                  'declares $name; the UI helpers live in tom_reusable_ui as '
+                  'declares $name; the UI helpers live in the Tom UI modules as '
                   '$shared, and Webwork uses them.',
             ),
           );
@@ -3295,7 +3295,7 @@ const testSupportHomes = <String>[
   'tom_ai/basics/tom_test_support/lib',
   'tom_ai/core/tom_core_storage/lib/src/testing',
   'tom_ai/basics/tom_llm/lib/src/testing',
-  'app_webwork/reusable/tom_reusable_ui/lib/src/testing',
+  'tom_ai/modules/tom_ui_testing/lib/src/testing',
 ];
 
 /// What Webwork's own copies were called, mapped to the shared name that
@@ -3362,7 +3362,7 @@ const testSupportFormerNames = <String, String>{
 /// the Dart CLI resolver, the network wait and its `WidgetTester` binding,
 /// the live-GitHub contract, the in-memory remote and the fake provider run —
 /// lives in `tom_test_support`, `tom_core_storage`, `tom_llm` and
-/// `tom_reusable_ui`; no `tom_webwork_*` library **or test** declares one of
+/// `tom_ui_testing`; no `tom_webwork_*` library **or test** declares one of
 /// them again.
 ///
 /// They moved there with their tests and Webwork's copies were deleted, with
@@ -5699,11 +5699,16 @@ List<SeamViolation> auditSharedUtilityHome(
 }
 
 // ---------------------------------------------------------------------------
-// Seam — reusable UI can leave the repository unchanged (REUSABLE)
+// Seam — the shared modules stay shareable (REUSABLE)
 // ---------------------------------------------------------------------------
 
-/// Where the reusable packages live, relative to the `app_webwork` root.
-const reusableTree = 'reusable';
+/// Where the shared modules live — `tom_modules`, with the Tom UI modules
+/// Webwork's reusable UI is (`tom_ui_support`, `tom_host_ui`, …) — relative to
+/// the `app_webwork` root.
+const reusableTree = '../tom_ai/modules';
+
+/// [reusableTree] as a message names it, relative to the workspace root.
+const reusableTreeLabel = 'tom_ai/modules';
 
 /// Packages a reusable package may not name: the product's own, and the two
 /// copyleft dependencies whose licence it would inherit.
@@ -5715,13 +5720,21 @@ const reusableBannedPackages = <String>{
   'tom_kdbx_store',
 };
 
+/// Modules whose default entry point is not for every platform, each with
+/// why. A test-support package runs in a test on the VM: it is built on
+/// `flutter_test` and reads files, so it has no platform half to split off.
+const reusableIoEntryExemptions = <String, String>{
+  'tom_ui_testing': 'test support: imported only by tests, which run on the '
+      'VM (the golden harness reads fonts from disk)',
+};
+
 bool _bannedForReusable(String package) =>
     reusableBannedPackages.contains(package) ||
     reusableBannedPrefixes.any(package.startsWith);
 
-/// REUSABLE: every package under `reusable/` can move to a repository of its
-/// own without an edit (wave-1 reusable components, decision 3 of the
-/// extraction).
+/// REUSABLE: every package in `tom_modules` — the shared models and the Tom
+/// UI modules Webwork takes its reusable UI from — stays usable by any Tom
+/// application (wave-1 reusable components, decision 3 of the extraction).
 ///
 /// Four facts make that true, and each is checked: its pubspec names no
 /// `tom_webwork_*` package and neither `kdbx` nor `appflowy_editor` (GPL-3.0 and
@@ -5731,20 +5744,23 @@ bool _bannedForReusable(String package) =>
 /// platform: the default entry point (`lib/<name>.dart`) reaches neither
 /// `dart:io` nor `package:web` — platform halves have entry points of their
 /// own.
-List<SeamViolation> auditReusablePackages(String webworkRoot) {
+List<SeamViolation> auditReusablePackages(
+  String webworkRoot, {
+  Map<String, String> ioEntryExemptions = reusableIoEntryExemptions,
+}) {
   final violations = <SeamViolation>[];
-  final packages = packagesIn(p.join(webworkRoot, reusableTree));
+  final packages = packagesIn(p.normalize(p.join(webworkRoot, reusableTree)));
   if (packages.isEmpty) {
     return [
       SeamViolation(
         'REUSABLE',
-        'no package under $reusableTree/ — the walk found nothing, so it '
+        'no package under $reusableTreeLabel/ — the walk found nothing, so it '
             'proved nothing.',
       ),
     ];
   }
   for (final pubspec in packages) {
-    final where = '$reusableTree/${p.basename(pubspec.directory)}';
+    final where = '$reusableTreeLabel/${p.basename(pubspec.directory)}';
     for (final name in pubspec.dependencies) {
       if (_bannedForReusable(name)) {
         violations.add(
@@ -5799,6 +5815,7 @@ List<SeamViolation> auditReusablePackages(String webworkRoot) {
       );
       continue;
     }
+    if (ioEntryExemptions.containsKey(pubspec.name)) continue;
     for (final uri in externalImportsOf(entry)) {
       if (uri == 'dart:io' || _packageOfUri(uri) == 'web') {
         violations.add(
@@ -5810,6 +5827,18 @@ List<SeamViolation> auditReusablePackages(String webworkRoot) {
           ),
         );
       }
+    }
+  }
+  final names = {for (final pubspec in packages) pubspec.name};
+  for (final exempt in ioEntryExemptions.keys) {
+    if (!names.contains(exempt)) {
+      violations.add(
+        SeamViolation(
+          'REUSABLE',
+          'the default-entry exemptions name $exempt, which is not a package '
+              'under $reusableTreeLabel/ any more; drop the exemption.',
+        ),
+      );
     }
   }
   return violations;
@@ -5888,11 +5917,11 @@ final List<SeamAudit> seamAudits = [
     run: (w, ws) => auditFileSystemHome(w, ws),
   ),
   (
-    label: 'EDITORS-HOME the file editors live in tom_reusable_ui',
+    label: 'EDITORS-HOME the file editors live in tom_file_editors',
     run: (w, ws) => auditFileEditorHome(w, ws),
   ),
   (
-    label: 'UI-HOME  notices and the golden harness live in tom_reusable_ui',
+    label: 'UI-HOME  notices and the golden harness live in the Tom UI modules',
     run: (w, ws) => auditUiHelperHome(w, ws),
   ),
   (
@@ -6005,7 +6034,7 @@ final List<SeamAudit> seamAudits = [
     run: (w, ws) => auditSharedUtilityHome(w, ws),
   ),
   (
-    label: 'REUSABLE reusable UI names no Webwork package and links anywhere',
+    label: 'REUSABLE the shared modules name no Webwork package, link anywhere',
     run: (w, _) => auditReusablePackages(w),
   ),
 ];

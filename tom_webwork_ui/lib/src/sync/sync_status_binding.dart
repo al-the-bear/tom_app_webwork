@@ -1,6 +1,6 @@
 /// The D28 §8 sync indicator, bound to Webwork's sync controller.
 ///
-/// The presentation and the widget are `tom_reusable_ui`'s
+/// The presentation and the widget are `tom_sync_ui`'s
 /// ([TomSyncPresentation], [TomSyncIndicator]); what is Webwork's is which
 /// statuses are summarised — one document, one storage location (D3 §4), the
 /// workspace — and where activating the indicator goes: the W11 key prompt or
@@ -9,7 +9,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
-import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_sync_ui/tom_sync_ui.dart';
 
 import '../keys/key_prompt.dart';
 import '../merge/merge_view.dart';

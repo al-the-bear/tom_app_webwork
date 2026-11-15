@@ -33,9 +33,24 @@ dependencies:
   # The structured diagnostics port (package:tom_basics/diagnostics.dart) and,
   # in an io build, its rolling file sink.
   tom_basics: ">=3.3.0"
-  # The clipboard placement and print shapes, and the Flutter clipboard binding.
-  tom_reusable_ui:
-    path: ../reusable/tom_reusable_ui
+  # The AI trail view.
+  tom_ai_trail_ui:
+    path: ../../tom_ai/modules/tom_ai_trail_ui
+  # The key and token prompts, the sign-in item, the platform keychain.
+  tom_credentials_ui:
+    path: ../../tom_ai/modules/tom_credentials_ui
+  # The file editors and the Markdown renderer.
+  tom_file_editors:
+    path: ../../tom_ai/modules/tom_file_editors
+  # Copy with formatting, the protected-clipboard binding, printing.
+  tom_host_ui:
+    path: ../../tom_ai/modules/tom_host_ui
+  # The sync indicator and the three-way merge view.
+  tom_sync_ui:
+    path: ../../tom_ai/modules/tom_sync_ui
+  # Readable colours, the editing-surface marker, the notice queue.
+  tom_ui_support:
+    path: ../../tom_ai/modules/tom_ui_support
   flutter:
     sdk: flutter
   # Pure Dart, web-linkable, and already `tom_webwork_core`'s own generator.

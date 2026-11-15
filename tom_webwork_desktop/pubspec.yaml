@@ -42,10 +42,15 @@ dependencies:
   # area leads with, and the clipboard placement the copy flow reports.
   tom_webwork_ui:
     path: ../tom_webwork_ui
-  # The clipboard and print implementations (desktop.dart) this package binds
-  # to the runners' channel.
-  tom_reusable_ui:
-    path: ../reusable/tom_reusable_ui
+  # The AI trail view.
+  tom_ai_trail_ui:
+    path: ../../tom_ai/modules/tom_ai_trail_ui
+  # The key and token prompts, the sign-in item, the platform keychain.
+  tom_credentials_ui:
+    path: ../../tom_ai/modules/tom_credentials_ui
+  # Copy with formatting, the protected-clipboard binding, printing.
+  tom_host_ui:
+    path: ../../tom_ai/modules/tom_host_ui
   # The device binding both desktop roots use: the D36 Workspace browser's
   # roots and the D13 §12.6 trail writer it binds to device settings.
   tom_webwork_workspace:
@@ -70,7 +75,7 @@ dependencies:
 
 dev_dependencies:
   # The keychain plugin a test answers through its method channel; the store
-  # over it is tom_reusable_ui's.
+  # over it is tom_credentials_ui's.
   flutter_secure_storage: ^10.0.0
   flutter_test:
     sdk: flutter

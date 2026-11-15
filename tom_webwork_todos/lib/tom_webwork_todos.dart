@@ -41,7 +41,7 @@
 /// License: BSD-3-Clause.
 library;
 
-import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_todo_ui/tom_todo_ui.dart';
 
 export 'src/annotation_todo_row.dart';
 export 'src/board_view.dart';

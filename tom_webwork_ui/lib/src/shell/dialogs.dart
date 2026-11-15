@@ -11,7 +11,7 @@
 library;
 
 import '../keys/key_prompt.dart';
-import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_credentials_ui/tom_credentials_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';

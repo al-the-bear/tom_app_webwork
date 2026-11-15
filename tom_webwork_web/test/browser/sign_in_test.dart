@@ -23,7 +23,7 @@
 @TestOn('browser')
 library;
 
-import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_credentials_ui/tom_credentials_ui.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -18,7 +18,7 @@
 /// other half: the binding installs a mock that answers every request `400`.
 ///
 /// **And no `pumpAndSettle` ever waits for GitHub.** The wait for a round trip
-/// is `tester.pumpUntil` (`package:tom_reusable_ui/testing.dart`):
+/// is `tester.pumpUntil` (`package:tom_ui_testing/tom_ui_testing.dart`):
 /// real time for the request, frames for the panel, until the result shows.
 /// A settle over a load in flight times out on the panel's own loading state
 /// — four of four, ledger run 2026-09-30 (qr36) — and is only issued once a
@@ -62,7 +62,7 @@ import 'package:uuid/uuid.dart';
 
 import 'package:tom_test_support/github_live.dart';
 
-import 'package:tom_reusable_ui/testing.dart';
+import 'package:tom_ui_testing/tom_ui_testing.dart';
 
 const _uuid = Uuid();
 final _t0 = DateTime.utc(2026, 9, 21, 9);

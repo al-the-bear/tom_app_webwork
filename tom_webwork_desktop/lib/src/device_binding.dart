@@ -13,7 +13,7 @@ import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_llm/tom_llm.dart';
-import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_ai_trail_ui/tom_ai_trail_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';

@@ -11,9 +11,9 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
-  # The appointment editor the annotation panel's appointment slot opens.
-  tom_reusable_ui:
-    path: ../reusable/tom_reusable_ui
+  # The date, time and repeat fields and the appointment editor.
+  tom_calendar_ui:
+    path: ../../tom_ai/modules/tom_calendar_ui
   # Calendar values: appointments, recurrence, occurrence edits, iCalendar.
   tom_calendar_model:
     path: ../../tom_ai/modules/tom_calendar_model
@@ -57,6 +57,9 @@ dependencies:
   analyzer: 14.7.0
 
 dev_dependencies:
+  # The todo row, the details editor and the todo-file editor.
+  tom_todo_ui:
+    path: ../../tom_ai/modules/tom_todo_ui
   # The protected-clipboard type a test host names.
   tom_basics: ">=3.3.0"
   # The shared todo model and the *.todo.yaml codec (tom_modules), at its

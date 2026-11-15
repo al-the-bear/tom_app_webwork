@@ -44,10 +44,15 @@ dependencies:
   # The shared todo model and the *.todo.yaml codec (tom_modules), at its
   # latest version: every reader of todo files takes the newest fields.
   tom_todo_model: ^2.2.0
-  # The todo row, details editor and badges, and the text, `.env`, YAML and
-  # Markdown editors (D36 §8, §9) with the schema cache.
-  tom_reusable_ui:
-    path: ../reusable/tom_reusable_ui
+  # The file editors and the Markdown renderer.
+  tom_file_editors:
+    path: ../../tom_ai/modules/tom_file_editors
+  # The todo row, the details editor and the todo-file editor.
+  tom_todo_ui:
+    path: ../../tom_ai/modules/tom_todo_ui
+  # Readable colours, the editing-surface marker, the notice queue.
+  tom_ui_support:
+    path: ../../tom_ai/modules/tom_ui_support
   # Forge's Markdown and YAML editors, which Webwork's file tabs show (D36
   # §8, §9): BSD-3, the permitted direction (Webwork → Forge).
   tom_md_editor:

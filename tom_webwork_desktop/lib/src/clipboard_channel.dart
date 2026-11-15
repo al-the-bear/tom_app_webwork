@@ -1,4 +1,4 @@
-/// The desktop hosts' clipboard: `tom_reusable_ui`'s implementations, bound to
+/// The desktop hosts' clipboard: `tom_host_ui`'s implementations, bound to
 /// the channel the standalone application's runners answer.
 ///
 /// The runners carry the native halves — `tom_webwork_app`'s
@@ -11,7 +11,7 @@
 library;
 
 import 'package:flutter/services.dart';
-import 'package:tom_reusable_ui/desktop.dart';
+import 'package:tom_host_ui/desktop.dart';
 
 /// The channel the runners answer.
 ///

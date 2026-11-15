@@ -1,7 +1,7 @@
 /// How a finished script run reads to a person (D33 §5.4, D32 §4.3.2/§7.6).
 ///
 /// A pure value computed by a pure function, deliberately separate from the
-/// widget that shows it — the same arrangement as `tom_reusable_ui`'s sync
+/// widget that shows it — the same arrangement as `tom_sync_ui`'s sync
 /// presentation, for the same reason. Two of the lines here are claims the user acts on: "no
 /// changes were applied" (§5.6) and the narrowing notice (§4.3.2). A claim that
 /// can be wrong should be checkable without pumping a frame.

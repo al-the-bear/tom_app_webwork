@@ -64,7 +64,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_llm/tom_llm.dart';
 
-import 'package:tom_reusable_ui/testing.dart';
+import 'package:tom_ui_testing/tom_ui_testing.dart';
 
 const _liveVar = 'AGENT_SDK_LIVE';
 const _liveHostedVar = 'AGENT_SDK_LIVE_HOSTED';

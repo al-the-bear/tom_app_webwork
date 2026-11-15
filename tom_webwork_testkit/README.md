@@ -38,7 +38,7 @@ package's suite can use it:
 - **The in-memory GitHub** is `package:tom_github_api/testing.dart`, beside the
   client it stands in for.
 - **The golden harness and the `WidgetTester` wait** are
-  `package:tom_reusable_ui/testing.dart`.
+  `package:tom_ui_testing/tom_ui_testing.dart`.
 - **Anything one package uses.** A helper with one user stays in that
   package's `test/support/`.
 - **Anything that names `package:test`.** A Flutter package tests with

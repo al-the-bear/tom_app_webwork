@@ -192,7 +192,7 @@ See the D3 §1.3, §1.4 and §5 amendments recorded in
   than silently substituted, the rule D11 §5 sets, and a folder that states no
   form gets the encrypted one.
 - **Printing and the clipboard** — the D5 §7/§8 host hooks are
-  `tom_reusable_ui`'s browser halves (`package:tom_reusable_ui/web.dart`), and
+  `tom_host_ui`'s browser halves (`package:tom_host_ui/web.dart`), and
   both are *better* in a browser than on the desktop. `tomPrintHtmlInBrowser`
   renders the self-contained HTML in a **hidden iframe** and calls `print()` on
   it — an iframe rather than a new tab, because the print dialog opens after an

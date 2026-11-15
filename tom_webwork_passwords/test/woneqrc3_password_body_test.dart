@@ -12,7 +12,7 @@ import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_passwords/tom_webwork_passwords.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
-import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_ui_support/tom_ui_support.dart';
 
 const idLogin = 'c3b00000-0000-4000-8000-000000000001';
 const idOther = 'c3b00000-0000-4000-8000-000000000002';

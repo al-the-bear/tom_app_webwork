@@ -38,7 +38,7 @@ is scoped to exactly what needs a widget tree.
   otherwise only *Promote* and *Delete* — and *Archive*, where the host has an
   archive to move a todo to (a `*.todo.yaml` file, D36 §7.4; `onArchive` is
   null in every D8 host). The row, its badges and the details editor are
-  `tom_reusable_ui`'s (`TomTodoRow`, `TomTodoBadges`, `showTomTodoDetails`),
+  `tom_todo_ui`'s (`TomTodoRow`, `TomTodoBadges`, `showTomTodoDetails`),
   so a host outside this package — the D36 todo-file editor — opens the same
   dialog rather than a second form. Rows and cards badge a description or
   notes, dependencies, blockers and open decisions. **Enter** commits a row and opens a fresh
@@ -69,7 +69,7 @@ is scoped to exactly what needs a widget tree.
   **shrink-wraps** and lets the host scroll (D6 §1): the items are the body, so
   all of them are laid out. It fills the height where there is one.
 
-- **`TomTodoRow`** (`tom_reusable_ui`) — one todo, as the checklist renders
+- **`TomTodoRow`** (`tom_todo_ui`) — one todo, as the checklist renders
   it, with exactly one implementation. It is deliberately **controlled**: it
   owns no state and reports every change, which is what lets the same widget
   serve a C3 section body (where a write is a body mutation) and a D11
@@ -145,7 +145,7 @@ is scoped to exactly what needs a widget tree.
   menu (`webwork-card-<id>`), drawn from the shared action table's board
   group, which is also what Forge's card context menu offers.
 
-- **`TomTodoBadges`** (`tom_reusable_ui`) — the priority / due / estimate /
+- **`TomTodoBadges`** (`tom_todo_ui`) — the priority / due / estimate /
   tag badges, defined
   once and worn by both a checklist row and a board card. Two renderings of one
   fact drift. In a checklist row the badges are capped at half the row and

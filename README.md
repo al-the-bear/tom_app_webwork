@@ -29,13 +29,17 @@ serialized two ways over **one** in-memory model: a plaintext YAML bundle
 | [`tom_webwork_forge`](tom_webwork_forge/) | The **Tom Forge** adapter — `ForgeWebworkEditor` and `WebworkForgeModule`, on the Webwork side of the licence boundary because it depends on both shells. Hosted documents keep their settings and remembered keys in Webwork's own container, and print, copy with formatting and export iCalendar through the desktop capabilities; it adds the Webwork full-screen application to a Forge shell | D12, D37 §2 |
 | [`tom_webwork_webforge`](tom_webwork_webforge/) | **Webforge**, the desktop composition root — Tom Forge with all of its functionality and the Webwork full-screen application, switched by Forge's application switcher; desktop only, a project separate from `tom_webwork_app` | D37 §1.2 |
 
-Beside them, [`reusable/tom_reusable_ui`](reusable/tom_reusable_ui/) holds the
-Flutter UI and host capabilities Webwork extracted for any Tom application —
-the clipboard and print path, the platform keychain, the merge view, the sync
-indicator, the key, token and sign-in prompts, the AI trail view, the date,
-time and repeat fields, the todo row, the file editors, the notice queue and
-the golden harness. It names no `tom_webwork_*` package and is BSD-3-Clause,
-so it can leave this repository.
+The Flutter UI and host capabilities Webwork extracted for any Tom application
+are the nine Tom UI modules in `tom_ai/modules` (the public `tom_modules`
+repository, BSD-3, published on pub.dev), one package per purpose:
+`tom_ui_support` (readable colours, the editing-surface marker, the notice
+queue), `tom_ui_testing` (the golden harness), `tom_host_ui` (the clipboard and
+print path), `tom_credentials_ui` (the key, token and sign-in prompts, the
+platform keychain), `tom_sync_ui` (the sync indicator, the merge view),
+`tom_calendar_ui` (the date, time and repeat fields), `tom_file_editors` (the
+file editors and the Markdown renderer), `tom_todo_ui` (the todo row and the
+todo-file editor) and `tom_ai_trail_ui` (the AI trail view). The Webwork
+packages take them by path.
 
 Still to be built: `tom_kdbx_inspect` (D14), and
 `tom_webwork_fileformats` (D23) in wave 2. The password type's editing half —
@@ -85,9 +89,8 @@ test fails when one does.
 The dependency arrow runs **Webwork → Tom Forge and never the reverse** — an
 architecture rule, not a licence one: Forge is the platform and Webwork an
 application composed into it. The Forge integration lives in a Webwork-side
-package (`tom_webwork_forge`), not inside `tom_forge_ui`.
-`reusable/tom_reusable_ui` depends on no `tom_webwork_*` package so that it
-can leave this repository.
+package (`tom_webwork_forge`), not inside `tom_forge_ui`. The Tom UI modules
+depend on no `tom_webwork_*` package (the seam audit's REUSABLE rule).
 
 The full text is in [`LICENSE`](LICENSE), and every package carries the same
 text beside its own README, so a package taken out of this repository still

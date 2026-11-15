@@ -1,6 +1,6 @@
 /// wonetesta18 — D13 §12.5 / D4 §2.2: the AI trail view in the shell. The
 /// view itself — its entries, tabs, filter, Copy, the header and the sessions
-/// — is `tom_reusable_ui`'s and tested there (`test/trail_view_test.dart`).
+/// — is `tom_ai_trail_ui`'s and tested there (`test/trail_view_test.dart`).
 ///
 /// * P1–P5 — the panel in the shell: docked below the editing area, absent
 ///   without trails, opened by a starting run (and not when auto-open is off),
@@ -12,7 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
-import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_ai_trail_ui/tom_ai_trail_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_core_storage/testing.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';

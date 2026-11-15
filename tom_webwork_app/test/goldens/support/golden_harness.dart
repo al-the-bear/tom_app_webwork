@@ -1,5 +1,5 @@
 /// The Webwork golden harness: the real shell, the real registration, a
-/// stopped clock — over `tom_reusable_ui`'s harness (`testing.dart`), which
+/// stopped clock — over `tom_ui_testing`'s harness (`testing.dart`), which
 /// loads the real fonts, keeps failure images in `testlog/goldens/`, skips a
 /// known-red case with its reason, and checks every picture for content,
 /// contrast and machine paths before comparing it.
@@ -14,7 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
-import 'package:tom_reusable_ui/testing.dart';
+import 'package:tom_ui_testing/tom_ui_testing.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';

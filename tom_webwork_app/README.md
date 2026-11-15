@@ -7,7 +7,7 @@ concrete implementations the shell's seams ask for. What it shares with the
 other desktop host — the settings container, the secret store and the
 clipboard bound to its runners' channel — comes from
 [`tom_webwork_desktop`](../tom_webwork_desktop/); the print path and the
-clipboard's Dart half are [`tom_reusable_ui`](../reusable/tom_reusable_ui/)'s.
+clipboard's Dart half are [`tom_host_ui`](../../tom_ai/modules/tom_host_ui/)'s.
 This root binds them.
 
 - **`main.dart`** — assembles `WebworkAppState` from a
@@ -132,7 +132,7 @@ This root binds them.
   clipboard binding (`webworkRichClipboard`, `webworkDesktopClipboardPort`)
   are `tom_webwork_desktop`'s, shared with the Forge adapter, and documented
   there; the implementations behind them and the print path are
-  `tom_reusable_ui`'s. This root decides only **where**:
+  `tom_host_ui`'s and `tom_credentials_ui`'s. This root decides only **where**:
   it resolves the data directory before the first frame, opens the container
   over it after the first frame, and hands each D3 §1.2 group to the object
   that runs on it. Its runners are the native half of the clipboard
@@ -496,7 +496,7 @@ flutter test integration_test -d macos
 ## Printing and the clipboard (D5 §7/§8)
 
 Both are host capabilities the shell borrows, and both are implemented in
-`tom_reusable_ui` (`package:tom_reusable_ui/desktop.dart`), which documents the
+`tom_host_ui` (`package:tom_host_ui/desktop.dart`), which documents the
 mechanisms: the print path writes the §8 HTML to a scratch file and hands it to
 the OS opener, and the clipboard places both §7 flavors in one act.
 `tom_webwork_desktop` binds the clipboard to this application's channel. What is this package's own is the native

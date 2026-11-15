@@ -7,7 +7,7 @@ Webwork's **calendar content type** — `table_calendar` over the
   reader's frame from one `CalendarClock`: `WebworkCalendarView.clock`, which
   the content-view registration sets to the app state's clock — the device's
   clock and zone (`CalendarClock.system`) unless a host or a test supplies
-  another. `tom_reusable_ui`'s `TomDateField` and `TomTimeField` are where UTC storage
+  another. `tom_calendar_ui`'s `TomDateField` and `TomTimeField` are where UTC storage
   becomes the reader's display and back, through the `frame` they are given:
   `frame.wall` for what is shown, `frame.instant` for what is emitted. They
   are the **only** place it happens — the model, the codec and the §4.2
@@ -62,7 +62,7 @@ Webwork's **calendar content type** — `table_calendar` over the
   week formats plus a selected-day event list. A tap does what D9 §7 says:
   on an **empty day** it creates an appointment there (the editor opens on
   that day at 09:00 local, with a fresh UUID); on a **standalone** appointment
-  it opens the appointment editor (`tom_reusable_ui`'s `showTomAppointmentEditor`); on an **occurrence of a series** it opens
+  it opens the appointment editor (`tom_calendar_ui`'s `showTomAppointmentEditor`); on an **occurrence of a series** it opens
   the §4.4 four-action menu at the row — edit or delete this occurrence, edit
   or delete the series — because which of the two the user means is theirs to
   say. The same menu is the row's trailing button. The add button is the

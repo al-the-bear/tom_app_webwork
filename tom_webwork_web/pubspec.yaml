@@ -55,9 +55,12 @@ dependencies:
   # use, through `portable.dart` — the entry point that needs no `dart:io`.
   tom_webwork_desktop:
     path: ../tom_webwork_desktop
-  # The browser's print dialog and two-flavour clipboard (web.dart).
-  tom_reusable_ui:
-    path: ../reusable/tom_reusable_ui
+  # The key and token prompts, the sign-in item, the platform keychain.
+  tom_credentials_ui:
+    path: ../../tom_ai/modules/tom_credentials_ui
+  # Copy with formatting, the protected-clipboard binding, printing.
+  tom_host_ui:
+    path: ../../tom_ai/modules/tom_host_ui
   # The content editors, through the one registration both roots call.
   tom_webwork_views:
     path: ../tom_webwork_views

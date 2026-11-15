@@ -188,11 +188,21 @@ void main() {
           'tom_d4rt_host',
           'tom_file_session',
           'tom_test_support',
+          // The Tom UI modules Webwork's reusable UI is.
+          'tom_ui_support',
+          'tom_ui_testing',
+          'tom_host_ui',
+          'tom_credentials_ui',
+          'tom_sync_ui',
+          'tom_calendar_ui',
+          'tom_file_editors',
+          'tom_todo_ui',
+          'tom_ai_trail_ui',
         ]),
       );
       expect(
         names,
-        isNot(contains('tom_reusable_ui')),
+        isNot(contains('tom_webwork_core')),
         reason: 'it lives in this repository and :test runs it',
       );
       for (final runner in webworkCiSharedRunners.keys) {

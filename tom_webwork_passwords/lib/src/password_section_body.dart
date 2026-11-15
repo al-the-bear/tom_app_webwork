@@ -6,7 +6,7 @@ import 'package:tom_crypto/protected_value.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:url_launcher/url_launcher.dart' as launcher;
-import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_ui_support/tom_ui_support.dart';
 
 /// Opens [url] outside the application — the D10 §5 open-in-browser
 /// affordance. True when the platform took it.

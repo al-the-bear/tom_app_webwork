@@ -1,5 +1,5 @@
 /// wonecmps24 — the UI-HOME seam: the notice queue and the golden harness live
-/// in `tom_reusable_ui`, and no Webwork library or test declares them again.
+/// in `tom_ui_support` and `tom_ui_testing`, and no Webwork library or test declares them again.
 ///
 /// Exercised against the real tree, where it holds, and against synthetic
 /// trees built to cross it, including the anti-vacuity branch.
@@ -34,14 +34,15 @@ void main() {
     return root;
   }
 
-  const ui = 'app_webwork/reusable/tom_reusable_ui/lib/src';
+  const support = 'tom_ai/modules/tom_ui_support/lib/src';
+  const testing = 'tom_ai/modules/tom_ui_testing/lib/src';
   const homes = {
-    '$ui/notices/notices.dart':
+    '$support/notices/notices.dart':
         'void tomShowNotice(Object? messenger) {}\n'
         'Duration tomNoticeDuration(String message) => Duration.zero;\n',
-    '$ui/golden/golden_cases.dart':
+    '$testing/golden/golden_cases.dart':
         'class TomTestlogGoldenComparator {}\n',
-    '$ui/golden/contrast_check.dart': 'class TomContrastFinding {}\n'
+    '$testing/golden/contrast_check.dart': 'class TomContrastFinding {}\n'
         'void expectTomReadable(Object tester) {}\n',
   };
 
@@ -102,7 +103,7 @@ void main() {
     test('WONECMPS24-S4: a tree whose homes declare no helpers fails rather '
         'than passing empty', () {
       final root = fixture({
-        '$ui/notices/x.dart': 'class Unrelated {}\n',
+        '$support/notices/x.dart': 'class Unrelated {}\n',
         'app_webwork/tom_webwork_core/pubspec.yaml': 'name: tom_webwork_core\n',
         'app_webwork/tom_webwork_core/lib/a.dart': 'class A {}\n',
       });

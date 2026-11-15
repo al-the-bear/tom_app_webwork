@@ -123,11 +123,11 @@ implementation.
   already holds one: the device file's writes are queued on the object, so a
   process keeps one object per file.
 - **`webworkPlatformSecretStore`** — the D3 §1.4 secret store both desktop
-  hosts bind: `tom_reusable_ui`'s `TomPlatformSecretStore` over
+  hosts bind: `tom_credentials_ui`'s `TomPlatformSecretStore` over
   `flutter_secure_storage`, under Webwork's keychain namespace
   `webworkSecretKeyPrefix`. The one secret a device holds is the settings
   container's master key, under `webwork.settingsKey.<handle>`. The store is
-  tested against the plugin's method channel in `tom_reusable_ui`
+  tested against the plugin's method channel in `tom_credentials_ui`
   (SECRET-STORE-1, -2): a miss is `null`, and a keychain failure surfaces as
   the `PlatformException` rather than as a miss — which the bootstrap above
   turns into `keyUnavailable` (WONEQRB9-5..8). **On macOS it asks for the
@@ -146,7 +146,7 @@ implementation.
   formatting, a `TomRichClipboard`) and `webworkDesktopClipboardPort` (the
   D3 §6 protected-copy binding, a `TomDesktopClipboardPort`). The
   implementations — and the print path, `tomPrintHtmlWithPlatform` — are
-  `tom_reusable_ui`'s (`package:tom_reusable_ui/desktop.dart`); its README
+  `tom_host_ui`'s (`package:tom_host_ui/desktop.dart`); its README
   says per platform what each does and which native halves a host provides.
   This application's halves are `tom_webwork_app`'s runners: the GTK and
   Win32 `place` and the macOS `placeConcealed` / `clearIfUnchanged`. Both
@@ -203,7 +203,7 @@ binds too. It links under dart2js; the browser root is its other caller.
 
 ```dart
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
-import 'package:tom_reusable_ui/desktop.dart';
+import 'package:tom_host_ui/desktop.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -244,7 +244,7 @@ Future<WebworkAppSettings> bindDesktopSettings(
 }
 
 /// The host's two output capabilities, as the shell's flows take them: the
-/// clipboard bound to the runners' channel, and tom_reusable_ui's print path.
+/// clipboard bound to the runners' channel, and tom_host_ui's print path.
 Future<void> copyAndPrint(String html, String text) async {
   // Both D5 §7 flavours in one act; the answer says what the platform took.
   final placed = await webworkRichClipboard.place(html: html, text: text);

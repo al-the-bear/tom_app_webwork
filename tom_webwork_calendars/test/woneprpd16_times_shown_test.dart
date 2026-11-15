@@ -11,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
-import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_calendar_ui/tom_calendar_ui.dart';
 
 import 'support/frame.dart';
 

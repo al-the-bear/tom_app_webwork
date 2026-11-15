@@ -4,7 +4,7 @@
 library;
 
 import 'package:tom_core_agentic/agent_tools.dart';
-import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_credentials_ui/tom_credentials_ui.dart';
 import 'dart:io';
 import 'dart:typed_data';
 

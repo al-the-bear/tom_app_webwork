@@ -46,9 +46,15 @@ dependencies:
     path: ../tom_webwork_core
   tom_webwork_ui:
     path: ../tom_webwork_ui
-  # The desktop print path this root hands the shell.
-  tom_reusable_ui:
-    path: ../reusable/tom_reusable_ui
+  # The AI trail view.
+  tom_ai_trail_ui:
+    path: ../../tom_ai/modules/tom_ai_trail_ui
+  # The key and token prompts, the sign-in item, the platform keychain.
+  tom_credentials_ui:
+    path: ../../tom_ai/modules/tom_credentials_ui
+  # Copy with formatting, the protected-clipboard binding, printing.
+  tom_host_ui:
+    path: ../../tom_ai/modules/tom_host_ui
   # The desktop host capabilities this root shares with the Forge adapter: the
   # D3 §1.4 settings bootstrap and `WebworkAppSettings`, the platform secret
   # store, the D5 §8 print path and the Dart half of the D5 §7 clipboard
@@ -88,6 +94,12 @@ dependencies:
   analyzer: 14.7.0
 
 dev_dependencies:
+  # The todo row, the details editor and the todo-file editor.
+  tom_todo_ui:
+    path: ../../tom_ai/modules/tom_todo_ui
+  # The golden harness and the network wait.
+  tom_ui_testing:
+    path: ../../tom_ai/modules/tom_ui_testing
   # The Markdown and YAML files' editors the goldens and flows drive (D36
   # §8, §9), Forge's, shown by tom_webwork_workspace.
   tom_md_editor:

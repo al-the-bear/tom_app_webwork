@@ -1,7 +1,7 @@
 /// woneprpd157 — the indicator says when offline work is in this window only.
 library;
 
-import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_sync_ui/tom_sync_ui.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';

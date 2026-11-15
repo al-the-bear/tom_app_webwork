@@ -3,7 +3,7 @@
 /// says how many documents hold unsynced work.
 library;
 
-import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_sync_ui/tom_sync_ui.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:typed_data';
 

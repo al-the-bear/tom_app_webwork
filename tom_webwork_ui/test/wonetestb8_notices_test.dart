@@ -1,14 +1,14 @@
 /// wonetestb8 — Webwork's notices go away on their own and do not queue
 /// behind one of their kind (D4 §6.1): a burst of section creations shows the
 /// latest, and no Webwork package shows a snack bar except through
-/// `tom_reusable_ui`'s `tomShowNotice`, whose own behaviour is tested there.
+/// `tom_ui_support`'s `tomShowNotice`, whose own behaviour is tested there.
 library;
 
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_ui_support/tom_ui_support.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_test_support/roots.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';

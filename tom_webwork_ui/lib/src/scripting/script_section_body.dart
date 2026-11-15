@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:tom_reusable_ui/tom_reusable_ui.dart' show tomCaretAtChange;
+import 'package:tom_file_editors/tom_file_editors.dart' show tomCaretAtChange;
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../content/content_view_registry.dart';

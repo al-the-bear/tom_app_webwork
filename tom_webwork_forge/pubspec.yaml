@@ -45,9 +45,18 @@ dependencies:
   # app renders, and drives the same WebworkAppState.
   tom_webwork_ui:
     path: ../tom_webwork_ui
-  # The desktop print path and the place/print shapes the hosted actions take.
-  tom_reusable_ui:
-    path: ../reusable/tom_reusable_ui
+  # The AI trail view.
+  tom_ai_trail_ui:
+    path: ../../tom_ai/modules/tom_ai_trail_ui
+  # The key and token prompts, the sign-in item, the platform keychain.
+  tom_credentials_ui:
+    path: ../../tom_ai/modules/tom_credentials_ui
+  # Copy with formatting, the protected-clipboard binding, printing.
+  tom_host_ui:
+    path: ../../tom_ai/modules/tom_host_ui
+  # Readable colours, the editing-surface marker, the notice queue.
+  tom_ui_support:
+    path: ../../tom_ai/modules/tom_ui_support
   tom_webwork_core:
     path: ../tom_webwork_core
   # D12 §5: the desktop host capabilities the standalone root binds too — the
@@ -83,6 +92,9 @@ dependencies:
   uuid: ^4.5.1
 
 dev_dependencies:
+  # The golden harness and the network wait.
+  tom_ui_testing:
+    path: ../../tom_ai/modules/tom_ui_testing
   # The shared todo model and the *.todo.yaml codec (tom_modules), at its
   # latest version: every reader of todo files takes the newest fields.
   tom_todo_model: ^2.2.0

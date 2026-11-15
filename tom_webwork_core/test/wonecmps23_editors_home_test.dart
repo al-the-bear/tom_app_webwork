@@ -1,6 +1,6 @@
 /// wonecmps23 — the EDITORS-HOME seam: the text, `.env`, YAML and Markdown
 /// editors, their host interface, the source editor and the schema cache live
-/// in `tom_reusable_ui`, and no Webwork library declares them again.
+/// in `tom_file_editors`, and no Webwork library declares them again.
 ///
 /// Exercised against the real tree, where it holds, and against synthetic
 /// trees built to cross it, including the anti-vacuity branch.
@@ -35,7 +35,7 @@ void main() {
     return root;
   }
 
-  const ui = 'app_webwork/reusable/tom_reusable_ui/lib/src';
+  const ui = 'tom_ai/modules/tom_file_editors/lib/src';
   final homes = {
     '$ui/file_editor/host.dart':
         'abstract interface class TomFileEditorHost {}\n'

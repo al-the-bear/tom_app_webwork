@@ -8,7 +8,7 @@
 /// and the item follows it. A root that binds none has no item.
 library;
 
-import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_credentials_ui/tom_credentials_ui.dart';
 import 'dart:async';
 import 'dart:typed_data';
 

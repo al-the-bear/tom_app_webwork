@@ -3,7 +3,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_ai_trail_ui/tom_ai_trail_ui.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 /// The active tab's editor above the trail view.

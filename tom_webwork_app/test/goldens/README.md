@@ -121,7 +121,7 @@ them in colour.
 ## The harness
 
 The checks, the fonts, the comparator and the known-red mechanism are
-`tom_reusable_ui`'s golden harness (`package:tom_reusable_ui/testing.dart`;
+`tom_ui_testing`'s golden harness (`package:tom_ui_testing/tom_ui_testing.dart`;
 its README describes each). `support/golden_harness.dart` adds what is
 Webwork's: the shell state (`buildGoldenState`, on `goldenClock`), the window
 sizes, the real shell (`pumpGoldenShell`), the content check scoped to the

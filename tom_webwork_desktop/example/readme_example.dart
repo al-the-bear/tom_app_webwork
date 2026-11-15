@@ -9,7 +9,7 @@ library;
 // ignore_for_file: avoid_print
 
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
-import 'package:tom_reusable_ui/desktop.dart';
+import 'package:tom_host_ui/desktop.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -50,7 +50,7 @@ Future<WebworkAppSettings> bindDesktopSettings(
 }
 
 /// The host's two output capabilities, as the shell's flows take them: the
-/// clipboard bound to the runners' channel, and tom_reusable_ui's print path.
+/// clipboard bound to the runners' channel, and tom_host_ui's print path.
 Future<void> copyAndPrint(String html, String text) async {
   // Both D5 §7 flavours in one act; the answer says what the platform took.
   final placed = await webworkRichClipboard.place(html: html, text: text);

@@ -12,7 +12,7 @@
 /// section) alongside annotation conflicts (D11 §7.2, one per `(section, kind,
 /// id)`). They differ only in what a *row* renders and what confirming one
 /// writes; the list, the selection, the decision bar and the confirm flow are
-/// shared. The view itself is `tom_reusable_ui`'s [TomMergeView]; what is
+/// shared. The view itself is `tom_sync_ui`'s [TomMergeView]; what is
 /// Webwork's is the rows (a sealed [_ConflictRow] over the three conflict
 /// kinds), the two renderers it registers, and what confirming writes.
 ///
@@ -26,7 +26,7 @@ library;
 
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:flutter/material.dart';
-import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_sync_ui/tom_sync_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 
 import '../content/content_view_registry.dart';

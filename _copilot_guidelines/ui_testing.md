@@ -43,7 +43,7 @@ There are two suites, both in `test/goldens/`:
 lists the shots one by one.
 
 **The harness.** The checks, fonts, comparator and known-red skipping are
-`tom_reusable_ui`'s golden harness (`package:tom_reusable_ui/testing.dart`);
+`tom_ui_testing`'s golden harness (`package:tom_ui_testing/tom_ui_testing.dart`);
 `test/goldens/support/golden_harness.dart` adds Webwork's shell state, clock
 and known-red list.
 

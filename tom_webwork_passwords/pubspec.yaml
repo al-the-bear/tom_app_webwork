@@ -12,9 +12,9 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
-  # The editing-surface marker a host reads the keyboard focus from.
-  tom_reusable_ui:
-    path: ../reusable/tom_reusable_ui
+  # Readable colours, the editing-surface marker, the notice queue.
+  tom_ui_support:
+    path: ../../tom_ai/modules/tom_ui_support
   # The protected value a password is held in.
   tom_crypto:
     path: ../../tom_ai/basics/tom_crypto
@@ -35,6 +35,9 @@ dependencies:
   url_launcher: ^6.3.0
 
 dev_dependencies:
+  # Copy with formatting, the protected-clipboard binding, printing.
+  tom_host_ui:
+    path: ../../tom_ai/modules/tom_host_ui
   # The Flutter clipboard binding the example and tests wire in.
   flutter_test:
     sdk: flutter

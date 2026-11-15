@@ -11,7 +11,7 @@
 /// material. Without a picker only the passphrase is offered.
 library;
 
-import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_credentials_ui/tom_credentials_ui.dart';
 import 'dart:async';
 import 'dart:typed_data';
 

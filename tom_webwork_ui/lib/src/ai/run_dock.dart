@@ -5,7 +5,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:tom_llm/tom_llm.dart';
-import 'package:tom_reusable_ui/tom_reusable_ui.dart';
+import 'package:tom_ai_trail_ui/tom_ai_trail_ui.dart';
+import 'package:tom_ui_support/tom_ui_support.dart';
 
 import '../shell/app_state.dart';
 import '../shell/phone_shell.dart';

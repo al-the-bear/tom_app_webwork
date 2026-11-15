@@ -1,7 +1,7 @@
-/// wonecmps5 — the REUSABLE seam: a package under `reusable/` names no Webwork
-/// package and no copyleft dependency, imports nothing outside itself, carries
-/// a BSD 3-Clause licence, and its default entry point links on every
-/// platform.
+/// wonecmps5 — the REUSABLE seam: a package in `tom_modules` (the shared
+/// models and the Tom UI modules) names no Webwork package and no copyleft
+/// dependency, imports nothing outside itself, carries a BSD 3-Clause licence,
+/// and its default entry point links on every platform.
 ///
 /// Against the real tree, where it holds, and against synthetic trees built to
 /// cross it, including the anti-vacuity branch.
@@ -21,6 +21,8 @@ void main() {
   final scratch = Directory(p.join(workspaceRoot, 'ztmp', 'wonecmps5'));
   var counter = 0;
 
+  /// A synthetic workspace of [files]; answers its `app_webwork` root, which
+  /// is what the audit takes.
   String fixture(Map<String, String> files) {
     final root = p.join(scratch.path, 'seam${counter++}');
     final dir = Directory(root);
@@ -33,10 +35,10 @@ void main() {
     addTearDown(() {
       if (dir.existsSync()) dir.deleteSync(recursive: true);
     });
-    return root;
+    return p.join(root, 'app_webwork');
   }
 
-  const pkg = 'reusable/tom_widget_kit';
+  const pkg = 'tom_ai/modules/tom_widget_kit';
   Map<String, String> clean([Map<String, String> extra = const {}]) => {
     '$pkg/pubspec.yaml':
         'name: tom_widget_kit\ndependencies:\n  flutter:\n    sdk: flutter\n',
@@ -54,7 +56,10 @@ void main() {
 
   test('WONECMPS5-R2: negative control — a clean package, with dart:io behind '
       'a platform entry point of its own, passes', () {
-    expect(auditReusablePackages(fixture(clean())), isEmpty);
+    expect(
+      auditReusablePackages(fixture(clean()), ioEntryExemptions: const {}),
+      isEmpty,
+    );
   });
 
   test('WONECMPS5-R3: a Webwork dependency, a copyleft import, an import '
@@ -62,14 +67,15 @@ void main() {
       'each fire', () {
     final files = clean({
       '$pkg/pubspec.yaml': 'name: tom_widget_kit\ndependencies:\n'
-          '  tom_webwork_core:\n    path: ../../tom_webwork_core\n',
+          '  tom_webwork_core:\n    path: ../../../app_webwork/tom_webwork_core\n',
       '$pkg/lib/src/a/b.dart': "import 'package:kdbx/kdbx.dart';\n",
-      '$pkg/test/c_test.dart': "import '../../../tom_webwork_ui/x.dart';\n",
+      '$pkg/test/c_test.dart': "import '../../../../app_webwork/tom_webwork_ui/x.dart';\n",
       '$pkg/lib/tom_widget_kit.dart':
           "export 'src/a/a.dart';\nexport 'desktop.dart';\n",
     })..remove('$pkg/LICENSE');
     final messages = auditReusablePackages(
       fixture(files),
+      ioEntryExemptions: const {},
     ).map((v) => v.message).join('\n');
     expect(messages, contains('depends on tom_webwork_core'));
     expect(messages, contains('imports package:kdbx/kdbx.dart'));
@@ -78,12 +84,31 @@ void main() {
     expect(messages, contains('reaches dart:io'));
   });
 
-  test('WONECMPS5-R4: no package under reusable/ is a check that proved '
+  test('WONECMPS5-R4: no package in tom_modules is a check that proved '
       'nothing', () {
-    final root = fixture({'tom_webwork_x/pubspec.yaml': 'name: x\n'});
+    final root = fixture({'app_webwork/tom_webwork_x/pubspec.yaml': 'name: x\n'});
     expect(
-      auditReusablePackages(root).single.message,
+      auditReusablePackages(root, ioEntryExemptions: const {}).single.message,
       contains('proved nothing'),
     );
+  });
+
+  test('WONECMPS5-R5: an exempt default entry point may reach dart:io, and an '
+      'exemption naming no package is stale', () {
+    final io = clean({
+      '$pkg/lib/tom_widget_kit.dart': "import 'dart:io';\nbool d() => true;\n",
+    });
+    expect(
+      auditReusablePackages(
+        fixture(io),
+        ioEntryExemptions: const {'tom_widget_kit': 'test support'},
+      ),
+      isEmpty,
+    );
+    final stale = auditReusablePackages(
+      fixture(clean()),
+      ioEntryExemptions: const {'tom_gone': 'test support'},
+    ).map((v) => v.message).join('\n');
+    expect(stale, contains('name tom_gone'));
   });
 }

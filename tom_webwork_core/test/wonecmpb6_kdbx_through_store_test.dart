@@ -80,15 +80,15 @@ void main() {
           '    path: ../../tom_ai/xternal/tom_kpasslib\n',
       'tom_webwork_forge/example/pubspec.yaml':
           'name: forge_example\ndependencies:\n  kpasslib: any\n',
-      'reusable/tom_reusable_ui/pubspec.yaml':
-          'name: tom_reusable_ui\ndependencies:\n  tom_kdbx: any\n',
+      'reusable/tom_widget_kit/pubspec.yaml':
+          'name: tom_widget_kit\ndependencies:\n  tom_kdbx: any\n',
     });
     final text = messages(root);
     expect(text, contains('(tom_webwork_ui) declares tom_kpasslib'));
     expect(text, contains('(tom_webwork_app) declares tom_kdbx'));
     expect(text, contains('(tom_webwork_web) declares tom_kpasslib'));
     expect(text, contains('(forge_example) declares kpasslib'));
-    expect(text, contains('(tom_reusable_ui) declares tom_kdbx'));
+    expect(text, contains('(tom_widget_kit) declares tom_kdbx'));
   });
 
   test('WONECMPB6-4: an import or export in lib, test or tool fires', () {

@@ -96,7 +96,7 @@ binary when its kind is (`webworkFileKindOf`):
 
 ## Todo files (D36 §7)
 
-A `*.todo.yaml` opens in `tom_reusable_ui`'s `TomTodoFileEditor`, which
+A `*.todo.yaml` opens in `tom_todo_ui`'s `TomTodoFileEditor`, which
 reads the file into the shared todo model and draws it with the row, menu and
 details editor a todo section uses. Its host here is `WebworkTodoFileTabHost`
 (the tab's session, save, schemas, the workspace's validator, relocator and
@@ -159,7 +159,7 @@ file tab stands on the file's `ForgeFileSession` — shared by every tab on the
 file — which holds the text, says whether it is dirty, saves it as splices of
 the changed bytes, and notices a change on disk.
 
-- **Text and `.env`** are `tom_reusable_ui`'s editors (`TomTextFileEditor`,
+- **Text and `.env`** are `tom_file_editors`'s editors (`TomTextFileEditor`,
   `TomEnvFileEditor`; its README says what each does), over a
   `WebworkFileTabHost` for the tab: the session and its path, Undo and Redo
   through the session's history so the editor's shortcuts and the shell's
@@ -188,7 +188,7 @@ by the controller with its history cleared. The controllers see `\n` line
 endings and a CRLF file is written back with CRLF. The host's Undo and Redo
 reach the controller for these tabs and the session for every other.
 
-A todo file's *Source* view is `tom_reusable_ui`'s `TomTodoFileSource`, the
+A todo file's *Source* view is `tom_todo_ui`'s `TomTodoFileSource`, the
 one source editor over the same session. The quest view draws its Markdown
 documents with `TomMarkdownRendered`, reading their images through the
 folder's tree.

@@ -75,10 +75,9 @@ dev_dependencies:
   # Forge's preferences sit on shared_preferences; the boot test gives it an
   # in-memory store instead of this machine's.
   shared_preferences: ^2.3.0
-  # The rich clipboard whose native halves are this application's runners
-  # (D5 §7), for the payload tests.
-  tom_reusable_ui:
-    path: ../reusable/tom_reusable_ui
+  # Copy with formatting, the protected-clipboard binding, printing.
+  tom_host_ui:
+    path: ../../tom_ai/modules/tom_host_ui
   # The script-editor summary staleness check and the D33 §3.6 editor
   # licence-path audit both desktop roots run.
   tom_webwork_testkit:
