@@ -31,7 +31,7 @@ dependencies:
   uuid: ^4.0.0
   # The shared todo model and the *.todo.yaml codec (tom_modules), at its
   # latest version: every reader of todo files takes the newest fields.
-  tom_todo_model: ^2.0.0
+  tom_todo_model: ^2.2.0
   # The todo row, details editor and badges.
   tom_reusable_ui:
     path: ../reusable/tom_reusable_ui
