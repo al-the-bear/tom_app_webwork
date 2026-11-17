@@ -437,9 +437,10 @@ class WebworkTodoIndex with TomIndexQuery<TomTodo> {
   Iterable<TomIndexEntry<TomTodo>> get done =>
       entries.where((e) => e.payload.isDone);
 
-  /// Entries outside the done group.
+  /// Open work: entries outside the done group that are no todo group (a
+  /// group, `status: group`, is no work itself; its members are).
   Iterable<TomIndexEntry<TomTodo>> get open =>
-      entries.where((e) => !e.payload.isDone);
+      entries.where((e) => !e.payload.isDone && !e.payload.isGroup);
 
   /// The entry for todo [id], or null. Todo ids are unique across the index:
   /// they are the annotation anchor `blockId` and the board anchor qualifier.

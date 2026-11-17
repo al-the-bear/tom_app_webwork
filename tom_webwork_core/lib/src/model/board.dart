@@ -356,12 +356,13 @@ class WebworkMatchCondition {
         ));
         // "…on items not in the done group" (§5.2). The grammar owns no
         // negation and needs none: the open statuses are a closed set, so the
-        // exclusion is a positive term.
+        // exclusion is a positive term. A todo group is no work: never
+        // overdue itself.
         terms.add(TomQueryTerm(
           keyStatus,
           TomAnyOf([
             for (final s in TomTodoStatus.values)
-              if (!_isDone(s)) s.wire,
+              if (!_isDone(s) && s != TomTodoStatus.group) s.wire,
           ]),
         ));
       case WebworkDueKeyword.today:

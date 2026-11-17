@@ -47,7 +47,7 @@ dependencies:
   web: ^1.1.0
   # The shared todo model and the *.todo.yaml codec (tom_modules), at its
   # latest version: every reader of todo files takes the newest fields.
-  tom_todo_model: ^2.2.0
+  tom_todo_model: ^3.0.0
   # The editing session every file editor edits one file through, over the
   # file system it reads images through.
   tom_file_session:
