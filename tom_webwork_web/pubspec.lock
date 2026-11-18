@@ -1351,6 +1351,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  tom_mermaid_view:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_mermaid_view"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_query:
     dependency: transitive
     description:

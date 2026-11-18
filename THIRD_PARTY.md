@@ -137,15 +137,20 @@ original authors published.
     than by published version;
   - 2026-04-12 — the Linux implementation's texture and software-rendering
     path (`flutter_inappwebview_linux/linux/`);
-  - 2026-06-30 — a build-tool marker file; no change to the library.
+  - 2026-06-30 — a build-tool marker file; no change to the library;
+  - 2026-11-17 — the Linux implementation bundles the WPE libraries under
+    their SONAMEs (`flutter_inappwebview_linux/linux/CMakeLists.txt`), with
+    the notes in `flutter_inappwebview_linux/WPE_BACKEND.md`.
   The other commits after upstream's only re-resolve the example
   applications' lockfiles.
 - **Where the changes are:** the commits on that branch by `al-the-bear` after
   upstream's 2026-02-10 commit. The modified files remain under Apache-2.0.
 - **Used by:** no `tom_webwork_*` package directly. Tom Forge's
-  `tom_editors_shared` depends on it, so it is on the path of the D33 script
-  editor (`tom_dart_editor`, linked by `tom_webwork_views`, `tom_webwork_app`
-  and `tom_webwork_web`) and of `tom_webwork_forge`.
+  `tom_mermaid_view` depends on it: the Markdown editor's Mermaid diagrams
+  (`tom_md_editor`, linked through `tom_webwork_workspace` by `tom_webwork_app`,
+  `tom_webwork_web` and `tom_webwork_webforge`, and through Forge's shell by
+  `tom_webwork_forge`). The D33 script editor (`tom_dart_editor`) does not
+  reach it.
 
 ## Dart and Flutter packages
 
@@ -226,6 +231,20 @@ here. One transitive package is copyleft today:
   under MPL-2.0 and their source is the published package on pub.dev
   (MPL §3.2).
 
+## Shipped assets
+
+- **mermaid.js 11.13.0 — MIT.** <https://github.com/mermaid-js/mermaid>, by
+  Knut Sveidqvist and the Mermaid contributors, unmodified: the distribution
+  build `dist/mermaid.min.js` (2,894 KB). Tom Forge's `tom_mermaid_view` ships
+  it as a Flutter asset (`assets/js/mermaid.min.js`, its licence text beside it
+  in `assets/js/LICENSE`) and renders the Markdown editor's ```` ```mermaid ````
+  blocks with it in a webview, so every root that links `tom_md_editor` carries
+  it: `tom_webwork_app`, `tom_webwork_web`, `tom_webwork_webforge`,
+  `tom_webwork_forge`. The build bundles Mermaid's own dependencies under MIT,
+  ISC (`d3`), BSD-3-Clause (`d3-sankey`) and, for DOMPurify, MPL-2.0 or
+  Apache-2.0 at the user's choice (used under Apache-2.0); the full list is in
+  `tom_forge/tom_mermaid_view/THIRD_PARTY.md`.
+
 ## Fonts in test support
 
 `tom_ui_testing` (`tom_ai/modules/tom_ui_testing`, a dev dependency) carries one
@@ -242,7 +261,7 @@ application's bundle.
 
 The table above is the direct set. The packages below it are listed as well,
 because Webwork reaches them by path rather than from pub.dev on the D33
-script editor's path: its undo stack and its webview, a fork. Their terms are
+script editor's path: its undo stack. Their terms are
 what D33 §3.6 relies on when it says the editor's whole dependency path is under
 licences compatible with Webwork's.
 `tom_webwork_app/test/woneqr49_editor_licence_path_test.dart` reads the
@@ -252,7 +271,6 @@ or non-permissive one.
 | Package | Upstream | Licence | Reached through |
 | --- | --- | --- | --- |
 | `tom_undo` | Tom workspace, `tom_ai/basics/tom_undo`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_dart_editor` → `tom_editors_shared` |
-| `flutter_inappwebview` | see *Modified third-party work*; with its seven federated companions `flutter_inappwebview_platform_interface`, `flutter_inappwebview_android`, `flutter_inappwebview_ios`, `flutter_inappwebview_macos`, `flutter_inappwebview_linux`, `flutter_inappwebview_windows`, `flutter_inappwebview_web` | Apache-2.0 | `tom_dart_editor` → `tom_editors_shared` |
 
 The core test that checks this file holds the table to the pubspecs in both
 directions: every package that the editor reaches **by path** and that no

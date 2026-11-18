@@ -340,11 +340,8 @@ void main() {
       );
       final direct = _directDependencies().keys.toSet();
       final reached = _editorPathPackages();
-      // Anti-vacuity: the walk reached the editor and the fork below it.
-      expect(
-        reached.keys,
-        containsAll(['tom_dart_editor', 'flutter_inappwebview']),
-      );
+      // Anti-vacuity: the walk reached the editor and the undo stack below it.
+      expect(reached.keys, containsAll(['tom_dart_editor', 'tom_undo']));
       final undeclared = {
         for (final name in reached.keys)
           if (!direct.contains(name) && !name.startsWith('tom_webwork_')) name,
