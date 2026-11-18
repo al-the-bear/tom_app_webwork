@@ -1279,7 +1279,7 @@ packages:
       path: "../../tom_ai/modules/tom_file_session"
       relative: true
     source: path
-    version: "1.5.0"
+    version: "1.6.0"
   tom_file_system:
     dependency: transitive
     description:
@@ -1328,7 +1328,7 @@ packages:
       path: "../../tom_ai/kdbx_store"
       relative: true
     source: path
-    version: "0.2.4"
+    version: "0.2.5"
   tom_kpasslib:
     dependency: transitive
     description:
