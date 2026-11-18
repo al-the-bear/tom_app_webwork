@@ -69,7 +69,7 @@ void main() {
   });
 
   test('WONECMPB6-3: a declaration in any section fires, in a nested example '
-      'and in reusable/ too', () {
+      'and in a package folder of its own too', () {
     final root = fixture({
       'tom_webwork_ui/pubspec.yaml':
           'name: tom_webwork_ui\ndependencies:\n  tom_kpasslib: ^1.1.2\n',
@@ -80,7 +80,7 @@ void main() {
           '    path: ../../tom_ai/xternal/tom_kpasslib\n',
       'tom_webwork_forge/example/pubspec.yaml':
           'name: forge_example\ndependencies:\n  kpasslib: any\n',
-      'reusable/tom_widget_kit/pubspec.yaml':
+      'shared/tom_widget_kit/pubspec.yaml':
           'name: tom_widget_kit\ndependencies:\n  tom_kdbx: any\n',
     });
     final text = messages(root);

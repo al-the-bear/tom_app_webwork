@@ -607,8 +607,8 @@ const _unwalkedFolders = {
   'testlog',
 };
 
-/// Every package under [root] at any depth — the top-level packages,
-/// `reusable/`'s, and the examples and fixtures nested in them — skipping
+/// Every package under [root] at any depth — the top-level packages and the
+/// examples and fixtures nested in them — skipping
 /// [_unwalkedFolders] and hidden folders.
 List<Pubspec> _packagesUnder(String root) {
   final found = <Pubspec>[];
@@ -1116,9 +1116,11 @@ List<SeamViolation> auditSectionHost(String webworkRoot) {
       'tom_webwork_ui/lib/src/content/section_editor_hosting.dart',
     ),
   );
-  final declared = host.existsSync() &&
-      RegExp(r'abstract\s+interface\s+class\s+WebworkSectionEditorHost')
-          .hasMatch(stripDartComments(host.readAsStringSync()));
+  final declared =
+      host.existsSync() &&
+      RegExp(
+        r'abstract\s+interface\s+class\s+WebworkSectionEditorHost',
+      ).hasMatch(stripDartComments(host.readAsStringSync()));
   if (!declared || !files.any((f) => f.path.endsWith('section_editor.dart'))) {
     violations.add(
       const SeamViolation(
@@ -5724,7 +5726,8 @@ const reusableBannedPackages = <String>{
 /// why. A test-support package runs in a test on the VM: it is built on
 /// `flutter_test` and reads files, so it has no platform half to split off.
 const reusableIoEntryExemptions = <String, String>{
-  'tom_ui_testing': 'test support: imported only by tests, which run on the '
+  'tom_ui_testing':
+      'test support: imported only by tests, which run on the '
       'VM (the golden harness reads fonts from disk)',
 };
 
@@ -5741,9 +5744,11 @@ bool _bannedForReusable(String package) =>
 /// MPL-2.0 — a BSD package that depended on either would not be BSD alone); no file in
 /// it imports one; no relative import leaves the package directory; and it
 /// carries a BSD 3-Clause `LICENSE`. A fifth keeps it usable by every
-/// platform: the default entry point (`lib/<name>.dart`) reaches neither
-/// `dart:io` nor `package:web` — platform halves have entry points of their
-/// own.
+/// platform Webwork runs on: the default entry point (`lib/<name>.dart`)
+/// exists and reaches neither `dart:io` nor `package:web` — platform halves
+/// have entry points of their own. The fifth applies only to the modules a
+/// Webwork package depends on: a module only another application uses (a
+/// host process, say) is that application's to shape.
 List<SeamViolation> auditReusablePackages(
   String webworkRoot, {
   Map<String, String> ioEntryExemptions = reusableIoEntryExemptions,
@@ -5759,6 +5764,10 @@ List<SeamViolation> auditReusablePackages(
       ),
     ];
   }
+  // The modules some Webwork package names, in any dependency section.
+  final usedByWebwork = {
+    for (final consumer in packagesIn(webworkRoot)) ...consumer.dependencies,
+  };
   for (final pubspec in packages) {
     final where = '$reusableTreeLabel/${p.basename(pubspec.directory)}';
     for (final name in pubspec.dependencies) {
@@ -5805,6 +5814,7 @@ List<SeamViolation> auditReusablePackages(
         }
       }
     }
+    if (!usedByWebwork.contains(pubspec.name)) continue;
     final entry = p.join(pubspec.directory, 'lib', '${pubspec.name}.dart');
     if (!File(entry).existsSync()) {
       violations.add(

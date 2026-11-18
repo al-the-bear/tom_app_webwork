@@ -3,9 +3,8 @@
 /// Everything here is *found*, never listed. The packages are the
 /// `tom_webwork_*` directories that hold a `pubspec.yaml`, plus any package
 /// nested one level inside one of them that carries its own `test/` tree (the
-/// parent's suite does not run a nested package's tests), plus every package
-/// under `reusable/` — the BSD packages kept in this repository until they
-/// move to one of their own. A hand-kept list
+/// parent's suite does not run a nested package's tests). Packages outside
+/// the repository that Webwork takes by path run in `:shared`. A hand-kept list
 /// was the woneqrc11 defect: a package added after the list was written is a
 /// package nothing verifies, and nothing says so.
 library;
@@ -79,14 +78,6 @@ class WebworkCiWorkspace {
             Directory(p.join(nested.path, 'test')).existsSync()) {
           found.add(_package('$base/$nestedBase', nested.path));
         }
-      }
-    }
-    final reusable = Directory(p.join(repoRoot, 'reusable'));
-    if (reusable.existsSync()) {
-      for (final entity in reusable.listSync()) {
-        if (entity is! Directory) continue;
-        if (!File(p.join(entity.path, 'pubspec.yaml')).existsSync()) continue;
-        found.add(_package('reusable/${p.basename(entity.path)}', entity.path));
       }
     }
     found.sort((a, b) => a.name.compareTo(b.name));

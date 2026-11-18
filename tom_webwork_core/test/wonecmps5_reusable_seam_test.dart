@@ -44,9 +44,15 @@ void main() {
         'name: tom_widget_kit\ndependencies:\n  flutter:\n    sdk: flutter\n',
     '$pkg/LICENSE': 'BSD 3-Clause License\n\nCopyright ...\n',
     '$pkg/lib/tom_widget_kit.dart': "export 'src/a/a.dart';\n",
-    '$pkg/lib/src/a/a.dart': "import 'package:flutter/widgets.dart';\n"
+    '$pkg/lib/src/a/a.dart':
+        "import 'package:flutter/widgets.dart';\n"
         'Widget a() => const SizedBox();\n',
-    '$pkg/lib/desktop.dart': "import 'dart:io';\nbool d() => Platform.isMacOS;\n",
+    '$pkg/lib/desktop.dart':
+        "import 'dart:io';\nbool d() => Platform.isMacOS;\n",
+    // A Webwork package that uses the module: the platform checks apply.
+    'app_webwork/tom_webwork_x/pubspec.yaml':
+        'name: tom_webwork_x\ndependencies:\n  tom_widget_kit:\n'
+        '    path: ../../tom_ai/modules/tom_widget_kit\n',
     ...extra,
   };
 
@@ -66,10 +72,12 @@ void main() {
       'outside the package, a missing licence and an io default entry point '
       'each fire', () {
     final files = clean({
-      '$pkg/pubspec.yaml': 'name: tom_widget_kit\ndependencies:\n'
+      '$pkg/pubspec.yaml':
+          'name: tom_widget_kit\ndependencies:\n'
           '  tom_webwork_core:\n    path: ../../../app_webwork/tom_webwork_core\n',
       '$pkg/lib/src/a/b.dart': "import 'package:kdbx/kdbx.dart';\n",
-      '$pkg/test/c_test.dart': "import '../../../../app_webwork/tom_webwork_ui/x.dart';\n",
+      '$pkg/test/c_test.dart':
+          "import '../../../../app_webwork/tom_webwork_ui/x.dart';\n",
       '$pkg/lib/tom_widget_kit.dart':
           "export 'src/a/a.dart';\nexport 'desktop.dart';\n",
     })..remove('$pkg/LICENSE');
@@ -86,7 +94,9 @@ void main() {
 
   test('WONECMPS5-R4: no package in tom_modules is a check that proved '
       'nothing', () {
-    final root = fixture({'app_webwork/tom_webwork_x/pubspec.yaml': 'name: x\n'});
+    final root = fixture({
+      'app_webwork/tom_webwork_x/pubspec.yaml': 'name: x\n',
+    });
     expect(
       auditReusablePackages(root, ioEntryExemptions: const {}).single.message,
       contains('proved nothing'),
@@ -110,5 +120,27 @@ void main() {
       ioEntryExemptions: const {'tom_gone': 'test support'},
     ).map((v) => v.message).join('\n');
     expect(stale, contains('name tom_gone'));
+  });
+
+  test('WONECMPS5-R6: a module no Webwork package uses is not held to the '
+      'platform checks; its licence and imports still are', () {
+    final unused = clean({
+      'app_webwork/tom_webwork_x/pubspec.yaml': 'name: tom_webwork_x\n',
+      '$pkg/lib/tom_widget_kit.dart': "import 'dart:io';\nbool d() => true;\n",
+    });
+    expect(
+      auditReusablePackages(fixture(unused), ioEntryExemptions: const {}),
+      isEmpty,
+    );
+    final noEntry = clean({
+      'app_webwork/tom_webwork_x/pubspec.yaml': 'name: tom_webwork_x\n',
+      '$pkg/lib/src/a/b.dart': "import 'package:kdbx/kdbx.dart';\n",
+    })..remove('$pkg/lib/tom_widget_kit.dart');
+    final messages = auditReusablePackages(
+      fixture(noEntry),
+      ioEntryExemptions: const {},
+    ).map((v) => v.message).join('\n');
+    expect(messages, contains('imports package:kdbx/kdbx.dart'));
+    expect(messages, isNot(contains('no default entry point')));
   });
 }

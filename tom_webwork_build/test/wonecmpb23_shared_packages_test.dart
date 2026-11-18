@@ -59,8 +59,8 @@ void main() {
       );
       writeFile(
         root,
-        'repo/reusable/kit/pubspec.yaml',
-        _pubspec('kit', deps: {'ui_lib': '../../../libs/ui_lib'}),
+        'repo/tom_webwork_kit/pubspec.yaml',
+        _pubspec('kit', deps: {'ui_lib': '../../libs/ui_lib'}),
       );
       // Transitive: lib_one -> lib_two; lib_two depends back into the repo.
       writeFile(
@@ -76,7 +76,7 @@ void main() {
       writeFile(
         root,
         'libs/lib_two/pubspec.yaml',
-        _pubspec('lib_two', deps: {'kit': '../../repo/reusable/kit'}),
+        _pubspec('lib_two', deps: {'kit': '../../repo/tom_webwork_kit'}),
       );
       writeFile(root, 'libs/lib_dev_only/pubspec.yaml', _pubspec('x'));
       writeFile(root, 'libs/test_kit/pubspec.yaml', _pubspec('test_kit'));
