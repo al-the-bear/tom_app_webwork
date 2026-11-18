@@ -43,4 +43,24 @@ void main() {
         .join(', ');
     expect(helper, contains('implicitImports: [$imports]'));
   });
+
+  test('WRUI3-S1: the bundler\'s stamps are gitignored and not shipped', () {
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    final declared = RegExp(
+      r'^\s*- (assets/summaries/\S*)',
+      multiLine: true,
+    ).allMatches(pubspec).map((m) => m.group(1)).toList();
+    expect(declared, [
+      for (final file in webworkScriptSummaryFiles) 'assets/summaries/$file',
+    ]);
+    for (final file in webworkScriptSummaryFiles) {
+      final ignored = Process.runSync('git', [
+        'check-ignore',
+        '-q',
+        '--no-index',
+        'assets/summaries/$file.stamp',
+      ]);
+      expect(ignored.exitCode, 0, reason: '$file.stamp is not gitignored');
+    }
+  });
 }

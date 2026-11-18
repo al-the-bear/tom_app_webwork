@@ -171,5 +171,7 @@ flutter:
   # D33 §3.2 — the script editor's summary scope, built by
   # tom_dart_editor_bundler from buildkit.yaml.
   assets:
-    - assets/summaries/
-    - assets/summaries/webwork-script/
+    # The two bundles by name: the bundler's .stamp files beside them are
+    # build state, gitignored and never shipped.
+    - assets/summaries/sdk_summary.sum
+    - assets/summaries/webwork-script/packages.sum

@@ -44,3 +44,8 @@ app.*.map.json
 /android/app/release
 # Application package: its pubspec.lock is tracked (al_the_bear tom_app_locks, todo oqa2).
 !/pubspec.lock
+
+# The summary bundler writes a .stamp beside each bundle it builds; the stamp
+# is its own build state and is neither committed nor shipped (pubspec.yaml
+# lists the two bundles by name).
+assets/summaries/**/*.stamp
