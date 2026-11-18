@@ -106,6 +106,9 @@ dev_dependencies:
     path: ../../tom_ai/modules/tom_formula
   flutter_test:
     sdk: flutter
+  # Forge's undo conformance harness.
+  tom_forge_ui_testing:
+    path: ../../tom_forge/tom_forge_ui_testing
   # The repository root and the workspace scratch folder its suites use.
   tom_test_support:
     path: ../../tom_ai/basics/tom_test_support
