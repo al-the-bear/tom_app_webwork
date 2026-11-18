@@ -1645,6 +1645,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  tom_forge_pdf_editors:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_forge_pdf_editors"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_forge_quests:
     dependency: transitive
     description:
@@ -1713,6 +1720,13 @@ packages:
     dependency: transitive
     description:
       path: "../../tom_forge/tom_md_editor"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_pdf_editor:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_pdf_editor"
       relative: true
     source: path
     version: "0.1.0"
