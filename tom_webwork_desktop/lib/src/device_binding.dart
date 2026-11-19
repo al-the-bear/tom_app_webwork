@@ -16,7 +16,6 @@ import 'package:tom_llm/tom_llm.dart';
 import 'package:tom_ai_trail_ui/tom_ai_trail_ui.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
-import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 
 import 'trail_directory.dart';
 
@@ -26,7 +25,8 @@ import 'trail_directory.dart';
 /// with no AI transport — and [resolveTrailDirectory] turns the device's
 /// `aiTrailDirectory` into the directory it writes to, by the host's own
 /// rules (the standalone app also honours `--trail-dir` and the folder it was
-/// opened from). [workspace] is the D36 browser, null for a host without one.
+/// opened from). [workspace] is the D36 browser's device settings, null for a
+/// host without one.
 class WebworkDesktopDeviceBinding {
   WebworkDesktopDeviceBinding({
     required this.app,
@@ -38,7 +38,7 @@ class WebworkDesktopDeviceBinding {
   final WebworkAppState app;
   final LlmTrailFileWriter? trailWriter;
   final WebworkAiTrailDirectory Function(String? setting) resolveTrailDirectory;
-  final WebworkWorkspaceBrowser? workspace;
+  final WebworkDeviceWorkspace? workspace;
 
   WebworkAiTrailDirectory? _trailDirectory;
 
@@ -115,10 +115,7 @@ class WebworkDesktopDeviceBinding {
       );
     };
     final browser = workspace;
-    trail.questFolders = () => webworkQuestFoldersUnder([
-      if (browser != null)
-        for (final root in browser.settings.roots) root.path,
-    ]);
+    trail.questFolders = browser?.questFolders ?? () async => const <String>[];
     if (device == null) return;
     registry
       ..adopt(device.aiSessions)
@@ -192,32 +189,13 @@ class WebworkDesktopDeviceBinding {
   }
 
   /// D36 §13: the Workspace browser's roots, filters, presets and todo-file
-  /// boards — adopted from the file without writing it, then written through
-  /// the file's one writer queue as they change.
+  /// boards, through the binding the browser supplies.
   Future<void> _bindWorkspace(TomDeviceSettings? device) async {
     final browser = workspace;
     if (browser == null) return;
-    if (device == null) {
-      await browser.start();
-      return;
-    }
-    browser.write = (settings) async {
-      device
-        ..workspaceRoots = settings.encodeRoots()
-        ..workspaceLastRoot = settings.lastRoot
-        ..workspaceFilters = settings.encodeFilters()
-        ..workspacePresets = settings.encodePresets()
-        ..workspaceBoards = settings.encodeBoards();
-      return _save(device, 'Record the Webwork workspace roots');
-    };
-    await browser.adopt(
-      WebworkWorkspaceSettings.decode(
-        roots: device.workspaceRoots,
-        lastRoot: device.workspaceLastRoot,
-        filters: device.workspaceFilters,
-        presets: device.workspacePresets,
-        boards: device.workspaceBoards,
-      ),
+    await browser.bind(
+      device,
+      (message) async => device != null && await _save(device, message),
     );
   }
 
@@ -265,4 +243,31 @@ class WebworkDesktopDeviceBinding {
       return false;
     }
   }
+}
+
+/// The D36 Workspace browser as the device binding sees it: the quest folders
+/// under its registered roots (what an AI quest session can be bound to, D13
+/// §12.8) and the browser's own binding to the device settings file. A host
+/// with a Workspace browser builds it from the browser's members —
+/// `WebworkDeviceWorkspace(questFolders: browser.questFolders, bind:
+/// browser.bindDeviceSettings)` — so this package never names
+/// `tom_webwork_workspace`, and the browser root, which takes this package for
+/// its portable settings, reaches neither the Workspace browser nor what it
+/// links (the Markdown editor, the Mermaid view, the webview).
+class WebworkDeviceWorkspace {
+  const WebworkDeviceWorkspace({
+    required this.questFolders,
+    required this.bind,
+  });
+
+  /// The quest folders under the registered roots.
+  final Future<List<String>> Function() questFolders;
+
+  /// Binds the browser to the device settings file (null: its defaults);
+  /// `save` writes the file with the commit message it is given.
+  final Future<void> Function(
+    TomDeviceSettings? device,
+    Future<bool> Function(String message) save,
+  )
+  bind;
 }

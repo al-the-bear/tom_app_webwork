@@ -69,6 +69,8 @@ List<Directory> _packageDirectories() {
     if (entity is! Directory) continue;
     final name = p.basename(entity.path);
     if (name.startsWith('.')) continue;
+    // A probe (`buildkit_skip.yaml`) is no package of the product.
+    if (File(p.join(entity.path, 'buildkit_skip.yaml')).existsSync()) continue;
     if (File(p.join(entity.path, 'pubspec.yaml')).existsSync()) {
       found.add(entity);
     }
@@ -81,11 +83,15 @@ List<Directory> _packageDirectories() {
 /// because the README quotes it verbatim and that is what must match.
 String _declaredVersion(Directory package) {
   final pubspec = File(p.join(package.path, 'pubspec.yaml')).readAsStringSync();
-  final match =
-      RegExp(r'^version:\s*(\S+)', multiLine: true).firstMatch(pubspec);
+  final match = RegExp(
+    r'^version:\s*(\S+)',
+    multiLine: true,
+  ).firstMatch(pubspec);
   if (match == null) {
-    throw StateError('${p.basename(package.path)}/pubspec.yaml declares no '
-        'version, so its README has nothing to agree with');
+    throw StateError(
+      '${p.basename(package.path)}/pubspec.yaml declares no '
+      'version, so its README has nothing to agree with',
+    );
   }
   return match.group(1)!;
 }
@@ -109,8 +115,10 @@ String _declaredName(Directory package) {
   final pubspec = File(p.join(package.path, 'pubspec.yaml')).readAsStringSync();
   final match = RegExp(r'^name:\s*(\S+)', multiLine: true).firstMatch(pubspec);
   if (match == null) {
-    throw StateError('${p.basename(package.path)}/pubspec.yaml declares no '
-        'name, so its README has nothing to be checked against');
+    throw StateError(
+      '${p.basename(package.path)}/pubspec.yaml declares no '
+      'name, so its README has nothing to be checked against',
+    );
   }
   return match.group(1)!;
 }
@@ -121,22 +129,27 @@ String _declaredName(Directory package) {
 /// block is exactly where a rename rots: the prose above it tends to be
 /// re-read, the import line below it does not.
 List<(String, String)> _packageUris(String text) => [
-      for (final m in RegExp(r'package:([a-z0-9_]+)/([A-Za-z0-9_/.]+\.dart)')
-          .allMatches(text))
-        (m.group(1)!, m.group(2)!),
-    ];
+  for (final m in RegExp(
+    r'package:([a-z0-9_]+)/([A-Za-z0-9_/.]+\.dart)',
+  ).allMatches(text))
+    (m.group(1)!, m.group(2)!),
+];
 
 /// The body of the `## Entry point` / `## Entry points` section, or null.
 String? _entryPointSection(String readme) {
-  final match = RegExp(r'\n## Entry points?\n(.*?)(?=\n## |$)', dotAll: true)
-      .firstMatch(readme);
+  final match = RegExp(
+    r'\n## Entry points?\n(.*?)(?=\n## |$)',
+    dotAll: true,
+  ).firstMatch(readme);
   return match?.group(1);
 }
 
 /// The body of the `## Example` section, or null.
 String? _exampleSection(String readme) {
-  final match =
-      RegExp(r'\n## Example\n(.*?)(?=\n## |$)', dotAll: true).firstMatch(readme);
+  final match = RegExp(
+    r'\n## Example\n(.*?)(?=\n## |$)',
+    dotAll: true,
+  ).firstMatch(readme);
   return match?.group(1);
 }
 
@@ -144,10 +157,12 @@ String? _exampleSection(String readme) {
 /// stripped — the text a reader is shown and therefore the text that has to
 /// have been compiled.
 List<String> _dartFences(String section) => [
-      for (final m
-          in RegExp(r'```dart\n(.*?)```', dotAll: true).allMatches(section))
-        m.group(1)!,
-    ];
+  for (final m in RegExp(
+    r'```dart\n(.*?)```',
+    dotAll: true,
+  ).allMatches(section))
+    m.group(1)!,
+];
 
 /// Where a package's compiled example lives. One derived path, not a search:
 /// a new package cannot satisfy the rule by putting its example somewhere the
@@ -162,11 +177,17 @@ void main() {
     test('the package walk actually found the packages', () {
       // A walk that resolved nothing would make every check below pass
       // vacuously, which is the failure mode this whole file exists to prevent.
-      expect(packages.map((d) => p.basename(d.path)),
-          contains('tom_webwork_core'));
-      expect(packages.length, greaterThanOrEqualTo(7),
-          reason: 'fewer packages than the repo has — the walk is not '
-              'resolving, so the assertions below guard nothing');
+      expect(
+        packages.map((d) => p.basename(d.path)),
+        contains('tom_webwork_core'),
+      );
+      expect(
+        packages.length,
+        greaterThanOrEqualTo(7),
+        reason:
+            'fewer packages than the repo has — the walk is not '
+            'resolving, so the assertions below guard nothing',
+      );
     });
 
     for (final package in packages) {
@@ -175,10 +196,14 @@ void main() {
 
       group(name, () {
         test('has a README', () {
-          expect(readmeFile.existsSync(), isTrue,
-              reason: '$name declares a pubspec but has no README.md. Every '
-                  'package gets one at creation time — this test is what makes '
-                  'that true rather than intended.');
+          expect(
+            readmeFile.existsSync(),
+            isTrue,
+            reason:
+                '$name declares a pubspec but has no README.md. Every '
+                'package gets one at creation time — this test is what makes '
+                'that true rather than intended.',
+          );
         });
 
         test('is not `flutter create` boilerplate', () {
@@ -187,41 +212,62 @@ void main() {
             'A new Flutter project',
             'docs.flutter.dev/get-started/codelab',
           ]) {
-            expect(readme, isNot(contains(boilerplate)),
-                reason: "$name's README is still generator output. A README "
-                    'that describes Flutter rather than the package is the '
-                    'same as no README.');
+            expect(
+              readme,
+              isNot(contains(boilerplate)),
+              reason:
+                  "$name's README is still generator output. A README "
+                  'that describes Flutter rather than the package is the '
+                  'same as no README.',
+            );
           }
         });
 
         test('carries the license line', () {
           final readme = readmeFile.readAsStringSync();
-          expect(readme, contains('\nLicense: BSD-3-Clause'),
-              reason: 'every tom_webwork_* package is BSD-3-Clause, like the '
-                  "rest of the user's packages (kpass3).");
-          expect(readme, isNot(contains('GPL-3.0')),
-              reason: 'no Webwork package is GPL any more.');
+          expect(
+            readme,
+            contains('\nLicense: BSD-3-Clause'),
+            reason:
+                'every tom_webwork_* package is BSD-3-Clause, like the '
+                "rest of the user's packages (kpass3).",
+          );
+          expect(
+            readme,
+            isNot(contains('GPL-3.0')),
+            reason: 'no Webwork package is GPL any more.',
+          );
         });
 
         test('carries a quest-context line', () {
           final readme = readmeFile.readAsStringSync();
-          expect(readme, contains('\nQuest context:'),
-              reason: 'without it a reader has no route from the package to '
-                  'the specification that governs it.');
+          expect(
+            readme,
+            contains('\nQuest context:'),
+            reason:
+                'without it a reader has no route from the package to '
+                'the specification that governs it.',
+          );
         });
 
         test('carries the two mandatory headings', () {
           final readme = readmeFile.readAsStringSync();
           expect(
-              readme.contains('\n## Entry point\n') ||
-                  readme.contains('\n## Entry points\n'),
-              isTrue,
-              reason: "$name's README does not say what to import. That is the "
-                  'first question a consumer has (D-WONECODEPRP4-1).');
-          expect(readme, contains('\n## Example\n'),
-              reason: "$name's README shows no worked example. The house style "
-                  'makes one mandatory because a library whose use is only '
-                  'described has not been shown to be usable.');
+            readme.contains('\n## Entry point\n') ||
+                readme.contains('\n## Entry points\n'),
+            isTrue,
+            reason:
+                "$name's README does not say what to import. That is the "
+                'first question a consumer has (D-WONECODEPRP4-1).',
+          );
+          expect(
+            readme,
+            contains('\n## Example\n'),
+            reason:
+                "$name's README shows no worked example. The house style "
+                'makes one mandatory because a library whose use is only '
+                'described has not been shown to be usable.',
+          );
         });
 
         test('every package: URI it claims for itself resolves', () {
@@ -239,14 +285,18 @@ void main() {
           final own = _declaredName(package);
           final broken = <String>[
             for (final (uri, path) in _packageUris(readme))
-              if (uri == own && !File(p.join(package.path, 'lib', path))
-                  .existsSync())
+              if (uri == own &&
+                  !File(p.join(package.path, 'lib', path)).existsSync())
                 'package:$uri/$path',
           ];
-          expect(broken, isEmpty,
-              reason: "$name's README names libraries of its own that do not "
-                  'exist: ${broken.join(", ")}. Either the file moved and the '
-                  'README did not, or the README never matched.');
+          expect(
+            broken,
+            isEmpty,
+            reason:
+                "$name's README names libraries of its own that do not "
+                'exist: ${broken.join(", ")}. Either the file moved and the '
+                'README did not, or the README never matched.',
+          );
         });
 
         test('its entry-point section names itself, not a neighbour', () {
@@ -256,16 +306,27 @@ void main() {
           // every URI in it resolves, so no amount of existence-checking finds
           // it.
           final section = _entryPointSection(readmeFile.readAsStringSync());
-          expect(section, isNotNull,
-              reason: "$name has no Entry point section to check");
+          expect(
+            section,
+            isNotNull,
+            reason: "$name has no Entry point section to check",
+          );
           final own = _declaredName(package);
           final named = {for (final (uri, _) in _packageUris(section!)) uri};
-          expect(named, isNotEmpty,
-              reason: "$name's Entry point section names no package: URI at "
-                  'all, so it does not answer what to import.');
-          expect(named, contains(own),
-              reason: "$name's Entry point section names $named and not its "
-                  'own package ($own).');
+          expect(
+            named,
+            isNotEmpty,
+            reason:
+                "$name's Entry point section names no package: URI at "
+                'all, so it does not answer what to import.',
+          );
+          expect(
+            named,
+            contains(own),
+            reason:
+                "$name's Entry point section names $named and not its "
+                'own package ($own).',
+          );
         });
 
         test('its worked example is compiled, not only displayed', () {
@@ -283,18 +344,29 @@ void main() {
           // directory would be a second, weaker build system written to avoid
           // adding ten files.
           final example = _exampleFile(package);
-          expect(example.existsSync(), isTrue,
-              reason: "$name's README shows an example that nothing compiles. "
-                  'Put its compiled form at '
-                  '${p.relative(example.path, from: package.path)}.');
+          expect(
+            example.existsSync(),
+            isTrue,
+            reason:
+                "$name's README shows an example that nothing compiles. "
+                'Put its compiled form at '
+                '${p.relative(example.path, from: package.path)}.',
+          );
 
           final section = _exampleSection(readmeFile.readAsStringSync());
-          expect(section, isNotNull,
-              reason: "$name has no Example section to check");
+          expect(
+            section,
+            isNotNull,
+            reason: "$name has no Example section to check",
+          );
           final fences = _dartFences(section!);
-          expect(fences, isNotEmpty,
-              reason: "$name's Example section contains no dart fence, so the "
-                  'heading promises a worked example and shows none.');
+          expect(
+            fences,
+            isNotEmpty,
+            reason:
+                "$name's Example section contains no dart fence, so the "
+                'heading promises a worked example and shows none.',
+          );
 
           // Containment rather than equality: the file legitimately carries
           // what the README elides — a library doc comment, and the
@@ -303,20 +375,28 @@ void main() {
           // not do is differ in a line the reader is shown.
           final source = example.readAsStringSync();
           for (final fence in fences) {
-            expect(source, contains(fence),
-                reason: "a dart fence in $name's README does not appear "
-                    'verbatim in ${p.relative(example.path, from: package.path)}'
-                    '. The compiled file is the source of truth: bring the '
-                    'README to it, not the other way round.');
+            expect(
+              source,
+              contains(fence),
+              reason:
+                  "a dart fence in $name's README does not appear "
+                  'verbatim in ${p.relative(example.path, from: package.path)}'
+                  '. The compiled file is the source of truth: bring the '
+                  'README to it, not the other way round.',
+            );
           }
 
           // And the link is two-way. Without it a reader editing the snippet
           // has no way to know a second file must move with it, and would
           // learn it from a red test in a package they were not working in.
-          expect(section, contains('example/readme_example.dart'),
-              reason: "$name's Example section does not say where its "
-                  'compiled form lives, so the file exists and nobody reading '
-                  'the README knows to keep it in step.');
+          expect(
+            section,
+            contains('example/readme_example.dart'),
+            reason:
+                "$name's Example section does not say where its "
+                'compiled form lives, so the file exists and nobody reading '
+                'the README knows to keep it in step.',
+          );
         });
 
         test('is analysed under the shared lint set', () {
@@ -332,39 +412,58 @@ void main() {
           // `flutter_lints`, a plain one `lints`, and that difference is real.
           // What is asserted is that some set is included, so the choice was
           // made rather than skipped.
-          final options =
-              File(p.join(package.path, 'analysis_options.yaml'));
-          expect(options.existsSync(), isTrue,
-              reason: '$name has no analysis_options.yaml, so its lib, test '
-                  'and example trees are analysed without lints while every '
-                  'sibling is analysed with them.');
-          expect(options.readAsStringSync(), contains('include: package:'),
-              reason: "$name's analysis_options.yaml includes no shared lint "
-                  'set, which leaves it configured and unlinted — the same '
-                  'state as having no file, with a file to suggest otherwise.');
+          final options = File(p.join(package.path, 'analysis_options.yaml'));
+          expect(
+            options.existsSync(),
+            isTrue,
+            reason:
+                '$name has no analysis_options.yaml, so its lib, test '
+                'and example trees are analysed without lints while every '
+                'sibling is analysed with them.',
+          );
+          expect(
+            options.readAsStringSync(),
+            contains('include: package:'),
+            reason:
+                "$name's analysis_options.yaml includes no shared lint "
+                'set, which leaves it configured and unlinted — the same '
+                'state as having no file, with a file to suggest otherwise.',
+          );
         });
 
         test('status line carries the version and no unchecked number', () {
           final readme = readmeFile.readAsStringSync();
           final status = _statusParagraph(readme);
-          expect(status, isNotNull,
-              reason: "$name's README has no `Status:` line, so a reader "
-                  'cannot tell whether the package is a sketch or shipping.');
+          expect(
+            status,
+            isNotNull,
+            reason:
+                "$name's README has no `Status:` line, so a reader "
+                'cannot tell whether the package is a sketch or shipping.',
+          );
 
           final version = _declaredVersion(package);
-          expect(status, startsWith('Status: $version'),
-              reason: "$name's README quotes a different version than its "
-                  'pubspec declares ($version). The one number in the status '
-                  'line is the one number that is checked.');
+          expect(
+            status,
+            startsWith('Status: $version'),
+            reason:
+                "$name's README quotes a different version than its "
+                'pubspec declares ($version). The one number in the status '
+                'line is the one number that is checked.',
+          );
 
           final rest = status!.substring('Status: $version'.length);
-          expect(rest, isNot(contains(RegExp(r'\d'))),
-              reason: "$name's status paragraph contains a number beyond the "
-                  'version. Test counts and surface counts go stale the day '
-                  'they are written and nothing fails when they do — state the '
-                  'version and a qualitative state, and leave counts to the '
-                  'suite that owns them. Detail that needs numbers belongs in '
-                  'a paragraph below the blank line.');
+          expect(
+            rest,
+            isNot(contains(RegExp(r'\d'))),
+            reason:
+                "$name's status paragraph contains a number beyond the "
+                'version. Test counts and surface counts go stale the day '
+                'they are written and nothing fails when they do — state the '
+                'version and a qualitative state, and leave counts to the '
+                'suite that owns them. Detail that needs numbers belongs in '
+                'a paragraph below the blank line.',
+          );
         });
 
         test('carries the BSD-3 text, not just the claim', () {
@@ -374,12 +473,20 @@ void main() {
           // not grant. The text is the workspace's one BSD-3 text — the one
           // `tom_core_storage` carries — byte for byte.
           final license = File(p.join(package.path, 'LICENSE'));
-          expect(license.existsSync(), isTrue,
-              reason: "$name claims BSD-3-Clause in its README and ships "
-                  'no LICENSE. Copy the text every other package carries.');
-          expect(license.readAsStringSync(), _bsdText,
-              reason: "$name's LICENSE is not the workspace's BSD-3 text "
-                  '(tom_ai/core/tom_core_storage/LICENSE).');
+          expect(
+            license.existsSync(),
+            isTrue,
+            reason:
+                "$name claims BSD-3-Clause in its README and ships "
+                'no LICENSE. Copy the text every other package carries.',
+          );
+          expect(
+            license.readAsStringSync(),
+            _bsdText,
+            reason:
+                "$name's LICENSE is not the workspace's BSD-3 text "
+                '(tom_ai/core/tom_core_storage/LICENSE).',
+          );
         });
       });
     }
@@ -390,13 +497,18 @@ void main() {
       // check cannot see it, because each file is individually valid.
       final texts = {
         for (final package in packages)
-          p.basename(package.path):
-              File(p.join(package.path, 'LICENSE')).readAsStringSync(),
+          p.basename(package.path): File(
+            p.join(package.path, 'LICENSE'),
+          ).readAsStringSync(),
       };
-      expect(texts.values.toSet(), hasLength(1),
-          reason: 'the packages carry differing LICENSE texts: '
-              '${texts.entries.map((e) => "${e.key} "
-                  "(${e.value.length} bytes)").join(", ")}');
+      expect(
+        texts.values.toSet(),
+        hasLength(1),
+        reason:
+            'the packages carry differing LICENSE texts: '
+            '${texts.entries.map((e) => "${e.key} "
+                "(${e.value.length} bytes)").join(", ")}',
+      );
     });
 
     test('the repository root carries the same licence text', () {
@@ -405,28 +517,41 @@ void main() {
       // find any. The per-package files cover a package extracted on its own;
       // this covers the tree as a whole, and holds it to the same bytes.
       final root = File(p.join(_repoRoot.path, 'LICENSE'));
-      expect(root.existsSync(), isTrue,
-          reason: 'the repository root has no LICENSE. Copy the text every '
-              'package carries.');
+      expect(
+        root.existsSync(),
+        isTrue,
+        reason:
+            'the repository root has no LICENSE. Copy the text every '
+            'package carries.',
+      );
       final differing = [
         for (final package in packages)
           if (File(p.join(package.path, 'LICENSE')).readAsStringSync() !=
               root.readAsStringSync())
             p.basename(package.path),
       ];
-      expect(differing, isEmpty,
-          reason: 'the root LICENSE differs from the text in: '
-              '${differing.join(", ")}');
+      expect(
+        differing,
+        isEmpty,
+        reason:
+            'the root LICENSE differs from the text in: '
+            '${differing.join(", ")}',
+      );
     });
 
     test('the repository README names the licence file it relies on', () {
-      final readme =
-          File(p.join(_repoRoot.path, 'README.md')).readAsStringSync();
+      final readme = File(
+        p.join(_repoRoot.path, 'README.md'),
+      ).readAsStringSync();
       expect(readme, contains('BSD-3-Clause'));
       expect(readme, isNot(contains('GPL-3.0-or-later')));
-      expect(readme, contains('[`LICENSE`](LICENSE)'),
-          reason: 'the root README states the licence and should point at '
-              'the text that grants it');
+      expect(
+        readme,
+        contains('[`LICENSE`](LICENSE)'),
+        reason:
+            'the root README states the licence and should point at '
+            'the text that grants it',
+      );
     });
   });
 }

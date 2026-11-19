@@ -59,6 +59,8 @@ Map<String, List<String>> _directDependencies() {
   for (final entity in _repoRoot.listSync().whereType<Directory>()) {
     final pubspec = File(p.join(entity.path, 'pubspec.yaml'));
     if (!pubspec.existsSync()) continue;
+    // A probe (`buildkit_skip.yaml`) is never shipped: no part of the work.
+    if (File(p.join(entity.path, 'buildkit_skip.yaml')).existsSync()) continue;
     final yaml = loadYaml(pubspec.readAsStringSync()) as YamlMap;
     final dependencies = yaml['dependencies'] as YamlMap? ?? YamlMap();
     for (final name in dependencies.keys.cast<String>()) {

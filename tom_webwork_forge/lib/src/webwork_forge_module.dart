@@ -29,7 +29,8 @@ import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
-import 'package:tom_core_agentic/agent_sdk.dart' show agentSdkInstallExplanationUrl;
+import 'package:tom_core_agentic/agent_sdk.dart'
+    show agentSdkInstallExplanationUrl;
 import 'package:tom_core_agentic/agent_tools.dart' show AgentAuditLog;
 import 'package:tom_llm/tom_llm.dart' show LlmTrailFileWriter;
 import 'package:uuid/uuid.dart';
@@ -731,9 +732,7 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
           workingDirectory: null,
           dataDirectory: data ?? '',
         );
-    final trails = data == null || !ai.configured
-        ? null
-        : trailDirectory(null);
+    final trails = data == null || !ai.configured ? null : trailDirectory(null);
     final trailWriter = trails == null
         ? null
         : LlmTrailFileWriter(
@@ -782,15 +781,17 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
     registerWebworkWorkspace(
       app,
       browser: browser,
-      pickFolder: () => FilePicker.getDirectoryPath(
-        dialogTitle: 'Choose a folder',
-      ),
+      pickFolder: () =>
+          FilePicker.getDirectoryPath(dialogTitle: 'Choose a folder'),
     );
     _deviceBinding = WebworkDesktopDeviceBinding(
       app: app,
       trailWriter: trailWriter,
       resolveTrailDirectory: trailDirectory,
-      workspace: browser,
+      workspace: WebworkDeviceWorkspace(
+        questFolders: browser.questFolders,
+        bind: browser.bindDeviceSettings,
+      ),
     );
     unawaited(ai.initialize());
     app.workspace.addListener(_onWorkspaceChanged);
@@ -1676,11 +1677,12 @@ class WebworkForgeModule extends ForgeModule implements WebworkForgeLocations {
                 'Open a Webwork document (.webwork.zip / .webwork.kdbx)',
             initialDirectory: initialDirectory,
           ))?.path,
-      saveFile: ({required String suggestedName, String? initialDirectory}) async =>
-          (await getSaveLocation(
-            suggestedName: suggestedName,
-            initialDirectory: initialDirectory,
-          ))?.path,
+      saveFile:
+          ({required String suggestedName, String? initialDirectory}) async =>
+              (await getSaveLocation(
+                suggestedName: suggestedName,
+                initialDirectory: initialDirectory,
+              ))?.path,
       folderLocation: (folder) {
         final name = folder.substring(folder.lastIndexOf('/') + 1);
         return TomStorageLocation(

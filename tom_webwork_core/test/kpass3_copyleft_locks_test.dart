@@ -50,7 +50,9 @@ final Directory _repoRoot = tomFindRepositoryRoot();
 /// The repository's packages that carry a lock, by directory name.
 List<String> _lockedPackages() => [
   for (final entity in _repoRoot.listSync().whereType<Directory>())
-    if (File(p.join(entity.path, 'pubspec.lock')).existsSync())
+    // A probe (`buildkit_skip.yaml`) is never shipped.
+    if (File(p.join(entity.path, 'pubspec.lock')).existsSync() &&
+        !File(p.join(entity.path, 'buildkit_skip.yaml')).existsSync())
       p.basename(entity.path),
 ]..sort();
 
@@ -140,44 +142,47 @@ void main() {
     );
   });
 
-  test('KPASS3-L2: every package a Webwork package links carries a licence '
-      'it admits, and every MPL-2.0 one is stated in THIRD_PARTY.md [1113]', () {
-    final problems = <String>[];
-    final mpl = <String, Set<String>>{};
-    var walked = 0;
-    for (final package in locked) {
-      if (!package.startsWith('tom_webwork_') || _tooling.contains(package)) {
-        continue;
-      }
-      final linked = tomLinkedPackages(package, _resolved(package));
-      walked += linked.length;
-      final audit = tomAuditLicences(
-        [
-          for (final entry in linked)
-            if (!statedExceptions.containsKey(entry.name)) entry,
-        ],
-        admitted: {...TomLicence.permissive, TomLicence.mpl2},
-      );
-      problems.addAll(audit.problems.map((m) => '$package: $m'));
-      for (final entry in audit.granted.entries) {
-        if (entry.value == TomLicence.mpl2) {
-          mpl.putIfAbsent(entry.key, () => {}).add(package);
+  test(
+    'KPASS3-L2: every package a Webwork package links carries a licence '
+    'it admits, and every MPL-2.0 one is stated in THIRD_PARTY.md [1113]',
+    () {
+      final problems = <String>[];
+      final mpl = <String, Set<String>>{};
+      var walked = 0;
+      for (final package in locked) {
+        if (!package.startsWith('tom_webwork_') || _tooling.contains(package)) {
+          continue;
+        }
+        final linked = tomLinkedPackages(package, _resolved(package));
+        walked += linked.length;
+        final audit = tomAuditLicences(
+          [
+            for (final entry in linked)
+              if (!statedExceptions.containsKey(entry.name)) entry,
+          ],
+          admitted: {...TomLicence.permissive, TomLicence.mpl2},
+        );
+        problems.addAll(audit.problems.map((m) => '$package: $m'));
+        for (final entry in audit.granted.entries) {
+          if (entry.value == TomLicence.mpl2) {
+            mpl.putIfAbsent(entry.key, () => {}).add(package);
+          }
         }
       }
-    }
-    expect(walked, greaterThan(200), reason: 'the walk followed the graphs');
-    expect(problems.toSet(), isEmpty, reason: problems.toSet().join('\n'));
-    // Anti-vacuity: the one MPL dependency Webwork chose is found as MPL.
-    expect(mpl.keys, contains('appflowy_editor'));
-    final unstated = mpl.keys.where((n) => !thirdParty.contains('`$n`'));
-    expect(
-      unstated,
-      isEmpty,
-      reason:
-          'MPL-2.0 packages that THIRD_PARTY.md does not name: '
-          '${unstated.join(', ')} — state each with where its source is.',
-    );
-  });
+      expect(walked, greaterThan(200), reason: 'the walk followed the graphs');
+      expect(problems.toSet(), isEmpty, reason: problems.toSet().join('\n'));
+      // Anti-vacuity: the one MPL dependency Webwork chose is found as MPL.
+      expect(mpl.keys, contains('appflowy_editor'));
+      final unstated = mpl.keys.where((n) => !thirdParty.contains('`$n`'));
+      expect(
+        unstated,
+        isEmpty,
+        reason:
+            'MPL-2.0 packages that THIRD_PARTY.md does not name: '
+            '${unstated.join(', ')} — state each with where its source is.',
+      );
+    },
+  );
 
   test('KPASS3-L3: each stated exception is in THIRD_PARTY.md with the todo '
       'that removes it [1113]', () {

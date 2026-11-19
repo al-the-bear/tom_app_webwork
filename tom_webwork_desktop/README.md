@@ -161,7 +161,13 @@ implementation.
   root's own rules), the D36 Workspace browser's roots, filters, presets and
   boards, and the pane layout (D4 §2.2), written as they change and restored
   after the `keys` group is hydrated. With no device file the browser starts on
-  its defaults and the layout comes from the shell's.
+  its defaults and the layout comes from the shell's. The Workspace browser
+  comes from the root as a `WebworkDeviceWorkspace` — its quest folders and its
+  own binding to the device file, `WebworkDeviceWorkspace(questFolders:
+  browser.questFolders, bind: browser.bindDeviceSettings)` — so this package
+  does not depend on `tom_webwork_workspace`, and the browser root, which takes
+  it for `portable.dart`, reaches neither the Workspace browser nor the Markdown
+  editor, its Mermaid view or the webview.
 
 - **What a desktop root chooses before its first frame** — `selectWebworkFormulaBackend`
   reads the device settings file the root holds and makes the D34 §4.1 formula

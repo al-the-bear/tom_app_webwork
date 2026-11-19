@@ -706,7 +706,10 @@ class _WebworkAppState extends State<WebworkApp> {
       app: _app,
       trailWriter: _trailWriter,
       resolveTrailDirectory: _resolveTrailDirectory,
-      workspace: _workspaceBrowser,
+      workspace: WebworkDeviceWorkspace(
+        questFolders: _workspaceBrowser.questFolders,
+        bind: _workspaceBrowser.bindDeviceSettings,
+      ),
     );
     _scheduler.start();
     unawaited(_hydrate());

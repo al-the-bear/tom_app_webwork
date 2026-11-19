@@ -26,7 +26,7 @@ original authors published.
 - **Upstream:** <https://github.com/korovan-software/kpasslib>, by Vladimir
   Skorokhodov. Version 1.1.2.
 - **Modified.** `tom_kdbx_store` uses the fork, published on pub.dev as
-  [`tom_kpasslib`](https://pub.dev/packages/tom_kpasslib) `1.1.2+tom.3` from
+  [`tom_kpasslib`](https://pub.dev/packages/tom_kpasslib) `1.1.2+tom.4` from
   <https://github.com/al-the-bear/tom_kpasslib>, branch `tom/1.1.2-patches`.
   The branch is upstream 1.1.2 plus these changes:
   - 2026-11-12 — runs on the web (no `dart:io` in the library), the KDF
@@ -36,6 +36,7 @@ original authors published.
     (upstream read it inverted, so every save flipped it).
   - 2026-11-12 — KDBX 3: the XML is built in document order, so a protected
     binary keeps the protected values readable.
+  - 2026-11-19 — the auto-type types are exported.
 - **Where the changes are:** the commits on that branch after upstream's
   1.1.2. Each is a single-purpose commit.
 - **Used by:** no `tom_webwork_*` package directly. `tom_kdbx_store` (in the
@@ -147,10 +148,11 @@ original authors published.
   upstream's 2026-02-10 commit. The modified files remain under Apache-2.0.
 - **Used by:** no `tom_webwork_*` package directly. Tom Forge's
   `tom_mermaid_view` depends on it: the Markdown editor's Mermaid diagrams
-  (`tom_md_editor`, linked through `tom_webwork_workspace` by `tom_webwork_app`,
-  `tom_webwork_web` and `tom_webwork_webforge`, and through Forge's shell by
+  (`tom_md_editor`, linked through `tom_webwork_workspace` by `tom_webwork_app`
+  and `tom_webwork_webforge`, and through Forge's shell by
   `tom_webwork_forge`). The D33 script editor (`tom_dart_editor`) does not
-  reach it.
+  reach it, and neither does the browser root (`tom_webwork_web`; seam
+  BROWSER-REACH).
 
 ## Dart and Flutter packages
 
@@ -239,8 +241,8 @@ here. One transitive package is copyleft today:
   it as a Flutter asset (`assets/js/mermaid.min.js`, its licence text beside it
   in `assets/js/LICENSE`) and renders the Markdown editor's ```` ```mermaid ````
   blocks with it in a webview, so every root that links `tom_md_editor` carries
-  it: `tom_webwork_app`, `tom_webwork_web`, `tom_webwork_webforge`,
-  `tom_webwork_forge`. The build bundles Mermaid's own dependencies under MIT,
+  it: `tom_webwork_app`, `tom_webwork_webforge`, `tom_webwork_forge`. The
+  browser root (`tom_webwork_web`) does not. The build bundles Mermaid's own dependencies under MIT,
   ISC (`d3`), BSD-3-Clause (`d3-sankey`) and, for DOMPurify, MPL-2.0 or
   Apache-2.0 at the user's choice (used under Apache-2.0); the full list is in
   `tom_forge/tom_mermaid_view/THIRD_PARTY.md`.

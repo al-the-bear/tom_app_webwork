@@ -24,5 +24,6 @@ export 'src/todo_file/todo_file_board.dart';
 export 'src/todo_file/todo_file_host.dart';
 export 'src/todo_file/todo_transfer_file.dart';
 export 'src/workspace_browser.dart';
+export 'src/workspace_device_settings.dart';
 export 'src/workspace_host.dart';
 export 'src/workspace_settings.dart';

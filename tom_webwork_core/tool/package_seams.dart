@@ -587,6 +587,78 @@ List<SeamViolation> auditAgentSdkConfinement(String webworkRoot) {
 }
 
 // ---------------------------------------------------------------------------
+// Seam — the browser root's reach (BROWSER-REACH)
+// ---------------------------------------------------------------------------
+
+/// The browser composition root (D3 §5's web row).
+const browserRootPackage = 'tom_webwork_web';
+
+/// What the browser root never reaches: the D36 Workspace browser (a desktop
+/// feature), the Markdown editor it links, the Mermaid view that editor
+/// takes, and the webview fork that view needs (any `flutter_inappwebview*`).
+const browserRootBannedPackages = {
+  'tom_webwork_workspace',
+  'tom_md_editor',
+  'tom_mermaid_view',
+};
+
+/// Whether the browser root may not reach [package].
+bool isBrowserRootBanned(String package) =>
+    browserRootBannedPackages.contains(package) ||
+    package.startsWith('flutter_inappwebview');
+
+/// The browser root reaches neither the Workspace browser, the Markdown
+/// editor, the Mermaid view nor the webview, checked on its **package graph**
+/// rather than its imports. Its imports would not show it: tree-shaking drops
+/// the code of a package nothing imports, but every dependency's assets are
+/// bundled and every dependency's web plugin is registered. A browser build
+/// that reached `tom_mermaid_view` shipped `mermaid.min.js` (2.9 MB) and
+/// registered the webview's web plugin without ever showing a diagram — the
+/// path ran through `tom_webwork_desktop`'s device binding, which named the
+/// Workspace browser (webwork `d33webview2`). The graph is read from the
+/// root's resolution, so an unresolved root is a finding, not a pass.
+List<SeamViolation> auditBrowserRootReach(String webworkRoot) {
+  Pubspec? root;
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
+    if (pubspec.name == browserRootPackage) root = pubspec;
+  }
+  if (root == null) {
+    return [
+      SeamViolation(
+        'BROWSER-REACH',
+        '$browserRootPackage was not found under $webworkRoot, so its reach '
+            'was not checked; an unverified boundary is a failure, not a skip.',
+      ),
+    ];
+  }
+  final violations = <SeamViolation>[];
+  final reach = dependencyReach(root, isBanned: isBrowserRootBanned);
+  for (final entry in reach.reached.entries) {
+    violations.add(
+      SeamViolation(
+        'BROWSER-REACH',
+        '$browserRootPackage reaches ${entry.key} via '
+            '${entry.value.join(' -> ')}. The browser root has no Workspace '
+            'browser and shows no diagram, but a dependency\'s assets and web '
+            'plugins ship whether or not its code is used.',
+      ),
+    );
+  }
+  if (reach.unresolved.isNotEmpty) {
+    violations.add(
+      SeamViolation(
+        'BROWSER-REACH',
+        '$browserRootPackage has not been resolved (no .dart_tool/'
+            'package_config.json), so its hosted dependencies '
+            '${(reach.unresolved.toList()..sort()).join(', ')} cannot be '
+            'followed. Run `flutter pub get` in ${root.directory}.',
+      ),
+    );
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
 // Seam — KDBX through tom_kdbx_store (KDBX-STORE)
 // ---------------------------------------------------------------------------
 
@@ -5005,7 +5077,10 @@ List<SeamViolation> auditAiStateIndependence(String webworkRoot) {
     for (final entry in entries) {
       final name = p.basename(entry.path);
       if (entry is Directory) {
-        if (!_generatedDirectories.contains(name)) walk(entry);
+        // A probe (the skip marker) is no part of the repository's code.
+        if (!_generatedDirectories.contains(name) && !isSkipped(entry.path)) {
+          walk(entry);
+        }
         continue;
       }
       if (entry is! File) continue;
@@ -5784,7 +5859,8 @@ List<SeamViolation> auditReusablePackages(
   }
   // The modules some Webwork package names, in any dependency section.
   final usedByWebwork = {
-    for (final consumer in auditedPackagesIn(webworkRoot)) ...consumer.dependencies,
+    for (final consumer in auditedPackagesIn(webworkRoot))
+      ...consumer.dependencies,
   };
   for (final pubspec in packages) {
     final where = '$reusableTreeLabel/${p.basename(pubspec.directory)}';
@@ -6064,6 +6140,12 @@ final List<SeamAudit> seamAudits = [
   (
     label: 'REUSABLE the shared modules name no Webwork package, link anywhere',
     run: (w, _) => auditReusablePackages(w),
+  ),
+  (
+    label:
+        'BROWSER-REACH the browser root reaches no Workspace browser, '
+        'Markdown editor, Mermaid view or webview',
+    run: (w, _) => auditBrowserRootReach(w),
   ),
 ];
 

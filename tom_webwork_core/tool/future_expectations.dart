@@ -197,6 +197,8 @@ List<String> webworkPackageRoots(String webworkRoot) => [
   ).listSync()..sort((a, b) => a.path.compareTo(b.path)))
     if (entity is Directory &&
         p.basename(entity.path).startsWith('tom_webwork_') &&
-        File(p.join(entity.path, 'pubspec.yaml')).existsSync())
+        File(p.join(entity.path, 'pubspec.yaml')).existsSync() &&
+        // A probe (`buildkit_skip.yaml`) is no package of the product.
+        !File(p.join(entity.path, 'buildkit_skip.yaml')).existsSync())
       entity.path,
 ];

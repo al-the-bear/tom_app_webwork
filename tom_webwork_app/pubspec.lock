@@ -1466,7 +1466,7 @@ packages:
       path: "../../tom_ai/ai_build/tom_som_dart_runtime"
       relative: true
     source: path
-    version: "1.12.0"
+    version: "1.12.1"
   tom_sync_ui:
     dependency: transitive
     description:
