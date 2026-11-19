@@ -1,7 +1,7 @@
 /// woneprpc57 — two more seams audited, and the negative controls that make
 /// them worth having.
 ///
-/// `specification.webwork.md` §6 states **33** wave-1 integration obligations
+/// `specification.webwork.docspecs.md` §6 states **33** wave-1 integration obligations
 /// and §6.8 now classifies each as mechanical / test / prose. This file holds
 /// the two newly mechanised ones. The classification itself is the larger half
 /// of the work and lives in the spec, because a claim about what *cannot* be

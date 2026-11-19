@@ -3,7 +3,7 @@
 Webwork's continuous integration — complete, and driven by hand.
 
 License: BSD-3-Clause.
-Quest context: `_ai/quests/webwork/` (`specification.webwork.md`, conformance:
+Quest context: `_ai/quests/webwork/` (`specification.webwork.docspecs.md`, conformance:
 how the gates are run).
 
 Status: 0.4.0 — every stage runs on macOS; the Linux and Windows entry

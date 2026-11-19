@@ -148,7 +148,7 @@ rather than hardcoded, and a theme chosen before unlocking changes the screen
 for the session.
 
 See the D3 §1.3, §1.4 and §5 amendments recorded in
-`wave1.spec_technical_design.webwork.md`.
+`wave1.spec_technical_design.webwork.docspecs.md`.
 
 ## The files
 

@@ -2,7 +2,7 @@
 /// index (S4, §5), and TOC generation (S5, §6) in `tom_webwork_core`.
 ///
 /// Normative references: `spec_core_model.webwork.md` §3/§5/§6 and the
-/// per-type body schemas of `specification.webwork.md` §7.
+/// per-type body schemas of `specification.webwork.docspecs.md` §7.
 library;
 
 import 'package:test/test.dart';

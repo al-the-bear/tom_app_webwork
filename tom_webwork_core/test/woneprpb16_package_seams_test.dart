@@ -1,9 +1,9 @@
 /// woneprpb16 — the package boundaries of the arc, checked and *proved to be
 /// checkable*.
 ///
-/// The arc states the package rules in prose (`specification.webwork.md` §5
+/// The arc states the package rules in prose (`specification.webwork.docspecs.md` §5
 /// and obligations S26 and S8; `wave1.spec_forge_integration.webwork.md` §8;
-/// `wave1.spec_core_model.webwork.md` §2.3). One of
+/// `wave1.spec_core_model.webwork.docspecs.md` §2.3). One of
 /// them was quietly undone by a single `export` line and nobody noticed for a
 /// wave, which is the whole reason `tool/package_seams.dart` exists.
 ///

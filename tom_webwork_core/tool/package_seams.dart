@@ -1,6 +1,6 @@
 /// The package-boundary audit (woneprpb16).
 ///
-/// The arc states four package boundaries in prose (`specification.webwork.md`
+/// The arc states four package boundaries in prose (`specification.webwork.docspecs.md`
 /// §5 and obligation S26; `wave1.spec_forge_integration.webwork.md` §8). Prose
 /// is how the first one was lost: the GitHub backend was exported from the
 /// default core barrel as well as its own entry point, which linked

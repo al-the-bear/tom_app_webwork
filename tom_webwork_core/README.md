@@ -1063,7 +1063,7 @@ settings object, and has one spelling (`WebworkPreferences.excludedKey`, which
 exists to be rejected); and `AgentInvocation.withScriptExecution` is
 called from `tom_webwork_ui`'s grant dialog and nowhere else, so no token,
 setting or origin has a call site to arrive through (D35 §5.2, §6.7) —
-and the scripting framing vocabulary described next. `specification.webwork.md` §6.8
+and the scripting framing vocabulary described next. `specification.webwork.docspecs.md` §6.8
 classifies all 33 integration seams as mechanical, test or prose, so a seam that
 is *not* audited says so rather than being missing.
 

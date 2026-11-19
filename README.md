@@ -101,4 +101,4 @@ The work of others that Webwork is built on, including the forks it
 modifies, is listed with its terms in [`THIRD_PARTY.md`](THIRD_PARTY.md).
 
 Quest context: `_ai/quests/webwork/` — start with `overview.webwork.md` and
-`specification.webwork.md`.
+`specification.webwork.docspecs.md`.
