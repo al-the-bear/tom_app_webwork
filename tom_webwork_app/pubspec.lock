@@ -1496,6 +1496,13 @@ packages:
       relative: true
     source: path
     version: "0.2.0"
+  tom_ui_controls:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_ui_controls"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_ui_support:
     dependency: transitive
     description:
