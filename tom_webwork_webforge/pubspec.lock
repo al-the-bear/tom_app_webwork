@@ -1666,13 +1666,6 @@ packages:
       relative: true
     source: path
     version: "0.0.1"
-  tom_forge_ui_testing:
-    dependency: transitive
-    description:
-      path: "../../tom_forge/tom_forge_ui_testing"
-      relative: true
-    source: path
-    version: "0.1.0"
   tom_formula:
     dependency: transitive
     description:
