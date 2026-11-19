@@ -1659,6 +1659,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  tom_forge_office_editors:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_forge_office_editors"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_forge_pdf_editors:
     dependency: transitive
     description:
@@ -1735,15 +1742,15 @@ packages:
       path: "../../tom_ai/kdbx_store"
       relative: true
     source: path
-    version: "0.2.5"
+    version: "0.2.6"
   tom_kpasslib:
     dependency: transitive
     description:
       name: tom_kpasslib
-      sha256: f300f72540689f0c414a086b855e68b640be59e5fa1928d582318744bb7eab1e
+      sha256: "63d384e312bcfa9a6968168a2ff4847b21fa998f2dbcdfd922ebaf70afdeac31"
       url: "https://pub.dev"
     source: hosted
-    version: "1.1.2+tom.3"
+    version: "1.1.2+tom.4"
   tom_llm:
     dependency: transitive
     description:
@@ -1765,6 +1772,20 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  tom_office_editor:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_office_editor"
+      relative: true
+    source: path
+    version: "0.4.0"
+  tom_office_protocol:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_office_protocol"
+      relative: true
+    source: path
+    version: "0.4.0"
   tom_pdf_editor:
     dependency: transitive
     description:
