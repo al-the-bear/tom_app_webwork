@@ -1631,6 +1631,13 @@ packages:
       relative: true
     source: path
     version: "1.0.0+1"
+  tom_forge_code_editors:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_forge_code_editors"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_forge_core:
     dependency: transitive
     description:
@@ -1652,10 +1659,31 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  tom_forge_platform_secrets:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_forge_platform_secrets"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_forge_quests:
     dependency: transitive
     description:
       path: "../../tom_forge/tom_forge_quests"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_forge_shell:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_forge_shell"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_forge_terminal:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_forge_terminal"
       relative: true
     source: path
     version: "0.1.0"

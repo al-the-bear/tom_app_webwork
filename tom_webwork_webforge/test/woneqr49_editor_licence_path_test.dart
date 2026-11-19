@@ -4,8 +4,9 @@
 ///
 /// "No `tom_webwork_*` package may depend on a package that carries no
 /// licence grant." D33 records the editor's path as resolved — every Tom Forge
-/// package BSD-3-Clause, the webview fork Apache-2.0 — and this is what keeps
-/// that sentence true: it reads the `LICENSE` file of every package reached
+/// package BSD-3-Clause, and no webview: the Mermaid view and its webview fork
+/// are in `tom_mermaid_view`, which the editor does not reach — and this is
+/// what keeps that sentence true: it reads the `LICENSE` file of every package reached
 /// from `tom_dart_editor`, transitively, and fails on one that is missing or
 /// that does not grant permissive terms.
 ///
@@ -26,14 +27,14 @@ void main() {
       final path = tomLinkedPackages('tom_dart_editor', packages);
       final names = path.map((e) => e.name).toSet();
 
-      // Anti-vacuity: the four packages D33 names are on the path walked.
+      // Anti-vacuity: the Tom packages D33 names are on the path walked.
       expect(
           names,
           containsAll([
             'tom_dart_editor',
             'tom_editors_shared',
             'tom_forge_core',
-            'flutter_inappwebview',
+            'tom_undo',
           ]));
 
       final audit = tomAuditLicences(path, admitted: TomLicence.permissive);
@@ -48,12 +49,12 @@ void main() {
       ]) {
         expect(audit.granted[forge], TomLicence.bsd3, reason: forge);
       }
-      expect(audit.granted['flutter_inappwebview'], TomLicence.apache2);
-      for (final platform
-          in names.where((n) => n.startsWith('flutter_inappwebview_'))) {
-        expect(audit.granted[platform], TomLicence.apache2,
-            reason: platform);
-      }
+      expect(
+        names.where((n) => n.startsWith('flutter_inappwebview')),
+        isEmpty,
+        reason: 'The script editor brings no webview: the Mermaid view and '
+            'the webview fork are in tom_mermaid_view.',
+      );
     });
 
   });
