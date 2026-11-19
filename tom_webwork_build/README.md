@@ -68,7 +68,7 @@ they run once, in `:ui`, where a red is reported beside the folders that hold
 the evidence. The packages are found by the tags their test files declare, so
 a new golden or flow suite joins the stage by being tagged. How to read, add
 and regenerate them is in the repository's development guidelines,
-`_copilot_guidelines/ui_testing.md`.
+`_agent_guidelines/ui_testing.md`.
 
 **`:web` owns the web build; `:test` does not repeat it.** The web package's
 suite carries `web_build_test.dart`, which runs the same release build when

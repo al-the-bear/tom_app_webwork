@@ -1041,7 +1041,7 @@ literal, or declares a block of its own; neither set has a `script` member —
 `setState`, after an `await` with no `mounted` check between — through a
 getter or a parameterless method as well as directly, which is the half
 `use_build_context_synchronously` does not see
-(`app_webwork/_copilot_guidelines/context_across_await.md`) —
+(`app_webwork/_agent_guidelines/context_across_await.md`) —
 **PREFIX**, D2 §1.1/§1.2: every public type the five entry points export is
 named `Webwork…` and every public function `webwork…`, except the names
 another specification fixes (D34's `Formula*` types, `formula*` library
@@ -1089,7 +1089,7 @@ The package READMEs are audited the same way, by a test rather than a tool:
 `test/woneqrc10_readme_claims_test.dart` holds every API-shaped name a README
 puts in backticks to the code its package can reach, and the repository
 README's packages table to the package directories
-(`_copilot_guidelines/readme_claims.md`).
+(`_agent_guidelines/readme_claims.md`).
 
 ```bash
 dart run tool/check_package_seams.dart           # the forty-three boundaries

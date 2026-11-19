@@ -450,7 +450,7 @@ The manual CI runs both, and only on macOS: `tom_webwork_build/ci.sh :ui`
 selects every test tagged `golden` or `ui-flow` and names the folders that
 hold the failure diffs and the screenshots; `:test` leaves those tests out.
 How to add a golden case or a flow step is in the repository's development
-guidelines, `_copilot_guidelines/ui_testing.md`.
+guidelines, `_agent_guidelines/ui_testing.md`.
 
 ## What only this package can test
 

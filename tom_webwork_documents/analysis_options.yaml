@@ -35,6 +35,6 @@ include: package:lints/recommended.yaml
 linter:
   rules:
     # A Future is awaited or `unawaited(...)` — see
-    # _copilot_guidelines/futures_in_tests.md at the repository root.
+    # _agent_guidelines/futures_in_tests.md at the repository root.
     - unawaited_futures
     - discarded_futures
