@@ -36,3 +36,4 @@ flutter:
     - assets/page/markdownBrowser/
     - assets/page/shared/
     - assets/page/vendor/
+    - assets/spec/

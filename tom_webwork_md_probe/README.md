@@ -60,6 +60,14 @@ out of buildkit's scans, Webwork's manual CI and the seam audit.
   menu, *Comment* in the selection's menu, *Edit* tracked, question blocks
   with options and an answer field.
 - **Copied from `tom_md_editor`** — `md_link_resolver.dart`, unchanged.
+- **TomSpecs YAML (probe 3, webwork todo `02a_woneb6`)** —
+  `md_spec_yaml.dart` and `md_spec_yaml_view.dart` show a `*.tomspecs.yaml`
+  as its Markdown rendition, made in memory, and write each decision into the
+  document value behind the block, encoding the YAML again (no rendition file).
+  `tool/copy_spec.sh` copies the TomSpecs model (11 MB) and the sample into
+  `assets/spec/`, untracked; then the *YAML sample* button shows it and the
+  `yaml` step measures it. `test/route2_yaml_test.dart` reads both straight
+  from the workspace.
 - **The measurements** — `route2_runner.dart`: render, scrolling, edit
   latency, the decisions held to the runtime, memory with several views, and
   on a phone touch, selection and the keyboard. `test/route2_test.dart` and

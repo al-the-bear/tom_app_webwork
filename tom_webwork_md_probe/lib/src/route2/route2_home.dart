@@ -13,6 +13,8 @@ import 'package:flutter/services.dart';
 import '../fixtures.dart';
 import '../platform/web_support.dart';
 import 'md_browser_view.dart';
+import 'md_spec_yaml.dart';
+import 'md_spec_yaml_view.dart';
 import 'route2_runner.dart';
 
 const bool _auto = bool.fromEnvironment('PROBE_AUTO');
@@ -67,6 +69,22 @@ class _Route2HomeState extends State<Route2Home> implements Route2Surface {
     if (_exit && !kIsWeb) await SystemNavigator.pop();
   }
 
+  /// Probe 3: the TomSpecs YAML sample as its rendition, decisions written
+  /// back into the YAML in memory.
+  Future<void> _openYaml() async {
+    final assets = await mdLoadSpecAssets();
+    if (!mounted) return;
+    if (assets == null) {
+      setState(() => _status = 'No assets/spec: run tool/copy_spec.sh');
+      return;
+    }
+    final session = MdSpecYamlSession(
+      MdSpecYamlDocument.load(assets.$1, assets.$2),
+    );
+    setState(() => _status = 'TomSpecs YAML through its rendition (in memory)');
+    await show([session.controller]);
+  }
+
   @override
   Future<List<ScrollController>> show(
     List<MdBrowserController> controllers,
@@ -102,6 +120,10 @@ class _Route2HomeState extends State<Route2Home> implements Route2Surface {
               children: [
                 const SizedBox(width: 8),
                 Expanded(child: Text(_status, overflow: TextOverflow.ellipsis)),
+                TextButton(
+                  onPressed: _running ? null : _openYaml,
+                  child: const Text('YAML sample'),
+                ),
                 TextButton(
                   onPressed: _running ? null : _measure,
                   child: const Text('Measure'),

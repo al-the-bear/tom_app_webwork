@@ -49,3 +49,7 @@ app.*.map.json
 
 # Application package: its pubspec.lock is tracked (al_the_bear tom_app_locks, todo oqa2).
 !/pubspec.lock
+
+# Probe 3's model and sample, copied by tool/copy_spec.sh (11 MB; not tracked).
+/assets/spec/*.json
+/assets/spec/*.yaml

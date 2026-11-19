@@ -86,9 +86,21 @@ class MdBrowserController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Where a block's new text goes instead of this document's lines: set
+  /// for a rendition (probe 3), which writes it into the document value
+  /// behind the block and answers the new rendition to show.
+  DecisionResult Function(MdBlock block, String newText)? writer;
+
   DecisionResult _apply(MdBlock block, DecisionResult r) {
-    if (r.ok) replaceBlock(block, r.text!);
-    return r;
+    if (!r.ok) return r;
+    final write = writer;
+    if (write == null) {
+      replaceBlock(block, r.text!);
+      return r;
+    }
+    final shown = write(block, r.text!);
+    if (shown.ok) load(shown.text!);
+    return shown;
   }
 
   DecisionResult decide(MdBlock block, MdInlineMark mark, MdMarkDecision d) =>

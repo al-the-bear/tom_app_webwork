@@ -27,6 +27,8 @@ import 'md_blocks.dart';
 import 'md_browser_view.dart';
 import 'md_inline.dart';
 import 'md_review_engine.dart';
+import 'md_spec_yaml.dart';
+import 'md_spec_yaml_view.dart';
 import 'route2_home.dart';
 
 class Route2Runner {
@@ -79,6 +81,7 @@ class Route2Runner {
     await step('scroll', _scroll);
     await step('edits', _edits);
     await step('decisions', _decisions);
+    await step('yaml', _yaml);
     if (_phone) await step('touch', _touch);
     await surface.show(const []);
     result['errors'] = errors;
@@ -475,6 +478,101 @@ class Route2Runner {
       'passed': checks.values.where((v) => v).length,
       'of': checks.length,
     };
+  }
+
+  /// Probe 3: a `*.tomspecs.yaml` reviewed through its rendition — load,
+  /// render, and a mark decision, a comment and an answer written back into
+  /// the YAML in memory.
+  Future<void> _yaml() async {
+    final out = <String, Object?>{};
+    var sw = Stopwatch()..start();
+    final assets = await mdLoadSpecAssets();
+    if (assets == null) {
+      result['yaml'] = {'skipped': 'no assets/spec (run tool/copy_spec.sh)'};
+      return;
+    }
+    out['modelAndFixtureMs'] = _ms(sw.elapsed);
+    final (model, fixture) = assets;
+    out['yamlChars'] = fixture.length;
+    sw = Stopwatch()..start();
+    final doc = MdSpecYamlDocument.load(model, fixture);
+    out['decodeMs'] = _ms(sw.elapsed);
+    sw = Stopwatch()..start();
+    final session = MdSpecYamlSession(doc, author: 'probe');
+    out['renderAndEncodeMs'] = _ms(sw.elapsed);
+    final c = session.controller;
+    out['renditionLines'] = c.lineCount;
+    out['blocks'] = c.blocks.length;
+    sw = Stopwatch()..start();
+    await surface.show([c]);
+    await WidgetsBinding.instance.endOfFrame;
+    out['firstFrameMs'] = _ms(sw.elapsed);
+
+    final ops = <String, Object?>{};
+    Future<void> timed(
+      String name,
+      int index,
+      DecisionResult Function() body,
+    ) async {
+      c.scrollToBlock(index);
+      for (var i = 0; i < 4; i++) {
+        await WidgetsBinding.instance.endOfFrame;
+      }
+      final sw = Stopwatch()..start();
+      final r = body();
+      final engine = _ms(sw.elapsed);
+      await WidgetsBinding.instance.endOfFrame;
+      ops[name] = {
+        'ok': r.ok,
+        if (!r.ok) 'reason': r.reason,
+        'totalMs': engine,
+        'untilShownMs': _ms(sw.elapsed),
+        ...session.last.toJson(),
+      };
+    }
+
+    final markAt = c.blocks.indexWhere(
+      (b) => b.kind == MdBlockKind.paragraph && b.text.contains('{@bob '),
+    );
+    final markBlock = c.blocks[markAt];
+    final mark = c
+        .inline(markBlock)
+        .firstWhere((s) => s.mark?.isChange ?? false)
+        .mark!;
+    await timed(
+      'decide',
+      markAt,
+      () => c.decide(markBlock, mark, MdMarkDecision.accept),
+    );
+    final plainAt = c.blocks.indexWhere(
+      (b) =>
+          b.kind == MdBlockKind.paragraph &&
+          !b.text.contains('{') &&
+          b.text.length > 80 &&
+          doc.valueOf(b.text, section: session.sectionAt(b.startLine)) != null,
+    );
+    final plain = c.blocks[plainAt];
+    final passage = plain.text.split(' ').take(3).join(' ');
+    await timed(
+      'comment',
+      plainAt,
+      () => c.commentPassage(plain, 0, passage.length, 'Too vague.'),
+    );
+    final qAt = c.blocks.indexWhere((b) => b.kind == MdBlockKind.question);
+    final q = c.blocks[qAt];
+    await timed('answer', qAt, () => c.answer(q, '(a) yes'));
+
+    // What the YAML holds now, read back by the runtime.
+    final back = MdSpecYamlDocument.load(model, session.yaml).annotations;
+    out['ops'] = ops;
+    out['writtenBack'] = {
+      'markDecided': !session.yaml.contains('{@bob '),
+      'comment': back.listMarks().any(
+        (m) => m.comment == 'Too vague.' && m.authors.contains('probe'),
+      ),
+      'answer': back.list().any((a) => a.id == 'PQ-1' && a.answer == '(a) yes'),
+    };
+    result['yaml'] = out;
   }
 
   Future<void> _memory() async {
