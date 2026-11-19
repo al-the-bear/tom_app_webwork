@@ -164,6 +164,21 @@ void main() {
       };
 
   group('woneprpb16 package boundaries — the real tree', () {
+    test('WONEB4-SKIP: a probe (buildkit_skip.yaml) is no package the audits '
+        'walk', () {
+      final probe = p.join(webworkRoot, 'tom_webwork_md_probe');
+      expect(isSkipped(probe), isTrue,
+          reason: 'the MD Browser probe carries the skip marker');
+      expect(
+        auditedPackagesIn(webworkRoot).map((x) => x.name),
+        isNot(contains('tom_webwork_md_probe')),
+      );
+      expect(
+        auditedPackagesIn(webworkRoot).map((x) => x.name),
+        contains('tom_webwork_core'),
+      );
+    });
+
     test(
         'WONEPRPB16-1: no content-type package depends on another (arc §5) '
         '[0803]', () {

@@ -1,0 +1,82 @@
+# tom_webwork_md_probe
+
+Feasibility probe 1 of Webwork's review (idea webwork_redesign, part-review,
+webwork todo `02a_woneb4`): the Tom AI extension's MD Browser page, shown in
+Webwork's webview fork (`tom_ai/xternal/tom_flutter_inappwebview`) and answered
+by a host written in Dart, measured on every platform Webwork runs on. The
+figures are in the webwork quest's `md_browser_probe.webwork.md` (*Route 1*).
+
+A probe, not a product: `publish_to: none`, and `buildkit_skip.yaml` keeps it
+out of buildkit's scans, Webwork's manual CI and the seam audit.
+
+## What it is
+
+- **The page** — `assets/page/`, copied from the extension's checkout by
+  `tool/copy_page.cjs` (its `index.html` rendered once with the extension's own
+  composition; `SOURCE.txt` names the commit). At run time
+  `lib/src/page_assets.dart` inlines the files into one HTML string, puts the
+  host bridge and the theme in front of the page's scripts and fills
+  `window.__INIT__` (protocol version 1, all six capabilities).
+- **The transport** — page → host through the webview's JavaScript handler
+  (`callHandler('tomPage', json)`), on the web through `window.parent.postMessage`;
+  host → page as `message` events (`evaluateJavascript('window.postMessage(…)')`).
+  `lib/src/bridge_script.dart`.
+- **The host** — `lib/src/host.dart` answers every page → host message of
+  `doc/md_browser_page_protocol.md`. The text-changing decisions —
+  the guarded line edit and the inline marks — are `lib/src/decisions.dart`,
+  through `tom_som_dart_runtime`; `test/decisions_test.dart` holds them to the
+  extension's own TypeScript answers (`test/fixtures/decisions.json`, written by
+  `tool/decision_fixture.cjs`).
+- **How the page is loaded** — `loadData` on macOS, iOS, Android and Linux; a
+  file URL on Windows (WebView2's `NavigateToString` refuses more than 2 MB, and
+  the inlined page is larger); a same-origin blob URL on the web (an iframe's
+  `data:` URL is capped near 2 MB).
+- **The measurements** — `lib/src/measure.dart`: load and first render of a
+  small and a large SOM document, scrolling, the round trip of a message and of
+  an edit, every protocol message both ways with 1 KiB, 1 MiB and 4 MiB
+  payloads, every text-changing decision through the page, memory with one,
+  three and five panels, and on a phone touch, selection and the keyboard.
+
+## Running it
+
+```sh
+node tool/copy_page.cjs        # after the page changed (npm run compile in the extension first)
+node tool/decision_fixture.cjs # the same, for the decisions' reference answers
+flutter test                   # the host and the decisions
+```
+
+A measured run builds the app with `--dart-define=PROBE_AUTO=true` (and
+`--dart-define=PROBE_EXIT=true` on a desktop) and drives it with
+`tool/run_probe.py <platform> --out <file>`, which samples the webview's own
+processes and, on Android, touches the screen by `adb`:
+
+| Platform | Build | Run |
+| --- | --- | --- |
+| macOS | `flutter build macos --release --dart-define=…` | `python3 tool/run_probe.py macos` |
+| Linux | `flutter build linux --release --dart-define=…` (WPE WebKit installed) | `DISPLAY=:10 python3 tool/run_probe.py linux` |
+| Windows | NuGet on the PATH; `subst W:` for the container, then `flutter build windows --release --dart-define=…` from `W:` (below) | `py -3 tool/run_probe.py windows`, logged on to the desktop |
+| iOS simulator | `flutter build ios --simulator --debug --dart-define=…` (Flutter builds the simulator in debug only), `xcrun simctl install booted build/ios/iphonesimulator/Runner.app` | `python3 tool/run_probe.py ios` (reads the unified log) |
+| Android emulator | `flutter build apk --release --dart-define=…`, `adb install …` | `python3 tool/run_probe.py android` |
+| Web | `flutter build web --release` | `python3 tool/run_probe.py web` (opens Chrome with a profile of its own) |
+
+What each platform needs:
+
+- **Windows** — the fork's plugin runs `nuget install` while it builds, so
+  NuGet must be on the PATH. Under the workspace's path its object files pass
+  the 260-character limit, so build from a drive letter mapped to the
+  container (`cmd //c "subst W: C:\\…\\tom_agent_container"`, then `subst W:
+  /d`). WebView2 needs an interactive desktop: run it logged on to the
+  machine, not from SSH.
+- **macOS** — the sandboxed app carries `com.apple.security.network.client`,
+  which WKWebView needs even for local content.
+- **Android** — the manifest carries the `INTERNET` permission, which the
+  fork requires when it creates a webview. On the emulator, use
+  `-gpu swiftshader_indirect` if the host GPU draws nothing.
+- **Linux** — WPE WebKit installed (the fork's `WPE_BACKEND.md`); a display
+  (`DISPLAY`).
+- **Web** — `web/index.html` loads the fork's `web_support.js`.
+
+`--dart-define=PROBE_ONLY=memory,touch` runs only the steps named;
+`--dart-define=PROBE_VERBOSE=true` prints what happens to each panel.
+
+Started by a person, never scheduled.

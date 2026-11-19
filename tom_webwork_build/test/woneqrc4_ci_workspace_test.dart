@@ -34,6 +34,10 @@ void main() {
       // A package in a folder that is not a tom_webwork_* package: not ours.
       writeFile(root, 'reusable/tom_kit/pubspec.yaml', _dartPubspec);
       Directory(p.join(root.path, 'tom_webwork_empty')).createSync();
+      // A probe: measured by hand, skipped like buildkit's scans skip it.
+      writeFile(root, 'tom_webwork_probe/pubspec.yaml', _flutterPubspec);
+      writeFile(root, 'tom_webwork_probe/test/x_test.dart', '');
+      writeFile(root, 'tom_webwork_probe/buildkit_skip.yaml', '# a probe\n');
     });
 
     test('WONEQRC4-1: finds the packages, nested suites included, sorted', () {
@@ -80,15 +84,20 @@ void main() {
 
     test('WONEQRC4-4: discovery reaches every package (anti-vacuity)', () {
       final names = ws.discoverPackages().map((x) => x.name).toList();
-      // Every top-level tom_webwork_* directory with a pubspec is in the list.
+      // Every top-level tom_webwork_* directory with a pubspec is in the
+      // list, but a probe (`buildkit_skip.yaml`).
+      bool skipped(Directory d) =>
+          File(p.join(d.path, 'buildkit_skip.yaml')).existsSync();
       final dirs = [
         for (final e in Directory(ws.repoRoot).listSync())
           if (e is Directory &&
               p.basename(e.path).startsWith('tom_webwork_') &&
-              File(p.join(e.path, 'pubspec.yaml')).existsSync())
+              File(p.join(e.path, 'pubspec.yaml')).existsSync() &&
+              !skipped(e))
             p.basename(e.path),
       ];
       expect(names, containsAll(dirs));
+      expect(names, isNot(contains('tom_webwork_md_probe')));
       expect(
         names,
         containsAll([

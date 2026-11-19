@@ -398,7 +398,7 @@ List<SeamViolation> auditContentTypeIndependence(String webworkRoot) {
 /// direction, a second package that declares an interpreter.
 List<SeamViolation> auditInterpreterConfinement(String webworkRoot) {
   final violations = <SeamViolation>[];
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     final offending =
         pubspec.dependencies.intersection(interpreterPackages).toList()..sort();
     if (offending.isEmpty) continue;
@@ -460,7 +460,7 @@ List<SeamViolation> auditConditionLowering(String webworkRoot) {
     r'\bTomPropertyPredicate\b',
   );
   var lowered = false;
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     final lib = Directory(p.join(pubspec.directory, 'lib'));
     if (!lib.existsSync()) continue;
@@ -549,7 +549,7 @@ List<SeamViolation> auditAgentSdkConfinement(String webworkRoot) {
   final violations = <SeamViolation>[];
   const permitted = {agentSdkWiringPackage, ...compositionRootPackages};
   var wiringImports = false;
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     final lib = Directory(p.join(webworkRoot, pubspec.name, 'lib'));
     if (!lib.existsSync()) continue;
     final importers = <String>{};
@@ -597,6 +597,23 @@ const kdbxFormatPackages = {'tom_kpasslib', 'kpasslib', 'tom_kdbx', 'kdbx'};
 /// The one package Webwork reaches KDBX through.
 const kdbxStorePackage = 'tom_kdbx_store';
 
+/// The marker of a folder no audit walks: `buildkit_skip.yaml`, the file the
+/// workspace's buildkit scans already honour. A probe (`tom_webwork_md_probe`)
+/// carries it: it is measured, not shipped, so the product's seams do not
+/// bind it.
+const skipMarker = 'buildkit_skip.yaml';
+
+/// Whether the folder [directory] holds the [skipMarker].
+bool isSkipped(String directory) =>
+    File(p.join(directory, skipMarker)).existsSync();
+
+/// The packages directly under [webworkRoot], those holding the
+/// [skipMarker] left out.
+List<Pubspec> auditedPackagesIn(String webworkRoot) => [
+  for (final pubspec in packagesIn(webworkRoot))
+    if (!isSkipped(pubspec.directory)) pubspec,
+];
+
 /// Folders a package walk never enters: generated output, tool scratch and
 /// dependency caches hold no source of the package's own.
 const _unwalkedFolders = {
@@ -613,6 +630,7 @@ const _unwalkedFolders = {
 List<Pubspec> _packagesUnder(String root) {
   final found = <Pubspec>[];
   void visit(Directory dir) {
+    if (isSkipped(dir.path)) return;
     final pubspec = Pubspec.read(dir.path);
     if (pubspec != null) found.add(pubspec);
     for (final child in dir.listSync().whereType<Directory>()) {
@@ -984,7 +1002,7 @@ List<SeamViolation> auditWritePath(String webworkRoot) {
       p.normalize(p.join(webworkRoot, 'tom_webwork_core', relative)),
   };
 
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     for (final sub in const ['lib', 'test', 'tool', 'example']) {
       final dir = Directory(p.join(pubspec.directory, sub));
@@ -1175,7 +1193,7 @@ List<SeamViolation> auditReversalPath(String webworkRoot) {
     p.join(webworkRoot, 'tom_webwork_core', 'lib', 'src', 'model'),
   );
 
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     final lib = Directory(p.join(pubspec.directory, 'lib'));
     if (!lib.existsSync()) continue;
@@ -1272,7 +1290,7 @@ List<SeamViolation> _auditNonRecordingWrites(String webworkRoot) {
     r'\.(' + nonRecordingWriteAllowList.keys.join('|') + r')\b',
   );
 
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     for (final sub in const ['lib', 'test', 'tool', 'example']) {
       final dir = Directory(p.join(pubspec.directory, sub));
@@ -1385,7 +1403,7 @@ List<SeamViolation> _auditInverseConstruction(String webworkRoot) {
     p.join(webworkRoot, 'tom_webwork_core', 'lib/src/model/document.dart'),
   );
 
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     for (final scope in const ['lib', 'example']) {
       final dir = Directory(p.join(pubspec.directory, scope));
@@ -1511,7 +1529,7 @@ List<SeamViolation> auditFramingVocabulary(String webworkRoot) {
   final violations = <SeamViolation>[];
   final files = <String>[];
 
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     final lib = Directory(p.join(pubspec.directory, 'lib'));
     if (!lib.existsSync()) continue;
@@ -1715,7 +1733,7 @@ List<SeamViolation> auditAnnotationBackendChoice(String webworkRoot) {
 
   final named = RegExp('\\b(${{...stores, ...codecs}.join('|')})\\b');
 
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     final name = pubspec.name;
     if (!name.startsWith('tom_webwork_')) continue;
     if (name == 'tom_webwork_core') continue; // declares them
@@ -1784,7 +1802,7 @@ List<SeamViolation> auditSingleWalk(String webworkRoot) {
   );
 
   var homeNames = false;
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     final lib = Directory(p.join(pubspec.directory, 'lib'));
     if (!lib.existsSync()) continue;
@@ -2069,7 +2087,7 @@ List<SeamViolation> auditClosedBlockSet(String webworkRoot) {
   final builder = RegExp(r'\bclass\s+\w+\s+extends\s+BlockComponentBuilder\b');
   final namesTheSet = RegExp(r'\bWebworkBlockType\.|\bwebworkEmbedBlockType\b');
 
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     final lib = Directory(p.join(pubspec.directory, 'lib'));
     if (!lib.existsSync()) continue;
@@ -2170,7 +2188,7 @@ List<SeamViolation> auditTestSupportSharing(
   );
   var scanned = 0;
 
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     final name = p.basename(pubspec.directory);
 
@@ -2439,7 +2457,7 @@ List<SeamViolation> auditContextAcrossAwait(String webworkRoot) {
   var scanned = 0;
   var sawAGetterReader = false;
 
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     final lib = Directory(p.join(pubspec.directory, 'lib'));
     if (!lib.existsSync()) continue;
@@ -2554,7 +2572,7 @@ List<SeamViolation> auditFormulaEngineHome(
     '(?:class|enum|mixin|typedef|extension\\s+type)\\s+($names)\\b',
     multiLine: true,
   );
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     final lib = Directory(p.join(pubspec.directory, 'lib'));
     if (!lib.existsSync()) continue;
@@ -2696,7 +2714,7 @@ List<SeamViolation> auditCalendarModelHome(
     multiLine: true,
   );
   var scanned = 0;
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     final lib = Directory(p.join(pubspec.directory, 'lib'));
     if (!lib.existsSync()) continue;
@@ -2826,7 +2844,7 @@ List<SeamViolation> auditTodoModelHome(
     multiLine: true,
   );
   var scanned = 0;
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     final lib = Directory(p.join(pubspec.directory, 'lib'));
     if (!lib.existsSync()) continue;
@@ -2974,7 +2992,7 @@ List<SeamViolation> auditFileSystemHome(
     multiLine: true,
   );
   var scanned = 0;
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     final lib = Directory(p.join(pubspec.directory, 'lib'));
     if (!lib.existsSync()) continue;
@@ -3114,7 +3132,7 @@ List<SeamViolation> auditFileEditorHome(
     multiLine: true,
   );
   var scanned = 0;
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     final lib = Directory(p.join(pubspec.directory, 'lib'));
     if (!lib.existsSync()) continue;
@@ -3249,7 +3267,7 @@ List<SeamViolation> auditUiHelperHome(
     multiLine: true,
   );
   var scanned = 0;
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     for (final tree in ['lib', 'test']) {
       final lib = Directory(p.join(pubspec.directory, tree));
@@ -3426,7 +3444,7 @@ List<SeamViolation> auditTestSupportHome(
     multiLine: true,
   );
   var scanned = 0;
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     for (final tree in ['lib', 'test']) {
       final dir = Directory(p.join(pubspec.directory, tree));
@@ -3550,7 +3568,7 @@ List<SeamViolation> auditToolingHome(String webworkRoot, String workspaceRoot) {
   };
   final violations = <SeamViolation>[];
   var scanned = 0;
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     for (final tree in ['lib', 'tool', 'test']) {
       final dir = Directory(p.join(pubspec.directory, tree));
@@ -3682,7 +3700,7 @@ List<SeamViolation> auditD4rtHostHome(
   };
   final violations = <SeamViolation>[];
   var scanned = 0;
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     for (final tree in ['lib', 'test']) {
       final dir = Directory(p.join(pubspec.directory, tree));
@@ -3745,7 +3763,7 @@ List<SeamViolation> auditReferenceConstruction(String webworkRoot) {
   const home = 'tom_webwork_core';
 
   var scanned = 0;
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     if (pubspec.name == home) continue;
     final lib = Directory(p.join(pubspec.directory, 'lib'));
@@ -3833,7 +3851,7 @@ List<SeamViolation> auditAnnotationAuthoringPath(String webworkRoot) {
   final call = RegExp(r'\.(' + mutators.join('|') + r')\s*\(');
 
   var scanned = 0;
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     final lib = Directory(p.join(pubspec.directory, 'lib'));
     if (!lib.existsSync()) continue;
@@ -3927,7 +3945,7 @@ List<SeamViolation> auditStoreTransportHooks(String webworkRoot) {
   );
 
   var found = 0;
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     final lib = Directory(p.join(pubspec.directory, 'lib'));
     if (!lib.existsSync()) continue;
@@ -4042,7 +4060,7 @@ List<SeamViolation> auditFormulaCatalogDispatch(
   var homeSeen = false;
   final home = p.normalize(p.join(workspaceRoot, formulaCatalogHome));
   final roots = <(String, String)>[
-    for (final pubspec in packagesIn(webworkRoot))
+    for (final pubspec in auditedPackagesIn(webworkRoot))
       if (pubspec.name.startsWith('tom_webwork_'))
         (pubspec.name, p.join(pubspec.directory, 'lib')),
     ('tom_formula', p.join(workspaceRoot, formulaEngineHome)),
@@ -4131,7 +4149,7 @@ List<SeamViolation> auditScriptToolSet(String webworkRoot) {
   var scanned = 0;
   var derivedSeen = false;
 
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (pubspec.name != interpreterHostPackage) continue;
     final lib = Directory(p.join(pubspec.directory, 'lib'));
     if (!lib.existsSync()) continue;
@@ -4341,7 +4359,7 @@ List<SeamViolation> auditTestRootDerivation(
   final violations = <SeamViolation>[];
   var scanned = 0;
 
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     final tests = Directory(p.join(pubspec.directory, 'test'));
     if (!tests.existsSync()) continue;
@@ -4482,7 +4500,7 @@ List<SeamViolation> auditIndexContract(
   final instances = <String>[];
   final declared = <String>{};
 
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     final lib = Directory(p.join(pubspec.directory, 'lib'));
     if (!lib.existsSync()) continue;
@@ -4660,7 +4678,7 @@ class SpawningTestFile {
 List<String> externalPathLibraries(String webworkRoot) {
   final root = p.normalize(p.absolute(webworkRoot));
   final found = <String>{};
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     for (final path in pubspec.pathDependencies.values) {
       final dir = p.normalize(p.absolute(p.join(pubspec.directory, path)));
@@ -4683,7 +4701,7 @@ List<String> externalPathLibraries(String webworkRoot) {
 /// spawning test, whichever package either lives in.
 List<SpawningTestFile> spawningTestFiles(String webworkRoot) {
   final packages = [
-    for (final pubspec in packagesIn(webworkRoot))
+    for (final pubspec in auditedPackagesIn(webworkRoot))
       if (pubspec.name.startsWith('tom_webwork_')) pubspec,
   ];
 
@@ -5349,7 +5367,7 @@ List<SeamViolation> auditToolRegistryClosure(String webworkRoot) {
   final construction = RegExp(r'\bAgentToolRegistry\s*(?:<[^>]*>)?\s*\(');
   final home = p.normalize(p.join(webworkRoot, toolRegistryHome));
   var homeConstructs = false;
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     final lib = Directory(p.join(pubspec.directory, 'lib'));
     if (!lib.existsSync()) continue;
@@ -5426,7 +5444,7 @@ List<SeamViolation> auditScriptConsent(String webworkRoot) {
   var scanned = 0;
   var holderReads = 0;
   var grantMints = 0;
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     final lib = Directory(p.join(pubspec.directory, 'lib'));
     if (!lib.existsSync()) continue;
@@ -5664,7 +5682,7 @@ List<SeamViolation> auditSharedUtilityHome(
   );
 
   var scanned = 0;
-  for (final pubspec in packagesIn(webworkRoot)) {
+  for (final pubspec in auditedPackagesIn(webworkRoot)) {
     if (!pubspec.name.startsWith('tom_webwork_')) continue;
     final lib = Directory(p.join(pubspec.directory, 'lib'));
     if (!lib.existsSync()) continue;
@@ -5766,7 +5784,7 @@ List<SeamViolation> auditReusablePackages(
   }
   // The modules some Webwork package names, in any dependency section.
   final usedByWebwork = {
-    for (final consumer in packagesIn(webworkRoot)) ...consumer.dependencies,
+    for (final consumer in auditedPackagesIn(webworkRoot)) ...consumer.dependencies,
   };
   for (final pubspec in packages) {
     final where = '$reusableTreeLabel/${p.basename(pubspec.directory)}';

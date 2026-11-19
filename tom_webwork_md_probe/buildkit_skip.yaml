@@ -1,0 +1,4 @@
+# Probe of webwork 02a_woneb4 (idea webwork_redesign, part-review): not a
+# Tom-managed project. Buildkit scans, the manual CI (tom_webwork_build) and
+# the seam audit (tom_webwork_core/tool/package_seams.dart) skip a package
+# holding this file.

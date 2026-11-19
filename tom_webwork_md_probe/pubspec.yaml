@@ -1,0 +1,37 @@
+name: tom_webwork_md_probe
+description: >-
+  Feasibility probe 1 of Webwork's review (idea webwork_redesign, part-review):
+  the Tom AI extension's MD Browser page in Webwork's webview fork, answered by
+  a Dart host, measured on every platform. A probe, not a product.
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.11.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Webwork's webview fork (macOS, Windows, Linux/WPE, iOS, Android, web).
+  flutter_inappwebview:
+    path: ../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview
+  # The decisions that change the text (the guarded edit, the inline marks).
+  tom_som_dart_runtime:
+    path: ../../tom_ai/ai_build/tom_som_dart_runtime
+  # renderMarkdown: a long comment as HTML for the page's overlay.
+  markdown: ^7.3.0
+  # The web: the page posts to its parent window.
+  web: ^1.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/page/
+    - assets/page/markdownBrowser/
+    - assets/page/shared/
+    - assets/page/vendor/

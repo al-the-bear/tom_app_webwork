@@ -1,0 +1,367 @@
+{
+  "source": "tom_vscode extension out/ (review-marks.js, markdownBrowserEdits.js)",
+  "cases": [
+    {
+      "name": "edit: an answer written",
+      "fn": "applyMdLineEdit",
+      "file": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n",
+      "args": {
+        "startLine": 2,
+        "endLine": 3,
+        "expected": "Line one {++added++} here.",
+        "replacement": "Line one, rewritten."
+      },
+      "result": {
+        "ok": true,
+        "text": "# Review fixture\n\nLine one, rewritten.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n"
+      }
+    },
+    {
+      "name": "edit: a block inserted",
+      "fn": "applyMdLineEdit",
+      "file": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n",
+      "args": {
+        "startLine": 3,
+        "endLine": 3,
+        "expected": "",
+        "replacement": "An inserted line.\n"
+      },
+      "result": {
+        "ok": true,
+        "text": "# Review fixture\n\nLine one {++added++} here.\nAn inserted line.\n\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n"
+      }
+    },
+    {
+      "name": "edit: refused, the text changed",
+      "fn": "applyMdLineEdit",
+      "file": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n",
+      "args": {
+        "startLine": 2,
+        "endLine": 3,
+        "expected": "Not what is there.",
+        "replacement": "x"
+      },
+      "result": {
+        "ok": false,
+        "reason": "The file changed since it was shown here. Reload the document and try again."
+      }
+    },
+    {
+      "name": "edit: refused, out of range",
+      "fn": "applyMdLineEdit",
+      "file": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n",
+      "args": {
+        "startLine": 90,
+        "endLine": 91,
+        "expected": "",
+        "replacement": "x"
+      },
+      "result": {
+        "ok": false,
+        "reason": "Lines 91–91 are not in the file (14 lines). Reload the document."
+      }
+    },
+    {
+      "name": "edit: a CRLF file keeps CRLF",
+      "fn": "applyMdLineEdit",
+      "file": "# Review fixture\r\n\r\nLine one {++added++} here.\r\n\r\nLine two {--removed--} here.\r\n\r\nLine three {~~old~>new~~} here.\r\n\r\nA comment {>>a note<<} here.\r\n\r\nA highlight {==text==}{>>why<<} here.\r\n\r\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\r\n",
+      "args": {
+        "startLine": 4,
+        "endLine": 5,
+        "expected": "Line two {--removed--} here.",
+        "replacement": "Line two\nin two lines."
+      },
+      "result": {
+        "ok": true,
+        "text": "# Review fixture\r\n\r\nLine one {++added++} here.\r\n\r\nLine two\r\nin two lines.\r\n\r\nLine three {~~old~>new~~} here.\r\n\r\nA comment {>>a note<<} here.\r\n\r\nA highlight {==text==}{>>why<<} here.\r\n\r\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\r\n"
+      }
+    },
+    {
+      "name": "mark: accept an insertion",
+      "fn": "reviewMarkEdit",
+      "file": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n",
+      "args": {
+        "startLine": 2,
+        "endLine": 3,
+        "expected": "Line one {++added++} here.",
+        "markup": "{++added++}",
+        "occurrence": 0,
+        "decision": "accept"
+      },
+      "result": {
+        "ok": true,
+        "text": "# Review fixture\n\nLine one added here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n"
+      }
+    },
+    {
+      "name": "mark: reject an insertion",
+      "fn": "reviewMarkEdit",
+      "file": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n",
+      "args": {
+        "startLine": 2,
+        "endLine": 3,
+        "expected": "Line one {++added++} here.",
+        "markup": "{++added++}",
+        "occurrence": 0,
+        "decision": "reject"
+      },
+      "result": {
+        "ok": true,
+        "text": "# Review fixture\n\nLine one here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n"
+      }
+    },
+    {
+      "name": "mark: accept a deletion",
+      "fn": "reviewMarkEdit",
+      "file": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n",
+      "args": {
+        "startLine": 4,
+        "endLine": 5,
+        "expected": "Line two {--removed--} here.",
+        "markup": "{--removed--}",
+        "occurrence": 0,
+        "decision": "accept"
+      },
+      "result": {
+        "ok": true,
+        "text": "# Review fixture\n\nLine one {++added++} here.\n\nLine two here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n"
+      }
+    },
+    {
+      "name": "mark: reject a deletion",
+      "fn": "reviewMarkEdit",
+      "file": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n",
+      "args": {
+        "startLine": 4,
+        "endLine": 5,
+        "expected": "Line two {--removed--} here.",
+        "markup": "{--removed--}",
+        "occurrence": 0,
+        "decision": "reject"
+      },
+      "result": {
+        "ok": true,
+        "text": "# Review fixture\n\nLine one {++added++} here.\n\nLine two removed here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n"
+      }
+    },
+    {
+      "name": "mark: accept a substitution",
+      "fn": "reviewMarkEdit",
+      "file": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n",
+      "args": {
+        "startLine": 6,
+        "endLine": 7,
+        "expected": "Line three {~~old~>new~~} here.",
+        "markup": "{~~old~>new~~}",
+        "occurrence": 0,
+        "decision": "accept"
+      },
+      "result": {
+        "ok": true,
+        "text": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three new here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n"
+      }
+    },
+    {
+      "name": "mark: reject a substitution",
+      "fn": "reviewMarkEdit",
+      "file": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n",
+      "args": {
+        "startLine": 6,
+        "endLine": 7,
+        "expected": "Line three {~~old~>new~~} here.",
+        "markup": "{~~old~>new~~}",
+        "occurrence": 0,
+        "decision": "reject"
+      },
+      "result": {
+        "ok": true,
+        "text": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three old here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n"
+      }
+    },
+    {
+      "name": "mark: remove a comment",
+      "fn": "reviewMarkEdit",
+      "file": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n",
+      "args": {
+        "startLine": 8,
+        "endLine": 9,
+        "expected": "A comment {>>a note<<} here.",
+        "markup": "{>>a note<<}",
+        "occurrence": 0,
+        "decision": "remove"
+      },
+      "result": {
+        "ok": true,
+        "text": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n"
+      }
+    },
+    {
+      "name": "mark: remove a highlight",
+      "fn": "reviewMarkEdit",
+      "file": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n",
+      "args": {
+        "startLine": 10,
+        "endLine": 11,
+        "expected": "A highlight {==text==}{>>why<<} here.",
+        "markup": "{==text==}{>>why<<}",
+        "occurrence": 0,
+        "decision": "remove"
+      },
+      "result": {
+        "ok": true,
+        "text": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight text here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n"
+      }
+    },
+    {
+      "name": "mark: comment on a change",
+      "fn": "reviewMarkEdit",
+      "file": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n",
+      "args": {
+        "startLine": 6,
+        "endLine": 7,
+        "expected": "Line three {~~old~>new~~} here.",
+        "markup": "{~~old~>new~~}",
+        "occurrence": 0,
+        "decision": "comment",
+        "text": "Why the new word?"
+      },
+      "result": {
+        "ok": true,
+        "text": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~}{>> [~~ old ~> new ~~] Why the new word? <<}{@2026-11-19T11:20+01:00} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n"
+      }
+    },
+    {
+      "name": "mark: edit a comment",
+      "fn": "reviewMarkEdit",
+      "file": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n",
+      "args": {
+        "startLine": 8,
+        "endLine": 9,
+        "expected": "A comment {>>a note<<} here.",
+        "markup": "{>>a note<<}",
+        "occurrence": 0,
+        "decision": "edit",
+        "text": "a better note"
+      },
+      "result": {
+        "ok": true,
+        "text": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>> a better note <<}{@2026-11-19T11:20+01:00} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n"
+      }
+    },
+    {
+      "name": "mark: refused, an empty comment",
+      "fn": "reviewMarkEdit",
+      "file": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n",
+      "args": {
+        "startLine": 6,
+        "endLine": 7,
+        "expected": "Line three {~~old~>new~~} here.",
+        "markup": "{~~old~>new~~}",
+        "occurrence": 0,
+        "decision": "comment",
+        "text": "   "
+      },
+      "result": {
+        "ok": false,
+        "reason": "a comment needs text"
+      }
+    },
+    {
+      "name": "mark: refused, a mark not there",
+      "fn": "reviewMarkEdit",
+      "file": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n",
+      "args": {
+        "startLine": 2,
+        "endLine": 3,
+        "expected": "Line one {++added++} here.",
+        "markup": "{++gone++}",
+        "occurrence": 0,
+        "decision": "accept"
+      },
+      "result": {
+        "ok": false,
+        "reason": "The mark {++gone++} is not in the text (any more). Reload the document."
+      }
+    },
+    {
+      "name": "mark: refused, the text changed",
+      "fn": "reviewMarkEdit",
+      "file": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n",
+      "args": {
+        "startLine": 2,
+        "endLine": 3,
+        "expected": "Not what is there.",
+        "markup": "{++added++}",
+        "occurrence": 0,
+        "decision": "accept"
+      },
+      "result": {
+        "ok": false,
+        "reason": "The file changed since it was shown here. Reload the document and try again."
+      }
+    },
+    {
+      "name": "all changes: accept",
+      "fn": "decideAllChanges",
+      "file": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n",
+      "args": {
+        "decision": "accept"
+      },
+      "result": {
+        "text": "# Review fixture\n\nLine one added here.\n\nLine two here.\n\nLine three new here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob bob's text and by Ann ann's text here.\n",
+        "decided": 5
+      }
+    },
+    {
+      "name": "bob's changes: accept",
+      "fn": "decideAuthorChanges",
+      "file": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n",
+      "args": {
+        "author": "bob",
+        "decision": "accept"
+      },
+      "result": {
+        "text": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob bob's text and by Ann {++ann's text++}{@ann} here.\n",
+        "decided": 1
+      }
+    },
+    {
+      "name": "all changes: reject",
+      "fn": "decideAllChanges",
+      "file": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n",
+      "args": {
+        "decision": "reject"
+      },
+      "result": {
+        "text": "# Review fixture\n\nLine one here.\n\nLine two removed here.\n\nLine three old here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob and by Ann here.\n",
+        "decided": 5
+      }
+    },
+    {
+      "name": "bob's changes: reject",
+      "fn": "decideAuthorChanges",
+      "file": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n",
+      "args": {
+        "author": "bob",
+        "decision": "reject"
+      },
+      "result": {
+        "text": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob and by Ann {++ann's text++}{@ann} here.\n",
+        "decided": 1
+      }
+    },
+    {
+      "name": "a member with no changes",
+      "fn": "decideAuthorChanges",
+      "file": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n",
+      "args": {
+        "author": "carl",
+        "decision": "accept"
+      },
+      "result": {
+        "text": "# Review fixture\n\nLine one {++added++} here.\n\nLine two {--removed--} here.\n\nLine three {~~old~>new~~} here.\n\nA comment {>>a note<<} here.\n\nA highlight {==text==}{>>why<<} here.\n\nBy Bob {++bob's text++}{@bob} and by Ann {++ann's text++}{@ann} here.\n",
+        "decided": 0
+      }
+    }
+  ]
+}

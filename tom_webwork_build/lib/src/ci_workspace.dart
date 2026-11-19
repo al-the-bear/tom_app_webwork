@@ -4,7 +4,9 @@
 /// `tom_webwork_*` directories that hold a `pubspec.yaml`, plus any package
 /// nested one level inside one of them that carries its own `test/` tree (the
 /// parent's suite does not run a nested package's tests). Packages outside
-/// the repository that Webwork takes by path run in `:shared`. A hand-kept list
+/// the repository that Webwork takes by path run in `:shared`. A directory
+/// holding `buildkit_skip.yaml` (a probe, measured by hand) is not one of them.
+/// A hand-kept list
 /// was the woneqrc11 defect: a package added after the list was written is a
 /// package nothing verifies, and nothing says so.
 library;
@@ -68,6 +70,11 @@ class WebworkCiWorkspace {
       if (!base.startsWith('tom_webwork_')) continue;
       final pubspec = File(p.join(entity.path, 'pubspec.yaml'));
       if (!pubspec.existsSync()) continue;
+      // A probe (`buildkit_skip.yaml`, the marker buildkit's scans honour) is
+      // measured by hand, not built or tested by the CI.
+      if (File(p.join(entity.path, 'buildkit_skip.yaml')).existsSync()) {
+        continue;
+      }
       found.add(_package(base, entity.path));
       for (final nested in entity.listSync()) {
         if (nested is! Directory) continue;
