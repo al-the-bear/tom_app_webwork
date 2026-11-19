@@ -1,10 +1,15 @@
 # tom_webwork_md_probe
 
-Feasibility probe 1 of Webwork's review (idea webwork_redesign, part-review,
-webwork todo `02a_woneb4`): the Tom AI extension's MD Browser page, shown in
-Webwork's webview fork (`tom_ai/xternal/tom_flutter_inappwebview`) and answered
-by a host written in Dart, measured on every platform Webwork runs on. The
-figures are in the webwork quest's `md_browser_probe.webwork.md` (*Route 1*).
+The feasibility probes of Webwork's review (idea webwork_redesign,
+part-review), measured on every platform Webwork runs on. The figures are in
+the webwork quest's `md_browser_probe.webwork.md`.
+
+- **Route 1** (webwork todo `02a_woneb4`): the Tom AI extension's MD Browser
+  page, shown in Webwork's webview fork
+  (`tom_ai/xternal/tom_flutter_inappwebview`) and answered by a host written
+  in Dart.
+- **Route 2** (webwork todo `02a_woneb5`): the MD Browser component as a
+  Flutter widget over `tom_som_dart_runtime` and Flutter only (below).
 
 A probe, not a product: `publish_to: none`, and `buildkit_skip.yaml` keeps it
 out of buildkit's scans, Webwork's manual CI and the seam audit.
@@ -37,6 +42,33 @@ out of buildkit's scans, Webwork's manual CI and the seam audit.
   payloads, every text-changing decision through the page, memory with one,
   three and five panels, and on a phone touch, selection and the keyboard.
 
+## Route 2
+
+`lib/src/route2/`, shown with `--dart-define=PROBE_ROUTE=2` (on the web with
+`route=2` in the address, or the *Route 2* button of route 1's screen):
+
+- **Blocks** — `md_blocks.dart` cuts the document into blocks that keep
+  their source lines, so a decision rewrites only its block.
+- **Inline** — `md_inline.dart` turns a block's text into segments that know
+  their source range: a selection maps back to the Markdown, and a mark is
+  the n-th mark of its block, as the runtime counts.
+- **The engine** — `md_review_engine.dart`: decide a mark, comment a passage
+  as `{== … ==}{>> … <<}{@author time}`, track an edit (`setMarked`), write an
+  answer — each through `tom_som_dart_runtime`.
+- **The view** — `md_browser_view.dart`: built lazily and anchored at a block,
+  so a link to a far heading lays out nothing in between; marks with their
+  menu, *Comment* in the selection's menu, *Edit* tracked, question blocks
+  with options and an answer field.
+- **Copied from `tom_md_editor`** — `md_link_resolver.dart`, unchanged.
+- **The measurements** — `route2_runner.dart`: render, scrolling, edit
+  latency, the decisions held to the runtime, memory with several views, and
+  on a phone touch, selection and the keyboard. `test/route2_test.dart` and
+  `test/route2_widget_test.dart` test the parts and the view.
+
+Route 2 needs no webview, so it builds and runs as route 1 does but without
+the webview's requirements at run time; on Windows it runs from SSH too (the
+engine then reports no frame timings, so scrolling is not measured there).
+
 ## Running it
 
 ```sh
@@ -46,9 +78,10 @@ flutter test                   # the host and the decisions
 ```
 
 A measured run builds the app with `--dart-define=PROBE_AUTO=true` (and
-`--dart-define=PROBE_EXIT=true` on a desktop) and drives it with
-`tool/run_probe.py <platform> --out <file>`, which samples the webview's own
-processes and, on Android, touches the screen by `adb`:
+`--dart-define=PROBE_EXIT=true` on a desktop; `--dart-define=PROBE_ROUTE=2`
+for route 2) and drives it with `tool/run_probe.py <platform> --out <file>`
+(`--route 2` for route 2), which samples the webview's own processes and, on
+Android, touches the screen by `adb`:
 
 | Platform | Build | Run |
 | --- | --- | --- |

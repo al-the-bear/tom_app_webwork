@@ -2,6 +2,7 @@
 """Run the MD Browser probe on one platform and keep its result.
 
   python3 tool/run_probe.py <platform> [--out <file>] [--deadline <seconds>]
+                            [--route 1|2]
 
 <platform>: macos, linux, windows, ios, android, web. The probe must be built
 for it first (see README.md): this script starts the built app, reads its
@@ -183,7 +184,8 @@ def start_web(args, log):
     chrome = args.chrome or "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
     browser = subprocess.Popen([chrome, f"--user-data-dir={profile}", "--no-first-run",
                                 "--enable-precise-memory-info", "--new-window",
-                                f"http://127.0.0.1:{port}/?tom_md_probe_web=1"],
+                                f"http://127.0.0.1:{port}/?tom_md_probe_web=1"
+                                + ("&route=2" if args.route == "2" else "")],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     log(f"web: http://127.0.0.1:{port}/ in {chrome}")
 
@@ -240,6 +242,8 @@ def main():
     parser.add_argument("--out")
     parser.add_argument("--deadline", type=int, default=900)
     parser.add_argument("--chrome")
+    parser.add_argument("--route", default="1",
+                        help="the route the build runs (its PROBE_ROUTE); the web build is told by the URL")
     parser.add_argument("--scratch", default=os.path.join(ROOT, "build", "probe_runs"))
     args = parser.parse_args()
     os.makedirs(args.scratch, exist_ok=True)

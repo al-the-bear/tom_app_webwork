@@ -8,8 +8,11 @@ export 'web_support_stub.dart'
     show
         ParentMessage,
         blobUrlFor,
+        jsHeapBytes,
         parentMessages,
         postLogLine,
+        postToWindow,
+        route2Requested,
         webRunRequested;
 
 /// The resident memory of this process (the Flutter app; the webview's own

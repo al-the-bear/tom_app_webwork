@@ -48,6 +48,17 @@ Stream<ParentMessage> parentMessages() => web.window.onMessage
 
 int? processRss() => null;
 
+/// The page's JavaScript heap in use (Chrome's `performance.memory`), or null.
+int? jsHeapBytes() {
+  final memory = web.window.performance.getProperty<JSObject?>('memory'.toJS);
+  if (memory == null) return null;
+  final used = memory.getProperty<JSNumber?>('usedJSHeapSize'.toJS);
+  return used?.toDartInt;
+}
+
+/// The web build asked for route 2 (`&route=2`).
+bool route2Requested() => web.window.location.search.contains('route=2');
+
 bool webRunRequested() =>
     web.window.location.search.contains('tom_md_probe_web=1');
 

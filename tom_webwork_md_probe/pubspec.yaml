@@ -20,6 +20,7 @@ dependencies:
     path: ../../tom_ai/ai_build/tom_som_dart_runtime
   # renderMarkdown: a long comment as HTML for the page's overlay.
   markdown: ^7.3.0
+  path: ^1.9.0
   # The web: the page posts to its parent window.
   web: ^1.1.0
 

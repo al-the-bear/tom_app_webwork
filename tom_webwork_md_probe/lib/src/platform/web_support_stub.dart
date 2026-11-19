@@ -26,6 +26,12 @@ Stream<ParentMessage> parentMessages() => const Stream.empty();
 /// Memory of this process in bytes, where the platform tells it.
 int? processRss() => null;
 
+/// The web build's JavaScript heap in use, or null elsewhere.
+int? jsHeapBytes() => null;
+
+/// The web build asked for route 2 (`&route=2`).
+bool route2Requested() => false;
+
 /// The web build started by tool/run_probe.py (`?tom_md_probe_web=1`).
 bool webRunRequested() => false;
 

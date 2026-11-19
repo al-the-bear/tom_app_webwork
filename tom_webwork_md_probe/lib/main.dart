@@ -1,5 +1,8 @@
-/// Feasibility probe 1 (webwork 02a_woneb4): the Tom AI extension's MD
-/// Browser page in Webwork's webview fork, answered by a Dart host.
+/// The MD Browser feasibility probes. Route 1 (webwork 02a_woneb4): the Tom
+/// AI extension's MD Browser page in Webwork's webview fork, answered by a
+/// Dart host. Route 2 (02a_woneb5): the MD Browser component as a Flutter
+/// widget (`--dart-define=PROBE_ROUTE=2`, on the web `&route=2`, or the
+/// *Route 2* button).
 ///
 /// `flutter run` shows the page with every capability; *Measure* (or
 /// `--dart-define=PROBE_AUTO=true`) runs every measurement of route 1 and
@@ -18,9 +21,11 @@ import 'src/measure.dart';
 import 'src/page_assets.dart';
 import 'src/panel.dart';
 import 'src/platform/web_support.dart';
+import 'src/route2/route2_home.dart';
 
 const bool _auto = bool.fromEnvironment('PROBE_AUTO');
 const bool _exit = bool.fromEnvironment('PROBE_EXIT');
+const bool _route2 = String.fromEnvironment('PROBE_ROUTE') == '2';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -35,7 +40,7 @@ class ProbeApp extends StatelessWidget {
     title: 'MD Browser probe',
     debugShowCheckedModeBanner: false,
     theme: ThemeData.dark(useMaterial3: true),
-    home: const ProbeHome(),
+    home: _route2 || route2Requested() ? const Route2Home() : const ProbeHome(),
   );
 }
 
@@ -173,6 +178,12 @@ class _ProbeHomeState extends State<ProbeHome> implements PanelSurface {
                 TextButton(
                   onPressed: _running ? null : _measure,
                   child: const Text('Measure'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const Route2Home()),
+                  ),
+                  child: const Text('Route 2'),
                 ),
               ],
             ),
