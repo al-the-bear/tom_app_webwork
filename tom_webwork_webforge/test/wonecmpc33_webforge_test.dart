@@ -101,6 +101,14 @@ void main() {
       ),
       dartSummaryAssets: forgeSuiteDartSummaries,
       restoreApplications: false,
+      // LibreOffice detection starts short processes with timeouts, which
+      // would stay pending on the test's clock: this suite's office module
+      // answers without one.
+      officeModule: ForgeOfficeEditorsModule(
+        detect: (_) async =>
+            const LibreOfficeInstallation(state: LibreOfficeState.missing),
+        cleanUpHelpers: () async {},
+      ),
     );
     final webwork = webforgeWebworkModule(suite);
     await tester.pumpWidget(MaterialApp(
