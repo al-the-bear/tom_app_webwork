@@ -1687,6 +1687,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  tom_forge_shared_ui:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_forge_shared_ui"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_forge_shell:
     dependency: transitive
     description:
@@ -1814,14 +1821,14 @@ packages:
       path: "../../tom_ai/ai_build/tom_som_dart_runtime"
       relative: true
     source: path
-    version: "1.12.0"
+    version: "1.12.1"
   tom_som_dart_v0:
     dependency: transitive
     description:
       path: "../../tom_ai/ai_build/tom_som_dart_v0"
       relative: true
     source: path
-    version: "1.12.0"
+    version: "1.12.1"
   tom_spec_engine:
     dependency: transitive
     description:
