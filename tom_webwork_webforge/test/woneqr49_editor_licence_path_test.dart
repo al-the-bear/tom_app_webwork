@@ -5,7 +5,8 @@
 /// "No `tom_webwork_*` package may depend on a package that carries no
 /// licence grant." D33 records the editor's path as resolved — every Tom Forge
 /// package BSD-3-Clause, and no webview: the Mermaid view and its webview fork
-/// are in `tom_mermaid_view`, which the editor does not reach — and this is
+/// are in `tom_mermaid_view` (a Tom UI module, `tom_ai/modules`), which the
+/// editor does not reach — and this is
 /// what keeps that sentence true: it reads the `LICENSE` file of every package reached
 /// from `tom_dart_editor`, transitively, and fails on one that is missing or
 /// that does not grant permissive terms.
@@ -53,7 +54,7 @@ void main() {
         names.where((n) => n.startsWith('flutter_inappwebview')),
         isEmpty,
         reason: 'The script editor brings no webview: the Mermaid view and '
-            'the webview fork are in tom_mermaid_view.',
+            'the webview fork are in the module tom_mermaid_view.',
       );
     });
 

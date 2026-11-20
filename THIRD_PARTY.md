@@ -146,8 +146,8 @@ original authors published.
   applications' lockfiles.
 - **Where the changes are:** the commits on that branch by `al-the-bear` after
   upstream's 2026-02-10 commit. The modified files remain under Apache-2.0.
-- **Used by:** no `tom_webwork_*` package directly. Tom Forge's
-  `tom_mermaid_view` depends on it: the Markdown editor's Mermaid diagrams
+- **Used by:** no `tom_webwork_*` package directly. The Tom UI module
+  `tom_mermaid_view` (`tom_ai/modules`) depends on it: the Markdown editor's Mermaid diagrams
   (`tom_md_editor`, linked through `tom_webwork_workspace` by `tom_webwork_app`
   and `tom_webwork_webforge`, and through Forge's shell by
   `tom_webwork_forge`). The D33 script editor (`tom_dart_editor`) does not
@@ -237,15 +237,15 @@ here. One transitive package is copyleft today:
 
 - **mermaid.js 11.13.0 — MIT.** <https://github.com/mermaid-js/mermaid>, by
   Knut Sveidqvist and the Mermaid contributors, unmodified: the distribution
-  build `dist/mermaid.min.js` (2,894 KB). Tom Forge's `tom_mermaid_view` ships
-  it as a Flutter asset (`assets/js/mermaid.min.js`, its licence text beside it
-  in `assets/js/LICENSE`) and renders the Markdown editor's ```` ```mermaid ````
+  build `dist/mermaid.min.js` (2,894 KB). The Tom UI module
+  `tom_mermaid_view` ships it as a Flutter asset (`assets/js/mermaid.min.js`,
+  its licence text beside it in `assets/js/LICENSE`) and renders the Markdown editor's ```` ```mermaid ````
   blocks with it in a webview, so every root that links `tom_md_editor` carries
   it: `tom_webwork_app`, `tom_webwork_webforge`, `tom_webwork_forge`. The
   browser root (`tom_webwork_web`) does not. The build bundles Mermaid's own dependencies under MIT,
   ISC (`d3`), BSD-3-Clause (`d3-sankey`) and, for DOMPurify, MPL-2.0 or
   Apache-2.0 at the user's choice (used under Apache-2.0); the full list is in
-  `tom_forge/tom_mermaid_view/THIRD_PARTY.md`.
+  `tom_ai/modules/tom_mermaid_view/THIRD_PARTY.md`.
 
 ## Fonts in test support
 
@@ -263,7 +263,8 @@ application's bundle.
 
 The table above is the direct set. The packages below it are listed as well,
 because Webwork reaches them by path rather than from pub.dev on the D33
-script editor's path: its undo stack. Their terms are
+script editor's path: its undo stack and the editor kit's controls. Their
+terms are
 what D33 §3.6 relies on when it says the editor's whole dependency path is under
 licences compatible with Webwork's.
 `tom_webwork_app/test/woneqr49_editor_licence_path_test.dart` reads the
@@ -272,6 +273,7 @@ or non-permissive one.
 
 | Package | Upstream | Licence | Reached through |
 | --- | --- | --- | --- |
+| `tom_ui_controls` | Tom workspace, `tom_ai/modules/tom_ui_controls`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_dart_editor` → `tom_editors_shared` |
 | `tom_undo` | Tom workspace, `tom_ai/basics/tom_undo`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_dart_editor` → `tom_editors_shared` |
 
 The core test that checks this file holds the table to the pubspecs in both
