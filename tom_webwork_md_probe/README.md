@@ -121,3 +121,15 @@ What each platform needs:
 `--dart-define=PROBE_VERBOSE=true` prints what happens to each panel.
 
 Started by a person, never scheduled.
+
+## Where WebKit spends a large render (macOS)
+
+`python3 tool/lex_timing/lex_timing.py [--main <main.js>] [--lex-part <chars>]`
+runs the page (the probe's copy, or another `main.js`, e.g. the extension's
+`media/markdownBrowser/main.js`) with its task runner instrumented, in a
+visible WKWebView and in headless Chrome. It posts the large SOM document and
+prints the render time, the time per task kind, the gaps between tasks and
+one lexer part timed with and without the page's `marked` extensions.
+`--lex-part` replaces the page's `LEX_PART_CHARS`. It needs `swiftc`, Google
+Chrome and `dart`, and writes under `build/lex_timing/`. Its findings are in
+the webwork quest's `md_browser_probe.webwork.md` (Route 1, Findings, item 2).
