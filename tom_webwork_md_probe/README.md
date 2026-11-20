@@ -103,11 +103,15 @@ Android, touches the screen by `adb`:
 What each platform needs:
 
 - **Windows** — the fork's plugin runs `nuget install` while it builds, so
-  NuGet must be on the PATH. Under the workspace's path its object files pass
-  the 260-character limit, so build from a drive letter mapped to the
-  container (`cmd //c "subst W: C:\\…\\tom_agent_container"`, then `subst W:
-  /d`). WebView2 needs an interactive desktop: run it logged on to the
-  machine, not from SSH.
+  NuGet must be on the PATH. MSVC's compiler opens at most 259 characters,
+  even with long paths enabled in Windows, and under `C:\Code\al_the_bear`
+  the plugin's header and object files are longer (272 and 261 characters).
+  Build from a shorter path to the container: a drive letter
+  (`cmd //c "subst W: C:\\…\\tom_agent_container"`, then `subst W: /d`) or a
+  junction (`mklink /J C:\ws C:\Code\al_the_bear` in `cmd`, then build from
+  `C:\ws\…`; with the root at `C:\ws` the header is 258 characters).
+  WebView2 needs an interactive desktop: run it logged on to the machine, not
+  from SSH.
 - **macOS** — the sandboxed app carries `com.apple.security.network.client`,
   which WKWebView needs even for local content.
 - **Android** — the manifest carries the `INTERNET` permission, which the
