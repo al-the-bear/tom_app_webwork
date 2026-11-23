@@ -98,7 +98,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
   /// one todo three history entries (the empty row, the title with Enter's
   /// next empty row, and that row's removal), so the first Undo brought back
   /// an invisible blank row.
-  TomTodo? _draft;
+  TomItem? _draft;
 
   /// The item [_draft] sits after; null for the top of the list. An item that
   /// is no longer there puts it at the end.
@@ -166,13 +166,13 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
     setState(() {});
   }
 
-  TextEditingController _controllerFor(TomTodo item) {
+  TextEditingController _controllerFor(TomItem item) {
     final existing = _controllers[item.id];
     if (existing != null) {
       // Keep the field in step with the model when the change came from
       // elsewhere (an undo, a merge, a reload) without stomping on typing.
-      if (existing.text != item.title && !_focusNodes[item.id]!.hasFocus) {
-        existing.text = item.title;
+      if (existing.text != item.headline && !_focusNodes[item.id]!.hasFocus) {
+        existing.text = item.headline;
       }
       return existing;
     }
@@ -207,7 +207,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
       return KeyEventResult.handled;
     };
     _focusNodes[id] = node;
-    return _controllers[id] = TextEditingController(text: item.title);
+    return _controllers[id] = TextEditingController(text: item.headline);
   }
 
   void _pruneControllers(Set<String> liveIds) {
@@ -223,7 +223,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
 
   // ── mutations ───────────────────────────────────────────────────────────
 
-  void _toggleDone(TomTodo item) {
+  void _toggleDone(TomItem item) {
     if (_isDraft(item)) {
       // Ticking the open row writes it, completed, as one entry — when it has
       // a title; a row with none is not a todo yet.
@@ -256,10 +256,10 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
     );
   }
 
-  bool _isDraft(TomTodo item) => item.id == _draft?.id;
+  bool _isDraft(TomItem item) => item.id == _draft?.id;
 
   /// [list]'s items with the open row in its place.
-  List<TomTodo> _shown(WebworkTodoList list) {
+  List<TomItem> _shown(WebworkTodoList list) {
     final draft = _draft;
     if (draft == null) return list.items;
     return [...list.items]..insert(_draftIndex(list.items, _draftAfter), draft);
@@ -267,7 +267,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
 
   /// Where the open row goes in [items]: after [after], at the top for null,
   /// at the end when [after] is gone.
-  static int _draftIndex(List<TomTodo> items, String? after) {
+  static int _draftIndex(List<TomItem> items, String? after) {
     if (after == null) return 0;
     final i = items.indexWhere((item) => item.id == after);
     return i < 0 ? items.length : i + 1;
@@ -294,8 +294,8 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
 
   /// Writes the open row with [title] in its place — one entry, "Add todo" —
   /// after [also] has been applied to it, and returns its id.
-  String _writeDraft(String title, [void Function(TomTodo draft)? also]) {
-    final draft = _draft!..title = title;
+  String _writeDraft(String title, [void Function(TomItem draft)? also]) {
+    final draft = _draft!..headline = title;
     also?.call(draft);
     final after = _draftAfter;
     _draft = null;
@@ -307,12 +307,12 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
   }
 
   /// A new, empty row: created today by this editor's author (D8 §2.1).
-  TomTodo _newItem(String id) => TomTodo(id: id, title: '')
+  TomItem _newItem(String id) => TomItem(id: id, headline: '')
     ..recordCreation(on: DateTime.now(), author: widget.author);
 
   /// Opens the details editor (D8 §4) for [item] and writes what it returns
   /// as one edit — one undo entry however many fields changed.
-  Future<void> _editDetails(TomTodo item) async {
+  Future<void> _editDetails(TomItem item) async {
     final edited = await showTomTodoDetails(
       context,
       todo: item,
@@ -331,7 +331,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
   /// The controllers for the promoted row are pruned on the next build, as they
   /// are for any removed item — a promotion is a removal from this list plus an
   /// arrival elsewhere, and this editor only has to know the first half.
-  Future<void> _promote(TomTodo item) async {
+  Future<void> _promote(TomItem item) async {
     await runWebworkPromoteTodoItems(
       context,
       host: widget.section,
@@ -351,7 +351,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
   /// other sections is not what a delete asked for. From the keyboard the
   /// cursor moves to the row above (or the next one), so deleting several in
   /// a row is a run of keypresses rather than a hunt for the next field.
-  Future<void> _delete(TomTodo item, {bool fromKeyboard = false}) async {
+  Future<void> _delete(TomItem item, {bool fromKeyboard = false}) async {
     final references = webworkTodoItemReferences(widget.section, item.id);
     if (references.isNotEmpty) {
       final confirmed = await showDialog<bool>(
@@ -362,7 +362,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('"${item.title.isEmpty ? 'Untitled' : item.title}" is '
+              Text('"${item.headline.isEmpty ? 'Untitled' : item.headline}" is '
                   'named elsewhere in this document:'),
               const SizedBox(height: 8),
               for (final reference in references)
@@ -399,7 +399,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
     if (fromKeyboard && neighbour != null) _pendingFocusId = neighbour;
   }
 
-  void _commitTitle(TomTodo item, String title) {
+  void _commitTitle(TomItem item, String title) {
     final trimmed = title.trim();
     if (_isDraft(item)) {
       // The open row is written when it has a title and closed when it has
@@ -422,13 +422,13 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
       );
       return;
     }
-    if (trimmed == item.title) return;
-    _mutate('Edit todo', (list) => list.byId(item.id)!.title = trimmed);
+    if (trimmed == item.headline) return;
+    _mutate('Edit todo', (list) => list.byId(item.id)!.headline = trimmed);
   }
 
   /// Commits [item]'s title and opens a fresh row below it (§4). The new
   /// row is the open row, so Enter writes at most the title.
-  void _commitAndInsertBelow(TomTodo item) {
+  void _commitAndInsertBelow(TomItem item) {
     final typed = _controllers[item.id]!.text.trim();
     if (_isDraft(item)) {
       // Enter on an empty open row leaves it where it is.
@@ -449,8 +449,8 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
       _openDraft(before);
       return;
     }
-    if (typed != item.title) {
-      _mutate('Edit todo', (list) => list.byId(item.id)!.title = typed);
+    if (typed != item.headline) {
+      _mutate('Edit todo', (list) => list.byId(item.id)!.headline = typed);
     }
     _openDraft(item.id);
   }
@@ -487,7 +487,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
 
   /// The ids a gesture on [item] acts on: the selection when the item is in
   /// it, the item alone otherwise.
-  List<String> _idsFor(TomTodo? item) {
+  List<String> _idsFor(TomItem? item) {
     final items = _list.items;
     if (item == null || (_selection.contains(item.id) && _selection.isNotEmpty)) {
       return [for (final t in items) if (_selection.contains(t.id)) t.id];
@@ -690,7 +690,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
   Widget _fill({required bool bounded, required Widget child}) =>
       bounded ? Expanded(child: child) : child;
 
-  Widget _rows(List<TomTodo> visible, {required bool shrinkWrap}) =>
+  Widget _rows(List<TomItem> visible, {required bool shrinkWrap}) =>
       ReorderableListView.builder(
         shrinkWrap: shrinkWrap,
         // Shrink-wrapped, the list is one element of the host's flow and
@@ -763,7 +763,7 @@ class _WebworkTodoChecklistState extends State<WebworkTodoChecklist> {
                     key: Key('webwork-todo-drag-${item.id}'),
                     transfer: () => _moveOf(_idsFor(item), drag: true),
                     label: _idsFor(item).length == 1
-                        ? (item.title.isEmpty ? 'Todo' : item.title)
+                        ? (item.headline.isEmpty ? 'Todo' : item.headline)
                         : '${_idsFor(item).length} todos',
                   ),
           );

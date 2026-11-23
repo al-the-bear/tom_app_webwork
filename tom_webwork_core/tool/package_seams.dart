@@ -4678,7 +4678,9 @@ final _declaredFunction = RegExp(
   multiLine: true,
 );
 
-const _notAFunction = {'if', 'for', 'while', 'switch', 'return', 'await'};
+/// Keywords a line can start a call-shaped match with; `Function` is the
+/// function type (`typedef X = Future<void> Function(...)`), never a declared name.
+const _notAFunction = {'if', 'for', 'while', 'switch', 'return', 'await', 'Function'};
 
 final _libraryTimeout = RegExp(r'^@Timeout\s*\(', multiLine: true);
 final _durationArguments = RegExp(r'(?:const\s+)?Duration\s*\(');

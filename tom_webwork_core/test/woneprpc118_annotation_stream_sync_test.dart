@@ -102,7 +102,7 @@ void main() {
       await annotations.addTodo(
         section,
         WebworkAnnotatedTodo(
-          todo: TomTodo(id: 't1', title: 'Write it down'),
+          todo: TomItem(id: 't1', headline: 'Write it down'),
           envelope: WebworkAnnotationEnvelope(
             created: DateTime.utc(2026, 9, 23),
             author: 'ada',

@@ -69,7 +69,7 @@ WebworkDocument documentWith({bool board = false}) {
   return document;
 }
 
-List<TomTodo> itemsOf(WebworkSection s) => codec.listFromSection(s).items;
+List<TomItem> itemsOf(WebworkSection s) => codec.listFromSection(s).items;
 
 Widget wrap(Widget child) => MaterialApp(
       home: Scaffold(body: SizedBox(width: 1200, height: 800, child: child)),
@@ -282,7 +282,7 @@ void main() {
       addTearDown(controller.dispose);
       addTearDown(focus.dispose);
       await t.pumpWidget(wrap(TomTodoRow(
-        item: TomTodo(id: 'a1', title: 'Anchored'),
+        item: TomItem(id: 'a1', headline: 'Anchored'),
         readOnly: false,
         controller: controller,
         focusNode: focus,
@@ -318,7 +318,7 @@ WebworkRenderScope testScope(WebworkSectionResolver resolver) =>
               for (final item in const WebworkTodoCodec()
                   .listFromContent(data.section.content)
                   .items)
-                Text(item.title),
+                Text(item.headline),
             ],
           ),
         )

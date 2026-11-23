@@ -168,7 +168,7 @@ void main() {
     test('are reported rather than dropped in silence', () {
       final plan = planFor(withTodo, calendarSection());
 
-      expect(plan.unplacedTodos.map((t) => t.todo.title),
+      expect(plan.unplacedTodos.map((t) => t.todo.headline),
           ['Write the report'],
           reason: 'the codec decodes VTODO (§6.3) but a calendar section holds '
               'appointments; discarding them unannounced would reinstate the '

@@ -101,7 +101,7 @@ Future<_MemoryStore> _storeWith(String title) async {
   await store.addTodo(
     _idTodos,
     WebworkAnnotatedTodo(
-      todo: TomTodo(id: 'anch-1', title: title),
+      todo: TomItem(id: 'anch-1', headline: title),
       envelope: WebworkAnnotationEnvelope(
         author: 'tester',
         created: DateTime.utc(2026, 9, 18),
@@ -357,7 +357,7 @@ WebworkRenderScope testScope(WebworkSectionResolver resolver) =>
               for (final item in const WebworkTodoCodec()
                   .listFromContent(data.section.content)
                   .items)
-                Text(item.title),
+                Text(item.headline),
             ],
           ),
         )

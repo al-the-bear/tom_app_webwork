@@ -269,10 +269,10 @@ void main() {
           reason: 'each access re-reads the body, so no caller holds the '
               'document\'s own item');
 
-      view.items.first.title = 'Changed in a copy';
+      view.items.first.headline = 'Changed in a copy';
 
       expect(h.commands, isEmpty);
-      expect(view.item('a')!.title, 'First');
+      expect(view.item('a')!.headline, 'First');
       expect(document.dirty, isFalse);
     });
 
@@ -286,7 +286,7 @@ void main() {
       expect(view.item('c')!.priority, TomTodoPriority.high);
 
       view.update('c', title: 'Third, renamed', status: 'blocked');
-      expect(view.item('c')!.title, 'Third, renamed');
+      expect(view.item('c')!.headline, 'Third, renamed');
       expect(view.item('c')!.status, TomTodoStatus.blocked);
 
       view.reorder(2, 0);

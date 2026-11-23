@@ -50,16 +50,16 @@ WebworkDocument _doc() {
   codec.storeListInSection(
     document.sections[_list]!,
     WebworkTodoList(items: [
-      TomTodo(id: _a, title: 'A', dependencies: [_b]),
-      TomTodo(id: _b, title: 'B', status: TomTodoStatus.inProgress),
-      TomTodo(id: _c, title: 'C', blockedBy: [_b]),
+      TomItem(id: _a, headline: 'A', dependencies: [_b]),
+      TomItem(id: _b, headline: 'B', status: TomTodoStatus.inProgress),
+      TomItem(id: _c, headline: 'C', blockedBy: [_b]),
     ]),
     label: 'seed',
   );
   return document;
 }
 
-List<TomTodo> _items(WebworkDocument d) =>
+List<TomItem> _items(WebworkDocument d) =>
     const WebworkTodoCodec().listFromSection(d.sections[_list]!).items;
 
 void main() {
@@ -99,9 +99,9 @@ void main() {
     final source = WebworkTodoTransferSource.section(d.sections[_list]!);
     final transfer = WebworkTodoTransfer(
       todos: [
-        TomTodo(id: 'gq1_ajlv-x', title: 'X', tags: ['t'],
+        TomItem(id: 'gq1_ajlv-x', headline: 'X', tags: ['t'],
             due: DateTime.utc(2026, 11, 1), dependencies: [_a]),
-        TomTodo(id: _a, title: 'Twin'),
+        TomItem(id: _a, headline: 'Twin'),
       ],
       source: source,
     ).asMove();
@@ -112,13 +112,13 @@ void main() {
     expect(landed.first.tags, ['t']);
     expect(landed.first.due, DateTime.utc(2026, 11, 1));
     expect(landed.first.dependencies, [_a]);
-    expect(landed.first.references.single.description,
+    expect(landed.first.links.external.single.description,
         'moved from Handbook § Tasks, item gq1_ajlv-x');
 
     final copies = webworkTodosIntoSection(transfer.asCopy(),
         existingIds: {}, newId: () => 'c-${n++}');
     expect([for (final t in copies) t.id], ['c-1', 'c-2']);
-    expect(copies.last.references.single.description,
+    expect(copies.last.links.external.single.description,
         'copied from Handbook § Tasks, item $_a');
   });
 
@@ -126,9 +126,9 @@ void main() {
       'and reads back; a todo file pastes too; other text does not [1012]',
       () {
     final todos = [
-      TomTodo(id: 'gq1_ajlv-x', title: 'X: with a colon',
+      TomItem(id: 'gq1_ajlv-x', headline: 'X: with a colon',
           priority: TomTodoPriority.high, blockedBy: ['gq0_ajlv-y']),
-      TomTodo(id: 'gq2_ajlv-z', title: 'Z', description: 'two\nlines'),
+      TomItem(id: 'gq2_ajlv-z', headline: 'Z', description: 'two\nlines'),
     ];
     final text = webworkTodoTransferText(todos);
     expect(text, startsWith('- '));
@@ -136,7 +136,7 @@ void main() {
     expect([for (final t in back) t.toMap()], [for (final t in todos) t.toMap()]);
 
     expect(webworkParseTodoTransferText('quest: q\ntodos:\n  - id: a1\n'
-        '    title: T\n    status: not-started\n')!.single.title, 'T');
+        '    title: T\n    status: not-started\n')!.single.headline, 'T');
     expect(webworkParseTodoTransferText('just words'), isNull);
     expect(webworkParseTodoTransferText('- id: a1\n  bogus: 1\n'), isNull);
     expect(webworkParseTodoTransferText('[]'), isNull);
@@ -152,7 +152,7 @@ void main() {
         label: 'Move 2 todos out');
     expect([for (final t in _items(d)) t.id], [_a]);
     webworkInsertTodosIntoSection(
-        d.sections[_list]!, [TomTodo(id: 'n', title: 'N')],
+        d.sections[_list]!, [TomItem(id: 'n', headline: 'N')],
         after: _a, label: 'Paste 1 todo');
     expect([for (final t in _items(d)) t.id], [_a, 'n']);
     expect(history.undoCount, before + 2);

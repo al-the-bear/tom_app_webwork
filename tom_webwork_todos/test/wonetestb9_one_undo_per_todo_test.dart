@@ -26,7 +26,7 @@ WebworkSection _section() => WebworkSection(
 List<String> _titles(WebworkSection section) => const WebworkTodoCodec()
     .listFromSection(section)
     .items
-    .map((t) => t.title)
+    .map((t) => t.headline)
     .toList();
 
 Future<(WebworkSection, WebworkUndoStack)> _pump(WidgetTester tester) async {
@@ -131,7 +131,7 @@ void main() {
     await tester.tap(find.byType(Checkbox).last);
     await tester.pumpAndSettle();
     final items = const WebworkTodoCodec().listFromSection(section).items;
-    expect(items.last.title, 'Done already');
+    expect(items.last.headline, 'Done already');
     expect(items.last.status, TomTodoStatus.completed);
 
     // Writing it and completing it are two acts; undoing the second leaves

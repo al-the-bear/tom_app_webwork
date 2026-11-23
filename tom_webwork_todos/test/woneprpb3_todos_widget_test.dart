@@ -98,7 +98,7 @@ Widget host(Widget child) => MaterialApp(
   home: Scaffold(body: SizedBox(width: 1200, height: 800, child: child)),
 );
 
-List<TomTodo> itemsOf(WebworkSection section) =>
+List<TomItem> itemsOf(WebworkSection section) =>
     todoCodec.listFromSection(section).items;
 
 void main() {
@@ -179,7 +179,7 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump();
 
-      expect(itemsOf(section).map((i) => i.title),
+      expect(itemsOf(section).map((i) => i.headline),
           ['Write the plan', 'Ship it', 'Celebrate'],
           reason: 'the open row is not in the body until it has a title');
       expect(find.byType(TextField), findsNWidgets(4),
@@ -190,7 +190,7 @@ void main() {
       await tester.pump();
 
       final items = itemsOf(section);
-      expect(items.map((i) => i.title),
+      expect(items.map((i) => i.headline),
           ['Write the plan', 'Book it', 'Ship it', 'Celebrate']);
       expect(items[1].status, TomTodoStatus.notStarted);
       // A fresh UUID, not a reused or derived one.
@@ -210,7 +210,7 @@ void main() {
 
       // The row went; the open row Enter promises is drawn in its place and
       // written by nothing yet.
-      expect(itemsOf(section).map((i) => i.title), ['Ship it', 'Celebrate']);
+      expect(itemsOf(section).map((i) => i.headline), ['Ship it', 'Celebrate']);
       expect(find.byType(TextField), findsNWidgets(3));
     });
 
@@ -245,7 +245,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        itemsOf(section).map((i) => i.title).first,
+        itemsOf(section).map((i) => i.headline).first,
         isNot('Write the spec'),
         reason: 'the dragged row moved down the stored list',
       );
@@ -313,7 +313,7 @@ void main() {
       expect(stack.undoCount, 1);
       // …and the one entry restores the whole action, insert included.
       await stack.undo();
-      expect(itemsOf(section).map((i) => i.title), [
+      expect(itemsOf(section).map((i) => i.headline), [
         'Write the spec',
         'Ship it',
         'Celebrate',
@@ -774,7 +774,7 @@ WebworkRenderScope testScope(WebworkSectionResolver resolver) =>
               for (final item in const WebworkTodoCodec()
                   .listFromContent(data.section.content)
                   .items)
-                Text(item.title),
+                Text(item.headline),
             ],
           ),
         )

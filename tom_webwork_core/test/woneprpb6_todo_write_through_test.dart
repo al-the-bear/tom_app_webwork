@@ -50,16 +50,16 @@ WebworkSection todoSection() {
   codec.storeListInSection(
     section,
     WebworkTodoList(items: [
-      TomTodo(
+      TomItem(
         id: idItemA,
-        title: 'Draft the migration note',
+        headline: 'Draft the migration note',
         status: TomTodoStatus.blocked,
         priority: TomTodoPriority.medium,
         due: DateTime.utc(2026, 8, 10),
         estimate: 'PT2H',
         tags: const ['docs'],
       ),
-      TomTodo(id: idItemB, title: 'Review the diff'),
+      TomItem(id: idItemB, headline: 'Review the diff'),
     ]),
   );
   return section;
@@ -69,9 +69,9 @@ WebworkAnnotatedTodo anchoredTodo({
   TomTodoStatus status = TomTodoStatus.inProgress,
 }) =>
     WebworkAnnotatedTodo(
-      todo: TomTodo(
+      todo: TomItem(
         id: idAnchored,
-        title: 'Chase the review',
+        headline: 'Chase the review',
         status: status,
         priority: TomTodoPriority.high,
         estimate: 'PT30M',
@@ -99,7 +99,7 @@ Future<WebworkSidecarAnnotationStore> sidecarWithTodo(
 /// The item as the *section body* currently holds it — read back through the
 /// codec, never off the index, so every assertion below is about what was
 /// persisted rather than what was remembered.
-TomTodo storedItem(WebworkSection section, String id) =>
+TomItem storedItem(WebworkSection section, String id) =>
     codec.listFromSection(section).byId(id)!;
 
 /// The annotation as the *store* currently holds it.

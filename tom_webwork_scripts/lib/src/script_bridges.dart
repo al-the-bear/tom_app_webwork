@@ -949,22 +949,22 @@ BridgedClass _todoViewBridge() => BridgedClass(
 /// it had. Edits go through `view.update(id, …)`, which is the one path that
 /// reaches the body.
 BridgedClass _todoItemBridge() => BridgedClass(
-  nativeType: TomTodo,
+  nativeType: TomItem,
   name: 'TodoItem',
   getters: {
-    'id': (_, target) => (target as TomTodo).id,
-    'title': (_, target) => (target as TomTodo).title,
-    'description': (_, target) => (target as TomTodo).description,
+    'id': (_, target) => (target as TomItem).id,
+    'title': (_, target) => (target as TomItem).headline,
+    'description': (_, target) => (target as TomItem).description,
     // The wire string the document stores, for the reason `Section.type` is
     // one: bridging the enum would add a second name for every status.
-    'status': (_, target) => (target as TomTodo).status.wire,
-    'priority': (_, target) => (target as TomTodo).priority?.wire,
-    'due': (_, target) => (target as TomTodo).due,
-    'estimate': (_, target) => (target as TomTodo).estimate,
-    'tags': (_, target) => List<String>.of((target as TomTodo).tags),
+    'status': (_, target) => (target as TomItem).status.wire,
+    'priority': (_, target) => (target as TomItem).priority?.wire,
+    'due': (_, target) => (target as TomItem).due,
+    'estimate': (_, target) => (target as TomItem).estimate,
+    'tags': (_, target) => List<String>.of((target as TomItem).tags),
     'dependencies': (_, target) =>
-        List<String>.of((target as TomTodo).dependencies),
-    'isDone': (_, target) => (target as TomTodo).isDone,
+        List<String>.of((target as TomItem).dependencies),
+    'isDone': (_, target) => (target as TomItem).isDone,
   },
 );
 

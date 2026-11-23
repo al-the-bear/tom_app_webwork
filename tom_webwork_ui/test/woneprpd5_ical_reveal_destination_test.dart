@@ -53,7 +53,7 @@ void main() {
         const WebworkTodoCodec()
             .listFromSection(section)
             .items
-            .map((i) => i.title),
+            .map((i) => i.headline),
         ['Write the report']);
   });
 

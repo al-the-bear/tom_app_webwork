@@ -108,7 +108,7 @@ List<_Unit>? _unitsOf(WebworkSection section) {
       return [
         for (final item
             in const WebworkTodoCodec().listFromSection(section).items)
-          _Unit(item.id, _short(item.title)),
+          _Unit(item.id, _short(item.headline)),
       ];
     case WebworkSectionType.calendar:
       return [

@@ -23,62 +23,68 @@ final t0 = DateTime.utc(2026, 10, 11, 9);
 const codec = WebworkTodoCodec();
 
 /// An item carrying every one of the schema's 22 fields.
-TomTodo everyField() => TomTodo(
-      id: 'launch-plan',
-      title: 'Plan the launch',
-      description: 'Venue, budget and the guest list.',
-      status: TomTodoStatus.decisionNeeded,
-      priority: TomTodoPriority.high,
-      due: DateTime.utc(2026, 11, 1),
-      estimate: 'PT6H',
-      tags: ['launch', 'q4'],
-      scope: TomTodoScope(
-        project: 'tom_webwork_app',
-        projects: ['tom_webwork_ui'],
-        module: 'shell',
-        area: 'ui',
-        files: ['lib/main.dart'],
-        path: 'app_webwork',
+TomItem everyField() => TomItem(
+  id: 'launch-plan',
+  headline: 'Plan the launch',
+  description: 'Venue, budget and the guest list.',
+  status: TomTodoStatus.decisionNeeded,
+  priority: TomTodoPriority.high,
+  due: DateTime.utc(2026, 11, 1),
+  estimate: 'PT6H',
+  tags: ['launch', 'q4'],
+  dependencies: ['budget'],
+  blockedBy: ['legal-review', 'other_quest/its-todo'],
+  blockedUntil: ['tom_webwork_core >= 1.2.0'],
+  notes: 'Ask Ada first.',
+  created: DateTime.utc(2026, 10, 1),
+  updated: DateTime.utc(2026, 10, 11),
+  completedDate: DateTime.utc(2026, 10, 12),
+  author: 'alexis',
+  completedBy: 'ada',
+  links: TomItemLinks(
+    external: const [
+      TomTodoReference(path: 'doc/launch.md', lines: '1-20'),
+      TomTodoReference(url: 'https://example.com', type: 'url'),
+      TomTodoReference(description: 'The board minutes'),
+    ],
+  ),
+  workflow: TomItemWorkflow(
+    scope: TomTodoScope(
+      project: 'tom_webwork_app',
+      projects: ['tom_webwork_ui'],
+      module: 'shell',
+      area: 'ui',
+      files: ['lib/main.dart'],
+      path: 'app_webwork',
+    ),
+    decisions: [
+      TomTodoDecision(
+        summary: 'Which venue?',
+        decisionNeeded: 'Hall A seats 80, Hall B 120.',
       ),
-      decisions: [
-        TomTodoDecision(
-          summary: 'Which venue?',
-          decisionNeeded: 'Hall A seats 80, Hall B 120.',
-        ),
-        TomTodoDecision(
-          summary: 'Catering?',
-          decisionNeeded: 'In-house or external.',
-          decision: 'External.',
-        ),
-      ],
-      references: const [
-        TomTodoReference(path: 'doc/launch.md', lines: '1-20'),
-        TomTodoReference(url: 'https://example.com', type: 'url'),
-        TomTodoReference(description: 'The board minutes'),
-      ],
-      dependencies: ['budget'],
-      blockedBy: ['legal-review', 'other_quest/its-todo'],
-      blockedUntil: ['tom_webwork_core >= 1.2.0'],
-      notes: 'Ask Ada first.',
-      created: DateTime.utc(2026, 10, 1),
-      updated: DateTime.utc(2026, 10, 11),
-      completedDate: DateTime.utc(2026, 10, 12),
-      author: 'alexis',
-      completedBy: 'ada',
-      archived: DateTime.utc(2026, 10, 13),
-      deleted: DateTime.utc(2026, 10, 14),
-    );
+      TomTodoDecision(
+        summary: 'Catering?',
+        decisionNeeded: 'In-house or external.',
+        decision: 'External.',
+      ),
+    ],
+    archived: DateTime.utc(2026, 10, 13),
+    deleted: DateTime.utc(2026, 10, 14),
+  ),
+);
 
-WebworkDocument documentWith(TomTodo todo) {
+WebworkDocument documentWith(TomItem todo) {
   final doc = WebworkDocument(rootId: idRoot)
-    ..attachSection(WebworkSection(
-      id: idRoot,
-      headline: 'Plan',
-      type: WebworkSectionType.container,
-      created: t0,
-      modified: t0,
-      children: const [WebworkChild(ref: WebworkRef(sectionId: idTasks))],
-    ));
+    ..attachSection(
+      WebworkSection(
+        id: idRoot,
+        headline: 'Plan',
+        type: WebworkSectionType.container,
+        created: t0,
+        modified: t0,
+        children: const [WebworkChild(ref: WebworkRef(sectionId: idTasks))],
+      ),
+    );
   final section = WebworkSection(
     id: idTasks,
     headline: 'Tasks',
@@ -91,7 +97,7 @@ WebworkDocument documentWith(TomTodo todo) {
   return doc;
 }
 
-TomTodo onlyItem(WebworkDocument doc) =>
+TomItem onlyItem(WebworkDocument doc) =>
     codec.listFromSection(doc.sections[idTasks]!).items.single;
 
 void main() {
@@ -136,11 +142,13 @@ void main() {
       const ical = WebworkICalendarCodec();
       final ics = ical
           .encode(todos: [WebworkICalTodo(todo: everyField())])
-          .replaceFirst(RegExp(r'X-WEBWORK-FIELDS:[^\r\n]*'),
-              'X-WEBWORK-FIELDS:not json');
+          .replaceFirst(
+            RegExp(r'X-WEBWORK-FIELDS:[^\r\n]*'),
+            'X-WEBWORK-FIELDS:not json',
+          );
       final import = ical.decode(ics);
-      expect(import.todos.single.todo.title, 'Plan the launch');
-      expect(import.todos.single.todo.decisions, isEmpty);
+      expect(import.todos.single.todo.headline, 'Plan the launch');
+      expect(import.todos.single.todo.workflow?.decisions ?? const [], isEmpty);
       expect(
         import.warnings.map((w) => w.message).join('\n'),
         contains('X-WEBWORK-FIELDS'),
@@ -155,8 +163,10 @@ void main() {
       sections: doc.sections.values.toList(),
     );
     final entry = index.byId('launch-plan')!;
-    expect(index.valueOf(entry, 'blocked_by'),
-        ['legal-review', 'other_quest/its-todo']);
+    expect(index.valueOf(entry, 'blocked_by'), [
+      'legal-review',
+      'other_quest/its-todo',
+    ]);
     expect(index.valueOf(entry, 'notes'), 'Ask Ada first.');
     expect(index.valueOf(entry, 'author'), 'alexis');
   });

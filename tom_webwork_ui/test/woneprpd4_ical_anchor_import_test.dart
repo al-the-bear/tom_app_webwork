@@ -177,7 +177,7 @@ void main() {
     final bucket = state.annotationsFor(_locator)!.annotationsFor(_idText);
     expect(appointmentsIn(state), ['standup@example.com']);
     expect(bucket.appointments.single.id, 'review@example.com');
-    expect(bucket.todos.single.todo.title, 'Fix the wording');
+    expect(bucket.todos.single.todo.headline, 'Fix the wording');
     expect(state.undoFor(_locator)!.undoCount, 1);
 
     // The import scrolled the bar to its own button; bring this one back.

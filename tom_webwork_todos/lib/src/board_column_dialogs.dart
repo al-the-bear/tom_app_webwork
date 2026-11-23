@@ -314,8 +314,8 @@ class _ConditionEditorState extends State<_ConditionEditor> {
     final from = condition.dueFrom;
     final to = condition.dueTo;
     return [
-      if (from != null) 'from ${TomTodo.encodeDate(from)}',
-      if (to != null) 'to ${TomTodo.encodeDate(to)}',
+      if (from != null) 'from ${TomItem.encodeDate(from)}',
+      if (to != null) 'to ${TomItem.encodeDate(to)}',
     ].join(' ');
   }
 }

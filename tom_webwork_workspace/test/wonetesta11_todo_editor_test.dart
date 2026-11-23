@@ -136,8 +136,8 @@ void main() {
     final saved = _file(_todoPath).readAsStringSync();
     expect(host.isDirty(tab), isFalse);
     final file = TomTodoFile.parse(saved);
-    expect(file.entries[0].todo!.status, TomTodoStatus.completed);
-    expect(file.entries[0].todo!.completedDate, DateTime.utc(2026, 10, 11));
+    expect(file.entries[0].item!.status, TomTodoStatus.completed);
+    expect(file.entries[0].item!.completedDate, DateTime.utc(2026, 10, 11));
     expect(file.blockOf(1), TomTodoFile.parse(questTodoFile).blockOf(1));
 
     await tester.tap(find.byKey(const Key('webwork-action-undo')));
@@ -210,7 +210,7 @@ void main() {
     expect(session.history.last.label,
         'Move `gx1_ajka-plant` to in-progress');
     final file = TomTodoFile.parse(session.text);
-    expect(file.entries[0].todo!.status, TomTodoStatus.inProgress);
+    expect(file.entries[0].item!.status, TomTodoStatus.inProgress);
     expect(file.blockOf(2), TomTodoFile.parse(questTodoFile).blockOf(2));
   });
 

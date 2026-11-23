@@ -103,8 +103,8 @@ WebworkDocument _doc() {
 Widget _stubTodoRow(BuildContext context, WebworkAnnotationTodoContext data) =>
     TextFormField(
       key: Key('webwork-annotated-todo-title-${data.todo.id}'),
-      initialValue: data.todo.title,
-      onFieldSubmitted: (text) => data.onChanged(data.todo.copy()..title = text),
+      initialValue: data.todo.headline,
+      onFieldSubmitted: (text) => data.onChanged(data.todo.copy()..headline = text),
     );
 
 ({WebworkAppState app, WebworkAnnotationController controller})
@@ -292,8 +292,8 @@ void main() {
       await store.addTodo(
         idText,
         WebworkAnnotatedTodo(
-          todo: TomTodo(
-              id: 'c6100000-0000-4000-8000-0000000000c1', title: 'as filed'),
+          todo: TomItem(
+              id: 'c6100000-0000-4000-8000-0000000000c1', headline: 'as filed'),
           envelope: WebworkAnnotationEnvelope(
             created: DateTime.utc(2026, 1, 1),
             author: 'someone-else',
@@ -367,8 +367,8 @@ void main() {
       await store.addTodo(
         idText,
         WebworkAnnotatedTodo(
-          todo: TomTodo(
-              id: 'c6100000-0000-4000-8000-0000000000b1', title: 'theirs'),
+          todo: TomItem(
+              id: 'c6100000-0000-4000-8000-0000000000b1', headline: 'theirs'),
           envelope: WebworkAnnotationEnvelope(
             created: DateTime.utc(2026, 1, 1),
             author: 'someone-else',
@@ -383,7 +383,7 @@ void main() {
       final mine = store
           .annotationsFor(idText)
           .todos
-          .firstWhere((t) => t.todo.title.isEmpty);
+          .firstWhere((t) => t.todo.headline.isEmpty);
       expect(mine.envelope.author, identity.authorId);
       // The todo itself records who wrote it and when (D8 §2.1), as the
       // envelope does.
@@ -404,7 +404,7 @@ void main() {
           .annotationsFor(idText)
           .todos
           .firstWhere((t) => t.id == 'c6100000-0000-4000-8000-0000000000b1');
-      expect(edited.todo.title, 'ours now');
+      expect(edited.todo.headline, 'ours now');
       // D11 §8.1 rule 7: the edit names its editor and keeps who wrote it.
       expect(edited.envelope.editedBy, identity.authorId);
       expect(edited.envelope.author, 'someone-else');

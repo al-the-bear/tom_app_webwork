@@ -45,9 +45,9 @@ const bundleStore = WebworkBundleStore();
 
 /// An item carrying **every** shared field (§2.2) — the round-trip is only
 /// meaningful if nothing is left unexercised.
-TomTodo fullItem() => TomTodo(
+TomItem fullItem() => TomItem(
       id: idItemA,
-      title: 'Ship the C3 body codec',
+      headline: 'Ship the C3 body codec',
       description: 'Wire the real codec over the real serialization.',
       status: TomTodoStatus.inProgress,
       priority: TomTodoPriority.high,
@@ -62,10 +62,10 @@ TomTodo fullItem() => TomTodo(
 /// omitted" is exercised alongside "every field survives".
 WebworkTodoList sampleList() => WebworkTodoList(items: [
       fullItem(),
-      TomTodo(id: idItemB, title: 'Second', status: TomTodoStatus.blocked),
-      TomTodo(
+      TomItem(id: idItemB, headline: 'Second', status: TomTodoStatus.blocked),
+      TomItem(
         id: idItemC,
-        title: 'Third',
+        headline: 'Third',
         status: TomTodoStatus.completed,
         estimate: 'PT2H30M',
       ),
@@ -139,7 +139,7 @@ void main() async {
         'are not emitted as [] [0727]', () {
       final section = todoSection(
         list: WebworkTodoList(items: [
-          TomTodo(id: idItemB, title: 'Bare', status: TomTodoStatus.notStarted),
+          TomItem(id: idItemB, headline: 'Bare', status: TomTodoStatus.notStarted),
         ]),
       );
       final fragment = const WebworkSectionCodec().encode(section);
@@ -152,9 +152,9 @@ void main() async {
     test('WONEPRP2-04: item order is verbatim, never sorted [0727]', () {
       // Ids descend while titles ascend: any sort on either key reorders.
       final list = WebworkTodoList(items: [
-        TomTodo(id: idItemC, title: 'Aaa', status: TomTodoStatus.notStarted),
-        TomTodo(id: idItemA, title: 'Bbb', status: TomTodoStatus.notStarted),
-        TomTodo(id: idItemB, title: 'Ccc', status: TomTodoStatus.notStarted),
+        TomItem(id: idItemC, headline: 'Aaa', status: TomTodoStatus.notStarted),
+        TomItem(id: idItemA, headline: 'Bbb', status: TomTodoStatus.notStarted),
+        TomItem(id: idItemB, headline: 'Ccc', status: TomTodoStatus.notStarted),
       ]);
       final decoded = codec.listFromSection(todoSection(list: list));
       expect(decoded.items.map((i) => i.id), [idItemC, idItemA, idItemB]);
@@ -394,8 +394,8 @@ void main() async {
       codec.storeListInSection(
         other,
         WebworkTodoList(items: [
-          TomTodo(
-              id: idItemB, title: 'From another doc', status: TomTodoStatus.notStarted),
+          TomItem(
+              id: idItemB, headline: 'From another doc', status: TomTodoStatus.notStarted),
         ]),
       );
 
@@ -406,9 +406,9 @@ void main() async {
       await annotations.addTodo(
         idOther,
         WebworkAnnotatedTodo(
-          todo: TomTodo(
+          todo: TomItem(
               id: idItemC,
-              title: 'Anchored note',
+              headline: 'Anchored note',
               status: TomTodoStatus.notStarted),
           envelope: WebworkAnnotationEnvelope(created: t0, author: 'alexis'),
         ),
@@ -427,7 +427,7 @@ void main() async {
       final anchored =
           index.entries.firstWhere((e) => e.origin == WebworkIndexSource.collaboration);
       expect(anchored.ownerId, idOther);
-      expect(anchored.payload.title, 'Anchored note');
+      expect(anchored.payload.headline, 'Anchored note');
     });
 
     test(

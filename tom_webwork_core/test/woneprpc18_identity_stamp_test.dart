@@ -53,7 +53,7 @@ Future<_MemoryStore> _storeWith(String author) async {
   await store.addTodo(
     _idSection,
     WebworkAnnotatedTodo(
-      todo: TomTodo(id: 'anch-1', title: 'Anchored'),
+      todo: TomItem(id: 'anch-1', headline: 'Anchored'),
       envelope: WebworkAnnotationEnvelope(
         author: author,
         created: DateTime.utc(2026, 9, 1),

@@ -49,9 +49,9 @@ WebworkDocument document() {
   const WebworkTodoCodec().storeListInSection(
     doc.sections[idTodos]!,
     WebworkTodoList(items: [
-      TomTodo(
+      TomItem(
         id: 'one',
-        title: 'Write the report',
+        headline: 'Write the report',
         status: TomTodoStatus.inProgress,
         priority: TomTodoPriority.high,
         due: DateTime.utc(2026, 9, 20),
@@ -66,9 +66,9 @@ WebworkDocument document() {
         updated: DateTime.utc(2026, 9, 2),
         completedDate: DateTime.utc(2026, 9, 3),
       ),
-      TomTodo(id: 'two', title: 'Book the room'),
-      TomTodo(
-          id: 'three', title: 'Done', status: TomTodoStatus.completed),
+      TomItem(id: 'two', headline: 'Book the room'),
+      TomItem(
+          id: 'three', headline: 'Done', status: TomTodoStatus.completed),
     ]),
   );
   const WebworkCalendarCodec().storeAppointmentsInSection(
@@ -99,9 +99,9 @@ void main() {
     await store.addTodo(
         idText,
         WebworkAnnotatedTodo(
-          todo: TomTodo(
+          todo: TomItem(
               id: 'note',
-              title: 'Fix the wording',
+              headline: 'Fix the wording',
               priority: TomTodoPriority.high),
           envelope: WebworkAnnotationEnvelope(created: today, author: 'ada'),
         ));
@@ -120,7 +120,7 @@ void main() {
 
   group('one contract', () {
     test('WONEPRPD11-1: both aggregations are instances of it', () {
-      expect(todos, isA<TomIndex<TomTodo>>());
+      expect(todos, isA<TomIndex<TomItem>>());
       expect(events, isA<TomIndex<CalendarAppointment>>());
     });
 
@@ -142,7 +142,7 @@ void main() {
     test('WONEPRPD11-3: an entry carries its payload, its id and where it '
         'came from', () {
       final body = todos.entries.first;
-      expect(body.payload.title, 'Write the report');
+      expect(body.payload.headline, 'Write the report');
       expect(body.id, 'one');
       expect(body.origin, WebworkIndexSource.section);
 

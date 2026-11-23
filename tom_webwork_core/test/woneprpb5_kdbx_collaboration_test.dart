@@ -52,9 +52,9 @@ WebworkComment comment({
     );
 
 WebworkAnnotatedTodo annotatedTodo({String id = idTodo}) => WebworkAnnotatedTodo(
-      todo: TomTodo(
+      todo: TomItem(
         id: id,
-        title: 'Draft the migration note',
+        headline: 'Draft the migration note',
         status: TomTodoStatus.inProgress,
         priority: TomTodoPriority.high,
         due: DateTime.utc(2026, 8, 3),
@@ -325,7 +325,7 @@ void main() {
       final decoded = codec.decodeBucket(fragment);
       expect(codec.encodeBucket(decoded), fragment);
       expect(decoded.comments.single.body, 'Looks good.');
-      expect(decoded.todos.single.todo.title, 'Draft the migration note');
+      expect(decoded.todos.single.todo.headline, 'Draft the migration note');
       expect(decoded.appointments.single.title, 'Review call');
     });
 

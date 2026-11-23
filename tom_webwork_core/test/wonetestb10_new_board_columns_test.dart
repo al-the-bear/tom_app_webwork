@@ -66,7 +66,7 @@ void main() {
     expect(
       [
         for (final column in projection.columns)
-          [for (final card in column.cards) card.item!.title],
+          [for (final card in column.cards) card.item!.headline],
       ],
       [
         ['Plan'],

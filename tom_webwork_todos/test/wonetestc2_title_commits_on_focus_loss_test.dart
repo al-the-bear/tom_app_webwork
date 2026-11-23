@@ -29,7 +29,7 @@ WebworkSection _section() => WebworkSection(
 List<String> _titles(WebworkSection section) => const WebworkTodoCodec()
     .listFromSection(section)
     .items
-    .map((t) => t.title)
+    .map((t) => t.headline)
     .toList();
 
 late FocusNode _elsewhere;
@@ -172,8 +172,8 @@ void main() {
   group('WONETESTC2-A the annotation row', () {
     testWidgets('WONETESTC2-A1: Tab out of an edited annotated todo reports '
         'it once [1019]', (tester) async {
-      final reported = <TomTodo>[];
-      final todo = TomTodo(id: 'a', title: 'Check the merge');
+      final reported = <TomItem>[];
+      final todo = TomItem(id: 'a', headline: 'Check the merge');
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
           body: Column(children: [
@@ -194,7 +194,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
 
-      expect(reported.map((t) => t.title), ['Check both merges']);
+      expect(reported.map((t) => t.headline), ['Check both merges']);
 
       // Enter reports once too; the blur it causes does not report again.
       reported.clear();
@@ -205,7 +205,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
-      expect(reported.map((t) => t.title), ['Check all merges']);
+      expect(reported.map((t) => t.headline), ['Check all merges']);
     });
   });
 }

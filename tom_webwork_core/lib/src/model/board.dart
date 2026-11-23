@@ -216,8 +216,8 @@ class WebworkMatchCondition {
       map[keyDue] = dueKeyword!.wire;
     } else if (dueFrom != null || dueTo != null) {
       map[keyDue] = {
-        if (dueFrom != null) 'from': TomTodo.encodeDate(dueFrom!),
-        if (dueTo != null) 'to': TomTodo.encodeDate(dueTo!),
+        if (dueFrom != null) 'from': TomItem.encodeDate(dueFrom!),
+        if (dueTo != null) 'to': TomItem.encodeDate(dueTo!),
       };
     }
     if (tags.isNotEmpty) map[_keyTag] = _collapse(tags);
@@ -249,8 +249,8 @@ class WebworkMatchCondition {
           throw FormatException('Unknown due window key: "$key"');
         }
       }
-      if (due['from'] != null) dueFrom = TomTodo.decodeDate(due['from']!);
-      if (due['to'] != null) dueTo = TomTodo.decodeDate(due['to']!);
+      if (due['from'] != null) dueFrom = TomItem.decodeDate(due['from']!);
+      if (due['to'] != null) dueTo = TomItem.decodeDate(due['to']!);
       if (dueFrom == null && dueTo == null) {
         throw const FormatException(
           'A due window must set at least one of "from" / "to"',
@@ -538,7 +538,7 @@ class WebworkMilestone {
   WebworkMilestone({required DateTime target})
       : target = DateTime.utc(target.year, target.month, target.day);
 
-  Map<String, Object?> toMap() => {'target': TomTodo.encodeDate(target)};
+  Map<String, Object?> toMap() => {'target': TomItem.encodeDate(target)};
 
   static WebworkMilestone fromMap(Map<dynamic, dynamic> map,
       {required String column}) {
@@ -553,7 +553,7 @@ class WebworkMilestone {
       throw FormatException(
           'Board column "$column": a milestone requires a "target" date');
     }
-    return WebworkMilestone(target: TomTodo.decodeDate(target));
+    return WebworkMilestone(target: TomItem.decodeDate(target));
   }
 
   @override

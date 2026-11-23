@@ -295,8 +295,8 @@ class _TransferDialogState extends State<_TransferDialog> {
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Text(
                     i < ids.length && ids[i] != t.todos[i].id
-                        ? '${t.todos[i].title} — ${t.todos[i].id} → ${ids[i]}'
-                        : '${t.todos[i].title} — ${t.todos[i].id}',
+                        ? '${t.todos[i].headline} — ${t.todos[i].id} → ${ids[i]}'
+                        : '${t.todos[i].headline} — ${t.todos[i].id}',
                     key: Key('webwork-todo-transfer-id-$i'),
                     style: theme.textTheme.bodySmall,
                   ),

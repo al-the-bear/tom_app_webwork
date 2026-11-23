@@ -391,7 +391,7 @@ class WebworkAiActionRun extends TomDockedAiRun {
   /// complete this task" about a completed task is not a thing a user means.
   String? _defaultTarget() {
     if (action != WebworkAiAction.todoExecution) return null;
-    final items = todos?.items ?? const <TomTodo>[];
+    final items = todos?.items ?? const <TomItem>[];
     if (items.isEmpty) return null;
     return items.firstWhere((t) => !t.isDone, orElse: () => items.first).id;
   }
@@ -435,7 +435,7 @@ class WebworkAiActionRun extends TomDockedAiRun {
     var prompt = action.prompt(section);
     if (action == WebworkAiAction.todoExecution) {
       final target = _targetOf(_targetItemId);
-      if (target != null) prompt = '$prompt\n\nTask: ${target.title}';
+      if (target != null) prompt = '$prompt\n\nTask: ${target.headline}';
     }
     if (action == WebworkAiAction.categorize) {
       final vocabulary = webworkCategoryVocabulary(app, locator);
@@ -521,9 +521,9 @@ class WebworkAiActionRun extends TomDockedAiRun {
     notifyListeners();
   }
 
-  TomTodo? _targetOf(String? id) {
+  TomItem? _targetOf(String? id) {
     if (id == null) return null;
-    for (final todo in todos?.items ?? const <TomTodo>[]) {
+    for (final todo in todos?.items ?? const <TomItem>[]) {
       if (todo.id == id) return todo;
     }
     return null;
@@ -768,7 +768,7 @@ class _AiActionRunView extends StatelessWidget {
   }
 
   Widget _targetPicker() {
-    final items = run.todos?.items ?? const <TomTodo>[];
+    final items = run.todos?.items ?? const <TomItem>[];
     if (items.isEmpty) return const SizedBox.shrink();
     return DropdownButton<String>(
       key: const Key('webwork-ai-todo-target'),
@@ -776,7 +776,7 @@ class _AiActionRunView extends StatelessWidget {
       value: run.targetItemId,
       items: [
         for (final todo in items)
-          DropdownMenuItem(value: todo.id, child: Text(todo.title)),
+          DropdownMenuItem(value: todo.id, child: Text(todo.headline)),
       ],
       onChanged: run.retargetTodo,
     );

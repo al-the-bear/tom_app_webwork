@@ -63,9 +63,9 @@ WebworkAnnotatedTodo fullTodo({
   DateTime? updated,
 }) =>
     WebworkAnnotatedTodo(
-      todo: TomTodo(
+      todo: TomItem(
         id: id,
-        title: 'Draft the migration note',
+        headline: 'Draft the migration note',
         description: 'Two paragraphs, no more.',
         status: status,
         priority: TomTodoPriority.high,
@@ -162,7 +162,7 @@ void main() async {
         'runs, so "author" is not an unknown todo field [0727]', () {
       final map = fullTodo().toMap();
       expect(map.containsKey('author'), isTrue);
-      expect(WebworkAnnotatedTodo.fromMap(map).todo.title,
+      expect(WebworkAnnotatedTodo.fromMap(map).todo.headline,
           'Draft the migration note');
     });
 

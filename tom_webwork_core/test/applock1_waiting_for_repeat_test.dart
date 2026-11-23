@@ -49,7 +49,7 @@ void main() {
 
   test('APPLOCK1-2: it is an open status — not done, and counted by '
       '`due: overdue`', () {
-    expect(TomTodo.fromMap(_repeated).isDone, isFalse);
+    expect(TomItem.fromMap(_repeated).isDone, isFalse);
     final query = const WebworkMatchCondition(
       dueKeyword: WebworkDueKeyword.overdue,
     ).lower(today: _today);
@@ -83,7 +83,7 @@ void main() {
       'as not-started', () {
     const codec = WebworkICalendarCodec();
     final ics = codec.encode(todos: [
-      WebworkICalTodo(todo: TomTodo.fromMap(_repeated)),
+      WebworkICalTodo(todo: TomItem.fromMap(_repeated)),
     ]);
     expect(ics, contains('STATUS:NEEDS-ACTION'));
     expect(codec.decode(ics).todos.single.todo.status,

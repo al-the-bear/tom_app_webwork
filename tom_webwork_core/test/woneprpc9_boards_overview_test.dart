@@ -111,7 +111,7 @@ Future<WebworkAnnotationStore> folderStore({
   await store.addTodo(
     idTextA,
     WebworkAnnotatedTodo(
-      todo: TomTodo(id: 'anchored-1', title: 'Review the draft'),
+      todo: TomItem(id: 'anchored-1', headline: 'Review the draft'),
       envelope: WebworkAnnotationEnvelope(
         created: DateTime.utc(2026, 7, 1),
         author: 'alexis',
@@ -122,7 +122,7 @@ Future<WebworkAnnotationStore> folderStore({
     await store.addTodo(
       idAbsent,
       WebworkAnnotatedTodo(
-        todo: TomTodo(id: 'anchored-2', title: 'Elsewhere'),
+        todo: TomItem(id: 'anchored-2', headline: 'Elsewhere'),
         envelope: WebworkAnnotationEnvelope(
           created: DateTime.utc(2026, 7, 1),
           author: 'alexis',

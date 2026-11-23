@@ -31,7 +31,7 @@ WebworkSection _section() {
 List<String> _titles(WebworkSection section) => const WebworkTodoCodec()
     .listFromSection(section)
     .items
-    .map((t) => t.title)
+    .map((t) => t.headline)
     .toList();
 
 void main() {

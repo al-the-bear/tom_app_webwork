@@ -364,7 +364,7 @@ Map<String, Object?> _intoTodo(
   for (final item in codec.listFromContent(body).items) {
     final map = item.toMap();
     if (copying || !taken.add(item.id)) map['id'] = newId();
-    items.add(TomTodo.fromMap(map));
+    items.add(TomItem.fromMap(map));
   }
   return {
     ...host.content,

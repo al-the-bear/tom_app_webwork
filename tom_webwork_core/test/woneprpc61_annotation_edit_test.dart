@@ -80,7 +80,7 @@ WebworkComment comment({String body = 'a remark', DateTime? updated}) =>
 
 WebworkAnnotatedTodo todo({String title = 'check this'}) =>
     WebworkAnnotatedTodo(
-      todo: TomTodo(id: idTodo, title: title),
+      todo: TomItem(id: idTodo, headline: title),
       envelope: WebworkAnnotationEnvelope(created: t0, author: 'alexis'),
     );
 
@@ -119,7 +119,7 @@ void main() {
 
       await edited!.undo();
       final restored = s.annotationsFor(idText).todos.single;
-      expect(restored.todo.title, 'check this');
+      expect(restored.todo.headline, 'check this');
       // D11 §7.2 reconciles on the envelope stamp, so restoring the payload
       // and leaving a newer `updated` behind would let an undone edit win a
       // later merge against the very value it was undone back to.

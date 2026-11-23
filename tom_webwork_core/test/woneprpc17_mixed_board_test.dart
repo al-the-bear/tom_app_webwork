@@ -96,7 +96,7 @@ WebworkDocument _document(List<WebworkSection> sections) {
 }
 
 WebworkAnnotatedTodo _anchored(String id, String title) => WebworkAnnotatedTodo(
-      todo: TomTodo(id: id, title: title),
+      todo: TomItem(id: id, headline: title),
       envelope: WebworkAnnotationEnvelope(
         author: 'tester',
         created: DateTime.utc(2026, 9, 18),

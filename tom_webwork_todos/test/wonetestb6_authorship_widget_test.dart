@@ -74,10 +74,10 @@ WebworkDocument documentWith(List<WebworkSection> sections) {
   return document;
 }
 
-TomTodo itemOf(WebworkSection s, String id) =>
+TomItem itemOf(WebworkSection s, String id) =>
     todoCodec.listFromSection(s).byId(id)!;
 
-List<TomTodo> itemsOf(WebworkSection s) =>
+List<TomItem> itemsOf(WebworkSection s) =>
     todoCodec.listFromSection(s).items;
 
 Widget host(Widget child) => MaterialApp(
@@ -138,7 +138,7 @@ void main() {
       await t.pump();
 
       final added = itemsOf(section).last;
-      expect(added.title, 'Added');
+      expect(added.headline, 'Added');
       expect(added.author, 'alexis');
       expect(added.created, today);
     });
@@ -160,7 +160,7 @@ void main() {
 
       final items = itemsOf(section);
       expect(items, hasLength(3));
-      expect(items[1].title, 'Inserted');
+      expect(items[1].headline, 'Inserted');
       final inserted = items[1];
       expect(inserted.id, isNot('i2'));
       expect(inserted.author, 'alexis');
@@ -190,13 +190,13 @@ void main() {
 
   testWidgets('WONETESTB6-W6: completing in the details editor records the '
       'completer [1013]', (t) async {
-    TomTodo? saved;
+    TomItem? saved;
     await t.pumpWidget(MaterialApp(
       home: Builder(
         builder: (context) => TextButton(
           onPressed: () async => saved = await showTomTodoDetails(
             context,
-            todo: TomTodo(id: 'i1', title: 'Write the spec'),
+            todo: TomItem(id: 'i1', headline: 'Write the spec'),
             candidates: const [],
             author: 'alexis',
           ),
@@ -252,10 +252,10 @@ void main() {
 
   testWidgets('WONETESTB6-W8: the annotation row completes as the panel\'s '
       'author [1013]', (t) async {
-    TomTodo? reported;
+    TomItem? reported;
     await t.pumpWidget(host(WebworkAnnotationTodoRow(
       data: WebworkAnnotationTodoContext(
-        todo: TomTodo(id: 'a1', title: 'Anchored'),
+        todo: TomItem(id: 'a1', headline: 'Anchored'),
         readOnly: false,
         author: 'alexis',
         onChanged: (edited) => reported = edited,

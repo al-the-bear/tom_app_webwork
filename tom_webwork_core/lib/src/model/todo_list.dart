@@ -11,12 +11,12 @@ import 'package:tom_todo_model/tom_todo_model.dart';
 /// List order is user-meaningful — it is the display order — so the codec
 /// preserves it verbatim and never sorts.
 class WebworkTodoList {
-  final List<TomTodo> items;
+  final List<TomItem> items;
 
-  WebworkTodoList({List<TomTodo>? items}) : items = items ?? [];
+  WebworkTodoList({List<TomItem>? items}) : items = items ?? [];
 
   /// The item with [id], or null.
-  TomTodo? byId(String id) {
+  TomItem? byId(String id) {
     for (final item in items) {
       if (item.id == id) return item;
     }
@@ -24,10 +24,10 @@ class WebworkTodoList {
   }
 
   /// Items in the **done group** (D8 §2.2): `completed` and `cancelled`.
-  Iterable<TomTodo> get done => items.where((i) => i.isDone);
+  Iterable<TomItem> get done => items.where((i) => i.isDone);
 
   /// Items outside the done group, in stored order.
-  Iterable<TomTodo> get open => items.where((i) => !i.isDone);
+  Iterable<TomItem> get open => items.where((i) => !i.isDone);
 }
 
 /// Codec between [WebworkTodoList] and the C3 `todo` `content` map
@@ -48,7 +48,7 @@ class WebworkTodoCodec {
     return WebworkTodoList(items: [
       for (final item in raw)
         if (item is Map)
-          TomTodo.fromMap(item)
+          TomItem.fromMap(item)
         else
           throw FormatException('Todo item is not a map: $item'),
     ]);
@@ -94,14 +94,14 @@ class WebworkTodoCodec {
   List<WebworkSerializedBlock> projectBody(WebworkProjectionContext context) =>
       project(listFromSection(context.section));
 
-  WebworkListItemBlock projectItem(TomTodo item) {
+  WebworkListItemBlock projectItem(TomItem item) {
     final facets = <String>[
       if (item.priority != null) item.priority!.wire,
-      if (item.due != null) 'due ${TomTodo.encodeDate(item.due!)}',
+      if (item.due != null) 'due ${TomItem.encodeDate(item.due!)}',
       if (item.estimate != null) item.estimate!,
     ];
     return WebworkListItemBlock(
-      facets.isEmpty ? item.title : '${item.title} (${facets.join(', ')})',
+      facets.isEmpty ? item.headline : '${item.headline} (${facets.join(', ')})',
       checked: item.isDone,
     );
   }

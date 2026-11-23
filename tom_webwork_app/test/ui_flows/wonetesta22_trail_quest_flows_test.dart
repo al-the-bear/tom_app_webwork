@@ -726,8 +726,8 @@ void main() {
     codec.storeListInSection(
       section,
       WebworkTodoList(items: [
-        TomTodo(id: hoe, title: 'Sharpen the hoe'),
-        TomTodo(id: seeds, title: 'Buy seeds', tags: ['shop']),
+        TomItem(id: hoe, headline: 'Sharpen the hoe'),
+        TomItem(id: seeds, headline: 'Buy seeds', tags: ['shop']),
       ]),
       label: 'Seed the list',
     );
@@ -739,7 +739,7 @@ void main() {
     final tab = WebworkFileTab(root: root.path, path: filePath);
     TomTodoFile file() =>
         TomTodoFile.parse(_host(app).openSessionFor(tab)!.text);
-    List<TomTodo> items() => codec.listFromSection(section).items;
+    List<TomItem> items() => codec.listFromSection(section).items;
     Finder sectionRow(String id) => find.byWidgetPredicate(
         (w) => w is TomTodoRow && w.item.id == id);
     await flow.shot(tester, 'side_by_side');
@@ -760,9 +760,9 @@ void main() {
     await tapOn(tester, find.byKey(const Key('webwork-todo-transfer-ok')));
     await _realTime(tester);
     final pasted =
-        file().todos.firstWhere((t) => t.title == 'Buy seeds');
+        file().items.firstWhere((t) => t.headline == 'Buy seeds');
     expect(pasted.id, startsWith('gx3_'));
-    expect(pasted.references.single.description,
+    expect(pasted.links.external.single.description,
         'copied from Handbook § Tasks, item $seeds');
     expect(items().map((t) => t.id), contains(seeds));
     await flow.shot(tester, 'pasted_into_file');
@@ -784,7 +784,7 @@ void main() {
     await flow.shot(tester, 'drop_confirm');
     await tapOn(tester, find.byKey(const Key('webwork-todo-transfer-ok')));
     await _realTime(tester);
-    expect(file().todos.map((t) => t.id), isNot(contains('gx2_ajka-water')));
+    expect(file().items.map((t) => t.id), isNot(contains('gx2_ajka-water')));
     expect(items().map((t) => t.id), contains('gx2_ajka-water'));
     await flow.shot(tester, 'moved_into_section');
 
@@ -801,7 +801,7 @@ void main() {
     await _realTime(tester);
     await tapOn(tester, find.byKey(const Key('webwork-todo-transfer-ok')));
     await _realTime(tester);
-    final titles = [for (final t in file().todos) t.title];
+    final titles = [for (final t in file().items) t.headline];
     expect(titles, containsAll(['Sharpen the hoe', 'Water twice a week']));
     await flow.shot(tester, 'cut_into_file');
 
@@ -814,7 +814,7 @@ void main() {
     await _realTime(tester);
     final onDisk = TomTodoFile.parse(
         File('${root.path}/$filePath').readAsStringSync());
-    expect([for (final t in onDisk.todos) t.title],
+    expect([for (final t in onDisk.items) t.headline],
         containsAll(['Buy seeds', 'Sharpen the hoe', 'Water twice a week']));
     expect(find.text('Valid'), findsOneWidget);
     await flow.shot(tester, 'file_saved');

@@ -175,7 +175,7 @@ class WebworkAnnotationEnvelope {
 /// body holds, so `WebworkTodoIndex` aggregates both without an adapter and a
 /// todo promoted from an annotation to a section loses only its envelope.
 class WebworkAnnotatedTodo {
-  final TomTodo todo;
+  final TomItem todo;
   final WebworkAnnotationEnvelope envelope;
 
   const WebworkAnnotatedTodo({required this.todo, required this.envelope});
@@ -184,7 +184,7 @@ class WebworkAnnotatedTodo {
   /// update/remove key. There is no second id (D11 §1.3).
   String get id => todo.id;
 
-  WebworkAnnotatedTodo withTodo(TomTodo replacement) =>
+  WebworkAnnotatedTodo withTodo(TomItem replacement) =>
       WebworkAnnotatedTodo(todo: replacement, envelope: envelope);
 
   WebworkAnnotatedTodo withEnvelope(WebworkAnnotationEnvelope replacement) =>
@@ -202,7 +202,7 @@ class WebworkAnnotatedTodo {
     // `TomTodo.fromMap` still runs its own closed-field gate over what is
     // left, so an unknown key is rejected exactly as it is in a C3 body.
     return WebworkAnnotatedTodo(
-      todo: TomTodo.fromMap(payload),
+      todo: TomItem.fromMap(payload),
       envelope: WebworkAnnotationEnvelope.fromMap(map),
     );
   }

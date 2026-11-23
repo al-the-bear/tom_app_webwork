@@ -169,7 +169,7 @@ WebworkComment comment(String id, {String? blockId}) => WebworkComment(
     );
 
 WebworkAnnotatedTodo todo(String id) => WebworkAnnotatedTodo(
-      todo: TomTodo(id: id, title: 'todo $id'),
+      todo: TomItem(id: id, headline: 'todo $id'),
       envelope: WebworkAnnotationEnvelope(
         created: t0,
         author: 'alexis',

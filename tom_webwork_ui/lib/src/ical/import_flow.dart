@@ -364,7 +364,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
               // The report is unconditional (§6.2): a VTODO is listed whether
               // or not a destination was picked. Only its fate changes.
               for (final todo in plan.unplacedTodos)
-                _Line('${todo.todo.title} — ${_fate()}'),
+                _Line('${todo.todo.headline} — ${_fate()}'),
               const SizedBox(height: 8),
               _destinationPicker(),
             ],

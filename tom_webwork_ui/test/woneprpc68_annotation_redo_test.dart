@@ -76,9 +76,9 @@ WebworkDocument _doc() {
 Widget _stubTodoRow(BuildContext context, WebworkAnnotationTodoContext data) =>
     TextFormField(
       key: Key('webwork-annotated-todo-title-${data.todo.id}'),
-      initialValue: data.todo.title,
+      initialValue: data.todo.headline,
       onFieldSubmitted: (text) =>
-          data.onChanged(data.todo.copy()..title = text),
+          data.onChanged(data.todo.copy()..headline = text),
     );
 
 WebworkAppState _harness(WebworkAnnotationStore store) {

@@ -45,7 +45,7 @@ void main() {
 
   test('TDMGROUPS2-2: a group is no open work — not done, and never '
       '`due: overdue`', () {
-    expect(TomTodo.fromMap(_group).isDone, isFalse);
+    expect(TomItem.fromMap(_group).isDone, isFalse);
     final query = const WebworkMatchCondition(
       dueKeyword: WebworkDueKeyword.overdue,
     ).lower(today: _today);
@@ -59,7 +59,7 @@ void main() {
   test('TDMGROUPS2-3: a VTODO carries it as NEEDS-ACTION', () {
     const codec = WebworkICalendarCodec();
     final ics = codec.encode(todos: [
-      WebworkICalTodo(todo: TomTodo.fromMap(_group)),
+      WebworkICalTodo(todo: TomItem.fromMap(_group)),
     ]);
     expect(ics, contains('STATUS:NEEDS-ACTION'));
   });

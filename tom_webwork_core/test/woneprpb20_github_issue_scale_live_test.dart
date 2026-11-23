@@ -134,9 +134,9 @@ WebworkSectionAnnotations seedBucket(String sectionId) =>
     WebworkSectionAnnotations(
       todos: [
         WebworkAnnotatedTodo(
-          todo: TomTodo(
+          todo: TomItem(
             id: _uuid.v4(),
-            title: 'Corpus todo for $sectionId',
+            headline: 'Corpus todo for $sectionId',
             status: TomTodoStatus.inProgress,
             priority: TomTodoPriority.medium,
           ),

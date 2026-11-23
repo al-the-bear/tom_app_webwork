@@ -16,19 +16,19 @@ import 'package:tom_todo_ui/tom_todo_ui.dart';
 /// each next one the next base of the series (`todo4`, `todo5`, …). A todo
 /// with no description gets its title as one, the workspace schema
 /// requiring a description.
-List<TomTodo> webworkTodosIntoFile(
+List<TomItem> webworkTodosIntoFile(
   WebworkTodoTransfer transfer, {
   required String base,
   required Set<String> existingIds,
   required DateTime when,
 }) {
   final taken = {...existingIds};
-  final landed = <TomTodo>[];
+  final landed = <TomItem>[];
   var next = base;
   for (final todo in transfer.todos) {
-    var id = tomMintTodoId(next, when, slug: todo.title);
+    var id = tomMintTodoId(next, when, slug: todo.headline);
     for (var n = 2; taken.contains(id); n++) {
-      id = tomMintTodoId(next, when, slug: '${todo.title} $n');
+      id = tomMintTodoId(next, when, slug: '${todo.headline} $n');
     }
     taken.add(id);
     final copy = webworkTodoRelabelled(
@@ -37,7 +37,7 @@ List<TomTodo> webworkTodosIntoFile(
       reference: webworkTodoTransferReference(todo, transfer.source,
           move: transfer.isMove),
     );
-    if ((copy.description ?? '').trim().isEmpty) copy.description = copy.title;
+    if ((copy.description ?? '').trim().isEmpty) copy.description = copy.headline;
     landed.add(copy);
     next = tomNextTodoBase(id, taken);
   }
@@ -51,7 +51,7 @@ List<TomTodo> webworkTodosIntoFile(
 ///
 /// The one receive of a todo file — its list and its board both call it, so
 /// a todo reaching a file by either gets the file's id rule.
-Future<List<TomTodo>?> webworkReceiveTodosIntoFile(
+Future<List<TomItem>?> webworkReceiveTodosIntoFile(
   BuildContext context,
   TomTodoFileController controller,
   WebworkTodoTransfer transfer, {
@@ -60,7 +60,7 @@ Future<List<TomTodo>?> webworkReceiveTodosIntoFile(
   final ids = await controller.folderIds();
   if (!context.mounted) return null;
   final when = controller.clock();
-  List<TomTodo> landed(String base) =>
+  List<TomItem> landed(String base) =>
       webworkTodosIntoFile(transfer, base: base, existingIds: ids, when: when);
   final choice = await showWebworkTodoTransferDialog(
     context,

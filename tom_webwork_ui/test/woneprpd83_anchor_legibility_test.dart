@@ -105,7 +105,7 @@ WebworkDocument _doc() {
     ),
   );
   app.annotationEditors.todoBuilder = (context, data) =>
-      Text(data.todo.title, key: Key('todo-row-${data.todo.id}'));
+      Text(data.todo.headline, key: Key('todo-row-${data.todo.id}'));
   app.workspace.openDocument(
     WebworkOpenDocument(locator: locator, document: _doc()),
   );
@@ -258,7 +258,7 @@ void main() {
     final h = _harness();
     addTearDown(h.app.dispose);
     WebworkAnnotatedTodo todo(String id, String? blockId) => WebworkAnnotatedTodo(
-      todo: TomTodo(id: id, title: 'task $id'),
+      todo: TomItem(id: id, headline: 'task $id'),
       envelope: WebworkAnnotationEnvelope(
         created: DateTime.utc(2026, 1, 1),
         author: 'alexis',

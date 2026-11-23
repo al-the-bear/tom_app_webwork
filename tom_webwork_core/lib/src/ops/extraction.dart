@@ -418,7 +418,7 @@ DateTime? _dateIn(String text) {
 Map<String, Object?> _calendarBody(List<CalendarAppointment> appointments) =>
     const WebworkCalendarCodec().contentFromAppointments(appointments);
 
-Map<String, Object?> _todoBody(List<TomTodo> items) =>
+Map<String, Object?> _todoBody(List<TomItem> items) =>
     const WebworkTodoCodec().contentFromList(WebworkTodoList(items: items));
 
 // ---------------------------------------------------------------------------
@@ -511,9 +511,9 @@ WebworkExtraction _fromText(_Job job, WebworkBlockRange selection) {
         content: _todoBody([
           for (var i = 0; i < selected.length; i++)
             if (lines[i].isNotEmpty)
-              TomTodo(
+              TomItem(
                 id: job.newId(),
-                title: lines[i].first,
+                headline: lines[i].first,
                 description:
                     lines[i].length > 1 ? lines[i].skip(1).join('\n') : null,
                 status: selected[i]['type'] == WebworkBlockType.todoList.wire &&
@@ -791,9 +791,9 @@ WebworkExtraction _fromSheet(_Job job, WebworkCellRange selection) {
         headline: headline,
         content: _todoBody([
           for (final row in rows)
-            TomTodo(
+            TomItem(
               id: job.newId(),
-              title: row.first,
+              headline: row.first,
               description: row.skip(1).where((c) => c.isNotEmpty).isEmpty
                   ? null
                   : row.skip(1).where((c) => c.isNotEmpty).join(' | '),
@@ -891,9 +891,9 @@ WebworkExtraction _fromCalendar(
         headline: headline,
         content: _todoBody([
           for (final appointment in selected)
-            TomTodo(
+            TomItem(
               id: appointment.id,
-              title: appointment.title,
+              headline: appointment.title,
               description: appointment.description,
               due: DateTime.utc(
                 appointment.start.year,

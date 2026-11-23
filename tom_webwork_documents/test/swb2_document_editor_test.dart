@@ -174,7 +174,7 @@ WebworkRenderScope scopeFor(WebworkDocument doc) => WebworkRenderScope(
                     Icon(item.isDone
                         ? Icons.check_box
                         : Icons.check_box_outline_blank),
-                    Flexible(child: Text(item.title)),
+                    Flexible(child: Text(item.headline)),
                   ],
                 ),
             ],

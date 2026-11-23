@@ -2,7 +2,7 @@
 /// and a todo file — what travels, and the rules that apply where it lands.
 ///
 /// The three places share one field set (D8 §2.2), so a todo travels whole:
-/// a [TomTodo] is the payload, and nothing is converted. What differs is
+/// a [TomItem] is the payload, and nothing is converted. What differs is
 /// the id rule — a section item's id is a UUID, the workspace schema refuses
 /// an id that starts with a digit — and that is the target's business: a
 /// section keeps a free id ([webworkTodosIntoSection]), a todo file mints one
@@ -129,7 +129,7 @@ class WebworkTodoTransferPin {
 /// file is a transfer like any other.
 class WebworkTodoTransfer {
   WebworkTodoTransfer({
-    required List<TomTodo> todos,
+    required List<TomItem> todos,
     required this.source,
     this.isMove = false,
     this.links = const [],
@@ -138,7 +138,7 @@ class WebworkTodoTransfer {
   }) : todos = [for (final t in todos) t.copy()];
 
   /// The todos, as they were in the source.
-  final List<TomTodo> todos;
+  final List<TomItem> todos;
 
   final WebworkTodoTransferSource source;
 
@@ -180,13 +180,13 @@ class WebworkTodoTransfer {
 /// The links between [moved] and [remaining] todos (D36 §10.4): both
 /// directions, `dependencies` and `blocked_by`.
 List<WebworkTodoTransferLink> webworkTodoTransferLinks({
-  required Iterable<TomTodo> moved,
-  required Iterable<TomTodo> remaining,
+  required Iterable<TomItem> moved,
+  required Iterable<TomItem> remaining,
 }) {
   final movedIds = {for (final t in moved) t.id};
   final staying = {for (final t in remaining) t.id}..removeAll(movedIds);
   final links = <WebworkTodoTransferLink>[];
-  void scan(TomTodo todo, Set<String> others, bool fromMoved) {
+  void scan(TomItem todo, Set<String> others, bool fromMoved) {
     for (final (field, ids) in [
       ('dependencies', todo.dependencies),
       ('blocked_by', todo.blockedBy),
@@ -247,7 +247,7 @@ List<WebworkTodoTransferPin> webworkTodoTransferPins(
 /// The reference a transferred todo carries back to where it came from
 /// (D36 §10.3): `moved from <source>, item <id>` or `copied from …`.
 TomTodoReference webworkTodoTransferReference(
-  TomTodo todo,
+  TomItem todo,
   WebworkTodoTransferSource source, {
   required bool move,
 }) =>
@@ -257,15 +257,15 @@ TomTodoReference webworkTodoTransferReference(
     );
 
 /// [todo] with [id] and [reference] added — every other field as it was.
-TomTodo webworkTodoRelabelled(
-  TomTodo todo, {
+TomItem webworkTodoRelabelled(
+  TomItem todo, {
   required String id,
   TomTodoReference? reference,
 }) {
   final map = todo.toMap()..['id'] = id;
-  final copy = TomTodo.fromMap(map);
-  if (reference != null && !copy.references.contains(reference)) {
-    copy.references.add(reference);
+  final copy = TomItem.fromMap(map);
+  if (reference != null && !copy.links.external.contains(reference)) {
+    copy.links.external.add(reference);
   }
   return copy;
 }
@@ -274,7 +274,7 @@ TomTodo webworkTodoRelabelled(
 /// [existingIds] (D36 §10.3): a move keeps an id that is free there, a copy
 /// and a collision get [newId]; each carries a reference to its source. Ids
 /// are kept unique among the landed todos as well.
-List<TomTodo> webworkTodosIntoSection(
+List<TomItem> webworkTodosIntoSection(
   WebworkTodoTransfer transfer, {
   required Set<String> existingIds,
   required String Function() newId,
@@ -302,13 +302,13 @@ List<TomTodo> webworkTodosIntoSection(
 
 /// The todos as plain text: a YAML list in the workspace todo schema
 /// (D36 §10.1) — what a text editor receives, and valid todo YAML.
-String webworkTodoTransferText(Iterable<TomTodo> todos) =>
+String webworkTodoTransferText(Iterable<TomItem> todos) =>
     tomEmitYamlDocument([for (final t in todos) t.toMap()]);
 
 /// The todos [text] holds, or null when it is not a todo list: a YAML list
 /// of todos, or a todo file's mapping with a `todos:` list. One item that is
 /// not a todo makes the whole text not one.
-List<TomTodo>? webworkParseTodoTransferText(String text) {
+List<TomItem>? webworkParseTodoTransferText(String text) {
   Object? parsed;
   try {
     parsed = tomYamlToPlain(yaml.loadYaml(text));
@@ -321,11 +321,11 @@ List<TomTodo>? webworkParseTodoTransferText(String text) {
     _ => null,
   };
   if (items == null || items.isEmpty) return null;
-  final todos = <TomTodo>[];
+  final todos = <TomItem>[];
   for (final item in items) {
     if (item is! Map) return null;
     try {
-      todos.add(TomTodo.fromMap(item));
+      todos.add(TomItem.fromMap(item));
     } on Object {
       return null;
     }
@@ -350,7 +350,7 @@ void webworkRemoveTodosFromSection(
 /// (the end when null or absent), as one history entry labelled [label].
 void webworkInsertTodosIntoSection(
   WebworkSection section,
-  List<TomTodo> todos, {
+  List<TomItem> todos, {
   String? after,
   required String label,
 }) {

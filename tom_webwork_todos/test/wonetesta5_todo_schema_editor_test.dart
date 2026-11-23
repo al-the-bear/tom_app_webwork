@@ -49,7 +49,7 @@ WebworkDocument documentWith({Map<String, Object?> firstItem = const {}}) {
   return document;
 }
 
-TomTodo item(WebworkDocument document, String id) =>
+TomItem item(WebworkDocument document, String id) =>
     codec.listFromSection(document.sections[idTodos]!).byId(id)!;
 
 Future<void> pump(WidgetTester tester, WebworkDocument document) async {
@@ -104,7 +104,7 @@ void main() {
     await save(tester);
 
     expect(item(document, 'plan').status, TomTodoStatus.decisionNeeded);
-    expect(item(document, 'plan').decisions.single.isOpen, isTrue);
+    expect(item(document, 'plan').workflow!.decisions.single.isOpen, isTrue);
     expect(stack.undoCount, 1);
     expect(find.byKey(const Key('tom-todo-has-open-decisions-plan')),
         findsOneWidget);
@@ -119,13 +119,13 @@ void main() {
 
     final answered = item(document, 'plan');
     expect(answered.status, TomTodoStatus.notStarted);
-    expect(answered.decisions.single.decision, 'Hall B.');
+    expect(answered.workflow!.decisions.single.decision, 'Hall B.');
     expect(stack.undoCount, 2, reason: 'the answer and the status are one');
 
     await stack.undo();
     await tester.pumpAndSettle();
     expect(item(document, 'plan').status, TomTodoStatus.decisionNeeded);
-    expect(item(document, 'plan').decisions.single.isOpen, isTrue);
+    expect(item(document, 'plan').workflow!.decisions.single.isOpen, isTrue);
   });
 
   testWidgets('WONETESTA5-E2: blockers — a todo picked by title and a release '
@@ -206,9 +206,9 @@ void main() {
 
     final saved = item(document, 'plan');
     expect(saved.notes, 'Ask Ada first.');
-    expect(saved.scope!.project, 'tom_webwork_app');
-    expect(saved.scope!.files, ['lib/main.dart', 'lib/src/app.dart']);
-    expect(saved.references.single.path, 'doc/launch.md');
+    expect(saved.workflow!.scope!.project, 'tom_webwork_app');
+    expect(saved.workflow!.scope!.files, ['lib/main.dart', 'lib/src/app.dart']);
+    expect(saved.links.external.single.path, 'doc/launch.md');
     expect(saved.author, 'alexis', reason: 'the record is not edited');
     expect(saved.updated, isNotNull);
   });

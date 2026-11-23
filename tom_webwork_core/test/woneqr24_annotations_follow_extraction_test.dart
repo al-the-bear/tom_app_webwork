@@ -125,7 +125,7 @@ WebworkComment comment(String id, String? blockId, {String? replyTo}) =>
 
 WebworkAnnotatedTodo anchoredTodo(String id, String? blockId) =>
     WebworkAnnotatedTodo(
-      todo: TomTodo(id: id, title: 'Check $id'),
+      todo: TomItem(id: id, headline: 'Check $id'),
       envelope: WebworkAnnotationEnvelope(
         created: t0,
         author: 'ada',

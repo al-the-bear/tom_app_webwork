@@ -92,9 +92,9 @@ WebworkAnnotatedTodo fullTodo({
   TomTodoStatus status = TomTodoStatus.inProgress,
   DateTime? updated,
 }) => WebworkAnnotatedTodo(
-  todo: TomTodo(
+  todo: TomItem(
     id: id,
-    title: title,
+    headline: title,
     description: 'Two paragraphs, no more.',
     status: status,
     priority: TomTodoPriority.high,
@@ -898,14 +898,14 @@ void main() {
           reason: "B's edit carries the later `updated`",
         );
         expect(
-          b.annotationsFor(idTasks).todos.single.todo.title,
+          b.annotationsFor(idTasks).todos.single.todo.headline,
           'B renamed it',
         );
 
         final fresh = storeOn(server);
         await fresh.loadSection(idTasks);
         expect(
-          fresh.annotationsFor(idTasks).todos.single.todo.title,
+          fresh.annotationsFor(idTasks).todos.single.todo.headline,
           'B renamed it',
           reason: 'the resolution is what was written, not only what was shown',
         );
@@ -1262,7 +1262,7 @@ void main() {
       await store.addTodo(
         idIntro,
         WebworkAnnotatedTodo(
-          todo: TomTodo(id: idTodo, title: 'Chase the vendor'),
+          todo: TomItem(id: idTodo, headline: 'Chase the vendor'),
           envelope: WebworkAnnotationEnvelope(author: 'alexis', created: t0),
         ),
       );

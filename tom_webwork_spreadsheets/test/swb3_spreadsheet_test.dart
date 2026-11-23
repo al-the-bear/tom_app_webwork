@@ -132,7 +132,7 @@ WebworkRenderScope testScope(WebworkSectionResolver resolver) =>
               for (final item in const WebworkTodoCodec()
                   .listFromContent(data.section.content)
                   .items)
-                Text(item.title),
+                Text(item.headline),
             ],
           ),
         )

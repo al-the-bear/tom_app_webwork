@@ -301,7 +301,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
           'section first.');
       return false;
     }
-    List<TomTodo> landed(String? sectionId) {
+    List<TomItem> landed(String? sectionId) {
       final section = widget.document.sections[sectionId ?? sections.first.$1]!;
       const codec = WebworkTodoCodec();
       return webworkTodosIntoSection(
@@ -582,7 +582,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
       if (mounted) {
         await _explain(
           title: 'The card was not moved',
-          message: 'Moving “${card.item!.title}” to “${column.name}” failed: '
+          message: 'Moving “${card.item!.headline}” to “${column.name}” failed: '
               '$error.\n\n'
               '${stored == null ? 'Nothing was changed.' : 'The task itself '
                   'was updated in the shared annotations before the failure '
@@ -605,7 +605,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
         if (mounted) {
           await _explain(
             title: 'Moved here, not yet shared',
-            message: '“${card.item!.title}” was moved to “${column.name}” on '
+            message: '“${card.item!.headline}” was moved to “${column.name}” on '
                 'this device, and the change could not be sent to the shared '
                 'annotations of ${written.store.scope.folder}: $error.\n\n'
                 'Other people will not see the move until it is delivered. '
@@ -667,7 +667,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
         for (final e in index.entries)
           TomTodoCandidate(
             id: e.payload.id,
-            title: e.payload.title.isEmpty ? '(untitled)' : e.payload.title,
+            title: e.payload.headline.isEmpty ? '(untitled)' : e.payload.headline,
             where: widget.document.sections[e.ownerId]?.headline ?? '',
           ),
       ],
@@ -691,7 +691,7 @@ class _WebworkBoardViewState extends State<WebworkBoardView> {
       if (!mounted) return;
       await _explain(
         title: 'The todo was not changed',
-        message: 'Saving the details of "${entry.payload.title}" failed: '
+        message: 'Saving the details of "${entry.payload.headline}" failed: '
             '$error',
       );
       return;

@@ -192,7 +192,7 @@ Map<String, Object?> delta(String text) => {
                   'description': '${longTitle(n)} $unbreakable',
                   'status': n % 3 == 0 ? 'completed' : 'not-started',
                   'priority': n.isEven ? 'high' : 'low',
-                  'due': TomTodo.encodeDate(
+                  'due': TomItem.encodeDate(
                       DateTime.utc(2026, 12, 1 + n % 28)),
                   'estimate': 'PT${n + 1}H',
                   'tags': ['replication', 'recovery', 'release-${n + 1}'],
@@ -409,7 +409,7 @@ WebworkDocument doc(WebworkSectionType type) {
                 'cancelled',
               ][n % 5],
               'priority': 'high',
-              'due': TomTodo.encodeDate(DateTime.utc(2026, 12, 1 + n)),
+              'due': TomItem.encodeDate(DateTime.utc(2026, 12, 1 + n)),
               'tags': ['replication'],
             },
         ],

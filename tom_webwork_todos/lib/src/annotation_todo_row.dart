@@ -32,7 +32,7 @@ class WebworkAnnotationTodoRow extends StatefulWidget {
 
 class _WebworkAnnotationTodoRowState extends State<WebworkAnnotationTodoRow> {
   late final TextEditingController _title =
-      TextEditingController(text: widget.data.todo.title);
+      TextEditingController(text: widget.data.todo.headline);
   final FocusNode _focus = FocusNode();
 
   @override
@@ -47,13 +47,13 @@ class _WebworkAnnotationTodoRowState extends State<WebworkAnnotationTodoRow> {
     super.didUpdateWidget(oldWidget);
     // Follow the model when the change came from elsewhere (a merge, a pull,
     // an undo) without stomping on typing.
-    if (_title.text != widget.data.todo.title && !_focus.hasFocus) {
-      _title.text = widget.data.todo.title;
+    if (_title.text != widget.data.todo.headline && !_focus.hasFocus) {
+      _title.text = widget.data.todo.headline;
     }
   }
 
   /// Reports `todo` with [edit] applied, leaving the original untouched.
-  void _report(void Function(TomTodo draft) edit) {
+  void _report(void Function(TomItem draft) edit) {
     final draft = widget.data.todo.copy();
     edit(draft);
     widget.data.onChanged(draft);
@@ -79,8 +79,8 @@ class _WebworkAnnotationTodoRowState extends State<WebworkAnnotationTodoRow> {
         // Unlike a checklist row, an emptied annotated todo is *not* removed:
         // it is one annotation with its own envelope, and D11 §7.2 keeps
         // deletion an explicit act. The panel owns the delete control.
-        if (trimmed.isEmpty || trimmed == todo.title) return;
-        _report((d) => d.title = trimmed);
+        if (trimmed.isEmpty || trimmed == todo.headline) return;
+        _report((d) => d.headline = trimmed);
       },
       // The facets are edited in the details editor (D8 §4); what it returns
       // is reported like every other edit, so the panel writes it through

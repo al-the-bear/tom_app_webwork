@@ -107,7 +107,7 @@ WebworkAppState _app() {
     ),
   );
   app.annotationEditors.todoBuilder = (context, data) =>
-      Text(data.todo.title, key: Key('todo-row-${data.todo.id}'));
+      Text(data.todo.headline, key: Key('todo-row-${data.todo.id}'));
   app.workspace.openDocument(
     WebworkOpenDocument(locator: locator, document: _doc()),
   );

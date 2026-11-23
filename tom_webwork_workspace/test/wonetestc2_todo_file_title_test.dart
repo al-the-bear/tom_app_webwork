@@ -91,9 +91,9 @@ Finder _title(String id) => find.descendant(
     of: _row(id), matching: find.byType(TextField));
 
 String? _titleIn(String text, String id) => TomTodoFile.parse(text)
-    .todos
+    .items
     .firstWhere((t) => t.id == id)
-    .title;
+    .headline;
 
 void main() {
   setUp(() {

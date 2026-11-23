@@ -69,7 +69,7 @@ class WebworkBoardListing {
 /// is the locator, which is the one thing a document-scoped index cannot know.
 class WebworkWorkspaceTodo {
   final String documentLocator;
-  final TomIndexEntry<TomTodo> entry;
+  final TomIndexEntry<TomItem> entry;
 
   /// The section the todo lives in (C3) or is anchored on (D11), and that
   /// section's **effective** categories — the two inputs D8 §5.2's evaluator

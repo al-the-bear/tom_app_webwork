@@ -142,7 +142,7 @@ List<CalendarAppointment> appointmentsIn(WebworkAppState state) =>
     const WebworkCalendarCodec()
         .appointmentsFromSection(documentOf(state).sections[_idCalendar]!);
 
-List<TomTodo> todosIn(WebworkAppState state, String sectionId) =>
+List<TomItem> todosIn(WebworkAppState state, String sectionId) =>
     const WebworkTodoCodec()
         .listFromSection(documentOf(state).sections[sectionId]!)
         .items;
@@ -178,7 +178,7 @@ void main() {
     await t.pumpAndSettle();
 
     expect(appointmentsIn(state).map((a) => a.id), ['standup@example.com']);
-    expect(todosIn(state, _idTodos).map((i) => i.title), ['Write the report']);
+    expect(todosIn(state, _idTodos).map((i) => i.headline), ['Write the report']);
     expect(state.undoFor(_locator)!.undoCount, 1,
         reason: 'two sections written, one undo entry — "one step" is a claim '
             'about the history, and the history is where it is checked');
@@ -252,7 +252,7 @@ void main() {
         .toList();
     expect(created, hasLength(1));
     expect(created.single.headline, 'Imported tasks');
-    expect(todosIn(state, created.single.id).map((i) => i.title),
+    expect(todosIn(state, created.single.id).map((i) => i.headline),
         ['Write the report']);
     expect(documentOf(state).root.children.map((c) => c.ref.sectionId),
         [_idCalendar, created.single.id],
@@ -309,6 +309,6 @@ void main() {
 
     await t.tap(apply);
     await t.pumpAndSettle();
-    expect(todosIn(state, _idTodos).map((i) => i.title), ['Write the report']);
+    expect(todosIn(state, _idTodos).map((i) => i.headline), ['Write the report']);
   });
 }

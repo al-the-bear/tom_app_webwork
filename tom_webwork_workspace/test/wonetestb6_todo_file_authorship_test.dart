@@ -38,8 +38,8 @@ Future<TomTodoFileController> _controller({String? author}) async {
   return controller;
 }
 
-TomTodo _todo(TomTodoFileController c, String id) =>
-    c.file!.todos.firstWhere((t) => t.id == id);
+TomItem _todo(TomTodoFileController c, String id) =>
+    c.file!.items.firstWhere((t) => t.id == id);
 
 void main() {
   setUp(() {
@@ -54,7 +54,7 @@ void main() {
       'unticking clears both [1013]', () async {
     final c = await _controller(author: 'alexis');
     final index =
-        c.file!.entries.indexWhere((e) => e.todo?.id == 'gx1_ajka-plant');
+        c.file!.entries.indexWhere((e) => e.item?.id == 'gx1_ajka-plant');
 
     c.toggleDone(index);
     final done = _todo(c, 'gx1_ajka-plant');
@@ -73,13 +73,13 @@ void main() {
   test('WONETESTB6-F2: an added todo is created today by the author; one '
       'that says otherwise keeps it [1013]', () async {
     final c = await _controller(author: 'alexis');
-    c.add(TomTodo(id: 'gx9_ajkn-new', title: 'New', description: 'd'));
+    c.add(TomItem(id: 'gx9_ajkn-new', headline: 'New', description: 'd'));
     expect(_todo(c, 'gx9_ajkn-new').author, 'alexis');
     expect(_todo(c, 'gx9_ajkn-new').created, DateTime.utc(2026, 10, 13));
 
-    c.add(TomTodo(
+    c.add(TomItem(
       id: 'gx8_ajkn-moved',
-      title: 'Moved',
+      headline: 'Moved',
       description: 'd',
       author: 'kim',
       created: DateTime.utc(2026, 9, 1),
@@ -92,7 +92,7 @@ void main() {
       () async {
     final c = await _controller();
     final index =
-        c.file!.entries.indexWhere((e) => e.todo?.id == 'gx1_ajka-plant');
+        c.file!.entries.indexWhere((e) => e.item?.id == 'gx1_ajka-plant');
     c.toggleDone(index);
     expect(_todo(c, 'gx1_ajka-plant').completedBy, isNull);
     expect(_todo(c, 'gx1_ajka-plant').completedDate,

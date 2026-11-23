@@ -60,11 +60,11 @@ WebworkDocument _handbook() {
       headline: 'Tasks',
       type: WebworkSectionType.todo,
       content: const WebworkTodoCodec().contentFromList(WebworkTodoList(items: [
-        TomTodo(id: _a, title: 'Sharpen the hoe', dependencies: [_b]),
-        TomTodo(id: _b, title: 'Buy seeds', tags: ['shop'],
+        TomItem(id: _a, headline: 'Sharpen the hoe', dependencies: [_b]),
+        TomItem(id: _b, headline: 'Buy seeds', tags: ['shop'],
             due: DateTime.utc(2026, 11, 2)),
         // Collides with the file's second todo on a move into the section.
-        TomTodo(id: 'gx2_ajka-water', title: 'Water (section)'),
+        TomItem(id: 'gx2_ajka-water', headline: 'Water (section)'),
       ])),
     ),
   ]);
@@ -152,7 +152,7 @@ Future<(WebworkAppState, WebworkDocument, WebworkLocalWorkspaceHost)> _open(
   return (state, document, host);
 }
 
-List<TomTodo> _sectionItems(WebworkDocument d) =>
+List<TomItem> _sectionItems(WebworkDocument d) =>
     const WebworkTodoCodec().listFromSection(d.sections[_list]!).items;
 
 TomTodoFile _fileNow(WebworkLocalWorkspaceHost host) =>
@@ -208,8 +208,8 @@ void main() {
       'base series, a reference back and a description [1012]', () {
     final transfer = WebworkTodoTransfer(
       todos: [
-        TomTodo(id: _a, title: 'Sharpen the hoe', dependencies: [_b]),
-        TomTodo(id: _b, title: 'Buy seeds', description: 'Beans.'),
+        TomItem(id: _a, headline: 'Sharpen the hoe', dependencies: [_b]),
+        TomItem(id: _b, headline: 'Buy seeds', description: 'Beans.'),
       ],
       source: const WebworkTodoTransferSource(
           kind: WebworkTodoTransferSourceKind.section,
@@ -224,7 +224,7 @@ void main() {
     expect(landed.first.description, 'Sharpen the hoe');
     expect(landed.last.description, 'Beans.');
     expect(landed.first.dependencies, [_b]);
-    expect(landed.first.references.single.description,
+    expect(landed.first.links.external.single.description,
         'moved from Handbook § Tasks, item $_a');
   });
 
@@ -249,11 +249,11 @@ void main() {
 
     final pasted = _fileNow(host).entryFor('gx4_ajlv-buy-seeds');
     expect(pasted, isNotNull);
-    final todo = pasted!.todo!;
+    final todo = pasted!.item!;
     expect(todo.tags, ['shop']);
     expect(todo.due, DateTime.utc(2026, 11, 2));
     expect(todo.description, 'Buy seeds');
-    expect(todo.references.single.description,
+    expect(todo.links.external.single.description,
         'copied from Handbook § Tasks, item $_b');
     // The section kept its todo.
     expect([for (final t in _sectionItems(document)) t.id], contains(_b));
@@ -286,11 +286,11 @@ void main() {
     await _real(tester);
     await _confirm(tester);
     final items = _sectionItems(document);
-    final plant = items.firstWhere((t) => t.title == 'Plant the beds');
-    final water = items.firstWhere((t) => t.title == 'Water');
+    final plant = items.firstWhere((t) => t.headline == 'Plant the beds');
+    final water = items.firstWhere((t) => t.headline == 'Water');
     expect(plant.id, 'gx1_ajka-plant');
     expect(water.id, isNot('gx2_ajka-water'));
-    expect(plant.references.single.description,
+    expect(plant.links.external.single.description,
         'moved from $_todoPath, item gx1_ajka-plant');
     expect(state.undoFor(_locator)!.undoCount, undoBefore + 1);
 
@@ -298,7 +298,7 @@ void main() {
     await tester.tap(find.byKey(const Key('webwork-todo-paste')).last);
     await _real(tester);
     await _confirm(tester);
-    expect(_sectionItems(document).where((t) => t.title == 'Plant the beds'),
+    expect(_sectionItems(document).where((t) => t.headline == 'Plant the beds'),
         hasLength(2));
   });
 
@@ -332,9 +332,9 @@ void main() {
     await _confirm(tester);
     expect(_fileNow(host).entryFor('gx3_ajka-harvest'), isNotNull);
     final copied =
-        _sectionItems(document).firstWhere((t) => t.title == 'Harvest');
+        _sectionItems(document).firstWhere((t) => t.headline == 'Harvest');
     expect(copied.id, isNot('gx3_ajka-harvest'));
-    expect(copied.decisions.single.decision, 'Mornings.');
+    expect(copied.workflow!.decisions.single.decision, 'Mornings.');
 
     await _drag(
       tester,
@@ -358,9 +358,9 @@ void main() {
     await _confirm(tester);
     // Text is a copy: a fresh id, and the id it came with in its reference.
     final pasted = _sectionItems(document)
-        .firstWhere((t) => t.title == 'From a text editor');
+        .firstWhere((t) => t.headline == 'From a text editor');
     expect(pasted.id, isNot('tx1_ajlv-from-text'));
-    expect(pasted.references.single.description,
+    expect(pasted.links.external.single.description,
         'copied from the clipboard, item tx1_ajlv-from-text');
 
     _clipboard = 'just words';
@@ -382,9 +382,9 @@ void main() {
     await _confirm(tester);
     expect(_fileNow(host).entryFor('gx1_ajka-plant'), isNull);
     final moved =
-        _sectionItems(document).firstWhere((t) => t.title == 'Plant the beds');
+        _sectionItems(document).firstWhere((t) => t.headline == 'Plant the beds');
     expect(moved.id, 'gx1_ajka-plant');
-    expect(moved.references.single.description,
+    expect(moved.links.external.single.description,
         'moved from $_todoPath, item gx1_ajka-plant');
   });
 }

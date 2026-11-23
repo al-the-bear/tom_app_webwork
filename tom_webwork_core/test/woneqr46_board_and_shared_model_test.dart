@@ -127,7 +127,8 @@ void main() {
     test('WONEQR46-1a: the enum lists the workspace statuses, wire '
         '"decision-needed" [1004]', () {
       // tom_todo_model 2.0 added `waiting-for-repeat` (applock1), 3.0 the
-      // todo group `group` (tdmgroups2).
+      // todo group `group` (tdmgroups2), 4.0 `none` (an item not treated as
+      // a todo).
       expect(TomTodoStatus.values.map((s) => s.wire), [
         'not-started',
         'in-progress',
@@ -135,6 +136,7 @@ void main() {
         'decision-needed',
         'waiting-for-repeat',
         'group',
+        'none',
         'completed',
         'cancelled',
       ]);
@@ -144,7 +146,7 @@ void main() {
 
     test('WONEQR46-1b: the codec round-trips it, and it is an open status '
         '[1004]', () {
-      final item = TomTodo.fromMap(
+      final item = TomItem.fromMap(
           {'id': 'q', 'title': 'Which library?', 'status': 'decision-needed'});
       expect(item.status, TomTodoStatus.decisionNeeded);
       expect(item.isDone, isFalse);
@@ -204,9 +206,9 @@ void main() {
       const codec = WebworkICalendarCodec();
       final ics = codec.encode(todos: [
         WebworkICalTodo(
-          todo: TomTodo(
+          todo: TomItem(
             id: 'q',
-            title: 'Which library?',
+            headline: 'Which library?',
             status: TomTodoStatus.decisionNeeded,
           ),
         ),
@@ -227,7 +229,7 @@ void main() {
       final document = _document(board: board);
       final plan = WebworkBoardDrop.plan(
         column: _boardCodec.boardFromSection(board).columns.single,
-        item: TomTodo(id: 'open', title: 'Open item'),
+        item: TomItem(id: 'open', headline: 'Open item'),
         section: document.sections[_idTodos]!,
         categories: const {},
         today: _today,
@@ -481,7 +483,7 @@ void main() {
       final document = _document(board: board);
       final plan = WebworkBoardDrop.plan(
         column: _boardCodec.boardFromSection(board).columns.single,
-        item: TomTodo(id: 'open', title: 'Open item'),
+        item: TomItem(id: 'open', headline: 'Open item'),
         section: document.sections[_idTodos]!,
         categories: const {},
         today: _today,

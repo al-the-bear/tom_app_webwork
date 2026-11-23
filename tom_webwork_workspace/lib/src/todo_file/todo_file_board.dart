@@ -122,7 +122,7 @@ class _TodoFileBoardState extends State<WebworkTodoFileBoard> {
       headline: widget.controller.fileName,
       type: WebworkSectionType.todo,
       content: const WebworkTodoCodec()
-          .contentFromList(WebworkTodoList(items: file.todos.toList())),
+          .contentFromList(WebworkTodoList(items: file.items.toList())),
     ));
     document.attachSection(WebworkSection(
       id: _boardId,
@@ -163,10 +163,10 @@ class _TodoFileBoardState extends State<WebworkTodoFileBoard> {
       if (entry == null) {
         text = current.withInserted(item.copy()..created = widget.controller.today);
         label ??= 'Add `${item.id}` on the board';
-      } else if (entry.todo != null && entry.todo != item) {
+      } else if (entry.item != null && entry.item != item) {
         final stamped = item.copy()..updated = widget.controller.today;
-        text = current.withTodo(entry.index, stamped);
-        label ??= entry.todo!.status != item.status
+        text = current.withItem(entry.index, stamped);
+        label ??= entry.item!.status != item.status
             ? 'Move `${item.id}` to ${item.status.wire}'
             : 'Edit `${item.id}` on the board';
       } else {
@@ -176,7 +176,7 @@ class _TodoFileBoardState extends State<WebworkTodoFileBoard> {
     }
     final kept = {for (final item in items) item.id};
     for (final entry in current.entries.reversed) {
-      if (entry.todo != null && !kept.contains(entry.id)) {
+      if (entry.item != null && !kept.contains(entry.id)) {
         text = current.withoutTodo(entry.index);
         current = TomTodoFile.parse(text);
         label ??= 'Remove `${entry.id}` on the board';

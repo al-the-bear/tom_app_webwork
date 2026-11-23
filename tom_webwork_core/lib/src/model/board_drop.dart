@@ -37,14 +37,14 @@ class WebworkBoardDropPlan {
         priority = null;
 
   /// Whether accepting this plan actually changes the item.
-  bool changes(TomTodo item) =>
+  bool changes(TomItem item) =>
       (status != null && status != item.status) ||
       (priority != null && priority != item.priority);
 
   /// Applies the plan to [item] on [on], completing it as [by] when the plan
-  /// moves it to `completed` (D8 §2.1, [TomTodo.changeStatus]). Callers
+  /// moves it to `completed` (D8 §2.1, [TomItem.changeStatus]). Callers
   /// pair this with the un-pin in a single undo group (§7.1).
-  void applyTo(TomTodo item, {required DateTime on, String? by}) {
+  void applyTo(TomItem item, {required DateTime on, String? by}) {
     if (!accepted) {
       throw StateError('Cannot apply a refused drop plan: $reason');
     }
@@ -64,7 +64,7 @@ abstract final class WebworkBoardDrop {
   /// automatic refusal either: an item that already satisfies it passes.
   static WebworkBoardDropPlan plan({
     required WebworkBoardColumn column,
-    required TomTodo item,
+    required TomItem item,
     required WebworkSection section,
     required Set<String> categories,
     DateTime? today,

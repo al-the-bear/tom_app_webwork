@@ -9,9 +9,9 @@ import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
 import 'package:tom_todo_ui/tom_todo_ui.dart';
 
-TomTodo _busy() => TomTodo(
+TomItem _busy() => TomItem(
       id: 'busy',
-      title: 'Draft the budget',
+      headline: 'Draft the budget',
       status: TomTodoStatus.inProgress,
       priority: TomTodoPriority.high,
       due: DateTime.utc(2026, 3, 20),
@@ -20,8 +20,8 @@ TomTodo _busy() => TomTodo(
       notes: 'n',
     );
 
-Future<void> _pumpRow(WidgetTester tester, double width, TomTodo item) async {
-  final controller = TextEditingController(text: item.title);
+Future<void> _pumpRow(WidgetTester tester, double width, TomItem item) async {
+  final controller = TextEditingController(text: item.headline);
   final focus = FocusNode();
   addTearDown(controller.dispose);
   addTearDown(focus.dispose);
@@ -67,7 +67,7 @@ void main() {
     expect(tester.getRect(below).top, greaterThanOrEqualTo(field.bottom - 1),
         reason: 'the badges are on their own line');
     expect(field.width,
-        greaterThanOrEqualTo(_titleWidth(tester, _busy().title)),
+        greaterThanOrEqualTo(_titleWidth(tester, _busy().headline)),
         reason: 'the field is wide enough for the whole title');
   });
 
@@ -82,10 +82,10 @@ void main() {
 
   testWidgets('WONETESTB11-3: a narrow row with no badges is one line '
       '[1013]', (tester) async {
-    await _pumpRow(tester, 390, TomTodo(id: 'plain', title: 'Plain'));
+    await _pumpRow(tester, 390, TomItem(id: 'plain', headline: 'Plain'));
     expect(find.byKey(const Key('tom-todo-badges-below-plain')),
         findsNothing);
-    expect(TomTodoBadges.hasAny(TomTodo(id: 'p', title: 'p')),
+    expect(TomTodoBadges.hasAny(TomItem(id: 'p', headline: 'p')),
         isFalse);
     expect(TomTodoBadges.hasAny(_busy()), isTrue);
   });

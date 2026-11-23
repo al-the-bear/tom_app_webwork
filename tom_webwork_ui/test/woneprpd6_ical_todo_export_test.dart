@@ -111,13 +111,13 @@ WebworkDocument _doc() {
   const WebworkTodoCodec().storeListInSection(
     d.sections[_idTodos]!,
     WebworkTodoList(items: [
-      TomTodo(id: 'one', title: 'Write the report'),
-      TomTodo(id: 'two', title: 'Book the room'),
+      TomItem(id: 'one', headline: 'Write the report'),
+      TomItem(id: 'two', headline: 'Book the room'),
     ]),
   );
   const WebworkTodoCodec().storeListInSection(
     d.sections[_idOtherTodos]!,
-    WebworkTodoList(items: [TomTodo(id: 'three', title: 'Tag the build')]),
+    WebworkTodoList(items: [TomItem(id: 'three', headline: 'Tag the build')]),
   );
   return d;
 }
@@ -159,7 +159,7 @@ Future<({WebworkAppState app, _Actions actions})> open(
   await app.annotationsFor(_locator)!.addTodo(
       _idText,
       WebworkAnnotatedTodo(
-        todo: TomTodo(id: 'note', title: 'Fix the wording'),
+        todo: TomItem(id: 'note', headline: 'Fix the wording'),
         envelope: WebworkAnnotationEnvelope(
             created: DateTime.utc(2026, 9, 29), author: 'ada'),
       ));

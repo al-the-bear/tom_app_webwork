@@ -225,7 +225,7 @@ void main() {
       await store.addTodo(
         sectionId,
         WebworkAnnotatedTodo(
-          todo: TomTodo(id: _uuid.v4(), title: 'Verify the retirement'),
+          todo: TomItem(id: _uuid.v4(), headline: 'Verify the retirement'),
           envelope: WebworkAnnotationEnvelope(
             created: _t0,
             author: 'woneprpc76',

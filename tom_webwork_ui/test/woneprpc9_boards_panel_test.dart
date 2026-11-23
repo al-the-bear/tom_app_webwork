@@ -329,7 +329,7 @@ void main() {
     await store.addTodo(
       idTextA,
       WebworkAnnotatedTodo(
-        todo: TomTodo(id: 'anchored-1', title: 'Review the draft'),
+        todo: TomItem(id: 'anchored-1', headline: 'Review the draft'),
         envelope: WebworkAnnotationEnvelope(
           created: DateTime.utc(2026, 7, 1),
           author: 'alexis',

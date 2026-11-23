@@ -56,10 +56,10 @@ WebworkTodoIndex indexOf(WebworkDocument document) =>
 /// What a from-scratch build of [document] would report — the oracle every
 /// convergence case is measured against.
 List<String> fromScratch(WebworkDocument document) =>
-    indexOf(document).entries.map((e) => '${e.ownerId}/${e.payload.title}').toList();
+    indexOf(document).entries.map((e) => '${e.ownerId}/${e.payload.headline}').toList();
 
 List<String> shapeOf(WebworkTodoIndex index) =>
-    index.entries.map((e) => '${e.ownerId}/${e.payload.title}').toList();
+    index.entries.map((e) => '${e.ownerId}/${e.payload.headline}').toList();
 
 /// Drives [document]'s stream into [index], as the shell's one subscription
 /// does — so a test exercises the wiring's shape rather than calling

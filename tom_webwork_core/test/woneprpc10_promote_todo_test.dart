@@ -50,7 +50,7 @@ WebworkDocument documentWith({List<Map<String, Object?>>? items}) {
 }
 
 WebworkSection hostOf(WebworkDocument d) => d.sections[idTodos]!;
-List<TomTodo> itemsOf(WebworkSection s) => codec.listFromSection(s).items;
+List<TomItem> itemsOf(WebworkSection s) => codec.listFromSection(s).items;
 
 /// The seam this operation exists to reuse (D5 §2), reduced to a counter.
 class _Recorder implements WebworkMutationRecorder {
@@ -87,7 +87,7 @@ void main() {
       expect(promoted.id, 'i2',
           reason: 'ids are retained, which is what keeps every anchor and '
               'annotation pointing at it still valid');
-      expect(promoted.title, 'Ship it');
+      expect(promoted.headline, 'Ship it');
       expect(promoted.priority, TomTodoPriority.high);
       expect(promoted.due, DateTime.utc(2026, 8, 10));
       expect(promoted.estimate, 'PT2H');

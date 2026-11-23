@@ -69,7 +69,7 @@ WebworkDocument documentWith({Map<String, Object?> firstItem = const {}}) {
   return document;
 }
 
-TomTodo item(WebworkDocument document, String id) =>
+TomItem item(WebworkDocument document, String id) =>
     codec.listFromSection(document.sections[idTodos]!).byId(id)!;
 
 Future<void> pumpChecklist(
@@ -170,7 +170,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final saved = item(document, 'i1');
-    expect(saved.title, 'Write the spec draft');
+    expect(saved.headline, 'Write the spec draft');
     expect(saved.status, TomTodoStatus.blocked);
     expect(saved.priority, TomTodoPriority.high);
     expect(saved.estimate, 'PT2H');
@@ -182,7 +182,7 @@ void main() {
     await stack.undo();
     await tester.pumpAndSettle();
     final restored = item(document, 'i1');
-    expect(restored.title, 'Write the spec');
+    expect(restored.headline, 'Write the spec');
     expect(restored.status, TomTodoStatus.notStarted);
     expect(restored.dependencies, isEmpty);
   });
@@ -214,7 +214,7 @@ void main() {
     );
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    expect(item(document, 'i1').title, 'Write the spec');
+    expect(item(document, 'i1').headline, 'Write the spec');
     expect(stack.undoCount, 0);
   });
 
@@ -302,13 +302,13 @@ void main() {
   testWidgets('WONETESTA4-9: an anchored todo in the annotation panel reports '
       'the edited details as one change [1011]', (tester) async {
     final document = documentWith();
-    TomTodo? reported;
+    TomItem? reported;
     var reports = 0;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: WebworkAnnotationTodoRow(
           data: WebworkAnnotationTodoContext(
-            todo: TomTodo(id: 'a1', title: 'Anchored'),
+            todo: TomItem(id: 'a1', headline: 'Anchored'),
             readOnly: false,
             section: document.sections[idTodos],
             onChanged: (edited) {

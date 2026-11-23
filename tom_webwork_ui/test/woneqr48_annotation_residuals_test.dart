@@ -298,9 +298,9 @@ void main() {
       await h.store.addTodo(
         idText,
         WebworkAnnotatedTodo(
-          todo: TomTodo(
+          todo: TomItem(
             id: '48480000-0000-4000-8000-0000000000d1',
-            title: 'zebratodo',
+            headline: 'zebratodo',
             description: 'zebradescription',
           ),
           envelope: WebworkAnnotationEnvelope(

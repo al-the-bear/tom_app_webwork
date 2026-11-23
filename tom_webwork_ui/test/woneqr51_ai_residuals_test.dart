@@ -394,7 +394,7 @@ void main() {
       await tester.tap(find.byKey(const Key('webwork-ai-apply')));
       await tester.pumpAndSettle();
 
-      TomTodo item() => const WebworkTodoCodec()
+      TomItem item() => const WebworkTodoCodec()
           .listFromSection(document.sections[idTodo]!)
           .items
           .single;

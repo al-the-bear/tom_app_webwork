@@ -5,7 +5,7 @@
 /// is its name on the wire (the `PRODID`, and `X-WEBWORK-` for the extension
 /// properties: `X-WEBWORK-SECTION` is the section a component belongs to) and
 /// its todo model: a `VTODO` is a [CalendarTask], and this maps a
-/// [TomTodo] onto one and back.
+/// [TomItem] onto one and back.
 library;
 
 import 'package:meta/meta.dart';
@@ -15,7 +15,7 @@ import 'package:tom_todo_model/tom_todo_model.dart';
 /// One exported/imported VTODO: a todo plus the section it belongs to
 /// (D16 §4.2).
 class WebworkICalTodo {
-  final TomTodo todo;
+  final TomItem todo;
   final String? sectionId;
 
   const WebworkICalTodo({required this.todo, this.sectionId});
@@ -131,14 +131,14 @@ class WebworkICalendarCodec {
     'dependencies',
   };
 
-  static CalendarTask _taskOf(TomTodo todo) {
+  static CalendarTask _taskOf(TomItem todo) {
     final extra = {
       for (final entry in todo.toMap().entries)
         if (!_carriedFields.contains(entry.key)) entry.key: entry.value,
     };
     return CalendarTask(
       id: todo.id,
-      title: todo.title,
+      title: todo.headline,
       description: todo.description,
       status: _statusToWire(todo.status),
       priority: todo.priority == null ? null : _priorityToWire(todo.priority!),
@@ -154,11 +154,11 @@ class WebworkICalendarCodec {
     );
   }
 
-  static TomTodo _todoOf(CalendarTask task, List<ICalendarWarning> warnings) {
+  static TomItem _todoOf(CalendarTask task, List<ICalendarWarning> warnings) {
     final extra = _extraFields(task, warnings);
-    return TomTodo(
+    return TomItem(
       id: task.id,
-      title: task.title,
+      headline: task.title,
       description: task.description,
       status: _statusFromWire(task.status),
       priority: _priorityFromWire(task.priority),
@@ -166,9 +166,7 @@ class WebworkICalendarCodec {
       estimate: task.estimate,
       tags: task.tags,
       dependencies: task.dependencies,
-      scope: extra?.scope,
-      decisions: extra?.decisions ?? const [],
-      references: extra?.references ?? const [],
+      links: TomItemLinks(external: extra?.links.external ?? const []),
       blockedBy: extra?.blockedBy ?? const [],
       blockedUntil: extra?.blockedUntil ?? const [],
       notes: extra?.notes,
@@ -177,22 +175,26 @@ class WebworkICalendarCodec {
       completedDate: extra?.completedDate,
       author: extra?.author,
       completedBy: extra?.completedBy,
-      archived: extra?.archived,
-      deleted: extra?.deleted,
+      workflow: TomItemWorkflow(
+        scope: extra?.workflow?.scope?.copy(),
+        decisions: extra?.workflow?.decisions ?? const [],
+        archived: extra?.workflow?.archived,
+        deleted: extra?.workflow?.deleted,
+      ),
     );
   }
 
   /// Reads `X-WEBWORK-FIELDS` through the todo codec's own parser, so an
   /// import accepts exactly what a body accepts. A value that does not parse
   /// is reported and dropped — the todo itself still imports.
-  static TomTodo? _extraFields(
+  static TomItem? _extraFields(
     CalendarTask task,
     List<ICalendarWarning> warnings,
   ) {
     final fields = task.fields;
     if (fields == null) return null;
     try {
-      return TomTodo.fromMap({...fields, 'id': task.id, 'title': ''});
+      return TomItem.fromMap({...fields, 'id': task.id, 'title': ''});
     } on Object catch (error) {
       final reason = error is FormatException ? error.message : '$error';
       warnings.add(

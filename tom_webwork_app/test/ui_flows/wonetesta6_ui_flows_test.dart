@@ -167,20 +167,20 @@ void main() {
       await settle(tester);
     }
     final todoSection = _section(app, locator, ids[WebworkSectionType.todo]!);
-    List<TomTodo> items() =>
+    List<TomItem> items() =>
         _codecTodo.listFromSection(todoSection).items;
     // Enter inserts an empty row below each one; the empty rows are dropped
     // when they lose focus.
     await tester.tapAt(const Offset(1300, 800));
     await settle(tester);
-    expect(items().map((t) => t.title),
+    expect(items().map((t) => t.headline),
         ['Book the venue', 'Send invites', 'Drop me'],
         reason: 'the empty rows Enter and Add left behind are gone');
     await tapOn(
       tester,
-      find.byKey(Key('todo-done-${items().firstWhere((t) => t.title == 'Book the venue').id}')),
+      find.byKey(Key('todo-done-${items().firstWhere((t) => t.headline == 'Book the venue').id}')),
     );
-    expect(items().firstWhere((t) => t.title == 'Book the venue').isDone, isTrue);
+    expect(items().firstWhere((t) => t.headline == 'Book the venue').isDone, isTrue);
     final drop = find.ancestor(
       of: find.widgetWithText(TextField, 'Drop me'),
       matching: find.byType(Row),
@@ -188,7 +188,7 @@ void main() {
     await tapOn(tester,
         find.descendant(of: drop.first, matching: find.byTooltip('Todo options')));
     await tapOn(tester, find.byKey(const Key('tom-todo-delete')));
-    expect(items().any((t) => t.title == 'Drop me'), isFalse);
+    expect(items().any((t) => t.headline == 'Drop me'), isFalse);
     await flow.shot(tester, 'todos_added_completed_deleted');
 
     // Board: a new board starts with the three status columns (D8 §6), so
@@ -258,7 +258,7 @@ void main() {
       _codecTodo
           .listFromSection(doc.sections[ids[WebworkSectionType.todo]!]!)
           .items
-          .map((t) => t.title),
+          .map((t) => t.headline),
       containsAll(['Book the venue', 'Send invites']),
     );
     await _openTab(tester, app, locator, ids[WebworkSectionType.text]!);

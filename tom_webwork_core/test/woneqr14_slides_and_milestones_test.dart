@@ -347,9 +347,9 @@ void main() {
         content: const WebworkTodoCodec().contentFromList(
           WebworkTodoList(
             items: [
-              TomTodo(id: 'i1', title: 'Ship beta', tags: ['beta']),
-              TomTodo(id: 'i2', title: 'Plan GA', tags: ['ga']),
-              TomTodo(id: 'i3', title: 'Both', tags: ['ga', 'beta']),
+              TomItem(id: 'i1', headline: 'Ship beta', tags: ['beta']),
+              TomItem(id: 'i2', headline: 'Plan GA', tags: ['ga']),
+              TomItem(id: 'i3', headline: 'Both', tags: ['ga', 'beta']),
             ],
           ),
         ),
@@ -400,7 +400,7 @@ void main() {
       expect(
         WebworkBoardDrop.plan(
           column: column,
-          item: TomTodo(id: 'i', title: 'x', tags: ['ga']),
+          item: TomItem(id: 'i', headline: 'x', tags: ['ga']),
           section: section,
           categories: const {},
           today: t0,
@@ -410,7 +410,7 @@ void main() {
       expect(
         WebworkBoardDrop.plan(
           column: column,
-          item: TomTodo(id: 'i', title: 'x', tags: ['beta']),
+          item: TomItem(id: 'i', headline: 'x', tags: ['beta']),
           section: section,
           categories: const {},
           today: t0,

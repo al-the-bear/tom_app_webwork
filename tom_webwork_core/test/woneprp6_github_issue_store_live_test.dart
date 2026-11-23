@@ -94,9 +94,9 @@ WebworkAnnotatedTodo todo(
   DateTime? updated,
 }) =>
     WebworkAnnotatedTodo(
-      todo: TomTodo(
+      todo: TomItem(
         id: id,
-        title: title,
+        headline: title,
         description: 'Two paragraphs, no more.',
         status: status,
         priority: TomTodoPriority.high,

@@ -173,9 +173,9 @@ void main() {
     await store.addTodo(
       sectionId,
       WebworkAnnotatedTodo(
-        todo: TomTodo(
+        todo: TomItem(
           id: _uuid.v4(),
-          title: 'Check the factory',
+          headline: 'Check the factory',
           status: TomTodoStatus.inProgress,
           priority: TomTodoPriority.high,
         ),
@@ -219,7 +219,7 @@ void main() {
 
     expect(seen, isNotNull, reason: 'the annotations never came back');
     expect(seen!.comments.single.body, 'Filed through the composition root.');
-    expect(seen.todos.single.todo.title, 'Check the factory');
+    expect(seen.todos.single.todo.headline, 'Check the factory');
     expect(seen.todos.single.todo.priority, TomTodoPriority.high);
     expect(seen.appointments.single.title, 'Review call');
   }, timeout: const Timeout(Duration(minutes: 3)));

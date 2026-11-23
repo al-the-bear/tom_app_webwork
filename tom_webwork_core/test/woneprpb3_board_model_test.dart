@@ -563,22 +563,22 @@ void main() {
       todoCodec.storeListInSection(
         tasks,
         WebworkTodoList(items: [
-          TomTodo(
+          TomItem(
             id: idItemA,
-            title: 'Beta task',
+            headline: 'Beta task',
             status: TomTodoStatus.notStarted,
             priority: TomTodoPriority.high,
             due: DateTime.utc(2026, 8, 5),
           ),
-          TomTodo(
+          TomItem(
             id: idItemB,
-            title: 'Alpha task',
+            headline: 'Alpha task',
             status: TomTodoStatus.inProgress,
             priority: TomTodoPriority.critical,
           ),
-          TomTodo(
+          TomItem(
             id: idItemC,
-            title: 'Done task',
+            headline: 'Done task',
             status: TomTodoStatus.completed,
           ),
         ]),
@@ -820,7 +820,7 @@ void main() {
         );
 
     test('a single-valued status is applied as an edit', () {
-      final item = TomTodo(id: idItemA, title: 'A');
+      final item = TomItem(id: idItemA, headline: 'A');
       final plan = WebworkBoardDrop.plan(
         column: column({'type': 'todo', 'status': 'in-progress'}),
         item: item,
@@ -834,7 +834,7 @@ void main() {
     });
 
     test('single-valued status and priority are both applied', () {
-      final item = TomTodo(id: idItemA, title: 'A');
+      final item = TomItem(id: idItemA, headline: 'A');
       final plan = WebworkBoardDrop.plan(
         column: column({'status': 'blocked', 'priority': 'critical'}),
         item: item,
@@ -851,7 +851,7 @@ void main() {
       // §7.1 refuses when "the condition would still not match after those
       // edits", and a multi-valued facet derives no edit. The item is left
       // untouched: the plan is computed, not applied-and-rolled-back.
-      final item = TomTodo(id: idItemA, title: 'A');
+      final item = TomItem(id: idItemA, headline: 'A');
       final plan = WebworkBoardDrop.plan(
         column: column({
           'status': ['blocked', 'in-progress'],
@@ -869,9 +869,9 @@ void main() {
     test('a multi-valued status the item already satisfies is accepted', () {
       // The refusal rule is "would still not match", not "is multi-valued":
       // an item that already belongs in the column belongs in it.
-      final item = TomTodo(
+      final item = TomItem(
         id: idItemA,
-        title: 'A',
+        headline: 'A',
         status: TomTodoStatus.blocked,
       );
       final plan = WebworkBoardDrop.plan(
@@ -889,7 +889,7 @@ void main() {
     });
 
     test('an accepted plan applies exactly the derived edits', () {
-      final item = TomTodo(id: idItemA, title: 'A');
+      final item = TomItem(id: idItemA, headline: 'A');
       final plan = WebworkBoardDrop.plan(
         column: column({'status': 'in-progress'}),
         item: item,
@@ -906,19 +906,19 @@ void main() {
     test('a refused plan cannot be applied', () {
       final plan = WebworkBoardDrop.plan(
         column: WebworkBoardColumn.manual(name: 'Waiting'),
-        item: TomTodo(id: idItemA, title: 'A'),
+        item: TomItem(id: idItemA, headline: 'A'),
         section: tasks,
         categories: const {},
         today: today,
       );
       expect(
-        () => plan.applyTo(TomTodo(id: idItemA, title: 'A'), on: today),
+        () => plan.applyTo(TomItem(id: idItemA, headline: 'A'), on: today),
         throwsA(isA<StateError>()),
       );
     });
 
     test('a due window the item does not satisfy refuses the drop', () {
-      final item = TomTodo(id: idItemA, title: 'A');
+      final item = TomItem(id: idItemA, headline: 'A');
       final plan = WebworkBoardDrop.plan(
         column: column({'status': 'in-progress', 'due': 'today'}),
         item: item,
@@ -930,7 +930,7 @@ void main() {
     });
 
     test('a due window the item already satisfies is accepted', () {
-      final item = TomTodo(id: idItemA, title: 'A', due: today);
+      final item = TomItem(id: idItemA, headline: 'A', due: today);
       final plan = WebworkBoardDrop.plan(
         column: column({'status': 'in-progress', 'due': 'today'}),
         item: item,
@@ -943,7 +943,7 @@ void main() {
     });
 
     test('a section facet the item does not satisfy refuses the drop', () {
-      final item = TomTodo(id: idItemA, title: 'A');
+      final item = TomItem(id: idItemA, headline: 'A');
       final plan = WebworkBoardDrop.plan(
         column: column({'category': 'docs', 'status': 'in-progress'}),
         item: item,
@@ -957,7 +957,7 @@ void main() {
     test('a manual column has no derivable mutation', () {
       final plan = WebworkBoardDrop.plan(
         column: WebworkBoardColumn.manual(name: 'Waiting'),
-        item: TomTodo(id: idItemA, title: 'A'),
+        item: TomItem(id: idItemA, headline: 'A'),
         section: tasks,
         categories: const {},
         today: today,
@@ -992,10 +992,10 @@ void main() {
       todoCodec.storeListInSection(
         tasks,
         WebworkTodoList(items: [
-          TomTodo(id: idItemA, title: 'Open one'),
-          TomTodo(
+          TomItem(id: idItemA, headline: 'Open one'),
+          TomItem(
             id: idItemB,
-            title: 'Closed one',
+            headline: 'Closed one',
             status: TomTodoStatus.completed,
           ),
         ]),

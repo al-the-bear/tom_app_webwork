@@ -77,9 +77,9 @@ Future<_MemoryStore> _storeWithAnchored() async {
   await store.addTodo(
     _idSection,
     WebworkAnnotatedTodo(
-      todo: TomTodo(
+      todo: TomItem(
         id: 'anch-1',
-        title: 'Anchored',
+        headline: 'Anchored',
         status: TomTodoStatus.notStarted,
       ),
       envelope: WebworkAnnotationEnvelope(

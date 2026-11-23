@@ -61,6 +61,9 @@ void main() {
     expect(packages.length, greaterThan(10), reason: 'the walk found nothing');
     final offenders = <String>[];
     for (final package in packages) {
+      // A probe or fixture with the build tools' skip marker is no product
+      // package (the MD Browser probe draws its own scaffold).
+      if (File('${package.path}/buildkit_skip.yaml').existsSync()) continue;
       final lib = Directory('${package.path}/lib');
       if (!lib.existsSync()) continue;
       for (final file in lib.listSync(recursive: true).whereType<File>()) {

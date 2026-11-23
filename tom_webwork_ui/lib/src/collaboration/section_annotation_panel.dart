@@ -834,7 +834,7 @@ class _WebworkSectionAnnotationPanelState
       widget.sectionId,
       WebworkAnnotatedTodo(
         // Created today by the panel's author (D8 §2.1), as the envelope is.
-        todo: TomTodo(id: _uuid.v4(), title: '')
+        todo: TomItem(id: _uuid.v4(), headline: '')
           ..recordCreation(
             on: _now,
             author: TomIdentity.attributionOf(_author),
@@ -881,9 +881,9 @@ class _WebworkSectionAnnotationPanelState
               // the annotation is not there.
               child: builder == null
                   ? Text(
-                      annotated.todo.title.isEmpty
+                      annotated.todo.headline.isEmpty
                           ? '(untitled)'
-                          : annotated.todo.title,
+                          : annotated.todo.headline,
                       style: theme.textTheme.bodySmall,
                     )
                   : builder(

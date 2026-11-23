@@ -350,7 +350,7 @@ void main() {
       await store.addTodo(
         idHost,
         WebworkAnnotatedTodo(
-          todo: TomTodo(id: 't-a3', title: 'check'),
+          todo: TomItem(id: 't-a3', headline: 'check'),
           envelope: WebworkAnnotationEnvelope(
             created: t0,
             author: 'ana',

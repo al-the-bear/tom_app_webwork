@@ -37,13 +37,13 @@ import 'package:tom_todo_model/tom_todo_model.dart';
 /// extracted from the checklist rather than the checklist being reused whole.
 class WebworkAnnotationTodoContext {
   /// The todo to render. Never mutated in place by the editor.
-  final TomTodo todo;
+  final TomItem todo;
 
   /// True when the panel is showing a read-only surface (the D5 §5 merge view).
   final bool readOnly;
 
   /// Receives the **edited copy**. The editor must not hand back [todo].
-  final void Function(TomTodo edited) onChanged;
+  final void Function(TomItem edited) onChanged;
 
   /// The section the todo is anchored on, or null where there is none. Its
   /// document is where the details editor (D8 §4) finds the todos a

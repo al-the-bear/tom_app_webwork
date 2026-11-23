@@ -544,7 +544,7 @@ void main() {
         final titles = [
           for (final item
               in const WebworkTodoCodec().listFromSection(section).items)
-            item.title,
+            item.headline,
         ];
         expect(titles, ['Existing', 'First task', 'Second task']);
         expect(undo.undoCount, 1);

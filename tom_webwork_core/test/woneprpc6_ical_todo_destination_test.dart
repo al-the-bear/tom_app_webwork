@@ -47,7 +47,7 @@ const _mixedIcs = 'BEGIN:VCALENDAR\r\n'
 /// calendar child, and optionally a C3 sibling beside it.
 WebworkDocument documentWith({
   bool todoSection = false,
-  List<TomTodo> stored = const [],
+  List<TomItem> stored = const [],
 }) {
   final document = WebworkDocument(rootId: _idRoot);
   document.attachSection(WebworkSection(
@@ -87,7 +87,7 @@ List<CalendarAppointment> appointmentsOf(WebworkDocument d) =>
     const WebworkCalendarCodec()
         .appointmentsFromSection(d.sections[_idCalendar]!);
 
-List<TomTodo> todosOf(WebworkDocument d, String sectionId) =>
+List<TomItem> todosOf(WebworkDocument d, String sectionId) =>
     const WebworkTodoCodec().listFromSection(d.sections[sectionId]!).items;
 
 void main() {
@@ -151,13 +151,13 @@ void main() {
 
       expect(appointmentsOf(document).map((a) => a.id),
           ['standup@example.com']);
-      expect(todosOf(document, _idTodos).map((t) => t.title),
+      expect(todosOf(document, _idTodos).map((t) => t.headline),
           ['Write the report', 'Book the room']);
     });
 
     test('keeps what the section already held, in its order', () {
       final document = documentWith(todoSection: true, stored: [
-        TomTodo(id: 'kept@example.com', title: 'Untouched'),
+        TomItem(id: 'kept@example.com', headline: 'Untouched'),
       ]);
       planFor(document).applyTo(
         document.sections[_idCalendar]!,
@@ -174,14 +174,14 @@ void main() {
     test('replaces a stored item of the same UID rather than duplicating it',
         () {
       final document = documentWith(todoSection: true, stored: [
-        TomTodo(id: 'task@example.com', title: 'Stale title'),
+        TomItem(id: 'task@example.com', headline: 'Stale title'),
       ]);
       planFor(document).applyTo(
         document.sections[_idCalendar]!,
         destination: const WebworkICalTodoSection(_idTodos),
       );
 
-      expect(todosOf(document, _idTodos).map((t) => t.title),
+      expect(todosOf(document, _idTodos).map((t) => t.headline),
           ['Write the report', 'Book the room'],
           reason: '§6.2 idempotence is a property of the whole import, not of '
               'its appointment half');
@@ -230,7 +230,7 @@ void main() {
         reason: 'the calendar section\'s parent is the new section\'s parent — '
             'that is what makes it a sibling',
       );
-      expect(todosOf(document, _idNew).map((t) => t.title),
+      expect(todosOf(document, _idNew).map((t) => t.headline),
           ['Write the report', 'Book the room']);
     });
 
@@ -347,7 +347,7 @@ void main() {
     test('and the report still names them', () {
       final plan = planFor(documentWith(todoSection: true));
 
-      expect(plan.unplacedTodos.map((t) => t.todo.title),
+      expect(plan.unplacedTodos.map((t) => t.todo.headline),
           ['Write the report', 'Book the room'],
           reason: 'the report is not conditional on the destination feature');
     });

@@ -111,9 +111,9 @@ void main() {
     await store!.addTodo(
       idTasks,
       WebworkAnnotatedTodo(
-        todo: TomTodo(
+        todo: TomItem(
           id: idTodo,
-          title: 'Check the folder',
+          headline: 'Check the folder',
           status: TomTodoStatus.inProgress,
         ),
         envelope: WebworkAnnotationEnvelope(created: t0, author: 'woneprpc64'),
@@ -212,7 +212,7 @@ void main() {
           .where((e) => e.origin == WebworkIndexSource.collaboration)
           .single
           .payload
-          .title,
+          .headline,
       'Check the folder',
     );
     expect(

@@ -63,7 +63,7 @@ WebworkExtraction webworkPromoteTodoItems({
   }
 
   final list = _todoCodec.listFromSection(host);
-  final selected = <TomTodo>[];
+  final selected = <TomItem>[];
   final wanted = itemIds.toSet();
   // Body order, not argument order: §3.4 derives the headline from "the first
   // item's title", and which item is first must not depend on how a caller
@@ -85,7 +85,7 @@ WebworkExtraction webworkPromoteTodoItems({
 
   final section = WebworkSection(
     id: newSectionId,
-    headline: webworkDerivedHeadline(selected.first.title),
+    headline: webworkDerivedHeadline(selected.first.headline),
     type: switch (target) {
       WebworkTodoExtractionTarget.todo => WebworkSectionType.todo,
       WebworkTodoExtractionTarget.text => WebworkSectionType.text,
@@ -140,7 +140,7 @@ String webworkDerivedHeadline(String title) {
 /// normative body, and core may not depend on the widget package that bridges
 /// it to the editor.
 Map<String, Object?> _textContent(
-  List<TomTodo> items,
+  List<TomItem> items,
   String Function()? newBlockId,
 ) {
   var counter = 0;
@@ -174,7 +174,7 @@ Map<String, Object?> _textContent(
 /// Inventing a date is forbidden, and extracting only the dated items is the
 /// partial operation `WebworkBoardDrop.plan` also refuses to be.
 Map<String, Object?> _calendarContent(
-  List<TomTodo> items,
+  List<TomItem> items,
   List<String> lossy,
 ) {
   final undated = [
@@ -196,10 +196,10 @@ Map<String, Object?> _calendarContent(
       for (final item in items)
         {
           'id': item.id,
-          'title': item.title,
+          'title': item.headline,
           'allDay': true,
-          'start': TomTodo.encodeDate(item.due!),
-          'end': TomTodo.encodeDate(item.due!),
+          'start': TomItem.encodeDate(item.due!),
+          'end': TomItem.encodeDate(item.due!),
           if (item.description != null) 'description': item.description,
         },
     ],

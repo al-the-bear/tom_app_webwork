@@ -154,15 +154,15 @@ WebworkSection todoSection() {
   todoCodec.storeListInSection(
     section,
     WebworkTodoList(items: [
-      TomTodo(
+      TomItem(
         id: idItemA,
-        title: 'Ship it',
+        headline: 'Ship it',
         priority: TomTodoPriority.high,
         due: DateTime.utc(2026, 8, 3),
       ),
-      TomTodo(
+      TomItem(
         id: idItemB,
-        title: 'Already done',
+        headline: 'Already done',
         status: TomTodoStatus.completed,
       ),
     ]),
@@ -259,10 +259,10 @@ WebworkSection scriptSection() {
   todoCodec.storeListInSection(
     tasks,
     WebworkTodoList(items: [
-      TomTodo(id: idItemA, title: 'Open one'),
-      TomTodo(
+      TomItem(id: idItemA, headline: 'Open one'),
+      TomItem(
         id: idItemB,
-        title: 'Closed one',
+        headline: 'Closed one',
         status: TomTodoStatus.completed,
       ),
     ]),

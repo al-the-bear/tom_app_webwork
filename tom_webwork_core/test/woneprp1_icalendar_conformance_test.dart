@@ -63,7 +63,7 @@ void main() {
       expect(result.todos, hasLength(1));
       final t = result.todos.single.todo;
       expect(t.id, 't-1');
-      expect(t.title, 'Write the report');
+      expect(t.headline, 'Write the report');
       expect(t.description, 'Two pages.');
       expect(t.status, TomTodoStatus.inProgress);
       expect(t.due, DateTime.utc(2026, 8, 1));
@@ -101,9 +101,9 @@ void main() {
       // to a legal VTODO value rather than emit a non-standard one.
       final out = _codec.encode(todos: [
         WebworkICalTodo(
-            todo: TomTodo(
+            todo: TomItem(
                 id: 'b1',
-                title: 'Blocked',
+                headline: 'Blocked',
                 status: TomTodoStatus.blocked)),
       ]);
       expect(out, contains('STATUS:NEEDS-ACTION\r\n'));
@@ -133,9 +133,9 @@ void main() {
       for (final level in TomTodoPriority.values) {
         final out = _codec.encode(todos: [
           WebworkICalTodo(
-              todo: TomTodo(
+              todo: TomItem(
                   id: 'p',
-                  title: 'P',
+                  headline: 'P',
                   status: TomTodoStatus.notStarted,
                   priority: level)),
         ]);
@@ -344,9 +344,9 @@ void main() {
       late final String raw = read('caldav_nextcloud_tasks.ics');
       late final result = _codec.decode(raw);
 
-      TomTodo titled(String title) => result.todos
+      TomItem titled(String title) => result.todos
           .map((t) => t.todo)
-          .singleWhere((t) => t.title.startsWith(title));
+          .singleWhere((t) => t.headline.startsWith(title));
 
       test('the export is CRLF throughout, where Radicale sent bare LF', () {
         expect(raw, contains('\r\n'));
@@ -435,7 +435,7 @@ void main() {
             'Two phones, one tablet; ask for the invoice, and check the '
             'return policy.\nSecond line.');
         expect(
-            titled('Write the long summary').title,
+            titled('Write the long summary').headline,
             'Write the long summary that is certainly going to be folded by '
             'any server which folds at seventy-five octets, as the RFC asks');
       });
@@ -466,7 +466,7 @@ void main() {
         }
         // A recurring task is imported as one todo, and says so.
         expect(
-            result.todos.where((t) => t.todo.title == 'Weekly backlog review'),
+            result.todos.where((t) => t.todo.headline == 'Weekly backlog review'),
             hasLength(1));
       });
     });

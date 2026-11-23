@@ -60,7 +60,7 @@ void main() {
           _file('quest/todos-archived.garden.todo.yaml').readAsStringSync());
       expect(archived.schemaRef, '../schemas/todo.schema.json');
       expect(archived.quest, 'garden');
-      expect(archived.entries.single.todo!.archived,
+      expect(archived.entries.single.item!.workflow!.archived,
           DateTime.utc(2026, 10, 11));
       final journal =
           _file('quest/decisions.garden.md').readAsStringSync();
@@ -92,8 +92,8 @@ void main() {
       final deleted = TomTodoFile.parse(
           _file('quest/todos-deleted.garden.todo.yaml').readAsStringSync());
       expect(deleted.entries, hasLength(1));
-      expect(deleted.entries.single.todo!.title, 'Plant the beds');
-      expect(deleted.entries.single.todo!.deleted, DateTime.utc(2026, 10, 11));
+      expect(deleted.entries.single.item!.headline, 'Plant the beds');
+      expect(deleted.entries.single.item!.workflow!.deleted, DateTime.utc(2026, 10, 11));
       expect(_file('quest/decisions.garden.md').existsSync(), isFalse);
     });
 

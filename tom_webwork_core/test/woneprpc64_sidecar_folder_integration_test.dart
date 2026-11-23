@@ -85,9 +85,9 @@ WebworkComment comment() => WebworkComment(
     );
 
 WebworkAnnotatedTodo annotatedTodo() => WebworkAnnotatedTodo(
-      todo: TomTodo(
+      todo: TomItem(
         id: idTodo,
-        title: 'Check the folder',
+        headline: 'Check the folder',
         status: TomTodoStatus.inProgress,
         priority: TomTodoPriority.high,
       ),
@@ -255,7 +255,7 @@ void main() {
       await reopened.load();
       expect(reopened.annotationsFor(idIntro).comments.single.body,
           'Read from a real folder.');
-      expect(reopened.annotationsFor(idTasks).todos.single.todo.title,
+      expect(reopened.annotationsFor(idTasks).todos.single.todo.headline,
           'Check the folder');
       expect(reopened.annotationsFor(idTasks).appointments.single.title,
           'Review call');

@@ -159,7 +159,7 @@ final class WebworkCollaborationTodoEdit extends WebworkTodoEdit {
 /// ## One contract, two halves
 ///
 /// The expensive half is parsing a C3 body: [WebworkTodoCodec.listFromSection]
-/// turns stored maps into [TomTodo] objects, and a panel rebuilt on every
+/// turns stored maps into [TomItem] objects, and a panel rebuilt on every
 /// keystroke was doing that for every todo section of every open document.
 /// That is what [applyEvent] converges — one section re-parsed per event
 /// instead of all of them per frame.
@@ -176,9 +176,9 @@ final class WebworkCollaborationTodoEdit extends WebworkTodoEdit {
 /// answers `valueOf` with it and the board's item lookup reads the same
 /// function, so `status` cannot mean the wire name in one and the enum in
 /// the other.
-Object? webworkTodoProperty(TomTodo todo, String key) => switch (key) {
+Object? webworkTodoProperty(TomItem todo, String key) => switch (key) {
       'id' => todo.id,
-      'title' => todo.title,
+      'title' => todo.headline,
       'description' => todo.description,
       WebworkMatchCondition.keyStatus => todo.status.wire,
       WebworkMatchCondition.keyPriority => todo.priority?.wire,
@@ -198,7 +198,7 @@ Object? webworkTodoProperty(TomTodo todo, String key) => switch (key) {
       _ => null,
     };
 
-class WebworkTodoIndex with TomIndexQuery<TomTodo> {
+class WebworkTodoIndex with TomIndexQuery<TomItem> {
   static const _codec = WebworkTodoCodec();
 
   /// The sections this index covers, in the order they were given — which is
@@ -206,12 +206,12 @@ class WebworkTodoIndex with TomIndexQuery<TomTodo> {
   final List<WebworkSection> _sections;
 
   /// Parsed C3 bodies, by section id. Only `todo` sections appear.
-  final Map<String, List<TomTodo>> _items;
+  final Map<String, List<TomItem>> _items;
 
   /// Anchored todos by the section they are anchored on, in the store's own
   /// `allSections()` order — kept as an ordered map so a converged bucket
   /// does not jump to the end of the list.
-  final Map<String, List<TomTodo>> _anchored;
+  final Map<String, List<TomItem>> _anchored;
 
   final WebworkAnnotationStore? _annotations;
   final String? _author;
@@ -256,7 +256,7 @@ class WebworkTodoIndex with TomIndexQuery<TomTodo> {
   };
 
   @override
-  Object? valueOf(TomIndexEntry<TomTodo> entry, String key) =>
+  Object? valueOf(TomIndexEntry<TomItem> entry, String key) =>
       !_sectionFacts.answersFor(entry.ownerId)
           ? null
           : webworkTodoProperty(entry.payload, key) ??
@@ -267,12 +267,12 @@ class WebworkTodoIndex with TomIndexQuery<TomTodo> {
   /// Computed rather than stored — see the class doc. The parses behind it are
   /// cached, so this walks and wraps but never re-reads a body.
   @override
-  List<TomIndexEntry<TomTodo>> get entries {
-    final out = <TomIndexEntry<TomTodo>>[];
+  List<TomIndexEntry<TomItem>> get entries {
+    final out = <TomIndexEntry<TomItem>>[];
     for (final section in _sections) {
-      for (final item in _items[section.id] ?? const <TomTodo>[]) {
+      for (final item in _items[section.id] ?? const <TomItem>[]) {
         out.add(
-          TomIndexEntry<TomTodo>(
+          TomIndexEntry<TomItem>(
             payload: item,
             id: item.id,
             ownerId: section.id,
@@ -284,7 +284,7 @@ class WebworkTodoIndex with TomIndexQuery<TomTodo> {
     for (final bucket in _anchored.entries) {
       for (final todo in bucket.value) {
         out.add(
-          TomIndexEntry<TomTodo>(
+          TomIndexEntry<TomItem>(
             payload: todo,
             id: todo.id,
             ownerId: bucket.key,
@@ -434,17 +434,17 @@ class WebworkTodoIndex with TomIndexQuery<TomTodo> {
   WebworkAnnotationStore? get annotationStore => _annotations;
 
   /// Entries in the done group (`completed` / `cancelled`).
-  Iterable<TomIndexEntry<TomTodo>> get done =>
+  Iterable<TomIndexEntry<TomItem>> get done =>
       entries.where((e) => e.payload.isDone);
 
   /// Open work: entries outside the done group that are no todo group (a
   /// group, `status: group`, is no work itself; its members are).
-  Iterable<TomIndexEntry<TomTodo>> get open =>
+  Iterable<TomIndexEntry<TomItem>> get open =>
       entries.where((e) => !e.payload.isDone && !e.payload.isGroup);
 
   /// The entry for todo [id], or null. Todo ids are unique across the index:
   /// they are the annotation anchor `blockId` and the board anchor qualifier.
-  TomIndexEntry<TomTodo>? byId(String id) {
+  TomIndexEntry<TomItem>? byId(String id) {
     for (final entry in entries) {
       if (entry.payload.id == id) return entry;
     }
@@ -478,7 +478,7 @@ class WebworkTodoIndex with TomIndexQuery<TomTodo> {
   /// names an origin the index can no longer reach.
   Future<WebworkTodoEdit?> apply(
     String todoId,
-    void Function(TomTodo draft) mutate, {
+    void Function(TomItem draft) mutate, {
     required String label,
   }) {
     final entry = _requireEntry(todoId);
@@ -493,7 +493,7 @@ class WebworkTodoIndex with TomIndexQuery<TomTodo> {
   }
 
   /// Sets [todoId]'s status on [on], wherever it is stored, completing it as
-  /// [by] when the status is `completed` ([TomTodo.changeStatus]).
+  /// [by] when the status is `completed` ([TomItem.changeStatus]).
   Future<WebworkTodoEdit?> setStatus(
     String todoId,
     TomTodoStatus status, {
@@ -503,7 +503,7 @@ class WebworkTodoIndex with TomIndexQuery<TomTodo> {
       apply(todoId, (draft) => draft.changeStatus(status, on: on, by: by),
           label: 'Set status');
 
-  TomIndexEntry<TomTodo> _requireEntry(String todoId) {
+  TomIndexEntry<TomItem> _requireEntry(String todoId) {
     final entry = byId(todoId);
     if (entry == null) {
       throw StateError('No todo "$todoId" in this index');
@@ -512,8 +512,8 @@ class WebworkTodoIndex with TomIndexQuery<TomTodo> {
   }
 
   Future<WebworkTodoEdit?> _writeSection(
-    TomIndexEntry<TomTodo> entry,
-    void Function(TomTodo draft) mutate,
+    TomIndexEntry<TomItem> entry,
+    void Function(TomItem draft) mutate,
     String label,
   ) async {
     final section = _sections.where((s) => s.id == entry.ownerId).firstOrNull;
@@ -554,8 +554,8 @@ class WebworkTodoIndex with TomIndexQuery<TomTodo> {
   }
 
   Future<WebworkTodoEdit?> _writeCollaboration(
-    TomIndexEntry<TomTodo> entry,
-    void Function(TomTodo draft) mutate,
+    TomIndexEntry<TomItem> entry,
+    void Function(TomItem draft) mutate,
     String label,
   ) async {
     final store = _annotations;

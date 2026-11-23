@@ -58,9 +58,9 @@ WebworkComment comment({String id = idComment, String body = 'Looks good.'}) =>
     WebworkComment(id: id, created: t0, author: 'alexis', body: body);
 
 WebworkAnnotatedTodo annotatedTodo({String id = idTodo}) => WebworkAnnotatedTodo(
-      todo: TomTodo(
+      todo: TomItem(
         id: id,
-        title: 'Draft the migration note',
+        headline: 'Draft the migration note',
         status: TomTodoStatus.inProgress,
         priority: TomTodoPriority.high,
         estimate: 'PT2H',

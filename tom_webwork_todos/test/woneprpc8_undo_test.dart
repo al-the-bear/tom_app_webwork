@@ -91,7 +91,7 @@ Widget host(Widget child) => MaterialApp(
       home: Scaffold(body: SizedBox(width: 1200, height: 800, child: child)),
     );
 
-List<TomTodo> itemsOf(WebworkSection s) =>
+List<TomItem> itemsOf(WebworkSection s) =>
     todoCodec.listFromSection(s).items;
 
 WebworkBoard boardOf(WebworkSection s) => boardCodec.boardFromSection(s);
@@ -308,7 +308,7 @@ void main() {
       await store.addTodo(
         idText,
         WebworkAnnotatedTodo(
-          todo: TomTodo(id: 'anchored-1', title: 'Review the draft'),
+          todo: TomItem(id: 'anchored-1', headline: 'Review the draft'),
           envelope: WebworkAnnotationEnvelope(
             created: DateTime.utc(2026, 7, 1),
             author: 'alexis',
@@ -448,7 +448,7 @@ WebworkRenderScope testScope(WebworkSectionResolver resolver) =>
               for (final item in const WebworkTodoCodec()
                   .listFromContent(data.section.content)
                   .items)
-                Text(item.title),
+                Text(item.headline),
             ],
           ),
         )

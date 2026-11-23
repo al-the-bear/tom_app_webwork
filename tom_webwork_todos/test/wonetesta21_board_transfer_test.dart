@@ -38,8 +38,8 @@ WebworkDocument _doc() {
       headline: 'Beds',
       type: WebworkSectionType.todo,
       content: codec.contentFromList(WebworkTodoList(items: [
-        TomTodo(id: _x, title: 'Dig the bed'),
-        TomTodo(id: _y, title: 'Rake it', dependencies: [_x]),
+        TomItem(id: _x, headline: 'Dig the bed'),
+        TomItem(id: _y, headline: 'Rake it', dependencies: [_x]),
       ])),
     ),
     WebworkSection(
@@ -47,7 +47,7 @@ WebworkDocument _doc() {
       headline: 'Shopping',
       type: WebworkSectionType.todo,
       content: codec.contentFromList(WebworkTodoList(items: [
-        TomTodo(id: _z, title: 'Seeds'),
+        TomItem(id: _z, headline: 'Seeds'),
       ])),
     ),
     WebworkSection(
@@ -73,7 +73,7 @@ WebworkDocument _doc() {
   return document;
 }
 
-List<TomTodo> _items(WebworkDocument d, String id) =>
+List<TomItem> _items(WebworkDocument d, String id) =>
     const WebworkTodoCodec().listFromSection(d.sections[id]!).items;
 
 String? _clipboard;
@@ -158,9 +158,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('webwork-todo-transfer-ok')));
     await tester.pumpAndSettle();
-    final copied = _items(document, _listA).firstWhere((t) => t.title == 'Seeds');
+    final copied = _items(document, _listA).firstWhere((t) => t.headline == 'Seeds');
     expect(copied.id, isNot(_z));
-    expect(copied.references.single.description,
+    expect(copied.links.external.single.description,
         'copied from Garden § Shopping, item $_z');
     expect(_items(document, _listB).map((t) => t.id), [_z]);
   });

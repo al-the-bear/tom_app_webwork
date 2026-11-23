@@ -47,9 +47,9 @@ WebworkDocument document({bool filled = true}) {
   const WebworkTodoCodec().storeListInSection(
     doc.sections[idTodos]!,
     WebworkTodoList(items: [
-      TomTodo(
+      TomItem(
         id: 'one',
-        title: 'Write the report',
+        headline: 'Write the report',
         description: 'Two pages, no more',
         status: TomTodoStatus.inProgress,
         priority: TomTodoPriority.high,
@@ -57,16 +57,16 @@ WebworkDocument document({bool filled = true}) {
         estimate: 'PT2H',
         tags: const ['release', 'docs'],
       ),
-      TomTodo(
+      TomItem(
         id: 'two',
-        title: 'Book the room',
+        headline: 'Book the room',
         dependencies: ['one'],
       ),
     ]),
   );
   const WebworkTodoCodec().storeListInSection(
     doc.sections[idOtherTodos]!,
-    WebworkTodoList(items: [TomTodo(id: 'three', title: 'Elsewhere')]),
+    WebworkTodoList(items: [TomItem(id: 'three', headline: 'Elsewhere')]),
   );
   return doc;
 }
@@ -90,7 +90,7 @@ void main() {
     await store.addTodo(
         idText,
         WebworkAnnotatedTodo(
-          todo: TomTodo(id: 'note', title: 'Fix the wording'),
+          todo: TomItem(id: 'note', headline: 'Fix the wording'),
           envelope: WebworkAnnotationEnvelope(created: now, author: 'ada'),
         ));
 
@@ -152,7 +152,7 @@ void main() {
     await store.addTodo(
         idText,
         WebworkAnnotatedTodo(
-          todo: TomTodo(id: 'note', title: 'Fix the wording'),
+          todo: TomItem(id: 'note', headline: 'Fix the wording'),
           envelope: WebworkAnnotationEnvelope(created: now, author: 'ada'),
         ));
     final sections = doc.sections.values.toList();
@@ -187,7 +187,7 @@ void main() {
     expect(plan.warnings, isEmpty);
     expect(todoIds(idTodos), ['one', 'two']);
     expect(todoIds(idOtherTodos), ['three']);
-    expect(freshStore.annotationsFor(idText).todos.single.todo.title,
+    expect(freshStore.annotationsFor(idText).todos.single.todo.headline,
         'Fix the wording');
     expect(
         const WebworkCalendarCodec()

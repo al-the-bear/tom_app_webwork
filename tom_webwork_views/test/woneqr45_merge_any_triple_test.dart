@@ -218,7 +218,7 @@ void main() {
         (body) => (body as WebworkTodoChecklist).section);
     expect([
       for (final section in shown)
-        const WebworkTodoCodec().listFromSection(section).items.single.title,
+        const WebworkTodoCodec().listFromSection(section).items.single.headline,
     ], ['Task base', 'Task ours', 'Task theirs', 'Task ours']);
   });
 

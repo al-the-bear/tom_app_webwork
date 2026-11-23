@@ -60,9 +60,9 @@ Future<bool> journalSaysPresent(
 
 WebworkAnnotatedTodo anchoredTodo({String title = 'Review the draft'}) =>
     WebworkAnnotatedTodo(
-      todo: TomTodo(
+      todo: TomItem(
         id: 'c6800000-0000-4000-8000-0000000000aa',
-        title: title,
+        headline: title,
       ),
       envelope: WebworkAnnotationEnvelope(created: t0, author: 'alexis'),
     );

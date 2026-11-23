@@ -231,7 +231,7 @@ Future<void> _dragIntoColumn(
 ) =>
     _dragTo(tester, card, tester.getCenter(header) + const Offset(0, 160));
 
-List<TomTodo> _itemsOf(WebworkAppState app) =>
+List<TomItem> _itemsOf(WebworkAppState app) =>
     _todoCodec.listFromSection(
       app.workspace.documents[_locatorA]!.sections[_idTodosA]!,
     ).items;
@@ -362,7 +362,7 @@ void main() {
     await store.addTodo(
       _idTodosA,
       WebworkAnnotatedTodo(
-        todo: TomTodo(id: 'a1', title: 'Chase the vendor'),
+        todo: TomItem(id: 'a1', headline: 'Chase the vendor'),
         envelope: WebworkAnnotationEnvelope(
           author: 'tester',
           created: DateTime.utc(2026, 9, 18),
@@ -430,7 +430,7 @@ void main() {
     await store.addTodo(
       _idTodosA,
       WebworkAnnotatedTodo(
-        todo: TomTodo(id: 'a1', title: 'Chase the vendor'),
+        todo: TomItem(id: 'a1', headline: 'Chase the vendor'),
         envelope: WebworkAnnotationEnvelope(
           author: 'someone-else',
           created: DateTime.utc(2026, 9, 1),

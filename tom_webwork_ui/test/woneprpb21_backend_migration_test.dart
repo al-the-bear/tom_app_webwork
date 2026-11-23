@@ -67,7 +67,7 @@ WebworkComment _comment(String id, String body) => WebworkComment(
     );
 
 WebworkAnnotatedTodo _todo(String id) => WebworkAnnotatedTodo(
-      todo: TomTodo(id: id, title: 'ship it'),
+      todo: TomItem(id: id, headline: 'ship it'),
       envelope: WebworkAnnotationEnvelope(
         created: DateTime.utc(2026),
         author: 'alexis',

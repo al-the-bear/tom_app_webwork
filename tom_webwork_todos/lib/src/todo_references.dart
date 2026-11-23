@@ -48,7 +48,7 @@ List<TomTodoReference> webworkTodoItemReferences(
           if (section.id == host.id && todo.id == itemId) continue;
           if (todo.dependencies.contains(itemId)) {
             found.add(TomTodoReference(
-              '"${todo.title}" in "${section.headline}" depends on it',
+              '"${todo.headline}" in "${section.headline}" depends on it',
             ));
           }
         }
@@ -87,13 +87,13 @@ List<TomTodoCandidate> webworkTodoCandidates(WebworkDocument? document) {
         for (final todo in _itemsOf(codec, section))
           TomTodoCandidate(
             id: todo.id,
-            title: todo.title.isEmpty ? '(untitled)' : todo.title,
+            title: todo.headline.isEmpty ? '(untitled)' : todo.headline,
             where: section.headline,
           ),
   ];
 }
 
-List<TomTodo> _itemsOf(WebworkTodoCodec codec, WebworkSection section) {
+List<TomItem> _itemsOf(WebworkTodoCodec codec, WebworkSection section) {
   try {
     return codec.listFromSection(section).items;
   } on FormatException {

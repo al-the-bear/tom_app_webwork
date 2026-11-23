@@ -133,7 +133,7 @@ void main() {
           annotations: store, author: 'ada', now: now, history: history);
 
       final landed = store.annotationsFor(idText).todos.single;
-      expect(landed.todo.title, 'Fix the wording');
+      expect(landed.todo.headline, 'Fix the wording');
       expect(landed.envelope.author, 'ada');
       expect(landed.envelope.created, now);
       expect(todoIds(doc, idTodos), isEmpty);

@@ -90,7 +90,7 @@ WebworkRenderScope testScope(WebworkDocument document) => WebworkRenderScope(
               Text('focus=${data.focusBlockId}'),
               for (final item
                   in todoCodec.listFromContent(data.section.content).items)
-                Text('row ${item.title}'),
+                Text('row ${item.headline}'),
             ],
           ),
         )

@@ -23,13 +23,13 @@ import 'package:tom_todo_model/tom_todo_model.dart';
 import 'package:tom_todo_ui/tom_todo_ui.dart';
 
 void main() {
-  Future<TomTodo?> pumpRow(
+  Future<TomItem?> pumpRow(
     WidgetTester tester,
-    TomTodo todo, {
+    TomItem todo, {
     bool readOnly = false,
     Future<void> Function(WidgetTester tester)? act,
   }) async {
-    TomTodo? reported;
+    TomItem? reported;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: WebworkAnnotationTodoRow(
@@ -48,9 +48,9 @@ void main() {
   testWidgets('the row renders the todo title and its facets', (tester) async {
     await pumpRow(
       tester,
-      TomTodo(
+      TomItem(
         id: 'a',
-        title: 'Check the merge',
+        headline: 'Check the merge',
         priority: TomTodoPriority.high,
       ),
     );
@@ -61,7 +61,7 @@ void main() {
 
   testWidgets('completing reports an edited copy, leaving the original alone',
       (tester) async {
-    final todo = TomTodo(id: 'a', title: 'Check the merge');
+    final todo = TomItem(id: 'a', headline: 'Check the merge');
 
     final reported = await pumpRow(tester, todo, act: (tester) async {
       await tester.tap(find.byType(Checkbox));
@@ -77,7 +77,7 @@ void main() {
 
   testWidgets('a priority changed in the details editor is reported',
       (tester) async {
-    final todo = TomTodo(id: 'a', title: 'Check the merge');
+    final todo = TomItem(id: 'a', headline: 'Check the merge');
 
     final reported = await pumpRow(tester, todo, act: (tester) async {
       await tester.tap(find.byIcon(Icons.more_horiz));
@@ -97,7 +97,7 @@ void main() {
   });
 
   testWidgets('an edited title is reported on commit', (tester) async {
-    final todo = TomTodo(id: 'a', title: 'Check the merge');
+    final todo = TomItem(id: 'a', headline: 'Check the merge');
 
     final reported = await pumpRow(tester, todo, act: (tester) async {
       await tester.enterText(find.byType(TextField), 'Check the rebase');
@@ -105,14 +105,14 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    expect(reported?.title, 'Check the rebase');
-    expect(todo.title, 'Check the merge');
+    expect(reported?.headline, 'Check the rebase');
+    expect(todo.headline, 'Check the merge');
   });
 
   testWidgets('read-only shows the title without any control', (tester) async {
     await pumpRow(
       tester,
-      TomTodo(id: 'a', title: 'Check the merge'),
+      TomItem(id: 'a', headline: 'Check the merge'),
       readOnly: true,
     );
 

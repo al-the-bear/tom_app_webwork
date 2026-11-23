@@ -119,8 +119,8 @@ class WebworkTodoFileTransfer implements TomTodoFileTransfer {
     filePath: filePath,
   );
 
-  List<TomTodo> _todos(TomTodoFileController controller, List<String> ids) => [
-    for (final t in controller.file?.todos ?? const <TomTodo>[])
+  List<TomItem> _todos(TomTodoFileController controller, List<String> ids) => [
+    for (final t in controller.file?.items ?? const <TomItem>[])
       if (ids.contains(t.id)) t,
   ];
 
@@ -133,7 +133,7 @@ class WebworkTodoFileTransfer implements TomTodoFileTransfer {
     return WebworkTodoTransfer(todos: moved, source: _source).asMove(
       links: webworkTodoTransferLinks(
         moved: moved,
-        remaining: controller.file?.todos ?? const [],
+        remaining: controller.file?.items ?? const [],
       ),
       removeFromSource: removeFromSource,
     );
@@ -167,7 +167,7 @@ class WebworkTodoFileTransfer implements TomTodoFileTransfer {
       WebworkTodoClipboard.instance.put(_move(controller, ids));
 
   @override
-  Future<List<TomTodo>?> paste(
+  Future<List<TomItem>?> paste(
     BuildContext context,
     TomTodoFileController controller, {
     String? after,
@@ -210,7 +210,7 @@ class WebworkTodoFileTransfer implements TomTodoFileTransfer {
     required TomTodoFileController controller,
     required Widget child,
     required String? Function() after,
-    required void Function(List<TomTodo> todos) landed,
+    required void Function(List<TomItem> todos) landed,
   }) => WebworkTodoDropZone(
     key: const Key('webwork-todo-file-drop'),
     onDrop: (transfer, copy) {

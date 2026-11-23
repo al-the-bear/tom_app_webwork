@@ -582,13 +582,13 @@ class WebworkTodoContentView extends WebworkContentView {
   /// kept because the re-parse is a *performance* property, and memoising it is
   /// the obvious optimisation for somebody who would have no way to know it was
   /// load-bearing.
-  List<TomTodo> get items => [for (final item in _list.items) item.copy()];
+  List<TomItem> get items => [for (final item in _list.items) item.copy()];
 
   /// The item with [id], or null.
-  TomTodo? item(String id) => _list.byId(id)?.copy();
+  TomItem? item(String id) => _list.byId(id)?.copy();
 
   /// Appends an item, or inserts it at [index].
-  TomTodo add({
+  TomItem add({
     required String id,
     required String title,
     String? description,
@@ -609,9 +609,9 @@ class WebworkTodoContentView extends WebworkContentView {
     // same facts a checklist row records (D8 §2.1). A script has no identity,
     // so `author` and `completed_by` stay absent.
     final today = DateTime.now();
-    final item = TomTodo(
+    final item = TomItem(
       id: id,
-      title: title,
+      headline: title,
       description: description,
       priority: priority == null ? null : TomTodoPriority.fromWire(priority),
       due: due,
@@ -655,7 +655,7 @@ class WebworkTodoContentView extends WebworkContentView {
         'Section ${section.id} has no todo item with id "$id".',
       );
     }
-    if (title != null) item.title = title;
+    if (title != null) item.headline = title;
     if (description != null) item.description = description;
     if (status != null) {
       item.changeStatus(TomTodoStatus.fromWire(status), on: DateTime.now());

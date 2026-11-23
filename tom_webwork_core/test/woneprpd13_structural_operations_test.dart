@@ -279,7 +279,7 @@ void main() {
       final result =
           extract(documentWith(WebworkSectionType.text), WebworkSectionType.todo);
       final items = const WebworkTodoCodec().listFromSection(result.section).items;
-      expect([for (final i in items) i.title],
+      expect([for (final i in items) i.headline],
           ['Kickoff 2026-08-10', 'Review 2026-08-17']);
       expect(items.every((i) => i.status == TomTodoStatus.notStarted),
           isTrue);
@@ -484,7 +484,7 @@ void main() {
       final result = extract(
           documentWith(WebworkSectionType.spreadsheet), WebworkSectionType.todo);
       final items = const WebworkTodoCodec().listFromSection(result.section).items;
-      expect([for (final i in items) i.title], ['Rent', 'Food']);
+      expect([for (final i in items) i.headline], ['Rent', 'Food']);
       expect([for (final i in items) i.description], ['10', '20'],
           reason: 'the rest of the row is kept rather than dropped');
     });

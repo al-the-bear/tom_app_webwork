@@ -263,7 +263,7 @@ class _WebworkBoardsPanelState extends State<WebworkBoardsPanel> {
                           : Icons.check_box_outline_blank,
                       size: 18,
                     ),
-                    title: Text(todo.entry.payload.title,
+                    title: Text(todo.entry.payload.headline,
                         overflow: TextOverflow.ellipsis),
                     // The origin is named rather than implied: an anchored todo
                     // opens the section it is *about*, which is not a todo

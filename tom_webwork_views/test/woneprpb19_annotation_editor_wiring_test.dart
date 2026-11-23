@@ -43,14 +43,14 @@ void main() {
     final builder = state.annotationEditors.todoBuilder;
     expect(builder, isNotNull);
 
-    TomTodo? reported;
+    TomItem? reported;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: Builder(
           builder: (context) => builder!(
             context,
             WebworkAnnotationTodoContext(
-              todo: TomTodo(id: 'a', title: 'Review the merge'),
+              todo: TomItem(id: 'a', headline: 'Review the merge'),
               readOnly: false,
               onChanged: (edited) => reported = edited,
             ),

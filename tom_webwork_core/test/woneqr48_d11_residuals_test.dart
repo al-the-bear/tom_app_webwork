@@ -62,9 +62,9 @@ WebworkComment comment({
 
 WebworkAnnotatedTodo todo({String title = 'Original task', DateTime? updated}) =>
     WebworkAnnotatedTodo(
-      todo: TomTodo(
+      todo: TomItem(
         id: idTodo,
-        title: title,
+        headline: title,
         status: TomTodoStatus.inProgress,
       ),
       envelope: WebworkAnnotationEnvelope(
@@ -142,7 +142,7 @@ Future<void> editBeatsDelete<S extends WebworkAnnotationStore>({
   final bucket = reader.annotationsFor(idTasks);
   expect(bucket.comments.single.body, 'Edited by Y',
       reason: 'an edit made after the delete landed brings the comment back');
-  expect(bucket.todos.single.todo.title, 'Edited by X',
+  expect(bucket.todos.single.todo.headline, 'Edited by X',
       reason: 'a delete made after the edit landed does not take it away');
   expect(bucket.appointments.single.title, 'Moved by Y');
 

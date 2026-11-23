@@ -121,9 +121,9 @@ Map<WebworkSectionType, WebworkSection> _oneOfEachType() => {
         WebworkSectionType.todo,
         content: {
           'items': [
-            TomTodo(
+            TomItem(
               id: idItem,
-              title: 'Ship the spec',
+              headline: 'Ship the spec',
               description: 'Wire the codec over the real serialization.',
               status: TomTodoStatus.inProgress,
               priority: TomTodoPriority.high,

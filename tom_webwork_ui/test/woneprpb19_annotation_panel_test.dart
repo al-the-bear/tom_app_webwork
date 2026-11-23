@@ -103,9 +103,9 @@ Widget _stubTodoRow(BuildContext context, WebworkAnnotationTodoContext data) {
       Expanded(
         child: TextFormField(
           key: Key('webwork-annotated-todo-title-${todo.id}'),
-          initialValue: todo.title,
+          initialValue: todo.headline,
           onFieldSubmitted: (text) =>
-              data.onChanged(todo.copy()..title = text),
+              data.onChanged(todo.copy()..headline = text),
         ),
       ),
     ],
@@ -194,7 +194,7 @@ WebworkComment _comment(
     );
 
 WebworkAnnotatedTodo _todo(String id, String title) => WebworkAnnotatedTodo(
-      todo: TomTodo(id: id, title: title),
+      todo: TomItem(id: id, headline: title),
       envelope: WebworkAnnotationEnvelope(
         created: DateTime.utc(2026, 1, 1),
         author: 'alexis',
@@ -412,7 +412,7 @@ void main() {
       );
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
-      expect(h.store.annotationsFor(idText).todos.single.todo.title,
+      expect(h.store.annotationsFor(idText).todos.single.todo.headline,
           'chase the reviewer');
 
       await tester.tap(find.byKey(Key('webwork-annotated-todo-delete-$id')));

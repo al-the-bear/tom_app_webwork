@@ -200,9 +200,9 @@ void main() {
       await store.addTodo(
         _sectionA,
         WebworkAnnotatedTodo(
-          todo: TomTodo(
+          todo: TomItem(
             id: 'a1',
-            title: 'Review the intro',
+            headline: 'Review the intro',
             status: TomTodoStatus.notStarted,
           ),
           envelope: WebworkAnnotationEnvelope(

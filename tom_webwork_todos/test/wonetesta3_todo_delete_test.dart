@@ -77,7 +77,7 @@ List<String> titles(WebworkDocument document) => [
       for (final todo in codec
           .listFromSection(document.sections[idTodos]!)
           .items)
-        todo.title,
+        todo.headline,
     ];
 
 Future<void> pump(WidgetTester tester, WebworkDocument document) async {
@@ -236,13 +236,13 @@ void main() {
   testWidgets('WONETESTA3-6: a row without a delete callback offers none — the '
       'D11 panel\'s anchored todo, deleted by the panel itself [1011]',
       (tester) async {
-    final item = TomTodo(id: 'a1', title: 'Anchored');
+    final item = TomItem(id: 'a1', headline: 'Anchored');
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: TomTodoRow(
           item: item,
           readOnly: false,
-          controller: TextEditingController(text: item.title),
+          controller: TextEditingController(text: item.headline),
           focusNode: FocusNode(),
           onToggleDone: () {},
           onCommitTitle: (_) {},

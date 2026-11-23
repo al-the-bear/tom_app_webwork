@@ -146,7 +146,7 @@ WebworkSectionEdit? _applyToTodo(WebworkSection section, String text) {
   const codec = WebworkTodoCodec();
   final list = codec.listFromSection(section);
   for (final line in webworkGeneratedTextLines(text)) {
-    list.items.add(TomTodo(id: _uuid.v4(), title: line));
+    list.items.add(TomItem(id: _uuid.v4(), headline: line));
   }
   return codec.storeListInSection(section, list, label: _label);
 }

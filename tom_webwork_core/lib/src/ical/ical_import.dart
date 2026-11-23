@@ -150,7 +150,7 @@ class WebworkICalImportPlan {
 
   /// Todos anchored on a C3 section, by that section's id. They go into that
   /// section's body, and the destination picker is not asked about them.
-  final Map<String, List<TomTodo>> _todosElsewhere;
+  final Map<String, List<TomItem>> _todosElsewhere;
 
   /// Appointments that go to the folder's annotation store, each anchored on
   /// the section its [ICalendarEvent.sectionId] names.
@@ -185,7 +185,7 @@ class WebworkICalImportPlan {
     required this.unplacedTodos,
     required this.todoTargets,
     required Map<String, List<CalendarAppointment>> appointmentsElsewhere,
-    required Map<String, List<TomTodo>> todosElsewhere,
+    required Map<String, List<TomItem>> todosElsewhere,
     required this.annotatedAppointments,
     required this.annotatedTodos,
     required List<ICalendarWarning> lostAnchors,
@@ -364,7 +364,7 @@ class WebworkICalImportPlan {
     }
 
     final unplaced = <WebworkICalTodo>[];
-    final todosElsewhere = <String, List<TomTodo>>{};
+    final todosElsewhere = <String, List<TomItem>>{};
     final annotatedTodos = <WebworkICalTodo>[];
     for (final entry in import.todos) {
       final anchor = entry.sectionId;
@@ -482,7 +482,7 @@ class WebworkICalImportPlan {
   /// A todo the import **adds** from a file another calendar wrote — one no
   /// section already holds — is recorded as created on [now] (today when null)
   /// by [author], unless the file says who and when (D8 §2.1,
-  /// [TomTodo.recordCreation]); a null [author] leaves `author` absent. A
+  /// [TomItem.recordCreation]); a null [author] leaves `author` absent. A
   /// file Webwork wrote ([WebworkICalImport.writtenByWebwork]) is taken as it
   /// is, so an export imported again comes back equal. A todo that replaces a
   /// stored one keeps the stored `created` and `author` where the file has
@@ -723,7 +723,7 @@ class WebworkICalImportPlan {
 
     const codec = WebworkTodoCodec();
     final incoming = {for (final t in unplacedTodos) t.todo.id: t.todo};
-    final merged = <TomTodo>[
+    final merged = <TomItem>[
       for (final stored in codec.listFromSection(section).items)
         switch (incoming.remove(stored.id)) {
           final replacement? => _Stamp.replacing(stored, replacement),
@@ -770,7 +770,7 @@ class _Stamp {
 
   /// [todo] as added: from a foreign file, recorded as created, keeping what
   /// the file says.
-  TomTodo created(TomTodo todo) => foreign
+  TomItem created(TomItem todo) => foreign
       ? (todo.copy()
         ..recordCreation(
             on: todo.created ?? on, author: todo.author ?? author))
@@ -778,7 +778,7 @@ class _Stamp {
 
   /// [incoming] replacing [stored]: the stored creation facts survive where
   /// the file states none.
-  static TomTodo replacing(TomTodo stored, TomTodo incoming) {
+  static TomItem replacing(TomItem stored, TomItem incoming) {
     if (incoming.created != null && incoming.author != null) return incoming;
     return incoming.copy()
       ..created = incoming.created ?? stored.created

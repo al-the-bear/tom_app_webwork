@@ -263,7 +263,8 @@ application's bundle.
 
 The table above is the direct set. The packages below it are listed as well,
 because Webwork reaches them by path rather than from pub.dev on the D33
-script editor's path: its undo stack and the editor kit's controls. Their
+script editor's path: its undo stack, the editor kit's controls and its
+highlighter interface. Their
 terms are
 what D33 §3.6 relies on when it says the editor's whole dependency path is under
 licences compatible with Webwork's.
@@ -273,6 +274,7 @@ or non-permissive one.
 
 | Package | Upstream | Licence | Reached through |
 | --- | --- | --- | --- |
+| `tom_text_highlight` | Tom workspace, `tom_ai/modules/tom_text_highlight`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_dart_editor` → `tom_editors_shared` |
 | `tom_ui_controls` | Tom workspace, `tom_ai/modules/tom_ui_controls`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_dart_editor` → `tom_editors_shared` |
 | `tom_undo` | Tom workspace, `tom_ai/basics/tom_undo`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_dart_editor` → `tom_editors_shared` |
 
