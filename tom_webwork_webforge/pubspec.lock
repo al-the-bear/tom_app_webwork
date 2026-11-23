@@ -1423,6 +1423,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.11.2"
+  tom_agentic_ui:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_agentic_ui"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_ai_trail_ui:
     dependency: transitive
     description:
@@ -1487,7 +1494,7 @@ packages:
       path: "../../tom_ai/core_extension/tom_core_agentic"
       relative: true
     source: path
-    version: "3.0.1"
+    version: "3.0.2"
   tom_core_kernel:
     dependency: transitive
     description:
@@ -1508,7 +1515,7 @@ packages:
       path: "../../tom_ai/core/tom_core_server"
       relative: true
     source: path
-    version: "1.5.0"
+    version: "1.5.1"
   tom_core_storage:
     dependency: "direct main"
     description:
@@ -1549,10 +1556,10 @@ packages:
     dependency: transitive
     description:
       name: tom_d4rt_dcli
-      sha256: "7d99037ad49dceff2eeee738c30d4613d3c60c5e42441ea9f1ec514f5935c1cc"
+      sha256: "34e1f8b6e1c41e945129f9419e2108585d43e28fd391f437f2c551dd97c58701"
       url: "https://pub.dev"
     source: hosted
-    version: "2.4.0"
+    version: "2.5.0"
   tom_d4rt_host:
     dependency: transitive
     description:
@@ -1581,14 +1588,14 @@ packages:
       path: "../../tom_ai/ai_build/tom_doc_scanner"
       relative: true
     source: path
-    version: "0.2.1"
+    version: "0.3.0"
   tom_doc_specs:
     dependency: transitive
     description:
       path: "../../tom_ai/ai_build/tom_doc_specs"
       relative: true
     source: path
-    version: "0.3.1"
+    version: "0.4.0"
   tom_editors_shared:
     dependency: transitive
     description:
@@ -1602,7 +1609,7 @@ packages:
       path: "../../tom_ai/modules/tom_file_editors"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.2.0"
   tom_file_session:
     dependency: transitive
     description:
@@ -1656,6 +1663,13 @@ packages:
     dependency: transitive
     description:
       path: "../../tom_forge/tom_forge_file_editors"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_forge_kit:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_forge_kit"
       relative: true
     source: path
     version: "0.1.0"
@@ -1785,14 +1799,14 @@ packages:
       path: "../../tom_ai/modules/tom_office_editor"
       relative: true
     source: path
-    version: "0.4.1"
+    version: "0.5.0"
   tom_office_protocol:
     dependency: transitive
     description:
       path: "../../tom_ai/modules/tom_office_protocol"
       relative: true
     source: path
-    version: "0.4.0"
+    version: "0.5.0"
   tom_pdf_editor:
     dependency: transitive
     description:
@@ -1821,14 +1835,14 @@ packages:
       path: "../../tom_ai/ai_build/tom_som_dart_runtime"
       relative: true
     source: path
-    version: "1.12.1"
+    version: "1.12.2"
   tom_som_dart_v0:
     dependency: transitive
     description:
       path: "../../tom_ai/ai_build/tom_som_dart_v0"
       relative: true
     source: path
-    version: "1.12.1"
+    version: "1.12.2"
   tom_spec_engine:
     dependency: transitive
     description:
@@ -1856,15 +1870,15 @@ packages:
       path: "../../tom_ai/basics/tom_test_support"
       relative: true
     source: path
-    version: "0.8.1"
+    version: "0.8.2"
   tom_todo_model:
     dependency: transitive
     description:
       name: tom_todo_model
-      sha256: "36ea003628cc586009d05690ac21a021d5b82cad1b0530bb8934e077aad1e637"
+      sha256: bb03976524b270b6d47257b6581f10268310d76f972e2409810db82f51d517d6
       url: "https://pub.dev"
     source: hosted
-    version: "3.1.0"
+    version: "4.2.0"
   tom_todo_ui:
     dependency: transitive
     description:
@@ -1897,10 +1911,10 @@ packages:
     dependency: transitive
     description:
       name: tom_vscode_scripting_api
-      sha256: "429559ca28e80539fab0afb40c80e73269e6d2d6e20b5d4972713f318e3024a6"
+      sha256: b5e95a705dd9a4a8d3a6784e5719c2b6ff6863d41281698442fada4b45df2160
       url: "https://pub.dev"
     source: hosted
-    version: "5.0.0"
+    version: "6.0.0"
   tom_website_editor:
     dependency: transitive
     description:

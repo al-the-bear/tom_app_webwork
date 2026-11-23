@@ -12,7 +12,6 @@ import 'package:meta/meta.dart';
 import 'package:tom_calendar_model/tom_calendar_model.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
 
-
 /// One exported/imported VTODO: a todo plus the section it belongs to
 /// (D16 §4.2).
 class WebworkICalTodo {
@@ -210,12 +209,13 @@ class WebworkICalendarCodec {
 
   static CalendarTaskStatus _statusToWire(TomTodoStatus status) =>
       switch (status) {
-        // `blocked`, `decision-needed`, `waiting-for-repeat` and `group` (a
-        // todo group) have no RFC 5545 form; D16 §4.2 projects them onto
-        // NEEDS-ACTION — the next
+        // `blocked`, `decision-needed`, `waiting-for-repeat`, `group` (a
+        // todo group) and `none` (an item not treated as a todo) have no
+        // RFC 5545 form; D16 §4.2 projects them onto NEEDS-ACTION — the next
         // piece of work has not started — and restores the exact level from
         // the connector's correspondence facet. A plain import reads
         // NEEDS-ACTION back as `not-started` (D8 §2.1).
+        TomTodoStatus.none ||
         TomTodoStatus.notStarted ||
         TomTodoStatus.blocked ||
         TomTodoStatus.decisionNeeded ||
@@ -237,13 +237,12 @@ class WebworkICalendarCodec {
   /// The RFC 5545 §3.8.1.9 1–9 scale. The chosen representatives make the
   /// band projection **its own inverse**, so a Webwork→wire→Webwork trip is
   /// lossless without needing a correspondence facet.
-  static int _priorityToWire(TomTodoPriority priority) =>
-      switch (priority) {
-        TomTodoPriority.critical => 1,
-        TomTodoPriority.high => 3,
-        TomTodoPriority.medium => 5,
-        TomTodoPriority.low => 7,
-      };
+  static int _priorityToWire(TomTodoPriority priority) => switch (priority) {
+    TomTodoPriority.critical => 1,
+    TomTodoPriority.high => 3,
+    TomTodoPriority.medium => 5,
+    TomTodoPriority.low => 7,
+  };
 
   static TomTodoPriority? _priorityFromWire(int? value) {
     if (value == null) return null;
