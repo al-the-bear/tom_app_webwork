@@ -460,70 +460,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.7.0"
-  flutter_inappwebview:
-    dependency: transitive
-    description:
-      path: "../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview"
-      relative: true
-    source: path
-    version: "6.2.0-beta.3"
-  flutter_inappwebview_android:
-    dependency: transitive
-    description:
-      path: "../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview_android"
-      relative: true
-    source: path
-    version: "1.2.0-beta.3"
-  flutter_inappwebview_internal_annotations:
-    dependency: transitive
-    description:
-      name: flutter_inappwebview_internal_annotations
-      sha256: e30fba942e3debea7b7e6cdd4f0f59ce89dd403a9865193e3221293b6d1544c6
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.3.0"
-  flutter_inappwebview_ios:
-    dependency: transitive
-    description:
-      path: "../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview_ios"
-      relative: true
-    source: path
-    version: "1.2.0-beta.3"
-  flutter_inappwebview_linux:
-    dependency: transitive
-    description:
-      path: "../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview_linux"
-      relative: true
-    source: path
-    version: "0.1.0-beta.1"
-  flutter_inappwebview_macos:
-    dependency: transitive
-    description:
-      path: "../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview_macos"
-      relative: true
-    source: path
-    version: "1.2.0-beta.3"
-  flutter_inappwebview_platform_interface:
-    dependency: transitive
-    description:
-      path: "../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview_platform_interface"
-      relative: true
-    source: path
-    version: "1.4.0-beta.3"
-  flutter_inappwebview_web:
-    dependency: transitive
-    description:
-      path: "../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview_web"
-      relative: true
-    source: path
-    version: "1.2.0-beta.3"
-  flutter_inappwebview_windows:
-    dependency: transitive
-    description:
-      path: "../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview_windows"
-      relative: true
-    source: path
-    version: "0.7.0-beta.3"
   flutter_lints:
     dependency: "direct dev"
     description:
@@ -540,14 +476,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.7.7+1"
-  flutter_math_fork:
-    dependency: transitive
-    description:
-      name: flutter_math_fork
-      sha256: "6d5f2f1aa57ae539ffb0a04bb39d2da67af74601d685a161aff7ce5bda5fa407"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.7.4"
   flutter_secure_storage:
     dependency: transitive
     description:
@@ -1347,13 +1275,6 @@ packages:
       relative: true
     source: path
     version: "0.3.0"
-  tom_doc_specs:
-    dependency: transitive
-    description:
-      path: "../../tom_ai/ai_build/tom_doc_specs"
-      relative: true
-    source: path
-    version: "0.4.0"
   tom_editors_shared:
     dependency: transitive
     description:
@@ -1375,6 +1296,13 @@ packages:
       relative: true
     source: path
     version: "1.10.0"
+  tom_file_session_ui:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_file_session_ui"
+      relative: true
+    source: path
+    version: "0.1.1"
   tom_file_system:
     dependency: transitive
     description:
@@ -1446,13 +1374,6 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
-  tom_mermaid_view:
-    dependency: transitive
-    description:
-      path: "../../tom_ai/modules/tom_mermaid_view"
-      relative: true
-    source: path
-    version: "0.1.0"
   tom_query:
     dependency: transitive
     description:
@@ -1460,13 +1381,6 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
-  tom_som_dart_runtime:
-    dependency: transitive
-    description:
-      path: "../../tom_ai/ai_build/tom_som_dart_runtime"
-      relative: true
-    source: path
-    version: "1.12.2"
   tom_sync_ui:
     dependency: transitive
     description:
@@ -1481,6 +1395,13 @@ packages:
       relative: true
     source: path
     version: "0.8.2"
+  tom_text_highlight:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_text_highlight"
+      relative: true
+    source: path
+    version: "0.2.0"
   tom_todo_model:
     dependency: "direct dev"
     description:
@@ -1630,14 +1551,6 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
-  tuple:
-    dependency: transitive
-    description:
-      name: tuple
-      sha256: a97ce2013f240b2f3807bcbaf218765b6f301c3eff91092bcfa23a039e7dd151
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.0.2"
   typed_data:
     dependency: transitive
     description:
