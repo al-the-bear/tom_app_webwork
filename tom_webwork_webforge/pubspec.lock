@@ -1567,6 +1567,13 @@ packages:
       relative: true
     source: path
     version: "0.2.0"
+  tom_dart_analysis:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_dart_analysis"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_dart_editor:
     dependency: "direct main"
     description:
@@ -1592,10 +1599,11 @@ packages:
   tom_doc_specs:
     dependency: transitive
     description:
-      path: "../../tom_ai/ai_build/tom_doc_specs"
-      relative: true
-    source: path
-    version: "0.4.0"
+      name: tom_doc_specs
+      sha256: e551a0fbea24f3783392984019e9eb4bf0d6d03dd21796612c060db576620249
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.4.1"
   tom_editors_shared:
     dependency: transitive
     description:
@@ -1617,6 +1625,13 @@ packages:
       relative: true
     source: path
     version: "1.10.0"
+  tom_file_session_ui:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_file_session_ui"
+      relative: true
+    source: path
+    version: "0.1.1"
   tom_file_system:
     dependency: transitive
     description:
@@ -1645,6 +1660,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  tom_forge_command_palette:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_forge_command_palette"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_forge_core:
     dependency: transitive
     description:
@@ -1652,6 +1674,13 @@ packages:
       relative: true
     source: path
     version: "2.0.0"
+  tom_forge_dart_editor:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_forge_dart_editor"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_forge_desktop_host:
     dependency: transitive
     description:
@@ -1666,6 +1695,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  tom_forge_file_explorer:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_forge_file_explorer"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_forge_kit:
     dependency: transitive
     description:
@@ -1673,17 +1709,59 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
-  tom_forge_office_editors:
+  tom_forge_md_editor:
     dependency: transitive
     description:
-      path: "../../tom_forge/tom_forge_office_editors"
+      path: "../../tom_forge/tom_forge_md_editor"
       relative: true
     source: path
     version: "0.1.0"
-  tom_forge_pdf_editors:
+  tom_forge_office_lok:
     dependency: transitive
     description:
-      path: "../../tom_forge/tom_forge_pdf_editors"
+      path: "../../tom_forge/tom_forge_office_lok"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_forge_office_zetaoffice:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_forge_office_zetaoffice"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_forge_outline_view:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_forge_outline_view"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_forge_output_view:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_forge_output_view"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_forge_pdf_pdfium:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_forge_pdf_pdfium"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_forge_pdf_pdfjs:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_forge_pdf_pdfjs"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_forge_plain_text_editor:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_forge_plain_text_editor"
       relative: true
     source: path
     version: "0.1.0"
@@ -1694,10 +1772,38 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  tom_forge_problems_view:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_forge_problems_view"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_forge_quests:
     dependency: transitive
     description:
       path: "../../tom_forge/tom_forge_quests"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_forge_quick_open:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_forge_quick_open"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_forge_revision_view:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_forge_revision_view"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_forge_search_view:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_forge_search_view"
       relative: true
     source: path
     version: "0.1.0"
@@ -1707,7 +1813,7 @@ packages:
       path: "../../tom_forge/tom_forge_shared_ui"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.2.0"
   tom_forge_shell:
     dependency: transitive
     description:
@@ -1729,6 +1835,13 @@ packages:
       relative: true
     source: path
     version: "0.0.1"
+  tom_forge_yaml_editor:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_forge_yaml_editor"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_formula:
     dependency: transitive
     description:
@@ -1750,6 +1863,13 @@ packages:
       relative: true
     source: path
     version: "1.5.0"
+  tom_highlight_js:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_highlight_js"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_host_ui:
     dependency: "direct dev"
     description:
@@ -1779,10 +1899,38 @@ packages:
       relative: true
     source: path
     version: "0.1.2"
+  tom_md_docspecs:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_md_docspecs"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_md_editor:
     dependency: transitive
     description:
       path: "../../tom_forge/tom_md_editor"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_md_math:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_md_math"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_md_mermaid:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_md_mermaid"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_md_review:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_md_review"
       relative: true
     source: path
     version: "0.1.0"
@@ -1799,7 +1947,7 @@ packages:
       path: "../../tom_ai/modules/tom_office_editor"
       relative: true
     source: path
-    version: "0.5.0"
+    version: "0.7.0"
   tom_office_protocol:
     dependency: transitive
     description:
@@ -1807,10 +1955,31 @@ packages:
       relative: true
     source: path
     version: "0.5.0"
+  tom_office_zetaoffice:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_office_zetaoffice"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_pdf_editor:
     dependency: transitive
     description:
       path: "../../tom_ai/modules/tom_pdf_editor"
+      relative: true
+    source: path
+    version: "0.2.0"
+  tom_pdf_pdfium:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_pdf_pdfium"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_pdf_pdfjs:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_pdf_pdfjs"
       relative: true
     source: path
     version: "0.1.0"
@@ -1835,14 +2004,14 @@ packages:
       path: "../../tom_ai/ai_build/tom_som_dart_runtime"
       relative: true
     source: path
-    version: "1.12.2"
+    version: "1.13.0"
   tom_som_dart_v0:
     dependency: transitive
     description:
       path: "../../tom_ai/ai_build/tom_som_dart_v0"
       relative: true
     source: path
-    version: "1.12.2"
+    version: "1.13.0"
   tom_spec_engine:
     dependency: transitive
     description:
@@ -1864,6 +2033,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  tom_terminal_view:
+    dependency: transitive
+    description:
+      path: "../../tom_forge/tom_terminal_view"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_test_support:
     dependency: "direct dev"
     description:
@@ -1871,6 +2047,13 @@ packages:
       relative: true
     source: path
     version: "0.8.2"
+  tom_text_highlight:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_text_highlight"
+      relative: true
+    source: path
+    version: "0.2.0"
   tom_todo_model:
     dependency: transitive
     description:
