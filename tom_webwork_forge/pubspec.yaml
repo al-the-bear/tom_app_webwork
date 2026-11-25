@@ -31,16 +31,16 @@ dependencies:
     sdk: flutter
   # The host contract: ForgeSchemaEditor, ForgeEditor, ForgeComponent.
   tom_forge_ui:
-    path: ../../tom_forge/tom_forge_ui
+    path: ../../tom_ai/forge_modules/tom_forge_ui
   # The standard editing actions and the editor-state snapshot the shell reads
   # for enablement. Declared rather than reached through tom_forge_ui, which
   # does not re-export it.
   tom_editors_shared:
-    path: ../../tom_forge/tom_editors_shared
+    path: ../../tom_ai/forge_modules/tom_editors_shared
   # `FileHandlingResult` and the component contracts. A transitive path
   # dependency already, declared because this package names the types.
   tom_forge_core:
-    path: ../../tom_forge/tom_forge_core
+    path: ../../tom_ai/forge_modules/tom_forge_core
   # The hosted shell: this adapter renders the same widget tree the standalone
   # app renders, and drives the same WebworkAppState.
   tom_webwork_ui:
@@ -108,7 +108,7 @@ dev_dependencies:
     sdk: flutter
   # Forge's undo conformance harness.
   tom_forge_ui_testing:
-    path: ../../tom_forge/tom_forge_ui_testing
+    path: ../../tom_ai/forge_modules/tom_forge_ui_testing
   # The repository root and the workspace scratch folder its suites use.
   tom_test_support:
     path: ../../tom_ai/basics/tom_test_support

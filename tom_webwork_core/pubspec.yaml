@@ -55,7 +55,7 @@ dependencies:
   # runtime — so the compile guard would not catch this and the import audit
   # is the real one: `tool/package_seams.dart` bans the barrel URI by name.
   tom_forge_core:
-    path: ../../tom_forge/tom_forge_core
+    path: ../../tom_ai/forge_modules/tom_forge_core
   # The GitHub storage backend (D3 §2.3). Workspace path dependency: the git
   # data API it needs was added there rather than reimplemented here.
   tom_github_api:

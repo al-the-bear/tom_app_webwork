@@ -11,7 +11,7 @@
 # Regenerate after a bridge change, from this directory:
 #
 #   (cd ../tom_webwork_scripts && dart run tool/write_script_api.dart)
-#   dart run ../../tom_forge/tom_dart_editor_bundler/bin/dart_editor_bundler.dart \
+#   dart run ../../tom_ai/forge_modules/tom_dart_editor_bundler/bin/dart_editor_bundler.dart \
 #     --config buildkit.yaml --bundle webwork-script
 #
 # test/woneprpd143_script_editor_scope_test.dart fails while the committed

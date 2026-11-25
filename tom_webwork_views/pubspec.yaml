@@ -47,10 +47,10 @@ dependencies:
   # the permitted direction (Webwork → Forge), BSD-3 like the rest of its
   # dependency path (D33 §3.6).
   tom_dart_editor:
-    path: ../../tom_forge/tom_dart_editor
+    path: ../../tom_ai/forge_modules/tom_dart_editor
   # Where the caret goes when the document's history changes the source.
   tom_editors_shared:
-    path: ../../tom_forge/tom_editors_shared
+    path: ../../tom_ai/forge_modules/tom_editors_shared
   # D33 §3.6: the editor reaches `package:analyzer/src/…`, which carries no
   # compatibility promise, so the analyzer is pinned to an exact version and
   # moved only as a deliberate, tested change.
