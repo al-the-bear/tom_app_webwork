@@ -1181,6 +1181,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.3.1"
+  tom_build_base:
+    dependency: transitive
+    description:
+      name: tom_build_base
+      sha256: dfbe28785af2e2096407e896c4420f66bc7fb5372d6b5afb7b496f0d9f73f053
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.53.1"
   tom_calendar_model:
     dependency: "direct dev"
     description:
@@ -1201,7 +1209,7 @@ packages:
       path: "../../tom_ai/core_extension/tom_core_agentic"
       relative: true
     source: path
-    version: "3.0.2"
+    version: "3.0.3"
   tom_core_storage:
     dependency: "direct main"
     description:
@@ -1242,10 +1250,10 @@ packages:
     dependency: transitive
     description:
       name: tom_d4rt_dcli
-      sha256: "34e1f8b6e1c41e945129f9419e2108585d43e28fd391f437f2c551dd97c58701"
+      sha256: "23f8681f512861871f313c44cc4f9692edc38450462e01b7ebac1b228ab118c5"
       url: "https://pub.dev"
     source: hosted
-    version: "2.5.0"
+    version: "2.6.0"
   tom_d4rt_host:
     dependency: transitive
     description:
@@ -1256,7 +1264,7 @@ packages:
   tom_dart_editor:
     dependency: "direct main"
     description:
-      path: "../../tom_forge/tom_dart_editor"
+      path: "../../tom_ai/forge_modules/tom_dart_editor"
       relative: true
     source: path
     version: "0.1.0"
@@ -1278,7 +1286,7 @@ packages:
   tom_editors_shared:
     dependency: transitive
     description:
-      path: "../../tom_forge/tom_editors_shared"
+      path: "../../tom_ai/forge_modules/tom_editors_shared"
       relative: true
     source: path
     version: "0.1.0"
@@ -1313,7 +1321,7 @@ packages:
   tom_forge_core:
     dependency: transitive
     description:
-      path: "../../tom_forge/tom_forge_core"
+      path: "../../tom_ai/forge_modules/tom_forge_core"
       relative: true
     source: path
     version: "2.0.0"
@@ -1370,7 +1378,7 @@ packages:
   tom_md_editor:
     dependency: "direct dev"
     description:
-      path: "../../tom_forge/tom_md_editor"
+      path: "../../tom_ai/forge_modules/tom_md_editor"
       relative: true
     source: path
     version: "0.1.0"
@@ -1394,7 +1402,7 @@ packages:
       path: "../../tom_ai/basics/tom_test_support"
       relative: true
     source: path
-    version: "0.8.2"
+    version: "0.9.0"
   tom_text_highlight:
     dependency: transitive
     description:
@@ -1449,10 +1457,10 @@ packages:
     dependency: transitive
     description:
       name: tom_vscode_scripting_api
-      sha256: b5e95a705dd9a4a8d3a6784e5719c2b6ff6863d41281698442fada4b45df2160
+      sha256: d85e4dfcf03487b90765b44578a0aa08261b0a433fbee07e64de924dc11ecd6a
       url: "https://pub.dev"
     source: hosted
-    version: "6.0.0"
+    version: "7.0.0"
   tom_webwork_ai:
     dependency: "direct main"
     description:
@@ -1547,7 +1555,7 @@ packages:
   tom_yaml_editor:
     dependency: "direct dev"
     description:
-      path: "../../tom_forge/tom_yaml_editor"
+      path: "../../tom_ai/forge_modules/tom_yaml_editor"
       relative: true
     source: path
     version: "0.1.0"
