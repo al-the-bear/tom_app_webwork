@@ -60,7 +60,7 @@
     <!-- tomAi_askInMdBrowser: the agent's buttons and "Keep this file", above everything (askBar.js) -->
     <div class="ask-bar" id="askBar" hidden></div>
 
-    <!-- Action Bar -->
+    <!-- Action Bar: one panel; its groups and their elements wrap onto more lines when the panel is narrow -->
     <div class="action-bar">
         <div class="picker-area">
             <div class="doc-picker-toolbar" id="mdBrowser-toolbar">
@@ -105,6 +105,9 @@
             <button class="icon-btn" id="editModeBtn" title="Edit mode: edit or extend paragraphs in place">
                 <span class="codicon codicon-edit"></span>
             </button>
+            <button class="icon-btn" id="trackBtn" aria-pressed="false" title="Track changes: off — an edit of a paragraph changes the text. On: the edit is written as marks (added, removed, replaced) to accept or reject">
+                <span class="codicon codicon-diff"></span>
+            </button>
             <span style="width:1px; height:16px; background:var(--vscode-panel-border); margin:0 2px;"></span>
             <button class="icon-btn" id="foldAllBtn" title="Fold all sections">
                 <span class="codicon codicon-collapse-all"></span>
@@ -126,6 +129,18 @@
                 <option value="8">8 sp</option>
             </select>
             <span style="width:1px; height:16px; background:var(--vscode-panel-border); margin:0 2px;"></span>
+            <!-- Reading: how the reading notation's marked text is shown (DocSpecs § Reading Notation). -->
+            <button class="icon-btn" id="readAllBtn" title="Show all marked text (every kind in its fullest mode)">
+                <span class="codicon codicon-eye"></span>
+            </button>
+            <span class="nav-kind">
+                <button class="nav-kind-btn" id="readKindBtn" title="How each kind of marked text is shown: collapsed, as a marker, dimmed or shown">Reading</button>
+                <div class="nav-kind-pop read-kind-pop" id="readKindPop" hidden></div>
+            </span>
+            <button class="icon-btn" id="saveDefaultsBtn" title="Save as default: this panel's indent on/off and size, search category and reading modes become the settings new panels open with (in every workspace)">
+                <span class="codicon codicon-save"></span>
+            </button>
+            <span style="width:1px; height:16px; background:var(--vscode-panel-border); margin:0 2px;"></span>
             <button class="icon-btn" id="navPrevBtn" title="Previous (of the kinds chosen beside)">
                 <span class="codicon codicon-arrow-up"></span>
             </button>
@@ -139,6 +154,7 @@
                     <label><input type="checkbox" data-nav-kind="unanswered" checked> Unanswered</label>
                     <label><input type="checkbox" data-nav-kind="marked"> Marked: check here</label>
                     <label><input type="checkbox" data-nav-kind="agent"> Agent comments</label>
+                    <label><input type="checkbox" data-nav-kind="errors"> Errors</label>
                     <div class="nav-kind-head" title="Comments and changes of the authors ticked; questions are not filtered">Whose</div>
                     <div class="nav-authors" id="navAuthors"></div>
                     <div class="nav-kind-head" title="Comments, changes and questions written or changed since then (their recorded change time); markers and conflicts carry no time and are not filtered">Changed since</div>
@@ -174,32 +190,39 @@
                 <span class="codicon codicon-debug-step-over"></span>
             </button>
         </div>
+        <!-- File info and search: part of the one action bar, wrapping like the rest -->
+        <div class="file-info">
+            <span class="file-path" id="filePath">No file selected</span>
+            <span class="line-pos" id="linePos" title="Line at the top of the view / lines in the document"></span>
+            <button class="icon-btn" id="docBackBtn" disabled title="Back to where you were in this document">
+                <span class="codicon codicon-chevron-left"></span>
+            </button>
+            <button class="icon-btn" id="docForwardBtn" disabled title="Forward within this document">
+                <span class="codicon codicon-chevron-right"></span>
+            </button>
+            <span class="search-box">
+                <input id="searchInput" class="search-input" type="search" placeholder="Search in document" title="Search in this document (Enter: next, Shift+Enter: previous, Esc: clear)" />
+                <button class="search-clear" id="searchClearBtn" title="Clear search">
+                    <span class="codicon codicon-close"></span>
+                </button>
+            </span>
+            <select id="searchScope" class="search-scope" title="Search in: the whole document, or only the errors (blocks an import could not place)">
+                <option value="all">All</option>
+                <option value="errors">Errors</option>
+            </select>
+            <span id="searchCount" class="search-count"></span>
+            <button class="icon-btn" id="searchPrevBtn" disabled title="Previous match (Shift+Enter)">
+                <span class="codicon codicon-arrow-up"></span>
+            </button>
+            <button class="icon-btn" id="searchNextBtn" disabled title="Next match (Enter)">
+                <span class="codicon codicon-arrow-down"></span>
+            </button>
+        </div>
     </div>
 
-    <!-- File info -->
-    <div class="file-info-bar">
-        <span class="file-path" id="filePath">No file selected</span>
-        <span class="line-pos" id="linePos" title="Line at the top of the view / lines in the document"></span>
-        <button class="icon-btn" id="docBackBtn" disabled title="Back to where you were in this document">
-            <span class="codicon codicon-chevron-left"></span>
-        </button>
-        <button class="icon-btn" id="docForwardBtn" disabled title="Forward within this document">
-            <span class="codicon codicon-chevron-right"></span>
-        </button>
-        <span class="search-box">
-            <input id="searchInput" class="search-input" type="search" placeholder="Search in document" title="Search in this document (Enter: next, Shift+Enter: previous, Esc: clear)" />
-            <button class="search-clear" id="searchClearBtn" title="Clear search">
-                <span class="codicon codicon-close"></span>
-            </button>
-        </span>
-        <span id="searchCount" class="search-count"></span>
-        <button class="icon-btn" id="searchPrevBtn" disabled title="Previous match (Shift+Enter)">
-            <span class="codicon codicon-arrow-up"></span>
-        </button>
-        <button class="icon-btn" id="searchNextBtn" disabled title="Next match (Enter)">
-            <span class="codicon codicon-arrow-down"></span>
-        </button>
-    </div>
+
+    <!-- The hint "the document has n errors", until the reader scrolls -->
+    <div class="error-hint" id="errorHint" role="button" tabindex="0" hidden></div>
 
     <!-- Content -->
     <div class="content-area markdown-body" id="contentArea">

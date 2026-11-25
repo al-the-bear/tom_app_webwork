@@ -1,5 +1,5 @@
 // @ts-nocheck
-/* global marked, mermaid, Highlight, mdbSplitForLexing, mdbCriticMark, mdbEditInlineComment, mdbChangeWithComment, mdbQuestionAt, mdbOptionAnswer, mdbCountLabel, mdbIsCommentLine, mdbCommentAt, mdbNextCommentId, mdbInRanges, mdbWriteComment, MDB_ANSWER_MARKER, mdbFindAnswerMarker, mdbSectionRefs, mdbResolveSectionRef, mdbSectionAnchorIndex, mdbMdPaths, mdbIsMdLink, mdbBlocks, mdbAnswerMarkers, mdbAnswerAt, mdbWriteAnswer, mdbProposedAnswerAt, mdbProposalEdit, mdbFoldHidden, mdbFoldAncestors, mdbFoldLevelGroups, mdbIndentDepths, mdbGroups, mdbNavPick, mdbRevealDelta, mdbAttribution, mdbIsAgentAuthor, mdbCommentAuthor, mdbCommentBody, MDB_CHECK_HERE, MDB_LONG_COMMENT, tomMdOverlayShow, MDB_CHANGE_TIME, mdbIndividualAnswers, mdbMostChosen, mdbOpenSummary, mdbConflictAt, mdbConflictEdit, mdbConflictChosenText, mdbMemberColor, MDB_CONFLICT_HEAD, MDB_CHANGE_TIMES, mdbChangeTimeLabel, mdbLatestChangeTime, mdbCommentHeader, mdbReviewTime, mdbChangedQuestions */
+/* global marked, mermaid, Highlight, mdbRejectedOpens, mdbRejectedChoices, mdbResolveRejected, mdbSplitForLexing, mdbCriticMark, mdbEditInlineComment, mdbChangeWithComment, mdbQuestionAt, mdbOptionAnswer, mdbCountLabel, mdbIsCommentLine, mdbCommentAt, mdbNextCommentId, mdbInRanges, mdbWriteComment, MDB_ANSWER_MARKER, mdbFindAnswerMarker, mdbSectionRefs, mdbResolveSectionRef, mdbSectionAnchorIndex, mdbMdPaths, mdbIsMdLink, mdbBlocks, mdbAnswerMarkers, mdbAnswerAt, mdbWriteAnswer, mdbProposedAnswerAt, mdbProposalEdit, mdbFoldHidden, mdbFoldAncestors, mdbFoldLevelGroups, mdbIndentDepths, mdbGroups, mdbNavPick, mdbRevealDelta, mdbAttribution, mdbIsAgentAuthor, mdbCommentAuthor, mdbCommentBody, MDB_CHECK_HERE, MDB_LONG_COMMENT, tomMdOverlayShow, MDB_CHANGE_TIME, mdbIndividualAnswers, mdbMostChosen, mdbOpenSummary, mdbConflictAt, mdbConflictEdit, mdbConflictChosenText, mdbMemberColor, MDB_CONFLICT_HEAD, MDB_CHANGE_TIMES, mdbChangeTimeLabel, mdbLatestChangeTime, mdbCommentHeader, mdbReviewTime, mdbChangedQuestions, MDB_READING_KINDS, mdbReadingDivToken, mdbReadingBlockStart, mdbReadingSpan, mdbCitation, mdbReadingKey, mdbReadingMode, mdbOwnToken, mdbLocateSelection, mdbSelectionMark, mdbTrackedEdit, mdbRowAnchorId */
 // Markdown Browser client — extracted verbatim from the inline <script> of
 // buildHtml() in src/handlers/markdownBrowser-handler.ts (Phase B.21 webview
 // restructuring). Predates strict checkJs (large verbatim extraction).
@@ -84,7 +84,7 @@
         if (!mdbCan(cap)) { document.body.classList.add('mdb-no-' + cap); }
     });
     var MDB_CAPABILITY_CONTROLS = {
-        editing: ['#editModeBtn'],
+        editing: ['#editModeBtn', '#trackBtn'],
         reviewMarks: ['#acceptAllBtn', '#rejectAllBtn'],
         teamReview: ['#teamReview'],
         askBar: ['#askBar'],
@@ -112,6 +112,9 @@
         var foldLevelBtn = document.getElementById('foldLevelBtn');
         var indentBtn = document.getElementById('indentBtn');
         var indentSizeSelect = document.getElementById('indentSizeSelect');
+        var readAllBtn = document.getElementById('readAllBtn');
+        var readKindBtn = document.getElementById('readKindBtn');
+        var readKindPop = document.getElementById('readKindPop');
         var contentArea = document.getElementById('contentArea');
         var docBackBtn = document.getElementById('docBackBtn');
         var docForwardBtn = document.getElementById('docForwardBtn');
@@ -179,6 +182,7 @@
         // `**Answer:**` markers to lines, and a save sends the line range, the
         // text that was there and the replacement (backend 'applyEdit').
         var editMode = false;
+        var trackingOn = false;         // Track changes: paragraph edits are written as marks
         var shownText = '';
         var shownCrlf = false;          // the CR/LF mode shownText was rendered with
         var openEditors = 0;
@@ -198,6 +202,18 @@
         // folding a section never changes the state of the headings inside it.
         var foldState = {};
         var foldFile = '';
+
+        // The reading notation (DocSpecs § Reading Notation; blocks.js scans it).
+        // Each marked block or span is one element, `.mdb-rd` / `.mdb-rs` with
+        // `data-kind`; a kind's mode is a class on the content area
+        // (`mdb-read-<kind>-<mode>`), so changing it writes one attribute and CSS
+        // does the rest. Opening one element is the reader's choice for it, kept
+        // by its key (kind, text, occurrence) like a fold flag.
+        var readingModes = {};          // kind -> {block, span}: the reader's choice; absent = the default
+        var readingOpen = {};           // element key -> true (opened) / false (closed again)
+        var readingAll = false;         // Show all marked text (the panel's, not stored)
+        var readingSeen = {};           // occurrence counts of the keys while a render runs
+        var readingCounts = {};         // kind -> elements of the shown document (the kinds popup)
 
         // Indentation by heading level: a heading at (level - 1) steps, its
         // section's content one step deeper; a step is `indentSize` spaces (ch).
@@ -276,6 +292,20 @@
                 editMode = !editMode;
                 editModeBtn.classList.toggle('active', editMode);
                 document.body.classList.toggle('mdb-edit-mode', editMode);
+                hideSelectionMenu();
+            });
+        }
+        // Track changes (this panel, until it is closed): a paragraph edit is
+        // written as marks instead of being made (mdbTrackedEdit).
+        var trackBtn = document.getElementById('trackBtn');
+        if (trackBtn) {
+            trackBtn.addEventListener('click', function() {
+                trackingOn = !trackingOn;
+                trackBtn.classList.toggle('active', trackingOn);
+                trackBtn.setAttribute('aria-pressed', trackingOn ? 'true' : 'false');
+                trackBtn.title = trackingOn
+                    ? 'Track changes: on — an edit of a paragraph is written as marks (added, removed, replaced) to accept or reject'
+                    : 'Track changes: off — an edit of a paragraph changes the text. On: the edit is written as marks (added, removed, replaced) to accept or reject';
             });
         }
         if (indentBtn) {
@@ -283,10 +313,111 @@
                 indentOn = !indentOn;
                 indentBtn.classList.toggle('active', indentOn);
                 applyIndent();
+                postPanelSettings(false);
             });
         }
         if (indentSizeSelect) {
-            indentSizeSelect.addEventListener('change', applyIndent);
+            indentSizeSelect.addEventListener('change', function() { applyIndent(); postPanelSettings(false); });
+        }
+        // Reading: Show all marked text, and the kinds popup.
+        if (readAllBtn) {
+            readAllBtn.addEventListener('click', function() {
+                readingAll = !readingAll;
+                applyReadingModes();
+            });
+        }
+        if (readKindBtn && readKindPop) {
+            readKindBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                if (readKindPop.hidden) { renderReadingKinds(); }
+                readKindPop.hidden = !readKindPop.hidden;
+            });
+            readKindPop.addEventListener('click', function(e) {
+                e.stopPropagation();
+                if (e.target && e.target.closest && e.target.closest('[data-read-reset]')) {
+                    readingModes = {};
+                    readingOpen = {};
+                    Array.prototype.forEach.call(contentArea ? contentArea.querySelectorAll('.mdb-rd.mdb-open, .mdb-rs.mdb-open') : [], function(el) { el.classList.remove('mdb-open'); });
+                    applyReadingModes();
+                    renderReadingKinds();
+                    postPanelSettings(false);
+                }
+            });
+            readKindPop.addEventListener('change', function(e) {
+                var sel = e.target;
+                if (!sel || !sel.dataset || !sel.dataset.readKind) { return; }
+                setReadingMode(sel.dataset.readKind, sel.dataset.readPart === 'span', sel.value);
+            });
+            document.addEventListener('click', function() { readKindPop.hidden = true; });
+        }
+
+        // ---- The panel's settings (reading_view, DP-part-md-browser-1) ----
+        // Indent on/off and size, the search category and the reading modes: they come with every
+        // `mdContent` (the panel's own, kept across a reload, or the reader's defaults for a new panel)
+        // and go back to the host with `panelSettings` on every change; Save as default makes them the
+        // defaults of new panels.
+        /** The settings as they are now. */
+        function panelSettingsNow() {
+            var modes = {};
+            Object.keys(readingModes).forEach(function(k) {
+                var m = readingModes[k] || {};
+                var entry = {};
+                if (m.block) { entry.block = m.block; }
+                if (m.span) { entry.span = m.span; }
+                if (entry.block || entry.span) { modes[k] = entry; }
+            });
+            return {
+                indentOn: indentOn,
+                indentSize: Number(indentSizeSelect ? indentSizeSelect.value : 2) || 2,
+                searchScope: searchScope && searchScope.value === 'errors' ? 'errors' : 'all',
+                readingModes: modes,
+            };
+        }
+        /** Tell the host the settings (it keeps them with the panel); `asDefault`: also as the defaults of new panels. */
+        function postPanelSettings(asDefault) {
+            var message = { type: 'panelSettings', settings: panelSettingsNow() };
+            if (asDefault) { message.saveAsDefault = true; }
+            vscode.postMessage(message);
+        }
+        /** Take settings from the host (null: the notation's defaults); nothing is posted back. */
+        function applyPanelSettings(s) {
+            var v = s && typeof s === 'object' ? s : {};
+            indentOn = v.indentOn === true;
+            if (indentBtn) { indentBtn.classList.toggle('active', indentOn); }
+            if (indentSizeSelect) {
+                var size = String(v.indentSize || 2);
+                var known = Array.prototype.some.call(indentSizeSelect.options, function(o) { return o.value === size; });
+                indentSizeSelect.value = known ? size : '2';
+            }
+            var scope = v.searchScope === 'errors' ? 'errors' : 'all';
+            if (searchScope && searchScope.value !== scope) {
+                searchScope.value = scope;
+                search.texts = null;
+                if (search.query) { runSearch(false); }
+            }
+            var modes = {};
+            var given = v.readingModes && typeof v.readingModes === 'object' ? v.readingModes : {};
+            Object.keys(given).forEach(function(k) {
+                if (!readingKnown(k) || !given[k]) { return; }
+                modes[k] = { block: given[k].block, span: given[k].span };
+            });
+            readingModes = modes;
+            applyReadingModes();
+            if (readKindPop && !readKindPop.hidden) { renderReadingKinds(); }
+            applyIndent();
+        }
+        var saveDefaultsBtn = document.getElementById('saveDefaultsBtn');
+        if (saveDefaultsBtn) {
+            saveDefaultsBtn.addEventListener('click', function() { postPanelSettings(true); });
+        }
+        // A marker is reached with the keyboard too (Enter or Space opens and closes it).
+        if (contentArea) {
+            contentArea.addEventListener('keydown', function(e) {
+                if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.closest && e.target.closest('.mdb-rs-marker')) {
+                    e.preventDefault();
+                    onReadingToggle(e.target);
+                }
+            });
         }
         if (foldAllBtn) {
             foldAllBtn.addEventListener('click', function() {
@@ -319,7 +450,8 @@
         // The backend rewrote each heading into a capped (<=h6) markdown heading
         // carrying an invisible `.md-heading-meta` marker (data-level, data-fullid)
         // and a `.md-heading-id` badge. Promote the true level to a per-level
-        // class (md-h1..md-h10) and build the toggle-able full-id sub-line.
+        // class (md-h1..md-h10; a deeper heading takes md-h10 and md-hdeep) and build
+        // the toggle-able full-id sub-line.
         function enhanceHeadings(root, headingsOut) {
             root = root || docRoot;
             if (!root) return;
@@ -331,8 +463,9 @@
                 var fullId = meta.getAttribute('data-fullid') || '';
                 if (heading) {
                     heading.classList.add('md-heading');
-                    if (level >= 1 && level <= 10) {
-                        heading.classList.add('md-h' + level);
+                    if (level >= 1) {
+                        heading.classList.add('md-h' + Math.min(level, 10));
+                        if (level > 10) { heading.classList.add('md-hdeep'); }
                     }
                     heading.setAttribute('data-level', String(level));
                     if (fullId) {
@@ -348,6 +481,75 @@
             }
         }
 
+        // ---- Form, section and record tables (reading_view, 05b_rdv1) ----
+        // A table headed `TomSpecField | Value` (a form) or `Section | TomSpecField |
+        // Value` (a section table) is shown compact (mdb-form-table): never collapsed,
+        // an ordinary editable table block, without a comment button. A section
+        // table shows each section cell once per group; the group's first row is
+        // the section's anchor. A table whose first column is `Id` (the records of
+        // a `records` div) anchors each row at its id. An anchored row carries its
+        // dotted full id (the heading above it, then its own) and is learnt by
+        // headingsById, so section references and `#ID` links reach it.
+        var FORM_TABLE_HEADER = 'TomSpecField|Value';
+        var SECTION_TABLE_HEADER = 'Section|TomSpecField|Value';
+
+        /** A table cell's text, trimmed. */
+        function mdbCellText(cell) {
+            return String(cell.textContent || '').trim();
+        }
+
+        function enhanceTables(root, ctx, headingsBefore) {
+            var tables = root.querySelectorAll('table');
+            if (tables.length === 0) { return; }
+            // This batch's own headings, in document order, and the last heading before the batch.
+            var own = ctx.headings.slice(headingsBefore);
+            var before = headingsBefore > 0 ? ctx.headings[headingsBefore - 1] : null;
+            Array.prototype.forEach.call(tables, function(table) {
+                var head = table.tHead && table.tHead.rows[0];
+                if (!head) { return; }
+                var names = Array.prototype.map.call(head.cells, mdbCellText);
+                var key = names.join('|');
+                var rows = table.tBodies.length ? Array.prototype.slice.call(table.tBodies[0].rows) : [];
+                if (key === FORM_TABLE_HEADER || key === SECTION_TABLE_HEADER) {
+                    table.classList.add('mdb-form-table');
+                    var wrapper = table.closest('.mdb-block');
+                    if (wrapper) { wrapper.__mdbFormTable = true; }
+                    if (key !== SECTION_TABLE_HEADER) { return; }
+                    table.classList.add('mdb-section-table');
+                    var group = '';
+                    rows.forEach(function(row) {
+                        var cell = row.cells[0];
+                        var text = cell ? mdbCellText(cell) : '';
+                        if (!text) { return; }
+                        if (text === group) { cell.classList.add('mdb-form-repeat'); return; }
+                        group = text;
+                        anchorRow(row, text, ctx, own, before);
+                    });
+                    return;
+                }
+                if (names[0] !== 'Id') { return; }
+                rows.forEach(function(row) {
+                    if (row.cells[0]) { anchorRow(row, mdbCellText(row.cells[0]), ctx, own, before); }
+                });
+            });
+        }
+
+        /** Give `row` the id its first cell names (unless an element inside carries it) and its full id. */
+        function anchorRow(row, text, ctx, own, before) {
+            var id = mdbRowAnchorId(text);
+            if (!id) { return; }
+            var inner = row.querySelector('[id]');
+            if (!inner || inner.id !== id) { row.id = id; }
+            var heading = before;
+            for (var i = own.length - 1; i >= 0; i--) {
+                if (own[i].compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING) { heading = own[i]; break; }
+            }
+            var parent = heading && heading.dataset.fullid ? heading.dataset.fullid : '';
+            row.dataset.fullid = parent ? parent + '.' + id : id;
+            row.classList.add('mdb-id-row');
+            ctx.idRows.push(row);
+        }
+
         // ---- Render Markdown ----
         // Each top-level block is wrapped in a `.mdb-block` element; the block
         // (its line range) and its wrapper are kept side by side in
@@ -361,11 +563,16 @@
         // panel can append to it (appendRender) without rendering everything again.
         var shownCtx = null;
         var renderGen = 0;
-        // A large document is rendered in short tasks so the window never waits:
-        // it is lexed in parts (split before headings), parsed part by part and
-        // built off-DOM in batches, each task yielding after TASK_BUDGET_MS.
+        // Every document longer than LEX_PART_CHARS is lexed in parts (blocks.js
+        // mdbSplitForLexing: before a heading or at a safe blank line): marked's
+        // anchored block rules cost time in proportion to the text left in
+        // WebKit (JavaScriptCore), so a large part lexes in O(n²) there — a
+        // 27,963-line document took 16 s with 150,000-character parts, about 2 s
+        // with 8,000 (Chrome 0.3 s either way; webwork mdprobe3). Whether the
+        // work is also sliced into short tasks, each yielding after
+        // TASK_BUDGET_MS so the window never waits, is decided by LARGE_DOC_CHARS.
         var LARGE_DOC_CHARS = 200000;
-        var LEX_PART_CHARS = 150000;
+        var LEX_PART_CHARS = 6000;
         var RENDER_BATCH = 600;
         var TASK_BUDGET_MS = 40;
         // Blocks are grouped into sections of SECTION_BLOCKS. In a large
@@ -572,6 +779,56 @@
                 renderer: function() {
                     return '<span class="mdb-check-here" title="Marked: check here">' + icon('eye', 'Check here') + 'check here</span>';
                 },
+            }, {
+                // The reading notation's fenced div (blocks.js mdbReadingDivToken): one token from the
+                // opening fence to its closing fence; a stray closing fence is a token of its own.
+                name: 'readingDiv',
+                level: 'block',
+                // Bounded to the current paragraph (blocks.js): an unbounded search makes the render quadratic.
+                start: function(src) { return mdbReadingBlockStart(src); },
+                tokenizer: function(src) { return mdbReadingDivToken(src, this.lexer); },
+                renderer: function(token) {
+                    if (token.stray) {
+                        return '<p class="mdb-rd-stray" title="closing fence without an opening fence">:::</p>\n';
+                    }
+                    return readingDivHtml(token, this.parser.parse(token.tokens));
+                },
+            }, {
+                // A bracketed span `[text]{.kind}`: before marked's link tokenizer (extensions run first).
+                name: 'readingSpan',
+                level: 'inline',
+                start: function(src) {
+                    var i = src.indexOf('[');
+                    return i < 0 || src.indexOf(']{', i) < 0 ? undefined : i;
+                },
+                tokenizer: function(src) {
+                    var m = mdbReadingSpan(src);
+                    if (!m) { return undefined; }
+                    return { type: 'readingSpan', raw: m.raw, text: m.text, kind: m.kind, classes: m.classes, id: m.id, attrs: m.attrs, tokens: this.lexer.inlineTokens(m.text) };
+                },
+                renderer: function(token) {
+                    return readingSpanHtml(token.kind, token.attrs, this.parser.parseInline(token.tokens), token.text, '');
+                },
+            }, {
+                // The citation shapes: `(-> ids)` backed by (trace), `(<- source)` / `(<~ source)` taken /
+                // extrapolated from (provenance); a source with a path is linked.
+                name: 'citation',
+                level: 'inline',
+                start: function(src) { var i = src.search(/\((->|<-|<~) /); return i < 0 ? undefined : i; },
+                tokenizer: function(src) {
+                    var m = mdbCitation(src);
+                    if (!m) { return undefined; }
+                    return { type: 'citation', raw: m.raw, arrow: m.arrow, content: m.content, kind: m.kind, tokens: this.lexer.inlineTokens(m.content) };
+                },
+                renderer: function(token) {
+                    var inner = this.parser.parseInline(token.tokens);
+                    // A source path (`file.md`, `file.md#ID`, a path with a slash) is linked through the link resolution.
+                    if (token.arrow !== '->' && /^[^\s<>()]+$/.test(token.content) && /[./#]/.test(token.content)) {
+                        inner = '<a href="' + esc(token.content) + '">' + esc(token.content) + '</a>';
+                    }
+                    var what = token.arrow === '->' ? 'backed by' : token.arrow === '<-' ? 'taken from' : 'extrapolated from';
+                    return readingSpanHtml(token.kind, { label: what + ' ' + token.content }, '(' + esc(token.arrow) + ' ' + inner + ')', token.raw, what);
+                },
             }] });
             /** `data-authors` (`|`-separated) and `data-agent` for the authors a mark names. */
             function authorAttrs(authors) {
@@ -624,6 +881,254 @@
             }
         }
 
+        // ---- The reading notation: elements, modes, opening ----
+        function readingEsc(text) {
+            return String(text).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; });
+        }
+        /** Plain text of written Markdown, for a key, a preview or a title. */
+        function readingPlain(md) {
+            // Emphasis markers go (at a word's edge only: `sbpa21_notes` keeps its underscore), and so do list,
+            // quote and heading markers and link targets.
+            return String(md || '').replace(/`+/g, '').replace(/\*{1,3}|~~/g, '').replace(/(^|[\s(])_{1,3}(?=\S)|(\S)_{1,3}(?=[\s.,;:!?)]|$)/gm, '$1$2')
+                .replace(/^[ \t]*(?:[>#]+|[-+]|\d+\.)[ \t]+/gm, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
+        }
+        function readingKnown(kind) { return Object.prototype.hasOwnProperty.call(MDB_READING_KINDS, kind); }
+        /** Count an element of `kind` and give it its key and open state. */
+        function readingRegister(kind, text) {
+            var name = kind || '(no kind)';
+            readingCounts[name] = (readingCounts[name] || 0) + 1;
+            var key = mdbReadingKey(kind, text, readingSeen);
+            return { key: key, open: readingOpen[key] === true };
+        }
+        /** The HTML of a fenced div: the collapsed line, the tag that closes it again, the body. */
+        function readingDivHtml(token, inner) {
+            var kind = token.kind || '';
+            var known = readingKnown(kind);
+            var plain = readingPlain(token.text);
+            var reg = readingRegister(kind, plain);
+            var attrs = token.attrs || {};
+            var label = attrs.label || '';
+            var collapsible = known && MDB_READING_KINDS[kind].block.length > 1;
+            var cls = 'mdb-rd' + (known ? '' : ' mdb-rd-unknown') + (token.unclosed ? ' mdb-rd-unclosed' : '') + (reg.open ? ' mdb-open' : '');
+            var title = token.unclosed ? 'no closing fence' : (kind ? kind + (known ? ' — ' + MDB_READING_KINDS[kind].title : '') : 'a marked block without a kind');
+            var preview = plain.length > 60 ? plain.slice(0, 60) + '…' : plain;
+            var head = collapsible
+                ? '<button class="mdb-rd-toggle" aria-expanded="' + (reg.open ? 'true' : 'false') + '"' + (label ? ' title="' + readingEsc(label) + '"' : '') + '>'
+                    + '▸ <span class="mdb-rd-kind">' + readingEsc(label || kind) + '</span>' + (preview ? ' — <span class="mdb-rd-preview">' + readingEsc(preview) + '</span>' : '') + '</button>'
+                    + '<button class="mdb-rd-tag" aria-expanded="true" title="Collapse this ' + readingEsc(kind) + (label ? ': ' + readingEsc(label) : '') + '">▾ ' + readingEsc(kind) + '</button>'
+                : '';
+            var source = kind === 'provenance' && attrs.source
+                ? '<div class="mdb-rd-source">source: <a href="' + readingEsc(attrs.source) + '">' + readingEsc(attrs.source) + '</a></div>' : '';
+            // A rejected block (RN-11): a small error marker with its reason on hover, its resolution buttons in the body.
+            var error = '';
+            var actions = '';
+            if (kind === 'rejected') {
+                var why = (attrs.reason || 'rejected') + (label ? ': ' + label : '') + (attrs.line ? ' (source line ' + attrs.line + ')' : '');
+                error = '<span class="mdb-rd-error codicon codicon-error" title="' + readingEsc(why) + '"></span>';
+                actions = '<div class="mdb-rejected-actions"></div>';
+                title = why;
+            }
+            return '<div class="' + cls + '" data-kind="' + readingEsc(kind) + '" data-rkey="' + readingEsc(reg.key) + '" title="' + readingEsc(title) + '">'
+                + error + head + '<div class="mdb-rd-body">' + source + inner + actions + '</div></div>\n';
+        }
+        /** The HTML of a span (or a citation): the marker, then the body. `what`: a citation's relation. */
+        function readingSpanHtml(kind, attrs, innerHtml, text, what) {
+            var known = readingKnown(kind);
+            var reg = readingRegister(kind, readingPlain(text));
+            var label = (attrs && attrs.label) || '';
+            var collapsible = known && MDB_READING_KINDS[kind].span.length > 1;
+            var hover = label || readingPlain(text);
+            var marker = collapsible
+                ? '<sup class="mdb-rs-marker" role="button" tabindex="0" aria-expanded="' + (reg.open ? 'true' : 'false') + '" title="' + readingEsc(hover) + '">†</sup>' : '';
+            return '<span class="mdb-rs' + (known ? '' : ' mdb-rs-unknown') + (what ? ' mdb-citation' : '') + (reg.open ? ' mdb-open' : '')
+                + '" data-kind="' + readingEsc(kind) + '" data-rkey="' + readingEsc(reg.key) + '" title="' + readingEsc(kind + (label ? ': ' + label : '')) + '">'
+                + marker + '<span class="mdb-rs-body">' + innerHtml + '</span></span>';
+        }
+        /**
+         * The reading classes of the content area: one per kind in a mode that
+         * hides or styles something (`mdb-read-provenance-collapsed`,
+         * `mdb-read-trace-marker`, `mdb-read-aside-dimmed`, `mdb-read-refs-compact`);
+         * none for a shown kind or while Show all is on. Written as one attribute.
+         */
+        function readingClasses() {
+            var out = [];
+            Object.keys(MDB_READING_KINDS).forEach(function(kind) {
+                var block = mdbReadingMode(readingModes, kind, false);
+                var span = mdbReadingMode(readingModes, kind, true);
+                if (block === 'compact') { out.push('mdb-read-' + kind + '-compact'); return; }
+                if (readingAll) { return; }
+                if (block === 'collapsed') { out.push('mdb-read-' + kind + '-collapsed'); }
+                if (span !== 'shown') { out.push('mdb-read-' + kind + '-' + span); }
+            });
+            return out;
+        }
+        function applyReadingModes() {
+            if (!contentArea) { return; }
+            var keep = String(contentArea.className || '').split(/\s+/).filter(function(c) { return c && c.indexOf('mdb-read-') !== 0; });
+            var next = keep.concat(readingClasses()).join(' ');
+            if (next !== contentArea.className) { contentArea.className = next; }
+            // The switch's own look, written only where it changes (a mode change writes one attribute).
+            if (readAllBtn && readAllBtn.classList.contains('active') !== readingAll) {
+                readAllBtn.classList.toggle('active', readingAll);
+                readAllBtn.title = readingAll ? 'Back to the reading modes chosen for each kind' : 'Show all marked text (every kind in its fullest mode)';
+                var icon = readAllBtn.querySelector('.codicon');
+                if (icon) { icon.className = 'codicon ' + (readingAll ? 'codicon-eye-closed' : 'codicon-eye'); }
+            }
+        }
+        /**
+         * The reader chose `mode` for the blocks (`span` false) or spans of `kind`: one class on
+         * the content area changes; the per-element choices of that kind are cleared.
+         */
+        function setReadingMode(kind, span, mode) {
+            if (!readingKnown(kind)) { return; }
+            var cur = readingModes[kind] || {};
+            readingModes[kind] = span ? { block: cur.block, span: mode } : { block: mode, span: cur.span };
+            postPanelSettings(false);
+            var prefix = kind + '|';
+            Object.keys(readingOpen).forEach(function(k) { if (k.indexOf(prefix) === 0) { delete readingOpen[k]; } });
+            if (contentArea) {
+                Array.prototype.forEach.call(contentArea.querySelectorAll((span ? '.mdb-rs' : '.mdb-rd') + '.mdb-open[data-kind="' + kind + '"]'), function(el) {
+                    el.classList.remove('mdb-open');
+                });
+            }
+            applyReadingModes();
+        }
+        /** The kinds popup: a row per kind the document holds (with its count), then the other kinds, then Reset. */
+        function renderReadingKinds() {
+            if (!readKindPop) { return; }
+            var names = { shown: 'shown', collapsed: 'collapsed', marker: 'marker', dimmed: 'dimmed', compact: 'compact' };
+            var select = function(kind, span) {
+                var list = span ? MDB_READING_KINDS[kind].span : MDB_READING_KINDS[kind].block;
+                var cur = mdbReadingMode(readingModes, kind, span);
+                if (list.length < 2) { return '<span class="read-kind-fixed">' + names[list[0]] + '</span>'; }
+                return '<select data-read-kind="' + kind + '" data-read-part="' + (span ? 'span' : 'block') + '" title="' + (span ? 'Inline (spans, citations)' : 'Blocks') + '">'
+                    + list.map(function(m) { return '<option value="' + m + '"' + (m === cur ? ' selected' : '') + '>' + (span ? 'inline: ' : 'block: ') + names[m] + '</option>'; }).join('')
+                    + '</select>';
+            };
+            var row = function(kind) {
+                var count = readingCounts[kind] || 0;
+                return '<div class="read-kind-row"><span class="read-kind-name" title="' + readingEsc(MDB_READING_KINDS[kind].title) + '">' + kind
+                    + (count ? ' <span class="read-kind-count">' + count.toLocaleString('en-US') + '</span>' : '') + '</span>'
+                    + select(kind, false) + (MDB_READING_KINDS[kind].block.length > 1 ? select(kind, true) : '') + '</div>';
+            };
+            var kinds = Object.keys(MDB_READING_KINDS);
+            var present = kinds.filter(function(k) { return readingCounts[k]; });
+            var other = kinds.filter(function(k) { return !readingCounts[k]; });
+            var unknown = Object.keys(readingCounts).filter(function(k) { return !readingKnown(k) && readingCounts[k] > 0; });
+            readKindPop.innerHTML = (present.length ? present.map(row).join('') : '<div class="nav-kind-head">No marked text in this document</div>')
+                + (unknown.length ? '<div class="nav-kind-head" title="Kinds the browser does not know: always shown">Shown as they are</div>'
+                    + unknown.map(function(k) { return '<div class="read-kind-row"><span class="read-kind-name">' + readingEsc(k) + ' <span class="read-kind-count">' + readingCounts[k].toLocaleString('en-US') + '</span></span><span class="read-kind-fixed">shown</span></div>'; }).join('') : '')
+                + (other.length ? '<div class="nav-kind-head">Other kinds</div>' + other.map(row).join('') : '')
+                + '<div class="read-kind-actions"><button class="read-kind-reset" data-read-reset="1" title="Every kind back to the notation\'s defaults">Reset to defaults</button></div>';
+        }
+        /** Whether a reading element hides something now: a collapsed block or a marker span of its kind, not opened. */
+        function readingHides(el) {
+            if (readingAll || el.classList.contains('mdb-open') || el.classList.contains('mdb-rd-unclosed')) { return false; }
+            var kind = el.getAttribute('data-kind') || '';
+            if (!readingKnown(kind)) { return false; }
+            var mode = mdbReadingMode(readingModes, kind, el.classList.contains('mdb-rs'));
+            return mode === 'collapsed' || mode === 'marker';
+        }
+        /** Open (`open` true) or close one reading element, keeping the choice by its key. */
+        function setReadingOpen(el, open) {
+            el.classList.toggle('mdb-open', open);
+            var key = el.getAttribute('data-rkey');
+            if (key) { readingOpen[key] = open; }
+            Array.prototype.forEach.call(el.querySelectorAll(':scope > .mdb-rd-toggle, :scope > .mdb-rs-marker'), function(b) {
+                b.setAttribute('aria-expanded', open ? 'true' : 'false');
+            });
+        }
+        /** Open the reading elements around `target` that hide it; answers whether any was opened. O(depth). */
+        function revealReading(target) {
+            var opened = false;
+            var el = target && target.closest ? target.closest('.mdb-rd, .mdb-rs') : null;
+            while (el) {
+                if (readingHides(el)) { setReadingOpen(el, true); opened = true; }
+                el = el.parentElement ? el.parentElement.closest('.mdb-rd, .mdb-rs') : null;
+            }
+            return opened;
+        }
+        // ---- Rejected blocks (RN-11): their resolution buttons, the errors hint ----
+        /** The opening line of rejected div `el` in the shown text, or -1: the k-th rejected fence of its block. */
+        function rejectedOpenLine(el) {
+            var wrapper = el.closest('.mdb-block');
+            var block = wrapper && wrapper.__mdbBlock;
+            if (!block) { return -1; }
+            var k = Array.prototype.indexOf.call(wrapper.querySelectorAll('.mdb-rd[data-kind="rejected"]'), el);
+            var opens = mdbRejectedOpens(shownLines(), block.startLine, block.endLine);
+            return k >= 0 && k < opens.length ? opens[k] : -1;
+        }
+        /** Each rejected div of the new blocks gets the buttons of the choices its text allows (DI-8). */
+        function decorateRejected(wrappers, blocks) {
+            var lines = null;
+            wrappers.forEach(function(wrapper, i) {
+                var divs = wrapper.querySelectorAll('.mdb-rd[data-kind="rejected"]');
+                if (divs.length === 0 || !blocks[i]) { return; }
+                lines = lines || shownLines();
+                var opens = mdbRejectedOpens(lines, blocks[i].startLine, blocks[i].endLine);
+                var editable = blockEditable(blocks[i]);
+                Array.prototype.forEach.call(divs, function(div, k) {
+                    var bar = div.querySelector(':scope > .mdb-rd-body > .mdb-rejected-actions');
+                    if (!bar) { return; }
+                    var choices = k < opens.length ? mdbRejectedChoices(lines, opens[k]) : [];
+                    bar.innerHTML = choices.map(function(c) {
+                        return '<button class="mdb-rejected-btn" data-choice="' + readingEsc(c.id) + '"' + (editable ? '' : ' disabled title="This block cannot be edited here (CR/LF view)"') + '>'
+                            + readingEsc(c.label) + '</button>';
+                    }).join('');
+                });
+            });
+        }
+        /** A resolution button: its choice written as an ordinary edit of the source. */
+        function resolveRejected(btn) {
+            var div = btn.closest('.mdb-rd[data-kind="rejected"]');
+            var open = div ? rejectedOpenLine(div) : -1;
+            if (open < 0) { return; }
+            var edit = mdbResolveRejected(shownLines(), open, btn.dataset.choice);
+            if (edit) { postEdit(edit); }
+        }
+        var errorHint = document.getElementById('errorHint');
+        var errorHintShownAt = 0;
+        var errorHintDismissed = '';    // the file whose hint the reader scrolled away
+        /** The hint "the document has n errors" at the top, while the document holds any and the reader has not scrolled. */
+        function updateErrorHint() {
+            if (!errorHint || !contentArea) { return; }
+            var n = contentArea.querySelectorAll('.mdb-rd[data-kind="rejected"]').length;
+            var show = n > 0 && errorHintDismissed !== currentFilePath;
+            if (show && errorHint.hidden) { errorHintShownAt = Date.now(); }
+            errorHint.hidden = !show;
+            if (show) { errorHint.textContent = 'The document has ' + n + (n === 1 ? ' error' : ' errors') + ' — click to go to the first'; }
+        }
+        function dismissErrorHint() {
+            if (!errorHint || errorHint.hidden) { return; }
+            errorHint.hidden = true;
+            errorHintDismissed = currentFilePath;
+        }
+        if (errorHint) {
+            errorHint.addEventListener('click', function() {
+                var first = contentArea.querySelector('.mdb-rd[data-kind="rejected"]');
+                dismissErrorHint();
+                if (!first) { return; }
+                setReadingOpen(first, true);
+                jumpWithinDocument(first, first.closest('.mdb-block') || first, first);
+            });
+        }
+        if (contentArea) {
+            // Scrolling the document puts the hint away; the scroll a render makes itself does not.
+            contentArea.addEventListener('scroll', function() {
+                if (errorHint && !errorHint.hidden && Date.now() - errorHintShownAt > 400) { dismissErrorHint(); }
+            });
+        }
+
+        /** A click or a key on a toggle, a tag or a marker opens or closes its element; answers whether it was one. */
+        function onReadingToggle(t) {
+            var btn = t.closest('.mdb-rd-toggle, .mdb-rd-tag, .mdb-rs-marker');
+            if (!btn) { return false; }
+            var el = btn.parentElement;
+            if (!el || !el.classList) { return false; }
+            setReadingOpen(el, !el.classList.contains('mdb-open'));
+            return true;
+        }
+
         /** marked's options: its defaults (GFM: tables, strikethrough, ...) plus `breaks` for CR/LF. */
         function markedOptions() {
             registerReviewMarks();
@@ -642,9 +1147,36 @@
          * (null for pieces with no source lines, e.g. whitespace). Line numbers
          * are shifted by `lineOffset` (a region rendered on its own).
          */
-        /** Lex `text` (lines from `lineOffset` on) and map its blocks to file lines. */
-        function lexPart(text, lineOffset) {
-            var tokens = marked.lexer(text || '', markedOptions());
+        /**
+         * Lexing is marked's `lex()` in two phases, so a document lexed in parts reads
+         * as one: the block phase of every part first (it collects the link
+         * definitions), then each part's inline content with the definitions of all
+         * parts — a reference link may use a definition of another part.
+         */
+        /** The block phase of `text`: a lexer holding its block tokens, its inline content queued, its definitions. */
+        function lexBlocks(text) {
+            var lexer = new marked.Lexer(markedOptions());
+            lexer.blockTokens(String(text || '').replace(/\r\n|\r/g, '\n'), lexer.tokens);
+            return lexer;
+        }
+
+        /** Add the definitions of `from` that `into` lacks: the first definition of a label wins, as in marked. */
+        function mergeLinks(into, from) {
+            Object.keys(from || {}).forEach(function(key) { if (!Object.prototype.hasOwnProperty.call(into, key)) { into[key] = from[key]; } });
+            return into;
+        }
+
+        /**
+         * The inline phase of a part lexed by lexBlocks, with `links` (every part's definitions), and its blocks
+         * mapped to file lines (`text` from line `lineOffset` on).
+         */
+        function finishLex(lexer, links, text, lineOffset) {
+            lexer.tokens.links = links;
+            for (var q = 0; q < lexer.inlineQueue.length; q++) {
+                lexer.inlineTokens(lexer.inlineQueue[q].src, lexer.inlineQueue[q].tokens);
+            }
+            lexer.inlineQueue = [];
+            var tokens = lexer.tokens;
             var byIndex = {};
             mdbBlocks(text || '', tokens).forEach(function(b) {
                 b.startLine += lineOffset;
@@ -689,9 +1221,37 @@
          * are shifted by `lineOffset` (a region rendered on its own).
          */
         function buildPieces(text, lineOffset) {
-            var lexed = lexPart(text, lineOffset);
-            var links = Object.assign({}, shownLinks, lexed.tokens.links || {});
-            return { pieces: parsePart(lexed, links), links: lexed.tokens.links || {} };
+            // In parts too (a live trail's tail can grow large): every part's block phase first, then the inline
+            // phase with the region's definitions and the document's (a link may use one outside the region).
+            var parts = lexParts(text || '');
+            var lexers = parts.map(function(part) { return lexBlocks(part.text); });
+            var own = {};
+            lexers.forEach(function(lexer) { mergeLinks(own, lexer.tokens.links); });
+            var links = mergeLinks(Object.assign({}, own), shownLinks);
+            var pieces = [];
+            lexers.forEach(function(lexer, i) {
+                Array.prototype.push.apply(pieces, parsePart(finishLex(lexer, links, parts[i].text, lineOffset + parts[i].startLine), links));
+            });
+            return { pieces: pieces, links: own };
+        }
+
+        /** The part size: LEX_PART_CHARS, or a test's own (`window.__mdbLexPartChars`). */
+        function lexPartChars() {
+            return typeof window.__mdbLexPartChars === 'number' ? window.__mdbLexPartChars : LEX_PART_CHARS;
+        }
+
+        /**
+         * `text` in the parts it is lexed in: one part up to the part size, else split (mdbSplitForLexing). Every
+         * part but the last is lexed with the newline that joins it to the next (`text` of a part is its lines
+         * only), so each block keeps the raw text it has in the whole document — an HTML block, a list, a
+         * paragraph takes the blank line after it.
+         */
+        function lexParts(text) {
+            var chars = lexPartChars();
+            var parts = text.length > chars ? mdbSplitForLexing(text, chars) : [{ startLine: 0, text: text }];
+            return parts.map(function(part, i) {
+                return { startLine: part.startLine, text: i < parts.length - 1 ? part.text + '\n' : part.text };
+            });
         }
 
         /** Turn pieces into DOM nodes in a detached holder; returns the holder and the wrappers made. */
@@ -741,10 +1301,15 @@
 
         /** Everything a freshly built set of nodes needs before it is shown. */
         function processNodes(nodes, ctx) {
+            var headingsBefore = ctx.headings.length;
             enhanceHeadings(nodes.holder, ctx.headings);
+            enhanceTables(nodes.holder, ctx, headingsBefore);
             assignFoldKeys(nodes.holder, ctx.foldSeen);
             decorateWrappers(nodes.wrappers, nodes.blocks);
+            decorateRejected(nodes.wrappers, nodes.blocks);
             Array.prototype.push.apply(ctx.linkables, nodes.linkables);
+            // A patch (patchAfterSave) builds into its own context: its anchored rows join the shown ones.
+            if (shownCtx && ctx !== shownCtx && shownCtx.idRows) { Array.prototype.push.apply(shownCtx.idRows, ctx.idRows); }
         }
 
         function newDocRoot() {
@@ -798,6 +1363,9 @@
          */
         function renderDocument(text, done) {
             var gen = ++renderGen;
+            // The reading elements are counted and keyed again as the render registers them.
+            readingSeen = {};
+            readingCounts = {};
             shownLinks = {};
             shownCtx = null;
             if (typeof marked === 'undefined' || !marked.lexer || !marked.parser) {
@@ -810,7 +1378,7 @@
                 return;
             }
             var big = (text || '').length > LARGE_DOC_CHARS;
-            var parts = big ? mdbSplitForLexing(text, LEX_PART_CHARS) : [{ startLine: 0, text: text || '' }];
+            var parts = lexParts(text || '');
             var lexed = [];
             var links = {};
             var pieces = [];
@@ -819,22 +1387,24 @@
             var wrappers = [];
             var sections = [];
             var section = null;
-            var ctx = { foldSeen: {}, headings: [], linkables: [] };
+            var ctx = { foldSeen: {}, headings: [], linkables: [], idRows: [] };
             var tasks = [];
             var progress = function(label, at, of) {
                 if (filePathEl && big) { filePathEl.setAttribute('data-progress', label + ' ' + Math.round(100 * at / of) + '%'); }
             };
+            // The block phase of every part (it collects the definitions), then each part's inline phase and its
+            // parse with the definitions of all parts.
             parts.forEach(function(part, i) {
                 tasks.push(function() {
-                    var l = lexPart(part.text, part.startLine);
-                    lexed.push(l);
-                    Object.assign(links, l.tokens.links || {});
+                    var lexer = lexBlocks(part.text);
+                    lexed.push(lexer);
+                    mergeLinks(links, lexer.tokens.links);
                     progress('Reading', i + 1, parts.length);
                 });
             });
             parts.forEach(function(part, i) {
                 tasks.push(function() {
-                    Array.prototype.push.apply(pieces, parsePart(lexed[i], links));
+                    Array.prototype.push.apply(pieces, parsePart(finishLex(lexed[i], links, part.text, part.startLine), links));
                     lexed[i] = null;
                 });
             });
@@ -872,7 +1442,7 @@
                 shownBlocks = blocks;
                 shownWrappers = wrappers;
                 shownCtx = ctx;
-                indexHeadings(ctx.headings);
+                indexHeadings(ctx.headings, ctx.idRows);
                 linkify(ctx.linkables);
                 var fresh = newDocRoot();
                 fresh.classList.toggle('mdb-large', big);
@@ -960,7 +1530,7 @@
             Object.assign(shownLinks, built.links || {});
             shownText = text;
             shownLinesCache = null;
-            indexHeadings(shownCtx.headings);
+            indexHeadings(shownCtx.headings, shownCtx.idRows);
             linkify(nodes.linkables);
             search.texts = null;
             if (hidden) { applyFolding(); } else { refreshFoldControls(); }
@@ -1057,7 +1627,8 @@
          */
         function patchAfterSave(edit) {
             if (crlfMode || typeof marked === 'undefined') { return false; }
-            if (/^ {0,3}(#|`{3}|~{3})|<[a-zA-Z/!]/m.test(edit.replacement)) { return false; }
+            // A heading, a code fence, a reading fence (one changes where every later div ends) or html: render in full.
+            if (/^ {0,3}(#|`{3}|~{3}|:{3})|<[a-zA-Z/!]/m.test(edit.replacement)) { return false; }
             var lines = shownLines().slice();
             var eol = shownText.indexOf('\r\n') >= 0 ? '\r\n' : '\n';
             var newPart = edit.replacement.replace(/\r\n|\r/g, '\n').split('\n');
@@ -1085,7 +1656,11 @@
             var bounds = function(l) { return l === undefined || l.trim() === '' || /^ {0,3}#{1,6}(\s|$)/.test(l); };
             if (!bounds(lines[regionStart - 1]) || !bounds(lines[regionEnd])) { return false; }
             var region = lines.slice(regionStart, regionEnd).join('\n');
+            // The region's reading elements are counted again (the old ones taken off below) and keyed from it.
+            var seenBefore = readingSeen;
+            readingSeen = {};
             var built = buildPieces(region, regionStart);
+            readingSeen = seenBefore;
             if (built.pieces.some(function(p) { return p.hasHtml || (p.block && (p.block.type === 'heading' || p.block.type === 'group')); })) { return false; }
             // Swap the old wrappers (and anything between them) for the new nodes.
             var oldFirst = shownWrappers[from];
@@ -1097,13 +1672,19 @@
             // written must read as answered.
             shownText = lines.join(eol);
             shownLinesCache = null;
-            var ctx = { foldSeen: {}, headings: [], linkables: [] };
+            var ctx = { foldSeen: {}, headings: [], linkables: [], idRows: [] };
             processNodes(nodes, ctx);
             linkify(ctx.linkables);
             var anchor = oldLast.nextSibling;
             var parent = oldFirst.parentNode;
             for (var n = oldFirst; n && n !== anchor;) {
                 var next = n.nextSibling;
+                if (n.nodeType === 1) {
+                    Array.prototype.forEach.call(n.querySelectorAll('.mdb-rd, .mdb-rs'), function(r) {
+                        var name = r.getAttribute('data-kind') || '(no kind)';
+                        if (readingCounts[name]) { readingCounts[name]--; }
+                    });
+                }
                 parent.removeChild(n);
                 n = next;
             }
@@ -1131,6 +1712,8 @@
             markOwnLines();
             // A patched heading gets its +/- (and its group may have changed).
             refreshFoldControls();
+            // An open kinds popup shows the new counts; a closed one is filled when it opens.
+            if (readKindPop && !readKindPop.hidden) { renderReadingKinds(); }
             return true;
         }
 
@@ -1323,6 +1906,8 @@
         /** Unfold the sections an element sits in, so it can be seen. */
         function revealElement(target) {
             if (!contentArea || !target) { return; }
+            // The reading elements around it that hide it are opened (O(depth), no walk over the elements).
+            revealReading(target);
             // Nothing folded, nothing to unfold: skip walking every element.
             if (!anyFolded()) { return; }
             var top = topElementOf(target);
@@ -1380,6 +1965,9 @@
         // answer) a third button saves and goes on: `next(saved)` runs once the
         // save landed, or at once when there was nothing to save.
         function openEditor(trigger, placeAfter, initial, buildEdit, next) {
+            // A collapsed div being edited is opened (edit mode changes no mode).
+            var editedDiv = placeAfter && placeAfter.querySelector ? placeAfter.querySelector(':scope > .mdb-rd') : null;
+            if (editedDiv && readingHides(editedDiv)) { setReadingOpen(editedDiv, true); }
             var box = document.createElement('div');
             box.className = 'mdb-editor';
             var area = document.createElement('textarea');
@@ -1680,7 +2268,8 @@
 
         /** A block inside a form's fields offers no comment. */
         function markFormField(wrapper, block) {
-            var inFields = !!somComments && !block.comment && mdbInRanges(somComments.formFieldRanges, fileLine(block.startLine));
+            var inFields = !block.comment && (wrapper.__mdbFormTable === true
+                || (!!somComments && mdbInRanges(somComments.formFieldRanges, fileLine(block.startLine))));
             wrapper.classList.toggle('mdb-no-comment', inFields);
         }
 
@@ -1769,16 +2358,184 @@
                 var source = lines.slice(start, block.endLine).join('\n');
                 openEditor(actions, wrapper, source, function(value) {
                     if (value === source) { return null; }
-                    return { startLine: start, endLine: block.endLine, expected: source, replacement: value };
+                    return { startLine: start, endLine: block.endLine, expected: source, replacement: trackedText(source, value) };
                 });
                 return;
             }
             openEditor(actions, wrapper, '', function(value) {
                 if (!value) { return null; }
-                var source = shownLines().slice(block.startLine, block.endLine).join('\n');
-                return { startLine: block.startLine, endLine: block.endLine, expected: source, replacement: source + value };
+                var blockLines = shownLines().slice(block.startLine, block.endLine);
+                var source = blockLines.join('\n');
+                // A div: the text goes in at the end of its content, before the closing fence.
+                if (block.type === 'readingDiv' && blockLines.length > 1 && /^ {0,3}:{3,}[ \t]*$/.test(blockLines[blockLines.length - 1])) {
+                    var inner = blockLines.slice(0, -1).join('\n');
+                    return { startLine: block.startLine, endLine: block.endLine, expected: source, replacement: trackedText(inner, inner + value) + '\n' + blockLines[blockLines.length - 1] };
+                }
+                return { startLine: block.startLine, endLine: block.endLine, expected: source, replacement: trackedText(source, source + value) };
             });
         }
+
+        /** The attribution token of a mark the user writes: the review member id and the time, or none without an id. */
+        function ownToken() {
+            return mdbOwnToken(reviewMemberId, mdbReviewTime());
+        }
+
+        /** With Track changes on: `value` with its changes against `source` written as marks; else `value`. */
+        function trackedText(source, value) {
+            return trackingOn ? mdbTrackedEdit(source, value, ownToken()).text : value;
+        }
+
+        // ---- Edit mode's right-click menu: marks for the selected text, a comment at the point ----
+        var selectionMenu = null;
+        function hideSelectionMenu() {
+            if (selectionMenu && selectionMenu.parentNode) { selectionMenu.parentNode.removeChild(selectionMenu); }
+            selectionMenu = null;
+        }
+
+        /** How often `needle` (white space flexible) is in `hay`. */
+        function countIn(hay, needle) {
+            if (!needle) { return 0; }
+            var re = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'), 'g');
+            return (hay.match(re) || []).length;
+        }
+
+        /**
+         * What a right-click at `e` is about: the block, the selected text (''
+         * for a point) and the rendered text around it, by which the source is
+         * found; or `{error}` saying why no mark can be written there.
+         */
+        function selectionTarget(e) {
+            var sel = window.getSelection();
+            var range = sel && sel.rangeCount && !sel.isCollapsed ? sel.getRangeAt(0) : null;
+            var point = !range;
+            if (point) {
+                range = document.caretRangeFromPoint ? document.caretRangeFromPoint(e.clientX, e.clientY) : null;
+                if (!range && sel && sel.rangeCount) { range = sel.getRangeAt(0); }
+            }
+            if (!range) { return { error: 'Click or select inside the text of a paragraph.' }; }
+            var el = function(node) { return node.nodeType === 1 ? node : node.parentElement; };
+            var startEl = el(range.startContainer);
+            var endEl = el(range.endContainer);
+            var wrapper = startEl && startEl.closest('.mdb-block');
+            if (!wrapper || !contentArea.contains(wrapper)) { return { error: 'Click or select inside the text of a paragraph.' }; }
+            if (!endEl || endEl.closest('.mdb-block') !== wrapper) { return { error: 'Select within one paragraph: a mark does not span paragraphs.' }; }
+            var block = wrapper.__mdbBlock;
+            if (!block || !blockEditable(block)) { return { error: 'This part of the document cannot be edited here.' }; }
+            if (block.type === 'code' || block.type === 'html' || block.type === 'hr') { return { error: 'A mark cannot be written into code or html.' }; }
+            if (somComments && block.type === 'heading') { return { error: 'A heading of a TomSpecs document cannot carry a mark: comment in the text below it.' }; }
+            if ((startEl.closest('.mdb-rm') || endEl.closest('.mdb-rm'))) { return { error: 'This is inside another mark: marks do not nest. Use the mark\'s own buttons.' }; }
+            if (startEl.closest('code, .mdb-editor, .mdb-block-actions') || endEl.closest('code, .mdb-editor')) { return { error: 'A mark cannot be written into code.' }; }
+            var selected = point ? '' : range.toString();
+            if (!point && !selected.trim()) { return { error: 'Select the text first.' }; }
+            var textOf = function(node, from, to) { return node.nodeType === 3 ? String(node.nodeValue || '').slice(from, to) : ''; };
+            var before = textOf(range.startContainer, Math.max(0, range.startOffset - 40), range.startOffset);
+            var endOffset = point ? range.startOffset : range.endOffset;
+            var after = textOf(point ? range.startContainer : range.endContainer, endOffset, endOffset + 40);
+            var lead = document.createRange();
+            lead.selectNodeContents(wrapper);
+            lead.setEnd(range.startContainer, range.startOffset);
+            return {
+                wrapper: wrapper, block: block, selected: selected, before: before, after: after,
+                occurrence: countIn(lead.toString(), selected.trim()), renderedCount: countIn(wrapper.textContent || '', selected.trim()),
+            };
+        }
+
+        /** The edit that writes a mark of `kind` for `target` into its block, as its lines are now; `{hold}` when it cannot. */
+        function selectionEdit(target, kind, text) {
+            var block = target.block;
+            var source = shownLines().slice(block.startLine, block.endLine).join('\n');
+            var where = mdbLocateSelection(source, target.selected.trim(), target.before, target.after, target.occurrence, target.renderedCount);
+            if (where.error) { return { hold: where.error }; }
+            var written = mdbSelectionMark(source, where, kind, text, ownToken());
+            if (written.error) { return { hold: written.error }; }
+            return { startLine: block.startLine, endLine: block.endLine, expected: source, replacement: written.text };
+        }
+
+        /** Open the editor under the block for a mark that needs text (a comment, a replacement). */
+        function openSelectionEditor(target, kind, hint) {
+            var trigger = document.createElement('span');
+            var box = openEditor(trigger, target.wrapper, '', function(value) { return selectionEdit(target, kind, value); });
+            var area = box.querySelector('textarea');
+            if (area) { area.placeholder = hint; area.rows = 3; }
+        }
+
+        function showSelectionMenu(e) {
+            hideSelectionMenu();
+            var target = selectionTarget(e);
+            var pop = document.createElement('div');
+            pop.className = 'mdb-options-pop mdb-sel-menu';
+            /** One entry: an icon, a label, what a click does. */
+            var item = function(icon, label, title, run) {
+                var entry = document.createElement('div');
+                entry.className = 'mdb-option';
+                entry.dataset.selAction = icon;
+                entry.title = title;
+                entry.innerHTML = '<span class="codicon codicon-' + icon + '"></span>';
+                entry.appendChild(document.createTextNode(label));
+                // The selection stays while the menu is used.
+                entry.addEventListener('mousedown', function(ev) { ev.preventDefault(); });
+                entry.addEventListener('click', function(ev) { ev.stopPropagation(); hideSelectionMenu(); run(); });
+                pop.appendChild(entry);
+            };
+            if (target.error) {
+                var reason = document.createElement('div');
+                reason.className = 'mdb-sel-reason';
+                reason.textContent = target.error;
+                pop.appendChild(reason);
+            } else if (target.selected) {
+                var quoted = target.selected.trim().replace(/\s+/g, ' ');
+                var shown = quoted.length > 32 ? quoted.slice(0, 30) + '…' : quoted;
+                item('comment', 'Comment on “' + shown + '”…', 'Highlight the selection and write a comment on it: {== text ==}{>> comment <<}', function() {
+                    openSelectionEditor(target, 'comment', 'The comment on “' + shown + '”');
+                });
+                item('trash', 'Mark for deletion', 'Suggest deleting the selection: {-- text --}', function() {
+                    var edit = selectionEdit(target, 'delete', '');
+                    if (edit.hold) { showSelectionReason(e, edit.hold); return; }
+                    postEdit(edit);
+                });
+                item('replace', 'Replace with…', 'Suggest a replacement for the selection: {~~ old ~> new ~~}', function() {
+                    openSelectionEditor(target, 'replace', 'The text to replace “' + shown + '” with');
+                });
+            } else {
+                item('comment', 'Insert comment here…', 'Write a comment at this point: {>> comment <<}', function() {
+                    openSelectionEditor(target, 'point', 'The comment at this point');
+                });
+            }
+            pop.style.left = Math.max(4, Math.min(e.clientX, window.innerWidth - 240)) + 'px';
+            pop.style.top = Math.max(4, Math.min(e.clientY, window.innerHeight - 110)) + 'px';
+            document.body.appendChild(pop);
+            selectionMenu = pop;
+        }
+
+        /** Say why a one-click mark could not be written, where the menu was. */
+        function showSelectionReason(e, text) {
+            hideSelectionMenu();
+            var pop = document.createElement('div');
+            pop.className = 'mdb-options-pop mdb-sel-menu';
+            var reason = document.createElement('div');
+            reason.className = 'mdb-sel-reason';
+            reason.textContent = text;
+            pop.appendChild(reason);
+            pop.style.left = Math.max(4, Math.min(e.clientX, window.innerWidth - 240)) + 'px';
+            pop.style.top = Math.max(4, Math.min(e.clientY, window.innerHeight - 60)) + 'px';
+            document.body.appendChild(pop);
+            selectionMenu = pop;
+        }
+
+        if (contentArea) {
+            contentArea.addEventListener('contextmenu', function(e) {
+                // Only in edit mode; a text area keeps its own menu (copy, paste).
+                if (!editMode || crlfMode || !mdbCan('editing')) { return; }
+                if (e.target && e.target.closest && e.target.closest('textarea, input, .mdb-editor')) { return; }
+                e.preventDefault();
+                showSelectionMenu(e);
+            });
+            contentArea.addEventListener('scroll', hideSelectionMenu, { passive: true });
+        }
+        document.addEventListener('mousedown', function(e) {
+            if (selectionMenu && !(e.target && e.target.closest && e.target.closest('.mdb-sel-menu'))) { hideSelectionMenu(); }
+        });
+        document.addEventListener('keydown', function(e) { if (e.key === 'Escape') { hideSelectionMenu(); } });
 
         /** `offset` is the marker's line within its block, read again on click. */
         function addAnswerButton(strong, block, offset, column) {
@@ -2427,6 +3184,7 @@
             marked: '.mdb-check-here',
             agent: '.mdb-comment-block[data-agent="1"], .mdb-rm[data-kind="note"][data-agent="1"]',
             conflicts: '.mdb-conflict',
+            errors: '.mdb-rd[data-kind="rejected"]',
             // Next unresolved: a conflict without a decision, a question without a team answer, an undecided change.
             unresolved: '.mdb-conflict[data-open="1"], .mdb-answer-btn[data-unanswered="1"], .mdb-rm[data-kind="change"]',
         };
@@ -2638,7 +3396,7 @@
         if (typeof MutationObserver !== 'undefined') {
             new MutationObserver(function() {
                 if (navCountTimer) { clearTimeout(navCountTimer); }
-                navCountTimer = setTimeout(function() { navCountTimer = null; showNavCount(); }, 100);
+                navCountTimer = setTimeout(function() { navCountTimer = null; showNavCount(); updateErrorHint(); }, 100);
             }).observe(contentArea, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-unanswered'] }); // docRoot is replaced on a full render
         }
         var navPrevBtn = document.getElementById('navPrevBtn');
@@ -2678,25 +3436,27 @@
         }
 
         // ---- Anchor Scrolling ----
-        function scrollToAnchor(anchor, record) {
+        function scrollToAnchor(anchor, record, byId) {
             if (!anchor || !contentArea) return false;
 
-            // The order (vscimpb150): an element with that exact id; a heading carrying
-            // the anchor as its section id (`<!--[TOKEN]-->`, data-fullid: its last id, or
-            // a dotted full id as a whole; the first in document order); the marked slug;
-            // the heading text.
+            // The order (vscimpb150): an element with that exact id; a heading or an
+            // anchored table row carrying the anchor as its section id (`<!--[TOKEN]-->`,
+            // data-fullid: its last id, or a dotted full id as a whole; the first in
+            // document order); the marked slug; the heading text. A section id the host
+            // found in the file (`byId`, the fragment-by-id step of the link resolution,
+            // 05b_rdv1) is looked up by id only: never by slug or heading text.
             var target = document.getElementById(anchor);
 
             if (!target) {
                 var sectioned = Array.prototype.filter.call(
-                    contentArea.querySelectorAll('h1, h2, h3, h4, h5, h6'),
+                    contentArea.querySelectorAll('h1, h2, h3, h4, h5, h6, tr.mdb-id-row'),
                     function(h) { return !!(h.dataset && h.dataset.fullid); });
                 var at = mdbSectionAnchorIndex(anchor, sectioned.map(function(h) { return h.dataset.fullid; }));
                 if (at >= 0) { target = sectioned[at]; }
             }
 
             // If not found, try common heading ID patterns generated by marked.js
-            if (!target) {
+            if (!target && !byId) {
                 // marked.js generates IDs by lowercasing and replacing spaces/special chars
                 var normalizedAnchor = anchor.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-');
                 target = document.getElementById(normalizedAnchor);
@@ -2704,7 +3464,7 @@
 
             // Try finding by heading text content: the heading's own words, without its
             // section-id label and fold controls, trimmed (the rendered text ends in a space).
-            if (!target) {
+            if (!target && !byId) {
                 var headings = contentArea.querySelectorAll('h1, h2, h3, h4, h5, h6');
                 for (var i = 0; i < headings.length; i++) {
                     var h = headings[i];
@@ -2763,9 +3523,9 @@
         // above it. Indexed by last id after each full render.
         var headingsById = {};
 
-        function indexHeadings(headings) {
+        function indexHeadings(headings, rows) {
             headingsById = {};
-            headings.forEach(function(h) {
+            headings.concat(rows || []).forEach(function(h) {
                 var full = h.dataset.fullid || '';
                 var last = full.slice(full.lastIndexOf('.') + 1);
                 (headingsById[last] = headingsById[last] || []).push(h);
@@ -2987,6 +3747,19 @@
             contentArea.addEventListener('click', function(e) {
                 var t = e.target;
                 if (!t || !t.closest) { return; }
+                // A reading element's toggle, tag or marker: open or close that element.
+                if (onReadingToggle(t)) {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    return;
+                }
+                var rejectedBtn = t.closest('.mdb-rejected-btn');
+                if (rejectedBtn) {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    if (!rejectedBtn.disabled) { resolveRejected(rejectedBtn); }
+                    return;
+                }
                 var review = t.closest('.mdb-rm-btn');
                 if (review) {
                     e.stopPropagation();
@@ -3102,10 +3875,19 @@
         // first part of a large document, so it could not start where the
         // reader is.
         var search = { query: '', texts: null, els: null, mEl: [], mAt: [], current: -1 };
+        var searchScope = document.getElementById('searchScope');
+
+        /** What the search looks in: the whole document, or (category Errors) the rejected blocks. */
+        function searchScopeElements() {
+            if (searchScope && searchScope.value === 'errors') {
+                return Array.prototype.slice.call(contentArea.querySelectorAll('.mdb-rd[data-kind="rejected"]'));
+            }
+            return topElements();
+        }
 
         function searchIndex() {
             if (!search.texts) {
-                search.els = topElements();
+                search.els = searchScopeElements();
                 search.texts = search.els.map(function(el) { return (el.textContent || '').toLowerCase(); });
             }
         }
@@ -3152,6 +3934,10 @@
             searchIndex();
             var top = topVisibleElement();
             var index = top ? search.els.indexOf(top) : -1;
+            // Errors only: the first error at or below the top of the view.
+            if (index < 0 && searchScope && searchScope.value === 'errors') {
+                index = search.els.findIndex(function(e) { return offsetInView(e) >= 0; });
+            }
             return { el: Math.max(0, index), at: 0 };
         }
 
@@ -3214,6 +4000,11 @@
             var el = search.els[matchEl];
             if (scroll) { revealElement(el); }
             var range = textRange(el, search.mAt[search.current], search.query.length);
+            // The match itself may sit in a collapsed block or a marker span inside the block: open those around it.
+            if (scroll && range && range.startContainer) {
+                var at = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+                if (revealReading(at)) { range = textRange(el, search.mAt[search.current], search.query.length); }
+            }
             if (highlightsSupported) {
                 // The other matches near this one, so the neighbourhood is visible too.
                 var near = [];
@@ -3267,6 +4058,14 @@
             });
         }
         if (searchNextBtn) { searchNextBtn.addEventListener('click', function() { stepSearch(1); }); }
+        if (searchScope) {
+            searchScope.addEventListener('change', function() {
+                search.texts = null;
+                search.current = -1;
+                runSearch(true);
+                postPanelSettings(false);
+            });
+        }
         if (searchClearBtn) {
             searchClearBtn.addEventListener('click', function() {
                 searchInput.value = '';
@@ -3466,20 +4265,24 @@
                 shownCrlf = crlfMode;
                 shownLinesCache = null;
                 var anchor = msg.anchor;
+                var anchorById = msg.anchorById === true;
                 var position = msg.position;
                 if (!sameFile) {
                     resetDocNav();
                     search.current = -1;
+                    // Opening a reading element is kept for a re-render of the same file only.
+                    readingOpen = {};
                 }
                 renderDocument(shownText, function() {
                     if (search.query) { runSearch(false); }
                     initMermaid();
                     indentApplied = false;  // a fresh render carries no indent styles
                     finishFolding(sameFile);
+                    if (readKindPop && !readKindPop.hidden) { renderReadingKinds(); }
                     applyIndent();
                     var changed = sameFile ? changedOnRender : null;
                     changedOnRender = null;
-                    afterRender(sameFile, anchor, position);
+                    afterRender(sameFile, anchor, position, anchorById);
                     showChangedQuestions(changed);
                     if (afterNextRender) {
                         var then = afterNextRender;
@@ -3491,7 +4294,7 @@
         }
 
         /** Where the reader is put after a full render. */
-        function afterRender(sameFile, anchor, position) {
+        function afterRender(sameFile, anchor, position, anchorById) {
             decorateTeamReview();
             markOwnLines();
             if (sameFile && restoreScrollTop !== null) {
@@ -3509,7 +4312,7 @@
                 return;
             }
             if (anchor) {
-                setTimeout(function() { scrollToAnchor(anchor); }, 50);
+                setTimeout(function() { scrollToAnchor(anchor, false, anchorById); }, 50);
             } else if (liveMode && followTail) {
                 // Layout may not be final yet (Mermaid blocks can resize the
                 // doc after they render): wait a frame, then pin to the bottom.
@@ -3532,6 +4335,8 @@
             }
 
             if (msg.type === 'mdContent') {
+                // The panel's settings first, so the document renders with them.
+                if (Object.prototype.hasOwnProperty.call(msg, 'settings')) { applyPanelSettings(msg.settings); }
                 handleContent(msg);
             } else if (msg.type === 'somComments') {
                 // Only for the text shown: the host read exactly that text.
@@ -3583,7 +4388,7 @@
             } else if (msg.type === 'scrollToAnchor') {
                 // Scroll to anchor within current document
                 if (msg.anchor) {
-                    scrollToAnchor(msg.anchor, true);
+                    scrollToAnchor(msg.anchor, true, msg.anchorById === true);
                 }
             } else if (msg.type === 'reconnected') {
                 // Backend re-attached the watch and pushed fresh content; pin to
@@ -3598,6 +4403,9 @@
                 }
             }
         });
+
+        // The reading modes start at the notation's defaults (one class per kind on the content area).
+        applyReadingModes();
 
         // First-paint data from the host (window.__INIT__.content: an `mdContent` message).
         var firstPaint = window.__INIT__ && window.__INIT__.content;

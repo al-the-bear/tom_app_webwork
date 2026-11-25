@@ -1,2 +1,2 @@
-Copied by tool/copy_page.cjs from the Tom AI extension (tom_vscode 1aa7d6f0).
+Copied by tool/copy_page.cjs from the Tom AI extension (tom_vscode 9d61671e).
 Do not edit: run the tool again after the page changes.

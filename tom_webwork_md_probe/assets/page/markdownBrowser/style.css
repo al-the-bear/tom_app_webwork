@@ -17,23 +17,38 @@ body {
 
 /* ---- Action Bar ---- */
 .action-bar {
+    /* One panel for every action, the file and the search: its groups and their elements wrap onto more lines
+       when the panel is narrow, so every element stays visible. */
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     padding: 6px 12px;
-    gap: 8px;
+    gap: 4px 8px;
     border-bottom: 1px solid var(--vscode-panel-border);
     background: var(--vscode-sideBar-background);
     flex-shrink: 0;
 }
 .action-bar .picker-area {
-    flex: 1;
+    flex: 1 1 200px;
+    min-width: 0;
     display: flex;
     align-items: center;
 }
 .action-bar .nav-area {
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
     align-items: center;
+}
+.action-bar .file-info {
+    flex: 1 1 320px;
+    min-width: 0;
+    font-size: 11px;
+    color: var(--vscode-descriptionForeground);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
 }
 .icon-btn {
     background: none;
@@ -58,18 +73,9 @@ body {
 }
 
 /* ---- File Info Bar ---- */
-.file-info-bar {
-    padding: 4px 12px;
-    border-bottom: 1px solid var(--vscode-panel-border);
-    font-size: 11px;
-    color: var(--vscode-descriptionForeground);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-}
-.file-info-bar .file-path {
-    flex: 1;
+.action-bar .file-info .file-path {
+    flex: 1 1 160px;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -251,7 +257,7 @@ body.mdb-edit-mode .mdb-block-actions { display: flex; }
 /* Sections around the view (and the last ones left) stay rendered: no blank pages when scrolling on. */
 .markdown-body .mdb-large > .mdb-section.mdb-near { content-visibility: visible; }
 .line-pos { font-size: 11px; white-space: nowrap; color: var(--vscode-descriptionForeground); min-width: 110px; text-align: right; }
-.file-info-bar .file-path[data-progress]::after { content: ' — ' attr(data-progress); }
+.action-bar .file-info .file-path[data-progress]::after { content: ' — ' attr(data-progress); }
 
 /* ---- Folding ---- */
 .markdown-body .mdb-folded-away { display: none; }
@@ -425,6 +431,12 @@ body.mdb-edit-mode .mdb-rm-actions { display: inline-flex; gap: 1px; margin-left
 .mdb-option:hover { background: var(--vscode-list-hoverBackground); }
 .mdb-option-recommended { font-weight: bold; }
 .mdb-option-write { border-top: 1px solid var(--vscode-panel-border); font-style: italic; }
+/* The right-click menu of edit mode: marks for the selection, a comment at the point. */
+.mdb-sel-menu .mdb-option .codicon { font-size: 13px; vertical-align: -2px; margin-right: 6px; }
+.mdb-sel-menu .mdb-sel-reason { padding: 3px 10px; max-width: 320px; white-space: normal; color: var(--vscode-descriptionForeground); font-style: italic; }
+.mdb-editor-hint { font-size: 0.85em; color: var(--vscode-descriptionForeground); margin: 2px 0; }
+/* Track changes on: the toggle pressed. */
+#trackBtn.active { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
 
 /* The navigation's kinds: a button naming them, a popup of checkboxes. */
 .nav-kind { position: relative; display: inline-flex; }
@@ -641,3 +653,119 @@ body.mdb-no-navigation .picker-area,
 body.mdb-no-navigation #backBtn,
 body.mdb-no-navigation #forwardBtn,
 body.mdb-no-navigation .mdb-link-popup { display: none !important; }
+
+/* ---- The reading notation (DocSpecs § Reading Notation): one element per marked block or span ----
+   The kind's mode is a class on the content area (main.js readingClasses); these rules do the rest, so a
+   mode change writes one attribute. Shown: the content as around it, with a thin muted rule for a block. */
+.mdb-rd { border-left: 2px solid var(--vscode-textBlockQuote-border, rgba(128, 128, 128, 0.35)); padding-left: 8px; margin: 4px 0; }
+.mdb-rd > .mdb-rd-body > :first-child { margin-top: 0; }
+.mdb-rd > .mdb-rd-body > :last-child { margin-bottom: 0; }
+.mdb-rd-toggle, .mdb-rd-tag {
+    display: none; background: none; border: none; padding: 0; font: inherit; cursor: pointer; text-align: left;
+    color: var(--vscode-descriptionForeground);
+}
+.mdb-rd-toggle:hover, .mdb-rd-tag:hover { color: var(--vscode-textLink-foreground); }
+.mdb-rd-toggle .mdb-rd-kind { font-style: italic; }
+.mdb-rd-toggle .mdb-rd-preview { opacity: 0.8; }
+.mdb-rd-tag { font-size: 0.85em; margin-bottom: 2px; }
+.mdb-rd-source { font-size: 0.85em; color: var(--vscode-descriptionForeground); margin-bottom: 4px; }
+.mdb-rs-marker { display: none; cursor: pointer; color: var(--vscode-textLink-foreground); padding: 0 1px; user-select: none; }
+.mdb-rs-marker:focus { outline: 1px solid var(--vscode-focusBorder); }
+/* An unclosed div is shown whatever its kind's mode: where it ends is not sure. */
+.mdb-rd-unclosed { border-left-color: var(--vscode-editorWarning-foreground, #cca700); }
+.mdb-rd-stray { color: var(--vscode-descriptionForeground); opacity: 0.7; font-family: var(--vscode-editor-font-family, monospace); }
+/* Compact kinds (content, never collapsed): a reference list on one wrapped line, a records table scrolling sideways. */
+.mdb-read-refs-compact .mdb-rd[data-kind="refs"] > .mdb-rd-body p { display: inline; margin: 0 0.6em 0 0; }
+.mdb-read-refs-compact .mdb-rd[data-kind="refs"] > .mdb-rd-body ul { display: inline; padding: 0; margin: 0; }
+.mdb-read-refs-compact .mdb-rd[data-kind="refs"] > .mdb-rd-body li { display: inline; margin-right: 0.6em; }
+.mdb-read-records-compact .mdb-rd[data-kind="records"] > .mdb-rd-body { overflow-x: auto; }
+.mdb-read-records-compact .mdb-rd[data-kind="records"] > .mdb-rd-body table { white-space: nowrap; }
+
+/* Form and section tables (reading_view, 05b_rdv1): headed `TomSpecField | Value` or
+   `Section | TomSpecField | Value`. Compact and scannable: the label columns narrow, in the
+   muted monospace of field labels; the Value column takes the rest and wraps. A section cell
+   is shown once per group (mdb-form-repeat). Never collapsed: content. */
+.markdown-body table.mdb-form-table { width: 100%; margin: 6px 0 10px; font-size: 0.95em; }
+.markdown-body table.mdb-form-table th { padding: 2px 8px; font-size: 0.85em; font-weight: 600; color: var(--vscode-descriptionForeground); }
+.markdown-body table.mdb-form-table td { padding: 2px 8px; vertical-align: top; }
+.markdown-body table.mdb-form-table th:not(:last-child),
+.markdown-body table.mdb-form-table td:not(:last-child) { width: 1%; white-space: nowrap; font-family: var(--vscode-editor-font-family); font-size: 0.9em; color: var(--vscode-descriptionForeground); }
+.markdown-body table.mdb-form-table td:last-child { white-space: normal; overflow-wrap: anywhere; }
+.markdown-body table.mdb-section-table td.mdb-form-repeat { color: transparent; border-top-color: transparent; }
+.markdown-body table.mdb-section-table td.mdb-form-repeat * { visibility: hidden; }
+/* A row a section reference or a `#ID` link reached is flashed like a heading. */
+.markdown-body tr.mdb-id-row { scroll-margin-top: 8px; }
+/* The kinds popup. */
+.read-kind-pop { min-width: 260px; }
+.read-kind-row { display: flex; align-items: center; gap: 6px; padding: 2px 8px; font-size: 12px; white-space: nowrap; }
+.read-kind-row .read-kind-name { flex: 1; }
+.read-kind-row .read-kind-count { color: var(--vscode-descriptionForeground); font-size: 0.9em; }
+.read-kind-row select { font-size: 11px; background: var(--vscode-dropdown-background); color: var(--vscode-dropdown-foreground); border: 1px solid var(--vscode-dropdown-border, transparent); }
+.read-kind-fixed { color: var(--vscode-descriptionForeground); font-size: 11px; }
+.read-kind-actions { padding: 4px 8px 2px; }
+.read-kind-reset { font-size: 11px; padding: 2px 8px; cursor: pointer; background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); border: none; border-radius: 2px; }
+.read-kind-reset:hover { background: var(--vscode-button-secondaryHoverBackground); }
+/* provenance */
+.mdb-read-provenance-collapsed .mdb-rd[data-kind="provenance"]:not(.mdb-open):not(.mdb-rd-unclosed) > .mdb-rd-body { display: none; }
+.mdb-read-provenance-collapsed .mdb-rd[data-kind="provenance"]:not(.mdb-open):not(.mdb-rd-unclosed) > .mdb-rd-toggle { display: inline; }
+.mdb-read-provenance-collapsed .mdb-rd[data-kind="provenance"]:not(.mdb-open):not(.mdb-rd-unclosed) { border-left-style: dotted; }
+.mdb-read-provenance-collapsed .mdb-rd[data-kind="provenance"].mdb-open > .mdb-rd-tag { display: inline-block; }
+.mdb-read-provenance-marker .mdb-rs[data-kind="provenance"] > .mdb-rs-marker { display: inline; }
+.mdb-read-provenance-marker .mdb-rs[data-kind="provenance"]:not(.mdb-open) > .mdb-rs-body { display: none; }
+.mdb-read-provenance-marker .mdb-rs[data-kind="provenance"].mdb-open > .mdb-rs-body,
+.mdb-read-provenance-dimmed .mdb-rs[data-kind="provenance"] > .mdb-rs-body { opacity: 0.65; font-size: 0.9em; }
+/* trace */
+.mdb-read-trace-collapsed .mdb-rd[data-kind="trace"]:not(.mdb-open):not(.mdb-rd-unclosed) > .mdb-rd-body { display: none; }
+.mdb-read-trace-collapsed .mdb-rd[data-kind="trace"]:not(.mdb-open):not(.mdb-rd-unclosed) > .mdb-rd-toggle { display: inline; }
+.mdb-read-trace-collapsed .mdb-rd[data-kind="trace"]:not(.mdb-open):not(.mdb-rd-unclosed) { border-left-style: dotted; }
+.mdb-read-trace-collapsed .mdb-rd[data-kind="trace"].mdb-open > .mdb-rd-tag { display: inline-block; }
+.mdb-read-trace-marker .mdb-rs[data-kind="trace"] > .mdb-rs-marker { display: inline; }
+.mdb-read-trace-marker .mdb-rs[data-kind="trace"]:not(.mdb-open) > .mdb-rs-body { display: none; }
+.mdb-read-trace-marker .mdb-rs[data-kind="trace"].mdb-open > .mdb-rs-body,
+.mdb-read-trace-dimmed .mdb-rs[data-kind="trace"] > .mdb-rs-body { opacity: 0.65; font-size: 0.9em; }
+/* editorial */
+.mdb-read-editorial-collapsed .mdb-rd[data-kind="editorial"]:not(.mdb-open):not(.mdb-rd-unclosed) > .mdb-rd-body { display: none; }
+.mdb-read-editorial-collapsed .mdb-rd[data-kind="editorial"]:not(.mdb-open):not(.mdb-rd-unclosed) > .mdb-rd-toggle { display: inline; }
+.mdb-read-editorial-collapsed .mdb-rd[data-kind="editorial"]:not(.mdb-open):not(.mdb-rd-unclosed) { border-left-style: dotted; }
+.mdb-read-editorial-collapsed .mdb-rd[data-kind="editorial"].mdb-open > .mdb-rd-tag { display: inline-block; }
+.mdb-read-editorial-marker .mdb-rs[data-kind="editorial"] > .mdb-rs-marker { display: inline; }
+.mdb-read-editorial-marker .mdb-rs[data-kind="editorial"]:not(.mdb-open) > .mdb-rs-body { display: none; }
+.mdb-read-editorial-marker .mdb-rs[data-kind="editorial"].mdb-open > .mdb-rs-body,
+.mdb-read-editorial-dimmed .mdb-rs[data-kind="editorial"] > .mdb-rs-body { opacity: 0.65; font-size: 0.9em; }
+/* aside */
+.mdb-read-aside-collapsed .mdb-rd[data-kind="aside"]:not(.mdb-open):not(.mdb-rd-unclosed) > .mdb-rd-body { display: none; }
+.mdb-read-aside-collapsed .mdb-rd[data-kind="aside"]:not(.mdb-open):not(.mdb-rd-unclosed) > .mdb-rd-toggle { display: inline; }
+.mdb-read-aside-collapsed .mdb-rd[data-kind="aside"]:not(.mdb-open):not(.mdb-rd-unclosed) { border-left-style: dotted; }
+.mdb-read-aside-collapsed .mdb-rd[data-kind="aside"].mdb-open > .mdb-rd-tag { display: inline-block; }
+.mdb-read-aside-marker .mdb-rs[data-kind="aside"] > .mdb-rs-marker { display: inline; }
+.mdb-read-aside-marker .mdb-rs[data-kind="aside"]:not(.mdb-open) > .mdb-rs-body { display: none; }
+.mdb-read-aside-marker .mdb-rs[data-kind="aside"].mdb-open > .mdb-rs-body,
+.mdb-read-aside-dimmed .mdb-rs[data-kind="aside"] > .mdb-rs-body { opacity: 0.65; font-size: 0.9em; }
+/* rejected */
+.mdb-read-rejected-collapsed .mdb-rd[data-kind="rejected"]:not(.mdb-open):not(.mdb-rd-unclosed) > .mdb-rd-body { display: none; }
+.mdb-read-rejected-collapsed .mdb-rd[data-kind="rejected"]:not(.mdb-open):not(.mdb-rd-unclosed) > .mdb-rd-toggle { display: inline; }
+.mdb-read-rejected-collapsed .mdb-rd[data-kind="rejected"]:not(.mdb-open):not(.mdb-rd-unclosed) { border-left-style: dotted; }
+.mdb-read-rejected-collapsed .mdb-rd[data-kind="rejected"].mdb-open > .mdb-rd-tag { display: inline-block; }
+.mdb-rd[data-kind="rejected"] { border-left-color: var(--vscode-editorError-foreground, #f14c4c); }
+.mdb-rd-error { color: var(--vscode-editorError-foreground, #f14c4c); font-size: 0.9em; margin-right: 4px; vertical-align: middle; cursor: help; }
+.mdb-rejected-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.mdb-rejected-actions:empty { display: none; }
+.mdb-rejected-btn {
+    font: inherit; font-size: 0.9em; padding: 2px 8px; border-radius: 2px; cursor: pointer;
+    color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground);
+    border: 1px solid var(--vscode-button-border, transparent);
+}
+.mdb-rejected-btn:hover:not(:disabled) { background: var(--vscode-button-secondaryHoverBackground); }
+.mdb-rejected-btn:disabled { opacity: 0.5; cursor: default; }
+.error-hint {
+    padding: 3px 10px; font-size: 0.9em; cursor: pointer;
+    color: var(--vscode-editorError-foreground, #f14c4c);
+    background: var(--vscode-inputValidation-errorBackground, rgba(241, 76, 76, 0.1));
+    border-bottom: 1px solid var(--vscode-inputValidation-errorBorder, rgba(241, 76, 76, 0.4));
+}
+.error-hint[hidden] { display: none; }
+.search-scope { font: inherit; font-size: 0.85em; margin-left: 4px; color: var(--vscode-dropdown-foreground); background: var(--vscode-dropdown-background); border: 1px solid var(--vscode-dropdown-border, transparent); }
+.mdb-read-rejected-marker .mdb-rs[data-kind="rejected"] > .mdb-rs-marker { display: inline; }
+.mdb-read-rejected-marker .mdb-rs[data-kind="rejected"]:not(.mdb-open) > .mdb-rs-body { display: none; }
+.mdb-read-rejected-marker .mdb-rs[data-kind="rejected"].mdb-open > .mdb-rs-body,
+.mdb-read-rejected-dimmed .mdb-rs[data-kind="rejected"] > .mdb-rs-body { opacity: 0.65; font-size: 0.9em; }
