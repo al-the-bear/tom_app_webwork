@@ -4680,7 +4680,15 @@ final _declaredFunction = RegExp(
 
 /// Keywords a line can start a call-shaped match with; `Function` is the
 /// function type (`typedef X = Future<void> Function(...)`), never a declared name.
-const _notAFunction = {'if', 'for', 'while', 'switch', 'return', 'await', 'Function'};
+const _notAFunction = {
+  'if',
+  'for',
+  'while',
+  'switch',
+  'return',
+  'await',
+  'Function',
+};
 
 final _libraryTimeout = RegExp(r'^@Timeout\s*\(', multiLine: true);
 final _durationArguments = RegExp(r'(?:const\s+)?Duration\s*\(');
@@ -5799,13 +5807,12 @@ List<SeamViolation> auditSharedUtilityHome(
 // Seam — the shared modules stay shareable (REUSABLE)
 // ---------------------------------------------------------------------------
 
-/// Where the shared modules live — `tom_modules`, with the Tom UI modules
-/// Webwork's reusable UI is (`tom_ui_support`, `tom_host_ui`, …) — relative to
-/// the `app_webwork` root.
-const reusableTree = '../tom_ai/modules';
-
-/// [reusableTree] as a message names it, relative to the workspace root.
-const reusableTreeLabel = 'tom_ai/modules';
+/// Where the shared modules live, each folder relative to the workspace root
+/// (a message names it so; the audit reads it beside the `app_webwork` root):
+/// `tom_modules`, with the Tom UI modules Webwork's reusable UI is
+/// (`tom_ui_support`, `tom_host_ui`, …), and `tom_modules_media`, the media
+/// packages (`tom_media_model`, …).
+const reusableTrees = <String>['tom_ai/modules', 'tom_ai/modules_media'];
 
 /// Packages a reusable package may not name: the product's own, and the two
 /// copyleft dependencies whose licence it would inherit.
@@ -5831,8 +5838,10 @@ bool _bannedForReusable(String package) =>
     reusableBannedPrefixes.any(package.startsWith);
 
 /// REUSABLE: every package in `tom_modules` — the shared models and the Tom
-/// UI modules Webwork takes its reusable UI from — stays usable by any Tom
-/// application (wave-1 reusable components, decision 3 of the extraction).
+/// UI modules Webwork takes its reusable UI from — and in `tom_modules_media`
+/// stays usable by any Tom application (wave-1 reusable components, decision
+/// 3 of the extraction). Every folder of [reusableTrees] is held to it, and
+/// each has to hold a package: a folder the walk finds empty proved nothing.
 ///
 /// Four facts make that true, and each is checked: its pubspec names no
 /// `tom_webwork_*` package and neither `kdbx` nor `appflowy_editor` (GPL-3.0 and
@@ -5847,25 +5856,36 @@ bool _bannedForReusable(String package) =>
 List<SeamViolation> auditReusablePackages(
   String webworkRoot, {
   Map<String, String> ioEntryExemptions = reusableIoEntryExemptions,
+  List<String> trees = reusableTrees,
 }) {
   final violations = <SeamViolation>[];
-  final packages = packagesIn(p.normalize(p.join(webworkRoot, reusableTree)));
-  if (packages.isEmpty) {
-    return [
-      SeamViolation(
-        'REUSABLE',
-        'no package under $reusableTreeLabel/ — the walk found nothing, so it '
-            'proved nothing.',
-      ),
-    ];
+  final packages = <Pubspec>[];
+  final treeOf = <String, String>{};
+  for (final tree in trees) {
+    final found = packagesIn(p.normalize(p.join(webworkRoot, '..', tree)));
+    if (found.isEmpty) {
+      violations.add(
+        SeamViolation(
+          'REUSABLE',
+          'no package under $tree/ — the walk found nothing, so it proved '
+              'nothing.',
+        ),
+      );
+    }
+    for (final pubspec in found) {
+      packages.add(pubspec);
+      treeOf[pubspec.directory] = tree;
+    }
   }
+  if (packages.isEmpty) return violations;
   // The modules some Webwork package names, in any dependency section.
   final usedByWebwork = {
     for (final consumer in auditedPackagesIn(webworkRoot))
       ...consumer.dependencies,
   };
   for (final pubspec in packages) {
-    final where = '$reusableTreeLabel/${p.basename(pubspec.directory)}';
+    final where =
+        '${treeOf[pubspec.directory]}/${p.basename(pubspec.directory)}';
     for (final name in pubspec.dependencies) {
       if (_bannedForReusable(name)) {
         violations.add(
@@ -5942,7 +5962,7 @@ List<SeamViolation> auditReusablePackages(
         SeamViolation(
           'REUSABLE',
           'the default-entry exemptions name $exempt, which is not a package '
-              'under $reusableTreeLabel/ any more; drop the exemption.',
+              'under ${trees.join('/ or ')}/ any more; drop the exemption.',
         ),
       );
     }

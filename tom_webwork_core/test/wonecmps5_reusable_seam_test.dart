@@ -1,5 +1,6 @@
 /// wonecmps5 — the REUSABLE seam: a package in `tom_modules` (the shared
-/// models and the Tom UI modules) names no Webwork package and no copyleft
+/// models and the Tom UI modules) or in `tom_modules_media` (the media
+/// packages) names no Webwork package and no copyleft
 /// dependency, imports nothing outside itself, carries a BSD 3-Clause licence,
 /// and its default entry point links on every platform.
 ///
@@ -39,6 +40,7 @@ void main() {
   }
 
   const pkg = 'tom_ai/modules/tom_widget_kit';
+  const media = 'tom_ai/modules_media/tom_media_kit';
   Map<String, String> clean([Map<String, String> extra = const {}]) => {
     '$pkg/pubspec.yaml':
         'name: tom_widget_kit\ndependencies:\n  flutter:\n    sdk: flutter\n',
@@ -49,6 +51,10 @@ void main() {
         'Widget a() => const SizedBox();\n',
     '$pkg/lib/desktop.dart':
         "import 'dart:io';\nbool d() => Platform.isMacOS;\n",
+    // The second tree, `tom_modules_media`: one plain-Dart package.
+    '$media/pubspec.yaml': 'name: tom_media_kit\n',
+    '$media/LICENSE': 'BSD 3-Clause License\n\nCopyright ...\n',
+    '$media/lib/tom_media_kit.dart': 'int m() => 1;\n',
     // A Webwork package that uses the module: the platform checks apply.
     'app_webwork/tom_webwork_x/pubspec.yaml':
         'name: tom_webwork_x\ndependencies:\n  tom_widget_kit:\n'
@@ -92,14 +98,95 @@ void main() {
     expect(messages, contains('reaches dart:io'));
   });
 
-  test('WONECMPS5-R4: no package in tom_modules is a check that proved '
-      'nothing', () {
+  test('WONECMPS5-R4: no package in a module folder is a check that proved '
+      'nothing, said per folder', () {
     final root = fixture({
       'app_webwork/tom_webwork_x/pubspec.yaml': 'name: x\n',
     });
+    final messages = auditReusablePackages(
+      root,
+      ioEntryExemptions: const {},
+    ).map((v) => v.message).toList();
+    expect(messages, hasLength(2));
+    expect(messages[0], contains('no package under tom_ai/modules/'));
+    expect(messages[1], contains('no package under tom_ai/modules_media/'));
+    expect(messages, everyElement(contains('proved nothing')));
+
+    final onlyFirst = clean()
+      ..removeWhere((path, _) => path.startsWith('$media/'));
     expect(
-      auditReusablePackages(root, ioEntryExemptions: const {}).single.message,
-      contains('proved nothing'),
+      auditReusablePackages(
+        fixture(onlyFirst),
+        ioEntryExemptions: const {},
+      ).single.message,
+      contains('no package under tom_ai/modules_media/'),
+    );
+  });
+
+  test('WONECMPS5-R7: the media modules are held to the same rule: a Webwork '
+      'dependency, a copyleft import, a missing licence and, for a module '
+      'Webwork uses, an io default entry point each fire under their own '
+      'folder', () {
+    final files = clean({
+      '$media/pubspec.yaml':
+          'name: tom_media_kit\ndependencies:\n'
+          '  tom_webwork_core:\n    path: ../../../app_webwork/tom_webwork_core\n',
+      '$media/lib/tom_media_kit.dart':
+          "import 'dart:io';\nimport 'package:kdbx/kdbx.dart';\n",
+      'app_webwork/tom_webwork_x/pubspec.yaml':
+          'name: tom_webwork_x\ndependencies:\n  tom_media_kit:\n'
+          '    path: ../../tom_ai/modules_media/tom_media_kit\n',
+    })..remove('$media/LICENSE');
+    final messages = auditReusablePackages(
+      fixture(files),
+      ioEntryExemptions: const {},
+    ).map((v) => v.message).join('\n');
+    expect(
+      messages,
+      contains(
+        'tom_ai/modules_media/tom_media_kit/pubspec.yaml depends on '
+        'tom_webwork_core',
+      ),
+    );
+    expect(
+      messages,
+      contains(
+        'tom_ai/modules_media/tom_media_kit/lib/tom_media_kit.dart imports '
+        'package:kdbx/kdbx.dart',
+      ),
+    );
+    expect(
+      messages,
+      contains('tom_ai/modules_media/tom_media_kit carries no BSD 3-Clause'),
+    );
+    expect(
+      messages,
+      contains(
+        'tom_ai/modules_media/tom_media_kit/lib/tom_media_kit.dart reaches '
+        'dart:io',
+      ),
+    );
+    expect(messages, isNot(contains('tom_ai/modules/tom_widget_kit')));
+  });
+
+  test('WONECMPS5-R8: the real media modules are among the packages the '
+      'audit reads', () {
+    expect(reusableTrees, ['tom_ai/modules', 'tom_ai/modules_media']);
+    final names = {
+      for (final pubspec in packagesIn(
+        p.join(workspaceRoot, 'tom_ai', 'modules_media'),
+      ))
+        pubspec.name,
+    };
+    expect(
+      names,
+      containsAll([
+        'tom_media_model',
+        'tom_media_capture',
+        'tom_media_extract',
+        'tom_media_transcribe',
+        'tom_media_analysis',
+      ]),
     );
   });
 
