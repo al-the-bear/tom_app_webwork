@@ -1,0 +1,56 @@
+# What Webwork needs beyond Dart: Flutter for the app and its packages, the GitHub token of the live suites,
+# Docker for the Git-server and platform checks, and Chrome for the browser tests. Secrets are named, never
+# stored here.
+# Format: _agent_guidelines/prerequisites_yaml.md (root guidelines); schema: the Tom AI extension's
+# prerequisites.schema.json.
+formatVersion: 1
+sections:
+  - id: repository
+    title: Webwork's packages
+    description: >-
+      tom_webwork_app, _desktop, _web, _ui and the document-type packages are Flutter packages; tom_webwork_web
+      and the browser suites run with `flutter test --platform chrome`.
+    secrets: []
+    tools:
+      - id: flutter
+        title: Flutter
+        command: flutter
+        description: Builds and tests the app and its packages.
+        obtain: Install Flutter (https://docs.flutter.dev/get-started/install) and put its bin folder on the PATH.
+      - id: chrome
+        title: Google Chrome
+        command: google-chrome
+        required: false
+        description: The browser suites (`--platform chrome`) and the web build checks; Flutter finds Chrome itself, or through CHROME_EXECUTABLE.
+        obtain: https://www.google.com/chrome/
+        check: test -d '/Applications/Google Chrome.app' || command -v google-chrome || command -v chromium
+  - id: live_suites
+    title: The live suites
+    description: >-
+      tom_webwork_core's tool/run_live_tests.dart runs every GitHub live suite (storage on a scratch repository,
+      the replica lag check); without GITHUB_TEST_TOKEN every suite SKIPS and the tally means nothing.
+      tom_webwork_app's and tom_webwork_web's git-tier suites (TOM_LIVE=1) start their Gitea in Docker.
+    secrets:
+      - id: github_test_token
+        title: The GitHub token of the live suites
+        type: access_token
+        required: false
+        description: Without it the live suites skip (run_live_tests.dart says so before it starts).
+        obtain: >-
+          As tom_test_support's github_live.dart describes: a fine-grained personal access token on the scratch
+          repository (GITHUB_TEST_REPO) with Contents and Issues read & write; a classic PAT with `repo` needs
+          TOM_ALLOW_WIDE_TOKEN=1 as well.
+        options:
+          - via: env
+            name: GITHUB_TEST_TOKEN
+    tools:
+      - id: docker
+        title: Docker
+        command: docker
+        required: false
+        description: >-
+          The git-tier live suites' Gitea, and the clipboard and platform checks (tom_webwork_app's
+          tool/clipboard_check/run.sh, tom_webwork_workspace's tool/platform_check/run.sh: Linux in a container,
+          Windows under Wine).
+        obtain: Docker Desktop (macOS, Windows) or the distribution's docker engine.
+        check: docker info --format '{{.ID}}'
