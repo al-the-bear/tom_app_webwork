@@ -1,30 +1,26 @@
-/// woneprpc77 — no live-suite header may instruct a credential this fleet has
-/// never held.
+/// woneprpc77 — the live suites' credential instructions agree with the
+/// credential contract.
 ///
-/// `woneprpb22` established on the wire that `GITHUB_TEST_TOKEN` is a
-/// **classic** PAT (`ghp_`, `x-oauth-scopes: gist, notifications, project,
-/// repo, write:packages`). Eleven places told the next reader to export a
-/// `github_pat_…` fine-grained token instead — one aspiration in
-/// the live contract's own doc, inherited into every suite header that
-/// copied it, and into `run_live_tests.dart`.
+/// `GITHUB_TEST_TOKEN` is one of two kinds (package:tom_test_support's
+/// `github_live.dart`): a **fine-grained** PAT on the scratch repository with
+/// the permissions a suite needs (the recommended one), or a **classic** PAT
+/// carrying `repo`, which the branch-creating suites accept only together with
+/// `TOM_ALLOW_WIDE_TOKEN=1`, because it can write to every repository the
+/// account reaches.
 ///
-/// That is not a cosmetic slip. It is the running instruction for reproducing
-/// an account-gated suite, and it is the exact claim `woneprpb22` had to
-/// withdraw (D-WP7-3) after it had already spread. A reader who follows it
-/// mints the wrong credential and — because a fine-grained PAT reports no
-/// scopes at all — meets a skip or a permission error whose cause is the
-/// instruction rather than their setup.
+/// An instruction that contradicts the contract is the running instruction for
+/// reproducing an account-gated suite: a reader who follows it meets a skip or
+/// a refusal whose cause is the instruction rather than their setup. The
+/// defect spreads by inheritance — one sentence copied into every suite header
+/// written from the nearest neighbour — so a guard closes the route rather
+/// than a one-off correction.
 ///
-/// **Why a guard and not just a correction.** The defect was *inheritance*: one
-/// sentence copied ten times. Correcting ten copies without closing the route
-/// leaves the eleventh to be written by whoever adds the next live suite, from
-/// the nearest neighbour. This is the same reasoning the package-seam audit
-/// runs on, one layer out — a rule about prose rather than about imports.
-///
-/// The rule is narrow on purpose: it forbids *instructing* the unexercised
-/// kind, not *mentioning* it. Every corrected header now explains that a
-/// fine-grained PAT is the intended credential and has never been held here,
-/// and must stay free to say so.
+///   C77-01 the contract names both kinds and the opt-in; no export line offers
+///          a classic PAT for the round-trip token without
+///          `TOM_ALLOW_WIDE_TOKEN` (a classic PAT asked for its `project`
+///          scope, which no fine-grained token carries, is not the round-trip
+///          token's case: that suite applies no refusal)
+///   C77-02 every live suite that exports a token names a permission beside it
 library;
 
 import 'dart:io';
@@ -32,20 +28,6 @@ import 'dart:io';
 import 'package:test/test.dart';
 
 import 'package:tom_test_support/roots.dart';
-
-/// The shell assignment this rule forbids: the token prefix GitHub gives a
-/// **fine-grained** PAT.
-///
-/// **Assembled from adjacent literals so this file does not contain the string
-/// it searches for.** The first run of the guard flagged itself, which is the
-/// right behaviour from a rule that scans its own directory — and excluding
-/// this file would have been the wrong fix, since the file defining a rule is
-/// the likeliest one to be copied from. Adjacent string literals concatenate
-/// at compile time, so the needle exists at run time and never in the source.
-///
-/// Matched as an assignment fragment rather than as a bare prefix so the prose
-/// here, which has to name the thing in order to explain it, stays free to.
-const _instructsFineGrained = 'GITHUB_TEST_TOKEN=' 'github' '_pat_';
 
 /// Files this rule reaches: every `test/` and `tool/` Dart file in every
 /// Webwork package, and the live contract's library in `tom_test_support`.
@@ -94,38 +76,49 @@ void main() {
     });
 
     test(
-        'C77-01: nothing instructs the fine-grained token this fleet has never '
-        'held [0922]', () {
-      // Anti-vacuity first, and it is not a formality: the walk is over a
-      // directory layout, so a renamed package prefix or a moved repo root
-      // would leave this asserting nothing about an empty list. A guard that
-      // has stopped looking reads exactly like a guard that found nothing.
+        'C77-01: the instructions offer the kinds the contract accepts '
+        '[0922]', () {
+      // Anti-vacuity first: the walk is over a directory layout, so a renamed
+      // package prefix or a moved repo root would leave this asserting nothing
+      // about an empty list. A guard that has stopped looking reads exactly
+      // like a guard that found nothing.
       expect(scanned.length, greaterThan(50),
           reason: 'the walk found ${scanned.length} files, which is too few to '
               'be this repository — the discovery, not the rule, is what '
               'failed');
-      if (tomFindWorkspaceRoot() != null) {
-        expect(
-          scanned.map((f) => f.path),
-          contains(endsWith('github_live.dart')),
-          reason: 'the contract file itself must be in scope; it is where the '
-              'wrong instruction originated',
-        );
+      final contract = _contract();
+      if (contract != null) {
+        expect(scanned.map((f) => f.path), contains(endsWith('github_live.dart')),
+            reason: 'the contract file itself must be in scope');
+        final text = contract.readAsStringSync();
+        for (final needed in ['fine-grained', 'classic', 'TOM_ALLOW_WIDE_TOKEN']) {
+          expect(text, contains(needed),
+              reason: 'the contract must name the two kinds it accepts and the '
+                  'opt-in of the wide one; `$needed` is missing');
+        }
       }
 
       final offenders = <String>[];
       for (final file in scanned) {
-        if (file.readAsStringSync().contains(_instructsFineGrained)) {
-          offenders.add(file.path.split('app_webwork/').last);
+        final lines = file.readAsStringSync().split('\n');
+        for (var i = 0; i < lines.length; i++) {
+          final line = lines[i];
+          if (!line.contains('export GITHUB_TEST_TOKEN=')) continue;
+          final offersClassic = RegExp(r'classic|ghp_').hasMatch(line);
+          if (!offersClassic || line.contains('`project`')) continue;
+          final window = lines
+              .sublist(i, (i + 3).clamp(0, lines.length))
+              .join('\n');
+          if (!window.contains('TOM_ALLOW_WIDE_TOKEN')) {
+            offenders.add('${file.path.split('app_webwork/').last}:${i + 1}');
+          }
         }
       }
       expect(offenders, isEmpty,
-          reason: 'these files instruct `$_instructsFineGrained…`, a '
-              'fine-grained PAT no fleet host holds. State the PERMISSION the '
-              'suite needs and leave the token kind unasserted — see '
-              'package:tom_test_support/github_live.dart, and woneprpd54 '
-              'for the '
-              'credential that would make the claim true:\n'
+          reason: 'these lines offer a classic PAT without '
+              '`TOM_ALLOW_WIDE_TOKEN=1`, which the branch-creating suites '
+              'refuse — name the opt-in beside it, or a fine-grained PAT '
+              '(package:tom_test_support/github_live.dart):\n'
               '${offenders.join('\n')}');
     });
 

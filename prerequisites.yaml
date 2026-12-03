@@ -37,9 +37,10 @@ sections:
         required: false
         description: Without it the live suites skip (run_live_tests.dart says so before it starts).
         obtain: >-
-          As tom_test_support's github_live.dart describes: a fine-grained personal access token on the scratch
-          repository (GITHUB_TEST_REPO) with Contents and Issues read & write; a classic PAT with `repo` needs
-          TOM_ALLOW_WIDE_TOKEN=1 as well.
+          Either kind (tom_test_support's github_live.dart): a fine-grained personal access token on the scratch
+          repository (GITHUB_TEST_REPO) with Contents and Issues read & write (Metadata read comes with it) — the
+          recommended one — or a classic PAT carrying `repo` together with TOM_ALLOW_WIDE_TOKEN=1, which the
+          suites need for it because it can write to every repository of the account.
         options:
           - via: env
             name: GITHUB_TEST_TOKEN

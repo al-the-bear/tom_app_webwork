@@ -61,12 +61,10 @@
 /// This suite creates a branch per run, so `GitHubLiveBranch` **refuses a
 /// classic PAT carrying `repo`**: that scope reaches every repository the
 /// account can reach, and the scratch-repo convention is a convention rather
-/// than a boundary. The fleet's token *is* such a PAT (`ghp_`, measured by
-/// `woneprpb22`), so running this suite on it needs
-/// `TOM_ALLOW_WIDE_TOKEN=1` — which is why the window's last measurement
-/// is dated rather than continuous. A fine-grained PAT scoped to the scratch
-/// repository is the intended credential and has **never been held by this
-/// fleet**. See `package:tom_test_support/github_live.dart` for the whole contract.
+/// than a boundary — so a classic PAT needs `TOM_ALLOW_WIDE_TOKEN=1` here. A
+/// fine-grained PAT scoped to the scratch repository is the recommended
+/// credential and needs no opt-in. See
+/// `package:tom_test_support/github_live.dart` for the whole contract.
 ///
 /// **Serialised against every other live suite** (woneprpc80). They share one
 /// repository, one hourly quota and one 30/minute search budget, so they may
