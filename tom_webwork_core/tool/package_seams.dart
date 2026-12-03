@@ -5668,7 +5668,7 @@ const sharedComponentHomes = <String>[
   'tom_ai/core/tom_core_storage/lib/src',
   'tom_ai/core_extension/tom_core_sync/lib/src',
   'tom_ai/basics/tom_crypto/lib/src',
-  'tom_ai/kdbx_store/lib/src',
+  'tom_ai/core_extension/tom_kdbx_store/lib/src',
   'tom_ai/basics/tom_llm/lib/src',
   'tom_ai/core_extension/tom_core_agentic/lib/src/agent_sdk',
   'tom_ai/core_extension/tom_core_agentic/lib/src/agent_tools',

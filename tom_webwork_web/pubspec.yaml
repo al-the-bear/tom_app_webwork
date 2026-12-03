@@ -50,7 +50,7 @@ dependencies:
   # KDBX storage: the settings container and its groups, the KDBX key
   # binding the document and collaboration providers are.
   tom_kdbx_store:
-    path: ../../tom_ai/kdbx_store
+    path: ../../tom_ai/core_extension/tom_kdbx_store
   # The settings binding and the collaboration sync units both desktop roots
   # use, through `portable.dart` — the entry point that needs no `dart:io`.
   tom_webwork_desktop:

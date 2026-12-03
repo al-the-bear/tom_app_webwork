@@ -43,7 +43,7 @@ dependencies:
     path: ../tom_webwork_documents
   # The shared todo model and the *.todo.yaml codec (tom_modules), at its
   # latest version: every reader of todo files takes the newest fields.
-  tom_todo_model: ^4.2.0
+  tom_todo_model: ^6.1.0
   # The file editors and the Markdown renderer.
   tom_file_editors:
     path: ../../tom_ai/modules/tom_file_editors
@@ -66,7 +66,7 @@ dev_dependencies:
   # KDBX storage: the record store, the settings container and its groups,
   # the KDBX key binding.
   tom_kdbx_store:
-    path: ../../tom_ai/kdbx_store
+    path: ../../tom_ai/core_extension/tom_kdbx_store
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0

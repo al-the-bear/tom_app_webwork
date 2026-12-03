@@ -40,7 +40,7 @@ original authors published.
 - **Where the changes are:** the commits on that branch after upstream's
   1.1.2. Each is a single-purpose commit.
 - **Used by:** no `tom_webwork_*` package directly. `tom_kdbx_store` (in the
-  Tom workspace at `tom_ai/kdbx_store`) is the one package that declares
+  Tom workspace at `tom_ai/core_extension/tom_kdbx_store`) is the one package that declares
   `tom_kpasslib`, under KDBX types of its own, and Webwork reaches KDBX only
   through that package — `tom_webwork_core` behind its `tom_webwork_kdbx.dart`
   entry point, and the desktop roots.
@@ -198,7 +198,7 @@ original authors published.
 | `tom_query` | Tom workspace, `tom_ai/basics/tom_query`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_calendars`, `_ui` — querying indexed records: the condition evaluator the D8 §5.2 grammar lowers to, the property sorter, the index contract, and the backlink index |
 | `tom_core_storage` | Tom workspace, `tom_ai/core/tom_core_storage`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_app`, `_calendars`, `_desktop`, `_documents`, `_forge`, `_todos`, `_ui`, `_views`, `_web`, `_webforge`, `_workspace`; `tom_credentials_ui`, `tom_sync_ui` — the storage port, media, on-disk cache and offline commit journal, the local filesystem, the GitHub backend, the IndexedDB medium and the cache cipher; and, in `settings.dart`, the key port, the secret-store port, the device settings file and the settings-key bootstrap, identity and storage locations |
 | `tom_core_sync` | Tom workspace, `tom_ai/core_extension/tom_core_sync`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_app`, `_forge`, `_ui`, `_web` — the keyed three-way merge, conflict records, the history port and its file-medium store, and the sync engine and scheduler |
-| `tom_kdbx_store` | Tom workspace, `tom_ai/kdbx_store`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_app`, `_desktop`, `_forge` — the KDBX record store, entry history behind the sync history port, the assets entry, the encrypted settings container with its key, token, location and identity groups, and the KDBX key binding |
+| `tom_kdbx_store` | Tom workspace, `tom_ai/core_extension/tom_kdbx_store`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_app`, `_desktop`, `_forge` — the KDBX record store, entry history behind the sync history port, the assets entry, the encrypted settings container with its key, token, location and identity groups, and the KDBX key binding |
 | `tom_crypto` | <https://pub.dev/packages/tom_crypto>, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_passwords` — the protected value a password is held in |
 | `tom_github_api` | Tom workspace, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_core`, `_app`, `_web` |
 | `tom_test_support` | Tom workspace, `tom_ai/basics/tom_test_support`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_testkit`, which is test support and is not shipped; `tom_ui_testing` (test support, not shipped) — the network wait it binds to a `WidgetTester` |

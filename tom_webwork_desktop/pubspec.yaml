@@ -18,7 +18,7 @@ dependencies:
   # KDBX storage: the record store, the settings container and its groups,
   # the KDBX key binding.
   tom_kdbx_store:
-    path: ../../tom_ai/kdbx_store
+    path: ../../tom_ai/core_extension/tom_kdbx_store
   # The storage port, media, cache and offline journal.
   tom_core_storage:
     path: ../../tom_ai/core/tom_core_storage

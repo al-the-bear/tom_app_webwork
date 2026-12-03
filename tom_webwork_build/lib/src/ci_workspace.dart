@@ -137,7 +137,7 @@ class WebworkCiWorkspace {
   }
 
   /// The `name:` [pkg]'s pubspec declares, which is not always its
-  /// directory's (`tom_ai/kdbx_store` holds `tom_kdbx_store`).
+  /// directory's.
   String pubspecName(CiPackage pkg) {
     final yaml = loadYaml(
       File(p.join(pkg.directory, 'pubspec.yaml')).readAsStringSync(),
