@@ -1441,10 +1441,10 @@ packages:
     dependency: "direct main"
     description:
       name: tom_basics
-      sha256: a50f7dd1f2d5fea06fb909173ee8a8af7f7fa1638c6cc69ebfc86d006396327f
+      sha256: "4b88293273173c3f245f69e83ff335f1256da85248c07daa8ff1f46c526fd499"
       url: "https://pub.dev"
     source: hosted
-    version: "3.4.0"
+    version: "3.5.0"
   tom_basics_console:
     dependency: transitive
     description:
@@ -1516,7 +1516,7 @@ packages:
       path: "../../tom_ai/core/tom_core_kernel"
       relative: true
     source: path
-    version: "1.2.2"
+    version: "1.13.0"
   tom_core_message_bus:
     dependency: transitive
     description:
@@ -1530,7 +1530,7 @@ packages:
       path: "../../tom_ai/core/tom_core_server"
       relative: true
     source: path
-    version: "1.5.2"
+    version: "1.10.0"
   tom_core_storage:
     dependency: "direct main"
     description:
@@ -1558,7 +1558,7 @@ packages:
       path: "../../tom_ai/basics/tom_crypto"
       relative: true
     source: path
-    version: "1.5.0"
+    version: "1.6.1"
   tom_d4rt:
     dependency: transitive
     description:
@@ -1571,10 +1571,10 @@ packages:
     dependency: transitive
     description:
       name: tom_d4rt_dcli
-      sha256: "10abd67cd373a8d574e39a0436c84a57cb24e85d3bbc16c9a029effcd95ffe41"
+      sha256: e26aced68c18f3c1c4f9e1cc40a7292bc872d4248529859400946c8680f5ad02
       url: "https://pub.dev"
     source: hosted
-    version: "2.8.0"
+    version: "2.8.1"
   tom_d4rt_host:
     dependency: transitive
     description:
@@ -1610,7 +1610,7 @@ packages:
       path: "../../tom_ai/ai_build/tom_doc_scanner"
       relative: true
     source: path
-    version: "0.3.0"
+    version: "0.3.2"
   tom_doc_specs:
     dependency: transitive
     description:
@@ -1660,7 +1660,7 @@ packages:
       path: "../../tom_ai/core/tom_flutter_ui"
       relative: true
     source: path
-    version: "1.3.0"
+    version: "1.10.0"
   tom_forge_agentic:
     dependency: transitive
     description:
@@ -1898,11 +1898,11 @@ packages:
       path: "../../tom_ai/modules/tom_host_ui"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.1.1"
   tom_kdbx_store:
     dependency: transitive
     description:
-      path: "../../tom_ai/kdbx_store"
+      path: "../../tom_ai/core_extension/tom_kdbx_store"
       relative: true
     source: path
     version: "0.2.6"
@@ -2026,14 +2026,14 @@ packages:
       path: "../../tom_ai/ai_build/tom_som_dart_runtime"
       relative: true
     source: path
-    version: "1.13.0"
+    version: "1.13.9"
   tom_som_dart_v0:
     dependency: transitive
     description:
       path: "../../tom_ai/ai_build/tom_som_dart_v0"
       relative: true
     source: path
-    version: "1.13.0"
+    version: "1.13.9"
   tom_spec_engine:
     dependency: transitive
     description:
@@ -2080,10 +2080,10 @@ packages:
     dependency: transitive
     description:
       name: tom_todo_model
-      sha256: bb03976524b270b6d47257b6581f10268310d76f972e2409810db82f51d517d6
+      sha256: "7c4f72631e1f915c4dd3f1baac970cb440d24a92b18575e0bc7cc4820c4eaa7c"
       url: "https://pub.dev"
     source: hosted
-    version: "4.2.0"
+    version: "6.1.0"
   tom_todo_ui:
     dependency: transitive
     description:
@@ -2116,10 +2116,10 @@ packages:
     dependency: transitive
     description:
       name: tom_vscode_scripting_api
-      sha256: "3e4ef8473a76a13177b2babf1cc48c4c2881829839e4e4e7d43bb8b6d47e13ae"
+      sha256: cc5294cfd299452c606fe08ee2dc8c9b103b752cb11422d8f907673df3060709
       url: "https://pub.dev"
     source: hosted
-    version: "9.0.0"
+    version: "9.0.1"
   tom_website_editor:
     dependency: transitive
     description:
