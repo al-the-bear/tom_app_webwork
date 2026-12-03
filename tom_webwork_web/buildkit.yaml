@@ -16,6 +16,7 @@
 #
 # test/woneprpd143_script_editor_scope_test.dart fails while the committed
 # bundle lags the stub.
+project_id: WWWEB
 dart-editor-bundler:
   out-dir: assets/summaries
   generated-helper: lib/generated/summary_scopes.g.dart
