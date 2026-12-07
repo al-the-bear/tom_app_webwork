@@ -1623,10 +1623,10 @@ packages:
     dependency: transitive
     description:
       name: tom_doc_specs
-      sha256: "2c1fd5fc6da6df3c6800a3eb55d834dfce8bf87cceb494295b1da818eae8bda5"
+      sha256: a8cbaca983258398558e0a960cc247c298830bbac89659bac9a206138d342b59
       url: "https://pub.dev"
     source: hosted
-    version: "0.5.0"
+    version: "0.5.1"
   tom_editors_shared:
     dependency: transitive
     description:
