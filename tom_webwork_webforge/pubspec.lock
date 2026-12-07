@@ -1178,6 +1178,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.28.0"
+  schema_engine:
+    dependency: transitive
+    description:
+      name: schema_engine
+      sha256: "84729d3aadd90d046262e5e80365188f6c478507db07e0c81bd783828e328e0d"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.0.0"
   scope:
     dependency: transitive
     description:
@@ -1615,10 +1623,10 @@ packages:
     dependency: transitive
     description:
       name: tom_doc_specs
-      sha256: c102d8071f2ac2ea817a9da19c2f7c56f37a914acf682a2bc1be239dcdb73038
+      sha256: "2c1fd5fc6da6df3c6800a3eb55d834dfce8bf87cceb494295b1da818eae8bda5"
       url: "https://pub.dev"
     source: hosted
-    version: "0.4.2"
+    version: "0.5.0"
   tom_editors_shared:
     dependency: transitive
     description:
