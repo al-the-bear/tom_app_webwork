@@ -1668,7 +1668,7 @@ packages:
       path: "../../tom_ai/core/tom_flutter_ui"
       relative: true
     source: path
-    version: "1.15.0"
+    version: "1.16.0"
   tom_forge_agentic:
     dependency: transitive
     description:
