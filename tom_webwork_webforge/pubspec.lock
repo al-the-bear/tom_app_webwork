@@ -1759,7 +1759,7 @@ packages:
       path: "../../tom_ai/forge_modules/tom_forge_office_zetaoffice"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.2.0"
   tom_forge_outline_view:
     dependency: transitive
     description:
@@ -1984,14 +1984,14 @@ packages:
       path: "../../tom_ai/modules/tom_office_protocol"
       relative: true
     source: path
-    version: "0.5.0"
+    version: "0.6.0"
   tom_office_zetaoffice:
     dependency: transitive
     description:
       path: "../../tom_ai/modules/tom_office_zetaoffice"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.2.0"
   tom_pdf_editor:
     dependency: transitive
     description:
