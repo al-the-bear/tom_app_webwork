@@ -1668,7 +1668,7 @@ packages:
       path: "../../tom_ai/core/tom_flutter_ui"
       relative: true
     source: path
-    version: "1.14.0"
+    version: "1.15.0"
   tom_forge_agentic:
     dependency: transitive
     description:
@@ -2034,14 +2034,14 @@ packages:
       path: "../../tom_ai/ai_build/tom_som_dart_runtime"
       relative: true
     source: path
-    version: "1.16.0"
+    version: "1.17.0"
   tom_som_dart_v0:
     dependency: transitive
     description:
       path: "../../tom_ai/ai_build/tom_som_dart_v0"
       relative: true
     source: path
-    version: "1.16.0"
+    version: "1.17.0"
   tom_spec_engine:
     dependency: transitive
     description:
