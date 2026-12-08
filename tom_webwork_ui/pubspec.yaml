@@ -71,7 +71,7 @@ dependencies:
     path: ../../tom_ai/modules/tom_calendar_model
   # The shared todo model and the *.todo.yaml codec (tom_modules), at its
   # latest version: every reader of todo files takes the newest fields.
-  tom_todo_model: ^6.1.0
+  tom_todo_model: ^7.0.0
 
 dev_dependencies:
   # KDBX storage: the record store, the settings container and its groups,

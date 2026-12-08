@@ -38,6 +38,7 @@ import '../workspace_browser.dart';
       color: switch (todo.family) {
         TomTodoFileFamily.quest => scheme.primary,
         TomTodoFileFamily.session => scheme.tertiary,
+        TomTodoFileFamily.issues => scheme.error,
         TomTodoFileFamily.other => null,
       },
       dimmed: sibling,
