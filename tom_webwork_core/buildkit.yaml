@@ -19,7 +19,7 @@ unreferenced:
   root: ..
   package-prefix: tom_webwork_
   exclude: [tom_webwork_testkit]
-  consumer-repositories: [../../tom_forge, ../../tom_ai/forge_modules]
+  consumer-repositories: [../../tom_forge, ../../tom_ai/modules_forge]
   allow:
     - package: tom_webwork_ai
       symbol: webworkPackageDesktopApp

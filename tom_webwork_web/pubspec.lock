@@ -1129,7 +1129,7 @@ packages:
   tom_dart_editor:
     dependency: "direct main"
     description:
-      path: "../../tom_ai/forge_modules/tom_dart_editor"
+      path: "../../tom_ai/modules_forge/tom_dart_editor"
       relative: true
     source: path
     version: "0.1.0"
@@ -1151,7 +1151,7 @@ packages:
   tom_editors_shared:
     dependency: transitive
     description:
-      path: "../../tom_ai/forge_modules/tom_editors_shared"
+      path: "../../tom_ai/modules_forge/tom_editors_shared"
       relative: true
     source: path
     version: "0.1.0"
@@ -1186,7 +1186,7 @@ packages:
   tom_forge_core:
     dependency: transitive
     description:
-      path: "../../tom_ai/forge_modules/tom_forge_core"
+      path: "../../tom_ai/modules_forge/tom_forge_core"
       relative: true
     source: path
     version: "2.0.0"

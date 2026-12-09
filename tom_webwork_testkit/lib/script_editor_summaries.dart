@@ -48,7 +48,7 @@ Future<List<String>> staleWebworkScriptSummaries(String rootDirectory) async {
       '..',
       '..',
       'tom_ai',
-      'forge_modules',
+      'modules_forge',
       'tom_dart_editor_bundler',
       'bin',
       'dart_editor_bundler.dart',

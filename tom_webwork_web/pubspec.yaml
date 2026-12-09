@@ -69,7 +69,7 @@ dependencies:
   # `SummaryScopes` helper registers this root's own bundles (asset keys are
   # package-relative). `test/woneprpd143_*` builds it for the browser.
   tom_dart_editor:
-    path: ../../tom_ai/forge_modules/tom_dart_editor
+    path: ../../tom_ai/modules_forge/tom_dart_editor
   # D33 §3.6: pinned exactly, because the editor reaches analyzer internals.
   analyzer: 14.7.0
 
