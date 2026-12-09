@@ -1518,6 +1518,13 @@ packages:
       relative: true
     source: path
     version: "3.0.5"
+  tom_core_cloud_credentials:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/core/tom_core_cloud_credentials"
+      relative: true
+    source: path
+    version: "1.0.0"
   tom_core_kernel:
     dependency: transitive
     description:
@@ -1545,7 +1552,7 @@ packages:
       path: "../../tom_ai/core/tom_core_server"
       relative: true
     source: path
-    version: "1.11.0"
+    version: "1.12.0"
   tom_core_storage:
     dependency: "direct main"
     description:
@@ -2038,17 +2045,17 @@ packages:
     dependency: transitive
     description:
       name: tom_reflection
-      sha256: e62855bfd80dcac1e6b6236231fb50b513aafd3385ba0e503aa8342103075818
+      sha256: f589b4852ac7c9485f788178a3d34949b9fc57fa8bfa3354d39756d5a385037b
       url: "https://pub.dev"
     source: hosted
-    version: "1.0.2"
+    version: "1.2.0"
   tom_som_dart_runtime:
     dependency: "direct overridden"
     description:
       path: "../../tom_ai/ai_build/tom_som_dart_runtime"
       relative: true
     source: path
-    version: "1.19.0"
+    version: "1.20.0"
   tom_som_dart_v0:
     dependency: transitive
     description:
