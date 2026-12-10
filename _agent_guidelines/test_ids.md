@@ -4,7 +4,7 @@ The test ids of every Webwork package (`tom_webwork_*`). The workspace rule is `
 
 ## How an id is formed
 
-A test file is named after the todo that added it (`woneprp5_three_way_merge_test.dart`), and its tests take the todo's code in capitals and a number: `WONEPRP5-26: edits to different sections are not a conflict`. A letter after the number marks a variant of one test (`WONEPRP5-26a`).
+A test file is named after the todo that added it (`woneprp5_three_way_merge_test.dart`), and its tests take the todo's code in capitals and a number: `WONEPRP5-26: edits to different sections are not a conflict`. A variant of one test takes a letter segment after the number (`WONEPRP5-26-B`); issuekit reads no lower-case letter in an id.
 
 - **Numbers run on across files.** Several files may share a todo's code (`woneprp5_github_storage_test.dart`, `woneprp5_three_way_merge_test.dart`); a new test takes the next number in use under that code in the package (`grep -rhoE "WONEPRP5-[0-9]+" test | sort -t- -k2 -n | tail -1`).
 - **A test added by a later todo to an older file** takes the code of its file and the next free number, or the later todo's own code.
