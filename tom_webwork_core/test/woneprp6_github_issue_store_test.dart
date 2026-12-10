@@ -1426,7 +1426,7 @@ void main() {
       await after.dispose();
     });
 
-    test('WONEPRPC61-19: a queue that outlived its process is reported on open, '
+    test('WONEPRPC61-27: a queue that outlived its process is reported on open, '
         'or the durability buys nothing [0921]', () async {
       final server = serverWithRepos();
       final http = SwitchableClient(server.client);

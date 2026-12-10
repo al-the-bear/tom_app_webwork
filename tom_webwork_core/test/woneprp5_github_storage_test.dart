@@ -721,7 +721,7 @@ void main() {
     });
 
     test(
-        'WONEPRP5-26: N idle polls cost N requests and N of them are free — '
+        'WONEPRP5-37: N idle polls cost N requests and N of them are free — '
         "the backend's own tally, not the token's [0918]", () async {
       // The counter this pins exists because the claim could not otherwise be
       // asserted LIVE. `WONEPRP5-22` above proves the same property offline by
@@ -767,7 +767,7 @@ void main() {
     });
 
     test(
-        'WONEPRP5-27: the tally counts a retried request twice, because it was '
+        'WONEPRP5-38: the tally counts a retried request twice, because it was '
         'two round trips [0918]', () async {
       // The cost question is "how many times did this client go to the
       // network", not "how many logical calls did it make". A rate-limit retry

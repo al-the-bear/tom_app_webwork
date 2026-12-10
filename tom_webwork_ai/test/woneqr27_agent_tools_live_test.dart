@@ -159,73 +159,69 @@ Future<void> _expectToolRun(AgentSdkServerTransport transport) async {
 
 void main() {
   group('standalone (own Node process)', () {
-    if (!_enabled(_liveVar)) {
-      test(
-        'WONEQR27-LIVE-STANDALONE: skipped — set $_liveVar to run a real '
-        'tool-calling agent run through the standalone server [1002]',
-        () {},
-        skip: 'set $_liveVar=1 to enable',
-      );
-      return;
-    }
-    final node = findNodeForTests();
-    if (node == null) {
-      test(
-        'WONEQR27-LIVE-STANDALONE: skipped — needs Node >= 20 [1002]',
-        () {},
-        skip: 'no Node >= 20 found',
-      );
-      return;
-    }
-    final script = resolveDefaultServerScript();
+    // One test, skipped with the reason when its server cannot run, so the
+    // id names a single test however the run is set up.
+    final node = _enabled(_liveVar) ? findNodeForTests() : null;
+    final skip = !_enabled(_liveVar)
+        ? 'set $_liveVar=1 to enable'
+        : node == null
+        ? 'no Node >= 20 found'
+        : null;
     StandaloneNodeAiTransport build() => StandaloneNodeAiTransport(
-      node: llmNodeAt(node),
-      serverScript: script,
+      node: llmNodeAt(node!),
+      serverScript: resolveDefaultServerScript(),
       apiKey: Platform.environment[_keyVar],
       startupTimeout: const Duration(seconds: 60),
       onStderr: (line) => printOnFailure('[server] $line'),
     );
 
     late final AgentSdkProbe probe;
-    setUpAll(() async {
-      probe = await probeAgentSdkModel(build());
-      // ignore: avoid_print
-      print('WONEQR27 standalone probe: $probe');
-    });
+    if (skip == null) {
+      setUpAll(() async {
+        probe = await probeAgentSdkModel(build());
+        // ignore: avoid_print
+        print('WONEQR27 standalone probe: $probe');
+      });
+    }
 
-    test('WONEQR27-LIVE-STANDALONE: the model reads and writes through the '
-        'relayed document tools [1002]', () async {
-      if (_skipWithoutModel(probe)) return;
-      await _expectToolRun(build());
-    }, timeout: const Timeout(Duration(minutes: 3)));
+    test(
+      'WONEQR27-LIVE-STANDALONE: the model reads and writes through the '
+      'relayed document tools [1002]',
+      () async {
+        if (_skipWithoutModel(probe)) return;
+        await _expectToolRun(build());
+      },
+      skip: skip,
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
   });
 
   group('hosted (VS Code CLI server)', () {
-    if (!_enabled(_liveHostedVar)) {
-      test(
-        'WONEQR27-LIVE-HOSTED: skipped — set $_liveHostedVar with VS Code '
-        'running to run a real tool-calling agent run through the CLI server '
-        '[1002]',
-        () {},
-        skip: 'set $_liveHostedVar=1 with VS Code running to enable',
-      );
-      return;
-    }
+    final skip = _enabled(_liveHostedVar)
+        ? null
+        : 'set $_liveHostedVar=1 with VS Code running to enable';
     HostedCliServerAiTransport build() => HostedCliServerAiTransport(
       workspaceName: Platform.environment[_workspaceVar],
     );
 
     late final AgentSdkProbe probe;
-    setUpAll(() async {
-      probe = await probeAgentSdkModel(build());
-      // ignore: avoid_print
-      print('WONEQR27 hosted probe: $probe');
-    });
+    if (skip == null) {
+      setUpAll(() async {
+        probe = await probeAgentSdkModel(build());
+        // ignore: avoid_print
+        print('WONEQR27 hosted probe: $probe');
+      });
+    }
 
-    test('WONEQR27-LIVE-HOSTED: the model reads and writes through the relayed '
-        'document tools [1002]', () async {
-      if (_skipWithoutModel(probe)) return;
-      await _expectToolRun(build());
-    }, timeout: const Timeout(Duration(minutes: 3)));
+    test(
+      'WONEQR27-LIVE-HOSTED: the model reads and writes through the relayed '
+      'document tools [1002]',
+      () async {
+        if (_skipWithoutModel(probe)) return;
+        await _expectToolRun(build());
+      },
+      skip: skip,
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
   });
 }

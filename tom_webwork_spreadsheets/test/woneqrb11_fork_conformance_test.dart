@@ -170,10 +170,10 @@ void main() {
   final found = locate(record, pin);
 
   group(
-    'WONEQRB11-6: the pluto_grid fork carries only its recorded commits',
+    'WONEQRB11-G1: the pluto_grid fork carries only its recorded commits',
     () {
       test(
-        'WONEQRB11-6a: the pubspec pins the recorded fork and branch [1005]',
+        'WONEQRB11-7: the pubspec pins the recorded fork and branch [1005]',
         () {
           expect(pin.url, record.url);
           expect(pin.ref, record.branch);
@@ -194,7 +194,7 @@ void main() {
         },
       );
 
-      test('WONEQRB11-6b: base..pin is exactly the recorded commits, in order '
+      test('WONEQRB11-8: base..pin is exactly the recorded commits, in order '
           '[1005]', () {
         final repo = found.repo!;
         final listed = git(repo, [
