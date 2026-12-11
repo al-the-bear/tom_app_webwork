@@ -138,8 +138,7 @@ dev_dependencies:
   tom_calendar_model:
     path: ../../tom_ai/modules/tom_calendar_model
   # The protected value a password is held in.
-  tom_crypto:
-    path: ../../tom_ai/basics/tom_crypto
+  tom_crypto: ^1.6.1
   flutter_test:
     sdk: flutter
   # Tests that need a real binding and a real clock — a press that starts a

@@ -958,10 +958,16 @@ void main() {
       await h.store.save(open, now: t0.add(const Duration(minutes: 1)));
 
       // Bootstrap + create + save. A fourth would mean the backend re-ran the
-      // contents-API path on a repository that no longer needs it.
+      // bootstrap on a repository that no longer needs it. The bootstrap is
+      // the one write of `README.md`; the save itself may go through the
+      // contents API too (tom_core_storage 0.1.4: a single-file container is
+      // saved with one `PUT /contents/{path}`), so only the README write is
+      // counted.
       expect(h.server.commits.length, 3);
       expect(
-        h.server.requestLog.where((r) => r.contains('/contents/')),
+        h.server.requestLog
+            .where((r) => r.contains('/contents/README.md'))
+            .where((r) => r.startsWith('PUT')),
         hasLength(1),
       );
     });

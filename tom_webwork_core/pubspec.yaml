@@ -26,8 +26,7 @@ dependencies:
   tom_llm:
     path: ../../tom_ai/basics/tom_llm
   # The protected value a password is held in.
-  tom_crypto:
-    path: ../../tom_ai/basics/tom_crypto
+  tom_crypto: ^1.6.1
   # The storage port, media, cache and offline journal.
   tom_core_storage:
     path: ../../tom_ai/core/tom_core_storage

@@ -16,8 +16,7 @@ dependencies:
   tom_ui_support:
     path: ../../tom_ai/modules/tom_ui_support
   # The protected value a password is held in.
-  tom_crypto:
-    path: ../../tom_ai/basics/tom_crypto
+  tom_crypto: ^1.6.1
   flutter:
     sdk: flutter
   tom_webwork_core:

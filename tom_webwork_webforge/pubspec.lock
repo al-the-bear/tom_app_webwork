@@ -1582,11 +1582,12 @@ packages:
     source: path
     version: "0.1.0"
   tom_crypto:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
-      path: "../../tom_ai/basics/tom_crypto"
-      relative: true
-    source: path
+      name: tom_crypto
+      sha256: c9f2a6682bc28cfd38d5aea95e7e6d8ee8fc5a666777263e417d39b3f08c2cef
+      url: "https://pub.dev"
+    source: hosted
     version: "1.6.1"
   tom_d4rt:
     dependency: transitive
@@ -1644,10 +1645,10 @@ packages:
     dependency: transitive
     description:
       name: tom_doc_specs
-      sha256: a8cbaca983258398558e0a960cc247c298830bbac89659bac9a206138d342b59
+      sha256: bd78766f059158c93483765edccd494f320768207f60a3c38c0497b0a0365049
       url: "https://pub.dev"
     source: hosted
-    version: "0.5.1"
+    version: "0.5.4"
   tom_editors_shared:
     dependency: transitive
     description:
@@ -2012,7 +2013,7 @@ packages:
       path: "../../tom_ai/modules/tom_office_protocol"
       relative: true
     source: path
-    version: "0.6.0"
+    version: "0.7.0"
   tom_office_zetaoffice:
     dependency: transitive
     description:
@@ -2127,6 +2128,20 @@ packages:
       relative: true
     source: path
     version: "0.2.0"
+  tom_tool_installer:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/basics/tom_tool_installer"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_tool_installer_ui:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_tool_installer_ui"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_ui_controls:
     dependency: transitive
     description:

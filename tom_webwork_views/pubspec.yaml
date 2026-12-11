@@ -73,8 +73,7 @@ dev_dependencies:
   tom_kdbx_store:
     path: ../../tom_ai/core_extension/tom_kdbx_store
   # The protected value a password is held in.
-  tom_crypto:
-    path: ../../tom_ai/basics/tom_crypto
+  tom_crypto: ^1.6.1
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0

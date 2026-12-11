@@ -128,12 +128,13 @@ void main() {
         '"decision-needed" [1004]', () {
       // tom_todo_model 2.0 added `waiting-for-repeat` (applock1), 3.0 the
       // todo group `group` (tdmgroups2), 4.0 `none` (an item not treated as
-      // a todo).
+      // a todo), 7.0 `failed` (open, needs attention, not terminal).
       expect(TomTodoStatus.values.map((s) => s.wire), [
         'not-started',
         'in-progress',
         'blocked',
         'decision-needed',
+        'failed',
         'waiting-for-repeat',
         'group',
         'none',

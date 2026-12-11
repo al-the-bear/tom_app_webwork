@@ -1099,9 +1099,10 @@ packages:
   tom_crypto:
     dependency: "direct dev"
     description:
-      path: "../../tom_ai/basics/tom_crypto"
-      relative: true
-    source: path
+      name: tom_crypto
+      sha256: c9f2a6682bc28cfd38d5aea95e7e6d8ee8fc5a666777263e417d39b3f08c2cef
+      url: "https://pub.dev"
+    source: hosted
     version: "1.6.1"
   tom_d4rt:
     dependency: transitive
@@ -1283,6 +1284,13 @@ packages:
       relative: true
     source: path
     version: "0.2.0"
+  tom_tool_installer:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/basics/tom_tool_installer"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_ui_controls:
     dependency: transitive
     description:
