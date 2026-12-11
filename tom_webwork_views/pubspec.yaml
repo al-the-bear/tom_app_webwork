@@ -46,6 +46,10 @@ dependencies:
   # declares the seam and may not name it; a Forge package by path, which is
   # the permitted direction (Webwork → Forge), BSD-3 like the rest of its
   # dependency path (D33 §3.6).
+  # The analysis the editor takes (summary scopes, the summary-backed
+  # analyzer and editor), a plugin of tom_dart_editor.
+  tom_dart_analysis:
+    path: ../../tom_ai/modules_forge/tom_dart_analysis
   tom_dart_editor:
     path: ../../tom_ai/modules_forge/tom_dart_editor
   # Where the caret goes when the document's history changes the source.

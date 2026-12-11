@@ -283,7 +283,7 @@ packages:
       path: "../../tom_ai/ai_build/tom_som_dart_runtime"
       relative: true
     source: path
-    version: "1.28.0"
+    version: "1.23.1"
   vector_math:
     dependency: transitive
     description:

@@ -68,6 +68,10 @@ dependencies:
   # the desktop root; this root names the package only because its generated
   # `SummaryScopes` helper registers this root's own bundles (asset keys are
   # package-relative). `test/woneprpd143_*` builds it for the browser.
+  # The analysis the editor takes (summary scopes, the summary-backed
+  # analyzer and editor), a plugin of tom_dart_editor.
+  tom_dart_analysis:
+    path: ../../tom_ai/modules_forge/tom_dart_analysis
   tom_dart_editor:
     path: ../../tom_ai/modules_forge/tom_dart_editor
   # D33 §3.6: pinned exactly, because the editor reaches analyzer internals.

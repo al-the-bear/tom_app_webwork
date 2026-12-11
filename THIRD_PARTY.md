@@ -150,7 +150,7 @@ original authors published.
   `tom_mermaid_view` (`tom_ai/modules`) depends on it: the Markdown editor's Mermaid diagrams
   (`tom_md_editor`, linked through `tom_webwork_workspace` by `tom_webwork_app`
   and `tom_webwork_webforge`, and through Forge's shell by
-  `tom_webwork_forge`). The D33 script editor (`tom_dart_editor`) does not
+  `tom_webwork_forge`). The D33 script editor (`tom_dart_editor`, `tom_dart_analysis`) does not
   reach it, and neither does the browser root (`tom_webwork_web`; seam
   BROWSER-REACH).
 
@@ -210,6 +210,7 @@ original authors published.
 | `tom_specs_editor` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_webforge` — the TomSpecs document editor, offered for a `*.docspecs.yaml` / `*.tomspecs.yaml` beside the YAML editor |
 | `tom_editors_shared` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_forge` |
 | `tom_dart_editor` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_views`, `tom_webwork_app`, `tom_webwork_web`, `tom_webwork_webforge` |
+| `tom_dart_analysis` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_views`, `tom_webwork_app`, `tom_webwork_web`, `tom_webwork_webforge` — the script editor's analysis: the summary scopes, the summary-backed analyzer and the editor with it built in |
 | `tom_md_editor` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_workspace` — the Markdown editor a `*.md` file's second view is; `_app` in tests |
 | `tom_yaml_editor` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_workspace` — the YAML editor a `*.yaml` file opens in; `_app` in tests |
 

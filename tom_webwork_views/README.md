@@ -67,7 +67,8 @@ place both can depend on.
 ## The script editor (D33 §3)
 
 `WebworkDartScriptEditor` is D33 §3's analyzer-backed editor
-(`SummaryBackedDartCodeEditor` from `tom_forge/tom_dart_editor`), the
+(`SummaryBackedDartCodeEditor` from `tom_ai/modules_forge/tom_dart_analysis`, the
+analysis plugin of `tom_dart_editor`), the
 implementation both roots supply to the shell's `WebworkScriptSourceEditor`
 seam. It is here, rather than in each root, for the reason the registration is:
 two roots, one editor. `openWebworkDartScriptEditor` registers a root's summary

@@ -6,7 +6,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_dart_editor/tom_dart_editor.dart'
+import 'package:tom_dart_analysis/tom_dart_analysis.dart'
     show SummaryBackedDartCodeEditor;
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';

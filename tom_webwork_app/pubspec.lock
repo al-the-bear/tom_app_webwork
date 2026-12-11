@@ -1262,6 +1262,13 @@ packages:
       relative: true
     source: path
     version: "0.2.0"
+  tom_dart_analysis:
+    dependency: "direct main"
+    description:
+      path: "../../tom_ai/modules_forge/tom_dart_analysis"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_dart_editor:
     dependency: "direct main"
     description:

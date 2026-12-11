@@ -242,7 +242,7 @@ opens two script sections side by side and checks that both analyse over the
 one parsed model start-up registered (§3.3).
 `test/woneqr49_editor_licence_path_test.dart` reads the `LICENSE` of every
 package on the editor's transitive path — resolved from this app's package
-configuration, so `tom_dart_editor`, `tom_editors_shared`, `tom_forge_core`,
+configuration, from `tom_dart_analysis`, so `tom_dart_editor`, `tom_editors_shared`, `tom_forge_core`,
 the webview fork and everything pub.dev supplies below them — and fails on a
 missing or non-permissive one (§3.6). A package of the Flutter SDK is judged
 by the SDK's licence. The audit is `tom_test_support`'s

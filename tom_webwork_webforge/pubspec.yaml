@@ -45,6 +45,10 @@ dependencies:
   tom_webwork_views:
     path: ../tom_webwork_views
   # The generated summary-scope helper registers through it.
+  # The analysis the editor takes (summary scopes, the summary-backed
+  # analyzer and editor), a plugin of tom_dart_editor.
+  tom_dart_analysis:
+    path: ../../tom_ai/modules_forge/tom_dart_analysis
   tom_dart_editor:
     path: ../../tom_ai/modules_forge/tom_dart_editor
   # D33 §3.6: the editor reaches `package:analyzer/src/…`, so the analyzer is

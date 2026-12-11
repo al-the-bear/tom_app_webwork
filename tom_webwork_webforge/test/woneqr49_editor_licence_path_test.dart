@@ -8,7 +8,8 @@
 /// are in `tom_mermaid_view` (a Tom UI module, `tom_ai/modules`), which the
 /// editor does not reach — and this is
 /// what keeps that sentence true: it reads the `LICENSE` file of every package reached
-/// from `tom_dart_editor`, transitively, and fails on one that is missing or
+/// from `tom_dart_analysis` (the editor's analysis, which reaches
+/// `tom_dart_editor`), transitively, and fails on one that is missing or
 /// that does not grant permissive terms.
 ///
 /// The audit is `tom_test_support`'s (`licence_audit.dart`), run here
@@ -25,13 +26,14 @@ void main() {
         'WONEQR49-2a: every package on the script editor\'s transitive path '
         'carries a permissive LICENSE', () {
       final packages = tomResolvedPackages('tom_webwork_webforge');
-      final path = tomLinkedPackages('tom_dart_editor', packages);
+      final path = tomLinkedPackages('tom_dart_analysis', packages);
       final names = path.map((e) => e.name).toSet();
 
       // Anti-vacuity: the Tom packages D33 names are on the path walked.
       expect(
           names,
           containsAll([
+            'tom_dart_analysis',
             'tom_dart_editor',
             'tom_editors_shared',
             'tom_forge_core',
@@ -44,6 +46,7 @@ void main() {
 
       // What D33 §3.6 records, held to the files.
       for (final forge in [
+        'tom_dart_analysis',
         'tom_dart_editor',
         'tom_editors_shared',
         'tom_forge_core',

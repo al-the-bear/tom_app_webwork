@@ -104,9 +104,10 @@ void main() {
       // LibreOffice detection starts short processes with timeouts, which
       // would stay pending on the test's clock: this suite's office module
       // answers without one.
-      officeModule: ForgeOfficeEditorsModule(
+      officeLokModule: ForgeOfficeLokModule(
         detect: (_) async =>
             const LibreOfficeInstallation(state: LibreOfficeState.missing),
+        libreOfficePath: () => '',
         cleanUpHelpers: () async {},
       ),
     );

@@ -1,3 +1,5 @@
+import 'package:tom_dart_editor/tom_dart_editor.dart'
+    show registerDartCodeBlockHighlighting;
 import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
@@ -691,6 +693,11 @@ class _WebworkAppState extends State<WebworkApp> {
     // Register the production content-type editors (documents / spreadsheets /
     // calendars) into the shell's content-view registry (swd21).
     registerWebworkContentViews(_app);
+    // Dart code blocks (a Markdown file's, a script shown as source) are
+    // highlighted by the Dart editor's light highlighter: since the analysis
+    // left tom_dart_editor nothing registers it by default, and this root
+    // registers no highlight.js (Tom Forge's suite does). Idempotent.
+    registerDartCodeBlockHighlighting();
     // D36: the Workspace area over local folders. This root has a file system,
     // so it registers the browser; its roots, filters and presets arrive with
     // the device file at hydration.

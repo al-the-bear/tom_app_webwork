@@ -1,7 +1,7 @@
 /// D33 §3's analyzer-backed script editor, as both composition roots mount it.
 ///
 /// The shell declares the seam (`WebworkScriptSourceEditor`) and never names
-/// `tom_dart_editor`; this is where it is named, once, for both roots — which
+/// `tom_dart_editor` or `tom_dart_analysis`; this is where they are named, once, for both roots — which
 /// is why it lives in the package they share rather than in each of them.
 /// Whether the editor is supplied at all is each root's start-up decision,
 /// made by [openWebworkDartScriptEditor] over that root's own summary scope:
@@ -12,6 +12,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:tom_dart_analysis/tom_dart_analysis.dart';
 import 'package:tom_dart_editor/tom_dart_editor.dart';
 import 'package:tom_editors_shared/tom_editors_shared.dart'
     show forgeCaretAtChange;
