@@ -50,8 +50,11 @@ final Directory _repoRoot = tomFindRepositoryRoot();
 /// The repository's packages that carry a lock, by directory name.
 List<String> _lockedPackages() => [
   for (final entity in _repoRoot.listSync().whereType<Directory>())
-    // A probe (`buildkit_skip.yaml`) is never shipped.
+    // A probe (`buildkit_skip.yaml`) is never shipped. A lock without a
+    // pubspec is no package: an ignored leftover of a retired one, which a
+    // clone can hold (bigbeast held `webwork_app/pubspec.lock`).
     if (File(p.join(entity.path, 'pubspec.lock')).existsSync() &&
+        File(p.join(entity.path, 'pubspec.yaml')).existsSync() &&
         !File(p.join(entity.path, 'buildkit_skip.yaml')).existsSync())
       p.basename(entity.path),
 ]..sort();

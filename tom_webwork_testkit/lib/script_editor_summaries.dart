@@ -54,6 +54,11 @@ Future<List<String>> staleWebworkScriptSummaries(String rootDirectory) async {
       'dart_editor_bundler.dart',
     ),
   );
+  // A fresh clone has resolved neither: the bundler reads the stub's package
+  // configuration, and `dart run` the bundler's.
+  for (final package in [stub, p.dirname(p.dirname(bundler))]) {
+    await _resolve(dart, package);
+  }
   // In the workspace's scratch folder, never the system temporary one: the
   // bundler and the stub are found in the workspace, so it is there.
   final out = tomWorkspaceZtmp().createTempSync('webwork-summaries-');
@@ -97,6 +102,26 @@ dart-editor-bundler:
     return stale;
   } finally {
     out.deleteSync(recursive: true);
+  }
+}
+
+/// Runs `dart pub get` in [package] when it has no package configuration
+/// yet; a resolved package is left as it is.
+Future<void> _resolve(String dart, String package) async {
+  if (File(
+    p.join(package, '.dart_tool', 'package_config.json'),
+  ).existsSync()) {
+    return;
+  }
+  final result = await Process.run(dart, [
+    'pub',
+    'get',
+  ], workingDirectory: package).timeout(webworkScriptSummaryBuildBound);
+  if (result.exitCode != 0) {
+    throw StateError(
+      '`dart pub get` failed in $package (exit ${result.exitCode}):\n'
+      '${result.stdout}\n${result.stderr}',
+    );
   }
 }
 
