@@ -89,13 +89,14 @@ todo / collaboration models and their codecs, the iCalendar codec, the D3 §4
 commit journal, the D28 sync engine over the `TomStorage` CAS port, and the
 settings container.
 
-The todo model is the shared one, `TomTodo` from the published
+The todo model is the shared one, `TomItem` from the published
 `tom_todo_model` (which reaches no file system), so a C3 item, a
 collaboration todo, a todo file and Worktracker read and write one model. It
 carries every field of the workspace todo schema (D8 §2.2): beside the nine
 shared fields `scope` (`TomTodoScope`), `decisions` (`TomTodoDecision`),
-`references` (`TomTodoReference`), `blocked_by`, `blocked_until`, `notes`, the
-authors, the dates and the six orchestration fields. Its field set is closed
+`references` (`TomTodoReference`, held in `links.external`), `blocked_by`,
+`blocked_until`, `notes`, the authors, the dates and the orchestration fields
+(held in `workflow`). Its field set is closed
 and equal to the schema's, which the workspace script `_bin/check_todo_model.py`
 checks in both directions; `tomApplyDecisionRule` is the schema's rule that an
 open decision means `decision-needed`. Core keeps what is Webwork's: the C3
@@ -1290,9 +1291,10 @@ documents' sections included through a `WebworkDocumentResolver`, in tree
 order; a section the map holds and no slot reaches is not projected, and a pin
 resolves over the same scope.
 
-`TomTodoStatus` (`tom_todo_model` 2.x) has the workspace schema's seven
-values, `decision-needed` and `waiting-for-repeat` included (open statuses; a
-VTODO carries both as `NEEDS-ACTION`). A C3 item round-trips the repeat
+`TomTodoStatus` has the workspace schema's values, `decision-needed`,
+`failed`, `waiting-for-repeat`, `group` and `none` included (open statuses; a
+VTODO carries each of them, like `not-started` and `blocked`, as
+`NEEDS-ACTION`). A C3 item round-trips the repeat
 fields (`repeat`, `next_repeat`, `repeat_count`) with the rest of the shared
 model; nothing in Webwork computes the next repetition. The workspace script `_bin/check_todo_model.py` holds both
 enums and the field names to `_ai/schemas/yaml/todo.schema.json`, which this
@@ -1681,7 +1683,7 @@ rule.
   profile. In wave 1 no caller passes the setting: every render sanitizes
   against the default list, and the group is a reserved store whose first
   reader is the wave-4 publish and authoring flow.
-* **Publish root.** `webworkPublishRootRefusal(section)` refuses a password
+- **Publish root.** `webworkPublishRootRefusal(section)` refuses a password
   section as the root of a publish (D29 §11), for the wave-4 publish flow.
 
 `test/woneqr57_web_embed_reservation_test.dart` holds all of it, including 45

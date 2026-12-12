@@ -3,7 +3,7 @@
 Webwork's **todo (C3) and kanban (C4) content types** — the Flutter half of D8.
 
 The model half is not here, and that is the point. The todo itself,
-`TomTodo`, is the shared model of `tom_todo_model`; `WebworkTodoCodec`,
+`TomItem`, is the shared model of `tom_todo_model`; `WebworkTodoCodec`,
 `WebworkTodoIndex`, `WebworkBoard`, `WebworkBoardProjection` and
 `WebworkBoardDrop` live in `tom_webwork_core`,
 because core's own collaboration codec and search extractor read them and
