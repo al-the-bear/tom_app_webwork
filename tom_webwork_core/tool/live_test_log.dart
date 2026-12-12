@@ -104,7 +104,15 @@ List<LiveSuiteGroup> discoverLiveSuiteGroups(Directory workspaceRoot) {
   for (final package in packages.values) {
     final suites = discoverLiveSuites(
       Directory('${package.path}/test'),
-    ).map((path) => path.substring(package.path.length + 1)).toList();
+    )
+        // With `/` on every host: the suites are named on the command line and
+        // in the output that way, and `--file` matches them so.
+        .map(
+          (path) => path
+              .substring(package.path.length + 1)
+              .replaceAll(Platform.pathSeparator, '/'),
+        )
+        .toList();
     if (suites.isEmpty) continue;
     groups.add(
       LiveSuiteGroup(

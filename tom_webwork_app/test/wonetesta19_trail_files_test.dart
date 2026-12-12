@@ -10,6 +10,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_agentic/agent_sdk.dart';
@@ -35,19 +36,21 @@ void main() {
   testWidgets('WONETESTA19-A2: two sessions write their own files into the '
       'quest folder; the header names the file; Settings moves the directory '
       '[1012]', (tester) async {
+    // Joined with the host's separator: the header names the file as the
+    // writer joins it, `\` on Windows.
     final base = Directory(
-      '${Directory.current.path}/testlog/wonetesta19_trail_files',
+      p.join(Directory.current.path, 'testlog', 'wonetesta19_trail_files'),
     );
     if (base.existsSync()) base.deleteSync(recursive: true);
     addTearDown(() {
       if (base.existsSync()) base.deleteSync(recursive: true);
     });
-    final data = Directory('${base.path}/data')..createSync(recursive: true);
+    final data = Directory(p.join(base.path, 'data'))..createSync(recursive: true);
     // A quest-shaped folder (D36 §11): `overview.<folder>.md` beside the trail.
-    final quest = Directory('${base.path}/quests/demo')
+    final quest = Directory(p.join(base.path, 'quests', 'demo'))
       ..createSync(recursive: true);
-    File('${quest.path}/overview.demo.md').writeAsStringSync('# Demo\n');
-    final moved = Directory('${base.path}/elsewhere');
+    File(p.join(quest.path, 'overview.demo.md')).writeAsStringSync('# Demo\n');
+    final moved = Directory(p.join(base.path, 'elsewhere'));
 
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1;
@@ -97,8 +100,8 @@ void main() {
           .toList()
           .then((_) => ended++),
     );
-    final defaultFile = File('${quest.path}/live-trail.default.md');
-    final chatFile = File('${quest.path}/live-trail.chat.md');
+    final defaultFile = File(p.join(quest.path, 'live-trail.default.md'));
+    final chatFile = File(p.join(quest.path, 'live-trail.chat.md'));
     await waitFor(
       tester,
       () =>
@@ -153,7 +156,7 @@ void main() {
           .done
           .then((_) => movedEnded = true),
     );
-    final movedFile = File('${moved.path}/live-trail.default.md');
+    final movedFile = File(p.join(moved.path, 'live-trail.default.md'));
     await waitFor(
       tester,
       () =>
@@ -164,7 +167,7 @@ void main() {
     );
     expect(defaultFile.readAsStringSync(), isNot(contains('Again.')));
     expect(
-      File('${data.path}/${WebworkDeviceKeys.fileName}').readAsStringSync(),
+      File(p.join(data.path, WebworkDeviceKeys.fileName)).readAsStringSync(),
       contains('aiTrailDirectory'),
     );
   });

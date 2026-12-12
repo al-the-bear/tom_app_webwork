@@ -39,9 +39,10 @@ void main() {
       for (var i = 0; i < fixture.length; i++)
         if (fixture[i].trimRight().endsWith('// REPORTED')) i + 1,
     };
+    final fixtureDir = p.joinAll([core, ...p.posix.split(_fixture)]);
     final reported = {
       for (final finding in report.findings)
-        if (finding.path.contains(_fixture)) finding.line,
+        if (p.isWithin(fixtureDir, finding.path)) finding.line,
     };
     expect(expected, hasLength(4), reason: 'precondition: the fixture marks');
     expect(reported, expected);

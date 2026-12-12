@@ -70,6 +70,44 @@ void main() {
       );
     });
 
+    test('WONEPRPB18-1: a Windows path is cut at its last separator, `\\` or '
+        '`/`; a drive root stays the root', () {
+      // Cut at `/` alone, a Windows document had no separator and every
+      // folder on the machine shared the scope `.` (qim_fleet-1).
+      expect(
+        WebworkAnnotationScope.forDocument(
+                r'C:\Users\a\docs\handbook.webwork.kdbx')
+            .folder,
+        r'C:\Users\a\docs',
+      );
+      expect(
+        WebworkAnnotationScope.forDocument(r'C:\Users\a\docs\handbook.webwork\')
+            .folder,
+        r'C:\Users\a\docs',
+      );
+      expect(
+        WebworkAnnotationScope.forDocument(
+                r'C:\Users\a/ztmp\docs/handbook.webwork.zip')
+            .folder,
+        r'C:\Users\a/ztmp\docs',
+      );
+      expect(
+        WebworkAnnotationScope.forDocument(r'\\server\share\h.webwork.zip')
+            .folder,
+        r'\\server\share',
+      );
+      expect(
+        WebworkAnnotationScope.forDocument(r'C:\h.webwork.zip').folder,
+        r'C:\',
+      );
+      // Elsewhere a backslash is a character of a name, not a separator.
+      expect(
+        WebworkAnnotationScope.forDocument(r'/Users/a/odd\name.webwork.zip')
+            .folder,
+        '/Users/a',
+      );
+    });
+
     test('two documents in one folder derive the SAME scope', () {
       final a = WebworkAnnotationScope.forDocument('/d/one.webwork.kdbx');
       final b = WebworkAnnotationScope.forDocument('/d/two.webwork.zip');

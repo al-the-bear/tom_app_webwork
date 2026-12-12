@@ -50,6 +50,13 @@ WebworkDocument _doc() => WebworkDocument.of(
 Future<void> _settle() =>
     Future<void>.delayed(const Duration(milliseconds: 50));
 
+/// [name] in [dir], with the host's separator: the locator the module
+/// derives from a `file:` URI it is handed (`Uri.toFilePath`), so a key
+/// registered under it and a document opened through the URI are one locator
+/// on Windows too.
+String _in(Directory dir, String name) =>
+    '${dir.path}${Platform.pathSeparator}$name';
+
 void main() {
   late Directory dir;
   late String zip, bundle;
@@ -57,8 +64,8 @@ void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     dir = Directory.systemTemp.createTempSync('woneprpd128');
-    zip = '${dir.path}/handbook.webwork.zip';
-    bundle = '${dir.path}/notes.webwork';
+    zip = _in(dir, 'handbook.webwork.zip');
+    bundle = _in(dir, 'notes.webwork');
     final app = webworkForgeDefaultApp(WebworkForgeHosting.fresh());
     for (final locator in [zip, bundle]) {
       await app.lifecycle.save(

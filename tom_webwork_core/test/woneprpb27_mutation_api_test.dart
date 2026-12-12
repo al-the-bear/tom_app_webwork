@@ -254,7 +254,17 @@ void main() {
     test('WONEPRPB27-12: a field mutation stamps modified; preferences do not '
         '[0810]', () {
       final doc = documentWithRoot();
-      doc.createSection(id: 's1', type: WebworkSectionType.text);
+      // Stamped a minute ago, not by the clock: the write must move `modified`
+      // off a stamp the clock has passed. A section created a statement
+      // before the write can carry the write's own clock reading where the
+      // clock ticks coarsely (Windows, ~16 ms), which says nothing about the
+      // write.
+      doc.attachSection(WebworkSection(
+        id: 's1',
+        headline: '',
+        type: WebworkSectionType.text,
+        created: DateTime.now().subtract(const Duration(minutes: 1)),
+      ));
       final before = doc.sections['s1']!.modified;
       final rootBefore = doc.sections['root']!.modified;
 

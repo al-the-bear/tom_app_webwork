@@ -231,7 +231,11 @@ class WebworkLocalFileActions
 
   /// A folder as a location, named by its own name — what the user calls it.
   static TomStorageLocation _folderLocation(String folder) {
-    final name = folder.split(Platform.pathSeparator).last;
+    // On Windows `/` separates as well as `\`, and a folder can be written
+    // with either (`C:/Users/me/Notes` is a folder there too).
+    final name = folder
+        .split(Platform.isWindows ? RegExp(r'[\\/]') : RegExp('/'))
+        .last;
     return TomStorageLocation(
       displayName: name.isEmpty ? folder : name,
       locator: folder,

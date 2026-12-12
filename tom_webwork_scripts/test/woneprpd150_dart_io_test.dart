@@ -62,13 +62,15 @@ void main() {
     group('under `${profile.name}`', () {
       test('WONEPRPD150-1: a script writes and reads a file through dart:io '
           '[1001]', () async {
+        // Into the script's source as a raw string: a Windows path's `\`
+        // would otherwise be read as escapes.
         final path = '${scratch.path}/${profile.name}.txt';
         final result = await run(host, '''
 import 'dart:io';
 
 String main() {
-  File('$path').writeAsStringSync('written by ${profile.name}');
-  return File('$path').readAsStringSync();
+  File(r'$path').writeAsStringSync('written by ${profile.name}');
+  return File(r'$path').readAsStringSync();
 }
 ''', profile);
         expect(result.error?.message, isNull);

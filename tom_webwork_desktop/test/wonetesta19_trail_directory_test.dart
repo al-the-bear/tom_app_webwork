@@ -28,8 +28,10 @@ void main() {
     expect(resolve(setting: '/s', commandLine: '/c').toString(),
         '/s (set in settings)');
     expect(resolve(commandLine: '/c').toString(), '/c (from the command line)');
+    // The working directory is normalised, to `\home\u\project` on Windows.
     expect(resolve().toString(),
-        '/home/u/project (the directory the app was opened from)');
+        '${p.normalize('/home/u/project')} (the directory the app was opened '
+        'from)');
     expect(resolve(cwd: '/').toString(),
         "${p.join('/data', 'trails')} (the app's data directory)");
     expect(resolve(writable: false).rule, WebworkAiTrailDirectoryRule.appData);

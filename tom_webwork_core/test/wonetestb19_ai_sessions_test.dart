@@ -9,6 +9,7 @@
 ///     kept in memory reaches neither.
 library;
 
+import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
@@ -229,8 +230,9 @@ void main() {
       _run(trails, 'notes', 'r1', instruction: 'Elsewhere.');
       await writer.flush();
 
-      expect(writer.fileFor('garden'), '/w/quests/garden/live-trail.garden.md');
-      expect(writer.fileFor('notes'), '/trails/live-trail.notes.md');
+      expect(writer.fileFor('garden'),
+          p.join('/w/quests/garden', 'live-trail.garden.md'));
+      expect(writer.fileFor('notes'), p.join('/trails', 'live-trail.notes.md'));
       expect(
         await quest.readString('live-trail.garden.md'),
         contains('> User: Summarize the plan.'),

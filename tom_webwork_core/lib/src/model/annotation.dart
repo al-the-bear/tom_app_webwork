@@ -301,9 +301,19 @@ class WebworkAnnotationScope {
   ///
   /// A `git:` locator is cut inside its repository path, never inside its URL:
   /// a document at the root of `git:<url>::doc` is in the folder `git:<url>::`.
+  ///
+  /// A Windows path (`C:\…`, `C:/…`, `\\server\share\…`) is cut at its last
+  /// `\` or `/`, both being separators there; every other locator at its last
+  /// `/` alone. Cut at `/` only, a Windows document had no separator, and every
+  /// folder on the machine shared the one scope `.`.
   factory WebworkAnnotationScope.forDocument(String documentLocator) {
+    final windows = _windowsPath.hasMatch(documentLocator);
+    bool separatorAt(String s, int i) =>
+        s[i] == '/' || (windows && s[i] == r'\');
     var locator = documentLocator;
-    while (locator.length > 1 && locator.endsWith('/')) {
+    while (locator.length > 1 &&
+        separatorAt(locator, locator.length - 1) &&
+        !(windows && locator.length == 3 && locator[1] == ':')) {
       locator = locator.substring(0, locator.length - 1);
     }
     final git = webworkGitLocatorParts(locator);
@@ -313,14 +323,26 @@ class WebworkAnnotationScope {
         '${git.repository}::${cut < 0 ? '' : git.path.substring(0, cut)}',
       );
     }
-    final cut = locator.lastIndexOf('/');
+    var cut = locator.lastIndexOf('/');
+    if (windows) {
+      final backslash = locator.lastIndexOf(r'\');
+      if (backslash > cut) cut = backslash;
+    }
     // No separator at all: a bare filename in the working directory, whose
     // folder is that directory. '.' keeps it a valid key rather than ''.
     if (cut < 0) return const WebworkAnnotationScope('.');
     // A root-relative document keeps the root itself as its folder.
-    if (cut == 0) return const WebworkAnnotationScope('/');
+    if (cut == 0) return WebworkAnnotationScope(locator.substring(0, 1));
+    // A document at a drive's root keeps the drive root (`C:\`), not `C:`,
+    // which names the drive's current directory.
+    if (windows && cut == 2 && locator[1] == ':') {
+      return WebworkAnnotationScope(locator.substring(0, 3));
+    }
     return WebworkAnnotationScope(locator.substring(0, cut));
   }
+
+  /// A Windows path: a drive letter and a separator, or a UNC `\\` prefix.
+  static final _windowsPath = RegExp(r'^([A-Za-z]:[\\/]|\\\\)');
 
   @override
   bool operator ==(Object other) =>

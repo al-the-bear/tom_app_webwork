@@ -86,6 +86,13 @@ Future<Uint8List> _keePassDatabase() async {
   return file.save();
 }
 
+/// [name] in [dir], with the host's separator: the locator the module
+/// derives from a `file:` URI it is handed (`Uri.toFilePath`), so a key
+/// registered under it and a document opened through the URI are one locator
+/// on Windows too.
+String _in(Directory dir, String name) =>
+    '${dir.path}${Platform.pathSeparator}$name';
+
 void main() {
   late Directory dir;
   late String bundle, zip, kdbx, keePass;
@@ -94,10 +101,10 @@ void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     dir = tomWorkspaceZtmp().createTempSync('woneqr50-claim-');
-    bundle = '${dir.path}/notes.webwork';
-    zip = '${dir.path}/handbook.webwork.zip';
-    kdbx = '${dir.path}/vault.webwork.kdbx';
-    keePass = '${dir.path}/passwords.webwork.kdbx';
+    bundle = _in(dir, 'notes.webwork');
+    zip = _in(dir, 'handbook.webwork.zip');
+    kdbx = _in(dir, 'vault.webwork.kdbx');
+    keePass = _in(dir, 'passwords.webwork.kdbx');
 
     final hosting = WebworkForgeHosting.fresh();
     await hosting.keys.registerOverride(

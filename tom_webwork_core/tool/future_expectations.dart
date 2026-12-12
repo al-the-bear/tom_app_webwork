@@ -106,9 +106,9 @@ class FutureExpectationReport {
 /// Scans the `test/` and `integration_test/` trees of [packageRoots].
 ///
 /// Each root is a package directory with its own package config; the
-/// analyzer gives each its own context. A file whose path contains one of
-/// [excluding] is skipped — that is how the fixture this check is tested
-/// against stays out of the corpus it is run over.
+/// analyzer gives each its own context. A file whose path, written with `/`,
+/// contains one of [excluding] is skipped — that is how the fixture this check
+/// is tested against stays out of the corpus it is run over.
 Future<FutureExpectationReport> findFutureExpectations(
   List<String> packageRoots, {
   List<String> excluding = const [],
@@ -130,7 +130,10 @@ Future<FutureExpectationReport> findFutureExpectations(
             !p.isWithin('integration_test', relative)) {
           continue;
         }
-        if (excluding.any(path.contains)) continue;
+        // The fragments are written with `/`, as everywhere in this tool;
+        // the analyzer's path has the host's separator.
+        final slashed = path.replaceAll(p.separator, '/');
+        if (excluding.any(slashed.contains)) continue;
         final result = await context.currentSession.getResolvedUnit(path);
         if (result is! ResolvedUnitResult) continue;
         files[root] = (files[root] ?? 0) + 1;
