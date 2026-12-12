@@ -1486,10 +1486,10 @@ packages:
     dependency: transitive
     description:
       name: tom_build_base
-      sha256: "811fde357543147f9efe88f8a1f3c9e982e518ab920db65fe7e7d7b6c071fce1"
+      sha256: "67597706f600a11b07d37a4870a0d1bbea5747dbee39e58934b98cdb0f6e6749"
       url: "https://pub.dev"
     source: hosted
-    version: "2.60.1"
+    version: "2.61.1"
   tom_calendar_model:
     dependency: transitive
     description:
@@ -1531,14 +1531,14 @@ packages:
       path: "../../tom_ai/core/tom_core_kernel"
       relative: true
     source: path
-    version: "1.15.1"
+    version: "1.15.2"
   tom_core_kernel_base:
     dependency: transitive
     description:
       path: "../../tom_ai/core/tom_core_kernel_base"
       relative: true
     source: path
-    version: "1.1.0"
+    version: "1.2.0"
   tom_core_message_bus:
     dependency: transitive
     description:
@@ -1593,10 +1593,10 @@ packages:
     dependency: transitive
     description:
       name: tom_d4rt
-      sha256: f10d64c23801fc1bf141ed0d70739fd50751bd35dcf0e078c6bdd566232d76f6
+      sha256: f270f1f72397fb615736539656ff757b937c48e1045633fd974497f779978d53
       url: "https://pub.dev"
     source: hosted
-    version: "1.292.0"
+    version: "1.294.0"
   tom_d4rt_dcli:
     dependency: transitive
     description:
@@ -2063,14 +2063,14 @@ packages:
       path: "../../tom_ai/ai_build/tom_som_dart_runtime"
       relative: true
     source: path
-    version: "1.29.0"
+    version: "1.30.0"
   tom_som_dart_v0:
     dependency: transitive
     description:
       path: "../../tom_ai/ai_build/tom_som_dart_v0"
       relative: true
     source: path
-    version: "1.23.2"
+    version: "1.23.3"
   tom_spec_engine:
     dependency: transitive
     description:
