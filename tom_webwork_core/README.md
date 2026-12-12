@@ -590,7 +590,7 @@ so a print and the page put each embed in one place. A body that marks the
 place of a reference projects an unexpanded `WebworkEmbedBlock` there and the
 visitor expands it there: a text body at its `webwork_embed` block; a sheet at
 its **section cell**, in the one form a table allows — the cell shows the
-reference label, `↳ ` and the section's headline (the reference as written when
+reference label, `↳` and a space, and the section's headline (the reference as written when
 it does not resolve), and the section follows **immediately after the table**,
 before anything else of the host, in row-major cell order (D7 §7); a script at
 its `// webwork:embed` **marker**, which splits the fence — the code before is
@@ -1192,13 +1192,13 @@ saving document references there), and `deep` or `shallow` per source — plus
 the resolver it reads the sources through and whether the saving document is
 encrypted.
 
-* **Collect.** `shallow` takes exactly the selected sections; `deep` follows
+- **Collect.** `shallow` takes exactly the selected sections; `deep` follows
   them through child slots **and** body references — `webwork_embed` blocks,
   sheet section cells, script markers (`webworkOutgoingRefs`).
-* **Dedupe.** A UUID the saving document already holds, or one an earlier
+- **Dedupe.** A UUID the saving document already holds, or one an earlier
   integration in the same set copied, is kept as it is: the existing copy wins
   and is never overwritten (`dedupedIds`).
-* **Rewrite.** Every reference is resolved from the document that holds it.
+- **Rewrite.** Every reference is resolved from the document that holds it.
   A reference to a collected section becomes `#<uuid>` — a slot and the body
   reference beside it together (`webworkRemapBodyRefs`, the rewriter template
   stamping uses too). From a copy, a reference to an uncollected section of
@@ -1206,10 +1206,10 @@ encrypted.
   external with its locator re-relativized against the saving document
   (`webworkRelativeLocator`); one back into the saving document becomes
   internal.
-* **Passwords.** A plaintext document never takes a password section (D10
+- **Passwords.** A plaintext document never takes a password section (D10
   §3.4): it stays an external reference and is reported in `keptExternal` as
   "kept external: passwords cannot be integrated into a plaintext document".
-* **One act.** The whole set is one undo group. Every source, selected section
+- **One act.** The whole set is one undo group. Every source, selected section
   and backend is checked before the first write — `WebworkIntegrationRefused`
   for a source that cannot be read or a selection that is not referenced,
   `WebworkReferenceRefused` for a source on another storage backend — and any
@@ -1646,14 +1646,14 @@ writes one (`TextView.insertBlock` refuses it). A stored one is read safely
 everywhere, and the wave-4 authoring and publishing flows add a surface and no
 rule.
 
-* **Model.** `webworkWebEmbedBlockProblem` holds a block to D29 §9.2: `mode`
+- **Model.** `webworkWebEmbedBlockProblem` holds a block to D29 §9.2: `mode`
   `html` or `iframe`, exactly the matching one of `html` / `src`, a string
   `caption`, and an `iframe` `src` that is absolute `https`, has no user info
   or port, and names a host on `publishing.embedHosts` exactly. A block that
   fails is **kept as stored** and projects as a
   `WebworkMarkerKind.invalidWebEmbed` marker that names the problem and never
   echoes the stored values.
-* **Sanitizer.** `webworkSanitizeEmbedHtml` is pure Dart with no dependency,
+- **Sanitizer.** `webworkSanitizeEmbedHtml` is pure Dart with no dependency,
   because it does not trust its parse: it rebuilds the fragment from the
   tokens it kept — allowlisted tag names spelled by itself, allowlisted
   attributes, every value quoted and escaped, every text character escaped —
@@ -1668,7 +1668,7 @@ rule.
   **on render** (the projection sanitizes again and warns on the stream when
   that removed anything). `WebworkWebEmbedBlock` has a private constructor;
   `WebworkWebEmbedBlock.sanitize` is the only way to make one.
-* **Per target.** The visitor decides once, through
+- **Per target.** The visitor decides once, through
   `WebworkSerializeTarget.rendersLiveEmbeds`: print, presentation and
   htmlSite keep the sanitized embed (a `<figure class="webwork-web-embed">`
   in the HTML flavor); clipboard, office and the model context get its
@@ -1676,7 +1676,7 @@ rule.
   text), and `webworkWebEmbedOfflineNote`. No emitter and no projection knows
   the target, so there is no second walk. The app's read-only body draws the
   degrade form.
-* **Hosts.** `WebworkPublishingSettings.embedHosts` (the D3 §1.2 `publishing`
+- **Hosts.** `WebworkPublishingSettings.embedHosts` (the D3 §1.2 `publishing`
   group) is the whole iframe allowlist, `webworkDefaultEmbedHosts` when
   absent; an empty list admits no iframe. `webworkRenderPrint` and
   `webworkRenderBackendStream` take `embedHosts` and pass it through the
