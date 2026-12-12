@@ -14,6 +14,8 @@ library;
 
 import 'dart:ui' show AppExitResponse;
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_agentic/agent_sdk.dart';
@@ -466,7 +468,7 @@ void main() {
         },
       );
     }
-  });
+  }, skip: _goldensOffMacOs);
 }
 
 /// A transport that answers, without a process or a port.
@@ -518,3 +520,10 @@ class _Choice implements WebworkFormulaBackendChoice {
   @override
   Future<bool> select(String id) async => true;
 }
+
+/// The goldens are baselined on macOS, with its fonts (`loadTomGoldenFonts`
+/// reads the system's symbol face): elsewhere they are skipped, as CI's `:ui`
+/// stage runs goldens on macOS only.
+final Object _goldensOffMacOs = Platform.isMacOS
+    ? false
+    : 'the goldens are baselined on macOS only';

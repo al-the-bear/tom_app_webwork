@@ -452,5 +452,12 @@ void main() {
         await hosted.close(tester);
       },
     );
-  });
+  }, skip: _goldensOffMacOs);
 }
+
+/// The goldens are baselined on macOS, with its fonts (`loadTomGoldenFonts`
+/// reads the system's symbol face): elsewhere they are skipped, as CI's `:ui`
+/// stage runs goldens on macOS only.
+final Object _goldensOffMacOs = Platform.isMacOS
+    ? false
+    : 'the goldens are baselined on macOS only';
