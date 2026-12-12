@@ -54,8 +54,9 @@ void main() {
 }
 ''');
     expect(messages(), hasLength(1));
+    // The audit names files with / on every host.
     expect(messages().single,
-        contains(p.join('tom_webwork_core', 'test', 'spec_test.dart:4')));
+        contains('tom_webwork_core/test/spec_test.dart:4'));
     expect(messages().single, contains('workspace script'));
   });
 

@@ -51,9 +51,12 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
     scratch = tomWorkspaceZtmp().createTempSync('wonecmpc33-webforge-');
-    workspace = Directory('${scratch.path}/workspace')..createSync();
+    // Host separators: the session keys a document opened through Forge by
+    // its file path on this host (Uri.file), `\` on Windows.
+    workspace = Directory('${scratch.path}${Platform.pathSeparator}workspace')
+      ..createSync();
     data = Directory('${scratch.path}/app-support')..createSync();
-    zip = '${workspace.path}/handbook.webwork.zip';
+    zip = '${workspace.path}${Platform.pathSeparator}handbook.webwork.zip';
     final app = webworkForgeDefaultApp(WebworkForgeHosting.fresh());
     await app.lifecycle.save(WebworkOpenDocument(
       locator: zip,
@@ -191,18 +194,30 @@ void main() {
   });
 
   group('WONECMPC33-2 the launch', () {
+    // Absolute paths of this host: the launch makes every path absolute here.
+    final separator = Platform.pathSeparator;
+    final w = tomWorkspaceZtmp().path;
+    final notes = '$w${separator}notes';
+    final document = '$notes${separator}a.webwork.zip';
+
     test('a folder named by --workspace, the rest files to open', () {
-      final launch = WebforgeLaunch.parse(
-          ['--workspace=/w/notes', '/w/notes/a.webwork.zip', '-v']);
-      expect(launch.workspace!.path, '/w/notes');
-      expect(launch.documents, ['/w/notes/a.webwork.zip']);
-      expect(WebforgeLaunch.parse(['--workspace', '/w']).workspace!.path, '/w');
+      final launch =
+          WebforgeLaunch.parse(['--workspace=$notes', document, '-v']);
+      expect(launch.workspace!.path, notes);
+      expect(launch.documents, [document]);
+      expect(WebforgeLaunch.parse(['--workspace', w]).workspace!.path, w);
     });
 
     test('files without a folder open in the first file\'s folder', () {
-      final launch = WebforgeLaunch.parse(['/w/notes/a.webwork.zip']);
-      expect(launch.workspace!.path, '/w/notes');
+      final launch = WebforgeLaunch.parse([document]);
+      expect(launch.workspace!.path, notes);
     });
+
+    test('a path written with / is one of this host', () {
+      final launch = WebforgeLaunch.parse(['$w/notes/a.webwork.zip']);
+      expect(launch.documents, [document]);
+      expect(launch.workspace!.path, notes);
+    }, testOn: 'windows');
 
     test('nothing shows the welcome page', () {
       final launch = WebforgeLaunch.parse(const []);

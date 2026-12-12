@@ -116,7 +116,9 @@ void main() {
     test('WONETESTA20-C2: every file is relative to the quest folder; the '
         'extension session reads its single-file shape; Current Prompt reads '
         'the bucket [1012]', () {
-      const q = '/w/quests/demo';
+      // A quest folder of this host: the files are joined with its separator.
+      final w = p.join(p.separator, 'w');
+      final q = p.join(w, 'quests', 'demo');
       String f(WebworkQuestLogTab t,
               {String session = 'default',
               WebworkCurrentPromptVariant? variant}) =>
@@ -124,29 +126,30 @@ void main() {
                   session: session,
                   variant: variant ?? webworkCurrentPromptVariants.first)!
               .path;
-      expect(f(WebworkQuestLogTab.mdTrail), '$q/live-trail.default.md');
+      expect(f(WebworkQuestLogTab.mdTrail), p.join(q, 'live-trail.default.md'));
       expect(f(WebworkQuestLogTab.trail, session: 'chat'),
-          '$q/live-trail.chat.md');
+          p.join(q, 'live-trail.chat.md'));
       expect(
           f(WebworkQuestLogTab.trail, session: webworkQuestExtensionSession),
-          '$q/live-trail.md');
+          p.join(q, 'live-trail.md'));
       expect(f(WebworkQuestLogTab.prompts, session: 'chat'),
-          '$q/history/demo.chat.prompts.md');
+          p.join(q, 'history', 'demo.chat.prompts.md'));
       expect(
           f(WebworkQuestLogTab.answers, session: webworkQuestExtensionSession),
-          '$q/history/demo.anthropic.answers.md');
-      expect(f(WebworkQuestLogTab.progress), '$q/progress.demo.md');
-      expect(f(WebworkQuestLogTab.notes), '$q/quest-notes.demo.md');
-      expect(f(WebworkQuestLogTab.refresh), '$q/quest_refresh.demo.md');
+          p.join(q, 'history', 'demo.anthropic.answers.md'));
+      expect(f(WebworkQuestLogTab.progress), p.join(q, 'progress.demo.md'));
+      expect(f(WebworkQuestLogTab.notes), p.join(q, 'quest-notes.demo.md'));
+      expect(f(WebworkQuestLogTab.refresh), p.join(q, 'quest_refresh.demo.md'));
       expect(f(WebworkQuestLogTab.docUpdate),
-          '$q/quest_documentation_update.demo.md');
-      expect(f(WebworkQuestLogTab.questions), '$q/questions.demo.md');
+          p.join(q, 'quest_documentation_update.demo.md'));
+      expect(f(WebworkQuestLogTab.questions), p.join(q, 'questions.demo.md'));
       expect(
           f(WebworkQuestLogTab.currentPrompt,
               variant: const WebworkCurrentPromptVariant(
                   WebworkCurrentPromptSource.queue,
                   WebworkCurrentPromptPart.system)),
-          '/w/trail/anthropic/demo/current_prompt.queue.system.md');
+          p.join(w, 'trail', 'anthropic', 'demo',
+              'current_prompt.queue.system.md'));
       expect(webworkQuestLogFile(q, WebworkQuestLogTab.todos), isNull);
       expect([for (final v in webworkCurrentPromptVariants) v.label], [
         'Chat Literal Prompt', 'Chat User Prompt', 'Chat System Prompt',

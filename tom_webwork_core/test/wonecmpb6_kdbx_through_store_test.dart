@@ -100,8 +100,10 @@ void main() {
       'tom_webwork_core/tool/x.dart': "export 'package:tom_kdbx/kdbx.dart';\n",
     });
     final text = messages(root);
-    expect(text, contains(p.join('lib', 'src', 'x.dart')));
-    expect(text, contains(p.join('test', 'x_test.dart')));
+    // The audit names files with / on every host.
+    expect(text, contains('tom_webwork_core/lib/src/x.dart'));
+    expect(text, contains('tom_webwork_core/test/x_test.dart'));
+    expect(text, contains('tom_webwork_core/tool/x.dart'));
     expect(text, contains('package:tom_kdbx/kdbx.dart'));
   });
 

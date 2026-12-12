@@ -130,7 +130,8 @@ class WebforgeLaunch {
 
   /// Reads [arguments]: `--workspace=<folder>` (or `--workspace <folder>`)
   /// names the folder; every other argument is a file to open. With files and
-  /// no folder, the folder is the first file's.
+  /// no folder, the folder is the first file's. Every path comes back absolute
+  /// on this host, with its separators (see [_hostPath]).
   factory WebforgeLaunch.parse(List<String> arguments) {
     String? workspace;
     final documents = <String>[];
@@ -145,12 +146,28 @@ class WebforgeLaunch {
       }
     }
     if (workspace == null && documents.isNotEmpty) {
-      workspace = File(documents.first).absolute.parent.path;
+      workspace = File(_hostPath(documents.first)).parent.path;
     }
     return WebforgeLaunch(
-      workspace: workspace == null ? null : Directory(workspace),
-      documents: [for (final d in documents) File(d).absolute.path],
+      workspace: workspace == null ? null : Directory(_hostPath(workspace)),
+      documents: [for (final d in documents) _hostPath(d)],
     );
+  }
+
+  /// [path] made absolute on this host. On Windows a command line may name a
+  /// file with `/` or root-relative (`/notes/a.webwork.zip`, on the current
+  /// directory's drive): dart:io's `absolute` would prefix the current
+  /// directory to it as it stands (`T:\app\/notes/a.webwork.zip`), so the
+  /// separators become `\` and a root-relative path takes the current drive.
+  static String _hostPath(String path) {
+    if (!Platform.isWindows) return File(path).absolute.path;
+    final windows = path.replaceAll('/', r'\');
+    if (windows.startsWith(r'\') && !windows.startsWith(r'\\')) {
+      final drive =
+          RegExp(r'^[A-Za-z]:').firstMatch(Directory.current.path)?.group(0);
+      if (drive != null) return '$drive$windows';
+    }
+    return File(windows).absolute.path;
   }
 }
 
