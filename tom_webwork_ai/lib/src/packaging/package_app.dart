@@ -92,6 +92,9 @@ Future<int> webworkPackageDesktopApp(
       ['build', platform, '--release'],
       workingDirectory: app,
       mode: ProcessStartMode.inheritStdio,
+      // On Windows `flutter` is `flutter.bat`, which CreateProcess does not
+      // start by name; the arguments are constants.
+      runInShell: Platform.isWindows,
     );
     final code = await build.exitCode;
     if (code != 0) return code;

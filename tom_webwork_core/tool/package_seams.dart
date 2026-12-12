@@ -760,7 +760,7 @@ List<SeamViolation> auditKdbxThroughStore(String webworkRoot) {
   final violations = <SeamViolation>[];
   var coreTakesStore = false;
   for (final pubspec in _packagesUnder(webworkRoot)) {
-    final where = p.relative(pubspec.directory, from: webworkRoot);
+    final where = _relative(pubspec.directory, from: webworkRoot);
     if (pubspec.name == 'tom_webwork_core' &&
         pubspec.runtimeDependencies.contains(kdbxStorePackage)) {
       coreTakesStore = true;
@@ -783,7 +783,7 @@ List<SeamViolation> auditKdbxThroughStore(String webworkRoot) {
         violations.add(
           SeamViolation(
             'KDBX-STORE',
-            '${p.relative(file.path, from: webworkRoot)} imports $uri; ask '
+            '${_relative(file.path, from: webworkRoot)} imports $uri; ask '
                 '$kdbxStorePackage for the operation instead (a test reaches '
                 'other clients\' moves through '
                 'package:$kdbxStorePackage/testing.dart).',
@@ -1100,7 +1100,7 @@ List<SeamViolation> auditWritePath(String webworkRoot) {
         violations.add(
           SeamViolation(
             'S8',
-            '${pubspec.name}/${p.relative(path, from: pubspec.directory)} writes '
+            '${pubspec.name}/${_relative(path, from: pubspec.directory)} writes '
                 'a section field directly (${offenders.join(', ')}). Every write '
                 'goes through the D2 §2.3 mutation API, which is what makes the '
                 '§8.2 event, the `modified` stamp and the §7 inverse properties '
@@ -1189,7 +1189,7 @@ List<SeamViolation> auditSectionHost(String webworkRoot) {
         violations.add(
           SeamViolation(
             'SECTION-HOST',
-            '${p.relative(file.path, from: webworkRoot)}:$lineNumber reaches '
+            '${_relative(file.path, from: webworkRoot)}:$lineNumber reaches '
                 "the shell's state. A section frame or body reaches the "
                 'application only through WebworkSectionEditorHost (its render '
                 "scope's host, or WebworkSectionEditorHost.of above the "
@@ -1283,7 +1283,7 @@ List<SeamViolation> auditReversalPath(String webworkRoot) {
           violations.add(
             SeamViolation(
               'S8-R',
-              '${pubspec.name}/${p.relative(path, from: pubspec.directory)}:'
+              '${pubspec.name}/${_relative(path, from: pubspec.directory)}:'
                   '$lineNumber type-tests the concrete WebworkUndoStack. A '
                   "surface records through the document's recorder "
                   '(WebworkMutationRecorder: record, recordAnnotation, group), '
@@ -1296,7 +1296,7 @@ List<SeamViolation> auditReversalPath(String webworkRoot) {
       violations.add(
         SeamViolation(
           'S8-R',
-          '${pubspec.name}/${p.relative(path, from: pubspec.directory)} declares '
+          '${pubspec.name}/${_relative(path, from: pubspec.directory)} declares '
               'a callback that hands a mutation out (line(s) '
               '${offenders.join(', ')}). The inverse of a §2.3 write reaches the '
               "document's recorder on its own; a second handle on the same "
@@ -1389,7 +1389,7 @@ List<SeamViolation> _auditNonRecordingWrites(String webworkRoot) {
         violations.add(
           SeamViolation(
             'S8',
-            '${pubspec.name}/${p.relative(path, from: pubspec.directory)} calls '
+            '${pubspec.name}/${_relative(path, from: pubspec.directory)} calls '
                 'a write that records nothing (${offenders.join(', ')}). Those '
                 'are the load path, the merge and the body of an undo; anything '
                 'else builds a document with WebworkDocument.of or writes through '
@@ -1496,7 +1496,7 @@ List<SeamViolation> _auditInverseConstruction(String webworkRoot) {
         violations.add(
           SeamViolation(
             'S8',
-            '${pubspec.name}/${p.relative(path, from: pubspec.directory)} '
+            '${pubspec.name}/${_relative(path, from: pubspec.directory)} '
                 'constructs a WebworkMutation (line(s) ${offenders.join(', ')}). '
                 'The §2.3 API computes the inverse of a write at the moment it '
                 'has the information; one minted anywhere else is an undo entry '
@@ -1607,7 +1607,7 @@ List<SeamViolation> auditFramingVocabulary(String webworkRoot) {
     if (!lib.existsSync()) continue;
     for (final file in lib.listSync(recursive: true).whereType<File>()) {
       if (!file.path.endsWith('.dart')) continue;
-      if (!p.relative(file.path, from: lib.path).contains('script')) continue;
+      if (!_relative(file.path, from: lib.path).contains('script')) continue;
       files.add(p.normalize(file.path));
     }
   }
@@ -1634,7 +1634,7 @@ List<SeamViolation> auditFramingVocabulary(String webworkRoot) {
           violations.add(
             SeamViolation(
               'D32-4.3.2',
-              '${p.relative(path, from: webworkRoot)}:$lineNumber claims '
+              '${_relative(path, from: webworkRoot)}:$lineNumber claims '
                   'containment via "$banned". A preference set is not a sandbox '
                   '(D-D32-5): say which paths were not registered, never that '
                   'the script was prevented from anything.',
@@ -1823,7 +1823,7 @@ List<SeamViolation> auditAnnotationBackendChoice(String webworkRoot) {
       violations.add(
         SeamViolation(
           'D11-5',
-          '$name/${p.relative(p.normalize(file.path), from: pubspec.directory)} '
+          '$name/${_relative(p.normalize(file.path), from: pubspec.directory)} '
               'names ${offenders.join(', ')}. Choosing which backend holds a '
               "folder's annotations, and which container they converge through, "
               'is a composition-root decision (D11 §5, §2): the controller takes '
@@ -1890,7 +1890,7 @@ List<SeamViolation> auditSingleWalk(String webworkRoot) {
       violations.add(
         SeamViolation(
           'S10',
-          '${pubspec.name}/${p.relative(path, from: pubspec.directory)} names '
+          '${pubspec.name}/${_relative(path, from: pubspec.directory)} names '
               '$walker. D5 §7: backends do not re-implement the walk, and a '
               'backend that holds the walker is one edit from a second walk with '
               'a second profile. Call `webworkRenderPrint` or '
@@ -1995,7 +1995,7 @@ List<SeamViolation> auditPasswordExclusion(String webworkRoot) {
       violations.add(
         SeamViolation(
           'S9',
-          '${p.relative(file.path, from: webworkRoot)} compares a section type '
+          '${_relative(file.path, from: webworkRoot)} compares a section type '
               'against password. This tree produces content from a section, so '
               'the question is whether the content is withheld: ask '
               '`$predicate(section)`, which is the one place that is decided.',
@@ -2168,7 +2168,7 @@ List<SeamViolation> auditClosedBlockSet(String webworkRoot) {
       if (p.equals(file.path, home.path)) continue;
       final source = stripDartComments(file.readAsStringSync());
       final where =
-          '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)}';
+          '${pubspec.name}/${_relative(file.path, from: pubspec.directory)}';
       // A file that reads `package:markdown`'s AST switches on HTML element
       // and attribute names — `table`, `code`, `href` — which share spelling
       // with D6 members and nothing else. It is a different vocabulary, and
@@ -2279,7 +2279,7 @@ List<SeamViolation> auditTestSupportSharing(
           violations.add(
             SeamViolation(
               'TEST-SHARE',
-              '${p.relative(file.path, from: webworkRoot)} reaches into another '
+              '${_relative(file.path, from: webworkRoot)} reaches into another '
                   "package's test tree (`$uri`). Move what it needs to "
                   'tom_test_support, to the testing.dart of the package whose '
                   'port it stands in for, or — a Webwork fixture — to '
@@ -2313,7 +2313,7 @@ List<SeamViolation> auditTestSupportSharing(
     for (final file in lib.listSync(recursive: true).whereType<File>()) {
       if (!file.path.endsWith('.dart')) continue;
       final source = stripDartComments(file.readAsStringSync());
-      final relative = p.relative(file.path, from: webworkRoot);
+      final relative = _relative(file.path, from: webworkRoot);
       for (final support in testSupportPackages) {
         if (source.contains('package:$support/')) {
           violations.add(
@@ -2547,7 +2547,7 @@ List<SeamViolation> auditContextAcrossAwait(String webworkRoot) {
         violations.add(
           SeamViolation(
             'CONTEXT-GAP',
-            '${p.relative(file.path, from: webworkRoot)}:${found.useLine} reads '
+            '${_relative(file.path, from: webworkRoot)}:${found.useLine} reads '
                 'the context after the await on line ${found.awaitLine} — '
                 '`${found.text}`. Resolve what is needed before the await, or '
                 'check `mounted` first.',
@@ -2802,7 +2802,7 @@ List<SeamViolation> auditCalendarModelHome(
         violations.add(
           SeamViolation(
             'CAL-HOME',
-            '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)} '
+            '${pubspec.name}/${_relative(file.path, from: pubspec.directory)} '
                 'declares $name; the calendar model lives in tom_calendar_model '
                 'as $shared, and Webwork consumes it.',
           ),
@@ -2932,7 +2932,7 @@ List<SeamViolation> auditTodoModelHome(
         violations.add(
           SeamViolation(
             'TODO-HOME',
-            '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)} '
+            '${pubspec.name}/${_relative(file.path, from: pubspec.directory)} '
                 'declares $name; the todo model lives in tom_todo_model '
                 'and the todo widgets in tom_todo_ui as $shared, and '
                 'Webwork consumes them.',
@@ -3080,7 +3080,7 @@ List<SeamViolation> auditFileSystemHome(
         violations.add(
           SeamViolation(
             'FILES-HOME',
-            '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)} '
+            '${pubspec.name}/${_relative(file.path, from: pubspec.directory)} '
                 'declares $name; the file system lives in tom_file_system and '
                 'tom_file_session as $shared, and Webwork consumes it.',
           ),
@@ -3220,7 +3220,7 @@ List<SeamViolation> auditFileEditorHome(
         violations.add(
           SeamViolation(
             'EDITORS-HOME',
-            '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)} '
+            '${pubspec.name}/${_relative(file.path, from: pubspec.directory)} '
                 'declares $name; the file editors live in tom_file_editors as '
                 '$shared, and Webwork hosts them.',
           ),
@@ -3356,7 +3356,7 @@ List<SeamViolation> auditUiHelperHome(
           violations.add(
             SeamViolation(
               'UI-HOME',
-              '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)} '
+              '${pubspec.name}/${_relative(file.path, from: pubspec.directory)} '
                   'declares $name; the UI helpers live in the Tom UI modules as '
                   '$shared, and Webwork uses them.',
             ),
@@ -3533,7 +3533,7 @@ List<SeamViolation> auditTestSupportHome(
           violations.add(
             SeamViolation(
               'TESTSUPPORT-HOME',
-              '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)} '
+              '${pubspec.name}/${_relative(file.path, from: pubspec.directory)} '
                   'declares $name; the shared test support has it as '
                   '$shared, and Webwork uses that.',
             ),
@@ -3654,7 +3654,7 @@ List<SeamViolation> auditToolingHome(String webworkRoot, String workspaceRoot) {
           violations.add(
             SeamViolation(
               'TOOLING-HOME',
-              '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)} '
+              '${pubspec.name}/${_relative(file.path, from: pubspec.directory)} '
                   'declares ${d.name}; the tooling has it as $shared, and '
                   'Webwork uses it.',
             ),
@@ -3786,7 +3786,7 @@ List<SeamViolation> auditD4rtHostHome(
           violations.add(
             SeamViolation(
               'D4RT-HOST-HOME',
-              '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)} '
+              '${pubspec.name}/${_relative(file.path, from: pubspec.directory)} '
                   'declares ${d.name}; the shared packages have it as '
                   '$shared, and Webwork uses it.',
             ),
@@ -4154,7 +4154,7 @@ List<SeamViolation> auditFormulaCatalogDispatch(
         violations.add(
           SeamViolation(
             'S28',
-            '$package/${p.relative(file.path, from: p.dirname(libPath))} '
+            '$package/${_relative(file.path, from: p.dirname(libPath))} '
                 'branches on the catalog name "$name". The 24 D7 §3.1 '
                 'functions live once, in $formulaCatalogHome, and every caller '
                 'dispatches through formulaCatalog — a second branch is the '
@@ -4228,7 +4228,7 @@ List<SeamViolation> auditScriptToolSet(String webworkRoot) {
     for (final file in lib.listSync(recursive: true).whereType<File>()) {
       if (!file.path.endsWith('.dart')) continue;
       scanned++;
-      final relative = p.relative(file.path, from: pubspec.directory);
+      final relative = _relative(file.path, from: pubspec.directory);
       final source = stripDartComments(file.readAsStringSync());
       if (source.contains(scriptToolSetSymbol)) derivedSeen = true;
       if (!RegExp('\\b$fullToolSetSymbol\\b').hasMatch(source)) continue;
@@ -4444,7 +4444,7 @@ List<SeamViolation> auditTestRootDerivation(
           ..sort((a, b) => a.path.compareTo(b.path));
     for (final file in files) {
       scanned++;
-      final relative = p.relative(file.path, from: webworkRoot);
+      final relative = _relative(file.path, from: webworkRoot);
       for (final found in upwardPathDerivations(file.readAsStringSync())) {
         violations.add(
           SeamViolation(
@@ -4585,7 +4585,7 @@ List<SeamViolation> auditIndexContract(
           ..sort((a, b) => a.path.compareTo(b.path));
     for (final file in files) {
       final source = stripDartComments(file.readAsStringSync());
-      final relative = p.relative(file.path, from: webworkRoot);
+      final relative = _relative(file.path, from: webworkRoot);
       for (final match in declaration.allMatches(source)) {
         final name = match.group(1)!;
         if (name == indexContract) continue;
@@ -4832,7 +4832,7 @@ List<SpawningTestFile> spawningTestFiles(String webworkRoot) {
       if (!direct && through.isEmpty) continue;
       found.add(
         SpawningTestFile(
-          path: p.relative(file.path, from: webworkRoot).replaceAll(r'\', '/'),
+          path: _relative(file.path, from: webworkRoot).replaceAll(r'\', '/'),
           direct: direct,
           through: through,
         ),
@@ -5109,7 +5109,7 @@ List<SeamViolation> auditAiStateIndependence(String webworkRoot) {
         violations.add(
           SeamViolation(
             'AI-STATE',
-            '${p.relative(entry.path, from: webworkRoot)}:${i + 1} names the '
+            '${_relative(entry.path, from: webworkRoot)}:${i + 1} names the '
                 'AI-state folder — `${lines[i].trim()}`. Nothing in this '
                 'repository reads, writes or points into that layer; a check '
                 'that needs it is a workspace script.',
@@ -5230,7 +5230,7 @@ List<SeamViolation> auditPublicPrefix(String webworkRoot) {
     violations.add(
       SeamViolation(
         'PREFIX',
-        '${p.relative(d.file, from: webworkRoot)} exports the ${d.kind} $name '
+        '${_relative(d.file, from: webworkRoot)} exports the ${d.kind} $name '
             'without the `$prefix` prefix. Every public name core exports '
             'carries it (D2 §1.2); a name another specification fixes is listed '
             'in prefixExemptions and in D2 §1.1.',
@@ -5336,7 +5336,7 @@ List<SeamViolation> auditDomReach(String webworkRoot) {
     for (final file in tree.listSync(recursive: true).whereType<File>()) {
       if (!file.path.endsWith('.dart')) continue;
       scanned++;
-      final relative = p.relative(file.path, from: core);
+      final relative = _relative(file.path, from: core);
       final source = stripDartComments(file.readAsStringSync());
       for (final match in directive.allMatches(source)) {
         final uri = match.group(1)!;
@@ -5345,7 +5345,7 @@ List<SeamViolation> auditDomReach(String webworkRoot) {
           final rest = uri.substring('package:tom_webwork_core/'.length);
           reached = rest.startsWith('src/') ? p.join('lib', rest) : 'barrel';
         } else if (!uri.contains(':')) {
-          reached = p.relative(
+          reached = _relative(
             p.normalize(p.join(p.dirname(file.path), uri)),
             from: core,
           );
@@ -5467,7 +5467,7 @@ List<SeamViolation> auditToolRegistryClosure(String webworkRoot) {
       violations.add(
         SeamViolation(
           'D35-2R',
-          '${p.relative(file.path, from: webworkRoot)} constructs an '
+          '${_relative(file.path, from: webworkRoot)} constructs an '
               'AgentToolRegistry. The D35 §3 set is closed: it is built once, in '
               '$toolRegistryHome, and every other set is derived from it with '
               '`where`, which can only remove.',
@@ -5538,7 +5538,7 @@ List<SeamViolation> auditScriptConsent(String webworkRoot) {
       scanned++;
       final path = p.normalize(file.path);
       if (path == home) continue;
-      final relative = p.relative(path, from: webworkRoot);
+      final relative = _relative(path, from: webworkRoot);
       final source = stripDartComments(file.readAsStringSync());
 
       for (final match in memberRead.allMatches(source)) {
@@ -5783,7 +5783,7 @@ List<SeamViolation> auditSharedUtilityHome(
         violations.add(
           SeamViolation(
             'UTIL-HOME',
-            '${pubspec.name}/${p.relative(file.path, from: pubspec.directory)} '
+            '${pubspec.name}/${_relative(file.path, from: pubspec.directory)} '
                 'declares $name; that utility lives in '
                 'package:tom_basics/utilities.dart and Webwork imports it.',
           ),
@@ -5907,9 +5907,15 @@ List<SeamViolation> auditReusablePackages(
     for (final tree in ['lib', 'test', 'example']) {
       final dir = Directory(p.join(pubspec.directory, tree));
       if (!dir.existsSync()) continue;
-      for (final file in dir.listSync(recursive: true).whereType<File>()) {
+      // Links are not followed: an example's generated
+      // `<platform>/flutter/ephemeral/.plugin_symlinks` points at plugin
+      // sources outside the module (and on Windows, links that need not
+      // resolve), which are no part of it.
+      for (final file in dir
+          .listSync(recursive: true, followLinks: false)
+          .whereType<File>()) {
         if (!file.path.endsWith('.dart')) continue;
-        final relative = p.relative(file.path, from: pubspec.directory);
+        final relative = _relative(file.path, from: pubspec.directory);
         for (final uri in directiveUris(file.readAsStringSync())) {
           if (uri.startsWith('package:') &&
               _bannedForReusable(packageOf(uri))) {
@@ -6192,3 +6198,9 @@ String resolveWebworkRoot(String fromDirectory) {
   }
   return p.dirname(dir);
 }
+
+/// [path] relative to [from], with `/` as the separator on every host: the
+/// audit's findings name files the same way on Windows as elsewhere, and its
+/// checks compare such paths against `/`-separated literals.
+String _relative(String path, {String? from}) =>
+    p.relative(path, from: from).replaceAll(r'\', '/');
