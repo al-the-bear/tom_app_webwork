@@ -214,10 +214,10 @@ packages:
     dependency: transitive
     description:
       name: csv
-      sha256: "0a70422980f1f9b46e806ec502f4d331e12ea81cdd7f1259807e0a372cbdf1e5"
+      sha256: "6b1177c3cc6d7b2822cb81863384c2cd23137900ec0d27712ffde153372ab5e0"
       url: "https://pub.dev"
     source: hosted
-    version: "8.0.2"
+    version: "8.1.0"
   cupertino_icons:
     dependency: transitive
     description:
@@ -1486,10 +1486,10 @@ packages:
     dependency: transitive
     description:
       name: tom_build_base
-      sha256: "0f3f211971f54b684db0548f5b2e47149b4cf2f0beb9f480adfda66681882dea"
+      sha256: "811fde357543147f9efe88f8a1f3c9e982e518ab920db65fe7e7d7b6c071fce1"
       url: "https://pub.dev"
     source: hosted
-    version: "2.59.0"
+    version: "2.60.1"
   tom_calendar_model:
     dependency: transitive
     description:
@@ -1669,7 +1669,7 @@ packages:
       path: "../../tom_ai/modules/tom_file_session"
       relative: true
     source: path
-    version: "1.10.0"
+    version: "1.11.0"
   tom_file_session_ui:
     dependency: transitive
     description:
@@ -1788,7 +1788,7 @@ packages:
       path: "../../tom_ai/modules_forge/tom_forge_office_zetaoffice"
       relative: true
     source: path
-    version: "0.2.0"
+    version: "0.3.0"
   tom_forge_outline_view:
     dependency: transitive
     description:
@@ -2013,14 +2013,14 @@ packages:
       path: "../../tom_ai/modules/tom_office_protocol"
       relative: true
     source: path
-    version: "0.7.0"
+    version: "0.8.0"
   tom_office_zetaoffice:
     dependency: transitive
     description:
       path: "../../tom_ai/modules/tom_office_zetaoffice"
       relative: true
     source: path
-    version: "0.2.0"
+    version: "0.3.0"
   tom_pdf_editor:
     dependency: transitive
     description:
@@ -2034,7 +2034,7 @@ packages:
       path: "../../tom_ai/modules/tom_pdf_pdfium"
       relative: true
     source: path
-    version: "0.2.0"
+    version: "0.3.0"
   tom_pdf_pdfjs:
     dependency: transitive
     description:
@@ -2070,7 +2070,7 @@ packages:
       path: "../../tom_ai/ai_build/tom_som_dart_v0"
       relative: true
     source: path
-    version: "1.23.1"
+    version: "1.23.2"
   tom_spec_engine:
     dependency: transitive
     description:
