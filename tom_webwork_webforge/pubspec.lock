@@ -2053,10 +2053,10 @@ packages:
     dependency: transitive
     description:
       name: tom_reflection
-      sha256: f589b4852ac7c9485f788178a3d34949b9fc57fa8bfa3354d39756d5a385037b
+      sha256: "28230720a56a42f1f293515771ed5d8bf1c0173019db483179f35c406d9e32bb"
       url: "https://pub.dev"
     source: hosted
-    version: "1.2.0"
+    version: "1.2.1"
   tom_som_dart_runtime:
     dependency: "direct overridden"
     description:
