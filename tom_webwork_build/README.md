@@ -175,6 +175,21 @@ CI RED: 1 of <n> steps red — test tom_webwork_ai (tom_webwork_build/testlog/<t
 Old run folders are not pruned; delete them by hand when they are no longer
 wanted.
 
+## Runs on the fleet hosts
+
+The full record of each run (both `summary.txt` files, the failing tests of
+`:shared`, what was fixed) is the quest's
+`_ai/quests/webwork/fleet_runs/ci_all_20261212.md`.
+
+| Date | Host | Command | Run folder | Result |
+| --- | --- | --- | --- | --- |
+| 2026-12-12 | bigbeast (x64 Linux) | `./ci.sh :all` | `testlog/20261212-011526` | 21 of 153 red: the AI server's lockfile missing from every clone, fresh-clone and Linux defects, `:shared` |
+| 2026-12-12 | legiondary01 (x64 Windows) | `ci.ps1 :all` (S4U task, `C:`) | `testlog/20261212-012045` | 53 of 153 red: the same, plus Windows path, process and MAX_PATH defects |
+| 2026-12-12 | bigbeast | `./ci.sh :all` after the fixes | `testlog/20261212-105215` | 12 of 153 red: `:desktop`, `:package` (`linux-x64`), `:web`, `:seams`, `:licences` green; `:shared` in other quests' packages |
+| 2026-12-12 | legiondary01 | `ci.ps1 :all` from `T:` | `testlog/20261212-105251` | 43 of 153 red: `:seams`, `:licences`, `:web` and the AI install (`win32-x64`) green; release builds still failing (stale build folders, no NuGet) |
+| 2026-12-12 | bigbeast | `./ci.sh :test` | `testlog/20261212-125437` | 1 of 18 red: FROZENLOCKS-2, tom_build_base 2.60.0 published that day |
+| 2026-12-12 | legiondary01 | `ci.ps1 :test :desktop :package` from `T:`, NuGet on PATH | `testlog/20261212-125450` | 3 of 23 red: both release builds, `--verify` and the AI install green; FROZENLOCKS-2, the Chrome browser suite (it stops after loading its first file under the non-interactive task; to be checked from an interactive logon), a status-bar overflow in Webforge's WONECMPC33-1 |
+
 ## Reporting a red, especially a one-off
 
 **The log is the finding.** A red that a rerun does not reproduce was lost

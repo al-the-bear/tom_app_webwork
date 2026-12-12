@@ -82,6 +82,24 @@ under `flutter test` is `flutter_tester` and cannot be run that way. Every test
 file that spawns a child declares a library-level `@Timeout` that clears its
 own startup bound (seam TEST-DEADLINE).
 
+## The AI server installed on each desktop host
+
+What `install_agent_sdk_server` (tom_core_agentic, over tom_tool_installer's
+`AgentSdkServerInstaller`) chose on each host, from the manual CI's `:package`
+stage (install-then-run into a fresh app-data folder, then the packaging
+suites with `WEBWORK_REQUIRE_PAYLOAD=1`), Agent SDK 0.3.286:
+
+| Host | Node | Platform package installed | Recorded |
+| --- | --- | --- | --- |
+| bigbeast (x64 Linux) | 22.24.0 | `linux-x64` (npm also fetched `linux-x64-musl`; the SDK picks by libc). The native CLI `claude` is executable (`-rwxrwxr-x`) | 2026-12-12, qim_fleet-1 |
+| legiondary01 (x64 Windows) | 20.20.0 (`C:\Program Files\nodejs`) | `win32-x64` | 2026-12-12, qim_fleet-1 |
+
+npm is the `npm-cli.js` beside the probed Node when there is one (both layouts:
+`node_modules\npm` beside `node.exe`, `lib/node_modules/npm` above `bin/node`),
+else `npm.cmd` (Windows) or `npm` on `PATH`; tom_tool_installer's
+`agent_sdk_server_test.dart` holds all three, and on Windows the runner starts
+a `.cmd` through the shell with its arguments, output and exit code.
+
 ## Entry point
 
 `package:tom_webwork_ai/tom_webwork_ai.dart` — the AI wiring; and
