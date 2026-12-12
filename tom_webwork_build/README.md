@@ -44,6 +44,31 @@ cd app_webwork/tom_webwork_build
 On Windows, `ci.cmd :all` or `.\ci.ps1 :all`. A stage name may be shortened
 to any unambiguous prefix (`:te` is `:test`).
 
+### On Windows: start from a short path
+
+`:desktop` builds both desktop roots with MSBuild, whose file tracker does not
+use long paths even with `LongPathsEnabled` set. From a clone at
+`C:\Code\al_the_bear\…\tom_agent_container` a plugin header's path is longer
+than 260 characters (measured on legiondary01: 267, `C1083` on
+`flutter_secure_storage_windows_plugin.h`), and both builds fail. Map the
+workspace folder to a drive letter and start the run from there, so the
+repository's relative path dependencies still resolve:
+
+```bash
+# Git Bash
+cmd //c "subst T: C:\Code\al_the_bear\inhouse\second_wind\enterprise_flutter\tom_agent_container"
+cd /t/app_webwork/tom_webwork_build
+MSBUILDDISABLENODEREUSE=1 pwsh -NoProfile -ExecutionPolicy Bypass -File ci.ps1 :all
+cmd //c "subst T: /D"
+```
+
+`subst` holds for the logon session that made it. A run over SSH dies with
+the session, so on a host where nobody is logged on start the script from a
+one-shot scheduled task with the S4U logon type (`New-ScheduledTaskPrincipal
+-LogonType S4U`: it runs as the user, logged on or not, and needs no stored
+password; an `schtasks /create` task is "interactive only" and never starts
+there) and follow its log.
+
 ## Stages
 
 `:all` runs them in this order. Every stage runs every step even when one is
