@@ -88,7 +88,9 @@ It is still the wrong file, for three reasons that survive the concession:
    which, in wave 1, does not exist: the `google-tasks` connector is D16, wave 3.
 
 So the values question is kept rather than discarded, in the form that can
-actually answer it: `woneprpd2`.
+actually answer it: a real `tasks.list` answer, committed as
+`../provider_json/google_tasks.json` with the D16 §4.2 mapping asserted
+against it (`test/qim_live4_google_tasks_fixture_test.dart`).
 
 **The route that does work needs no account at all.** `caldav_radicale.ics` came
 from a self-hosted Radicale with no third party involved; a *second* self-hosted

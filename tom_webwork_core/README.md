@@ -197,7 +197,9 @@ component — the `UID` with its `RECURRENCE-ID` — so an override, being an
 appointment of its own, reports its own. The real-provider fixtures under
 `test/fixtures/provider_ics/` (Radicale, Nextcloud, Google, Calendar.app) hold
 the codec to what services actually write; `tool/provider_ics/scrub_ics.py`
-turns a real export into one.
+turns a real export into one. Google Tasks has no iCalendar form, so its
+field vocabulary is a JSON capture under `test/fixtures/provider_json/`, with
+the D16 §4.2 `google-tasks` mapping asserted against it.
 
 **The recurrence subset is exact (D9 §4.1).** `CalendarRecurrenceRule.tryParse`
 accepts the parts in the combinations §4.1 names and refuses everything
