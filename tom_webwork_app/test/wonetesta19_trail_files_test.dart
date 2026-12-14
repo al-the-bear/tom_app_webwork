@@ -20,6 +20,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'ui_flows/support/ui_flow.dart' show FakeAiTransport, waitFor;
+import 'package:tom_webwork_export/tom_webwork_export.dart';
 
 void main() {
   test('WONETESTA19-A1: --trail-dir names the trail directory, the last one '

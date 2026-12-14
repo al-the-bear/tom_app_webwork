@@ -48,6 +48,7 @@ import 'package:tom_webwork_views/tom_webwork_views.dart';
 import '../ui_flows/support/ui_flow.dart' show FakeAiTransport, settle;
 import 'support/golden_fixture.dart';
 import 'support/golden_harness.dart';
+import 'package:tom_webwork_export/tom_webwork_export.dart';
 
 /// The real root's data directory: relative to the package, so the paths a
 /// shot shows read the same on every machine (wonetestb20).

@@ -23,6 +23,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_llm/tom_llm.dart';
 
 import 'ui_flows/support/ui_flow.dart' show settle, waitFor;
+import 'package:tom_webwork_export/tom_webwork_export.dart';
 
 /// A transport whose every completion is a stream the test feeds.
 class _SteppedTransport implements AgentSdkServerTransport {

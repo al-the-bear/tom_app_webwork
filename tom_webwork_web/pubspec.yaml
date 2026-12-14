@@ -45,6 +45,10 @@ dependencies:
   # `tom_webwork_io.dart` stays out: it imports `dart:io` and would not link.
   tom_webwork_core:
     path: ../../tom_ai/modules_forge/tom_webwork_core
+  # the D35 audit trail (W4); the interpreter-free default entry point only: the
+  # browser runs no script, and imports nothing of the interpreter side.
+  tom_webwork_scripts:
+    path: ../../tom_ai/modules_forge/tom_webwork_scripts
   tom_webwork_ui:
     path: ../../tom_ai/modules_forge/tom_webwork_ui
   # KDBX storage: the settings container and its groups, the KDBX key

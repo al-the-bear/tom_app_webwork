@@ -13,6 +13,10 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
+  # W2: search, the table of contents, the serialize visitor and its emitters,
+  # the AI context assembly and request.
+  tom_webwork_export:
+    path: ../../tom_ai/modules_forge/tom_webwork_export
   # The client the git tier reaches servers through (`gitClient`, a test's
   # in-memory git server); the live panel suite lends the API client a
   # switchable one too.

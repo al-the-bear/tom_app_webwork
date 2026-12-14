@@ -34,8 +34,8 @@ import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
+import 'package:tom_webwork_scripts/d4rt.dart';
 
 const _locator = '/docs/handbook.webwork.kdbx';
 const _idRoot = '00000000-0000-4000-8000-0000000c1091';

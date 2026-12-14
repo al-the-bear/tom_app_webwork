@@ -11,7 +11,7 @@ import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
-import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
+import 'package:tom_webwork_scripts/d4rt.dart';
 
 Directory _scratch() {
   var dir = Directory.current;

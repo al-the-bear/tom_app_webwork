@@ -2234,6 +2234,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  tom_webwork_export:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules_forge/tom_webwork_export"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_webwork_forge:
     dependency: "direct main"
     description:

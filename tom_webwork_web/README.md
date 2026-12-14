@@ -273,6 +273,7 @@ import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_web/src/repository_actions.dart';
+import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

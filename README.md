@@ -30,13 +30,14 @@ The libraries, in `tom_forge_modules`:
 
 | Package | What it is | Governing spec |
 | --- | --- | --- |
-| [`tom_webwork_core`](../tom_ai/modules_forge/tom_webwork_core/) | The document model, dual serialization, merge/history, cross-cutting services (categories, search, TOC, annotations, iCalendar, sync) | D1, D2, D3, D28 |
+| [`tom_webwork_core`](../tom_ai/modules_forge/tom_webwork_core/) | W1, the document model — dual serialization, merge/history, categories, annotations, iCalendar, sync, the script host contract | D1, D2, D3, D28 |
+| [`tom_webwork_export`](../tom_ai/modules_forge/tom_webwork_export/) | W2, reading and export — the search index, the table of contents, the serialize visitor with its print, clipboard, text and HTML emitters, the slide list, the AI context; plain Dart over W1 | D2 §5, §6, D5 §7, §8, D13 §3 |
 | [`tom_webwork_documents`](../tom_ai/modules_forge/tom_webwork_documents/) | Rich-text content type — `appflowy_editor` over Webwork's own persistence, plus the `webwork-embed` block | D6 |
 | [`tom_webwork_spreadsheets`](../tom_ai/modules_forge/tom_webwork_spreadsheets/) | Spreadsheet content type — PlutoGrid plus Webwork's own Excel-style formula engine | D7, D34 |
 | [`tom_webwork_calendars`](../tom_ai/modules_forge/tom_webwork_calendars/) | Calendar content type — `table_calendar` over Webwork's own appointment model | D9 |
 | [`tom_webwork_todos`](../tom_ai/modules_forge/tom_webwork_todos/) | Todo and kanban content types — the checklist editor and the board; the model, codec and index live in core | D8 |
 | [`tom_webwork_passwords`](../tom_ai/modules_forge/tom_webwork_passwords/) | Password content type — the D10 body, **read-only in wave 1**: the field set with the password masked, a thirty-second reveal, copies through the protected clipboard, foreign KDBX fields by name; the protected value, the typed fields and the KDBX mapping live in core | D10 |
-| [`tom_webwork_scripts`](../tom_ai/modules_forge/tom_webwork_scripts/) | The script host — the D32 `ScriptHost` port over the D4rt interpreter, and the one package that may name an interpreter | D32, D33 |
+| [`tom_webwork_scripts`](../tom_ai/modules_forge/tom_webwork_scripts/) | W4, the script DOM and the D35 agent document tools (interpreter-free default entry point), and behind `d4rt.dart` the D32 script host over the D4rt interpreter, the one package that may name an interpreter | D32, D33, D35 |
 | [`tom_webwork_ai`](../tom_ai/modules_forge/tom_webwork_ai/) | The AI wiring — `tom_core_agentic`'s `agent_sdk.dart` provider and standalone transport configured for Webwork | D13 |
 | [`tom_webwork_ui`](../tom_ai/modules_forge/tom_webwork_ui/) | The application shell — desktop/tablet and phone layouts, panes and tabs, sync status, merge view, print/export | D4, D5, D28 §8 |
 | [`tom_webwork_views`](../tom_ai/modules_forge/tom_webwork_views/) | The one content-view registration — the call both composition roots make to put the editors into the shell's registry | D4, D6 §1 |

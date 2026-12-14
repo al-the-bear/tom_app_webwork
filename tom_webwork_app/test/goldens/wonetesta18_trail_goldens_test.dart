@@ -20,12 +20,12 @@ import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_agentic/agent_sdk.dart';
 import 'package:tom_ui_testing/tom_ui_testing.dart';
 import 'package:tom_webwork_app/main.dart';
-import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_llm/tom_llm.dart';
 
 import '../ui_flows/support/ui_flow.dart' show FakeAiTransport, settle, waitFor;
 import 'support/golden_harness.dart';
+import 'package:tom_webwork_export/tom_webwork_export.dart';
 
 /// The real root's data directory, relative to the package so no shot
 /// names this machine (wonetestb20).

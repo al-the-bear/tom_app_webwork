@@ -1511,6 +1511,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  tom_webwork_export:
+    dependency: "direct main"
+    description:
+      path: "../../tom_ai/modules_forge/tom_webwork_export"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_webwork_passwords:
     dependency: "direct dev"
     description:
