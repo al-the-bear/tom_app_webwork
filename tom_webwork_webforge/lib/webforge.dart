@@ -105,7 +105,7 @@ ForgeFileEditorAlternative webforgeTomSpecsEditor({
       uri: uri,
       fileSystem: shell.fileSystem,
       model: loaded ??= (model ??
-              () => loadSpecModelFromAsset(key: specModelPackageAssetKey))(),
+              () => loadSpecModelFromAsset())(),
     ),
   );
 }
