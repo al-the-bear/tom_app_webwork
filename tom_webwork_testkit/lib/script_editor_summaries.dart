@@ -34,21 +34,19 @@ const webworkScriptSummaryFiles = [
 /// answers the committed files under [rootDirectory]`/assets/summaries/` that
 /// differ from the fresh build — empty when everything is current.
 ///
-/// [rootDirectory] is the composition root's package directory; the analysis
-/// stub and the bundler are found beside it in the workspace.
+/// [rootDirectory] is the composition root's package directory in
+/// `app_webwork`; the analysis stub (in `tom_webwork_scripts`) and the bundler
+/// are found in the libraries' repository, `tom_ai/modules_forge`.
 Future<List<String>> staleWebworkScriptSummaries(String rootDirectory) async {
   final dart = requireTomDartCli('rebuild the script editor summaries');
   final root = Directory(rootDirectory).absolute.path;
+  final libraries = p.join(root, '..', '..', 'tom_ai', 'modules_forge');
   final stub = p.normalize(
-    p.join(root, '..', 'tom_webwork_scripts', 'script_api'),
+    p.join(libraries, 'tom_webwork_scripts', 'script_api'),
   );
   final bundler = p.normalize(
     p.join(
-      root,
-      '..',
-      '..',
-      'tom_ai',
-      'modules_forge',
+      libraries,
       'tom_dart_editor_bundler',
       'bin',
       'dart_editor_bundler.dart',

@@ -6,7 +6,7 @@ composition root and almost nothing else: a handful of files that pick the
 concrete implementations the shell's seams ask for. What it shares with the
 other desktop host — the settings container, the secret store and the
 clipboard bound to its runners' channel — comes from
-[`tom_webwork_desktop`](../tom_webwork_desktop/); the print path and the
+[`tom_webwork_desktop`](../../tom_ai/modules_forge/tom_webwork_desktop/); the print path and the
 clipboard's Dart half are [`tom_host_ui`](../../tom_ai/modules/tom_host_ui/)'s.
 This root binds them.
 

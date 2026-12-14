@@ -22,13 +22,16 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_test_support/roots.dart';
 
-const _packages = [
-  'tom_webwork_core',
-  'tom_webwork_ui',
-  'tom_webwork_views',
-  'tom_webwork_testkit',
-  'tom_webwork_web',
-];
+/// The packages of the browser closure, each with the repository that holds
+/// it (relative to the workspace): the libraries in tom_forge_modules, the
+/// applications and their tooling in app_webwork.
+const _packages = {
+  'tom_webwork_core': 'tom_ai/modules_forge',
+  'tom_webwork_ui': 'tom_ai/modules_forge',
+  'tom_webwork_views': 'tom_ai/modules_forge',
+  'tom_webwork_testkit': 'app_webwork',
+  'tom_webwork_web': 'app_webwork',
+};
 
 void main() {
   test(
@@ -36,9 +39,9 @@ void main() {
       'host.dart [1006]', () {
     final offenders = <String>[];
     var scanned = 0;
-    final repo = tomFindRepositoryRoot().path;
-    for (final package in _packages) {
-      final lib = Directory('$repo/$package/lib');
+    final workspace = tomFindWorkspaceRoot()!.path;
+    for (final MapEntry(key: package, value: repository) in _packages.entries) {
+      final lib = Directory('$workspace/$repository/$package/lib');
       expect(lib.existsSync(), isTrue, reason: '${lib.path} must exist');
       for (final entity in lib.listSync(recursive: true)) {
         if (entity is! File || !entity.path.endsWith('.dart')) continue;

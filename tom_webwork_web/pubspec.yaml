@@ -44,9 +44,9 @@ dependencies:
   # `tom_webwork_kdbx.dart` (encrypted documents and sidecars, kpass2).
   # `tom_webwork_io.dart` stays out: it imports `dart:io` and would not link.
   tom_webwork_core:
-    path: ../tom_webwork_core
+    path: ../../tom_ai/modules_forge/tom_webwork_core
   tom_webwork_ui:
-    path: ../tom_webwork_ui
+    path: ../../tom_ai/modules_forge/tom_webwork_ui
   # KDBX storage: the settings container and its groups, the KDBX key
   # binding the document and collaboration providers are.
   tom_kdbx_store:
@@ -54,7 +54,7 @@ dependencies:
   # The settings binding and the collaboration sync units both desktop roots
   # use, through `portable.dart` — the entry point that needs no `dart:io`.
   tom_webwork_desktop:
-    path: ../tom_webwork_desktop
+    path: ../../tom_ai/modules_forge/tom_webwork_desktop
   # The key and token prompts, the sign-in item, the platform keychain.
   tom_credentials_ui:
     path: ../../tom_ai/modules/tom_credentials_ui
@@ -63,7 +63,7 @@ dependencies:
     path: ../../tom_ai/modules/tom_host_ui
   # The content editors, through the one registration both roots call.
   tom_webwork_views:
-    path: ../tom_webwork_views
+    path: ../../tom_ai/modules_forge/tom_webwork_views
   # D33 §3's script editor. Its session lives in tom_webwork_views, shared with
   # the desktop root; this root names the package only because its generated
   # `SummaryScopes` helper registers this root's own bundles (asset keys are

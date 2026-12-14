@@ -59,6 +59,7 @@ const Map<String, List<String>> webworkCiLicenceTests = {
     'test/wonecodeprpb4_package_readme_test.dart',
     'test/kpass3_copyleft_locks_test.dart',
   ],
+  'tom_webwork_build': ['test/third_party_test.dart'],
   'tom_webwork_app': ['test/woneqr49_editor_licence_path_test.dart'],
   'tom_webwork_webforge': ['test/woneqr49_editor_licence_path_test.dart'],
 };

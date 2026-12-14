@@ -1,3 +1,0 @@
-# The bytes of these captures are the fixture. Never let git touch line
-# endings: a capture is committed as the provider sent it.
-*.json -text

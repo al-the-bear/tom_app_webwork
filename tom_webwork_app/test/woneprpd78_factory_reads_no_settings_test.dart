@@ -13,14 +13,21 @@ import 'package:path/path.dart' as p;
 import 'package:tom_test_support/roots.dart';
 
 void main() {
-  final repo = tomFindRepositoryRoot();
+  // tom_webwork_desktop is a library, in tom_forge_modules; tom_webwork_web
+  // an application, here.
+  final workspace = tomFindWorkspaceRoot()!.path;
+  const repositories = {
+    'tom_webwork_desktop': 'tom_ai/modules_forge',
+    'tom_webwork_web': 'app_webwork',
+  };
 
-  for (final root in const ['tom_webwork_desktop', 'tom_webwork_web']) {
+  for (final root in repositories.keys) {
     test(
         'WONEPRPD78-A: the factory of $root names no settings object and '
         'asks no group for a form [0930]', () {
       final file =
-          File(p.join(repo.path, root, 'lib', 'src', 'annotation_stores.dart'));
+          File(p.join(workspace, repositories[root]!, root, 'lib', 'src',
+              'annotation_stores.dart'));
       expect(file.existsSync(), isTrue);
       // Comments may say what the factory does not do.
       final code = file

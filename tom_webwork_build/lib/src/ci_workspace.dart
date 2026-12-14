@@ -1,10 +1,14 @@
-/// Where things are: the repository, its packages, Forge's core, the lock.
+/// Where things are: the repositories, their packages, Forge's core, the lock.
 ///
-/// Everything here is *found*, never listed. The packages are the
-/// `tom_webwork_*` directories that hold a `pubspec.yaml`, plus any package
-/// nested one level inside one of them that carries its own `test/` tree (the
-/// parent's suite does not run a nested package's tests). Packages outside
-/// the repository that Webwork takes by path run in `:shared`. A directory
+/// Everything here is *found*, never listed. Webwork's packages live in two
+/// repositories: its applications and their tooling in `app_webwork` (this
+/// one), its libraries in `tom_forge_modules` beside Forge's (the
+/// [WebworkCiWorkspace.librariesRoot], found from the path dependency an
+/// application declares on `tom_webwork_core`). The packages are the
+/// `tom_webwork_*` directories of both that hold a `pubspec.yaml`, plus any
+/// package nested one level inside one of them that carries its own `test/`
+/// tree (the parent's suite does not run a nested package's tests). Packages
+/// outside them that Webwork takes by path run in `:shared`. A directory
 /// holding `buildkit_skip.yaml` (a probe, measured by hand) is not one of them.
 /// A hand-kept list
 /// was the woneqrc11 defect: a package added after the list was written is a
@@ -26,7 +30,11 @@ import 'package:yaml/yaml.dart';
 const List<String> webworkCiUiTags = ['golden', 'ui-flow'];
 
 class WebworkCiWorkspace {
-  WebworkCiWorkspace({required this.repoRoot, this.workspaceRoot});
+  WebworkCiWorkspace({
+    required this.repoRoot,
+    this.workspaceRoot,
+    String? librariesRoot,
+  }) : _librariesRoot = librariesRoot;
 
   /// Finds the repository from [from] (default: the current directory) by its
   /// `tom_repository.yaml` landmark, and the workspace by
@@ -58,13 +66,40 @@ class WebworkCiWorkspace {
   /// repository is checked out on its own.
   final String? workspaceRoot;
 
+  final String? _librariesRoot;
+
+  /// The application whose path dependency on `tom_webwork_core` names where
+  /// Webwork's libraries are.
+  static const librariesWitness = 'tom_webwork_app';
+
+  /// Absolute path of the repository holding Webwork's libraries
+  /// (`tom_ai/modules_forge`): the directory of the `tom_webwork_core`
+  /// [librariesWitness] depends on by path. Null when this repository has no
+  /// such application or it takes `tom_webwork_core` from inside this
+  /// repository, so every package is here.
+  String? get librariesRoot {
+    if (_librariesRoot != null) return p.normalize(_librariesRoot);
+    final app = p.join(repoRoot, librariesWitness);
+    if (!File(p.join(app, 'pubspec.yaml')).existsSync()) return null;
+    final libraries = p.dirname(
+      _pathDependencyDir(librariesWitness, 'tom_webwork_core'),
+    );
+    return p.equals(libraries, p.normalize(repoRoot)) ? null : libraries;
+  }
+
+  /// The roots Webwork's packages are found under: this repository, then the
+  /// libraries' repository when it is another one.
+  List<String> get _packageRoots => [repoRoot, ?librariesRoot];
+
   /// This package's own directory.
   String get buildPackageDir => p.join(repoRoot, 'tom_webwork_build');
 
   /// Every package, sorted by [CiPackage.name].
   List<CiPackage> discoverPackages() {
     final found = <CiPackage>[];
-    for (final entity in Directory(repoRoot).listSync()) {
+    for (final entity in [
+      for (final root in _packageRoots) ...Directory(root).listSync(),
+    ]) {
       if (entity is! Directory) continue;
       final base = p.basename(entity.path);
       if (!base.startsWith('tom_webwork_')) continue;
@@ -91,13 +126,18 @@ class WebworkCiWorkspace {
     return found;
   }
 
-  /// The package at [name] (`tom_webwork_core`), which must exist.
+  /// The package at [name] (`tom_webwork_core`), in either repository; it
+  /// must exist.
   CiPackage package(String name) {
-    final dir = p.join(repoRoot, name);
-    if (!File(p.join(dir, 'pubspec.yaml')).existsSync()) {
-      throw StateError('$name has no pubspec.yaml under $repoRoot');
+    for (final root in _packageRoots) {
+      final dir = p.join(root, name);
+      if (File(p.join(dir, 'pubspec.yaml')).existsSync()) {
+        return _package(name, dir);
+      }
     }
-    return _package(name, dir);
+    throw StateError(
+      '$name has no pubspec.yaml under ${_packageRoots.join(' or ')}',
+    );
   }
 
   /// `tom_forge_core`'s directory, read from the `path:` dependency
@@ -106,7 +146,7 @@ class WebworkCiWorkspace {
   String _forgeCoreDir() =>
       _pathDependencyDir('tom_webwork_core', 'tom_forge_core');
 
-  /// The packages outside this repository that Webwork reaches by `path:`
+  /// The packages outside Webwork's own that Webwork reaches by `path:`
   /// dependency, sorted by name: the `dependencies` and `dev_dependencies` of
   /// every package [discoverPackages] finds, then, transitively, the
   /// `dependencies` of each package reached that way. A path dependency puts
@@ -117,16 +157,25 @@ class WebworkCiWorkspace {
   List<CiPackage> sharedPackages() {
     final repo = p.normalize(repoRoot);
     final root = workspaceRoot ?? p.dirname(repo);
+    final own = discoverPackages();
+    bool isWebwork(String target) =>
+        target == repo ||
+        p.isWithin(repo, target) ||
+        own.any(
+          (pkg) =>
+              p.equals(pkg.directory, target) ||
+              p.isWithin(pkg.directory, target),
+        );
     final reached = <String>{};
     final queue = <String>[];
     void visit(String dir, {required bool withDev}) {
       for (final target in _pathDependencies(dir, withDev: withDev)) {
-        if (target == repo || p.isWithin(repo, target)) continue;
+        if (isWebwork(target)) continue;
         if (reached.add(target)) queue.add(target);
       }
     }
 
-    for (final pkg in discoverPackages()) {
+    for (final pkg in own) {
       visit(pkg.directory, withDev: true);
     }
     while (queue.isNotEmpty) {
@@ -179,9 +228,13 @@ class WebworkCiWorkspace {
       _pathDependencyDir('tom_webwork_ai', 'tom_core_agentic');
 
   /// The directory of [dependency], read from the `path:` dependency the
-  /// package [package] of this repository declares on it.
+  /// package [package] of this repository (or the libraries') declares on it.
   String _pathDependencyDir(String package, String dependency) {
-    final dir = p.join(repoRoot, package);
+    // The witness is read from this repository only: the libraries' root is
+    // found through it.
+    final dir = package == librariesWitness
+        ? p.join(repoRoot, package)
+        : this.package(package).directory;
     final yaml = loadYaml(File(p.join(dir, 'pubspec.yaml')).readAsStringSync());
     final dependencies = yaml is YamlMap ? yaml['dependencies'] : null;
     final spec = dependencies is YamlMap ? dependencies[dependency] : null;
@@ -195,7 +248,8 @@ class WebworkCiWorkspace {
   /// The Forge repository: the directory holding `tom_forge_core`.
   String _forgeRepoDir() => p.dirname(_forgeCoreDir());
 
-  /// Every package of the Forge repository (directories with a pubspec).
+  /// Every Forge package of the Forge repository (directories with a pubspec;
+  /// Webwork's own libraries there are [discoverPackages]').
   List<CiPackage> forgePackages() {
     final forge = _forgeRepoDir();
     return [
@@ -203,6 +257,7 @@ class WebworkCiWorkspace {
         forge,
       ).listSync()..sort((a, b) => a.path.compareTo(b.path)))
         if (entity is Directory &&
+            !p.basename(entity.path).startsWith('tom_webwork_') &&
             File(p.join(entity.path, 'pubspec.yaml')).existsSync())
           CiPackage(
             name: p.basename(entity.path),

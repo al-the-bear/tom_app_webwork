@@ -24,6 +24,18 @@ repository, none of which ran (they needed a credential the repositories never
 held), and the ad-hoc verification scripts kept under `ztmp/` on one machine.
 Their lessons are built in — see *The serial rule* and *Logs* below.
 
+## Which packages
+
+Webwork's packages live in two repositories: its applications and their
+tooling here, in `app_webwork`, and its libraries in `tom_forge_modules`
+(`tom_ai/modules_forge`) beside Forge's. The CI runs over both. It finds the
+libraries' repository from the path dependency `tom_webwork_app` declares on
+`tom_webwork_core`, never from a list. From each repository it takes the
+`tom_webwork_*` packages; Forge's packages beside the libraries are Forge's,
+and `:seams` resolves them only for the dependency-direction audit. A path
+written in this README as a package's (`tom_webwork_core/…`) is in whichever
+repository holds that package.
+
 ## Entry scripts
 
 | Script | Platform | What it does |
@@ -79,12 +91,12 @@ red: a verification run that stops at the first red hides the second.
 | `:analyze` | in every package: `pub get`, then `flutter analyze` (Flutter packages) or `dart analyze --fatal-infos` (Dart packages) — infos are fatal in both | `analyze.<package>.log` |
 | `:test` | in every package: `flutter test` or `dart test`, the package's default suite **less its UI tests** (`--exclude-tags "golden \|\| ui-flow"` where the package has them) | `<package>.log` |
 | `:seams` | `flutter pub get` in every Tom Forge package (the dependency-direction audit follows their resolved graphs, and reports an unresolved one as unverifiable), then `tom_webwork_core`'s `tool/check_package_seams.dart` — the package boundaries, including the D12 Webwork → Forge dependency direction — and `buildkit -p . :unreferenced` in `tom_webwork_core` (the unreferenced-export audit `tom_build_kit` runs over the `unreferenced:` section of core's `buildkit.yaml`) | `seams.forge-pub-get.log`, `seams.log`, `unreferenced_exports.log` |
-| `:licences` | the licence tests by name: core's `wonecodeprpd10_third_party_test.dart` (`THIRD_PARTY.md` against every pubspec), `wonecodeprpb4_package_readme_test.dart` (the BSD-3 line and text in every package and the root) and `kpass3_copyleft_locks_test.dart` (no GPL, AGPL or LGPL package in any lock; every linked package's licence admitted, every MPL-2.0 one named in `THIRD_PARTY.md`), and each desktop root's `woneqr49_editor_licence_path_test.dart` (the script editor's path, as that root resolves it, is permissively licensed — the audit is `tom_test_support`'s). A listed file that no longer exists turns the stage red | `licences.<package>.log` |
+| `:licences` | the licence tests by name: core's `wonecodeprpd10_third_party_test.dart` (the libraries' `THIRD_PARTY.md` in `tom_forge_modules` against their pubspecs), this package's `third_party_test.dart` (this repository's `THIRD_PARTY.md` against the applications' pubspecs and the AI server payload), `wonecodeprpb4_package_readme_test.dart` (the BSD-3 line and text in every package and the root) and `kpass3_copyleft_locks_test.dart` (no GPL, AGPL or LGPL package in any lock; every linked package's licence admitted, every MPL-2.0 one named in `THIRD_PARTY.md`), and each desktop root's `woneqr49_editor_licence_path_test.dart` (the script editor's path, as that root resolves it, is permissively licensed — the audit is `tom_test_support`'s). A listed file that no longer exists turns the stage red | `licences.<package>.log` |
 | `:ui` | **macOS only.** In every package whose tests declare `@Tags(['golden'])` or `@Tags(['ui-flow'])`: `flutter test --tags "golden \|\| ui-flow"` — the pixel comparisons and the UI flows. After each package it names where a failed golden's diff images are (`<package>/testlog/goldens/`, cleared before the run) and where the flows' screenshots are (`<package>/testlog/ui_flows/`). On another host it is a named skip | `ui.<package>.log` |
 | `:web` | `flutter build web --release` in `tom_webwork_web`, and a check that `build/web/main.dart.js` was written | `web.log` |
 | `:desktop` | `dart run tool/package_app.dart <host>` in each desktop root (`webworkCiDesktopRoots`: `tom_webwork_app` and Webforge, `tom_webwork_webforge`) — both run `tom_webwork_ai`'s `packaging.dart`: the host's own `flutter build macos`, `linux` or `windows --release`, with the AI server's source staged beside the executable and verified | `desktop.<package>.log` |
 | `:package` | `package_app.dart --verify` in each desktop root against its existing release build (the source is there, and no `node_modules` or Agent SDK is); then the AI server's install-then-run: `tom_core_agentic`'s `install_agent_sdk_server` into a fresh app-data folder under `ztmp/`, and the two packaging suites with the payload required | `package.verify.<package>.log`, `package.ai-payload.log` |
-| `:shared` | the suite of every package **outside this repository** that a Webwork package reaches by `path:` dependency — `tom_forge_core`, `tom_core_storage`, `tom_git`, `tom_core_sync`, the modules, `tom_kdbx_store`, `tom_d4rt_host`, and the rest. Found, never listed: the `dependencies` and `dev_dependencies` of every package `:test` runs, then transitively the `dependencies` of each package reached (a shared package's own dev dependencies are its suite's business). Each is resolved (`pub get`) and run with `dart test` or `flutter test`, except where `webworkCiSharedRunners` names a command: `tom_git` runs through `tool/test_without_git.sh`, with no git binary on `PATH`. A package with no suite — no `test/` directory, or only test files that declare no `main` (the `flutter_inappwebview` fork ships empty placeholders) — is a named skip, and so is each package in `webworkCiSharedSkips` with its reason: `tom_build_kit`, whose integration tests rewrite the workspace itself and run only in a clean container (Webwork's one `buildkit` command runs in `:seams`) | `shared.<path>.log`, e.g. `shared.tom_ai.basics.tom_git.log` |
+| `:shared` | the suite of every package **outside Webwork's own** (the `tom_webwork_*` packages of both repositories) that a Webwork package reaches by `path:` dependency — `tom_forge_core`, `tom_core_storage`, `tom_git`, `tom_core_sync`, the modules, `tom_kdbx_store`, `tom_d4rt_host`, and the rest. Found, never listed: the `dependencies` and `dev_dependencies` of every package `:test` runs, then transitively the `dependencies` of each package reached (a shared package's own dev dependencies are its suite's business). Each is resolved (`pub get`) and run with `dart test` or `flutter test`, except where `webworkCiSharedRunners` names a command: `tom_git` runs through `tool/test_without_git.sh`, with no git binary on `PATH`. A package with no suite — no `test/` directory, or only test files that declare no `main` (the `flutter_inappwebview` fork ships empty placeholders) — is a named skip, and so is each package in `webworkCiSharedSkips` with its reason: `tom_build_kit`, whose integration tests rewrite the workspace itself and run only in a clean container (Webwork's one `buildkit` command runs in `:seams`) | `shared.<path>.log`, e.g. `shared.tom_ai.basics.tom_git.log` |
 | `:all` | all of the above — `:ui` only on macOS | all of the above |
 
 **`:ui` owns the UI tests; `:test` does not repeat them.** A golden is a
@@ -234,7 +246,7 @@ The scripts above are the entry. The library behind them, for a tool or test
 that wants the stage list or the package discovery:
 
 - `package:tom_webwork_build/tom_webwork_build.dart` — `WebworkCiWorkspace`
-  (the repository, its packages, Forge's core, the lock path),
+  (the two repositories, their packages, Forge's core, the lock path),
   `webworkCiStages` with `webworkCiInAll`, `WebworkCiStages` (what each stage
   does), `webworkCiRun` and `webworkCiRunner` (the runner the binary starts).
 

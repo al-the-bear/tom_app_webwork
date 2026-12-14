@@ -8,26 +8,41 @@ serialized two ways over **one** in-memory model: a plaintext YAML bundle
 
 ## Packages
 
+Webwork's packages live in two repositories. **This one holds the
+applications and the tooling that tests them**; Webwork's **libraries** live in
+[`tom_forge_modules`](../tom_ai/modules_forge/) (`tom_ai/modules_forge`), beside
+Forge's, because Tom Forge and Webwork are two sides of one construction kit
+(the placement rule: `tom_ai/modules_forge/_agent_guidelines/index.md`). A
+library never depends on an application; an application depends on libraries
+only.
+
+The applications and their tooling, here:
+
 | Package | What it is | Governing spec |
 | --- | --- | --- |
-| [`tom_webwork_core`](tom_webwork_core/) | The document model, dual serialization, merge/history, cross-cutting services (categories, search, TOC, annotations, iCalendar, sync) | D1, D2, D3, D28 |
-| [`tom_webwork_documents`](tom_webwork_documents/) | Rich-text content type — `appflowy_editor` over Webwork's own persistence, plus the `webwork-embed` block | D6 |
-| [`tom_webwork_spreadsheets`](tom_webwork_spreadsheets/) | Spreadsheet content type — PlutoGrid plus Webwork's own Excel-style formula engine | D7, D34 |
-| [`tom_webwork_calendars`](tom_webwork_calendars/) | Calendar content type — `table_calendar` over Webwork's own appointment model | D9 |
-| [`tom_webwork_todos`](tom_webwork_todos/) | Todo and kanban content types — the checklist editor and the board; the model, codec and index live in core | D8 |
-| [`tom_webwork_passwords`](tom_webwork_passwords/) | Password content type — the D10 body, **read-only in wave 1**: the field set with the password masked, a thirty-second reveal, copies through the protected clipboard, foreign KDBX fields by name; the protected value, the typed fields and the KDBX mapping live in core | D10 |
-| [`tom_webwork_scripts`](tom_webwork_scripts/) | The script host — the D32 `ScriptHost` port over the D4rt interpreter, and the one package that may name an interpreter | D32, D33 |
-| [`tom_webwork_ai`](tom_webwork_ai/) | The AI wiring — `tom_core_agentic`'s `agent_sdk.dart` provider and standalone transport configured for Webwork | D13 |
-| [`tom_webwork_ui`](tom_webwork_ui/) | The application shell — desktop/tablet and phone layouts, panes and tabs, sync status, merge view, print/export | D4, D5, D28 §8 |
-| [`tom_webwork_views`](tom_webwork_views/) | The one content-view registration — the call both composition roots make to put the editors into the shell's registry | D4, D6 §1 |
-| [`tom_webwork_workspace`](tom_webwork_workspace/) | The **Workspace browser** — registered local folders shown as a tree, filtered by ordered rules and presets, every file opened as a tab; the file-tree port with atomic, revision-checked writes; the file editors — todo files edited as the D8 list, board and an aggregate over the root, writing only the bytes a change touches; Markdown rendered, in source or split; any other text; `.env` files as a table whose values hide behind one switch; YAML as a tree beside its source, validated against the schema it names. Linked by the desktop root only | D36 |
-| [`tom_webwork_desktop`](tom_webwork_desktop/) | The **desktop host capabilities** both desktop roots bind — the D3 §1 settings container and its bootstrap, the platform secret store, the D5 §8 print path and the D5 §7 two-flavor clipboard. Not a composition root: it supplies capabilities and decides no implementations | D3 §1, D5 §7/§8, D12 §5 |
 | [`tom_webwork_app`](tom_webwork_app/) | The standalone **desktop** composition root — the shell over the local filesystem and GitHub | D3, D4 |
 | [`tom_webwork_web`](tom_webwork_web/) | The **browser** composition root — the same shell over GitHub and git on a server; a separate root rather than a flag, because every decision a root makes differs | D3 §5 |
 | [`tom_webwork_build`](tom_webwork_build/) | The **manually driven CI** — the stages that analyze, test, audit and build every package, strictly serially and keeping every log, started by a person with `ci.sh` (macOS, Linux) or `ci.ps1` / `ci.cmd` (Windows). Tooling, like the testkit: nothing shipped depends on it | conformance (how the gates are run) |
 | [`tom_webwork_testkit`](tom_webwork_testkit/) | Webwork's own test fixtures that more than one package's suite needs — the script-editor summary check and the editor licence-path audit both desktop roots run. Shared test support that is not Webwork's lives in `tom_ai/basics/tom_test_support` and in the `testing.dart` of the package it stands in for. A dev dependency only; nothing shipped depends on it | — |
-| [`tom_webwork_forge`](tom_webwork_forge/) | The **Tom Forge** adapter — `ForgeWebworkEditor` and `WebworkForgeModule`, on the Webwork side of the licence boundary because it depends on both shells. Hosted documents keep their settings and remembered keys in Webwork's own container, and print, copy with formatting and export iCalendar through the desktop capabilities; it adds the Webwork full-screen application to a Forge shell | D12, D37 §2 |
 | [`tom_webwork_webforge`](tom_webwork_webforge/) | **Webforge**, the desktop composition root — Tom Forge with all of its functionality and the Webwork full-screen application, switched by Forge's application switcher; desktop only, a project separate from `tom_webwork_app` | D37 §1.2 |
+
+The libraries, in `tom_forge_modules`:
+
+| Package | What it is | Governing spec |
+| --- | --- | --- |
+| [`tom_webwork_core`](../tom_ai/modules_forge/tom_webwork_core/) | The document model, dual serialization, merge/history, cross-cutting services (categories, search, TOC, annotations, iCalendar, sync) | D1, D2, D3, D28 |
+| [`tom_webwork_documents`](../tom_ai/modules_forge/tom_webwork_documents/) | Rich-text content type — `appflowy_editor` over Webwork's own persistence, plus the `webwork-embed` block | D6 |
+| [`tom_webwork_spreadsheets`](../tom_ai/modules_forge/tom_webwork_spreadsheets/) | Spreadsheet content type — PlutoGrid plus Webwork's own Excel-style formula engine | D7, D34 |
+| [`tom_webwork_calendars`](../tom_ai/modules_forge/tom_webwork_calendars/) | Calendar content type — `table_calendar` over Webwork's own appointment model | D9 |
+| [`tom_webwork_todos`](../tom_ai/modules_forge/tom_webwork_todos/) | Todo and kanban content types — the checklist editor and the board; the model, codec and index live in core | D8 |
+| [`tom_webwork_passwords`](../tom_ai/modules_forge/tom_webwork_passwords/) | Password content type — the D10 body, **read-only in wave 1**: the field set with the password masked, a thirty-second reveal, copies through the protected clipboard, foreign KDBX fields by name; the protected value, the typed fields and the KDBX mapping live in core | D10 |
+| [`tom_webwork_scripts`](../tom_ai/modules_forge/tom_webwork_scripts/) | The script host — the D32 `ScriptHost` port over the D4rt interpreter, and the one package that may name an interpreter | D32, D33 |
+| [`tom_webwork_ai`](../tom_ai/modules_forge/tom_webwork_ai/) | The AI wiring — `tom_core_agentic`'s `agent_sdk.dart` provider and standalone transport configured for Webwork | D13 |
+| [`tom_webwork_ui`](../tom_ai/modules_forge/tom_webwork_ui/) | The application shell — desktop/tablet and phone layouts, panes and tabs, sync status, merge view, print/export | D4, D5, D28 §8 |
+| [`tom_webwork_views`](../tom_ai/modules_forge/tom_webwork_views/) | The one content-view registration — the call both composition roots make to put the editors into the shell's registry | D4, D6 §1 |
+| [`tom_webwork_workspace`](../tom_ai/modules_forge/tom_webwork_workspace/) | The **Workspace browser** — registered local folders shown as a tree, filtered by ordered rules and presets, every file opened as a tab; the file-tree port with atomic, revision-checked writes; the file editors — todo files edited as the D8 list, board and an aggregate over the root, writing only the bytes a change touches; Markdown rendered, in source or split; any other text; `.env` files as a table whose values hide behind one switch; YAML as a tree beside its source, validated against the schema it names. Linked by the desktop root only | D36 |
+| [`tom_webwork_desktop`](../tom_ai/modules_forge/tom_webwork_desktop/) | The **desktop host capabilities** both desktop roots bind — the D3 §1 settings container and its bootstrap, the platform secret store, the D5 §8 print path and the D5 §7 two-flavor clipboard. Not a composition root: it supplies capabilities and decides no implementations | D3 §1, D5 §7/§8, D12 §5 |
+| [`tom_webwork_forge`](../tom_ai/modules_forge/tom_webwork_forge/) | The **Tom Forge** adapter — `ForgeWebworkEditor` and `WebworkForgeModule`, on the Webwork side of the licence boundary because it depends on both shells. Hosted documents keep their settings and remembered keys in Webwork's own container, and print, copy with formatting and export iCalendar through the desktop capabilities; it adds the Webwork full-screen application to a Forge shell | D12, D37 §2 |
 
 The Flutter UI and host capabilities Webwork extracted for any Tom application
 are the nine Tom UI modules in `tom_ai/modules` (the public `tom_modules`
@@ -58,8 +73,9 @@ repository:
 cd tom_webwork_build && ./ci.sh :all      # Windows: ci.cmd :all
 ```
 
-It analyzes and tests every package, runs the package-seam and licence
-audits, builds the web and desktop roots, verifies the packaged AI server and
+It analyzes and tests every Webwork package — the applications here and the
+libraries in `tom_forge_modules`, found from the applications' path
+dependencies — runs the package-seam and licence audits, builds the web and desktop roots, verifies the packaged AI server and
 runs Forge core's suite — one step at a time, under the workspace flutter
 lock — and ends with one summary line naming any red step and its log.
 [`tom_webwork_build/README.md`](tom_webwork_build/README.md) documents every
@@ -79,11 +95,11 @@ composition happens in the two roots, `tom_webwork_app` and
 
 ## License
 
-**BSD-3-Clause** for every package in this repository, like the rest of the
-Tom workspace. One third-party dependency is file-level copyleft:
+**BSD-3-Clause** for every package in this repository and for Webwork's
+libraries in `tom_forge_modules`, like the rest of the Tom workspace. One third-party dependency is file-level copyleft:
 `appflowy_editor`, offered as AGPL-3.0 or MPL-2.0, is used under MPL-2.0 from
 a fork whose modified files stay MPL-2.0 with their source available
-(`THIRD_PARTY.md`). No GPL, AGPL or LGPL package may enter a lock here, and a
+(`tom_forge_modules`' `THIRD_PARTY.md`). No GPL, AGPL or LGPL package may enter a lock here, and a
 test fails when one does.
 
 The dependency arrow runs **Webwork → Tom Forge and never the reverse** — an
@@ -97,8 +113,11 @@ text beside its own README, so a package taken out of this repository still
 carries its grant. The licence covers this repository only; Tom Forge and the
 other repositories of the workspace state their own terms.
 
-The work of others that Webwork is built on, including the forks it
-modifies, is listed with its terms in [`THIRD_PARTY.md`](THIRD_PARTY.md).
+The work of others that Webwork is built on is listed with its terms in two
+files, each for its own repository's packages: what the applications add, the
+AI server payload among it, in [`THIRD_PARTY.md`](THIRD_PARTY.md), and what the
+libraries are built on, the forks they modify among it, in
+[`tom_forge_modules`' `THIRD_PARTY.md`](../tom_ai/modules_forge/THIRD_PARTY.md).
 
 Quest context: `_ai/quests/webwork/` — start with `overview.webwork.md` and
 `specification.webwork.docspecs.md`.

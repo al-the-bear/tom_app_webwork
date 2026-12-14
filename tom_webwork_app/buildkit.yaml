@@ -10,7 +10,7 @@
 #
 # Regenerate after a bridge change, from this directory:
 #
-#   (cd ../tom_webwork_scripts && dart run tool/write_script_api.dart)
+#   (cd ../../tom_ai/modules_forge/tom_webwork_scripts && dart run tool/write_script_api.dart)
 #   dart run ../../tom_ai/modules_forge/tom_dart_editor_bundler/bin/dart_editor_bundler.dart \
 #     --config buildkit.yaml --bundle webwork-script
 #
@@ -24,7 +24,7 @@ dart-editor-bundler:
   bundles:
     - name: webwork-script
       packages:
-        - ../tom_webwork_scripts/script_api
+        - ../../tom_ai/modules_forge/tom_webwork_scripts/script_api
       implicit-imports:
         - package:webwork/webwork.dart
       allowed-package-prefixes:

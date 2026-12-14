@@ -43,9 +43,9 @@ dependencies:
   path_provider: ^2.1.5
   uuid: ^4.5.1
   tom_webwork_core:
-    path: ../tom_webwork_core
+    path: ../../tom_ai/modules_forge/tom_webwork_core
   tom_webwork_ui:
-    path: ../tom_webwork_ui
+    path: ../../tom_ai/modules_forge/tom_webwork_ui
   # The AI trail view.
   tom_ai_trail_ui:
     path: ../../tom_ai/modules/tom_ai_trail_ui
@@ -60,27 +60,27 @@ dependencies:
   # store, the D5 §8 print path and the Dart half of the D5 §7 clipboard
   # (whose native halves are this application's runners).
   tom_webwork_desktop:
-    path: ../tom_webwork_desktop
+    path: ../../tom_ai/modules_forge/tom_webwork_desktop
   # The one content-view registration, shared with the browser root.
   tom_webwork_views:
-    path: ../tom_webwork_views
+    path: ../../tom_ai/modules_forge/tom_webwork_views
   # D36: the Workspace browser. This root has a local file system, so it is
   # the one that registers the area (D36 §12).
   tom_webwork_workspace:
-    path: ../tom_webwork_workspace
+    path: ../../tom_ai/modules_forge/tom_webwork_workspace
   # The D13 provider, named here and nowhere else: `tom_webwork_ui` consumes
   # the port from `tom_webwork_core` (S26), so the concrete Anthropic adapter
   # and its transports are a composition-root decision like the storage
   # backends and the annotation stores.
   tom_webwork_ai:
-    path: ../tom_webwork_ai
+    path: ../../tom_ai/modules_forge/tom_webwork_ai
   # The D32 script host, on exactly the same terms: `tom_webwork_ui` consumes
   # `WebworkScriptHost` from core and may name neither this package nor the
   # interpreter behind it (arc §5 rule 4). Which host a build links — or
   # whether it links one at all — is a composition-root decision, and §1.2's
   # availability gate is what the shell reads instead.
   tom_webwork_scripts:
-    path: ../tom_webwork_scripts
+    path: ../../tom_ai/modules_forge/tom_webwork_scripts
   # D33 §3's analyzer-backed script editor, mounted through the shell's
   # `WebworkScriptSourceEditor` seam: `tom_webwork_ui` may not name it, so
   # whether a build carries it is this root's decision. A Forge package by
@@ -116,15 +116,15 @@ dev_dependencies:
   # The suites drive the content-type editors directly; the app reaches them
   # through `tom_webwork_views`' registration.
   tom_webwork_documents:
-    path: ../tom_webwork_documents
+    path: ../../tom_ai/modules_forge/tom_webwork_documents
   tom_webwork_spreadsheets:
-    path: ../tom_webwork_spreadsheets
+    path: ../../tom_ai/modules_forge/tom_webwork_spreadsheets
   tom_webwork_calendars:
-    path: ../tom_webwork_calendars
+    path: ../../tom_ai/modules_forge/tom_webwork_calendars
   tom_webwork_todos:
-    path: ../tom_webwork_todos
+    path: ../../tom_ai/modules_forge/tom_webwork_todos
   tom_webwork_passwords:
-    path: ../tom_webwork_passwords
+    path: ../../tom_ai/modules_forge/tom_webwork_passwords
   # The formula-backend test checks the backend the root chooses.
   tom_formula:
     path: ../../tom_ai/modules/tom_formula

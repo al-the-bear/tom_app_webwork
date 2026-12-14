@@ -64,7 +64,7 @@ void main() {
       for (final entry in webworkCiLicenceTests.entries) {
         for (final file in entry.value) {
           expect(
-            File(p.join(ws.repoRoot, entry.key, file)).existsSync(),
+            File(p.join(ws.package(entry.key).directory, file)).existsSync(),
             isTrue,
             reason: '${entry.key}/$file',
           );
@@ -75,17 +75,26 @@ void main() {
     test('WONECMPC33-8: :desktop and :package release every desktop root, '
         'each through the shared packaging [1104]', () {
       final ws = WebworkCiWorkspace.find();
-      expect(webworkCiDesktopRoots, ['tom_webwork_app', 'tom_webwork_webforge']);
+      expect(webworkCiDesktopRoots, [
+        'tom_webwork_app',
+        'tom_webwork_webforge',
+      ]);
       for (final root in webworkCiDesktopRoots) {
-        final tool = File(p.join(ws.repoRoot, root, 'tool', 'package_app.dart'));
+        final tool = File(
+          p.join(ws.repoRoot, root, 'tool', 'package_app.dart'),
+        );
         expect(tool.existsSync(), isTrue, reason: root);
-        expect(tool.readAsStringSync(),
-            contains('package:tom_webwork_ai/packaging.dart'),
-            reason: '$root releases through the one packaging');
+        expect(
+          tool.readAsStringSync(),
+          contains('package:tom_webwork_ai/packaging.dart'),
+          reason: '$root releases through the one packaging',
+        );
         for (final runner in ['macos', 'linux', 'windows']) {
-          expect(Directory(p.join(ws.repoRoot, root, runner)).existsSync(),
-              isTrue,
-              reason: '$root/$runner');
+          expect(
+            Directory(p.join(ws.repoRoot, root, runner)).existsSync(),
+            isTrue,
+            reason: '$root/$runner',
+          );
         }
       }
     });

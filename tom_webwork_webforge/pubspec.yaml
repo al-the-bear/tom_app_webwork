@@ -30,20 +30,20 @@ dependencies:
   # Webwork in Forge: WebworkForgeModule, which adds the Webwork full-screen
   # application, and the settings opener over this application's directory.
   tom_webwork_forge:
-    path: ../tom_webwork_forge
+    path: ../../tom_ai/modules_forge/tom_webwork_forge
   # The D13 transports this root hands the module — the hosted VS Code CLI
   # server and the standalone Node child, as the standalone root runs them —
   # and the release packaging both desktop roots run (packaging.dart).
   tom_webwork_ai:
-    path: ../tom_webwork_ai
+    path: ../../tom_ai/modules_forge/tom_webwork_ai
   # The desktop capabilities both desktop roots bind: the formula-backend
   # choice and the D35 audit stream.
   tom_webwork_desktop:
-    path: ../tom_webwork_desktop
+    path: ../../tom_ai/modules_forge/tom_webwork_desktop
   # D33 §3's analyzer-backed script editor, opened at start-up over this
   # root's summary scope.
   tom_webwork_views:
-    path: ../tom_webwork_views
+    path: ../../tom_ai/modules_forge/tom_webwork_views
   # The generated summary-scope helper registers through it.
   # The analysis the editor takes (summary scopes, the summary-backed
   # analyzer and editor), a plugin of tom_dart_editor.
@@ -58,10 +58,10 @@ dependencies:
   tom_core_storage:
     path: ../../tom_ai/core/tom_core_storage
   tom_webwork_core:
-    path: ../tom_webwork_core
+    path: ../../tom_ai/modules_forge/tom_webwork_core
   # The formula-backend choice the composition hands the module.
   tom_webwork_ui:
-    path: ../tom_webwork_ui
+    path: ../../tom_ai/modules_forge/tom_webwork_ui
   # The D13 transport type the composition passes through.
   tom_basics: ">=3.3.0"
   # The AI server's source, which tool/package_app.dart stages beside the
