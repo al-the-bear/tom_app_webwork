@@ -16,7 +16,7 @@ import 'package:tom_webwork_web/src/annotation_stores.dart';
 void main() {
   const scope = TomAnnotationScope(names: webworkCollaborationNames, 'mem:/notes');
 
-  WebworkAnnotationStoreFactory factory() => webworkWebAnnotationStores(
+  TomAnnotationStoreFactory factory() => webworkWebAnnotationStores(
         keys: TomKdbxKeyProvider(),
         tokens: TomInMemoryTokenSource(),
         journalMedium: TomMemoryBundleMedium(),

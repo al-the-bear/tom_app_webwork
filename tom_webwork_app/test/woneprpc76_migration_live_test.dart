@@ -146,13 +146,14 @@ void main() {
   final locator = '$folder/handbook.webwork.kdbx';
 
   final opened = <int>[];
-  final controllers = <WebworkAnnotationController>[];
+  final controllers = <TomAnnotationController>[];
 
-  WebworkAnnotationController controllerWith({
+  TomAnnotationController controllerWith({
     TomAnnotationBackend backend = TomAnnotationBackend.githubIssues,
     String? scope,
   }) {
-    final controller = WebworkAnnotationController(
+    final controller = TomAnnotationController(
+      scopeFor: webworkAnnotationScopeFor,
       settings: TomCollaborationSettings(
         backends: {scope ?? folder: backend},
       ),
@@ -200,7 +201,7 @@ void main() {
   });
 
   TomGitHubIssueAnnotationStore issueStoreOf(
-    WebworkAnnotationController controller, {
+    TomAnnotationController controller, {
     TomAnnotationScope? scope,
   }) {
     final store = controller.storeForScope(

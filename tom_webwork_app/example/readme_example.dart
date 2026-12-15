@@ -110,7 +110,8 @@ WebworkAppState buildDesktopRoot() {
     //    from the §5 pin) and it never substitutes one: a missing GitHub token
     //    raises, which the shell shows, rather than quietly writing review
     //    comments into a file beside the document.
-    annotations: WebworkAnnotationController(
+    annotations: TomAnnotationController(
+      scopeFor: webworkAnnotationScopeFor,
       settings: TomCollaborationSettings(),
       diagnostics: diagnostics,
       createStore: webworkAnnotationStores(

@@ -2,6 +2,10 @@
 
 ## 0.1.0
 
+- `tom_annotations_ui` mounted (`tom-resources:`): the annotation panel,
+  the migration panel and the indicator read their texts there; the
+  controller is built with `scopeFor: webworkAnnotationScopeFor`
+  (webwork 04e_woneb10).
 - `tom_forge_quests` mounted (`tom-resources:`): the quest view of the Workspace tab is Forge's `ForgeQuestView` (webwork 04e_woneb9).
 - The annotation store factory builds `tom_annotations`' stores under
   Webwork's names (webwork 04e_woneb8).

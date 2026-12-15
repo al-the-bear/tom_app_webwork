@@ -339,7 +339,8 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       // the folder's repository — see `annotation_stores.dart`. The sidecar
       // joins the D28 §9 loop through the desktop roots' unit factory; the
       // plaintext form cannot exist off a file system.
-      annotations: WebworkAnnotationController(
+      annotations: TomAnnotationController(
+        scopeFor: webworkAnnotationScopeFor,
         settings: TomCollaborationSettings(),
         createStore: webworkWebAnnotationStores(
           keys: _collaborationKeys,

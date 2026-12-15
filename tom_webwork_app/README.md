@@ -13,7 +13,7 @@ This root binds them.
 - **`main.dart`** — assembles `WebworkAppState` from a
   `WebworkWorkspaceController`, a `WebworkLifecycleController`, a
   `WebworkKeyController`, a `WebworkSyncController` driven by a
-  `TomSyncScheduler`, and a `WebworkAnnotationController` (D11). It
+  `TomSyncScheduler`, and a `TomAnnotationController` (D11). It
   registers **both** wave-1 storage
   backends — the local filesystem and GitHub (D3 §2.3), built by
   `tom_webwork_desktop`'s `webworkDesktopStorageTiers`, the builder the Forge
@@ -628,7 +628,8 @@ WebworkAppState buildDesktopRoot() {
     //    from the §5 pin) and it never substitutes one: a missing GitHub token
     //    raises, which the shell shows, rather than quietly writing review
     //    comments into a file beside the document.
-    annotations: WebworkAnnotationController(
+    annotations: TomAnnotationController(
+      scopeFor: webworkAnnotationScopeFor,
       settings: TomCollaborationSettings(),
       diagnostics: diagnostics,
       createStore: webworkAnnotationStores(

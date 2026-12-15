@@ -114,7 +114,7 @@ void main() {
   final scope = TomAnnotationScope(names: webworkCollaborationNames, folder);
 
   final opened = <int>[];
-  final controllers = <WebworkAnnotationController>[];
+  final controllers = <TomAnnotationController>[];
   late String sectionId;
 
   setUp(() {
@@ -145,13 +145,14 @@ void main() {
   });
 
   /// The shell, wired the way the desktop root wires it.
-  WebworkAppState appState({WebworkAnnotationStoreFactory? stores}) {
+  WebworkAppState appState({TomAnnotationStoreFactory? stores}) {
     final keys = WebworkKeyController(
       provider: TomKdbxKeyProvider(),
       collaborationProvider: TomKdbxKeyProvider(),
       store: TomInMemoryKeyStore(),
     );
-    final controller = WebworkAnnotationController(
+    final controller = TomAnnotationController(
+      scopeFor: webworkAnnotationScopeFor,
       settings: TomCollaborationSettings(
         backends: {folder: TomAnnotationBackend.githubIssues},
       ),
@@ -242,7 +243,7 @@ void main() {
   /// been started in real time as well — see [openPanel].
   Future<void> threadArrived(WidgetTester tester) async {
     await tester.pumpUntilGone(
-      find.byKey(const Key('webwork-annotations-loading')),
+      find.byKey(const Key('tom-annotations-loading')),
       what: "the section's thread (the loading state ending)",
       hint: 'The store is the subject, not the panel: loadSection did not '
           'return inside the deadline.',
@@ -253,7 +254,7 @@ void main() {
   /// Opens the folder and pumps the panel over it.
   Future<WebworkAppState> openPanel(
     WidgetTester tester, {
-    WebworkAnnotationStoreFactory? stores,
+    TomAnnotationStoreFactory? stores,
   }) async {
     // **The whole construction runs inside `runAsync`**, not just the retain.
     // `WebworkAppState._syncIndex` retains the folder itself, fire-and-forget,
@@ -283,14 +284,14 @@ void main() {
     String body, {
     Key? from,
   }) async {
-    await tester.tap(find.byKey(from ?? const Key('webwork-annotation-add-comment')));
+    await tester.tap(find.byKey(from ?? const Key('tom-annotation-add-comment')));
     await tester.pumpAndSettle();
     await tester.enterText(
-        find.byKey(const Key('webwork-comment-draft')), body);
+        find.byKey(const Key('tom-comment-draft')), body);
     final store = storeOf(app);
     await act(
       tester,
-      () => tester.tap(find.byKey(const Key('webwork-comment-submit'))),
+      () => tester.tap(find.byKey(const Key('tom-comment-submit'))),
       until: () =>
           store.annotationsFor(sectionId).comments.any((c) => c.body == body) &&
           !store.hasPendingWrites,
@@ -343,16 +344,16 @@ void main() {
 
     // Reply — the flat one-level thread §1.2 defines.
     await writeComment(tester, app, 'And a reply.',
-        from: Key('webwork-comment-reply-to-${root.id}'));
+        from: Key('tom-comment-reply-to-${root.id}'));
 
     // Edit the root in place.
-    await tester.tap(find.byKey(Key('webwork-comment-edit-${root.id}')));
+    await tester.tap(find.byKey(Key('tom-comment-edit-${root.id}')));
     await tester.pumpAndSettle();
     await tester.enterText(
-        find.byKey(const Key('webwork-comment-draft')), 'Edited in place.');
+        find.byKey(const Key('tom-comment-draft')), 'Edited in place.');
     await act(
       tester,
-      () => tester.tap(find.byKey(const Key('webwork-comment-submit'))),
+      () => tester.tap(find.byKey(const Key('tom-comment-submit'))),
       until: () =>
           store
                   .annotationsFor(sectionId)
@@ -367,7 +368,7 @@ void main() {
     // Resolve, which §1.2 says collapses and never deletes.
     await act(
       tester,
-      () => tester.tap(find.byKey(Key('webwork-comment-resolve-${root.id}'))),
+      () => tester.tap(find.byKey(Key('tom-comment-resolve-${root.id}'))),
       until: () =>
           store
               .annotationsFor(sectionId)
@@ -398,7 +399,7 @@ void main() {
 
     await act(
       tester,
-      () => tester.tap(find.byKey(const Key('webwork-annotation-add-todo'))),
+      () => tester.tap(find.byKey(const Key('tom-annotation-add-todo'))),
       until: () =>
           store.annotationsFor(sectionId).todos.isNotEmpty &&
           !store.hasPendingWrites,
@@ -423,7 +424,7 @@ void main() {
     await act(
       tester,
       () => tester
-          .tap(find.byKey(const Key('webwork-annotation-add-appointment'))),
+          .tap(find.byKey(const Key('tom-annotation-add-appointment'))),
       until: () =>
           store.annotationsFor(sectionId).appointments.isNotEmpty &&
           !store.hasPendingWrites,
@@ -466,7 +467,7 @@ void main() {
     // with its anchor marked orphaned.
     final comment = store.annotationsFor(sectionId).comments.single;
     await tester.pumpUntil(
-      find.byKey(Key('webwork-anchor-orphaned-${comment.id}')),
+      find.byKey(Key('tom-anchor-orphaned-${comment.id}')),
       what: 'the comment, with its anchor marked orphaned',
     );
 
@@ -508,16 +509,16 @@ void main() {
     );
     addTearDown(store.dispose);
 
-    await openPanel(tester, stores: (_, _, _) => WebworkAnnotationStoreResult(store));
+    await openPanel(tester, stores: (_, _, _) => TomAnnotationStoreResult(store));
 
     transport.offline = true;
-    await tester.tap(find.byKey(const Key('webwork-annotation-add-comment')));
+    await tester.tap(find.byKey(const Key('tom-annotation-add-comment')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('webwork-comment-draft')),
+    await tester.enterText(find.byKey(const Key('tom-comment-draft')),
         'Written on a train.');
     await act(
       tester,
-      () => tester.tap(find.byKey(const Key('webwork-comment-submit'))),
+      () => tester.tap(find.byKey(const Key('tom-comment-submit'))),
       until: () => store.offlineFailures.isNotEmpty,
       what: 'the write journalled as an offline failure',
     );

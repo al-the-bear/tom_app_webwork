@@ -7,7 +7,7 @@
 /// where a wrong `GitHubApiClient`, a missing token source, or a swallowed
 /// `TomAnnotationBackendUnavailable` would hide.
 ///
-/// So this suite starts one level up, at `WebworkAnnotationController.retain`,
+/// So this suite starts one level up, at `TomAnnotationController.retain`,
 /// and never names a store class to build one. §5's resolution and the root's
 /// construction are one act from a caller's point of view, and a fallback could
 /// only be introduced between them.
@@ -92,17 +92,18 @@ void main() {
   /// Issues this run opened, closed again in `tearDown`. GitHub's REST API
   /// cannot delete an issue, so closing is the tidiest exit available.
   final opened = <int>[];
-  final controllers = <WebworkAnnotationController>[];
+  final controllers = <TomAnnotationController>[];
 
   /// A controller wired the way `tom_webwork_app` wires the real one: the
   /// §5 pin in the settings group, and the root's own factory underneath.
-  WebworkAnnotationController controllerWith({
+  TomAnnotationController controllerWith({
     Iterable<TomToken> tokens = const [
       TomToken(host: TomGitHubStorage.host, secret: ''),
     ],
     TomAnnotationBackend backend = TomAnnotationBackend.githubIssues,
   }) {
-    final controller = WebworkAnnotationController(
+    final controller = TomAnnotationController(
+      scopeFor: webworkAnnotationScopeFor,
       settings: TomCollaborationSettings(backends: {folder: backend}),
       createStore: webworkAnnotationStores(
         keys: TomKdbxKeyProvider(),
@@ -140,7 +141,7 @@ void main() {
 
   /// The live store [controller] resolved for the test folder.
   TomGitHubIssueAnnotationStore issueStoreOf(
-    WebworkAnnotationController controller,
+    TomAnnotationController controller,
   ) {
     final store = controller.storeForScope(TomAnnotationScope(names: webworkCollaborationNames, folder));
     expect(store, isNotNull, reason: 'the folder should be open');

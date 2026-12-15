@@ -155,10 +155,11 @@ WebworkAppState buildState() {
       backends: const [TomLocalFileSystemStorage()],
     ),
     keys: keys,
-    annotations: WebworkAnnotationController(
+    annotations: TomAnnotationController(
+      scopeFor: webworkAnnotationScopeFor,
       settings: TomCollaborationSettings(),
       createStore: (scope, backend, form) =>
-          WebworkAnnotationStoreResult(annotations),
+          TomAnnotationStoreResult(annotations),
     ),
   );
   registerWebworkContentViews(state);
@@ -310,13 +311,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(state.blockSelection?.blockId, 'i1');
 
-    await tester.tap(find.byKey(const Key('webwork-annotation-add-comment')));
+    await tester.tap(find.byKey(const Key('tom-annotation-add-comment')));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const Key('webwork-comment-draft')),
+      find.byKey(const Key('tom-comment-draft')),
       'about this row',
     );
-    await tester.tap(find.byKey(const Key('webwork-comment-submit')));
+    await tester.tap(find.byKey(const Key('tom-comment-submit')));
     await tester.pumpAndSettle();
 
     final comment = annotations.annotationsFor(idTodo).comments.single;

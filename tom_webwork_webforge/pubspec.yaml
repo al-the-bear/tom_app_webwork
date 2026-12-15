@@ -41,6 +41,10 @@ dependencies:
   # package name.
   tom_storage_ui:
     path: ../../tom_ai/modules/tom_storage_ui
+  # The annotation panel, mounted in tom-resources (buildkit.yaml) under its
+  # package name.
+  tom_annotations_ui:
+    path: ../../tom_ai/modules/tom_annotations_ui
   # The quest view, Forge's, mounted in tom-resources (buildkit.yaml) under
   # its package name and shown by tom_webwork_workspace.
   tom_forge_quests:

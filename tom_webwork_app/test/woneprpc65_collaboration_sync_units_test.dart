@@ -89,7 +89,7 @@ final class _Store extends TomAnnotationStoreBase {
   Future<void> retireSource() async {}
 }
 
-WebworkCollaborationSyncUnitFactory factory() => webworkCollaborationSyncUnits(
+TomCollaborationSyncUnitFactory factory() => webworkCollaborationSyncUnits(
       documents: WebworkDocumentStore(backends: [_PrefixStorage(folder)]),
       keys: TomKdbxKeyProvider(
         defaultKey: Credentials(ProtectedValue.fromString('woneprpc65')),

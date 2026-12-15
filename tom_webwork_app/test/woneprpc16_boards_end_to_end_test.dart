@@ -137,14 +137,15 @@ WebworkAppState _buildState({bool annotations = false}) {
     keys: keys,
     annotations: !annotations
         ? null
-        : WebworkAnnotationController(
+        : TomAnnotationController(
+            scopeFor: webworkAnnotationScopeFor,
             settings: TomCollaborationSettings(),
             identity: const TomIdentity(
               displayName: 'Alexis K',
               authorId: 'alexis',
             ),
             createStore: (scope, backend, form) =>
-                WebworkAnnotationStoreResult(_MemoryStore(scope)),
+                TomAnnotationStoreResult(_MemoryStore(scope)),
           ),
   );
   registerWebworkContentViews(app);

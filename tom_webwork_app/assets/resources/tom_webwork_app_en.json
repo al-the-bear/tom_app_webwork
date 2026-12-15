@@ -888,6 +888,423 @@
       }
     }
   },
+  "tom_annotations_ui": {
+    "refusals": {
+      "probeNotOpenText": {
+        "label": "Cannot look for retired sources in ${folder}: no annotation store is open for it, so there is nothing to compare against."
+      },
+      "orphanNotOpenText": {
+        "label": "Cannot retire the ${backend} copy of ${folder}: the folder is no longer open, so there is nothing to check it against."
+      },
+      "orphanIsActiveText": {
+        "label": "Refusing to retire ${backend} for ${folder}: it is the backend currently serving the folder."
+      },
+      "migrateNotOpenText": {
+        "label": "Cannot migrate ${folder}: no annotation store is open for it. A migration copies from the live store, so the folder has to be open."
+      },
+      "migrationPendingText": {
+        "label": "A migration of ${folder} is already awaiting a verdict; retire or abandon it before starting another."
+      },
+      "sameBackendText": {
+        "label": "${folder} already uses the \"${backend}\" backend"
+      },
+      "cannotServeText": {
+        "label": "the folder cannot serve it"
+      },
+      "noConverterText": {
+        "label": "This build cannot convert collaboration files: no converter is bound."
+      },
+      "convertNotOpenText": {
+        "label": "Cannot convert the collaboration file in ${folder}: no annotation store is open for it."
+      },
+      "convertNoFileText": {
+        "label": "Cannot convert the collaboration file in ${folder}: its annotations are in ${backend}, which keeps no collaboration file."
+      },
+      "convertBothPresentText": {
+        "label": "Cannot convert the collaboration file in ${folder}: it holds both ${kdbx} and ${yaml}. Remove or rename one first — converting would discard the other."
+      },
+      "sameFormText": {
+        "label": "${folder} already uses the \"${form}\" container form"
+      }
+    },
+    "prose": {
+      "sidecarText": {
+        "label": "Collaboration file"
+      },
+      "githubIssuesText": {
+        "label": "GitHub Issues"
+      },
+      "encryptedFormText": {
+        "label": "Encrypted (${file})"
+      },
+      "plainFormText": {
+        "label": "Plain text (${file})"
+      },
+      "placesMessage": {
+        "one": "1 place",
+        "other": "${count} places"
+      },
+      "orphanedSourceText": {
+        "label": "${backend} still holds annotations for @{..placesMessage.${count|plural}} of this folder, and nothing is reading them — the folder is served by a different backend. This is what a backend switch leaves behind when it is not finished off."
+      },
+      "issuesCopiedExtentText": {
+        "label": "The copy covered every annotated place of ${repository} — @{..placesMessage.${count|plural}} — not only this folder's: GitHub Issues keeps annotations per repository. Retiring the GitHub Issues copy retires all of them."
+      },
+      "issuesHeldExtentText": {
+        "label": "GitHub Issues holds every annotated place of ${repository} — @{..placesMessage.${count|plural}} — not only this folder's: GitHub Issues keeps annotations per repository. Retiring the GitHub Issues copy retires all of them."
+      },
+      "extentRefusedText": {
+        "label": "Not retired: the GitHub Issues copy holds @{..placesMessage.${count|plural}} of ${repository} that nothing open in this folder holds. They may belong to another folder of the repository, and retiring the copy would retire them too. Open the rest of this folder and retire again, or keep the GitHub Issues copy for now — nothing reads it."
+      },
+      "probeFailedText": {
+        "label": "Could not check whether ${backend} still holds annotations for this folder. The details were written to the diagnostics log."
+      },
+      "backendUnavailableText": {
+        "label": "${backend} cannot store this folder's annotations: ${reason}."
+      },
+      "unreachableText": {
+        "label": "The service that holds them could not be reached. Check the connection, then open the file again."
+      },
+      "serviceErrorText": {
+        "label": "The service that holds them answered with an error (HTTP ${status}). The details were written to the diagnostics log."
+      },
+      "unreadableText": {
+        "label": "Their collaboration file could not be read. The details were written to the diagnostics log."
+      },
+      "migrationUnavailableText": {
+        "label": "${backend} cannot store this folder's annotations: ${reason}. Nothing was moved — they are still in ${active}."
+      },
+      "detailsLoggedText": {
+        "label": "The details were written to the diagnostics log."
+      },
+      "copyFailedText": {
+        "label": "The copy did not finish, so nothing was switched — this folder still stores its annotations in ${active}. Running it again is safe: anything already copied is skipped."
+      },
+      "convertFailedText": {
+        "label": "The conversion did not finish. The collaboration file was left as it was, and the folder is still open on it. If a copy in the new form survived the failure, the folder says so when it re-opens."
+      },
+      "retireFailedText": {
+        "label": "The old copy was not retired, so your annotations are still in both places. You can retire it again whenever you like."
+      },
+      "retireOrphanFailedText": {
+        "label": "That copy was not retired. It still holds what it held before, and you can try again whenever you like."
+      }
+    },
+    "indicator": {
+      "undeliveredMessage": {
+        "one": "1 undelivered",
+        "other": "${count} undelivered"
+      },
+      "retryingMessage": {
+        "one": "1 waiting — retrying",
+        "other": "${count} waiting — retrying"
+      },
+      "waitingAboutMessage": {
+        "one": "1 waiting until ~${at}",
+        "other": "${count} waiting until ~${at}"
+      },
+      "waitingUntilMessage": {
+        "one": "1 waiting until ${at}",
+        "other": "${count} waiting until ${at}"
+      },
+      "undeliveredText": {
+        "label": "Annotation changes are saved locally and have not reached the backend yet. Select to try again."
+      },
+      "throttledText": {
+        "label": "GitHub is throttling our request rate. The annotation changes are saved locally and are sent on their own, shortly. Select to try now."
+      },
+      "blockedText": {
+        "label": "GitHub has paused new comments and issues from this account for a while. The annotation changes are saved locally and are sent on their own around ${at} — the time is our estimate, not GitHub's."
+      },
+      "quotaText": {
+        "label": "GitHub's request quota is used up until ${at}. The annotation changes are saved locally and are sent on their own then."
+      }
+    },
+    "openFailure": {
+      "unavailableDialog": {
+        "title": "Annotations are unavailable"
+      },
+      "explanationText": {
+        "label": "The collaboration store for ${folder} could not be opened.\n\n${reason}\n\nThe file is open and editable; its comments, anchored todos and appointments are not shown."
+      },
+      "okButton": {
+        "label": "OK"
+      }
+    },
+    "migration": {
+      "migrationDialog": {
+        "title": "Annotation storage"
+      },
+      "closeButton": {
+        "label": "Close"
+      },
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "noneOpenText": {
+        "label": "No annotations are open for ${folder}."
+      },
+      "titleText": {
+        "label": "Annotations"
+      },
+      "storedInText": {
+        "label": "Stored in: ${backend}"
+      },
+      "onlyBackendText": {
+        "label": "${backend} is the only backend this folder can use."
+      },
+      "formTitleText": {
+        "label": "Container format"
+      },
+      "currentFormText": {
+        "label": "Currently: ${form}"
+      },
+      "bothPresentText": {
+        "label": "This folder holds both collaboration files, so converting would have to discard one of them. Remove or rename ${file} first."
+      },
+      "convertExplanationText": {
+        "label": "Converting rewrites the annotations into ${form}, carries their history across, and removes ${file}."
+      },
+      "convertToEncryptedButton": {
+        "label": "Convert to encrypted"
+      },
+      "convertToPlainButton": {
+        "label": "Convert to plain text"
+      },
+      "convertedText": {
+        "label": "Converted from ${from} to ${to}. The old file is gone."
+      },
+      "convertDialog": {
+        "title": "Convert to ${form}?"
+      },
+      "convertConfirmText": {
+        "label": "The annotations in ${folder} are rewritten into ${to}, with their history. ${from} is then removed."
+      },
+      "convertButton": {
+        "label": "Convert"
+      },
+      "moveToText": {
+        "label": "Move to:"
+      },
+      "targetSelect": {
+        "hint": "Target backend"
+      },
+      "moveButton": {
+        "label": "Move annotations"
+      },
+      "commentsMessage": {
+        "one": "1 comment",
+        "other": "${comments} comments"
+      },
+      "todosMessage": {
+        "one": "1 todo",
+        "other": "${todos} todos"
+      },
+      "appointmentsMessage": {
+        "one": "1 appointment",
+        "other": "${appointments} appointments"
+      },
+      "placesMessage": {
+        "one": "1 place",
+        "other": "${places} places"
+      },
+      "copiedText": {
+        "label": "Copied to ${backend}: @{..commentsMessage.${comments|plural}}, @{..todosMessage.${todos|plural}}, @{..appointmentsMessage.${appointments|plural}} across @{..placesMessage.${places|plural}}."
+      },
+      "byPlaceText": {
+        "label": "By place (${count})"
+      },
+      "placeLineText": {
+        "label": "${place}: @{..commentsMessage.${comments|plural}}, @{..todosMessage.${todos|plural}}, @{..appointmentsMessage.${appointments|plural}}%{if ${skipped} != 0}, ${skipped} already present%{endif}%{if ${notOpen}} — nothing open in this folder holds it%{endif}"
+      },
+      "annotationsMessage": {
+        "one": "1 annotation",
+        "other": "${count} annotations"
+      },
+      "skippedText": {
+        "label": "@{..annotationsMessage.${count|plural}} already present in the target and left untouched."
+      },
+      "notSavedText": {
+        "label": "This choice could not be saved and will not survive a restart — the folder will open on ${backend} again."
+      },
+      "stillThereText": {
+        "label": "The ${backend} copy is still there. Retire it once you have checked the numbers above."
+      },
+      "retireButton": {
+        "label": "Retire the ${backend} copy"
+      },
+      "keepButton": {
+        "label": "Keep it for now"
+      },
+      "retireDialog": {
+        "title": "Retire the ${backend} copy?"
+      },
+      "retireConfirmText": {
+        "label": "The annotations stay in ${to}. The ${from} copy is archived and stops being this folder’s annotation source."
+      },
+      "retireOrphanConfirmText": {
+        "label": "It stops being discoverable as this folder’s annotation source. Nothing is deleted, and the folder keeps reading ${active}."
+      },
+      "retireConfirmButton": {
+        "label": "Retire"
+      }
+    },
+    "panel": {
+      "notConfiguredText": {
+        "label": "Collaboration is not configured for this folder."
+      },
+      "loadingText": {
+        "label": "Loading comments…"
+      },
+      "unreachableText": {
+        "label": "The collaboration backend could not be reached; comments may be missing."
+      },
+      "retryButton": {
+        "label": "Retry"
+      },
+      "noneText": {
+        "label": "No annotations here."
+      },
+      "untitledText": {
+        "label": "Untitled"
+      },
+      "untitledItemText": {
+        "label": "(untitled)"
+      },
+      "addCommentIconButton": {
+        "tooltip": "Add a comment"
+      },
+      "addTodoIconButton": {
+        "tooltip": "Add a todo"
+      },
+      "addAppointmentIconButton": {
+        "tooltip": "Add an appointment"
+      },
+      "jumpIconButton": {
+        "tooltip": "Show where this is anchored"
+      },
+      "anchorWholeText": {
+        "label": "Anchors on the whole of it"
+      },
+      "anchorNoTextText": {
+        "label": "Anchors on a part with no text"
+      },
+      "anchorExcerptText": {
+        "label": "Anchors on “${excerpt}”"
+      },
+      "commentField": {
+        "hint": "Comment…"
+      },
+      "replyField": {
+        "hint": "Reply…"
+      },
+      "editField": {
+        "hint": "Edit comment…"
+      },
+      "quoteButton": {
+        "label": "Quote"
+      },
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "saveButton": {
+        "label": "Save"
+      },
+      "commentsText": {
+        "label": "Comments"
+      },
+      "todosText": {
+        "label": "Todos"
+      },
+      "appointmentsText": {
+        "label": "Appointments"
+      },
+      "repliesMessage": {
+        "one": "1 open reply",
+        "other": "${open} open replies"
+      },
+      "resolvedText": {
+        "label": "${count} resolved%{if ${open} != 0} · @{..repliesMessage.${open|plural}}%{endif}"
+      },
+      "editedByText": {
+        "label": "${author} · edited by ${editor}"
+      },
+      "openText": {
+        "label": "Open"
+      },
+      "replyIconButton": {
+        "tooltip": "Reply"
+      },
+      "editCommentIconButton": {
+        "tooltip": "Edit"
+      },
+      "resolveIconButton": {
+        "tooltip": "Resolve"
+      },
+      "reopenIconButton": {
+        "tooltip": "Reopen"
+      },
+      "deleteCommentIconButton": {
+        "tooltip": "Delete"
+      },
+      "removeTodoIconButton": {
+        "tooltip": "Remove this todo"
+      },
+      "editAppointmentIconButton": {
+        "tooltip": "Edit"
+      },
+      "removeAppointmentIconButton": {
+        "tooltip": "Remove"
+      },
+      "anchoredNoTextText": {
+        "label": "Anchored on a part with no text."
+      },
+      "anchoredExcerptText": {
+        "label": "Anchored on “${excerpt}”"
+      },
+      "orphanedText": {
+        "label": "The part this was anchored on no longer exists."
+      }
+    },
+    "history": {
+      "addCommentText": {
+        "label": "Add comment"
+      },
+      "replyText": {
+        "label": "Reply"
+      },
+      "editCommentText": {
+        "label": "Edit comment"
+      },
+      "resolveCommentText": {
+        "label": "Resolve comment"
+      },
+      "reopenCommentText": {
+        "label": "Reopen comment"
+      },
+      "deleteCommentText": {
+        "label": "Delete comment"
+      },
+      "addTodoText": {
+        "label": "Add todo"
+      },
+      "editTodoText": {
+        "label": "Edit todo"
+      },
+      "removeTodoText": {
+        "label": "Delete todo"
+      },
+      "addAppointmentText": {
+        "label": "Add appointment"
+      },
+      "editAppointmentText": {
+        "label": "Edit appointment"
+      },
+      "removeAppointmentText": {
+        "label": "Delete appointment"
+      }
+    }
+  },
   "tom_forge_quests": {
     "module": {
       "questsNameText": {

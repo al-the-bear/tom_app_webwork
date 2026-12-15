@@ -117,10 +117,11 @@ WebworkAppState buildState() {
       backends: const [TomLocalFileSystemStorage()],
     ),
     keys: keys,
-    annotations: WebworkAnnotationController(
+    annotations: TomAnnotationController(
+      scopeFor: webworkAnnotationScopeFor,
       settings: TomCollaborationSettings(),
       createStore: (scope, backend, form) =>
-          WebworkAnnotationStoreResult(_MemoryStore(scope)),
+          TomAnnotationStoreResult(_MemoryStore(scope)),
     ),
   );
   registerWebworkContentViews(app);

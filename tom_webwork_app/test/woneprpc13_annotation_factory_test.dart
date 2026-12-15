@@ -85,7 +85,7 @@ TomKdbxKeyProvider _keys() => TomKdbxKeyProvider(
 
 /// One call into the composition root's factory, for [backend] over a folder
 /// whose contents are exactly [paths].
-Future<WebworkAnnotationStoreResult> build({
+Future<TomAnnotationStoreResult> build({
   Iterable<String> paths = const [],
   TomAnnotationBackend backend = TomAnnotationBackend.sidecar,
   TomAnnotationScope scope = _scope,

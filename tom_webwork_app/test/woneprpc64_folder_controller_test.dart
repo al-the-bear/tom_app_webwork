@@ -4,7 +4,7 @@
 /// `tom_webwork_core`'s WONEPRPC64 group proves the two sidecar forms round-trip
 /// through a filesystem and that `WebworkTodoIndex` / `WebworkEventIndex` carry
 /// disk-sourced entries. What it cannot prove is the join: that
-/// `WebworkAnnotationController`, asked for a *document*, resolves the folder,
+/// `TomAnnotationController`, asked for a *document*, resolves the folder,
 /// runs §4.1 discovery through the composition root's own factory, and hands
 /// the store on in a state the indexes can read. Every part of that is correct
 /// on its own in a suite that uses a fake store.
@@ -85,10 +85,11 @@ void main() {
   /// the factory the §4.2 form it asks for as it hands it the §5 backend. A
   /// form pinned on the controller is therefore the form the folder gets,
   /// with no second settings object to keep in step.
-  WebworkAnnotationController controllerWith({
+  TomAnnotationController controllerWith({
     TomCollaborationForm? form,
   }) {
-    return WebworkAnnotationController(
+    return TomAnnotationController(
+      scopeFor: webworkAnnotationScopeFor,
       settings: TomCollaborationSettings(
         forms: {folder.path: ?form},
       ),
@@ -104,7 +105,7 @@ void main() {
   /// Seeds one anchored todo and one §6.1 sidecar appointment through
   /// [controller], flushes them to disk, and closes the folder.
   Future<void> seedThroughController(
-      WebworkAnnotationController controller) async {
+      TomAnnotationController controller) async {
     await controller.retain(locator);
     final store = controller.storeForScope(TomAnnotationScope(names: webworkCollaborationNames, folder.path));
     expect(store, isNotNull);
@@ -135,7 +136,7 @@ void main() {
 
   /// Opens the folder afresh and reads both indexes off the live store.
   Future<({WebworkTodoIndex todos, WebworkEventIndex events})> reopen(
-    WebworkAnnotationController controller,
+    TomAnnotationController controller,
   ) async {
     await controller.retain(locator);
     final store = controller.storeForScope(TomAnnotationScope(names: webworkCollaborationNames, folder.path));

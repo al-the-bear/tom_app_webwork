@@ -76,12 +76,13 @@ WebworkAppState _buildState() {
       backends: const [TomLocalFileSystemStorage()],
     ),
     keys: keys,
-    annotations: WebworkAnnotationController(
+    annotations: TomAnnotationController(
+      scopeFor: webworkAnnotationScopeFor,
       settings: TomCollaborationSettings(),
       identity:
           const TomIdentity(displayName: 'Alexis K', authorId: 'alexis'),
       createStore: (scope, backend, form) =>
-          WebworkAnnotationStoreResult(_MemoryStore(scope)),
+          TomAnnotationStoreResult(_MemoryStore(scope)),
     ),
   );
   // The real registrations — the whole point. No stub row anywhere below.
@@ -116,7 +117,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final store = app.annotationsFor(_locator)!;
-    await tester.tap(find.byKey(const Key('webwork-annotation-add-todo')));
+    await tester.tap(find.byKey(const Key('tom-annotation-add-todo')));
     await tester.pumpAndSettle();
     final todo = store.annotationsFor(_idText).todos.single;
     expect(todo.todo.isDone, isFalse);

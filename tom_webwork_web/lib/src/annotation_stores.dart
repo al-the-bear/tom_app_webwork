@@ -35,7 +35,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 /// and its §7.4 unpushed queue beside it.
 /// [storageBackends] are the root's document backends, which reach the
 /// folder an encrypted sidecar is kept in; [keys] open it.
-WebworkAnnotationStoreFactory webworkWebAnnotationStores({
+TomAnnotationStoreFactory webworkWebAnnotationStores({
   TomDiagnostics diagnostics = const TomNullDiagnostics(),
   required TomKdbxKeyProvider keys,
   required TomTokenSource tokens,
@@ -47,7 +47,7 @@ WebworkAnnotationStoreFactory webworkWebAnnotationStores({
         case TomAnnotationBackend.githubIssues:
           // No §4.1 warnings here: discovery is about which of the two *local*
           // container forms a folder holds, and this root can build neither.
-          return WebworkAnnotationStoreResult(await _issueStore(
+          return TomAnnotationStoreResult(await _issueStore(
             scope: scope,
             tokens: tokens,
             journalMedium: journalMedium,
@@ -65,7 +65,7 @@ WebworkAnnotationStoreFactory webworkWebAnnotationStores({
     };
 
 /// The encrypted sidecar for [scope], or a refusal of the plaintext form.
-Future<WebworkAnnotationStoreResult> _encryptedSidecar({
+Future<TomAnnotationStoreResult> _encryptedSidecar({
   required TomAnnotationScope scope,
   required TomKdbxKeyProvider keys,
   required TomCollaborationForm? configured,
@@ -101,7 +101,7 @@ Future<WebworkAnnotationStoreResult> _encryptedSidecar({
           'form for this location, or keep its annotations in GitHub Issues',
     );
   }
-  return WebworkAnnotationStoreResult(
+  return TomAnnotationStoreResult(
     WebworkKdbxAnnotationStore(
       storage: storage,
       scope: scope,

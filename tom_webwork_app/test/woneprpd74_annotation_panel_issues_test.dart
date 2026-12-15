@@ -98,12 +98,13 @@ WebworkAppState appOver(TomAnnotationStore store) {
       backends: const [TomLocalFileSystemStorage()],
     ),
     keys: keys,
-    annotations: WebworkAnnotationController(
+    annotations: TomAnnotationController(
+      scopeFor: webworkAnnotationScopeFor,
       settings: TomCollaborationSettings(
         backends: {folder: TomAnnotationBackend.githubIssues},
       ),
       identity: identity,
-      createStore: (scope, backend, form) => WebworkAnnotationStoreResult(store),
+      createStore: (scope, backend, form) => TomAnnotationStoreResult(store),
     ),
   );
   app.workspace.openDocument(
@@ -130,12 +131,12 @@ Widget host(WebworkAppState state) => MaterialApp(
 Future<void> writeComment(
   WidgetTester tester,
   String body, {
-  Key from = const Key('webwork-annotation-add-comment'),
+  Key from = const Key('tom-annotation-add-comment'),
 }) async {
   await tester.tap(find.byKey(from));
   await tester.pumpAndSettle();
-  await tester.enterText(find.byKey(const Key('webwork-comment-draft')), body);
-  await tester.tap(find.byKey(const Key('webwork-comment-submit')));
+  await tester.enterText(find.byKey(const Key('tom-comment-draft')), body);
+  await tester.tap(find.byKey(const Key('tom-comment-submit')));
   await tester.pumpAndSettle();
 }
 
@@ -194,9 +195,9 @@ void main() {
     await writeComment(
       tester,
       'the reply',
-      from: Key('webwork-comment-reply-to-${root.id}'),
+      from: Key('tom-comment-reply-to-${root.id}'),
     );
-    await tester.tap(find.byKey(Key('webwork-comment-resolve-${root.id}')));
+    await tester.tap(find.byKey(Key('tom-comment-resolve-${root.id}')));
     await tester.pumpAndSettle();
 
     final read = await readBack(tester, server);

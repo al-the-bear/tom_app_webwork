@@ -38,7 +38,8 @@ class Process {
       scheduler: scheduler,
       journal: TomMemoryCommitJournal(),
     );
-    annotations = WebworkAnnotationController(
+    annotations = TomAnnotationController(
+      scopeFor: webworkAnnotationScopeFor,
       settings: TomCollaborationSettings(forms: {folder: form}),
       sync: sync,
       createStore: webworkAnnotationStores(
@@ -59,7 +60,7 @@ class Process {
 
   late final TomSyncScheduler scheduler;
   late final WebworkSyncController sync;
-  late final WebworkAnnotationController annotations;
+  late final TomAnnotationController annotations;
 
   /// The process ends: nothing is flushed and no tick runs.
   Future<void> kill() async {

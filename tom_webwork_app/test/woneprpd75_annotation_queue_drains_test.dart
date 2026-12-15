@@ -54,13 +54,14 @@ class Device {
       scheduler: scheduler,
       journal: TomMemoryCommitJournal(),
     );
-    annotations = WebworkAnnotationController(
+    annotations = TomAnnotationController(
+      scopeFor: webworkAnnotationScopeFor,
       settings: TomCollaborationSettings(
         backends: {folder: TomAnnotationBackend.githubIssues},
       ),
       identity: TomIdentity(authorId: 'fake-user', displayName: 'Fake'),
       sync: sync,
-      createStore: (scope, backend, form) => WebworkAnnotationStoreResult(
+      createStore: (scope, backend, form) => TomAnnotationStoreResult(
         TomGitHubIssueAnnotationStore(
           client: GitHubApiClient(
             token: 'test-token',
@@ -85,7 +86,7 @@ class Device {
   final SwitchableClient network;
   late final TomSyncScheduler scheduler;
   late final WebworkSyncController sync;
-  late final WebworkAnnotationController annotations;
+  late final TomAnnotationController annotations;
 
   TomAnnotationStore get store => annotations.storeForScope(scope)!;
 

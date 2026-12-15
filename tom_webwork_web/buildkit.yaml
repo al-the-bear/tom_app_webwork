@@ -80,3 +80,7 @@ tom-resources:
     # lifecycle under the module's name.
     - scope: tom_storage_ui
       package: tom_storage_ui
+    # The annotation panel, the indicator and the migration panel, constructed
+    # by tom_webwork_ui under its package name.
+    - scope: tom_annotations_ui
+      package: tom_annotations_ui

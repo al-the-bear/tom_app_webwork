@@ -493,11 +493,11 @@ void main() {
       // new annotation anchors on is a line of its own (wonetestb13).
       expectTomTextWhole(
         tester,
-        find.byKey(const Key('webwork-annotation-title')),
+        find.byKey(const Key('tom-annotation-title')),
       );
       expectTomTextWhole(
         tester,
-        find.byKey(const Key('webwork-annotation-anchor')),
+        find.byKey(const Key('tom-annotation-anchor')),
         maxLines: 3,
       );
       await _shot(tester, 'collaboration');

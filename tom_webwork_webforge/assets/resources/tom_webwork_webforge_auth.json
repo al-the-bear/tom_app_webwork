@@ -391,6 +391,127 @@
         "refusedDialog": {}
       }
     },
+    "tom_annotations_ui": {
+      "openFailure": {
+        "unavailableDialog": {},
+        "okButton": {}
+      },
+      "migration": {
+        "migrationDialog": {},
+        "closeButton": {},
+        "cancelButton": {},
+        "convertToEncryptedButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "convertToPlainButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "convertDialog": {},
+        "convertButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "targetSelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "moveButton": {
+          "tags": [
+            "edit",
+            "external"
+          ]
+        },
+        "retireButton": {
+          "tags": [
+            "destructive"
+          ]
+        },
+        "keepButton": {},
+        "retireDialog": {},
+        "retireConfirmButton": {
+          "tags": [
+            "destructive"
+          ]
+        }
+      },
+      "panel": {
+        "retryButton": {},
+        "addCommentIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addTodoIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addAppointmentIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "jumpIconButton": {},
+        "quoteButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "cancelButton": {},
+        "saveButton": {
+          "tags": [
+            "edit",
+            "external"
+          ]
+        },
+        "replyIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "editCommentIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "resolveIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "reopenIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "deleteCommentIconButton": {
+          "tags": [
+            "destructive"
+          ]
+        },
+        "removeTodoIconButton": {
+          "tags": [
+            "destructive"
+          ]
+        },
+        "editAppointmentIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "removeAppointmentIconButton": {
+          "tags": [
+            "destructive"
+          ]
+        }
+      }
+    },
     "tom_forge_quests": {
       "actions": {
         "openQuestAction": {}

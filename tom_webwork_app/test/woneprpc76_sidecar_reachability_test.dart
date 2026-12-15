@@ -94,7 +94,7 @@ final class _GitHubShapedStorage extends TomStorage {
 }
 
 void main() {
-  WebworkAnnotationStoreFactory factoryWith({
+  TomAnnotationStoreFactory factoryWith({
     required List<TomStorage> backends,
   }) =>
       webworkAnnotationStores(
