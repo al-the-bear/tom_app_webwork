@@ -57,11 +57,11 @@ class _Recording extends http.BaseClient {
 }
 
 GitHubApiClient _client(http.Client over, String secret) => GitHubApiClient(
-      token: secret,
-      httpClient: over,
-      baseUrl: FakeGitHubServer.baseUrl,
-      minMutativeInterval: Duration.zero,
-    );
+  token: secret,
+  httpClient: over,
+  baseUrl: FakeGitHubServer.baseUrl,
+  minMutativeInterval: Duration.zero,
+);
 
 /// Pumps until [done] or [ticks] frames of 100 ms have passed.
 Future<void> _pumpUntil(
@@ -76,131 +76,150 @@ Future<void> _pumpUntil(
 
 void main() {
   testWidgets(
-      'WONEQRC5-B1: signed in from the status line, the browser build opens a '
-      'github: document from the fake server with the pasted token, and the '
-      'token is persisted nowhere [1006]', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(1400, 900));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final server = FakeGitHubServer();
-    server.repo('acme/notes');
-    // The document, written through a backend of its own.
-    await tester.runAsync(() => WebworkDocumentStore(
-          backends: [
-            TomGitHubStorage.withClient(_client(server.client, 'seed')),
-          ],
-          codecs: const [WebworkBundleDocumentCodec()],
-        ).save(WebworkOpenDocument(
-          locator: _locator,
-          document: WebworkDocument.of(rootId: _root, sections: [
-            WebworkSection(
-              id: _root,
-              headline: 'Plan',
-              type: WebworkSectionType.container,
+    'WONEQRC5-B1: signed in from the status line, the browser build opens a '
+    'github: document from the fake server with the pasted token, and the '
+    'token is persisted nowhere [1006]',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1400, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final server = FakeGitHubServer();
+      server.repo('acme/notes');
+      // The document, written through a backend of its own.
+      await tester.runAsync(
+        () =>
+            WebworkDocumentStore(
+              backends: [
+                TomGitHubStorage.withClient(_client(server.client, 'seed')),
+              ],
+              codecs: const [WebworkBundleDocumentCodec()],
+            ).save(
+              WebworkOpenDocument(
+                locator: _locator,
+                document: WebworkDocument.of(
+                  rootId: _root,
+                  sections: [
+                    WebworkSection(
+                      id: _root,
+                      headline: 'Plan',
+                      type: WebworkSectionType.container,
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ]),
-        )));
+      );
 
-    // The web root's composition (`main.dart`), part for part: the session
-    // source, the sign-in as the keeper, the GitHub backend over the source
-    // through the factory, the plaintext codec, the web actions.
-    final recording = _Recording(server.client);
-    final tokens = TomInMemoryTokenSource();
-    final signIn = TomSignIn(
-      host: TomGitHubStorage.host,
-      keeper: TomSessionTokenKeeper(tokens),
-      sessionNote: 'Kept for this tab only; a reload signs you out.',
-    );
-    addTearDown(signIn.dispose);
-    final keys = WebworkKeyController(
-      provider: TomMemoryKeyRegistry(),
-      store: TomInMemoryKeyStore(),
-    );
-    final github = TomGitHubStorage(
-      tokens: tokens,
-      clientFactory: (secret) => _client(recording, secret),
-    );
-    final journal = TomMemoryBundleMedium();
-    final app = WebworkAppState(
-      workspace: WebworkWorkspaceController(),
-      lifecycle: WebworkLifecycleController(
+      // The web root's composition (`main.dart`), part for part: the session
+      // source, the sign-in as the keeper, the GitHub backend over the source
+      // through the factory, the plaintext codec, the web actions.
+      final recording = _Recording(server.client);
+      final tokens = TomInMemoryTokenSource();
+      final signIn = TomSignIn(
+        host: TomGitHubStorage.host,
+        keeper: TomSessionTokenKeeper(tokens),
+        sessionNote: 'Kept for this tab only; a reload signs you out.',
+      );
+      addTearDown(signIn.dispose);
+      final keys = WebworkKeyController(
+        provider: TomMemoryKeyRegistry(),
+        store: TomInMemoryKeyStore(),
+      );
+      final github = TomGitHubStorage(
+        tokens: tokens,
+        clientFactory: (secret) => _client(recording, secret),
+      );
+      final journal = TomMemoryBundleMedium();
+      final app = WebworkAppState(
+        workspace: WebworkWorkspaceController(),
+        lifecycle: WebworkLifecycleController(
+          keys: keys,
+          backends: const [],
+          store: WebworkDocumentStore(
+            backends: [github],
+            codecs: const [WebworkBundleDocumentCodec()],
+          ),
+        ),
         keys: keys,
-        backends: const [],
-        store: WebworkDocumentStore(
-          backends: [github],
-          codecs: const [WebworkBundleDocumentCodec()],
+        signIn: signIn,
+        sync: WebworkSyncController(
+          scheduler: TomSyncScheduler(),
+          journal: TomMediumCommitJournal(medium: journal),
+          documentStore: WebworkDocumentStore(
+            backends: [github],
+            codecs: const [WebworkBundleDocumentCodec()],
+          ),
+          persistSettings: (_) async => false,
         ),
-      ),
-      keys: keys,
-      signIn: signIn,
-      sync: WebworkSyncController(
-        scheduler: TomSyncScheduler(),
-        journal: TomMediumCommitJournal(medium: journal),
-        documentStore: WebworkDocumentStore(
-          backends: [github],
-          codecs: const [WebworkBundleDocumentCodec()],
+      );
+      addTearDown(app.dispose);
+      app.actions = WebworkRepositoryActions(app);
+      web.window.localStorage.clear();
+      web.window.sessionStorage.clear();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: WebworkAppScope(
+            state: app,
+            child: const Scaffold(body: SafeArea(child: WebworkShell())),
+          ),
         ),
-        persistSettings: (_) async => false,
-      ),
-    );
-    addTearDown(app.dispose);
-    app.actions = WebworkRepositoryActions(app);
-    web.window.localStorage.clear();
-    web.window.sessionStorage.clear();
+      );
+      await tester.pump();
 
-    await tester.pumpWidget(MaterialApp(
-      home: WebworkAppScope(
-        state: app,
-        child: const Scaffold(body: SafeArea(child: WebworkShell())),
-      ),
-    ));
-    await tester.pump();
+      // Sign in from the status line.
+      expect(find.byKey(const Key('tom-sign-in')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('tom-sign-in')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('tom-token-secret')),
+        _secret,
+      );
+      await tester.tap(find.byKey(const Key('tom-token-confirm')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('tom-signed-in')), findsOneWidget);
+      expect(find.text('github.com'), findsWidgets);
 
-    // Sign in from the status line.
-    expect(find.byKey(const Key('tom-sign-in')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('tom-sign-in')));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-        find.byKey(const Key('tom-token-secret')), _secret);
-    await tester.tap(find.byKey(const Key('tom-token-confirm')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('tom-signed-in')), findsOneWidget);
-    expect(find.text('github.com'), findsWidgets);
+      // Open through the root's own action: the location picker (GitHub or a
+      // git server), the locator dialog, then the shell's open flow, then the
+      // backend over the fake.
+      final context = tester.element(find.byType(WebworkShell));
+      final opening = app.actions!.openDocument(context);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('tom-storage-elsewhere-gitHub')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('tom-storage-github-locator')),
+        _locator,
+      );
+      await tester.tap(
+        find.byKey(const Key('tom-storage-github-locator-confirm')),
+      );
+      await _pumpUntil(tester, () => app.workspace.documents.isNotEmpty);
+      await tester.pumpAndSettle();
+      await opening;
 
-    // Open through the root's own action: the location picker (GitHub or a
-    // git server), the locator dialog, then the shell's open flow, then the
-    // backend over the fake.
-    final context = tester.element(find.byType(WebworkShell));
-    final opening = app.actions!.openDocument(context);
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const Key('webwork-location-elsewhere-gitHub')),
-    );
-    await tester.pumpAndSettle();
-    await tester.enterText(
-        find.byKey(const Key('webwork-github-locator')), _locator);
-    await tester.tap(find.byKey(const Key('webwork-github-locator-confirm')));
-    await _pumpUntil(tester, () => app.workspace.documents.isNotEmpty);
-    await tester.pumpAndSettle();
-    await opening;
+      expect(app.workspace.documents.keys, [_locator]);
+      expect(
+        find.byKey(const Key('tom-token-prompt')),
+        findsNothing,
+        reason: 'the open did not have to ask: the sign-in had answered',
+      );
+      expect(find.byKey(const Key('tom-storage-failure')), findsNothing);
+      expect(recording.authorizations, isNotEmpty);
+      expect(recording.authorizations.toSet(), {
+        'Bearer $_secret',
+      }, reason: 'every request carried the pasted token');
 
-    expect(app.workspace.documents.keys, [_locator]);
-    expect(find.byKey(const Key('tom-token-prompt')), findsNothing,
-        reason: 'the open did not have to ask: the sign-in had answered');
-    expect(find.byKey(const Key('webwork-storage-failure')), findsNothing);
-    expect(recording.authorizations, isNotEmpty);
-    expect(
-      recording.authorizations.toSet(),
-      {'Bearer $_secret'},
-      reason: 'every request carried the pasted token',
-    );
-
-    // In memory, and nowhere the browser keeps.
-    expect(tokens.listings, const [TomTokenListing(host: 'github.com')]);
-    expect(web.window.localStorage.length, 0);
-    expect(web.window.sessionStorage.length, 0);
-    for (final path in await journal.listFiles()) {
-      expect(String.fromCharCodes(await journal.readBytes(path)),
-          isNot(contains(_secret)));
-    }
-  });
+      // In memory, and nowhere the browser keeps.
+      expect(tokens.listings, const [TomTokenListing(host: 'github.com')]);
+      expect(web.window.localStorage.length, 0);
+      expect(web.window.sessionStorage.length, 0);
+      for (final path in await journal.listFiles()) {
+        expect(
+          String.fromCharCodes(await journal.readBytes(path)),
+          isNot(contains(_secret)),
+        );
+      }
+    },
+  );
 }

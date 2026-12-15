@@ -160,8 +160,15 @@ Future<void> _fillCreate(WidgetTester tester, String title) async {
   await tester.pumpAndSettle();
 }
 
-String _field(WidgetTester tester, String key) =>
-    tester.widget<TextField>(find.byKey(Key(key))).controller!.text;
+String _field(WidgetTester tester, String key) => tester
+    .widget<TextField>(
+      find.descendant(
+        of: find.byKey(Key(key)),
+        matching: find.byType(TextField),
+      ),
+    )
+    .controller!
+    .text;
 
 /// Fills the git dialog's fields that are given and confirms it.
 Future<void> _gitDialog(
@@ -172,17 +179,20 @@ Future<void> _gitDialog(
 }) async {
   if (repository != null) {
     await tester.enterText(
-      find.byKey(const Key('webwork-git-repository')),
+      find.byKey(const Key('tom-storage-git-repository')),
       repository,
     );
   }
   if (branch != null) {
-    await tester.enterText(find.byKey(const Key('webwork-git-branch')), branch);
+    await tester.enterText(
+      find.byKey(const Key('tom-storage-git-branch')),
+      branch,
+    );
   }
   if (path != null) {
-    await tester.enterText(find.byKey(const Key('webwork-git-path')), path);
+    await tester.enterText(find.byKey(const Key('tom-storage-git-path')), path);
   }
-  await tester.tap(find.byKey(const Key('webwork-git-locator-confirm')));
+  await tester.tap(find.byKey(const Key('tom-storage-git-locator-confirm')));
   await tester.pump();
 }
 
@@ -210,10 +220,10 @@ void main() {
     var rig = await _rig(tester, server, pickers, locations);
     var command = rig.actions.newDocument(_context(tester));
     await _fillCreate(tester, 'Plan');
-    await tester.tap(find.byKey(const Key('webwork-location-elsewhere-git')));
+    await tester.tap(find.byKey(const Key('tom-storage-elsewhere-git')));
     await tester.pumpAndSettle();
     expect(
-      _field(tester, 'webwork-git-path'),
+      _field(tester, 'tom-storage-git-path'),
       'Plan.webwork',
       reason: 'the name and the format are filled in',
     );
@@ -265,10 +275,10 @@ void main() {
     rig = await _rig(tester, server, pickers, locations);
     command = rig.actions.openDocument(_context(tester));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(Key('webwork-location-git:$url::notes')));
+    await tester.tap(find.byKey(Key('tom-storage-location-git:$url::notes')));
     await tester.pumpAndSettle();
-    expect(_field(tester, 'webwork-git-repository'), url);
-    expect(_field(tester, 'webwork-git-path'), 'notes');
+    expect(_field(tester, 'tom-storage-git-repository'), url);
+    expect(_field(tester, 'tom-storage-git-path'), 'notes');
     await _gitDialog(tester, path: 'notes/Plan.webwork');
     await _finish(tester, command);
     expect(rig.app.workspace.documents.keys, [locator]);
@@ -311,29 +321,24 @@ void main() {
     // ── The checked-out branch: refused, and the storage layer says why.
     var command = rig.actions.newDocument(_context(tester));
     await _fillCreate(tester, 'Journal');
-    await tester.tap(
-      find.byKey(const Key('webwork-location-elsewhere-localGit')),
-    );
+    await tester.tap(find.byKey(const Key('tom-storage-elsewhere-localGit')));
     await tester.pumpAndSettle();
-    expect(_field(tester, 'webwork-git-repository'), repository);
-    expect(find.byKey(const Key('webwork-git-local-note')), findsOneWidget);
+    expect(_field(tester, 'tom-storage-git-repository'), repository);
+    expect(find.byKey(const Key('tom-storage-git-local-note')), findsOneWidget);
     await _gitDialog(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('webwork-create-confirm')));
     await _until(
       tester,
-      () => find
-          .byKey(const Key('webwork-storage-failure'))
-          .evaluate()
-          .isNotEmpty,
+      () => find.byKey(const Key('tom-storage-failure')).evaluate().isNotEmpty,
     );
     expect(
       tester
-          .widget<Text>(find.byKey(const Key('webwork-storage-failure-why')))
+          .widget<Text>(find.byKey(const Key('tom-storage-failure-why')))
           .data,
       allOf(contains('"main"'), contains('checked out')),
     );
-    await tester.tap(find.byKey(const Key('webwork-storage-failure-close')));
+    await tester.tap(find.byKey(const Key('tom-storage-failure-close')));
     await _finish(tester, command);
     final mainTip = await tester.runAsync(
       () => repo.refs.read('refs/heads/main'),
@@ -343,9 +348,7 @@ void main() {
     // ── Another branch: written in place, in git's own layout.
     command = rig.actions.newDocument(_context(tester));
     await _fillCreate(tester, 'Journal');
-    await tester.tap(
-      find.byKey(const Key('webwork-location-elsewhere-localGit')),
-    );
+    await tester.tap(find.byKey(const Key('tom-storage-elsewhere-localGit')));
     await tester.pumpAndSettle();
     await _gitDialog(tester, branch: 'webwork');
     await tester.pumpAndSettle();

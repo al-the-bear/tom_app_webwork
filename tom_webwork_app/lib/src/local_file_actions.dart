@@ -60,7 +60,7 @@ class WebworkNativeFilePickers {
 ///
 /// The choice between them is made **once**, in the `locations` picker: it
 /// lists every registered location as one list, then one "somewhere else"
-/// row per tier ([WebworkLocationSteps]). A GitHub repository is offered
+/// row per tier ([TomLocationSteps]). A GitHub repository is offered
 /// twice on purpose — through GitHub's API, and as a git repository on a
 /// server — and the user picks per location.
 ///
@@ -103,7 +103,7 @@ class WebworkLocalFileActions
   /// lives inside the settings container. Null forgets the `locations` entry
   /// and nothing else, which is everything a build holding no other trace has.
   final TomLocationForgetting Function(TomLocationRegistry locations)?
-      forgetting;
+  forgetting;
 
   /// The platform file dialogs; a test passes its own.
   final WebworkNativeFilePickers pickers;
@@ -117,9 +117,10 @@ class WebworkLocalFileActions
   }) : _uuid = uuid ?? const Uuid();
 
   /// Every tier, and this computer's file dialogs behind the two local ones.
-  late final WebworkLocationSteps steps = WebworkLocationSteps(
-    tiers: WebworkStorageTier.values,
-    local: WebworkLocalPickers(
+  late final TomLocationSteps steps = TomLocationSteps(
+    tiers: TomStorageTier.values,
+    kinds: webworkStorageKinds,
+    local: TomLocalPickers(
       directory: pickers.directory,
       containerFile: pickers.openContainerFile,
       saveFile: pickers.saveLocation,
@@ -131,11 +132,8 @@ class WebworkLocalFileActions
   @override
   Future<void> newDocument(BuildContext context) => runWebworkCreate(
     context,
-    pickLocator: (context, request) => _pickSaveLocation(
-      context,
-      request,
-      dialogTitle: 'New document',
-    ),
+    pickLocator: (context, request) =>
+        _pickSaveLocation(context, request, dialogTitle: 'New document'),
     newId: _uuid.v4,
     onCreated: remember,
   );
@@ -148,11 +146,8 @@ class WebworkLocalFileActions
     await runWebworkSaveAs(
       context,
       locator: locator,
-      pickLocator: (context, request) => _pickSaveLocation(
-        context,
-        request,
-        dialogTitle: 'Save as',
-      ),
+      pickLocator: (context, request) =>
+          _pickSaveLocation(context, request, dialogTitle: 'Save as'),
       onSaved: remember,
     );
   }
@@ -160,8 +155,7 @@ class WebworkLocalFileActions
   /// D4 §4.1, §4.2 — the key file a KDBX key dialog offers beside the
   /// passphrase, through the platform's file dialog.
   @override
-  Future<TomKeyFile?> pickKeyFile(BuildContext context) =>
-      pickers.keyFile();
+  Future<TomKeyFile?> pickKeyFile(BuildContext context) => pickers.keyFile();
 
   /// D13 §9 `ai.nodePath` — the node executable, through the platform's
   /// file dialog.
@@ -186,13 +180,12 @@ class WebworkLocalFileActions
   /// D4 §6.1 — a LOCATIONS row: the open flow with the place already chosen,
   /// so the picker sheet is skipped and the tier's own step starts there.
   @override
-  Future<void> openFrom(BuildContext context, String locator) =>
-      runWebworkOpen(
-        context,
-        pickLocator: (context) =>
-            steps.openWithin(context, WebworkPickedLocation(locator)),
-        onOpened: remember,
-      );
+  Future<void> openFrom(BuildContext context, String locator) => runWebworkOpen(
+    context,
+    pickLocator: (context) =>
+        steps.openWithin(context, TomPickedLocation(locator)),
+    onOpened: remember,
+  );
 
   /// Registers the folder [locator] sits in as a D3 §1.2 location — the
   /// repository folder for a GitHub or git document, the directory for a
@@ -302,7 +295,8 @@ class WebworkLocalFileActions
     if (registry == null) return false;
     return runWebworkForgetLocation(
       context,
-      forgetting: forgetting?.call(registry) ??
+      forgetting:
+          forgetting?.call(registry) ??
           TomLocationForgetting(locations: registry),
       location: locator,
       displayName: _displayNameOf(registry, locator),
@@ -317,17 +311,14 @@ class WebworkLocalFileActions
   /// The picker is shown even with nothing registered — unlike a root with
   /// one tier — because here it is also the question "which tier?", which
   /// has to be asked somewhere.
-  Future<WebworkLocationPick?> _pickLocation(BuildContext context) =>
-      steps.pick(
-        context,
-        locations: locations?.locations ?? const [],
-        onForget: forgetLocation,
-      );
+  Future<TomLocationPick?> _pickLocation(BuildContext context) => steps.pick(
+    context,
+    locations: locations?.locations ?? const [],
+    onForget: forgetLocation,
+    onChanged: WebworkAppState.maybeOf(context)?.locationsChanged,
+  );
 
-  static String? _displayNameOf(
-    TomLocationRegistry registry,
-    String locator,
-  ) {
+  static String? _displayNameOf(TomLocationRegistry registry, String locator) {
     for (final location in registry.locations) {
       if (location.locator == locator) return location.displayName;
     }
@@ -407,7 +398,7 @@ class WebworkLocalFileActions
     return steps.newWithin(
       context,
       pick,
-      format: request.format,
+      kind: webworkStorageKindOf(request.format),
       title: request.title,
       dialogTitle: dialogTitle,
     );

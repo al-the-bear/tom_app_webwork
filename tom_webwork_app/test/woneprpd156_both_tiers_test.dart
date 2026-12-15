@@ -209,10 +209,10 @@ Future<void> _confirmCreate(WidgetTester tester, Future<void> command) async {
 
 Future<void> _typeLocator(WidgetTester tester, String locator) async {
   await tester.enterText(
-    find.byKey(const Key('webwork-github-locator')),
+    find.byKey(const Key('tom-storage-github-locator')),
     locator,
   );
-  await tester.tap(find.byKey(const Key('webwork-github-locator-confirm')));
+  await tester.tap(find.byKey(const Key('tom-storage-github-locator-confirm')));
   await _settle(tester);
 }
 
@@ -236,13 +236,17 @@ void main() {
       var rig = await _rig(tester, github, pickers, locations);
       var command = rig.actions.newDocument(_context(tester));
       await _fillCreate(tester, 'Plan');
-      expect(find.byKey(const Key('webwork-location-picker')), findsOneWidget);
-      await tester.tap(
-        find.byKey(const Key('webwork-location-elsewhere-gitHub')),
+      expect(
+        find.byKey(const Key('tom-storage-location-picker')),
+        findsOneWidget,
       );
+      await tester.tap(find.byKey(const Key('tom-storage-elsewhere-gitHub')));
       await tester.pumpAndSettle();
       final field = tester.widget<TextField>(
-        find.byKey(const Key('webwork-github-locator')),
+        find.descendant(
+          of: find.byKey(const Key('tom-storage-github-locator')),
+          matching: find.byType(TextField),
+        ),
       );
       expect(
         field.controller!.text,
@@ -258,12 +262,12 @@ void main() {
       command = rig.actions.newDocument(_context(tester));
       await _fillCreate(tester, 'Journal');
       expect(
-        find.byKey(const Key('webwork-location-github:acme/notes')),
+        find.byKey(const Key('tom-storage-location-github:acme/notes')),
         findsOneWidget,
       );
       pickers.nextDirectory = dir.path;
       await tester.tap(
-        find.byKey(const Key('webwork-location-elsewhere-localFolder')),
+        find.byKey(const Key('tom-storage-elsewhere-localFolder')),
       );
       await _settle(tester);
       await _confirmCreate(tester, command);
@@ -275,14 +279,22 @@ void main() {
       rig = await _rig(tester, github, pickers, locations);
       command = rig.actions.openDocument(_context(tester));
       await tester.pumpAndSettle();
-      expect(find.byKey(Key('webwork-location-${dir.path}')), findsOneWidget);
+      expect(
+        find.byKey(Key('tom-storage-location-${dir.path}')),
+        findsOneWidget,
+      );
       await tester.tap(
-        find.byKey(const Key('webwork-location-github:acme/notes')),
+        find.byKey(const Key('tom-storage-location-github:acme/notes')),
       );
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<TextField>(find.byKey(const Key('webwork-github-locator')))
+            .widget<TextField>(
+              find.descendant(
+                of: find.byKey(const Key('tom-storage-github-locator')),
+                matching: find.byType(TextField),
+              ),
+            )
             .controller!
             .text,
         'github:acme/notes/',
@@ -296,7 +308,7 @@ void main() {
         ..nextDirectory = local;
       command = rig.actions.openDocument(_context(tester));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(Key('webwork-location-${dir.path}')));
+      await tester.tap(find.byKey(Key('tom-storage-location-${dir.path}')));
       await _finish(tester, command);
       expect(
         pickers.startedAt.last,

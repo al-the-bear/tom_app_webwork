@@ -25,7 +25,7 @@ This root binds them.
   leaving it out would make a `github:` locator look like an unrecognised
   address. **Every tier is reachable from the same two commands**:
   `WebworkLocalFileActions` opens and creates through the shell's location
-  picker and its tier steps (`WebworkLocationSteps`), which list registered
+  picker and its tier steps (`tom_storage_ui`'s `TomLocationSteps`), which list registered
   places of every tier as one list and then offer "A folder on this
   computer…" (the platform's file dialogs, behind `WebworkNativeFilePickers`
   so a test can stand in for them), "A GitHub repository…" (the shell's

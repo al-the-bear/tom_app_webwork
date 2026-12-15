@@ -330,6 +330,66 @@
         "notPastedDialog": {},
         "okButton": {}
       }
+    },
+    "tom_storage_ui": {
+      "common": {
+        "cancelButton": {},
+        "okButton": {}
+      },
+      "picker": {
+        "forgetIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "localFolderTile": {},
+        "gitHubTile": {
+          "tags": [
+            "external"
+          ]
+        },
+        "gitTile": {
+          "tags": [
+            "external"
+          ]
+        },
+        "localGitTile": {}
+      },
+      "github": {
+        "tags": [
+          "external"
+        ],
+        "locatorDialog": {},
+        "placeDialog": {},
+        "locatorField": {},
+        "placeField": {}
+      },
+      "git": {
+        "locatorDialog": {},
+        "placeDialog": {},
+        "repositoryField": {},
+        "branchField": {},
+        "localBranchField": {},
+        "fileField": {},
+        "folderField": {}
+      },
+      "failure": {
+        "openDialog": {},
+        "createDialog": {},
+        "saveDialog": {},
+        "convertDialog": {},
+        "retryButton": {},
+        "closeButton": {}
+      },
+      "saveAs": {
+        "tags": [
+          "edit"
+        ],
+        "saveAsDialog": {},
+        "nameField": {},
+        "saveButton": {},
+        "refusedDialog": {}
+      }
     }
   }
 }

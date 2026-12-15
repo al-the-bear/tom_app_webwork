@@ -118,6 +118,10 @@ dependencies:
   analyzer: 14.7.0
 
 dev_dependencies:
+  # TomScope: the goldens raise a module's dialog under the scope the root
+  # mounts it at.
+  tom_core_kernel_base:
+    path: ../../tom_ai/core/tom_core_kernel_base
   # The board model, which the boards end-to-end test builds a board in.
   tom_board:
     path: ../../tom_ai/modules/tom_board
@@ -145,6 +149,10 @@ dev_dependencies:
   # package name.
   tom_sheet_ui:
     path: ../../tom_ai/modules/tom_sheet_ui
+  # The storage dialogs, mounted in tom-resources (buildkit.yaml) under its
+  # package name.
+  tom_storage_ui:
+    path: ../../tom_ai/modules/tom_storage_ui
   tom_webwork_spreadsheets:
     path: ../../tom_ai/modules_forge/tom_webwork_spreadsheets
   tom_webwork_calendars:

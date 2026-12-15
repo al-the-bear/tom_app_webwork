@@ -43,10 +43,7 @@ void main() {
     );
     addTearDown(app.dispose);
     final actions = WebworkRepositoryActions(app);
-    expect(actions.steps.tiers, [
-      WebworkStorageTier.gitHub,
-      WebworkStorageTier.git,
-    ]);
+    expect(actions.steps.tiers, [TomStorageTier.gitHub, TomStorageTier.git]);
     expect(actions.steps.local, isNull);
   });
 }

@@ -37,6 +37,10 @@ dependencies:
   # package name.
   tom_sheet_ui:
     path: ../../tom_ai/modules/tom_sheet_ui
+  # The storage dialogs, mounted in tom-resources (buildkit.yaml) under its
+  # package name.
+  tom_storage_ui:
+    path: ../../tom_ai/modules/tom_storage_ui
   # The spreadsheet section binding, mounted in tom-resources (buildkit.yaml)
   # under its package name.
   tom_webwork_spreadsheets:

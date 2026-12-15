@@ -39,13 +39,14 @@ class GitHubMapStorage extends TomStorage {
 
   @override
   Future<List<TomStorageEntry>> list(String locator) async => [
-        for (final path in objects.keys)
-          if (path == locator)
-            TomStorageEntry(
-                name: path.split('/').last,
-                path: path,
-                kind: TomEntryKind.file),
-      ];
+    for (final path in objects.keys)
+      if (path == locator)
+        TomStorageEntry(
+          name: path.split('/').last,
+          path: path,
+          kind: TomEntryKind.file,
+        ),
+  ];
 
   @override
   Future<Uint8List> readBytes(String locator) async {
@@ -102,11 +103,11 @@ WebworkAppState buildState(GitHubMapStorage storage) {
 }
 
 Widget host(WebworkAppState state) => MaterialApp(
-      home: WebworkAppScope(
-        state: state,
-        child: const Scaffold(body: SafeArea(child: WebworkShell())),
-      ),
-    );
+  home: WebworkAppScope(
+    state: state,
+    child: const Scaffold(body: SafeArea(child: WebworkShell())),
+  ),
+);
 
 /// Drives the New-document command to completion at [locator].
 Future<void> create(
@@ -126,22 +127,27 @@ Future<void> create(
   await tester.pumpAndSettle();
 
   // Then the location picker, when anything is registered…
-  if (find.byKey(const Key('webwork-location-picker')).evaluate().isNotEmpty) {
-    await tester.tap(find.byKey(const Key('webwork-location-elsewhere-gitHub')));
+  if (find
+      .byKey(const Key('tom-storage-location-picker'))
+      .evaluate()
+      .isNotEmpty) {
+    await tester.tap(find.byKey(const Key('tom-storage-elsewhere-gitHub')));
     await tester.pumpAndSettle();
   }
   // …and the locator prompt.
   await tester.enterText(
-      find.byKey(const Key('webwork-github-locator')), locator);
+    find.byKey(const Key('tom-storage-github-locator')),
+    locator,
+  );
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const Key('webwork-github-locator-confirm')));
+  await tester.tap(find.byKey(const Key('tom-storage-github-locator-confirm')));
   await tester.pumpAndSettle();
   // Back in the create dialog, with the place in its Location field.
   await tester.tap(find.byKey(const Key('webwork-create-confirm')));
   await tester.pumpAndSettle();
   // A create that could not land reports itself, and the command does not
   // finish until the report is dismissed.
-  if (find.byKey(const Key('webwork-storage-failure')).evaluate().isNotEmpty) {
+  if (find.byKey(const Key('tom-storage-failure')).evaluate().isNotEmpty) {
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
   }
@@ -189,9 +195,12 @@ void main() {
     // `github:owner/repo` is the least memorable address in wave 1.
     final second = actions.openDocument(context);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('webwork-location-picker')), findsOneWidget);
     expect(
-      find.byKey(const Key('webwork-location-github:acme/handbook')),
+      find.byKey(const Key('tom-storage-location-picker')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('tom-storage-location-github:acme/handbook')),
       findsOneWidget,
     );
     await tester.tapAt(const Offset(5, 5));
@@ -225,13 +234,13 @@ void main() {
       title: 'Notes',
     );
 
-    expect(registry.locations.single.locator,
-        'github:acme/handbook/team/docs');
+    expect(registry.locations.single.locator, 'github:acme/handbook/team/docs');
     expect(registry.locations.single.displayName, 'acme/handbook/team/docs');
   });
 
-  testWidgets('WONEPRPC115-F3: a failed create registers nothing [0923]',
-      (tester) async {
+  testWidgets('WONEPRPC115-F3: a failed create registers nothing [0923]', (
+    tester,
+  ) async {
     // A locator the user typed and the write then refused is not a place they
     // keep documents. Registering on intent rather than on arrival would fill
     // the list with addresses that do not work.

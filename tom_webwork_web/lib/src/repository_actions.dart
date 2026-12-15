@@ -62,31 +62,32 @@ class WebworkRepositoryActions
   /// traces this root keeps — the session's key registry, the session cache,
   /// the journal. Null forgets the `locations` entry and nothing else.
   final TomLocationForgetting Function(TomLocationRegistry locations)?
-      forgetting;
+  forgetting;
 
   WebworkRepositoryActions(
     this.app, {
     String Function()? newId,
     TomLocationRegistry? locations,
     this.forgetting,
-  })  : newId = newId ?? _timeOrderedId,
-        locations = locations ?? TomInMemoryLocationRegistry();
+  }) : newId = newId ?? _timeOrderedId,
+       locations = locations ?? TomInMemoryLocationRegistry();
 
   /// The two tiers a browser reaches (D3 §5): a GitHub repository through
   /// GitHub's API, and a git repository on a server.
-  late final WebworkLocationSteps steps = WebworkLocationSteps(
-    tiers: const [WebworkStorageTier.gitHub, WebworkStorageTier.git],
+  late final TomLocationSteps steps = TomLocationSteps(
+    tiers: const [TomStorageTier.gitHub, TomStorageTier.git],
+    kinds: webworkStorageKinds,
     remoteProblem: webworkBrowserGitProblem,
   );
 
   @override
   Future<void> newDocument(BuildContext context) => runWebworkCreate(
-        context,
-        pickLocator: (context, request) =>
-            _pickNewLocator(context, request, title: 'New document'),
-        newId: newId,
-        onCreated: _remember,
-      );
+    context,
+    pickLocator: (context, request) =>
+        _pickNewLocator(context, request, title: 'New document'),
+    newId: newId,
+    onCreated: _remember,
+  );
 
   /// D4 §4.4 Save as, with the same repository picker a new document uses.
   /// W14 offers every format this root's store writes, KDBX included.
@@ -113,7 +114,7 @@ class WebworkRepositoryActions
     return steps.newWithin(
       context,
       pick,
-      format: request.format,
+      kind: webworkStorageKindOf(request.format),
       title: request.title,
       dialogTitle: title,
     );
@@ -121,14 +122,14 @@ class WebworkRepositoryActions
 
   @override
   Future<void> openDocument(BuildContext context) => runWebworkOpen(
-        context,
-        pickLocator: (context) async {
-          final pick = await _pick(context);
-          if (pick == null || !context.mounted) return null;
-          return _pickOpenWithin(context, pick);
-        },
-        onOpened: _remember,
-      );
+    context,
+    pickLocator: (context) async {
+      final pick = await _pick(context);
+      if (pick == null || !context.mounted) return null;
+      return _pickOpenWithin(context, pick);
+    },
+    onOpened: _remember,
+  );
 
   /// D4 §6.1 — the Explorer's LOCATIONS rows: the registered repositories.
   @override
@@ -137,13 +138,12 @@ class WebworkRepositoryActions
   /// D4 §6.1 — a LOCATIONS row: the locator dialog, already inside the
   /// repository the row names.
   @override
-  Future<void> openFrom(BuildContext context, String locator) =>
-      runWebworkOpen(
-        context,
-        pickLocator: (context) =>
-            _pickOpenWithin(context, WebworkPickedLocation(locator)),
-        onOpened: _remember,
-      );
+  Future<void> openFrom(BuildContext context, String locator) => runWebworkOpen(
+    context,
+    pickLocator: (context) =>
+        _pickOpenWithin(context, TomPickedLocation(locator)),
+    onOpened: _remember,
+  );
 
   /// D3 §6 "Forget this repo", for the picker and both Settings tabs alike:
   /// asks, then scrubs what this tab kept for [locator] — the session cache,
@@ -152,7 +152,8 @@ class WebworkRepositoryActions
   Future<bool> forgetLocation(BuildContext context, String locator) =>
       runWebworkForgetLocation(
         context,
-        forgetting: forgetting?.call(locations) ??
+        forgetting:
+            forgetting?.call(locations) ??
             TomLocationForgetting(locations: locations),
         location: locator,
         displayName: [
@@ -165,7 +166,7 @@ class WebworkRepositoryActions
   /// format this build cannot read.
   Future<String?> _pickOpenWithin(
     BuildContext context,
-    WebworkLocationPick pick,
+    TomLocationPick pick,
   ) async {
     return steps.openWithin(context, pick);
   }
@@ -173,11 +174,12 @@ class WebworkRepositoryActions
   /// The location picker: the registered places and one row per tier — the
   /// question "GitHub or another git server?" has to be asked somewhere, so
   /// it is shown even with nothing registered.
-  Future<WebworkLocationPick?> _pick(BuildContext context) => steps.pick(
-        context,
-        locations: locations.locations,
-        onForget: forgetLocation,
-      );
+  Future<TomLocationPick?> _pick(BuildContext context) => steps.pick(
+    context,
+    locations: locations.locations,
+    onForget: forgetLocation,
+    onChanged: WebworkAppState.maybeOf(context)?.locationsChanged,
+  );
 
   /// D4 §5 — the Settings area's Add: which tier, then its place dialog.
   @override
@@ -206,7 +208,10 @@ class WebworkRepositoryActions
     // a host is reaching the source. A browser cannot hand us a file path, so
     // the host's contribution is a paste box — which the shell's own flow
     // already accommodates, since it asks for the `.ics` *text*.
-    await runWebworkICalendarImport(context, pickFile: () => _pasteIcs(context));
+    await runWebworkICalendarImport(
+      context,
+      pickFile: () => _pasteIcs(context),
+    );
   }
 
   @override
@@ -256,9 +261,9 @@ class WebworkRepositoryActions
   // ── Internals ─────────────────────────────────────────────────────────────
 
   Future<String?> _pasteIcs(BuildContext context) => showDialog<String>(
-        context: context,
-        builder: (context) => const _PasteDialog(),
-      );
+    context: context,
+    builder: (context) => const _PasteDialog(),
+  );
 
   /// A root section id with no `uuid` dependency.
   ///
@@ -266,7 +271,8 @@ class WebworkRepositoryActions
   /// a session, which is all a root id has to be: it names a section inside one
   /// container, never a row in a shared table.
   static String _timeOrderedId() {
-    final micros = DateTime.now().microsecondsSinceEpoch.toRadixString(16)
+    final micros = DateTime.now().microsecondsSinceEpoch
+        .toRadixString(16)
         .padLeft(12, '0');
     final tail = micros.substring(micros.length - 12);
     return '${tail.substring(0, 8)}-${tail.substring(8, 12)}-4000-8000-'
@@ -293,33 +299,33 @@ class _PasteDialogState extends State<_PasteDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Paste an iCalendar (.ics)'),
-        content: SizedBox(
-          width: 520,
-          child: TextField(
-            key: const Key('webwork-web-ics'),
-            controller: _controller,
-            autofocus: true,
-            maxLines: 12,
-            decoration: const InputDecoration(
-              border: OutlineInputBorder(),
-              hintText: 'BEGIN:VCALENDAR…',
-            ),
-          ),
+    title: const Text('Paste an iCalendar (.ics)'),
+    content: SizedBox(
+      width: 520,
+      child: TextField(
+        key: const Key('webwork-web-ics'),
+        controller: _controller,
+        autofocus: true,
+        maxLines: 12,
+        decoration: const InputDecoration(
+          border: OutlineInputBorder(),
+          hintText: 'BEGIN:VCALENDAR…',
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            key: const Key('webwork-web-ics-confirm'),
-            onPressed: () {
-              final text = _controller.text.trim();
-              Navigator.pop(context, text.isEmpty ? null : text);
-            },
-            child: const Text('Import'),
-          ),
-        ],
-      );
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        key: const Key('webwork-web-ics-confirm'),
+        onPressed: () {
+          final text = _controller.text.trim();
+          Navigator.pop(context, text.isEmpty ? null : text);
+        },
+        child: const Text('Import'),
+      ),
+    ],
+  );
 }

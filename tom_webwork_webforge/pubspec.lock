@@ -2134,6 +2134,13 @@ packages:
       relative: true
     source: path
     version: "1.0.0+1"
+  tom_storage_ui:
+    dependency: "direct main"
+    description:
+      path: "../../tom_ai/modules/tom_storage_ui"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_sync_ui:
     dependency: transitive
     description:

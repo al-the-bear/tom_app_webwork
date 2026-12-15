@@ -740,5 +740,152 @@
         "label": "OK"
       }
     }
+  },
+  "tom_storage_ui": {
+    "common": {
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "okButton": {
+        "label": "OK"
+      }
+    },
+    "picker": {
+      "locationsText": {
+        "label": "Locations"
+      },
+      "whereText": {
+        "label": "Where is it?"
+      },
+      "elsewhereText": {
+        "label": "Somewhere else"
+      },
+      "forgetIconButton": {
+        "tooltip": "Forget this location"
+      },
+      "localFolderTile": {
+        "label": "A folder on this computer…"
+      },
+      "gitHubTile": {
+        "label": "A GitHub repository…"
+      },
+      "gitTile": {
+        "label": "A git repository on a server…"
+      },
+      "localGitTile": {
+        "label": "A git repository on this computer…"
+      }
+    },
+    "github": {
+      "locatorDialog": {
+        "title": "Open from GitHub"
+      },
+      "placeDialog": {
+        "title": "Add a GitHub repository"
+      },
+      "locatorField": {
+        "label": "GitHub locator",
+        "hint": "github:owner/repo@branch/folder/name${extension}"
+      },
+      "placeField": {
+        "label": "GitHub locator",
+        "hint": "github:owner/repo/folder"
+      },
+      "placeErrorText": {
+        "label": "A place on GitHub is \"github:owner/repo\", optionally with a branch (\"@main\") and a folder inside the repository."
+      },
+      "namesFileErrorText": {
+        "label": "That names a file. A location is the repository or the folder it is in."
+      }
+    },
+    "git": {
+      "locatorDialog": {
+        "title": "Open from a git repository"
+      },
+      "placeDialog": {
+        "title": "Add a git repository"
+      },
+      "repositoryField": {
+        "label": "Repository",
+        "hint": "https://git.example.org/team/notes.git"
+      },
+      "branchField": {
+        "label": "Branch",
+        "hint": "empty: the default branch"
+      },
+      "localBranchField": {
+        "label": "Branch",
+        "hint": "empty: the branch checked out (read only)"
+      },
+      "fileField": {
+        "label": "File",
+        "hint": "folder/name${extension}"
+      },
+      "folderField": {
+        "label": "Folder (optional)",
+        "hint": "folder"
+      },
+      "localNoteText": {
+        "label": "Files are committed to the branch you name, and the files you have checked out are never changed. The branch checked out in this folder can be opened, but not saved to — name another branch to save."
+      },
+      "nameFileErrorText": {
+        "label": "Name the file inside the repository."
+      },
+      "kindErrorText": {
+        "label": "A file here ends in ${extensions}."
+      },
+      "namesFileErrorText": {
+        "label": "That names a file. A location is the repository or a folder in it."
+      }
+    },
+    "failure": {
+      "openDialog": {
+        "title": "The file could not be opened"
+      },
+      "createDialog": {
+        "title": "The file could not be created"
+      },
+      "saveDialog": {
+        "title": "The file could not be saved"
+      },
+      "convertDialog": {
+        "title": "The copy could not be written"
+      },
+      "retryButton": {
+        "label": "Try again"
+      },
+      "closeButton": {
+        "label": "Close"
+      }
+    },
+    "saveAs": {
+      "saveAsDialog": {
+        "title": "Save as…"
+      },
+      "sourceText": {
+        "label": "Source  ${source}"
+      },
+      "nameField": {
+        "label": "Name"
+      },
+      "kindText": {
+        "label": "Kind"
+      },
+      "saveButton": {
+        "label": "Save"
+      },
+      "refusedDialog": {
+        "title": "Cannot save there"
+      },
+      "sameFileText": {
+        "label": "This is where the file already is. Save as writes a copy in another kind or place."
+      },
+      "unknownKindText": {
+        "label": "\"${target}\" is none of the kinds offered: ${extensions}."
+      },
+      "openText": {
+        "label": "A file is already open at \"${target}\". Save as writes a new file and does not replace one."
+      }
+    }
   }
 }

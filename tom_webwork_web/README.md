@@ -172,7 +172,7 @@ See the D3 §1.3, §1.4 and §5 amendments recorded in
   `WebworkShellActions` where every locator names a repository: a GitHub one
   (`github:owner/repo[@branch]/path`, through GitHub's API) or a git
   repository on a server (`git:<url>[#<branch>]::<path>`, D3 §2.5). Both are
-  named through the shell's location picker and `WebworkLocationSteps` — the
+  named through the location picker and `TomLocationSteps` (`tom_storage_ui`) — the
   same dialogs the desktop roots use, validated by the backends' own locator
   parsers. `webworkBrowserGitProblem` refuses `github.com` in the git dialog,
   whose git endpoints send no CORS headers, naming the GitHub row that

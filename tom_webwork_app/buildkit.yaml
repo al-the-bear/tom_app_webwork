@@ -75,3 +75,8 @@ tom-resources:
     # refused paste), read under its package name.
     - scope: tom_webwork_spreadsheets
       package: tom_webwork_spreadsheets
+    # The storage dialogs — the location picker, the GitHub and git
+    # dialogs, the storage step's report, save as — shown by the shell's
+    # lifecycle under the module's name.
+    - scope: tom_storage_ui
+      package: tom_storage_ui

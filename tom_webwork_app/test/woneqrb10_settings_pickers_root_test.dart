@@ -105,17 +105,20 @@ void main() {
     );
     final picked = actions.pickLocation(tester.element(shell));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('webwork-location-picker')), findsOneWidget);
     expect(
-      find.byKey(const Key('webwork-location-elsewhere-localFolder')),
+      find.byKey(const Key('tom-storage-location-picker')),
       findsOneWidget,
     );
     expect(
-      find.byKey(const Key('webwork-location-elsewhere-gitHub')),
+      find.byKey(const Key('tom-storage-elsewhere-localFolder')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('tom-storage-elsewhere-gitHub')),
       findsOneWidget,
     );
     await tester.tap(
-      find.byKey(const Key('webwork-location-elsewhere-localFolder')),
+      find.byKey(const Key('tom-storage-elsewhere-localFolder')),
     );
     await tester.pumpAndSettle();
     expect(

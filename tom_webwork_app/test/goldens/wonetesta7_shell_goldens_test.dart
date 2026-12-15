@@ -33,6 +33,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart' show TomScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/io.dart';
@@ -811,20 +812,23 @@ void main() {
       await _boot(tester);
       await _raise(
         tester,
-        showWebworkLocationPicker(
-          _context(tester),
-          locations: const [
-            TomStorageLocation(
-              displayName: 'webwork',
-              locator: '/Users/me/Documents/webwork',
-            ),
-            TomStorageLocation(
-              displayName: 'notes',
-              locator: 'github:me/notes@main',
-            ),
-          ],
-          onForget: (_, _) async => false,
-          tiers: WebworkStorageTier.values,
+        TomScope.withScope(
+          'tom_storage_ui',
+          () => showTomLocationPicker(
+            _context(tester),
+            locations: const [
+              TomStorageLocation(
+                displayName: 'webwork',
+                locator: '/Users/me/Documents/webwork',
+              ),
+              TomStorageLocation(
+                displayName: 'notes',
+                locator: 'github:me/notes@main',
+              ),
+            ],
+            onForget: (_, _) async => false,
+            tiers: TomStorageTier.values,
+          ),
         ),
       );
       expect(find.text('notes'), findsWidgets);

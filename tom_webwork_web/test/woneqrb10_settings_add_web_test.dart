@@ -33,41 +33,46 @@ void main() {
       await tester.pumpAndSettle();
       // Two tiers (D3 §5, §2.5): the sheet asks which, and offers nothing on
       // this computer.
-      expect(find.byKey(const Key('webwork-location-picker')), findsOneWidget);
       expect(
-        find.byKey(const Key('webwork-location-elsewhere-localFolder')),
-        findsNothing,
-      );
-      expect(
-        find.byKey(const Key('webwork-location-elsewhere-localGit')),
-        findsNothing,
-      );
-      expect(
-        find.byKey(const Key('webwork-location-elsewhere-git')),
+        find.byKey(const Key('tom-storage-location-picker')),
         findsOneWidget,
       );
-      await tester.tap(
-        find.byKey(const Key('webwork-location-elsewhere-gitHub')),
+      expect(
+        find.byKey(const Key('tom-storage-elsewhere-localFolder')),
+        findsNothing,
       );
+      expect(
+        find.byKey(const Key('tom-storage-elsewhere-localGit')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('tom-storage-elsewhere-git')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('tom-storage-elsewhere-gitHub')));
       await tester.pumpAndSettle();
       expect(
-        find.byKey(const Key('webwork-github-locator-dialog')),
+        find.byKey(const Key('tom-storage-github-locator-dialog')),
         findsOneWidget,
       );
 
       await tester.enterText(
-        find.byKey(const Key('webwork-github-locator')),
+        find.byKey(const Key('tom-storage-github-locator')),
         'github:acme/notes/plan.webwork',
       );
-      await tester.tap(find.byKey(const Key('webwork-github-locator-confirm')));
+      await tester.tap(
+        find.byKey(const Key('tom-storage-github-locator-confirm')),
+      );
       await tester.pumpAndSettle();
-      expect(find.textContaining('That names a document.'), findsOneWidget);
+      expect(find.textContaining('That names a file.'), findsOneWidget);
 
       await tester.enterText(
-        find.byKey(const Key('webwork-github-locator')),
+        find.byKey(const Key('tom-storage-github-locator')),
         'github:acme/notes@main/docs',
       );
-      await tester.tap(find.byKey(const Key('webwork-github-locator-confirm')));
+      await tester.tap(
+        find.byKey(const Key('tom-storage-github-locator-confirm')),
+      );
       await tester.pumpAndSettle();
       expect(
         tester

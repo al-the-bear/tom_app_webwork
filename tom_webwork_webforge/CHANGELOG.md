@@ -2,6 +2,9 @@
 
 ## 0.1.0
 
+- `tom_storage_ui` mounted (`tom-resources:`): the location picker, the
+  GitHub and git dialogs, the storage step's report and save as read their
+  texts there.
 - `tom_sheet_ui` and `tom_webwork_spreadsheets` mounted (`tom-resources:`):
   the spreadsheet grid and the section binding read their texts there.
 - `tom_rich_text_editor` and `tom_webwork_documents` mounted (`tom-resources:`): the rich-text editor, the formatting group's tool bar, the Markdown file editor and the embed entry read their texts there.
