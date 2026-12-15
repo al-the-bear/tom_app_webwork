@@ -556,7 +556,7 @@ class _WebworkAppState extends State<WebworkApp> {
       // backends, and it lives here because two of them sit behind non-default
       // `tom_webwork_core` entry points (seam S26).
       annotations: WebworkAnnotationController(
-        settings: WebworkCollaborationSettings(),
+        settings: TomCollaborationSettings(),
         diagnostics: _diagnostics,
         createStore: webworkAnnotationStores(
           keys: _collaborationKeys,

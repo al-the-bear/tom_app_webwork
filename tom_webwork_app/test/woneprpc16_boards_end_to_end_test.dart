@@ -107,11 +107,11 @@ WebworkDocument _documentB() => WebworkDocument.of(rootId: _idRootB, sections: [
   ),
 ]);
 
-final class _MemoryStore extends WebworkAnnotationStoreBase {
+final class _MemoryStore extends TomAnnotationStoreBase {
   _MemoryStore(this.scope);
 
   @override
-  final WebworkAnnotationScope scope;
+  final TomAnnotationScope scope;
 
   @override
   Future<void> loadAll() async {}
@@ -138,7 +138,7 @@ WebworkAppState _buildState({bool annotations = false}) {
     annotations: !annotations
         ? null
         : WebworkAnnotationController(
-            settings: WebworkCollaborationSettings(),
+            settings: TomCollaborationSettings(),
             identity: const TomIdentity(
               displayName: 'Alexis K',
               authorId: 'alexis',
@@ -362,9 +362,9 @@ void main() {
     // the board would be invisible to its own columns.
     await store.addTodo(
       _idTodosA,
-      WebworkAnnotatedTodo(
+      TomAnnotatedTodo(
         todo: TomItem(id: 'a1', headline: 'Chase the vendor'),
-        envelope: WebworkAnnotationEnvelope(
+        envelope: TomAnnotationEnvelope(
           author: 'tester',
           created: DateTime.utc(2026, 9, 18),
         ),
@@ -430,9 +430,9 @@ void main() {
     final store = app.annotations!.storeFor(_locatorA)!;
     await store.addTodo(
       _idTodosA,
-      WebworkAnnotatedTodo(
+      TomAnnotatedTodo(
         todo: TomItem(id: 'a1', headline: 'Chase the vendor'),
-        envelope: WebworkAnnotationEnvelope(
+        envelope: TomAnnotationEnvelope(
           author: 'someone-else',
           created: DateTime.utc(2026, 9, 1),
         ),

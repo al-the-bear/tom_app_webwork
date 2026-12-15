@@ -86,10 +86,10 @@ void main() {
   /// form pinned on the controller is therefore the form the folder gets,
   /// with no second settings object to keep in step.
   WebworkAnnotationController controllerWith({
-    WebworkCollaborationForm? form,
+    TomCollaborationForm? form,
   }) {
     return WebworkAnnotationController(
-      settings: WebworkCollaborationSettings(
+      settings: TomCollaborationSettings(
         forms: {folder.path: ?form},
       ),
       createStore: webworkAnnotationStores(
@@ -106,17 +106,17 @@ void main() {
   Future<void> seedThroughController(
       WebworkAnnotationController controller) async {
     await controller.retain(locator);
-    final store = controller.storeForScope(WebworkAnnotationScope(folder.path));
+    final store = controller.storeForScope(TomAnnotationScope(names: webworkCollaborationNames, folder.path));
     expect(store, isNotNull);
     await store!.addTodo(
       idTasks,
-      WebworkAnnotatedTodo(
+      TomAnnotatedTodo(
         todo: TomItem(
           id: idTodo,
           headline: 'Check the folder',
           status: TomTodoStatus.inProgress,
         ),
-        envelope: WebworkAnnotationEnvelope(created: t0, author: 'woneprpc64'),
+        envelope: TomAnnotationEnvelope(created: t0, author: 'woneprpc64'),
       ),
     );
     await store.addAppointment(
@@ -138,7 +138,7 @@ void main() {
     WebworkAnnotationController controller,
   ) async {
     await controller.retain(locator);
-    final store = controller.storeForScope(WebworkAnnotationScope(folder.path));
+    final store = controller.storeForScope(TomAnnotationScope(names: webworkCollaborationNames, folder.path));
     expect(store, isNotNull,
         reason: 'the folder holds a collaboration file; failing to open it '
             'would be reported as an error, not as an empty store');
@@ -161,7 +161,7 @@ void main() {
     // On disk, in the form §4.2's third rule picks for a folder holding only a
     // bundle document.
     expect(
-      File(p.join(folder.path, WebworkCollaborationFiles.yaml)).existsSync(),
+      File(p.join(folder.path, webworkCollaborationNames.yaml)).existsSync(),
       isTrue,
     );
 
@@ -194,16 +194,16 @@ void main() {
     // from a parameter a test passes: the folder holds no collaboration file
     // and no KDBX document, so only the pin can produce an encrypted sidecar.
     await seedThroughController(
-        controllerWith(form: WebworkCollaborationForm.kdbx));
+        controllerWith(form: TomCollaborationForm.kdbx));
 
     expect(
-      File(p.join(folder.path, WebworkCollaborationFiles.kdbx)).existsSync(),
+      File(p.join(folder.path, webworkCollaborationNames.kdbx)).existsSync(),
       isTrue,
       reason: 'the pin is what chose this; §4.2 rule 3 would have said '
           'plaintext',
     );
 
-    final second = controllerWith(form: WebworkCollaborationForm.kdbx);
+    final second = controllerWith(form: TomCollaborationForm.kdbx);
     addTearDown(second.dispose);
     final built = await reopen(second);
 
@@ -233,12 +233,12 @@ void main() {
     // The user now pins the encrypted form. §4.2 rule 1 keeps the folder on
     // the file it has: the alternative is a second collaboration file beside
     // the first, with the annotations split and one of them silently ignored.
-    final second = controllerWith(form: WebworkCollaborationForm.kdbx);
+    final second = controllerWith(form: TomCollaborationForm.kdbx);
     addTearDown(second.dispose);
     final built = await reopen(second);
 
     expect(
-      File(p.join(folder.path, WebworkCollaborationFiles.kdbx)).existsSync(),
+      File(p.join(folder.path, webworkCollaborationNames.kdbx)).existsSync(),
       isFalse,
     );
     expect(

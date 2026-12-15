@@ -1,7 +1,7 @@
 /// The D11 annotation-store factory for the web root.
 ///
 /// Two backends of the three. The desktop factory builds whichever of the
-/// three `webworkResolveAnnotationBackend` chose; a browser builds:
+/// three `tomResolveAnnotationBackend` chose; a browser builds:
 ///
 /// * **GitHub Issues (§6)** — plain HTTPS.
 /// * **The encrypted sidecar (§4.2)** — `collaboration.webwork.kdbx` in the
@@ -11,7 +11,7 @@
 /// and refuses the third, **the plaintext sidecar**, which needs a
 /// `TomBundleMedium` over the *folder* — off a file system there is nothing
 /// to make one over. The refusal goes through the same
-/// `WebworkAnnotationBackendUnavailable` the desktop factory raises for a
+/// `TomAnnotationBackendUnavailable` the desktop factory raises for a
 /// missing credential: D11 §5 forbids substituting a form the user asked for,
 /// since that would write their review comments somewhere other than where
 /// they believed they were going. A folder that has stated no form gets the
@@ -44,7 +44,7 @@ WebworkAnnotationStoreFactory webworkWebAnnotationStores({
 }) =>
     (scope, backend, form) async {
       switch (backend) {
-        case WebworkAnnotationBackend.githubIssues:
+        case TomAnnotationBackend.githubIssues:
           // No §4.1 warnings here: discovery is about which of the two *local*
           // container forms a folder holds, and this root can build neither.
           return WebworkAnnotationStoreResult(await _issueStore(
@@ -53,7 +53,7 @@ WebworkAnnotationStoreFactory webworkWebAnnotationStores({
             journalMedium: journalMedium,
             diagnostics: diagnostics,
           ));
-        case WebworkAnnotationBackend.sidecar:
+        case TomAnnotationBackend.sidecar:
           return _encryptedSidecar(
             scope: scope,
             keys: keys,
@@ -66,9 +66,9 @@ WebworkAnnotationStoreFactory webworkWebAnnotationStores({
 
 /// The encrypted sidecar for [scope], or a refusal of the plaintext form.
 Future<WebworkAnnotationStoreResult> _encryptedSidecar({
-  required WebworkAnnotationScope scope,
+  required TomAnnotationScope scope,
   required TomKdbxKeyProvider keys,
-  required WebworkCollaborationForm? configured,
+  required TomCollaborationForm? configured,
   required TomBundleMedium journalMedium,
   required List<TomStorage> storageBackends,
 }) async {
@@ -80,22 +80,22 @@ Future<WebworkAnnotationStoreResult> _encryptedSidecar({
     }
   }
   if (storage == null) {
-    throw WebworkAnnotationBackendUnavailable(
+    throw TomAnnotationBackendUnavailable(
       scope: scope,
-      requested: WebworkAnnotationBackend.sidecar,
+      requested: TomAnnotationBackend.sidecar,
       reason: 'no storage backend in the browser build can reach '
           '${scope.folder}',
     );
   }
-  final choice = await webworkCollaborationFormFor(
+  final choice = await tomCollaborationFormFor(
     storage: storage,
     scope: scope,
-    configured: configured ?? WebworkCollaborationForm.kdbx,
+    configured: configured ?? TomCollaborationForm.kdbx,
   );
-  if (choice.form == WebworkCollaborationForm.yaml) {
-    throw WebworkAnnotationBackendUnavailable(
+  if (choice.form == TomCollaborationForm.yaml) {
+    throw TomAnnotationBackendUnavailable(
       scope: scope,
-      requested: WebworkAnnotationBackend.sidecar,
+      requested: TomAnnotationBackend.sidecar,
       reason: 'a plaintext collaboration file needs a folder on a file '
           'system, which the browser build does not have — set the encrypted '
           'form for this location, or keep its annotations in GitHub Issues',
@@ -108,11 +108,11 @@ Future<WebworkAnnotationStoreResult> _encryptedSidecar({
       keys: keys,
       // D11 §7.4: where a mutation is kept while the sync loop owns the
       // container and has not pushed it — in IndexedDB beside the §7.3 queue.
-      pendingJournal: WebworkMediumAnnotationJournal(
+      pendingJournal: TomMediumAnnotationJournal(
         medium: journalMedium,
-        path: WebworkMediumAnnotationJournal.pathFor(
+        path: TomMediumAnnotationJournal.pathFor(
           scope,
-          queue: WebworkAnnotationQueue.unpushed,
+          queue: TomAnnotationQueue.unpushed,
         ),
       ),
     ),
@@ -122,41 +122,41 @@ Future<WebworkAnnotationStoreResult> _encryptedSidecar({
 }
 
 /// The D11 §6 issue-backed store for a `github:` folder.
-Future<WebworkAnnotationStore> _issueStore({
-  required WebworkAnnotationScope scope,
+Future<TomAnnotationStore> _issueStore({
+  required TomAnnotationScope scope,
   required TomTokenSource tokens,
   required TomBundleMedium journalMedium,
   required TomDiagnostics diagnostics,
 }) async {
-  final repo = webworkGitHubRepoOf(scope);
+  final repo = tomGitHubRepoOf(scope);
   if (repo == null) {
-    throw WebworkAnnotationBackendUnavailable(
+    throw TomAnnotationBackendUnavailable(
       scope: scope,
-      requested: WebworkAnnotationBackend.githubIssues,
+      requested: TomAnnotationBackend.githubIssues,
       reason: 'the locator names no owner/repository',
     );
   }
 
   final token = await tokens.tokenFor(TomGitHubStorage.host);
   if (token == null) {
-    throw WebworkAnnotationBackendUnavailable(
+    throw TomAnnotationBackendUnavailable(
       scope: scope,
-      requested: WebworkAnnotationBackend.githubIssues,
+      requested: TomAnnotationBackend.githubIssues,
       reason: 'no GitHub token for this session — use "Sign in" on the '
           'status line, then reopen the folder',
     );
   }
 
-  return WebworkGitHubIssueAnnotationStore(
+  return TomGitHubIssueAnnotationStore(
     client: GitHubApiClient(token: token.secret),
     owner: repo.owner,
     repo: repo.repo,
     scope: scope,
     // One queue per folder — see `pathFor`: a journal entry names a section
     // and nothing else, so a shared file replays into the wrong repository.
-    journal: WebworkMediumAnnotationJournal(
+    journal: TomMediumAnnotationJournal(
       medium: journalMedium,
-      path: WebworkMediumAnnotationJournal.pathFor(scope),
+      path: TomMediumAnnotationJournal.pathFor(scope),
     ),
     diagnostics: diagnostics,
   );

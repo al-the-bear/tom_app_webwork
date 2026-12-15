@@ -340,7 +340,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       // joins the D28 §9 loop through the desktop roots' unit factory; the
       // plaintext form cannot exist off a file system.
       annotations: WebworkAnnotationController(
-        settings: WebworkCollaborationSettings(),
+        settings: TomCollaborationSettings(),
         createStore: webworkWebAnnotationStores(
           keys: _collaborationKeys,
           tokens: _tokens,

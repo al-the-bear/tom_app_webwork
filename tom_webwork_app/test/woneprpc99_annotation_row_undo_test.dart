@@ -37,11 +37,11 @@ const _locator = '/docs/a.webwork';
 const _idRoot = '00000000-0000-4000-8000-000000000701';
 const _idText = '00000000-0000-4000-8000-000000000702';
 
-final class _MemoryStore extends WebworkAnnotationStoreBase {
+final class _MemoryStore extends TomAnnotationStoreBase {
   _MemoryStore(this.scope);
 
   @override
-  final WebworkAnnotationScope scope;
+  final TomAnnotationScope scope;
 
   @override
   Future<void> loadAll() async {}
@@ -77,7 +77,7 @@ WebworkAppState _buildState() {
     ),
     keys: keys,
     annotations: WebworkAnnotationController(
-      settings: WebworkCollaborationSettings(),
+      settings: TomCollaborationSettings(),
       identity:
           const TomIdentity(displayName: 'Alexis K', authorId: 'alexis'),
       createStore: (scope, backend, form) =>

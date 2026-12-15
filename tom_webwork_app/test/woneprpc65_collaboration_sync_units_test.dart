@@ -26,8 +26,8 @@ import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const folder = '/docs';
-const scope = WebworkAnnotationScope(folder);
-const unreachable = WebworkAnnotationScope('nowhere:/elsewhere');
+const scope = TomAnnotationScope(names: webworkCollaborationNames, folder);
+const unreachable = TomAnnotationScope(names: webworkCollaborationNames, 'nowhere:/elsewhere');
 
 /// A backend that answers only the one question the factory asks it.
 ///
@@ -73,11 +73,11 @@ class _PrefixStorage extends TomStorage {
       throw UnimplementedError();
 }
 
-final class _Store extends WebworkAnnotationStoreBase {
+final class _Store extends TomAnnotationStoreBase {
   _Store(this.scope);
 
   @override
-  final WebworkAnnotationScope scope;
+  final TomAnnotationScope scope;
 
   @override
   Future<void> loadAll() async {}
@@ -103,12 +103,12 @@ void main() {
     final store = _Store(scope);
     addTearDown(store.dispose);
     final unit =
-        factory()(scope, store, WebworkCollaborationForm.yaml)!;
+        factory()(scope, store, TomCollaborationForm.yaml)!;
     addTearDown(unit.dispose);
 
     // The file, not the folder: a folder locator would make every document
     // save in it move the sidecar's head.
-    expect(unit.locator, '$folder/${WebworkCollaborationFiles.yaml}');
+    expect(unit.locator, '$folder/${webworkCollaborationNames.yaml}');
     expect(store.containerIsSynced, isTrue,
         reason: 'the unit claims the container on construction — one writer');
   });
@@ -119,19 +119,19 @@ void main() {
     final store = _Store(scope);
     addTearDown(store.dispose);
     final unit =
-        factory()(scope, store, WebworkCollaborationForm.kdbx)!;
+        factory()(scope, store, TomCollaborationForm.kdbx)!;
     addTearDown(unit.dispose);
 
-    expect(unit.locator, '$folder/${WebworkCollaborationFiles.kdbx}');
+    expect(unit.locator, '$folder/${webworkCollaborationNames.kdbx}');
     // Derived from the codec's form rather than passed beside it, so the file
     // the unit commits and the file the codec reads cannot disagree — a
     // mismatch fails late and unhelpfully, as a parse error about a file the
     // user believes is fine.
     expect(
-      (unit as WebworkCollaborationSyncUnit).container,
+      (unit as TomCollaborationSyncUnit).container,
       isA<WebworkKdbxCollaborationContainerCodec>(),
     );
-    expect(unit.container.form, WebworkCollaborationForm.kdbx);
+    expect(unit.container.form, TomCollaborationForm.kdbx);
   });
 
   test(
@@ -144,7 +144,7 @@ void main() {
     // knows nothing about, and a unit over a backend that cannot address the
     // container would fail on its first cycle rather than at composition.
     expect(
-      factory()(unreachable, store, WebworkCollaborationForm.yaml),
+      factory()(unreachable, store, TomCollaborationForm.yaml),
       isNull,
     );
     expect(store.containerIsSynced, isFalse);
@@ -155,7 +155,7 @@ void main() {
       '[0921]', () async {
     final store = _Store(scope);
     addTearDown(store.dispose);
-    final unit = factory()(scope, store, WebworkCollaborationForm.yaml)!;
+    final unit = factory()(scope, store, TomCollaborationForm.yaml)!;
     expect(store.containerIsSynced, isTrue);
 
     await unit.dispose();

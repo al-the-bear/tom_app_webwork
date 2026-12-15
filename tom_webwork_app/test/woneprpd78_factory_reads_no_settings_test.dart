@@ -37,7 +37,7 @@ void main() {
 
       for (final reader in const [
         'WebworkAppSettings',
-        'WebworkCollaborationSettings',
+        'TomCollaborationSettings',
         '.formFor(',
         '.backendFor(',
       ]) {

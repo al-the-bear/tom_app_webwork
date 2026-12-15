@@ -1,11 +1,11 @@
 /// woneprpc63 — the D11 §5 composition root, against a **real repository**.
 ///
 /// `woneprp6_github_issue_store_live_test.dart` proves the Issues backend works
-/// by constructing `WebworkGitHubIssueAnnotationStore` directly. That leaves
+/// by constructing `TomGitHubIssueAnnotationStore` directly. That leaves
 /// the one function that knows all three transports — `webworkAnnotationStores`
 /// — proven only against a fake token and a fake folder, and it is exactly
 /// where a wrong `GitHubApiClient`, a missing token source, or a swallowed
-/// `WebworkAnnotationBackendUnavailable` would hide.
+/// `TomAnnotationBackendUnavailable` would hide.
 ///
 /// So this suite starts one level up, at `WebworkAnnotationController.retain`,
 /// and never names a store class to build one. §5's resolution and the root's
@@ -100,10 +100,10 @@ void main() {
     Iterable<TomToken> tokens = const [
       TomToken(host: TomGitHubStorage.host, secret: ''),
     ],
-    WebworkAnnotationBackend backend = WebworkAnnotationBackend.githubIssues,
+    TomAnnotationBackend backend = TomAnnotationBackend.githubIssues,
   }) {
     final controller = WebworkAnnotationController(
-      settings: WebworkCollaborationSettings(backends: {folder: backend}),
+      settings: TomCollaborationSettings(backends: {folder: backend}),
       createStore: webworkAnnotationStores(
         keys: TomKdbxKeyProvider(),
         tokens: TomInMemoryTokenSource(tokens),
@@ -139,18 +139,18 @@ void main() {
   });
 
   /// The live store [controller] resolved for the test folder.
-  WebworkGitHubIssueAnnotationStore issueStoreOf(
+  TomGitHubIssueAnnotationStore issueStoreOf(
     WebworkAnnotationController controller,
   ) {
-    final store = controller.storeForScope(WebworkAnnotationScope(folder));
+    final store = controller.storeForScope(TomAnnotationScope(names: webworkCollaborationNames, folder));
     expect(store, isNotNull, reason: 'the folder should be open');
     expect(
       store,
-      isA<WebworkGitHubIssueAnnotationStore>(),
+      isA<TomGitHubIssueAnnotationStore>(),
       reason: 'D11 §5 admits no fallback: a sidecar store here would write '
           'review comments into a file beside the document',
     );
-    return store! as WebworkGitHubIssueAnnotationStore;
+    return store! as TomGitHubIssueAnnotationStore;
   }
 
   test(
@@ -163,7 +163,7 @@ void main() {
 
     await store.addComment(
       sectionId,
-      WebworkComment(
+      TomComment(
         id: _uuid.v4(),
         created: _t0,
         author: 'woneprpc63',
@@ -172,7 +172,7 @@ void main() {
     );
     await store.addTodo(
       sectionId,
-      WebworkAnnotatedTodo(
+      TomAnnotatedTodo(
         todo: TomItem(
           id: _uuid.v4(),
           headline: 'Check the factory',
@@ -180,7 +180,7 @@ void main() {
           priority: TomTodoPriority.high,
         ),
         envelope:
-            WebworkAnnotationEnvelope(created: _t0, author: 'woneprpc63'),
+            TomAnnotationEnvelope(created: _t0, author: 'woneprpc63'),
       ),
     );
     await store.addAppointment(
@@ -204,12 +204,12 @@ void main() {
     // cache. GitHub's issue *list* lags its writes, so the read is by section
     // and retried — the property under test is that the root's store finds
     // what the root's store wrote, not how fast GitHub's index settles.
-    WebworkSectionAnnotations? seen;
+    TomAnchorAnnotations? seen;
     for (var attempt = 1; attempt <= 8 && seen == null; attempt++) {
       final second = controllerWith(tokens: liveToken());
       await second.retain(locator);
       final store2 = issueStoreOf(second);
-      await store2.loadSection(sectionId);
+      await store2.loadAnchor(sectionId);
       final bucket = store2.annotationsFor(sectionId);
       if (bucket.isNotEmpty) seen = bucket;
       if (seen == null) {
@@ -236,11 +236,11 @@ void main() {
 
     await controller.retain(locator);
 
-    expect(controller.storeForScope(WebworkAnnotationScope(folder)), isNull,
+    expect(controller.storeForScope(TomAnnotationScope(names: webworkCollaborationNames, folder)), isNull,
         reason: 'no store at all, rather than the other backend');
     expect(controller.errors, hasLength(1));
     expect(controller.errors.single.error,
-        isA<WebworkAnnotationBackendUnavailable>());
+        isA<TomAnnotationBackendUnavailable>());
   });
 
   test(
@@ -282,7 +282,7 @@ void main() {
     // the write reached GitHub through a client that was supposed to be shut.
     await store.addComment(
       _uuid.v4(),
-      WebworkComment(
+      TomComment(
         id: _uuid.v4(),
         created: _t0,
         author: 'woneprpc63',

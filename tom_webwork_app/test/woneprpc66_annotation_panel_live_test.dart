@@ -1,6 +1,6 @@
 /// woneprpc66 — the D11 §8.1 annotation panel against a **real repository**.
 ///
-/// `woneprpb19` drives the panel over a real `WebworkAnnotationStoreBase` with
+/// `woneprpb19` drives the panel over a real `TomAnnotationStoreBase` with
 /// an in-memory `persist`, which is the right level for a widget that never
 /// names a backend. It is not the same claim as "the panel works on both
 /// backends": the Issues store is the one where a write is a network round
@@ -111,7 +111,7 @@ void main() {
   final name = config.repo.split('/')[1];
   final folder = 'github:${config.repo}/woneprpc66';
   final locator = '$folder/handbook.webwork.kdbx';
-  final scope = WebworkAnnotationScope(folder);
+  final scope = TomAnnotationScope(names: webworkCollaborationNames, folder);
 
   final opened = <int>[];
   final controllers = <WebworkAnnotationController>[];
@@ -152,8 +152,8 @@ void main() {
       store: TomInMemoryKeyStore(),
     );
     final controller = WebworkAnnotationController(
-      settings: WebworkCollaborationSettings(
-        backends: {folder: WebworkAnnotationBackend.githubIssues},
+      settings: TomCollaborationSettings(
+        backends: {folder: TomAnnotationBackend.githubIssues},
       ),
       identity: identity,
       createStore: stores ??
@@ -228,9 +228,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  WebworkGitHubIssueAnnotationStore storeOf(WebworkAppState app) =>
+  TomGitHubIssueAnnotationStore storeOf(WebworkAppState app) =>
       app.annotations!.storeForScope(scope)!
-          as WebworkGitHubIssueAnnotationStore;
+          as TomGitHubIssueAnnotationStore;
 
   /// Waits for the panel's thread to **arrive**, then settles.
   ///
@@ -277,7 +277,7 @@ void main() {
   }
 
   /// Writes a comment through the composer and returns it.
-  Future<WebworkComment> writeComment(
+  Future<TomComment> writeComment(
     WidgetTester tester,
     WebworkAppState app,
     String body, {
@@ -308,14 +308,14 @@ void main() {
   /// GitHub's issue *list* lags its writes, so a clone built the instant after
   /// one legitimately sees nothing; the retry is a claim about eventual
   /// consistency, not a way of papering over the store.
-  Future<WebworkAnnotationStore> clone(WidgetTester tester) async {
-    WebworkAnnotationStore? seen;
+  Future<TomAnnotationStore> clone(WidgetTester tester) async {
+    TomAnnotationStore? seen;
     await tester.runAsync(() async {
       for (var attempt = 1; attempt <= 8 && seen == null; attempt++) {
         final app = appState();
         await app.annotations!.retain(locator);
         final store = app.annotations!.storeForScope(scope)!;
-        await store.loadSection(sectionId);
+        await store.loadAnchor(sectionId);
         if (store.annotationsFor(sectionId).isNotEmpty) {
           seen = store;
           break;
@@ -450,7 +450,7 @@ void main() {
     await tester.runAsync(() async {
       await store.addComment(
         sectionId,
-        WebworkComment(
+        TomComment(
           id: _uuid.v4(),
           created: _t0,
           author: identity.authorId,
@@ -490,11 +490,11 @@ void main() {
     final transport = _SwitchableClient();
     addTearDown(transport.close);
     final medium = TomMemoryBundleMedium();
-    WebworkAnnotationJournal journal() => WebworkMediumAnnotationJournal(
+    TomAnnotationJournal journal() => TomMediumAnnotationJournal(
           medium: medium,
-          path: WebworkMediumAnnotationJournal.pathFor(scope),
+          path: TomMediumAnnotationJournal.pathFor(scope),
         );
-    final store = WebworkGitHubIssueAnnotationStore(
+    final store = TomGitHubIssueAnnotationStore(
       client: GitHubApiClient(
         token: config.token,
         httpClient: transport,

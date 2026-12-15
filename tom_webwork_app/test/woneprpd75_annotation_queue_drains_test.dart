@@ -26,7 +26,7 @@ const idText = 'd7500000-0000-4000-8000-000000000002';
 /// A comment id is a UUID (D11 §1.2); the queue refuses anything else on
 /// read, so a write that has to survive a restart needs one.
 const idC1 = 'd7500000-0000-4000-8000-0000000000c1';
-const scope = WebworkAnnotationScope(folder);
+const scope = TomAnnotationScope(names: webworkCollaborationNames, folder);
 
 final t0 = DateTime.utc(2026, 9, 30, 9);
 
@@ -43,8 +43,8 @@ class SwitchableClient extends http.BaseClient {
       : inner.send(request);
 }
 
-WebworkComment comment(String id, String body) =>
-    WebworkComment(id: id, created: t0, author: 'fake-user', body: body);
+TomComment comment(String id, String body) =>
+    TomComment(id: id, created: t0, author: 'fake-user', body: body);
 
 /// One process: a loop, and an annotation controller that is on it.
 class Device {
@@ -55,13 +55,13 @@ class Device {
       journal: TomMemoryCommitJournal(),
     );
     annotations = WebworkAnnotationController(
-      settings: WebworkCollaborationSettings(
-        backends: {folder: WebworkAnnotationBackend.githubIssues},
+      settings: TomCollaborationSettings(
+        backends: {folder: TomAnnotationBackend.githubIssues},
       ),
       identity: TomIdentity(authorId: 'fake-user', displayName: 'Fake'),
       sync: sync,
       createStore: (scope, backend, form) => WebworkAnnotationStoreResult(
-        WebworkGitHubIssueAnnotationStore(
+        TomGitHubIssueAnnotationStore(
           client: GitHubApiClient(
             token: 'test-token',
             httpClient: network,
@@ -72,9 +72,9 @@ class Device {
           owner: 'acme',
           repo: 'handbook',
           scope: scope,
-          journal: WebworkMediumAnnotationJournal(
+          journal: TomMediumAnnotationJournal(
             medium: journals,
-            path: WebworkMediumAnnotationJournal.pathFor(scope),
+            path: TomMediumAnnotationJournal.pathFor(scope),
           ),
           listConsistencyWindow: Duration.zero,
         ),
@@ -87,7 +87,7 @@ class Device {
   late final WebworkSyncController sync;
   late final WebworkAnnotationController annotations;
 
-  WebworkAnnotationStore get store => annotations.storeForScope(scope)!;
+  TomAnnotationStore get store => annotations.storeForScope(scope)!;
 
   Future<void> quit() async {
     annotations.dispose();

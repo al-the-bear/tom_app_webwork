@@ -69,8 +69,8 @@ WebworkDocument document() {
 }
 
 /// A store over [server], as a device that has just started.
-WebworkGitHubIssueAnnotationStore storeOn(FakeGitHubServer server) =>
-    WebworkGitHubIssueAnnotationStore(
+TomGitHubIssueAnnotationStore storeOn(FakeGitHubServer server) =>
+    TomGitHubIssueAnnotationStore(
       client: GitHubApiClient(
         token: 'test-token',
         httpClient: server.client,
@@ -80,13 +80,13 @@ WebworkGitHubIssueAnnotationStore storeOn(FakeGitHubServer server) =>
       ),
       owner: 'acme',
       repo: 'handbook',
-      scope: const WebworkAnnotationScope(folder),
+      scope: const TomAnnotationScope(names: webworkCollaborationNames, folder),
       headlineOf: (_) => 'Chapter 1',
       // The window is a real delay, and nothing here is about the index lag.
       listConsistencyWindow: Duration.zero,
     );
 
-WebworkAppState appOver(WebworkAnnotationStore store) {
+WebworkAppState appOver(TomAnnotationStore store) {
   final keys = WebworkKeyController(
     provider: TomKdbxKeyProvider(),
     store: TomInMemoryKeyStore(),
@@ -99,8 +99,8 @@ WebworkAppState appOver(WebworkAnnotationStore store) {
     ),
     keys: keys,
     annotations: WebworkAnnotationController(
-      settings: WebworkCollaborationSettings(
-        backends: {folder: WebworkAnnotationBackend.githubIssues},
+      settings: TomCollaborationSettings(
+        backends: {folder: TomAnnotationBackend.githubIssues},
       ),
       identity: identity,
       createStore: (scope, backend, form) => WebworkAnnotationStoreResult(store),
@@ -140,7 +140,7 @@ Future<void> writeComment(
 }
 
 /// What a second device reads: a fresh store over the same repository.
-Future<WebworkSectionAnnotations> readBack(
+Future<TomAnchorAnnotations> readBack(
   WidgetTester tester,
   FakeGitHubServer server,
 ) async {
@@ -148,7 +148,7 @@ Future<WebworkSectionAnnotations> readBack(
   addTearDown(second.dispose);
   await tester.runAsync(() async {
     await second.load();
-    await second.loadSection(idText);
+    await second.loadAnchor(idText);
   });
   return second.annotationsFor(idText);
 }
@@ -218,7 +218,7 @@ void main() {
     await tester.runAsync(() async {
       await first.addComment(
         idText,
-        WebworkComment(
+        TomComment(
           id: 'd7400000-0000-4000-8000-0000000000c1',
           created: t0,
           author: 'somebody-else',

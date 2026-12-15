@@ -124,11 +124,11 @@ WebworkDocument doc() {
 }
 
 /// A collaboration store that keeps its annotations in memory.
-final class _MemoryStore extends WebworkAnnotationStoreBase {
+final class _MemoryStore extends TomAnnotationStoreBase {
   _MemoryStore(this.scope);
 
   @override
-  final WebworkAnnotationScope scope;
+  final TomAnnotationScope scope;
 
   @override
   Future<void> loadAll() async {}
@@ -140,14 +140,14 @@ final class _MemoryStore extends WebworkAnnotationStoreBase {
   Future<void> retireSource() async {}
 }
 
-late WebworkAnnotationStore annotations;
+late TomAnnotationStore annotations;
 
 WebworkAppState buildState() {
   final keys = WebworkKeyController(
     provider: TomKdbxKeyProvider(),
     store: TomInMemoryKeyStore(),
   );
-  annotations = _MemoryStore(WebworkAnnotationScope.forDocument(locator));
+  annotations = _MemoryStore(webworkAnnotationScopeFor(locator));
   final state = WebworkAppState(
     workspace: WebworkWorkspaceController(),
     lifecycle: WebworkLifecycleController(
@@ -156,7 +156,7 @@ WebworkAppState buildState() {
     ),
     keys: keys,
     annotations: WebworkAnnotationController(
-      settings: WebworkCollaborationSettings(),
+      settings: TomCollaborationSettings(),
       createStore: (scope, backend, form) =>
           WebworkAnnotationStoreResult(annotations),
     ),

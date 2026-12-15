@@ -14,7 +14,7 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_web/src/annotation_stores.dart';
 
 void main() {
-  const scope = WebworkAnnotationScope('mem:/notes');
+  const scope = TomAnnotationScope(names: webworkCollaborationNames, 'mem:/notes');
 
   WebworkAnnotationStoreFactory factory() => webworkWebAnnotationStores(
         keys: TomKdbxKeyProvider(),
@@ -28,9 +28,9 @@ void main() {
     '[1113]',
     () async {
       final result =
-          await factory()(scope, WebworkAnnotationBackend.sidecar, null);
+          await factory()(scope, TomAnnotationBackend.sidecar, null);
       expect(result.store, isA<WebworkKdbxAnnotationStore>());
-      expect(result.container?.form, WebworkCollaborationForm.kdbx);
+      expect(result.container?.form, TomCollaborationForm.kdbx);
     },
   );
 
@@ -39,11 +39,11 @@ void main() {
     await expectLater(
       factory()(
         scope,
-        WebworkAnnotationBackend.sidecar,
-        WebworkCollaborationForm.yaml,
+        TomAnnotationBackend.sidecar,
+        TomCollaborationForm.yaml,
       ),
       throwsA(
-        isA<WebworkAnnotationBackendUnavailable>().having(
+        isA<TomAnnotationBackendUnavailable>().having(
           (e) => e.reason,
           'reason',
           contains('file system'),
@@ -55,11 +55,11 @@ void main() {
   test('KPASS2-A3: a folder no backend reaches is refused [1113]', () async {
     await expectLater(
       factory()(
-        const WebworkAnnotationScope('nowhere:/x'),
-        WebworkAnnotationBackend.sidecar,
+        const TomAnnotationScope(names: webworkCollaborationNames, 'nowhere:/x'),
+        TomAnnotationBackend.sidecar,
         null,
       ),
-      throwsA(isA<WebworkAnnotationBackendUnavailable>()),
+      throwsA(isA<TomAnnotationBackendUnavailable>()),
     );
   });
 }

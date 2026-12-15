@@ -25,7 +25,7 @@ import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 const _folder = '/docs';
-const _scope = WebworkAnnotationScope(_folder);
+const _scope = TomAnnotationScope(names: webworkCollaborationNames, _folder);
 
 /// A storage backend that exists only as a set of paths.
 ///
@@ -87,9 +87,9 @@ TomKdbxKeyProvider _keys() => TomKdbxKeyProvider(
 /// whose contents are exactly [paths].
 Future<WebworkAnnotationStoreResult> build({
   Iterable<String> paths = const [],
-  WebworkAnnotationBackend backend = WebworkAnnotationBackend.sidecar,
-  WebworkAnnotationScope scope = _scope,
-  WebworkCollaborationSettings? settings,
+  TomAnnotationBackend backend = TomAnnotationBackend.sidecar,
+  TomAnnotationScope scope = _scope,
+  TomCollaborationSettings? settings,
   Iterable<TomToken> tokens = const [],
 }) {
   final factory = webworkAnnotationStores(
@@ -107,17 +107,17 @@ void main() {
   group('woneprpc13 §4.1 discovery decides the sidecar form, in ONE call', () {
     test('WONEPRPC13-1: a folder holding the plaintext file gets the '
         'plaintext store', () async {
-      final built = await build(paths: const [
-        '$_folder/${WebworkCollaborationFiles.yaml}',
+      final built = await build(paths: [
+        '$_folder/${webworkCollaborationNames.yaml}',
       ]);
-      expect(built.store, isA<WebworkSidecarAnnotationStore>());
+      expect(built.store, isA<TomSidecarAnnotationStore>());
       expect(built.warnings, isEmpty);
     });
 
     test('WONEPRPC13-2: a folder holding the encrypted file gets the '
         'encrypted store', () async {
-      final built = await build(paths: const [
-        '$_folder/${WebworkCollaborationFiles.kdbx}',
+      final built = await build(paths: [
+        '$_folder/${webworkCollaborationNames.kdbx}',
       ]);
       expect(built.store, isA<WebworkKdbxAnnotationStore>());
       expect(built.warnings, isEmpty);
@@ -125,9 +125,9 @@ void main() {
 
     test('WONEPRPC13-3: a folder holding BOTH uses the encrypted one and '
         'says so', () async {
-      final built = await build(paths: const [
-        '$_folder/${WebworkCollaborationFiles.kdbx}',
-        '$_folder/${WebworkCollaborationFiles.yaml}',
+      final built = await build(paths: [
+        '$_folder/${webworkCollaborationNames.kdbx}',
+        '$_folder/${webworkCollaborationNames.yaml}',
       ]);
       expect(built.store, isA<WebworkKdbxAnnotationStore>());
       expect(built.warnings, hasLength(1),
@@ -136,21 +136,21 @@ void main() {
       // a person can act, and the payload says which one lost so a caller can
       // branch without matching on prose.
       expect(built.warnings.single.message,
-          contains(WebworkCollaborationFiles.yaml));
+          contains(webworkCollaborationNames.yaml));
       expect(built.warnings.single.message,
-          contains(WebworkCollaborationFiles.kdbx));
+          contains(webworkCollaborationNames.kdbx));
       expect(built.warnings.single.fields['using'], 'kdbx');
     });
 
     test('WONEPRPC13-4: an empty folder gets the §4.2 default', () async {
       final built = await build();
-      expect(built.store, isA<WebworkSidecarAnnotationStore>());
+      expect(built.store, isA<TomSidecarAnnotationStore>());
       expect(built.warnings, isEmpty);
     });
 
     test('WONEPRPC13-5: an empty folder holding a KDBX DOCUMENT defaults to '
         'the encrypted form', () async {
-      final built = await build(paths: const [
+      final built = await build(paths: [
         '$_folder/handbook.webwork.kdbx',
       ]);
       expect(built.store, isA<WebworkKdbxAnnotationStore>());
@@ -161,20 +161,20 @@ void main() {
     test('WONEPRPC13-6: it decides for a folder that holds neither file',
         () async {
       final built = await build(
-        paths: const ['$_folder/handbook.webwork.kdbx'],
-        settings: WebworkCollaborationSettings()
-            .withForm(_folder, WebworkCollaborationForm.yaml),
+        paths: ['$_folder/handbook.webwork.kdbx'],
+        settings: TomCollaborationSettings()
+            .withForm(_folder, TomCollaborationForm.yaml),
       );
-      expect(built.store, isA<WebworkSidecarAnnotationStore>(),
+      expect(built.store, isA<TomSidecarAnnotationStore>(),
           reason: 'the configured form outranks the §4.2 KDBX-document rule');
     });
 
     test('WONEPRPC13-7: and never displaces a file that already exists',
         () async {
       final built = await build(
-        paths: const ['$_folder/${WebworkCollaborationFiles.kdbx}'],
-        settings: WebworkCollaborationSettings()
-            .withForm(_folder, WebworkCollaborationForm.yaml),
+        paths: ['$_folder/${webworkCollaborationNames.kdbx}'],
+        settings: TomCollaborationSettings()
+            .withForm(_folder, TomCollaborationForm.yaml),
       );
       expect(built.store, isA<WebworkKdbxAnnotationStore>(),
           reason: 'editing a setting must not split a folder across two files');
@@ -183,17 +183,17 @@ void main() {
 
   group('woneprpc13 the GitHub branch builds or refuses — never substitutes',
       () {
-    const githubScope = WebworkAnnotationScope('github:al-the-bear/docs');
+    const githubScope = TomAnnotationScope(names: webworkCollaborationNames, 'github:al-the-bear/docs');
 
     test('WONEPRPC13-8: with a token it builds the issue store', () async {
       final built = await build(
         scope: githubScope,
-        backend: WebworkAnnotationBackend.githubIssues,
+        backend: TomAnnotationBackend.githubIssues,
         tokens: [
           const TomToken(host: TomGitHubStorage.host, secret: 'ghp_x'),
         ],
       );
-      expect(built.store, isA<WebworkGitHubIssueAnnotationStore>());
+      expect(built.store, isA<TomGitHubIssueAnnotationStore>());
       await built.store.dispose();
     });
 
@@ -201,9 +201,9 @@ void main() {
       await expectLater(
         build(
           scope: githubScope,
-          backend: WebworkAnnotationBackend.githubIssues,
+          backend: TomAnnotationBackend.githubIssues,
         ),
-        throwsA(isA<WebworkAnnotationBackendUnavailable>().having(
+        throwsA(isA<TomAnnotationBackendUnavailable>().having(
           (e) => e.reason,
           'reason',
           contains('token'),
@@ -215,13 +215,13 @@ void main() {
         () async {
       await expectLater(
         build(
-          scope: const WebworkAnnotationScope('github:al-the-bear'),
-          backend: WebworkAnnotationBackend.githubIssues,
+          scope: const TomAnnotationScope(names: webworkCollaborationNames, 'github:al-the-bear'),
+          backend: TomAnnotationBackend.githubIssues,
           tokens: [
             const TomToken(host: TomGitHubStorage.host, secret: 'ghp_x'),
           ],
         ),
-        throwsA(isA<WebworkAnnotationBackendUnavailable>()),
+        throwsA(isA<TomAnnotationBackendUnavailable>()),
       );
     });
   });

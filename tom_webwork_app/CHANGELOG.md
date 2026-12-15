@@ -2,6 +2,8 @@
 
 ## 0.1.0
 
+- The annotation store factory builds `tom_annotations`' stores under
+  Webwork's names (webwork 04e_woneb8).
 - `tom_storage_ui` mounted (`tom-resources:`): the location picker, the
   GitHub and git dialogs, the storage step's report and save as read their
   texts there.

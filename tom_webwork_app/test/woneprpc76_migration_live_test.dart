@@ -110,14 +110,14 @@ Future<int> _countIn(
           owner: owner,
           repo: repo,
           state: 'all',
-          labels: [WebworkGitHubIssueAnnotationStore.sectionLabel(sectionId)],
+          labels: [TomIssueFormat(webworkCollaborationNames).anchorLabel(sectionId)],
         );
         if (found.isNotEmpty) seen++;
       case _Index.marker:
         final found = await client.searchIssues(
           query:
               'repo:$owner/$repo is:issue '
-              '"${WebworkGitHubIssueAnnotationStore.sectionMarker(sectionId)}"'
+              '"${TomIssueFormat(webworkCollaborationNames).anchorMarker(sectionId)}"'
               ' in:body',
           perPage: 1,
         );
@@ -149,11 +149,11 @@ void main() {
   final controllers = <WebworkAnnotationController>[];
 
   WebworkAnnotationController controllerWith({
-    WebworkAnnotationBackend backend = WebworkAnnotationBackend.githubIssues,
+    TomAnnotationBackend backend = TomAnnotationBackend.githubIssues,
     String? scope,
   }) {
     final controller = WebworkAnnotationController(
-      settings: WebworkCollaborationSettings(
+      settings: TomCollaborationSettings(
         backends: {scope ?? folder: backend},
       ),
       createStore: webworkAnnotationStores(
@@ -199,23 +199,23 @@ void main() {
     client.close();
   });
 
-  WebworkGitHubIssueAnnotationStore issueStoreOf(
+  TomGitHubIssueAnnotationStore issueStoreOf(
     WebworkAnnotationController controller, {
-    WebworkAnnotationScope? scope,
+    TomAnnotationScope? scope,
   }) {
     final store = controller.storeForScope(
-      scope ?? WebworkAnnotationScope(folder),
+      scope ?? TomAnnotationScope(names: webworkCollaborationNames, folder),
     );
-    expect(store, isA<WebworkGitHubIssueAnnotationStore>());
-    return store! as WebworkGitHubIssueAnnotationStore;
+    expect(store, isA<TomGitHubIssueAnnotationStore>());
+    return store! as TomGitHubIssueAnnotationStore;
   }
 
   /// Seeds [sections] sections with all three annotation kinds and flushes.
-  Future<void> seed(WebworkAnnotationStore store, List<String> sections) async {
+  Future<void> seed(TomAnnotationStore store, List<String> sections) async {
     for (final sectionId in sections) {
       await store.addComment(
         sectionId,
-        WebworkComment(
+        TomComment(
           id: _uuid.v4(),
           created: _t0,
           author: 'woneprpc76',
@@ -224,9 +224,9 @@ void main() {
       );
       await store.addTodo(
         sectionId,
-        WebworkAnnotatedTodo(
+        TomAnnotatedTodo(
           todo: TomItem(id: _uuid.v4(), headline: 'Verify the retirement'),
-          envelope: WebworkAnnotationEnvelope(
+          envelope: TomAnnotationEnvelope(
             created: _t0,
             author: 'woneprpc76',
           ),
@@ -408,7 +408,7 @@ void main() {
       // over the same folder would be a second writer of the same labels.
       final roundTripFolder = 'github:${config.repo}/woneprpd96-$run';
       final roundTripLocator = '$roundTripFolder/handbook.webwork.kdbx';
-      final scope = WebworkAnnotationScope(roundTripFolder);
+      final scope = TomAnnotationScope(names: webworkCollaborationNames, roundTripFolder);
       final sections = [for (var i = 0; i < 3; i++) _uuid.v4()];
 
       // The storage the factory itself resolves for this folder, held here
@@ -418,8 +418,8 @@ void main() {
           TomToken(host: TomGitHubStorage.host, secret: config.token),
         ]),
       );
-      final container = WebworkCollaborationForm.kdbx.locatorIn(
-        roundTripFolder,
+      final container = TomCollaborationForm.kdbx.locatorIn(
+        TomAnnotationScope(roundTripFolder, names: webworkCollaborationNames),
       );
       Future<bool> containerExists() async =>
           await storage.headOf(container) != null;
@@ -461,7 +461,7 @@ void main() {
       //    §4.2 encrypted form, and the factory is what decides that — this
       //    test hands it the backend and the key and nothing else.
       final controller = controllerWith(
-        backend: WebworkAnnotationBackend.sidecar,
+        backend: TomAnnotationBackend.sidecar,
         scope: roundTripFolder,
       );
       await controller.retain(roundTripLocator);
@@ -488,7 +488,7 @@ void main() {
       //    answering everything from `load()` cannot fail.
       final toIssues = await controller.beginMigration(
         scope: scope,
-        to: WebworkAnnotationBackend.githubIssues,
+        to: TomAnnotationBackend.githubIssues,
       );
       final issueStore = issueStoreOf(controller, scope: scope);
       for (final sectionId in sections) {
@@ -500,7 +500,7 @@ void main() {
       // 3. Retire the sidecar: the container leaves the folder for
       //    `.history/collaboration/<stamp>.retired.webwork.kdbx`, which is what
       //    "retired rather than lying about" means for this form.
-      await toIssues.retireSource(heldSections: toIssues.report.sectionIds);
+      await toIssues.retireSource(heldSections: toIssues.report.anchors);
       final containerAfterRetire = await containerSettlesTo(
         false,
         'the retired sidecar gone',
@@ -521,7 +521,7 @@ void main() {
       //    would be asserting that the scratch repository is empty.
       final toSidecar = await controller.beginMigration(
         scope: scope,
-        to: WebworkAnnotationBackend.sidecar,
+        to: TomAnnotationBackend.sidecar,
       );
       final returned = controller.storeForScope(scope);
       expect(returned, isA<WebworkKdbxAnnotationStore>());
@@ -550,7 +550,7 @@ void main() {
       //    repository belongs to the suites, and clearing their residue is the
       //    point. In a user's repository the panel passes the open documents'
       //    sections and refuses this (D11 §5).
-      await toSidecar.retireSource(heldSections: toSidecar.report.sectionIds);
+      await toSidecar.retireSource(heldSections: toSidecar.report.anchors);
 
       // 6. Leave nothing live in the scratch repository: the sidecar that is
       //    now serving the folder is retired the way §5 retires any source, so
@@ -568,7 +568,7 @@ void main() {
       // ignore: avoid_print
       print(
         'WONEPRPD96-L1 round trip on ${config.repo} ($roundTripFolder):\n'
-        'sidecar -> issues: sections ${toIssues.report.sections}, '
+        'sidecar -> issues: sections ${toIssues.report.anchorCount}, '
         'comments ${toIssues.report.comments}, todos ${toIssues.report.todos}, '
         'appointments ${toIssues.report.appointments}, '
         'skipped ${toIssues.report.skipped.length}, '
@@ -576,7 +576,7 @@ void main() {
         'container after retiring the sidecar: '
         '${containerAfterRetire ? 'STILL THERE' : 'gone'}\n'
         'issues -> sidecar (the REPOSITORY, not the folder): '
-        'sections ${toSidecar.report.sections}, '
+        'sections ${toSidecar.report.anchorCount}, '
         'comments ${toSidecar.report.comments}, '
         'todos ${toSidecar.report.todos}, '
         'appointments ${toSidecar.report.appointments}, '
@@ -586,9 +586,9 @@ void main() {
         'at the end: ${containerAtEnd ? 'STILL THERE' : 'retired'}',
       );
 
-      expect(toIssues.from, WebworkAnnotationBackend.sidecar);
-      expect(toIssues.to, WebworkAnnotationBackend.githubIssues);
-      expect(toIssues.report.sections, sections.length);
+      expect(toIssues.from, TomAnnotationBackend.sidecar);
+      expect(toIssues.to, TomAnnotationBackend.githubIssues);
+      expect(toIssues.report.anchorCount, sections.length);
       expect(toIssues.report.comments, sections.length);
       expect(toIssues.report.todos, sections.length);
       expect(toIssues.report.appointments, sections.length);
@@ -607,10 +607,10 @@ void main() {
             'the folder (a snapshot goes to .history/)',
       );
 
-      expect(toSidecar.from, WebworkAnnotationBackend.githubIssues);
-      expect(toSidecar.to, WebworkAnnotationBackend.sidecar);
+      expect(toSidecar.from, TomAnnotationBackend.githubIssues);
+      expect(toSidecar.to, TomAnnotationBackend.sidecar);
       expect(
-        toSidecar.report.sections,
+        toSidecar.report.anchorCount,
         greaterThanOrEqualTo(sections.length),
         reason:
             'an Issues source is the repository (D11 §6): the return '

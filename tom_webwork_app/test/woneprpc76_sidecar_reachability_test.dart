@@ -9,7 +9,7 @@
 /// The factory took a single `TomStorage`, defaulted to
 /// `TomLocalFileSystemStorage`, and resolved nothing. `TomLocalFileSystemStorage`
 /// answers `handles('github:…') == false` — but nobody asked it. So a GitHub
-/// folder switched to the sidecar backend got a `WebworkSidecarAnnotationStore`
+/// folder switched to the sidecar backend got a `TomSidecarAnnotationStore`
 /// over `TomDirectoryBundleMedium(Directory('github:owner/repo/…'))`: a **local
 /// directory whose name is the locator**, created relative to the process
 /// working directory, with **no warning of any kind**. Measured before the fix:
@@ -106,22 +106,22 @@ void main() {
         storageBackends: backends,
       );
 
-  final scope = WebworkAnnotationScope.forDocument(_githubDoc);
+  final scope = webworkAnnotationScopeFor(_githubDoc);
 
   group('woneprpc76 the sidecar is built where it can reach (D11 §5)', () {
     test(
         'C76-01: a remote folder no longer gets a store over a local directory '
         'named after its locator [0922]', () async {
       // THE DEFECT, stated as the thing that must not happen again. Before the
-      // fix this returned a `WebworkSidecarAnnotationStore` and no warnings.
+      // fix this returned a `TomSidecarAnnotationStore` and no warnings.
       final result = await factoryWith(
         backends: [const TomLocalFileSystemStorage(), _GitHubShapedStorage()],
-      )(scope, WebworkAnnotationBackend.sidecar, null);
+      )(scope, TomAnnotationBackend.sidecar, null);
 
-      expect(result.store, isNot(isA<WebworkSidecarAnnotationStore>()),
+      expect(result.store, isNot(isA<TomSidecarAnnotationStore>()),
           reason: 'the plaintext store addresses a local directory, and this '
               'folder is not one');
-      expect(result.container?.form, WebworkCollaborationForm.kdbx,
+      expect(result.container?.form, TomCollaborationForm.kdbx,
           reason: 'the only form a remote folder can hold');
     });
 
@@ -134,7 +134,7 @@ void main() {
       final github = _GitHubShapedStorage();
       final result = await factoryWith(
         backends: [const TomLocalFileSystemStorage(), github],
-      )(scope, WebworkAnnotationBackend.sidecar, null);
+      )(scope, TomAnnotationBackend.sidecar, null);
 
       final store = result.store as WebworkKdbxAnnotationStore;
       expect(store.storage, same(github),
@@ -147,8 +147,8 @@ void main() {
         'one that happened to be passed [0922]', () async {
       await expectLater(
         factoryWith(backends: [const TomLocalFileSystemStorage()])(
-            scope, WebworkAnnotationBackend.sidecar, null),
-        throwsA(isA<WebworkAnnotationBackendUnavailable>().having(
+            scope, TomAnnotationBackend.sidecar, null),
+        throwsA(isA<TomAnnotationBackendUnavailable>().having(
           (e) => e.reason,
           'reason',
           contains('no storage backend'),
@@ -169,11 +169,11 @@ void main() {
           backends: [const TomLocalFileSystemStorage(), _GitHubShapedStorage()],
         )(
           scope,
-          WebworkAnnotationBackend.sidecar,
+          TomAnnotationBackend.sidecar,
           // The form the group asks for in this folder.
-          WebworkCollaborationForm.yaml,
+          TomCollaborationForm.yaml,
         ),
-        throwsA(isA<WebworkAnnotationBackendUnavailable>().having(
+        throwsA(isA<TomAnnotationBackendUnavailable>().having(
           (e) => e.reason,
           'reason',
           allOf(contains('synchronous file medium'), contains('local folder')),
@@ -191,12 +191,12 @@ void main() {
       final result = await factoryWith(
         backends: [const TomLocalFileSystemStorage(), _GitHubShapedStorage()],
       )(
-        WebworkAnnotationScope.forDocument(_localDoc),
-        WebworkAnnotationBackend.sidecar,
+        webworkAnnotationScopeFor(_localDoc),
+        TomAnnotationBackend.sidecar,
         null,
       );
-      expect(result.store, isA<WebworkSidecarAnnotationStore>());
-      expect(result.container?.form, WebworkCollaborationForm.yaml);
+      expect(result.store, isA<TomSidecarAnnotationStore>());
+      expect(result.container?.form, TomCollaborationForm.yaml);
     });
   });
 
@@ -213,13 +213,13 @@ void main() {
       // a store over it would address a local directory named after the
       // locator — so it is refused the same way, never served.
       final github = _GitHubShapedStorage(present: {
-        WebworkCollaborationForm.yaml.locatorIn(scope.folder),
+        TomCollaborationForm.yaml.locatorIn(scope),
       });
       await expectLater(
         factoryWith(
           backends: [const TomLocalFileSystemStorage(), github],
-        )(scope, WebworkAnnotationBackend.sidecar, null),
-        throwsA(isA<WebworkAnnotationBackendUnavailable>().having(
+        )(scope, TomAnnotationBackend.sidecar, null),
+        throwsA(isA<TomAnnotationBackendUnavailable>().having(
           (e) => e.reason,
           'reason',
           contains('synchronous file medium'),
@@ -232,9 +232,9 @@ void main() {
         'encrypted one [1004]', () async {
       final result = await factoryWith(
         backends: [const TomLocalFileSystemStorage(), _GitHubShapedStorage()],
-      )(scope, WebworkAnnotationBackend.sidecar, null);
+      )(scope, TomAnnotationBackend.sidecar, null);
       expect(result.store, isA<WebworkKdbxAnnotationStore>());
-      expect(result.container?.form, WebworkCollaborationForm.kdbx);
+      expect(result.container?.form, TomCollaborationForm.kdbx);
       expect(result.container?.discovery.exists, isFalse,
           reason: 'chosen by the §4.2 default, not found');
     });

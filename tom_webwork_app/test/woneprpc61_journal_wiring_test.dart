@@ -2,8 +2,8 @@
 ///
 /// §7.3's contract is that a write made while GitHub is unreachable *survives*:
 /// `flush()` succeeds precisely because the work has moved somewhere durable
-/// rather than staying in memory. `WebworkGitHubIssueAnnotationStore` defaults
-/// its journal to `WebworkMemoryAnnotationJournal`, and until this test existed
+/// rather than staying in memory. `TomGitHubIssueAnnotationStore` defaults
+/// its journal to `TomMemoryAnnotationJournal`, and until this test existed
 /// **every composition root took that default** — so the one property the
 /// queue exists for held in the store's own suite, where a test supplied a
 /// journal, and in no build a user could install.
@@ -23,14 +23,14 @@ import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_core/tom_webwork_github.dart';
 
-const _handbook = WebworkAnnotationScope('github:acme/docs/handbook');
-const _manual = WebworkAnnotationScope('github:acme/docs/manual');
+const _handbook = TomAnnotationScope(names: webworkCollaborationNames, 'github:acme/docs/handbook');
+const _manual = TomAnnotationScope(names: webworkCollaborationNames, 'github:acme/docs/manual');
 
 TomKdbxKeyProvider _keys() => TomKdbxKeyProvider();
 
-Future<WebworkGitHubIssueAnnotationStore> _issueStore(
+Future<TomGitHubIssueAnnotationStore> _issueStore(
   TomBundleMedium medium,
-  WebworkAnnotationScope scope,
+  TomAnnotationScope scope,
 ) async {
   final factory = webworkAnnotationStores(
     keys: _keys(),
@@ -41,8 +41,8 @@ Future<WebworkGitHubIssueAnnotationStore> _issueStore(
     storageBackends: const [TomLocalFileSystemStorage()],
   );
   final built =
-      await factory(scope, WebworkAnnotationBackend.githubIssues, null);
-  return built.store as WebworkGitHubIssueAnnotationStore;
+      await factory(scope, TomAnnotationBackend.githubIssues, null);
+  return built.store as TomGitHubIssueAnnotationStore;
 }
 
 void main() {
@@ -54,10 +54,10 @@ void main() {
       final store = await _issueStore(medium, _handbook);
 
       final journal = store.journal;
-      expect(journal, isA<WebworkMediumAnnotationJournal>(),
+      expect(journal, isA<TomMediumAnnotationJournal>(),
           reason: 'an in-memory queue cannot fail the durability property '
               'because it cannot be asked about it');
-      expect((journal as WebworkMediumAnnotationJournal).medium,
+      expect((journal as TomMediumAnnotationJournal).medium,
           same(medium));
       await store.dispose();
     });
@@ -69,10 +69,10 @@ void main() {
       final one = await _issueStore(medium, _handbook);
       final two = await _issueStore(medium, _manual);
 
-      final pathOne = (one.journal as WebworkMediumAnnotationJournal).path;
-      final pathTwo = (two.journal as WebworkMediumAnnotationJournal).path;
+      final pathOne = (one.journal as TomMediumAnnotationJournal).path;
+      final pathTwo = (two.journal as TomMediumAnnotationJournal).path;
       expect(pathOne, isNot(pathTwo));
-      expect(pathOne, WebworkMediumAnnotationJournal.pathFor(_handbook));
+      expect(pathOne, TomMediumAnnotationJournal.pathFor(_handbook));
       await one.dispose();
       await two.dispose();
     });
@@ -83,9 +83,9 @@ void main() {
       final medium = TomMemoryBundleMedium();
       final before = await _issueStore(medium, _handbook);
       await before.journal.append(
-        sectionId: 'c6100000-2222-4000-8000-000000000001',
-        kind: WebworkAnnotationKind.comment,
-        change: WebworkAnnotationChangeKind.added,
+        anchor: 'c6100000-2222-4000-8000-000000000001',
+        kind: TomAnnotationKind.comment,
+        change: TomAnnotationChangeKind.added,
         id: 'c6100000-2222-4000-8000-00000000000a',
         payload: const {'body': 'written on a train'},
       );

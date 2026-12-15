@@ -421,7 +421,7 @@ class _LabelRecorder implements WebworkMutationRecorder {
   void record(WebworkMutation mutation) => labels.add(mutation.label);
 
   @override
-  void recordAnnotation(WebworkAnnotationEdit edit) =>
+  void recordAnnotation(TomAnnotationEdit edit) =>
       throw UnsupportedError('no annotation is recorded in this test');
 
   @override

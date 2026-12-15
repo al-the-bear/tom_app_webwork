@@ -45,11 +45,11 @@ final sectionStart = _today.add(const Duration(hours: 9)).toUtc();
 /// The folder's §6.1 sidecar appointment, anchored on a *text* section.
 final sidecarStart = _today.add(const Duration(hours: 14)).toUtc();
 
-final class _MemoryStore extends WebworkAnnotationStoreBase {
+final class _MemoryStore extends TomAnnotationStoreBase {
   _MemoryStore(this.scope);
 
   @override
-  final WebworkAnnotationScope scope;
+  final TomAnnotationScope scope;
 
   @override
   Future<void> loadAll() async {}
@@ -118,7 +118,7 @@ WebworkAppState buildState() {
     ),
     keys: keys,
     annotations: WebworkAnnotationController(
-      settings: WebworkCollaborationSettings(),
+      settings: TomCollaborationSettings(),
       createStore: (scope, backend, form) =>
           WebworkAnnotationStoreResult(_MemoryStore(scope)),
     ),
@@ -136,7 +136,7 @@ Widget host(WebworkAppState state) => MaterialApp(
 
 /// Opens the document, reveals the calendar section, and returns the live
 /// store for the folder.
-Future<({WebworkAppState app, WebworkAnnotationStore store})> openCalendar(
+Future<({WebworkAppState app, TomAnnotationStore store})> openCalendar(
   WidgetTester tester, {
   bool withSidecar = true,
 }) async {

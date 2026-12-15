@@ -83,11 +83,11 @@ This root binds them.
   non-default `tom_webwork_core` entry points — a shell that built them would
   drag the KDBX layer and an HTTP stack into every build, including the browser
   one, which registers neither. It never *chooses* a backend
-  (`webworkResolveAnnotationBackend` already did, inside the controller, from the
+  (`tomResolveAnnotationBackend` already did, inside the controller, from the
   settings), and it reads no settings of its own: the §4.2 form the settings
   ask for is handed to it with the backend. It builds what was chosen and
   **refuses** when it cannot, raising
-  `WebworkAnnotationBackendUnavailable` rather than falling back to a sidecar —
+  `TomAnnotationBackendUnavailable` rather than falling back to a sidecar —
   which would write a user's review comments to a file beside the document while
   they believed they were filing issues. The same holds for the form: the
   plaintext sidecar reads through a synchronous `TomBundleMedium`, which
@@ -629,7 +629,7 @@ WebworkAppState buildDesktopRoot() {
     //    raises, which the shell shows, rather than quietly writing review
     //    comments into a file beside the document.
     annotations: WebworkAnnotationController(
-      settings: WebworkCollaborationSettings(),
+      settings: TomCollaborationSettings(),
       diagnostics: diagnostics,
       createStore: webworkAnnotationStores(
         // The collaboration scope, not the document one: a shared folder's

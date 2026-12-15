@@ -31,7 +31,7 @@ final key = Credentials(ProtectedValue.fromString('collaboration'));
 
 /// One process of the desktop app, as far as annotations go.
 class Process {
-  Process(String folder, TomBundleMedium device, WebworkCollaborationForm form) {
+  Process(String folder, TomBundleMedium device, TomCollaborationForm form) {
     final keys = TomKdbxKeyProvider(defaultKey: key);
     scheduler = TomSyncScheduler();
     sync = WebworkSyncController(
@@ -39,7 +39,7 @@ class Process {
       journal: TomMemoryCommitJournal(),
     );
     annotations = WebworkAnnotationController(
-      settings: WebworkCollaborationSettings(forms: {folder: form}),
+      settings: TomCollaborationSettings(forms: {folder: form}),
       sync: sync,
       createStore: webworkAnnotationStores(
         keys: keys,
@@ -88,13 +88,13 @@ void main() {
     if (folder.existsSync()) folder.deleteSync(recursive: true);
   });
 
-  for (final form in WebworkCollaborationForm.values) {
+  for (final form in TomCollaborationForm.values) {
     test(
         'WONEPRPD79-A (${form.name}): written, the process killed before a '
         'tick, rebuilt: the comment is shown, and the first tick writes it '
         'to the folder [0930]', () async {
-      final scope = WebworkAnnotationScope(folder.path);
-      final file = File(form.locatorIn(folder.path));
+      final scope = TomAnnotationScope(names: webworkCollaborationNames, folder.path);
+      final file = File(form.locatorIn(scope));
 
       final first = Process(folder.path, device, form);
       await first.annotations.retain(locator);
@@ -103,7 +103,7 @@ void main() {
           reason: 'the folder is on the loop, so the store writes nothing');
       await store.addComment(
         idText,
-        WebworkComment(
+        TomComment(
           id: idComment,
           created: t0,
           author: 'alexis',

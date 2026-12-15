@@ -111,7 +111,7 @@ WebworkAppState buildDesktopRoot() {
     //    raises, which the shell shows, rather than quietly writing review
     //    comments into a file beside the document.
     annotations: WebworkAnnotationController(
-      settings: WebworkCollaborationSettings(),
+      settings: TomCollaborationSettings(),
       diagnostics: diagnostics,
       createStore: webworkAnnotationStores(
         // The collaboration scope, not the document one: a shared folder's
