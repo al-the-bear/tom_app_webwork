@@ -14,13 +14,13 @@
 library;
 
 import 'package:tom_calendar_model/tom_calendar_model.dart';
+import 'package:tom_calendar_ui/tom_calendar_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
-import 'package:tom_webwork_calendars/tom_webwork_calendars.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
@@ -175,7 +175,7 @@ Future<({WebworkAppState app, WebworkAnnotationStore store})> openCalendar(
 
 Finder occurrenceMenu(String id, DateTime start) =>
     find.byKey(ValueKey(
-        'occurrence-menu-${webworkCalendarEventKey(id, start).value}'));
+        'occurrence-menu-${tomCalendarEventKey(id, start).value}'));
 
 void main() {
   testWidgets('WONEPRPC12-1: a sidecar appointment appears next to the '

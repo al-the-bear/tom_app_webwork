@@ -121,7 +121,7 @@ This root binds them.
   `WebworkTextSectionBody` inside a host (the D6 editor cannot rebase heading
   levels, and a §3.7 embed needs it to — woneprpc56), `todo` →
   `WebworkTodoSectionView`, `spreadsheet` → `WebworkSheetGrid`, `calendar` →
-  `WebworkCalendarView`, `kanban` → `WebworkBoardView`, `script` →
+  `WebworkCalendarSectionView`, `kanban` → `WebworkBoardView`, `script` →
   `WebworkScriptSectionBody` (the D33 §3.7 degraded editor, which comes from
   `tom_webwork_ui` rather than a content package because C9 has no Flutter
   package and cannot have one); `container` and `password` keep the read-only

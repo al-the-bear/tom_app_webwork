@@ -54,3 +54,7 @@ tom-resources:
     # tom_webwork_todos and tom_webwork_workspace under its package name.
     - scope: tom_todo_ui
       package: tom_todo_ui
+    # The calendar view, constructed by tom_webwork_calendars under its
+    # package name.
+    - scope: tom_calendar_ui
+      package: tom_calendar_ui

@@ -2,6 +2,8 @@
 
 ## 0.1.0
 
+- `tom_calendar_ui` mounted beside `tom_board_ui` and `tom_todo_ui`
+  (`tom-resources:`): the calendar view reads its texts there.
 - `tom_todo_ui` mounted beside `tom_board_ui` (`tom-resources:`): the
   checklist and the todo transfer bar read their texts there (webwork
   04e_woneb3).

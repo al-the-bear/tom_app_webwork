@@ -296,5 +296,96 @@
         "other": "Move ${count} todos out"
       }
     }
+  },
+  "tom_calendar_ui": {
+    "calendar": {
+      "calendarView": {
+        "title": "Calendar"
+      },
+      "addIconButton": {
+        "tooltip": "Add appointment…"
+      },
+      "monthButton": {
+        "label": "Month"
+      },
+      "twoWeeksButton": {
+        "label": "2 Weeks"
+      },
+      "weekButton": {
+        "label": "Week"
+      },
+      "customRecurrenceTooltip": {
+        "tooltip": "Custom recurrence: shown once, kept as written"
+      },
+      "customRecurrenceChip": {
+        "label": "Custom recurrence"
+      },
+      "customRecurrenceIcon": {
+        "semanticLabel": "Custom recurrence"
+      }
+    },
+    "occurrence": {
+      "actionsSelect": {
+        "tooltip": "Occurrence actions"
+      },
+      "editOneMenuItem": {
+        "label": "Edit this occurrence"
+      },
+      "deleteOneMenuItem": {
+        "label": "Delete this occurrence"
+      },
+      "editAllMenuItem": {
+        "label": "Edit all occurrences"
+      },
+      "deleteAllMenuItem": {
+        "label": "Delete all occurrences"
+      },
+      "editMenuItem": {
+        "label": "Edit"
+      },
+      "deleteMenuItem": {
+        "label": "Delete"
+      }
+    },
+    "editor": {
+      "newTitleMessage": {
+        "text": "New event"
+      },
+      "newHeadingMessage": {
+        "text": "New appointment"
+      },
+      "createMessage": {
+        "text": "Create"
+      },
+      "occurrenceHeadingMessage": {
+        "text": "This occurrence"
+      },
+      "appointmentHeadingMessage": {
+        "text": "Appointment"
+      },
+      "seriesHeadingMessage": {
+        "text": "All occurrences"
+      },
+      "saveMessage": {
+        "text": "Save"
+      }
+    },
+    "history": {
+      "addAppointmentMessage": {
+        "text": "Add appointment"
+      },
+      "deleteOccurrenceMessage": {
+        "text": "Delete occurrence"
+      },
+      "deleteAppointmentMessage": {
+        "text": "Delete appointment"
+      },
+      "editOccurrenceMessage": {
+        "text": "Edit occurrence"
+      },
+      "editAppointmentMessage": {
+        "text": "Edit appointment"
+      }
+    }
   }
 }

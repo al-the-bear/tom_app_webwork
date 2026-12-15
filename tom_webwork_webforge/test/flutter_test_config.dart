@@ -5,7 +5,8 @@
 // (no terminals, files opened as plain text).
 //
 // It also installs Forge's texts before each test, and the board's and
-// the checklist's (tom_board_ui, tom_todo_ui) under their package names,
+// the checklist's and the calendar's (tom_board_ui, tom_todo_ui,
+// tom_calendar_ui) under their package names,
 // where Webwork constructs them, as the workspace guideline
 // i18n.md asks: a Forge component reads its labels from the text resources,
 // and without them it shows text ids. They are the tom_forge application's
@@ -40,7 +41,10 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     () => forgeInstallTexts(
       _merged(
         _merged(atRoot, texts),
-        _merged(_moduleTexts('tom_board_ui'), _moduleTexts('tom_todo_ui')),
+        _merged(
+          _moduleTexts('tom_board_ui'),
+          _merged(_moduleTexts('tom_todo_ui'), _moduleTexts('tom_calendar_ui')),
+        ),
       ),
     ),
   );

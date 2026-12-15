@@ -21,6 +21,10 @@ dependencies:
   # name.
   tom_todo_ui:
     path: ../../tom_ai/modules/tom_todo_ui
+  # The calendar view, mounted in tom-resources (buildkit.yaml) under its
+  # package name.
+  tom_calendar_ui:
+    path: ../../tom_ai/modules/tom_calendar_ui
   # The client the git tier reaches servers through (`gitClient`, a test's
   # in-memory git server); the browser sign-in test wraps the fake GitHub
   # server's to record the credential each request carries.

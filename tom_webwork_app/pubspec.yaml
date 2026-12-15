@@ -21,6 +21,10 @@ dependencies:
   # name; the tests drive its row, details editor and todo-file editor too.
   tom_todo_ui:
     path: ../../tom_ai/modules/tom_todo_ui
+  # The calendar view, mounted in tom-resources (buildkit.yaml) under its
+  # package name.
+  tom_calendar_ui:
+    path: ../../tom_ai/modules/tom_calendar_ui
   # W2: search, the table of contents, the serialize visitor and its emitters,
   # the AI context assembly and request.
   tom_webwork_export:

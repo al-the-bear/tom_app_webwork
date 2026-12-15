@@ -127,6 +127,32 @@
           ]
         }
       }
+    },
+    "tom_calendar_ui": {
+      "calendar": {
+        "calendarView": {},
+        "addIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "monthButton": {},
+        "twoWeeksButton": {},
+        "weekButton": {},
+        "customRecurrenceChip": {}
+      },
+      "occurrence": {
+        "tags": [
+          "edit"
+        ],
+        "actionsSelect": {},
+        "editOneMenuItem": {},
+        "deleteOneMenuItem": {},
+        "editAllMenuItem": {},
+        "deleteAllMenuItem": {},
+        "editMenuItem": {},
+        "deleteMenuItem": {}
+      }
     }
   }
 }

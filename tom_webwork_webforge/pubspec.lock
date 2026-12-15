@@ -1512,12 +1512,12 @@ packages:
     source: path
     version: "0.1.0"
   tom_calendar_ui:
-    dependency: transitive
+    dependency: "direct main"
     description:
       path: "../../tom_ai/modules/tom_calendar_ui"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.2.0"
   tom_configuration_ui:
     dependency: transitive
     description:
@@ -2226,7 +2226,7 @@ packages:
       path: "../../tom_ai/modules_forge/tom_webwork_calendars"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.2.0"
   tom_webwork_core:
     dependency: "direct main"
     description:

@@ -21,6 +21,10 @@ dependencies:
   # name.
   tom_todo_ui:
     path: ../../tom_ai/modules/tom_todo_ui
+  # The calendar view, mounted in tom-resources (buildkit.yaml) under its
+  # package name.
+  tom_calendar_ui:
+    path: ../../tom_ai/modules/tom_calendar_ui
   flutter:
     sdk: flutter
   # Where this application keeps its device data: its app-support directory.
