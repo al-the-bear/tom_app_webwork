@@ -31,6 +31,7 @@ The libraries, in `tom_forge_modules`:
 | Package | What it is | Governing spec |
 | --- | --- | --- |
 | [`tom_webwork_core`](../tom_ai/modules_forge/tom_webwork_core/) | W1, the document model — dual serialization, merge/history, categories, annotations, iCalendar, sync, the script host contract | D1, D2, D3, D28 |
+| [`tom_webwork_structure`](../tom_ai/modules_forge/tom_webwork_structure/) | W3, the structural operations — extraction and inlining, section references, integration on save, templates, relocation, ingestion, sections in cells; plain Dart over W1 | D5 §1–§4, D7 §5–§6, D27 |
 | [`tom_webwork_export`](../tom_ai/modules_forge/tom_webwork_export/) | W2, reading and export — the search index, the table of contents, the serialize visitor with its print, clipboard, text and HTML emitters, the slide list, the AI context; plain Dart over W1 | D2 §5, §6, D5 §7, §8, D13 §3 |
 | [`tom_webwork_documents`](../tom_ai/modules_forge/tom_webwork_documents/) | Rich-text content type — `appflowy_editor` over Webwork's own persistence, plus the `webwork-embed` block | D6 |
 | [`tom_webwork_spreadsheets`](../tom_ai/modules_forge/tom_webwork_spreadsheets/) | Spreadsheet content type — PlutoGrid plus Webwork's own Excel-style formula engine | D7, D34 |

@@ -102,6 +102,10 @@ dependencies:
   analyzer: 14.7.0
 
 dev_dependencies:
+  # W3: the structural operations — extraction, inlining, references,
+  # integration, templates, relocation, ingestion, sections in cells.
+  tom_webwork_structure:
+    path: ../../tom_ai/modules_forge/tom_webwork_structure
   # The todo row, the details editor and the todo-file editor.
   tom_todo_ui:
     path: ../../tom_ai/modules/tom_todo_ui

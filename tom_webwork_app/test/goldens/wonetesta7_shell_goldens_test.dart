@@ -49,6 +49,7 @@ import '../ui_flows/support/ui_flow.dart' show FakeAiTransport, settle;
 import 'support/golden_fixture.dart';
 import 'support/golden_harness.dart';
 import 'package:tom_webwork_export/tom_webwork_export.dart';
+import 'package:tom_webwork_structure/tom_webwork_structure.dart';
 
 /// The real root's data directory: relative to the package, so the paths a
 /// shot shows read the same on every machine (wonetestb20).
@@ -974,16 +975,13 @@ void main() {
   });
 
   group('the phone (W6–W9)', () {
-    _case(
-      'WONETESTA7-P6',
-      'W6 the phone shell with the compact status',
-      (tester) async {
-        await _boot(tester, size: goldenPhoneSize);
-        expect(find.byKey(const Key('webwork-compact-status')), findsOneWidget);
-        await _shot(tester, 'phone_text');
-      },
-      platform: TargetPlatform.iOS,
-    );
+    _case('WONETESTA7-P6', 'W6 the phone shell with the compact status', (
+      tester,
+    ) async {
+      await _boot(tester, size: goldenPhoneSize);
+      expect(find.byKey(const Key('webwork-compact-status')), findsOneWidget);
+      await _shot(tester, 'phone_text');
+    }, platform: TargetPlatform.iOS);
 
     _case('WONETESTA7-P7', 'W7 the status details sheet', (tester) async {
       await _boot(tester, size: goldenPhoneSize);
@@ -1103,20 +1101,17 @@ void main() {
 
     // D4 §5 on a phone (wonetestb12): the drawer's Settings contents open
     // the page full screen. Drawn tall, so every section is in the shot.
-    _case(
-      'WONETESTA7-X5',
-      'Settings on the phone, "My settings"',
-      (tester) async {
-        final app = await _boot(
-          tester,
-          textScale: 2.0,
-          size: const Size(390, 6000),
-        );
-        app.workspace.openSettings();
-        await _realSettle(tester);
-        await _shot(tester, 'settings_phone_scale2');
-      },
-      platform: TargetPlatform.iOS,
-    );
+    _case('WONETESTA7-X5', 'Settings on the phone, "My settings"', (
+      tester,
+    ) async {
+      final app = await _boot(
+        tester,
+        textScale: 2.0,
+        size: const Size(390, 6000),
+      );
+      app.workspace.openSettings();
+      await _realSettle(tester);
+      await _shot(tester, 'settings_phone_scale2');
+    }, platform: TargetPlatform.iOS);
   });
 }
