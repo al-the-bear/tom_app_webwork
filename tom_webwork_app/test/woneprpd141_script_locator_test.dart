@@ -28,7 +28,7 @@ WebworkDocument _document() => WebworkDocument.of(rootId: _idRoot, sections: [
   WebworkSection(
     id: _idRoot,
     headline: 'Handbook',
-    type: WebworkSectionType.container,
+    type: WebworkBodyKind.container,
     children: const [
       WebworkChild(ref: WebworkRef(sectionId: _idScript)),
       WebworkChild(ref: WebworkRef(sectionId: _idNote)),
@@ -37,7 +37,7 @@ WebworkDocument _document() => WebworkDocument.of(rootId: _idRoot, sections: [
   WebworkSection(
         id: _idScript,
         headline: 'Where am I',
-        type: WebworkSectionType.script,
+        type: WebworkBodyKind.script,
         content: const {
           'language': 'dart',
           'source': '''
@@ -55,7 +55,7 @@ WebworkDocument _document() => WebworkDocument.of(rootId: _idRoot, sections: [
   WebworkSection(
     id: _idNote,
     headline: 'Quarterly notes',
-    type: WebworkSectionType.text,
+    type: WebworkBodyKind.richtext,
   ),
 ])
   ..markClean();

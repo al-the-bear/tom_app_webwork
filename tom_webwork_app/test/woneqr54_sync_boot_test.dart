@@ -36,17 +36,17 @@ WebworkDocument _seed() => WebworkDocument.of(
     WebworkSection(
       id: _idRoot,
       headline: 'Plan',
-      type: WebworkSectionType.container,
+      type: WebworkBodyKind.container,
       created: _t0,
-      modified: _t0,
+      updated: _t0,
       children: [WebworkChild(ref: WebworkRef(sectionId: _idIntro))],
     ),
     WebworkSection(
       id: _idIntro,
       headline: 'Introduction',
-      type: WebworkSectionType.text,
+      type: WebworkBodyKind.richtext,
       created: _t0,
-      modified: _t0,
+      updated: _t0,
       content: {'text': 'original'},
     ),
   ],
@@ -61,16 +61,16 @@ void _edit(WebworkDocument doc) {
 }
 
 /// Every file under [root], path → content, with the two wall-clock stamps a
-/// save writes masked: the edited section's `modified:` and the `.history/`
+/// save writes masked: the edited section's `updated:` and the `.history/`
 /// snapshot name. Everything else must match byte for byte.
 Map<String, String> _tree(Directory root) {
   final stamp = RegExp(r'\d{8}T\d{9}');
-  final modified = RegExp(r'modified: .*');
+  final updated = RegExp(r'updated: .*');
   return {
     for (final file in root.listSync(recursive: true).whereType<File>())
       file.path.substring(root.path.length).replaceAll(stamp, '<stamp>'): latin1
           .decode(file.readAsBytesSync())
-          .replaceAll(modified, 'modified: <now>'),
+          .replaceAll(updated, 'updated: <now>'),
   };
 }
 

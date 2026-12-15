@@ -143,11 +143,11 @@ void main() {
     // Named individually rather than as a count: a count passes when a type is
     // swapped for another, which is the change worth catching.
     for (final type in const [
-      WebworkSectionType.text,
-      WebworkSectionType.todo,
-      WebworkSectionType.kanban,
-      WebworkSectionType.spreadsheet,
-      WebworkSectionType.calendar,
+      WebworkBodyKind.richtext,
+      WebworkBodyKind.list,
+      WebworkBodyKind.kanban,
+      WebworkBodyKind.spreadsheet,
+      WebworkBodyKind.calendar,
     ]) {
       expect(
         registry.hasBuilderFor(type),

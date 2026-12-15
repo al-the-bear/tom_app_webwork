@@ -89,14 +89,14 @@ void main() {
     expect(find.text('Flow document'), findsWidgets);
     await flow.shot(tester, 'document_created');
 
-    final ids = <WebworkSectionType, String>{};
+    final ids = <WebworkBodyKind, String>{};
     for (final (type, headline) in [
-      (WebworkSectionType.text, 'Plan'),
-      (WebworkSectionType.spreadsheet, 'Budget'),
-      (WebworkSectionType.todo, 'Tasks'),
-      (WebworkSectionType.kanban, 'Board'),
-      (WebworkSectionType.calendar, 'Calendar'),
-      (WebworkSectionType.script, 'Report'),
+      (WebworkBodyKind.richtext, 'Plan'),
+      (WebworkBodyKind.spreadsheet, 'Budget'),
+      (WebworkBodyKind.list, 'Tasks'),
+      (WebworkBodyKind.kanban, 'Board'),
+      (WebworkBodyKind.calendar, 'Calendar'),
+      (WebworkBodyKind.script, 'Report'),
     ]) {
       ids[type] = await newSection(
         tester,
@@ -117,7 +117,7 @@ void main() {
 
     // Text: words written through the editor, then made bold from the
     // formatting group — the toolbar the user has.
-    await _openTab(tester, app, locator, ids[WebworkSectionType.text]!);
+    await _openTab(tester, app, locator, ids[WebworkBodyKind.richtext]!);
     final editor = tester.widget<AppFlowyEditor>(find.byType(AppFlowyEditor));
     final state = editor.editorState;
     // A new text section holds no block; typing into it starts a paragraph,
@@ -138,13 +138,13 @@ void main() {
       findsWidgets,
     );
     expect(
-      _section(app, locator, ids[WebworkSectionType.text]!).content.toString(),
+      _section(app, locator, ids[WebworkBodyKind.richtext]!).content.toString(),
       contains('bold'),
     );
     await flow.shot(tester, 'text_typed_and_bold');
 
     // Spreadsheet: a value and a formula typed into the formula bar.
-    await _openTab(tester, app, locator, ids[WebworkSectionType.spreadsheet]!);
+    await _openTab(tester, app, locator, ids[WebworkBodyKind.spreadsheet]!);
     await flow.shot(tester, 'sheet_new');
     // A new sheet starts with a grid (D7 §5.1), so the cells are typed into
     // straight away.
@@ -172,14 +172,14 @@ void main() {
     await flow.shot(tester, 'sheet_value_and_formula');
 
     // Todos: two added, one completed, one deleted.
-    await _openTab(tester, app, locator, ids[WebworkSectionType.todo]!);
+    await _openTab(tester, app, locator, ids[WebworkBodyKind.list]!);
     for (final title in ['Book the venue', 'Send invites', 'Drop me']) {
       await tapOn(tester, find.byTooltip('Add todo'));
       await tester.enterText(find.byType(TextField).last, title);
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await settle(tester);
     }
-    final todoSection = _section(app, locator, ids[WebworkSectionType.todo]!);
+    final todoSection = _section(app, locator, ids[WebworkBodyKind.list]!);
     List<TomItem> items() => _codecTodo.listFromSection(todoSection).items;
     // Enter inserts an empty row below each one; the empty rows are dropped
     // when they lose focus.
@@ -217,7 +217,7 @@ void main() {
     // Board: a new board starts with the three status columns (D8 §6), so
     // the document's todos are on it at once — the open one under To do, the
     // completed one under Done.
-    await _openTab(tester, app, locator, ids[WebworkSectionType.kanban]!);
+    await _openTab(tester, app, locator, ids[WebworkBodyKind.kanban]!);
     Finder onBoard(Finder f) =>
         find.descendant(of: find.byType(WebworkBoardView), matching: f);
     for (final column in ['To do', 'In progress', 'Done']) {
@@ -233,7 +233,7 @@ void main() {
     await flow.shot(tester, 'board');
 
     // Calendar: a weekly appointment through the editor.
-    await _openTab(tester, app, locator, ids[WebworkSectionType.calendar]!);
+    await _openTab(tester, app, locator, ids[WebworkBodyKind.calendar]!);
     await tapOn(tester, find.byTooltip('Add appointment…'));
     await tester.enterText(
       find.widgetWithText(TextField, 'Title'),
@@ -247,8 +247,8 @@ void main() {
     await flow.shot(tester, 'calendar_with_appointment');
 
     // Script: the source, then a run.
-    await _openTab(tester, app, locator, ids[WebworkSectionType.script]!);
-    final scriptId = ids[WebworkSectionType.script]!;
+    await _openTab(tester, app, locator, ids[WebworkBodyKind.script]!);
+    final scriptId = ids[WebworkBodyKind.script]!;
     await tester.enterText(
       find.byKey(const Key('webwork-script-source')),
       "import 'package:webwork/webwork.dart';\n\n"
@@ -285,23 +285,23 @@ void main() {
       containsAll(['Plan', 'Budget', 'Tasks', 'Board', 'Calendar', 'Report']),
     );
     final sheet = _codecSheet.sheetFromSection(
-      doc.sections[ids[WebworkSectionType.spreadsheet]!]!,
+      doc.sections[ids[WebworkBodyKind.spreadsheet]!]!,
     );
     expect(sheet.cells.length, 2);
     expect(
       _codecTodo
-          .listFromSection(doc.sections[ids[WebworkSectionType.todo]!]!)
+          .listFromSection(doc.sections[ids[WebworkBodyKind.list]!]!)
           .items
           .map((t) => t.headline),
       containsAll(['Book the venue', 'Send invites']),
     );
-    await _openTab(tester, app, locator, ids[WebworkSectionType.text]!);
+    await _openTab(tester, app, locator, ids[WebworkBodyKind.richtext]!);
     expect(
       find.textContaining('Launch in March', findRichText: true),
       findsWidgets,
     );
     await flow.shot(tester, 'reopened_text');
-    await _openTab(tester, app, locator, ids[WebworkSectionType.calendar]!);
+    await _openTab(tester, app, locator, ids[WebworkBodyKind.calendar]!);
     expect(find.text('Weekly sync'), findsWidgets);
     await flow.shot(tester, 'reopened_calendar');
   });
@@ -333,7 +333,7 @@ void main() {
               WebworkSection(
                 id: idRoot,
                 headline: 'Vault',
-                type: WebworkSectionType.container,
+                type: WebworkBodyKind.container,
                 children: const [
                   WebworkChild(ref: WebworkRef(sectionId: idNote)),
                   WebworkChild(ref: WebworkRef(sectionId: idBank)),
@@ -342,7 +342,7 @@ void main() {
               WebworkSection(
                 id: idNote,
                 headline: 'About this vault',
-                type: WebworkSectionType.text,
+                type: WebworkBodyKind.richtext,
                 content: {
                   'blocks': [
                     {
@@ -359,7 +359,7 @@ void main() {
               WebworkSection(
                 id: idBank,
                 headline: 'Bank login',
-                type: WebworkSectionType.password,
+                type: WebworkBodyKind.password,
                 content: {
                   'username': 'ada@bank.example',
                   'password': TomProtectedValue.of('flow-secret-9'),
@@ -442,7 +442,7 @@ void main() {
       find.textContaining('Added in the flow.', findRichText: true),
       findsWidgets,
     );
-    expect(opened.document.sections[idBank]!.type, WebworkSectionType.password);
+    expect(opened.document.sections[idBank]!.type, WebworkBodyKind.password);
     await flow.shot(tester, 'reopened');
   });
 
@@ -454,8 +454,8 @@ void main() {
       WebworkOpenDocument(locator: goldenLocator, document: goldenDocument()),
     );
     await settle(tester);
-    for (final type in WebworkSectionType.values) {
-      if (type == WebworkSectionType.password) continue;
+    for (final type in WebworkBodyKind.values) {
+      if (type == WebworkBodyKind.password) continue;
       await _openTab(tester, app, goldenLocator, goldenSectionOf[type]!);
       await flow.shot(tester, '${type.name}_rendered');
       await tapOn(

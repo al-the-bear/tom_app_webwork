@@ -235,7 +235,7 @@ Future<(String, String)> _document(
   required String rootId,
   required String title,
   required String headline,
-  WebworkSectionType type = WebworkSectionType.text,
+  WebworkBodyKind type = WebworkBodyKind.richtext,
 }) async {
   final locator = '${flow.docs.path}/$name.webwork';
   final document = app.lifecycle.newDocument(
@@ -720,7 +720,7 @@ void main() {
         rootId: '00000000-0000-4000-8000-000000a22003',
         title: 'Handbook',
         headline: 'Tasks',
-        type: WebworkSectionType.todo);
+        type: WebworkBodyKind.list);
     final section = app.workspace.documents[locator]!.sections[list]!;
     const codec = WebworkTodoCodec();
     const hoe = '0a000000-0000-4000-8000-000000a22011';

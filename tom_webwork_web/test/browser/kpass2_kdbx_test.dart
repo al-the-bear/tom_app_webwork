@@ -37,7 +37,7 @@ WebworkDocument _document() => WebworkDocument.of(
         WebworkSection(
           id: _idRoot,
           headline: 'Plan',
-          type: WebworkSectionType.container,
+          type: WebworkBodyKind.container,
           children: const [
             WebworkChild(ref: WebworkRef(sectionId: _idNote)),
             WebworkChild(ref: WebworkRef(sectionId: _idLogin)),
@@ -46,13 +46,13 @@ WebworkDocument _document() => WebworkDocument.of(
         WebworkSection(
           id: _idNote,
           headline: 'Note',
-          type: WebworkSectionType.text,
+          type: WebworkBodyKind.richtext,
           content: const {'text': 'first draft'},
         ),
         WebworkSection(
           id: _idLogin,
           headline: 'Bank',
-          type: WebworkSectionType.password,
+          type: WebworkBodyKind.password,
           content: {
             'username': 'ada',
             'password': TomProtectedValue.of('kpass2-browser-secret'),

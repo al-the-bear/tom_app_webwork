@@ -56,9 +56,9 @@ final class _MemoryStore extends TomAnnotationStoreBase {
 WebworkDocument _doc() {
   final d = WebworkDocument.of(rootId: _idRoot, sections: [
     WebworkSection(
-    id: _idRoot, headline: 'Root', type: WebworkSectionType.container),
+    id: _idRoot, headline: 'Root', type: WebworkBodyKind.container),
     WebworkSection(
-    id: _idText, headline: 'Chapter 1', type: WebworkSectionType.text),
+    id: _idText, headline: 'Chapter 1', type: WebworkBodyKind.richtext),
   ]);
   d.markClean();
   return d;

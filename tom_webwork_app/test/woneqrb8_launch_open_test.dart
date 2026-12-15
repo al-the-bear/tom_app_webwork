@@ -76,7 +76,7 @@ void main() {
             WebworkSection(
               id: _rootId,
               headline: headline,
-              type: WebworkSectionType.container,
+              type: WebworkBodyKind.container,
             ),
           ],
         ),

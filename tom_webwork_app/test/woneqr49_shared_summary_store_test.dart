@@ -29,7 +29,7 @@ const _idSecond = '00000000-0000-4000-8000-0000000e4903';
 WebworkSection _script(String id, String headline) => WebworkSection(
       id: id,
       headline: headline,
-      type: WebworkSectionType.script,
+      type: WebworkBodyKind.script,
       content: const {
         'language': 'dart',
         // An undefined name, so each editor's analysis has something to say
@@ -42,7 +42,7 @@ WebworkDocument _document() => WebworkDocument.of(rootId: _idRoot, sections: [
       WebworkSection(
         id: _idRoot,
         headline: 'Scripts',
-        type: WebworkSectionType.container,
+        type: WebworkBodyKind.container,
         children: const [
           WebworkChild(ref: WebworkRef(sectionId: _idFirst)),
           WebworkChild(ref: WebworkRef(sectionId: _idSecond)),

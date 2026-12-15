@@ -209,7 +209,7 @@ Future<String> newSection(
   WebworkAppState app,
   String locator, {
   required String parentId,
-  required WebworkSectionType type,
+  required WebworkBodyKind type,
   required String headline,
 }) async {
   final before = app.workspace.documents[locator]!.sections.keys.toSet();

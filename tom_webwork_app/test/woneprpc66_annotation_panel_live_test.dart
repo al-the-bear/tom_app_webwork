@@ -80,14 +80,14 @@ WebworkDocument document() {
     WebworkSection(
       id: idRoot,
       headline: 'Handbook',
-      type: WebworkSectionType.container,
+      type: WebworkBodyKind.container,
       created: _t0,
       children: const [WebworkChild(ref: WebworkRef(sectionId: idText))],
     ),
     WebworkSection(
       id: idText,
       headline: 'Chapter 1',
-      type: WebworkSectionType.text,
+      type: WebworkBodyKind.richtext,
       created: _t0,
       content: {'text': 'base'},
     ),

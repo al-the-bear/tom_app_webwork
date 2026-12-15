@@ -121,13 +121,13 @@ WebworkDocument _doc() {
     WebworkSection(
       id: idRoot,
       headline: 'Root',
-      type: WebworkSectionType.container,
+      type: WebworkBodyKind.container,
       children: const [WebworkChild(ref: WebworkRef(sectionId: idText))],
     ),
     WebworkSection(
       id: idText,
       headline: 'Deploying the API gateway',
-      type: WebworkSectionType.text,
+      type: WebworkBodyKind.richtext,
       content: {
         'format': webworkDocFormat,
         'blocks': <Object?>[

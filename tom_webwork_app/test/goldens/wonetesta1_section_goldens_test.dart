@@ -35,7 +35,7 @@ void main() {
     useTomTestlogComparator('test/goldens/wonetesta1_section_goldens_test.dart');
   });
 
-  for (final type in WebworkSectionType.values) {
+  for (final type in WebworkBodyKind.values) {
     for (final brightness in Brightness.values) {
       final dark = brightness == Brightness.dark;
       final name = '${type.name}_tab${dark ? '_dark' : ''}';
@@ -93,7 +93,7 @@ void main() {
     expect(tester.takeException(), isNull);
     await expectShot(
       tester,
-      marker: goldenMarker(WebworkSectionType.text),
+      marker: goldenMarker(WebworkBodyKind.richtext),
       reason: 'the text body must show its content on a phone',
       goldenName: 'text_phone',
     );
@@ -116,7 +116,7 @@ void main() {
         findsOneWidget);
     await expectShot(
       tester,
-      marker: goldenMarker(WebworkSectionType.todo),
+      marker: goldenMarker(WebworkBodyKind.list),
       reason: 'the todo body must show its content on a phone',
       goldenName: 'todo_phone',
     );

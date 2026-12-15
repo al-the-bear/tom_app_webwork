@@ -41,9 +41,9 @@ WebworkSection _password(String id, String headline, String secret) =>
     WebworkSection(
       id: id,
       headline: headline,
-      type: WebworkSectionType.password,
+      type: WebworkBodyKind.password,
       created: _t0,
-      modified: _t0,
+      updated: _t0,
       content: {
         'username': 'ada@$headline',
         'password': TomProtectedValue.of(secret),
@@ -58,9 +58,9 @@ WebworkDocument _mixed() => WebworkDocument.of(
     WebworkSection(
       id: _idRoot,
       headline: 'Handbook',
-      type: WebworkSectionType.container,
+      type: WebworkBodyKind.container,
       created: _t0,
-      modified: _t0,
+      updated: _t0,
       children: const [
         WebworkChild(ref: WebworkRef(sectionId: _idNote)),
         WebworkChild(ref: WebworkRef(sectionId: _idBank)),
@@ -69,9 +69,9 @@ WebworkDocument _mixed() => WebworkDocument.of(
     WebworkSection(
       id: _idNote,
       headline: 'Introduction',
-      type: WebworkSectionType.text,
+      type: WebworkBodyKind.richtext,
       created: _t0,
-      modified: _t0,
+      updated: _t0,
       content: const {'text': 'plain content beside a password'},
     ),
     _password(_idBank, 'bank', _secretBank),
@@ -85,9 +85,9 @@ WebworkDocument _vault() => WebworkDocument.of(
     WebworkSection(
       id: _idRoot,
       headline: 'Vault',
-      type: WebworkSectionType.container,
+      type: WebworkBodyKind.container,
       created: _t0,
-      modified: _t0,
+      updated: _t0,
       children: const [
         WebworkChild(ref: WebworkRef(sectionId: _idBank)),
         WebworkChild(ref: WebworkRef(sectionId: _idMail)),
@@ -216,7 +216,7 @@ void main() {
           .where((s) => s.id != _idRoot)
           .map((s) => s.type)
           .toSet(),
-      {WebworkSectionType.password},
+      {WebworkBodyKind.password},
     );
     expect(
       opened.document.sections[_idRoot]!.children.map((c) => c.ref.sectionId),

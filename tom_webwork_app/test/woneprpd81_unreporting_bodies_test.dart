@@ -38,22 +38,20 @@ WebworkDocument doc() {
     WebworkSection(
       id: idRoot,
       headline: 'Root',
-      type: WebworkSectionType.container,
+      type: WebworkBodyKind.container,
     ),
     WebworkSection(
       id: idTodo,
       headline: 'Sprint',
-      type: WebworkSectionType.todo,
-      content: {
-        'items': [
+      type: WebworkBodyKind.list,
+      children: webworkInlineItems([
           {'id': 'i1', 'title': 'Ship the board', 'status': 'not-started'},
-        ],
-      },
+        ]),
     ),
     WebworkSection(
       id: idBoard,
       headline: 'Board',
-      type: WebworkSectionType.kanban,
+      type: WebworkBodyKind.kanban,
       content: {
         'columns': [
           {
@@ -66,7 +64,7 @@ WebworkDocument doc() {
     WebworkSection(
       id: idScript,
       headline: 'Script',
-      type: WebworkSectionType.script,
+      type: WebworkBodyKind.script,
       content: const {
         'language': 'dart',
         'source': 'void main() {\n  print(1);\n}\n',
@@ -75,7 +73,7 @@ WebworkDocument doc() {
     WebworkSection(
       id: idDataset,
       headline: 'Clients',
-      type: WebworkSectionType.dataset,
+      type: WebworkBodyKind.dataset,
       content: const {
         'schema': [
           {'name': 'name', 'type': 'text'},
@@ -88,7 +86,7 @@ WebworkDocument doc() {
     WebworkSection(
       id: idNote,
       headline: 'A note',
-      type: WebworkSectionType.text,
+      type: WebworkBodyKind.richtext,
       content: {
         'blocks': [
           {
@@ -106,7 +104,7 @@ WebworkDocument doc() {
     WebworkSection(
       id: idContainer,
       headline: 'Chapter',
-      type: WebworkSectionType.container,
+      type: WebworkBodyKind.container,
     ),
   ]);
   for (final id in [idTodo, idBoard, idScript, idDataset, idContainer]) {

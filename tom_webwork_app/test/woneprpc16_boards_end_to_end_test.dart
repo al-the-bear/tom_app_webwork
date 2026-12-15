@@ -49,7 +49,7 @@ WebworkDocument _documentA() => WebworkDocument.of(rootId: _idRootA, sections: [
   WebworkSection(
     id: _idRootA,
     headline: 'Sprint',
-    type: WebworkSectionType.container,
+    type: WebworkBodyKind.container,
     children: const [
       WebworkChild(ref: WebworkRef(sectionId: _idTodosA)),
       WebworkChild(ref: WebworkRef(sectionId: _idBoardA)),
@@ -58,19 +58,17 @@ WebworkDocument _documentA() => WebworkDocument.of(rootId: _idRootA, sections: [
   WebworkSection(
     id: _idTodosA,
     headline: 'Sprint items',
-    type: WebworkSectionType.todo,
-    content: const {
-      'items': [
+    type: WebworkBodyKind.list,
+    children: webworkInlineItems([
         {'id': 'i1', 'title': 'Write the spec', 'status': 'not-started'},
         {'id': 'i2', 'title': 'Ship it', 'status': 'not-started'},
         {'id': 'i3', 'title': 'Celebrate', 'status': 'completed'},
-      ],
-    },
+      ]),
   ),
   WebworkSection(
     id: _idBoardA,
     headline: 'Sprint board',
-    type: WebworkSectionType.kanban,
+    type: WebworkBodyKind.kanban,
     content: const {
       'columns': [
         {
@@ -84,7 +82,7 @@ WebworkDocument _documentA() => WebworkDocument.of(rootId: _idRootA, sections: [
         {
           'name': 'Focus',
           'manual': true,
-          'order': ['#$_idTodosA!i1'],
+          'order': ['#i1'],
         },
       ],
     },
@@ -97,13 +95,13 @@ WebworkDocument _documentB() => WebworkDocument.of(rootId: _idRootB, sections: [
   WebworkSection(
     id: _idRootB,
     headline: 'Runbook',
-    type: WebworkSectionType.container,
+    type: WebworkBodyKind.container,
     children: const [WebworkChild(ref: WebworkRef(sectionId: _idBoardB))],
   ),
   WebworkSection(
     id: _idBoardB,
     headline: 'Ops board',
-    type: WebworkSectionType.kanban,
+    type: WebworkBodyKind.kanban,
   ),
 ]);
 
@@ -280,7 +278,7 @@ void main() {
 
     expect(_itemsOf(app).firstWhere((t) => t.id == 'i1').status,
         TomTodoStatus.notStarted);
-    expect(_pins(app), ['#$_idTodosA!i1']);
+    expect(_pins(app), ['#i1']);
 
     await _dragOnto(
       tester,
@@ -329,7 +327,7 @@ void main() {
     // with its status restored — a state the gesture never produced.
     expect(_itemsOf(app).firstWhere((t) => t.id == 'i1').status,
         TomTodoStatus.notStarted);
-    expect(_pins(app), ['#$_idTodosA!i1']);
+    expect(_pins(app), ['#i1']);
     expect(undo.undoCount, 0, reason: 'one gesture, one entry, one keypress');
   });
 
@@ -350,7 +348,7 @@ void main() {
     expect(_itemsOf(app).firstWhere((t) => t.id == 'i2').status,
         TomTodoStatus.notStarted,
         reason: 'a pin is not a content mutation (D8 §7.1)');
-    expect(_pins(app), contains('#$_idTodosA!i2'));
+    expect(_pins(app), contains('#i2'));
   });
 
   testWidgets('WONEPRPC16-5: the same gesture reaches an ANCHORED todo, and '

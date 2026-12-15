@@ -66,7 +66,7 @@ WebworkDocument doc() {
     WebworkSection(
       id: idRoot,
       headline: 'Root',
-      type: WebworkSectionType.container,
+      type: WebworkBodyKind.container,
       children: [
         const WebworkChild(ref: WebworkRef(sectionId: idCalendar)),
         const WebworkChild(ref: WebworkRef(sectionId: idText)),
@@ -75,7 +75,7 @@ WebworkDocument doc() {
     WebworkSection(
       id: idCalendar,
       headline: 'Team calendar',
-      type: WebworkSectionType.calendar,
+      type: WebworkBodyKind.calendar,
       content: {
         'appointments': [
           {
@@ -93,7 +93,7 @@ WebworkDocument doc() {
     WebworkSection(
       id: idText,
       headline: 'Chapter 1',
-      type: WebworkSectionType.text,
+      type: WebworkBodyKind.richtext,
     ),
   ]);
   return d;
@@ -263,7 +263,7 @@ void main() {
     document.attachSection(WebworkSection(
       id: idOther,
       headline: 'Other calendar',
-      type: WebworkSectionType.calendar,
+      type: WebworkBodyKind.calendar,
       content: {
         'appointments': [
           {

@@ -62,7 +62,7 @@ void main() {
           WebworkSection(
             id: idRoot,
             headline: 'Plan',
-            type: WebworkSectionType.container,
+            type: WebworkBodyKind.container,
           ),
         ]),
       );

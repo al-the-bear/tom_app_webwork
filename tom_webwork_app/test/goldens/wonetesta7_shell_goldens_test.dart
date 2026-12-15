@@ -306,10 +306,10 @@ Future<WebworkAppState> _composedShell(
 WebworkSection _textVariant(String body) => WebworkSection(
   id: idText,
   headline: 'Plan',
-  type: WebworkSectionType.text,
+  type: WebworkBodyKind.richtext,
   // Fixed: the merge view lists a side's modification time.
   created: DateTime.utc(2026, 3, 18, 9),
-  modified: DateTime.utc(2026, 3, 18, 9),
+  updated: DateTime.utc(2026, 3, 18, 9),
   content: {
     'blocks': [
       {
@@ -340,7 +340,7 @@ WebworkSection _container(
 ]) => WebworkSection(
   id: id,
   headline: headline,
-  type: WebworkSectionType.container,
+  type: WebworkBodyKind.container,
   children: [for (final ref in refs) WebworkChild(ref: WebworkRef.parse(ref))],
 );
 
@@ -549,7 +549,7 @@ void main() {
           'Plan (edited)',
         );
         await _realSettle(tester);
-        expect(find.text('modified'), findsWidgets);
+        expect(find.text('updated'), findsWidgets);
         await _shot(tester, 'status_modified');
       },
     );

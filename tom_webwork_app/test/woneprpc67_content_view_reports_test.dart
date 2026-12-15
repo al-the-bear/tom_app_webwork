@@ -55,12 +55,12 @@ WebworkDocument doc() {
       WebworkSection(
         id: idRoot,
         headline: 'Root',
-        type: WebworkSectionType.container,
+        type: WebworkBodyKind.container,
       ),
       WebworkSection(
         id: idText,
         headline: 'A note',
-        type: WebworkSectionType.text,
+        type: WebworkBodyKind.richtext,
         content: {
           'blocks': [
             {
@@ -78,7 +78,7 @@ WebworkDocument doc() {
       WebworkSection(
         id: idSheet,
         headline: 'Budget',
-        type: WebworkSectionType.spreadsheet,
+        type: WebworkBodyKind.spreadsheet,
         content: {
           'columns': [
             {'key': 'A'},
@@ -91,17 +91,15 @@ WebworkDocument doc() {
       WebworkSection(
         id: idTodo,
         headline: 'Sprint',
-        type: WebworkSectionType.todo,
-        content: {
-          'items': [
+        type: WebworkBodyKind.list,
+        children: webworkInlineItems([
             {'id': 'i1', 'title': 'Write the spec', 'status': 'not-started'},
-          ],
-        },
+          ]),
       ),
       WebworkSection(
         id: idCalendar,
         headline: 'Team calendar',
-        type: WebworkSectionType.calendar,
+        type: WebworkBodyKind.calendar,
         content: {
           'appointments': [
             {

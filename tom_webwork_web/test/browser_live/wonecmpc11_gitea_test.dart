@@ -52,13 +52,13 @@ WebworkDocument _document() => WebworkDocument.of(
     WebworkSection(
       id: _root,
       headline: 'Plan',
-      type: WebworkSectionType.container,
+      type: WebworkBodyKind.container,
       children: const [WebworkChild(ref: WebworkRef(sectionId: _section))],
     ),
     WebworkSection(
       id: _section,
       headline: 'Goals',
-      type: WebworkSectionType.text,
+      type: WebworkBodyKind.richtext,
     ),
   ],
 );

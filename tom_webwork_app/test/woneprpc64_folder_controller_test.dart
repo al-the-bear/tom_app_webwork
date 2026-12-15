@@ -41,14 +41,14 @@ WebworkDocument document() {
     WebworkSection(
       id: idRoot,
       headline: 'Handbook',
-      type: WebworkSectionType.container,
+      type: WebworkBodyKind.container,
       created: t0,
       children: const [WebworkChild(ref: WebworkRef(sectionId: idTasks))],
     ),
     WebworkSection(
       id: idTasks,
       headline: 'Open Tasks',
-      type: WebworkSectionType.text,
+      type: WebworkBodyKind.richtext,
       created: t0,
       content: {'text': 'base tasks'},
     ),
