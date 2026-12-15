@@ -753,7 +753,7 @@ void main() {
     await tapOn(tester, find.byKey(const Key('tom-todo-row-copy')));
     await _realTime(tester);
     expect(webworkParseTodoTransferText(_clipboard!)!.single.id, seeds);
-    await tapOn(tester, find.byKey(const Key('webwork-todo-paste')).first);
+    await tapOn(tester, find.byKey(const Key('tom-todo-paste')).first);
     await _realTime(tester);
     expect(find.byKey(const Key('webwork-todo-transfer-dialog')),
         findsOneWidget);
@@ -791,14 +791,14 @@ void main() {
 
     // Cut a selection of two section todos into the file.
     await tapOn(
-        tester, find.byKey(const Key('webwork-todo-select-mode')).last);
+        tester, find.byKey(const Key('tom-todo-select-mode')).last);
     await tapOn(tester, find.byKey(Key('todo-select-$hoe')));
     await tapOn(tester, find.byKey(const Key('todo-select-gx2_ajka-water')));
     await flow.shot(tester, 'selection');
-    await tapOn(tester, find.byKey(const Key('webwork-todo-cut')).last);
+    await tapOn(tester, find.byKey(const Key('tom-todo-cut')).last);
     await _realTime(tester);
     expect(items().map((t) => t.id), [seeds]);
-    await tapOn(tester, find.byKey(const Key('webwork-todo-paste')).first);
+    await tapOn(tester, find.byKey(const Key('tom-todo-paste')).first);
     await _realTime(tester);
     await tapOn(tester, find.byKey(const Key('webwork-todo-transfer-ok')));
     await _realTime(tester);

@@ -2,6 +2,9 @@
 
 ## 0.1.0
 
+- `tom_todo_ui` mounted beside `tom_board_ui` (`tom-resources:`): the
+  checklist and the todo transfer bar read their texts there (webwork
+  04e_woneb3).
 - The root mounts the texts of the packages it shows (`tom-resources:` in
   `buildkit.yaml`, today `tom_board_ui`), commits the assembled
   `assets/resources/tom_webwork_web_en.json` and `_auth.json`, and installs the texts

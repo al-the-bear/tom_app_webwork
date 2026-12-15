@@ -4,8 +4,9 @@
 // an application does at start. Without it a shell has only the shell core's
 // (no terminals, files opened as plain text).
 //
-// It also installs Forge's texts before each test, and the board widget's
-// (tom_board_ui) under its package name, where Webwork constructs it, as the workspace guideline
+// It also installs Forge's texts before each test, and the board's and
+// the checklist's (tom_board_ui, tom_todo_ui) under their package names,
+// where Webwork constructs them, as the workspace guideline
 // i18n.md asks: a Forge component reads its labels from the text resources,
 // and without them it shows text ids. They are the tom_forge application's
 // assembled texts (buildkit :tom-resources), read from tom_forge_app, with
@@ -36,19 +37,22 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     _merged,
   );
   setUp(
-    () => forgeInstallTexts(_merged(_merged(atRoot, texts), _boardTexts())),
+    () => forgeInstallTexts(
+      _merged(
+        _merged(atRoot, texts),
+        _merged(_moduleTexts('tom_board_ui'), _moduleTexts('tom_todo_ui')),
+      ),
+    ),
   );
   await testMain();
 }
 
-/// The board widget's texts (tom_board_ui), under the scope Webwork
-/// constructs the board in, its package name.
-Map<String, dynamic> _boardTexts() =>
+/// A module's texts (tom_board_ui, tom_todo_ui), under the scope Webwork
+/// constructs its components in, its package name.
+Map<String, dynamic> _moduleTexts(String module) =>
     jsonDecode(
           File.fromUri(
-            _packageRoot(
-              'tom_board_ui',
-            ).resolve('lib/resources/tom_board_ui_en.json'),
+            _packageRoot(module).resolve('lib/resources/${module}_en.json'),
           ).readAsStringSync(),
         )
         as Map<String, dynamic>;

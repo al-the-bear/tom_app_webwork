@@ -52,12 +52,9 @@
         "title": "Move “${card}” to"
       },
       "columnOption": {
-        "label": "Column"
+        "label": "${column}"
       },
       "hereOption": {
-        "label": "Column"
-      },
-      "hereText": {
         "label": "${column} (here)"
       }
     },
@@ -200,6 +197,103 @@
       },
       "pinRecordMessage": {
         "text": "Pin record"
+      }
+    }
+  },
+  "tom_todo_ui": {
+    "common": {
+      "cancelButton": {
+        "label": "Cancel"
+      }
+    },
+    "checklist": {
+      "todoListView": {
+        "title": "Todo list"
+      },
+      "doneCountText": {
+        "label": "${done} of ${total} done"
+      },
+      "showDoneButton": {
+        "label": "Show done"
+      },
+      "hideDoneButton": {
+        "label": "Hide done"
+      },
+      "addIconButton": {
+        "tooltip": "Add todo"
+      },
+      "deleteDialog": {
+        "title": "Delete todo?"
+      },
+      "namedElsewhereText": {
+        "label": "“%{if ${title}}${title}%{else}Untitled%{endif}” is named elsewhere:"
+      },
+      "referenceText": {
+        "label": "• ${reference}"
+      },
+      "referencesStayText": {
+        "label": "Those references stay and will point at nothing."
+      },
+      "deleteButton": {
+        "label": "Delete"
+      },
+      "dragMessage": {
+        "one": "1 todo",
+        "other": "${count} todos"
+      }
+    },
+    "transfers": {
+      "selectIconButton": {
+        "tooltip": "Select todos"
+      },
+      "stopSelectingIconButton": {
+        "tooltip": "Stop selecting"
+      },
+      "selectedCountText": {
+        "label": "${count} selected"
+      },
+      "cutIconButton": {
+        "tooltip": "Cut the selected todos"
+      },
+      "copyIconButton": {
+        "tooltip": "Copy the selected todos"
+      },
+      "pasteIconButton": {
+        "tooltip": "Paste todos"
+      }
+    },
+    "history": {
+      "addTodoMessage": {
+        "text": "Add todo"
+      },
+      "completeTodoMessage": {
+        "text": "Complete todo"
+      },
+      "reopenTodoMessage": {
+        "text": "Reopen todo"
+      },
+      "editTodoMessage": {
+        "text": "Edit todo"
+      },
+      "editDetailsMessage": {
+        "text": "Edit todo details"
+      },
+      "removeTodoMessage": {
+        "text": "Remove todo"
+      },
+      "deleteTodoMessage": {
+        "text": "Delete todo"
+      },
+      "reorderTodosMessage": {
+        "text": "Reorder todos"
+      },
+      "cutTodosMessage": {
+        "one": "Cut todo",
+        "other": "Cut ${count} todos"
+      },
+      "moveTodosOutMessage": {
+        "one": "Move todo out",
+        "other": "Move ${count} todos out"
       }
     }
   }

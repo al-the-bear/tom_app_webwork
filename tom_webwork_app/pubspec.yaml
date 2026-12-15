@@ -17,6 +17,10 @@ dependencies:
   # package name, where tom_webwork_todos constructs it.
   tom_board_ui:
     path: ../../tom_ai/modules/tom_board_ui
+  # The checklist, mounted in tom-resources (buildkit.yaml) under its package
+  # name; the tests drive its row, details editor and todo-file editor too.
+  tom_todo_ui:
+    path: ../../tom_ai/modules/tom_todo_ui
   # W2: search, the table of contents, the serialize visitor and its emitters,
   # the AI context assembly and request.
   tom_webwork_export:
@@ -113,9 +117,6 @@ dev_dependencies:
   # integration, templates, relocation, ingestion, sections in cells.
   tom_webwork_structure:
     path: ../../tom_ai/modules_forge/tom_webwork_structure
-  # The todo row, the details editor and the todo-file editor.
-  tom_todo_ui:
-    path: ../../tom_ai/modules/tom_todo_ui
   # The golden harness and the network wait.
   tom_ui_testing:
     path: ../../tom_ai/modules/tom_ui_testing

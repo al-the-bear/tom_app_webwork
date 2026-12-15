@@ -393,8 +393,8 @@ void main() {
 
     // Delete.
     await _rowMenu(tester, 'gx4_ajka-fence', 'tom-todo-delete');
-    if (tester.any(find.byKey(const Key('webwork-todo-delete-confirm')))) {
-      await tapOn(tester, find.byKey(const Key('webwork-todo-delete-confirm')));
+    if (tester.any(find.byKey(const Key('tom-todo-delete-confirm')))) {
+      await tapOn(tester, find.byKey(const Key('tom-todo-delete-confirm')));
     }
     await tapOn(tester, find.byKey(const Key('tom-todo-file-relocate')));
     await waitFor(tester, () => !tester.any(_todo('gx4_ajka-fence')),

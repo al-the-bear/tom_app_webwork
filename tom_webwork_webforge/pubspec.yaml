@@ -17,6 +17,10 @@ dependencies:
   # package name, where tom_webwork_todos constructs it.
   tom_board_ui:
     path: ../../tom_ai/modules/tom_board_ui
+  # The checklist, mounted in tom-resources (buildkit.yaml) under its package
+  # name.
+  tom_todo_ui:
+    path: ../../tom_ai/modules/tom_todo_ui
   flutter:
     sdk: flutter
   # Where this application keeps its device data: its app-support directory.

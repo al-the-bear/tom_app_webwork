@@ -87,6 +87,46 @@
           ]
         }
       }
+    },
+    "tom_todo_ui": {
+      "common": {
+        "cancelButton": {}
+      },
+      "checklist": {
+        "todoListView": {},
+        "showDoneButton": {},
+        "hideDoneButton": {},
+        "addIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "deleteDialog": {},
+        "deleteButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "transfers": {
+        "selectIconButton": {},
+        "stopSelectingIconButton": {},
+        "cutIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "copyIconButton": {
+          "tags": [
+            "export"
+          ]
+        },
+        "pasteIconButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      }
     }
   }
 }

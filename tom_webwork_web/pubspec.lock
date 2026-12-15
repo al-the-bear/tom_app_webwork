@@ -1343,12 +1343,12 @@ packages:
     source: hosted
     version: "7.1.0"
   tom_todo_ui:
-    dependency: transitive
+    dependency: "direct main"
     description:
       path: "../../tom_ai/modules/tom_todo_ui"
       relative: true
     source: path
-    version: "0.2.0"
+    version: "0.3.0"
   tom_tool_installer:
     dependency: transitive
     description:
