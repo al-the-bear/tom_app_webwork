@@ -415,6 +415,9 @@ void _teardownTests() {
 class _LabelRecorder implements WebworkMutationRecorder {
   _LabelRecorder(this.labels);
 
+  @override
+  void recordStoreEdit(WebworkStoreEdit edit) {}
+
   final List<String> labels;
 
   @override
