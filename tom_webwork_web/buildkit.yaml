@@ -67,3 +67,11 @@ tom-resources:
     # package name.
     - scope: tom_webwork_documents
       package: tom_webwork_documents
+    # The spreadsheet grid, constructed by tom_webwork_spreadsheets under its
+    # package name.
+    - scope: tom_sheet_ui
+      package: tom_sheet_ui
+    # The spreadsheet section binding's own texts (its section commands, the
+    # refused paste), read under its package name.
+    - scope: tom_webwork_spreadsheets
+      package: tom_webwork_spreadsheets

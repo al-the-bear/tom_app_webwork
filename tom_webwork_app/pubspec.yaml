@@ -141,6 +141,10 @@ dev_dependencies:
   # through `tom_webwork_views`' registration.
   tom_webwork_documents:
     path: ../../tom_ai/modules_forge/tom_webwork_documents
+  # The spreadsheet grid, mounted in tom-resources (buildkit.yaml) under its
+  # package name.
+  tom_sheet_ui:
+    path: ../../tom_ai/modules/tom_sheet_ui
   tom_webwork_spreadsheets:
     path: ../../tom_ai/modules_forge/tom_webwork_spreadsheets
   tom_webwork_calendars:

@@ -33,6 +33,14 @@ dependencies:
   # (buildkit.yaml) under its package name.
   tom_webwork_documents:
     path: ../../tom_ai/modules_forge/tom_webwork_documents
+  # The spreadsheet grid, mounted in tom-resources (buildkit.yaml) under its
+  # package name.
+  tom_sheet_ui:
+    path: ../../tom_ai/modules/tom_sheet_ui
+  # The spreadsheet section binding, mounted in tom-resources (buildkit.yaml)
+  # under its package name.
+  tom_webwork_spreadsheets:
+    path: ../../tom_ai/modules_forge/tom_webwork_spreadsheets
   # The client the git tier reaches servers through (`gitClient`, a test's
   # in-memory git server); the browser sign-in test wraps the fake GitHub
   # server's to record the credential each request carries.

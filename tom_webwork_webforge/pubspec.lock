@@ -2085,6 +2085,20 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  tom_sheet:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_sheet"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_sheet_ui:
+    dependency: "direct main"
+    description:
+      path: "../../tom_ai/modules/tom_sheet_ui"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_som_dart_runtime:
     dependency: "direct overridden"
     description:
@@ -2284,7 +2298,7 @@ packages:
     source: path
     version: "0.1.0"
   tom_webwork_spreadsheets:
-    dependency: transitive
+    dependency: "direct main"
     description:
       path: "../../tom_ai/modules_forge/tom_webwork_spreadsheets"
       relative: true

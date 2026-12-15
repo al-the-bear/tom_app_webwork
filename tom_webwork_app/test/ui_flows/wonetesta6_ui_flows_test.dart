@@ -50,7 +50,10 @@ Future<WebworkOpenDocument> _newDocument(
     rootId: '00000000-0000-4000-8000-000000a60001',
     categories: const [],
   );
-  final open = await flow.real(tester, () => app.lifecycle.create(locator, document));
+  final open = await flow.real(
+    tester,
+    () => app.lifecycle.create(locator, document),
+  );
   app.workspace.openDocument(open);
   return open;
 }
@@ -72,8 +75,9 @@ void main() {
   setUpAll(loadTomGoldenFonts);
 
   testWidgets('WONETESTA6-1: a bundle document with every authorable section '
-      'type, edited, saved, and reopened after a relaunch [1011]',
-      (tester) async {
+      'type, edited, saved, and reopened after a relaunch [1011]', (
+    tester,
+  ) async {
     final flow = UiFlow('1_bundle_every_type');
     var app = await flow.boot(tester);
     await flow.shot(tester, 'empty_shell');
@@ -94,8 +98,14 @@ void main() {
       (WebworkSectionType.calendar, 'Calendar'),
       (WebworkSectionType.script, 'Report'),
     ]) {
-      ids[type] = await newSection(tester, app, locator,
-          parentId: rootId, type: type, headline: headline);
+      ids[type] = await newSection(
+        tester,
+        app,
+        locator,
+        parentId: rootId,
+        type: type,
+        headline: headline,
+      );
       final id = ids[type]!;
       await waitFor(
         tester,
@@ -123,12 +133,12 @@ void main() {
     );
     await settle(tester);
     await tapOn(tester, find.byKey(const Key('tom-format-bold')));
-    expect(find.textContaining('Launch in March', findRichText: true),
-        findsWidgets);
     expect(
-      _section(app, locator, ids[WebworkSectionType.text]!)
-          .content
-          .toString(),
+      find.textContaining('Launch in March', findRichText: true),
+      findsWidgets,
+    );
+    expect(
+      _section(app, locator, ids[WebworkSectionType.text]!).content.toString(),
       contains('bold'),
     );
     await flow.shot(tester, 'text_typed_and_bold');
@@ -146,12 +156,15 @@ void main() {
       await tester.tapAt(Offset(x, y));
       await settle(tester);
       expect(
-        tester.widget<Text>(find.byKey(const Key('webwork-sheet-address'))).data,
+        tester.widget<Text>(find.byKey(const Key('tom-sheet-address'))).data,
         '$column$row',
       );
-      await tester.tap(find.byKey(const Key('webwork-formula-bar')));
+      await tester.tap(find.byKey(const Key('tom-sheet-formula-bar')));
       await settle(tester);
-      await tester.enterText(find.byKey(const Key('webwork-formula-bar')), raw);
+      await tester.enterText(
+        find.byKey(const Key('tom-sheet-formula-bar')),
+        raw,
+      );
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await settle(tester);
     }
@@ -167,26 +180,36 @@ void main() {
       await settle(tester);
     }
     final todoSection = _section(app, locator, ids[WebworkSectionType.todo]!);
-    List<TomItem> items() =>
-        _codecTodo.listFromSection(todoSection).items;
+    List<TomItem> items() => _codecTodo.listFromSection(todoSection).items;
     // Enter inserts an empty row below each one; the empty rows are dropped
     // when they lose focus.
     await tester.tapAt(const Offset(1300, 800));
     await settle(tester);
-    expect(items().map((t) => t.headline),
-        ['Book the venue', 'Send invites', 'Drop me'],
-        reason: 'the empty rows Enter and Add left behind are gone');
+    expect(items().map((t) => t.headline), [
+      'Book the venue',
+      'Send invites',
+      'Drop me',
+    ], reason: 'the empty rows Enter and Add left behind are gone');
     await tapOn(
       tester,
-      find.byKey(Key('todo-done-${items().firstWhere((t) => t.headline == 'Book the venue').id}')),
+      find.byKey(
+        Key(
+          'todo-done-${items().firstWhere((t) => t.headline == 'Book the venue').id}',
+        ),
+      ),
     );
-    expect(items().firstWhere((t) => t.headline == 'Book the venue').isDone, isTrue);
+    expect(
+      items().firstWhere((t) => t.headline == 'Book the venue').isDone,
+      isTrue,
+    );
     final drop = find.ancestor(
       of: find.widgetWithText(TextField, 'Drop me'),
       matching: find.byType(Row),
     );
-    await tapOn(tester,
-        find.descendant(of: drop.first, matching: find.byTooltip('Todo options')));
+    await tapOn(
+      tester,
+      find.descendant(of: drop.first, matching: find.byTooltip('Todo options')),
+    );
     await tapOn(tester, find.byKey(const Key('tom-todo-delete')));
     expect(items().any((t) => t.headline == 'Drop me'), isFalse);
     await flow.shot(tester, 'todos_added_completed_deleted');
@@ -213,7 +236,9 @@ void main() {
     await _openTab(tester, app, locator, ids[WebworkSectionType.calendar]!);
     await tapOn(tester, find.byTooltip('Add appointment…'));
     await tester.enterText(
-        find.widgetWithText(TextField, 'Title'), 'Weekly sync');
+      find.widgetWithText(TextField, 'Title'),
+      'Weekly sync',
+    );
     await tapOn(tester, find.byKey(const ValueKey('recurrence-freq')));
     await tapOn(tester, find.text('Weekly').last);
     await flow.shot(tester, 'appointment_editor');
@@ -233,15 +258,21 @@ void main() {
     await settle(tester);
     await tapOn(tester, find.byKey(const Key('webwork-action-script')));
     await tapOn(tester, find.byKey(const Key('webwork-script-run')));
-    await waitFor(tester, () => !app.scripts.isRunning(locator, scriptId),
-        what: 'the script run');
+    await waitFor(
+      tester,
+      () => !app.scripts.isRunning(locator, scriptId),
+      what: 'the script run',
+    );
     expect(find.textContaining('sections: 7'), findsWidgets);
     await flow.shot(tester, 'script_ran');
 
     // Save, quit, relaunch, reopen.
     await tapOn(tester, find.byKey(const Key('webwork-action-save')));
-    await waitFor(tester, () => !app.workspace.documents[locator]!.dirty,
-        what: 'the save');
+    await waitFor(
+      tester,
+      () => !app.workspace.documents[locator]!.dirty,
+      what: 'the save',
+    );
     await flow.shot(tester, 'saved');
     await flow.quit(tester);
     app = await flow.boot(tester);
@@ -249,10 +280,13 @@ void main() {
     app.workspace.openDocument(reopened);
     await settle(tester);
     final doc = reopened.document;
-    expect(doc.sections.values.map((s) => s.headline),
-        containsAll(['Plan', 'Budget', 'Tasks', 'Board', 'Calendar', 'Report']));
+    expect(
+      doc.sections.values.map((s) => s.headline),
+      containsAll(['Plan', 'Budget', 'Tasks', 'Board', 'Calendar', 'Report']),
+    );
     final sheet = _codecSheet.sheetFromSection(
-        doc.sections[ids[WebworkSectionType.spreadsheet]!]!);
+      doc.sections[ids[WebworkSectionType.spreadsheet]!]!,
+    );
     expect(sheet.cells.length, 2);
     expect(
       _codecTodo
@@ -262,8 +296,10 @@ void main() {
       containsAll(['Book the venue', 'Send invites']),
     );
     await _openTab(tester, app, locator, ids[WebworkSectionType.text]!);
-    expect(find.textContaining('Launch in March', findRichText: true),
-        findsWidgets);
+    expect(
+      find.textContaining('Launch in March', findRichText: true),
+      findsWidgets,
+    );
     await flow.shot(tester, 'reopened_text');
     await _openTab(tester, app, locator, ids[WebworkSectionType.calendar]!);
     expect(find.text('Weekly sync'), findsWidgets);
@@ -282,49 +318,59 @@ void main() {
     const idBank = '00000000-0000-4000-8000-000000a60203';
     final seed = WebworkDocumentStore(
       backends: const [TomLocalFileSystemStorage()],
-      codecs: [WebworkKdbxDocumentCodec(keys: TomKdbxKeyProvider(defaultKey: creds))],
+      codecs: [
+        WebworkKdbxDocumentCodec(keys: TomKdbxKeyProvider(defaultKey: creds)),
+      ],
     );
-    await flow.real(tester, () => seed.save(WebworkOpenDocument(
-      locator: locator,
-      document: WebworkDocument.of(rootId: idRoot, sections: [
-        WebworkSection(
-          id: idRoot,
-          headline: 'Vault',
-          type: WebworkSectionType.container,
-          children: const [
-            WebworkChild(ref: WebworkRef(sectionId: idNote)),
-            WebworkChild(ref: WebworkRef(sectionId: idBank)),
-          ],
-        ),
-        WebworkSection(
-          id: idNote,
-          headline: 'About this vault',
-          type: WebworkSectionType.text,
-          content: {
-            'blocks': [
-              {
-                'type': 'paragraph',
-                'data': {
-                  'delta': [
-                    {'insert': 'Kept encrypted.'},
+    await flow.real(
+      tester,
+      () => seed.save(
+        WebworkOpenDocument(
+          locator: locator,
+          document: WebworkDocument.of(
+            rootId: idRoot,
+            sections: [
+              WebworkSection(
+                id: idRoot,
+                headline: 'Vault',
+                type: WebworkSectionType.container,
+                children: const [
+                  WebworkChild(ref: WebworkRef(sectionId: idNote)),
+                  WebworkChild(ref: WebworkRef(sectionId: idBank)),
+                ],
+              ),
+              WebworkSection(
+                id: idNote,
+                headline: 'About this vault',
+                type: WebworkSectionType.text,
+                content: {
+                  'blocks': [
+                    {
+                      'type': 'paragraph',
+                      'data': {
+                        'delta': [
+                          {'insert': 'Kept encrypted.'},
+                        ],
+                      },
+                    },
                   ],
                 },
-              },
+              ),
+              WebworkSection(
+                id: idBank,
+                headline: 'Bank login',
+                type: WebworkSectionType.password,
+                content: {
+                  'username': 'ada@bank.example',
+                  'password': TomProtectedValue.of('flow-secret-9'),
+                  'url': 'https://bank.example',
+                },
+              ),
             ],
-          },
+          ),
         ),
-        WebworkSection(
-          id: idBank,
-          headline: 'Bank login',
-          type: WebworkSectionType.password,
-          content: {
-            'username': 'ada@bank.example',
-            'password': TomProtectedValue.of('flow-secret-9'),
-            'url': 'https://bank.example',
-          },
-        ),
-      ]),
-    )));
+      ),
+    );
 
     var app = await flow.boot(tester);
     // Without the key the container does not open — the P8 key flow's
@@ -336,47 +382,66 @@ void main() {
       refusal = e;
     }
     expect(refusal, isA<TomKeyRequiredException>());
-    await flow.real(tester, () => app.keys.registerOverride(
-          locator,
-          const TomKeyMaterial(passphrase: passphrase),
-          remember: false,
-        ));
+    await flow.real(
+      tester,
+      () => app.keys.registerOverride(
+        locator,
+        const TomKeyMaterial(passphrase: passphrase),
+        remember: false,
+      ),
+    );
     var opened = await flow.real(tester, () => app.lifecycle.open(locator));
     app.workspace.openDocument(opened);
     await _openTab(tester, app, locator, idBank);
     expect(find.text('ada@bank.example'), findsOneWidget);
-    expect(find.text('flow-secret-9'), findsNothing,
-        reason: 'the password is masked');
+    expect(
+      find.text('flow-secret-9'),
+      findsNothing,
+      reason: 'the password is masked',
+    );
     await flow.shot(tester, 'password_masked');
     await tapOn(tester, find.byTooltip('Reveal password'));
     expect(find.text('flow-secret-9'), findsOneWidget);
     await flow.shot(tester, 'password_revealed');
 
     await _openTab(tester, app, locator, idNote);
-    final state =
-        tester.widget<AppFlowyEditor>(find.byType(AppFlowyEditor)).editorState;
-    await state.apply(state.transaction
-      ..insertNode([1], paragraphNode(text: 'Added in the flow.')));
+    final state = tester
+        .widget<AppFlowyEditor>(find.byType(AppFlowyEditor))
+        .editorState;
+    await state.apply(
+      state.transaction
+        ..insertNode([1], paragraphNode(text: 'Added in the flow.')),
+    );
     await settle(tester);
-    expect(find.textContaining('Added in the flow.', findRichText: true),
-        findsWidgets);
+    expect(
+      find.textContaining('Added in the flow.', findRichText: true),
+      findsWidgets,
+    );
     await flow.shot(tester, 'note_edited');
     await tapOn(tester, find.byKey(const Key('webwork-action-save')));
-    await waitFor(tester, () => !app.workspace.documents[locator]!.dirty,
-        what: 'the save');
+    await waitFor(
+      tester,
+      () => !app.workspace.documents[locator]!.dirty,
+      what: 'the save',
+    );
 
     await flow.quit(tester);
     app = await flow.boot(tester);
-    await flow.real(tester, () => app.keys.registerOverride(
-          locator,
-          const TomKeyMaterial(passphrase: passphrase),
-          remember: false,
-        ));
+    await flow.real(
+      tester,
+      () => app.keys.registerOverride(
+        locator,
+        const TomKeyMaterial(passphrase: passphrase),
+        remember: false,
+      ),
+    );
     opened = await flow.real(tester, () => app.lifecycle.open(locator));
     app.workspace.openDocument(opened);
     await _openTab(tester, app, locator, idNote);
-    expect(find.textContaining('Added in the flow.', findRichText: true),
-        findsWidgets);
+    expect(
+      find.textContaining('Added in the flow.', findRichText: true),
+      findsWidgets,
+    );
     expect(opened.document.sections[idBank]!.type, WebworkSectionType.password);
     await flow.shot(tester, 'reopened');
   });
@@ -393,22 +458,31 @@ void main() {
       if (type == WebworkSectionType.password) continue;
       await _openTab(tester, app, goldenLocator, goldenSectionOf[type]!);
       await flow.shot(tester, '${type.name}_rendered');
-      await tapOn(tester, find.descendant(
-        of: find.byKey(const Key('webwork-view-mode')),
-        matching: find.text('Source'),
-      ));
+      await tapOn(
+        tester,
+        find.descendant(
+          of: find.byKey(const Key('webwork-view-mode')),
+          matching: find.text('Source'),
+        ),
+      );
       expect(find.byKey(const Key('webwork-source-view')), findsOneWidget);
       await flow.shot(tester, '${type.name}_source');
-      await tapOn(tester, find.descendant(
-        of: find.byKey(const Key('webwork-view-mode')),
-        matching: find.text('Split'),
-      ));
+      await tapOn(
+        tester,
+        find.descendant(
+          of: find.byKey(const Key('webwork-view-mode')),
+          matching: find.text('Split'),
+        ),
+      );
       expect(find.byKey(const Key('webwork-split-view')), findsOneWidget);
       await flow.shot(tester, '${type.name}_split');
-      await tapOn(tester, find.descendant(
-        of: find.byKey(const Key('webwork-view-mode')),
-        matching: find.text('Rendered'),
-      ));
+      await tapOn(
+        tester,
+        find.descendant(
+          of: find.byKey(const Key('webwork-view-mode')),
+          matching: find.text('Rendered'),
+        ),
+      );
     }
   });
 
@@ -456,7 +530,8 @@ void main() {
     await tapOn(tester, find.byKey(const Key('webwork-ai-apply')));
     final items = _codecTodo
         .listFromSection(
-            app.workspace.documents[goldenLocator]!.sections[idTodo]!)
+          app.workspace.documents[goldenLocator]!.sections[idTodo]!,
+        )
         .items;
     expect(
       items.any((t) => (t.description ?? '').contains('Booked Hall B')),
@@ -485,10 +560,13 @@ void main() {
     await settle(tester);
     expect(find.byKey(const Key('webwork-section-picker')), findsOneWidget);
     await flow.shot(tester, 'section_picker');
-    await tapOn(tester, find.descendant(
-      of: find.byKey(const Key('webwork-section-picker')),
-      matching: find.text('Launch tasks'),
-    ));
+    await tapOn(
+      tester,
+      find.descendant(
+        of: find.byKey(const Key('webwork-section-picker')),
+        matching: find.text('Launch tasks'),
+      ),
+    );
     await running;
     await settle(tester);
     expect(
@@ -581,8 +659,11 @@ void main() {
       WebworkOpenDocument(locator: goldenLocator, document: goldenDocument()),
     );
     await _openTab(tester, app, goldenLocator, idTodo);
-    expect(find.byKey(const Key('webwork-overlay-cluster')), findsOneWidget,
-        reason: 'the phone shell');
+    expect(
+      find.byKey(const Key('webwork-overlay-cluster')),
+      findsOneWidget,
+      reason: 'the phone shell',
+    );
     await flow.shot(tester, 'phone_todo');
     await _openTab(tester, app, goldenLocator, idText);
     await flow.shot(tester, 'phone_text');

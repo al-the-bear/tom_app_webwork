@@ -619,5 +619,126 @@
         "text": "Embed section…"
       }
     }
+  },
+  "tom_sheet_ui": {
+    "grid": {
+      "sheetEditor": {
+        "title": "Spreadsheet"
+      }
+    },
+    "cell": {
+      "referencesTooltip": {
+        "tooltip": "Reads ${references}"
+      }
+    },
+    "rowHeader": {
+      "heightTooltip": {
+        "tooltip": "Row ${row} · ${height} px"
+      }
+    },
+    "formula": {
+      "formulaField": {
+        "label": "Formula",
+        "hint": "Value or =formula"
+      },
+      "referencesTooltip": {
+        "tooltip": "Reads ${references}"
+      },
+      "insertReferenceIconButton": {
+        "tooltip": "Insert a reference to another sheet"
+      },
+      "openIconButton": {
+        "tooltip": "Open"
+      }
+    },
+    "commands": {
+      "copyMenuItem": {
+        "label": "Copy"
+      },
+      "pasteMenuItem": {
+        "label": "Paste"
+      },
+      "fillDownMenuItem": {
+        "label": "Fill down"
+      },
+      "fillRightMenuItem": {
+        "label": "Fill right"
+      },
+      "clearMenuItem": {
+        "label": "Clear cell"
+      },
+      "clearRangeMenuItem": {
+        "label": "Clear cells"
+      },
+      "insertRowAboveMenuItem": {
+        "label": "Insert row above"
+      },
+      "insertRowBelowMenuItem": {
+        "label": "Insert row below"
+      },
+      "deleteRowMenuItem": {
+        "label": "Delete row ${row}"
+      },
+      "insertColumnLeftMenuItem": {
+        "label": "Insert column left"
+      },
+      "insertColumnRightMenuItem": {
+        "label": "Insert column right"
+      },
+      "deleteColumnMenuItem": {
+        "label": "Delete column ${column}"
+      },
+      "showAsDartMenuItem": {
+        "label": "Show as Dart"
+      }
+    },
+    "asDart": {
+      "dartDialog": {
+        "title": "${address} as Dart"
+      },
+      "unparseableText": {
+        "label": "This formula does not parse, so it has no Dart form. It shows #ERROR! in the cell."
+      },
+      "explanationText": {
+        "label": "What the formula computes, written with the formula library a script can call. Read-only: the cell keeps its formula."
+      },
+      "copyButton": {
+        "label": "Copy"
+      },
+      "closeButton": {
+        "label": "Close"
+      }
+    }
+  },
+  "tom_webwork_spreadsheets": {
+    "sheet": {
+      "formatErrorText": {
+        "label": "This spreadsheet cannot be shown: ${reason}"
+      }
+    },
+    "commands": {
+      "embedMenuItem": {
+        "label": "Embed section in cell…"
+      },
+      "openMenuItem": {
+        "label": "Open section"
+      }
+    },
+    "references": {
+      "notFoundText": {
+        "label": "not found"
+      }
+    },
+    "refused": {
+      "notPastedDialog": {
+        "title": "Not pasted"
+      },
+      "reasonText": {
+        "label": "Nothing was changed: ${reason}"
+      },
+      "okButton": {
+        "label": "OK"
+      }
+    }
   }
 }

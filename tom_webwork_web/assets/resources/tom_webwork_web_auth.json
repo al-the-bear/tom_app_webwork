@@ -228,6 +228,108 @@
         ],
         "wysiwygView": {}
       }
+    },
+    "tom_sheet_ui": {
+      "grid": {
+        "sheetEditor": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "formula": {
+        "formulaField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "insertReferenceIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "openIconButton": {}
+      },
+      "commands": {
+        "copyMenuItem": {},
+        "pasteMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "fillDownMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "fillRightMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "clearMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "clearRangeMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "insertRowAboveMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "insertRowBelowMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "deleteRowMenuItem": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "insertColumnLeftMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "insertColumnRightMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "deleteColumnMenuItem": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "showAsDartMenuItem": {}
+      },
+      "asDart": {
+        "dartDialog": {},
+        "copyButton": {},
+        "closeButton": {}
+      }
+    },
+    "tom_webwork_spreadsheets": {
+      "commands": {
+        "embedMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "openMenuItem": {}
+      },
+      "refused": {
+        "notPastedDialog": {},
+        "okButton": {}
+      }
     }
   }
 }

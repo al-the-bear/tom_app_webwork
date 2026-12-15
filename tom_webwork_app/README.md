@@ -122,7 +122,7 @@ This root binds them.
   no editor. Registered: `text` → `WebworkDocumentEditor` at depth 0 and
   `WebworkTextSectionBody` inside a host (the D6 editor cannot rebase heading
   levels, and a §3.7 embed needs it to — woneprpc56), `todo` →
-  `WebworkTodoSectionView`, `spreadsheet` → `WebworkSheetGrid`, `calendar` →
+  `WebworkTodoSectionView`, `spreadsheet` → `WebworkSheetSectionView`, `calendar` →
   `WebworkCalendarSectionView`, `kanban` → `WebworkBoardView`, `script` →
   `WebworkScriptSectionBody` (the D33 §3.7 degraded editor, which comes from
   `tom_webwork_ui` rather than a content package because C9 has no Flutter
