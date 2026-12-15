@@ -887,5 +887,156 @@
         "label": "A file is already open at \"${target}\". Save as writes a new file and does not replace one."
       }
     }
+  },
+  "tom_forge_quests": {
+    "module": {
+      "questsNameText": {
+        "label": "Quests"
+      },
+      "questViewNameText": {
+        "label": "Quest view"
+      }
+    },
+    "actions": {
+      "openQuestAction": {
+        "label": "Open Quest…"
+      }
+    },
+    "quests": {
+      "noQuestsMessage": {
+        "text": "This workspace has no quests: there is no ${folder} folder with a quest in it."
+      },
+      "openText": {
+        "label": "open"
+      },
+      "questSearchField": {
+        "hint": "Open a quest"
+      }
+    },
+    "application": {
+      "busyMessage": {
+        "text": "The quest runtime of ${quest} is still busy: ${work}."
+      }
+    },
+    "areas": {
+      "tomTab": {
+        "text": "@TOM"
+      },
+      "tomWorkspaceTab": {
+        "text": "@TOM WS"
+      },
+      "chatTab": {
+        "text": "@CHAT"
+      },
+      "workspaceTab": {
+        "text": "@WS"
+      },
+      "tomPlaceholderText": {
+        "label": "@TOM — Quest views of ${quest}"
+      },
+      "tomWorkspacePlaceholderText": {
+        "label": "@TOM WS — Workspace views of ${quest}"
+      },
+      "chatPlaceholderText": {
+        "label": "@CHAT — Chat of ${quest}"
+      },
+      "workspacePlaceholderText": {
+        "label": "@WS — Workspace output of ${quest}"
+      },
+      "notConnectedText": {
+        "label": "The quest runtime is not connected yet."
+      }
+    },
+    "views": {
+      "questGroupText": {
+        "label": "Quest"
+      },
+      "questView": {
+        "title": "Quest: ${quest}"
+      }
+    },
+    "questLog": {
+      "mdTrailTab": {
+        "text": "MD Trail"
+      },
+      "trailTab": {
+        "text": "Trail"
+      },
+      "promptsTab": {
+        "text": "Prompts"
+      },
+      "answersTab": {
+        "text": "Answers"
+      },
+      "progressTab": {
+        "text": "Progress"
+      },
+      "overviewTab": {
+        "text": "Overview"
+      },
+      "notesTab": {
+        "text": "Notes"
+      },
+      "refreshTab": {
+        "text": "Refresh"
+      },
+      "docUpdateTab": {
+        "text": "DocUpdate"
+      },
+      "deferredTab": {
+        "text": "Deferred"
+      },
+      "questionsTab": {
+        "text": "Questions"
+      },
+      "decisionsTab": {
+        "text": "Decisions"
+      },
+      "currentPromptTab": {
+        "text": "Current Prompt"
+      },
+      "todosTab": {
+        "text": "Todos"
+      },
+      "sessionSelect": {
+        "label": "Session"
+      },
+      "variantSelect": {
+        "label": "Prompt",
+        "chatLiteralOption": {
+          "label": "Chat Literal Prompt"
+        },
+        "chatUserOption": {
+          "label": "Chat User Prompt"
+        },
+        "chatSystemOption": {
+          "label": "Chat System Prompt"
+        },
+        "queueLiteralOption": {
+          "label": "Queue Literal Prompt"
+        },
+        "queueUserOption": {
+          "label": "Queue User Prompt"
+        },
+        "queueSystemOption": {
+          "label": "Queue System Prompt"
+        }
+      },
+      "noBucketMessage": {
+        "text": "This quest has no trail bucket yet: ${folder} does not exist. The VS Code extension writes the current prompt there."
+      },
+      "missingFileMessage": {
+        "text": "${name} does not exist yet."
+      },
+      "allTodoFilesText": {
+        "label": "Every todo file in this quest folder."
+      },
+      "truncatedText": {
+        "label": "${name} — the newest ${shown} KiB of ${size} KiB"
+      },
+      "openFileButton": {
+        "label": "Open file"
+      }
+    }
   }
 }

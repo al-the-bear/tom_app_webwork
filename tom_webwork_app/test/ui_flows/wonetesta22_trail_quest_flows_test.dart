@@ -46,6 +46,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_agentic/agent_sdk.dart';
 import 'package:tom_todo_ui/tom_todo_ui.dart';
+import 'package:tom_forge_quests/tom_forge_quests.dart' show ForgeQuestLogTab;
 import 'package:tom_ui_testing/tom_ui_testing.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
@@ -646,31 +647,31 @@ void main() {
     await flow.shot(tester, 'row_menu');
     await tapOn(tester, find.text('Open quest view'));
     await _realTime(tester);
-    expect(find.byKey(const Key('webwork-quest-tab-mdTrail')), findsOneWidget);
+    expect(find.byKey(const Key('forge-quest-tab-mdTrail')), findsOneWidget);
     await flow.shot(tester, 'md_trail_default');
     // MD Trail shows the default session's file, which this run wrote.
     expect(find.textContaining('The garden notes cover', findRichText: true),
         findsWidgets);
 
-    Future<void> subTab(WebworkQuestLogTab tab) async {
-      await tapOn(tester, find.byKey(Key('webwork-quest-tab-${tab.name}')));
+    Future<void> subTab(ForgeQuestLogTab tab) async {
+      await tapOn(tester, find.byKey(Key('forge-quest-tab-${tab.name}')));
       await _realTime(tester);
     }
 
     String shown() {
-      final source = find.byKey(const Key('webwork-quest-source'));
+      final source = find.byKey(const Key('forge-quest-source'));
       return source.evaluate().isEmpty
           ? ''
           : tester.widget<SelectableText>(source).textSpan!.toPlainText();
     }
 
     Future<void> session(String id) async {
-      await tapOn(tester, find.byKey(const Key('webwork-quest-session')));
+      await tapOn(tester, find.byKey(const Key('forge-quest-session')));
       await tapOn(tester, find.text(id).last);
       await _realTime(tester);
     }
 
-    await subTab(WebworkQuestLogTab.trail);
+    await subTab(ForgeQuestLogTab.trail);
     expect(shown(), contains('Summarize the garden notes.'));
     await flow.shot(tester, 'trail_default');
 
@@ -679,7 +680,7 @@ void main() {
     expect(shown(), isNot(contains('Summarize the garden notes.')));
     await flow.shot(tester, 'trail_chat');
 
-    await subTab(WebworkQuestLogTab.prompts);
+    await subTab(ForgeQuestLogTab.prompts);
     expect(shown(), contains('Find the prime.'));
     await flow.shot(tester, 'prompts_chat');
 
@@ -687,19 +688,19 @@ void main() {
     expect(shown(), contains('Summarize the garden notes.'));
     await flow.shot(tester, 'prompts_default');
 
-    await subTab(WebworkQuestLogTab.progress);
+    await subTab(ForgeQuestLogTab.progress);
     expect(shown(), contains('Watered the south bed.'));
     await flow.shot(tester, 'progress');
 
     // Current Prompt picks a variant, not a session; the first is the chat
     // session's literal prompt.
-    await subTab(WebworkQuestLogTab.currentPrompt);
-    expect(find.byKey(const Key('webwork-quest-session')), findsNothing);
-    expect(find.byKey(const Key('webwork-quest-variant')), findsOneWidget);
+    await subTab(ForgeQuestLogTab.currentPrompt);
+    expect(find.byKey(const Key('forge-quest-session')), findsNothing);
+    expect(find.byKey(const Key('forge-quest-variant')), findsOneWidget);
     expect(shown(), contains('write it as the headline'));
     await flow.shot(tester, 'current_prompt');
 
-    await subTab(WebworkQuestLogTab.todos);
+    await subTab(ForgeQuestLogTab.todos);
     expect(find.text('Plant the spring beds'), findsWidgets);
     await flow.shot(tester, 'todos');
   });

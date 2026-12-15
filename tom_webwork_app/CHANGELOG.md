@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- `tom_forge_quests` mounted (`tom-resources:`): the quest view of the Workspace tab is Forge's `ForgeQuestView` (webwork 04e_woneb9).
 - The annotation store factory builds `tom_annotations`' stores under
   Webwork's names (webwork 04e_woneb8).
 - `tom_storage_ui` mounted (`tom-resources:`): the location picker, the

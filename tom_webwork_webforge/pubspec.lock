@@ -1860,7 +1860,7 @@ packages:
     source: path
     version: "0.1.0"
   tom_forge_quests:
-    dependency: transitive
+    dependency: "direct main"
     description:
       path: "../../tom_ai/modules_forge/tom_forge_quests"
       relative: true

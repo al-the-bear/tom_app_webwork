@@ -18,6 +18,7 @@ import 'package:path/path.dart' as p;
 import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_agentic/agent_sdk.dart';
+import 'package:tom_forge_quests/tom_forge_quests.dart' show ForgeQuestLogTab;
 import 'package:tom_ui_testing/tom_ui_testing.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -181,8 +182,8 @@ Future<void> _boot(
   await _real(tester);
 }
 
-Future<void> _tab(WidgetTester tester, WebworkQuestLogTab tab) async {
-  final strip = find.byKey(Key('webwork-quest-tab-${tab.name}'));
+Future<void> _tab(WidgetTester tester, ForgeQuestLogTab tab) async {
+  final strip = find.byKey(Key('forge-quest-tab-${tab.name}'));
   await tester.ensureVisible(strip);
   await tester.pump();
   await tester.tap(strip);
@@ -196,7 +197,7 @@ Future<void> _shot(WidgetTester tester, String name) async {
 }
 
 String _shown(WidgetTester tester) {
-  final source = find.byKey(const Key('webwork-quest-source'));
+  final source = find.byKey(const Key('forge-quest-source'));
   return source.evaluate().isEmpty
       ? ''
       : tester.widget<SelectableText>(source).textSpan!.toPlainText();
@@ -215,18 +216,18 @@ void _case(
 }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
 /// What each file sub-tab must show before its shot is taken.
-const Map<WebworkQuestLogTab, String> _markers = {
-  WebworkQuestLogTab.trail: '> User: Rename the plan section.',
-  WebworkQuestLogTab.prompts: 'Rename the plan section.',
-  WebworkQuestLogTab.answers: 'Renamed **Plan**',
-  WebworkQuestLogTab.progress: '- Watered the south bed.',
-  WebworkQuestLogTab.overview: '# Garden quest',
-  WebworkQuestLogTab.notes: 'Ask about the north bed.',
-  WebworkQuestLogTab.refresh: 'the herbs need repotting',
-  WebworkQuestLogTab.docUpdate: '| overview | the beds |',
-  WebworkQuestLogTab.deferred: '- Fix the hose reel.',
-  WebworkQuestLogTab.decisions: '**Decided:** raised.',
-  WebworkQuestLogTab.currentPrompt: 'Keep its children.',
+const Map<ForgeQuestLogTab, String> _markers = {
+  ForgeQuestLogTab.trail: '> User: Rename the plan section.',
+  ForgeQuestLogTab.prompts: 'Rename the plan section.',
+  ForgeQuestLogTab.answers: 'Renamed **Plan**',
+  ForgeQuestLogTab.progress: '- Watered the south bed.',
+  ForgeQuestLogTab.overview: '# Garden quest',
+  ForgeQuestLogTab.notes: 'Ask about the north bed.',
+  ForgeQuestLogTab.refresh: 'the herbs need repotting',
+  ForgeQuestLogTab.docUpdate: '| overview | the beds |',
+  ForgeQuestLogTab.deferred: '- Fix the hose reel.',
+  ForgeQuestLogTab.decisions: '**Decided:** raised.',
+  ForgeQuestLogTab.currentPrompt: 'Keep its children.',
 };
 
 void main() {
@@ -260,7 +261,7 @@ void main() {
       'Todos: the aggregate over the quest folder (${brightness.name})',
       (tester) async {
         await _boot(tester, brightness: brightness);
-        await _tab(tester, WebworkQuestLogTab.todos);
+        await _tab(tester, ForgeQuestLogTab.todos);
         expect(
           find.textContaining('Order compost for the raised beds'),
           findsWidgets,
@@ -273,11 +274,11 @@ void main() {
   var n = 5;
   for (final entry in _markers.entries) {
     final tab = entry.key;
-    _case('WONETESTA20-G${n++}', '${tab.label}: its file', (tester) async {
+    _case('WONETESTA20-G${n++}', '${tab.name}: its file', (tester) async {
       await _boot(tester);
       await _tab(tester, tab);
       if (tab.isSessionScoped) {
-        await tester.tap(find.byKey(const Key('webwork-quest-session')));
+        await tester.tap(find.byKey(const Key('forge-quest-session')));
         await settle(tester);
         await tester.tap(find.text('chat').last);
         await _real(tester);
@@ -286,7 +287,7 @@ void main() {
       // fixed time, which a loaded machine outlasts.
       await tester.pumpUntilTrue(
         () => _shown(tester).contains(entry.value),
-        what: '${tab.label} showing its file',
+        what: '${tab.name} showing its file',
       );
       expect(_shown(tester), contains(entry.value));
       await _shot(tester, tab.name);
@@ -299,7 +300,7 @@ void main() {
         'kept',
     (tester) async {
       await _boot(tester);
-      await _tab(tester, WebworkQuestLogTab.questions);
+      await _tab(tester, ForgeQuestLogTab.questions);
       expect(
         find.text('questions.garden.md does not exist yet.'),
         findsOneWidget,
@@ -312,8 +313,8 @@ void main() {
     tester,
   ) async {
     await _boot(tester);
-    await _tab(tester, WebworkQuestLogTab.trail);
-    await tester.tap(find.byKey(const Key('webwork-quest-session')));
+    await _tab(tester, ForgeQuestLogTab.trail);
+    await tester.tap(find.byKey(const Key('forge-quest-session')));
     await settle(tester);
     expect(find.text('chat'), findsWidgets);
     await _shot(tester, 'sessions');

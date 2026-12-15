@@ -41,6 +41,10 @@ dependencies:
   # package name.
   tom_storage_ui:
     path: ../../tom_ai/modules/tom_storage_ui
+  # The quest view, Forge's, mounted in tom-resources (buildkit.yaml) under
+  # its package name and shown by tom_webwork_workspace.
+  tom_forge_quests:
+    path: ../../tom_ai/modules_forge/tom_forge_quests
   # The spreadsheet section binding, mounted in tom-resources (buildkit.yaml)
   # under its package name.
   tom_webwork_spreadsheets:
