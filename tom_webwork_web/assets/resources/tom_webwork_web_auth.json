@@ -1,0 +1,92 @@
+{
+  "catalogue": {
+    "tom_board_ui": {
+      "common": {
+        "cancelButton": {}
+      },
+      "board": {
+        "addColumnButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "column": {
+        "tags": [
+          "edit"
+        ],
+        "optionsSelect": {},
+        "renameMenuItem": {},
+        "pinMenuItem": {},
+        "conditionMenuItem": {},
+        "toConditionMenuItem": {},
+        "toManualMenuItem": {},
+        "deleteMenuItem": {},
+        "sourceOrderMenuItem": {},
+        "sortMenuItem": {}
+      },
+      "card": {
+        "moveMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "moveCard": {
+        "moveDialog": {},
+        "columnOption": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "hereOption": {}
+      },
+      "columnName": {
+        "tags": [
+          "edit"
+        ],
+        "newColumnDialog": {},
+        "renameColumnDialog": {},
+        "nameField": {},
+        "okButton": {}
+      },
+      "deleteColumn": {
+        "deleteDialog": {},
+        "deleteButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "convertColumn": {
+        "tags": [
+          "edit"
+        ],
+        "toManualDialog": {},
+        "toConditionDialog": {},
+        "convertButton": {}
+      },
+      "condition": {
+        "tags": [
+          "edit"
+        ],
+        "conditionDialog": {},
+        "valueChip": {},
+        "valueField": {},
+        "anyDateChip": {},
+        "dateChip": {},
+        "windowChip": {},
+        "saveButton": {}
+      },
+      "pin": {
+        "pinDialog": {},
+        "filterSearchField": {},
+        "recordTile": {
+          "tags": [
+            "edit"
+          ]
+        }
+      }
+    }
+  }
+}

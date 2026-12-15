@@ -35,6 +35,9 @@ import 'package:tom_webwork_scripts/d4rt.dart';
 Future<void> main(List<String> arguments) async {
   // path_provider needs the binding.
   WidgetsFlutterBinding.ensureInitialized();
+  // The texts the components read when they are constructed: the assembled
+  // file of the packages this application mounts (buildkit :tom-resources).
+  await webworkInstallTextResources('assets/resources/tom_webwork_app_en.json');
   // Resolved here rather than inside the app, because something built in
   // `initState` needs it *synchronously*: the D3 §4 commit journal has to exist
   // before the first sync tick can fail a push, and a journal that arrived a

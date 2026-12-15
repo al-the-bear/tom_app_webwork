@@ -26,6 +26,7 @@ import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_todo_model/tom_todo_model.dart';
+import 'package:tom_board/tom_board.dart';
 
 const _locatorA = '/docs/sprint.webwork.kdbx';
 const _locatorB = '/docs/ops.webwork.kdbx';
@@ -236,7 +237,7 @@ List<TomItem> _itemsOf(WebworkAppState app) =>
       app.workspace.documents[_locatorA]!.sections[_idTodosA]!,
     ).items;
 
-WebworkBoard _boardOf(WebworkAppState app) => _boardCodec.boardFromSection(
+Board _boardOf(WebworkAppState app) => _boardCodec.boardFromSection(
       app.workspace.documents[_locatorA]!.sections[_idBoardA]!,
     );
 

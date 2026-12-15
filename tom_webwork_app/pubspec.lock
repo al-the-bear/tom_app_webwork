@@ -1166,6 +1166,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.7.12"
+  timezone:
+    dependency: transitive
+    description:
+      name: timezone
+      sha256: "9f4e5a1a0e4fef7dd3424842c0575db01bfb7a11730e8d55753fcd5c5c98767b"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.11.2"
   tom_ai_trail_ui:
     dependency: "direct main"
     description:
@@ -1181,6 +1189,20 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.5.0"
+  tom_board:
+    dependency: "direct dev"
+    description:
+      path: "../../tom_ai/modules/tom_board"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_board_ui:
+    dependency: "direct main"
+    description:
+      path: "../../tom_ai/modules/tom_board_ui"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_build_base:
     dependency: transitive
     description:
@@ -1210,6 +1232,20 @@ packages:
       relative: true
     source: path
     version: "3.0.5"
+  tom_core_kernel:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/core/tom_core_kernel"
+      relative: true
+    source: path
+    version: "1.15.2"
+  tom_core_kernel_base:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/core/tom_core_kernel_base"
+      relative: true
+    source: path
+    version: "1.2.0"
   tom_core_storage:
     dependency: "direct main"
     description:
@@ -1326,6 +1362,20 @@ packages:
       relative: true
     source: path
     version: "0.2.1"
+  tom_flutter_ui:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/core/tom_flutter_ui"
+      relative: true
+    source: path
+    version: "1.19.0"
+  tom_flutter_ui_forms:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/core/tom_flutter_ui_forms"
+      relative: true
+    source: path
+    version: "1.1.0"
   tom_forge_core:
     dependency: transitive
     description:
@@ -1397,6 +1447,14 @@ packages:
       relative: true
     source: path
     version: "0.2.0"
+  tom_reflection:
+    dependency: transitive
+    description:
+      name: tom_reflection
+      sha256: "28230720a56a42f1f293515771ed5d8bf1c0173019db483179f35c406d9e32bb"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.2.1"
   tom_sync_ui:
     dependency: transitive
     description:

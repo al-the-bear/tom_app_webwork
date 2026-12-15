@@ -1,0 +1,206 @@
+{
+  "tom_board_ui": {
+    "common": {
+      "cancelButton": {
+        "label": "Cancel"
+      }
+    },
+    "board": {
+      "addColumnButton": {
+        "label": "Add column"
+      }
+    },
+    "column": {
+      "optionsSelect": {
+        "tooltip": "Column options"
+      },
+      "renameMenuItem": {
+        "label": "Rename…"
+      },
+      "pinMenuItem": {
+        "label": "Pin…"
+      },
+      "conditionMenuItem": {
+        "label": "Edit condition…"
+      },
+      "toConditionMenuItem": {
+        "label": "Make condition-driven…"
+      },
+      "toManualMenuItem": {
+        "label": "Make manual…"
+      },
+      "deleteMenuItem": {
+        "label": "Delete…"
+      },
+      "sourceOrderMenuItem": {
+        "label": "Sort: source order"
+      },
+      "sortMenuItem": {
+        "label": "Sort: ${key}"
+      }
+    },
+    "card": {
+      "moveMenuItem": {
+        "label": "Move to…"
+      },
+      "unresolvedText": {
+        "label": "Unresolved card"
+      }
+    },
+    "moveCard": {
+      "moveDialog": {
+        "title": "Move “${card}” to"
+      },
+      "columnOption": {
+        "label": "Column"
+      },
+      "hereOption": {
+        "label": "Column"
+      },
+      "hereText": {
+        "label": "${column} (here)"
+      }
+    },
+    "columnName": {
+      "newColumnDialog": {
+        "title": "New column"
+      },
+      "renameColumnDialog": {
+        "title": "Rename column"
+      },
+      "nameField": {
+        "label": "Column name"
+      },
+      "okButton": {
+        "label": "OK"
+      }
+    },
+    "deleteColumn": {
+      "deleteDialog": {
+        "title": "Delete “${column}”?"
+      },
+      "manualText": {
+        "label": "The column's pinned cards return to the condition columns that match them. The records and items themselves are not deleted."
+      },
+      "conditionText": {
+        "label": "The column's cards remain where they are stored; only this view of them is removed."
+      },
+      "deleteButton": {
+        "label": "Delete"
+      }
+    },
+    "convertColumn": {
+      "toManualDialog": {
+        "title": "Make manual?"
+      },
+      "toConditionDialog": {
+        "title": "Make condition-driven?"
+      },
+      "toManualText": {
+        "label": "The column's condition is discarded and it starts empty; cards are then pinned into it by hand."
+      },
+      "toConditionText": {
+        "label": "The column's pinned order is discarded and its cards are chosen by a condition instead. The default condition matches nothing until you edit it."
+      },
+      "convertButton": {
+        "label": "Convert"
+      }
+    },
+    "condition": {
+      "conditionDialog": {
+        "title": "Condition of “${column}”"
+      },
+      "introText": {
+        "label": "A card is shown when it matches every row that has a choice, and any one choice within a row. Choosing a value of an item facet shows items rather than records."
+      },
+      "valueChip": {
+        "label": "Value"
+      },
+      "valueField": {
+        "label": "Add a value",
+        "hint": "Type it and press Enter"
+      },
+      "anyDateChip": {
+        "label": "any"
+      },
+      "dateChip": {
+        "label": "Date"
+      },
+      "windowChip": {
+        "label": "%{if ${from}}from ${from|date:short}%{endif}%{if ${from}}%{if ${to}} %{endif}%{endif}%{if ${to}}to ${to|date:short}%{endif}"
+      },
+      "emptyText": {
+        "label": "With no choice made the column shows no cards."
+      },
+      "saveButton": {
+        "label": "Save"
+      }
+    },
+    "pin": {
+      "pinDialog": {
+        "title": "Pin into “${column}”"
+      },
+      "filterSearchField": {
+        "hint": "Filter by title"
+      },
+      "noMatchText": {
+        "label": "Nothing on this board matches."
+      },
+      "recordTile": {
+        "label": "Record"
+      },
+      "alreadyHereText": {
+        "label": "${description} · already here — moves to the end"
+      },
+      "pinnedElsewhereText": {
+        "label": "${description} · pinned in “${column}” — moves here"
+      }
+    },
+    "refusals": {
+      "ownOrderMessage": {
+        "text": "“${column}” orders its cards %{if ${sort}}by ${sort}%{else}as they appear in the source%{endif}; they cannot be reordered by hand. Pin the card into a manual column to place it yourself."
+      },
+      "onlyItemsMessage": {
+        "text": "Only items carry the facets a condition column edits."
+      },
+      "manualColumnMessage": {
+        "text": "A manual column pins the card rather than editing it."
+      },
+      "noConditionMessage": {
+        "text": "“${column}” has no condition yet, so it shows no cards; edit its condition from the column menu first."
+      },
+      "stillNoMatchMessage": {
+        "text": "This card cannot be moved into “${column}”: the column's condition would still not match it, and no further change is derivable from the condition."
+      }
+    },
+    "history": {
+      "pinCardMessage": {
+        "text": "Pin card"
+      },
+      "addColumnMessage": {
+        "text": "Add column"
+      },
+      "renameColumnMessage": {
+        "text": "Rename column"
+      },
+      "deleteColumnMessage": {
+        "text": "Delete column"
+      },
+      "convertColumnMessage": {
+        "text": "Convert column"
+      },
+      "sortColumnMessage": {
+        "text": "Set column sort"
+      },
+      "reorderColumnsMessage": {
+        "text": "Reorder columns"
+      },
+      "editConditionMessage": {
+        "text": "Edit column condition"
+      },
+      "pinRecordMessage": {
+        "text": "Pin record"
+      }
+    }
+  }
+}

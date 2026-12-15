@@ -13,6 +13,10 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
+  # The board widget, mounted in tom-resources (buildkit.yaml) under its
+  # package name, where tom_webwork_todos constructs it.
+  tom_board_ui:
+    path: ../../tom_ai/modules/tom_board_ui
   # The client the git tier reaches servers through (`gitClient`, a test's
   # in-memory git server); the browser sign-in test wraps the fake GitHub
   # server's to record the credential each request carries.
@@ -99,6 +103,8 @@ flutter:
   uses-material-design: true
   # D33 §3.2 — the script editor's summary scope (buildkit.yaml).
   assets:
+    # The assembled texts and authorization file (buildkit :tom-resources).
+    - assets/resources/
     # The two bundles by name: the bundler's .stamp files beside them are
     # build state, gitignored and never shipped.
     - assets/summaries/sdk_summary.sum

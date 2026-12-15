@@ -13,6 +13,10 @@ environment:
   sdk: ^3.10.8
 
 dependencies:
+  # The board widget, mounted in tom-resources (buildkit.yaml) under its
+  # package name, where tom_webwork_todos constructs it.
+  tom_board_ui:
+    path: ../../tom_ai/modules/tom_board_ui
   # W2: search, the table of contents, the serialize visitor and its emitters,
   # the AI context assembly and request.
   tom_webwork_export:
@@ -102,6 +106,9 @@ dependencies:
   analyzer: 14.7.0
 
 dev_dependencies:
+  # The board model, which the boards end-to-end test builds a board in.
+  tom_board:
+    path: ../../tom_ai/modules/tom_board
   # W3: the structural operations — extraction, inlining, references,
   # integration, templates, relocation, ingestion, sections in cells.
   tom_webwork_structure:
@@ -182,6 +189,8 @@ flutter:
   # D33 §3.2 — the script editor's summary scope, built by
   # tom_dart_editor_bundler from buildkit.yaml.
   assets:
+    # The assembled texts and authorization file (buildkit :tom-resources).
+    - assets/resources/
     # The two bundles by name: the bundler's .stamp files beside them are
     # build state, gitignored and never shipped.
     - assets/summaries/sdk_summary.sum

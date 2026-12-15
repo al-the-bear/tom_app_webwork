@@ -13,6 +13,10 @@ environment:
   sdk: ^3.11.0
 
 dependencies:
+  # The board widget, mounted in tom-resources (buildkit.yaml) under its
+  # package name, where tom_webwork_todos constructs it.
+  tom_board_ui:
+    path: ../../tom_ai/modules/tom_board_ui
   flutter:
     sdk: flutter
   # Where this application keeps its device data: its app-support directory.
@@ -96,6 +100,8 @@ flutter:
   # tom_dart_editor_bundler from buildkit.yaml. Forge's own Dart editor reads
   # the summaries tom_forge_app carries (forgeSuiteDartSummaries).
   assets:
+    # The assembled texts and authorization file (buildkit :tom-resources).
+    - assets/resources/
     # The two bundles by name: the bundler's .stamp files beside them are
     # build state, gitignored and never shipped.
     - assets/summaries/sdk_summary.sum

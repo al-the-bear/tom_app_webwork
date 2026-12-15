@@ -32,6 +32,9 @@ import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // The texts the components read when they are constructed: the assembled
+  // file of the packages this application mounts (buildkit :tom-resources).
+  await webworkInstallTextResources('assets/resources/tom_webwork_web_en.json');
   // The D35 §6 trail, opened before the first frame for the journal's reason:
   // a call made in the first frames must land in the persisted stream. A
   // namespace of its own, because opening the stream lists its medium.
@@ -408,14 +411,16 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     try {
       exists = await _settings.containerExists();
     } on Object catch (error) {
-      _diagnostics.log(TomDiagnosticEvent(
-        operation: 'settings.container.unreadable',
-        level: TomDiagnosticLevel.warn,
-        fields: {
-          'locator': webworkBrowserSettingsLocator,
-          'error': '${error.runtimeType}',
-        },
-      ));
+      _diagnostics.log(
+        TomDiagnosticEvent(
+          operation: 'settings.container.unreadable',
+          level: TomDiagnosticLevel.warn,
+          fields: {
+            'locator': webworkBrowserSettingsLocator,
+            'error': '${error.runtimeType}',
+          },
+        ),
+      );
       return;
     }
     if (!exists || !mounted || _unlocked) return;
@@ -423,7 +428,8 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       operation: 'settings.passphrase.required',
       level: TomDiagnosticLevel.info,
       fields: {'locator': webworkBrowserSettingsLocator},
-      message: 'Your settings in this browser are locked. Unlock them from '
+      message:
+          'Your settings in this browser are locked. Unlock them from '
           'the Settings area with your settings passphrase; until then '
           'Webwork runs on its defaults.',
     );
@@ -525,7 +531,6 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     ),
   );
 }
-
 
 /// The `locations` group for a root whose settings open during the session:
 /// held in memory until [_settings] answers, then the container's.

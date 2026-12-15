@@ -29,3 +29,24 @@ dart-editor-bundler:
         - package:webwork/webwork.dart
       allowed-package-prefixes:
         - package:webwork/
+
+# `tom-resources` assembles the application's text resources
+# (assets/resources/tom_webwork_webforge_en.json) and its authorization file
+# (assets/resources/tom_webwork_webforge_auth.json) from the packages mounted below, each
+# under the scope the application constructs it in (the workspace guideline
+# i18n.md section 8). `buildkit :tom-resources --check` fails when a committed
+# file differs from a fresh assembly; the suite runs it
+# (test/resource_assembly_test.dart). The texts are installed before the
+# first widget (lib/main.dart).
+#
+# A package gets its mount here when its texts move into its resource file.
+# The packages the application shows that have none yet keep their texts in
+# code; the Webwork packages and modules get their mounts with the todos that
+# move their texts (the webwork quest's 05d_woneb group).
+tom-resources:
+  languages: [en]
+  mounts:
+    # The board widget, constructed by tom_webwork_todos under its package
+    # name.
+    - scope: tom_board_ui
+      package: tom_board_ui
