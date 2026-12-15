@@ -1690,14 +1690,14 @@ packages:
       path: "../../tom_ai/core/tom_flutter_ui"
       relative: true
     source: path
-    version: "1.18.0"
+    version: "1.19.0"
   tom_flutter_ui_forms:
     dependency: transitive
     description:
       path: "../../tom_ai/core/tom_flutter_ui_forms"
       relative: true
     source: path
-    version: "1.0.1"
+    version: "1.1.0"
   tom_forge_agentic:
     dependency: transitive
     description:
@@ -2055,7 +2055,7 @@ packages:
       path: "../../tom_ai/basics/tom_query"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.2.0"
   tom_reflection:
     dependency: transitive
     description:
