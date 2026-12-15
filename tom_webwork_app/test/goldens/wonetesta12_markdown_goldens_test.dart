@@ -21,7 +21,7 @@ import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_ui_testing/tom_ui_testing.dart';
 import 'package:tom_webwork_app/main.dart';
-import 'package:tom_webwork_documents/tom_webwork_documents.dart';
+import 'package:tom_rich_text_editor/tom_rich_text_editor.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 import 'package:tom_core_agentic/agent_sdk.dart';
@@ -190,10 +190,10 @@ void main() {
         'comment kept as written, the table, the code [1019]',
     (tester) async {
       await _boot(tester, path: _overview);
-      expect(find.byType(WebworkMarkdownWysiwyg), findsOneWidget);
+      expect(find.byType(TomMarkdownWysiwyg), findsOneWidget);
       expect(find.byKey(const Key('webwork-markdown-readonly')), findsNothing);
       expect(
-        find.byKey(const Key('webwork-markdown-verbatim')),
+        find.byKey(const Key('tom-markdown-verbatim')),
         findsNWidgets(2),
       );
       await _shot(tester, 'rendered');
@@ -215,7 +215,7 @@ void main() {
     tester,
   ) async {
     await _boot(tester, path: 'garden/notes.md');
-    expect(find.byType(WebworkMarkdownWysiwyg), findsOneWidget);
+    expect(find.byType(TomMarkdownWysiwyg), findsOneWidget);
     expect(find.byKey(const Key('webwork-markdown-readonly')), findsNothing);
     await _shot(tester, 'wysiwyg');
   });
@@ -224,9 +224,9 @@ void main() {
     tester,
   ) async {
     await _boot(tester, path: _overview, brightness: Brightness.dark);
-    expect(find.byType(WebworkMarkdownWysiwyg), findsOneWidget);
+    expect(find.byType(TomMarkdownWysiwyg), findsOneWidget);
     expect(
-      find.byKey(const Key('webwork-markdown-verbatim')),
+      find.byKey(const Key('tom-markdown-verbatim')),
       findsNWidgets(2),
     );
     await _shot(tester, 'rendered_dark');

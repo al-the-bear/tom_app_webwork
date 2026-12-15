@@ -141,7 +141,8 @@ WebworkAppState buildDesktopRoot() {
   // 4. Which lifecycle commands the chrome runs (open/save locators).
   app.actions = WebworkLocalFileActions(app);
   // 5. Which content-type editors exist. Registering them *here* is what keeps
-  //    `tom_webwork_ui` off `appflowy_editor` / `pluto_grid` / `table_calendar`.
+  //    `tom_webwork_ui`'s imports off `appflowy_editor` / `pluto_grid` /
+  //    `table_calendar`.
   registerWebworkContentViews(app);
   return app;
 }

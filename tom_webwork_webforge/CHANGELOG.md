@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- `tom_rich_text_editor` and `tom_webwork_documents` mounted (`tom-resources:`): the rich-text editor, the formatting group's tool bar, the Markdown file editor and the embed entry read their texts there.
 - `tom_calendar_ui` mounted beside `tom_board_ui` and `tom_todo_ui`
   (`tom-resources:`): the calendar view reads its texts there.
 - `tom_todo_ui` mounted beside `tom_board_ui` (`tom-resources:`): the

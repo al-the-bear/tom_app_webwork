@@ -153,6 +153,81 @@
         "editMenuItem": {},
         "deleteMenuItem": {}
       }
+    },
+    "tom_rich_text_editor": {
+      "editor": {
+        "tags": [
+          "edit"
+        ],
+        "richTextView": {}
+      },
+      "toolbar": {
+        "tags": [
+          "edit"
+        ],
+        "formattingPanel": {},
+        "boldIconButton": {},
+        "italicIconButton": {},
+        "underlineIconButton": {},
+        "strikethroughIconButton": {},
+        "inlineCodeIconButton": {},
+        "linkIconButton": {},
+        "textColorSelect": {},
+        "backgroundColorSelect": {},
+        "blockStyleSelect": {},
+        "bulletedListIconButton": {},
+        "numberedListIconButton": {},
+        "checklistIconButton": {},
+        "outdentIconButton": {},
+        "indentIconButton": {},
+        "codeBlockIconButton": {},
+        "dividerIconButton": {},
+        "pageBreakIconButton": {}
+      },
+      "blockStyle": {
+        "tags": [
+          "edit"
+        ],
+        "paragraphMenuItem": {},
+        "headingMenuItem": {},
+        "quoteMenuItem": {}
+      },
+      "colors": {
+        "tags": [
+          "edit"
+        ],
+        "noneMenuItem": {},
+        "redMenuItem": {},
+        "orangeMenuItem": {},
+        "yellowMenuItem": {},
+        "greenMenuItem": {},
+        "blueMenuItem": {},
+        "purpleMenuItem": {},
+        "greyMenuItem": {}
+      },
+      "link": {
+        "tags": [
+          "edit"
+        ],
+        "linkDialog": {},
+        "addressField": {},
+        "cancelButton": {},
+        "removeButton": {},
+        "confirmButton": {}
+      },
+      "codeBlock": {
+        "tags": [
+          "edit"
+        ],
+        "languageSelect": {},
+        "noLanguageMenuItem": {}
+      },
+      "markdown": {
+        "tags": [
+          "edit"
+        ],
+        "wysiwygView": {}
+      }
     }
   }
 }

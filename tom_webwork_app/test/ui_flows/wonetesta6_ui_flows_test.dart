@@ -17,7 +17,7 @@
 @Timeout(Duration(minutes: 20))
 library;
 
-import 'package:appflowy_editor/appflowy_editor.dart';
+import 'package:tom_rich_text_editor/appflowy.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/settings.dart';
@@ -122,7 +122,7 @@ void main() {
       end: Position(path: first.path, offset: 'Launch'.length),
     );
     await settle(tester);
-    await tapOn(tester, find.byKey(const Key('webwork-format-bold')));
+    await tapOn(tester, find.byKey(const Key('tom-format-bold')));
     expect(find.textContaining('Launch in March', findRichText: true),
         findsWidgets);
     expect(

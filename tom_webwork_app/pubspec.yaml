@@ -25,6 +25,10 @@ dependencies:
   # package name.
   tom_calendar_ui:
     path: ../../tom_ai/modules/tom_calendar_ui
+  # The rich-text editor, mounted in tom-resources (buildkit.yaml) under its
+  # package name.
+  tom_rich_text_editor:
+    path: ../../tom_ai/modules/tom_rich_text_editor
   # W2: search, the table of contents, the serialize visitor and its emitters,
   # the AI context assembly and request.
   tom_webwork_export:
@@ -170,13 +174,6 @@ dev_dependencies:
   # `flutter test integration_test -d macos`.
   integration_test:
     sdk: flutter
-  # The UI flow tests (test/ui_flows/) put text into the D6 editor through
-  # its own EditorState, the path a keystroke takes; the same fork and ref as
-  # tom_webwork_documents, so the two resolve to one package.
-  appflowy_editor:
-    git:
-      url: https://github.com/al-the-bear/tom_appflowy_editor.git
-      ref: tom/6.2.0-flutter-3.44
   flutter_lints: ^6.0.0
   path: ^1.9.0
   # The trail and quest flows read the todo files they write.

@@ -43,7 +43,16 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
         _merged(atRoot, texts),
         _merged(
           _moduleTexts('tom_board_ui'),
-          _merged(_moduleTexts('tom_todo_ui'), _moduleTexts('tom_calendar_ui')),
+          _merged(
+            _merged(
+              _moduleTexts('tom_todo_ui'),
+              _moduleTexts('tom_calendar_ui'),
+            ),
+            _merged(
+              _moduleTexts('tom_rich_text_editor'),
+              _moduleTexts('tom_webwork_documents'),
+            ),
+          ),
         ),
       ),
     ),
@@ -51,7 +60,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   await testMain();
 }
 
-/// A module's texts (tom_board_ui, tom_todo_ui), under the scope Webwork
+/// A module's texts (tom_board_ui, tom_todo_ui, …), under the scope Webwork
 /// constructs its components in, its package name.
 Map<String, dynamic> _moduleTexts(String module) =>
     jsonDecode(

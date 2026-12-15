@@ -387,5 +387,237 @@
         "text": "Edit appointment"
       }
     }
+  },
+  "tom_rich_text_editor": {
+    "editor": {
+      "richTextView": {
+        "title": "Rich text"
+      },
+      "undoMessage": {
+        "text": "Undo"
+      },
+      "redoMessage": {
+        "text": "Redo"
+      },
+      "unreadableText": {
+        "label": "This text cannot be opened for editing."
+      },
+      "repairText": {
+        "label": "Switch to the source view to see and repair the stored text."
+      }
+    },
+    "toolbar": {
+      "formattingPanel": {
+        "title": "Formatting"
+      },
+      "boldIconButton": {
+        "tooltip": "Bold"
+      },
+      "italicIconButton": {
+        "tooltip": "Italic"
+      },
+      "underlineIconButton": {
+        "tooltip": "Underline"
+      },
+      "strikethroughIconButton": {
+        "tooltip": "Strikethrough"
+      },
+      "inlineCodeIconButton": {
+        "tooltip": "Inline code"
+      },
+      "linkIconButton": {
+        "tooltip": "Link"
+      },
+      "textColorSelect": {
+        "tooltip": "Text colour"
+      },
+      "backgroundColorSelect": {
+        "tooltip": "Background colour"
+      },
+      "blockStyleSelect": {
+        "tooltip": "Paragraph style"
+      },
+      "bulletedListIconButton": {
+        "tooltip": "Bulleted list"
+      },
+      "numberedListIconButton": {
+        "tooltip": "Numbered list"
+      },
+      "checklistIconButton": {
+        "tooltip": "Checklist"
+      },
+      "outdentIconButton": {
+        "tooltip": "Decrease indent"
+      },
+      "indentIconButton": {
+        "tooltip": "Increase indent"
+      },
+      "codeBlockIconButton": {
+        "tooltip": "Code block"
+      },
+      "dividerIconButton": {
+        "tooltip": "Divider"
+      },
+      "pageBreakIconButton": {
+        "tooltip": "Page break"
+      }
+    },
+    "blockStyle": {
+      "paragraphMenuItem": {
+        "label": "Paragraph"
+      },
+      "headingMenuItem": {
+        "label": "Heading ${level}"
+      },
+      "quoteMenuItem": {
+        "label": "Quote"
+      }
+    },
+    "colors": {
+      "noneMenuItem": {
+        "label": "None"
+      },
+      "redMenuItem": {
+        "label": "Red"
+      },
+      "orangeMenuItem": {
+        "label": "Orange"
+      },
+      "yellowMenuItem": {
+        "label": "Yellow"
+      },
+      "greenMenuItem": {
+        "label": "Green"
+      },
+      "blueMenuItem": {
+        "label": "Blue"
+      },
+      "purpleMenuItem": {
+        "label": "Purple"
+      },
+      "greyMenuItem": {
+        "label": "Grey"
+      }
+    },
+    "link": {
+      "linkDialog": {
+        "title": "Link"
+      },
+      "addressField": {
+        "label": "Address"
+      },
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "removeButton": {
+        "label": "Remove link"
+      },
+      "confirmButton": {
+        "label": "Link"
+      }
+    },
+    "codeBlock": {
+      "languageSelect": {
+        "tooltip": "Language"
+      },
+      "noLanguageMenuItem": {
+        "label": "None"
+      },
+      "plainText": {
+        "label": "plain"
+      },
+      "frontMatterText": {
+        "label": "Front matter — kept as written"
+      },
+      "htmlCommentText": {
+        "label": "An HTML comment — kept as written"
+      },
+      "verbatimMarkdownText": {
+        "label": "Markdown the editor cannot show — kept as written"
+      }
+    },
+    "pageBreak": {
+      "pageBreakText": {
+        "label": "page break"
+      }
+    },
+    "markdown": {
+      "wysiwygView": {
+        "title": "Markdown"
+      },
+      "rewriteText": {
+        "label": "Read here: rich editing would rewrite %{if ${construct}}${construct}%{else}the file%{endif} on line ${line}."
+      },
+      "crlfMessage": {
+        "text": "Windows line endings (CRLF)"
+      },
+      "wholeFileMessage": {
+        "text": "the file as a whole, which the block model cannot read"
+      },
+      "endOfFileMessage": {
+        "text": "the end of the file"
+      },
+      "blankLineSpacingMessage": {
+        "text": "blank-line spacing"
+      },
+      "frontMatterMessage": {
+        "text": "front matter"
+      },
+      "fencedCodeBlockMessage": {
+        "text": "a fenced code block"
+      },
+      "htmlCommentMessage": {
+        "text": "an HTML comment"
+      },
+      "tableAlignmentRowMessage": {
+        "text": "a table's alignment row"
+      },
+      "tableRowMessage": {
+        "text": "a table row"
+      },
+      "referenceLinkMessage": {
+        "text": "a reference-style link"
+      },
+      "hardLineBreakMessage": {
+        "text": "a hard line break"
+      },
+      "underlinedHeadingMessage": {
+        "text": "a heading underlined with = or -"
+      },
+      "starOrPlusListItemMessage": {
+        "text": "a list item marked with * or +"
+      },
+      "parenthesisNumberedItemMessage": {
+        "text": "a numbered list item written 1)"
+      },
+      "nestedListMessage": {
+        "text": "a nested list"
+      },
+      "horizontalRuleMessage": {
+        "text": "a horizontal rule"
+      },
+      "inlineHtmlMessage": {
+        "text": "inline HTML"
+      },
+      "emphasisMessage": {
+        "text": "emphasis written with * or __"
+      },
+      "blockQuoteMessage": {
+        "text": "a block quote"
+      },
+      "headingMessage": {
+        "text": "a heading"
+      },
+      "lineFormattingMessage": {
+        "text": "this line's formatting"
+      }
+    }
+  },
+  "tom_webwork_documents": {
+    "embed": {
+      "embedSectionMessage": {
+        "text": "Embed section…"
+      }
+    }
   }
 }

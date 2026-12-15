@@ -25,6 +25,14 @@ dependencies:
   # package name.
   tom_calendar_ui:
     path: ../../tom_ai/modules/tom_calendar_ui
+  # The rich-text editor, mounted in tom-resources (buildkit.yaml) under its
+  # package name.
+  tom_rich_text_editor:
+    path: ../../tom_ai/modules/tom_rich_text_editor
+  # The text section editor's embed plugin, mounted in tom-resources
+  # (buildkit.yaml) under its package name.
+  tom_webwork_documents:
+    path: ../../tom_ai/modules_forge/tom_webwork_documents
   flutter:
     sdk: flutter
   # Where this application keeps its device data: its app-support directory.

@@ -58,3 +58,12 @@ tom-resources:
     # package name.
     - scope: tom_calendar_ui
       package: tom_calendar_ui
+    # The rich-text editor, its tool bar (the shell's formatting group) and
+    # the Markdown file editor, constructed by tom_webwork_documents,
+    # tom_webwork_ui and tom_webwork_workspace under its package name.
+    - scope: tom_rich_text_editor
+      package: tom_rich_text_editor
+    # The embed plugin of the text section editor, constructed under its
+    # package name.
+    - scope: tom_webwork_documents
+      package: tom_webwork_documents

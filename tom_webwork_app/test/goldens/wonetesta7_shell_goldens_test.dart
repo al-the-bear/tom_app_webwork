@@ -633,7 +633,12 @@ void main() {
         await _realSettle(tester);
         expect(
           tester
-              .widget<IconButton>(find.byKey(const Key('webwork-format-bold')))
+              .widget<IconButton>(
+                find.descendant(
+                  of: find.byKey(const Key('tom-format-bold')),
+                  matching: find.byType(IconButton),
+                ),
+              )
               .onPressed,
           isNotNull,
         );
@@ -650,7 +655,12 @@ void main() {
         await _boot(tester, section: idSheet);
         expect(
           tester
-              .widget<IconButton>(find.byKey(const Key('webwork-format-bold')))
+              .widget<IconButton>(
+                find.descendant(
+                  of: find.byKey(const Key('tom-format-bold')),
+                  matching: find.byType(IconButton),
+                ),
+              )
               .onPressed,
           isNull,
         );

@@ -115,9 +115,11 @@ This root binds them.
 - **`registerWebworkContentViews`** — wires the production content editors into
   the shell's `WebworkContentViewRegistry`. It comes from
   **`tom_webwork_views`**, the one registration this root and the browser root
-  both call, not from `tom_webwork_ui` — which is why the shell stays on
-  `tom_webwork_core` alone and never hard-depends on `appflowy_editor` /
-  `pluto_grid` / `table_calendar`. Registered: `text` → `WebworkDocumentEditor` at depth 0 and
+  both call, not from `tom_webwork_ui` — which is why the shell names no
+  content-type package and imports no `appflowy_editor` / `pluto_grid` /
+  `table_calendar`: its formatting group is the rich-text editor module's tool
+  bar, imported through `tom_rich_text_editor`'s `toolbar.dart`, which reaches
+  no editor. Registered: `text` → `WebworkDocumentEditor` at depth 0 and
   `WebworkTextSectionBody` inside a host (the D6 editor cannot rebase heading
   levels, and a §3.7 embed needs it to — woneprpc56), `todo` →
   `WebworkTodoSectionView`, `spreadsheet` → `WebworkSheetGrid`, `calendar` →
@@ -657,7 +659,8 @@ WebworkAppState buildDesktopRoot() {
   // 4. Which lifecycle commands the chrome runs (open/save locators).
   app.actions = WebworkLocalFileActions(app);
   // 5. Which content-type editors exist. Registering them *here* is what keeps
-  //    `tom_webwork_ui` off `appflowy_editor` / `pluto_grid` / `table_calendar`.
+  //    `tom_webwork_ui`'s imports off `appflowy_editor` / `pluto_grid` /
+  //    `table_calendar`.
   registerWebworkContentViews(app);
   return app;
 }

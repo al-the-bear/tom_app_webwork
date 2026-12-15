@@ -31,7 +31,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_todo_ui/tom_todo_ui.dart';
 import 'package:tom_ui_testing/tom_ui_testing.dart';
-import 'package:tom_webwork_documents/tom_webwork_documents.dart';
+import 'package:tom_rich_text_editor/tom_rich_text_editor.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 
@@ -449,7 +449,7 @@ void main() {
 
     await _openFromTree(tester, 'quests/garden/notes.md');
     expect(find.byKey(const Key('webwork-markdown-file')), findsOneWidget);
-    expect(find.byType(WebworkMarkdownWysiwyg), findsOneWidget);
+    expect(find.byType(TomMarkdownWysiwyg), findsOneWidget);
     await flow.shot(tester, 'markdown_rendered');
     await tapOn(tester, find.text('Markdown editor'));
     expect(find.byKey(const Key('webwork-markdown-editor')), findsOneWidget);
