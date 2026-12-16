@@ -28,6 +28,11 @@ import 'package:tom_webwork_core/tom_webwork_github.dart';
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
+import 'texts.dart';
+
+/// This application's own texts.
+TomTexts get _texts => webworkWebTexts();
+
 /// Builds the store the web root uses for [scope] on [backend].
 /// [journalMedium] backs the D11 §7.3 offline queue. Required here for the
 /// same reason it is on the desktop — §7.3 promises durability — and it is the
@@ -41,28 +46,29 @@ TomAnnotationStoreFactory webworkWebAnnotationStores({
   required TomTokenSource tokens,
   required TomBundleMedium journalMedium,
   required List<TomStorage> storageBackends,
-}) =>
-    (scope, backend, form) async {
-      switch (backend) {
-        case TomAnnotationBackend.githubIssues:
-          // No §4.1 warnings here: discovery is about which of the two *local*
-          // container forms a folder holds, and this root can build neither.
-          return TomAnnotationStoreResult(await _issueStore(
-            scope: scope,
-            tokens: tokens,
-            journalMedium: journalMedium,
-            diagnostics: diagnostics,
-          ));
-        case TomAnnotationBackend.sidecar:
-          return _encryptedSidecar(
-            scope: scope,
-            keys: keys,
-            configured: form,
-            journalMedium: journalMedium,
-            storageBackends: storageBackends,
-          );
-      }
-    };
+}) => (scope, backend, form) async {
+  switch (backend) {
+    case TomAnnotationBackend.githubIssues:
+      // No §4.1 warnings here: discovery is about which of the two *local*
+      // container forms a folder holds, and this root can build neither.
+      return TomAnnotationStoreResult(
+        await _issueStore(
+          scope: scope,
+          tokens: tokens,
+          journalMedium: journalMedium,
+          diagnostics: diagnostics,
+        ),
+      );
+    case TomAnnotationBackend.sidecar:
+      return _encryptedSidecar(
+        scope: scope,
+        keys: keys,
+        configured: form,
+        journalMedium: journalMedium,
+        storageBackends: storageBackends,
+      );
+  }
+};
 
 /// The encrypted sidecar for [scope], or a refusal of the plaintext form.
 Future<TomAnnotationStoreResult> _encryptedSidecar({
@@ -83,8 +89,10 @@ Future<TomAnnotationStoreResult> _encryptedSidecar({
     throw TomAnnotationBackendUnavailable(
       scope: scope,
       requested: TomAnnotationBackend.sidecar,
-      reason: 'no storage backend in the browser build can reach '
-          '${scope.folder}',
+      reason: _texts.text(
+        'annotations.noBackendMessage.text',
+        params: {'folder': scope.folder},
+      ),
     );
   }
   final choice = await tomCollaborationFormFor(
@@ -96,9 +104,7 @@ Future<TomAnnotationStoreResult> _encryptedSidecar({
     throw TomAnnotationBackendUnavailable(
       scope: scope,
       requested: TomAnnotationBackend.sidecar,
-      reason: 'a plaintext collaboration file needs a folder on a file '
-          'system, which the browser build does not have — set the encrypted '
-          'form for this location, or keep its annotations in GitHub Issues',
+      reason: _texts.text('annotations.plaintextNeedsFolderMessage.text'),
     );
   }
   return TomAnnotationStoreResult(
@@ -133,7 +139,7 @@ Future<TomAnnotationStore> _issueStore({
     throw TomAnnotationBackendUnavailable(
       scope: scope,
       requested: TomAnnotationBackend.githubIssues,
-      reason: 'the locator names no owner/repository',
+      reason: _texts.text('annotations.noRepositoryMessage.text'),
     );
   }
 
@@ -142,8 +148,7 @@ Future<TomAnnotationStore> _issueStore({
     throw TomAnnotationBackendUnavailable(
       scope: scope,
       requested: TomAnnotationBackend.githubIssues,
-      reason: 'no GitHub token for this session — use "Sign in" on the '
-          'status line, then reopen the folder',
+      reason: _texts.text('annotations.noTokenMessage.text'),
     );
   }
 

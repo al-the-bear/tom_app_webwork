@@ -39,13 +39,36 @@ dart-editor-bundler:
 # (test/resource_assembly_test.dart). The texts are installed before the
 # first widget (lib/main.dart).
 #
-# A package gets its mount here when its texts move into its resource file.
-# The packages the application shows that have none yet keep their texts in
-# code; the Webwork packages and modules get their mounts with the todos that
-# move their texts (the webwork quest's 05d_woneb group).
+# A package gets its mount here when its texts move into its resource file,
+# under its package name at the top level (app_webwork/_agent_guidelines/
+# i18n.md § Scopes). The packages the application shows that have none yet
+# keep their texts in code and get their mounts with the todos that move
+# their texts (the webwork quest's 05d_woneb group and the sweep 11_woneb0).
+#
+# Shown, no resource file yet (test/resource_assembly_test.dart RA-3
+# holds this list to the packages without one):
+#   05d_woneb9: tom_ai_trail_ui.
+#   05d_woneb8: tom_credentials_ui, tom_host_ui, tom_sync_ui, tom_ui_support.
+#   05d_woneb10: tom_dart_analysis, tom_dart_editor.
+#   05d_woneb4: tom_editors_shared.
+#   05d_woneb11: tom_file_editors.
+#   the sweep 11_woneb0: tom_file_session_ui, tom_text_highlight,
+#     tom_ui_controls, tom_webwork_calendars, tom_webwork_desktop,
+#     tom_webwork_file_drop, tom_webwork_passwords, tom_webwork_todos,
+#     tom_webwork_views.
+#   Tom Core (global captions, no mount): tom_flutter_ui,
+#     tom_flutter_ui_forms.
+#
+# No auth_policy.yaml: every element has its package default (webwork
+# decision 05d_woneb2). A policy is one file beside this one when teams
+# bring roles.
 tom-resources:
   languages: [en]
   mounts:
+    # The application's own texts: its notices, its file dialogs' titles
+    # (and, in the browser, the iCalendar paste dialog).
+    - scope: tom_webwork_web
+      package: tom_webwork_web
     # The board widget, constructed by tom_webwork_todos under its package
     # name.
     - scope: tom_board_ui

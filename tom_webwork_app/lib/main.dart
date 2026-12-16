@@ -31,7 +31,11 @@ import 'package:tom_llm/io.dart';
 import 'src/diagnostics_log.dart';
 import 'src/launch_arguments.dart';
 import 'src/local_file_actions.dart';
+import 'src/texts.dart';
 import 'package:tom_webwork_scripts/d4rt.dart';
+
+/// This application's own texts.
+TomTexts get _texts => webworkAppTexts();
 
 Future<void> main(List<String> arguments) async {
   // path_provider needs the binding.
@@ -39,6 +43,13 @@ Future<void> main(List<String> arguments) async {
   // The texts the components read when they are constructed: the assembled
   // file of the packages this application mounts (buildkit :tom-resources).
   await webworkInstallTextResources('assets/resources/tom_webwork_app_en.json');
+  // The grades every component presents: the packages' defaults. Webwork
+  // ships no policy (webwork decision 05d_woneb2) and has no principal of
+  // Tom Core's, so the adapter's principal is null; a policy is one file
+  // (auth_policy.yaml beside buildkit.yaml) when teams bring roles.
+  await webworkInstallAuthorization(
+    'assets/resources/tom_webwork_app_auth.json',
+  );
   // Resolved here rather than inside the app, because something built in
   // `initState` needs it *synchronously*: the D3 §4 commit journal has to exist
   // before the first sync tick can fail a push, and a journal that arrived a
@@ -856,13 +867,9 @@ class _WebworkAppState extends State<WebworkApp> {
       try {
         open = await _app.lifecycle.open(locator);
       } on TomKeyRequiredException {
-        why =
-            'It needs its key, and a launch does not ask for one; open it '
-            'to enter the key.';
+        why = _texts.text('launch.keyNeededMessage.text');
       } on TomTokenRequiredException {
-        why =
-            'It needs an access token, and a launch does not ask for one; '
-            'open it to enter the token.';
+        why = _texts.text('launch.tokenNeededMessage.text');
       } on Exception catch (error) {
         why = _openFailure(locator, error);
       } on StateError catch (error) {
@@ -872,7 +879,10 @@ class _WebworkAppState extends State<WebworkApp> {
         final notice = TomDiagnosticNotice(
           operation: 'launch.open.failed',
           fields: {'locator': locator},
-          message: '"$locator" was not opened at launch. $why',
+          message: _texts.text(
+            'launch.notOpenedMessage.text',
+            params: {'locator': locator, 'why': why ?? ''},
+          ),
         );
         _diagnostics.log(notice.event);
         _app.reportNotice(notice);
@@ -1013,7 +1023,19 @@ class _WebworkAppState extends State<WebworkApp> {
       },
       home: WebworkAppScope(
         state: _app,
-        child: const Scaffold(body: SafeArea(child: WebworkShell())),
+        // Once above the shell: a rebuild when the texts or the grades change.
+        // The shell is constructed in its package's scope, where the root
+        // mounts its texts and declarations.
+        child: WebworkResourcesScope(
+          child: Scaffold(
+            body: SafeArea(
+              child: webworkInPackageScope(
+                'tom_webwork_ui',
+                () => const WebworkShell(),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

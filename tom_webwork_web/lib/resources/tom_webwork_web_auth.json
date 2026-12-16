@@ -1,0 +1,17 @@
+{
+  "tom_webwork_web": {
+    "icsPaste": {
+      "pasteDialog": {
+        "tags": [
+          "edit"
+        ]
+      },
+      "cancelButton": {},
+      "importButton": {
+        "tags": [
+          "edit"
+        ]
+      }
+    }
+  }
+}

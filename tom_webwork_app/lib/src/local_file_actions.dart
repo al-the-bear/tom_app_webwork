@@ -10,6 +10,11 @@ import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import 'texts.dart';
+
+/// This application's own texts.
+TomTexts get _texts => webworkAppTexts();
+
 /// The platform's own file dialogs, behind one seam so a test can stand in
 /// for them — `file_selector` is a platform channel, which a widget test
 /// cannot answer.
@@ -133,8 +138,11 @@ class WebworkLocalFileActions
   @override
   Future<void> newDocument(BuildContext context) => runWebworkCreate(
     context,
-    pickLocator: (context, request) =>
-        _pickSaveLocation(context, request, dialogTitle: 'New document'),
+    pickLocator: (context, request) => _pickSaveLocation(
+      context,
+      request,
+      dialogTitle: _texts.text('files.newDocumentTitleText.label'),
+    ),
     newId: _uuid.v4,
     onCreated: remember,
   );
@@ -147,8 +155,11 @@ class WebworkLocalFileActions
     await runWebworkSaveAs(
       context,
       locator: locator,
-      pickLocator: (context, request) =>
-          _pickSaveLocation(context, request, dialogTitle: 'Save as'),
+      pickLocator: (context, request) => _pickSaveLocation(
+        context,
+        request,
+        dialogTitle: _texts.text('files.saveAsTitleText.label'),
+      ),
       onSaved: remember,
     );
   }

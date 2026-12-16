@@ -120,10 +120,17 @@ dependencies:
   # D33 §3.6: pinned exactly, because the editor reaches analyzer internals.
   analyzer: 14.7.0
 
-dev_dependencies:
-  # The empty text provider the browser suite installs.
+  # The Tom widgets the root's own dialog is drawn with (their texts and
+  # grades by id).
+  tom_flutter_ui:
+    path: ../../tom_ai/core/tom_flutter_ui
+  # Tom Core's texts and authorization: TomTexts for the root's own texts,
+  # the catalogue the root installs before its first widget.
   tom_core_kernel_base:
     path: ../../tom_ai/core/tom_core_kernel_base
+
+dev_dependencies:
+  # The empty text provider the browser suite installs.
   # The protected value a password section's secret is, for the browser test
   # that saves and reopens one in a `.webwork.kdbx` (kpass2).
   tom_crypto: ^1.6.1

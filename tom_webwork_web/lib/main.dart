@@ -26,16 +26,27 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'generated/summary_scopes.g.dart';
 import 'src/annotation_stores.dart';
+import 'src/texts.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'src/repository_actions.dart';
 import 'src/unload_guard.dart';
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
+
+/// This application's own texts.
+TomTexts get _texts => webworkWebTexts();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // The texts the components read when they are constructed: the assembled
   // file of the packages this application mounts (buildkit :tom-resources).
   await webworkInstallTextResources('assets/resources/tom_webwork_web_en.json');
+  // The grades every component presents: the packages' defaults. Webwork
+  // ships no policy (webwork decision 05d_woneb2) and has no principal of
+  // Tom Core's, so the adapter's principal is null; a policy is one file
+  // (auth_policy.yaml beside buildkit.yaml) when teams bring roles.
+  await webworkInstallAuthorization(
+    'assets/resources/tom_webwork_web_auth.json',
+  );
   // The D35 §6 trail, opened before the first frame for the journal's reason:
   // a call made in the first frames must land in the persisted stream. A
   // namespace of its own, because opening the stream lists its medium.
@@ -190,7 +201,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
   late final WebworkSettingsStorageStatus _settingsStorage =
       WebworkSettingsStorageStatus(
         state: WebworkSettingsStorageState.passphraseRequired,
-        location: 'this browser (IndexedDB)',
+        location: _texts.text('settings.browserLocationText.label'),
         onUnlock: _unlockSettings,
         passphraseExists: () => _settings.containerExists(),
         onReplacePassphrase: _replaceSettings,
@@ -258,7 +269,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     _signIn = TomSignIn(
       host: TomGitHubStorage.host,
       keeper: _tokens,
-      sessionNote: _tabOnlyNote,
+      sessionNote: _texts.text('signIn.tabOnlyMessage.text'),
     );
     // Two backends, GitHub and git on a server. Not "the desktop list minus
     // the local ones" — D3 §5's web row is its own list, and a root says what
@@ -405,8 +416,6 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     () => _unlocked ? _settings : null,
   );
 
-  static const _tabOnlyNote = 'Kept for this tab only; a reload signs you out.';
-
   /// Says once, at start, that the settings exist and are locked — the one
   /// moment a returning user needs to hear it. A first visit has no
   /// container and nothing to say; the banner offers to choose a passphrase.
@@ -432,10 +441,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       operation: 'settings.passphrase.required',
       level: TomDiagnosticLevel.info,
       fields: {'locator': webworkBrowserSettingsLocator},
-      message:
-          'Your settings in this browser are locked. Unlock them from '
-          'the Settings area with your settings passphrase; until then '
-          'Webwork runs on its defaults.',
+      message: _texts.text('settings.lockedMessage.text'),
     );
     _diagnostics.log(notice.event);
     _app.reportNotice(notice);
@@ -530,7 +536,19 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       },
       home: WebworkAppScope(
         state: _app,
-        child: const Scaffold(body: SafeArea(child: WebworkShell())),
+        // Once above the shell: a rebuild when the texts or the grades change.
+        // The shell is constructed in its package's scope, where the root
+        // mounts its texts and declarations.
+        child: WebworkResourcesScope(
+          child: Scaffold(
+            body: SafeArea(
+              child: webworkInPackageScope(
+                'tom_webwork_ui',
+                () => const WebworkShell(),
+              ),
+            ),
+          ),
+        ),
       ),
     ),
   );

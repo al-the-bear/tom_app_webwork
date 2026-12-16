@@ -15,10 +15,16 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:tom_core_storage/settings.dart';
+import 'package:tom_flutter_ui/tom_flutter_ui.dart'
+    show TomAlertDialog, TomFilledButton, TomTextButton;
 import 'package:tom_host_ui/web.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'download.dart';
+import 'texts.dart';
+
+/// This application's own texts.
+TomTexts get _texts => webworkWebTexts();
 
 /// Why a browser cannot reach the git repository at [repository], or null.
 ///
@@ -30,12 +36,10 @@ import 'download.dart';
 String? webworkBrowserGitProblem(Uri repository) {
   final host = repository.host.toLowerCase();
   if (host == 'github.com' || host.endsWith('.github.com')) {
-    return 'A browser cannot reach GitHub\'s git endpoints. Use "A GitHub '
-        'repository…", which reaches the same repository through GitHub\'s '
-        'API.';
+    return _texts.text('git.githubEndpointsMessage.text');
   }
   if (repository.isScheme('file')) {
-    return 'A browser cannot open a repository on this computer.';
+    return _texts.text('git.localRepositoryMessage.text');
   }
   return null;
 }
@@ -84,8 +88,11 @@ class WebworkRepositoryActions
   @override
   Future<void> newDocument(BuildContext context) => runWebworkCreate(
     context,
-    pickLocator: (context, request) =>
-        _pickNewLocator(context, request, title: 'New document'),
+    pickLocator: (context, request) => _pickNewLocator(
+      context,
+      request,
+      title: _texts.text('files.newDocumentTitleText.label'),
+    ),
     newId: newId,
     onCreated: _remember,
   );
@@ -97,8 +104,11 @@ class WebworkRepositoryActions
     await runWebworkSaveAs(
       context,
       locator: locator,
-      pickLocator: (context, request) =>
-          _pickNewLocator(context, request, title: 'Save as on GitHub'),
+      pickLocator: (context, request) => _pickNewLocator(
+        context,
+        request,
+        title: _texts.text('files.saveAsTitleText.label'),
+      ),
       onSaved: _remember,
     );
   }
@@ -316,34 +326,39 @@ class _PasteDialogState extends State<_PasteDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Paste an iCalendar (.ics)'),
-    content: SizedBox(
-      width: 520,
-      child: TextField(
-        key: const Key('webwork-web-ics'),
-        controller: _controller,
-        autofocus: true,
-        maxLines: 12,
-        decoration: const InputDecoration(
-          border: OutlineInputBorder(),
-          hintText: 'BEGIN:VCALENDAR…',
+  // The root's own dialog, constructed under the root's scope: its texts
+  // and grades are `tom_webwork_web.icsPaste.*`.
+  Widget build(BuildContext context) => webworkInPackageScope(
+    webworkWebPackage,
+    () => TomAlertDialog(
+      tomId: 'icsPaste.pasteDialog',
+      content: SizedBox(
+        width: 520,
+        child: TextField(
+          key: const Key('webwork-web-ics'),
+          controller: _controller,
+          autofocus: true,
+          maxLines: 12,
+          decoration: const InputDecoration(
+            border: OutlineInputBorder(),
+            hintText: 'BEGIN:VCALENDAR…',
+          ),
         ),
       ),
+      actions: [
+        TomTextButton(
+          tomId: 'icsPaste.cancelButton',
+          onPressed: () => Navigator.pop(context),
+        ),
+        TomFilledButton(
+          key: const Key('webwork-web-ics-confirm'),
+          tomId: 'icsPaste.importButton',
+          onPressed: () {
+            final text = _controller.text.trim();
+            Navigator.pop(context, text.isEmpty ? null : text);
+          },
+        ),
+      ],
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        key: const Key('webwork-web-ics-confirm'),
-        onPressed: () {
-          final text = _controller.text.trim();
-          Navigator.pop(context, text.isEmpty ? null : text);
-        },
-        child: const Text('Import'),
-      ),
-    ],
   );
 }

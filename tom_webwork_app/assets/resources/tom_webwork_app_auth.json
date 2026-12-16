@@ -1,5 +1,6 @@
 {
   "catalogue": {
+    "tom_webwork_app": {},
     "tom_board_ui": {
       "common": {
         "cancelButton": {}

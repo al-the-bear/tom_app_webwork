@@ -1,4 +1,60 @@
 {
+  "tom_webwork_web": {
+    "settings": {
+      "browserLocationText": {
+        "label": "this browser (IndexedDB)"
+      },
+      "lockedMessage": {
+        "text": "Your settings in this browser are locked. Unlock them from the Settings area with your settings passphrase; until then Webwork runs on its defaults."
+      }
+    },
+    "signIn": {
+      "tabOnlyMessage": {
+        "text": "Kept for this tab only; a reload signs you out."
+      }
+    },
+    "annotations": {
+      "noBackendMessage": {
+        "text": "no storage backend in the browser build can reach ${folder}"
+      },
+      "plaintextNeedsFolderMessage": {
+        "text": "a plaintext collaboration file needs a folder on a file system, which the browser build does not have — set the encrypted form for this location, or keep its annotations in GitHub Issues"
+      },
+      "noRepositoryMessage": {
+        "text": "the locator names no owner/repository"
+      },
+      "noTokenMessage": {
+        "text": "no GitHub token for this session — use \"Sign in\" on the status line, then reopen the folder"
+      }
+    },
+    "git": {
+      "githubEndpointsMessage": {
+        "text": "A browser cannot reach GitHub's git endpoints. Use \"A GitHub repository…\", which reaches the same repository through GitHub's API."
+      },
+      "localRepositoryMessage": {
+        "text": "A browser cannot open a repository on this computer."
+      }
+    },
+    "files": {
+      "newDocumentTitleText": {
+        "label": "New document"
+      },
+      "saveAsTitleText": {
+        "label": "Save as on GitHub"
+      }
+    },
+    "icsPaste": {
+      "pasteDialog": {
+        "title": "Paste an iCalendar (.ics)"
+      },
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "importButton": {
+        "label": "Import"
+      }
+    }
+  },
   "tom_board_ui": {
     "common": {
       "cancelButton": {

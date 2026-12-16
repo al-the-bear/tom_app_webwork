@@ -1,5 +1,20 @@
 {
   "catalogue": {
+    "tom_webwork_web": {
+      "icsPaste": {
+        "pasteDialog": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "cancelButton": {},
+        "importButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      }
+    },
     "tom_board_ui": {
       "common": {
         "cancelButton": {}

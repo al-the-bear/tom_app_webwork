@@ -60,7 +60,15 @@ print, an AI request) `export`.
 - `test/auth_coverage_test.dart` calls `expectWebworkAuthCoverage` with the
   shared carriers of `tom_webwork_testkit` ([i18n.md](i18n.md) § Tests).
 - The roots assemble the authorization file with `buildkit :tom-resources`
-  and install it before the first widget; which policy a root ships is
-  `05d_woneb2`'s question.
+  and install it before the first widget with `webworkInstallAuthorization`
+  (`tom_webwork_ui`); `WebworkResourcesScope`, once above the shell, holds
+  the `TomAuthorizationScope` that rebuilds it on `TomAuthorization.refresh()`.
+- **No policy** (webwork decision `05d_woneb2`): Webwork is single-user and
+  has no principal of Tom Core's, so every element has its package default.
+  A policy is one `auth_policy.yaml` beside a root's `buildkit.yaml` when
+  teams bring roles (wave 1b2) or the web version runs on a server; the
+  adapter is installed already, with a principal callback for then.
+- Each root's `test/woneb2_texts_and_grades_test.dart` grades one element
+  `none` through the installed adapter and sees it gone.
 
 <!-- markdownlint-disable-file MD013 -->

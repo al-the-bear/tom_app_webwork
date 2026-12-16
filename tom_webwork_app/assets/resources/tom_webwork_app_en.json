@@ -1,4 +1,25 @@
 {
+  "tom_webwork_app": {
+    "launch": {
+      "keyNeededMessage": {
+        "text": "It needs its key, and a launch does not ask for one; open it to enter the key."
+      },
+      "tokenNeededMessage": {
+        "text": "It needs an access token, and a launch does not ask for one; open it to enter the token."
+      },
+      "notOpenedMessage": {
+        "text": "\"${locator}\" was not opened at launch. ${why}"
+      }
+    },
+    "files": {
+      "newDocumentTitleText": {
+        "label": "New document"
+      },
+      "saveAsTitleText": {
+        "label": "Save as"
+      }
+    }
+  },
   "tom_board_ui": {
     "common": {
       "cancelButton": {

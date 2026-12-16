@@ -1321,7 +1321,7 @@ packages:
     source: path
     version: "1.19.0"
   tom_core_kernel_base:
-    dependency: "direct dev"
+    dependency: "direct main"
     description:
       path: "../../tom_ai/core/tom_core_kernel_base"
       relative: true
@@ -1444,7 +1444,7 @@ packages:
     source: path
     version: "0.2.1"
   tom_flutter_ui:
-    dependency: transitive
+    dependency: "direct dev"
     description:
       path: "../../tom_ai/core/tom_flutter_ui"
       relative: true

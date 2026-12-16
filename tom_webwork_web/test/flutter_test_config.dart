@@ -1,8 +1,10 @@
 // `flutter test` runs `testExecutable` before every suite of this package:
-// it installs the application's assembled texts (buildkit :tom-resources,
-// assets/resources/tom_webwork_web_en.json) before each test, as lib/main.dart
-// does before the first widget (the workspace guideline i18n.md, sections 7
-// and 8). A test that installs texts of its own replaces them for itself.
+// it installs the application's assembled texts and authorization file
+// (buildkit :tom-resources, assets/resources/tom_webwork_web_en.json and
+// tom_webwork_web_auth.json) before each test, as lib/main.dart does before
+// the first widget (the workspace guidelines i18n.md section 8 and
+// ui_authorization.md section 7). A test that installs its own replaces them
+// for itself.
 //
 // On the VM only: the browser suite under test/browser runs on Chrome
 // (`flutter test --platform chrome`), where the test asset bundle is not
@@ -17,16 +19,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
     show TomTextResourceProvider;
 import 'package:tom_webwork_ui/tom_webwork_ui.dart'
-    show webworkInstallTextResources;
+    show webworkInstallAuthorization, webworkInstallTextResources;
 
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   if (!kIsWeb) {
     TestWidgetsFlutterBinding.ensureInitialized();
-    setUp(
-      () => webworkInstallTextResources(
+    setUp(() async {
+      await webworkInstallTextResources(
         'assets/resources/tom_webwork_web_en.json',
-      ),
-    );
+      );
+      await webworkInstallAuthorization(
+        'assets/resources/tom_webwork_web_auth.json',
+      );
+    });
   } else {
     setUp(
       () => TomTextResourceProvider.setAppResourceProvider(

@@ -120,11 +120,15 @@ dependencies:
   # moved only as a deliberate, tested change — never as a transitive float.
   analyzer: 14.7.0
 
-dev_dependencies:
-  # TomScope: the goldens raise a module's dialog under the scope the root
-  # mounts it at.
+  # Tom Core's texts and authorization: TomTexts for the root's own texts,
+  # the catalogue the root installs before its first widget.
   tom_core_kernel_base:
     path: ../../tom_ai/core/tom_core_kernel_base
+
+dev_dependencies:
+  # The Tom widget the grade test pumps (woneb2_texts_and_grades_test).
+  tom_flutter_ui:
+    path: ../../tom_ai/core/tom_flutter_ui
   # The board model, which the boards end-to-end test builds a board in.
   tom_board:
     path: ../../tom_ai/modules/tom_board
