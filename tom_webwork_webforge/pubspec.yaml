@@ -67,6 +67,10 @@ dependencies:
   # permitted direction.
   tom_specs_editor:
     path: ../../tom_ai/modules_forge/tom_specs_editor
+  # The drop target for files dragged in from the operating system (D2 §2.5),
+  # handed to the module as its fileDrop.
+  tom_webwork_file_drop:
+    path: ../../tom_ai/modules_forge/tom_webwork_file_drop
   # Webwork in Forge: WebworkForgeModule, which adds the Webwork full-screen
   # application, and the settings opener over this application's directory.
   tom_webwork_forge:

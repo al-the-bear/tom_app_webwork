@@ -12,7 +12,8 @@
 ///   whose editors and views Forge's applications open too.
 /// - **The process-level choices** a composition root makes: where this
 ///   application's device data lives, the D13 transports, the D33 script
-///   editor, the D34 formula backend and the D35 audit stream.
+///   editor, the D34 formula backend, the D35 audit stream and the drop
+///   target for files dragged in from the operating system (D2 §2.5).
 ///
 /// The quest applications are Forge's own (`ForgeSuite.questsModule`): Webforge
 /// has them as every app built on Forge does, and adds nothing for them.
@@ -27,6 +28,7 @@ import 'package:tom_core_storage/settings.dart';
 import 'package:tom_forge_app/forge_suite.dart';
 import 'package:tom_specs_editor/tom_specs_editor.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_webwork_file_drop/tom_webwork_file_drop.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'package:tom_webwork_views/tom_webwork_views.dart';
@@ -79,6 +81,7 @@ List<ForgeSuiteExtension> webforgeExtensions({
         scriptEditor: scriptEditor,
         auditLog: auditLog,
         formulaBackend: formulaBackend,
+        fileDrop: webworkFileDrop,
       ),
     ],
     fileEditorAlternatives: (_) => [webforgeTomSpecsEditor()],
@@ -104,8 +107,7 @@ ForgeFileEditorAlternative webforgeTomSpecsEditor({
     build: (uri, shell) => SpecFileEditor(
       uri: uri,
       fileSystem: shell.fileSystem,
-      model: loaded ??= (model ??
-              () => loadSpecModelFromAsset())(),
+      model: loaded ??= (model ?? () => loadSpecModelFromAsset())(),
     ),
   );
 }
@@ -163,8 +165,9 @@ class WebforgeLaunch {
     if (!Platform.isWindows) return File(path).absolute.path;
     final windows = path.replaceAll('/', r'\');
     if (windows.startsWith(r'\') && !windows.startsWith(r'\\')) {
-      final drive =
-          RegExp(r'^[A-Za-z]:').firstMatch(Directory.current.path)?.group(0);
+      final drive = RegExp(
+        r'^[A-Za-z]:',
+      ).firstMatch(Directory.current.path)?.group(0);
       if (drive != null) return '$drive$windows';
     }
     return File(windows).absolute.path;

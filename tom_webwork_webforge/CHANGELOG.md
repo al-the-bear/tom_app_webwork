@@ -2,6 +2,8 @@
 
 ## 0.1.0
 
+- Takes dropped files: `tom_webwork_file_drop`'s target is handed to the Webwork module, so a file dragged onto a section becomes an item (webwork 05a_woneb16).
+
 - The `tom_webwork_ui` texts are mounted (webwork 05a_woneb14).
 - `tom_storage_ui` mounted (`tom-resources:`): the location picker, the
   GitHub and git dialogs, the storage step's report and save as read their
