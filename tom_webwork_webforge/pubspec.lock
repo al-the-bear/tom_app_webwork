@@ -2052,7 +2052,7 @@ packages:
       path: "../../tom_ai/modules_forge/tom_md_browser_editor"
       relative: true
     source: path
-    version: "0.6.0"
+    version: "0.6.1"
   tom_md_docspecs:
     dependency: transitive
     description:
@@ -2180,7 +2180,7 @@ packages:
       path: "../../tom_ai/ai_build/tom_som_dart_runtime"
       relative: true
     source: path
-    version: "1.32.0"
+    version: "1.32.1"
   tom_som_dart_v0:
     dependency: transitive
     description:
