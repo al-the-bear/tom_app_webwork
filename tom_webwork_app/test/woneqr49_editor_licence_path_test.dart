@@ -26,7 +26,7 @@ import 'package:tom_test_support/roots.dart';
 
 void main() {
   group('WONEQR49-2 — D33 §3.6 the editor path is licensed', () {
-    test('WONEQR49-2a: every package on the script editor\'s transitive path '
+    test('WONEQR49-2-A: every package on the script editor\'s transitive path '
         'carries a permissive LICENSE', () {
       final packages = tomResolvedPackages('tom_webwork_app');
       final path = tomLinkedPackages('tom_dart_analysis', packages);
@@ -66,7 +66,7 @@ void main() {
       );
     });
 
-    test('WONEQR49-2b: a package with no LICENSE, and one under a copyleft '
+    test('WONEQR49-2-B: a package with no LICENSE, and one under a copyleft '
         'licence, each fail by name', () {
       // The audit is the thing under test, so it is handed a path built here,
       // in the workspace's scratch folder, for the life of the test.

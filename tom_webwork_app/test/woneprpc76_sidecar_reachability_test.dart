@@ -203,7 +203,7 @@ void main() {
   group('WONEQR48-7 a github: folder cannot hold the plaintext form (D11 '
       '§2.1, §4.2, §7.1)', () {
     test(
-        'WONEQR48-7a: a plaintext file the repository ALREADY holds is '
+        'WONEQR48-7-A: a plaintext file the repository ALREADY holds is '
         'refused too — discovery does not get round the rule [1004]',
         () async {
       // C76-01 covers the default (encrypted) and C76-04 a configured
@@ -228,7 +228,7 @@ void main() {
     });
 
     test(
-        'WONEQR48-7b: with no file and no preference the form is the '
+        'WONEQR48-7-B: with no file and no preference the form is the '
         'encrypted one [1004]', () async {
       final result = await factoryWith(
         backends: [const TomLocalFileSystemStorage(), _GitHubShapedStorage()],

@@ -117,7 +117,7 @@ void main() {
     );
   }
 
-  testWidgets('WONEQR51-1a: a pin stored in the settings container reaches '
+  testWidgets('WONEQR51-1-A: a pin stored in the settings container reaches '
       'the transport once the settings load', (tester) async {
     final secrets = TomInMemorySecretStore();
     await tester.runAsync(() => seedPin(secrets, 'webwork'));
@@ -152,7 +152,7 @@ void main() {
     );
   });
 
-  testWidgets('WONEQR51-1b: changing the pin rebuilds the selector over the '
+  testWidgets('WONEQR51-1-B: changing the pin rebuilds the selector over the '
       'new workspace; a change that is not the pin does not', (tester) async {
     final run = await launch(tester, TomInMemorySecretStore());
     expect(

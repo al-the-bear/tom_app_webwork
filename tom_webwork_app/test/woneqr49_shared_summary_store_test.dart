@@ -55,7 +55,7 @@ WebworkDocument _document() => WebworkDocument.of(rootId: _idRoot, sections: [
 
 void main() {
   testWidgets(
-    'WONEQR49-3a: two script sections open side by side analyse over the one '
+    'WONEQR49-3-A: two script sections open side by side analyse over the one '
     'parsed store start-up registered',
     (tester) async {
       tester.view.physicalSize = const Size(2000, 1200);

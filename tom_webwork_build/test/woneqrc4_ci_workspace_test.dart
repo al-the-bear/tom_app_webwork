@@ -183,7 +183,7 @@ void main() {
       expect(File(p.join(core.directory, 'pubspec.yaml')).existsSync(), isTrue);
     });
 
-    test('WONEQRC4-5b: the AI server package is found through '
+    test('WONEQRC4-5-B: the AI server package is found through '
         'tom_webwork_ai\'s path dependency', () {
       final dir = ws.agentSdkDir();
       expect(p.basename(dir), 'tom_core_agentic');

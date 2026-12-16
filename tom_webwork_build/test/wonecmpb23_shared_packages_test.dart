@@ -179,7 +179,8 @@ void main() {
           'tom_core_storage',
           'tom_git',
           'tom_core_sync',
-          'tom_query',
+          // tom_query is taken from pub.dev (^0.2.0), so it is no path
+          // dependency and :shared does not run it.
           'tom_formula',
           'tom_calendar_model',
           'tom_llm',

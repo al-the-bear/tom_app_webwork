@@ -29,7 +29,7 @@ String get _app => '${tomFindRepositoryRoot().path}/tom_webwork_app';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   group('WONEQR50-4 the runners answer the rich clipboard', () {
-    test('WONEQR50-4c: the Linux and Windows runners register the channel, '
+    test('WONEQR50-4-C: the Linux and Windows runners register the channel, '
         'the method and both arguments, and build the native half [1004]',
         () {
       String read(String path) => File('$_example/$path').readAsStringSync();
@@ -52,7 +52,7 @@ void main() {
           contains('webwork_clipboard_win32.cpp'));
     });
 
-    test('WONEQR50-4d: the native clipboard code is the standalone app\'s, '
+    test('WONEQR50-4-D: the native clipboard code is the standalone app\'s, '
         'byte for byte, so the two cannot drift [1004]', () {
       for (final path in const [
         'linux/runner/webwork_clipboard_gtk.cc',

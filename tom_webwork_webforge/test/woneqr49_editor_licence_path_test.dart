@@ -23,7 +23,7 @@ import 'package:tom_test_support/licence_audit.dart';
 void main() {
   group('WONEQR49-2 — D33 §3.6 the editor path is licensed', () {
     test(
-        'WONEQR49-2a: every package on the script editor\'s transitive path '
+        'WONEQR49-2-A: every package on the script editor\'s transitive path '
         'carries a permissive LICENSE', () {
       final packages = tomResolvedPackages('tom_webwork_webforge');
       final path = tomLinkedPackages('tom_dart_analysis', packages);
