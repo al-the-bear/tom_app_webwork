@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- Attachments open in a new tab and save as a download; a file dropped on a tab becomes a section (`tom_webwork_file_drop`); the `tom_webwork_ui` texts are mounted (webwork 05a_woneb14).
 - `tom_storage_ui` mounted (`tom-resources:`): the location picker, the
   GitHub and git dialogs, the storage step's report and save as read their
   texts there.

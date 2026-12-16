@@ -44,7 +44,8 @@ class WebworkRepositoryActions
     implements
         WebworkShellActions,
         WebworkLocationBrowser,
-        WebworkLocationPicker {
+        WebworkLocationPicker,
+        WebworkAttachmentActions {
   final WebworkAppState app;
 
   /// Mints root section ids for new documents. A parameter so a test can make
@@ -213,6 +214,23 @@ class WebworkRepositoryActions
       pickFile: () => _pasteIcs(context),
     );
   }
+
+  /// D2 §2.5 in a browser: the file in a new tab, where the browser's own
+  /// handler for the type shows it.
+  @override
+  Future<void> openExternally(WebworkAttachmentFile file) async {
+    if (!openBytesInTab(bytes: file.bytes, mimeType: file.mimeType)) {
+      throw StateError('the browser did not open a tab for ${file.name}');
+    }
+  }
+
+  /// D2 §2.5 in a browser: *Save as* is a download.
+  @override
+  Future<String?> saveAs(WebworkAttachmentFile file) async => downloadBytes(
+    fileName: file.name,
+    bytes: file.bytes,
+    mimeType: file.mimeType,
+  );
 
   @override
   Future<void> exportICalendar(BuildContext context) async {

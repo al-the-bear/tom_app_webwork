@@ -2,7 +2,9 @@
 /// a `download` attribute over a blob URL.
 library;
 
+import 'dart:async';
 import 'dart:js_interop';
+import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
@@ -29,4 +31,31 @@ String? downloadTextFileImpl({
   // life of the document.
   web.URL.revokeObjectURL(url);
   return fileName;
+}
+
+String? downloadBytesImpl({
+  required String fileName,
+  required Uint8List bytes,
+  required String mimeType,
+}) {
+  final url = web.URL.createObjectURL(
+    web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: mimeType)),
+  );
+  (web.document.createElement('a') as web.HTMLAnchorElement
+        ..href = url
+        ..download = fileName)
+      .click();
+  web.URL.revokeObjectURL(url);
+  return fileName;
+}
+
+bool openBytesInTabImpl({required Uint8List bytes, required String mimeType}) {
+  final url = web.URL.createObjectURL(
+    web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: mimeType)),
+  );
+  final opened = web.window.open(url, '_blank');
+  // Kept alive for a minute: the new tab reads the blob after this returns,
+  // and revoking at once would show it an empty page.
+  Timer(const Duration(minutes: 1), () => web.URL.revokeObjectURL(url));
+  return opened != null;
 }

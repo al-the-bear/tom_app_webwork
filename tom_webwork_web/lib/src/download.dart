@@ -11,6 +11,8 @@
 /// anything.
 library;
 
+import 'dart:typed_data';
+
 import 'download_stub.dart'
     if (dart.library.js_interop) 'download_web.dart';
 
@@ -26,3 +28,18 @@ String? downloadTextFile({
       content: content,
       mimeType: mimeType,
     );
+
+/// Offers [bytes] to the user as a download named [fileName] — an
+/// attachment's *Save as* (D2 §2.5) — returning the name when the download was
+/// started and null when this process cannot.
+String? downloadBytes({
+  required String fileName,
+  required Uint8List bytes,
+  required String mimeType,
+}) => downloadBytesImpl(fileName: fileName, bytes: bytes, mimeType: mimeType);
+
+/// Opens [bytes] in a new browser tab — an attachment's *Open externally*
+/// (D2 §2.5): the browser's own handler for the type shows it. Answers whether
+/// the tab was opened.
+bool openBytesInTab({required Uint8List bytes, required String mimeType}) =>
+    openBytesInTabImpl(bytes: bytes, mimeType: mimeType);

@@ -1304,5 +1304,58 @@
         "label": "Delete appointment"
       }
     }
+  },
+  "tom_webwork_ui": {
+    "attachment": {
+      "typeText": {
+        "label": "${type}"
+      },
+      "factsText": {
+        "label": "${type} · ${size}"
+      },
+      "bytesMessage": {
+        "one": "1 byte",
+        "other": "${count} bytes"
+      },
+      "kilobytesText": {
+        "label": "${count} KB"
+      },
+      "megabytesText": {
+        "label": "${count} MB"
+      },
+      "noEditorText": {
+        "label": "No editor in this build opens ${type}. The file is kept exactly as it was added, and saved unchanged."
+      },
+      "unknownTypeText": {
+        "label": "This section was written by a version of Webwork that knows the type \"${type}\". It is kept exactly as it was read, and saved unchanged."
+      },
+      "noActionsText": {
+        "label": "This build can neither open nor save files."
+      },
+      "openExternallyButton": {
+        "label": "Open externally"
+      },
+      "saveAsButton": {
+        "label": "Save as…"
+      },
+      "openFailedText": {
+        "label": "The file could not be opened: ${reason}"
+      },
+      "savedText": {
+        "label": "Saved as ${where}"
+      },
+      "saveFailedText": {
+        "label": "The file could not be saved: ${reason}"
+      }
+    },
+    "drop": {
+      "addFilesText": {
+        "label": "Add files"
+      },
+      "addedMessage": {
+        "one": "Added \"${name}\"",
+        "other": "Added ${count} files, the first \"${name}\""
+      }
+    }
   }
 }

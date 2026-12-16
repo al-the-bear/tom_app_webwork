@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- The `tom_webwork_ui` texts are mounted (webwork 05a_woneb14).
 - `tom_storage_ui` mounted (`tom-resources:`): the location picker, the
   GitHub and git dialogs, the storage step's report and save as read their
   texts there.

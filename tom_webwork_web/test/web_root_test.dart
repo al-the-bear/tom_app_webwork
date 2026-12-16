@@ -150,7 +150,7 @@ void main() {
       WebworkBodyKind.calendar,
     ]) {
       expect(
-        registry.hasBuilderFor(type),
+        registry.hasBuilderFor(type.bodyType),
         isTrue,
         reason: '${type.name} must render in the browser build too',
       );

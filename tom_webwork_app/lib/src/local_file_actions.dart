@@ -77,7 +77,8 @@ class WebworkLocalFileActions
         WebworkLocationBrowser,
         WebworkLocationPicker,
         TomKeyFilePicker,
-        WebworkExecutablePicker {
+        WebworkExecutablePicker,
+        WebworkAttachmentActions {
   final WebworkAppState app;
   final Uuid _uuid;
 
@@ -368,6 +369,20 @@ class WebworkLocalFileActions
     );
     if (location == null) return null;
     await File(location.path).writeAsString(ics, encoding: utf8, flush: true);
+    return location.path;
+  }
+
+  @override
+  Future<void> openExternally(WebworkAttachmentFile file) =>
+      webworkDesktopOpenExternally(file);
+
+  /// Runs the native save panel and writes the attachment's exact bytes
+  /// there (D2 §2.5).
+  @override
+  Future<String?> saveAs(WebworkAttachmentFile file) async {
+    final location = await getSaveLocation(suggestedName: file.name);
+    if (location == null) return null;
+    await File(location.path).writeAsBytes(file.bytes, flush: true);
     return location.path;
   }
 

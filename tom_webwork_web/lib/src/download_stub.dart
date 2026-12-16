@@ -6,9 +6,21 @@
 /// refused, so the caller has one case to handle rather than two.
 library;
 
+import 'dart:typed_data';
+
 String? downloadTextFileImpl({
   required String fileName,
   required String content,
   required String mimeType,
 }) =>
     null;
+
+String? downloadBytesImpl({
+  required String fileName,
+  required Uint8List bytes,
+  required String mimeType,
+}) =>
+    null;
+
+bool openBytesInTabImpl({required Uint8List bytes, required String mimeType}) =>
+    false;

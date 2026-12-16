@@ -21,6 +21,7 @@ import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 // The settings binding and the collaboration sync units the desktop roots
 // use, from the entry point that needs no `dart:io`.
 import 'package:tom_webwork_desktop/portable.dart';
+import 'package:tom_webwork_file_drop/tom_webwork_file_drop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'generated/summary_scopes.g.dart';
@@ -367,6 +368,8 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       // unavailable, and both §2.3 transports are local processes a browser tab
       // cannot start.
     );
+    // D2 §2.5: a file dragged in from the operating system becomes an item.
+    _app.fileDrop = webworkFileDrop;
     _app.actions = WebworkRepositoryActions(
       _app,
       locations: _locations,

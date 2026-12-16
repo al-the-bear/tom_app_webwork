@@ -511,6 +511,20 @@
           ]
         }
       }
+    },
+    "tom_webwork_ui": {
+      "attachment": {
+        "openExternallyButton": {
+          "tags": [
+            "external"
+          ]
+        },
+        "saveAsButton": {
+          "tags": [
+            "external"
+          ]
+        }
+      }
     }
   }
 }

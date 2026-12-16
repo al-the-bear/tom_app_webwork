@@ -21,6 +21,7 @@ import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 import 'package:tom_core_agentic/agent_sdk.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
+import 'package:tom_webwork_file_drop/tom_webwork_file_drop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'generated/summary_scopes.g.dart';
@@ -669,6 +670,8 @@ class _WebworkAppState extends State<WebworkApp> {
     // D3 §6's forget scrubs every trace this root keeps for a location, so it
     // is built over all of them, read when the user asks — the key store is
     // replaced once the settings container opens.
+    // D2 §2.5: a file dragged in from the operating system becomes an item.
+    _app.fileDrop = webworkFileDrop;
     _app.actions = WebworkLocalFileActions(
       _app,
       forgetting: (locations) => TomLocationForgetting(

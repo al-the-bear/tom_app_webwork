@@ -84,6 +84,11 @@ tom-resources:
     # by tom_webwork_ui under its package name.
     - scope: tom_annotations_ui
       package: tom_annotations_ui
+    # The shell's own texts that have moved so far — the attachment view and
+    # the drop target (D2 §2.5), constructed by tom_webwork_ui under its
+    # package name.
+    - scope: tom_webwork_ui
+      package: tom_webwork_ui
     # The quest view (Forge's ForgeQuestView), shown in a pane tab by
     # tom_webwork_workspace under its package's name.
     - scope: tom_forge_quests

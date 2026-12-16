@@ -87,6 +87,9 @@ dependencies:
     path: ../../tom_ai/modules_forge/tom_webwork_scripts
   tom_webwork_ui:
     path: ../../tom_ai/modules_forge/tom_webwork_ui
+  # The drop target for files dragged in from the operating system (D2 §2.5).
+  tom_webwork_file_drop:
+    path: ../../tom_ai/modules_forge/tom_webwork_file_drop
   # KDBX storage: the settings container and its groups, the KDBX key
   # binding the document and collaboration providers are.
   tom_kdbx_store:
