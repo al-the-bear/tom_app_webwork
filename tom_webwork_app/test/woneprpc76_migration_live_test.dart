@@ -110,7 +110,9 @@ Future<int> _countIn(
           owner: owner,
           repo: repo,
           state: 'all',
-          labels: [TomIssueFormat(webworkCollaborationNames).anchorLabel(sectionId)],
+          labels: [
+            TomIssueFormat(webworkCollaborationNames).anchorLabel(sectionId),
+          ],
         );
         if (found.isNotEmpty) seen++;
       case _Index.marker:
@@ -154,9 +156,7 @@ void main() {
   }) {
     final controller = TomAnnotationController(
       scopeFor: webworkAnnotationScopeFor,
-      settings: TomCollaborationSettings(
-        backends: {scope ?? folder: backend},
-      ),
+      settings: TomCollaborationSettings(backends: {scope ?? folder: backend}),
       createStore: webworkAnnotationStores(
         // A default key, so the §4.2 encrypted sidecar — the only form a
         // remote folder can hold (woneprpc76) — can actually be opened.
@@ -226,8 +226,9 @@ void main() {
       await store.addTodo(
         sectionId,
         TomAnnotatedTodo(
-          todo: TomItem(id: _uuid.v4(), headline: 'Verify the retirement'),
-          envelope: TomAnnotationEnvelope(
+          item: TomItem(
+            id: _uuid.v4(),
+            headline: 'Verify the retirement',
             created: _t0,
             author: 'woneprpc76',
           ),
@@ -409,7 +410,10 @@ void main() {
       // over the same folder would be a second writer of the same labels.
       final roundTripFolder = 'github:${config.repo}/woneprpd96-$run';
       final roundTripLocator = '$roundTripFolder/handbook.webwork.kdbx';
-      final scope = TomAnnotationScope(names: webworkCollaborationNames, roundTripFolder);
+      final scope = TomAnnotationScope(
+        names: webworkCollaborationNames,
+        roundTripFolder,
+      );
       final sections = [for (var i = 0; i < 3; i++) _uuid.v4()];
 
       // The storage the factory itself resolves for this folder, held here
@@ -631,11 +635,11 @@ void main() {
             'the retired one was discovered and served again',
       );
       for (final sectionId in sections) {
-        expect(
-          returnedCounts[sectionId],
-          (comments: 1, todos: 1, appointments: 1),
-          reason: 'section $sectionId came back with every kind',
-        );
+        expect(returnedCounts[sectionId], (
+          comments: 1,
+          todos: 1,
+          appointments: 1,
+        ), reason: 'section $sectionId came back with every kind');
       }
       expect(
         containerAfterReturn,

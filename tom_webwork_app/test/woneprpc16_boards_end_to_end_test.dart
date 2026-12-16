@@ -45,65 +45,71 @@ const _boardCodec = WebworkBoardCodec();
 /// The board carries a **manual** column pinning the item the test drags, so
 /// the drop writes two bodies — the item's section and the board's — which is
 /// what makes "one undo entry" a claim worth checking rather than a tautology.
-WebworkDocument _documentA() => WebworkDocument.of(rootId: _idRootA, sections: [
-  WebworkSection(
-    id: _idRootA,
-    headline: 'Sprint',
-    type: WebworkBodyKind.container,
-    children: const [
-      WebworkChild(ref: WebworkRef(sectionId: _idTodosA)),
-      WebworkChild(ref: WebworkRef(sectionId: _idBoardA)),
-    ],
-  ),
-  WebworkSection(
-    id: _idTodosA,
-    headline: 'Sprint items',
-    type: WebworkBodyKind.list,
-    children: webworkInlineItems([
+WebworkDocument _documentA() => WebworkDocument.of(
+  rootId: _idRootA,
+  sections: [
+    WebworkSection(
+      id: _idRootA,
+      headline: 'Sprint',
+      type: WebworkBodyKind.container,
+      children: const [
+        WebworkChild(ref: WebworkRef(sectionId: _idTodosA)),
+        WebworkChild(ref: WebworkRef(sectionId: _idBoardA)),
+      ],
+    ),
+    WebworkSection(
+      id: _idTodosA,
+      headline: 'Sprint items',
+      type: WebworkBodyKind.list,
+      children: webworkInlineItems([
         {'id': 'i1', 'title': 'Write the spec', 'status': 'not-started'},
         {'id': 'i2', 'title': 'Ship it', 'status': 'not-started'},
         {'id': 'i3', 'title': 'Celebrate', 'status': 'completed'},
       ]),
-  ),
-  WebworkSection(
-    id: _idBoardA,
-    headline: 'Sprint board',
-    type: WebworkBodyKind.kanban,
-    content: const {
-      'columns': [
-        {
-          'name': 'Open',
-          'match': {'status': 'not-started'},
-        },
-        {
-          'name': 'Done',
-          'match': {'status': 'completed'},
-        },
-        {
-          'name': 'Focus',
-          'manual': true,
-          'order': ['#i1'],
-        },
-      ],
-    },
-  ),
-]);
+    ),
+    WebworkSection(
+      id: _idBoardA,
+      headline: 'Sprint board',
+      type: WebworkBodyKind.kanban,
+      content: const {
+        'columns': [
+          {
+            'name': 'Open',
+            'match': {'status': 'not-started'},
+          },
+          {
+            'name': 'Done',
+            'match': {'status': 'completed'},
+          },
+          {
+            'name': 'Focus',
+            'manual': true,
+            'order': ['#i1'],
+          },
+        ],
+      },
+    ),
+  ],
+);
 
 /// Document B: a second board, so the panel's cross-document listing is
 /// exercised in the real composition root and not only in the shell package.
-WebworkDocument _documentB() => WebworkDocument.of(rootId: _idRootB, sections: [
-  WebworkSection(
-    id: _idRootB,
-    headline: 'Runbook',
-    type: WebworkBodyKind.container,
-    children: const [WebworkChild(ref: WebworkRef(sectionId: _idBoardB))],
-  ),
-  WebworkSection(
-    id: _idBoardB,
-    headline: 'Ops board',
-    type: WebworkBodyKind.kanban,
-  ),
-]);
+WebworkDocument _documentB() => WebworkDocument.of(
+  rootId: _idRootB,
+  sections: [
+    WebworkSection(
+      id: _idRootB,
+      headline: 'Runbook',
+      type: WebworkBodyKind.container,
+      children: const [WebworkChild(ref: WebworkRef(sectionId: _idBoardB))],
+    ),
+    WebworkSection(
+      id: _idBoardB,
+      headline: 'Ops board',
+      type: WebworkBodyKind.kanban,
+    ),
+  ],
+);
 
 final class _MemoryStore extends TomAnnotationStoreBase {
   _MemoryStore(this.scope);
@@ -151,11 +157,11 @@ WebworkAppState _buildState({bool annotations = false}) {
 }
 
 Widget _host(WebworkAppState state) => MaterialApp(
-      home: WebworkAppScope(
-        state: state,
-        child: const Scaffold(body: SafeArea(child: WebworkShell())),
-      ),
-    );
+  home: WebworkAppScope(
+    state: state,
+    child: const Scaffold(body: SafeArea(child: WebworkShell())),
+  ),
+);
 
 /// Opens both documents and reveals the Boards area.
 Future<WebworkAppState> _openWorkspace(
@@ -192,9 +198,9 @@ Future<WebworkAppState> _openWorkspace(
 /// `find.text` matches the panel row as well as the card and the drag would
 /// start from whichever the tree happened to order first.
 Finder _inBoard(String text) => find.descendant(
-      of: find.byType(WebworkBoardView),
-      matching: find.text(text),
-    );
+  of: find.byType(WebworkBoardView),
+  matching: find.text(text),
+);
 
 Future<void> _dragTo(
   WidgetTester tester,
@@ -224,38 +230,38 @@ Future<void> _dragOnto(WidgetTester tester, Finder card, Finder target) =>
 /// the surface these tests set, and the alternative — a per-column key added to
 /// the widget for the benefit of a test — would be production API paying for
 /// test ergonomics.
-Future<void> _dragIntoColumn(
-  WidgetTester tester,
-  Finder card,
-  Finder header,
-) =>
+Future<void> _dragIntoColumn(WidgetTester tester, Finder card, Finder header) =>
     _dragTo(tester, card, tester.getCenter(header) + const Offset(0, 160));
 
-List<TomItem> _itemsOf(WebworkAppState app) =>
-    _todoCodec.listFromSection(
-      app.workspace.documents[_locatorA]!.sections[_idTodosA]!,
-    ).items;
+List<TomItem> _itemsOf(WebworkAppState app) => _todoCodec
+    .listFromSection(app.workspace.documents[_locatorA]!.sections[_idTodosA]!)
+    .items;
 
 Board _boardOf(WebworkAppState app) => _boardCodec.boardFromSection(
-      app.workspace.documents[_locatorA]!.sections[_idBoardA]!,
-    );
+  app.workspace.documents[_locatorA]!.sections[_idBoardA]!,
+);
 
 /// The manual column's pins, as the references a board body stores.
 List<String> _pins(WebworkAppState app) => [
-      for (final anchor in _boardOf(app).columns.last.order) anchor.encode(),
-    ];
+  for (final anchor in _boardOf(app).columns.last.order) anchor.encode(),
+];
 
 void main() {
   testWidgets('WONEPRPC16-1: the panel lists boards from every open document, '
       'and selecting one opens the REAL board', (tester) async {
     final app = await _openWorkspace(tester);
 
-    expect(find.byKey(const Key('webwork-boards-board-$_idBoardA')),
-        findsOneWidget);
-    expect(find.byKey(const Key('webwork-boards-board-$_idBoardB')),
-        findsOneWidget,
-        reason: 'a board in a document that is open but not active is the '
-            'whole reason the panel exists');
+    expect(
+      find.byKey(const Key('webwork-boards-board-$_idBoardA')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('webwork-boards-board-$_idBoardB')),
+      findsOneWidget,
+      reason:
+          'a board in a document that is open but not active is the '
+          'whole reason the panel exists',
+    );
 
     await tester.tap(find.byKey(const Key('webwork-boards-board-$_idBoardA')));
     await tester.pumpAndSettle();
@@ -276,8 +282,10 @@ void main() {
     await tester.tap(find.byKey(const Key('webwork-boards-board-$_idBoardA')));
     await tester.pumpAndSettle();
 
-    expect(_itemsOf(app).firstWhere((t) => t.id == 'i1').status,
-        TomTodoStatus.notStarted);
+    expect(
+      _itemsOf(app).firstWhere((t) => t.id == 'i1').status,
+      TomTodoStatus.notStarted,
+    );
     expect(_pins(app), ['#i1']);
 
     await _dragOnto(
@@ -289,8 +297,10 @@ void main() {
     // D8 §7.1: the column's single-valued facet becomes an edit on the item,
     // applied through the §3.3 write-through, and the card is un-pinned from
     // every manual column.
-    expect(_itemsOf(app).firstWhere((t) => t.id == 'i1').status,
-        TomTodoStatus.completed);
+    expect(
+      _itemsOf(app).firstWhere((t) => t.id == 'i1').status,
+      TomTodoStatus.completed,
+    );
     expect(_pins(app), isEmpty);
 
     // "Persists" in the shell's sense: the document the panel selected is the
@@ -298,12 +308,16 @@ void main() {
     // mutated a model nothing had marked would be lost on close with no
     // warning, because the close prompt reads exactly this flag.
     expect(app.workspace.isDirty(_locatorA), isTrue);
-    expect(app.workspace.isDirty(_locatorB), isFalse,
-        reason: 'the other open document was not touched');
+    expect(
+      app.workspace.isDirty(_locatorB),
+      isFalse,
+      reason: 'the other open document was not touched',
+    );
   });
 
-  testWidgets('WONEPRPC16-3: and the shell undo reverses it as ONE step',
-      (tester) async {
+  testWidgets('WONEPRPC16-3: and the shell undo reverses it as ONE step', (
+    tester,
+  ) async {
     final app = await _openWorkspace(tester);
     await tester.tap(find.byKey(const Key('webwork-boards-board-$_idBoardA')));
     await tester.pumpAndSettle();
@@ -314,10 +328,14 @@ void main() {
     );
 
     final undo = app.undoFor(_locatorA)!;
-    expect(undo.undoCount, 1,
-        reason: "the board's group has to have reached the shell's stack as "
-            'ONE entry — not two, and not a recorder the widget kept to '
-            'itself');
+    expect(
+      undo.undoCount,
+      1,
+      reason:
+          "the board's group has to have reached the shell's stack as "
+          'ONE entry — not two, and not a recorder the widget kept to '
+          'itself',
+    );
 
     // Pressed, not called: the claim is that a user can get to it.
     await tester.tap(find.byKey(const Key('webwork-action-undo')));
@@ -325,8 +343,10 @@ void main() {
 
     // Both bodies, together. Undoing once must not leave the card un-pinned
     // with its status restored — a state the gesture never produced.
-    expect(_itemsOf(app).firstWhere((t) => t.id == 'i1').status,
-        TomTodoStatus.notStarted);
+    expect(
+      _itemsOf(app).firstWhere((t) => t.id == 'i1').status,
+      TomTodoStatus.notStarted,
+    );
     expect(_pins(app), ['#i1']);
     expect(undo.undoCount, 0, reason: 'one gesture, one entry, one keypress');
   });
@@ -339,15 +359,13 @@ void main() {
 
     // A manual column derives no edit, so dragging onto it *pins* rather than
     // mutating — and the item's own body must be untouched.
-    await _dragIntoColumn(
-      tester,
-      _inBoard('Ship it').first,
-      _inBoard('Focus'),
-    );
+    await _dragIntoColumn(tester, _inBoard('Ship it').first, _inBoard('Focus'));
 
-    expect(_itemsOf(app).firstWhere((t) => t.id == 'i2').status,
-        TomTodoStatus.notStarted,
-        reason: 'a pin is not a content mutation (D8 §7.1)');
+    expect(
+      _itemsOf(app).firstWhere((t) => t.id == 'i2').status,
+      TomTodoStatus.notStarted,
+      reason: 'a pin is not a content mutation (D8 §7.1)',
+    );
     expect(_pins(app), contains('#i2'));
   });
 
@@ -362,10 +380,11 @@ void main() {
     await store.addTodo(
       _idTodosA,
       TomAnnotatedTodo(
-        todo: TomItem(id: 'a1', headline: 'Chase the vendor'),
-        envelope: TomAnnotationEnvelope(
-          author: 'tester',
+        item: TomItem(
+          id: 'a1',
+          headline: 'Chase the vendor',
           created: DateTime.utc(2026, 9, 18),
+          author: 'tester',
         ),
       ),
     );
@@ -385,7 +404,7 @@ void main() {
     // not to a section body — which is the whole reason the board asks the
     // index to change a todo by id instead of editing what it is rendering.
     expect(
-      store.annotationsFor(_idTodosA).todos.single.todo.status,
+      store.annotationsFor(_idTodosA).todos.single.item.status,
       TomTodoStatus.completed,
     );
     expect(
@@ -400,13 +419,13 @@ void main() {
     await tester.runAsync(app.undoFor(_locatorA)!.undo);
     await tester.pumpAndSettle();
     expect(
-      store.annotationsFor(_idTodosA).todos.single.todo.status,
+      store.annotationsFor(_idTodosA).todos.single.item.status,
       TomTodoStatus.notStarted,
     );
     await tester.runAsync(app.undoFor(_locatorA)!.redo);
     await tester.pumpAndSettle();
     expect(
-      store.annotationsFor(_idTodosA).todos.single.todo.status,
+      store.annotationsFor(_idTodosA).todos.single.item.status,
       TomTodoStatus.completed,
     );
 
@@ -417,44 +436,54 @@ void main() {
     // write, so there is no longer anywhere for a store edit to claim
     // otherwise. The store's own `flush` is what persists it, and D11 §7.3
     // reports an undelivered one through its own indicator.
-    expect(app.workspace.isDirty(_locatorA), isFalse,
-        reason: 'an annotation write must not present as unsaved document '
-            'work — it would warn at close about a document with nothing to '
-            'save');
+    expect(
+      app.workspace.isDirty(_locatorA),
+      isFalse,
+      reason:
+          'an annotation write must not present as unsaved document '
+          'work — it would warn at close about a document with nothing to '
+          'save',
+    );
   });
 
-  testWidgets('WONEPRPC18-16: the identity reaches the envelope through the '
-      'shell, not just through the board', (tester) async {
-    final app = await _openWorkspace(tester, annotations: true);
-    final store = app.annotations!.storeFor(_locatorA)!;
-    await store.addTodo(
-      _idTodosA,
-      TomAnnotatedTodo(
-        todo: TomItem(id: 'a1', headline: 'Chase the vendor'),
-        envelope: TomAnnotationEnvelope(
-          author: 'someone-else',
-          created: DateTime.utc(2026, 9, 1),
+  testWidgets(
+    'WONEPRPC18-16: the identity reaches the annotation author through the '
+    'shell, not just through the board',
+    (tester) async {
+      final app = await _openWorkspace(tester, annotations: true);
+      final store = app.annotations!.storeFor(_locatorA)!;
+      await store.addTodo(
+        _idTodosA,
+        TomAnnotatedTodo(
+          item: TomItem(
+            id: 'a1',
+            headline: 'Chase the vendor',
+            created: DateTime.utc(2026, 9, 1),
+            author: 'someone-else',
+          ),
         ),
-      ),
-    );
-    await tester.tap(find.byKey(const Key('webwork-boards-board-$_idBoardA')));
-    await tester.pumpAndSettle();
+      );
+      await tester.tap(
+        find.byKey(const Key('webwork-boards-board-$_idBoardA')),
+      );
+      await tester.pumpAndSettle();
 
-    await _dragOnto(
-      tester,
-      _inBoard('Chase the vendor').first,
-      _inBoard('Celebrate').first,
-    );
+      await _dragOnto(
+        tester,
+        _inBoard('Chase the vendor').first,
+        _inBoard('Celebrate').first,
+      );
 
-    // The chain this asserts is the one no package below can see: the
-    // controller holds the D3 §1.2 identity, the section editor puts it on the
-    // content-view context, the composition root's registration hands it to
-    // the board, and the board gives it to the write-through. Every link is
-    // one line, and dropping any of them records the edit with no editor.
-    // The identity lands in `editedBy`; the todo keeps the author who raised
-    // it (D11 §8.1 rule 7).
-    final envelope = store.annotationsFor(_idTodosA).todos.single.envelope;
-    expect(envelope.editedBy, 'alexis');
-    expect(envelope.author, 'someone-else');
-  });
+      // The chain this asserts is the one no package below can see: the
+      // controller holds the D3 §1.2 identity, the section editor puts it on the
+      // content-view context, the composition root's registration hands it to
+      // the board, and the board gives it to the write-through. Every link is
+      // one line, and dropping any of them records the edit with no editor.
+      // The identity lands in `editedBy`; the todo keeps the author who raised
+      // it (D11 §8.1 rule 7).
+      final stored = store.annotationsFor(_idTodosA).todos.single;
+      expect(stored.item.editedBy, 'alexis');
+      expect(stored.item.author, 'someone-else');
+    },
+  );
 }

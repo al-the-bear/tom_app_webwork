@@ -117,8 +117,8 @@ void main() {
   }
 
   Iterable<TomToken> liveToken() => [
-        TomToken(host: TomGitHubStorage.host, secret: config.token),
-      ];
+    TomToken(host: TomGitHubStorage.host, secret: config.token),
+  ];
 
   tearDown(() async {
     for (final controller in controllers) {
@@ -143,19 +143,21 @@ void main() {
   TomGitHubIssueAnnotationStore issueStoreOf(
     TomAnnotationController controller,
   ) {
-    final store = controller.storeForScope(TomAnnotationScope(names: webworkCollaborationNames, folder));
+    final store = controller.storeForScope(
+      TomAnnotationScope(names: webworkCollaborationNames, folder),
+    );
     expect(store, isNotNull, reason: 'the folder should be open');
     expect(
       store,
       isA<TomGitHubIssueAnnotationStore>(),
-      reason: 'D11 §5 admits no fallback: a sidecar store here would write '
+      reason:
+          'D11 §5 admits no fallback: a sidecar store here would write '
           'review comments into a file beside the document',
     );
     return store! as TomGitHubIssueAnnotationStore;
   }
 
-  test(
-      'WONEPRPC63-L1: the root builds the Issues backend, and it round-trips '
+  test('WONEPRPC63-L1: the root builds the Issues backend, and it round-trips '
       'all three kinds through real GitHub [0921]', () async {
     final sectionId = _uuid.v4();
     final controller = controllerWith(tokens: liveToken());
@@ -174,14 +176,14 @@ void main() {
     await store.addTodo(
       sectionId,
       TomAnnotatedTodo(
-        todo: TomItem(
+        item: TomItem(
           id: _uuid.v4(),
           headline: 'Check the factory',
           status: TomTodoStatus.inProgress,
           priority: TomTodoPriority.high,
+          created: _t0,
+          author: 'woneprpc63',
         ),
-        envelope:
-            TomAnnotationEnvelope(created: _t0, author: 'woneprpc63'),
       ),
     );
     await store.addAppointment(
@@ -194,8 +196,11 @@ void main() {
       ),
     );
     await store.flush();
-    expect(store.offlineFailures, isEmpty,
-        reason: 'the client the root built has to be able to reach GitHub');
+    expect(
+      store.offlineFailures,
+      isEmpty,
+      reason: 'the client the root built has to be able to reach GitHub',
+    );
 
     final number = store.issueNumberFor(sectionId);
     expect(number, isNotNull, reason: 'the flush should have created an issue');
@@ -220,13 +225,12 @@ void main() {
 
     expect(seen, isNotNull, reason: 'the annotations never came back');
     expect(seen!.comments.single.body, 'Filed through the composition root.');
-    expect(seen.todos.single.todo.headline, 'Check the factory');
-    expect(seen.todos.single.todo.priority, TomTodoPriority.high);
+    expect(seen.todos.single.item.headline, 'Check the factory');
+    expect(seen.todos.single.item.priority, TomTodoPriority.high);
     expect(seen.appointments.single.title, 'Review call');
   }, timeout: const Timeout(Duration(minutes: 3)));
 
-  test(
-      'WONEPRPC63-L2: with a credential in the environment and none in the '
+  test('WONEPRPC63-L2: with a credential in the environment and none in the '
       'token source, the root still refuses [0921]', () async {
     // The offline suite proves the factory refuses when nothing is configured.
     // This proves it does not reach *past* its token source — the machine
@@ -237,15 +241,21 @@ void main() {
 
     await controller.retain(locator);
 
-    expect(controller.storeForScope(TomAnnotationScope(names: webworkCollaborationNames, folder)), isNull,
-        reason: 'no store at all, rather than the other backend');
+    expect(
+      controller.storeForScope(
+        TomAnnotationScope(names: webworkCollaborationNames, folder),
+      ),
+      isNull,
+      reason: 'no store at all, rather than the other backend',
+    );
     expect(controller.errors, hasLength(1));
-    expect(controller.errors.single.error,
-        isA<TomAnnotationBackendUnavailable>());
+    expect(
+      controller.errors.single.error,
+      isA<TomAnnotationBackendUnavailable>(),
+    );
   });
 
-  test(
-      'WONEPRPC63-L3: disposing the annotation folder leaves a separately '
+  test('WONEPRPC63-L3: disposing the annotation folder leaves a separately '
       'registered storage backend working [0921]', () async {
     // The issue store owns and closes its own client. A root that shared one
     // with `TomGitHubStorage` would break every document read after the
@@ -262,8 +272,13 @@ void main() {
     // this suite had never written to.
     final probe = 'github:${config.repo}/README.md';
     final before = await storage.headOf(probe);
-    expect(before, isNotNull, reason: 'the repository has to be readable '
-        'before the question means anything');
+    expect(
+      before,
+      isNotNull,
+      reason:
+          'the repository has to be readable '
+          'before the question means anything',
+    );
 
     final controller = controllerWith(tokens: liveToken());
     await controller.retain(locator);
@@ -291,11 +306,17 @@ void main() {
       ),
     );
     await store.flush();
-    expect(store.offlineFailures, isNotEmpty,
-        reason: 'a released store must not be able to reach GitHub');
+    expect(
+      store.offlineFailures,
+      isNotEmpty,
+      reason: 'a released store must not be able to reach GitHub',
+    );
 
     final after = await storage.headOf(probe);
-    expect(after, before,
-        reason: 'closing an annotation folder must not close storage\'s client');
+    expect(
+      after,
+      before,
+      reason: 'closing an annotation folder must not close storage\'s client',
+    );
   }, timeout: const Timeout(Duration(minutes: 2)));
 }

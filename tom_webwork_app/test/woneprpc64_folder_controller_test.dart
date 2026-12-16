@@ -37,22 +37,25 @@ const idAppointment = 'c6400000-8888-4000-8000-000000000001';
 final t0 = DateTime.utc(2026, 9, 21, 9);
 
 WebworkDocument document() {
-  final doc = WebworkDocument.of(rootId: idRoot, sections: [
-    WebworkSection(
-      id: idRoot,
-      headline: 'Handbook',
-      type: WebworkBodyKind.container,
-      created: t0,
-      children: const [WebworkChild(ref: WebworkRef(sectionId: idTasks))],
-    ),
-    WebworkSection(
-      id: idTasks,
-      headline: 'Open Tasks',
-      type: WebworkBodyKind.richtext,
-      created: t0,
-      content: {'text': 'base tasks'},
-    ),
-  ]);
+  final doc = WebworkDocument.of(
+    rootId: idRoot,
+    sections: [
+      WebworkSection(
+        id: idRoot,
+        headline: 'Handbook',
+        type: WebworkBodyKind.container,
+        created: t0,
+        children: const [WebworkChild(ref: WebworkRef(sectionId: idTasks))],
+      ),
+      WebworkSection(
+        id: idTasks,
+        headline: 'Open Tasks',
+        type: WebworkBodyKind.richtext,
+        created: t0,
+        content: {'text': 'base tasks'},
+      ),
+    ],
+  );
   return doc;
 }
 
@@ -62,11 +65,12 @@ void main() {
   final key = Credentials(ProtectedValue.fromString('woneprpc64'));
 
   setUp(() async {
-    folder = Directory(p.join(
-      tomWorkspaceZtmp().path,
-      'woneprpc64-app-${DateTime.now().microsecondsSinceEpoch}',
-    ))
-      ..createSync(recursive: true);
+    folder = Directory(
+      p.join(
+        tomWorkspaceZtmp().path,
+        'woneprpc64-app-${DateTime.now().microsecondsSinceEpoch}',
+      ),
+    )..createSync(recursive: true);
     // A real bundle document in the folder, so the controller is resolving a
     // locator that actually exists rather than a string.
     final dir = Directory(p.join(folder.path, 'handbook.webwork'))
@@ -85,14 +89,10 @@ void main() {
   /// the factory the §4.2 form it asks for as it hands it the §5 backend. A
   /// form pinned on the controller is therefore the form the folder gets,
   /// with no second settings object to keep in step.
-  TomAnnotationController controllerWith({
-    TomCollaborationForm? form,
-  }) {
+  TomAnnotationController controllerWith({TomCollaborationForm? form}) {
     return TomAnnotationController(
       scopeFor: webworkAnnotationScopeFor,
-      settings: TomCollaborationSettings(
-        forms: {folder.path: ?form},
-      ),
+      settings: TomCollaborationSettings(forms: {folder.path: ?form}),
       createStore: webworkAnnotationStores(
         keys: TomKdbxKeyProvider(defaultKey: key),
         tokens: TomInMemoryTokenSource(const []),
@@ -104,20 +104,22 @@ void main() {
 
   /// Seeds one anchored todo and one §6.1 sidecar appointment through
   /// [controller], flushes them to disk, and closes the folder.
-  Future<void> seedThroughController(
-      TomAnnotationController controller) async {
+  Future<void> seedThroughController(TomAnnotationController controller) async {
     await controller.retain(locator);
-    final store = controller.storeForScope(TomAnnotationScope(names: webworkCollaborationNames, folder.path));
+    final store = controller.storeForScope(
+      TomAnnotationScope(names: webworkCollaborationNames, folder.path),
+    );
     expect(store, isNotNull);
     await store!.addTodo(
       idTasks,
       TomAnnotatedTodo(
-        todo: TomItem(
+        item: TomItem(
           id: idTodo,
           headline: 'Check the folder',
           status: TomTodoStatus.inProgress,
+          created: t0,
+          author: 'woneprpc64',
         ),
-        envelope: TomAnnotationEnvelope(created: t0, author: 'woneprpc64'),
       ),
     );
     await store.addAppointment(
@@ -139,95 +141,110 @@ void main() {
     TomAnnotationController controller,
   ) async {
     await controller.retain(locator);
-    final store = controller.storeForScope(TomAnnotationScope(names: webworkCollaborationNames, folder.path));
-    expect(store, isNotNull,
-        reason: 'the folder holds a collaboration file; failing to open it '
-            'would be reported as an error, not as an empty store');
-    final sections =
-        await WebworkBundleStore().load(TomDirectoryBundleMedium(Directory(locator)));
+    final store = controller.storeForScope(
+      TomAnnotationScope(names: webworkCollaborationNames, folder.path),
+    );
+    expect(
+      store,
+      isNotNull,
+      reason:
+          'the folder holds a collaboration file; failing to open it '
+          'would be reported as an error, not as an empty store',
+    );
+    final sections = await WebworkBundleStore().load(
+      TomDirectoryBundleMedium(Directory(locator)),
+    );
     return (
       todos: WebworkTodoIndex.build(
-          sections: sections.sections.values.toList(), annotations: store),
+        sections: sections.sections.values.toList(),
+        annotations: store,
+      ),
       events: WebworkEventIndex.build(
-          sections: sections.sections.values.toList(), annotations: store),
+        sections: sections.sections.values.toList(),
+        annotations: store,
+      ),
     );
   }
 
   test(
-      'WONEPRPC64-10: a controller asked for a document resolves the folder, '
-      'writes a plaintext sidecar, and feeds both indexes from it [0921]',
-      () async {
-    await seedThroughController(controllerWith());
+    'WONEPRPC64-10: a controller asked for a document resolves the folder, '
+    'writes a plaintext sidecar, and feeds both indexes from it [0921]',
+    () async {
+      await seedThroughController(controllerWith());
 
-    // On disk, in the form §4.2's third rule picks for a folder holding only a
-    // bundle document.
-    expect(
-      File(p.join(folder.path, webworkCollaborationNames.yaml)).existsSync(),
-      isTrue,
-    );
+      // On disk, in the form §4.2's third rule picks for a folder holding only a
+      // bundle document.
+      expect(
+        File(p.join(folder.path, webworkCollaborationNames.yaml)).existsSync(),
+        isTrue,
+      );
 
-    final second = controllerWith();
-    addTearDown(second.dispose);
-    final built = await reopen(second);
+      final second = controllerWith();
+      addTearDown(second.dispose);
+      final built = await reopen(second);
 
-    expect(
-      built.todos.entries
-          .where((e) => e.origin == WebworkIndexSource.collaboration)
-          .single
-          .payload
-          .id,
-      idTodo,
-    );
-    expect(
-      built.events.entries
-          .where((e) => e.origin == WebworkIndexSource.collaboration)
-          .single
-          .payload
-          .id,
-      idAppointment,
-    );
-  });
-
-  test(
-      'WONEPRPC64-11: the same holds through the encrypted form, chosen by the '
-      'settings pin [0921]', () async {
-    // The §4.2 middle rule, driven from the group a user edits rather than
-    // from a parameter a test passes: the folder holds no collaboration file
-    // and no KDBX document, so only the pin can produce an encrypted sidecar.
-    await seedThroughController(
-        controllerWith(form: TomCollaborationForm.kdbx));
-
-    expect(
-      File(p.join(folder.path, webworkCollaborationNames.kdbx)).existsSync(),
-      isTrue,
-      reason: 'the pin is what chose this; §4.2 rule 3 would have said '
-          'plaintext',
-    );
-
-    final second = controllerWith(form: TomCollaborationForm.kdbx);
-    addTearDown(second.dispose);
-    final built = await reopen(second);
-
-    expect(
-      built.todos.entries
-          .where((e) => e.origin == WebworkIndexSource.collaboration)
-          .single
-          .payload
-          .headline,
-      'Check the folder',
-    );
-    expect(
-      built.events.entries
-          .where((e) => e.origin == WebworkIndexSource.collaboration)
-          .single
-          .payload
-          .title,
-      'Review call',
-    );
-  });
+      expect(
+        built.todos.entries
+            .where((e) => e.origin == WebworkIndexSource.collaboration)
+            .single
+            .payload
+            .id,
+        idTodo,
+      );
+      expect(
+        built.events.entries
+            .where((e) => e.origin == WebworkIndexSource.collaboration)
+            .single
+            .payload
+            .id,
+        idAppointment,
+      );
+    },
+  );
 
   test(
-      'WONEPRPC64-12: an existing file outranks the pin, so a changed setting '
+    'WONEPRPC64-11: the same holds through the encrypted form, chosen by the '
+    'settings pin [0921]',
+    () async {
+      // The §4.2 middle rule, driven from the group a user edits rather than
+      // from a parameter a test passes: the folder holds no collaboration file
+      // and no KDBX document, so only the pin can produce an encrypted sidecar.
+      await seedThroughController(
+        controllerWith(form: TomCollaborationForm.kdbx),
+      );
+
+      expect(
+        File(p.join(folder.path, webworkCollaborationNames.kdbx)).existsSync(),
+        isTrue,
+        reason:
+            'the pin is what chose this; §4.2 rule 3 would have said '
+            'plaintext',
+      );
+
+      final second = controllerWith(form: TomCollaborationForm.kdbx);
+      addTearDown(second.dispose);
+      final built = await reopen(second);
+
+      expect(
+        built.todos.entries
+            .where((e) => e.origin == WebworkIndexSource.collaboration)
+            .single
+            .payload
+            .headline,
+        'Check the folder',
+      );
+      expect(
+        built.events.entries
+            .where((e) => e.origin == WebworkIndexSource.collaboration)
+            .single
+            .payload
+            .title,
+        'Review call',
+      );
+    },
+  );
+
+  test('WONEPRPC64-12: an existing file outranks the pin, so a changed setting '
       'never splits a folder in two [0921]', () async {
     await seedThroughController(controllerWith());
 

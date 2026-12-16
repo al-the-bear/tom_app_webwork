@@ -76,22 +76,25 @@ final identity = TomIdentity(
 );
 
 WebworkDocument document() {
-  final doc = WebworkDocument.of(rootId: idRoot, sections: [
-    WebworkSection(
-      id: idRoot,
-      headline: 'Handbook',
-      type: WebworkBodyKind.container,
-      created: _t0,
-      children: const [WebworkChild(ref: WebworkRef(sectionId: idText))],
-    ),
-    WebworkSection(
-      id: idText,
-      headline: 'Chapter 1',
-      type: WebworkBodyKind.richtext,
-      created: _t0,
-      content: {'text': 'base'},
-    ),
-  ]);
+  final doc = WebworkDocument.of(
+    rootId: idRoot,
+    sections: [
+      WebworkSection(
+        id: idRoot,
+        headline: 'Handbook',
+        type: WebworkBodyKind.container,
+        created: _t0,
+        children: const [WebworkChild(ref: WebworkRef(sectionId: idText))],
+      ),
+      WebworkSection(
+        id: idText,
+        headline: 'Chapter 1',
+        type: WebworkBodyKind.richtext,
+        created: _t0,
+        content: {'text': 'base'},
+      ),
+    ],
+  );
   return doc;
 }
 
@@ -157,12 +160,12 @@ void main() {
         backends: {folder: TomAnnotationBackend.githubIssues},
       ),
       identity: identity,
-      createStore: stores ??
+      createStore:
+          stores ??
           webworkAnnotationStores(
             keys: TomKdbxKeyProvider(),
             tokens: TomInMemoryTokenSource([
-              TomToken(
-                  host: TomGitHubStorage.host, secret: config.token),
+              TomToken(host: TomGitHubStorage.host, secret: config.token),
             ]),
             journalMedium: TomMemoryBundleMedium(),
             storageBackends: const [TomLocalFileSystemStorage()],
@@ -191,19 +194,19 @@ void main() {
   }
 
   Widget host(WebworkAppState state) => MaterialApp(
-        home: WebworkAppScope(
-          state: state,
-          child: Scaffold(
-            body: SizedBox(
-              width: 420,
-              child: WebworkSectionAnnotationPanel(
-                documentLocator: locator,
-                sectionId: sectionId,
-              ),
-            ),
+    home: WebworkAppScope(
+      state: state,
+      child: Scaffold(
+        body: SizedBox(
+          width: 420,
+          child: WebworkSectionAnnotationPanel(
+            documentLocator: locator,
+            sectionId: sectionId,
           ),
         ),
-      );
+      ),
+    ),
+  );
 
   /// One widget interaction whose handler reaches GitHub.
   ///
@@ -230,8 +233,7 @@ void main() {
   }
 
   TomGitHubIssueAnnotationStore storeOf(WebworkAppState app) =>
-      app.annotations!.storeForScope(scope)!
-          as TomGitHubIssueAnnotationStore;
+      app.annotations!.storeForScope(scope)! as TomGitHubIssueAnnotationStore;
 
   /// Waits for the panel's thread to **arrive**, then settles.
   ///
@@ -245,7 +247,8 @@ void main() {
     await tester.pumpUntilGone(
       find.byKey(const Key('tom-annotations-loading')),
       what: "the section's thread (the loading state ending)",
-      hint: 'The store is the subject, not the panel: loadSection did not '
+      hint:
+          'The store is the subject, not the panel: loadSection did not '
           'return inside the deadline.',
     );
     await tester.pumpAndSettle();
@@ -284,10 +287,11 @@ void main() {
     String body, {
     Key? from,
   }) async {
-    await tester.tap(find.byKey(from ?? const Key('tom-annotation-add-comment')));
+    await tester.tap(
+      find.byKey(from ?? const Key('tom-annotation-add-comment')),
+    );
     await tester.pumpAndSettle();
-    await tester.enterText(
-        find.byKey(const Key('tom-comment-draft')), body);
+    await tester.enterText(find.byKey(const Key('tom-comment-draft')), body);
     final store = storeOf(app);
     await act(
       tester,
@@ -334,220 +338,260 @@ void main() {
   }
 
   testWidgets(
-      'WONEPRPC66-L1: the comment lifecycle runs through the widget and lands '
-      'on real Issues [0921]', (tester) async {
-    final app = await openPanel(tester);
-    final store = storeOf(app);
+    'WONEPRPC66-L1: the comment lifecycle runs through the widget and lands '
+    'on real Issues [0921]',
+    (tester) async {
+      final app = await openPanel(tester);
+      final store = storeOf(app);
 
-    final root = await writeComment(tester, app, 'A remark from the panel.');
-    track(app);
+      final root = await writeComment(tester, app, 'A remark from the panel.');
+      track(app);
 
-    // Reply — the flat one-level thread §1.2 defines.
-    await writeComment(tester, app, 'And a reply.',
-        from: Key('tom-comment-reply-to-${root.id}'));
-
-    // Edit the root in place.
-    await tester.tap(find.byKey(Key('tom-comment-edit-${root.id}')));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-        find.byKey(const Key('tom-comment-draft')), 'Edited in place.');
-    await act(
-      tester,
-      () => tester.tap(find.byKey(const Key('tom-comment-submit'))),
-      until: () =>
-          store
-                  .annotationsFor(sectionId)
-                  .comments
-                  .firstWhere((c) => c.id == root.id)
-                  .body ==
-              'Edited in place.' &&
-          !store.hasPendingWrites,
-      what: 'the edit on real Issues',
-    );
-
-    // Resolve, which §1.2 says collapses and never deletes.
-    await act(
-      tester,
-      () => tester.tap(find.byKey(Key('tom-comment-resolve-${root.id}'))),
-      until: () =>
-          store
-              .annotationsFor(sectionId)
-              .comments
-              .firstWhere((c) => c.id == root.id)
-              .resolved &&
-          !store.hasPendingWrites,
-      what: 'the resolve on real Issues',
-    );
-
-    final second = await clone(tester);
-    final theirs = second.annotationsFor(sectionId).comments;
-    expect(theirs, hasLength(2), reason: 'both the root and its reply');
-    final mirrored = theirs.firstWhere((c) => c.id == root.id);
-    expect(mirrored.body, 'Edited in place.');
-    expect(mirrored.resolved, isTrue,
-        reason: 'a resolved comment survives the round trip resolved');
-    expect(theirs.firstWhere((c) => c.id != root.id).replyTo, root.id,
-        reason: 'the thread shape is the backend\'s to carry, not the '
-            'panel\'s to re-derive');
-  }, timeout: const Timeout(Duration(minutes: 5)));
-
-  testWidgets(
-      'WONEPRPC66-L2: an anchored todo and an appointment go through their '
-      'borrowed editors to GitHub [0921]', (tester) async {
-    final app = await openPanel(tester);
-    final store = storeOf(app);
-
-    await act(
-      tester,
-      () => tester.tap(find.byKey(const Key('tom-annotation-add-todo'))),
-      until: () =>
-          store.annotationsFor(sectionId).todos.isNotEmpty &&
-          !store.hasPendingWrites,
-      what: 'the todo on real Issues',
-    );
-    track(app);
-    final todo = store.annotationsFor(sectionId).todos.single;
-
-    // Completed through the D8 §4 control the root registers — the panel
-    // borrows it rather than growing a second form (§8.1 rule 3). The
-    // production row, not a lookalike: this is where it meets real GitHub.
-    expect(find.byType(WebworkAnnotationTodoRow), findsOneWidget);
-    await act(
-      tester,
-      () => tester.tap(find.byKey(Key('todo-done-${todo.id}'))),
-      until: () =>
-          store.annotationsFor(sectionId).todos.single.todo.isDone &&
-          !store.hasPendingWrites,
-      what: 'the todo marked done on real Issues',
-    );
-
-    await act(
-      tester,
-      () => tester
-          .tap(find.byKey(const Key('tom-annotation-add-appointment'))),
-      until: () =>
-          store.annotationsFor(sectionId).appointments.isNotEmpty &&
-          !store.hasPendingWrites,
-      what: 'the appointment on real Issues',
-    );
-
-    final second = await clone(tester);
-    final bucket = second.annotationsFor(sectionId);
-    expect(bucket.todos.single.todo.isDone, isTrue,
-        reason: 'the fenced webwork-collaboration block is what keeps a D8 '
-            'status GitHub has no equivalent for');
-    expect(bucket.appointments.single.title, 'Edited by the panel');
-  }, timeout: const Timeout(Duration(minutes: 5)));
-
-  testWidgets(
-      'WONEPRPC66-L3: an orphaned anchor comes back orphaned, not tidied away '
-      'by either side [0921]', (tester) async {
-    final app = await openPanel(tester);
-    final store = storeOf(app);
-
-    // Anchored on a block this section does not have — what a deleted block
-    // leaves behind. §7.2 and D2 §4.2 say the annotation degrades in
-    // presentation only; nothing at either end may delete it.
-    await tester.runAsync(() async {
-      await store.addComment(
-        sectionId,
-        TomComment(
-          id: _uuid.v4(),
-          created: _t0,
-          author: identity.authorId,
-          blockId: 'block-that-is-gone',
-          body: 'About a paragraph somebody removed.',
-        ),
+      // Reply — the flat one-level thread §1.2 defines.
+      await writeComment(
+        tester,
+        app,
+        'And a reply.',
+        from: Key('tom-comment-reply-to-${root.id}'),
       );
-      await store.flush();
-    });
-    track(app);
 
-    // The flush is over; what is waited for is the panel showing the comment
-    // with its anchor marked orphaned.
-    final comment = store.annotationsFor(sectionId).comments.single;
-    await tester.pumpUntil(
-      find.byKey(Key('tom-anchor-orphaned-${comment.id}')),
-      what: 'the comment, with its anchor marked orphaned',
-    );
+      // Edit the root in place.
+      await tester.tap(find.byKey(Key('tom-comment-edit-${root.id}')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('tom-comment-draft')),
+        'Edited in place.',
+      );
+      await act(
+        tester,
+        () => tester.tap(find.byKey(const Key('tom-comment-submit'))),
+        until: () =>
+            store
+                    .annotationsFor(sectionId)
+                    .comments
+                    .firstWhere((c) => c.id == root.id)
+                    .body ==
+                'Edited in place.' &&
+            !store.hasPendingWrites,
+        what: 'the edit on real Issues',
+      );
 
-    final second = await clone(tester);
-    final mirrored = second.annotationsFor(sectionId).comments.single;
-    expect(mirrored.blockId, 'block-that-is-gone',
-        reason: 'the anchor is opaque to the store and must survive the '
-            'round trip — a backend that normalised it away would delete a '
-            'comment\'s only claim about where it belongs');
-  }, timeout: const Timeout(Duration(minutes: 5)));
+      // Resolve, which §1.2 says collapses and never deletes.
+      await act(
+        tester,
+        () => tester.tap(find.byKey(Key('tom-comment-resolve-${root.id}'))),
+        until: () =>
+            store
+                .annotationsFor(sectionId)
+                .comments
+                .firstWhere((c) => c.id == root.id)
+                .resolved &&
+            !store.hasPendingWrites,
+        what: 'the resolve on real Issues',
+      );
+
+      final second = await clone(tester);
+      final theirs = second.annotationsFor(sectionId).comments;
+      expect(theirs, hasLength(2), reason: 'both the root and its reply');
+      final mirrored = theirs.firstWhere((c) => c.id == root.id);
+      expect(mirrored.body, 'Edited in place.');
+      expect(
+        mirrored.resolved,
+        isTrue,
+        reason: 'a resolved comment survives the round trip resolved',
+      );
+      expect(
+        theirs.firstWhere((c) => c.id != root.id).replyTo,
+        root.id,
+        reason:
+            'the thread shape is the backend\'s to carry, not the '
+            'panel\'s to re-derive',
+      );
+    },
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
 
   testWidgets(
-      'WONEPRPC66-L4: with the transport down the panel\'s write is journalled '
-      'and still shown, and reconnecting delivers it [0921]', (tester) async {
-    // Opened while the transport is UP, and that is forced rather than
-    // convenient: the Issues store's `loadAll` is a paginated list and throws
-    // on a dead transport, so a folder cannot be *opened* offline at all
-    // (§7.3's tolerance is about `flush` and `loadSection`, not the whole-folder
-    // load). The case this covers is the real one — a folder already open when
-    // the network goes — and the other is `woneprpd75`.
-    final transport = _SwitchableClient();
-    addTearDown(transport.close);
-    final medium = TomMemoryBundleMedium();
-    TomAnnotationJournal journal() => TomMediumAnnotationJournal(
-          medium: medium,
-          path: TomMediumAnnotationJournal.pathFor(scope),
+    'WONEPRPC66-L2: an anchored todo and an appointment go through their '
+    'borrowed editors to GitHub [0921]',
+    (tester) async {
+      final app = await openPanel(tester);
+      final store = storeOf(app);
+
+      await act(
+        tester,
+        () => tester.tap(find.byKey(const Key('tom-annotation-add-todo'))),
+        until: () =>
+            store.annotationsFor(sectionId).todos.isNotEmpty &&
+            !store.hasPendingWrites,
+        what: 'the todo on real Issues',
+      );
+      track(app);
+      final todo = store.annotationsFor(sectionId).todos.single;
+
+      // Completed through the D8 §4 control the root registers — the panel
+      // borrows it rather than growing a second form (§8.1 rule 3). The
+      // production row, not a lookalike: this is where it meets real GitHub.
+      expect(find.byType(WebworkAnnotationTodoRow), findsOneWidget);
+      await act(
+        tester,
+        () => tester.tap(find.byKey(Key('todo-done-${todo.id}'))),
+        until: () =>
+            store.annotationsFor(sectionId).todos.single.item.isDone &&
+            !store.hasPendingWrites,
+        what: 'the todo marked done on real Issues',
+      );
+
+      await act(
+        tester,
+        () =>
+            tester.tap(find.byKey(const Key('tom-annotation-add-appointment'))),
+        until: () =>
+            store.annotationsFor(sectionId).appointments.isNotEmpty &&
+            !store.hasPendingWrites,
+        what: 'the appointment on real Issues',
+      );
+
+      final second = await clone(tester);
+      final bucket = second.annotationsFor(sectionId);
+      expect(
+        bucket.todos.single.item.isDone,
+        isTrue,
+        reason:
+            'the fenced webwork-collaboration block is what keeps a D8 '
+            'status GitHub has no equivalent for',
+      );
+      expect(bucket.appointments.single.title, 'Edited by the panel');
+    },
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
+
+  testWidgets(
+    'WONEPRPC66-L3: an orphaned anchor comes back orphaned, not tidied away '
+    'by either side [0921]',
+    (tester) async {
+      final app = await openPanel(tester);
+      final store = storeOf(app);
+
+      // Anchored on a block this section does not have — what a deleted block
+      // leaves behind. §7.2 and D2 §4.2 say the annotation degrades in
+      // presentation only; nothing at either end may delete it.
+      await tester.runAsync(() async {
+        await store.addComment(
+          sectionId,
+          TomComment(
+            id: _uuid.v4(),
+            created: _t0,
+            author: identity.authorId,
+            blockId: 'block-that-is-gone',
+            body: 'About a paragraph somebody removed.',
+          ),
         );
-    final store = TomGitHubIssueAnnotationStore(
-      client: GitHubApiClient(
-        token: config.token,
-        httpClient: transport,
-        retryPolicy: GitHubRetryPolicy.none,
-        minMutativeInterval: Duration.zero,
-      ),
-      owner: owner,
-      repo: name,
-      scope: scope,
-      journal: journal(),
-    );
-    addTearDown(store.dispose);
+        await store.flush();
+      });
+      track(app);
 
-    await openPanel(tester, stores: (_, _, _) => TomAnnotationStoreResult(store));
+      // The flush is over; what is waited for is the panel showing the comment
+      // with its anchor marked orphaned.
+      final comment = store.annotationsFor(sectionId).comments.single;
+      await tester.pumpUntil(
+        find.byKey(Key('tom-anchor-orphaned-${comment.id}')),
+        what: 'the comment, with its anchor marked orphaned',
+      );
 
-    transport.offline = true;
-    await tester.tap(find.byKey(const Key('tom-annotation-add-comment')));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('tom-comment-draft')),
-        'Written on a train.');
-    await act(
-      tester,
-      () => tester.tap(find.byKey(const Key('tom-comment-submit'))),
-      until: () => store.offlineFailures.isNotEmpty,
-      what: 'the write journalled as an offline failure',
-    );
+      final second = await clone(tester);
+      final mirrored = second.annotationsFor(sectionId).comments.single;
+      expect(
+        mirrored.blockId,
+        'block-that-is-gone',
+        reason:
+            'the anchor is opaque to the store and must survive the '
+            'round trip — a backend that normalised it away would delete a '
+            'comment\'s only claim about where it belongs',
+      );
+    },
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
 
-    // §7.3: the flush **succeeds** because the work is durable in the queue,
-    // and the panel still shows what the user wrote. Reporting success on a
-    // lost write is the failure this rule exists against.
-    expect(store.offlineFailures.keys, [sectionId]);
-    expect(find.textContaining('Written on a train.'), findsOneWidget);
-    await tester.runAsync(() async {
-      expect(await journal().pending(), isNotEmpty);
-    });
+  testWidgets(
+    'WONEPRPC66-L4: with the transport down the panel\'s write is journalled '
+    'and still shown, and reconnecting delivers it [0921]',
+    (tester) async {
+      // Opened while the transport is UP, and that is forced rather than
+      // convenient: the Issues store's `loadAll` is a paginated list and throws
+      // on a dead transport, so a folder cannot be *opened* offline at all
+      // (§7.3's tolerance is about `flush` and `loadSection`, not the whole-folder
+      // load). The case this covers is the real one — a folder already open when
+      // the network goes — and the other is `woneprpd75`.
+      final transport = _SwitchableClient();
+      addTearDown(transport.close);
+      final medium = TomMemoryBundleMedium();
+      TomAnnotationJournal journal() => TomMediumAnnotationJournal(
+        medium: medium,
+        path: TomMediumAnnotationJournal.pathFor(scope),
+      );
+      final store = TomGitHubIssueAnnotationStore(
+        client: GitHubApiClient(
+          token: config.token,
+          httpClient: transport,
+          retryPolicy: GitHubRetryPolicy.none,
+          minMutativeInterval: Duration.zero,
+        ),
+        owner: owner,
+        repo: name,
+        scope: scope,
+        journal: journal(),
+      );
+      addTearDown(store.dispose);
 
-    // Reconnected. Nothing polls an Issues folder, so the delivery is the one
-    // the §7.3 indicator's own affordance performs (`woneprpc61`).
-    transport.offline = false;
-    await tester.runAsync(() async {
-      await store.retryUndelivered();
-      expect(await journal().pending(), isEmpty);
-      expect(store.offlineFailures, isEmpty);
-    });
-    final number = store.issueNumberFor(sectionId);
-    expect(number, isNotNull);
-    opened.add(number!);
+      await openPanel(
+        tester,
+        stores: (_, _, _) => TomAnnotationStoreResult(store),
+      );
 
-    final second = await clone(tester);
-    expect(second.annotationsFor(sectionId).comments.single.body,
-        'Written on a train.');
-  }, timeout: const Timeout(Duration(minutes: 5)));
+      transport.offline = true;
+      await tester.tap(find.byKey(const Key('tom-annotation-add-comment')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('tom-comment-draft')),
+        'Written on a train.',
+      );
+      await act(
+        tester,
+        () => tester.tap(find.byKey(const Key('tom-comment-submit'))),
+        until: () => store.offlineFailures.isNotEmpty,
+        what: 'the write journalled as an offline failure',
+      );
+
+      // §7.3: the flush **succeeds** because the work is durable in the queue,
+      // and the panel still shows what the user wrote. Reporting success on a
+      // lost write is the failure this rule exists against.
+      expect(store.offlineFailures.keys, [sectionId]);
+      expect(find.textContaining('Written on a train.'), findsOneWidget);
+      await tester.runAsync(() async {
+        expect(await journal().pending(), isNotEmpty);
+      });
+
+      // Reconnected. Nothing polls an Issues folder, so the delivery is the one
+      // the §7.3 indicator's own affordance performs (`woneprpc61`).
+      transport.offline = false;
+      await tester.runAsync(() async {
+        await store.retryUndelivered();
+        expect(await journal().pending(), isEmpty);
+        expect(store.offlineFailures, isEmpty);
+      });
+      final number = store.issueNumberFor(sectionId);
+      expect(number, isNotNull);
+      opened.add(number!);
+
+      final second = await clone(tester);
+      expect(
+        second.annotationsFor(sectionId).comments.single.body,
+        'Written on a train.',
+      );
+    },
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
 }
 
 /// An [http.Client] whose reachability the suite controls.

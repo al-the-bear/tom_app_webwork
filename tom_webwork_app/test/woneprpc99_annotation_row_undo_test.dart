@@ -54,12 +54,21 @@ final class _MemoryStore extends TomAnnotationStoreBase {
 }
 
 WebworkDocument _doc() {
-  final d = WebworkDocument.of(rootId: _idRoot, sections: [
-    WebworkSection(
-    id: _idRoot, headline: 'Root', type: WebworkBodyKind.container),
-    WebworkSection(
-    id: _idText, headline: 'Chapter 1', type: WebworkBodyKind.richtext),
-  ]);
+  final d = WebworkDocument.of(
+    rootId: _idRoot,
+    sections: [
+      WebworkSection(
+        id: _idRoot,
+        headline: 'Root',
+        type: WebworkBodyKind.container,
+      ),
+      WebworkSection(
+        id: _idText,
+        headline: 'Chapter 1',
+        type: WebworkBodyKind.richtext,
+      ),
+    ],
+  );
   d.markClean();
   return d;
 }
@@ -79,8 +88,7 @@ WebworkAppState _buildState() {
     annotations: TomAnnotationController(
       scopeFor: webworkAnnotationScopeFor,
       settings: TomCollaborationSettings(),
-      identity:
-          const TomIdentity(displayName: 'Alexis K', authorId: 'alexis'),
+      identity: const TomIdentity(displayName: 'Alexis K', authorId: 'alexis'),
       createStore: (scope, backend, form) =>
           TomAnnotationStoreResult(_MemoryStore(scope)),
     ),
@@ -91,59 +99,73 @@ WebworkAppState _buildState() {
 }
 
 Widget _host(WebworkAppState state) => MaterialApp(
-      home: WebworkAppScope(
-        state: state,
-        child: const Scaffold(
-          body: SizedBox(
-            width: 420,
-            child: WebworkSectionAnnotationPanel(
-              documentLocator: _locator,
-              sectionId: _idText,
-            ),
-          ),
+  home: WebworkAppScope(
+    state: state,
+    child: const Scaffold(
+      body: SizedBox(
+        width: 420,
+        child: WebworkSectionAnnotationPanel(
+          documentLocator: _locator,
+          sectionId: _idText,
         ),
       ),
-    );
+    ),
+  ),
+);
 
 void main() {
   testWidgets(
-      'WONEPRPC99-5: the real row inside the real panel is one undo entry, '
-      'undone and redone whole [0922]', (tester) async {
-    final app = _buildState();
-    addTearDown(app.dispose);
-    app.workspace.openDocument(
-        WebworkOpenDocument(locator: _locator, document: _doc()));
-    await tester.pumpWidget(_host(app));
-    await tester.pumpAndSettle();
+    'WONEPRPC99-5: the real row inside the real panel is one undo entry, '
+    'undone and redone whole [0922]',
+    (tester) async {
+      final app = _buildState();
+      addTearDown(app.dispose);
+      app.workspace.openDocument(
+        WebworkOpenDocument(locator: _locator, document: _doc()),
+      );
+      await tester.pumpWidget(_host(app));
+      await tester.pumpAndSettle();
 
-    final store = app.annotationsFor(_locator)!;
-    await tester.tap(find.byKey(const Key('tom-annotation-add-todo')));
-    await tester.pumpAndSettle();
-    final todo = store.annotationsFor(_idText).todos.single;
-    expect(todo.todo.isDone, isFalse);
+      final store = app.annotationsFor(_locator)!;
+      await tester.tap(find.byKey(const Key('tom-annotation-add-todo')));
+      await tester.pumpAndSettle();
+      final todo = store.annotationsFor(_idText).todos.single;
+      expect(todo.item.isDone, isFalse);
 
-    final undo = app.undoFor(_locator)!;
-    final entriesBefore = undo.undoCount;
+      final undo = app.undoFor(_locator)!;
+      final entriesBefore = undo.undoCount;
 
-    // The D8 §4 checkbox, on the production row the root registered — not a
-    // stub with the same signature.
-    await tester.tap(find.byKey(Key('todo-done-${todo.todo.id}')));
-    await tester.pumpAndSettle();
+      // The D8 §4 checkbox, on the production row the root registered — not a
+      // stub with the same signature.
+      await tester.tap(find.byKey(Key('todo-done-${todo.item.id}')));
+      await tester.pumpAndSettle();
 
-    expect(store.annotationsFor(_idText).todos.single.todo.isDone, isTrue);
-    expect(undo.undoCount, entriesBefore + 1,
-        reason: 'one tick is one entry — an annotation write reaches the same '
-            'history a document write does (D11 §3.5)');
+      expect(store.annotationsFor(_idText).todos.single.item.isDone, isTrue);
+      expect(
+        undo.undoCount,
+        entriesBefore + 1,
+        reason:
+            'one tick is one entry — an annotation write reaches the same '
+            'history a document write does (D11 §3.5)',
+      );
 
-    await undo.undo();
-    await tester.pumpAndSettle();
-    expect(store.annotationsFor(_idText).todos.single.todo.isDone, isFalse,
-        reason: 'and it reverses in the store the write landed in');
+      await undo.undo();
+      await tester.pumpAndSettle();
+      expect(
+        store.annotationsFor(_idText).todos.single.item.isDone,
+        isFalse,
+        reason: 'and it reverses in the store the write landed in',
+      );
 
-    await undo.redo();
-    await tester.pumpAndSettle();
-    expect(store.annotationsFor(_idText).todos.single.todo.isDone, isTrue,
-        reason: 'an entry that only goes one way is an escape hatch, not '
-            'history');
-  });
+      await undo.redo();
+      await tester.pumpAndSettle();
+      expect(
+        store.annotationsFor(_idText).todos.single.item.isDone,
+        isTrue,
+        reason:
+            'an entry that only goes one way is an escape hatch, not '
+            'history',
+      );
+    },
+  );
 }

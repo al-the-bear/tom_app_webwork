@@ -181,7 +181,8 @@ void main() {
     expect(
       app.annotations!.author,
       'ada',
-      reason: 'the id is what an envelope carries, never the display name',
+      reason:
+          'the id is what an annotation author carries, never the display name',
     );
   });
 }
