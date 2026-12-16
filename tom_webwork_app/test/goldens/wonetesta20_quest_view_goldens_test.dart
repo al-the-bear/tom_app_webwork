@@ -18,7 +18,7 @@ import 'package:path/path.dart' as p;
 import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_agentic/agent_sdk.dart';
-import 'package:tom_forge_quests/tom_forge_quests.dart' show ForgeQuestLogTab;
+import 'package:tom_forge_quest_view/tom_forge_quest_view.dart' show ForgeQuestLogTab;
 import 'package:tom_ui_testing/tom_ui_testing.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';

@@ -7,7 +7,7 @@
   the migration panel and the indicator read their texts there; the
   controller is built with `scopeFor: webworkAnnotationScopeFor`
   (webwork 04e_woneb10).
-- `tom_forge_quests` mounted (`tom-resources:`): the quest view of the Workspace tab is Forge's `ForgeQuestView` (webwork 04e_woneb9).
+- `tom_forge_quest_view` mounted (`tom-resources:`): the quest view of the Workspace tab is Forge's `ForgeQuestView`, from its own package, so the desktop root reaches no panel-shell package (webwork 04e_woneb9, tom_forge forgemods8).
 - The annotation store factory builds `tom_annotations`' stores under
   Webwork's names (webwork 04e_woneb8).
 - `tom_storage_ui` mounted (`tom-resources:`): the location picker, the

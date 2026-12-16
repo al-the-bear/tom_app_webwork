@@ -45,10 +45,11 @@ dependencies:
   # package name.
   tom_annotations_ui:
     path: ../../tom_ai/modules/tom_annotations_ui
-  # The quest view, Forge's, mounted in tom-resources (buildkit.yaml) under
-  # its package name and shown by tom_webwork_workspace.
-  tom_forge_quests:
-    path: ../../tom_ai/modules_forge/tom_forge_quests
+  # The quest view, Forge's (its own package, without the panel shell),
+  # mounted in tom-resources (buildkit.yaml) under its package name and
+  # shown by tom_webwork_workspace.
+  tom_forge_quest_view:
+    path: ../../tom_ai/modules_forge/tom_forge_quest_view
   # The spreadsheet section binding, mounted in tom-resources (buildkit.yaml)
   # under its package name.
   tom_webwork_spreadsheets:

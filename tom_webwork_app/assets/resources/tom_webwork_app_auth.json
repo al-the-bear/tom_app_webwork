@@ -526,13 +526,7 @@
         }
       }
     },
-    "tom_forge_quests": {
-      "actions": {
-        "openQuestAction": {}
-      },
-      "quests": {
-        "questSearchField": {}
-      },
+    "tom_forge_quest_view": {
       "views": {
         "questView": {}
       },
@@ -554,12 +548,6 @@
         "sessionSelect": {},
         "variantSelect": {},
         "openFileButton": {}
-      },
-      "areas": {
-        "tomTab": {},
-        "tomWorkspaceTab": {},
-        "chatTab": {},
-        "workspaceTab": {}
       }
     }
   }

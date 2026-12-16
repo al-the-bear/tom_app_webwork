@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- `tom_forge_quest_view` mounted (`tom-resources:`) in place of `tom_forge_quests`: the Workspace tab's quest view comes from its own package (tom_forge forgemods8).
 - Takes dropped files: `tom_webwork_file_drop`'s target is handed to the Webwork module, so a file dragged onto a section becomes an item (webwork 05a_woneb16).
 
 - The `tom_webwork_ui` texts are mounted (webwork 05a_woneb14).

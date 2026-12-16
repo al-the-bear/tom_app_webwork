@@ -1362,69 +1362,8 @@
       }
     }
   },
-  "tom_forge_quests": {
-    "module": {
-      "questsNameText": {
-        "label": "Quests"
-      },
-      "questViewNameText": {
-        "label": "Quest view"
-      }
-    },
-    "actions": {
-      "openQuestAction": {
-        "label": "Open Quest…"
-      }
-    },
-    "quests": {
-      "noQuestsMessage": {
-        "text": "This workspace has no quests: there is no ${folder} folder with a quest in it."
-      },
-      "openText": {
-        "label": "open"
-      },
-      "questSearchField": {
-        "hint": "Open a quest"
-      }
-    },
-    "application": {
-      "busyMessage": {
-        "text": "The quest runtime of ${quest} is still busy: ${work}."
-      }
-    },
-    "areas": {
-      "tomTab": {
-        "text": "@TOM"
-      },
-      "tomWorkspaceTab": {
-        "text": "@TOM WS"
-      },
-      "chatTab": {
-        "text": "@CHAT"
-      },
-      "workspaceTab": {
-        "text": "@WS"
-      },
-      "tomPlaceholderText": {
-        "label": "@TOM — Quest views of ${quest}"
-      },
-      "tomWorkspacePlaceholderText": {
-        "label": "@TOM WS — Workspace views of ${quest}"
-      },
-      "chatPlaceholderText": {
-        "label": "@CHAT — Chat of ${quest}"
-      },
-      "workspacePlaceholderText": {
-        "label": "@WS — Workspace output of ${quest}"
-      },
-      "notConnectedText": {
-        "label": "The quest runtime is not connected yet."
-      }
-    },
+  "tom_forge_quest_view": {
     "views": {
-      "questGroupText": {
-        "label": "Quest"
-      },
       "questView": {
         "title": "Quest: ${quest}"
       }

@@ -1574,17 +1574,17 @@ packages:
     dependency: transitive
     description:
       name: tom_build_base
-      sha256: cd5cb76fca230e61578cda7111b4483bdd2af5081db4e0836709c35734e3c5fb
+      sha256: "72531a021f3d193dcd4f3aec290d82a7ed0dafd65cf8a651a51882e95f25f05a"
       url: "https://pub.dev"
     source: hosted
-    version: "2.67.0"
+    version: "2.67.1"
   tom_calendar_model:
     dependency: transitive
     description:
       path: "../../tom_ai/modules/tom_calendar_model"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.2.0"
   tom_calendar_ui:
     dependency: "direct main"
     description:
@@ -1599,6 +1599,13 @@ packages:
       relative: true
     source: path
     version: "0.2.0"
+  tom_contacts_model:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_contacts_model"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_core_agentic:
     dependency: "direct main"
     description:
@@ -1647,7 +1654,7 @@ packages:
       path: "../../tom_ai/core/tom_core_server"
       relative: true
     source: path
-    version: "1.19.0"
+    version: "1.20.0"
   tom_core_storage:
     dependency: "direct main"
     description:
@@ -1926,13 +1933,20 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
-  tom_forge_quests:
+  tom_forge_quest_view:
     dependency: "direct main"
+    description:
+      path: "../../tom_ai/modules_forge/tom_forge_quest_view"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_forge_quests:
+    dependency: transitive
     description:
       path: "../../tom_ai/modules_forge/tom_forge_quests"
       relative: true
     source: path
-    version: "0.2.0"
+    version: "0.3.0"
   tom_forge_quick_open:
     dependency: transitive
     description:
@@ -2052,7 +2066,7 @@ packages:
       path: "../../tom_ai/modules_forge/tom_md_browser_editor"
       relative: true
     source: path
-    version: "0.6.1"
+    version: "0.8.0"
   tom_md_docspecs:
     dependency: transitive
     description:
@@ -2248,10 +2262,10 @@ packages:
     dependency: transitive
     description:
       name: tom_todo_model
-      sha256: b90aa1d26d7b047674b6cea87313271d5e67f64e2e4614abff59d8673b859ad0
+      sha256: "487759f949de50a70b4829f171373ce2dd0594be16b30a36c51424af406369ab"
       url: "https://pub.dev"
     source: hosted
-    version: "7.7.0"
+    version: "7.8.0"
   tom_todo_ui:
     dependency: "direct main"
     description:

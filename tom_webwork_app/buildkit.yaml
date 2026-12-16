@@ -89,7 +89,8 @@ tom-resources:
     # package name.
     - scope: tom_webwork_ui
       package: tom_webwork_ui
-    # The quest view (Forge's ForgeQuestView), shown in a pane tab by
-    # tom_webwork_workspace under its package's name.
-    - scope: tom_forge_quests
-      package: tom_forge_quests
+    # The quest view (Forge's ForgeQuestView, its own package without the
+    # panel shell), shown in a pane tab by tom_webwork_workspace under its
+    # package's name.
+    - scope: tom_forge_quest_view
+      package: tom_forge_quest_view

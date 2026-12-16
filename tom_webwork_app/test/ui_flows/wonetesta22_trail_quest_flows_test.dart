@@ -46,7 +46,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_agentic/agent_sdk.dart';
 import 'package:tom_todo_ui/tom_todo_ui.dart';
-import 'package:tom_forge_quests/tom_forge_quests.dart' show ForgeQuestLogTab;
+import 'package:tom_forge_quest_view/tom_forge_quest_view.dart' show ForgeQuestLogTab;
 import 'package:tom_ui_testing/tom_ui_testing.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_todos/tom_webwork_todos.dart';
