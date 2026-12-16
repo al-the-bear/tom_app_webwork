@@ -1064,10 +1064,10 @@ packages:
     dependency: "direct main"
     description:
       name: tom_basics
-      sha256: "4b88293273173c3f245f69e83ff335f1256da85248c07daa8ff1f46c526fd499"
+      sha256: "9ecaad1232ead9a846b1aed1ba0006f960d3016bd18c5142e633c27c1e1dc8e9"
       url: "https://pub.dev"
     source: hosted
-    version: "3.5.0"
+    version: "3.6.0"
   tom_board:
     dependency: transitive
     description:
@@ -1086,10 +1086,10 @@ packages:
     dependency: transitive
     description:
       name: tom_build_base
-      sha256: fc5fdc7c7fcce7b3b9f690139cae3f741a6bdc6feaec529dc705b777f7e0cf05
+      sha256: "000d9be66858ec0e903595be052a80e9bf13973f90abe803912674b991c03bde"
       url: "https://pub.dev"
     source: hosted
-    version: "2.65.0"
+    version: "2.66.0"
   tom_calendar_model:
     dependency: transitive
     description:
@@ -1117,7 +1117,7 @@ packages:
       path: "../../tom_ai/core/tom_core_kernel"
       relative: true
     source: path
-    version: "1.15.2"
+    version: "1.16.1"
   tom_core_kernel_base:
     dependency: "direct dev"
     description:
@@ -1150,10 +1150,10 @@ packages:
     dependency: "direct dev"
     description:
       name: tom_crypto
-      sha256: ef96ccefb641bc64a0cd767b641c34aae156bee92fedc058ca970d7bd575a0e2
+      sha256: d4ff82bc6e8ae24992b5554f3818d3b5138a4314bfb982185a3fbcfec42e24b2
       url: "https://pub.dev"
     source: hosted
-    version: "1.6.2"
+    version: "1.8.1"
   tom_d4rt:
     dependency: transitive
     description:
@@ -1247,7 +1247,7 @@ packages:
       path: "../../tom_ai/core/tom_flutter_ui"
       relative: true
     source: path
-    version: "1.19.0"
+    version: "1.20.0"
   tom_flutter_ui_forms:
     dependency: transitive
     description:
@@ -1315,9 +1315,10 @@ packages:
   tom_query:
     dependency: transitive
     description:
-      path: "../../tom_ai/basics/tom_query"
-      relative: true
-    source: path
+      name: tom_query
+      sha256: "0b4a1f8123922076f80899b63b3f8e6655d79a5556bbc86730d92aa3556cb0cb"
+      url: "https://pub.dev"
+    source: hosted
     version: "0.2.0"
   tom_reflection:
     dependency: transitive
@@ -1380,10 +1381,10 @@ packages:
     dependency: transitive
     description:
       name: tom_todo_model
-      sha256: "737a5eba72d587554ddf34689c8e8f6cf15ac3659d05c5abdf890d815c2482a3"
+      sha256: c0d3c3f872c35ffcd6fcc4e9b70ede2e5aa8ae5c2ccc9ff104787298654bf5e6
       url: "https://pub.dev"
     source: hosted
-    version: "7.1.0"
+    version: "7.4.0"
   tom_todo_ui:
     dependency: "direct main"
     description:
@@ -1558,6 +1559,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.0"
+  unorm_dart:
+    dependency: transitive
+    description:
+      name: unorm_dart
+      sha256: aed23e9145c2998dfeafc2a0aa6d8d4a44e97427a826db80b587a2d6688f69a8
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.3.4"
   uri:
     dependency: transitive
     description:

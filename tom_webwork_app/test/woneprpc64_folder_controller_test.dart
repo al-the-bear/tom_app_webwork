@@ -2,7 +2,7 @@
 /// cross-cutting indexes from what is genuinely on disk.
 ///
 /// `tom_webwork_core`'s WONEPRPC64 group proves the two sidecar forms round-trip
-/// through a filesystem and that `WebworkTodoIndex` / `WebworkEventIndex` carry
+/// through a filesystem and that `WebworkItemIndex` / `WebworkEventIndex` carry
 /// disk-sourced entries. What it cannot prove is the join: that
 /// `TomAnnotationController`, asked for a *document*, resolves the folder,
 /// runs §4.1 discovery through the composition root's own factory, and hands
@@ -137,7 +137,7 @@ void main() {
   }
 
   /// Opens the folder afresh and reads both indexes off the live store.
-  Future<({WebworkTodoIndex todos, WebworkEventIndex events})> reopen(
+  Future<({WebworkItemIndex todos, WebworkEventIndex events})> reopen(
     TomAnnotationController controller,
   ) async {
     await controller.retain(locator);
@@ -155,7 +155,7 @@ void main() {
       TomDirectoryBundleMedium(Directory(locator)),
     );
     return (
-      todos: WebworkTodoIndex.build(
+      todos: WebworkItemIndex.build(
         sections: sections.sections.values.toList(),
         annotations: store,
       ),
