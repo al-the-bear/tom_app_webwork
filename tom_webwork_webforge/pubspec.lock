@@ -1574,10 +1574,10 @@ packages:
     dependency: transitive
     description:
       name: tom_build_base
-      sha256: "000d9be66858ec0e903595be052a80e9bf13973f90abe803912674b991c03bde"
+      sha256: cd5cb76fca230e61578cda7111b4483bdd2af5081db4e0836709c35734e3c5fb
       url: "https://pub.dev"
     source: hosted
-    version: "2.66.0"
+    version: "2.67.0"
   tom_calendar_model:
     dependency: transitive
     description:
@@ -1619,7 +1619,7 @@ packages:
       path: "../../tom_ai/core/tom_core_kernel"
       relative: true
     source: path
-    version: "1.18.1"
+    version: "1.19.0"
   tom_core_kernel_base:
     dependency: transitive
     description:
@@ -1647,7 +1647,7 @@ packages:
       path: "../../tom_ai/core/tom_core_server"
       relative: true
     source: path
-    version: "1.18.0"
+    version: "1.19.0"
   tom_core_storage:
     dependency: "direct main"
     description:
@@ -2052,7 +2052,7 @@ packages:
       path: "../../tom_ai/modules_forge/tom_md_browser_editor"
       relative: true
     source: path
-    version: "0.5.1"
+    version: "0.6.0"
   tom_md_docspecs:
     dependency: transitive
     description:
@@ -2201,7 +2201,7 @@ packages:
       path: "../../tom_ai/modules_forge/tom_specs_document_editor"
       relative: true
     source: path
-    version: "0.2.0"
+    version: "0.4.0"
   tom_specs_editor:
     dependency: "direct main"
     description:
