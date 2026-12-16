@@ -126,6 +126,49 @@
             "edit"
           ]
         }
+      },
+      "agent": {
+        "agentSection": {},
+        "roleField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "offeredRoleSelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "modeSelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "removeAspectIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "choiceField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "offeredChoiceSelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "aspectField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "offeredAspectSelect": {
+          "tags": [
+            "edit"
+          ]
+        }
       }
     },
     "tom_calendar_ui": {

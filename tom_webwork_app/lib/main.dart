@@ -672,6 +672,9 @@ class _WebworkAppState extends State<WebworkApp> {
     // replaced once the settings container opens.
     // D2 §2.5: a file dragged in from the operating system becomes an item.
     _app.fileDrop = webworkFileDrop;
+    // D8 §4: a local document's todos are offered its workspace's roles
+    // and guideline choices.
+    _app.todoAgentOffers = webworkDesktopTodoAgentOffers;
     _app.actions = WebworkLocalFileActions(
       _app,
       forgetting: (locations) => TomLocationForgetting(

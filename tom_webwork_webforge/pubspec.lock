@@ -1654,7 +1654,7 @@ packages:
       path: "../../tom_ai/core/tom_core_server"
       relative: true
     source: path
-    version: "1.20.0"
+    version: "1.21.0"
   tom_core_storage:
     dependency: "direct main"
     description:
@@ -2201,7 +2201,7 @@ packages:
       path: "../../tom_ai/ai_build/tom_som_dart_runtime"
       relative: true
     source: path
-    version: "1.32.1"
+    version: "1.33.0"
   tom_som_dart_v0:
     dependency: transitive
     description:

@@ -295,6 +295,60 @@
         "one": "Move todo out",
         "other": "Move ${count} todos out"
       }
+    },
+    "agent": {
+      "agentSection": {
+        "title": "Agent"
+      },
+      "roleField": {
+        "label": "Role",
+        "hint": "One of the workspace's roles",
+        "error": {
+          "pattern": "Letters, digits, _ and -, starting with a letter or a digit"
+        }
+      },
+      "offeredRoleSelect": {
+        "tooltip": "Choose a role"
+      },
+      "guidelinesText": {
+        "label": "Guidelines"
+      },
+      "replaceOption": {
+        "label": "Replace"
+      },
+      "addOption": {
+        "label": "Add"
+      },
+      "removeOption": {
+        "label": "Remove"
+      },
+      "removeAspectIconButton": {
+        "tooltip": "Remove the aspect: it inherits again"
+      },
+      "choiceField": {
+        "label": "Choice",
+        "hint": "Type, then Enter"
+      },
+      "offeredChoiceSelect": {
+        "tooltip": "Choose a choice"
+      },
+      "removeChoiceMessage": {
+        "text": "Remove the choice"
+      },
+      "aspectField": {
+        "label": "Add aspect…",
+        "hint": "One of the workspace's guideline aspects, then Enter"
+      },
+      "offeredAspectSelect": {
+        "tooltip": "Choose an aspect"
+      },
+      "roleBadgeMessage": {
+        "text": "Runs as the role ${role}"
+      },
+      "guidelinesBadgeMessage": {
+        "one": "1 guideline aspect",
+        "other": "${count} guideline aspects"
+      }
     }
   },
   "tom_calendar_ui": {
