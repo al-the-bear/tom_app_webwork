@@ -1355,6 +1355,10 @@
       "addedMessage": {
         "one": "Added \"${name}\"",
         "other": "Added ${count} files, the first \"${name}\""
+      },
+      "tooLargeMessage": {
+        "one": "Not added: \"${name}\" is larger than this document's storage takes",
+        "other": "Not added: ${count} files are larger than this document's storage takes, the first \"${name}\""
       }
     }
   },
