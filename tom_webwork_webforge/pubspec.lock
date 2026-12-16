@@ -1654,7 +1654,7 @@ packages:
       path: "../../tom_ai/core/tom_core_server"
       relative: true
     source: path
-    version: "1.21.0"
+    version: "1.22.0"
   tom_core_storage:
     dependency: "direct main"
     description:
@@ -2174,6 +2174,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.2.1"
+  tom_resource_testing:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/core/tom_resource_testing"
+      relative: true
+    source: path
+    version: "0.8.1"
   tom_rich_text_editor:
     dependency: "direct main"
     description:
@@ -2216,6 +2223,13 @@ packages:
       relative: true
     source: path
     version: "0.0.1"
+  tom_spec_engine_scripting:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/ai_build/tom_spec_engine_scripting"
+      relative: true
+    source: path
+    version: "0.1.0"
   tom_specs_document_editor:
     dependency: transitive
     description:
@@ -2424,7 +2438,7 @@ packages:
   tom_webwork_testkit:
     dependency: "direct dev"
     description:
-      path: "../tom_webwork_testkit"
+      path: "../../tom_ai/modules_forge/tom_webwork_testkit"
       relative: true
     source: path
     version: "0.1.0"

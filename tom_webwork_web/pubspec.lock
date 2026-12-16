@@ -1395,6 +1395,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.2.1"
+  tom_resource_testing:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/core/tom_resource_testing"
+      relative: true
+    source: path
+    version: "0.8.1"
   tom_rich_text_editor:
     dependency: "direct main"
     description:
@@ -1568,7 +1575,7 @@ packages:
   tom_webwork_testkit:
     dependency: "direct dev"
     description:
-      path: "../tom_webwork_testkit"
+      path: "../../tom_ai/modules_forge/tom_webwork_testkit"
       relative: true
     source: path
     version: "0.1.0"

@@ -132,7 +132,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   # The script-editor summary staleness check both roots run.
   tom_webwork_testkit:
-    path: ../tom_webwork_testkit
+    path: ../../tom_ai/modules_forge/tom_webwork_testkit
   # The roots and the Dart CLI its suites use.
   tom_test_support:
     path: ../../tom_ai/basics/tom_test_support

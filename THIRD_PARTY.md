@@ -5,8 +5,7 @@ Webwork is licensed under the BSD 3-Clause License; the text is in
 the work of others that **Webwork's applications and their tooling** — the
 `tom_webwork_*` packages of this repository: the standalone application
 `tom_webwork_app`, the browser root `tom_webwork_web`, Webforge
-`tom_webwork_webforge`, the CI `tom_webwork_build` and the test fixtures
-`tom_webwork_testkit` — add to what Webwork's libraries are built on, and the
+`tom_webwork_webforge` and the CI `tom_webwork_build` — add to what Webwork's libraries are built on, and the
 terms each of them set. The libraries are in `tom_forge_modules`
 (`tom_ai/modules_forge`); their third-party code, the modified works among it
 (`kpasslib`, `appflowy_editor`, `pluto_grid`, `tom_d4rt`, `dcli`,
@@ -33,7 +32,7 @@ nothing declares, and when the AI server payload names a package with no row.
 | `cupertino_icons` | <https://pub.dev/packages/cupertino_icons>, Vladimir Kharlampidi and the Flutter Authors | MIT | `tom_webwork_app`, `tom_webwork_web` |
 | `file_selector` | <https://pub.dev/packages/file_selector>, the Flutter Authors | BSD-3-Clause | `tom_webwork_app` |
 | `http` | <https://pub.dev/packages/http>, the Dart project authors | BSD-3-Clause | `tom_webwork_app`, `tom_webwork_web` — the client the git tier reaches servers through |
-| `path` | <https://pub.dev/packages/path>, the Dart project authors | BSD-3-Clause | `tom_webwork_build`, `tom_webwork_testkit` |
+| `path` | <https://pub.dev/packages/path>, the Dart project authors | BSD-3-Clause | `tom_webwork_build` |
 | `path_provider` | <https://pub.dev/packages/path_provider>, the Flutter Authors | BSD-3-Clause | `tom_webwork_app`, `tom_webwork_webforge` |
 | `uuid` | <https://pub.dev/packages/uuid>, Yulian Kuncheff | MIT | `tom_webwork_app` |
 | `web` | <https://pub.dev/packages/web>, the Dart project authors | BSD-3-Clause | `tom_webwork_web` — the browser print dialog and clipboard |
@@ -57,7 +56,6 @@ nothing declares, and when the AI server payload names a package with no row.
 | `tom_core_sync` | Tom workspace, `tom_ai/core_extension/tom_core_sync`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_app`, `tom_webwork_web` — the keyed three-way merge, conflict records, the history port and its file-medium store, and the sync engine and scheduler |
 | `tom_kdbx_store` | Tom workspace, `tom_ai/core_extension/tom_kdbx_store`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_app`, `tom_webwork_web` — the KDBX record store, entry history behind the sync history port, the assets entry, the encrypted settings container with its key, token, location and identity groups, and the KDBX key binding |
 | `tom_github_api` | Tom workspace, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_web` |
-| `tom_test_support` | Tom workspace, `tom_ai/basics/tom_test_support`, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_testkit` — the network wait it binds to a `WidgetTester` |
 | `tom_forge_app` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_webforge` — Tom Forge as a library: its modules, the tom_forge application, the launcher an app built on Forge starts from, and the Dart editor's summaries it carries |
 | `tom_specs_editor` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_webforge` — the TomSpecs document editor, offered for a `*.docspecs.yaml` / `*.tomspecs.yaml` beside the YAML editor |
 | `tom_dart_editor` | Tom Forge, Peter Nicolai Alexis Kyaw | BSD-3-Clause | `tom_webwork_app`, `tom_webwork_web`, `tom_webwork_webforge` |

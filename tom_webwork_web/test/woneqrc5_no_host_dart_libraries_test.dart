@@ -29,7 +29,7 @@ const _packages = {
   'tom_webwork_core': 'tom_ai/modules_forge',
   'tom_webwork_ui': 'tom_ai/modules_forge',
   'tom_webwork_views': 'tom_ai/modules_forge',
-  'tom_webwork_testkit': 'app_webwork',
+  'tom_webwork_testkit': 'tom_ai/modules_forge',
   'tom_webwork_web': 'app_webwork',
 };
 

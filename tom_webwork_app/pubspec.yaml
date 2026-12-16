@@ -205,7 +205,7 @@ dev_dependencies:
   # The script-editor summary staleness check and the D33 §3.6 editor
   # licence-path audit both desktop roots run.
   tom_webwork_testkit:
-    path: ../tom_webwork_testkit
+    path: ../../tom_ai/modules_forge/tom_webwork_testkit
   # The roots, the Dart CLI and the live-GitHub contract its suites use.
   tom_test_support:
     path: ../../tom_ai/basics/tom_test_support
