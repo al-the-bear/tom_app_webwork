@@ -1173,7 +1173,7 @@ packages:
       path: "../../tom_ai/core/tom_core_kernel"
       relative: true
     source: path
-    version: "1.16.1"
+    version: "1.17.0"
   tom_core_kernel_base:
     dependency: "direct dev"
     description:
@@ -1437,10 +1437,10 @@ packages:
     dependency: transitive
     description:
       name: tom_todo_model
-      sha256: c0d3c3f872c35ffcd6fcc4e9b70ede2e5aa8ae5c2ccc9ff104787298654bf5e6
+      sha256: "9513ece2ebff8b11f312212cf7e934fb58393ed1e515f87d5ded8a414f35df93"
       url: "https://pub.dev"
     source: hosted
-    version: "7.4.0"
+    version: "7.5.0"
   tom_todo_ui:
     dependency: "direct main"
     description:
