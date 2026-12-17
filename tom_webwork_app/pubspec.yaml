@@ -126,6 +126,8 @@ dependencies:
     path: ../../tom_ai/core/tom_core_kernel_base
 
 dev_dependencies:
+  # The shipped-summary check (test/shipped_summary_stamps_test.dart).
+  tom_analyzer_shared: ^0.16.0
   # The Tom widget the grade test pumps (woneb2_texts_and_grades_test).
   tom_flutter_ui:
     path: ../../tom_ai/core/tom_flutter_ui

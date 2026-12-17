@@ -130,6 +130,8 @@ dependencies:
     path: ../../tom_ai/core/tom_core_kernel_base
 
 dev_dependencies:
+  # The shipped-summary check (test/shipped_summary_stamps_test.dart).
+  tom_analyzer_shared: ^0.16.0
   # The empty text provider the browser suite installs.
   # The protected value a password section's secret is, for the browser test
   # that saves and reopens one in a `.webwork.kdbx` (kpass2).

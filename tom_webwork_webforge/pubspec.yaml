@@ -116,6 +116,8 @@ dependencies:
     path: ../../tom_ai/core_extension/tom_core_agentic
 
 dev_dependencies:
+  # The shipped-summary check (test/shipped_summary_stamps_test.dart).
+  tom_analyzer_shared: ^0.16.0
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
