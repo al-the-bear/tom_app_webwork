@@ -14,7 +14,7 @@
 /// - **The command line's documents** open through Forge's own open path into
 ///   the session's state, in this application's own settings directory, with
 ///   every desktop storage tier and the D3 §3 cache under that directory.
-/// - **Forge's Dart editor** reads the summaries `tom_forge_app` carries.
+/// - **Forge's Dart editor** reads the summaries `tom_forge_suite` carries.
 /// - **The launch** is read the way `main` reads it.
 ///
 /// **Deadline.** The settings container runs a key derivation (seam
@@ -33,7 +33,7 @@ import 'package:tom_core_storage/git.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/settings.dart';
-import 'package:tom_forge_app/forge_suite.dart';
+import 'package:tom_forge_suite/forge_suite.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_test_support/roots.dart';
 import 'package:tom_webwork_webforge/webforge.dart';
@@ -182,7 +182,7 @@ void main() {
       expect(shell.applications.active?.id, forgeApplicationId);
       expect(
         (shell.layout as DefaultLayoutController).dartSummaryAssets.sdkSummary,
-        'packages/tom_forge_app/assets/summaries/sdk_summary.sum',
+        'packages/tom_forge_suite/assets/summaries/sdk_summary.sum',
       );
 
       // The command line's document, in the session state.

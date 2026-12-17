@@ -59,10 +59,11 @@ dependencies:
   # Where this application keeps its device data: its app-support directory.
   path_provider: ^2.1.5
   # Tom Forge as a library (forge_suite.dart): its modules, the tom_forge
-  # application and the launcher an app built on Forge starts from. BSD-3,
-  # reached in the permitted direction (Webwork -> Forge, D12 §8).
-  tom_forge_app:
-    path: ../../tom_forge/tom_forge_app
+  # application, the launcher an app built on Forge starts from and the Dart
+  # editor's summaries. BSD-3, reached in the permitted direction (Webwork ->
+  # Forge, D12 §8); a library, not the Tom Forge application (LAYERS).
+  tom_forge_suite:
+    path: ../../tom_ai/modules_forge/tom_forge_suite
   # The TomSpecs document editor, offered for a `*.docspecs.yaml` /
   # `*.tomspecs.yaml` beside the YAML editor (Open With). BSD-3, reached in the
   # permitted direction.
@@ -139,7 +140,7 @@ flutter:
   uses-material-design: true
   # D33 §3.2 — the script editor's summary scope, built by
   # tom_dart_editor_bundler from buildkit.yaml. Forge's own Dart editor reads
-  # the summaries tom_forge_app carries (forgeSuiteDartSummaries).
+  # the summaries tom_forge_suite carries (forgeSuiteDartSummaries).
   assets:
     # The assembled texts and authorization file (buildkit :tom-resources).
     - assets/resources/

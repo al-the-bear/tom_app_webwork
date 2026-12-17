@@ -6,7 +6,7 @@
 ///
 /// - **Forge, whole.** [ForgeSuiteLauncher] composes Forge's modules and the
 ///   tom_forge application exactly as Tom Forge's own app does; the Dart
-///   editor reads the summaries `tom_forge_app` carries.
+///   editor reads the summaries `tom_forge_suite` carries.
 /// - **Webwork, as an extension.** One [WebworkForgeModule], which adds the
 ///   Webwork full-screen application to Forge's application switcher, and
 ///   whose editors and views Forge's applications open too.
@@ -25,7 +25,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_core_storage/settings.dart';
-import 'package:tom_forge_app/forge_suite.dart';
+import 'package:tom_forge_suite/forge_suite.dart';
 import 'package:tom_specs_editor/tom_specs_editor.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
 import 'package:tom_webwork_file_drop/tom_webwork_file_drop.dart';

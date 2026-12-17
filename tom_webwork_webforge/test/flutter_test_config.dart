@@ -11,26 +11,34 @@
 // where Webwork constructs them, as the workspace guideline
 // i18n.md asks: a Forge component reads its labels from the text resources,
 // and without them it shows text ids. They are the tom_forge application's
-// assembled texts (buildkit :tom-resources), read from tom_forge_app, with
-// every package's texts also at the root scope for a suite that constructs a
-// module itself, as tom_forge_app's own suite installs them.
+// assembled texts (buildkit :tom-resources), read as a file from the
+// tom_forge repository beside app_webwork (Webforge depends on the suite
+// library, not on the application), with every package's texts also at the
+// root scope for a suite that constructs a module itself, as tom_forge_app's
+// own suite installs them. Webforge's own assembled file takes over when it
+// mounts Forge's packages (webwork 05d_woneb5).
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_test_support/roots.dart' show tomFindWorkspaceRoot;
 import 'package:tom_forge_ui/tom_forge_ui.dart'
     show forgeInstallTexts, useForgeDesktopComponents;
 
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   useForgeDesktopComponents();
+  // The workspace root by its landmark (buildkit_master.yaml), so the path
+  // holds at any depth.
+  final workspace =
+      tomFindWorkspaceRoot() ??
+      (throw StateError('no workspace root (buildkit_master.yaml) above'));
   final texts =
       jsonDecode(
-            File.fromUri(
-              _packageRoot(
-                'tom_forge_app',
-              ).resolve('assets/resources/tom_forge_app_en.json'),
+            File(
+              '${workspace.path}/tom_forge/tom_forge_app/assets/resources/'
+              'tom_forge_app_en.json',
             ).readAsStringSync(),
           )
           as Map<String, dynamic>;

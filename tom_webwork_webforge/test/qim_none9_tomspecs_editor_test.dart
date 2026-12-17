@@ -9,7 +9,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tom_forge_app/forge_suite.dart';
+import 'package:tom_forge_suite/forge_suite.dart';
 import 'package:tom_forge_ui/tom_forge_ui.dart';
 import 'package:tom_specs_editor/tom_specs_editor.dart';
 import 'package:tom_webwork_webforge/webforge.dart';

@@ -9,10 +9,12 @@ on Forge, and nothing in Forge depends on either (D12 §8).
 
 ## What it composes
 
-- **Forge, whole.** `ForgeSuiteLauncher` from `tom_forge_app`'s
-  `forge_suite.dart` composes Forge's modules and the tom_forge application
-  exactly as Tom Forge's own app does. Forge's Dart editor reads the summaries
-  `tom_forge_app` carries, under its package prefix
+- **Forge, whole.** `ForgeSuiteLauncher` from the suite library
+  (`tom_forge_suite`'s `forge_suite.dart`, the library Tom Forge's own app
+  starts too) composes Forge's modules and the tom_forge application exactly
+  as Tom Forge's own app does; Webforge depends on that library, not on the
+  Tom Forge application. Forge's Dart editor reads the summaries
+  `tom_forge_suite` carries, under its package prefix
   (`forgeSuiteDartSummaries`), so the 35 MB of them are not copied here.
 - **Webwork, as an extension** (`webforgeExtensions`). One
   `WebworkForgeModule`, which adds the Webwork full-screen application

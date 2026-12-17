@@ -202,6 +202,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.8"
+  cryptography:
+    dependency: transitive
+    description:
+      name: cryptography
+      sha256: "3eda3029d34ec9095a27a198ac9785630fe525c0eb6a49f3d575272f8e792ef0"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.9.0"
   csslib:
     dependency: transitive
     description:
@@ -1619,7 +1627,7 @@ packages:
       path: "../../tom_ai/core/tom_core_cloud_credentials"
       relative: true
     source: path
-    version: "1.2.0"
+    version: "1.3.0"
   tom_core_kernel:
     dependency: transitive
     description:
@@ -1654,14 +1662,14 @@ packages:
       path: "../../tom_ai/core/tom_core_server"
       relative: true
     source: path
-    version: "1.22.0"
+    version: "1.28.0"
   tom_core_storage:
     dependency: "direct main"
     description:
       path: "../../tom_ai/core/tom_core_storage"
       relative: true
     source: path
-    version: "0.1.6"
+    version: "0.1.7"
   tom_core_sync:
     dependency: transitive
     description:
@@ -1680,10 +1688,10 @@ packages:
     dependency: transitive
     description:
       name: tom_crypto
-      sha256: ad1fcab2b24fc70d66ee0353a2ed598ff17efc15b01f11bebc645db8c5404905
+      sha256: "287eb2cac81aa9f48b9e8ccf778cdefd451146ba00af716f2cdfb2b3cdf7dc46"
       url: "https://pub.dev"
     source: hosted
-    version: "1.10.0"
+    version: "1.12.0"
   tom_d4rt:
     dependency: transitive
     description:
@@ -1800,13 +1808,6 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
-  tom_forge_app:
-    dependency: "direct main"
-    description:
-      path: "../../tom_forge/tom_forge_app"
-      relative: true
-    source: path
-    version: "1.0.0+1"
   tom_forge_code_editors:
     dependency: transitive
     description:
@@ -1986,6 +1987,13 @@ packages:
     dependency: transitive
     description:
       path: "../../tom_ai/modules_forge/tom_forge_shell"
+      relative: true
+    source: path
+    version: "0.1.0"
+  tom_forge_suite:
+    dependency: "direct main"
+    description:
+      path: "../../tom_ai/modules_forge/tom_forge_suite"
       relative: true
     source: path
     version: "0.1.0"
