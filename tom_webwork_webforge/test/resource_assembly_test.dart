@@ -69,11 +69,9 @@ const _notYetMounted = <String, String>{
       'its own',
   'tom_highlight_js':
       'highlight.js grammars for tom_text_highlight, shows nothing',
-  'tom_md_docspecs': '05d_woneb19',
-  'tom_md_editor': '05d_woneb19',
-  'tom_md_math': '05d_woneb19',
-  'tom_md_mermaid': '05d_woneb19',
-  'tom_md_review': '05d_woneb19',
+  'tom_md_review':
+      'no texts of its own: its refusal is tom_md_editor\'s '
+      '(05d_woneb19 checked)',
   'tom_office_editor': '05d_woneb13',
   'tom_office_zetaoffice': '05d_woneb13',
   'tom_pdf_editor': '05d_woneb13',

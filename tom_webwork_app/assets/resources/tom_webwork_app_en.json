@@ -1943,6 +1943,517 @@
       }
     }
   },
+  "tom_md_editor": {
+    "editor": {
+      "notPermittedText": {
+        "label": "You may not change this"
+      },
+      "layoutErrorText": {
+        "label": "Editor layout error"
+      }
+    },
+    "common": {
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "saveButton": {
+        "label": "Save"
+      },
+      "createButton": {
+        "label": "Create"
+      }
+    },
+    "toolbar": {
+      "undoIconButton": {
+        "tooltip": "Undo"
+      },
+      "redoIconButton": {
+        "tooltip": "Redo"
+      },
+      "boldIconButton": {
+        "tooltip": "Bold"
+      },
+      "italicIconButton": {
+        "tooltip": "Italic"
+      },
+      "strikethroughIconButton": {
+        "tooltip": "Strikethrough"
+      },
+      "inlineCodeIconButton": {
+        "tooltip": "Inline Code"
+      },
+      "linkIconButton": {
+        "tooltip": "Link"
+      },
+      "imageIconButton": {
+        "tooltip": "Image"
+      },
+      "headingLevelSelect": {
+        "tooltip": "Heading Level"
+      },
+      "bulletListIconButton": {
+        "tooltip": "Bullet List"
+      },
+      "numberedListIconButton": {
+        "tooltip": "Numbered List"
+      },
+      "taskListIconButton": {
+        "tooltip": "Task List"
+      },
+      "codeBlockIconButton": {
+        "tooltip": "Code Block"
+      },
+      "tableIconButton": {
+        "tooltip": "Table"
+      },
+      "horizontalRuleIconButton": {
+        "tooltip": "Horizontal Rule"
+      },
+      "addSectionIconButton": {
+        "tooltip": "Add Section"
+      },
+      "searchIconButton": {
+        "tooltip": "Search"
+      },
+      "saveIconButton": {
+        "tooltip": "Save"
+      },
+      "selectedTextText": {
+        "label": "selected text"
+      },
+      "linkTextText": {
+        "label": "link text"
+      },
+      "linkUrlText": {
+        "label": "url"
+      },
+      "imageAltText": {
+        "label": "alt text"
+      },
+      "imageUrlText": {
+        "label": "image-url"
+      },
+      "newHeadingText": {
+        "label": "New Heading"
+      },
+      "listItemText": {
+        "label": "item"
+      },
+      "codePlaceholderText": {
+        "label": "code here"
+      },
+      "tableHeaderText": {
+        "label": "Header ${number}"
+      },
+      "tableCellText": {
+        "label": "Cell ${number}"
+      },
+      "newSectionText": {
+        "label": "New Section"
+      }
+    },
+    "outline": {
+      "titleText": {
+        "label": "Document Outline"
+      },
+      "collapseAllIconButton": {
+        "tooltip": "Collapse All"
+      },
+      "expandAllIconButton": {
+        "tooltip": "Expand All"
+      },
+      "editIconButton": {
+        "tooltip": "Edit headline & ID"
+      },
+      "sectionTypeText": {
+        "label": "Type: ${type}"
+      },
+      "addSectionAboveMenuItem": {
+        "label": "Add Section Above"
+      },
+      "addSectionBelowMenuItem": {
+        "label": "Add Section Below"
+      },
+      "addSubsectionMenuItem": {
+        "label": "Add Subsection"
+      },
+      "addTypedSubsectionMenuItem": {
+        "label": "Add ${name}"
+      },
+      "requiredText": {
+        "label": "(required)"
+      },
+      "moveUpMenuItem": {
+        "label": "Move Up"
+      },
+      "moveDownMenuItem": {
+        "label": "Move Down"
+      },
+      "promoteMenuItem": {
+        "label": "Promote Headline"
+      },
+      "demoteMenuItem": {
+        "label": "Demote Headline"
+      },
+      "mergeNextMenuItem": {
+        "label": "Merge with Section Below"
+      },
+      "editMenuItem": {
+        "label": "Edit Headline & ID"
+      },
+      "deleteMenuItem": {
+        "label": "Delete Section"
+      },
+      "newSectionDialog": {
+        "title": "New Section"
+      },
+      "newSubsectionDialog": {
+        "title": "New Subsection"
+      },
+      "headlineField": {
+        "label": "Headline"
+      },
+      "idField": {
+        "label": "ID (optional)",
+        "hint": "e.g. my-section-id"
+      },
+      "expectedPatternText": {
+        "label": "Expected pattern: ${pattern}"
+      }
+    },
+    "search": {
+      "searchField": {
+        "hint": "Search…"
+      },
+      "lineText": {
+        "label": "Line ${line}"
+      }
+    },
+    "preview": {
+      "noContentText": {
+        "label": "No content"
+      },
+      "startTypingText": {
+        "label": "Start typing or load a document"
+      },
+      "followChip": {
+        "label": "Follow",
+        "tooltip": "Follow the end of the document"
+      },
+      "renderErrorMessage": {
+        "text": "Error rendering markdown"
+      },
+      "imageFailedText": {
+        "label": "Image failed to load"
+      },
+      "editTagsMenuItem": {
+        "label": "Edit Tags"
+      },
+      "insertTagsMenuItem": {
+        "label": "Insert Tags"
+      },
+      "newSectionText": {
+        "label": "New Section"
+      },
+      "newSubsectionText": {
+        "label": "New Subsection"
+      },
+      "codeCopyIconButton": {
+        "tooltip": "Copy"
+      },
+      "codeEditIconButton": {
+        "tooltip": "Edit"
+      },
+      "frontMatterText": {
+        "label": "Front matter"
+      }
+    },
+    "previewMenu": {
+      "addSectionAboveMenuItem": {
+        "label": "Add Section Above"
+      },
+      "addSectionBelowMenuItem": {
+        "label": "Add Section Below"
+      },
+      "editHeadlineMenuItem": {
+        "label": "Edit Headline & ID"
+      },
+      "addSubsectionMenuItem": {
+        "label": "Add Subsection"
+      },
+      "addTypedSubsectionMenuItem": {
+        "label": "Add ${name}"
+      }
+    },
+    "raw": {
+      "titleText": {
+        "label": "Raw Markdown"
+      },
+      "headingText": {
+        "label": "Heading: ${headline}"
+      },
+      "editingText": {
+        "label": "Editing: ${headline}"
+      },
+      "editSectionTextTooltip": {
+        "tooltip": "Click to edit section text"
+      },
+      "editHeadingTooltip": {
+        "tooltip": "Click to edit heading"
+      },
+      "showFullDocumentIconButton": {
+        "tooltip": "Show full document"
+      },
+      "fullDocumentIconButton": {
+        "tooltip": "Full document"
+      },
+      "moveRightIconButton": {
+        "tooltip": "Move to right"
+      },
+      "moveBottomIconButton": {
+        "tooltip": "Move to bottom"
+      },
+      "undoIconButton": {
+        "tooltip": "Undo"
+      },
+      "redoIconButton": {
+        "tooltip": "Redo"
+      },
+      "editorErrorMessage": {
+        "text": "Editor error"
+      },
+      "insertContentMenuItem": {
+        "label": "Insert ${name}"
+      },
+      "insertSectionHereMenuItem": {
+        "label": "Insert Section Here"
+      },
+      "insertSectionBelowMenuItem": {
+        "label": "Insert Section Below"
+      },
+      "insertSubsectionHereMenuItem": {
+        "label": "Insert Subsection Here"
+      },
+      "insertSubsectionBelowMenuItem": {
+        "label": "Insert Subsection Below"
+      },
+      "headlineMarkersMessage": {
+        "text": "Section text contains headline markers (# ). These may create unintended subsections."
+      },
+      "insertSectionButton": {
+        "label": "Insert Section"
+      },
+      "escapeButton": {
+        "label": "Escape"
+      },
+      "newSectionHeadlineText": {
+        "label": "New Section"
+      }
+    },
+    "language": {
+      "selectLanguageDialog": {
+        "title": "Select Language"
+      },
+      "searchField": {
+        "hint": "Type or select language..."
+      },
+      "otherLanguagesText": {
+        "label": "Other languages"
+      },
+      "noLanguageText": {
+        "label": "(no language)"
+      },
+      "customLanguageText": {
+        "label": "\"${language}\" (custom)"
+      }
+    },
+    "codeBlock": {
+      "editCodeBlockDialog": {
+        "title": "Edit Code Block"
+      },
+      "languageField": {
+        "label": "Language"
+      }
+    },
+    "table": {
+      "editTableDialog": {
+        "title": "Edit Table (${rows} rows × ${cols} columns)"
+      },
+      "headerText": {
+        "label": "Header"
+      },
+      "cellText": {
+        "label": "Cell"
+      },
+      "rowAboveButton": {
+        "label": "Row Above"
+      },
+      "rowBelowButton": {
+        "label": "Row Below"
+      },
+      "colLeftButton": {
+        "label": "Col Left"
+      },
+      "colRightButton": {
+        "label": "Col Right"
+      },
+      "removeRowButton": {
+        "label": "Remove Row ${row}"
+      },
+      "removeColButton": {
+        "label": "Remove Col ${col}"
+      },
+      "alignmentText": {
+        "label": "Alignment: "
+      },
+      "alignLeftIconButton": {
+        "tooltip": "Col ${col}: left"
+      },
+      "alignCenterIconButton": {
+        "tooltip": "Col ${col}: center"
+      },
+      "alignRightIconButton": {
+        "tooltip": "Col ${col}: right"
+      }
+    },
+    "lineEdit": {
+      "outOfRangeMessage": {
+        "text": "Lines ${first}–${last} are not in the file (${count} lines). Reload the document."
+      },
+      "changedMessage": {
+        "text": "The file changed since it was shown here. Reload the document and try again."
+      },
+      "markMissingMessage": {
+        "text": "The mark ${markup} is not in the text (any more). Reload the document."
+      }
+    },
+    "links": {
+      "emptyLinkMessage": {
+        "text": "Empty link"
+      },
+      "fileNotFoundMessage": {
+        "text": "File not found: ${path}"
+      }
+    },
+    "actions": {
+      "boldAction": {
+        "label": "Bold"
+      },
+      "italicAction": {
+        "label": "Italic"
+      },
+      "inlineCodeAction": {
+        "label": "Inline Code"
+      },
+      "insertLinkAction": {
+        "label": "Insert Link"
+      },
+      "insertTableAction": {
+        "label": "Insert Table"
+      },
+      "insertHeadingAction": {
+        "label": "Insert Heading"
+      },
+      "toggleListAction": {
+        "label": "Toggle List"
+      },
+      "saveAction": {
+        "label": "Save"
+      },
+      "findAction": {
+        "label": "Find"
+      }
+    },
+    "plugins": {
+      "codeBlockText": {
+        "label": "Code Block"
+      },
+      "tableText": {
+        "label": "Table"
+      },
+      "editTableIconButton": {
+        "tooltip": "Edit table"
+      }
+    },
+    "sectionInsert": {
+      "newSectionDialog": {
+        "title": "New Section"
+      },
+      "newSubsectionDialog": {
+        "title": "New Subsection"
+      },
+      "headlineField": {
+        "label": "Headline"
+      },
+      "idField": {
+        "label": "ID (optional)",
+        "hint": "e.g. my-section-id"
+      }
+    },
+    "sectionDetails": {
+      "editSectionDialog": {
+        "title": "Edit Section"
+      },
+      "headlineField": {
+        "label": "Headline"
+      },
+      "idField": {
+        "label": "ID (optional)",
+        "hint": "e.g. my-section-id"
+      },
+      "typePrefixField": {
+        "label": "Type Prefix"
+      },
+      "idSuffixField": {
+        "label": "ID Suffix",
+        "hint": "-001 or .my-section"
+      },
+      "invalidIdFormatTooltip": {
+        "tooltip": "Invalid ID format"
+      },
+      "completeIdText": {
+        "label": "Complete ID: "
+      },
+      "noMatchingTypeMessage": {
+        "text": "No matching section type"
+      },
+      "patternMessage": {
+        "text": "Pattern: ${pattern}"
+      },
+      "invalidRegexMessage": {
+        "text": "Invalid regex: ${pattern}"
+      },
+      "tagsField": {
+        "label": "Tags"
+      },
+      "allTagsSelectedMessage": {
+        "text": "All allowed tags selected"
+      },
+      "addTagField": {
+        "label": "Add tag",
+        "hint": "Select tag to add"
+      },
+      "newTagField": {
+        "hint": "Add tag..."
+      },
+      "addTagIconButton": {
+        "tooltip": "Add tag"
+      },
+      "commentMetadataField": {
+        "label": "Comment Metadata"
+      },
+      "requiredBySchemaTooltip": {
+        "tooltip": "Required by schema"
+      },
+      "newFieldNameField": {
+        "label": "New field name",
+        "hint": "e.g. priority"
+      },
+      "addMetadataFieldIconButton": {
+        "tooltip": "Add metadata field"
+      }
+    }
+  },
   "tom_ai_trail_ui": {
     "common": {
       "cancelButton": {

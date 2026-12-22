@@ -39,7 +39,6 @@ const _notYetMounted = <String, String>{
   'tom_file_session_ui': 'the sweep 11_woneb0',
   'tom_flutter_ui': _tomCore,
   'tom_flutter_ui_forms': _tomCore,
-  'tom_md_editor': '05d_woneb19',
   'tom_text_highlight': 'the sweep 11_woneb0',
   'tom_ui_controls': 'the sweep 11_woneb0',
   'tom_ui_support':

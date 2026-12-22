@@ -106,6 +106,17 @@ tom-resources:
     # 05d_woneb18).
     - scope: tom_forge_yaml_editor.tom_yaml_editor
       package: tom_yaml_editor
+    # The Markdown editor below its adapter's scope, and the plugins the
+    # adapter offers below the editor's, where the adapter constructs them
+    # (forgeMdEditorScoped, webwork 05d_woneb19).
+    - scope: tom_forge_md_editor.tom_md_editor
+      package: tom_md_editor
+    - scope: tom_forge_md_editor.tom_md_editor.tom_md_mermaid
+      package: tom_md_mermaid
+    - scope: tom_forge_md_editor.tom_md_editor.tom_md_math
+      package: tom_md_math
+    - scope: tom_forge_md_editor.tom_md_editor.tom_md_docspecs
+      package: tom_md_docspecs
     # The file editors module (tom_forge forgeintl13) and the plain-text
     # editor (the module's and the shell's text files), each under its
     # package's name: the module and the editors are made there.
@@ -202,6 +213,10 @@ tom-resources:
     # made in its package's scope (webworkInPackageScope, 05d_woneb18).
     - scope: tom_yaml_editor
       package: tom_yaml_editor
+    # The Markdown editor of the Workspace's file tabs, made in its package's
+    # scope (webworkInPackageScope, 05d_woneb19).
+    - scope: tom_md_editor
+      package: tom_md_editor
     # The AI trail: its panel, chip, sheet and session picker, each made in
     # its package's scope (webworkInPackageScope, 05d_woneb9).
     - scope: tom_ai_trail_ui

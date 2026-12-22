@@ -763,6 +763,450 @@
         }
       }
     },
+    "tom_md_editor": {
+      "editor": {
+        "mdEditor": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "toolbar": {
+        "undoIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "redoIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "boldIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "italicIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "strikethroughIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "inlineCodeIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "linkIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "imageIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "headingLevelSelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "bulletListIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "numberedListIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "taskListIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "codeBlockIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "tableIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "horizontalRuleIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addSectionIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "saveIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "searchIconButton": {}
+      },
+      "outline": {
+        "collapseAllIconButton": {},
+        "expandAllIconButton": {},
+        "editIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addSectionAboveMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addSectionBelowMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addSubsectionMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addTypedSubsectionMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "quickFixMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "moveUpMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "moveDownMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "promoteMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "demoteMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "mergeNextMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "editMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "deleteMenuItem": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        }
+      },
+      "search": {
+        "searchField": {},
+        "replaceButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "preview": {
+        "followChip": {},
+        "editTagsMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "insertTagsMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "codeCopyIconButton": {},
+        "codeEditIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "taskCheckbox": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "headingEditAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "listReorderAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "pluginEditAction": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "previewMenu": {
+        "addSectionAboveMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addSectionBelowMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "editHeadlineMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addSubsectionMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addTypedSubsectionMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "raw": {
+        "showFullDocumentIconButton": {},
+        "fullDocumentIconButton": {},
+        "moveRightIconButton": {},
+        "moveBottomIconButton": {},
+        "undoIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "redoIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "insertContentMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "insertSectionHereMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "insertSectionBelowMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "insertSubsectionHereMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "insertSubsectionBelowMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "insertSectionButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "escapeButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "codeBlock": {
+        "languageField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "saveButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "table": {
+        "rowAboveButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "rowBelowButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "colLeftButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "colRightButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "removeRowButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "removeColButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "alignLeftIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "alignCenterIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "alignRightIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "saveButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "plugins": {
+        "editTableIconButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "sectionInsert": {
+        "headlineField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "idField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "createButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "sectionDetails": {
+        "headlineField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "idField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "typePrefixField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "idSuffixField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "tagsField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addTagField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "newTagField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addTagIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "commentMetadataField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "newFieldNameField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addMetadataFieldIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "saveButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      }
+    },
     "tom_ai_trail_ui": {
       "common": {
         "cancelButton": {}

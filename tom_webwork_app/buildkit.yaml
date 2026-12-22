@@ -47,7 +47,6 @@ dart-editor-bundler:
 #
 # Shown, no resource file yet (test/resource_assembly_test.dart RA-3
 # holds this list to the packages without one):
-#   05d_woneb19: tom_md_editor.
 #   05d_woneb20: tom_dart_editor.
 #   05d_woneb11: tom_file_editors.
 #   the sweep 11_woneb0: tom_file_session_ui, tom_text_highlight,
@@ -127,6 +126,10 @@ tom-resources:
     # made in its package's scope (webworkInPackageScope, 05d_woneb18).
     - scope: tom_yaml_editor
       package: tom_yaml_editor
+    # The Markdown editor of the Workspace's file tabs, made in its package's
+    # scope (webworkInPackageScope, 05d_woneb19); Webwork offers no plugins.
+    - scope: tom_md_editor
+      package: tom_md_editor
     # The AI trail: its panel, chip, sheet and session picker, each made in
     # its package's scope (webworkInPackageScope, 05d_woneb9).
     - scope: tom_ai_trail_ui
