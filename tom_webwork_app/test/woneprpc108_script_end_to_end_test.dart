@@ -421,12 +421,13 @@ class _LabelRecorder implements WebworkMutationRecorder {
   final List<String> labels;
 
   @override
-  void record(WebworkMutation mutation) => labels.add(mutation.label);
+  void record(WebworkMutation mutation) =>
+      labels.add(webworkResolveText(mutation.label));
 
   @override
   void recordAnnotation(TomAnnotationEdit edit) =>
       throw UnsupportedError('no annotation is recorded in this test');
 
   @override
-  Future<T> group<T>(String label, Future<T> Function() body) => body();
+  Future<T> group<T>(ForgeText label, Future<T> Function() body) => body();
 }

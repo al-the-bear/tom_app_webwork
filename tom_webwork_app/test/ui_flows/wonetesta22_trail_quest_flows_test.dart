@@ -731,7 +731,7 @@ void main() {
         TomItem(id: hoe, headline: 'Sharpen the hoe'),
         TomItem(id: seeds, headline: 'Buy seeds', tags: ['shop']),
       ]),
-      label: 'Seed the list',
+      label: const ForgeText.literal('Seed the list'),
     );
     await _addRoot(tester, app, flow, root, ['quests', 'quests/garden']);
     app.workspace

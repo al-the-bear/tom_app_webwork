@@ -65,8 +65,11 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
               _merged(
                 _moduleTexts('tom_sheet_ui'),
                 _merged(
-                  _moduleTexts('tom_webwork_spreadsheets'),
-                  _moduleTexts('tom_storage_ui'),
+                  _merged(
+                    _moduleTexts('tom_webwork_spreadsheets'),
+                    _moduleTexts('tom_storage_ui'),
+                  ),
+                  _webworkTexts,
                 ),
               ),
             ),
@@ -77,6 +80,16 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   );
   await testMain();
 }
+
+/// The pure-Dart Webwork packages' texts, each under its package name at the
+/// root, where every root mounts them: the references a history label, a
+/// notice or a marker carries resolve there.
+Map<String, dynamic> get _webworkTexts => const [
+  'tom_webwork_core',
+  'tom_webwork_export',
+  'tom_webwork_structure',
+  'tom_webwork_scripts',
+].map(_moduleTexts).fold(<String, dynamic>{}, _merged);
 
 /// A module's texts (tom_board_ui, tom_todo_ui, …), under the scope Webwork
 /// constructs its components in, its package name.

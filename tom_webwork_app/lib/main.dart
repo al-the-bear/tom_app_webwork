@@ -901,12 +901,13 @@ class _WebworkAppState extends State<WebworkApp> {
     }
   }
 
-  String _openFailure(String locator, Object error) =>
-      webworkStorageFailureNotice(
-        step: WebworkStorageStep.open,
-        locator: locator,
-        error: error,
-      ).message;
+  String _openFailure(String locator, Object error) => webworkNoticeText(
+    webworkStorageFailureNotice(
+      step: WebworkStorageStep.open,
+      locator: locator,
+      error: error,
+    ),
+  );
 
   /// D13 §12.6: the trail directory for the device setting [setting], by this
   /// root's rules: the setting, then `--trail-dir`, then the folder the app

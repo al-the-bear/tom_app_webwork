@@ -107,6 +107,18 @@ tom-resources:
     # by tom_webwork_ui under its package name.
     - scope: tom_annotations_ui
       package: tom_annotations_ui
+    # The pure-Dart Webwork packages: the references their notices,
+    # refusals, markers and history labels carry, which the shell resolves
+    # from the root scope, each under its package name (app_webwork/
+    # _agent_guidelines/i18n.md § Scopes).
+    - scope: tom_webwork_core
+      package: tom_webwork_core
+    - scope: tom_webwork_export
+      package: tom_webwork_export
+    - scope: tom_webwork_structure
+      package: tom_webwork_structure
+    - scope: tom_webwork_scripts
+      package: tom_webwork_scripts
     # The shell's own texts that have moved so far — the attachment view and
     # the drop target (D2 §2.5), constructed by tom_webwork_ui under its
     # package name.

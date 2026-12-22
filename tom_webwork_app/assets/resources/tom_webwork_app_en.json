@@ -693,6 +693,11 @@
       "embedSectionMessage": {
         "text": "Embed section…"
       }
+    },
+    "undo": {
+      "editDocumentText": {
+        "label": "Edit document"
+      }
     }
   },
   "tom_sheet_ui": {
@@ -813,6 +818,14 @@
       },
       "okButton": {
         "label": "OK"
+      }
+    },
+    "undo": {
+      "editCellText": {
+        "label": "Edit cell ${cell}"
+      },
+      "resizeColumnsText": {
+        "label": "Resize columns"
       }
     }
   },
@@ -1003,6 +1016,9 @@
       }
     },
     "prose": {
+      "bothPresentText": {
+        "label": "Folder ${folder} holds both ${kdbx} and ${yaml}. The encrypted file is in use; the plaintext one is ignored and will not receive new annotations. Convert or remove one of them."
+      },
       "sidecarText": {
         "label": "Collaboration file"
       },
@@ -1377,6 +1393,1051 @@
       },
       "removeAppointmentText": {
         "label": "Delete appointment"
+      }
+    }
+  },
+  "tom_webwork_core": {
+    "storage": {
+      "commitFailedMessage": {
+        "text": "The document could not be written to its storage. Your changes are kept here; try again."
+      },
+      "notFoundMessage": {
+        "text": "There is no document at this location. It may have been moved or deleted."
+      },
+      "rateLimitedMessage": {
+        "text": "The storage service is limiting requests and did not say for how long. Try again in a few minutes."
+      },
+      "rateLimitOverMessage": {
+        "text": "The storage service was limiting requests. The wait it asked for is over; try again."
+      },
+      "rateLimitWaitMessage": {
+        "text": "The storage service is limiting requests. It asks to wait @{..waitMinutesMessage.${minutes|plural}} before trying again."
+      },
+      "waitMinutesMessage": {
+        "one": "about a minute",
+        "other": "about ${minutes} minutes"
+      },
+      "tokenMissingMessage": {
+        "text": "No access token is configured for ${host}."
+      },
+      "tokenRejectedMessage": {
+        "text": "${host} refused the access token. It may have expired or been revoked."
+      },
+      "notWrittenMessage": {
+        "text": "The document could not be written%{if ${detail}}: ${detail}%{else}.%{endif}"
+      },
+      "notReadMessage": {
+        "text": "The file could not be read as a Webwork document%{if ${detail}}: ${detail}%{else}.%{endif}"
+      }
+    },
+    "format": {
+      "unreadableMessage": {
+        "text": "%{if ${location}}${location}%{else}The file%{endif} could not be read as a Webwork document%{if ${section}} (section ${section})%{endif}: ${detail}"
+      },
+      "foreignContainerMessage": {
+        "text": "%{if ${location}}${location}%{else}This file%{endif} is a KeePass database, not a Webwork document."
+      },
+      "newerVersionMessage": {
+        "text": "%{if ${location}}The document at ${location}%{else}This document%{endif} is in Webwork format ${found}, which is newer than format ${supported} that this version of Webwork reads. Update Webwork to open it."
+      },
+      "nameCollisionMessage": {
+        "text": "Sections ${first} and ${second} would both be saved as ${fileName}%{if ${location}} in ${location}%{endif}. Rename one of their headlines and save again."
+      }
+    },
+    "undo": {
+      "importCalendarText": {
+        "label": "Import calendar"
+      },
+      "generateContentText": {
+        "label": "Generate content"
+      },
+      "editTodoText": {
+        "label": "Edit todo"
+      },
+      "addTodoText": {
+        "label": "Add todo"
+      },
+      "deleteTodoText": {
+        "label": "Delete todo"
+      },
+      "editAppointmentsText": {
+        "label": "Edit appointments"
+      },
+      "createSectionText": {
+        "label": "Create section"
+      },
+      "addSectionText": {
+        "label": "Add section"
+      },
+      "removeSectionText": {
+        "label": "Remove section"
+      },
+      "deleteSectionText": {
+        "label": "Delete section"
+      },
+      "insertChildText": {
+        "label": "Insert child"
+      },
+      "removeChildText": {
+        "label": "Remove child"
+      },
+      "moveChildText": {
+        "label": "Move child"
+      },
+      "editChildrenText": {
+        "label": "Edit children"
+      },
+      "editContentText": {
+        "label": "Edit content"
+      },
+      "renameSectionText": {
+        "label": "Rename section"
+      },
+      "editCategoriesText": {
+        "label": "Edit categories"
+      },
+      "changeSectionTypeText": {
+        "label": "Change section type"
+      },
+      "editPresentationText": {
+        "label": "Edit presentation"
+      },
+      "editTemplateFlagText": {
+        "label": "Edit template flag"
+      },
+      "editSourceAnchorText": {
+        "label": "Edit source anchor"
+      },
+      "editItemText": {
+        "label": "Edit item"
+      },
+      "editPreferencesText": {
+        "label": "Edit preferences"
+      },
+      "recordConflictText": {
+        "label": "Record conflict"
+      },
+      "setStatusText": {
+        "label": "Set status"
+      },
+      "saveAsText": {
+        "label": "Save as"
+      },
+      "addFileText": {
+        "label": "Add file"
+      },
+      "editBoardText": {
+        "label": "Edit board"
+      },
+      "editSheetText": {
+        "label": "Edit sheet"
+      },
+      "createItemText": {
+        "label": "Create item"
+      },
+      "deleteItemText": {
+        "label": "Delete item"
+      },
+      "addTypeText": {
+        "label": "Add type"
+      },
+      "removeTypeText": {
+        "label": "Remove type"
+      },
+      "addExtensionText": {
+        "label": "Add extension"
+      },
+      "removeExtensionText": {
+        "label": "Remove extension"
+      },
+      "addToContainerText": {
+        "label": "Add to container"
+      },
+      "removeFromContainerText": {
+        "label": "Remove from container"
+      },
+      "reorderText": {
+        "label": "Reorder"
+      },
+      "growItemText": {
+        "label": "Grow item"
+      },
+      "shrinkItemText": {
+        "label": "Shrink item"
+      },
+      "moveItemText": {
+        "label": "Move item"
+      },
+      "writeItemText": {
+        "label": "Write item"
+      },
+      "editTodoListText": {
+        "label": "Edit todo list"
+      },
+      "editScriptText": {
+        "label": "Edit script"
+      },
+      "editDocumentText": {
+        "label": "Edit document"
+      },
+      "reversalRefusedMessage": {
+        "text": "“${label}” could not be reversed: ${error}. Nothing in the step was changed, and it is still in the history; reversing it again will retry."
+      },
+      "annotationReversalRefusedMessage": {
+        "text": "“${label}” could not be reversed for the annotation on section ${section} in ${scope}: ${error}. Nothing in the step was changed — the annotation keeps its value and any change to the document in the same step was put back — and it is still in the history; reversing it again will retry."
+      },
+      "annotationNotDeliveredMessage": {
+        "text": "“${label}” was applied here but could not be sent to the collaboration backend: ${error}"
+      },
+      "resolveConflictText": {
+        "label": "Resolve conflict"
+      },
+      "mergeChangesText": {
+        "label": "Merge changes"
+      },
+      "insertRowsText": {
+        "label": "@{..insertRowsMessage.${count|plural}}"
+      },
+      "insertRowsMessage": {
+        "one": "Insert row",
+        "other": "Insert rows"
+      },
+      "deleteRowsText": {
+        "label": "@{..deleteRowsMessage.${count|plural}}"
+      },
+      "deleteRowsMessage": {
+        "one": "Delete row",
+        "other": "Delete rows"
+      },
+      "insertColumnsText": {
+        "label": "@{..insertColumnsMessage.${count|plural}}"
+      },
+      "insertColumnsMessage": {
+        "one": "Insert column",
+        "other": "Insert columns"
+      },
+      "deleteColumnsText": {
+        "label": "@{..deleteColumnsMessage.${count|plural}}"
+      },
+      "deleteColumnsMessage": {
+        "one": "Delete column",
+        "other": "Delete columns"
+      },
+      "storeReversalRefusedMessage": {
+        "text": "“${label}” could not be reversed for item ${item} in ${store}: ${error}. Nothing in the step was changed — the item keeps its value there and any change to the document in the same step was put back — and it is still in the history; reversing it again will retry."
+      }
+    },
+    "refs": {
+      "crossBackendMessage": {
+        "text": "\"${locator}\" is on the ${target} storage backend and this document is on ${holder}. A reference stays within one backend in Webwork 1.0: move the two documents to the same place, or copy the section."
+      },
+      "crossBackendText": {
+        "label": "reference to another storage backend: ${ref}"
+      },
+      "notLoadedText": {
+        "label": "reference to an unopened document: ${ref}"
+      },
+      "missingText": {
+        "label": "unresolved reference: ${ref}"
+      },
+      "unreadableText": {
+        "label": "section could not be read: ${ref}"
+      },
+      "notLoadedMessage": {
+        "text": "Reference ${ref} points into \"${document}\", which is not loaded; its content was not included."
+      },
+      "missingMessage": {
+        "text": "Unresolved reference ${ref}"
+      },
+      "unreadableMessage": {
+        "text": "Section ${ref} could not be read — ${detail}. Fix the part where it is stored and reopen the document."
+      }
+    },
+    "ical": {
+      "importedTasksText": {
+        "label": "Imported tasks"
+      },
+      "anchorNotInDocumentMessage": {
+        "text": "X-WEBWORK-SECTION anchors this on section ${section}, which is not in this document; it is imported without the anchor"
+      },
+      "anchorNoStoreMessage": {
+        "text": "X-WEBWORK-SECTION anchors this on section ${section}, and no collaboration store is open for this folder to hold an annotation on it; it is imported without the anchor"
+      },
+      "seriesMissingMessage": {
+        "text": "the overridden series ${series} is not in this calendar; the override is imported as ${override} on its own"
+      },
+      "seriesAllDayMessage": {
+        "text": "the overridden series ${series} is all-day and the override names its occurrence as timed; no EXDATE was added"
+      },
+      "seriesTimedMessage": {
+        "text": "the overridden series ${series} is timed and the override names its occurrence as all-day; no EXDATE was added"
+      },
+      "fieldsUnreadableMessage": {
+        "text": "${property} of VTODO ${task} could not be read: ${reason}"
+      },
+      "ruleNotRepeatMessage": {
+        "text": "the RRULE \"${rule}\" of VTODO ${task} is no rule an item states; the item was imported without a repetition"
+      }
+    },
+    "print": {
+      "viewOnlyMessage": {
+        "text": "Section \"${headline}\" is a ${kind}: its entries are printed from its view, not from its body."
+      },
+      "viewOnlyText": {
+        "label": "[${kind}: its entries are printed from its view]"
+      },
+      "unknownTypeMessage": {
+        "text": "Section \"${headline}\" is of the type \"${type}\", which this build does not know; it is shown as a placeholder."
+      },
+      "unknownTypeText": {
+        "label": "[unsupported section type \"${type}\"]"
+      },
+      "moreOccurrencesText": {
+        "label": "@{..moreOccurrencesMessage.${count|plural}}"
+      },
+      "moreOccurrencesMessage": {
+        "one": "… and 1 more occurrence",
+        "other": "… and ${count} more occurrences"
+      }
+    },
+    "webEmbed": {
+      "offlineText": {
+        "label": "[interactive embed — view online]"
+      },
+      "noModeMessage": {
+        "text": "it has no mode"
+      },
+      "unknownModeMessage": {
+        "text": "its mode \"${mode}\" is neither html nor iframe"
+      },
+      "captionNotTextMessage": {
+        "text": "its caption is not text"
+      },
+      "htmlWithSrcMessage": {
+        "text": "an html embed carries a src"
+      },
+      "htmlWithoutHtmlMessage": {
+        "text": "an html embed carries no html"
+      },
+      "iframeWithHtmlMessage": {
+        "text": "an iframe embed carries html"
+      },
+      "iframeWithoutSrcMessage": {
+        "text": "an iframe embed carries no src"
+      },
+      "notShownText": {
+        "label": "[web embed not shown: ${problem} — the block is kept as stored]"
+      },
+      "srcMalformedMessage": {
+        "text": "its src is not a well-formed URL"
+      },
+      "srcNotHttpsMessage": {
+        "text": "its src is not an https address"
+      },
+      "srcUserInfoMessage": {
+        "text": "its src names user info or a port"
+      },
+      "srcNoHostMessage": {
+        "text": "its src names no host"
+      },
+      "hostNotAllowedMessage": {
+        "text": "its host \"${host}\" is not on publishing.embedHosts"
+      },
+      "removedTagMessage": {
+        "text": "removed the <${tag}> tag"
+      },
+      "removedTagWithContentMessage": {
+        "text": "removed <${tag}> and everything inside it%{if ${detail}} (${detail})%{endif}"
+      },
+      "removedAttributeMessage": {
+        "text": "removed the ${attribute} attribute of <${tag}>"
+      },
+      "removedHandlerMessage": {
+        "text": "removed the event handler ${attribute} of <${tag}>"
+      },
+      "removedUrlMessage": {
+        "text": "removed the ${attribute} of <${tag}>: %{if ${detail}}${detail}%{else}not allowed%{endif}"
+      },
+      "removedIframeMessage": {
+        "text": "removed an <iframe>: %{if ${detail}}${detail}%{else}host not allowed%{endif}"
+      },
+      "unterminatedTagMessage": {
+        "text": "unterminated tag"
+      },
+      "notSizeMessage": {
+        "text": "not a size"
+      },
+      "urlMalformedMessage": {
+        "text": "not a well-formed URL"
+      },
+      "urlNotAbsoluteMessage": {
+        "text": "not an absolute URL"
+      },
+      "schemeNotAllowedMessage": {
+        "text": "the scheme \"${scheme}:\" is not allowed"
+      },
+      "notShownMessage": {
+        "text": "A web embed is not shown: ${problem}."
+      },
+      "sanitizedAgainMessage": {
+        "text": "A web embed was sanitized again when rendered: ${removed|join:'; '}."
+      }
+    },
+    "embed": {
+      "noReferenceText": {
+        "label": "[webwork-embed without a reference]"
+      },
+      "invalidReferenceText": {
+        "label": "[webwork-embed with an invalid reference: ${ref}]"
+      },
+      "imageNotShownText": {
+        "label": "[image not shown: ${problem} — attributes kept: ${attributes}]"
+      }
+    },
+    "image": {
+      "assetAndUrlMessage": {
+        "text": "it names both an asset and a URL"
+      },
+      "noAssetNoUrlMessage": {
+        "text": "it names neither an asset nor a URL"
+      },
+      "unknownKindMessage": {
+        "text": "its kind \"${kind}\" is neither bitmap nor vector"
+      },
+      "badAssetIdMessage": {
+        "text": "its asset id is not a 64-character SHA-256"
+      },
+      "badUrlMessage": {
+        "text": "its URL is not an absolute http(s) address"
+      },
+      "vectorUrlMessage": {
+        "text": "a vector image must be an embedded asset, not a URL"
+      }
+    },
+    "dataset": {
+      "unreadableMessage": {
+        "text": "Dataset %{if ${headline}}\"${headline}\"%{else}dataset%{endif} has no readable schema and was not rendered; D25 §2.1 requires one. Its body is preserved unchanged on save."
+      },
+      "unreadableText": {
+        "label": "[dataset could not be read]"
+      },
+      "computedRowsMessage": {
+        "text": "Dataset %{if ${headline}}\"${headline}\"%{else}dataset%{endif} selects its rows from the document (D25 §2.3) and was not rendered: computing them needs the dataset index, which this build does not have."
+      },
+      "computedRowsText": {
+        "label": "[dataset rows are computed and were not rendered]"
+      },
+      "rowsWithoutIdMessage": {
+        "text": "Dataset %{if ${headline}}\"${headline}\"%{else}dataset%{endif}: @{..rowsNotRenderedMessage.${count|plural}} — D25 §2.2 makes a record's id a UUID. The body is preserved unchanged on save."
+      },
+      "rowsNotRenderedMessage": {
+        "one": "1 row without a UUID id was not rendered",
+        "other": "${count} rows without a UUID id were not rendered"
+      },
+      "computedPropertiesMessage": {
+        "text": "Dataset %{if ${headline}}\"${headline}\"%{else}dataset%{endif}: @{..computedCountMessage.${count|plural}} left out (${properties|join:', '}) — D25 §3.1 recomputes formula and rollup values on load, and this build has no evaluator."
+      },
+      "computedCountMessage": {
+        "one": "1 computed property was",
+        "other": "${count} computed properties were"
+      }
+    },
+    "items": {
+      "rootCannotLeaveMessage": {
+        "text": "The root section cannot leave its document."
+      },
+      "bodyNotHeldMessage": {
+        "text": "Item ${item} has a body, which ${store} cannot hold."
+      },
+      "confirmNothingLostMessage": {
+        "text": "Nothing is lost moving item ${item}; confirm no fields."
+      },
+      "confirmFieldsLostMessage": {
+        "text": "Moving item ${item} to ${store} drops ${fields|join:', '}; confirm exactly those."
+      },
+      "storeHoldsItemMessage": {
+        "text": "${store} already holds an item ${item}."
+      },
+      "storeLacksItemMessage": {
+        "text": "${store} has no item ${item}."
+      },
+      "documentHoldsItemMessage": {
+        "text": "The document already holds an item ${item}."
+      }
+    },
+    "board": {
+      "toDoColumnText": {
+        "label": "To do"
+      },
+      "inProgressColumnText": {
+        "label": "In progress"
+      },
+      "doneColumnText": {
+        "label": "Done"
+      }
+    },
+    "transfer": {
+      "linkStaysMessage": {
+        "text": "${from} (${field}) still names ${to}, which stayed behind"
+      },
+      "linkMovesMessage": {
+        "text": "${from} (${field}) names ${to}, which moved away"
+      },
+      "pinMessage": {
+        "text": "\"${board}\" pins ${item} in column \"${column}\""
+      }
+    },
+    "script": {
+      "unmatchedMarkerText": {
+        "label": "No embedded section is attached for this marker: ${ref}"
+      },
+      "unmarkedSlotText": {
+        "label": "Embedded section with no marker in the source: ${ref}"
+      }
+    },
+    "scripting": {
+      "narrowingMessage": {
+        "text": "This document withholds %{for item in ${capabilities}}%{if ${itemFirst}}%{elseif ${itemLast}} and %{else}, %{endif}${item}%{endfor} for ${profile} scripts."
+      },
+      "dcliCapabilityText": {
+        "label": "the shell and file commands (package:tom_dcli)"
+      },
+      "agentsCapabilityText": {
+        "label": "the agent tools (package:webwork/agents.dart)"
+      },
+      "saveCapabilityText": {
+        "label": "saving the document"
+      },
+      "timeoutCapabilityText": {
+        "label": "the longer time limit"
+      }
+    },
+    "ai": {
+      "offBySettingsMessage": {
+        "text": "AI is switched off in settings."
+      },
+      "offByAgentToolsMessage": {
+        "text": "Agent tools are switched off in settings."
+      },
+      "offByFolderMessage": {
+        "text": "AI is switched off for this folder in settings."
+      },
+      "offByDocumentMessage": {
+        "text": "This document has AI switched off."
+      }
+    }
+  },
+  "tom_webwork_export": {
+    "serialize": {
+      "rootMissingMessage": {
+        "text": "Root section ${section} is not in the document"
+      },
+      "passwordExcludedMessage": {
+        "text": "Password section \"${headline}\" was excluded from the output; password sections are included only when explicitly selected."
+      },
+      "passwordExcludedText": {
+        "label": "[password section excluded]"
+      },
+      "depthLimitMessage": {
+        "text": "Embed nesting limit (${limit}) reached at ${ref}"
+      },
+      "depthLimitText": {
+        "label": "[embedded section: ${headline}]"
+      },
+      "cycleMessage": {
+        "text": "Reference cycle at ${ref}"
+      },
+      "cycleText": {
+        "label": "[cycle: ${headline}]"
+      }
+    },
+    "print": {
+      "printedText": {
+        "label": "Printed ${date}"
+      },
+      "printerTargetText": {
+        "label": "Printer (or save as PDF from there)"
+      },
+      "htmlFileTargetText": {
+        "label": "HTML file"
+      }
+    },
+    "slides": {
+      "passwordRootMessage": {
+        "text": "Password section \"${headline}\" is never presented; the deck is empty."
+      },
+      "unresolvedSkippedMessage": {
+        "text": "Slide for ${target} was skipped: its target cannot be resolved, so whether it is a summary slide is unknown."
+      }
+    },
+    "ai": {
+      "elisionNoteMessage": {
+        "text": "Note on this context: not everything the request covers is included.%{if ${elidedCount}}\n- Left out to fit the context budget (${elidedCount}): ${elided|join:', '}.%{endif}%{if ${excludedCount}}\n- Excluded because AI is switched off for the document they belong to (${excludedCount}): ${excluded|join:', '}. Do not guess at their content.%{endif}"
+      }
+    },
+    "publish": {
+      "passwordRootMessage": {
+        "text": "A password section cannot be published: a published site is public, and password sections never leave the document."
+      }
+    },
+    "export": {
+      "noPrintPathMessage": {
+        "text": "this host has no print path"
+      },
+      "noFileWriteMessage": {
+        "text": "this host cannot write files"
+      },
+      "officeMissingMessage": {
+        "text": "office export (D23) is not in this build"
+      },
+      "siteMissingMessage": {
+        "text": "static-site publishing (D29) is not in this build"
+      }
+    },
+    "toc": {
+      "unresolvedText": {
+        "label": "(unresolved reference: ${ref})"
+      }
+    }
+  },
+  "tom_webwork_structure": {
+    "undo": {
+      "extractToEmbeddedSectionText": {
+        "label": "Extract to embedded section"
+      },
+      "extractToSectionText": {
+        "label": "Extract to section"
+      },
+      "insertReferenceText": {
+        "label": "Insert reference"
+      },
+      "importText": {
+        "label": "Import"
+      },
+      "saveAsText": {
+        "label": "Save as"
+      },
+      "inlineSectionText": {
+        "label": "Inline section"
+      },
+      "instantiateTemplateText": {
+        "label": "Instantiate template"
+      },
+      "promoteToSectionText": {
+        "label": "Promote to section"
+      },
+      "pasteCellsText": {
+        "label": "Paste cells"
+      },
+      "clearCellsText": {
+        "label": "Clear cells"
+      },
+      "integrateReferencesText": {
+        "label": "Integrate references"
+      },
+      "followConvertedDocumentText": {
+        "label": "Follow a converted document"
+      },
+      "fillDownText": {
+        "label": "Fill down"
+      },
+      "fillRightText": {
+        "label": "Fill right"
+      },
+      "rowHeightText": {
+        "label": "Row ${row} height"
+      },
+      "columnWidthText": {
+        "label": "Column ${column} width"
+      }
+    },
+    "extract": {
+      "passwordMessage": {
+        "text": "a password section is never extracted from or into: protected content is not moved by selection."
+      },
+      "noExtractionMessage": {
+        "text": "a ${type} section has no extraction."
+      },
+      "noConversionMessage": {
+        "text": "a ${source} selection cannot become a ${target} section: the conversion has no meaning-preserving reading."
+      },
+      "cardFromBoardMessage": {
+        "text": "a card is extracted from the section that holds its item, not from the board."
+      },
+      "selectionTypeMessage": {
+        "text": "the selection is a ${selection} selection and the section is ${type}."
+      },
+      "blockRangeOutsideMessage": {
+        "text": "the block range ${start}+${count} is outside the section, which has ${blocks} blocks."
+      },
+      "spansEmbedMessage": {
+        "text": "the selection spans an embedded section, which is already a part. Extract around it, or move its reference."
+      },
+      "blocksWithoutDateMessage": {
+        "text": "an appointment needs a date, and @{..undatedBlocksMessage.${count|plural}} none. Write the date into the text as YYYY-MM-DD first, or choose a target that needs no date."
+      },
+      "undatedBlocksMessage": {
+        "one": "1 of the selected blocks carries",
+        "other": "${count} of the selected blocks carry"
+      },
+      "emptyRangeMessage": {
+        "text": "the range ${range} holds no cells."
+      },
+      "sectionCellsMessage": {
+        "text": "the range ${range} holds @{..sectionCellCountMessage.${count|plural}} (${cells|join:', '}), and an embedded section is already a part. Extract around it, or move its reference."
+      },
+      "sectionCellCountMessage": {
+        "one": "a section cell",
+        "other": "${count} section cells"
+      },
+      "straddlingFormulaMessage": {
+        "text": "a formula reads a range that lies partly inside ${range} and partly outside it, so it cannot keep pointing at the same cells. Select the whole range it reads, or none of it."
+      },
+      "emptyFirstColumnMessage": {
+        "text": "an item takes its text from the first column of its row, and @{..emptyRowsMessage.${count|plural}} ${rows|join:', '} @{..emptyRowsVerbMessage.${count|plural}} none there."
+      },
+      "emptyRowsMessage": {
+        "one": "row",
+        "other": "rows"
+      },
+      "nothingSelectedMessage": {
+        "text": "nothing is selected."
+      },
+      "noSuchAppointmentMessage": {
+        "text": "the section holds no appointment ${ids|join:', '}."
+      },
+      "childRangeOutsideMessage": {
+        "text": "the child range ${start}+${count} is outside the section, which has ${children} children."
+      },
+      "linesOutsideMessage": {
+        "text": "lines ${first}–${last} are outside the source, which has ${lines} lines."
+      },
+      "spansMarkerMessage": {
+        "text": "the selection spans an embed marker, which stands for a section that is already a part. Extract around it."
+      },
+      "blankLinesMessage": {
+        "text": "the selected lines are blank."
+      },
+      "emptyRowsVerbMessage": {
+        "one": "has",
+        "other": "have"
+      }
+    },
+    "inline": {
+      "passwordMessage": {
+        "text": "a password section is never inlined: protected content is not moved between sections."
+      },
+      "unknownTypeMessage": {
+        "text": "a section of a type this build does not know is kept as it was read: nothing is inlined into it or out of it."
+      },
+      "noInlineMessage": {
+        "text": "a ${type} section has no inline."
+      },
+      "spreadsheetMessage": {
+        "text": "a spreadsheet inlined into a ${host} section would have its formulas replaced by their values. It stays an embedded section."
+      },
+      "intoScriptMessage": {
+        "text": "a ${part} section inlined into a script would put prose into source that runs. It stays an embedded section."
+      },
+      "boardMessage": {
+        "text": "a board holds no items of its own to inline."
+      },
+      "notExpressibleMessage": {
+        "text": "a ${part} section cannot be expressed inside a ${host} section. It stays an embedded section."
+      },
+      "noSuchReferenceMessage": {
+        "text": "the section holds no reference ${ref}."
+      },
+      "unresolvedMessage": {
+        "text": "the reference ${ref} does not resolve, so there is nothing to inline. Delete the reference instead."
+      },
+      "intoItselfMessage": {
+        "text": "a section cannot be inlined into itself."
+      },
+      "occupiedMessage": {
+        "text": "the range would land on @{..occupiedCellsMessage.${count|plural}} (${cells|join:', '}). Clear @{..occupiedPronounMessage.${count|plural}} first."
+      },
+      "occupiedCellsMessage": {
+        "one": "a cell that is not empty",
+        "other": "cells that are not empty"
+      },
+      "occupiedPronounMessage": {
+        "one": "it",
+        "other": "them"
+      }
+    },
+    "promote": {
+      "itemsWithoutDueMessage": {
+        "text": "an appointment needs a date, and @{..undatedItemsMessage.${count|plural}} no due date. Set one first, or promote them to a todo or text section."
+      },
+      "undatedItemsMessage": {
+        "one": "1 of the selected items has",
+        "other": "${count} of the selected items have"
+      }
+    },
+    "reference": {
+      "passwordHostMessage": {
+        "text": "a password section holds no references."
+      },
+      "unresolvedMessage": {
+        "text": "the reference ${ref} does not resolve. Open the document it names first: a target that cannot be read cannot be checked for a cycle."
+      },
+      "cycleMessage": {
+        "text": "the reference would make a section embed itself: ${cycle|join:' → '}."
+      },
+      "cellOccupiedMessage": {
+        "text": "cell ${cell} is not empty. Clear it first, or choose another cell."
+      },
+      "pasteCycleMessage": {
+        "text": "the pasted section would make this sheet embed itself: ${cycle|join:' → '}."
+      }
+    },
+    "follow": {
+      "refusedMessage": {
+        "text": "“${label}” was done, but the collaboration store refused to move an annotation on section ${section} in ${scope}: ${error}. @{..movedMessage.${count|plural:zero}, ..movedMessage.${count|plural}}; the rest are still on the section they were on, shown at section level. Undo reverses the whole step."
+      },
+      "movedMessage": {
+        "zero": "No annotation was moved",
+        "one": "1 annotation was moved",
+        "other": "${count} annotations were moved"
+      }
+    },
+    "template": {
+      "refusedMessage": {
+        "text": "Cannot instantiate template ${template}: ${reason}"
+      },
+      "noSuchSectionMessage": {
+        "text": "no such section."
+      },
+      "passwordMessage": {
+        "text": "a password section is never copied — its content is KDBX-only."
+      },
+      "noSuchParentMessage": {
+        "text": "the target parent ${parent} is not a section of this document."
+      },
+      "crossBackendMessage": {
+        "text": "a reference it holds, into \"${target}\", would cross into another storage backend from ${from} (D3 §2.2)."
+      }
+    },
+    "integrate": {
+      "passwordKeptMessage": {
+        "text": "passwords cannot be integrated into a plaintext document"
+      },
+      "keptExternalText": {
+        "label": "kept external: ${reason}"
+      },
+      "unreadableMessage": {
+        "text": "\"${locator}\" could not be read, so nothing was integrated."
+      },
+      "intoItselfMessage": {
+        "text": "a document cannot be integrated into itself."
+      },
+      "notReferencedMessage": {
+        "text": "section ${section} is not referenced from this document, so there is nowhere for it to go."
+      },
+      "brokenReferenceMessage": {
+        "text": "section ${section} is not in \"${locator}\"; its reference is broken, and a broken reference cannot be integrated."
+      }
+    }
+  },
+  "tom_webwork_scripts": {
+    "undo": {
+      "scriptCreateSectionText": {
+        "label": "Script: create section"
+      },
+      "scriptDeleteSectionText": {
+        "label": "Script: delete section"
+      },
+      "scriptRenameSectionText": {
+        "label": "Script: rename section"
+      },
+      "scriptEditContentText": {
+        "label": "Script: edit content"
+      },
+      "scriptEditListText": {
+        "label": "Script: edit list"
+      },
+      "scriptEditCategoriesText": {
+        "label": "Script: edit categories"
+      },
+      "scriptChangeSectionTypeText": {
+        "label": "Script: change section type"
+      },
+      "scriptInstantiateTemplateText": {
+        "label": "Script: instantiate template"
+      },
+      "scriptEditTemplateFlagText": {
+        "label": "Script: edit template flag"
+      },
+      "scriptInsertChildText": {
+        "label": "Script: insert child"
+      },
+      "scriptRemoveChildText": {
+        "label": "Script: remove child"
+      },
+      "scriptMoveChildText": {
+        "label": "Script: move child"
+      },
+      "scriptCreateItemText": {
+        "label": "Script: create item"
+      },
+      "scriptDeleteItemText": {
+        "label": "Script: delete item"
+      },
+      "scriptAddTypeText": {
+        "label": "Script: add type"
+      },
+      "scriptRemoveTypeText": {
+        "label": "Script: remove type"
+      },
+      "scriptAddExtensionText": {
+        "label": "Script: add extension"
+      },
+      "scriptRemoveExtensionText": {
+        "label": "Script: remove extension"
+      },
+      "scriptAddToContainerText": {
+        "label": "Script: add to container"
+      },
+      "scriptRemoveFromContainerText": {
+        "label": "Script: remove from container"
+      },
+      "scriptReorderText": {
+        "label": "Script: reorder"
+      },
+      "scriptGrowItemText": {
+        "label": "Script: grow item"
+      },
+      "scriptShrinkItemText": {
+        "label": "Script: shrink item"
+      },
+      "agentCreateSectionText": {
+        "label": "Agent: create section"
+      },
+      "agentUpdateSectionText": {
+        "label": "Agent: update section"
+      },
+      "agentMoveSectionText": {
+        "label": "Agent: move section"
+      },
+      "agentDeleteSectionText": {
+        "label": "Agent: delete section"
+      },
+      "agentCreateScriptText": {
+        "label": "Agent: create script section"
+      },
+      "createAndRunScriptText": {
+        "label": "Create and run script"
+      },
+      "scriptShiftText": {
+        "label": "Script: ${shift}"
+      },
+      "scriptRunText": {
+        "label": "Script run"
+      },
+      "runScriptText": {
+        "label": "Run \"${headline}\""
+      }
+    },
+    "agents": {
+      "residualRiskMessage": {
+        "text": "Residual risk. With script execution enabled for this action, an agent-authored script is unsandboxed code running with your full privileges. It can read and write any file your account can, including this document's container. The exclusion of password sections from the agent's view is an authorization boundary that is not backed by containment: it governs what the agent's documented tools can reach, and it is deliberately not a guarantee about what executed code can reach. Enable this only for scripts you are willing to run yourself, and review the script before enabling it."
+      }
+    },
+    "dom": {
+      "blockTypeMessage": {
+        "text": "\"${type}\" is not a block type a script may insert. The D6 §2.2 set is closed: ${types|join:', '}."
+      },
+      "blockIndexMessage": {
+        "text": "Block index ${index} is out of range for section ${section} (length ${length})."
+      },
+      "rangeMessage": {
+        "text": "Range ${range} is not a rectangle with non-negative corners."
+      },
+      "todoExistsMessage": {
+        "text": "Section ${section} already has a todo item with id \"${id}\"."
+      },
+      "noTodoMessage": {
+        "text": "Section ${section} has no todo item with id \"${id}\"."
+      },
+      "todoIndicesMessage": {
+        "text": "Todo indices (${from} -> ${to}) are out of range for section ${section} (length ${length})."
+      },
+      "columnIndexMessage": {
+        "text": "Column index ${index} is out of range for section ${section} (length ${length})."
+      },
+      "conditionColumnMessage": {
+        "text": "moveCard works between manual columns only; a condition column's membership follows its match: block, so move a card into one by editing the todo it projects."
+      },
+      "cardIndexMessage": {
+        "text": "Card index ${index} is out of range for column ${column} (length ${length})."
+      },
+      "appointmentExistsMessage": {
+        "text": "Section ${section} already has an appointment with id \"${id}\"."
+      },
+      "noAppointmentMessage": {
+        "text": "Section ${section} has no appointment with id \"${id}\"."
+      },
+      "otherDocumentMessage": {
+        "text": "\"${locator}\" is open, but this DOM cannot reach it: a script run reaches its own document only."
+      },
+      "noOpenerMessage": {
+        "text": "No document opener is bound to this DOM, so \"${locator}\" cannot be opened."
+      },
+      "noSectionMessage": {
+        "text": "No section with id \"${id}\" in this document."
+      },
+      "passwordCreateMessage": {
+        "text": "A ${type} section cannot be created from a script: password entries are read-only in this version. Create the entry in TomPass or another KeePass-family app."
+      },
+      "saveNotPermittedMessage": {
+        "text": "Saving is not permitted under this run's permissions (allowSave)."
+      },
+      "noSaveMessage": {
+        "text": "No save is bound to this document, so it cannot be saved from here."
+      },
+      "childIndexMessage": {
+        "text": "Child index ${index} is out of range for section ${section} (length ${length})."
+      },
+      "opaqueSlotMessage": {
+        "text": "This child slot is opaque."
+      },
+      "notVisibleMessage": {
+        "text": "The target is not fully visible to this handle."
+      },
+      "noItemMessage": {
+        "text": "No item with id \"${id}\" in this document."
+      },
+      "handleCannotSaveMessage": {
+        "text": "This handle cannot save."
+      },
+      "badCategoryMessage": {
+        "text": "Not a valid category: ${reason}"
+      },
+      "notListMessage": {
+        "text": "Section ${section} is not a list: it holds no items."
+      },
+      "unknownExtensionMessage": {
+        "text": "Unknown item extension \"${name}\"; one of ${extensions|join:', '}."
+      },
+      "badExtensionMessage": {
+        "text": "Not a valid ${extension}: ${reason}"
+      },
+      "notSpreadsheetMessage": {
+        "text": "currentSheet names section ${section}, which is not a spreadsheet."
+      }
+    },
+    "run": {
+      "notSavedMessage": {
+        "text": "The document was not saved."
+      }
+    },
+    "splice": {
+      "cycleMessage": {
+        "text": "the script embeds itself: ${cycle|join:' → '}."
+      },
+      "depthMessage": {
+        "text": "the script embeds sections more than ${limit} deep (at ${at}), which is past the limit for embedded sections."
       }
     }
   },
