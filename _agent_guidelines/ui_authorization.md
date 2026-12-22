@@ -36,10 +36,15 @@ resolved path) during build.
 - **`full`** — the editor edits.
 - **`read`** — the section is shown and takes no edit, exactly as its
   `readOnly` form (the D5 §5 merge pane): no input, no structural command, no
-  write through the D2 §2.3 API; selecting and copying stay. Hosted in Forge,
-  the kit sets `ForgeEditor.authorizationReadOnly` and the body reads it; in
-  Webwork's own shell the content view is built with `readOnly` when the
-  editor's grade is `read`.
+  write through the D2 §2.3 API; selecting and copying stay. The switch is
+  Webwork's, once, per document: `WebworkAppState.setReadOnly` (one hold per
+  host editor) and `isReadOnly`, which the section frame reads to build the
+  content view `readOnly`, lock its source view, drop target and category
+  chips, and which makes every `WebworkAction` that changes the document
+  (`changesDocument`) unavailable. Hosted in Forge, the kit sets
+  `ForgeEditor.authorizationReadOnly` and `ForgeWebworkEditor` passes it
+  through. Webwork's own shell does not set it from an editor's grade yet
+  (the webwork todo `05d_woneb15_alvt-standalone-shell-read-grade`).
 - **`disabled`** — the editor is listed inactive where an editor is chosen,
   and a section only it takes opens read-only.
 - **`none`** — not offered; a section only it takes shows the not-permitted

@@ -6310,6 +6310,11 @@
         "one": "Not added: \"${name}\" is larger than this document's storage takes",
         "other": "Not added: ${count} files are larger than this document's storage takes, the first \"${name}\""
       }
+    },
+    "readOnly": {
+      "notPermittedText": {
+        "label": "You may only read this document."
+      }
     }
   },
   "tom_forge_quest_view": {
