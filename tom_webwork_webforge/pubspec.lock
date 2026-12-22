@@ -1678,7 +1678,7 @@ packages:
       path: "../../tom_ai/core/tom_core_server"
       relative: true
     source: path
-    version: "1.43.0"
+    version: "1.44.0"
   tom_core_storage:
     dependency: "direct main"
     description:
