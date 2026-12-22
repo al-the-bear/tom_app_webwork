@@ -31,7 +31,6 @@ const _tomCore =
 /// The packages the application shows that have no resource file yet, with
 /// the todo that gives each one (webwork quest), or why it has none.
 const _notYetMounted = <String, String>{
-  'tom_ai_trail_ui': '05d_woneb9',
   'tom_dart_analysis': '05d_woneb10',
   'tom_dart_editor': '05d_woneb10',
   'tom_file_editors': '05d_woneb11',

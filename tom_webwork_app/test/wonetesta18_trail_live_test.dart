@@ -144,7 +144,10 @@ void main() {
     expect(
       tester
           .widget<Text>(
-            find.byKey(const Key('tom-ai-trail-tool-status-c1')),
+            find.descendant(
+            of: find.byKey(const Key('tom-ai-trail-tool-status-c1')),
+            matching: find.byType(Text),
+          ),
           )
           .data,
       'running',
@@ -164,7 +167,10 @@ void main() {
     expect(
       tester
           .widget<Text>(
-            find.byKey(const Key('tom-ai-trail-tool-status-c1')),
+            find.descendant(
+            of: find.byKey(const Key('tom-ai-trail-tool-status-c1')),
+            matching: find.byType(Text),
+          ),
           )
           .data,
       'done',

@@ -47,8 +47,6 @@ dart-editor-bundler:
 #
 # Shown, no resource file yet (test/resource_assembly_test.dart RA-3
 # holds this list to the packages without one):
-#   05d_woneb9: tom_ai_trail_ui.
-#   05d_woneb8: tom_credentials_ui, tom_host_ui, tom_sync_ui, tom_ui_support.
 #   05d_woneb10: tom_dart_analysis, tom_dart_editor.
 #   05d_woneb11: tom_file_editors.
 #   the sweep 11_woneb0: tom_file_session_ui, tom_text_highlight,
@@ -120,6 +118,10 @@ tom-resources:
       package: tom_sync_ui
     - scope: tom_host_ui
       package: tom_host_ui
+    # The AI trail: its panel, chip, sheet and session picker, each made in
+    # its package's scope (webworkInPackageScope, 05d_woneb9).
+    - scope: tom_ai_trail_ui
+      package: tom_ai_trail_ui
     # The annotation panel, the indicator and the migration panel, constructed
     # by tom_webwork_ui under its package name.
     - scope: tom_annotations_ui

@@ -186,6 +186,10 @@ tom-resources:
       package: tom_sync_ui
     - scope: tom_host_ui
       package: tom_host_ui
+    # The AI trail: its panel, chip, sheet and session picker, each made in
+    # its package's scope (webworkInPackageScope, 05d_woneb9).
+    - scope: tom_ai_trail_ui
+      package: tom_ai_trail_ui
     # The annotation panel, the indicator and the migration panel, constructed
     # by tom_webwork_ui under its package name.
     - scope: tom_annotations_ui

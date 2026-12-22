@@ -48,7 +48,6 @@ const _notYetMounted = <String, String>{
   'flutter_inappwebview_web': _webview,
   'flutter_inappwebview_windows': _webview,
   'tom_agentic_ui': '05d_woneb12',
-  'tom_ai_trail_ui': '05d_woneb9',
   'tom_dart_analysis': '05d_woneb10',
   'tom_dart_editor': '05d_woneb10',
   'tom_file_editors': '05d_woneb11',

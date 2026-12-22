@@ -210,6 +210,42 @@
         "deleteAllMenuItem": {},
         "editMenuItem": {},
         "deleteMenuItem": {}
+      },
+      "appointment": {
+        "tags": [
+          "edit"
+        ],
+        "titleField": {},
+        "allDayTile": {},
+        "startDateField": {},
+        "startTimeField": {},
+        "endDateField": {},
+        "lastDayField": {},
+        "endTimeField": {},
+        "locationField": {},
+        "descriptionField": {},
+        "saveButton": {},
+        "cancelButton": {}
+      },
+      "recurrence": {
+        "tags": [
+          "edit"
+        ],
+        "repeatField": {},
+        "intervalField": {},
+        "weekdayChip": {},
+        "onDayChip": {},
+        "onWeekdayChip": {},
+        "monthDayField": {},
+        "ordinalField": {},
+        "weekdayField": {},
+        "endsField": {},
+        "countField": {},
+        "untilField": {}
+      },
+      "fields": {
+        "pickDateIconButton": {},
+        "pickTimeIconButton": {}
       }
     },
     "tom_rich_text_editor": {
@@ -529,6 +565,62 @@
             "edit"
           ]
         }
+      }
+    },
+    "tom_ai_trail_ui": {
+      "common": {
+        "cancelButton": {}
+      },
+      "trail": {
+        "newSessionIconButton": {},
+        "filterSelect": {},
+        "copyAllIconButton": {},
+        "closeIconButton": {},
+        "copyEntryIconButton": {}
+      },
+      "header": {
+        "keepOnDiskButton": {
+          "tags": [
+            "export"
+          ]
+        }
+      },
+      "keep": {
+        "keepDialog": {},
+        "writeButton": {
+          "tags": [
+            "export"
+          ]
+        }
+      },
+      "entry": {
+        "expandButton": {},
+        "collapseButton": {}
+      },
+      "menu": {
+        "actionsMenuItem": {},
+        "agentMenuItem": {},
+        "renameMenuItem": {},
+        "removeMenuItem": {
+          "tags": [
+            "destructive"
+          ]
+        }
+      },
+      "rename": {
+        "renameDialog": {},
+        "nameField": {},
+        "renameButton": {}
+      },
+      "newSession": {
+        "newSessionDialog": {},
+        "nameField": {},
+        "internalTile": {},
+        "questTile": {},
+        "createButton": {}
+      },
+      "session": {
+        "sessionField": {}
       }
     },
     "tom_annotations_ui": {

@@ -267,12 +267,18 @@ final Finder _trailScroll = find
     .first;
 
 String _toolStatus(WidgetTester tester, String callId) => tester
-    .widget<Text>(find.byKey(Key('tom-ai-trail-tool-status-$callId')))
+    .widget<Text>(find.descendant(
+            of: find.byKey(Key('tom-ai-trail-tool-status-$callId')),
+            matching: find.byType(Text),
+          ))
     .data!;
 
 List<String> _summaries(WidgetTester tester) => [
       for (final t in tester.widgetList<Text>(
-          find.byKey(const Key('tom-ai-trail-summary'))))
+          find.descendant(
+            of: find.byKey(const Key('tom-ai-trail-summary')),
+            matching: find.byType(Text),
+          )))
         t.data!,
     ];
 

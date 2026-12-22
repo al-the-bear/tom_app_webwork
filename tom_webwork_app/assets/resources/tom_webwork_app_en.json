@@ -685,9 +685,6 @@
       },
       "seriesHeadingMessage": {
         "text": "All occurrences"
-      },
-      "saveMessage": {
-        "text": "Save"
       }
     },
     "history": {
@@ -705,6 +702,169 @@
       },
       "editAppointmentMessage": {
         "text": "Edit appointment"
+      }
+    },
+    "fields": {
+      "pickDateIconButton": {
+        "tooltip": "Pick a date"
+      },
+      "pickTimeIconButton": {
+        "tooltip": "Pick a time"
+      },
+      "dateFormatMessage": {
+        "text": "Use yyyy-MM-dd"
+      },
+      "timeFormatMessage": {
+        "text": "Use HH:mm:ss"
+      }
+    },
+    "appointment": {
+      "headingText": {
+        "label": "Appointment"
+      },
+      "titleField": {
+        "label": "Title"
+      },
+      "titleRequiredMessage": {
+        "text": "A title is required"
+      },
+      "allDayTile": {
+        "label": "All day"
+      },
+      "startDateField": {
+        "label": "Starts"
+      },
+      "startTimeField": {
+        "label": "Time"
+      },
+      "endDateField": {
+        "label": "Ends"
+      },
+      "lastDayField": {
+        "label": "Last day"
+      },
+      "endTimeField": {
+        "label": "Time"
+      },
+      "lastDayBeforeFirstMessage": {
+        "text": "Last day must be on or after the first"
+      },
+      "endBeforeStartMessage": {
+        "text": "End must be at or after the start"
+      },
+      "locationField": {
+        "label": "Location"
+      },
+      "descriptionField": {
+        "label": "Description"
+      },
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "saveButton": {
+        "label": "Save"
+      }
+    },
+    "recurrence": {
+      "repeatField": {
+        "label": "Repeat"
+      },
+      "noRepeatText": {
+        "label": "Does not repeat"
+      },
+      "dailyText": {
+        "label": "Daily"
+      },
+      "weeklyText": {
+        "label": "Weekly"
+      },
+      "monthlyText": {
+        "label": "Monthly"
+      },
+      "yearlyText": {
+        "label": "Yearly"
+      },
+      "customRecurrenceText": {
+        "label": "Custom recurrence"
+      },
+      "customExplanationText": {
+        "label": "This rule uses parts this editor does not edit. It is kept exactly as written and the series shows its first occurrence."
+      },
+      "intervalField": {
+        "label": "Every"
+      },
+      "dayUnitMessage": {
+        "one": "day",
+        "other": "days"
+      },
+      "weekUnitMessage": {
+        "one": "week",
+        "other": "weeks"
+      },
+      "monthUnitMessage": {
+        "one": "month",
+        "other": "months"
+      },
+      "yearUnitMessage": {
+        "one": "year",
+        "other": "years"
+      },
+      "weekdayChip": {
+        "label": "${day|zone:'UTC'|date:'EEE'}"
+      },
+      "onDayChip": {
+        "label": "On a day"
+      },
+      "onWeekdayChip": {
+        "label": "On a weekday"
+      },
+      "monthDayField": {
+        "label": "Day of month"
+      },
+      "monthDayText": {
+        "label": "${day}"
+      },
+      "ordinalField": {
+        "label": "Which"
+      },
+      "firstText": {
+        "label": "First"
+      },
+      "secondText": {
+        "label": "Second"
+      },
+      "thirdText": {
+        "label": "Third"
+      },
+      "fourthText": {
+        "label": "Fourth"
+      },
+      "lastText": {
+        "label": "Last"
+      },
+      "weekdayField": {
+        "label": "Weekday"
+      },
+      "weekdayText": {
+        "label": "${day|zone:'UTC'|date:'EEEE'}"
+      },
+      "endsField": {
+        "label": "Ends"
+      },
+      "neverText": {
+        "label": "Never"
+      },
+      "afterText": {
+        "label": "After"
+      },
+      "onDateText": {
+        "label": "On date"
+      },
+      "countField": {
+        "label": "Occurrences"
+      },
+      "untilField": {
+        "label": "Until"
       }
     }
   },
@@ -1526,6 +1686,252 @@
       },
       "browserDestinationText": {
         "label": "your browser’s print dialog"
+      }
+    }
+  },
+  "tom_ai_trail_ui": {
+    "common": {
+      "cancelButton": {
+        "label": "Cancel"
+      }
+    },
+    "trail": {
+      "emptyText": {
+        "label": "No AI run yet. Runs show here as they happen."
+      },
+      "filteredEmptyText": {
+        "label": "Nothing to show with this filter."
+      },
+      "newSessionIconButton": {
+        "tooltip": "New session"
+      },
+      "filterSelect": {
+        "tooltip": "Filter by kind"
+      },
+      "copyAllIconButton": {
+        "tooltip": "Copy the whole trail"
+      },
+      "closeIconButton": {
+        "tooltip": "Close the trail"
+      },
+      "copyEntryIconButton": {
+        "tooltip": "Copy"
+      },
+      "copiedAllMessage": {
+        "text": "Trail copied."
+      },
+      "copiedMessage": {
+        "text": "Copied."
+      }
+    },
+    "filter": {
+      "runText": {
+        "label": "Run headers"
+      },
+      "thinkingText": {
+        "label": "Thinking"
+      },
+      "answerText": {
+        "label": "Answer text"
+      },
+      "toolText": {
+        "label": "Tool calls"
+      },
+      "noticeText": {
+        "label": "Notices"
+      },
+      "summaryText": {
+        "label": "Run summaries"
+      }
+    },
+    "tabs": {
+      "allText": {
+        "label": "All"
+      },
+      "decidingTooltip": {
+        "tooltip": "Waits for your decision"
+      },
+      "sessionMenuTooltip": {
+        "tooltip": "Session"
+      },
+      "closeTabTooltip": {
+        "tooltip": "Close this tab and clear its trail in memory"
+      }
+    },
+    "header": {
+      "everySessionText": {
+        "label": "Every session, interleaved by time."
+      },
+      "memoryText": {
+        "label": "Kept in memory: no trail file is written for this session."
+      },
+      "memoryOnlyText": {
+        "label": "Kept in memory only: ${reason}"
+      },
+      "keepOnDiskButton": {
+        "label": "Keep this session's trail on disk"
+      },
+      "writtenToText": {
+        "label": "Written to ${path} (${reason})."
+      }
+    },
+    "keep": {
+      "keepDialog": {
+        "title": "Write this trail to disk?"
+      },
+      "explanationText": {
+        "label": "This session's runs drew on an encrypted document. Its trail — your instructions, the answers and tool results — will be written in plain text to ${path}: this run and the session's later runs, until the app exits."
+      },
+      "writeButton": {
+        "label": "Write to disk"
+      }
+    },
+    "entry": {
+      "runHeaderText": {
+        "label": "${purpose} · ${provider}%{if ${model}} · ${model}%{endif} · ${at|time:'HH:mm:ss'}"
+      },
+      "contextText": {
+        "label": "@{..contextSectionsMessage.${sections|plural}} of context, ${characters|number} characters%{if ${cut}}, ${cut|number} cut%{endif}%{if ${excluded}}, ${excluded|number} with AI off%{endif}"
+      },
+      "contextSectionsMessage": {
+        "one": "${sections} section",
+        "other": "${sections|number} sections"
+      },
+      "thinkingText": {
+        "label": "Thinking"
+      },
+      "toolRunningText": {
+        "label": "running"
+      },
+      "toolDoneText": {
+        "label": "done"
+      },
+      "toolErrorText": {
+        "label": "error"
+      },
+      "errorText": {
+        "label": "Error"
+      },
+      "resultText": {
+        "label": "Result"
+      },
+      "truncatedText": {
+        "label": "The tool answered ${full|number} characters; the transport passed on ${passed|number}."
+      },
+      "expandButton": {
+        "label": "Expand (${length|number} characters)"
+      },
+      "collapseButton": {
+        "label": "Collapse"
+      },
+      "summaryText": {
+        "label": "%{if ${outcome} == 'completed'}completed%{elseif ${outcome} == 'cancelled'}cancelled%{elseif ${outcome} == 'failed'}failed%{else}timed out%{endif} · ${seconds|number:'0.0'} s · @{..toolCallsMessage.${toolCalls|plural}}%{if ${rounds}} · @{..roundsMessage.${rounds|plural}}%{endif}%{if ${model}} · ${model}%{endif}%{if ${input}} · ${input|number} in%{endif}%{if ${output}} · ${output|number} out%{endif}%{if ${cached}} · ${cached|number} cached%{endif}%{if ${cost}} · ${cost|number:'0.0000'} USD%{endif}"
+      },
+      "toolCallsMessage": {
+        "one": "${toolCalls} tool call",
+        "other": "${toolCalls|number} tool calls"
+      },
+      "roundsMessage": {
+        "one": "${rounds} round",
+        "other": "${rounds|number} rounds"
+      }
+    },
+    "notice": {
+      "sessionOpenedText": {
+        "label": "Session ${session} opened (%{if ${quest}}quest%{else}internal%{endif})."
+      },
+      "sessionClosedText": {
+        "label": "Session ${session} closed%{if ${message}}: ${message}%{endif}."
+      },
+      "sessionFailedText": {
+        "label": "Session ${session} failed%{if ${message}}: ${message}%{endif}."
+      },
+      "retryText": {
+        "label": "Retrying%{if ${attempt}} (attempt ${attempt})%{endif}%{if ${delay}} in ${delay|number:'0'} s%{endif}%{if ${cause}}: ${cause}%{endif}."
+      },
+      "stallText": {
+        "label": "Nothing arrived for ${silence|number:'0'} s; the run was abandoned."
+      }
+    },
+    "chip": {
+      "showTooltip": {
+        "tooltip": "Show the AI trail"
+      },
+      "hideTooltip": {
+        "tooltip": "Hide the AI trail"
+      },
+      "trailText": {
+        "label": "Trail"
+      }
+    },
+    "menu": {
+      "actionsMenuItem": {
+        "label": "Run AI actions here"
+      },
+      "agentMenuItem": {
+        "label": "Run the agent here"
+      },
+      "renameMenuItem": {
+        "label": "Rename…"
+      },
+      "removeMenuItem": {
+        "label": "Remove session"
+      }
+    },
+    "rename": {
+      "renameDialog": {
+        "title": "Rename session"
+      },
+      "nameField": {
+        "label": "Name"
+      },
+      "renameButton": {
+        "label": "Rename"
+      }
+    },
+    "newSession": {
+      "newSessionDialog": {
+        "title": "New AI session"
+      },
+      "nameField": {
+        "label": "Name"
+      },
+      "internalTile": {
+        "label": "Internal",
+        "subtitle": "Its trail goes to the trail directory."
+      },
+      "questTile": {
+        "label": "Quest",
+        "subtitle": "Its trail and its prompts and answers go into a quest folder."
+      },
+      "noQuestsText": {
+        "label": "No quest folder was found under the Workspace roots. A quest folder holds overview.<folder>.md."
+      },
+      "questFolderText": {
+        "label": "Quest folder"
+      },
+      "createButton": {
+        "label": "Create"
+      }
+    },
+    "session": {
+      "sessionField": {
+        "label": "Session"
+      },
+      "questSessionText": {
+        "label": "${name} (quest)"
+      },
+      "lineMessage": {
+        "text": "%{if ${quest}}Runs in the ${name} session, written to its quest folder.%{else}Runs in the ${name} session.%{endif}"
+      },
+      "busyMessage": {
+        "text": "The session \"${name}\" already has a run. Wait for it, or choose another session for this action from the session menu."
+      },
+      "busyShortMessage": {
+        "text": "The session \"${name}\" already has a run."
+      },
+      "removeBusyMessage": {
+        "text": "A session cannot be removed while it has a run."
       }
     }
   },
