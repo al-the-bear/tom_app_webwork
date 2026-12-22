@@ -1650,7 +1650,7 @@ packages:
       path: "../../tom_ai/core/tom_core_kernel"
       relative: true
     source: path
-    version: "1.22.0"
+    version: "1.23.0"
   tom_core_kernel_base:
     dependency: transitive
     description:
@@ -1678,7 +1678,7 @@ packages:
       path: "../../tom_ai/core/tom_core_server"
       relative: true
     source: path
-    version: "1.40.0"
+    version: "1.41.0"
   tom_core_storage:
     dependency: "direct main"
     description:
