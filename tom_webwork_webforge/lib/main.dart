@@ -14,7 +14,7 @@ import 'package:tom_core_storage/settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart'
-    show webworkInstallTextResources;
+    show webworkInstallAuthorization, webworkInstallTextResources;
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 
 import 'generated/summary_scopes.g.dart';
@@ -22,10 +22,15 @@ import 'webforge.dart';
 
 Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
-  // The texts the components read when they are constructed: the assembled
-  // file of the packages this application mounts (buildkit :tom-resources).
+  // The texts the components read when they are constructed, and the
+  // authorization file their elements are declared in: the assembled files
+  // of the packages this application mounts (buildkit :tom-resources) —
+  // Forge's shell and suite as Tom Forge mounts them, and Webwork's.
   await webworkInstallTextResources(
     'assets/resources/tom_webwork_webforge_en.json',
+  );
+  await webworkInstallAuthorization(
+    'assets/resources/tom_webwork_webforge_auth.json',
   );
   // This application's own directory: Webwork's device state for Webforge
   // lives here, beside nothing of the standalone app's and nothing of

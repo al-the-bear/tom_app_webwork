@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- Loads Forge's shell texts (webwork 05d_woneb5): Tom Forge's mount list in `tom-resources:` — the suite under `tom_forge_suite`, the panel shell under `shell`, its views, editors, terminal, desktop host, quests, PDF and office adapters and the website editor — and the TomSpecs document editor with the MD Browser component it renders with. The authorization file is installed at start beside the texts, and the tests read Webforge's own assembled file instead of Tom Forge's.
 - `tom_forge_quest_view` mounted (`tom-resources:`) in place of `tom_forge_quests`: the Workspace tab's quest view comes from its own package (tom_forge forgemods8).
 - Takes dropped files: `tom_webwork_file_drop`'s target is handed to the Webwork module, so a file dragged onto a section becomes an item (webwork 05a_woneb16).
 

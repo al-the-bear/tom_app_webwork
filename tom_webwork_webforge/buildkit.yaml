@@ -43,6 +43,16 @@ dart-editor-bundler:
 # The packages the application shows that have none yet keep their texts in
 # code; the Webwork packages and modules get their mounts with the todos that
 # move their texts (the webwork quest's 05d_woneb group).
+#
+# Not mounted yet (the sweep 11_woneb0 empties this list):
+# - tom_forge_file_explorer, tom_forge_problems_view, tom_forge_output_view:
+#   the panel-shell views of the Webwork rework, whose texts are still in
+#   code (as in Tom Forge's list);
+# - tom_forge_platform_secrets: its resource files are empty;
+# - tom_forge_agentic: in the graph through tom_specs_editor, but Webforge
+#   makes no agent chat module, so nothing reads its texts;
+# - tom_webwork_forge: Webwork's Forge module (05d_woneb7);
+# - the Webwork packages and modules without a resource file yet.
 tom-resources:
   languages: [en]
   mounts:
@@ -60,6 +70,83 @@ tom-resources:
       package: tom_editors_shared
     - scope: tom_configuration_ui
       package: tom_configuration_ui
+    # Tom Forge's own texts (the app module's actions, status bar, output
+    # channels and the tom_forge application's tabs), from the suite library
+    # under its package's name: ForgeSuiteLauncher makes the application
+    # module there. From here to the website editor the list is Tom Forge's
+    # (tom_forge_app/buildkit.yaml), the suite composing the same modules.
+    - scope: tom_forge_suite
+      package: tom_forge_suite
+    # The panel shell: its chrome, menus, dialogs and action titles.
+    - scope: shell
+      package: tom_forge_shell
+    # The panel-shell views (tom_forge forgeintl11).
+    - scope: search
+      package: tom_forge_search_view
+    - scope: outline
+      package: tom_forge_outline_view
+    - scope: revisions
+      package: tom_forge_revision_view
+    - scope: quickOpen
+      package: tom_forge_quick_open
+    - scope: commandPalette
+      package: tom_forge_command_palette
+    # The code editor adapters (tom_forge forgeintl12), each under its
+    # package's name: the editor types and file kinds are made there.
+    - scope: tom_forge_md_editor
+      package: tom_forge_md_editor
+    - scope: tom_forge_dart_editor
+      package: tom_forge_dart_editor
+    - scope: tom_forge_yaml_editor
+      package: tom_forge_yaml_editor
+    # The file editors module (tom_forge forgeintl13) and the plain-text
+    # editor (the module's and the shell's text files), each under its
+    # package's name: the module and the editors are made there.
+    - scope: tom_forge_file_editors
+      package: tom_forge_file_editors
+    - scope: tom_forge_plain_text_editor
+      package: tom_forge_plain_text_editor
+    # The terminal and its view (tom_forge forgeintl14), each under its
+    # package's name: the components, the terminal module and the sessions
+    # are made there.
+    - scope: tom_forge_terminal
+      package: tom_forge_terminal
+    - scope: tom_terminal_view
+      package: tom_terminal_view
+    # The desktop host (tom_forge forgeintl14), under its package's name:
+    # the welcome page is made there.
+    - scope: tom_forge_desktop_host
+      package: tom_forge_desktop_host
+    # The quest workbench (tom_forge forgeintl15), under its package's name:
+    # the quests module is made there.
+    - scope: tom_forge_quests
+      package: tom_forge_quests
+    # The PDF and office adapters (tom_forge forgeintl18), each under its
+    # package's name: the modules, their editors, the LibreOffice host and
+    # installer are made there.
+    - scope: tom_forge_pdf_pdfium
+      package: tom_forge_pdf_pdfium
+    - scope: tom_forge_pdf_pdfjs
+      package: tom_forge_pdf_pdfjs
+    - scope: tom_forge_office_lok
+      package: tom_forge_office_lok
+    - scope: tom_forge_office_zetaoffice
+      package: tom_forge_office_zetaoffice
+    # The website editor (tom_forge forgeintl17), under its package's name:
+    # the module is made there; its pure-Dart core's messages below it, so
+    # every copy of the editor carries them.
+    - scope: tom_website_editor
+      package: tom_website_editor
+    - scope: tom_website_editor.tom_website_editor_core
+      package: tom_website_editor_core
+    # The TomSpecs document editor Webforge offers under Open With
+    # (webforgeTomSpecsEditor): SpecFileEditor reads its texts under the
+    # package's name (specDocumentEditorTexts), and renders rich Markdown with
+    # the MD Browser component under its own.
+    - scope: tom_specs_document_editor
+      package: tom_specs_document_editor
+    - scope: tom_md_browser_editor
+      package: tom_md_browser_editor
     # The board widget, constructed by tom_webwork_todos under its package
     # name.
     - scope: tom_board_ui
