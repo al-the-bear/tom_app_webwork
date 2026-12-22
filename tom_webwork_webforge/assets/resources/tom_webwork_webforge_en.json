@@ -2210,6 +2210,260 @@
           "label": "Preview lines"
         }
       }
+    },
+    "tom_yaml_editor": {
+      "editor": {
+        "notPermittedText": {
+          "label": "You may not change this"
+        }
+      },
+      "common": {
+        "cancelButton": {
+          "label": "Cancel"
+        }
+      },
+      "toolbar": {
+        "treeModeText": {
+          "label": "Tree mode"
+        },
+        "textModeText": {
+          "label": "Text mode"
+        },
+        "textModeIconButton": {
+          "tooltip": "Switch to text mode"
+        },
+        "treeModeIconButton": {
+          "tooltip": "Switch to tree mode"
+        }
+      },
+      "source": {
+        "parseErrorText": {
+          "label": "YAML parse error — fix before switching back to tree mode"
+        }
+      },
+      "problems": {
+        "titleText": {
+          "label": "Problems"
+        },
+        "noErrorsText": {
+          "label": "No validation errors"
+        }
+      },
+      "mapMenu": {
+        "expandMenuItem": {
+          "label": "Expand"
+        },
+        "collapseMenuItem": {
+          "label": "Collapse"
+        },
+        "expandAllMenuItem": {
+          "label": "Expand all"
+        },
+        "collapseAllMenuItem": {
+          "label": "Collapse all"
+        },
+        "moveUpMenuItem": {
+          "label": "Move up"
+        },
+        "moveDownMenuItem": {
+          "label": "Move down"
+        },
+        "insertKeyAboveMenuItem": {
+          "label": "Insert key above"
+        },
+        "insertKeyBelowMenuItem": {
+          "label": "Insert key below"
+        },
+        "addKeyMenuItem": {
+          "label": "Add key"
+        },
+        "removeMenuItem": {
+          "label": "Remove"
+        },
+        "editAsYamlMenuItem": {
+          "label": "Edit as YAML"
+        }
+      },
+      "listMenu": {
+        "expandMenuItem": {
+          "label": "Expand"
+        },
+        "collapseMenuItem": {
+          "label": "Collapse"
+        },
+        "expandAllMenuItem": {
+          "label": "Expand all"
+        },
+        "collapseAllMenuItem": {
+          "label": "Collapse all"
+        },
+        "moveUpMenuItem": {
+          "label": "Move up"
+        },
+        "moveDownMenuItem": {
+          "label": "Move down"
+        },
+        "moveToTopMenuItem": {
+          "label": "Move to top"
+        },
+        "moveToBottomMenuItem": {
+          "label": "Move to bottom"
+        },
+        "insertAboveMenuItem": {
+          "label": "Insert above"
+        },
+        "insertBelowMenuItem": {
+          "label": "Insert below"
+        },
+        "duplicateMenuItem": {
+          "label": "Duplicate"
+        },
+        "removeMenuItem": {
+          "label": "Remove"
+        },
+        "addKeyMenuItem": {
+          "label": "Add key"
+        }
+      },
+      "rowActions": {
+        "addKeyIconButton": {
+          "tooltip": "Add key"
+        },
+        "addItemIconButton": {
+          "tooltip": "Add item"
+        },
+        "insertItemBelowText": {
+          "label": "Insert item below"
+        },
+        "addListItemText": {
+          "label": "Add list item"
+        },
+        "moveUpIconButton": {
+          "tooltip": "Move up"
+        },
+        "moveDownIconButton": {
+          "tooltip": "Move down"
+        },
+        "removeIconButton": {
+          "tooltip": "Remove"
+        },
+        "editAsYamlIconButton": {
+          "tooltip": "Edit as YAML"
+        }
+      },
+      "addKey": {
+        "addKeyDialog": {
+          "title": "Add key"
+        },
+        "suggestionsText": {
+          "label": "Schema suggestions:"
+        },
+        "keyNameField": {
+          "label": "Key name",
+          "hint": "new-key"
+        },
+        "valueTypeField": {
+          "label": "Initial value type"
+        },
+        "initialValueField": {
+          "label": "Initial value"
+        },
+        "wholeNumberMessage": {
+          "text": "Must be a whole number (e.g. 0, 42, −42). Decimals and other characters are not allowed."
+        },
+        "numberMessage": {
+          "text": "Must be a number (e.g. 0.0, 3.14, −0.5, 1e10). Only digits, a dot and a leading minus are allowed."
+        },
+        "addButton": {
+          "label": "Add"
+        }
+      },
+      "types": {
+        "stringText": {
+          "label": "String"
+        },
+        "boolText": {
+          "label": "Bool"
+        },
+        "intText": {
+          "label": "Int"
+        },
+        "floatText": {
+          "label": "Float"
+        },
+        "mapText": {
+          "label": "Map"
+        },
+        "listText": {
+          "label": "List"
+        },
+        "nullText": {
+          "label": "Null"
+        }
+      },
+      "convert": {
+        "convertSelect": {
+          "tooltip": "Convert to type"
+        },
+        "stringMenuItem": {
+          "label": "String"
+        },
+        "integerMenuItem": {
+          "label": "Integer"
+        },
+        "numberMenuItem": {
+          "label": "Number"
+        },
+        "booleanMenuItem": {
+          "label": "Boolean"
+        },
+        "listMenuItem": {
+          "label": "List"
+        },
+        "mapMenuItem": {
+          "label": "Map"
+        }
+      },
+      "popout": {
+        "openIconButton": {
+          "tooltip": "Open editor"
+        },
+        "editorDialog": {
+          "title": "Editor"
+        },
+        "closeIconButton": {
+          "tooltip": "Close"
+        }
+      },
+      "inspector": {
+        "applyButton": {
+          "label": "Apply"
+        },
+        "parseErrorText": {
+          "label": "YAML parse error — fix before applying"
+        }
+      },
+      "actions": {
+        "addKeyAction": {
+          "label": "Add Key"
+        },
+        "removeKeyAction": {
+          "label": "Remove Key"
+        },
+        "toggleTextModeAction": {
+          "label": "Toggle Text Mode",
+          "description": "Toggle between tree mode and raw text mode"
+        },
+        "saveAction": {
+          "label": "Save"
+        },
+        "findAction": {
+          "label": "Find"
+        },
+        "categoryText": {
+          "label": "YAML Editor"
+        }
+      }
     }
   },
   "tom_forge_file_editors": {
@@ -5345,6 +5599,260 @@
       },
       "browserDestinationText": {
         "label": "your browser’s print dialog"
+      }
+    }
+  },
+  "tom_yaml_editor": {
+    "editor": {
+      "notPermittedText": {
+        "label": "You may not change this"
+      }
+    },
+    "common": {
+      "cancelButton": {
+        "label": "Cancel"
+      }
+    },
+    "toolbar": {
+      "treeModeText": {
+        "label": "Tree mode"
+      },
+      "textModeText": {
+        "label": "Text mode"
+      },
+      "textModeIconButton": {
+        "tooltip": "Switch to text mode"
+      },
+      "treeModeIconButton": {
+        "tooltip": "Switch to tree mode"
+      }
+    },
+    "source": {
+      "parseErrorText": {
+        "label": "YAML parse error — fix before switching back to tree mode"
+      }
+    },
+    "problems": {
+      "titleText": {
+        "label": "Problems"
+      },
+      "noErrorsText": {
+        "label": "No validation errors"
+      }
+    },
+    "mapMenu": {
+      "expandMenuItem": {
+        "label": "Expand"
+      },
+      "collapseMenuItem": {
+        "label": "Collapse"
+      },
+      "expandAllMenuItem": {
+        "label": "Expand all"
+      },
+      "collapseAllMenuItem": {
+        "label": "Collapse all"
+      },
+      "moveUpMenuItem": {
+        "label": "Move up"
+      },
+      "moveDownMenuItem": {
+        "label": "Move down"
+      },
+      "insertKeyAboveMenuItem": {
+        "label": "Insert key above"
+      },
+      "insertKeyBelowMenuItem": {
+        "label": "Insert key below"
+      },
+      "addKeyMenuItem": {
+        "label": "Add key"
+      },
+      "removeMenuItem": {
+        "label": "Remove"
+      },
+      "editAsYamlMenuItem": {
+        "label": "Edit as YAML"
+      }
+    },
+    "listMenu": {
+      "expandMenuItem": {
+        "label": "Expand"
+      },
+      "collapseMenuItem": {
+        "label": "Collapse"
+      },
+      "expandAllMenuItem": {
+        "label": "Expand all"
+      },
+      "collapseAllMenuItem": {
+        "label": "Collapse all"
+      },
+      "moveUpMenuItem": {
+        "label": "Move up"
+      },
+      "moveDownMenuItem": {
+        "label": "Move down"
+      },
+      "moveToTopMenuItem": {
+        "label": "Move to top"
+      },
+      "moveToBottomMenuItem": {
+        "label": "Move to bottom"
+      },
+      "insertAboveMenuItem": {
+        "label": "Insert above"
+      },
+      "insertBelowMenuItem": {
+        "label": "Insert below"
+      },
+      "duplicateMenuItem": {
+        "label": "Duplicate"
+      },
+      "removeMenuItem": {
+        "label": "Remove"
+      },
+      "addKeyMenuItem": {
+        "label": "Add key"
+      }
+    },
+    "rowActions": {
+      "addKeyIconButton": {
+        "tooltip": "Add key"
+      },
+      "addItemIconButton": {
+        "tooltip": "Add item"
+      },
+      "insertItemBelowText": {
+        "label": "Insert item below"
+      },
+      "addListItemText": {
+        "label": "Add list item"
+      },
+      "moveUpIconButton": {
+        "tooltip": "Move up"
+      },
+      "moveDownIconButton": {
+        "tooltip": "Move down"
+      },
+      "removeIconButton": {
+        "tooltip": "Remove"
+      },
+      "editAsYamlIconButton": {
+        "tooltip": "Edit as YAML"
+      }
+    },
+    "addKey": {
+      "addKeyDialog": {
+        "title": "Add key"
+      },
+      "suggestionsText": {
+        "label": "Schema suggestions:"
+      },
+      "keyNameField": {
+        "label": "Key name",
+        "hint": "new-key"
+      },
+      "valueTypeField": {
+        "label": "Initial value type"
+      },
+      "initialValueField": {
+        "label": "Initial value"
+      },
+      "wholeNumberMessage": {
+        "text": "Must be a whole number (e.g. 0, 42, −42). Decimals and other characters are not allowed."
+      },
+      "numberMessage": {
+        "text": "Must be a number (e.g. 0.0, 3.14, −0.5, 1e10). Only digits, a dot and a leading minus are allowed."
+      },
+      "addButton": {
+        "label": "Add"
+      }
+    },
+    "types": {
+      "stringText": {
+        "label": "String"
+      },
+      "boolText": {
+        "label": "Bool"
+      },
+      "intText": {
+        "label": "Int"
+      },
+      "floatText": {
+        "label": "Float"
+      },
+      "mapText": {
+        "label": "Map"
+      },
+      "listText": {
+        "label": "List"
+      },
+      "nullText": {
+        "label": "Null"
+      }
+    },
+    "convert": {
+      "convertSelect": {
+        "tooltip": "Convert to type"
+      },
+      "stringMenuItem": {
+        "label": "String"
+      },
+      "integerMenuItem": {
+        "label": "Integer"
+      },
+      "numberMenuItem": {
+        "label": "Number"
+      },
+      "booleanMenuItem": {
+        "label": "Boolean"
+      },
+      "listMenuItem": {
+        "label": "List"
+      },
+      "mapMenuItem": {
+        "label": "Map"
+      }
+    },
+    "popout": {
+      "openIconButton": {
+        "tooltip": "Open editor"
+      },
+      "editorDialog": {
+        "title": "Editor"
+      },
+      "closeIconButton": {
+        "tooltip": "Close"
+      }
+    },
+    "inspector": {
+      "applyButton": {
+        "label": "Apply"
+      },
+      "parseErrorText": {
+        "label": "YAML parse error — fix before applying"
+      }
+    },
+    "actions": {
+      "addKeyAction": {
+        "label": "Add Key"
+      },
+      "removeKeyAction": {
+        "label": "Remove Key"
+      },
+      "toggleTextModeAction": {
+        "label": "Toggle Text Mode",
+        "description": "Toggle between tree mode and raw text mode"
+      },
+      "saveAction": {
+        "label": "Save"
+      },
+      "findAction": {
+        "label": "Find"
+      },
+      "categoryText": {
+        "label": "YAML Editor"
       }
     }
   },

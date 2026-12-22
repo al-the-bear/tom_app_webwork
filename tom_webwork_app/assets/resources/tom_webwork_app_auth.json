@@ -553,6 +553,216 @@
         }
       }
     },
+    "tom_yaml_editor": {
+      "editor": {
+        "yamlEditor": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "toolbar": {
+        "textModeIconButton": {},
+        "treeModeIconButton": {}
+      },
+      "mapMenu": {
+        "expandMenuItem": {},
+        "collapseMenuItem": {},
+        "expandAllMenuItem": {},
+        "collapseAllMenuItem": {},
+        "moveUpMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "moveDownMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "insertKeyAboveMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "insertKeyBelowMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addKeyMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "removeMenuItem": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "editAsYamlMenuItem": {}
+      },
+      "listMenu": {
+        "expandMenuItem": {},
+        "collapseMenuItem": {},
+        "expandAllMenuItem": {},
+        "collapseAllMenuItem": {},
+        "moveUpMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "moveDownMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "moveToTopMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "moveToBottomMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "insertAboveMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "insertBelowMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "duplicateMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "removeMenuItem": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "addKeyMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "rowActions": {
+        "addKeyIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addItemIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "moveUpIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "moveDownIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "removeIconButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "editAsYamlIconButton": {}
+      },
+      "convert": {
+        "convertSelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "stringMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "integerMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "numberMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "booleanMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "listMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "mapMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "popout": {
+        "openIconButton": {},
+        "editorDialog": {},
+        "closeIconButton": {}
+      },
+      "inspector": {
+        "applyButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "common": {
+        "cancelButton": {}
+      },
+      "actions": {
+        "toggleTextModeAction": {}
+      },
+      "addKey": {
+        "addKeyDialog": {},
+        "keyNameField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "valueTypeField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "initialValueField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      }
+    },
     "tom_ai_trail_ui": {
       "common": {
         "cancelButton": {}

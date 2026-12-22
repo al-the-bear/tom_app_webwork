@@ -55,7 +55,6 @@ const _notYetMounted = <String, String>{
   'tom_webwork_todos': 'the sweep 11_woneb0',
   'tom_webwork_views': 'the sweep 11_woneb0',
   'tom_webwork_workspace': 'the sweep 11_woneb0',
-  'tom_yaml_editor': '05d_woneb18',
 };
 
 void main() {

@@ -97,7 +97,6 @@ const _notYetMounted = <String, String>{
   'tom_webwork_webforge':
       'the sweep 11_woneb0 (its Open With entry for the TomSpecs editor)',
   'tom_webwork_workspace': 'the sweep 11_woneb0',
-  'tom_yaml_editor': '05d_woneb18',
 };
 
 void main() {

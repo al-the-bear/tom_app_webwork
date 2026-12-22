@@ -102,6 +102,10 @@ tom-resources:
       package: tom_forge_dart_editor
     - scope: tom_forge_yaml_editor
       package: tom_forge_yaml_editor
+    # The editor itself, below the adapter that constructs it (webwork
+    # 05d_woneb18).
+    - scope: tom_forge_yaml_editor.tom_yaml_editor
+      package: tom_yaml_editor
     # The file editors module (tom_forge forgeintl13) and the plain-text
     # editor (the module's and the shell's text files), each under its
     # package's name: the module and the editors are made there.
@@ -194,6 +198,10 @@ tom-resources:
       package: tom_sync_ui
     - scope: tom_host_ui
       package: tom_host_ui
+    # The YAML editor of the Workspace's file tabs (tom_webwork_workspace),
+    # made in its package's scope (webworkInPackageScope, 05d_woneb18).
+    - scope: tom_yaml_editor
+      package: tom_yaml_editor
     # The AI trail: its panel, chip, sheet and session picker, each made in
     # its package's scope (webworkInPackageScope, 05d_woneb9).
     - scope: tom_ai_trail_ui
