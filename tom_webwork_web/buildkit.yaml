@@ -50,7 +50,6 @@ dart-editor-bundler:
 #   05d_woneb9: tom_ai_trail_ui.
 #   05d_woneb8: tom_credentials_ui, tom_host_ui, tom_sync_ui, tom_ui_support.
 #   05d_woneb10: tom_dart_analysis, tom_dart_editor.
-#   05d_woneb4: tom_editors_shared.
 #   05d_woneb11: tom_file_editors.
 #   the sweep 11_woneb0: tom_file_session_ui, tom_text_highlight,
 #     tom_ui_controls, tom_webwork_calendars, tom_webwork_desktop,
@@ -65,6 +64,14 @@ dart-editor-bundler:
 tom-resources:
   languages: [en]
   mounts:
+    # The kit's libraries (webwork 05d_woneb4): a pure-Dart core and widget
+    # libraries whose texts are the same wherever they are shown, each at the
+    # root under its package name (the workspace guideline i18n.md section
+    # 4.5).
+    - scope: tom_forge_core
+      package: tom_forge_core
+    - scope: tom_editors_shared
+      package: tom_editors_shared
     # The application's own texts: its notices, its file dialogs' titles
     # (and, in the browser, the iCalendar paste dialog).
     - scope: tom_webwork_web

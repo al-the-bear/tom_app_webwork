@@ -1,4 +1,249 @@
 {
+  "tom_forge_core": {
+    "configuration": {
+      "validation": {
+        "wrongTypeMessage": {
+          "text": "Not a valid value."
+        },
+        "minMessage": {
+          "text": "At least ${min}."
+        },
+        "maxMessage": {
+          "text": "At most ${max}."
+        },
+        "requiredMessage": {
+          "text": "A value is required."
+        },
+        "patternMessage": {
+          "text": "Does not have the expected form."
+        },
+        "maxLengthMessage": {
+          "text": "At most ${max} characters."
+        },
+        "choiceMessage": {
+          "text": "Not one of the choices."
+        },
+        "duplicateMessage": {
+          "text": "\"${item}\" is listed twice."
+        },
+        "itemMessage": {
+          "text": "\"${item}\": ${message}"
+        },
+        "multilineMessage": {
+          "text": "One line only."
+        },
+        "keyRequiredMessage": {
+          "text": "Press a key."
+        },
+        "modifierRequiredMessage": {
+          "text": "Hold a modifier key with it."
+        },
+        "chordLengthMessage": {
+          "text": "A chord of ${min} to ${max} keys."
+        },
+        "notBeforeMessage": {
+          "text": "Not before ${limit}."
+        },
+        "notAfterMessage": {
+          "text": "Not after ${limit}."
+        },
+        "noBindingMessage": {
+          "text": "Cannot be kept: the storage \"${binding}\" is not available."
+        }
+      },
+      "hook": {
+        "missingMessage": {
+          "text": "Not available here."
+        },
+        "failedMessage": {
+          "text": "Failed: ${message}"
+        }
+      }
+    }
+  },
+  "tom_forge_kit": {
+    "menus": {
+      "fileMenuItem": {
+        "label": "File"
+      },
+      "editMenuItem": {
+        "label": "Edit"
+      },
+      "viewMenuItem": {
+        "label": "View"
+      },
+      "goMenuItem": {
+        "label": "Go"
+      },
+      "runMenuItem": {
+        "label": "Run"
+      },
+      "toolsMenuItem": {
+        "label": "Tools"
+      },
+      "helpMenuItem": {
+        "label": "Help"
+      },
+      "contextMenuText": {
+        "label": "Context Menu"
+      },
+      "commandsText": {
+        "label": "Commands"
+      }
+    },
+    "openWith": {
+      "openWithMenuItem": {
+        "label": "Open With"
+      },
+      "defaultChoiceMenuItem": {
+        "label": "${editor} (default for ${key})"
+      },
+      "setDefaultMenuItem": {
+        "label": "Set default for ${key}"
+      }
+    },
+    "decorations": {
+      "modifiedTooltip": {
+        "tooltip": "Modified — unsaved changes"
+      }
+    },
+    "keybindings": {
+      "standardText": {
+        "label": "Standard"
+      },
+      "shellText": {
+        "label": "Shell"
+      },
+      "dartEditorText": {
+        "label": "Dart Editor"
+      },
+      "yamlEditorText": {
+        "label": "YAML Editor"
+      },
+      "markdownEditorText": {
+        "label": "Markdown Editor"
+      },
+      "globalText": {
+        "label": "Global"
+      }
+    },
+    "modules": {
+      "applicationText": {
+        "label": "Application"
+      },
+      "activationTimedOutMessage": {
+        "text": "Module activation timed out: ${module}"
+      },
+      "activationFailedMessage": {
+        "text": "Module failed to activate: ${module}"
+      },
+      "deactivationFailedMessage": {
+        "text": "Module threw exception during deactivation: ${module}"
+      },
+      "failedInEditorMessage": {
+        "text": "Module \"${module}\" failed while editor context is active: ${error}"
+      }
+    },
+    "output": {
+      "shellChannelText": {
+        "label": "Tom Forge Shell"
+      }
+    },
+    "textSettings": {
+      "fontSection": {
+        "title": "Font"
+      },
+      "fontFamilySelect": {
+        "label": "Font Family"
+      },
+      "fontSizeField": {
+        "label": "Size"
+      },
+      "lineHeightField": {
+        "label": "Height"
+      },
+      "indentationSection": {
+        "title": "Indentation"
+      },
+      "tabSizeField": {
+        "label": "Tab"
+      },
+      "insertSpacesSwitch": {
+        "label": "Spaces"
+      },
+      "displaySection": {
+        "title": "Display"
+      },
+      "showLineNumbersSwitch": {
+        "label": "Line numbers"
+      },
+      "wordWrapSwitch": {
+        "label": "Word wrap"
+      },
+      "highlightCurrentLineSwitch": {
+        "label": "Highlight line"
+      },
+      "showWhitespaceSwitch": {
+        "label": "Whitespace"
+      },
+      "undoSection": {
+        "title": "Undo"
+      },
+      "maxUndoHistoryField": {
+        "label": "Max undo"
+      }
+    }
+  },
+  "tom_editors_shared": {
+    "actions": {
+      "cutAction": {
+        "label": "Cut"
+      },
+      "copyAction": {
+        "label": "Copy"
+      },
+      "pasteAction": {
+        "label": "Paste"
+      },
+      "selectAllAction": {
+        "label": "Select All"
+      },
+      "undoAction": {
+        "label": "Undo"
+      },
+      "redoAction": {
+        "label": "Redo"
+      },
+      "deleteLineAction": {
+        "label": "Delete Line",
+        "description": "Delete the current line"
+      },
+      "duplicateLineAction": {
+        "label": "Duplicate Line",
+        "description": "Duplicate the current line below"
+      },
+      "moveLineUpAction": {
+        "label": "Move Line Up",
+        "description": "Move the current line up"
+      },
+      "moveLineDownAction": {
+        "label": "Move Line Down",
+        "description": "Move the current line down"
+      },
+      "toggleCommentAction": {
+        "label": "Toggle Comment",
+        "description": "Toggle line comment"
+      },
+      "standardText": {
+        "label": "Standard"
+      }
+    },
+    "undo": {
+      "replaceTextText": {
+        "label": "Replace text"
+      }
+    }
+  },
   "tom_webwork_app": {
     "launch": {
       "keyNeededMessage": {

@@ -35,7 +35,6 @@ const _notYetMounted = <String, String>{
   'tom_credentials_ui': '05d_woneb8',
   'tom_dart_analysis': '05d_woneb10',
   'tom_dart_editor': '05d_woneb10',
-  'tom_editors_shared': '05d_woneb4',
   'tom_file_editors': '05d_woneb11',
   'tom_file_session_ui': 'the sweep 11_woneb0',
   'tom_flutter_ui': _tomCore,

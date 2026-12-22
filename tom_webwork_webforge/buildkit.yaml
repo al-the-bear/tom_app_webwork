@@ -46,6 +46,20 @@ dart-editor-bundler:
 tom-resources:
   languages: [en]
   mounts:
+    # The kit's libraries (webwork 05d_woneb4): a pure-Dart core and widget
+    # libraries whose texts are the same wherever they are shown, each at the
+    # root under its package name (the workspace guideline i18n.md section
+    # 4.5).
+    - scope: tom_forge_core
+      package: tom_forge_core
+    - scope: tom_forge_kit
+      package: tom_forge_kit
+    - scope: tom_forge_shared_ui
+      package: tom_forge_shared_ui
+    - scope: tom_editors_shared
+      package: tom_editors_shared
+    - scope: tom_configuration_ui
+      package: tom_configuration_ui
     # The board widget, constructed by tom_webwork_todos under its package
     # name.
     - scope: tom_board_ui

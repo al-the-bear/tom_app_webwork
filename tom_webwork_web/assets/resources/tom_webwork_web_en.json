@@ -1,4 +1,116 @@
 {
+  "tom_forge_core": {
+    "configuration": {
+      "validation": {
+        "wrongTypeMessage": {
+          "text": "Not a valid value."
+        },
+        "minMessage": {
+          "text": "At least ${min}."
+        },
+        "maxMessage": {
+          "text": "At most ${max}."
+        },
+        "requiredMessage": {
+          "text": "A value is required."
+        },
+        "patternMessage": {
+          "text": "Does not have the expected form."
+        },
+        "maxLengthMessage": {
+          "text": "At most ${max} characters."
+        },
+        "choiceMessage": {
+          "text": "Not one of the choices."
+        },
+        "duplicateMessage": {
+          "text": "\"${item}\" is listed twice."
+        },
+        "itemMessage": {
+          "text": "\"${item}\": ${message}"
+        },
+        "multilineMessage": {
+          "text": "One line only."
+        },
+        "keyRequiredMessage": {
+          "text": "Press a key."
+        },
+        "modifierRequiredMessage": {
+          "text": "Hold a modifier key with it."
+        },
+        "chordLengthMessage": {
+          "text": "A chord of ${min} to ${max} keys."
+        },
+        "notBeforeMessage": {
+          "text": "Not before ${limit}."
+        },
+        "notAfterMessage": {
+          "text": "Not after ${limit}."
+        },
+        "noBindingMessage": {
+          "text": "Cannot be kept: the storage \"${binding}\" is not available."
+        }
+      },
+      "hook": {
+        "missingMessage": {
+          "text": "Not available here."
+        },
+        "failedMessage": {
+          "text": "Failed: ${message}"
+        }
+      }
+    }
+  },
+  "tom_editors_shared": {
+    "actions": {
+      "cutAction": {
+        "label": "Cut"
+      },
+      "copyAction": {
+        "label": "Copy"
+      },
+      "pasteAction": {
+        "label": "Paste"
+      },
+      "selectAllAction": {
+        "label": "Select All"
+      },
+      "undoAction": {
+        "label": "Undo"
+      },
+      "redoAction": {
+        "label": "Redo"
+      },
+      "deleteLineAction": {
+        "label": "Delete Line",
+        "description": "Delete the current line"
+      },
+      "duplicateLineAction": {
+        "label": "Duplicate Line",
+        "description": "Duplicate the current line below"
+      },
+      "moveLineUpAction": {
+        "label": "Move Line Up",
+        "description": "Move the current line up"
+      },
+      "moveLineDownAction": {
+        "label": "Move Line Down",
+        "description": "Move the current line down"
+      },
+      "toggleCommentAction": {
+        "label": "Toggle Comment",
+        "description": "Toggle line comment"
+      },
+      "standardText": {
+        "label": "Standard"
+      }
+    },
+    "undo": {
+      "replaceTextText": {
+        "label": "Replace text"
+      }
+    }
+  },
   "tom_webwork_web": {
     "settings": {
       "browserLocationText": {

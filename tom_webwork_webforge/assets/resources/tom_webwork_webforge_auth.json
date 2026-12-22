@@ -1,5 +1,31 @@
 {
   "catalogue": {
+    "tom_forge_shared_ui": {
+      "errorRecovery": {
+        "cancelButton": {},
+        "overwriteButton": {},
+        "retryButton": {}
+      },
+      "inputBox": {
+        "cancelButton": {}
+      },
+      "find": {
+        "findAction": {},
+        "querySearchField": {},
+        "previousMatchIconButton": {},
+        "nextMatchIconButton": {},
+        "closeIconButton": {}
+      },
+      "overflow": {
+        "moreActionsIconButton": {}
+      },
+      "commands": {
+        "commandSearchField": {}
+      },
+      "quickPick": {
+        "itemSearchField": {}
+      }
+    },
     "tom_board_ui": {
       "common": {
         "cancelButton": {}
