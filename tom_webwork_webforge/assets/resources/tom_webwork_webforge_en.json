@@ -322,6 +322,22 @@
       }
     }
   },
+  "tom_mermaid_view": {
+    "fallback": {
+      "linuxTitleText": {
+        "label": "Mermaid preview unavailable on Linux"
+      },
+      "linuxSubtitleText": {
+        "label": "WebView is not supported on Linux desktop"
+      },
+      "renderFailedText": {
+        "label": "Diagram render failed"
+      },
+      "unavailableText": {
+        "label": "WebView unavailable"
+      }
+    }
+  },
   "tom_configuration_ui": {
     "controls": {
       "resetIconButton": {
@@ -1562,6 +1578,52 @@
       }
     }
   },
+  "problems": {
+    "module": {
+      "nameText": {
+        "label": "Problems"
+      }
+    },
+    "views": {
+      "problemsGroupText": {
+        "label": "Problems"
+      },
+      "problemsView": {
+        "title": "Problems",
+        "empty": "No problems detected",
+        "allFilterChip": {
+          "label": "All (${count|number})"
+        },
+        "errorsFilterChip": {
+          "label": "Errors (${count|number})"
+        },
+        "warningsFilterChip": {
+          "label": "Warnings (${count|number})"
+        },
+        "infoCountText": {
+          "label": "${count|number} info"
+        },
+        "filterSearchField": {
+          "hint": "Filter problems..."
+        },
+        "useRegexIconButton": {
+          "tooltip": "Use regular expression"
+        },
+        "matchWordIconButton": {
+          "tooltip": "Match whole word"
+        },
+        "matchCaseIconButton": {
+          "tooltip": "Match case"
+        },
+        "truncatedText": {
+          "label": "Showing ${shown|number} of ${total|number} items. Use filters to narrow results."
+        },
+        "copyMenuItem": {
+          "label": "Copy"
+        }
+      }
+    }
+  },
   "outline": {
     "module": {
       "nameText": {
@@ -1575,6 +1637,34 @@
       "outlineView": {
         "title": "Outline",
         "empty": "No outline available"
+      }
+    }
+  },
+  "output": {
+    "module": {
+      "nameText": {
+        "label": "Output"
+      }
+    },
+    "views": {
+      "outputGroupText": {
+        "label": "Output"
+      },
+      "outputView": {
+        "title": "Output",
+        "empty": "No output channels",
+        "channelSelect": {
+          "tooltip": "Output channel"
+        },
+        "autoScrollOnIconButton": {
+          "tooltip": "Auto-scroll: on"
+        },
+        "autoScrollOffIconButton": {
+          "tooltip": "Auto-scroll: off"
+        },
+        "clearIconButton": {
+          "tooltip": "Clear"
+        }
       }
     }
   },

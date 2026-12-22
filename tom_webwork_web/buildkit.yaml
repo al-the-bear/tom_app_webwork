@@ -47,7 +47,7 @@ dart-editor-bundler:
 #
 # Shown, no resource file yet (test/resource_assembly_test.dart RA-3
 # holds this list to the packages without one):
-#   05d_woneb10: tom_dart_analysis, tom_dart_editor.
+#   05d_woneb20: tom_dart_editor.
 #   05d_woneb11: tom_file_editors.
 #   the sweep 11_woneb0: tom_file_session_ui, tom_text_highlight,
 #     tom_ui_controls, tom_webwork_calendars, tom_webwork_desktop,

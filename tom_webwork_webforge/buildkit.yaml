@@ -63,6 +63,10 @@ tom-resources:
       package: tom_forge_shared_ui
     - scope: tom_editors_shared
       package: tom_editors_shared
+    # The Mermaid view, a widget library (the fallback's words, the same
+    # wherever a diagram is shown): at the root under its package name.
+    - scope: tom_mermaid_view
+      package: tom_mermaid_view
     - scope: tom_configuration_ui
       package: tom_configuration_ui
     # Tom Forge's own texts (the app module's actions, status bar, output
@@ -78,8 +82,12 @@ tom-resources:
     # The panel-shell views (tom_forge forgeintl11).
     - scope: search
       package: tom_forge_search_view
+    - scope: problems
+      package: tom_forge_problems_view
     - scope: outline
       package: tom_forge_outline_view
+    - scope: output
+      package: tom_forge_output_view
     - scope: revisions
       package: tom_forge_revision_view
     - scope: quickOpen

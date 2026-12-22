@@ -481,9 +481,37 @@
         "stopIconButton": {}
       }
     },
+    "problems": {
+      "views": {
+        "problemsView": {
+          "allFilterChip": {},
+          "errorsFilterChip": {},
+          "warningsFilterChip": {},
+          "filterSearchField": {},
+          "useRegexIconButton": {},
+          "matchWordIconButton": {},
+          "matchCaseIconButton": {},
+          "copyMenuItem": {}
+        }
+      }
+    },
     "outline": {
       "views": {
         "outlineView": {}
+      }
+    },
+    "output": {
+      "views": {
+        "outputView": {
+          "channelSelect": {},
+          "autoScrollOnIconButton": {},
+          "autoScrollOffIconButton": {},
+          "clearIconButton": {
+            "tags": [
+              "destructive"
+            ]
+          }
+        }
       }
     },
     "revisions": {

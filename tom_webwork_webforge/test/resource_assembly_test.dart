@@ -48,8 +48,10 @@ const _notYetMounted = <String, String>{
   'flutter_inappwebview_web': _webview,
   'flutter_inappwebview_windows': _webview,
   'tom_agentic_ui': '05d_woneb12',
-  'tom_dart_analysis': '05d_woneb10',
-  'tom_dart_editor': '05d_woneb10',
+  'tom_dart_analysis':
+      'no texts of its own: the script editor it scopes is tom_dart_editor\'s '
+      '(05d_woneb10 checked)',
+  'tom_dart_editor': '05d_woneb20',
   'tom_file_editors': '05d_woneb11',
   'tom_file_session_ui': '05d_woneb14',
   'tom_flutter_ui': _tomCore,
@@ -57,22 +59,21 @@ const _notYetMounted = <String, String>{
   'tom_forge_code_editors':
       'a compatibility barrel re-exporting the three editor adapters, no '
       'texts of its own',
-  'tom_forge_file_explorer': '05d_woneb10',
+  'tom_forge_file_explorer':
+      'not adopted by Webwork (04e_woneb9, C24): its texts are Tom Forge\'s '
+      'migration (tom_forge quest)',
   'tom_forge_kit_preferences':
       'the kit\'s preference store over shared_preferences, shows nothing',
-  'tom_forge_output_view': '05d_woneb10',
-  'tom_forge_problems_view': '05d_woneb10',
   'tom_forge_ui':
       'a barrel re-exporting the panel shell and its packages, no texts of '
       'its own',
   'tom_highlight_js':
       'highlight.js grammars for tom_text_highlight, shows nothing',
-  'tom_md_docspecs': '05d_woneb10',
-  'tom_md_editor': '05d_woneb10',
-  'tom_md_math': '05d_woneb10',
-  'tom_md_mermaid': '05d_woneb10',
-  'tom_md_review': '05d_woneb10',
-  'tom_mermaid_view': '05d_woneb10',
+  'tom_md_docspecs': '05d_woneb19',
+  'tom_md_editor': '05d_woneb19',
+  'tom_md_math': '05d_woneb19',
+  'tom_md_mermaid': '05d_woneb19',
+  'tom_md_review': '05d_woneb19',
   'tom_office_editor': '05d_woneb13',
   'tom_office_zetaoffice': '05d_woneb13',
   'tom_pdf_editor': '05d_woneb13',
@@ -96,7 +97,7 @@ const _notYetMounted = <String, String>{
   'tom_webwork_webforge':
       'the sweep 11_woneb0 (its Open With entry for the TomSpecs editor)',
   'tom_webwork_workspace': 'the sweep 11_woneb0',
-  'tom_yaml_editor': '05d_woneb10',
+  'tom_yaml_editor': '05d_woneb18',
 };
 
 void main() {
