@@ -32,18 +32,17 @@ const _tomCore =
 /// the todo that gives each one (webwork quest), or why it has none.
 const _notYetMounted = <String, String>{
   'tom_ai_trail_ui': '05d_woneb9',
-  'tom_credentials_ui': '05d_woneb8',
   'tom_dart_analysis': '05d_woneb10',
   'tom_dart_editor': '05d_woneb10',
   'tom_file_editors': '05d_woneb11',
   'tom_file_session_ui': 'the sweep 11_woneb0',
   'tom_flutter_ui': _tomCore,
   'tom_flutter_ui_forms': _tomCore,
-  'tom_host_ui': '05d_woneb8',
-  'tom_sync_ui': '05d_woneb8',
   'tom_text_highlight': 'the sweep 11_woneb0',
   'tom_ui_controls': 'the sweep 11_woneb0',
-  'tom_ui_support': '05d_woneb8',
+  'tom_ui_support':
+      'no texts of its own: its notices show what the caller passes '
+      '(05d_woneb8 checked)',
   'tom_webwork_calendars': 'the sweep 11_woneb0',
   'tom_webwork_desktop': 'the sweep 11_woneb0',
   'tom_webwork_file_drop': 'the sweep 11_woneb0',

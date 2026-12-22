@@ -1699,7 +1699,7 @@ packages:
       path: "../../tom_ai/modules/tom_credentials_ui"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.2.0"
   tom_crypto:
     dependency: transitive
     description:
@@ -2068,7 +2068,7 @@ packages:
       path: "../../tom_ai/modules/tom_host_ui"
       relative: true
     source: path
-    version: "0.1.1"
+    version: "0.1.2"
   tom_kdbx_store:
     dependency: transitive
     description:
@@ -2274,14 +2274,14 @@ packages:
       path: "../../tom_ai/modules/tom_storage_ui"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.1.1"
   tom_sync_ui:
     dependency: transitive
     description:
       path: "../../tom_ai/modules/tom_sync_ui"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.2.0"
   tom_terminal_view:
     dependency: transitive
     description:
@@ -2345,7 +2345,7 @@ packages:
       path: "../../tom_ai/modules/tom_ui_support"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.1.1"
   tom_undo:
     dependency: transitive
     description:

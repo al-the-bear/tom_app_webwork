@@ -491,10 +491,7 @@ void main() {
       await _area(tester, WebworkActivityArea.collaboration);
       // The title names the section and is whole beside its actions; what a
       // new annotation anchors on is a line of its own (wonetestb13).
-      expectTomTextWhole(
-        tester,
-        find.byKey(const Key('tom-annotation-title')),
-      );
+      expectTomTextWhole(tester, find.byKey(const Key('tom-annotation-title')));
       expectTomTextWhole(
         tester,
         find.byKey(const Key('tom-annotation-anchor')),
@@ -690,11 +687,15 @@ void main() {
       await _boot(tester);
       await _raise(
         tester,
-        showTomKeyDialog(
-          _context(tester),
-          keyFiles: webworkKeyFilePickerOf(_context(tester)),
-          locator: '/Users/me/Documents/webwork/handbook.webwork.kdbx',
-          reason: 'The default document key did not open this file.',
+        // tom_credentials_ui's dialog, in its package's scope.
+        webworkInPackageScope(
+          'tom_credentials_ui',
+          () => showTomKeyDialog(
+            _context(tester),
+            keyFiles: webworkKeyFilePickerOf(_context(tester)),
+            locator: '/Users/me/Documents/webwork/handbook.webwork.kdbx',
+            reason: 'The default document key did not open this file.',
+          ),
         ),
       );
       expect(find.byType(Dialog), findsOneWidget);
@@ -841,10 +842,14 @@ void main() {
       await _boot(tester);
       await _raise(
         tester,
-        showTomTokenDialog(
-          _context(tester),
-          host: 'github.com',
-          rejected: true,
+        // tom_credentials_ui's dialog, in its package's scope.
+        webworkInPackageScope(
+          'tom_credentials_ui',
+          () => showTomTokenDialog(
+            _context(tester),
+            host: 'github.com',
+            rejected: true,
+          ),
         ),
       );
       await _shot(tester, 'dialog_token');
@@ -1066,11 +1071,15 @@ void main() {
       await _boot(tester, brightness: Brightness.dark);
       await _raise(
         tester,
-        showTomKeyDialog(
-          _context(tester),
-          keyFiles: webworkKeyFilePickerOf(_context(tester)),
-          locator: '/Users/me/Documents/webwork/handbook.webwork.kdbx',
-          reason: 'The default document key did not open this file.',
+        // tom_credentials_ui's dialog, in its package's scope.
+        webworkInPackageScope(
+          'tom_credentials_ui',
+          () => showTomKeyDialog(
+            _context(tester),
+            keyFiles: webworkKeyFilePickerOf(_context(tester)),
+            locator: '/Users/me/Documents/webwork/handbook.webwork.kdbx',
+            reason: 'The default document key did not open this file.',
+          ),
         ),
       );
       await _shot(tester, 'dialog_w11_key_dark');

@@ -49,7 +49,6 @@ const _notYetMounted = <String, String>{
   'flutter_inappwebview_windows': _webview,
   'tom_agentic_ui': '05d_woneb12',
   'tom_ai_trail_ui': '05d_woneb9',
-  'tom_credentials_ui': '05d_woneb8',
   'tom_dart_analysis': '05d_woneb10',
   'tom_dart_editor': '05d_woneb10',
   'tom_file_editors': '05d_woneb11',
@@ -69,7 +68,6 @@ const _notYetMounted = <String, String>{
       'its own',
   'tom_highlight_js':
       'highlight.js grammars for tom_text_highlight, shows nothing',
-  'tom_host_ui': '05d_woneb8',
   'tom_md_docspecs': '05d_woneb10',
   'tom_md_editor': '05d_woneb10',
   'tom_md_math': '05d_woneb10',
@@ -84,11 +82,12 @@ const _notYetMounted = <String, String>{
   'tom_specs_editor':
       'the TomSpecs application; Webforge shows only its SpecFileEditor, '
       'whose texts are tom_specs_document_editor\'s (mounted)',
-  'tom_sync_ui': '05d_woneb8',
   'tom_text_highlight': 'the sweep 11_woneb0',
   'tom_tool_installer_ui': 'the sweep 11_woneb0',
   'tom_ui_controls': '05d_woneb14',
-  'tom_ui_support': '05d_woneb8',
+  'tom_ui_support':
+      'no texts of its own: its notices show what the caller passes '
+      '(05d_woneb8 checked)',
   'tom_webwork_calendars': 'the sweep 11_woneb0',
   'tom_webwork_desktop': 'the sweep 11_woneb0',
   'tom_webwork_file_drop': 'the sweep 11_woneb0',

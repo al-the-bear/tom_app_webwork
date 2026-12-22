@@ -176,6 +176,16 @@ tom-resources:
     # lifecycle under the module's name.
     - scope: tom_storage_ui
       package: tom_storage_ui
+    # The key, token and sign-in dialogs (also the token prompt a storage
+    # step raises, in tomCredentialsUiScope); the sync line and the merge
+    # view; where a print job went — each made in its package's scope
+    # (webworkInPackageScope, 05d_woneb8).
+    - scope: tom_credentials_ui
+      package: tom_credentials_ui
+    - scope: tom_sync_ui
+      package: tom_sync_ui
+    - scope: tom_host_ui
+      package: tom_host_ui
     # The annotation panel, the indicator and the migration panel, constructed
     # by tom_webwork_ui under its package name.
     - scope: tom_annotations_ui
