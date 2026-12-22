@@ -58,6 +58,10 @@ dependencies:
     sdk: flutter
   # Where this application keeps its device data: its app-support directory.
   path_provider: ^2.1.5
+  # forgeInScope: Webwork's Forge module is constructed in its package's
+  # scope, where buildkit.yaml mounts its texts.
+  tom_forge_kit:
+    path: ../../tom_ai/modules_forge/tom_forge_kit
   # Tom Forge as a library (forge_suite.dart): its modules, the tom_forge
   # application, the launcher an app built on Forge starts from and the Dart
   # editor's summaries. BSD-3, reached in the permitted direction (Webwork ->

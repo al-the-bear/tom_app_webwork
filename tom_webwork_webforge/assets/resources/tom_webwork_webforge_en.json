@@ -6317,6 +6317,261 @@
       }
     }
   },
+  "tom_webwork_forge": {
+    "module": {
+      "nameText": {
+        "label": "Webwork"
+      }
+    },
+    "actions": {
+      "extractAction": {
+        "label": "Extract to section"
+      },
+      "inlineAction": {
+        "label": "Inline section"
+      },
+      "insertReferenceAction": {
+        "label": "Insert reference"
+      },
+      "newSectionAction": {
+        "label": "New section…"
+      },
+      "annotateAction": {
+        "label": "Annotations…"
+      },
+      "toggleFoldAction": {
+        "label": "Fold or unfold"
+      },
+      "sheetInsertRowAboveAction": {
+        "label": "Insert row above"
+      },
+      "sheetInsertRowBelowAction": {
+        "label": "Insert row below"
+      },
+      "sheetDeleteRowAction": {
+        "label": "Delete row"
+      },
+      "sheetInsertColumnLeftAction": {
+        "label": "Insert column left"
+      },
+      "sheetInsertColumnRightAction": {
+        "label": "Insert column right"
+      },
+      "sheetDeleteColumnAction": {
+        "label": "Delete column"
+      },
+      "boardMoveCardAction": {
+        "label": "Move card…"
+      },
+      "calendarAddAppointmentAction": {
+        "label": "Add appointment…"
+      },
+      "openDocumentAction": {
+        "label": "Open document"
+      },
+      "openBundleAction": {
+        "label": "Open folder bundle"
+      },
+      "openSectionTabAction": {
+        "label": "Open section in its own tab"
+      },
+      "showConflictsAction": {
+        "label": "Show merge conflicts"
+      },
+      "printAction": {
+        "label": "Print or export"
+      },
+      "copyFormattedAction": {
+        "label": "Copy with formatting"
+      },
+      "exportICalendarAction": {
+        "label": "Export iCalendar (.ics)"
+      },
+      "formatBoldAction": {
+        "label": "Bold"
+      },
+      "formatItalicAction": {
+        "label": "Italic"
+      },
+      "formatUnderlineAction": {
+        "label": "Underline"
+      },
+      "formatStrikethroughAction": {
+        "label": "Strikethrough"
+      },
+      "formatCodeAction": {
+        "label": "Inline code"
+      },
+      "formatLinkAction": {
+        "label": "Link"
+      },
+      "formatTextColorAction": {
+        "label": "Text colour"
+      },
+      "formatBackgroundColorAction": {
+        "label": "Background colour"
+      },
+      "formatParagraphAction": {
+        "label": "Paragraph"
+      },
+      "formatHeading1Action": {
+        "label": "Heading 1"
+      },
+      "formatHeading2Action": {
+        "label": "Heading 2"
+      },
+      "formatHeading3Action": {
+        "label": "Heading 3"
+      },
+      "formatQuoteAction": {
+        "label": "Quote"
+      },
+      "formatBulletedListAction": {
+        "label": "Bulleted list"
+      },
+      "formatNumberedListAction": {
+        "label": "Numbered list"
+      },
+      "formatTodoListAction": {
+        "label": "Checklist"
+      },
+      "formatOutdentAction": {
+        "label": "Decrease indent"
+      },
+      "formatIndentAction": {
+        "label": "Increase indent"
+      },
+      "formatCodeBlockAction": {
+        "label": "Code block"
+      },
+      "formatDividerAction": {
+        "label": "Divider"
+      },
+      "formatPageBreakAction": {
+        "label": "Page break"
+      }
+    },
+    "contextMenu": {
+      "deleteRowText": {
+        "label": "Delete row ${row}"
+      },
+      "deleteColumnText": {
+        "label": "Delete column ${column}"
+      },
+      "notWebworkTargetText": {
+        "label": "Not a Webwork target."
+      }
+    },
+    "views": {
+      "explorerView": {
+        "title": "Webwork Explorer"
+      },
+      "searchView": {
+        "title": "Webwork Search"
+      },
+      "outlineView": {
+        "title": "Webwork Outline"
+      },
+      "categoriesView": {
+        "title": "Webwork Categories"
+      },
+      "boardsView": {
+        "title": "Webwork Boards"
+      },
+      "aiTrailView": {
+        "title": "Webwork AI Trail"
+      },
+      "collaborationView": {
+        "title": "Webwork Collaboration"
+      },
+      "noDocumentText": {
+        "label": "No Webwork document is open."
+      }
+    },
+    "configuration": {
+      "webworkPanel": {
+        "title": "Webwork",
+        "empty": "Open a Webwork document to see its settings."
+      }
+    },
+    "application": {
+      "notActiveText": {
+        "label": "Webwork is not active."
+      }
+    },
+    "messages": {
+      "notWebworkKdbxMessage": {
+        "text": "\"${name}\" is not a Webwork document: it is a KeePass database without Webwork's markers, so Webwork has not opened it. Open it with TomPass or another KeePass application."
+      },
+      "notWebworkDocumentMessage": {
+        "text": "\"${name}\" is not a Webwork document."
+      }
+    },
+    "statusLine": {
+      "activeDocumentTooltip": {
+        "tooltip": "The active Webwork document"
+      },
+      "syncTooltip": {
+        "tooltip": "Webwork sync — select to sync now"
+      },
+      "annotationsTooltip": {
+        "tooltip": "Annotation changes saved locally and not yet delivered — select to try again"
+      },
+      "aiTooltip": {
+        "tooltip": "Why Webwork AI is unavailable — select to try again"
+      },
+      "aiText": {
+        "label": "AI: ${reason}"
+      }
+    },
+    "files": {
+      "chooseFolderText": {
+        "label": "Choose a folder"
+      },
+      "openDocumentText": {
+        "label": "Open a Webwork document (.webwork.zip / .webwork.kdbx)"
+      },
+      "openBundleText": {
+        "label": "Open a Webwork folder bundle (.webwork)"
+      },
+      "newDocumentText": {
+        "label": "New document"
+      },
+      "saveAsText": {
+        "label": "Save as"
+      },
+      "exportICalendarText": {
+        "label": "Export iCalendar"
+      },
+      "exportHtmlText": {
+        "label": "Export HTML"
+      },
+      "importICalendarText": {
+        "label": "Import iCalendar"
+      }
+    }
+  },
+  "tom_forge_agentic": {
+    "module": {
+      "nameText": {
+        "label": "Agent Chat"
+      }
+    },
+    "views": {
+      "chatView": {
+        "title": "Chat"
+      }
+    },
+    "editors": {
+      "promptQueueEditor": {
+        "title": "Prompt Queue"
+      },
+      "promptTrailEditor": {
+        "title": "Prompt Trail"
+      }
+    }
+  },
+  "tom_forge_platform_secrets": {},
   "tom_forge_quest_view": {
     "views": {
       "questView": {

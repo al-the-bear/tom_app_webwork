@@ -44,15 +44,10 @@ dart-editor-bundler:
 # code; the Webwork packages and modules get their mounts with the todos that
 # move their texts (the webwork quest's 05d_woneb group).
 #
-# Not mounted yet (the sweep 11_woneb0 empties this list):
-# - tom_forge_file_explorer, tom_forge_problems_view, tom_forge_output_view:
-#   the panel-shell views of the Webwork rework, whose texts are still in
-#   code (as in Tom Forge's list);
-# - tom_forge_platform_secrets: its resource files are empty;
-# - tom_forge_agentic: in the graph through tom_specs_editor, but Webforge
-#   makes no agent chat module, so nothing reads its texts;
-# - tom_webwork_forge: Webwork's Forge module (05d_woneb7);
-# - the Webwork packages and modules without a resource file yet.
+# Not mounted yet: the packages of the graph without a resource file, each
+# with the todo that gives it one, listed in test/resource_assembly_test.dart
+# (RA-3), which fails when one of them gets its file before it is mounted
+# here. The sweep 11_woneb0 empties that list.
 tom-resources:
   languages: [en]
   mounts:
@@ -202,6 +197,18 @@ tom-resources:
     # package name.
     - scope: tom_webwork_ui
       package: tom_webwork_ui
+    # Webwork's Forge module (05d_woneb7): its actions, views, editors,
+    # status items and settings panel, under its package's name, the scope
+    # webforgeExtensions constructs WebworkForgeModule in.
+    - scope: tom_webwork_forge
+      package: tom_webwork_forge
+    # The agentic views, in the graph through tom_specs_editor, under their
+    # package's name as tom_specs_editor mounts them; and the platform
+    # secrets, whose file declares nothing yet.
+    - scope: tom_forge_agentic
+      package: tom_forge_agentic
+    - scope: tom_forge_platform_secrets
+      package: tom_forge_platform_secrets
     # The quest view (Forge's ForgeQuestView, its own package without the
     # panel shell), shown in a pane tab by tom_webwork_workspace under its
     # package's name.

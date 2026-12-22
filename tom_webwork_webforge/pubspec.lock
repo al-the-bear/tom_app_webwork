@@ -1678,7 +1678,7 @@ packages:
       path: "../../tom_ai/core/tom_core_server"
       relative: true
     source: path
-    version: "1.44.0"
+    version: "1.45.0"
   tom_core_storage:
     dependency: "direct main"
     description:
@@ -1874,7 +1874,7 @@ packages:
     source: path
     version: "0.1.0"
   tom_forge_kit:
-    dependency: transitive
+    dependency: "direct main"
     description:
       path: "../../tom_ai/modules_forge/tom_forge_kit"
       relative: true

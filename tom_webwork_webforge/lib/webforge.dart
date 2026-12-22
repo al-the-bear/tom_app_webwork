@@ -25,6 +25,7 @@ import 'package:flutter/material.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_core_storage/settings.dart';
+import 'package:tom_forge_kit/tom_forge_kit.dart' show forgeInScope;
 import 'package:tom_forge_suite/forge_suite.dart';
 import 'package:tom_specs_editor/tom_specs_editor.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
@@ -57,31 +58,37 @@ List<ForgeSuiteExtension> webforgeExtensions({
   WebworkFormulaBackendChoice? formulaBackend,
 }) => [
   ForgeSuiteExtension(
+    // Constructed in its package's scope, where buildkit.yaml mounts its
+    // texts and authorization file: its actions, views, editors and settings
+    // read their words and grades there.
     modules: (suite) => [
-      WebworkForgeModule(
-        navigatorKey: suite.navigatorKey,
-        openSettings: secrets == null
-            ? webworkForgeDeviceSettings(
-                directory: dataDirectory,
-                device: device,
-              )
-            : webworkForgeDeviceSettings(
-                directory: dataDirectory,
-                secrets: secrets,
-                device: device,
+      forgeInScope(
+        'tom_webwork_forge',
+        () => WebworkForgeModule(
+          navigatorKey: suite.navigatorKey,
+          openSettings: secrets == null
+              ? webworkForgeDeviceSettings(
+                  directory: dataDirectory,
+                  device: device,
+                )
+              : webworkForgeDeviceSettings(
+                  directory: dataDirectory,
+                  secrets: secrets,
+                  device: device,
+                ),
+          settingsLocation: dataDirectory,
+          dataDirectory: dataDirectory,
+          aiTransports:
+              aiTransports ??
+              (diagnostics) => webworkDesktopAiTransports(
+                dataDirectory: dataDirectory,
+                diagnostics: diagnostics,
               ),
-        settingsLocation: dataDirectory,
-        dataDirectory: dataDirectory,
-        aiTransports:
-            aiTransports ??
-            (diagnostics) => webworkDesktopAiTransports(
-              dataDirectory: dataDirectory,
-              diagnostics: diagnostics,
-            ),
-        scriptEditor: scriptEditor,
-        auditLog: auditLog,
-        formulaBackend: formulaBackend,
-        fileDrop: webworkFileDrop,
+          scriptEditor: scriptEditor,
+          auditLog: auditLog,
+          formulaBackend: formulaBackend,
+          fileDrop: webworkFileDrop,
+        ),
       ),
     ],
     fileEditorAlternatives: (_) => [webforgeTomSpecsEditor()],
