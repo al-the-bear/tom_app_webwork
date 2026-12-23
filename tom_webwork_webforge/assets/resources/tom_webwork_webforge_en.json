@@ -10102,6 +10102,238 @@
       }
     }
   },
+  "tom_agentic_ui": {
+    "common": {
+      "notPermittedText": {
+        "label": "You may not change this"
+      },
+      "promptHintText": {
+        "label": "Ask the agent…"
+      }
+    },
+    "output": {
+      "sendingText": {
+        "label": "Sending…"
+      },
+      "idleText": {
+        "label": "Send a prompt to the bound VS Code agent."
+      }
+    },
+    "composer": {
+      "profileText": {
+        "label": "Profile"
+      },
+      "profileSelect": {
+        "hint": "Choose a profile"
+      },
+      "noProfileOption": {
+        "label": "No profile"
+      },
+      "previewTile": {
+        "label": "Preview"
+      },
+      "addToQueueButton": {
+        "label": "Add to queue"
+      },
+      "sendNowButton": {
+        "label": "Send now"
+      }
+    },
+    "preview": {
+      "emptyText": {
+        "label": "Nothing to preview yet."
+      }
+    },
+    "send": {
+      "stopIconButton": {
+        "tooltip": "Stop"
+      },
+      "sendIconButton": {
+        "tooltip": "Send"
+      },
+      "noBridgeTooltip": {
+        "tooltip": "Bind a VS Code bridge first"
+      },
+      "noBridgeMessage": {
+        "text": "No bridge bound — pick a connection first."
+      },
+      "connectionLostMessage": {
+        "text": "Connection lost — send aborted."
+      }
+    },
+    "banner": {
+      "probingText": {
+        "label": "Lost connection to the VS Code server — retrying…"
+      },
+      "differentWorkspaceDialog": {
+        "title": "Reconnect to a different workspace?"
+      },
+      "differentWorkspaceText": {
+        "label": "The VS Code server on this port now serves %{if ${workspace}}\"${workspace}\"%{else}another workspace%{endif}. Reconnect to it and re-send the interrupted prompt?"
+      },
+      "dismissButton": {
+        "label": "Dismiss"
+      },
+      "reconnectButton": {
+        "label": "Reconnect"
+      },
+      "stillGoneDialog": {
+        "title": "VS Code server still unavailable"
+      },
+      "stillGoneText": {
+        "label": "No VS Code server is responding on this port. Your prompt is preserved — retry when the window is back, or abort the send."
+      },
+      "abortButton": {
+        "label": "Abort"
+      },
+      "retryButton": {
+        "label": "Retry"
+      }
+    },
+    "queue": {
+      "titleText": {
+        "label": "Queue (${count})"
+      },
+      "sendNextButton": {
+        "label": "Send next"
+      },
+      "emptyText": {
+        "label": "No queued prompts.\nAdd one from the composer."
+      },
+      "stagedTooltip": {
+        "tooltip": "Staged"
+      },
+      "pendingTooltip": {
+        "tooltip": "Pending"
+      },
+      "sendingTooltip": {
+        "tooltip": "Sending"
+      },
+      "sentTooltip": {
+        "tooltip": "Sent"
+      },
+      "errorTooltip": {
+        "tooltip": "Failed"
+      },
+      "retryIconButton": {
+        "tooltip": "Retry"
+      },
+      "moveUpIconButton": {
+        "tooltip": "Move up"
+      },
+      "moveDownIconButton": {
+        "tooltip": "Move down"
+      },
+      "removeIconButton": {
+        "tooltip": "Remove"
+      }
+    },
+    "trail": {
+      "titleText": {
+        "label": "Trail (${count})"
+      },
+      "emptyText": {
+        "label": "No exchanges yet."
+      },
+      "waitingText": {
+        "label": "Waiting for the answer…"
+      },
+      "exchangeDialog": {
+        "title": "Exchange"
+      },
+      "requestText": {
+        "label": "Request"
+      },
+      "answerText": {
+        "label": "Answer"
+      },
+      "streamingText": {
+        "label": "(still streaming)"
+      },
+      "closeButton": {
+        "label": "Close"
+      }
+    },
+    "connection": {
+      "titleText": {
+        "label": "VS Code bridge"
+      },
+      "boundText": {
+        "label": "Bound to ${workspace} · :${port}"
+      },
+      "boundOfflineText": {
+        "label": "Bound :${port} (offline)"
+      },
+      "unboundText": {
+        "label": "No server bound"
+      },
+      "rescanIconButton": {
+        "tooltip": "Rescan ports ${first}–${last}"
+      },
+      "scanFailedText": {
+        "label": "Scan failed:\n${error}"
+      },
+      "scanningText": {
+        "label": "Scanning for VS Code servers…"
+      },
+      "noServerText": {
+        "label": "No live VS Code server found on ${first}–${last}.\nOpen a window and rescan."
+      },
+      "availableServerText": {
+        "label": "${host}:${port} · available"
+      },
+      "boundServerText": {
+        "label": "${host}:${port} · bound"
+      },
+      "boundMarkText": {
+        "label": "bound"
+      },
+      "bindButton": {
+        "label": "Bind"
+      }
+    },
+    "changes": {
+      "emptyText": {
+        "label": "No agent changes since the last save."
+      },
+      "turnTile": {
+        "label": "Turn ${turn}  ·  ${count}"
+      },
+      "setContentText": {
+        "label": "Set content"
+      },
+      "setFieldText": {
+        "label": "Set field ${field}"
+      },
+      "setAnyFieldText": {
+        "label": "Set field"
+      },
+      "addItemText": {
+        "label": "Add list item"
+      },
+      "removeItemText": {
+        "label": "Remove list item"
+      },
+      "reviewText": {
+        "label": "Review decision"
+      },
+      "basePaneText": {
+        "label": "Base (last save)"
+      },
+      "thisEditPaneText": {
+        "label": "This edit"
+      },
+      "currentPaneText": {
+        "label": "Current"
+      },
+      "emptyValueText": {
+        "label": "(empty)"
+      },
+      "usePaneButton": {
+        "label": "Use this pane"
+      }
+    }
+  },
   "tom_forge_platform_secrets": {},
   "tom_forge_quest_view": {
     "views": {

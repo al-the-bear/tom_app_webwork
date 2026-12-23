@@ -265,6 +265,11 @@ tom-resources:
     # secrets, whose file declares nothing yet.
     - scope: tom_forge_agentic
       package: tom_forge_agentic
+    # The views it shows (tom_agentic_ui), which read their words under the
+    # package's name at the root when built outside a scope of theirs
+    # (tomAgenticUiScopeFor, webwork 05d_woneb12).
+    - scope: tom_agentic_ui
+      package: tom_agentic_ui
     - scope: tom_forge_platform_secrets
       package: tom_forge_platform_secrets
     # The quest view (Forge's ForgeQuestView, its own package without the

@@ -4335,6 +4335,119 @@
         "promptTrailEditor": {}
       }
     },
+    "tom_agentic_ui": {
+      "composer": {
+        "chatComposerPanel": {},
+        "profileSelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "promptField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "previewTile": {},
+        "addToQueueButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "sendNowButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "send": {
+        "agentSendPanel": {},
+        "promptField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "stopIconButton": {},
+        "sendIconButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "banner": {
+        "differentWorkspaceDialog": {},
+        "dismissButton": {},
+        "reconnectButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "stillGoneDialog": {},
+        "abortButton": {},
+        "retryButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "queue": {
+        "promptQueueView": {},
+        "sendNextButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "retryIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "moveUpIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "moveDownIconButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "removeIconButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        }
+      },
+      "trail": {
+        "promptTrailView": {},
+        "exchangeDialog": {},
+        "closeButton": {}
+      },
+      "connection": {
+        "agentConnectionPanel": {},
+        "rescanIconButton": {
+          "tags": [
+            "external"
+          ]
+        },
+        "bindButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "changes": {
+        "changeLogPanel": {},
+        "turnTile": {},
+        "changeReviewPanel": {},
+        "usePaneButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      }
+    },
     "tom_forge_platform_secrets": {},
     "tom_forge_quest_view": {
       "views": {

@@ -47,7 +47,6 @@ const _notYetMounted = <String, String>{
   'flutter_inappwebview_platform_interface': _webview,
   'flutter_inappwebview_web': _webview,
   'flutter_inappwebview_windows': _webview,
-  'tom_agentic_ui': '05d_woneb12',
   'tom_dart_analysis':
       'no texts of its own: the script editor it scopes is tom_dart_editor\'s '
       '(05d_woneb10 checked)',
