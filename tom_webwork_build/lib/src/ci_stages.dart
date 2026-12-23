@@ -31,7 +31,8 @@ const Map<String, String> webworkCiStageDescriptions = {
   'seams':
       'check_package_seams (incl. the Webwork -> Forge licence '
       'direction) and buildkit :unreferenced',
-  'licences': 'the THIRD_PARTY, per-package licence, copyleft-lock and editor licence-path tests',
+  'licences':
+      'the THIRD_PARTY, per-package licence, copyleft-lock and editor licence-path tests',
   'ui':
       'the golden suites and the UI flows (tags golden, ui-flow) on macOS; '
       'prints where the failure diffs and the screenshots are',
@@ -210,8 +211,10 @@ class WebworkCiStages {
           ], workingDirectory: core.directory),
         ]);
         // The unreferenced-export audit is a buildkit command, configured by
-        // the `unreferenced:` section of core's buildkit.yaml; core takes
-        // tom_build_kit as a dev dependency, so it runs from there.
+        // the `unreferenced:` section of core's buildkit.yaml. This package
+        // takes tom_build_kit as a dev dependency (core cannot: the build
+        // kit's graph takes Tom Core from pub.dev, core takes it by path), so
+        // it runs from here, pointed at core.
         await step(
           stage,
           'buildkit :unreferenced',
@@ -221,9 +224,9 @@ class WebworkCiStages {
               'run',
               'tom_build_kit:buildkit',
               '-p',
-              '.',
+              core.directory,
               ':unreferenced',
-            ], workingDirectory: core.directory),
+            ], workingDirectory: workspace.buildPackageDir),
           ],
         );
       case 'licences':

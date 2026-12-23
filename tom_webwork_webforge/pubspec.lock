@@ -1520,7 +1520,7 @@ packages:
       path: "../../tom_ai/modules/tom_ai_trail_ui"
       relative: true
     source: path
-    version: "0.2.2"
+    version: "0.3.0"
   tom_analyzer_shared:
     dependency: "direct dev"
     description:
@@ -2324,7 +2324,7 @@ packages:
       path: "../../tom_ai/basics/tom_tool_installer"
       relative: true
     source: path
-    version: "0.2.0"
+    version: "0.2.1"
   tom_tool_installer_ui:
     dependency: transitive
     description:

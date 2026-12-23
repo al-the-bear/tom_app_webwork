@@ -3453,8 +3453,24 @@
         "one": "${sections} section",
         "other": "${sections|number} sections"
       },
+      "contextCharactersMessage": {
+        "one": "${characters} character",
+        "other": "${characters|number} characters"
+      },
       "thinkingText": {
         "label": "Thinking"
+      },
+      "unknownToolText": {
+        "label": "(unknown tool)"
+      },
+      "copyRunText": {
+        "label": "${purpose} via ${provider}%{if ${model}} (${model})%{endif} — ${at|dateTime:medium}%{if ${instruction}}\nUser: ${instruction}%{endif}%{if ${context}}\nContext: @{..contextSectionsMessage.${sections|plural}}, @{..contextCharactersMessage.${characters|plural}}%{endif}"
+      },
+      "copyThinkingText": {
+        "label": "Thinking:\n${text}"
+      },
+      "copyToolText": {
+        "label": "Tool %{if ${name}}${name}%{else}@{..unknownToolText.label}%{endif} ${arguments}\n%{if ${status} == 'running'}(running)%{elseif ${status} == 'failed'}Error: ${result}%{else}Result: ${result}%{endif}"
       },
       "toolRunningText": {
         "label": "running"
@@ -3588,6 +3604,15 @@
       },
       "removeBusyMessage": {
         "text": "A session cannot be removed while it has a run."
+      },
+      "nameMissingMessage": {
+        "text": "A session needs a name."
+      },
+      "questFolderTakenMessage": {
+        "text": "A session is already bound to that quest folder."
+      },
+      "unknownSessionMessage": {
+        "text": "There is no AI session \"${id}\"."
       }
     }
   },
@@ -4008,6 +4033,109 @@
       },
       "removeAppointmentText": {
         "label": "Delete appointment"
+      }
+    }
+  },
+  "tom_calendar_model": {
+    "times": {
+      "allDayText": {
+        "label": "${from|zone:'UTC'|date:'yyyy-MM-dd'}%{if ${to}} – ${to|zone:'UTC'|date:'yyyy-MM-dd'}%{endif} (all day)"
+      },
+      "timesText": {
+        "label": "%{for frame in ${frames}}%{if !${frameFirst}} · %{endif}%{if ${frame.instant}}${frame.start|zone:'UTC'|date:'yyyy-MM-dd'} ${frame.start|zone:'UTC'|time:${frame.clock}}%{elseif ${frame.sameDay}}${frame.start|zone:'UTC'|date:'yyyy-MM-dd'} ${frame.start|zone:'UTC'|time:${frame.clock}}–${frame.end|zone:'UTC'|time:${frame.clock}}%{else}${frame.start|zone:'UTC'|date:'yyyy-MM-dd'} ${frame.start|zone:'UTC'|time:${frame.clock}} – ${frame.end|zone:'UTC'|date:'yyyy-MM-dd'} ${frame.end|zone:'UTC'|time:${frame.clock}}%{endif}%{if ${frame.kind} == 'utc'} UTC%{if ${frame.localIsUtc}} (local)%{endif}%{elseif ${frame.kind} == 'local'} local (UTC${frame.offset})%{else} where created (UTC${frame.offset})%{endif}%{endfor}"
+      }
+    },
+    "recurrence": {
+      "customText": {
+        "label": "Repeats by a custom rule: ${rule}"
+      },
+      "ruleText": {
+        "label": "Repeats %{if ${freq} == 'daily'}@{..dailyMessage.${interval|plural}}%{elseif ${freq} == 'weekly'}@{..weeklyMessage.${interval|plural}}%{elseif ${freq} == 'monthly'}@{..monthlyMessage.${interval|plural}}%{else}@{..yearlyMessage.${interval|plural}}%{endif}%{if ${days}} on %{for day in ${days}}%{if ${dayLast} && !${dayFirst}} and %{elseif !${dayFirst}}, %{endif}${day|zone:'UTC'|date:'EEEE'}%{endfor}%{endif}%{if ${month}} in ${month|zone:'UTC'|date:'MMMM'}%{endif}%{if ${fallbackDay}} on day ${fallbackDay}, or the last day of a shorter month%{elseif ${workingDay} == 'first'} on the first working day%{elseif ${workingDay} == 'last'} on the last working day%{elseif ${lastDay}} on the last day%{elseif ${monthDay}} on day ${monthDay}%{elseif ${weekday}} on the %{if ${ordinal} == '1'}first%{elseif ${ordinal} == '2'}second%{elseif ${ordinal} == '3'}third%{elseif ${ordinal} == '4'}fourth%{elseif ${ordinal} == '5'}fifth%{elseif ${ordinal} == '-1'}last%{elseif ${ordinal} == '-2'}second-to-last%{elseif ${ordinal} == '-3'}third-to-last%{elseif ${ordinal} == '-4'}fourth-to-last%{elseif ${ordinal} == '-5'}fifth-to-last%{else}${ordinal}.%{endif} ${weekday|zone:'UTC'|date:'EEEE'}%{endif}%{if ${count}}, @{..countMessage.${count|plural}}%{elseif ${until}}, until %{if ${allDay}}${until|zone:'UTC'|date:'yyyy-MM-dd'}%{else}${until|zone:'UTC'|date:'yyyy-MM-dd HH:mm'} UTC%{endif}%{endif}%{if ${exceptions}}; except %{for exception in ${exceptions}}%{if ${exceptionLast} && !${exceptionFirst}} and %{elseif !${exceptionFirst}}, %{endif}%{if ${allDay}}${exception|zone:'UTC'|date:'yyyy-MM-dd'}%{else}${exception|zone:'UTC'|date:'yyyy-MM-dd HH:mm'} UTC%{endif}%{endfor}%{endif}"
+      },
+      "dailyMessage": {
+        "one": "every day",
+        "other": "every ${interval} days"
+      },
+      "weeklyMessage": {
+        "one": "every week",
+        "other": "every ${interval} weeks"
+      },
+      "monthlyMessage": {
+        "one": "every month",
+        "other": "every ${interval} months"
+      },
+      "yearlyMessage": {
+        "one": "every year",
+        "other": "every ${interval} years"
+      },
+      "countMessage": {
+        "one": "once",
+        "other": "${count} times"
+      }
+    },
+    "import": {
+      "droppedComponentText": {
+        "label": "the ${name} component is not modelled"
+      },
+      "droppedPropertyText": {
+        "label": "the ${name} property is not modelled"
+      },
+      "overrideFormText": {
+        "label": "the override of ${series} at ${stamp} names its occurrence as a %{if ${overrideIsDate}}date%{else}date-time%{endif}, but the series is %{if ${seriesAllDay}}all-day%{else}timed%{endif}; it was skipped"
+      },
+      "overrideDetachedText": {
+        "label": "the occurrence of ${series} at ${stamp} is overridden; it was added to the series' EXDATE and imported as the standalone appointment ${id}"
+      },
+      "overrideWithoutSeriesText": {
+        "label": "the occurrence of ${series} at ${stamp} is overridden, and the series is not in this file; the override was imported as the standalone appointment ${id}, and the occurrence joins the series' EXDATE where the calendar holds it"
+      },
+      "eventMissingText": {
+        "label": "VEVENT %{if ${uid}}${uid}%{else}(no UID)%{endif} has no ${property} and was skipped"
+      },
+      "unreadableStartText": {
+        "label": "VEVENT ${uid} has an unreadable DTSTART \"${value}\""
+      },
+      "allDayTimedText": {
+        "label": "VEVENT ${uid} is all-day but has a timed ${property} \"${value}\"; the model cannot hold it and it was skipped"
+      },
+      "unreadableRecurrenceIdText": {
+        "label": "VEVENT ${uid} has an unreadable RECURRENCE-ID \"${value}\"; the model cannot hold it and it was skipped"
+      },
+      "invalidAppointmentText": {
+        "label": "VEVENT ${uid} is not a valid appointment (${error}); the model cannot hold it and it was skipped"
+      },
+      "unsupportedRuleText": {
+        "label": "RRULE \"${rule}\" is outside the supported subset; it is kept verbatim but renders as a single occurrence"
+      },
+      "createdInText": {
+        "label": "${prefix}-CREATED-IN \"${value}\" is not an offset; the event is imported without it."
+      },
+      "taskMissingSummaryText": {
+        "label": "VTODO %{if ${uid}}${uid}%{else}(no UID)%{endif} has no SUMMARY and was skipped"
+      },
+      "taskStatusText": {
+        "label": "the VTODO status \"${status}\" is not recognised; treated as NEEDS-ACTION"
+      },
+      "dueZoneText": {
+        "label": "DUE \"${value}\" is %{if ${tzid}}in TZID=${tzid}%{else}in UTC%{endif}; a task's due time is a wall clock, and ${kept} was kept as it"
+      },
+      "alarmPropertyText": {
+        "label": "the ${name} property of an alarm is not modelled"
+      },
+      "alarmNoTriggerText": {
+        "label": "an alarm of VTODO ${uid} has no TRIGGER and was skipped"
+      },
+      "alarmTriggerText": {
+        "label": "an alarm of VTODO ${uid} has a TRIGGER that could not be read and was skipped"
+      },
+      "fieldsText": {
+        "label": "${prefix}-FIELDS of VTODO ${uid} could not be read: ${error}"
+      },
+      "mintedUidText": {
+        "label": "a component carried no UID; \"${uid}\" was minted for it"
+      },
+      "assumedUtcText": {
+        "label": "${property} \"${value}\" %{if ${tzid}}is in TZID=${tzid}%{else}carries no timezone (floating time)%{endif}; there is no timezone database and it was taken as UTC"
       }
     }
   },

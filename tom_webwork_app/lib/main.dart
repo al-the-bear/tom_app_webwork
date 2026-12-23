@@ -44,8 +44,9 @@ Future<void> main(List<String> arguments) async {
   // file of the packages this application mounts (buildkit :tom-resources).
   await webworkInstallTextResources('assets/resources/tom_webwork_app_en.json');
   // The reader's time zone, the device's: a time a text formats reads in it,
-  // as the calendar's days do (D9 §3.2).
-  webworkSetReaderTimeZone();
+  // as the calendar's days do (D9 §3.2). The time-zone database is set up
+  // with it (fetched in a browser).
+  await webworkSetReaderTimeZone();
   // The grades every component presents: the packages' defaults. Webwork
   // ships no policy (webwork decision 05d_woneb2) and has no principal of
   // Tom Core's, so the adapter's principal is null; a policy is one file

@@ -5,7 +5,7 @@ description: >-
   repository by a person, with every package's full log kept. Tooling; not
   part of any shipped root. License: BSD-3-Clause.
 publish_to: none
-version: 0.4.0
+version: 0.4.1
 repository: https://github.com/al-the-bear/tom_app_webwork
 
 environment:
@@ -22,3 +22,11 @@ dependencies:
 dev_dependencies:
   lints: ^6.0.0
   test: ^1.25.6
+  # The unreferenced-export audit the woneqrc9 test runs over
+  # tom_webwork_core/buildkit.yaml's `unreferenced:` section, as the `:seams`
+  # stage's `buildkit :unreferenced` does.
+  tom_build_kit:
+    path: ../../tom_ai/basics/tom_build_kit
+  # The workspace root, found by landmark (roots.dart).
+  tom_test_support:
+    path: ../../tom_ai/basics/tom_test_support

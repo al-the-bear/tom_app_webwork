@@ -31,8 +31,8 @@ void main() {
     expect(run, greaterThan(zone), reason: 'before the first widget');
   });
 
-  test('WONEB16-R2: a sync line shows the device\'s local time', () {
-    webworkSetReaderTimeZone();
+  test('WONEB16-R2: a sync line shows the device\'s local time', () async {
+    await webworkSetReaderTimeZone();
     final line = webworkSyncPresentationForDocument(
       TomSyncStatus(
         locator: 'a.webwork',
@@ -51,8 +51,8 @@ void main() {
   });
 
   test('WONEB16-R3: the AI trail\'s run header shows the device\'s local '
-      'time', () {
-    webworkSetReaderTimeZone();
+      'time', () async {
+    await webworkSetReaderTimeZone();
     final header = webworkInPackageScope(
       'tom_ai_trail_ui',
       () => TomTexts(webworkPackageScope('tom_ai_trail_ui')).text(

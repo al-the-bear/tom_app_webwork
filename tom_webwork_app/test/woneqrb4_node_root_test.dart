@@ -97,17 +97,19 @@ void main() {
 
     expect(resolution.found, isFalse);
     expect(resolution.setting, '/nonexistent/webwork/node');
-    expect(
-      resolution.report,
-      '"/nonexistent/webwork/node" does not exist (the Node.js path setting)',
-    );
+    expect(resolution.findings.map((f) => '$f'), [
+      'LlmNodeFoundAt(LlmNodeCandidate(setting: /nonexistent/webwork/node → '
+          'absent))',
+    ]);
 
     final event = log.events.single;
     expect(event.operation, 'ai.node.resolved');
     expect(event.level, TomDiagnosticLevel.warn);
     expect(event.fields['executable'], isNull);
     expect(event.fields['setting'], '/nonexistent/webwork/node');
-    expect(event.fields['report'], resolution.report);
+    expect(event.fields['findings'], [
+      for (final f in resolution.findings) '$f',
+    ]);
     expect(event.fields['looked'], [
       'setting: /nonexistent/webwork/node → absent',
     ]);

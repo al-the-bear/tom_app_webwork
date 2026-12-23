@@ -261,6 +261,11 @@ tom-resources:
     # by tom_webwork_ui under its package name.
     - scope: tom_annotations_ui
       package: tom_annotations_ui
+    # The calendar model under them, which says its own sentences (an
+    # appointment's times, a repeat rule, the iCalendar import warnings),
+    # under its package name (webwork 05d_woneb17).
+    - scope: tom_calendar_model
+      package: tom_calendar_model
     # The pure-Dart Webwork packages: the references their notices,
     # refusals, markers and history labels carry, which the shell resolves
     # from the root scope, each under its package name (app_webwork/

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1
+
+- The unreferenced-export audit's test (`test/woneqrc9_unreferenced_exports_test.dart`)
+  moved here from `tom_webwork_core`, and the `:seams` stage runs
+  `buildkit :unreferenced` from here, pointed at core: `tom_build_kit` takes
+  Tom Core from pub.dev while the Webwork libraries take it by path, so only
+  this package's graph can hold it (webwork 05d_woneb17). Dev dependencies
+  `tom_build_kit` and `tom_test_support`.
+
 ## 0.4.0
 
 - Licensed under the BSD 3-Clause License, like the rest of the Tom

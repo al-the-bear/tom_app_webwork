@@ -33,8 +33,9 @@ Future<void> main(List<String> arguments) async {
     'assets/resources/tom_webwork_webforge_en.json',
   );
   // The reader's time zone, the device's: a time a text formats reads in it,
-  // as the calendar's days do (D9 §3.2).
-  webworkSetReaderTimeZone();
+  // as the calendar's days do (D9 §3.2). The time-zone database is set up
+  // with it (fetched in a browser).
+  await webworkSetReaderTimeZone();
   await webworkInstallAuthorization(
     'assets/resources/tom_webwork_webforge_auth.json',
   );

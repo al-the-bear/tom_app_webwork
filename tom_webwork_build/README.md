@@ -6,7 +6,7 @@ License: BSD-3-Clause.
 Quest context: `_ai/quests/webwork/` (`specification.webwork.docspecs.md`, conformance:
 how the gates are run).
 
-Status: 0.4.0 — every stage runs on macOS; the Linux and Windows entry
+Status: 0.4.1 — every stage runs on macOS; the Linux and Windows entry
 scripts exist and parse, and have not yet been run on a Linux or Windows host.
 
 ## Why it is shaped like this
