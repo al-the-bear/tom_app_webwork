@@ -34,7 +34,6 @@ const _notYetMounted = <String, String>{
   'tom_dart_analysis':
       'no texts of its own: the script editor it scopes is tom_dart_editor\'s '
       '(05d_woneb10 checked)',
-  'tom_dart_editor': '05d_woneb20',
   'tom_file_editors': '05d_woneb11',
   'tom_file_session_ui': 'the sweep 11_woneb0',
   'tom_flutter_ui': _tomCore,

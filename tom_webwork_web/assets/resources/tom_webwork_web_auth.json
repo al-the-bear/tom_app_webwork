@@ -567,6 +567,26 @@
         }
       }
     },
+    "tom_dart_editor": {
+      "editor": {
+        "dartEditor": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "toolbar": {
+        "autoCompleteButton": {},
+        "errorMarkersButton": {},
+        "errorTooltipsButton": {},
+        "warningMarkersButton": {},
+        "warningTooltipsButton": {},
+        "infoMarkersButton": {},
+        "infoTooltipsButton": {},
+        "popupPositionButton": {},
+        "openReferenceButton": {}
+      }
+    },
     "tom_ai_trail_ui": {
       "common": {
         "cancelButton": {}

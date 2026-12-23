@@ -1591,6 +1591,101 @@
       }
     }
   },
+  "tom_dart_editor": {
+    "editor": {
+      "notPermittedText": {
+        "label": "You may not change this"
+      },
+      "codeField": {
+        "hint": "Enter Dart code..."
+      }
+    },
+    "toolbar": {
+      "autoCompleteButton": {
+        "label": "Auto-complete",
+        "tooltip": "Toggle auto-completion while typing"
+      },
+      "errorMarkersButton": {
+        "label": "Err",
+        "tooltip": "Show/hide error markers & underlines"
+      },
+      "errorTooltipsButton": {
+        "label": "Err tip",
+        "tooltip": "Show/hide error hover tooltips"
+      },
+      "warningMarkersButton": {
+        "label": "Warn",
+        "tooltip": "Show/hide warning markers & underlines"
+      },
+      "warningTooltipsButton": {
+        "label": "Warn tip",
+        "tooltip": "Show/hide warning hover tooltips"
+      },
+      "infoMarkersButton": {
+        "label": "Info",
+        "tooltip": "Show/hide info markers & underlines"
+      },
+      "infoTooltipsButton": {
+        "label": "Info tip",
+        "tooltip": "Show/hide info hover tooltips"
+      },
+      "popupPositionButton": {
+        "tooltip": "Toggle whether completion popups prefer to appear below or above the cursor",
+        "label": "Pop ${arrow}"
+      },
+      "openReferenceButton": {
+        "label": "Open Reference",
+        "tooltip": "Open API Reference (Ctrl+R)"
+      }
+    },
+    "parameterHelp": {
+      "closeHintText": {
+        "label": "Press Esc to close, or continue typing for completions"
+      }
+    },
+    "reference": {
+      "packageDialog": {
+        "title": "Select Package"
+      },
+      "allPackagesText": {
+        "label": "All packages"
+      },
+      "searchField": {
+        "hint": "Search API..."
+      },
+      "closeIconButton": {
+        "tooltip": "Close (Esc)"
+      },
+      "selectItemText": {
+        "label": "Select an item to view details"
+      },
+      "selectMemberText": {
+        "label": "Select a member to view details"
+      },
+      "signatureText": {
+        "label": "Signature:"
+      },
+      "documentationText": {
+        "label": "Documentation:"
+      },
+      "noInformationText": {
+        "label": "No additional information available"
+      }
+    },
+    "actions": {
+      "categoryText": {
+        "label": "Dart Editor"
+      },
+      "triggerCompletionAction": {
+        "label": "Trigger Completion",
+        "description": "Show autocomplete suggestions at cursor position"
+      },
+      "openReferenceAction": {
+        "label": "Open Reference",
+        "description": "Open the API reference dialog"
+      }
+    }
+  },
   "tom_ai_trail_ui": {
     "common": {
       "cancelButton": {
