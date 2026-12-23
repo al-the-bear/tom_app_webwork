@@ -30,8 +30,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   group('WONEQR50-4 the runners answer the rich clipboard', () {
     test('WONEQR50-4-C: the Linux and Windows runners register the channel, '
-        'the method and both arguments, and build the native half [1004]',
-        () {
+        'the method and both arguments, and build the native half [1004]', () {
       String read(String path) => File('$_example/$path').readAsStringSync();
       final linux = read('linux/runner/my_application.cc');
       final windows = read('windows/runner/flutter_window.cpp');
@@ -42,14 +41,24 @@ void main() {
         expect(source, contains('"html"'));
         expect(source, contains('"text"'));
       }
-      expect(linux, contains('FL_VALUE_TYPE_UINT8_LIST'),
-          reason: 'GTK reads html as bytes');
-      expect(windows, contains('std::vector<uint8_t>'),
-          reason: 'Win32 reads html as bytes');
-      expect(read('linux/runner/CMakeLists.txt'),
-          contains('webwork_clipboard_gtk.cc'));
-      expect(read('windows/runner/CMakeLists.txt'),
-          contains('webwork_clipboard_win32.cpp'));
+      expect(
+        linux,
+        contains('FL_VALUE_TYPE_UINT8_LIST'),
+        reason: 'GTK reads html as bytes',
+      );
+      expect(
+        windows,
+        contains('std::vector<uint8_t>'),
+        reason: 'Win32 reads html as bytes',
+      );
+      expect(
+        read('linux/runner/CMakeLists.txt'),
+        contains('webwork_clipboard_gtk.cc'),
+      );
+      expect(
+        read('windows/runner/CMakeLists.txt'),
+        contains('webwork_clipboard_win32.cpp'),
+      );
     });
 
     test('WONEQR50-4-D: the native clipboard code is the standalone app\'s, '
@@ -62,19 +71,25 @@ void main() {
         'windows/runner/flutter_window.cpp',
         'windows/runner/flutter_window.h',
       ]) {
-        expect(File('$_example/$path').readAsStringSync(),
-            File('$_app/$path').readAsStringSync(),
-            reason: path);
+        expect(
+          File('$_example/$path').readAsStringSync(),
+          File('$_app/$path').readAsStringSync(),
+          reason: path,
+        );
       }
       // The GTK runner differs only in the window title.
       String handler(String path) {
         final source = File(path).readAsStringSync();
-        return source.substring(source.indexOf('static void clipboard_method'),
-            source.indexOf('// Implements GApplication::activate.'));
+        return source.substring(
+          source.indexOf('static void clipboard_method'),
+          source.indexOf('// Implements GApplication::activate.'),
+        );
       }
 
-      expect(handler('$_example/linux/runner/my_application.cc'),
-          handler('$_app/linux/runner/my_application.cc'));
+      expect(
+        handler('$_example/linux/runner/my_application.cc'),
+        handler('$_app/linux/runner/my_application.cc'),
+      );
     });
 
     test('WONECMPC33-4: the macOS runner is the standalone app\'s — the '
@@ -85,30 +100,39 @@ void main() {
         'macos/Runner/Release.entitlements',
         'macos/Runner/DebugProfile.entitlements',
       ]) {
-        expect(File('$_example/$path').readAsStringSync(),
-            File('$_app/$path').readAsStringSync(),
-            reason: path);
+        expect(
+          File('$_example/$path').readAsStringSync(),
+          File('$_app/$path').readAsStringSync(),
+          reason: path,
+        );
       }
-      final info =
-          File('$_example/macos/Runner/Configs/AppInfo.xcconfig').readAsStringSync();
+      final info = File(
+        '$_example/macos/Runner/Configs/AppInfo.xcconfig',
+      ).readAsStringSync();
       expect(info, contains('PRODUCT_NAME = Webforge'));
-      expect(info, contains('PRODUCT_BUNDLE_IDENTIFIER = com.althebear.webforge'));
+      expect(
+        info,
+        contains('PRODUCT_BUNDLE_IDENTIFIER = com.althebear.webforge'),
+      );
     });
 
-    group('WONEQR50-4e the payload each runner reads', () {
+    group('WONEQR50-4-E the payload each runner reads', () {
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       late List<MethodCall> runner;
 
       setUp(() {
         runner = [];
-        messenger.setMockMethodCallHandler(webworkClipboardChannel,
-            (call) async {
+        messenger.setMockMethodCallHandler(webworkClipboardChannel, (
+          call,
+        ) async {
           runner.add(call);
           return true;
         });
         messenger.setMockMethodCallHandler(
-            SystemChannels.platform, (call) async => null);
+          SystemChannels.platform,
+          (call) async => null,
+        );
       });
 
       tearDown(() {
@@ -116,8 +140,7 @@ void main() {
         messenger.setMockMethodCallHandler(SystemChannels.platform, null);
       });
 
-      test(
-          'WONEQR50-4e1: Linux — html as UTF-8 bytes, text as it is, both in '
+      test('WONEQR50-4-E1: Linux — html as UTF-8 bytes, text as it is, both in '
           'one act [1004]', () async {
         final placed = await const TomRichClipboard(
           channel: webworkClipboardChannel,
@@ -130,8 +153,7 @@ void main() {
         expect(args['text'], 'Grüße\nzwei');
       });
 
-      test(
-          'WONEQR50-4e2: Windows — html as a CF_HTML payload, text with CRLF '
+      test('WONEQR50-4-E2: Windows — html as a CF_HTML payload, text with CRLF '
           '[1004]', () async {
         final placed = await const TomRichClipboard(
           channel: webworkClipboardChannel,
@@ -139,8 +161,10 @@ void main() {
         ).place(html: '<html><body><p>x</p></body></html>', text: 'a\nb');
         expect(placed, TomClipboardPlacement.both);
         final args = runner.single.arguments as Map;
-        expect(latin1.decode((args['html'] as Uint8List).sublist(0, 12)),
-            'Version:0.9\r');
+        expect(
+          latin1.decode((args['html'] as Uint8List).sublist(0, 12)),
+          'Version:0.9\r',
+        );
         expect(args['text'], 'a\r\nb');
       });
     });

@@ -3,7 +3,7 @@
 /// `test/woneprpc108_script_end_to_end_test.dart` proves the press and the run
 /// on two routes, because it has to: `testWidgets` runs its body in a
 /// fake-async zone, and a future created there cannot complete while real
-/// isolate work is in flight. So `WONEPRPC108-E1b` presses Run against a host
+/// isolate work is in flight. So `WONEPRPC108-E1-B` presses Run against a host
 /// that never answers and checks that a run *started*, and `WONEPRPC108-E1`
 /// runs a real D4rt program started from the controller rather than the
 /// button. That a press yields a **completed real run** was inferred from the
@@ -41,24 +41,26 @@ const _idNote = '00000000-0000-4000-8000-0000000d1463';
 
 /// A script that renames a sibling twice, so "one undo entry" is a claim worth
 /// checking rather than a tautology.
-WebworkDocument _document() => WebworkDocument.of(rootId: _idRoot, sections: [
-  WebworkSection(
-    id: _idRoot,
-    headline: 'Handbook',
-    type: WebworkBodyKind.container,
-    children: const [
-      WebworkChild(ref: WebworkRef(sectionId: _idScript)),
-      WebworkChild(ref: WebworkRef(sectionId: _idNote)),
-    ],
-  ),
-  WebworkSection(
-        id: _idScript,
-        headline: 'Tidy up',
-        type: WebworkBodyKind.script,
-        content: const {
-          'language': 'dart',
-          'source':
-              '''
+WebworkDocument _document() => WebworkDocument.of(
+  rootId: _idRoot,
+  sections: [
+    WebworkSection(
+      id: _idRoot,
+      headline: 'Handbook',
+      type: WebworkBodyKind.container,
+      children: const [
+        WebworkChild(ref: WebworkRef(sectionId: _idScript)),
+        WebworkChild(ref: WebworkRef(sectionId: _idNote)),
+      ],
+    ),
+    WebworkSection(
+      id: _idScript,
+      headline: 'Tidy up',
+      type: WebworkBodyKind.script,
+      content: const {
+        'language': 'dart',
+        'source':
+            '''
   import 'package:webwork/webwork.dart';
 
   int main() {
@@ -68,15 +70,15 @@ WebworkDocument _document() => WebworkDocument.of(rootId: _idRoot, sections: [
     return document.sections.length;
   }
   ''',
-        },
-      ),
-  WebworkSection(
-    id: _idNote,
-    headline: 'Notes',
-    type: WebworkBodyKind.richtext,
-  ),
-])
-  ..markClean();
+      },
+    ),
+    WebworkSection(
+      id: _idNote,
+      headline: 'Notes',
+      type: WebworkBodyKind.richtext,
+    ),
+  ],
+)..markClean();
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();

@@ -238,7 +238,7 @@ void main() {
     );
   }, timeout: const Timeout(Duration(seconds: 120)));
 
-  testWidgets('WONEPRPC108-E1b: pressing Run in the frame bar reaches the '
+  testWidgets('WONEPRPC108-E1-B: pressing Run in the frame bar reaches the '
       'controller [0923]', (tester) async {
     // Join 2. The frame bar's menu is `tom_webwork_ui`'s and the body under it
     // is this root's registration, so only a composition root can see that the

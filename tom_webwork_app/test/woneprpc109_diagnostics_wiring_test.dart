@@ -214,7 +214,7 @@ void main() {
     expect(identical(tomLog.logOutput, before), isTrue);
   });
 
-  testWidgets('WONEPRPC109-A2b: a location already stated wins over the '
+  testWidgets('WONEPRPC109-A2-B: a location already stated wins over the '
       'default [0923]', (tester) async {
     // The honouring direction, driven through the real root. Stating a path is
     // the only way a user has to move the log, so a root that only ever
