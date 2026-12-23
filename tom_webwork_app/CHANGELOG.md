@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- WONEPRPC108-E5: a refused DOM call shows in the script result panel in the root's words (webwork scriptmarkers1).
 - The analyzer pin moves from 14.7.0 to 14.8.0 with `tom_webwork_views`, and the script-editor summary bundles (`assets/summaries/sdk_summary.sum`, `webwork-script/packages.sum`) are rebuilt with it on Flutter 3.47.9: the bundler refused an app on another analyzer, and WONEPRPD143-B1 found the committed bundles stale (webwork wwbundles1).
 - Takes `tom_todo_model ^8.0.0`, so the Webwork applications resolve on todo model 8 again (webwork todomodel8). No code named the retired `TomTodoScope.project`.
 - Attachments open through the platform's handler and save through the native save panel; a file dropped on a tab becomes a section (`tom_webwork_file_drop`); the `tom_webwork_ui` texts are mounted (webwork 05a_woneb14).

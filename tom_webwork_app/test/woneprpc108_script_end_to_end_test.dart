@@ -28,6 +28,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_agentic/agent_tools.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomTextResourceProvider;
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_kdbx_store/tom_kdbx_store.dart';
@@ -42,9 +44,22 @@ const _idRoot = '00000000-0000-4000-8000-0000000c1091';
 const _idScript = '00000000-0000-4000-8000-0000000c1092';
 const _idNote = '00000000-0000-4000-8000-0000000c1093';
 
+/// The script that renames a sibling twice.
+const _tidyUp =
+    '''
+  import 'package:webwork/webwork.dart';
+
+  int main() {
+    var note = document.require('$_idNote');
+    note.headline = 'Renamed once';
+    note.headline = 'Renamed twice';
+    return document.sections.length;
+  }
+  ''';
+
 /// A document whose script renames a sibling **twice**, so "one undo entry" is
 /// a claim worth checking rather than a tautology.
-WebworkDocument _document() => WebworkDocument.of(
+WebworkDocument _document([String source = _tidyUp]) => WebworkDocument.of(
   rootId: _idRoot,
   sections: [
     WebworkSection(
@@ -60,20 +75,7 @@ WebworkDocument _document() => WebworkDocument.of(
       id: _idScript,
       headline: 'Tidy up',
       type: WebworkBodyKind.script,
-      content: const {
-        'language': 'dart',
-        'source':
-            '''
-  import 'package:webwork/webwork.dart';
-
-  int main() {
-    var note = document.require('$_idNote');
-    note.headline = 'Renamed once';
-    note.headline = 'Renamed twice';
-    return document.sections.length;
-  }
-  ''',
-      },
+      content: {'language': 'dart', 'source': source},
     ),
     WebworkSection(
       id: _idNote,
@@ -82,6 +84,17 @@ WebworkDocument _document() => WebworkDocument.of(
     ),
   ],
 )..markClean();
+
+/// A script that asks for a section the document does not hold, so the DOM
+/// refuses it (scriptmarkers1).
+const _refusingScript =
+    '''
+  import 'package:webwork/webwork.dart';
+
+  String main() => document.require('$_idMissing').headline;
+  ''';
+
+const _idMissing = '00000000-0000-4000-8000-0000000c1094';
 
 /// A host that accepts a run and never answers.
 ///
@@ -279,6 +292,58 @@ void main() {
     );
     expect(host.runs.single.documentLocator, _locator);
   });
+
+  testWidgets('WONEPRPC108-E5: a refused DOM call shows in the result panel '
+      'in the root\'s words, not as the DOM\'s developer message '
+      '(scriptmarkers1)', (tester) async {
+    // The root's texts with the refusal worded unlike the code's English —
+    // standing in for another language: the panel can only show these words
+    // if the worker resolved the refusal with the texts the host handed it.
+    final texts = Map<String, dynamic>.from(
+      TomTextResourceProvider.getAppResources().resources,
+    );
+    final scripts = Map<String, dynamic>.from(
+      texts['tom_webwork_scripts'] as Map,
+    );
+    final dom = Map<String, dynamic>.from(scripts['dom'] as Map);
+    dom['noSectionMessage'] = {
+      'text': r'Keine Sektion "${id}" in diesem Dokument.',
+    };
+    scripts['dom'] = dom;
+    texts['tom_webwork_scripts'] = scripts;
+    TomTextResourceProvider.setAppResourceProvider(
+      TomTextResourceProvider.from(texts),
+    );
+
+    final built = _buildState();
+    addTearDown(built.app.dispose);
+    addTearDown(built.host.dispose);
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final doc = _document(_refusingScript);
+    await tester.pumpWidget(_host(built.app));
+    built.app.workspace.openDocument(
+      WebworkOpenDocument(locator: _locator, document: doc),
+    );
+    built.app.workspace.openSection(locator: _locator, sectionId: _idScript);
+    await tester.pumpAndSettle();
+
+    final result = await tester.runAsync(
+      () => built.app.scripts.run(
+        document: doc,
+        locator: _locator,
+        section: doc.sections[_idScript]!,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    const sentence = 'Keine Sektion "$_idMissing" in diesem Dokument.';
+    expect(result!.status, ScriptRunStatus.failed);
+    expect(result.error!.message, sentence);
+    expect(find.textContaining(sentence), findsOneWidget);
+    expect(find.textContaining('No section with id'), findsNothing);
+  }, timeout: const Timeout(Duration(seconds: 120)));
 
   _teardownTests();
 
