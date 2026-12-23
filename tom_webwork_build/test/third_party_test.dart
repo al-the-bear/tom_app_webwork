@@ -95,7 +95,7 @@ void main() {
     final text = file.readAsStringSync();
     final dependencies = _directDependencies();
     // Anti-vacuity: the composition roots were read.
-    expect(dependencies.keys, containsAll(['flutter', 'tom_forge_app']));
+    expect(dependencies.keys, containsAll(['flutter', 'tom_forge_suite']));
     final missing = {
       for (final entry in dependencies.entries)
         if (!text.contains('| `${entry.key}` |')) entry.key: entry.value,

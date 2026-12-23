@@ -2,6 +2,7 @@
 
 ## 0.4.1
 
+- THIRDPARTY-APPS-2 checks that the roots were read by `tom_forge_suite` (Webforge's Forge, since it took Forge as a library), and `THIRD_PARTY.md` lists `tom_forge_kit`, which Webforge declares (webwork unrefexports1).
 - The unreferenced-export audit's test (`test/woneqrc9_unreferenced_exports_test.dart`)
   moved here from `tom_webwork_core`, and the `:seams` stage runs
   `buildkit :unreferenced` from here, pointed at core: `tom_build_kit` takes
