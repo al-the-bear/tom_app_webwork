@@ -1885,6 +1885,83 @@
             "external"
           ]
         }
+      },
+      "editors": {
+        "richtextEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "mdEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "spreadsheetEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "listEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "kanbanEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "calendarEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "passwordEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "datasetEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "scriptEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "journalEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "mindmapEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "smartlistEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "contactsEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "containerEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "foreignEditor": {
+          "tags": [
+            "edit"
+          ]
+        }
       }
     },
     "tom_forge_quest_view": {

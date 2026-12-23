@@ -5116,6 +5116,56 @@
       "notPermittedText": {
         "label": "You may only read this document."
       }
+    },
+    "editors": {
+      "richtextEditor": {
+        "title": "Rich text editor"
+      },
+      "mdEditor": {
+        "title": "Markdown editor"
+      },
+      "spreadsheetEditor": {
+        "title": "Spreadsheet editor"
+      },
+      "listEditor": {
+        "title": "Checklist editor"
+      },
+      "kanbanEditor": {
+        "title": "Board editor"
+      },
+      "calendarEditor": {
+        "title": "Calendar editor"
+      },
+      "passwordEditor": {
+        "title": "Password viewer"
+      },
+      "datasetEditor": {
+        "title": "Dataset editor"
+      },
+      "scriptEditor": {
+        "title": "Script editor"
+      },
+      "journalEditor": {
+        "title": "Journal editor"
+      },
+      "mindmapEditor": {
+        "title": "Mindmap editor"
+      },
+      "smartlistEditor": {
+        "title": "Smart list editor"
+      },
+      "contactsEditor": {
+        "title": "Contacts editor"
+      },
+      "containerEditor": {
+        "title": "Container editor"
+      },
+      "foreignEditor": {
+        "title": "Foreign section viewer"
+      },
+      "notPermittedText": {
+        "label": "You may not open sections in the ${editor}."
+      }
     }
   },
   "tom_forge_quest_view": {

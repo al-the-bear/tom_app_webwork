@@ -43,12 +43,17 @@ resolved path) during build.
   chips, and which makes every `WebworkAction` that changes the document
   (`changesDocument`) unavailable. Hosted in Forge, the kit sets
   `ForgeEditor.authorizationReadOnly` and `ForgeWebworkEditor` passes it
-  through. Webwork's own shell does not set it from an editor's grade yet
-  (the webwork todo `05d_woneb15_alvt-standalone-shell-read-grade`).
+  through. Webwork's own shell grades each open section tab by its editor
+  (`tom_webwork_ui.editors.<type>Editor`, `webworkSectionEditorGrade`): a
+  tab whose editor is below `full` holds its document read-only, one hold
+  per tab (`WebworkAppState.syncTabGrade`), checked again when the open set
+  or the grades change and dropped when the tab closes.
 - **`disabled`** — the editor is listed inactive where an editor is chosen,
-  and a section only it takes opens read-only.
+  and a section only it takes opens read-only (in the shell: the tab holds
+  the document read-only, as at `read`).
 - **`none`** — not offered; a section only it takes shows the not-permitted
-  text instead of its body.
+  text instead of its body (in the shell: `editors.notPermittedText`, the
+  tab still holding the document read-only).
 
 An action that changes a document is checked **where it is shown** (the
 presenting element hides it at `none` and greys it out under the
