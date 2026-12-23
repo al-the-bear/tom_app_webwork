@@ -5294,6 +5294,11 @@
       "notPermittedText": {
         "label": "You may not open sections in the ${editor}."
       }
+    },
+    "ai": {
+      "notConfiguredText": {
+        "label": "AI is not configured in this build."
+      }
     }
   },
   "tom_forge_quest_view": {
