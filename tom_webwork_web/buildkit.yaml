@@ -47,8 +47,8 @@ dart-editor-bundler:
 #
 # Shown, no resource file yet (test/resource_assembly_test.dart RA-3
 # holds this list to the packages without one):
-#   the sweep 11_woneb0: tom_file_session_ui, tom_text_highlight,
-#     tom_ui_controls, tom_webwork_calendars, tom_webwork_desktop,
+#   the sweep 11_woneb0: tom_text_highlight, tom_webwork_calendars,
+#     tom_webwork_desktop,
 #     tom_webwork_file_drop, tom_webwork_passwords, tom_webwork_todos,
 #     tom_webwork_views.
 #   Tom Core (global captions, no mount): tom_flutter_ui,
@@ -125,6 +125,13 @@ tom-resources:
     # TomFileEditorTexts.inPackageScope; 05d_woneb11).
     - scope: tom_file_editors
       package: tom_file_editors
+    # The widget libraries the editors and views embed (the search box, the
+    # file frame), each under its package's name at the root, where they
+    # read their words (webwork 05d_woneb14).
+    - scope: tom_ui_controls
+      package: tom_ui_controls
+    - scope: tom_file_session_ui
+      package: tom_file_session_ui
     # The AI trail: its panel, chip, sheet and session picker, each made in
     # its package's scope (webworkInPackageScope, 05d_woneb9).
     - scope: tom_ai_trail_ui

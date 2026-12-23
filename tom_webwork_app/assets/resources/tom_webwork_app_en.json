@@ -3270,6 +3270,81 @@
       }
     }
   },
+  "tom_ui_controls": {
+    "common": {
+      "notPermittedText": {
+        "label": "You may not change this"
+      }
+    },
+    "action": {
+      "actionText": {
+        "label": "Action"
+      }
+    },
+    "tree": {
+      "collapseText": {
+        "label": "Collapse"
+      },
+      "expandText": {
+        "label": "Expand"
+      }
+    },
+    "search": {
+      "querySearchField": {
+        "hint": "Search…"
+      },
+      "matchCountText": {
+        "label": "${current}/${total}"
+      },
+      "previousIconButton": {
+        "tooltip": "Previous (Shift+F3)"
+      },
+      "nextIconButton": {
+        "tooltip": "Next (F3)"
+      },
+      "replaceSearchField": {
+        "hint": "Replace…"
+      },
+      "replaceIconButton": {
+        "tooltip": "Replace"
+      }
+    }
+  },
+  "tom_file_session_ui": {
+    "common": {
+      "notPermittedText": {
+        "label": "You may not change this"
+      }
+    },
+    "frame": {
+      "missingText": {
+        "label": "This file does not exist."
+      },
+      "notOpenedText": {
+        "label": "Not opened."
+      },
+      "deletedSaveText": {
+        "label": "This file was deleted on disk. Saving writes it again."
+      },
+      "deletedText": {
+        "label": "This file was deleted on disk."
+      },
+      "changedText": {
+        "label": "This file changed on disk."
+      },
+      "keepMineButton": {
+        "label": "Keep mine"
+      },
+      "takeTheirsButton": {
+        "label": "Take theirs"
+      }
+    },
+    "history": {
+      "saveMessage": {
+        "text": "Save"
+      }
+    }
+  },
   "tom_ai_trail_ui": {
     "common": {
       "cancelButton": {

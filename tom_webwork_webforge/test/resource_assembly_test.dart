@@ -50,7 +50,6 @@ const _notYetMounted = <String, String>{
   'tom_dart_analysis':
       'no texts of its own: the script editor it scopes is tom_dart_editor\'s '
       '(05d_woneb10 checked)',
-  'tom_file_session_ui': '05d_woneb14',
   'tom_flutter_ui': _tomCore,
   'tom_flutter_ui_forms': _tomCore,
   'tom_forge_code_editors':
@@ -73,7 +72,6 @@ const _notYetMounted = <String, String>{
       'the TomSpecs application; Webforge shows only its SpecFileEditor, '
       'whose texts are tom_specs_document_editor\'s (mounted)',
   'tom_text_highlight': 'the sweep 11_woneb0',
-  'tom_ui_controls': '05d_woneb14',
   'tom_ui_support':
       'no texts of its own: its notices show what the caller passes '
       '(05d_woneb8 checked)',

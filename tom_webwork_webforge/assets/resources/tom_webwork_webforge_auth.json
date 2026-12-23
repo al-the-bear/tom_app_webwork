@@ -4757,6 +4757,32 @@
         }
       }
     },
+    "tom_ui_controls": {
+      "search": {
+        "previousIconButton": {},
+        "nextIconButton": {},
+        "replaceIconButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      }
+    },
+    "tom_file_session_ui": {
+      "frame": {
+        "keepMineButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "takeTheirsButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        }
+      }
+    },
     "tom_ai_trail_ui": {
       "common": {
         "cancelButton": {}

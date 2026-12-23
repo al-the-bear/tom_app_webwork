@@ -246,6 +246,13 @@ tom-resources:
     # TomFileEditorTexts.inPackageScope; 05d_woneb11).
     - scope: tom_file_editors
       package: tom_file_editors
+    # The widget libraries the editors and views embed (the search box, the
+    # file frame), each under its package's name at the root, where they
+    # read their words (webwork 05d_woneb14).
+    - scope: tom_ui_controls
+      package: tom_ui_controls
+    - scope: tom_file_session_ui
+      package: tom_file_session_ui
     # The AI trail: its panel, chip, sheet and session picker, each made in
     # its package's scope (webworkInPackageScope, 05d_woneb9).
     - scope: tom_ai_trail_ui
