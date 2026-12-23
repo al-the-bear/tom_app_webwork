@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- The analyzer pin moves from 14.7.0 to 14.8.0 with `tom_webwork_views`, and the script-editor summary bundles (`assets/summaries/sdk_summary.sum`, `webwork-script/packages.sum`) are rebuilt with it on Flutter 3.47.9: the bundler refused an app on another analyzer, and WONEPRPD143-B1 found the committed bundles stale (webwork wwbundles1).
 - Attachments open in a new tab and save as a download; a file dropped on a tab becomes a section (`tom_webwork_file_drop`); the `tom_webwork_ui` texts are mounted (webwork 05a_woneb14).
 - `tom_storage_ui` mounted (`tom-resources:`): the location picker, the
   GitHub and git dialogs, the storage step's report and save as read their

@@ -103,7 +103,7 @@ dependencies:
     path: ../../tom_ai/modules_forge/tom_dart_editor
   # D33 §3.6: the editor reaches `package:analyzer/src/…`, so the analyzer is
   # pinned exactly, as in the standalone root.
-  analyzer: 14.7.0
+  analyzer: 14.8.0
   # The device settings file, read before the first frame.
   tom_core_storage:
     path: ../../tom_ai/core/tom_core_storage
