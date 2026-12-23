@@ -178,8 +178,8 @@ WebworkLocalWorkspaceHost _host(WebworkAppState app) =>
 
 Finder _row(String path) => find.byKey(Key('webwork-workspace-row-$path'));
 
-Finder _todo(String id) => find.byWidgetPredicate(
-    (w) => w is TomTodoRow && w.item.id == id);
+Finder _todo(String id) =>
+    find.byWidgetPredicate((w) => w is TomTodoRow && w.item.id == id);
 
 /// Gives real time to the file system and the browser's walk, a frame each.
 Future<void> _realTime(WidgetTester tester, [int rounds = 20]) async {
@@ -250,6 +250,19 @@ void _noEnvValueOnScreen(WidgetTester tester) {
   }
 }
 
+/// The [T] at or below [finder]: a key on a Tom component names the
+/// component, the Flutter widget it draws is below it.
+T _under<T extends Widget>(WidgetTester tester, Finder finder) =>
+    tester.widget<T>(
+      find
+          .descendant(
+            of: finder,
+            matching: find.byWidgetPredicate((w) => w is T),
+            matchRoot: true,
+          )
+          .first,
+    );
+
 void main() {
   setUpAll(loadTomGoldenFonts);
 
@@ -259,8 +272,10 @@ void main() {
     final root = _writeFixture(flow);
     final app = await flow.boot(tester);
     await tapOn(tester, find.byKey(const Key('webwork-activity-workspace')));
-    expect(find.byKey(const Key('webwork-workspace-add-first')),
-        findsOneWidget);
+    expect(
+      find.byKey(const Key('webwork-workspace-add-first')),
+      findsOneWidget,
+    );
     await flow.shot(tester, 'no_root_yet');
 
     final browser = _host(app).browser;
@@ -275,44 +290,64 @@ void main() {
       ..toggle('quests/garden');
     await _realTime(tester);
     expect(_row('quests/garden/todos.garden.todo.yaml'), findsOneWidget);
-    expect(_row('quests/garden/todos-archived.garden.todo.yaml'),
-        findsOneWidget);
+    expect(
+      _row('quests/garden/todos-archived.garden.todo.yaml'),
+      findsOneWidget,
+    );
     expect(_row('quests/garden/service.env'), findsOneWidget);
     expect(_row('quests/garden/photo.png'), findsOneWidget);
-    expect(_row('quests/garden/build'), findsNothing,
-        reason: 'gitignored output is hidden, and counted');
+    expect(
+      _row('quests/garden/build'),
+      findsNothing,
+      reason: 'gitignored output is hidden, and counted',
+    );
     expect(find.byKey(const Key('webwork-workspace-hidden')), findsOneWidget);
     await flow.shot(tester, 'all_files');
 
     await tapOn(tester, find.byKey(const Key('webwork-workspace-preset-menu')));
-    await tapOn(tester,
-        find.byKey(const Key('webwork-workspace-preset-Text files')).last);
+    await tapOn(
+      tester,
+      find.byKey(const Key('webwork-workspace-preset-Text files')).last,
+    );
     await _realTime(tester);
     expect(browser.preset.name, 'Text files');
-    await waitFor(tester, () => !tester.any(_row('quests/garden/photo.png')),
-        timeout: const Duration(seconds: 15),
-        what: 'Text files to hide the image');
+    await waitFor(
+      tester,
+      () => !tester.any(_row('quests/garden/photo.png')),
+      timeout: const Duration(seconds: 15),
+      what: 'Text files to hide the image',
+    );
     expect(_row('quests/garden/notes.md'), findsOneWidget);
     expect(_row('quests/garden/beds.yaml'), findsOneWidget);
     await flow.shot(tester, 'text_files');
 
     await tapOn(tester, find.byKey(const Key('webwork-workspace-preset-menu')));
-    await tapOn(tester,
-        find.byKey(const Key('webwork-workspace-preset-Tom quest folder')).last);
+    await tapOn(
+      tester,
+      find.byKey(const Key('webwork-workspace-preset-Tom quest folder')).last,
+    );
     await _realTime(tester);
     expect(browser.preset.name, 'Tom quest folder');
-    await waitFor(tester, () => !tester.any(_row('quests/garden/log.txt')),
-        timeout: const Duration(seconds: 15),
-        what: 'the quest preset to hide log.txt');
+    await waitFor(
+      tester,
+      () => !tester.any(_row('quests/garden/log.txt')),
+      timeout: const Duration(seconds: 15),
+      what: 'the quest preset to hide log.txt',
+    );
     expect(_row('quests/garden/todos.garden.todo.yaml'), findsOneWidget);
     expect(_row('quests/garden/notes.md'), findsOneWidget);
-    expect(_row('quests/garden/todos-archived.garden.todo.yaml'), findsNothing,
-        reason: 'the quest preset hides archived and deleted siblings');
+    expect(
+      _row('quests/garden/todos-archived.garden.todo.yaml'),
+      findsNothing,
+      reason: 'the quest preset hides archived and deleted siblings',
+    );
     await flow.shot(tester, 'quest_folder');
 
     await tapOn(tester, find.byKey(const Key('webwork-workspace-hidden')));
-    expect(find.byKey(const Key('webwork-workspace-hidden-list')),
-        findsOneWidget);
+    expect(
+      find.byKey(const Key('webwork-workspace-hidden-list')),
+      findsOneWidget,
+    );
     await flow.shot(tester, 'hidden_list');
   });
 
@@ -356,12 +391,17 @@ void main() {
       what: 'the add dialog',
     );
     await tester.enterText(
-        find.byKey(const Key('tom-todo-file-add-base')), 'gx6');
+      find.byKey(const Key('tom-todo-file-add-base')),
+      'gx6',
+    );
     await tester.enterText(
-        find.byKey(const Key('tom-todo-file-add-title')), 'Weed the paths');
+      find.byKey(const Key('tom-todo-file-add-title')),
+      'Weed the paths',
+    );
     await tester.enterText(
-        find.byKey(const Key('tom-todo-file-add-description')),
-        'Between the beds.');
+      find.byKey(const Key('tom-todo-file-add-description')),
+      'Between the beds.',
+    );
     await settle(tester);
     await flow.shot(tester, 'add_dialog');
     await tapOn(tester, find.byKey(const Key('tom-todo-file-add-confirm')));
@@ -376,8 +416,9 @@ void main() {
     // Answer the open decision: the todo moves back to not-started.
     await _rowMenu(tester, 'gx3_ajka-compost', 'tom-todo-details');
     await tester.enterText(
-        find.byKey(const Key('tom-todo-details-decision-0-answer')),
-        'Left first.');
+      find.byKey(const Key('tom-todo-details-decision-0-answer')),
+      'Left first.',
+    );
     await settle(tester);
     await flow.shot(tester, 'decision_answered');
     await tapOn(tester, find.byKey(const Key('tom-todo-details-save')));
@@ -397,25 +438,40 @@ void main() {
       await tapOn(tester, find.byKey(const Key('tom-todo-delete-confirm')));
     }
     await tapOn(tester, find.byKey(const Key('tom-todo-file-relocate')));
-    await waitFor(tester, () => !tester.any(_todo('gx4_ajka-fence')),
-        timeout: const Duration(seconds: 20), what: 'gx4_ajka-fence to leave the file');
+    await waitFor(
+      tester,
+      () => !tester.any(_todo('gx4_ajka-fence')),
+      timeout: const Duration(seconds: 20),
+      what: 'gx4_ajka-fence to leave the file',
+    );
     await flow.shot(tester, 'deleted');
 
     // Archive the completed one.
     await _rowMenu(tester, 'gx5_ajka-order', 'tom-todo-archive');
     await tapOn(tester, find.byKey(const Key('tom-todo-file-relocate')));
-    await waitFor(tester, () => !tester.any(_todo('gx5_ajka-order')),
-        timeout: const Duration(seconds: 20), what: 'gx5_ajka-order to leave the file');
+    await waitFor(
+      tester,
+      () => !tester.any(_todo('gx5_ajka-order')),
+      timeout: const Duration(seconds: 20),
+      what: 'gx5_ajka-order to leave the file',
+    );
     await flow.shot(tester, 'archived');
 
     await _save(tester, app);
     text = _file(root, quest).readAsStringSync();
     expect(text, isNot(contains('gx4_ajka-fence')));
     expect(text, isNot(contains('gx5_ajka-order')));
-    expect(_file(root, 'quests/garden/todos-deleted.garden.todo.yaml')
-        .readAsStringSync(), contains('gx4_ajka-fence'));
-    final archived = _file(root, 'quests/garden/todos-archived.garden.todo.yaml')
-        .readAsStringSync();
+    expect(
+      _file(
+        root,
+        'quests/garden/todos-deleted.garden.todo.yaml',
+      ).readAsStringSync(),
+      contains('gx4_ajka-fence'),
+    );
+    final archived = _file(
+      root,
+      'quests/garden/todos-archived.garden.todo.yaml',
+    ).readAsStringSync();
     expect(archived, contains('gx0_ajka-dig'));
     expect(archived, contains('gx5_ajka-order'));
     await flow.shot(tester, 'saved');
@@ -425,24 +481,30 @@ void main() {
     await waitFor(
       tester,
       () =>
-          tester.any(find.byKey(
-              const Key('tom-todo-aggregate-row-kx1_ajka-shelf'))) &&
+          tester.any(
+            find.byKey(const Key('tom-todo-aggregate-row-kx1_ajka-shelf')),
+          ) &&
           !tester.any(find.textContaining('Scanning')),
       timeout: const Duration(seconds: 20),
       what: 'the aggregate to read every todo file',
     );
     await flow.shot(tester, 'aggregate');
-    await tapOn(tester,
-        find.byKey(const Key('tom-todo-aggregate-row-kx1_ajka-shelf')));
+    await tapOn(
+      tester,
+      find.byKey(const Key('tom-todo-aggregate-row-kx1_ajka-shelf')),
+    );
     await _realTime(tester);
-    expect((app.workspace.activeItem! as WebworkFileTab).path,
-        'quests/kitchen/todos.kitchen.todo.yaml');
+    expect(
+      (app.workspace.activeItem! as WebworkFileTab).path,
+      'quests/kitchen/todos.kitchen.todo.yaml',
+    );
     await flow.shot(tester, 'aggregate_opened_kitchen');
   });
 
   testWidgets('WONETESTA14-3: a Markdown file and a .env entry edited and '
-      'saved, and a YAML file opened in Forge\'s YAML editor [1012]',
-      (tester) async {
+      'saved, and a YAML file opened in Forge\'s YAML editor [1012]', (
+    tester,
+  ) async {
     final flow = UiFlow('14_3_markdown_env_yaml');
     final root = _writeFixture(flow);
     final app = await _bootWithRoot(tester, flow, root);
@@ -454,7 +516,10 @@ void main() {
     await tapOn(tester, find.text('Markdown editor'));
     expect(find.byKey(const Key('webwork-markdown-editor')), findsOneWidget);
     final tab = app.workspace.activeItem! as WebworkFileTab;
-    final edited = _notes.replaceFirst('A plain note.', 'A plain note, edited.');
+    final edited = _notes.replaceFirst(
+      'A plain note.',
+      'A plain note, edited.',
+    );
     // The edit as Forge's editor makes it: through the file's controller.
     _host(app).markdownFileFor(tab).controller.applyEdit(edited);
     await _realTime(tester);
@@ -466,18 +531,18 @@ void main() {
     await _openFromTree(tester, 'quests/garden/service.env');
     expect(find.byKey(const Key('tom-env-table')), findsOneWidget);
     expect(
-        tester
-            .widget<Switch>(find.byKey(const Key('tom-env-show-values')))
-            .value,
-        isFalse);
+      _under<Switch>(
+        tester,
+        find.byKey(const Key('tom-env-show-values')),
+      ).value,
+      isFalse,
+    );
     _noEnvValueOnScreen(tester);
     await flow.shot(tester, 'env_table');
     await tapOn(tester, find.byKey(const Key('tom-env-active-OLD_TOKEN')));
     await tapOn(tester, find.byKey(const Key('tom-env-add')));
-    await tester.enterText(
-        find.byKey(const Key('tom-env-add-key')), 'PORT');
-    await tester.enterText(
-        find.byKey(const Key('tom-env-add-value')), '8080');
+    await tester.enterText(find.byKey(const Key('tom-env-add-key')), 'PORT');
+    await tester.enterText(find.byKey(const Key('tom-env-add-value')), '8080');
     await settle(tester);
     await tapOn(tester, find.byKey(const Key('tom-env-add-confirm')));
     _noEnvValueOnScreen(tester);
@@ -487,12 +552,13 @@ void main() {
     await flow.shot(tester, 'env_raw_masked');
     await _save(tester, app);
     expect(
-        _file(root, 'quests/garden/service.env').readAsStringSync(),
-        '# Garden service\n'
-        'HOST=garden.local\n'
-        'TOKEN="not-a-real-token"  # rotated monthly\n'
-        'OLD_TOKEN=retired-value\n'
-        'PORT=8080\n');
+      _file(root, 'quests/garden/service.env').readAsStringSync(),
+      '# Garden service\n'
+      'HOST=garden.local\n'
+      'TOKEN="not-a-real-token"  # rotated monthly\n'
+      'OLD_TOKEN=retired-value\n'
+      'PORT=8080\n',
+    );
 
     await _openFromTree(tester, 'quests/garden/beds.yaml');
     expect(find.byKey(const Key('webwork-yaml-editor')), findsOneWidget);
@@ -511,16 +577,17 @@ void main() {
     await _openFromTree(tester, 'quests/garden/log.txt');
     expect(find.byKey(const Key('tom-text-editor')), findsOneWidget);
     await flow.shot(tester, 'text_open');
-    _file(root, 'quests/garden/log.txt')
-        .writeAsStringSync('first line\nwritten outside\n');
+    _file(
+      root,
+      'quests/garden/log.txt',
+    ).writeAsStringSync('first line\nwritten outside\n');
     await flow.real(tester, browser.refresh);
     await waitFor(
       tester,
-      () => tester
-          .widget<TextField>(find.byKey(const Key('tom-text-source')))
-          .controller!
-          .text
-          .contains('written outside'),
+      () => _under<TextField>(
+        tester,
+        find.byKey(const Key('tom-text-source')),
+      ).controller!.text.contains('written outside'),
       what: 'the clean tab to reload',
     );
     await flow.shot(tester, 'clean_tab_reloaded');
@@ -534,10 +601,15 @@ void main() {
     final mine = _notes.replaceFirst('A plain note.', 'Mine.');
     _host(app).markdownFileFor(notesTab).controller.applyEdit(mine);
     await _realTime(tester);
-    expect(_host(app).markdownFileFor(notesTab).session.dirty, isTrue,
-        reason: 'the edit reached the file');
-    _file(root, 'quests/garden/notes.md')
-        .writeAsStringSync(_notes.replaceFirst('A plain note.', 'Theirs.'));
+    expect(
+      _host(app).markdownFileFor(notesTab).session.dirty,
+      isTrue,
+      reason: 'the edit reached the file',
+    );
+    _file(
+      root,
+      'quests/garden/notes.md',
+    ).writeAsStringSync(_notes.replaceFirst('A plain note.', 'Theirs.'));
     await tapOn(tester, find.byKey(const Key('webwork-action-save')));
     await waitFor(
       tester,
@@ -545,8 +617,11 @@ void main() {
       timeout: const Duration(seconds: 30),
       what: 'the save to find the change on disk',
     );
-    expect(_file(root, 'quests/garden/notes.md').readAsStringSync(),
-        contains('Theirs.'), reason: 'the save wrote nothing over it');
+    expect(
+      _file(root, 'quests/garden/notes.md').readAsStringSync(),
+      contains('Theirs.'),
+      reason: 'the save wrote nothing over it',
+    );
     await flow.shot(tester, 'dirty_tab_asks');
     await tapOn(tester, find.byKey(const Key('webwork-file-keep-mine')));
     expect(find.text('Keep your version?'), findsOneWidget);
@@ -571,11 +646,14 @@ void main() {
         for (final tab in pane.tabs)
           if (tab is WebworkFileTab) tab.path,
     ];
-    expect(reopened, containsAll(['quests/garden/log.txt',
-        'quests/garden/notes.md']));
+    expect(
+      reopened,
+      containsAll(['quests/garden/log.txt', 'quests/garden/notes.md']),
+    );
     await waitFor(
       tester,
-      () => tester.any(find.byKey(const Key('tom-text-source'))) ||
+      () =>
+          tester.any(find.byKey(const Key('tom-text-source'))) ||
           tester.any(find.byKey(const Key('webwork-markdown-file'))),
       what: 'the reopened tab to draw',
     );

@@ -156,17 +156,26 @@ void _case(
   String id,
   String description,
   Future<void> Function(WidgetTester) body,
-) => testWidgets(
-  '$id: $description [1011]',
-  (tester) async {
-    if (tomGoldenSkipReason case final reason?) {
-      markTestSkipped(reason);
-      return;
-    }
-    await body(tester);
-  },
-  variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-);
+) => testWidgets('$id: $description [1011]', (tester) async {
+  if (tomGoldenSkipReason case final reason?) {
+    markTestSkipped(reason);
+    return;
+  }
+  await body(tester);
+}, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+/// The [T] at or below [finder]: a key on a Tom component names the
+/// component, the Flutter widget it draws is below it.
+T _under<T extends Widget>(WidgetTester tester, Finder finder) =>
+    tester.widget<T>(
+      find
+          .descendant(
+            of: finder,
+            matching: find.byWidgetPredicate((w) => w is T),
+            matchRoot: true,
+          )
+          .first,
+    );
 
 void main() {
   setUpAll(() async {
@@ -243,7 +252,7 @@ void main() {
       expect(app.workspace.activeItem, isA<WebworkFileTab>());
       expect(find.byKey(const Key('tom-text-editor')), findsOneWidget);
       expect(
-        tester.widget<Text>(find.byKey(const Key('tom-text-format'))).data,
+        _under<Text>(tester, find.byKey(const Key('tom-text-format'))).data,
         'UTF-8 · LF',
       );
       await _shot(tester, 'file_tab');

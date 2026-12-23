@@ -5275,6 +5275,122 @@
     "common": {
       "cancelButton": {
         "label": "Cancel"
+      },
+      "notPermittedText": {
+        "label": "Not permitted"
+      },
+      "anyStatusOption": {
+        "label": "Any status"
+      },
+      "hideDoneChip": {
+        "label": "Hide done"
+      }
+    },
+    "status": {
+      "notStartedText": {
+        "label": "not-started"
+      },
+      "inProgressText": {
+        "label": "in-progress"
+      },
+      "blockedText": {
+        "label": "blocked"
+      },
+      "decisionNeededText": {
+        "label": "decision-needed"
+      },
+      "failedText": {
+        "label": "failed"
+      },
+      "waitingForRepeatText": {
+        "label": "waiting-for-repeat"
+      },
+      "groupText": {
+        "label": "group"
+      },
+      "noneText": {
+        "label": "none"
+      },
+      "completedText": {
+        "label": "completed"
+      },
+      "cancelledText": {
+        "label": "cancelled"
+      }
+    },
+    "priority": {
+      "noneText": {
+        "label": "none"
+      },
+      "lowText": {
+        "label": "low"
+      },
+      "mediumText": {
+        "label": "medium"
+      },
+      "highText": {
+        "label": "high"
+      },
+      "criticalText": {
+        "label": "critical"
+      }
+    },
+    "row": {
+      "selectIconButton": {
+        "tooltip": "Select"
+      },
+      "deselectIconButton": {
+        "tooltip": "Deselect"
+      },
+      "titleHintText": {
+        "label": "Todo"
+      },
+      "optionsSelect": {
+        "tooltip": "Todo options"
+      },
+      "detailsMenuItem": {
+        "label": "Details…"
+      },
+      "promoteMenuItem": {
+        "label": "Promote to section…"
+      },
+      "cutMenuItem": {
+        "label": "Cut"
+      },
+      "copyMenuItem": {
+        "label": "Copy"
+      },
+      "archiveMenuItem": {
+        "label": "Archive todo"
+      },
+      "deleteMenuItem": {
+        "label": "Delete todo"
+      }
+    },
+    "badges": {
+      "userActionTooltip": {
+        "tooltip": "Yours to do"
+      },
+      "blockedByMessage": {
+        "one": "Blocked by 1 todo",
+        "other": "Blocked by ${count} todos"
+      },
+      "blockedUntilMessage": {
+        "text": "Until ${condition}"
+      },
+      "notesText": {
+        "label": "notes"
+      },
+      "descriptionTooltip": {
+        "tooltip": "Has a description or notes"
+      },
+      "blocksMessage": {
+        "one": "Blocks 1 todo:",
+        "other": "Blocks ${count} todos:"
+      },
+      "dependsOnMessage": {
+        "one": "Depends on 1 todo",
+        "other": "Depends on ${count} todos"
       }
     },
     "checklist": {
@@ -5365,6 +5481,421 @@
       "moveTodosOutMessage": {
         "one": "Move todo out",
         "other": "Move ${count} todos out"
+      },
+      "setStatusMessage": {
+        "text": "Set status of `${id}` to ${status}"
+      },
+      "retitleMessage": {
+        "text": "Retitle `${id}`"
+      },
+      "addIdMessage": {
+        "text": "Add `${id}`"
+      },
+      "moveIdMessage": {
+        "text": "Move `${id}`"
+      },
+      "editIdMessage": {
+        "text": "Edit `${id}`"
+      },
+      "cutIdMessage": {
+        "text": "Cut `${id}`"
+      },
+      "setKeyMessage": {
+        "text": "Set ${key}"
+      },
+      "clearKeyMessage": {
+        "text": "Clear ${key}"
+      },
+      "editScopeMessage": {
+        "text": "Edit the file's scope and references"
+      },
+      "editSourceMessage": {
+        "text": "Edit ${name}"
+      }
+    },
+    "details": {
+      "headingText": {
+        "label": "Todo details"
+      },
+      "titleField": {
+        "label": "Title"
+      },
+      "statusSelect": {
+        "label": "Status"
+      },
+      "prioritySelect": {
+        "label": "Priority"
+      },
+      "dueChip": {
+        "label": "%{if ${due}}Due ${due}%{else}No due date%{endif}",
+        "deleteButtonTooltipMessage": "Clear due date"
+      },
+      "estimateField": {
+        "label": "Estimate",
+        "hint": "PT2H",
+        "error": {
+          "duration": "An ISO-8601 duration, such as PT2H, PT30M or P1D"
+        }
+      },
+      "userActionSwitch": {
+        "label": "👤 Yours to do",
+        "subtitle": "An agent only prepares and reports; a queue walk passes it by"
+      },
+      "tagsText": {
+        "label": "Tags"
+      },
+      "tagHintText": {
+        "label": "Add tag"
+      },
+      "descriptionField": {
+        "label": "Description"
+      },
+      "dependsOnText": {
+        "label": "Depends on"
+      },
+      "missingDependencyText": {
+        "label": "Missing: ${id}"
+      },
+      "addDependencySelect": {
+        "tooltip": "Add a dependency"
+      },
+      "addDependencyText": {
+        "label": "Add dependency"
+      },
+      "blockedByText": {
+        "label": "Blocked by"
+      },
+      "addBlockerSelect": {
+        "tooltip": "Add a blocking todo"
+      },
+      "addBlockerText": {
+        "label": "Add blocker"
+      },
+      "blockedUntilField": {
+        "label": "Blocked until a release",
+        "hint": "tom_basics >= 1.2.0",
+        "helper": "One condition per line",
+        "error": {
+          "condition": "\"${line}\" — one condition per line, like \"tom_basics >= 1.2.0\""
+        }
+      },
+      "blocksText": {
+        "label": "Blocks"
+      },
+      "decisionsText": {
+        "label": "Decisions"
+      },
+      "addDecisionButton": {
+        "label": "Add decision"
+      },
+      "decision": {
+        "summaryField": {
+          "label": "What has to be decided"
+        },
+        "removeIconButton": {
+          "tooltip": "Remove decision"
+        },
+        "questionField": {
+          "label": "The question, its context and the options"
+        },
+        "answerField": {
+          "label": "Decision (empty while open)"
+        }
+      },
+      "notesField": {
+        "label": "Notes"
+      },
+      "answerText": {
+        "label": "Answer"
+      },
+      "scopeTile": {
+        "label": "Scope"
+      },
+      "scope": {
+        "projectsField": {
+          "label": "Projects (comma-separated)"
+        },
+        "moduleField": {
+          "label": "Module"
+        },
+        "areaField": {
+          "label": "Area"
+        },
+        "pathField": {
+          "label": "Path"
+        },
+        "filesField": {
+          "label": "Files (one per line)"
+        }
+      },
+      "referencesTile": {
+        "label": "References (${count})"
+      },
+      "reference": {
+        "pathField": {
+          "label": "Path"
+        },
+        "removeIconButton": {
+          "tooltip": "Remove reference"
+        },
+        "urlField": {
+          "label": "URL"
+        },
+        "descriptionField": {
+          "label": "Description"
+        },
+        "typeField": {
+          "label": "Type"
+        },
+        "linesField": {
+          "label": "Lines"
+        }
+      },
+      "addReferenceButton": {
+        "label": "Add reference"
+      },
+      "record": {
+        "authorText": {
+          "label": "Author: ${value}"
+        },
+        "createdText": {
+          "label": "Created: ${value}"
+        },
+        "updatedText": {
+          "label": "Updated: ${value}"
+        },
+        "completedText": {
+          "label": "Completed: ${value}"
+        },
+        "completedByText": {
+          "label": "Completed by: ${value}"
+        }
+      },
+      "closeButton": {
+        "label": "Close"
+      },
+      "saveButton": {
+        "label": "Save"
+      }
+    },
+    "todoFile": {
+      "invalidDialog": {
+        "title": "This file does not validate"
+      },
+      "modelRefusesText": {
+        "label": "The todo model's rules refuse it:"
+      },
+      "schemaRefusesText": {
+        "label": "The schema ${schema} refuses it:"
+      },
+      "issueText": {
+        "label": "• ${issue}"
+      },
+      "todoIssueText": {
+        "label": "• todo ${number}${path}: ${issue}"
+      },
+      "moreIssuesText": {
+        "label": "… and ${count} more."
+      },
+      "saveAnywayButton": {
+        "label": "Save anyway"
+      },
+      "unreadableText": {
+        "label": "This is not a todo file the editor can read: %{if ${reason}}${reason}%{else}unknown reason%{endif}. Its source is shown below."
+      },
+      "listOption": {
+        "label": "List"
+      },
+      "boardOption": {
+        "label": "Board"
+      },
+      "allFilesOption": {
+        "label": "All files"
+      },
+      "sourceOption": {
+        "label": "Source"
+      },
+      "addTodoButton": {
+        "label": "Add todo"
+      },
+      "checkedAgainstModelMessage": {
+        "text": "Checked against the todo model"
+      },
+      "checkedAgainstSchemaMessage": {
+        "text": "Checked against ${schema}"
+      },
+      "validText": {
+        "label": "Valid"
+      },
+      "problemsMessage": {
+        "one": "1 problem",
+        "other": "${count} problems"
+      },
+      "header": {
+        "questField": {
+          "label": "Quest"
+        },
+        "authorField": {
+          "label": "Author"
+        },
+        "createdField": {
+          "label": "Created"
+        },
+        "updatedField": {
+          "label": "Updated"
+        },
+        "scopeButton": {
+          "label": "%{if ${scope}}Scope%{if ${references}}, ${references} references%{endif}%{elseif ${references}}${references} references%{else}Scope and references…%{endif}"
+        }
+      },
+      "filterSearchField": {
+        "hint": "Filter by id, title, tag"
+      },
+      "statusFilterSelect": {
+        "hint": "Any status"
+      },
+      "shownCountText": {
+        "label": "${shown} of ${total}"
+      },
+      "noTodosText": {
+        "label": "No todos in this file yet."
+      },
+      "unnamedTodoText": {
+        "label": "Todo ${number}"
+      },
+      "notEditedText": {
+        "label": "Shown, not edited: ${error}"
+      },
+      "duplicateIdMessage": {
+        "text": "The id \"${id}\" is also todo ${number}."
+      },
+      "archiveDialog": {
+        "title": "Archive `${id}`?"
+      },
+      "deleteDialog": {
+        "title": "Delete `${id}`?"
+      },
+      "relocateText": {
+        "label": "The todo moves to ${sibling}, stamped \"${stamp}: ${date}\". %{if ${dirty}}Your other unsaved changes to this file are saved first. %{endif}This writes the files now; Undo moves it back."
+      },
+      "archiveButton": {
+        "label": "Archive"
+      },
+      "deleteButton": {
+        "label": "Delete"
+      },
+      "archivedMessage": {
+        "text": "Archived `${id}` to ${sibling}."
+      },
+      "deletedMessage": {
+        "text": "Deleted `${id}` to ${sibling}."
+      },
+      "unwritableMessage": {
+        "text": "${file} is not UTF-8 or UTF-16; it is not written."
+      },
+      "scopeDialog": {
+        "title": "Scope and references"
+      },
+      "scope": {
+        "projectsField": {
+          "label": "Projects (comma-separated)"
+        },
+        "moduleField": {
+          "label": "Module"
+        },
+        "areaField": {
+          "label": "Area"
+        },
+        "filesField": {
+          "label": "Files, one per line"
+        },
+        "referencesField": {
+          "label": "References, one per line",
+          "helper": "A path or URL, then \" — \" and a description"
+        }
+      },
+      "applyButton": {
+        "label": "Apply"
+      },
+      "addDialog": {
+        "title": "Add todo"
+      },
+      "add": {
+        "baseField": {
+          "label": "Base id",
+          "helper": "Letters and digits; the date code is added"
+        },
+        "titleField": {
+          "label": "Title"
+        },
+        "descriptionField": {
+          "label": "Description"
+        },
+        "invalidBaseText": {
+          "label": "The base id is not valid."
+        },
+        "idText": {
+          "label": "Id: ${id}"
+        },
+        "duplicateText": {
+          "label": "This id is already used in this folder."
+        },
+        "addButton": {
+          "label": "Add"
+        }
+      }
+    },
+    "aggregate": {
+      "statusSelect": {
+        "hint": "Any status"
+      },
+      "prioritySelect": {
+        "hint": "Any priority"
+      },
+      "anyPriorityOption": {
+        "label": "Any priority"
+      },
+      "questSelect": {
+        "hint": "Any quest"
+      },
+      "anyQuestOption": {
+        "label": "Any quest"
+      },
+      "fileSelect": {
+        "hint": "Any file"
+      },
+      "anyFileOption": {
+        "label": "Any file"
+      },
+      "questFilesText": {
+        "label": "Quest todo files"
+      },
+      "sessionFilesText": {
+        "label": "Session todo files"
+      },
+      "issueFilesText": {
+        "label": "Issue files"
+      },
+      "otherFilesText": {
+        "label": "Other todo files"
+      },
+      "tagSearchField": {
+        "hint": "Tag"
+      },
+      "blockedChip": {
+        "label": "Blocked"
+      },
+      "decisionNeededChip": {
+        "label": "Decision needed"
+      },
+      "rescanIconButton": {
+        "tooltip": "Scan again"
+      },
+      "scanningText": {
+        "label": "Scanning… ${shown} of ${total}"
+      },
+      "countText": {
+        "label": "${shown} of ${total} todos"
       }
     },
     "agent": {
@@ -7351,6 +7882,196 @@
       "openReferenceAction": {
         "label": "Open Reference",
         "description": "Open the API reference dialog"
+      }
+    }
+  },
+  "tom_file_editors": {
+    "common": {
+      "notPermittedText": {
+        "label": "You may not change this"
+      },
+      "cancelButton": {
+        "label": "Cancel"
+      }
+    },
+    "text": {
+      "formatText": {
+        "label": "${encoding} · ${lineEndings}"
+      },
+      "findIconButton": {
+        "tooltip": "Find in file"
+      }
+    },
+    "format": {
+      "utf8Text": {
+        "label": "UTF-8"
+      },
+      "utf8BomText": {
+        "label": "UTF-8 with BOM"
+      },
+      "utf16leText": {
+        "label": "UTF-16 LE"
+      },
+      "utf16beText": {
+        "label": "UTF-16 BE"
+      },
+      "latin1Text": {
+        "label": "Latin-1 (read-only)"
+      },
+      "noLineBreaksText": {
+        "label": "No line breaks"
+      },
+      "lfText": {
+        "label": "LF"
+      },
+      "crlfText": {
+        "label": "CRLF"
+      },
+      "mixedText": {
+        "label": "Mixed LF and CRLF"
+      }
+    },
+    "find": {
+      "searchIcon": {
+        "semanticLabel": "Find"
+      },
+      "querySearchField": {
+        "hint": "Find in file"
+      },
+      "noMatchesText": {
+        "label": "No matches"
+      },
+      "matchCountText": {
+        "label": "${current} of ${total}"
+      },
+      "previousIconButton": {
+        "tooltip": "Previous"
+      },
+      "nextIconButton": {
+        "tooltip": "Next"
+      },
+      "closeIconButton": {
+        "tooltip": "Close"
+      }
+    },
+    "env": {
+      "tableOption": {
+        "label": "Table"
+      },
+      "rawOption": {
+        "label": "Raw"
+      },
+      "showValuesText": {
+        "label": "Show values"
+      },
+      "addEntryButton": {
+        "label": "Add entry"
+      },
+      "unreadableText": {
+        "label": "Not readable as an entry: line ${lines}."
+      },
+      "notEntryText": {
+        "label": "Line ${line} is not an entry."
+      },
+      "commentOutTooltip": {
+        "tooltip": "Comment out"
+      },
+      "activateTooltip": {
+        "tooltip": "Activate"
+      },
+      "hiddenValueSelect": {
+        "tooltip": "Value hidden"
+      },
+      "copyMenuItem": {
+        "label": "Copy"
+      },
+      "showMenuItem": {
+        "label": "Show"
+      },
+      "editMenuItem": {
+        "label": "Edit…"
+      },
+      "emptyValueText": {
+        "label": "(empty)"
+      },
+      "copyIconButton": {
+        "tooltip": "Copy"
+      },
+      "deleteIconButton": {
+        "tooltip": "Delete"
+      },
+      "copiedMessage": {
+        "text": "Copied the value of ${key}."
+      },
+      "invalidKeyMessage": {
+        "text": "A key is letters, digits, \"_\", \".\" and \"-\", and does not start with a digit; ${key} was kept."
+      },
+      "duplicateKeyMessage": {
+        "text": "${key} is already in this file."
+      }
+    },
+    "edit": {
+      "valueDialog": {
+        "title": "Value of ${key}"
+      },
+      "valueField": {
+        "label": "Value"
+      },
+      "applyButton": {
+        "label": "Apply"
+      }
+    },
+    "add": {
+      "addEntryDialog": {
+        "title": "Add entry"
+      },
+      "keyField": {
+        "label": "Key"
+      },
+      "valueField": {
+        "label": "Value"
+      },
+      "addButton": {
+        "label": "Add"
+      }
+    },
+    "history": {
+      "editFileMessage": {
+        "text": "Edit ${name}"
+      },
+      "editValueMessage": {
+        "text": "Edit the value of ${key}"
+      },
+      "renameKeyMessage": {
+        "text": "Rename ${from} to ${to}"
+      },
+      "commentOutMessage": {
+        "text": "Comment out ${key}"
+      },
+      "activateMessage": {
+        "text": "Activate ${key}"
+      },
+      "deleteEntryMessage": {
+        "text": "Delete ${key}"
+      },
+      "addEntryMessage": {
+        "text": "Add ${key}"
+      }
+    },
+    "schema": {
+      "remoteSchemaMessage": {
+        "text": "The schema ${ref} is not a local file; ${instead} applied instead."
+      },
+      "missingSchemaMessage": {
+        "text": "The schema the file names, ${path}, was not found; ${instead} applied instead."
+      },
+      "unreadableSchemaMessage": {
+        "text": "The schema ${path} could not be read (${error}); ${instead} applied instead."
+      }
+    },
+    "markdown": {
+      "imageText": {
+        "label": "[image: ${alt}]"
       }
     }
   },

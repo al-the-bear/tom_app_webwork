@@ -143,24 +143,24 @@ Future<WebworkAppState> _boot(
 Future<void> _shot(WidgetTester tester, String name) async {
   await settle(tester);
   expect(tester.takeException(), isNull);
-  await expectTomGolden(tester, find.byKey(_boundary), 'macos/editors_$name.png');
+  await expectTomGolden(
+    tester,
+    find.byKey(_boundary),
+    'macos/editors_$name.png',
+  );
 }
 
 void _case(
   String id,
   String description,
   Future<void> Function(WidgetTester) body,
-) => testWidgets(
-  '$id: $description [1012]',
-  (tester) async {
-    if (tomGoldenSkipReason case final reason?) {
-      markTestSkipped(reason);
-      return;
-    }
-    await body(tester);
-  },
-  variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-);
+) => testWidgets('$id: $description [1012]', (tester) async {
+  if (tomGoldenSkipReason case final reason?) {
+    markTestSkipped(reason);
+    return;
+  }
+  await body(tester);
+}, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
 /// The secrets of `service.env`, which no shot may show.
 const List<String> _secrets = [
@@ -183,10 +183,25 @@ void _noSecretOnScreen(WidgetTester tester) {
   }
 }
 
+/// The [T] at or below [finder]: a key on a Tom component names the
+/// component, the Flutter widget it draws is below it.
+T _under<T extends Widget>(WidgetTester tester, Finder finder) =>
+    tester.widget<T>(
+      find
+          .descendant(
+            of: finder,
+            matching: find.byWidgetPredicate((w) => w is T),
+            matchRoot: true,
+          )
+          .first,
+    );
+
 void main() {
   setUpAll(() async {
     await loadTomGoldenFonts();
-    useTomTestlogComparator('test/goldens/wonetesta13_editors_goldens_test.dart');
+    useTomTestlogComparator(
+      'test/goldens/wonetesta13_editors_goldens_test.dart',
+    );
   });
 
   _case(
@@ -209,9 +224,10 @@ void main() {
       await _boot(tester, path: 'garden/service.env');
       expect(find.byKey(const Key('tom-env-table')), findsOneWidget);
       expect(
-        tester
-            .widget<Switch>(find.byKey(const Key('tom-env-show-values')))
-            .value,
+        _under<Switch>(
+          tester,
+          find.byKey(const Key('tom-env-show-values')),
+        ).value,
         isFalse,
       );
       _noSecretOnScreen(tester);
@@ -233,14 +249,12 @@ void main() {
     },
   );
 
-  _case(
-    'WONETESTA13-G4',
-    'a YAML file in Forge\'s YAML editor',
-    (tester) async {
-      await _boot(tester, path: 'garden/service.yaml');
-      expect(find.byKey(const Key('webwork-yaml-editor')), findsOneWidget);
-      expect(find.byType(YamlSchemaEditor), findsOneWidget);
-      await _shot(tester, 'yaml');
-    },
-  );
+  _case('WONETESTA13-G4', 'a YAML file in Forge\'s YAML editor', (
+    tester,
+  ) async {
+    await _boot(tester, path: 'garden/service.yaml');
+    expect(find.byKey(const Key('webwork-yaml-editor')), findsOneWidget);
+    expect(find.byType(YamlSchemaEditor), findsOneWidget);
+    await _shot(tester, 'yaml');
+  });
 }

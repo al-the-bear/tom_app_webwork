@@ -105,7 +105,50 @@
     },
     "tom_todo_ui": {
       "common": {
-        "cancelButton": {}
+        "cancelButton": {},
+        "hideDoneChip": {}
+      },
+      "row": {
+        "selectIconButton": {},
+        "deselectIconButton": {},
+        "doneCheckbox": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "titleField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "optionsSelect": {},
+        "detailsMenuItem": {},
+        "promoteMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "cutMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "copyMenuItem": {
+          "tags": [
+            "export"
+          ]
+        },
+        "archiveMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "deleteMenuItem": {
+          "tags": [
+            "destructive",
+            "edit"
+          ]
+        }
       },
       "checklist": {
         "todoListView": {},
@@ -141,6 +184,289 @@
             "edit"
           ]
         }
+      },
+      "details": {
+        "titleField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "statusSelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "prioritySelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "dueChip": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "estimateField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "userActionSwitch": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "tagField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "descriptionField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addDependencySelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addBlockerSelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "blockedUntilField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addDecisionButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "decision": {
+          "summaryField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "removeIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "questionField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "answerField": {
+            "tags": [
+              "edit"
+            ]
+          }
+        },
+        "notesField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "scopeTile": {},
+        "scope": {
+          "projectsField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "moduleField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "areaField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "pathField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "filesField": {
+            "tags": [
+              "edit"
+            ]
+          }
+        },
+        "referencesTile": {},
+        "reference": {
+          "pathField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "removeIconButton": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "urlField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "descriptionField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "typeField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "linesField": {
+            "tags": [
+              "edit"
+            ]
+          }
+        },
+        "addReferenceButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "closeButton": {},
+        "saveButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "todoFile": {
+        "invalidDialog": {},
+        "saveAnywayButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "viewSelect": {},
+        "addTodoButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "header": {
+          "questField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "authorField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "createdField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "updatedField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "scopeButton": {
+            "tags": [
+              "edit"
+            ]
+          }
+        },
+        "filterSearchField": {},
+        "statusFilterSelect": {},
+        "archiveDialog": {},
+        "archiveButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "deleteDialog": {},
+        "deleteButton": {
+          "tags": [
+            "destructive",
+            "edit"
+          ]
+        },
+        "scopeDialog": {},
+        "scope": {
+          "projectsField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "moduleField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "areaField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "filesField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "referencesField": {
+            "tags": [
+              "edit"
+            ]
+          }
+        },
+        "applyButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "addDialog": {},
+        "add": {
+          "baseField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "titleField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "descriptionField": {
+            "tags": [
+              "edit"
+            ]
+          },
+          "addButton": {
+            "tags": [
+              "edit"
+            ]
+          }
+        }
+      },
+      "aggregate": {
+        "statusSelect": {},
+        "prioritySelect": {},
+        "questSelect": {},
+        "fileSelect": {},
+        "tagSearchField": {},
+        "blockedChip": {},
+        "decisionNeededChip": {},
+        "rescanIconButton": {}
       },
       "agent": {
         "agentSection": {},
@@ -585,6 +911,123 @@
         "infoTooltipsButton": {},
         "popupPositionButton": {},
         "openReferenceButton": {}
+      }
+    },
+    "tom_file_editors": {
+      "common": {
+        "cancelButton": {}
+      },
+      "editor": {
+        "textFileEditor": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "envFileEditor": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "text": {
+        "findIconButton": {}
+      },
+      "find": {
+        "querySearchField": {},
+        "previousIconButton": {},
+        "nextIconButton": {},
+        "closeIconButton": {}
+      },
+      "env": {
+        "viewSelect": {},
+        "showValuesSwitch": {
+          "tags": [
+            "secret"
+          ]
+        },
+        "addEntryButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "activeCheckbox": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "keyField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "valueField": {
+          "tags": [
+            "edit",
+            "secret"
+          ]
+        },
+        "hiddenValueSelect": {},
+        "copyMenuItem": {
+          "tags": [
+            "secret",
+            "export"
+          ]
+        },
+        "showMenuItem": {
+          "tags": [
+            "secret"
+          ]
+        },
+        "editMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "copyIconButton": {
+          "tags": [
+            "secret",
+            "export"
+          ]
+        },
+        "deleteIconButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        }
+      },
+      "edit": {
+        "valueDialog": {},
+        "valueField": {
+          "tags": [
+            "edit",
+            "secret"
+          ]
+        },
+        "applyButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "add": {
+        "addEntryDialog": {},
+        "keyField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "valueField": {
+          "tags": [
+            "edit",
+            "secret"
+          ]
+        },
+        "addButton": {
+          "tags": [
+            "edit"
+          ]
+        }
       }
     },
     "tom_ai_trail_ui": {
