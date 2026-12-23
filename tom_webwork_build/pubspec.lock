@@ -637,10 +637,10 @@ packages:
     dependency: transitive
     description:
       name: tom_aibuild_base
-      sha256: "1a75a0c49d98c49a0d30ec78d63c7c0c29b072ccd221f0050107f25b80121e9e"
+      sha256: "4241d6ba11c0ed6a6b9b931080ef155e605afca821353fe8f33f4d367ec18549"
       url: "https://pub.dev"
     source: hosted
-    version: "0.15.1"
+    version: "0.16.1"
   tom_basics:
     dependency: transitive
     description:
@@ -663,7 +663,7 @@ packages:
       path: "../../tom_ai/basics/tom_build_kit"
       relative: true
     source: path
-    version: "1.76.0"
+    version: "1.77.0"
   tom_core_kernel:
     dependency: transitive
     description:
