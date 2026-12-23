@@ -3731,6 +3731,1506 @@
       }
     }
   },
+  "tom_pdf_editor": {
+    "common": {
+      "notPermittedText": {
+        "label": "You may not change this"
+      },
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "saveAsCopyButton": {
+        "label": "Save as copy"
+      }
+    },
+    "readOnly": {
+      "notWritableMessage": {
+        "text": "Read-only: the file cannot be written."
+      },
+      "hostAskedMessage": {
+        "text": "Read-only."
+      },
+      "notPermittedMessage": {
+        "text": "Read-only: you may not change this document."
+      }
+    },
+    "encrypted": {
+      "encryptedMessage": {
+        "text": "Encrypted: view only — annotations and form filling are not available."
+      },
+      "saveCopyButton": {
+        "label": "Save as copy…"
+      },
+      "unencryptedCopyDialog": {
+        "title": "Save an unencrypted copy?"
+      },
+      "unencryptedCopyText": {
+        "label": "The copy is not encrypted: anyone who has the file can open it without the password, and its restrictions no longer apply. The original stays as it is."
+      },
+      "saveUnencryptedButton": {
+        "label": "Save unencrypted copy"
+      }
+    },
+    "conflict": {
+      "deletedMessage": {
+        "text": "The file was deleted on disk since it was opened."
+      },
+      "changedMessage": {
+        "text": "The file changed on disk since it was opened."
+      },
+      "keepMineButton": {
+        "label": "Keep mine"
+      },
+      "keepMineDialog": {
+        "title": "Keep mine?"
+      },
+      "rewriteText": {
+        "label": "The file will be written again from this document."
+      },
+      "loseChangesText": {
+        "label": "The changes made to the file on disk will be lost."
+      },
+      "confirmKeepMineButton": {
+        "label": "Keep mine"
+      },
+      "takeTheirsButton": {
+        "label": "Take theirs"
+      }
+    },
+    "deleted": {
+      "deletedMessage": {
+        "text": "This file was deleted on disk. Saving recreates it."
+      }
+    },
+    "toolbar": {
+      "pagesMessage": {
+        "one": "${count} page",
+        "other": "${count} pages"
+      },
+      "zoomOutIconButton": {
+        "tooltip": "Zoom out"
+      },
+      "zoomText": {
+        "label": "${zoom} %"
+      },
+      "zoomInIconButton": {
+        "tooltip": "Zoom in"
+      },
+      "fitWidthButton": {
+        "label": "Fit width"
+      },
+      "fitPageButton": {
+        "label": "Fit page"
+      },
+      "findIconButton": {
+        "tooltip": "Find"
+      }
+    },
+    "annotation": {
+      "selectIconButton": {
+        "tooltip": "Select (V)"
+      },
+      "highlightIconButton": {
+        "tooltip": "Highlight (H)"
+      },
+      "noteIconButton": {
+        "tooltip": "Note (N)"
+      },
+      "inkIconButton": {
+        "tooltip": "Ink (I)"
+      },
+      "unavailableMessage": {
+        "text": "Annotations are not available"
+      },
+      "editNoteIconButton": {
+        "tooltip": "Edit note"
+      },
+      "deleteIconButton": {
+        "tooltip": "Delete (⌫)"
+      },
+      "undoIconButton": {
+        "tooltip": "Undo"
+      },
+      "undoLabelMessage": {
+        "text": "Undo ${label}"
+      },
+      "redoIconButton": {
+        "tooltip": "Redo"
+      }
+    },
+    "find": {
+      "findSearchField": {
+        "hint": "Find"
+      },
+      "noMatchesText": {
+        "label": "none"
+      },
+      "matchCountText": {
+        "label": "${current} / ${total}"
+      },
+      "searchingMatchCountText": {
+        "label": "${current} / ${total}…"
+      },
+      "matchCaseTooltip": {
+        "tooltip": "Match case"
+      },
+      "matchCaseText": {
+        "label": "Aa"
+      },
+      "wholeWordTooltip": {
+        "tooltip": "Whole word"
+      },
+      "wholeWordText": {
+        "label": "W"
+      },
+      "previousIconButton": {
+        "tooltip": "Previous"
+      },
+      "nextIconButton": {
+        "tooltip": "Next"
+      },
+      "closeIconButton": {
+        "tooltip": "Close"
+      }
+    },
+    "pages": {
+      "pagesButton": {
+        "label": "Pages"
+      },
+      "outlineButton": {
+        "label": "Outline"
+      }
+    },
+    "note": {
+      "newNoteDialog": {
+        "title": "New note"
+      },
+      "editNoteDialog": {
+        "title": "Edit note"
+      },
+      "okButton": {
+        "label": "OK"
+      }
+    },
+    "password": {
+      "protectedText": {
+        "label": "${name} is protected by a password."
+      },
+      "wrongPasswordText": {
+        "label": "The password was wrong (attempt ${attempt} of ${attempts})."
+      },
+      "passwordField": {
+        "label": "Password"
+      },
+      "openButton": {
+        "label": "Open"
+      }
+    },
+    "failure": {
+      "engineFailedMessage": {
+        "text": "The PDF engine did not start: ${error}"
+      },
+      "notFoundMessage": {
+        "text": "the file does not exist"
+      },
+      "wrongPasswordMessage": {
+        "text": "could not open: the password was wrong three times"
+      },
+      "noPasswordMessage": {
+        "text": "could not open: no password given"
+      },
+      "fileErrorMessage": {
+        "text": "could not open: the file was not found or could not be read"
+      },
+      "formatErrorMessage": {
+        "text": "could not open: not a PDF, or damaged"
+      },
+      "passwordErrorMessage": {
+        "text": "could not open: password required or incorrect"
+      },
+      "securityErrorMessage": {
+        "text": "could not open: unsupported security scheme"
+      },
+      "unknownErrorMessage": {
+        "text": "could not open: the engine could not read the file"
+      },
+      "keepsChangingMessage": {
+        "text": "the file keeps changing while it opens"
+      },
+      "closedText": {
+        "label": "The document is closed."
+      },
+      "tryAgainButton": {
+        "label": "Try again"
+      }
+    },
+    "notice": {
+      "xfaMessage": {
+        "text": "This PDF uses XFA forms, which are not shown."
+      },
+      "encryptedMessage": {
+        "text": "This PDF is encrypted: annotations and form filling are not available."
+      },
+      "noAnnotationsMessage": {
+        "text": "This PDF does not allow annotations."
+      },
+      "noCopyMessage": {
+        "text": "This PDF does not allow copying its text."
+      },
+      "noTextLayerMessage": {
+        "text": "This PDF has no text layer (scanned) — search and selection are not available."
+      },
+      "noSearchMessage": {
+        "text": "This PDF has no text layer (scanned) — search is not available."
+      },
+      "unmappedMessage": {
+        "one": "Some text could not be copied (${count} character without a text mapping).",
+        "other": "Some text could not be copied (${count} characters without a text mapping)."
+      },
+      "readOnlyMessage": {
+        "text": "This document is read-only: use Save as copy."
+      },
+      "saveFailedMessage": {
+        "text": "Could not save: ${error}"
+      },
+      "temporaryChangedMessage": {
+        "text": "the temporary file changed"
+      },
+      "copyFailedMessage": {
+        "text": "Could not save a copy: ${error}"
+      },
+      "savedAsMessage": {
+        "text": "Saved as ${name}"
+      },
+      "savedUnencryptedMessage": {
+        "text": "Saved an unencrypted copy as ${name}"
+      },
+      "deletedMessage": {
+        "text": "${name} was deleted on disk."
+      },
+      "reloadedMessage": {
+        "text": "${name} changed on disk and was reloaded."
+      },
+      "radioStaysMessage": {
+        "text": "The radio group stays on its choice: a PDF form cannot go back to no choice."
+      }
+    },
+    "history": {
+      "highlightMessage": {
+        "text": "Highlight"
+      },
+      "noteMessage": {
+        "text": "Note"
+      },
+      "inkMessage": {
+        "text": "Ink"
+      },
+      "moveMessage": {
+        "text": "Move"
+      },
+      "resizeMessage": {
+        "text": "Resize"
+      },
+      "colorMessage": {
+        "text": "Color"
+      },
+      "noteTextMessage": {
+        "text": "Note text"
+      },
+      "deleteMessage": {
+        "text": "Delete"
+      },
+      "checkboxMessage": {
+        "text": "Checkbox"
+      },
+      "radioButtonMessage": {
+        "text": "Radio button"
+      },
+      "textFieldMessage": {
+        "text": "Text field"
+      }
+    }
+  },
+  "tom_pdf_pdfium": {
+    "engine": {
+      "foundMessage": {
+        "text": "PDFium ${tag} at ${path}"
+      },
+      "notFoundMessage": {
+        "text": "PDFium not found"
+      },
+      "notFoundAtMessage": {
+        "text": "PDFium not found at ${path}"
+      },
+      "versionMismatchMessage": {
+        "text": "PDFium version mismatch: ${path} is ${tag}, this editor was built for ${expected}"
+      },
+      "unknownReleaseMessage": {
+        "text": "PDFium version mismatch: ${path} is of an unknown release, this editor was built for ${expected}"
+      }
+    }
+  },
+  "tom_pdf_pdfjs": {
+    "common": {
+      "notPermittedText": {
+        "label": "You may not change this"
+      },
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "saveAsCopyButton": {
+        "label": "Save as copy"
+      }
+    },
+    "readOnly": {
+      "readOnlyMessage": {
+        "text": "Read-only."
+      },
+      "notPermittedMessage": {
+        "text": "Read-only: you may not change this document."
+      }
+    },
+    "conflict": {
+      "deletedMessage": {
+        "text": "The file was deleted on disk since it was opened."
+      },
+      "changedMessage": {
+        "text": "The file changed on disk since it was opened."
+      },
+      "keepMineButton": {
+        "label": "Keep mine"
+      },
+      "keepMineDialog": {
+        "title": "Keep mine?"
+      },
+      "rewriteText": {
+        "label": "The file will be written again from this document."
+      },
+      "loseChangesText": {
+        "label": "The changes made to the file on disk will be lost."
+      },
+      "confirmKeepMineButton": {
+        "label": "Keep mine"
+      },
+      "takeTheirsButton": {
+        "label": "Take theirs"
+      }
+    },
+    "deleted": {
+      "deletedMessage": {
+        "text": "This file was deleted on disk. Saving recreates it."
+      }
+    },
+    "toolbar": {
+      "pagesMessage": {
+        "one": "${count} page",
+        "other": "${count} pages"
+      },
+      "selectIconButton": {
+        "tooltip": "Select"
+      },
+      "highlightIconButton": {
+        "tooltip": "Highlight"
+      },
+      "freeTextIconButton": {
+        "tooltip": "Free text"
+      },
+      "inkIconButton": {
+        "tooltip": "Ink"
+      },
+      "imageIconButton": {
+        "tooltip": "Image"
+      },
+      "undoIconButton": {
+        "tooltip": "Undo"
+      },
+      "redoIconButton": {
+        "tooltip": "Redo"
+      },
+      "zoomOutIconButton": {
+        "tooltip": "Zoom out"
+      },
+      "zoomInIconButton": {
+        "tooltip": "Zoom in"
+      },
+      "fitWidthButton": {
+        "label": "Fit width"
+      },
+      "findIconButton": {
+        "tooltip": "Find"
+      }
+    },
+    "find": {
+      "findSearchField": {
+        "hint": "Find in document"
+      },
+      "noMatchesText": {
+        "label": "No matches"
+      },
+      "matchCountText": {
+        "label": "${current} of ${total}"
+      },
+      "matchCaseIconButton": {
+        "tooltip": "Match case"
+      },
+      "wholeWordIconButton": {
+        "tooltip": "Whole word"
+      },
+      "previousIconButton": {
+        "tooltip": "Previous"
+      },
+      "nextIconButton": {
+        "tooltip": "Next"
+      },
+      "closeIconButton": {
+        "tooltip": "Close"
+      }
+    },
+    "failure": {
+      "notFoundMessage": {
+        "text": "could not open: ${name} does not exist"
+      },
+      "startFailedMessage": {
+        "text": "could not start the pdf.js view: ${error}"
+      },
+      "noPasswordMessage": {
+        "text": "could not open: no password given"
+      },
+      "openFailedMessage": {
+        "text": "could not open: ${reason}"
+      },
+      "processEndedMessage": {
+        "text": "the pdf.js view stopped: its web content process ended"
+      },
+      "reloadFailedMessage": {
+        "text": "could not reload the pdf.js view: ${error}"
+      },
+      "couldNotOpenText": {
+        "label": "could not open"
+      },
+      "reloadButton": {
+        "label": "Reload"
+      }
+    },
+    "notice": {
+      "readOnlyNameMessage": {
+        "text": "${name} is read-only: use Save as copy."
+      },
+      "noTextLayerMessage": {
+        "text": "This PDF has no text layer (scanned) — highlighting text, selection and search find nothing."
+      },
+      "readOnlyMessage": {
+        "text": "This document is read-only: use Save as copy."
+      },
+      "saveFailedMessage": {
+        "text": "Could not save: ${error}"
+      },
+      "savedAsMessage": {
+        "text": "Saved as ${name}"
+      },
+      "deletedMessage": {
+        "text": "${name} was deleted on disk."
+      },
+      "reloadedMessage": {
+        "text": "${name} changed on disk and was reloaded."
+      }
+    }
+  },
+  "tom_office_editor": {
+    "common": {
+      "notPermittedText": {
+        "label": "You may not change this"
+      },
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "okButton": {
+        "label": "OK"
+      },
+      "saveAsCopyButton": {
+        "label": "Save as copy"
+      }
+    },
+    "loading": {
+      "openingText": {
+        "label": "Opening ${name}…"
+      }
+    },
+    "detection": {
+      "foundText": {
+        "label": "LibreOffice ${version} is ready."
+      },
+      "missingText": {
+        "label": "LibreOffice is not installed."
+      },
+      "tooOldText": {
+        "label": "LibreOffice ${version} is older than ${minimum}."
+      },
+      "damagedText": {
+        "label": "LibreOffice at ${path} cannot be used."
+      },
+      "quarantinedText": {
+        "label": "LibreOffice has not been opened yet. Open it once from Finder to confirm it."
+      },
+      "downloadButton": {
+        "label": "Download LibreOffice"
+      },
+      "chooseLibreOfficeButton": {
+        "label": "Choose LibreOffice…"
+      },
+      "openLibreOfficeButton": {
+        "label": "Open LibreOffice"
+      },
+      "checkAgainButton": {
+        "label": "Check again"
+      }
+    },
+    "password": {
+      "editPasswordText": {
+        "label": "${name} needs a password to be edited."
+      },
+      "openPasswordText": {
+        "label": "${name} is password-protected."
+      },
+      "wrongPasswordText": {
+        "label": "Wrong password. Try again."
+      },
+      "passwordField": {
+        "label": "Password"
+      },
+      "openReadOnlyButton": {
+        "label": "Open read-only"
+      },
+      "openButton": {
+        "label": "Open"
+      }
+    },
+    "untested": {
+      "untestedVersionText": {
+        "label": "LibreOffice ${version} is newer than the tested ${tested}: it is used, but it has not been tested with this app."
+      },
+      "dismissButton": {
+        "label": "OK"
+      }
+    },
+    "recovery": {
+      "keptText": {
+        "label": "Unsaved changes to ${name} as of ${time|time:'HH:mm'} were kept when the editor last stopped."
+      },
+      "restoreButton": {
+        "label": "Restore"
+      },
+      "discardButton": {
+        "label": "Discard"
+      }
+    },
+    "readOnly": {
+      "hostText": {
+        "label": "Opened read-only."
+      },
+      "notWritableText": {
+        "label": "Read-only: the file cannot be written."
+      },
+      "lockedByText": {
+        "label": "Read-only: ${holder} has it open."
+      },
+      "lockedText": {
+        "label": "Read-only: another program has it open."
+      },
+      "passwordToModifyText": {
+        "label": "Read-only: opened without the password to edit it."
+      },
+      "passwordProtectedText": {
+        "label": "Read-only: password-protected files are not saved in place."
+      }
+    },
+    "copy": {
+      "saveCopyDialog": {
+        "title": "Save a copy?"
+      },
+      "passwordText": {
+        "label": "${name} is password-protected. The copy is written beside it with the same password. Without the password, anyone who has the copy can open it."
+      },
+      "withoutPasswordButton": {
+        "label": "Save without password"
+      },
+      "withPasswordButton": {
+        "label": "Save with password"
+      }
+    },
+    "conflict": {
+      "deletedText": {
+        "label": "The file was deleted since it was opened."
+      },
+      "changedText": {
+        "label": "The file changed on disk since it was opened."
+      },
+      "keepMineButton": {
+        "label": "Keep mine"
+      },
+      "takeTheirsButton": {
+        "label": "Take theirs"
+      },
+      "fileDeletedText": {
+        "label": "The file was deleted. Saving writes it again at the same path."
+      },
+      "keepMineDialog": {
+        "title": "Keep your version?"
+      },
+      "keepMineText": {
+        "label": "The version of ${name} on disk is replaced by yours; the changes made to it outside this editor are lost."
+      },
+      "replaceButton": {
+        "label": "Replace"
+      }
+    },
+    "stopped": {
+      "stoppedText": {
+        "label": "LibreOffice stopped while showing this document."
+      },
+      "stoppedKeptText": {
+        "label": "LibreOffice stopped while showing this document. The unsaved changes as of ${time|time:'HH:mm'} were kept."
+      },
+      "hangText": {
+        "label": "hang (no answer in ${seconds} s)"
+      },
+      "unknownText": {
+        "label": "unknown"
+      },
+      "restoreButton": {
+        "label": "Restore unsaved changes"
+      },
+      "reopenButton": {
+        "label": "Reopen"
+      },
+      "reopenWithoutButton": {
+        "label": "Reopen without them"
+      }
+    },
+    "failed": {
+      "failedText": {
+        "label": "${name} could not be opened."
+      },
+      "tryAgainButton": {
+        "label": "Try again"
+      }
+    },
+    "find": {
+      "querySearchField": {
+        "hint": "Find"
+      },
+      "notFoundText": {
+        "label": "Not found"
+      },
+      "previousIconButton": {
+        "tooltip": "Previous match"
+      },
+      "nextIconButton": {
+        "tooltip": "Next match"
+      },
+      "closeIconButton": {
+        "tooltip": "Close"
+      }
+    },
+    "status": {
+      "savingText": {
+        "label": "Saving…"
+      },
+      "dialogModeSelect": {
+        "tooltip": "Dialogs"
+      },
+      "windowsOption": {
+        "label": "Dialogs: LibreOffice windows"
+      },
+      "formsOption": {
+        "label": "Dialogs: Forge forms"
+      },
+      "windowsText": {
+        "label": "Dialogs: windows"
+      },
+      "formsText": {
+        "label": "Dialogs: forms"
+      },
+      "zoomSelect": {
+        "tooltip": "Zoom"
+      },
+      "zoomOption": {
+        "label": "${zoom} %"
+      },
+      "fitWidthOption": {
+        "label": "Fit width"
+      },
+      "fitWidthText": {
+        "label": "Fit width (${zoom} %)"
+      },
+      "zoomText": {
+        "label": "${zoom} %"
+      }
+    },
+    "window": {
+      "closeIconButton": {
+        "tooltip": "Close"
+      }
+    },
+    "ribbon": {
+      "tabs": {
+        "homeButton": {
+          "label": "Home"
+        },
+        "insertButton": {
+          "label": "Insert"
+        },
+        "layoutButton": {
+          "label": "Layout"
+        },
+        "reviewButton": {
+          "label": "Review"
+        },
+        "viewButton": {
+          "label": "View"
+        },
+        "dataButton": {
+          "label": "Data"
+        }
+      },
+      "groups": {
+        "clipboardText": {
+          "label": "Clipboard"
+        },
+        "zoomText": {
+          "label": "Zoom"
+        },
+        "fontText": {
+          "label": "Font"
+        },
+        "paragraphText": {
+          "label": "Paragraph"
+        },
+        "stylesText": {
+          "label": "Styles"
+        },
+        "editingText": {
+          "label": "Editing"
+        },
+        "insertText": {
+          "label": "Insert"
+        },
+        "headerFooterText": {
+          "label": "Header & Footer"
+        },
+        "pageText": {
+          "label": "Page"
+        },
+        "proofingText": {
+          "label": "Proofing"
+        },
+        "changesText": {
+          "label": "Changes"
+        },
+        "showText": {
+          "label": "Show"
+        },
+        "alignmentText": {
+          "label": "Alignment"
+        },
+        "numberText": {
+          "label": "Number"
+        },
+        "cellsText": {
+          "label": "Cells"
+        },
+        "sheetText": {
+          "label": "Sheet"
+        },
+        "sortFilterText": {
+          "label": "Sort & Filter"
+        },
+        "slidesText": {
+          "label": "Slides"
+        }
+      },
+      "controls": {
+        "pasteIconButton": {
+          "tooltip": "Paste"
+        },
+        "cutIconButton": {
+          "tooltip": "Cut"
+        },
+        "copyIconButton": {
+          "tooltip": "Copy"
+        },
+        "fontNameSelect": {
+          "tooltip": "Font"
+        },
+        "fontSizeSelect": {
+          "tooltip": "Size"
+        },
+        "boldIconButton": {
+          "tooltip": "Bold"
+        },
+        "italicIconButton": {
+          "tooltip": "Italic"
+        },
+        "underlineIconButton": {
+          "tooltip": "Underline"
+        },
+        "strikethroughIconButton": {
+          "tooltip": "Strikethrough"
+        },
+        "superscriptIconButton": {
+          "tooltip": "Superscript"
+        },
+        "subscriptIconButton": {
+          "tooltip": "Subscript"
+        },
+        "fontColourIconButton": {
+          "tooltip": "Font colour"
+        },
+        "fontColourMenuIconButton": {
+          "tooltip": "Font colour: more colours"
+        },
+        "alignLeftIconButton": {
+          "tooltip": "Align left"
+        },
+        "alignCentreIconButton": {
+          "tooltip": "Centre"
+        },
+        "alignRightIconButton": {
+          "tooltip": "Align right"
+        },
+        "justifyIconButton": {
+          "tooltip": "Justified"
+        },
+        "bulletsIconButton": {
+          "tooltip": "Bullets"
+        },
+        "numberingIconButton": {
+          "tooltip": "Numbering"
+        },
+        "paragraphDialogIconButton": {
+          "tooltip": "Paragraph…"
+        },
+        "findIconButton": {
+          "tooltip": "Find & Replace…"
+        },
+        "hyperlinkIconButton": {
+          "tooltip": "Hyperlink…"
+        },
+        "zoomOutIconButton": {
+          "tooltip": "Zoom out"
+        },
+        "zoomInIconButton": {
+          "tooltip": "Zoom in"
+        },
+        "spellingIconButton": {
+          "tooltip": "Spelling…"
+        },
+        "highlightIconButton": {
+          "tooltip": "Highlighting"
+        },
+        "highlightMenuIconButton": {
+          "tooltip": "Highlighting: more colours"
+        },
+        "clearFormattingIconButton": {
+          "tooltip": "Clear formatting"
+        },
+        "characterDialogIconButton": {
+          "tooltip": "Character…"
+        },
+        "indentMoreIconButton": {
+          "tooltip": "Increase indent"
+        },
+        "indentLessIconButton": {
+          "tooltip": "Decrease indent"
+        },
+        "lineSpacingSelect": {
+          "tooltip": "Line spacing"
+        },
+        "paragraphStyleSelect": {
+          "tooltip": "Paragraph style"
+        },
+        "imageIconButton": {
+          "tooltip": "Image…"
+        },
+        "pageBreakIconButton": {
+          "tooltip": "Page break"
+        },
+        "specialCharacterIconButton": {
+          "tooltip": "Special character…"
+        },
+        "pageNumberIconButton": {
+          "tooltip": "Page number"
+        },
+        "headerIconButton": {
+          "tooltip": "Header"
+        },
+        "footerIconButton": {
+          "tooltip": "Footer"
+        },
+        "pageStyleIconButton": {
+          "tooltip": "Page style…"
+        },
+        "orientationIconButton": {
+          "tooltip": "Orientation"
+        },
+        "wordCountIconButton": {
+          "tooltip": "Word count…"
+        },
+        "trackChangesIconButton": {
+          "tooltip": "Track changes"
+        },
+        "acceptChangeIconButton": {
+          "tooltip": "Accept change"
+        },
+        "rejectChangeIconButton": {
+          "tooltip": "Reject change"
+        },
+        "formattingMarksIconButton": {
+          "tooltip": "Formatting marks"
+        },
+        "webLayoutIconButton": {
+          "tooltip": "Web layout"
+        },
+        "printLayoutIconButton": {
+          "tooltip": "Print layout"
+        },
+        "backgroundColourIconButton": {
+          "tooltip": "Background colour"
+        },
+        "backgroundColourMenuIconButton": {
+          "tooltip": "Background colour: more colours"
+        },
+        "alignTopIconButton": {
+          "tooltip": "Align top"
+        },
+        "alignMiddleIconButton": {
+          "tooltip": "Align middle"
+        },
+        "alignBottomIconButton": {
+          "tooltip": "Align bottom"
+        },
+        "wrapTextIconButton": {
+          "tooltip": "Wrap text"
+        },
+        "numberStandardIconButton": {
+          "tooltip": "General"
+        },
+        "numberCurrencyIconButton": {
+          "tooltip": "Currency"
+        },
+        "numberPercentIconButton": {
+          "tooltip": "Percent"
+        },
+        "decimalsMoreIconButton": {
+          "tooltip": "Add decimal place"
+        },
+        "decimalsLessIconButton": {
+          "tooltip": "Delete decimal place"
+        },
+        "formatCellsIconButton": {
+          "tooltip": "Format Cells…"
+        },
+        "insertRowsIconButton": {
+          "tooltip": "Insert rows below"
+        },
+        "insertColumnsIconButton": {
+          "tooltip": "Insert columns right"
+        },
+        "deleteRowsIconButton": {
+          "tooltip": "Delete rows"
+        },
+        "deleteColumnsIconButton": {
+          "tooltip": "Delete columns"
+        },
+        "functionIconButton": {
+          "tooltip": "Function…"
+        },
+        "chartIconButton": {
+          "tooltip": "Chart…"
+        },
+        "commentIconButton": {
+          "tooltip": "Comment"
+        },
+        "freezePanesIconButton": {
+          "tooltip": "Freeze panes"
+        },
+        "rowHeightIconButton": {
+          "tooltip": "Row height…"
+        },
+        "columnWidthIconButton": {
+          "tooltip": "Column width…"
+        },
+        "insertSheetIconButton": {
+          "tooltip": "Insert sheet…"
+        },
+        "deleteSheetIconButton": {
+          "tooltip": "Delete sheet…"
+        },
+        "renameSheetIconButton": {
+          "tooltip": "Rename sheet…"
+        },
+        "sortAscendingIconButton": {
+          "tooltip": "Sort ascending"
+        },
+        "sortDescendingIconButton": {
+          "tooltip": "Sort descending"
+        },
+        "sortDialogIconButton": {
+          "tooltip": "Sort…"
+        },
+        "autoFilterIconButton": {
+          "tooltip": "AutoFilter"
+        },
+        "validityIconButton": {
+          "tooltip": "Validity…"
+        },
+        "gridLinesIconButton": {
+          "tooltip": "Grid lines"
+        },
+        "headersIconButton": {
+          "tooltip": "Headers"
+        },
+        "newSlideIconButton": {
+          "tooltip": "New slide"
+        },
+        "duplicateSlideIconButton": {
+          "tooltip": "Duplicate slide"
+        },
+        "slideLayoutSelect": {
+          "tooltip": "Layout"
+        },
+        "textBoxIconButton": {
+          "tooltip": "Text box"
+        },
+        "tableIconButton": {
+          "tooltip": "Table…"
+        }
+      },
+      "layouts": {
+        "blankOption": {
+          "label": "Blank"
+        },
+        "titleSlideOption": {
+          "label": "Title slide"
+        },
+        "titleContentOption": {
+          "label": "Title, content"
+        },
+        "titleTwoContentsOption": {
+          "label": "Title, 2 contents"
+        },
+        "titleOnlyOption": {
+          "label": "Title only"
+        },
+        "centredTextOption": {
+          "label": "Centred text"
+        }
+      },
+      "colourPicker": {
+        "automaticButton": {
+          "label": "Automatic"
+        },
+        "recentText": {
+          "label": "Recent"
+        },
+        "customColourButton": {
+          "label": "Custom colour…"
+        }
+      }
+    },
+    "errors": {
+      "startFailedMessage": {
+        "text": "LibreOffice could not be started: ${error}"
+      },
+      "missingFileMessage": {
+        "text": "${name} does not exist"
+      },
+      "noWorkingCopyMessage": {
+        "text": "${name} has no path on this machine, and the editor has no folder for a working copy."
+      },
+      "protocolMessage": {
+        "text": "The helper speaks another protocol: ${error}"
+      },
+      "noPasswordMessage": {
+        "text": "${name} could not be opened: no password was given."
+      },
+      "openFailedMessage": {
+        "text": "${name} could not be opened: ${error}"
+      },
+      "stoppedOpeningMessage": {
+        "text": "LibreOffice stopped while opening ${name} (${exit})."
+      }
+    },
+    "notices": {
+      "windowDialogsMessage": {
+        "text": "This LibreOffice shows its dialogs only as windows."
+      },
+      "commandFailedMessage": {
+        "text": "LibreOffice could not run ${command}."
+      },
+      "windowsClosedMessage": {
+        "text": "LibreOffice's dialogs are closed while ${name} is read-only."
+      },
+      "readOnlySaveMessage": {
+        "text": "${name} is read-only. Use Save as copy."
+      },
+      "saveFailedMessage": {
+        "text": "${name} could not be saved: ${error}"
+      },
+      "copyFailedMessage": {
+        "text": "The copy could not be written: ${error}"
+      },
+      "copySavedMessage": {
+        "text": "Saved a copy as ${name}."
+      },
+      "reloadedMessage": {
+        "text": "${name} changed on disk and was reloaded."
+      },
+      "helperStoppedMessage": {
+        "text": "LibreOffice stopped"
+      },
+      "unknownErrorMessage": {
+        "text": "unknown error"
+      }
+    }
+  },
+  "tom_office_zetaoffice": {
+    "common": {
+      "notPermittedText": {
+        "label": "You may not change this"
+      }
+    },
+    "download": {
+      "browserText": {
+        "label": "ZetaOffice runs LibreOffice in this browser. To open ${name} the browser loads it from cdn.zetaoffice.net, about ${size|number:'0.0'} MB, and keeps it in its cache. It needs about 3 GB of memory."
+      },
+      "machineText": {
+        "label": "ZetaOffice runs LibreOffice in the browser engine. Its files are downloaded once from cdn.zetaoffice.net and kept on this machine: ${size|number:'0.0'} MB."
+      },
+      "damagedText": {
+        "label": "The cached files are damaged (${reason}); they are downloaded again."
+      },
+      "loadButton": {
+        "label": "Load ZetaOffice (${size|number:'0.0'} MB)"
+      },
+      "downloadButton": {
+        "label": "Download ${size|number:'0.0'} MB"
+      },
+      "progressText": {
+        "label": "Downloading ZetaOffice… ${received|number:'0.0'} of ${total|number:'0.0'} MB"
+      }
+    },
+    "file": {
+      "downloadInsteadButton": {
+        "label": "Download ${name} instead"
+      },
+      "downloadButton": {
+        "label": "Download ${name}"
+      }
+    },
+    "busy": {
+      "busyText": {
+        "label": "Another ZetaOffice tab is open. ZetaOffice runs in one tab at a time: close the other one first."
+      }
+    },
+    "processGone": {
+      "processGoneText": {
+        "label": "The system ended the web content process that showed this document. Unsaved changes are lost."
+      },
+      "reopenButton": {
+        "label": "Reopen"
+      }
+    },
+    "failed": {
+      "failedText": {
+        "label": "ZetaOffice failed."
+      },
+      "tryAgainButton": {
+        "label": "Try again"
+      }
+    },
+    "starting": {
+      "startingText": {
+        "label": "Starting ZetaOffice for ${name}… ${seconds} s"
+      },
+      "firstStartText": {
+        "label": "The first start compiles 160 MB of WebAssembly; it can take up to three minutes."
+      }
+    },
+    "status": {
+      "runningMessage": {
+        "text": "ZetaOffice is running"
+      }
+    },
+    "reasons": {
+      "stackMessage": {
+        "text": "ZetaOffice ran out of stack space on this document, a limit of the web engine it runs in. The LibreOffice editor (Open With) handles it."
+      },
+      "noReasonMessage": {
+        "text": "ZetaOffice gave no reason."
+      },
+      "reportedMessage": {
+        "text": "ZetaOffice reported: ${message}"
+      }
+    },
+    "errors": {
+      "checkFailedMessage": {
+        "text": "The ZetaOffice files could not be checked: ${error}"
+      },
+      "incompleteMessage": {
+        "text": "The download is incomplete: ${reason}"
+      },
+      "downloadFailedMessage": {
+        "text": "ZetaOffice could not be downloaded: ${error}"
+      },
+      "missingFileMessage": {
+        "text": "${name} does not exist."
+      },
+      "startTimeoutMessage": {
+        "text": "ZetaOffice did not show the document in ${minutes} minutes."
+      },
+      "startFailedMessage": {
+        "text": "ZetaOffice could not be started: ${error}"
+      },
+      "notIsolatedMessage": {
+        "text": "ZetaOffice needs a cross-origin isolated page (the server must send Cross-Origin-Opener-Policy: same-origin and Cross-Origin-Embedder-Policy: require-corp): ${error}"
+      },
+      "scriptFailedMessage": {
+        "text": "ZetaOffice could not be loaded from ${folder}: ${error}"
+      },
+      "openFailedMessage": {
+        "text": "${name} could not be opened: ${reason}"
+      },
+      "couldNotStartMessage": {
+        "text": "ZetaOffice could not start: ${error}"
+      },
+      "outOfMemoryMessage": {
+        "text": "ZetaOffice ran out of memory on ${name} (it needs about 3 GB). Unsaved changes are lost."
+      },
+      "stoppedMessage": {
+        "text": "ZetaOffice stopped while showing ${name}: ${reason} Unsaved changes are lost."
+      }
+    },
+    "notices": {
+      "readOnlySwitchFailedMessage": {
+        "text": "${name} could not be switched to read-only: ${error}"
+      },
+      "editingSwitchFailedMessage": {
+        "text": "${name} could not be switched back to editing: ${error}"
+      },
+      "readOnlyNotSwitchedMessage": {
+        "text": "${name} could not be switched to read-only."
+      },
+      "editingNotSwitchedMessage": {
+        "text": "${name} could not be switched back to editing."
+      },
+      "fileDownloadFailedMessage": {
+        "text": "${name} could not be downloaded: ${error}"
+      },
+      "saveTimeoutMessage": {
+        "text": "${name} could not be saved: ZetaOffice did not answer in ${seconds} s."
+      },
+      "copyFailedMessage": {
+        "text": "The copy could not be written: ${reason}"
+      },
+      "saveFailedMessage": {
+        "text": "${name} could not be saved: ${reason} The file on disk is unchanged and your changes are still in this tab."
+      },
+      "conflictMessage": {
+        "text": "${name} changed on disk since it was opened; it was not overwritten."
+      },
+      "copyNoAnswerMessage": {
+        "text": "The copy could not be written: no answer."
+      },
+      "reloadedMessage": {
+        "text": "${name} changed on disk and was reloaded."
+      },
+      "processGoneMessage": {
+        "text": "The web content process showing ${name} was ended by the system; unsaved changes are lost."
+      }
+    }
+  },
+  "tom_tool_installer_ui": {
+    "common": {
+      "notPermittedText": {
+        "label": "You may not change this"
+      },
+      "elevation": {
+        "noneText": {
+          "label": "Runs as you; no administrator rights are asked for."
+        },
+        "installerRaisesText": {
+          "label": "Runs as you; the installer asks for administrator rights (a Windows security prompt)."
+        },
+        "elevatedShellText": {
+          "label": "Needs administrator rights: it must run in a PowerShell started as administrator."
+        },
+        "pkexecText": {
+          "label": "Needs administrator rights: the system asks for your password (pkexec) before each command."
+        }
+      }
+    },
+    "installHelp": {
+      "notFound": {
+        "titleText": {
+          "label": "LibreOffice is not installed."
+        },
+        "whyText": {
+          "label": "The office editor shows and edits documents with an installed LibreOffice ${minimum} or newer. None was found in the usual places on ${platform}."
+        }
+      },
+      "tooOld": {
+        "titleText": {
+          "label": "LibreOffice ${version} is older than ${minimum}."
+        },
+        "whyText": {
+          "label": "The office editor shows and edits documents with an installed LibreOffice ${minimum} or newer. Older versions open some documents wrongly or not at all. Install a newer one."
+        }
+      },
+      "unusablePath": {
+        "titleText": {
+          "label": "The LibreOffice path you set cannot be used."
+        },
+        "whyText": {
+          "label": "%{if ${path}}${path}: %{endif}%{if ${reason}}${reason}%{else}It is not a LibreOffice.%{endif} Choose another path in the settings, or install LibreOffice."
+        }
+      },
+      "damaged": {
+        "titleText": {
+          "label": "LibreOffice at ${path} cannot be used."
+        },
+        "whyText": {
+          "label": "%{if ${reason}}${reason} %{endif}Installing it again may help."
+        }
+      },
+      "quarantined": {
+        "titleText": {
+          "label": "LibreOffice has not been opened yet. Open it once from Finder to confirm it."
+        }
+      },
+      "ready": {
+        "titleText": {
+          "label": "LibreOffice ${version} is ready."
+        },
+        "untestedText": {
+          "label": "LibreOffice ${version} is newer than the tested ${tested}: it is used, but it has not been tested with this app."
+        }
+      },
+      "routesText": {
+        "label": "Install LibreOffice on ${platform}"
+      },
+      "route": {
+        "installsText": {
+          "label": "Installs ${installs}."
+        },
+        "hashText": {
+          "label": "Checked against its SHA-256: ${hashUrl}"
+        },
+        "unavailableText": {
+          "label": "Needs ${manager}, which was not found on this computer%{if ${homepage}} (${homepage})%{endif}."
+        }
+      },
+      "installButton": {
+        "label": "Install with ${route}"
+      },
+      "downloadPageButton": {
+        "label": "Open the download page"
+      },
+      "checkAgainButton": {
+        "label": "Check again"
+      }
+    },
+    "run": {
+      "runningText": {
+        "label": "Installing with ${route}…"
+      },
+      "finishedText": {
+        "label": "The install with ${route} finished. Choose Check again to use ${tool}."
+      },
+      "failedText": {
+        "label": "The install with ${route} failed (exit ${exitCode})%{if ${message}}: ${message}%{endif}. Check again, or try another route."
+      },
+      "stopButton": {
+        "label": "Stop"
+      }
+    },
+    "confirm": {
+      "installDialog": {
+        "title": "Install ${tool} with ${route}?"
+      },
+      "publisherText": {
+        "label": "${tool} ${version} is published by ${publisher}."
+      },
+      "termsText": {
+        "label": "It is used under ${terms}: ${notice}"
+      },
+      "readTermsButton": {
+        "label": "Read the terms"
+      },
+      "installsText": {
+        "label": "It installs: ${installs}."
+      },
+      "downloadText": {
+        "label": "This downloads ${file}, checks its SHA-256 against ${hashUrl}, unpacks it and runs:"
+      },
+      "runsText": {
+        "label": "This runs:"
+      },
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "acceptButton": {
+        "label": "Accept and install"
+      }
+    },
+    "reasons": {
+      "noBundleFoundMessage": {
+        "text": "No LibreOffice.app in the installation folders or Spotlight."
+      },
+      "noProgramFolderFoundMessage": {
+        "text": "No LibreOffice program folder in ${folders}%{if ${registry}}, the registry%{endif} or on PATH."
+      },
+      "nothingAtPathMessage": {
+        "text": "Nothing at ${path}."
+      },
+      "infoPlistMissingMessage": {
+        "text": "Contents/Info.plist is missing."
+      },
+      "noVersionMessage": {
+        "text": "Info.plist has no CFBundleShortVersionString."
+      },
+      "notLibreOfficeMessage": {
+        "text": "${path} is not a LibreOffice bundle (identifier ${identifier})."
+      },
+      "incompleteMessage": {
+        "text": "The bundle is incomplete: ${missing} missing."
+      },
+      "notProgramFolderMessage": {
+        "text": "${path} is not a LibreOffice program folder: ${missing} missing."
+      },
+      "intelOnAppleSiliconMessage": {
+        "text": "Intel build on an Apple Silicon Mac."
+      },
+      "wrongArchitectureMessage": {
+        "text": "LibreOffice is built for ${architectures}, this Mac is ${machine}."
+      },
+      "codesignFailedMessage": {
+        "text": "Its signature does not verify (codesign --verify): ${output}"
+      },
+      "versionTimedOutMessage": {
+        "text": "soffice --version did not answer in ${seconds} s."
+      },
+      "versionFailedMessage": {
+        "text": "soffice --version failed (exit ${exitCode}): ${output}"
+      },
+      "noReportedVersionMessage": {
+        "text": "soffice reports no version: ${output}"
+      },
+      "versionMismatchMessage": {
+        "text": "soffice reports ${reported}, ${source} says ${expected}: ${output}"
+      }
+    }
+  },
   "tom_website_editor": {
     "module": {
       "nameText": {

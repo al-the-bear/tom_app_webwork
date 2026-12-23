@@ -69,16 +69,10 @@ const _notYetMounted = <String, String>{
   'tom_md_review':
       'no texts of its own: its refusal is tom_md_editor\'s '
       '(05d_woneb19 checked)',
-  'tom_office_editor': '05d_woneb13',
-  'tom_office_zetaoffice': '05d_woneb13',
-  'tom_pdf_editor': '05d_woneb13',
-  'tom_pdf_pdfium': '05d_woneb13',
-  'tom_pdf_pdfjs': '05d_woneb13',
   'tom_specs_editor':
       'the TomSpecs application; Webforge shows only its SpecFileEditor, '
       'whose texts are tom_specs_document_editor\'s (mounted)',
   'tom_text_highlight': 'the sweep 11_woneb0',
-  'tom_tool_installer_ui': 'the sweep 11_woneb0',
   'tom_ui_controls': '05d_woneb14',
   'tom_ui_support':
       'no texts of its own: its notices show what the caller passes '
