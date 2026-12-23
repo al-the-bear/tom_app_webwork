@@ -177,7 +177,9 @@ void main() {
       await tester.tap(find.byKey(const Key('tom-token-confirm')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('tom-signed-in')), findsOneWidget);
-      expect(find.text('github.com'), findsWidgets);
+      // The host as a value: the indicator words it through its texts, and
+      // the browser suite installs none (test/flutter_test_config.dart).
+      expect(signIn.signedIn?.host, 'github.com');
 
       // Open through the root's own action: the location picker (GitHub or a
       // git server), the locator dialog, then the shell's open flow, then the
