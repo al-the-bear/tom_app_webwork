@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- Takes `tom_todo_model ^8.0.0`, so the Webwork applications resolve on todo model 8 again (webwork todomodel8). No code named the retired `TomTodoScope.project`.
 - Attachments open through the platform's handler and save through the native save panel; a file dropped on a tab becomes a section (`tom_webwork_file_drop`); the `tom_webwork_ui` texts are mounted (webwork 05a_woneb14).
 - `tom_annotations_ui` mounted (`tom-resources:`): the annotation panel,
   the migration panel and the indicator read their texts there; the
