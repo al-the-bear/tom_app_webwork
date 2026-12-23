@@ -1586,9 +1586,6 @@
       "images": {
         "insertImageDialog": {}
       },
-      "installHelp": {
-        "installButton": {}
-      },
       "missingLibreOffice": {
         "chooseLibreOfficeButton": {},
         "openAlternativeButton": {}
