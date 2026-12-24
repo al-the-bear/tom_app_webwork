@@ -1121,7 +1121,7 @@ packages:
       path: "../../tom_ai/modules/tom_ai_trail_ui"
       relative: true
     source: path
-    version: "0.3.0"
+    version: "0.3.1"
   tom_analyzer_shared:
     dependency: "direct dev"
     description:
@@ -1199,10 +1199,10 @@ packages:
     dependency: "direct main"
     description:
       name: tom_core_agentic
-      sha256: "4edfdfa7490d3eeba855fb5dd9c5c4b2efef92f8942f460f20cfd38fe42b2be6"
+      sha256: "2c869391dd202ad6311abbb0636819a56469d96c570b631974af58003740d8a1"
       url: "https://pub.dev"
     source: hosted
-    version: "5.0.0"
+    version: "5.0.1"
   tom_core_kernel:
     dependency: transitive
     description:
@@ -1411,10 +1411,10 @@ packages:
     dependency: transitive
     description:
       name: tom_llm
-      sha256: ee27425dd5b27a21afa0709c3438dffd40f17e46ed37bbecd8365b718d2e936c
+      sha256: "748197605b06400b1d71d9f98b23dab8b4a5c3310b1eaca2fcccdfe6678a7bb8"
       url: "https://pub.dev"
     source: hosted
-    version: "0.2.0"
+    version: "0.2.1"
   tom_query:
     dependency: transitive
     description:
@@ -1508,17 +1508,17 @@ packages:
     dependency: transitive
     description:
       name: tom_tool_installer
-      sha256: "591b28f7d82c6b9274adb943ca5c119bce095d0535c0e2eff919707e11e2cc36"
+      sha256: "44e6492da4e9c60920f59eaa1b948bf28b0c5e49db219393479f5c3cc3ddfa22"
       url: "https://pub.dev"
     source: hosted
-    version: "0.4.0"
+    version: "0.4.1"
   tom_tool_installer_ui:
     dependency: transitive
     description:
       path: "../../tom_ai/modules/tom_tool_installer_ui"
       relative: true
     source: path
-    version: "0.3.0"
+    version: "0.3.1"
   tom_ui_controls:
     dependency: transitive
     description:
