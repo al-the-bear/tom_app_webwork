@@ -1429,7 +1429,7 @@ packages:
       path: "../../tom_ai/modules_forge/tom_dart_editor"
       relative: true
     source: path
-    version: "0.2.0"
+    version: "0.2.1"
   tom_dcli:
     dependency: transitive
     description:
