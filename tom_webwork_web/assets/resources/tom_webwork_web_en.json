@@ -3084,6 +3084,45 @@
       "installRunningMessage": {
         "text": "An install is already running."
       },
+      "serverScriptNotFoundMessage": {
+        "text": "The AI server script was not found at \"${path}\". Set ${envVar} to an installed server's script or configure the path in the settings, or run npm ci --omit=dev in tom_core_agentic/node."
+      },
+      "configDirFailedMessage": {
+        "text": "Could not start the standalone AI server: no private configuration directory could be made for the AI key (${error}). Check that the app's data directory can be written to."
+      },
+      "serverNoPortMessage": {
+        "text": "The standalone AI server announced no port."
+      },
+      "serverUnreadableReadyLineMessage": {
+        "text": "The standalone AI server sent an unreadable ready line (${error})."
+      },
+      "serverClosedWhileStartingMessage": {
+        "text": "The standalone AI transport was closed while its server was starting."
+      },
+      "serverExitedMessage": {
+        "text": "The standalone AI server exited with code ${exitCode} before it was ready.%{if ${output}} Its last output: ${output|join:'; '}%{else} It wrote nothing to stderr.%{endif}"
+      },
+      "serverStartTimeoutMessage": {
+        "text": "The standalone AI server did not become ready within ${seconds} s."
+      },
+      "notConnectedMessage": {
+        "text": "The AI transport ${transport} is not connected."
+      },
+      "vsCodeNotServingMessage": {
+        "text": "VS Code is not serving AI on ${host}:${minPort}–${maxPort}. The CLI server does not start with the editor, so this is the ordinary state of a running VS Code: use the Tom extension's \"Start CLI Server\" command in the window you want — or open a window first, if none is running."
+      },
+      "vsCodeWorkspaceNotFoundMessage": {
+        "text": "No VS Code CLI server on ${host}:${minPort}–${maxPort} reports the workspace \"${workspace}\". A window reports the name of its .code-workspace file without the extension, which is often not the name of its folder."
+      },
+      "vsCodeWorkspaceAmbiguousMessage": {
+        "text": "${count} VS Code windows report the workspace \"${workspace}\" (ports ${ports|join}). AI is using ${port}. A pin names a workspace, not a window, so two windows with the same workspace open cannot be told apart — every one of them reaches the same Anthropic account, so this changes nothing unless you meant a particular window."
+      },
+      "serverConnectFailedMessage": {
+        "text": "Could not connect to the AI server on ${host}:${port}, which answered moments ago. Try again; if it keeps failing, restart what runs it — the VS Code window for the hosted server, this app for the standalone one."
+      },
+      "noServerReachableMessage": {
+        "text": "No AI server could be reached."
+      },
       "nodeFindings": {
         "absentMessage": {
           "text": "\"${path}\" does not exist%{if ${setting}} (the Node.js path setting)%{endif}"
@@ -4823,6 +4862,115 @@
     "ai": {
       "notConfiguredText": {
         "label": "AI is not configured in this build."
+      },
+      "install": {
+        "titleText": {
+          "label": "Install the AI server"
+        },
+        "explanationText": {
+          "label": "Webwork's AI runs on Anthropic's Claude Agent SDK. The SDK is proprietary software under Anthropic's terms, so Webwork does not ship it. Install downloads it with npm from the npm registry into this app's data folder — about 280 MB, once. It needs Node.js 20 or newer, and an Anthropic credential to answer prompts."
+        },
+        "linkLeadText": {
+          "label": "What is installed, under which terms, and how to remove it:"
+        },
+        "copyLinkText": {
+          "label": "Copy the link"
+        },
+        "failedText": {
+          "label": "The install failed: ${reason}"
+        },
+        "doneAvailableText": {
+          "label": "Installed. AI is available."
+        },
+        "doneUnavailableText": {
+          "label": "Installed.%{if ${reason}} ${reason}%{endif}"
+        },
+        "closeText": {
+          "label": "Close"
+        },
+        "notNowText": {
+          "label": "Not now"
+        },
+        "installingText": {
+          "label": "Installing…"
+        },
+        "tryAgainText": {
+          "label": "Try again"
+        },
+        "installText": {
+          "label": "Install"
+        },
+        "crashText": {
+          "label": "The install failed unexpectedly: ${type}."
+        }
+      },
+      "settings": {
+        "headingText": {
+          "label": "AI"
+        },
+        "rescanText": {
+          "label": "Look for VS Code windows again"
+        },
+        "useText": {
+          "label": "Use AI"
+        },
+        "enabledText": {
+          "label": "AI actions are offered where a backend can serve them."
+        },
+        "disabledText": {
+          "label": "Every AI action is hidden, whether or not one is reachable."
+        },
+        "folderRuleText": {
+          "label": "Rule set here."
+        },
+        "folderInheritsText": {
+          "label": "No rule here; follows the folder that contains it."
+        },
+        "anyWindowText": {
+          "label": "Whichever VS Code window answers"
+        },
+        "anyWindowHintText": {
+          "label": "Right when only one window runs a CLI server."
+        },
+        "portsText": {
+          "label": "Answering on ports ${ports|join} — two windows, and a pin cannot tell them apart"
+        },
+        "portText": {
+          "label": "Answering on port ${port}"
+        },
+        "staleText": {
+          "label": "Not answering now. Kept, because settings are often edited with the editor closed — but AI will be unavailable until a window reports this workspace."
+        },
+        "noWindowText": {
+          "label": "No VS Code window is answering"
+        },
+        "noWindowHintText": {
+          "label": "The CLI server does not start with the editor: run the Tom extension's \"Start CLI Server\" command in the window you want to use, then look again."
+        },
+        "nodeHeadingText": {
+          "label": "Node.js for the AI server"
+        },
+        "nodeHintText": {
+          "label": "Found automatically: PATH, nvm, Homebrew, /usr/local — or a path to node"
+        },
+        "nodePickText": {
+          "label": "Choose the node executable"
+        },
+        "nodeDiscoverText": {
+          "label": "Discover"
+        },
+        "nodeFoundText": {
+          "label": "Node.js found"
+        },
+        "nodeMissingText": {
+          "label": "No Node.js ${floor} or newer found"
+        },
+        "unsavedText": {
+          "label": "This choice is not saved"
+        },
+        "unsavedHintText": {
+          "label": "It applies now, but there is nowhere to keep it until this workspace has a key for its settings file."
+        }
       }
     }
   }
