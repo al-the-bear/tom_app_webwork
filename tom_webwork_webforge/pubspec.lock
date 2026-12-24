@@ -2065,10 +2065,10 @@ packages:
     dependency: transitive
     description:
       name: tom_github_api
-      sha256: "95550eaf3475a46c7291b084f3d3467e94154e118fe91c2ff7b586bcef192d6b"
+      sha256: "40d62eed8b63f9c66fcab5a6df549b3c9f00fc451265c4f4ba5b1c048721992e"
       url: "https://pub.dev"
     source: hosted
-    version: "1.7.0"
+    version: "1.8.0"
   tom_highlight_js:
     dependency: transitive
     description:
