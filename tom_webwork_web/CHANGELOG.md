@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- The root ships the time-zone database the browser fetches at startup (`web/packages/timezone/data/latest.tzf`, the locked `timezone` version's, held equal by WEBTZDB1-1/-2); the web build checks the built page carries it, and the Chrome suite that startup sets the reader's zone (WEBTZDB1-B1/-B2) (webwork webtzdb1).
 - The analyzer pin moves from 14.7.0 to 14.8.0 with `tom_webwork_views`, and the script-editor summary bundles (`assets/summaries/sdk_summary.sum`, `webwork-script/packages.sum`) are rebuilt with it on Flutter 3.47.9: the bundler refused an app on another analyzer, and WONEPRPD143-B1 found the committed bundles stale (webwork wwbundles1).
 - Attachments open in a new tab and save as a download; a file dropped on a tab becomes a section (`tom_webwork_file_drop`); the `tom_webwork_ui` texts are mounted (webwork 05a_woneb14).
 - `tom_storage_ui` mounted (`tom-resources:`): the location picker, the

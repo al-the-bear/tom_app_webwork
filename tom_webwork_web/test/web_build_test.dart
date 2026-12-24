@@ -39,6 +39,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:timezone/timezone.dart' show tzDataDefaultFilename;
 
 void main() {
   group('WONECODEPRPC19 the browser root compiles for the browser', () {
@@ -66,24 +67,24 @@ void main() {
 
     final skip = skipReason();
 
-    test('WONECODEPRPC19-01: flutter build web --release succeeds [0803]',
-        () async {
+    test('WONECODEPRPC19-01: flutter build web --release succeeds [0803]', () async {
       // The real application, not core's dart2js-linkability guard. That guard
       // (`wonecodeprpb3`) stops at `tom_webwork_core`'s default entry point; the
       // shell pulls in `appflowy_editor`, `pluto_grid` and `table_calendar`, and
       // a content view that stops linking for the browser is invisible to
       // anything that stops at core. This is the finding-detector the root
       // exists to be.
-      final result = await Process.run(
-        flutter!,
-        const ['build', 'web', '--release'],
-        workingDirectory: Directory.current.absolute.path,
-      );
+      final result = await Process.run(flutter!, const [
+        'build',
+        'web',
+        '--release',
+      ], workingDirectory: Directory.current.absolute.path);
 
       expect(
         result.exitCode,
         0,
-        reason: 'flutter build web failed for tom_webwork_web, so constraint 2 '
+        reason:
+            'flutter build web failed for tom_webwork_web, so constraint 2 '
             "— web as a supported platform — no longer holds for the product "
             'rather than merely for core. The compiler names the offending '
             'library and the import chain that reached it, which is the entire '
@@ -96,8 +97,24 @@ void main() {
       expect(
         File('build/web/main.dart.js').existsSync(),
         isTrue,
-        reason: 'flutter build web reported success but produced no '
+        reason:
+            'flutter build web reported success but produced no '
             'main.dart.js — the build did not actually compile anything',
+      );
+
+      // webtzdb1: the time-zone database the browser fetches at startup
+      // (`packages/timezone/data/<tzDataDefaultFilename>`, relative to the
+      // page) is in the built page, copied from web/.
+      final database = File(
+        'build/web/packages/timezone/data/$tzDataDefaultFilename',
+      );
+      expect(
+        database.existsSync() && database.lengthSync() > 0,
+        isTrue,
+        reason:
+            'the built page carries no time-zone database at '
+            '${database.path}: startup would fail to set the reader\'s zone '
+            '(test/webtzdb1_timezone_database_test.dart names the copy)',
       );
     }, skip: skip);
   });

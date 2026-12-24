@@ -233,6 +233,24 @@ root's and held to a fresh build by the same test. The package's suite runs
 `flutter build web --release` with the editor linked, which is the web build
 D33 §3.6 requires.
 
+## The time-zone database
+
+Before its first widget the root sets the reader's time zone
+(`webworkSetReaderTimeZone`), and Tom Core's `tomSetupTimezones` fetches the
+IANA database in a browser: `packages/timezone/data/latest.tzf`, relative to
+the page (`timezone`'s `tzDataDefaultFilename`). `timezone` is a pure-Dart
+package and declares no Flutter assets, so the root ships the file in
+`web/packages/timezone/data/`, which `flutter build web` copies to the page's
+root; without it startup fails before the first frame.
+
+It stays current through `test/webtzdb1_timezone_database_test.dart`: the
+shipped file must equal, byte for byte, the one of the `timezone` version the
+lock resolves, under the file name that version fetches. After a `timezone`
+upgrade the test fails and names the `cp` command that copies it again.
+`test/web_build_test.dart` checks the built page carries it, and
+`test/browser/webtzdb1_reader_zone_test.dart` that startup sets the zone in
+Chrome and a time formats in it.
+
 ## Building
 
 ```bash
