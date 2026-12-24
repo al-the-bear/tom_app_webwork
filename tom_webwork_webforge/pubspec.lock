@@ -2113,7 +2113,7 @@ packages:
       path: "../../tom_ai/modules_forge/tom_md_browser_editor"
       relative: true
     source: path
-    version: "0.8.0"
+    version: "0.8.1"
   tom_md_docspecs:
     dependency: transitive
     description:
