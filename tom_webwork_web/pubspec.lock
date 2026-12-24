@@ -1198,37 +1198,42 @@ packages:
   tom_core_agentic:
     dependency: "direct main"
     description:
-      path: "../../tom_ai/core_extension/tom_core_agentic"
-      relative: true
-    source: path
-    version: "4.0.0"
+      name: tom_core_agentic
+      sha256: "4edfdfa7490d3eeba855fb5dd9c5c4b2efef92f8942f460f20cfd38fe42b2be6"
+      url: "https://pub.dev"
+    source: hosted
+    version: "5.0.0"
   tom_core_kernel:
     dependency: transitive
     description:
-      path: "../../tom_ai/core/tom_core_kernel"
-      relative: true
-    source: path
+      name: tom_core_kernel
+      sha256: ff5fd93ba1f869e1d481afbaeb90e37917186444fbd174a9bce970247d71e7f7
+      url: "https://pub.dev"
+    source: hosted
     version: "1.25.0"
   tom_core_kernel_base:
     dependency: "direct main"
     description:
-      path: "../../tom_ai/core/tom_core_kernel_base"
-      relative: true
-    source: path
+      name: tom_core_kernel_base
+      sha256: "827d9242961eaa8a5ae97b8b420298c565aa6dc3a10192dfd51671abd62a0272"
+      url: "https://pub.dev"
+    source: hosted
     version: "1.4.0"
   tom_core_storage:
     dependency: "direct main"
     description:
-      path: "../../tom_ai/core/tom_core_storage"
-      relative: true
-    source: path
+      name: tom_core_storage
+      sha256: aa80a4ee1bee54d7bc25042b3796be83078cdffb4587b05b5672c8da0915d1f9
+      url: "https://pub.dev"
+    source: hosted
     version: "0.1.8"
   tom_core_sync:
     dependency: "direct main"
     description:
-      path: "../../tom_ai/core_extension/tom_core_sync"
-      relative: true
-    source: path
+      name: tom_core_sync
+      sha256: "8126322959d85ca2ac75bcdd9a416686b6145da81546e368d793e47334509895"
+      url: "https://pub.dev"
+    source: hosted
     version: "0.1.0"
   tom_credentials_ui:
     dependency: "direct main"
@@ -1328,23 +1333,26 @@ packages:
   tom_file_system:
     dependency: transitive
     description:
-      path: "../../tom_ai/basics/tom_file_system"
-      relative: true
-    source: path
+      name: tom_file_system
+      sha256: "4f47d08d7a31bb972f9d83e2680f4025325272f5b28ae87aa6cc35a52c0398c3"
+      url: "https://pub.dev"
+    source: hosted
     version: "0.2.1"
   tom_flutter_ui:
     dependency: "direct main"
     description:
-      path: "../../tom_ai/core/tom_flutter_ui"
-      relative: true
-    source: path
+      name: tom_flutter_ui
+      sha256: "677b119a4362e4cae9943227eb919907dbfbb175eeafe3503e8d9f78038e853f"
+      url: "https://pub.dev"
+    source: hosted
     version: "1.20.0"
   tom_flutter_ui_forms:
     dependency: transitive
     description:
-      path: "../../tom_ai/core/tom_flutter_ui_forms"
-      relative: true
-    source: path
+      name: tom_flutter_ui_forms
+      sha256: "307661956de9491f339391e9f7e9eabf465db17ef2d8b717de7789012522221c"
+      url: "https://pub.dev"
+    source: hosted
     version: "1.1.0"
   tom_forge_core:
     dependency: transitive
@@ -1363,16 +1371,18 @@ packages:
   tom_git:
     dependency: transitive
     description:
-      path: "../../tom_ai/basics/tom_git"
-      relative: true
-    source: path
+      name: tom_git
+      sha256: "3b297d9282d858b54d3a0fe126ac480ab263dda76eddf4c9a55ed34ff22a6413"
+      url: "https://pub.dev"
+    source: hosted
     version: "0.3.0"
   tom_github_api:
     dependency: "direct main"
     description:
-      path: "../../tom_ai/basics/tom_github_api"
-      relative: true
-    source: path
+      name: tom_github_api
+      sha256: "95550eaf3475a46c7291b084f3d3467e94154e118fe91c2ff7b586bcef192d6b"
+      url: "https://pub.dev"
+    source: hosted
     version: "1.7.0"
   tom_host_ui:
     dependency: "direct main"
@@ -1384,9 +1394,10 @@ packages:
   tom_kdbx_store:
     dependency: "direct main"
     description:
-      path: "../../tom_ai/core_extension/tom_kdbx_store"
-      relative: true
-    source: path
+      name: tom_kdbx_store
+      sha256: "459d77c99785a6f3777950a0a236bcc42233ec3062c823b77e39efcbb4ac60c9"
+      url: "https://pub.dev"
+    source: hosted
     version: "0.2.6"
   tom_kpasslib:
     dependency: transitive
@@ -1399,9 +1410,10 @@ packages:
   tom_llm:
     dependency: transitive
     description:
-      path: "../../tom_ai/basics/tom_llm"
-      relative: true
-    source: path
+      name: tom_llm
+      sha256: ee27425dd5b27a21afa0709c3438dffd40f17e46ed37bbecd8365b718d2e936c
+      url: "https://pub.dev"
+    source: hosted
     version: "0.2.0"
   tom_query:
     dependency: transitive
@@ -1422,9 +1434,10 @@ packages:
   tom_resource_testing:
     dependency: transitive
     description:
-      path: "../../tom_ai/core/tom_resource_testing"
-      relative: true
-    source: path
+      name: tom_resource_testing
+      sha256: aa99a7388e72fd41d1d4fe52de2f1c76abe3cab13fddfc389d5ba9161c913f29
+      url: "https://pub.dev"
+    source: hosted
     version: "0.8.2"
   tom_rich_text_editor:
     dependency: "direct main"
@@ -1464,9 +1477,10 @@ packages:
   tom_test_support:
     dependency: "direct dev"
     description:
-      path: "../../tom_ai/basics/tom_test_support"
-      relative: true
-    source: path
+      name: tom_test_support
+      sha256: "2a197673dbb97bab7d553cb0b45c5c13c890418e601f5e8209ebcaf802081727"
+      url: "https://pub.dev"
+    source: hosted
     version: "0.10.0"
   tom_text_highlight:
     dependency: transitive
@@ -1493,10 +1507,11 @@ packages:
   tom_tool_installer:
     dependency: transitive
     description:
-      path: "../../tom_ai/basics/tom_tool_installer"
-      relative: true
-    source: path
-    version: "0.3.0"
+      name: tom_tool_installer
+      sha256: "591b28f7d82c6b9274adb943ca5c119bce095d0535c0e2eff919707e11e2cc36"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.4.0"
   tom_tool_installer_ui:
     dependency: transitive
     description:
@@ -1521,9 +1536,10 @@ packages:
   tom_undo:
     dependency: transitive
     description:
-      path: "../../tom_ai/basics/tom_undo"
-      relative: true
-    source: path
+      name: tom_undo
+      sha256: "1983647daecacff0b5b7bbd049ac8b1231f42d5772fdfa57261bbeb611182860"
+      url: "https://pub.dev"
+    source: hosted
     version: "0.3.0"
   tom_vscode_scripting_api:
     dependency: transitive

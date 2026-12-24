@@ -637,10 +637,10 @@ packages:
     dependency: transitive
     description:
       name: tom_aibuild_base
-      sha256: f5aec58ec118c0c3f1d5dd1c920f1f2ac5f94a513b96ecb9ebae95527ebbbbff
+      sha256: "70e4dd37f52305711a9fe9cf6736a1c7bd313ee87b82e1837b5ab5f4b562f0d7"
       url: "https://pub.dev"
     source: hosted
-    version: "0.20.0"
+    version: "0.21.0"
   tom_basics:
     dependency: transitive
     description:
@@ -707,9 +707,10 @@ packages:
   tom_github_api:
     dependency: transitive
     description:
-      path: "../../tom_ai/basics/tom_github_api"
-      relative: true
-    source: path
+      name: tom_github_api
+      sha256: "95550eaf3475a46c7291b084f3d3467e94154e118fe91c2ff7b586bcef192d6b"
+      url: "https://pub.dev"
+    source: hosted
     version: "1.7.0"
   tom_query:
     dependency: transitive
@@ -738,9 +739,10 @@ packages:
   tom_test_support:
     dependency: "direct dev"
     description:
-      path: "../../tom_ai/basics/tom_test_support"
-      relative: true
-    source: path
+      name: tom_test_support
+      sha256: "2a197673dbb97bab7d553cb0b45c5c13c890418e601f5e8209ebcaf802081727"
+      url: "https://pub.dev"
+    source: hosted
     version: "0.10.0"
   tom_todo_model:
     dependency: transitive
