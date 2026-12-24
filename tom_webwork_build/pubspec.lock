@@ -165,10 +165,10 @@ packages:
     dependency: transitive
     description:
       name: csv
-      sha256: "6b1177c3cc6d7b2822cb81863384c2cd23137900ec0d27712ffde153372ab5e0"
+      sha256: "76deeb963bb3cf2b17314a6f447ff845e516fb34d8096e96e0a607c1b3070023"
       url: "https://pub.dev"
     source: hosted
-    version: "8.1.0"
+    version: "8.2.0"
   dart_console:
     dependency: transitive
     description:
@@ -637,10 +637,10 @@ packages:
     dependency: transitive
     description:
       name: tom_aibuild_base
-      sha256: f2691b66b7eb010cc39319ce6e2231525740bb9228140e4a576e74d8b0d547ff
+      sha256: b81720aa7906df6659037b97a15a5b7e97a83ea4c361c31f10c7238f27246960
       url: "https://pub.dev"
     source: hosted
-    version: "0.18.0"
+    version: "0.19.0"
   tom_basics:
     dependency: transitive
     description:
@@ -653,17 +653,17 @@ packages:
     dependency: "direct main"
     description:
       name: tom_build_base
-      sha256: "19177f27734d958a5c393c0c9b4a10c1491cc0164edd01bcd5bb69d034728186"
+      sha256: "39e1e0fe95b0109caef3a40addfba73ebc5fc443b44073295fa13788843d9967"
       url: "https://pub.dev"
     source: hosted
-    version: "2.75.0"
+    version: "2.76.0"
   tom_build_kit:
     dependency: "direct dev"
     description:
       path: "../../tom_ai/basics/tom_build_kit"
       relative: true
     source: path
-    version: "1.79.0"
+    version: "1.80.0"
   tom_core_kernel:
     dependency: transitive
     description:
