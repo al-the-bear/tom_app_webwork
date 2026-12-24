@@ -5229,6 +5229,213 @@
       "versionMismatchMessage": {
         "text": "soffice reports ${reported}, ${source} says ${expected}: ${output}"
       }
+    },
+    "agentSdk": {
+      "nodeMissingMessage": {
+        "text": "No Node.js ${floor} or newer was found — ${findings}. Install Node.js ${floor} or newer, or point the setting (Settings › AI › Node.js) at an existing installation."
+      },
+      "nodeNotRunnableMessage": {
+        "text": "No Node.js runtime — \"${path}\" could not be run. Install Node.js ${floor} or newer, or point the setting at an existing installation."
+      },
+      "nodeTooOldMessage": {
+        "text": "\"${path}\" is Node ${major}, and the AI server needs Node ${floor} or newer — the Agent SDK runs the Claude Code CLI on it, and older runtimes cannot parse it. Upgrade Node, or point the setting at a newer installation."
+      },
+      "platformUnsupportedMessage": {
+        "text": "Anthropic's Claude Agent SDK%{if ${sdkVersion}} ${sdkVersion}%{endif} ships no Claude Code CLI for ${platform}, so the AI server cannot run with this Node.js. Use a 64-bit Node.js on macOS, Linux or Windows."
+      },
+      "platformWindowsOnArmMessage": {
+        "text": "Anthropic's Claude Agent SDK%{if ${sdkVersion}} ${sdkVersion}%{endif} ships no Claude Code CLI for Windows on ARM (win32-arm64). Install the x64 build of Node.js ${floor} or newer and point the app at it: Windows on ARM runs it under emulation, npm then installs the x64 CLI, and the SDK finds it — an x64 CLI beside an arm64 Node is never found."
+      },
+      "platformNotShippedMessage": {
+        "text": "Anthropic's Claude Agent SDK%{if ${sdkVersion}} ${sdkVersion}%{endif} ships no Claude Code CLI for ${platform} (it ships ${shipped|join}), so the AI server cannot run with this Node.js."
+      },
+      "stagingSourceMissingMessage": {
+        "text": "The AI server source folder \"${dir}\" does not exist."
+      },
+      "stagingFileMissingMessage": {
+        "text": "\"${name}\" is missing in \"${dir}\"."
+      },
+      "sourceMissingMessage": {
+        "text": "No AI server source at \"${dir}\" — this build never ran tool/package_app.dart, so its Install button has nothing to install from."
+      },
+      "sourceFileMissingMessage": {
+        "text": "\"${name}\" is missing: \"${path}\"."
+      },
+      "sourceFileEmptyMessage": {
+        "text": "\"${name}\" is empty: \"${path}\"."
+      },
+      "lockfileWithoutSdkMessage": {
+        "text": "The lockfile does not lock ${package} — npm ci would install a server with no Agent SDK."
+      },
+      "lockfileWithoutPlatformsMessage": {
+        "text": "The locked Agent SDK declares no platform CLI packages — an install would have nothing to spawn."
+      },
+      "sourceCarriesNodeModulesMessage": {
+        "text": "The build carries \"node_modules\" in \"${dir}\" — the Agent SDK is installed by the user under Anthropic's terms and must not ship."
+      },
+      "sourceCarriesSdkMessage": {
+        "text": "The build carries part of the Agent SDK: \"${path}\"."
+      },
+      "payloadNotInstalledMessage": {
+        "text": "The AI server is not installed at \"${dir}\" — press Install in the AI notice, or run ${command}."
+      },
+      "scriptMissingMessage": {
+        "text": "The server script is missing: \"${path}\"."
+      },
+      "scriptEmptyMessage": {
+        "text": "The server script is empty: \"${path}\"."
+      },
+      "manifestMissingMessage": {
+        "text": "The server's manifest is missing: \"${path}\"."
+      },
+      "manifestEmptyMessage": {
+        "text": "The server's manifest is empty: \"${path}\"."
+      },
+      "sdkNotInstalledMessage": {
+        "text": "The Agent SDK is not installed: \"${dir}\" — npm ci did not run here, or the SDK package was renamed upstream."
+      },
+      "sdkManifestUnreadableMessage": {
+        "text": "The Agent SDK's manifest is unreadable: ${error}"
+      },
+      "sdkNoEntryPointMessage": {
+        "text": "The Agent SDK's manifest names no entry point (main)."
+      },
+      "sdkEntryPointMissingMessage": {
+        "text": "The Agent SDK's entry point is missing: \"${path}\"."
+      },
+      "sdkEntryPointEmptyMessage": {
+        "text": "The Agent SDK's entry point is empty: \"${path}\"."
+      },
+      "sdkPeerMissingMessage": {
+        "text": "The Agent SDK's peer \"${peer}\" is missing: \"${dir}\"."
+      },
+      "cliNoneMessage": {
+        "text": "No Claude Code CLI package under \"${dir}\" — the SDK has nothing to spawn; the tree was installed with optional dependencies omitted."
+      },
+      "cliWrongPlatformMessage": {
+        "text": "The install carries no CLI for \"${expected}\", only ${found|join}."
+      },
+      "cliForeignPlatformsMessage": {
+        "text": "The install should carry only the \"${expected}\" CLI and also carries ${foreign|join}."
+      },
+      "cliMissingMessage": {
+        "text": "The Claude Code CLI for ${platform} is missing: \"${path}\"."
+      },
+      "cliEmptyMessage": {
+        "text": "The Claude Code CLI for ${platform} is empty: \"${path}\"."
+      },
+      "cliNotExecutableMessage": {
+        "text": "The Claude Code CLI for ${platform} is not executable: \"${path}\"."
+      },
+      "installSourceMissingMessage": {
+        "text": "This copy of the app carries no AI server to install: ${files|join} missing in \"${dir}\" (a release is produced with tool/package_app.dart)."
+      },
+      "installLockfileWithoutSdkMessage": {
+        "text": "The shipped package-lock.json does not lock the Agent SDK, so there is nothing to install."
+      },
+      "installPrepareFailedMessage": {
+        "text": "Could not prepare \"${path}\": ${error}"
+      },
+      "npmNotRunnableMessage": {
+        "text": "Could not run npm (\"${npm}\"): ${error}. npm ships with Node.js; reinstall Node.js ${floor} or newer."
+      },
+      "npmFailedMessage": {
+        "text": "npm ci failed with exit code ${exitCode}%{if ${tail}}: ${tail|join:'; '}%{endif}."
+      },
+      "installCheckFailedMessage": {
+        "text": "The installed server failed its check:%{for problem in ${problems}}\n• ${problem}%{endfor}"
+      },
+      "installMoveFailedMessage": {
+        "text": "Could not move the installed server into \"${dir}\": ${error}"
+      },
+      "checkingNodeMessage": {
+        "text": "Checking Node.js (%{if ${path}}${path}%{else}none found%{endif})…"
+      },
+      "installingMessage": {
+        "text": "Node.js ${nodeVersion} (${platform}); installing Anthropic's Claude Agent SDK%{if ${sdkVersion}} ${sdkVersion}%{endif} into \"${dir}\"…"
+      },
+      "runningNpmMessage": {
+        "text": "Running ${command}…"
+      },
+      "npmOutputMessage": {
+        "text": "${line}"
+      },
+      "checkingInstallMessage": {
+        "text": "Checking the installed server…"
+      },
+      "installedMessage": {
+        "text": "Installed (${platform})."
+      },
+      "serverNotInstalledMessage": {
+        "text": "The AI server is not installed yet. This app does not ship Anthropic's Claude Agent SDK, which it runs on; select Install to download it with npm into this app's data folder (see ${url})."
+      },
+      "serverOutdatedMessage": {
+        "text": "The installed AI server is from an earlier version of this app. Select Install to update it (see ${url})."
+      },
+      "installedOutsideAppMessage": {
+        "text": "This AI server was installed outside the app (${envVar}), so there is nothing for the app to install."
+      },
+      "nothingToInstallMessage": {
+        "text": "No AI server is waiting to be installed."
+      },
+      "installRunningMessage": {
+        "text": "An install is already running."
+      },
+      "nodeFindings": {
+        "absentMessage": {
+          "text": "\"${path}\" does not exist%{if ${setting}} (the Node.js path setting)%{endif}"
+        },
+        "notRunnableMessage": {
+          "text": "\"${path}\" could not be run%{if ${setting}} (the Node.js path setting)%{endif}"
+        },
+        "tooOldMessage": {
+          "text": "\"${path}\" is ${version}, below ${floor}%{if ${setting}} (the Node.js path setting)%{endif}"
+        },
+        "acceptedMessage": {
+          "text": "\"${path}\" is ${version}%{if ${setting}} (the Node.js path setting)%{endif}"
+        },
+        "acceptedUnknownVersionMessage": {
+          "text": "\"${path}\" runs, version unknown%{if ${setting}} (the Node.js path setting)%{endif}"
+        },
+        "pathEmptyMessage": {
+          "text": "PATH is empty"
+        },
+        "notOnPathMessage": {
+          "text": "no node on PATH (${path|join:':'})"
+        },
+        "nvmEmptyMessage": {
+          "text": "nothing under ~/.nvm/versions/node"
+        },
+        "fixedPlacesEmptyMessage": {
+          "text": "no ${places|join:' or '}"
+        },
+        "givenMessage": {
+          "text": "\"${path}\", as given"
+        },
+        "nothingLookedMessage": {
+          "text": "nothing was looked at"
+        },
+        "listMessage": {
+          "text": "${findings|join:'; '}"
+        }
+      },
+      "unavailable": {
+        "noneMessage": {
+          "text": "AI features are unavailable: no AI server could be reached."
+        },
+        "oneMessage": {
+          "text": "AI features are unavailable: ${reason}"
+        },
+        "manyMessage": {
+          "text": "AI features are unavailable:%{for failure in ${failures}}\n• ${failure}%{endfor}"
+        },
+        "transportMessage": {
+          "text": "${transport}: ${reason}"
+        },
+        "notReachableMessage": {
+          "text": "not reachable"
+        }
+      }
     }
   },
   "tom_website_editor": {

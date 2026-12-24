@@ -1112,6 +1112,38 @@
         "sessionField": {}
       }
     },
+    "tom_tool_installer_ui": {
+      "installHelp": {
+        "installButton": {
+          "tags": [
+            "external"
+          ]
+        },
+        "downloadPageButton": {
+          "tags": [
+            "external"
+          ]
+        },
+        "checkAgainButton": {}
+      },
+      "run": {
+        "stopButton": {}
+      },
+      "confirm": {
+        "installDialog": {},
+        "readTermsButton": {
+          "tags": [
+            "external"
+          ]
+        },
+        "cancelButton": {},
+        "acceptButton": {
+          "tags": [
+            "external"
+          ]
+        }
+      }
+    },
     "tom_annotations_ui": {
       "openFailure": {
         "unavailableDialog": {},

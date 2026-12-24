@@ -136,6 +136,11 @@ tom-resources:
     # its package's scope (webworkInPackageScope, 05d_woneb9).
     - scope: tom_ai_trail_ui
       package: tom_ai_trail_ui
+    # The AI server install's words, the Node search's account and the AI
+    # gate's reasons (tom_webwork_ui words tom_tool_installer's values with
+    # them), under its package name (webwork agentsdkreasons1).
+    - scope: tom_tool_installer_ui
+      package: tom_tool_installer_ui
     # The annotation panel, the indicator and the migration panel, constructed
     # by tom_webwork_ui under its package name.
     - scope: tom_annotations_ui

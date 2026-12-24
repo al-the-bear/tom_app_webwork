@@ -1652,7 +1652,14 @@ packages:
       path: "../../tom_ai/basics/tom_tool_installer"
       relative: true
     source: path
-    version: "0.2.1"
+    version: "0.3.0"
+  tom_tool_installer_ui:
+    dependency: transitive
+    description:
+      path: "../../tom_ai/modules/tom_tool_installer_ui"
+      relative: true
+    source: path
+    version: "0.3.0"
   tom_ui_controls:
     dependency: transitive
     description:
