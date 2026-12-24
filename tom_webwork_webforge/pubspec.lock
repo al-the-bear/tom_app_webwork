@@ -2335,7 +2335,7 @@ packages:
       path: "../../tom_ai/modules/tom_todo_ui"
       relative: true
     source: path
-    version: "0.6.0"
+    version: "0.7.0"
   tom_tool_installer:
     dependency: transitive
     description:
