@@ -79,6 +79,9 @@ tom-resources:
     # The panel shell: its chrome, menus, dialogs and action titles.
     - scope: shell
       package: tom_forge_shell
+    # The file explorer.
+    - scope: explorer
+      package: tom_forge_file_explorer
     # The panel-shell views (tom_forge forgeintl11).
     - scope: search
       package: tom_forge_search_view

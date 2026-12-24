@@ -469,6 +469,132 @@
         }
       }
     },
+    "explorer": {
+      "views": {
+        "explorerView": {}
+      },
+      "tree": {
+        "openMenuItem": {},
+        "renameMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "deleteMenuItem": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "newFileMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "newFolderMenuItem": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "dialogs": {
+        "cancelButton": {}
+      },
+      "rename": {
+        "renameDialog": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "nameField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "renameButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "delete": {
+        "deleteDialog": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "deleteButton": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        }
+      },
+      "newFile": {
+        "newFileDialog": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "nameField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "createButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "newFolder": {
+        "newFolderDialog": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "nameField": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "createButton": {
+          "tags": [
+            "edit"
+          ]
+        }
+      },
+      "roots": {
+        "rootSelect": {},
+        "addRootMenuItem": {},
+        "removeRootMenuItem": {},
+        "addRootDialog": {},
+        "pathField": {},
+        "addButton": {}
+      },
+      "filter": {
+        "filterSelect": {},
+        "editRulesMenuItem": {},
+        "showHiddenMenuItem": {}
+      },
+      "footer": {
+        "hiddenCountButton": {},
+        "hiddenShownButton": {}
+      },
+      "hidden": {
+        "hiddenListDialog": {},
+        "editRulesButton": {},
+        "showButton": {},
+        "hideButton": {},
+        "closeButton": {}
+      },
+      "rules": {
+        "rulesDialog": {},
+        "rulesField": {},
+        "applyButton": {}
+      }
+    },
     "search": {
       "views": {
         "searchView": {}

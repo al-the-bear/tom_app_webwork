@@ -55,9 +55,6 @@ const _notYetMounted = <String, String>{
   'tom_forge_code_editors':
       'a compatibility barrel re-exporting the three editor adapters, no '
       'texts of its own',
-  'tom_forge_file_explorer':
-      'not adopted by Webwork (04e_woneb9, C24): its texts are Tom Forge\'s '
-      'migration (tom_forge quest)',
   'tom_forge_kit_preferences':
       'the kit\'s preference store over shared_preferences, shows nothing',
   'tom_forge_ui':

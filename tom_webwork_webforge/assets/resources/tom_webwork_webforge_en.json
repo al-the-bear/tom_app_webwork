@@ -1533,6 +1533,216 @@
       }
     }
   },
+  "explorer": {
+    "module": {
+      "nameText": {
+        "label": "Explorer"
+      }
+    },
+    "views": {
+      "explorerGroupText": {
+        "label": "Explorer"
+      },
+      "explorerView": {
+        "title": "Explorer",
+        "empty": "No files"
+      }
+    },
+    "tree": {
+      "readFailedMessage": {
+        "text": "Failed to read workspace files."
+      },
+      "noMatchText": {
+        "label": "No entries match this filter (${hidden} hidden)."
+      },
+      "openMenuItem": {
+        "label": "Open"
+      },
+      "renameMenuItem": {
+        "label": "Rename..."
+      },
+      "deleteMenuItem": {
+        "label": "Delete"
+      },
+      "newFileMenuItem": {
+        "label": "New File..."
+      },
+      "newFolderMenuItem": {
+        "label": "New Folder..."
+      },
+      "hiddenInsideTooltip": {
+        "tooltip": "${count} hidden by the filter"
+      }
+    },
+    "dialogs": {
+      "cancelButton": {
+        "label": "Cancel"
+      }
+    },
+    "rename": {
+      "renameDialog": {
+        "title": "Rename"
+      },
+      "nameField": {
+        "label": "Name",
+        "hint": "New name"
+      },
+      "renameButton": {
+        "label": "Rename"
+      },
+      "failedMessage": {
+        "text": "Rename failed: ${error}"
+      }
+    },
+    "delete": {
+      "deleteDialog": {
+        "title": "Delete"
+      },
+      "confirmText": {
+        "label": "Delete \"${name}\"? This cannot be undone."
+      },
+      "deleteButton": {
+        "label": "Delete"
+      },
+      "failedMessage": {
+        "text": "Delete failed: ${error}"
+      }
+    },
+    "newFile": {
+      "newFileDialog": {
+        "title": "New File"
+      },
+      "nameField": {
+        "label": "File name",
+        "hint": "filename.dart"
+      },
+      "createButton": {
+        "label": "Create"
+      },
+      "failedMessage": {
+        "text": "Create file failed: ${error}"
+      }
+    },
+    "newFolder": {
+      "newFolderDialog": {
+        "title": "New Folder"
+      },
+      "nameField": {
+        "label": "Folder name",
+        "hint": "folder name"
+      },
+      "createButton": {
+        "label": "Create"
+      },
+      "failedMessage": {
+        "text": "Create folder failed: ${error}"
+      }
+    },
+    "roots": {
+      "rootSelect": {
+        "tooltip": "Choose the folder to show"
+      },
+      "addRootMenuItem": {
+        "label": "Add folder…"
+      },
+      "removeRootMenuItem": {
+        "label": "Remove from list"
+      },
+      "addRootDialog": {
+        "title": "Add Folder"
+      },
+      "pathField": {
+        "label": "Folder path",
+        "hint": "/path/to/folder"
+      },
+      "addButton": {
+        "label": "Add"
+      },
+      "noFolderMessage": {
+        "text": "No folder at ${path}"
+      }
+    },
+    "filter": {
+      "filterSelect": {
+        "tooltip": "Filter: ${filter}"
+      },
+      "noFilterText": {
+        "label": "No filter"
+      },
+      "customRulesText": {
+        "label": "Custom rules"
+      },
+      "modifiedPresetText": {
+        "label": "${preset}, modified"
+      },
+      "editRulesMenuItem": {
+        "label": "Edit rules…"
+      },
+      "showHiddenMenuItem": {
+        "label": "Show hidden entries"
+      }
+    },
+    "footer": {
+      "hiddenCountButton": {
+        "label": "${count} hidden"
+      },
+      "hiddenShownButton": {
+        "label": "${count} hidden, shown"
+      },
+      "walkStoppedText": {
+        "label": "Stopped after ${limit} entries"
+      },
+      "walkStoppedTooltip": {
+        "tooltip": "The walk of this folder stopped after ${limit} entries; a folder it did not finish is listed when you open it."
+      }
+    },
+    "hidden": {
+      "hiddenListDialog": {
+        "title": "${count} hidden"
+      },
+      "editRulesButton": {
+        "label": "Edit rules…"
+      },
+      "showButton": {
+        "label": "Show them"
+      },
+      "hideButton": {
+        "label": "Hide them again"
+      },
+      "closeButton": {
+        "label": "Close"
+      }
+    },
+    "rules": {
+      "rulesDialog": {
+        "title": "Filter rules"
+      },
+      "helpText": {
+        "label": "One rule per line; the last matching rule decides, an entry no rule matches is shown. include: <glob> · exclude: <glob> · include extensions: md, yaml · hidden: show|hide · gitignored: show|hide · todo siblings: show|hide"
+      },
+      "rulesField": {
+        "label": "Rules"
+      },
+      "applyButton": {
+        "label": "Apply"
+      },
+      "missingColonMessage": {
+        "text": "Line ${line}: no \":\" in \"${detail}\""
+      },
+      "missingGlobMessage": {
+        "text": "Line ${line}: a glob is missing"
+      },
+      "missingExtensionMessage": {
+        "text": "Line ${line}: no extension is given"
+      },
+      "switchValueMessage": {
+        "text": "Line ${line}: say \"show\" or \"hide\""
+      },
+      "unknownRuleMessage": {
+        "text": "Line ${line}: unknown rule \"${detail}\""
+      }
+    }
+  },
   "search": {
     "module": {
       "nameText": {
