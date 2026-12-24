@@ -91,7 +91,7 @@ Future<void> main(List<String> arguments) async {
       auditLog: audit,
       scriptEditor: scriptEditor,
       formulaBackend: formulaBackend,
-      // woneqrb8: `--open <locator>` on the command line, and a session GitHub
+      // `--open <locator>` on the command line, and a session GitHub
       // token in the environment. Read here, in the one place that has a
       // command line, and handed down as values.
       openOnLaunch: webworkLaunchLocators(arguments),
@@ -207,8 +207,8 @@ class WebworkApp extends StatefulWidget {
   final TomDeviceSettings? device;
 
   /// Documents to open once the start has restored the remembered workspace
-  /// — `--open <locator>` on the command line (woneqrb8,
-  /// `webworkLaunchLocators`). Opened through the lifecycle on the terms a
+  /// — `--open <locator>` on the command line
+  /// (`webworkLaunchLocators`). Opened through the lifecycle on the terms a
   /// restore uses: with the keys and tokens this device holds, never through
   /// a dialog. One that would need a key or a token typed is reported and
   /// skipped; one the restore already reopened is left as it is.
@@ -333,8 +333,8 @@ class _WebworkAppState extends State<WebworkApp> {
         onRetry: _retrySettings,
       );
 
-  /// The banner's "Try again" over a secret store that could not be asked
-  /// (woneqrb9): the §1.4 bootstrap again and, if the store now answers, the
+  /// The banner's "Try again" over a secret store that could not be asked:
+  /// the §1.4 bootstrap again and, if the store now answers, the
   /// container read and every group adopted as a launch adopts them. The
   /// `keys` group is adopted too, so a key remembered while the store was
   /// down is carried into it rather than left in the session store.
@@ -423,7 +423,7 @@ class _WebworkAppState extends State<WebworkApp> {
     // exist (D3 §5). This is a desktop build, so it registers every tier: the
     // local filesystem, GitHub (D3 §2.3) and git (§2.5), built by the desktop
     // builder the Forge module calls too, so the two desktop hosts cannot
-    // drift into two tier sets (woneqrc1). A web build registers GitHub and
+    // drift into two tier sets. A web build registers GitHub and
     // git on a server, and does not import `tom_webwork_io.dart` at all.
     //
     // GitHub is registered even though no token may be configured yet: the
@@ -433,8 +433,7 @@ class _WebworkAppState extends State<WebworkApp> {
     // One set, resolved by locator, shared by the documents and by the D11
     // collaboration sidecar. Held in a field rather than built inline twice:
     // the annotation factory needs the same set, and two lists is how the
-    // sidecar came to be built over a backend that could not reach its folder
-    // (woneprpc76).
+    // sidecar came to be built over a backend that could not reach its folder.
     //
     // Only the GitHub tier is given the D3 §3 cache, under this app's data
     // directory. A local file is already where a cached copy of it would be.
@@ -584,7 +583,7 @@ class _WebworkAppState extends State<WebworkApp> {
           // The same set the documents resolve through. Passed rather than
           // defaulted, because the sidecar has to be built over the transport
           // that can reach the folder and a single backend resolves nothing —
-          // see the factory's own doc for what that cost (woneprpc76).
+          // see the factory's own doc for what that cost.
           storageBackends: _storageBackends,
           diagnostics: _diagnostics,
         ),
@@ -639,7 +638,7 @@ class _WebworkAppState extends State<WebworkApp> {
         // `tom_core_agentic`'s `agent_sdk.dart` (S26), so this root performs it and hands back the
         // plain result.
         discoverWorkspaces: webworkDiscoverHostedAiWorkspaces,
-        // D13 §9 `ai.nodePath` (woneqrb4): the same search the standalone
+        // D13 §9 `ai.nodePath`: the same search the standalone
         // transport runs, so what the panel's Discover shows is what the
         // transport will do.
         discoverNode: (settings) =>
@@ -648,11 +647,11 @@ class _WebworkAppState extends State<WebworkApp> {
             await _settings?.persistAi(settings) ?? false,
         persistAgentToolSettings: (settings) async =>
             await _settings?.persistAgentTools(settings) ?? false,
-        // D13 §8's explicit retry, behind the status-line indicator
-        // (woneprpd106). The selector re-reports its outcome, so a retry that
+        // D13 §8's explicit retry, behind the status-line indicator.
+        // The selector re-reports its outcome, so a retry that
         // fails says why again.
         retryAvailability: _desktopAi.retry,
-        // D13 §8 / §2.3 (woneqr26): when the gate is shut because the AI
+        // D13 §8 / §2.3: when the gate is shut because the AI
         // server is not installed, the notice offers Install. The selector
         // installs and then retries, so success opens the gate; the shell is
         // told either way because the gate is read live.
@@ -718,7 +717,7 @@ class _WebworkAppState extends State<WebworkApp> {
       );
     }
     // Register the production content-type editors (documents / spreadsheets /
-    // calendars) into the shell's content-view registry (swd21).
+    // calendars) into the shell's content-view registry.
     registerWebworkContentViews(_app);
     // Dart code blocks (a Markdown file's, a script shown as source) are
     // highlighted by the Dart editor's light highlighter: since the analysis
@@ -809,7 +808,7 @@ class _WebworkAppState extends State<WebworkApp> {
   }
 
   /// Hands each D3 §1.2 group to the object that runs on it — on launch, and
-  /// again after a retried bootstrap has read the container (woneqrb9).
+  /// again after a retried bootstrap has read the container.
   void _adoptSettings(WebworkAppSettings settings) {
     // D3 §1.2 `identity`: who annotations are attributed to. Adopted rather
     // than applied, so reading the container does not immediately commit it
@@ -854,7 +853,7 @@ class _WebworkAppState extends State<WebworkApp> {
     _app.scripts.adoptSettings(settings.scripting);
   }
 
-  /// Opens the documents named on the command line (woneqrb8), after the
+  /// Opens the documents named on the command line, after the
   /// restore: the `keys` group is hydrated by then, so a KDBX document opens
   /// with its remembered key, and a stored or session token opens a GitHub
   /// one. Each lands as a picked open does — the lifecycle, the location

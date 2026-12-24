@@ -18,7 +18,7 @@ import 'package:tom_kdbx_store/tom_kdbx_store.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 // The KDBX container format (D1 §6), which runs in a browser since
 // `tom_kdbx_store` moved onto `tom_kpasslib` — encrypted documents, encrypted
-// collaboration sidecars and the settings container (kpass2).
+// collaboration sidecars and the settings container.
 import 'package:tom_webwork_core/tom_webwork_kdbx.dart';
 // The settings binding and the collaboration sync units the desktop roots
 // use, from the entry point that needs no `dart:io`.
@@ -77,7 +77,7 @@ Future<void> main() async {
 /// * **Backends.** GitHub and git on a server. D3 §5 gives web no
 ///   local-filesystem backend, and the backend set is a composition-root
 ///   decision.
-/// * **Formats.** Plaintext bundles and KDBX containers (kpass2): encrypted
+/// * **Formats.** Plaintext bundles and KDBX containers: encrypted
 ///   documents and encrypted collaboration sidecars open and save here, and
 ///   P7 password sections are readable. The plaintext sidecar is the one form
 ///   absent — it needs a folder on a file system.
@@ -324,7 +324,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     // anything: a tab closed with an undelivered commit must still have it on
     // the next visit. IndexedDB, whose quota is a share of the disk; a write
     // it still refuses is reported by the sync engine rather than dropped
-    // (woneprpd157) — see `tom_core_storage`'s browser medium.
+    // — see `tom_core_storage`'s browser medium.
     _deviceMedium =
         widget.journalMedium ?? tomOpenBrowserMedium('webwork.journal');
     _journal = TomMediumCommitJournal(medium: _deviceMedium);
