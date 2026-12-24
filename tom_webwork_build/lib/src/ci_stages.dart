@@ -208,10 +208,10 @@ class WebworkCiStages {
           ], workingDirectory: core.directory),
         ]);
         // The unreferenced-export audit is a buildkit command, configured by
-        // the `unreferenced:` section of core's buildkit.yaml. This package
-        // takes tom_build_kit as a dev dependency (core cannot: the build
-        // kit's graph takes Tom Core from pub.dev, core takes it by path), so
-        // it runs from here, pointed at core.
+        // the `unreferenced:` section of core's buildkit.yaml; the command's
+        // exit code is the verdict. It runs from this package, which takes
+        // tom_build_kit as a dev dependency so core's test graph does not
+        // carry the build kit, pointed at core.
         await step(
           stage,
           'buildkit :unreferenced',
