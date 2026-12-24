@@ -17,9 +17,12 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
-    show TomResourceContext, TomTextResourceProvider, TomTexts, TomScope;
-import 'package:tom_webwork_ui/tom_webwork_ui.dart'
-    show webworkSetReaderTimeZone;
+    show
+        TomResourceContext,
+        TomTextResourceProvider,
+        TomTexts,
+        TomScope,
+        tomSetReaderTimeZone;
 import 'package:web/web.dart' as web;
 
 void main() {
@@ -34,7 +37,7 @@ void main() {
 
   test('WEBTZDB1-B1: startup loads the database in the browser, sets the '
       'reader\'s zone, and a time formats in it', () async {
-    await webworkSetReaderTimeZone('Europe/Berlin');
+    await tomSetReaderTimeZone('Europe/Berlin');
     expect(TomResourceContext.current.timeZone, 'Europe/Berlin');
 
     TomTextResourceProvider.setAppResourceProvider(
@@ -50,7 +53,7 @@ void main() {
   });
 
   test('WEBTZDB1-B2: without an id the device\'s zone is set', () async {
-    await webworkSetReaderTimeZone();
+    await tomSetReaderTimeZone();
     expect(TomResourceContext.current.timeZone, isNotNull);
   });
 }

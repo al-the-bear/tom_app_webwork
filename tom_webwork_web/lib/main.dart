@@ -1,4 +1,6 @@
 import 'package:tom_core_agentic/agent_tools.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show tomSetReaderTimeZone;
 import 'package:tom_credentials_ui/tom_credentials_ui.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
@@ -43,7 +45,7 @@ Future<void> main() async {
   // The reader's time zone, the device's: a time a text formats reads in it,
   // as the calendar's days do (D9 §3.2). The time-zone database is set up
   // with it (fetched in a browser).
-  await webworkSetReaderTimeZone();
+  await tomSetReaderTimeZone();
   // The grades every component presents: the packages' defaults. Webwork
   // ships no policy (webwork decision 05d_woneb2) and has no principal of
   // Tom Core's, so the adapter's principal is null; a policy is one file

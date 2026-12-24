@@ -1,7 +1,7 @@
 /// webtzdb1 — the time-zone database the browser fetches at startup.
 ///
 /// In a browser Tom Core's `tomSetupTimezones` (which every root awaits in
-/// `webworkSetReaderTimeZone`, before its first widget) fetches
+/// `tomSetReaderTimeZone`, before its first widget) fetches
 /// `packages/timezone/data/<tzDataDefaultFilename>` relative to the page;
 /// until it has arrived no zone can be read. `timezone` is a pure-Dart
 /// package and declares no Flutter assets, so `flutter build web` would not

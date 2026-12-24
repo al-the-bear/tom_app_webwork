@@ -1,5 +1,5 @@
 // webwork 05d_woneb16 — the root sets the reader's time zone beside its text
-// install (lib/main.dart, webworkSetReaderTimeZone), so a time a text formats
+// install (lib/main.dart, tomSetReaderTimeZone), so a time a text formats
 // reads as the device's local time: the sync line's "Last synced" and
 // "Paused until", the AI trail's run header. flutter_test_config.dart installs
 // the root's assembled texts, as lib/main.dart does.
@@ -7,7 +7,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
-    show TomResourceContext, TomTexts;
+    show TomResourceContext, TomTexts, tomSetReaderTimeZone;
 import 'package:tom_core_storage/tom_core_storage.dart' show TomRateLimitKind;
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -24,7 +24,7 @@ void main() {
   test('WONEB16-R1: main sets the reader\'s zone beside the text install', () {
     final main = File('lib/main.dart').readAsStringSync();
     final install = main.indexOf('webworkInstallTextResources(');
-    final zone = main.indexOf('webworkSetReaderTimeZone();');
+    final zone = main.indexOf('tomSetReaderTimeZone();');
     final run = main.indexOf('runApp(');
     expect(install, isNonNegative);
     expect(zone, greaterThan(install));
@@ -32,7 +32,7 @@ void main() {
   });
 
   test('WONEB16-R2: a sync line shows the device\'s local time', () async {
-    await webworkSetReaderTimeZone();
+    await tomSetReaderTimeZone();
     final line = webworkSyncPresentationForDocument(
       TomSyncStatus(
         locator: 'a.webwork',
@@ -52,7 +52,7 @@ void main() {
 
   test('WONEB16-R3: the AI trail\'s run header shows the device\'s local '
       'time', () async {
-    await webworkSetReaderTimeZone();
+    await tomSetReaderTimeZone();
     final header = webworkInPackageScope(
       'tom_ai_trail_ui',
       () => TomTexts(webworkPackageScope('tom_ai_trail_ui')).text(

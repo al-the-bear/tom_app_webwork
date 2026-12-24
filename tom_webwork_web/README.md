@@ -236,7 +236,7 @@ D33 §3.6 requires.
 ## The time-zone database
 
 Before its first widget the root sets the reader's time zone
-(`webworkSetReaderTimeZone`), and Tom Core's `tomSetupTimezones` fetches the
+(Tom Core's `tomSetReaderTimeZone`), and its `tomSetupTimezones` fetches the
 IANA database in a browser: `packages/timezone/data/latest.tzf`, relative to
 the page (`timezone`'s `tzDataDefaultFilename`). `timezone` is a pure-Dart
 package and declares no Flutter assets, so the root ships the file in

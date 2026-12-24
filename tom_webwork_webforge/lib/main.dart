@@ -9,15 +9,14 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show tomSetReaderTimeZone;
 import 'package:tom_core_storage/io.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_webwork_core/tom_webwork_core.dart';
 import 'package:tom_webwork_desktop/tom_webwork_desktop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart'
-    show
-        webworkInstallAuthorization,
-        webworkInstallTextResources,
-        webworkSetReaderTimeZone;
+    show webworkInstallAuthorization, webworkInstallTextResources;
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 
 import 'generated/summary_scopes.g.dart';
@@ -35,7 +34,7 @@ Future<void> main(List<String> arguments) async {
   // The reader's time zone, the device's: a time a text formats reads in it,
   // as the calendar's days do (D9 §3.2). The time-zone database is set up
   // with it (fetched in a browser).
-  await webworkSetReaderTimeZone();
+  await tomSetReaderTimeZone();
   await webworkInstallAuthorization(
     'assets/resources/tom_webwork_webforge_auth.json',
   );

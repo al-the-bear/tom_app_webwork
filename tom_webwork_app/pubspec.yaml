@@ -117,7 +117,7 @@ dependencies:
 
   # Tom Core's texts and authorization: TomTexts for the root's own texts,
   # the catalogue the root installs before its first widget.
-  tom_core_kernel_base: ^1.4.0
+  tom_core_kernel_base: ^1.5.1
 
 dev_dependencies:
   # The shipped-summary check (test/shipped_summary_stamps_test.dart).

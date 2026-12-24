@@ -13,6 +13,8 @@ environment:
   sdk: ^3.11.0
 
 dependencies:
+  # The reader's time zone (tomSetReaderTimeZone) the root sets at start.
+  tom_core_kernel_base: ^1.5.1
   # The board widget, mounted in tom-resources (buildkit.yaml) under its
   # package name, where tom_webwork_todos constructs it.
   tom_board_ui:
