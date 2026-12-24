@@ -184,7 +184,8 @@ void main() {
     });
 
     test('WONEQRC4-5-B: the AI server package is found through '
-        'tom_webwork_ai\'s path dependency', () {
+        'tom_webwork_ai\'s dependency: by path, else the workspace\'s clone '
+        'of the version it resolves from pub.dev', () {
       final dir = ws.agentSdkDir();
       expect(p.basename(dir), 'tom_core_agentic');
       expect(

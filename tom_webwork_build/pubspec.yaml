@@ -28,5 +28,4 @@ dev_dependencies:
   tom_build_kit:
     path: ../../tom_ai/basics/tom_build_kit
   # The workspace root, found by landmark (roots.dart).
-  tom_test_support:
-    path: ../../tom_ai/basics/tom_test_support
+  tom_test_support: ^0.10.0

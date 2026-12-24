@@ -105,8 +105,7 @@ dependencies:
   # pinned exactly, as in the standalone root.
   analyzer: 14.8.0
   # The device settings file, read before the first frame.
-  tom_core_storage:
-    path: ../../tom_ai/core/tom_core_storage
+  tom_core_storage: ^0.1.8
   tom_webwork_core:
     path: ../../tom_ai/modules_forge/tom_webwork_core
   # The formula-backend choice the composition hands the module.
@@ -116,8 +115,7 @@ dependencies:
   tom_basics: ">=3.3.0"
   # The AI server's source, which tool/package_app.dart stages beside the
   # executable.
-  tom_core_agentic:
-    path: ../../tom_ai/core_extension/tom_core_agentic
+  tom_core_agentic: ^5.0.0
 
 dev_dependencies:
   # The shipped-summary check (test/shipped_summary_stamps_test.dart).
@@ -139,8 +137,7 @@ dev_dependencies:
   tom_webwork_testkit:
     path: ../../tom_ai/modules_forge/tom_webwork_testkit
   # The repository-root walk, the workspace ztmp and the Dart CLI.
-  tom_test_support:
-    path: ../../tom_ai/basics/tom_test_support
+  tom_test_support: ^0.10.0
 
 flutter:
   uses-material-design: true

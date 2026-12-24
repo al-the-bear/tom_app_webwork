@@ -56,8 +56,8 @@ Map<String, List<String>> _directDependencies() {
   return found;
 }
 
-/// The AI server's tracked source, `tom_core_agentic/node`, found through the
-/// `path:` dependency `tom_webwork_ai` declares on its package.
+/// The AI server's tracked source, `tom_core_agentic/node`, in the package
+/// `tom_webwork_ai` depends on (WebworkCiWorkspace.agentSdkDir).
 String _serverNodeDir() => p.join(_workspace.agentSdkDir(), 'node');
 
 /// The text of the `## <heading>` section of [text], up to the next `## `.

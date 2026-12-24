@@ -55,14 +55,11 @@ dependencies:
   http: ^1.6.0
   # The agent tool framework (agent_tools.dart): tools, scope, invocation,
   # audit, presentations.
-  tom_core_agentic:
-    path: ../../tom_ai/core_extension/tom_core_agentic
+  tom_core_agentic: ^5.0.0
   # The storage port, media, cache and offline journal.
-  tom_core_storage:
-    path: ../../tom_ai/core/tom_core_storage
+  tom_core_storage: ^0.1.8
   # The sync engine, scheduler and conflict vocabulary.
-  tom_core_sync:
-    path: ../../tom_ai/core_extension/tom_core_sync
+  tom_core_sync: ^0.1.0
   # The structured diagnostics port (package:tom_basics/diagnostics.dart) and,
   # in an io build, its rolling file sink.
   tom_basics: ">=3.3.0"
@@ -74,8 +71,7 @@ dependencies:
   web: ^1.1.0
   # The composition root builds the D11 §6 issue store's client, which the
   # store owns and closes — so it cannot share the storage backend's.
-  tom_github_api:
-    path: ../../tom_ai/basics/tom_github_api
+  tom_github_api: ^1.7.0
   # Three of the four entry points: the default, `tom_webwork_github.dart` and
   # `tom_webwork_kdbx.dart` (encrypted documents and sidecars, kpass2).
   # `tom_webwork_io.dart` stays out: it imports `dart:io` and would not link.
@@ -92,8 +88,7 @@ dependencies:
     path: ../../tom_ai/modules_forge/tom_webwork_file_drop
   # KDBX storage: the settings container and its groups, the KDBX key
   # binding the document and collaboration providers are.
-  tom_kdbx_store:
-    path: ../../tom_ai/core_extension/tom_kdbx_store
+  tom_kdbx_store: ^0.2.6
   # The settings binding and the collaboration sync units both desktop roots
   # use, through `portable.dart` — the entry point that needs no `dart:io`.
   tom_webwork_desktop:
@@ -122,12 +117,10 @@ dependencies:
 
   # The Tom widgets the root's own dialog is drawn with (their texts and
   # grades by id).
-  tom_flutter_ui:
-    path: ../../tom_ai/core/tom_flutter_ui
+  tom_flutter_ui: ^1.20.0
   # Tom Core's texts and authorization: TomTexts for the root's own texts,
   # the catalogue the root installs before its first widget.
-  tom_core_kernel_base:
-    path: ../../tom_ai/core/tom_core_kernel_base
+  tom_core_kernel_base: ^1.4.0
 
 dev_dependencies:
   # The shipped-summary check (test/shipped_summary_stamps_test.dart).
@@ -146,8 +139,7 @@ dev_dependencies:
   tom_webwork_testkit:
     path: ../../tom_ai/modules_forge/tom_webwork_testkit
   # The roots and the Dart CLI its suites use.
-  tom_test_support:
-    path: ../../tom_ai/basics/tom_test_support
+  tom_test_support: ^0.10.0
 
 flutter:
   uses-material-design: true

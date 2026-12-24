@@ -75,11 +75,8 @@ const List<String> webworkCiDesktopRoots = [
 /// Shared packages whose suite is not run by a plain `dart test` /
 /// `flutter test`: the command, relative to the package. Checked to exist,
 /// so a renamed script turns the step red instead of quietly running a
-/// different suite. `tom_git` runs with no git binary on PATH, which is the
-/// property its suite exists to prove.
-const Map<String, List<String>> webworkCiSharedRunners = {
-  'tom_git': ['bash', 'tool/test_without_git.sh'],
-};
+/// different suite. None today.
+const Map<String, List<String>> webworkCiSharedRunners = {};
 
 /// Shared packages `:shared` does not run, each with the reason it prints on
 /// every run — a skip that names itself, never a silent omission.

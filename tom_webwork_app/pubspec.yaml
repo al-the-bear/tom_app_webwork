@@ -39,20 +39,15 @@ dependencies:
   http: ^1.6.0
   # The agent tool framework (agent_tools.dart) and the Agent SDK provider,
   # its transports, sessions and server install (agent_sdk.dart).
-  tom_core_agentic:
-    path: ../../tom_ai/core_extension/tom_core_agentic
-  tom_llm:
-    path: ../../tom_ai/basics/tom_llm
+  tom_core_agentic: ^5.0.0
+  tom_llm: ^0.2.0
   # KDBX storage: the record store, the settings container and its groups,
   # the KDBX key binding.
-  tom_kdbx_store:
-    path: ../../tom_ai/core_extension/tom_kdbx_store
+  tom_kdbx_store: ^0.2.6
   # The storage port, media, cache and offline journal.
-  tom_core_storage:
-    path: ../../tom_ai/core/tom_core_storage
+  tom_core_storage: ^0.1.8
   # The sync engine, scheduler and conflict vocabulary.
-  tom_core_sync:
-    path: ../../tom_ai/core_extension/tom_core_sync
+  tom_core_sync: ^0.1.0
   # The structured diagnostics port (package:tom_basics/diagnostics.dart) and,
   # in an io build, its rolling file sink.
   tom_basics: ">=3.3.0"
@@ -122,15 +117,13 @@ dependencies:
 
   # Tom Core's texts and authorization: TomTexts for the root's own texts,
   # the catalogue the root installs before its first widget.
-  tom_core_kernel_base:
-    path: ../../tom_ai/core/tom_core_kernel_base
+  tom_core_kernel_base: ^1.4.0
 
 dev_dependencies:
   # The shipped-summary check (test/shipped_summary_stamps_test.dart).
   tom_analyzer_shared: ^0.16.0
   # The Tom widget the grade test pumps (woneb2_texts_and_grades_test).
-  tom_flutter_ui:
-    path: ../../tom_ai/core/tom_flutter_ui
+  tom_flutter_ui: ^1.20.0
   # The board model, which the boards end-to-end test builds a board in.
   tom_board:
     path: ../../tom_ai/modules/tom_board
@@ -148,8 +141,7 @@ dev_dependencies:
   tom_yaml_editor:
     path: ../../tom_ai/modules_forge/tom_yaml_editor
   # The live annotation suites build the D11 §6 issue store's GitHub client.
-  tom_github_api:
-    path: ../../tom_ai/basics/tom_github_api
+  tom_github_api: ^1.7.0
   # The suites drive the content-type editors directly; the app reaches them
   # through `tom_webwork_views`' registration.
   tom_webwork_documents:
@@ -184,8 +176,7 @@ dev_dependencies:
     path: ../../tom_ai/modules/tom_formula
   # The in-memory git server and a repository on disk, for the git tier's
   # flow test.
-  tom_git:
-    path: ../../tom_ai/basics/tom_git
+  tom_git: ^0.3.0
   # The Workspace browser's filter presets, named by the integration test.
   tom_file_session:
     path: ../../tom_ai/modules/tom_file_session
@@ -213,8 +204,7 @@ dev_dependencies:
   tom_webwork_testkit:
     path: ../../tom_ai/modules_forge/tom_webwork_testkit
   # The roots, the Dart CLI and the live-GitHub contract its suites use.
-  tom_test_support:
-    path: ../../tom_ai/basics/tom_test_support
+  tom_test_support: ^0.10.0
 
 flutter:
   uses-material-design: true

@@ -176,19 +176,15 @@ void main() {
         names,
         containsAll([
           'tom_forge_core',
-          'tom_core_storage',
-          'tom_git',
-          'tom_core_sync',
           // tom_query is taken from pub.dev (^0.2.0), so it is no path
-          // dependency and :shared does not run it.
+          // dependency and :shared does not run it; so are Tom Core and what
+          // its releases pull in (tom_core_storage, tom_core_sync,
+          // tom_core_agentic, tom_kdbx_store, tom_git, tom_llm,
+          // tom_test_support), taken by version.
           'tom_formula',
           'tom_calendar_model',
-          'tom_llm',
-          'tom_core_agentic',
-          'tom_kdbx_store',
           'tom_d4rt_host',
           'tom_file_session',
-          'tom_test_support',
           // The Tom UI modules Webwork's reusable UI is.
           'tom_ui_support',
           'tom_ui_testing',

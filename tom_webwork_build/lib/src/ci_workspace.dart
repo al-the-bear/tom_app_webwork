@@ -153,7 +153,7 @@ class WebworkCiWorkspace {
   /// that package's suite on Webwork's correctness surface; its own dev
   /// dependencies are its suite's business, so the walk does not follow them.
   /// Each is named by its path relative to the workspace (the repository's
-  /// parent when there is none), so `tom_ai/basics/tom_git`.
+  /// parent when there is none), so `tom_ai/modules/tom_formula`.
   List<CiPackage> sharedPackages() {
     final repo = p.normalize(repoRoot);
     final root = workspaceRoot ?? p.dirname(repo);
@@ -221,11 +221,58 @@ class WebworkCiWorkspace {
     return targets;
   }
 
-  /// `tom_core_agentic`'s directory, read from the `path:` dependency
-  /// `tom_webwork_ai` declares on it — the package that carries the AI server
-  /// the desktop build stages and installs (its `agent_sdk.dart`).
-  String agentSdkDir() =>
-      _pathDependencyDir('tom_webwork_ai', 'tom_core_agentic');
+  /// `tom_core_agentic`'s directory — the package that carries the AI server
+  /// the desktop build stages and installs (its `agent_sdk.dart`): the
+  /// `path:` dependency `tom_webwork_ai` declares on it, or, when it takes the
+  /// package from pub.dev (Tom Core by version), the workspace's clone
+  /// `tom_ai/core_extension/tom_core_agentic`, which must be at the version
+  /// `tom_webwork_ai`'s lock resolves.
+  ///
+  /// Why not the pub cache: the CI runs the package's installer and its
+  /// payload tests in this directory, which writes into it.
+  String agentSdkDir() {
+    const package = 'tom_webwork_ai';
+    const dependency = 'tom_core_agentic';
+    if (_declaresPathDependency(package, dependency)) {
+      return _pathDependencyDir(package, dependency);
+    }
+    final root = workspaceRoot ?? p.dirname(p.normalize(repoRoot));
+    final clone = p.join(root, 'tom_ai', 'core_extension', dependency);
+    final pubspec = File(p.join(clone, 'pubspec.yaml'));
+    if (!pubspec.existsSync()) {
+      throw StateError(
+        '$package takes $dependency from pub.dev, and the workspace has no '
+        'clone of it at $clone.',
+      );
+    }
+    final cloneVersion =
+        (loadYaml(pubspec.readAsStringSync()) as YamlMap)['version'];
+    final locked = _lockedVersion(this.package(package).directory, dependency);
+    if (locked != cloneVersion) {
+      throw StateError(
+        '$package resolves $dependency $locked, and the clone at $clone is '
+        '$cloneVersion: run `pub get` in $package, or check out the release.',
+      );
+    }
+    return clone;
+  }
+
+  bool _declaresPathDependency(String package, String dependency) {
+    final dir = this.package(package).directory;
+    final yaml = loadYaml(File(p.join(dir, 'pubspec.yaml')).readAsStringSync());
+    final dependencies = yaml is YamlMap ? yaml['dependencies'] : null;
+    final spec = dependencies is YamlMap ? dependencies[dependency] : null;
+    return spec is YamlMap && spec['path'] is String;
+  }
+
+  /// The version of [dependency] the lock of the package at [dir] resolves.
+  String? _lockedVersion(String dir, String dependency) {
+    final lock = File(p.join(dir, 'pubspec.lock'));
+    if (!lock.existsSync()) return null;
+    final packages = (loadYaml(lock.readAsStringSync()) as YamlMap)['packages'];
+    final entry = packages is YamlMap ? packages[dependency] : null;
+    return entry is YamlMap ? entry['version'] as String? : null;
+  }
 
   /// The directory of [dependency], read from the `path:` dependency the
   /// package [package] of this repository (or the libraries') declares on it.
