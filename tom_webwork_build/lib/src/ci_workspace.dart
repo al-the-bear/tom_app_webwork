@@ -11,8 +11,8 @@
 /// outside them that Webwork takes by path run in `:shared`. A directory
 /// holding `buildkit_skip.yaml` (a probe, measured by hand) is not one of them.
 /// A hand-kept list
-/// was the woneqrc11 defect: a package added after the list was written is a
-/// package nothing verifies, and nothing says so.
+/// would be a defect: a package added after the list was written would be a
+/// package nothing verifies, and nothing would say so.
 library;
 
 import 'dart:io';

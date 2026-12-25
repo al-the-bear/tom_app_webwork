@@ -6,7 +6,7 @@
 /// * **GitHub Issues (§6)** — plain HTTPS.
 /// * **The encrypted sidecar (§4.2)** — `collaboration.webwork.kdbx` in the
 ///   folder's repository, through the same storage backends the documents go
-///   through (kpass2).
+///   through.
 ///
 /// and refuses the third, **the plaintext sidecar**, which needs a
 /// `TomBundleMedium` over the *folder* — off a file system there is nothing

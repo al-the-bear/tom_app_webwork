@@ -234,6 +234,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.9"
+  cupertino_ui:
+    dependency: transitive
+    description:
+      name: cupertino_ui
+      sha256: "97e193a476a8aae209594f9378dfffe4912ab9a4fe9616a8caacdcb788a8133f"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.1.8"
   dart_console:
     dependency: transitive
     description:
@@ -484,6 +492,11 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "6.0.0"
+  flutter_localizations:
+    dependency: transitive
+    description: flutter
+    source: sdk
+    version: "0.0.0"
   flutter_markdown:
     dependency: transitive
     description:
@@ -801,6 +814,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.13.0"
+  material_ui:
+    dependency: "direct main"
+    description:
+      name: material_ui
+      sha256: "78e38fa3f51c5210da9f4880a5ced6104286d03bec9852bc36339f204e80c626"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.14.0"
   meta:
     dependency: transitive
     description:
@@ -949,10 +970,10 @@ packages:
     dependency: transitive
     description:
       name: petitparser
-      sha256: "2f1564aadb14215e478563b5406cb80729d022158c01dc50c96013c2f7eb4790"
+      sha256: e26319313eacfffd9bd6050936e8f737348774320a1413df686c5568abfa14f8
       url: "https://pub.dev"
     source: hosted
-    version: "7.1.0"
+    version: "7.3.0"
   pixel_snap:
     dependency: transitive
     description:
@@ -1264,7 +1285,7 @@ packages:
       path: "../../tom_ai/modules/tom_ai_trail_ui"
       relative: true
     source: path
-    version: "0.3.0"
+    version: "0.3.1"
   tom_analyzer_shared:
     dependency: "direct dev"
     description:
@@ -1313,10 +1334,10 @@ packages:
     dependency: transitive
     description:
       name: tom_build_base
-      sha256: b04caafac196df76093f140e23ede48ada0e93aba00e17773cf6da1188976ef9
+      sha256: "7f32be9ee196de38a0b757224a51430428c0aaeb671a36ce6c6ff979343aed6c"
       url: "https://pub.dev"
     source: hosted
-    version: "2.78.0"
+    version: "2.79.0"
   tom_calendar_model:
     dependency: "direct dev"
     description:
@@ -1342,10 +1363,10 @@ packages:
     dependency: "direct main"
     description:
       name: tom_core_agentic
-      sha256: "4edfdfa7490d3eeba855fb5dd9c5c4b2efef92f8942f460f20cfd38fe42b2be6"
+      sha256: "2c869391dd202ad6311abbb0636819a56469d96c570b631974af58003740d8a1"
       url: "https://pub.dev"
     source: hosted
-    version: "5.0.0"
+    version: "5.0.1"
   tom_core_kernel:
     dependency: transitive
     description:
@@ -1397,25 +1418,25 @@ packages:
     dependency: transitive
     description:
       name: tom_d4rt
-      sha256: f2bfea276c52af1ce25e7d43a25425518ed9fe93ceaca1416b956f8a92049c48
+      sha256: c6fe8a301b632ded01f1336720d4623c8e8d92cbf68a97d2f6a81a5e0a03d272
       url: "https://pub.dev"
     source: hosted
-    version: "1.295.0"
+    version: "1.297.0"
   tom_d4rt_dcli:
     dependency: transitive
     description:
       name: tom_d4rt_dcli
-      sha256: "30defd26642e8d2180776e16ed90429e4d4f66d2be88ef0402c7d7a308bdeb2b"
+      sha256: "6320dfc7da4d743be5f245352528d2969bfa7d13cf21db787be827250df3aaab"
       url: "https://pub.dev"
     source: hosted
-    version: "2.11.0"
+    version: "2.12.0"
   tom_d4rt_host:
     dependency: transitive
     description:
       path: "../../tom_ai/d4rt/tom_d4rt_host"
       relative: true
     source: path
-    version: "0.2.0"
+    version: "0.3.0"
   tom_dart_analysis:
     dependency: "direct main"
     description:
@@ -1429,7 +1450,7 @@ packages:
       path: "../../tom_ai/modules_forge/tom_dart_editor"
       relative: true
     source: path
-    version: "0.2.0"
+    version: "0.2.1"
   tom_dcli:
     dependency: transitive
     description:
@@ -1485,18 +1506,18 @@ packages:
     dependency: "direct dev"
     description:
       name: tom_flutter_ui
-      sha256: "677b119a4362e4cae9943227eb919907dbfbb175eeafe3503e8d9f78038e853f"
+      sha256: "64fec6631c74f75184fe357f81b2f6a8342786b49bfe049361c04c4b69bd874c"
       url: "https://pub.dev"
     source: hosted
-    version: "1.20.0"
+    version: "2.0.0"
   tom_flutter_ui_forms:
     dependency: transitive
     description:
       name: tom_flutter_ui_forms
-      sha256: "307661956de9491f339391e9f7e9eabf465db17ef2d8b717de7789012522221c"
+      sha256: "0d165cac023583105c10544a7438a402129bbca62df985ccae1630dc99fe6090"
       url: "https://pub.dev"
     source: hosted
-    version: "1.1.0"
+    version: "2.0.0"
   tom_forge_core:
     dependency: transitive
     description:
@@ -1568,10 +1589,10 @@ packages:
     dependency: "direct main"
     description:
       name: tom_llm
-      sha256: ee27425dd5b27a21afa0709c3438dffd40f17e46ed37bbecd8365b718d2e936c
+      sha256: "748197605b06400b1d71d9f98b23dab8b4a5c3310b1eaca2fcccdfe6678a7bb8"
       url: "https://pub.dev"
     source: hosted
-    version: "0.2.0"
+    version: "0.2.1"
   tom_md_editor:
     dependency: "direct dev"
     description:
@@ -1672,17 +1693,17 @@ packages:
     dependency: transitive
     description:
       name: tom_tool_installer
-      sha256: "591b28f7d82c6b9274adb943ca5c119bce095d0535c0e2eff919707e11e2cc36"
+      sha256: "44e6492da4e9c60920f59eaa1b948bf28b0c5e49db219393479f5c3cc3ddfa22"
       url: "https://pub.dev"
     source: hosted
-    version: "0.4.0"
+    version: "0.4.1"
   tom_tool_installer_ui:
     dependency: transitive
     description:
       path: "../../tom_ai/modules/tom_tool_installer_ui"
       relative: true
     source: path
-    version: "0.3.0"
+    version: "0.3.1"
   tom_ui_controls:
     dependency: transitive
     description:
@@ -2083,10 +2104,10 @@ packages:
     dependency: transitive
     description:
       name: xml
-      sha256: "0fe8cc98946def31cbcbc8734aa4067031e6f65ea3a78a508060bfed2200bfeb"
+      sha256: e50aca797a31e0cc84de6fad87088c28adc6ea9f0cc41528c4218024e2253f59
       url: "https://pub.dev"
     source: hosted
-    version: "7.1.0"
+    version: "7.2.0"
   yaml:
     dependency: "direct dev"
     description:
@@ -2104,5 +2125,5 @@ packages:
     source: hosted
     version: "2.2.4"
 sdks:
-  dart: ">=3.13.0 <4.0.0"
-  flutter: ">=3.47.0"
+  dart: ">=3.14.0 <4.0.0"
+  flutter: ">=3.50.0"

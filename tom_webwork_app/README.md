@@ -121,7 +121,7 @@ This root binds them.
   bar, imported through `tom_rich_text_editor`'s `toolbar.dart`, which reaches
   no editor. Registered: `text` → `WebworkDocumentEditor` at depth 0 and
   `WebworkTextSectionBody` inside a host (the D6 editor cannot rebase heading
-  levels, and a §3.7 embed needs it to — woneprpc56), `todo` →
+  levels, and a §3.7 embed needs it to), `todo` →
   `WebworkTodoSectionView`, `spreadsheet` → `WebworkSheetSectionView`, `calendar` →
   `WebworkCalendarSectionView`, `kanban` → `WebworkBoardView`, `script` →
   `WebworkScriptSectionBody` (the D33 §3.7 degraded editor, which comes from
@@ -157,7 +157,7 @@ hardened ad-hoc app enforces library validation, which refuses the ad-hoc
 signed Flutter frameworks beside it ("mapped file has no Team ID and is not a
 platform binary"); both come with a team signing identity, which is a release
 decision outside wave 1 (D3 §5). `test/woneqr36_macos_entitlements_test.dart`
-keeps the entitlement files to that shape, and its WONEQRB8-1 reads the
+keeps the entitlement files to that shape, and reads the
 packaged app's own signature (`codesign -d --entitlements`, `codesign -dv`).
 A release build launched twice mints the settings key into the login keychain
 on the first launch and reads it back on the second, with no keychain error in
@@ -334,8 +334,7 @@ folder. A previous run's staged folder is removed **before** the build: on
 macOS it sits in `Contents/MacOS`, which codesign treats as code, and a
 `flutter build` over a bundle that still carries it fails at CodeSign.
 
-**The macOS app is not sandboxed** (`macos/Runner/*.entitlements`,
-woneqrb4). The standalone AI transport runs a Node.js the user supplies —
+**The macOS app is not sandboxed** (`macos/Runner/*.entitlements`). The standalone AI transport runs a Node.js the user supplies —
 under `~/.nvm`, in `/usr/local`, wherever `ai.nodePath` points — installs the
 Agent SDK with npm into the app's data folder and reaches `api.anthropic.com`.
 Under App Sandbox `HOME` is redirected into the app's container (so `~/.nvm`
@@ -364,7 +363,7 @@ pipeline gates on.
 **Node is not shipped either.** It is a prerequisite the user supplies (D13
 §2.3); without it the AI gate stays shut with a sentence saying to install
 Node.js 20 or newer, and Install is not offered. **It is found, not assumed
-on `PATH`** (woneqrb4): an app started from Finder gets
+on `PATH`**: an app started from Finder gets
 `/usr/bin:/bin:/usr/sbin:/sbin`, so this root hands the standalone transport
 `webworkDesktopNodeResolver` — the `tom_webwork_core` search over `PATH`,
 `~/.nvm/versions/node` (newest first), `/opt/homebrew/bin` and
@@ -436,7 +435,7 @@ a todo file side by side, the file saved valid. Every step asserts, and every st
 writes a picture to `testlog/ui_flows/<flow>/<nn>_<step>.png` (gitignored),
 which is what a reviewer looks at.
 
-```
+```text
 tool/run_ui_flows.sh                 # all fourteen
 tool/run_ui_flows.sh WONETESTA6-2    # one flow, by its id
 ```
@@ -678,8 +677,6 @@ appears there verbatim, so a snippet that drifts from the API fails a test
 rather than a reader.
 
 License: BSD-3-Clause (see `LICENSE`).
-
-Quest context: `_ai/quests/webwork/` (D3 §1, §2; D4; strategy §3.9, P5, P6).
 
 Status: 0.1.0 — green under `flutter test`, with no network, credential or
 device needed.

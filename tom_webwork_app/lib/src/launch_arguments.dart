@@ -1,4 +1,4 @@
-/// What a launch hands the desktop root besides its settings (woneqrb8): the
+/// What a launch hands the desktop root besides its settings: the
 /// documents named on the command line, and the session credentials in the
 /// environment.
 ///
