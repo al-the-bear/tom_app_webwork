@@ -30,7 +30,7 @@ Future<WebworkAppState> _visit(
   );
   await tester.pumpAndSettle();
   final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));
-  app.workspace.openSettings();
+  app.tabs.openSettings();
   await tester.pumpAndSettle();
   return app;
 }

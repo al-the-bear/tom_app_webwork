@@ -87,7 +87,7 @@ Future<WebworkAppState> pumpGoldenShell(
   state.workspace.openDocument(
     WebworkOpenDocument(locator: locator, document: document),
   );
-  state.workspace.openSection(locator: locator, sectionId: sectionId);
+  state.tabs.openSection(locator: locator, sectionId: sectionId);
   await tester.pumpAndSettle();
   return state;
 }

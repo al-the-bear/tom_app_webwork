@@ -675,6 +675,8 @@ class _WebworkAppState extends State<WebworkApp> {
             await _settings?.persistScripting(settings) ?? false,
       ),
     );
+    // D4 §2.2: the kit the Documents area's editors are drawn with.
+    _app.kitApi = webworkKitApi(_app);
     // D13 §2.3 / §9: the hosted workspace pin reaches the transport. The
     // controller notifies when its settings are adopted at hydration and when
     // the panel applies a new pin; either way a changed pin rebuilds the

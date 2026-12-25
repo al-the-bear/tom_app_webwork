@@ -169,7 +169,7 @@ _open(WidgetTester tester) async {
   built.app.workspace.openDocument(
     WebworkOpenDocument(locator: _locator, document: doc),
   );
-  built.app.workspace.openSection(locator: _locator, sectionId: _idScript);
+  built.app.tabs.openSection(locator: _locator, sectionId: _idScript);
   await tester.pumpAndSettle();
   return (app: built.app, host: built.host, doc: doc);
 }
@@ -277,7 +277,7 @@ void main() {
     app.workspace.openDocument(
       WebworkOpenDocument(locator: _locator, document: doc),
     );
-    app.workspace.openSection(locator: _locator, sectionId: _idScript);
+    app.tabs.openSection(locator: _locator, sectionId: _idScript);
     await tester.pumpAndSettle();
 
     expect(app.scripts.isRunning(_locator, _idScript), isFalse);
@@ -326,7 +326,7 @@ void main() {
     built.app.workspace.openDocument(
       WebworkOpenDocument(locator: _locator, document: doc),
     );
-    built.app.workspace.openSection(locator: _locator, sectionId: _idScript);
+    built.app.tabs.openSection(locator: _locator, sectionId: _idScript);
     await tester.pumpAndSettle();
 
     final result = await tester.runAsync(
@@ -420,7 +420,7 @@ void main() {
     app.workspace.openDocument(
       WebworkOpenDocument(locator: _locator, document: doc),
     );
-    app.workspace.openSection(locator: _locator, sectionId: _idScript);
+    app.tabs.openSection(locator: _locator, sectionId: _idScript);
     await tester.pumpAndSettle();
 
     expect(app.scripts.isAvailable, isFalse);

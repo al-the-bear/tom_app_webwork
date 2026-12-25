@@ -95,9 +95,9 @@ void main() {
           ),
         ),
       );
-      app.workspace
-        ..openDocument(
-            WebworkOpenDocument(locator: _locator, document: _document()))
+      app.workspace.openDocument(
+            WebworkOpenDocument(locator: _locator, document: _document()));
+      app.tabs
         ..openSection(locator: _locator, sectionId: _idFirst)
         ..openSection(locator: _locator, sectionId: _idSecond, split: true);
       await tester.pumpAndSettle();

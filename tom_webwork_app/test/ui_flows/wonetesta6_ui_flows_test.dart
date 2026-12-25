@@ -67,7 +67,7 @@ Future<void> _openTab(
   String locator,
   String id,
 ) async {
-  app.workspace.openSection(locator: locator, sectionId: id);
+  app.tabs.openSection(locator: locator, sectionId: id);
   await settle(tester);
 }
 
@@ -555,7 +555,7 @@ void main() {
     final running = webworkAction(webworkInsertReferenceId).run(
       tester.element(find.byType(WebworkShell)),
       app,
-      WebworkActionFocus.at(app, app.workspace.activeTab!.target),
+      WebworkActionFocus.at(app, app.tabs.activeTab!.target),
     );
     await settle(tester);
     expect(find.byKey(const Key('webwork-section-picker')), findsOneWidget);
@@ -581,7 +581,7 @@ void main() {
     final extract = webworkAction(webworkExtractId).run(
       tester.element(find.byType(WebworkShell)),
       app,
-      WebworkActionFocus.at(app, app.workspace.activeTab!.target),
+      WebworkActionFocus.at(app, app.tabs.activeTab!.target),
     );
     await settle(tester);
     if (tester.any(find.byKey(const Key('webwork-extract-dialog')))) {
@@ -650,7 +650,7 @@ void main() {
     await _openTab(tester, app, goldenLocator, idSheet);
     await flow.shot(tester, 'two_tabs');
     await tapOn(tester, find.byKey(const Key('webwork-action-split-right')));
-    expect(app.workspace.panes, hasLength(2));
+    expect(app.tabs.panes, hasLength(2));
     await flow.shot(tester, 'split_right');
 
     await flow.quit(tester);

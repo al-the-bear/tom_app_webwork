@@ -398,7 +398,7 @@ void main() {
     final (kitchen, kitchenSection) = await _document(
         tester, app, flow, 'kitchen',
         rootId: '00000000-0000-4000-8000-000000a22002', title: 'Kitchen', headline: 'Kitchen list');
-    app.workspace.openSection(locator: garden, sectionId: notes);
+    app.tabs.openSection(locator: garden, sectionId: notes);
     await settle(tester);
     expect(find.byKey(const Key('tom-ai-trail-panel')), findsNothing);
     await flow.shot(tester, 'two_documents');
@@ -476,7 +476,7 @@ void main() {
     ai.scripts
       ..add(_recorded())
       ..add(_shortRun);
-    app.workspace.openSection(locator: kitchen, sectionId: kitchenSection);
+    app.tabs.openSection(locator: kitchen, sectionId: kitchenSection);
     await settle(tester);
     await _aiMenu(tester, 'webwork-ai-agent');
     expect(app.aiTrail.selected, 'chat',
@@ -493,7 +493,7 @@ void main() {
     agentRun.release(4);
 
     // While the agent works, a second summarize on the other document.
-    app.workspace.openSection(locator: garden, sectionId: notes);
+    app.tabs.openSection(locator: garden, sectionId: notes);
     await settle(tester);
     await _aiMenu(tester, 'webwork-ai-summarize');
     await waitFor(tester, () => ai.runs.length == 3,
@@ -740,7 +740,7 @@ void main() {
       label: const ForgeText.literal('Seed the list'),
     );
     await _addRoot(tester, app, flow, root, ['quests', 'quests/garden']);
-    app.workspace
+    app.tabs
       ..openFile(root: root.path, path: filePath)
       ..openSection(locator: locator, sectionId: list, split: true);
     await _realTime(tester);

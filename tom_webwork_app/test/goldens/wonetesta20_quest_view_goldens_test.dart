@@ -174,7 +174,7 @@ Future<void> _boot(
     ..toggle('quests')
     ..toggle('quests/garden');
   await tester.tap(find.byKey(TomAreaLayout.leftTabKey(WebworkAreaIds.workspaceTab)));
-  app.workspace.openView(
+  app.tabs.openView(
     viewId: webworkQuestViewId,
     root: _ws.path,
     path: 'quests/garden',

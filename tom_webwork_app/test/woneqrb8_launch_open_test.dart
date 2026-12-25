@@ -116,9 +116,9 @@ void main() {
       expect(logged('launch.open').map((e) => e['locator']), [locator]);
       expect(logged('launch.open.failed'), isEmpty);
 
-      // The layout persistence the restore armed debounces for 750 ms; past
-      // that the device file remembers the document, which is what makes the
-      // next start — without the argument — reopen it (D4 §2.2).
+      // The area layout keeps the open documents as the Documents area's
+      // state in the device file, which is what makes the next start —
+      // without the argument — reopen it (D4 §2.7).
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
       final device = TomDeviceSettings(
@@ -126,7 +126,9 @@ void main() {
         storage: const TomLocalFileSystemStorage(),
       );
       await device.load();
-      expect(device.workspaceLayout?['documents'], contains(locator));
+      final areas = device.workspaceLayout?['areas'] as Map?;
+      final documents = (areas?['documents'] as Map?)?['state'] as Map?;
+      expect(documents?['documents'], contains(locator));
     });
 
     testWidgets('WONEQRB8-5: a locator that does not open is reported and '

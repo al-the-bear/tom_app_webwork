@@ -93,7 +93,7 @@ void main() {
       app.workspace.openDocument(
         WebworkOpenDocument(locator: _locator, document: doc),
       );
-      app.workspace.openSection(locator: _locator, sectionId: _idScript);
+      app.tabs.openSection(locator: _locator, sectionId: _idScript);
       await tester.pumpAndSettle();
 
       // Through the shell's own controller, which is what a press of Run calls.

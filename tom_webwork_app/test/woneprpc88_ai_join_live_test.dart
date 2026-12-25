@@ -259,7 +259,7 @@ void main() {
       state.workspace.openDocument(
         WebworkOpenDocument(locator: locator, document: _doc()),
       );
-      state.workspace.openSection(locator: locator, sectionId: idText);
+      state.tabs.openSection(locator: locator, sectionId: idText);
       await tester.pumpAndSettle();
 
       final document = state.workspace.documents[locator]!;
@@ -312,7 +312,7 @@ void main() {
       state.workspace.openDocument(
         WebworkOpenDocument(locator: locator, document: _doc()),
       );
-      state.workspace.openSection(locator: locator, sectionId: idText);
+      state.tabs.openSection(locator: locator, sectionId: idText);
       await tester.pumpAndSettle();
 
       final document = state.workspace.documents[locator]!;

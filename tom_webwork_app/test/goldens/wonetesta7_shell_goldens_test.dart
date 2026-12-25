@@ -118,7 +118,7 @@ Future<WebworkAppState> _boot(
     app.workspace.openDocument(
       WebworkOpenDocument(locator: _locator, document: goldenDocument()),
     );
-    app.workspace.openSection(locator: _locator, sectionId: section);
+    app.tabs.openSection(locator: _locator, sectionId: section);
     await _realSettle(tester);
   }
   return app;
@@ -307,7 +307,7 @@ Future<WebworkAppState> _composedShell(
       head: 'h0',
     ),
   );
-  state.workspace.openSection(locator: locator, sectionId: idText);
+  state.tabs.openSection(locator: locator, sectionId: idText);
   await settle(tester);
   return state;
 }
@@ -649,7 +649,7 @@ void main() {
               .onPressed,
           isNotNull,
         );
-        expect(app.workspace.activeTab?.sectionId, idText);
+        expect(app.tabs.activeTab?.sectionId, idText);
         await _shot(tester, 'iconbar_text_focused');
       },
     );
@@ -1141,7 +1141,7 @@ void main() {
         textScale: 2.0,
         size: const Size(390, 6000),
       );
-      app.workspace.openSettings();
+      app.tabs.openSettings();
       await _realSettle(tester);
       await _shot(tester, 'settings_phone_scale2');
     }, platform: TargetPlatform.iOS);

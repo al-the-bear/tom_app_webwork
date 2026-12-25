@@ -179,7 +179,7 @@ Future<WebworkAppState> open(WidgetTester tester, String sectionId) async {
   state.workspace.openDocument(
     WebworkOpenDocument(locator: locator, document: doc()),
   );
-  state.workspace.openSection(locator: locator, sectionId: sectionId);
+  state.tabs.openSection(locator: locator, sectionId: sectionId);
   await tester.pumpAndSettle();
   return state;
 }
@@ -302,7 +302,7 @@ void main() {
     state.workspace.openDocument(
       WebworkOpenDocument(locator: locator, document: doc()),
     );
-    state.workspace.openSection(locator: locator, sectionId: idTodo);
+    state.tabs.openSection(locator: locator, sectionId: idTodo);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Write the spec'));
@@ -349,10 +349,7 @@ void main() {
     // The anchor names a section the user is no longer looking at. Leaving it
     // standing would let a comment written on the next section be anchored
     // against a block of the previous one.
-    state.workspace.closeTab(
-      state.workspace.activePaneIndex,
-      state.workspace.activePane.activeIndex,
-    );
+    state.tabs.remove(state.tabs.activeItem!);
     await tester.pumpAndSettle();
     expect(state.blockSelection, isNull);
   });

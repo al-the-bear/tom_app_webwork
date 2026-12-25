@@ -221,7 +221,7 @@ Future<void> _openFromTree(WidgetTester tester, String path) async {
 /// no longer dirty — rather than for a fixed number of frames, which a run
 /// sharing the machine with other suites outlasts.
 Future<void> _save(WidgetTester tester, WebworkAppState app) async {
-  final tab = app.workspace.activeItem! as WebworkFileTab;
+  final tab = app.tabs.activeItem! as WebworkFileTab;
   await tapOn(tester, find.byKey(const Key('webwork-action-save')));
   await waitFor(
     tester,
@@ -374,11 +374,11 @@ void main() {
     );
     await gesture.up();
     await _realTime(tester);
-    expect(app.workspace.activePane.tabs, hasLength(2));
+    expect(app.tabs.activePane.tabs, hasLength(2));
     expect(_todo('sx1_ajka-ask'), findsOneWidget);
     await flow.shot(tester, 'session_file_fresh_tab');
 
-    app.workspace.setActiveTab(app.workspace.activePaneIndex, 0);
+    app.tabs.setActiveTab(app.tabs.activePaneIndex, 0);
     await _realTime(tester);
     expect(_todo('gx1_ajka-plant'), findsOneWidget);
 
@@ -496,7 +496,7 @@ void main() {
     );
     await _realTime(tester);
     expect(
-      (app.workspace.activeItem! as WebworkFileTab).path,
+      (app.tabs.activeItem! as WebworkFileTab).path,
       'quests/kitchen/todos.kitchen.todo.yaml',
     );
     await flow.shot(tester, 'aggregate_opened_kitchen');
@@ -516,7 +516,7 @@ void main() {
     await flow.shot(tester, 'markdown_rendered');
     await tapOn(tester, find.text('Markdown editor'));
     expect(find.byKey(const Key('webwork-markdown-editor')), findsOneWidget);
-    final tab = app.workspace.activeItem! as WebworkFileTab;
+    final tab = app.tabs.activeItem! as WebworkFileTab;
     final edited = _notes.replaceFirst(
       'A plain note.',
       'A plain note, edited.',
@@ -595,8 +595,8 @@ void main() {
 
     // A dirty tab is not touched: a save finds the change and asks.
     await _openFromTree(tester, 'quests/garden/notes.md');
-    final notesTab = app.workspace.activeItem! as WebworkFileTab;
-    app.workspace.setViewMode(notesTab, WebworkViewMode.source);
+    final notesTab = app.tabs.activeItem! as WebworkFileTab;
+    app.tabs.setViewMode(notesTab, WebworkViewMode.source);
     await _realTime(tester);
     expect(find.byKey(const Key('webwork-markdown-editor')), findsOneWidget);
     final mine = _notes.replaceFirst('A plain note.', 'Mine.');
@@ -643,7 +643,7 @@ void main() {
     expect(_host(app).browser.current?.path, root.path);
     expect(_row('quests'), findsOneWidget);
     final reopened = [
-      for (final pane in app.workspace.panes)
+      for (final pane in app.tabs.panes)
         for (final tab in pane.tabs)
           if (tab is WebworkFileTab) tab.path,
     ];

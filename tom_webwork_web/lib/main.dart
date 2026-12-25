@@ -386,6 +386,8 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       // unavailable, and both §2.3 transports are local processes a browser tab
       // cannot start.
     );
+    // D4 §2.2: the kit the Documents area's editors are drawn with.
+    _app.kitApi = webworkKitApi(_app);
     // D2 §2.5: a file dragged in from the operating system becomes an item.
     _app.fileDrop = webworkFileDrop;
     _app.actions = WebworkRepositoryActions(
@@ -415,7 +417,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     _scheduler.start();
     // D4 §2.7: the browser keeps no device settings yet, so the area layout
     // is kept for the tab only; restoring it with no store lets it work.
-    unawaited(_app.areaLayout.restore());
+    unawaited(restoreWebworkWorkspace(_app));
     unawaited(_announceLockedSettings());
     _removeUnloadGuard = installUnloadGuard(() => webworkWorkAtRisk(_app));
   }

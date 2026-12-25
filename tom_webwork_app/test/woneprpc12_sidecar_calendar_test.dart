@@ -169,7 +169,7 @@ Future<({WebworkAppState app, TomAnnotationStore store})> openCalendar(
       ),
     );
   }
-  app.workspace.openSection(locator: locator, sectionId: idCalendar);
+  app.tabs.openSection(locator: locator, sectionId: idCalendar);
   await tester.pumpAndSettle();
   return (app: app, store: store);
 }
@@ -280,7 +280,7 @@ void main() {
     ));
     app.workspace
         .openDocument(WebworkOpenDocument(locator: locator, document: document));
-    app.workspace.openSection(locator: locator, sectionId: idCalendar);
+    app.tabs.openSection(locator: locator, sectionId: idCalendar);
     await t.pumpAndSettle();
 
     expect(find.text('Standup'), findsOneWidget);

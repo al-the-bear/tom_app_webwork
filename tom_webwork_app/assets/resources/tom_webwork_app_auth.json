@@ -2075,6 +2075,11 @@
         "switchAreaAction": {},
         "nextAreaAction": {},
         "previousAreaAction": {}
+      },
+      "tabs": {
+        "settingsEditor": {},
+        "locateButton": {},
+        "closeButton": {}
       }
     },
     "tom_forge_quest_view": {

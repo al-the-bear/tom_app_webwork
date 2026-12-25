@@ -215,12 +215,12 @@ Future<String> newSection(
   final before = app.workspace.documents[locator]!.sections.keys.toSet();
   // The action the tree row's menu and the Alt+N shortcut run, started on
   // the parent's tab; its dialog is then driven as a user drives it.
-  app.workspace.openSection(locator: locator, sectionId: parentId);
+  app.tabs.openSection(locator: locator, sectionId: parentId);
   await settle(tester);
   final running = webworkAction('webwork.newSection').run(
     tester.element(find.byType(WebworkShell)),
     app,
-    WebworkActionFocus.at(app, app.workspace.activeTab!.target),
+    WebworkActionFocus.at(app, app.tabs.activeTab!.target),
   );
   await settle(tester);
   expect(find.byKey(const Key('webwork-new-section-dialog')), findsOneWidget);

@@ -25,7 +25,7 @@ void main() {
 
       app.areaLayout.showPinned(TomPinnedAreaKind.configuration);
       // The Settings activity opens the page in the editing area (wonetestb12).
-      app.workspace.openSettings();
+      app.tabs.openSettings();
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('webwork-settings-tokens')), findsOneWidget);
       expect(find.byKey(const Key('webwork-settings-keys')), findsOneWidget);

@@ -250,7 +250,7 @@ void main() {
         find.byKey(const Key('webwork-workspace-row-scripts/sync.sh')),
       );
       await _real(tester);
-      expect(app.workspace.activeItem, isA<WebworkFileTab>());
+      expect(app.tabs.activeItem, isA<WebworkFileTab>());
       expect(find.byKey(const Key('tom-text-editor')), findsOneWidget);
       expect(
         _under<Text>(tester, find.byKey(const Key('tom-text-format'))).data,

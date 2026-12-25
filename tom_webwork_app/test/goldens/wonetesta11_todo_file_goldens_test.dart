@@ -175,7 +175,7 @@ Future<WebworkAppState> _boot(
     browser.toggle(folder);
   }
   await tester.tap(find.byKey(TomAreaLayout.leftTabKey(WebworkAreaIds.workspaceTab)));
-  app.workspace.openFile(
+  app.tabs.openFile(
     root: _root.path,
     path: 'garden/todos.garden.todo.yaml',
   );

@@ -269,8 +269,8 @@ void main() {
     // The join `woneprpc9` could not see: the panel selected a section in a
     // document that was not the active tab, and the content-view registry has
     // to render the board over *that* document.
-    expect(app.workspace.activeTab!.documentLocator, _locatorA);
-    expect(app.workspace.activeTab!.sectionId, _idBoardA);
+    expect(app.tabs.activeTab!.documentLocator, _locatorA);
+    expect(app.tabs.activeTab!.sectionId, _idBoardA);
     expect(find.text('Open'), findsOneWidget);
     expect(find.text('Done'), findsOneWidget);
     expect(_inBoard('Focus'), findsOneWidget);

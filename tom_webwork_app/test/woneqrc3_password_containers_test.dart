@@ -179,7 +179,7 @@ void main() {
       'plain content beside a password',
     );
 
-    app.workspace.openSection(locator: locator, sectionId: _idBank);
+    app.tabs.openSection(locator: locator, sectionId: _idBank);
     await tester.pumpAndSettle();
     expect(find.byType(WebworkPasswordSectionBody), findsOneWidget);
     expect(find.byType(WebworkFallbackSectionBody), findsNothing);
@@ -194,7 +194,7 @@ void main() {
     expect(find.text(_secretBank), findsOneWidget);
 
     // And the text section beside it is an ordinary tab.
-    app.workspace.openSection(locator: locator, sectionId: _idNote);
+    app.tabs.openSection(locator: locator, sectionId: _idNote);
     await tester.pumpAndSettle();
     expect(find.byType(WebworkPasswordSectionBody), findsNothing);
     expect(
@@ -227,7 +227,7 @@ void main() {
       (_idBank, 'ada@bank', _secretBank),
       (_idMail, 'ada@mail', _secretMail),
     ]) {
-      app.workspace.openSection(locator: locator, sectionId: id);
+      app.tabs.openSection(locator: locator, sectionId: id);
       await tester.pumpAndSettle();
       expect(find.byKey(Key('webwork-password-body-$id')), findsOneWidget);
       expect(find.text(user), findsOneWidget);
