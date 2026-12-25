@@ -1479,7 +1479,7 @@ packages:
       path: "../../tom_ai/modules/tom_file_editors"
       relative: true
     source: path
-    version: "0.3.0"
+    version: "0.4.0"
   tom_file_session:
     dependency: "direct dev"
     description:
@@ -1493,7 +1493,7 @@ packages:
       path: "../../tom_ai/modules/tom_file_session_ui"
       relative: true
     source: path
-    version: "0.2.0"
+    version: "0.3.0"
   tom_file_system:
     dependency: transitive
     description:
@@ -1673,7 +1673,7 @@ packages:
       path: "../../tom_ai/modules/tom_text_highlight"
       relative: true
     source: path
-    version: "0.2.0"
+    version: "0.3.0"
   tom_todo_model:
     dependency: "direct dev"
     description:
@@ -1712,19 +1712,19 @@ packages:
     source: path
     version: "0.2.0"
   tom_ui_support:
-    dependency: transitive
+    dependency: "direct main"
     description:
       path: "../../tom_ai/modules/tom_ui_support"
       relative: true
     source: path
-    version: "0.1.1"
+    version: "0.2.0"
   tom_ui_testing:
     dependency: "direct dev"
     description:
       path: "../../tom_ai/modules/tom_ui_testing"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.2.0"
   tom_undo:
     dependency: transitive
     description:
