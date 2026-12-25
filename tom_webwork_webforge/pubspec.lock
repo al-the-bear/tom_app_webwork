@@ -1718,10 +1718,10 @@ packages:
     dependency: transitive
     description:
       name: tom_core_server
-      sha256: "20ae9a378c8e37299d99c42d3ae199dcb37d6599021db3d82d83845704323ce1"
+      sha256: aaef7dbb395bc2f80578459b7b21efea22d2d951b13814e4deded3b5af817c56
       url: "https://pub.dev"
     source: hosted
-    version: "1.46.1"
+    version: "1.46.2"
   tom_core_storage:
     dependency: "direct main"
     description:
