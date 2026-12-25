@@ -5226,16 +5226,7 @@
         "showAccountAction": {},
         "switchAreaAction": {},
         "nextAreaAction": {},
-        "previousAreaAction": {}
-      },
-      "tabs": {
-        "settingsEditor": {},
-        "locateButton": {},
-        "closeButton": {}
-      }
-    },
-    "tom_webwork_forge": {
-      "actions": {
+        "previousAreaAction": {},
         "extractAction": {
           "tags": [
             "edit"
@@ -5427,8 +5418,32 @@
           "tags": [
             "edit"
           ]
-        }
+        },
+        "newDocumentAction": {},
+        "saveAction": {},
+        "saveAsAction": {},
+        "saveAllAction": {},
+        "importICalendarAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "splitRightAction": {},
+        "toggleSourceAction": {},
+        "syncNowAction": {},
+        "showFormattingAction": {},
+        "commandSearchAction": {}
       },
+      "tabs": {
+        "settingsEditor": {},
+        "locateButton": {},
+        "closeButton": {}
+      },
+      "icons": {
+        "moreIconButton": {}
+      }
+    },
+    "tom_webwork_forge": {
       "views": {
         "explorerView": {},
         "searchView": {},

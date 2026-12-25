@@ -27,6 +27,7 @@ import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_credentials_ui/tom_credentials_ui.dart';
 import 'package:tom_ui_testing/tom_ui_testing.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -49,6 +50,7 @@ import 'package:tom_webwork_views/tom_webwork_views.dart';
 import '../ui_flows/support/ui_flow.dart' show FakeAiTransport, settle;
 import 'support/golden_fixture.dart';
 import 'support/golden_harness.dart';
+
 import 'package:tom_webwork_export/tom_webwork_export.dart';
 import 'package:tom_webwork_structure/tom_webwork_structure.dart';
 
@@ -640,13 +642,15 @@ void main() {
         await _realSettle(tester);
         expect(
           tester
-              .widget<IconButton>(
+              .widget<InkWell>(
                 find.descendant(
-                  of: find.byKey(const Key('tom-format-bold')),
-                  matching: find.byType(IconButton),
+                  of: find.byKey(
+                    const Key('forge.actionBar.webwork.format.bold'),
+                  ),
+                  matching: find.byType(InkWell),
                 ),
               )
-              .onPressed,
+              .onTap,
           isNotNull,
         );
         expect(app.tabs.activeTab?.sectionId, idText);
@@ -662,13 +666,15 @@ void main() {
         await _boot(tester, section: idSheet);
         expect(
           tester
-              .widget<IconButton>(
+              .widget<InkWell>(
                 find.descendant(
-                  of: find.byKey(const Key('tom-format-bold')),
-                  matching: find.byType(IconButton),
+                  of: find.byKey(
+                    const Key('forge.actionBar.webwork.format.bold'),
+                  ),
+                  matching: find.byType(InkWell),
                 ),
               )
-              .onPressed,
+              .onTap,
           isNull,
         );
         await _shot(tester, 'iconbar_sheet');

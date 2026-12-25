@@ -222,7 +222,7 @@ Future<void> _openFromTree(WidgetTester tester, String path) async {
 /// sharing the machine with other suites outlasts.
 Future<void> _save(WidgetTester tester, WebworkAppState app) async {
   final tab = app.tabs.activeItem! as WebworkFileTab;
-  await tapOn(tester, find.byKey(const Key('webwork-action-save')));
+  await tapOn(tester, find.byKey(const Key('forge.actionBar.webwork.save')));
   await waitFor(
     tester,
     () => !_host(app).isDirty(tab),
@@ -611,7 +611,7 @@ void main() {
       root,
       'quests/garden/notes.md',
     ).writeAsStringSync(_notes.replaceFirst('A plain note.', 'Theirs.'));
-    await tapOn(tester, find.byKey(const Key('webwork-action-save')));
+    await tapOn(tester, find.byKey(const Key('forge.actionBar.webwork.save')));
     await waitFor(
       tester,
       () => tester.any(find.byKey(const Key('webwork-file-external'))),

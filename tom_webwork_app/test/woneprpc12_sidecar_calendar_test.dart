@@ -33,17 +33,18 @@ const locator = '/folder/a.webwork';
 /// opens on **today** — which is the right default and means a fixture must be
 /// on today to be on the day list at all. Both instants are built from the
 /// local date for the same reason the calendar reads local days (D9 §3.2).
-final _today = DateTime(
-  DateTime.now().year,
-  DateTime.now().month,
-  DateTime.now().day,
-);
+/// Read when a test builds its fixture, not when the file loads: a run that
+/// passes midnight would otherwise put the fixture on yesterday.
+DateTime get _today {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day);
+}
 
 /// The section's own §5.3 appointment, at 09:00 **local**.
-final sectionStart = _today.add(const Duration(hours: 9)).toUtc();
+DateTime get sectionStart => _today.add(const Duration(hours: 9)).toUtc();
 
 /// The folder's §6.1 sidecar appointment, anchored on a *text* section.
-final sidecarStart = _today.add(const Duration(hours: 14)).toUtc();
+DateTime get sidecarStart => _today.add(const Duration(hours: 14)).toUtc();
 
 final class _MemoryStore extends TomAnnotationStoreBase {
   _MemoryStore(this.scope);

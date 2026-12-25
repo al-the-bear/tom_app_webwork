@@ -108,13 +108,15 @@ void main() {
       'Command Palette',
     );
     // Webwork's Forge module, under the scope webforgeExtensions constructs
-    // it in.
+    // it in; the `webwork.*` actions it shows are titled by the shell's
+    // package, which declares them.
     final webwork = forgeInScope('tom_webwork_forge', ForgeTextScope.new);
+    expect(webwork.text('views.explorerView.title'), 'Webwork Explorer');
+    final actions = forgeInScope('tom_webwork_ui', ForgeTextScope.new);
     expect(
-      webwork.resolve(const ForgeText.id('actions.extractAction.label')),
+      actions.resolve(const ForgeText.id('actions.extractAction.label')),
       'Extract to section',
     );
-    expect(webwork.text('views.explorerView.title'), 'Webwork Explorer');
     final suite = forgeInScope('tom_forge_suite', ForgeTextScope.new);
     expect(
       suite.resolve(const ForgeText.id('actions.saveAction.label')),

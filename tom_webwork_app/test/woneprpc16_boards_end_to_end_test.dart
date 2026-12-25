@@ -338,7 +338,7 @@ void main() {
     );
 
     // Pressed, not called: the claim is that a user can get to it.
-    await tester.tap(find.byKey(const Key('webwork-action-undo')));
+    await tester.tap(find.byKey(const Key('forge.actionBar.forge.edit.undo')));
     await tester.pumpAndSettle();
 
     // Both bodies, together. Undoing once must not leave the card un-pinned

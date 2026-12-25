@@ -6154,6 +6154,162 @@
       },
       "previousAreaAction": {
         "label": "Previous area"
+      },
+      "extractAction": {
+        "label": "Extract to section"
+      },
+      "inlineAction": {
+        "label": "Inline section"
+      },
+      "insertReferenceAction": {
+        "label": "Insert reference"
+      },
+      "newSectionAction": {
+        "label": "New section…"
+      },
+      "annotateAction": {
+        "label": "Annotations…"
+      },
+      "toggleFoldAction": {
+        "label": "Fold or unfold"
+      },
+      "sheetInsertRowAboveAction": {
+        "label": "Insert row above"
+      },
+      "sheetInsertRowBelowAction": {
+        "label": "Insert row below"
+      },
+      "sheetDeleteRowAction": {
+        "label": "Delete row"
+      },
+      "sheetInsertColumnLeftAction": {
+        "label": "Insert column left"
+      },
+      "sheetInsertColumnRightAction": {
+        "label": "Insert column right"
+      },
+      "sheetDeleteColumnAction": {
+        "label": "Delete column"
+      },
+      "boardMoveCardAction": {
+        "label": "Move card…"
+      },
+      "calendarAddAppointmentAction": {
+        "label": "Add appointment…"
+      },
+      "openDocumentAction": {
+        "label": "Open document"
+      },
+      "openBundleAction": {
+        "label": "Open folder bundle"
+      },
+      "openSectionTabAction": {
+        "label": "Open section in its own tab"
+      },
+      "showConflictsAction": {
+        "label": "Show merge conflicts"
+      },
+      "printAction": {
+        "label": "Print or export"
+      },
+      "copyFormattedAction": {
+        "label": "Copy with formatting"
+      },
+      "exportICalendarAction": {
+        "label": "Export iCalendar (.ics)"
+      },
+      "formatBoldAction": {
+        "label": "Bold"
+      },
+      "formatItalicAction": {
+        "label": "Italic"
+      },
+      "formatUnderlineAction": {
+        "label": "Underline"
+      },
+      "formatStrikethroughAction": {
+        "label": "Strikethrough"
+      },
+      "formatCodeAction": {
+        "label": "Inline code"
+      },
+      "formatLinkAction": {
+        "label": "Link"
+      },
+      "formatTextColorAction": {
+        "label": "Text colour"
+      },
+      "formatBackgroundColorAction": {
+        "label": "Background colour"
+      },
+      "formatParagraphAction": {
+        "label": "Paragraph"
+      },
+      "formatHeading1Action": {
+        "label": "Heading 1"
+      },
+      "formatHeading2Action": {
+        "label": "Heading 2"
+      },
+      "formatHeading3Action": {
+        "label": "Heading 3"
+      },
+      "formatQuoteAction": {
+        "label": "Quote"
+      },
+      "formatBulletedListAction": {
+        "label": "Bulleted list"
+      },
+      "formatNumberedListAction": {
+        "label": "Numbered list"
+      },
+      "formatTodoListAction": {
+        "label": "Checklist"
+      },
+      "formatOutdentAction": {
+        "label": "Decrease indent"
+      },
+      "formatIndentAction": {
+        "label": "Increase indent"
+      },
+      "formatCodeBlockAction": {
+        "label": "Code block"
+      },
+      "formatDividerAction": {
+        "label": "Divider"
+      },
+      "formatPageBreakAction": {
+        "label": "Page break"
+      },
+      "newDocumentAction": {
+        "label": "New document"
+      },
+      "saveAction": {
+        "label": "Save"
+      },
+      "saveAsAction": {
+        "label": "Save as…"
+      },
+      "saveAllAction": {
+        "label": "Save all"
+      },
+      "importICalendarAction": {
+        "label": "Import iCalendar (.ics)"
+      },
+      "splitRightAction": {
+        "label": "Split right"
+      },
+      "toggleSourceAction": {
+        "label": "Show source beside the rendered view"
+      },
+      "syncNowAction": {
+        "label": "Sync now"
+      },
+      "showFormattingAction": {
+        "label": "Formatting"
+      },
+      "commandSearchAction": {
+        "label": "Search commands…"
       }
     },
     "tabs": {
@@ -6180,6 +6336,14 @@
       },
       "closeButton": {
         "label": "Close"
+      }
+    },
+    "icons": {
+      "noSourceViewMessage": {
+        "text": "A password section has no source view"
+      },
+      "moreIconButton": {
+        "tooltip": "More"
       }
     }
   },

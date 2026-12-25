@@ -1434,12 +1434,221 @@
         "showAccountAction": {},
         "switchAreaAction": {},
         "nextAreaAction": {},
-        "previousAreaAction": {}
+        "previousAreaAction": {},
+        "extractAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "inlineAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "insertReferenceAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "newSectionAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "annotateAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "toggleFoldAction": {},
+        "sheetInsertRowAboveAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "sheetInsertRowBelowAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "sheetDeleteRowAction": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "sheetInsertColumnLeftAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "sheetInsertColumnRightAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "sheetDeleteColumnAction": {
+          "tags": [
+            "edit",
+            "destructive"
+          ]
+        },
+        "boardMoveCardAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "calendarAddAppointmentAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "openDocumentAction": {},
+        "openBundleAction": {},
+        "openSectionTabAction": {},
+        "showConflictsAction": {},
+        "printAction": {
+          "tags": [
+            "export"
+          ]
+        },
+        "copyFormattedAction": {
+          "tags": [
+            "export"
+          ]
+        },
+        "exportICalendarAction": {
+          "tags": [
+            "export"
+          ]
+        },
+        "formatBoldAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatItalicAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatUnderlineAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatStrikethroughAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatCodeAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatLinkAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatTextColorAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatBackgroundColorAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatParagraphAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatHeading1Action": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatHeading2Action": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatHeading3Action": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatQuoteAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatBulletedListAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatNumberedListAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatTodoListAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatOutdentAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatIndentAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatCodeBlockAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatDividerAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "formatPageBreakAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "newDocumentAction": {},
+        "saveAction": {},
+        "saveAsAction": {},
+        "saveAllAction": {},
+        "importICalendarAction": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "splitRightAction": {},
+        "toggleSourceAction": {},
+        "syncNowAction": {},
+        "showFormattingAction": {},
+        "commandSearchAction": {}
       },
       "tabs": {
         "settingsEditor": {},
         "locateButton": {},
         "closeButton": {}
+      },
+      "icons": {
+        "moreIconButton": {}
       }
     }
   }

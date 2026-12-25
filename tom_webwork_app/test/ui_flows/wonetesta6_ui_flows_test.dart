@@ -132,7 +132,10 @@ void main() {
       end: Position(path: first.path, offset: 'Launch'.length),
     );
     await settle(tester);
-    await tapOn(tester, find.byKey(const Key('tom-format-bold')));
+    await tapOn(
+      tester,
+      find.byKey(const Key('forge.actionBar.webwork.format.bold')),
+    );
     expect(
       find.textContaining('Launch in March', findRichText: true),
       findsWidgets,
@@ -267,7 +270,7 @@ void main() {
     await flow.shot(tester, 'script_ran');
 
     // Save, quit, relaunch, reopen.
-    await tapOn(tester, find.byKey(const Key('webwork-action-save')));
+    await tapOn(tester, find.byKey(const Key('forge.actionBar.webwork.save')));
     await waitFor(
       tester,
       () => !app.workspace.documents[locator]!.dirty,
@@ -418,7 +421,7 @@ void main() {
       findsWidgets,
     );
     await flow.shot(tester, 'note_edited');
-    await tapOn(tester, find.byKey(const Key('webwork-action-save')));
+    await tapOn(tester, find.byKey(const Key('forge.actionBar.webwork.save')));
     await waitFor(
       tester,
       () => !app.workspace.documents[locator]!.dirty,
@@ -623,18 +626,30 @@ void main() {
     expect(find.text('Plan renamed'), findsWidgets);
     await flow.shot(tester, 'headline_renamed');
 
-    await tapOn(tester, find.byKey(const Key('webwork-action-undo')));
+    await tapOn(
+      tester,
+      find.byKey(const Key('forge.actionBar.forge.edit.undo')),
+    );
     expect(document.sections[idText]!.headline, 'Plan');
     await flow.shot(tester, 'undo_headline');
     // Adding one todo is one history entry (D8 §4): the row Add opened was
     // written once it had a title, and the row Enter opened after it was
     // closed untouched without a write. One Undo removes the todo.
-    await tapOn(tester, find.byKey(const Key('webwork-action-undo')));
+    await tapOn(
+      tester,
+      find.byKey(const Key('forge.actionBar.forge.edit.undo')),
+    );
     expect(itemCount(), start);
     await flow.shot(tester, 'undo_todo');
-    await tapOn(tester, find.byKey(const Key('webwork-action-redo')));
+    await tapOn(
+      tester,
+      find.byKey(const Key('forge.actionBar.forge.edit.redo')),
+    );
     expect(itemCount(), start + 1);
-    await tapOn(tester, find.byKey(const Key('webwork-action-redo')));
+    await tapOn(
+      tester,
+      find.byKey(const Key('forge.actionBar.forge.edit.redo')),
+    );
     expect(document.sections[idText]!.headline, 'Plan renamed');
     await flow.shot(tester, 'redone_both');
   });
@@ -649,7 +664,10 @@ void main() {
     await _openTab(tester, app, goldenLocator, idText);
     await _openTab(tester, app, goldenLocator, idSheet);
     await flow.shot(tester, 'two_tabs');
-    await tapOn(tester, find.byKey(const Key('webwork-action-split-right')));
+    await tapOn(
+      tester,
+      find.byKey(const Key('forge.actionBar.webwork.splitRight')),
+    );
     expect(app.tabs.panes, hasLength(2));
     await flow.shot(tester, 'split_right');
 

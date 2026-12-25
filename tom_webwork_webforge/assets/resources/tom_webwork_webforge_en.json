@@ -12415,42 +12415,7 @@
       },
       "previousAreaAction": {
         "label": "Previous area"
-      }
-    },
-    "tabs": {
-      "settingsEditor": {
-        "title": "Settings"
       },
-      "noWorkspaceText": {
-        "label": "No Workspace browser in this build"
-      },
-      "noViewText": {
-        "label": "No such view in this build"
-      },
-      "notReopenedMessage": {
-        "text": "\"${name}\" was not reopened."
-      },
-      "needsKeyMessage": {
-        "text": "It needs its key, and a start does not ask for one; open it to enter the key."
-      },
-      "needsTokenMessage": {
-        "text": "It needs an access token, and a start does not ask for one; open it to enter the token."
-      },
-      "locateButton": {
-        "label": "Locate"
-      },
-      "closeButton": {
-        "label": "Close"
-      }
-    }
-  },
-  "tom_webwork_forge": {
-    "module": {
-      "nameText": {
-        "label": "Webwork"
-      }
-    },
-    "actions": {
       "extractAction": {
         "label": "Extract to section"
       },
@@ -12576,6 +12541,77 @@
       },
       "formatPageBreakAction": {
         "label": "Page break"
+      },
+      "newDocumentAction": {
+        "label": "New document"
+      },
+      "saveAction": {
+        "label": "Save"
+      },
+      "saveAsAction": {
+        "label": "Save as…"
+      },
+      "saveAllAction": {
+        "label": "Save all"
+      },
+      "importICalendarAction": {
+        "label": "Import iCalendar (.ics)"
+      },
+      "splitRightAction": {
+        "label": "Split right"
+      },
+      "toggleSourceAction": {
+        "label": "Show source beside the rendered view"
+      },
+      "syncNowAction": {
+        "label": "Sync now"
+      },
+      "showFormattingAction": {
+        "label": "Formatting"
+      },
+      "commandSearchAction": {
+        "label": "Search commands…"
+      }
+    },
+    "tabs": {
+      "settingsEditor": {
+        "title": "Settings"
+      },
+      "noWorkspaceText": {
+        "label": "No Workspace browser in this build"
+      },
+      "noViewText": {
+        "label": "No such view in this build"
+      },
+      "notReopenedMessage": {
+        "text": "\"${name}\" was not reopened."
+      },
+      "needsKeyMessage": {
+        "text": "It needs its key, and a start does not ask for one; open it to enter the key."
+      },
+      "needsTokenMessage": {
+        "text": "It needs an access token, and a start does not ask for one; open it to enter the token."
+      },
+      "locateButton": {
+        "label": "Locate"
+      },
+      "closeButton": {
+        "label": "Close"
+      }
+    },
+    "icons": {
+      "noSourceViewMessage": {
+        "text": "A password section has no source view"
+      },
+      "moreIconButton": {
+        "tooltip": "More"
+      }
+    }
+  },
+  "tom_webwork_forge": {
+    "module": {
+      "nameText": {
+        "label": "Webwork"
       }
     },
     "contextMenu": {
