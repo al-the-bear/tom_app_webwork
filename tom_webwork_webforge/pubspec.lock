@@ -2285,7 +2285,7 @@ packages:
       path: "../../tom_ai/ai_build/tom_som_dart_v0"
       relative: true
     source: path
-    version: "1.25.2"
+    version: "1.26.0"
   tom_spec_engine:
     dependency: transitive
     description:
@@ -2819,7 +2819,7 @@ packages:
     description:
       path: "."
       ref: "tom/4.0.0-no-equatable"
-      resolved-ref: "8b69d241b919270f72ddc539a2c0b7d32a2b60b6"
+      resolved-ref: "4277b1c8ab191799949a0c38bc04786002dc8b91"
       url: "https://github.com/al-the-bear/tom_xterm"
     source: git
     version: "4.0.0+tom.2"
