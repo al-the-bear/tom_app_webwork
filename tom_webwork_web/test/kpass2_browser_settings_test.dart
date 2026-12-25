@@ -9,7 +9,7 @@
 /// over real IndexedDB in Chrome.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';

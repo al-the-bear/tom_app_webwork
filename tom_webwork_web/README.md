@@ -277,7 +277,7 @@ to make. Compare it with `tom_webwork_app`'s: the shell, the content views and
 the sync loop are the same objects; every line below differs.
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';

@@ -14,7 +14,7 @@
 /// that is `C67-33` in the shell and `D81-11` in `tom_webwork_documents`.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/io.dart';

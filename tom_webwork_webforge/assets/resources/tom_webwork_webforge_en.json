@@ -3210,6 +3210,11 @@
           "tooltip": "Open API Reference (Ctrl+R)"
         }
       },
+      "tooltip": {
+        "lineText": {
+          "label": "Line ${line}:${column}"
+        }
+      },
       "parameterHelp": {
         "closeHintText": {
           "label": "Press Esc to close, or continue typing for completions"
@@ -5630,6 +5635,33 @@
       "noServerReachableMessage": {
         "text": "No AI server could be reached."
       },
+      "credentialRejectedMessage": {
+        "text": "The AI provider rejected the credential (HTTP ${status}). Check the API key or sign-in the AI server uses."
+      },
+      "runFailedMessage": {
+        "text": "The AI server reported a failed run."
+      },
+      "messageUnreadableMessage": {
+        "text": "The AI server sent something that could not be read: ${error}"
+      },
+      "transportFailedMessage": {
+        "text": "The AI connection failed (${type}). The details were written to the diagnostics log."
+      },
+      "runStalledMessage": {
+        "text": "The AI server accepted the request and then sent nothing for ${seconds} seconds."
+      },
+      "sessionStartFailedMessage": {
+        "text": "The ${session} AI session could not start (${type})."
+      },
+      "sessionStoppedMessage": {
+        "text": "The ${session} AI session stopped."
+      },
+      "sessionFailedMessage": {
+        "text": "The ${session} AI session failed (${error})."
+      },
+      "sessionClosedMessage": {
+        "text": "The ${session} AI session was closed."
+      },
       "nodeFindings": {
         "absentMessage": {
           "text": "\"${path}\" does not exist%{if ${setting}} (the Node.js path setting)%{endif}"
@@ -7632,6 +7664,26 @@
       },
       "saveButton": {
         "label": "Save"
+      },
+      "processesText": {
+        "label": "Processes"
+      },
+      "process": {
+        "nameText": {
+          "label": "${process} (owner ${owner}, run ${run})"
+        },
+        "positionText": {
+          "label": "Position: ${position}"
+        },
+        "statusText": {
+          "label": "Status: ${status}"
+        },
+        "historyText": {
+          "label": "History"
+        },
+        "moveText": {
+          "label": "${at} · ${by} · ${to}"
+        }
       }
     },
     "todoFile": {
@@ -7799,6 +7851,35 @@
         "addButton": {
           "label": "Add"
         }
+      },
+      "pointer": {
+        "referenceText": {
+          "label": "Reference to ${quest}/${id} · ${status}"
+        },
+        "notResolvedText": {
+          "label": "Reference to ${ref}, not resolved"
+        },
+        "openIconButton": {
+          "tooltip": "Open the record in ${quest}"
+        },
+        "missingMessage": {
+          "text": "The record ${ref} does not exist"
+        },
+        "deletedMessage": {
+          "text": "The record ${ref} is deleted"
+        },
+        "toPointerMessage": {
+          "text": "${ref} is itself a reference: a reference names a record"
+        },
+        "renamedMessage": {
+          "text": "The record was renamed to ${ref}"
+        },
+        "otherMessage": {
+          "text": "The reference cannot be resolved: ${finding}"
+        },
+        "elsewhereMessage": {
+          "text": "${id} is a reference: its record lives in ${quest}; edit it there."
+        }
       }
     },
     "aggregate": {
@@ -7852,6 +7933,12 @@
       },
       "countText": {
         "label": "${shown} of ${total} todos"
+      },
+      "pointerText": {
+        "label": "Reference to ${ref} · ${path}"
+      },
+      "unresolvedPointerText": {
+        "label": "Reference to ${ref}, not resolved · ${path}"
       }
     },
     "agent": {
@@ -9791,6 +9878,11 @@
       "openReferenceButton": {
         "label": "Open Reference",
         "tooltip": "Open API Reference (Ctrl+R)"
+      }
+    },
+    "tooltip": {
+      "lineText": {
+        "label": "Line ${line}:${column}"
       }
     },
     "parameterHelp": {

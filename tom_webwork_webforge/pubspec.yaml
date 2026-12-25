@@ -10,7 +10,8 @@ version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork
 
 environment:
-  sdk: ^3.11.0
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   # The reader's time zone (tomSetReaderTimeZone) the root sets at start.
@@ -58,6 +59,7 @@ dependencies:
     path: ../../tom_ai/modules_forge/tom_webwork_spreadsheets
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
   # Where this application keeps its device data: its app-support directory.
   path_provider: ^2.1.5
   # forgeInScope: Webwork's Forge module is constructed in its package's

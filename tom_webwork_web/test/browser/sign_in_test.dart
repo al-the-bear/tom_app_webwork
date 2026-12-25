@@ -25,7 +25,7 @@ library;
 
 import 'package:tom_credentials_ui/tom_credentials_ui.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:tom_core_storage/settings.dart';
