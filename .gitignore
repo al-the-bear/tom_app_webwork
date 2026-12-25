@@ -18,3 +18,12 @@ testlog/
 # ios/ and macos/ files on disk, and a reconcile sweep would commit them the
 # moment the directory's own .gitignore was gone with it.
 /webwork_app/
+
+# Flutter writes these again at every pub get: never tracked.
+**/windows/flutter/generated_plugin_registrant.cc
+**/windows/flutter/generated_plugin_registrant.h
+**/windows/flutter/generated_plugins.cmake
+**/linux/flutter/generated_plugin_registrant.cc
+**/linux/flutter/generated_plugin_registrant.h
+**/linux/flutter/generated_plugins.cmake
+**/macos/Flutter/GeneratedPluginRegistrant.swift
