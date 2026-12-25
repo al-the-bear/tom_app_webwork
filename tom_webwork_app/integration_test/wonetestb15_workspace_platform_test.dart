@@ -151,15 +151,15 @@ void main() {
 
     // 4. Each built-in preset.
     for (final (name, hidden) in [
-      (ForgeBuiltInPresets.textFilesName, 'garden/photo.png'),
-      (ForgeBuiltInPresets.questFolderName, 'garden/log.txt'),
-      (ForgeBuiltInPresets.allFilesName, null),
+      (ForgeBuiltInPresets.textFilesId, 'garden/photo.png'),
+      (ForgeBuiltInPresets.questFolderId, 'garden/log.txt'),
+      (ForgeBuiltInPresets.allFilesId, null),
     ]) {
       await tester.tap(find.byKey(const Key('webwork-workspace-preset-menu')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(Key('webwork-workspace-preset-$name')).last);
       await tester.pumpAndSettle();
-      expect(browser.preset.name, name);
+      expect(browser.preset.id, name);
       if (hidden != null) {
         await _until(tester, () => !tester.any(_row(hidden)),
             what: '$name to hide $hidden');

@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_core_storage/settings.dart';
+import 'package:tom_file_session/tom_file_session.dart' show ForgeBuiltInPresets;
 import 'package:tom_ui_testing/tom_ui_testing.dart';
 import 'package:tom_webwork_app/main.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -190,7 +191,7 @@ void main() {
     'All files: everything but hidden and gitignored '
         'entries, the todo siblings shown and badged',
     (tester) async {
-      await _boot(tester, preset: 'All files');
+      await _boot(tester, preset: ForgeBuiltInPresets.allFilesId);
       expect(_row('garden/todos-archived.garden.todo.yaml'), isTrue);
       expect(_row('scripts/data.bin'), isTrue);
       expect(_row('build'), isFalse);
@@ -203,7 +204,7 @@ void main() {
   _case('WONETESTA10-G2', 'Text files: binaries and images gone, text kept', (
     tester,
   ) async {
-    await _boot(tester, preset: 'Text files');
+    await _boot(tester, preset: ForgeBuiltInPresets.textFilesId);
     expect(_row('scripts/sync.sh'), isTrue);
     expect(_row('scripts/data.bin'), isFalse);
     expect(_row('garden/photo.png'), isFalse);
@@ -215,7 +216,7 @@ void main() {
     'Tom quest folder: quest documents, todo files and '
         'YAML, with siblings and history hidden',
     (tester) async {
-      await _boot(tester, preset: 'Tom quest folder');
+      await _boot(tester, preset: ForgeBuiltInPresets.questFolderId);
       expect(_row('garden/overview.garden.md'), isTrue);
       expect(_row('garden/todos.garden.todo.yaml'), isTrue);
       expect(_row('garden/session-todo.mbp.garden.todo.yaml'), isTrue);
@@ -229,7 +230,7 @@ void main() {
   _case('WONETESTA10-G4', 'the list of hidden entries, each with its reason', (
     tester,
   ) async {
-    await _boot(tester, preset: 'Tom quest folder');
+    await _boot(tester, preset: ForgeBuiltInPresets.questFolderId);
     await tester.tap(find.byKey(const Key('webwork-workspace-hidden')));
     await _real(tester);
     expect(
@@ -244,7 +245,7 @@ void main() {
     'a plain text file opened from the tree, in the '
         'text editor with its format named',
     (tester) async {
-      final (app, _) = await _boot(tester, preset: 'All files');
+      final (app, _) = await _boot(tester, preset: ForgeBuiltInPresets.allFilesId);
       await tester.tap(
         find.byKey(const Key('webwork-workspace-row-scripts/sync.sh')),
       );

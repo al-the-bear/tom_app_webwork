@@ -194,6 +194,42 @@
       }
     }
   },
+  "tom_file_session": {
+    "filterPresets": {
+      "allFilesOption": {
+        "label": "All files"
+      },
+      "textFilesOption": {
+        "label": "Text files"
+      },
+      "questFolderOption": {
+        "label": "Tom quest folder"
+      }
+    },
+    "session": {
+      "tooLargeMessage": {
+        "text": "This file is ${size} MiB; files larger than 50 MiB are not opened."
+      },
+      "notTextMessage": {
+        "text": "This is not a text file, and there is no editor for it."
+      },
+      "readFailedMessage": {
+        "text": "This file could not be read: ${error}"
+      },
+      "largeReadOnlyMessage": {
+        "text": "This file is larger than 2 MiB and is shown read-only."
+      },
+      "latin1ReadOnlyMessage": {
+        "text": "This file is not UTF-8 or UTF-16 and is shown read-only, as Latin-1."
+      },
+      "reloadedMessage": {
+        "text": "Reloaded: changed on disk"
+      },
+      "mergeAction": {
+        "label": "Merge with the file on disk"
+      }
+    }
+  },
   "tom_forge_shared_ui": {
     "commands": {
       "commandSearchField": {
