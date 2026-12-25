@@ -329,6 +329,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.1"
+  json_schema:
+    dependency: transitive
+    description:
+      name: json_schema
+      sha256: "67a5c516a6eb0ba8adcdfcc7b9f84be10e72199cd64af06f2cc44faf43ae6af1"
+      url: "https://pub.dev"
+    source: hosted
+    version: "5.2.3"
   lints:
     dependency: "direct dev"
     description:
@@ -465,6 +473,22 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.1.1"
+  quiver:
+    dependency: transitive
+    description:
+      name: quiver
+      sha256: ea0b925899e64ecdfbf9c7becb60d5b50e706ade44a85b2363be2a22d88117d2
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.2.2"
+  rfc_6901:
+    dependency: transitive
+    description:
+      name: rfc_6901
+      sha256: "6a43b1858dca2febaf93e15639aa6b0c49ccdfd7647775f15a499f872b018154"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.2.1"
   scope:
     dependency: transitive
     description:
@@ -637,10 +661,10 @@ packages:
     dependency: transitive
     description:
       name: tom_aibuild_base
-      sha256: df0bd18589f91d25020c3dc41f8d35d8b57da16c435eb6e4dc6875a85cffd0c1
+      sha256: e744bef4dbd2dbcb46e226216670f8c1233f530d6c9556669ac26a60fbd5919a
       url: "https://pub.dev"
     source: hosted
-    version: "0.22.0"
+    version: "0.23.0"
   tom_basics:
     dependency: transitive
     description:
@@ -663,7 +687,7 @@ packages:
       path: "../../tom_ai/basics/tom_build_kit"
       relative: true
     source: path
-    version: "1.86.0"
+    version: "1.87.0"
   tom_core_kernel:
     dependency: transitive
     description:
@@ -776,6 +800,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.3.4"
+  uri:
+    dependency: transitive
+    description:
+      name: uri
+      sha256: "889eea21e953187c6099802b7b4cf5219ba8f3518f604a1033064d45b1b8268a"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.0.0"
   uuid:
     dependency: transitive
     description:
