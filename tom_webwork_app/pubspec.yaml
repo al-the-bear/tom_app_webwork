@@ -10,7 +10,8 @@ version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork
 
 environment:
-  sdk: ^3.10.8
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   # The board widget, mounted in tom-resources (buildkit.yaml) under its
@@ -53,6 +54,9 @@ dependencies:
   tom_basics: ">=3.3.0"
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
+  tom_ui_support:
+    path: ../../tom_ai/modules/tom_ui_support
   cupertino_icons: ^1.0.8
   file_selector: ^1.0.3
   path_provider: ^2.1.5
@@ -123,7 +127,7 @@ dev_dependencies:
   # The shipped-summary check (test/shipped_summary_stamps_test.dart).
   tom_analyzer_shared: ^0.16.0
   # The Tom widget the grade test pumps (woneb2_texts_and_grades_test).
-  tom_flutter_ui: ^1.20.0
+  tom_flutter_ui: ^2.0.0
   # The board model, which the boards end-to-end test builds a board in.
   tom_board:
     path: ../../tom_ai/modules/tom_board

@@ -456,6 +456,9 @@
               "edit"
             ]
           }
+        },
+        "pointer": {
+          "openIconButton": {}
         }
       },
       "aggregate": {

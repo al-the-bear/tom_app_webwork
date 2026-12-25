@@ -59,6 +59,10 @@ tom-resources:
       package: tom_forge_core
     - scope: tom_forge_kit
       package: tom_forge_kit
+    # The built-in filter presets' names and the file session's
+    # messages (a pure-Dart library, read at the root).
+    - scope: tom_file_session
+      package: tom_file_session
     - scope: tom_forge_shared_ui
       package: tom_forge_shared_ui
     - scope: tom_editors_shared

@@ -3652,6 +3652,9 @@
               "edit"
             ]
           }
+        },
+        "pointer": {
+          "openIconButton": {}
         }
       },
       "aggregate": {

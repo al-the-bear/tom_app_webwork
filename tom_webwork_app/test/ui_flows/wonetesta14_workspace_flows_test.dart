@@ -27,8 +27,9 @@ library;
 import 'dart:io';
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_file_session/tom_file_session.dart' show ForgeBuiltInPresets;
 import 'package:tom_todo_ui/tom_todo_ui.dart';
 import 'package:tom_ui_testing/tom_ui_testing.dart';
 import 'package:tom_rich_text_editor/tom_rich_text_editor.dart';
@@ -307,10 +308,10 @@ void main() {
     await tapOn(tester, find.byKey(const Key('webwork-workspace-preset-menu')));
     await tapOn(
       tester,
-      find.byKey(const Key('webwork-workspace-preset-Text files')).last,
+      find.byKey(const Key('webwork-workspace-preset-textFiles')).last,
     );
     await _realTime(tester);
-    expect(browser.preset.name, 'Text files');
+    expect(browser.preset.id, ForgeBuiltInPresets.textFilesId);
     await waitFor(
       tester,
       () => !tester.any(_row('quests/garden/photo.png')),
@@ -324,10 +325,10 @@ void main() {
     await tapOn(tester, find.byKey(const Key('webwork-workspace-preset-menu')));
     await tapOn(
       tester,
-      find.byKey(const Key('webwork-workspace-preset-Tom quest folder')).last,
+      find.byKey(const Key('webwork-workspace-preset-questFolder')).last,
     );
     await _realTime(tester);
-    expect(browser.preset.name, 'Tom quest folder');
+    expect(browser.preset.id, ForgeBuiltInPresets.questFolderId);
     await waitFor(
       tester,
       () => !tester.any(_row('quests/garden/log.txt')),

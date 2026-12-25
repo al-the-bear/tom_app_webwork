@@ -14,7 +14,7 @@ library;
 
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_yaml_editor/tom_yaml_editor.dart';
 import 'package:tom_core_agentic/agent_tools.dart';

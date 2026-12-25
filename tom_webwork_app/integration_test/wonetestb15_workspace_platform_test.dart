@@ -28,7 +28,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path/path.dart' as p;
@@ -151,15 +151,15 @@ void main() {
 
     // 4. Each built-in preset.
     for (final (name, hidden) in [
-      (ForgeBuiltInPresets.textFilesName, 'garden/photo.png'),
-      (ForgeBuiltInPresets.questFolderName, 'garden/log.txt'),
-      (ForgeBuiltInPresets.allFilesName, null),
+      (ForgeBuiltInPresets.textFilesId, 'garden/photo.png'),
+      (ForgeBuiltInPresets.questFolderId, 'garden/log.txt'),
+      (ForgeBuiltInPresets.allFilesId, null),
     ]) {
       await tester.tap(find.byKey(const Key('webwork-workspace-preset-menu')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(Key('webwork-workspace-preset-$name')).last);
       await tester.pumpAndSettle();
-      expect(browser.preset.name, name);
+      expect(browser.preset.id, name);
       if (hidden != null) {
         await _until(tester, () => !tester.any(_row(hidden)),
             what: '$name to hide $hidden');

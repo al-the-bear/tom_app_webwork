@@ -14,7 +14,7 @@ library;
 import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_storage/settings.dart';
 import 'package:tom_core_storage/io.dart';

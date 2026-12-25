@@ -7,11 +7,13 @@ publish_to: 'none'
 version: 0.1.0+1
 
 environment:
-  sdk: ^3.11.4
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
   # Webwork's webview fork (macOS, Windows, Linux/WPE, iOS, Android, web).
   flutter_inappwebview:
     path: ../../tom_ai/xternal/tom_flutter_inappwebview/flutter_inappwebview
