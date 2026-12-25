@@ -5734,6 +5734,142 @@
       }
     }
   },
+  "tom_area_layout": {
+    "areas": {
+      "areaListView": {
+        "title": "Areas"
+      },
+      "configurationTab": {
+        "text": "Configuration"
+      },
+      "accountTab": {
+        "text": "Account"
+      }
+    },
+    "panels": {
+      "leftPanel": {
+        "title": "Side panel"
+      },
+      "bottomPanel": {
+        "title": "Bottom panel"
+      },
+      "rightPanel": {
+        "title": "Right panel"
+      }
+    },
+    "panes": {
+      "emptyText": {
+        "label": "Nothing is open in this area."
+      },
+      "closeTabIconButton": {
+        "tooltip": "Close"
+      },
+      "modifiedIcon": {
+        "semanticLabel": "Modified"
+      }
+    },
+    "actions": {
+      "toggleLeftPanelAction": {
+        "label": "Show or hide the side panel"
+      },
+      "toggleBottomPanelAction": {
+        "label": "Show or hide the bottom panel"
+      },
+      "toggleRightPanelAction": {
+        "label": "Show or hide the right panel"
+      },
+      "splitRightAction": {
+        "label": "Split right"
+      },
+      "pinSectionAction": {
+        "label": "Keep open"
+      },
+      "hideAreaAction": {
+        "label": "Hide ${area}"
+      },
+      "showAreaAction": {
+        "label": "Show ${area}"
+      }
+    }
+  },
+  "tom_forge_shared_ui": {
+    "commands": {
+      "commandSearchField": {
+        "hint": "Type a command"
+      },
+      "noMatchesText": {
+        "label": "No matching commands"
+      }
+    },
+    "quickPick": {
+      "itemSearchField": {
+        "hint": "Select an item..."
+      },
+      "noMatchesText": {
+        "label": "No matching items"
+      }
+    },
+    "errorRecovery": {
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "overwriteButton": {
+        "label": "Overwrite"
+      },
+      "retryButton": {
+        "label": "Retry"
+      }
+    },
+    "inputBox": {
+      "cancelButton": {
+        "label": "Cancel"
+      }
+    },
+    "notifications": {
+      "emptyText": {
+        "label": "No notifications"
+      },
+      "titleText": {
+        "label": "Notifications"
+      },
+      "clearAllTooltip": {
+        "tooltip": "Clear all"
+      }
+    },
+    "find": {
+      "findAction": {
+        "label": "Find"
+      },
+      "querySearchField": {
+        "hint": "Find"
+      },
+      "previousMatchIconButton": {
+        "tooltip": "Previous match"
+      },
+      "nextMatchIconButton": {
+        "tooltip": "Next match"
+      },
+      "closeIconButton": {
+        "tooltip": "Close"
+      },
+      "noResultsText": {
+        "label": "No results"
+      }
+    },
+    "status": {
+      "progressStartedMessage": {
+        "text": "${title}: ..."
+      },
+      "progressMessage": {
+        "text": "${title}: ${message}"
+      }
+    },
+    "overflow": {
+      "moreActionsIconButton": {
+        "tooltip": "More actions"
+      }
+    }
+  },
   "tom_webwork_ui": {
     "attachment": {
       "typeText": {
@@ -5957,6 +6093,67 @@
         "unsavedHintText": {
           "label": "It applies now, but there is nowhere to keep it until this workspace has a key for its settings file."
         }
+      }
+    },
+    "areas": {
+      "documentsView": {
+        "title": "Documents"
+      },
+      "documents": {
+        "explorerTab": {
+          "text": "Explorer"
+        },
+        "categoriesTab": {
+          "text": "Categories"
+        },
+        "searchTab": {
+          "text": "Search"
+        },
+        "workspaceTab": {
+          "text": "Workspace"
+        },
+        "boardsTab": {
+          "text": "Boards"
+        },
+        "collaborationTab": {
+          "text": "Collaboration"
+        },
+        "welcomeText": {
+          "label": "Open or create a document to begin."
+        }
+      },
+      "configuration": {
+        "settingsTab": {
+          "text": "Settings"
+        }
+      },
+      "account": {
+        "tokensTab": {
+          "text": "Sign-in and tokens"
+        }
+      },
+      "switchAreaDialog": {
+        "title": "Switch area"
+      }
+    },
+    "actions": {
+      "showDocumentsAction": {
+        "label": "Show Documents"
+      },
+      "showConfigurationAction": {
+        "label": "Show Configuration"
+      },
+      "showAccountAction": {
+        "label": "Show Account"
+      },
+      "switchAreaAction": {
+        "label": "Switch area…"
+      },
+      "nextAreaAction": {
+        "label": "Next area"
+      },
+      "previousAreaAction": {
+        "label": "Previous area"
       }
     }
   },

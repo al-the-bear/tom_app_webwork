@@ -141,8 +141,17 @@ Future<void> _raise(WidgetTester tester, Future<Object?> dialog) async {
   await settle(tester);
 }
 
-Future<void> _area(WidgetTester tester, WebworkActivityArea area) async {
-  await tester.tap(find.byKey(Key('webwork-activity-${area.name}')));
+/// Shows the Documents area's left tab [tabId].
+Future<void> _tab(WidgetTester tester, String tabId) async {
+  await tester.tap(find.byKey(TomAreaLayout.leftTabKey(tabId)));
+  await _realSettle(tester);
+}
+
+/// Shows the pinned Configuration entry in the left panel.
+Future<void> _configuration(WidgetTester tester) async {
+  await tester.tap(
+    find.byKey(TomAreaLayout.pinnedEntryKey(TomPinnedAreaKind.configuration)),
+  );
   await _realSettle(tester);
 }
 
@@ -437,7 +446,7 @@ void main() {
       (tester) async {
         await _boot(tester);
         expect(
-          find.byKey(const Key('webwork-activity-explorer')),
+          find.byKey(TomAreaLayout.leftTabKey(WebworkAreaIds.explorerTab)),
           findsOneWidget,
         );
         expect(find.text('TOC'), findsOneWidget);
@@ -450,7 +459,7 @@ void main() {
       tester,
     ) async {
       await _boot(tester);
-      await _area(tester, WebworkActivityArea.search);
+      await _tab(tester, WebworkAreaIds.searchTab);
       await tester.enterText(
         find.byKey(const Key('webwork-search-field')),
         'launch',
@@ -462,7 +471,7 @@ void main() {
 
     _case('WONETESTA7-A3', 'Categories', (tester) async {
       await _boot(tester);
-      await _area(tester, WebworkActivityArea.categories);
+      await _tab(tester, WebworkAreaIds.categoriesTab);
       await _shot(tester, 'categories');
     });
 
@@ -470,7 +479,7 @@ void main() {
       tester,
     ) async {
       await _boot(tester);
-      await _area(tester, WebworkActivityArea.boards);
+      await _tab(tester, WebworkAreaIds.boardsTab);
       expect(find.textContaining('Launch board'), findsWidgets);
       // Every filter's label on one line, whole (wonetestb13).
       for (final key in [
@@ -488,7 +497,7 @@ void main() {
       tester,
     ) async {
       await _boot(tester);
-      await _area(tester, WebworkActivityArea.collaboration);
+      await _tab(tester, WebworkAreaIds.collaborationTab);
       // The title names the section and is whole beside its actions; what a
       // new annotation anchors on is a line of its own (wonetestb13).
       expectTomTextWhole(tester, find.byKey(const Key('tom-annotation-title')));
@@ -510,7 +519,7 @@ void main() {
             'section, in a window tall enough to show them all',
         (tester) async {
           await _boot(tester, size: const Size(1280, 4400));
-          await _area(tester, WebworkActivityArea.settings);
+          await _configuration(tester);
           await tester.tap(find.byKey(Key(key)));
           await _realSettle(tester);
           expect(
@@ -1063,7 +1072,7 @@ void main() {
         brightness: Brightness.dark,
         size: const Size(1280, 4400),
       );
-      await _area(tester, WebworkActivityArea.settings);
+      await _configuration(tester);
       await _shot(tester, 'settings_user_dark');
     });
 
@@ -1118,7 +1127,7 @@ void main() {
 
     _case('WONETESTA7-X4', 'Settings, "My settings"', (tester) async {
       await _boot(tester, textScale: 2.0, size: const Size(1280, 4400));
-      await _area(tester, WebworkActivityArea.settings);
+      await _configuration(tester);
       await _shot(tester, 'settings_user_scale2');
     });
 

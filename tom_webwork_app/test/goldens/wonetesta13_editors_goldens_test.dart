@@ -134,7 +134,7 @@ Future<WebworkAppState> _boot(
   browser.home = tomGoldenHome;
   await _real(tester, () => browser.addRoot(_root.path));
   browser.toggle('garden');
-  await tester.tap(find.byKey(const Key('webwork-activity-workspace')));
+  await tester.tap(find.byKey(TomAreaLayout.leftTabKey(WebworkAreaIds.workspaceTab)));
   app.workspace.openFile(root: _root.path, path: path);
   await _real(tester);
   return app;

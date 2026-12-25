@@ -201,7 +201,7 @@ Future<WebworkAppState> _bootWithRoot(
   Directory root,
 ) async {
   final app = await flow.boot(tester);
-  await tapOn(tester, find.byKey(const Key('webwork-activity-workspace')));
+  await tapOn(tester, find.byKey(TomAreaLayout.leftTabKey(WebworkAreaIds.workspaceTab)));
   final browser = _host(app).browser;
   await flow.real(tester, () => browser.addRoot(root.path, name: 'Notes'));
   await _realTime(tester);
@@ -272,7 +272,7 @@ void main() {
     final flow = UiFlow('14_1_browse_and_presets');
     final root = _writeFixture(flow);
     final app = await flow.boot(tester);
-    await tapOn(tester, find.byKey(const Key('webwork-activity-workspace')));
+    await tapOn(tester, find.byKey(TomAreaLayout.leftTabKey(WebworkAreaIds.workspaceTab)));
     expect(
       find.byKey(const Key('webwork-workspace-add-first')),
       findsOneWidget,
@@ -638,7 +638,7 @@ void main() {
     await _realTime(tester, 40);
     // The side panel opens on its default area; the root and the tabs are
     // what a relaunch restores (D36 §1.2, D4 §3.1).
-    await tapOn(tester, find.byKey(const Key('webwork-activity-workspace')));
+    await tapOn(tester, find.byKey(TomAreaLayout.leftTabKey(WebworkAreaIds.workspaceTab)));
     await _realTime(tester);
     expect(_host(app).browser.current?.path, root.path);
     expect(_row('quests'), findsOneWidget);

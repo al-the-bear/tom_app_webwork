@@ -285,6 +285,10 @@ tom-resources:
       package: tom_webwork_structure
     - scope: tom_webwork_scripts
       package: tom_webwork_scripts
+    # The area layout Webwork's frame runs on (D4 §2) and the shared look it
+    # draws with: widget libraries read at the root under their names.
+    - scope: tom_area_layout
+      package: tom_area_layout
     # The shell's own texts that have moved so far — the attachment view and
     # the drop target (D2 §2.5), constructed by tom_webwork_ui under its
     # package name.

@@ -338,7 +338,7 @@ Future<void> _addRoot(
   Directory root,
   List<String> folders,
 ) async {
-  await tapOn(tester, find.byKey(const Key('webwork-activity-workspace')));
+  await tapOn(tester, find.byKey(TomAreaLayout.leftTabKey(WebworkAreaIds.workspaceTab)));
   final browser = _host(app).browser;
   await flow.real(tester, () => browser.addRoot(root.path, name: 'Notes'));
   await _realTime(tester);

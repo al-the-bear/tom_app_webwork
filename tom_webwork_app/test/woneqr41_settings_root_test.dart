@@ -100,13 +100,17 @@ void main() {
 
       await _boot(tester, dir);
       final app = _app(tester);
-      expect(app.workspace.sidePanelWidth, 420);
+      // The side panel width stored before the area layout is the Documents
+      // area's left panel width now.
+      expect(app.areaLayout.leftWidth, 420);
 
+      app.areaLayout.resetLayout();
       final cleared = await tester.runAsync(app.layoutPersistence.reset);
       expect(cleared, isTrue);
+      await tester.runAsync(app.areaLayout.flushed);
       expect(
-        app.workspace.sidePanelWidth,
-        WebworkWorkspaceController.defaultSidePanelWidth,
+        app.areaLayout.leftWidth,
+        TomAreaLayoutController.defaultSideWidth,
       );
       expect(app.workspace.overlayCorner, WebworkOverlayCorner.bottomRight);
 

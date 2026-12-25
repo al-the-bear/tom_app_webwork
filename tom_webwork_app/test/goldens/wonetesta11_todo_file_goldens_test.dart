@@ -174,7 +174,7 @@ Future<WebworkAppState> _boot(
   for (final folder in ['garden', 'kitchen']) {
     browser.toggle(folder);
   }
-  await tester.tap(find.byKey(const Key('webwork-activity-workspace')));
+  await tester.tap(find.byKey(TomAreaLayout.leftTabKey(WebworkAreaIds.workspaceTab)));
   app.workspace.openFile(
     root: _root.path,
     path: 'garden/todos.garden.todo.yaml',

@@ -75,7 +75,7 @@ void main() {
       reason: 'so the Keys editors offer a key file',
     );
 
-    app.workspace.setActivityArea(WebworkActivityArea.settings);
+    app.areaLayout.showPinned(TomPinnedAreaKind.configuration);
     // The Settings activity opens the page in the editing area (wonetestb12).
     app.workspace.openSettings();
     await tester.pumpAndSettle();

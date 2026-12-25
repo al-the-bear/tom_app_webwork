@@ -22,7 +22,7 @@ void main() {
       final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));
       expect(app.actions, isA<WebworkLocationPicker>());
 
-      app.workspace.setActivityArea(WebworkActivityArea.settings);
+      app.areaLayout.showPinned(TomPinnedAreaKind.configuration);
       // The Settings activity opens the page in the editing area (wonetestb12).
       app.workspace.openSettings();
       await tester.pumpAndSettle();

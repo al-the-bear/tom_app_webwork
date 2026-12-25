@@ -413,6 +413,9 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       );
     }
     _scheduler.start();
+    // D4 §2.7: the browser keeps no device settings yet, so the area layout
+    // is kept for the tab only; restoring it with no store lets it work.
+    unawaited(_app.areaLayout.restore());
     unawaited(_announceLockedSettings());
     _removeUnloadGuard = installUnloadGuard(() => webworkWorkAtRisk(_app));
   }

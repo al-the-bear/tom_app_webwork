@@ -138,7 +138,7 @@ void main() {
       expect(find.byKey(const Key('webwork-app-notice')), findsNothing);
 
       // The state that lasts, where edits are made.
-      await tester.tap(find.byKey(const Key('webwork-activity-settings')));
+      await tester.tap(find.byKey(TomAreaLayout.pinnedEntryKey(TomPinnedAreaKind.configuration)));
       await tester.pumpAndSettle();
       expect(
         find.byKey(const Key('webwork-settings-storage-keyUnavailable')),

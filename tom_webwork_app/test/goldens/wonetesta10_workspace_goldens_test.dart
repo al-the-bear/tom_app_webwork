@@ -135,7 +135,7 @@ Future<(WebworkAppState, WebworkWorkspaceBrowser)> _boot(
       browser.toggle(folder);
     }
   }
-  await tester.tap(find.byKey(const Key('webwork-activity-workspace')));
+  await tester.tap(find.byKey(TomAreaLayout.leftTabKey(WebworkAreaIds.workspaceTab)));
   await _real(tester);
   return (app, browser);
 }

@@ -186,7 +186,7 @@ Future<WebworkAppState> _openWorkspace(
     WebworkOpenDocument(locator: _locatorB, document: _documentB()),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const Key('webwork-activity-boards')));
+  await tester.tap(find.byKey(TomAreaLayout.leftTabKey(WebworkAreaIds.boardsTab)));
   await tester.pumpAndSettle();
   return app;
 }

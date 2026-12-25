@@ -4871,6 +4871,275 @@
       }
     }
   },
+  "tom_forge_kit": {
+    "menus": {
+      "fileMenuItem": {
+        "label": "File"
+      },
+      "editMenuItem": {
+        "label": "Edit"
+      },
+      "viewMenuItem": {
+        "label": "View"
+      },
+      "goMenuItem": {
+        "label": "Go"
+      },
+      "runMenuItem": {
+        "label": "Run"
+      },
+      "toolsMenuItem": {
+        "label": "Tools"
+      },
+      "helpMenuItem": {
+        "label": "Help"
+      },
+      "contextMenuText": {
+        "label": "Context Menu"
+      },
+      "commandsText": {
+        "label": "Commands"
+      }
+    },
+    "openWith": {
+      "openWithMenuItem": {
+        "label": "Open With"
+      },
+      "defaultChoiceMenuItem": {
+        "label": "${editor} (default for ${key})"
+      },
+      "setDefaultMenuItem": {
+        "label": "Set default for ${key}"
+      }
+    },
+    "decorations": {
+      "modifiedTooltip": {
+        "tooltip": "Modified — unsaved changes"
+      }
+    },
+    "keybindings": {
+      "standardText": {
+        "label": "Standard"
+      },
+      "shellText": {
+        "label": "Shell"
+      },
+      "dartEditorText": {
+        "label": "Dart Editor"
+      },
+      "yamlEditorText": {
+        "label": "YAML Editor"
+      },
+      "markdownEditorText": {
+        "label": "Markdown Editor"
+      },
+      "globalText": {
+        "label": "Global"
+      }
+    },
+    "modules": {
+      "applicationText": {
+        "label": "Application"
+      },
+      "activationTimedOutMessage": {
+        "text": "Module activation timed out: ${module}"
+      },
+      "activationFailedMessage": {
+        "text": "Module failed to activate: ${module}"
+      },
+      "deactivationFailedMessage": {
+        "text": "Module threw exception during deactivation: ${module}"
+      },
+      "failedInEditorMessage": {
+        "text": "Module \"${module}\" failed while editor context is active: ${error}"
+      }
+    },
+    "output": {
+      "shellChannelText": {
+        "label": "Tom Forge Shell"
+      }
+    },
+    "textSettings": {
+      "fontSection": {
+        "title": "Font"
+      },
+      "fontFamilySelect": {
+        "label": "Font Family"
+      },
+      "fontSizeField": {
+        "label": "Size"
+      },
+      "lineHeightField": {
+        "label": "Height"
+      },
+      "indentationSection": {
+        "title": "Indentation"
+      },
+      "tabSizeField": {
+        "label": "Tab"
+      },
+      "insertSpacesSwitch": {
+        "label": "Spaces"
+      },
+      "displaySection": {
+        "title": "Display"
+      },
+      "showLineNumbersSwitch": {
+        "label": "Line numbers"
+      },
+      "wordWrapSwitch": {
+        "label": "Word wrap"
+      },
+      "highlightCurrentLineSwitch": {
+        "label": "Highlight line"
+      },
+      "showWhitespaceSwitch": {
+        "label": "Whitespace"
+      },
+      "undoSection": {
+        "title": "Undo"
+      },
+      "maxUndoHistoryField": {
+        "label": "Max undo"
+      }
+    }
+  },
+  "tom_area_layout": {
+    "areas": {
+      "areaListView": {
+        "title": "Areas"
+      },
+      "configurationTab": {
+        "text": "Configuration"
+      },
+      "accountTab": {
+        "text": "Account"
+      }
+    },
+    "panels": {
+      "leftPanel": {
+        "title": "Side panel"
+      },
+      "bottomPanel": {
+        "title": "Bottom panel"
+      },
+      "rightPanel": {
+        "title": "Right panel"
+      }
+    },
+    "panes": {
+      "emptyText": {
+        "label": "Nothing is open in this area."
+      },
+      "closeTabIconButton": {
+        "tooltip": "Close"
+      },
+      "modifiedIcon": {
+        "semanticLabel": "Modified"
+      }
+    },
+    "actions": {
+      "toggleLeftPanelAction": {
+        "label": "Show or hide the side panel"
+      },
+      "toggleBottomPanelAction": {
+        "label": "Show or hide the bottom panel"
+      },
+      "toggleRightPanelAction": {
+        "label": "Show or hide the right panel"
+      },
+      "splitRightAction": {
+        "label": "Split right"
+      },
+      "pinSectionAction": {
+        "label": "Keep open"
+      },
+      "hideAreaAction": {
+        "label": "Hide ${area}"
+      },
+      "showAreaAction": {
+        "label": "Show ${area}"
+      }
+    }
+  },
+  "tom_forge_shared_ui": {
+    "commands": {
+      "commandSearchField": {
+        "hint": "Type a command"
+      },
+      "noMatchesText": {
+        "label": "No matching commands"
+      }
+    },
+    "quickPick": {
+      "itemSearchField": {
+        "hint": "Select an item..."
+      },
+      "noMatchesText": {
+        "label": "No matching items"
+      }
+    },
+    "errorRecovery": {
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "overwriteButton": {
+        "label": "Overwrite"
+      },
+      "retryButton": {
+        "label": "Retry"
+      }
+    },
+    "inputBox": {
+      "cancelButton": {
+        "label": "Cancel"
+      }
+    },
+    "notifications": {
+      "emptyText": {
+        "label": "No notifications"
+      },
+      "titleText": {
+        "label": "Notifications"
+      },
+      "clearAllTooltip": {
+        "tooltip": "Clear all"
+      }
+    },
+    "find": {
+      "findAction": {
+        "label": "Find"
+      },
+      "querySearchField": {
+        "hint": "Find"
+      },
+      "previousMatchIconButton": {
+        "tooltip": "Previous match"
+      },
+      "nextMatchIconButton": {
+        "tooltip": "Next match"
+      },
+      "closeIconButton": {
+        "tooltip": "Close"
+      },
+      "noResultsText": {
+        "label": "No results"
+      }
+    },
+    "status": {
+      "progressStartedMessage": {
+        "text": "${title}: ..."
+      },
+      "progressMessage": {
+        "text": "${title}: ${message}"
+      }
+    },
+    "overflow": {
+      "moreActionsIconButton": {
+        "tooltip": "More actions"
+      }
+    }
+  },
   "tom_webwork_ui": {
     "attachment": {
       "typeText": {
@@ -5094,6 +5363,67 @@
         "unsavedHintText": {
           "label": "It applies now, but there is nowhere to keep it until this workspace has a key for its settings file."
         }
+      }
+    },
+    "areas": {
+      "documentsView": {
+        "title": "Documents"
+      },
+      "documents": {
+        "explorerTab": {
+          "text": "Explorer"
+        },
+        "categoriesTab": {
+          "text": "Categories"
+        },
+        "searchTab": {
+          "text": "Search"
+        },
+        "workspaceTab": {
+          "text": "Workspace"
+        },
+        "boardsTab": {
+          "text": "Boards"
+        },
+        "collaborationTab": {
+          "text": "Collaboration"
+        },
+        "welcomeText": {
+          "label": "Open or create a document to begin."
+        }
+      },
+      "configuration": {
+        "settingsTab": {
+          "text": "Settings"
+        }
+      },
+      "account": {
+        "tokensTab": {
+          "text": "Sign-in and tokens"
+        }
+      },
+      "switchAreaDialog": {
+        "title": "Switch area"
+      }
+    },
+    "actions": {
+      "showDocumentsAction": {
+        "label": "Show Documents"
+      },
+      "showConfigurationAction": {
+        "label": "Show Configuration"
+      },
+      "showAccountAction": {
+        "label": "Show Account"
+      },
+      "switchAreaAction": {
+        "label": "Switch area…"
+      },
+      "nextAreaAction": {
+        "label": "Next area"
+      },
+      "previousAreaAction": {
+        "label": "Previous area"
       }
     }
   }

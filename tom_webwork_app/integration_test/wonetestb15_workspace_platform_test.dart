@@ -98,7 +98,7 @@ void main() {
     final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));
     final browser = (app.workspaceHost! as WebworkLocalWorkspaceHost).browser;
 
-    await tester.tap(find.byKey(const Key('webwork-activity-workspace')));
+    await tester.tap(find.byKey(TomAreaLayout.leftTabKey(WebworkAreaIds.workspaceTab)));
     await tester.pumpAndSettle();
 
     // 1. The folder, through the platform's own picker.

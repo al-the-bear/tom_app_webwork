@@ -1268,6 +1268,56 @@
         }
       }
     },
+    "tom_area_layout": {
+      "areas": {
+        "areaListView": {},
+        "configurationTab": {},
+        "accountTab": {}
+      },
+      "panels": {
+        "leftPanel": {},
+        "bottomPanel": {},
+        "rightPanel": {}
+      },
+      "panes": {
+        "closeTabIconButton": {}
+      },
+      "actions": {
+        "toggleLeftPanelAction": {},
+        "toggleBottomPanelAction": {},
+        "toggleRightPanelAction": {},
+        "splitRightAction": {},
+        "pinSectionAction": {},
+        "hideAreaAction": {},
+        "showAreaAction": {}
+      }
+    },
+    "tom_forge_shared_ui": {
+      "errorRecovery": {
+        "cancelButton": {},
+        "overwriteButton": {},
+        "retryButton": {}
+      },
+      "inputBox": {
+        "cancelButton": {}
+      },
+      "find": {
+        "findAction": {},
+        "querySearchField": {},
+        "previousMatchIconButton": {},
+        "nextMatchIconButton": {},
+        "closeIconButton": {}
+      },
+      "overflow": {
+        "moreActionsIconButton": {}
+      },
+      "commands": {
+        "commandSearchField": {}
+      },
+      "quickPick": {
+        "itemSearchField": {}
+      }
+    },
     "tom_webwork_ui": {
       "attachment": {
         "openExternallyButton": {
@@ -1357,6 +1407,34 @@
             "edit"
           ]
         }
+      },
+      "areas": {
+        "documentsView": {},
+        "documents": {
+          "explorerTab": {},
+          "categoriesTab": {},
+          "searchTab": {},
+          "workspaceTab": {},
+          "boardsTab": {},
+          "collaborationTab": {}
+        },
+        "configurationPanel": {},
+        "configuration": {
+          "settingsTab": {}
+        },
+        "accountPanel": {},
+        "account": {
+          "tokensTab": {}
+        },
+        "switchAreaDialog": {}
+      },
+      "actions": {
+        "showDocumentsAction": {},
+        "showConfigurationAction": {},
+        "showAccountAction": {},
+        "switchAreaAction": {},
+        "nextAreaAction": {},
+        "previousAreaAction": {}
       }
     }
   }
