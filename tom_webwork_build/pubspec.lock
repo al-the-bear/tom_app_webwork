@@ -421,10 +421,10 @@ packages:
     dependency: transitive
     description:
       name: petitparser
-      sha256: e26319313eacfffd9bd6050936e8f737348774320a1413df686c5568abfa14f8
+      sha256: c57b021ad4ce3cb6a3bb9b8d7dbd204b4d4326456c06557255dc11d454ed2db5
       url: "https://pub.dev"
     source: hosted
-    version: "7.3.0"
+    version: "7.4.0"
   pointycastle:
     dependency: transitive
     description:
@@ -661,10 +661,10 @@ packages:
     dependency: transitive
     description:
       name: tom_aibuild_base
-      sha256: ba90c310d04299187aa11088d72138f8790cb9092fb8dd2256f17cbf57f4266c
+      sha256: ab97ba6ceda16a7ea2c232fa29ec0c90cf5960712e910683e55da48c3cc79bfc
       url: "https://pub.dev"
     source: hosted
-    version: "0.27.0"
+    version: "0.27.1"
   tom_basics:
     dependency: transitive
     description:
