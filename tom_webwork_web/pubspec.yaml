@@ -10,7 +10,8 @@ version: 0.1.0
 repository: https://github.com/al-the-bear/tom_app_webwork
 
 environment:
-  sdk: ^3.10.8
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   # The board widget, mounted in tom-resources (buildkit.yaml) under its
@@ -65,6 +66,9 @@ dependencies:
   tom_basics: ">=3.3.0"
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
+  tom_ui_support:
+    path: ../../tom_ai/modules/tom_ui_support
   cupertino_icons: ^1.0.8
   # The browser's own APIs, for the one thing this root needs from them: a
   # durable place to keep the D3 §4 commit journal between sessions.
@@ -117,7 +121,7 @@ dependencies:
 
   # The Tom widgets the root's own dialog is drawn with (their texts and
   # grades by id).
-  tom_flutter_ui: ^1.20.0
+  tom_flutter_ui: ^2.0.0
   # Tom Core's texts and authorization: TomTexts for the root's own texts,
   # the catalogue the root installs before its first widget.
   tom_core_kernel_base: ^1.5.1

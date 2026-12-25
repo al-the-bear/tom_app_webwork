@@ -7,7 +7,7 @@ import 'package:tom_core_sync/tom_core_sync.dart';
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:tom_basics/diagnostics_io.dart';
@@ -35,6 +35,7 @@ import 'src/launch_arguments.dart';
 import 'src/local_file_actions.dart';
 import 'src/texts.dart';
 import 'package:tom_webwork_scripts/d4rt.dart';
+import 'package:tom_ui_support/tom_ui_support.dart';
 
 /// This application's own texts.
 TomTexts get _texts => webworkAppTexts();
@@ -1013,6 +1014,9 @@ class _WebworkAppState extends State<WebworkApp> {
 
   Widget _buildApp(BuildContext context, WebworkThemeMode themeMode) {
     return MaterialApp(
+      // Hosts the widgets still built on the in-SDK Material library and
+      // what they show in overlays (tom_ui_support).
+      builder: tomLegacyMaterialBuilder,
       title: 'Webwork',
       // The debug ribbon sits on the icon bar's last buttons.
       debugShowCheckedModeBanner: false,

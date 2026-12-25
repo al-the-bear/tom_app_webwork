@@ -40,9 +40,8 @@ class ProbeHost {
     required String shown,
     this.author = 'Probe Reader',
     this.memberId = 'probe',
-    Duration assistStep = const Duration(milliseconds: 200),
+    this._assistStep = const Duration(milliseconds: 200),
   }) : documents = Map.of(documents),
-       _assistStep = assistStep,
        _history = [shown],
        _positions = {} {
     if (!this.documents.containsKey(shown)) {
