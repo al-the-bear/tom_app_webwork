@@ -30,7 +30,7 @@ meaning. The shell is shared; the root is not.
 
 ## KDBX in the browser
 
-This root registers the KDBX codec (kpass2): `.webwork.kdbx` documents open,
+This root registers the KDBX codec: `.webwork.kdbx` documents open,
 are edited and saved here, their password sections read (D10 is read-only in
 wave 1 on every root), and a folder's annotations may live in its encrypted
 collaboration sidecar. The KDBX library Webwork once sat on (`kdbx`,
@@ -81,7 +81,7 @@ until the settings are unlocked, and kept in the `tokens` group after — and th
 Keys section holds the default document and collaboration keys and the
 per-file ones, kept in the `keys` group once unlocked.
 
-**Sign-in is a pasted token (D3 §5, woneqrc5).** The status line carries
+**Sign-in is a pasted token (D3 §5).** The status line carries
 **Sign in**, which raises the shell's token dialog — the same one a `github:`
 open raises when no token is held — and afterwards the host and account the
 session is signed into; while the settings are locked it adds that the token is
@@ -146,9 +146,6 @@ and the second is this root's to keep: the value is in effect *now*. So the
 roaming `preferences` group's theme is read from `WebworkAppState.preferences`
 rather than hardcoded, and a theme chosen before unlocking changes the screen
 for the session.
-
-See the D3 §1.3, §1.4 and §5 amendments recorded in
-`wave1.spec_technical_design.webwork.docspecs.md`.
 
 ## The files
 
@@ -346,9 +343,6 @@ appears there verbatim, so a snippet that drifts from the API fails a test
 rather than a reader.
 
 License: BSD-3-Clause (see `LICENSE`).
-
-Quest context: `_ai/quests/webwork/` (D3 §1.3, §1.4, §5 and their
-amendments; D4; D10; D11 §5, §6; constraint 2).
 
 Status: 0.1.0 — green under `flutter test` and `flutter build web --release`,
 with no network, credential or device needed.

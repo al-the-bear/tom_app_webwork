@@ -125,8 +125,6 @@ appears there verbatim.
 
 License: BSD-3-Clause (see `LICENSE`).
 
-Quest context: `_ai/quests/webwork/` (D37 §1.2, §5; D12).
-
 Status: 0.1.0 — builds and starts on macOS. Builds on Linux and on
 Windows (from a `subst` drive, with NuGet on the PATH) with
 `tool/package_app.dart`, and `--verify` passes on both. Starting it there and

@@ -202,7 +202,7 @@ class WebworkLocalFileActions
   /// Registers the folder [locator] sits in as a D3 §1.2 location — the
   /// repository folder for a GitHub or git document, the directory for a
   /// local one. Every command that lands a document calls it, and so does the
-  /// root for a document opened by `--open` at launch (woneqrb8), which is
+  /// root for a document opened by `--open` at launch, which is
   /// why it is public.
   ///
   /// The **containing folder**, not the document: the group is a list of

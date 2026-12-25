@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- The woneqrc9 test (`test/woneqrc9_unreferenced_exports_test.dart`) is
+  removed: it ran the unreferenced-export audit a second time beside the
+  `:seams` stage's `buildkit :unreferenced`, whose exit code is the verdict
+  (nothing unreferenced or stale, a reason on every allowlist entry, a scan
+  that checked something), and the audit's own tests are `tom_build_kit`'s.
+  Webwork keeps only its configuration, the `unreferenced:` section of
+  `tom_webwork_core/buildkit.yaml` (the user's decision, webwork
+  tomcorehosted1).
+
 ## 0.4.1
 
 - THIRDPARTY-APPS-2 checks that the roots were read by `tom_forge_suite` (Webforge's Forge, since it took Forge as a library), and `THIRD_PARTY.md` lists `tom_forge_kit`, which Webforge declares (webwork unrefexports1).

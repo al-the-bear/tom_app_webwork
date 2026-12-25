@@ -3,9 +3,6 @@
 Webwork's continuous integration — complete, and driven by hand.
 
 License: BSD-3-Clause.
-Quest context: `_ai/quests/webwork/` (`specification.webwork.docspecs.md`, conformance:
-how the gates are run).
-
 Status: 0.4.1 — every stage runs on macOS; the Linux and Windows entry
 scripts exist and parse, and have not yet been run on a Linux or Windows host.
 
@@ -144,7 +141,7 @@ and `:test` like any other.
 **Never two `flutter` processes at once in this workspace.** Concurrent
 invocations corrupt each other — the shared build cache, the tester's ports,
 the tool's own state — and the result reads as a flaky test rather than as a
-collision (measured, qr29). So:
+collision (measured). So:
 
 - The stages run strictly one step at a time; nothing in a run is parallel.
 - Every child process is started under the **workspace flutter lock**, the
@@ -189,9 +186,8 @@ wanted.
 
 ## Runs on the fleet hosts
 
-The full record of each run (both `summary.txt` files, the failing tests of
-`:shared`, what was fixed) is the quest's
-`_ai/quests/webwork/fleet_runs/ci_all_20261212.md`.
+Each run's full record (its `summary.txt` and one log per step) is its run
+folder.
 
 | Date | Host | Command | Run folder | Result |
 | --- | --- | --- | --- | --- |
@@ -200,13 +196,13 @@ The full record of each run (both `summary.txt` files, the failing tests of
 | 2026-12-12 | bigbeast | `./ci.sh :all` after the fixes | `testlog/20261212-105215` | 12 of 153 red: `:desktop`, `:package` (`linux-x64`), `:web`, `:seams`, `:licences` green; `:shared` in other quests' packages |
 | 2026-12-12 | legiondary01 | `ci.ps1 :all` from `T:` | `testlog/20261212-105251` | 43 of 153 red: `:seams`, `:licences`, `:web` and the AI install (`win32-x64`) green; release builds still failing (stale build folders, no NuGet) |
 | 2026-12-12 | bigbeast | `./ci.sh :test` | `testlog/20261212-125437` | 1 of 18 red: FROZENLOCKS-2, tom_build_base 2.60.0 published that day |
-| 2026-12-12 | legiondary01 | `ci.ps1 :test :desktop :package` from `T:`, NuGet on PATH | `testlog/20261212-125450` | 3 of 23 red: both release builds, `--verify` and the AI install green; FROZENLOCKS-2, the Chrome browser suite (it stops after loading its first file under the non-interactive task; to be checked from an interactive logon), a status-bar overflow in Webforge's WONECMPC33-1 |
+| 2026-12-12 | legiondary01 | `ci.ps1 :test :desktop :package` from `T:`, NuGet on PATH | `testlog/20261212-125450` | 3 of 23 red: both release builds, `--verify` and the AI install green; FROZENLOCKS-2, the Chrome browser suite (it stops after loading its first file under the non-interactive task; to be checked from an interactive logon), a status-bar overflow in a Webforge golden test |
 
 ## Reporting a red, especially a one-off
 
 **The log is the finding.** A red that a rerun does not reproduce was lost
 three times before this existed, because nothing had kept the run that failed
-(qr37) — and the rerun's green is exactly the thing that cannot tell a flake
+— and the rerun's green is exactly the thing that cannot tell a flake
 from a defect. So:
 
 1. Do not rerun first. Open the log the summary line names, and copy the
@@ -228,8 +224,7 @@ from a defect. So:
   header for the credential and the `--history` view).
 - **The todo-schema guard** of the `_ai` repository. It is the pre-commit hook
   on each machine, plus, by hand, `python3 schemas/validate_todo_corpus.py -v
-  --root .` and `python3 schemas/test_todo_schema_guard.py` in `_ai` (see
-  `_ai/schemas/README.md`).
+  --root .` and `python3 schemas/test_todo_schema_guard.py` in `_ai`.
 
 ## Where the retired cloud workflows' checks run now
 
