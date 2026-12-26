@@ -1920,7 +1920,8 @@
         "rightPanel": {}
       },
       "panes": {
-        "closeTabIconButton": {}
+        "closeTabIconButton": {},
+        "openInAreaIconButton": {}
       },
       "actions": {
         "toggleLeftPanelAction": {},
@@ -1929,7 +1930,11 @@
         "splitRightAction": {},
         "pinSectionAction": {},
         "hideAreaAction": {},
-        "showAreaAction": {}
+        "showAreaAction": {},
+        "maximizeMiddleAction": {},
+        "maximizeAllAction": {},
+        "focusNextRegionAction": {},
+        "focusPreviousRegionAction": {}
       }
     },
     "tom_forge_shared_ui": {
