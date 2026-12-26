@@ -7547,7 +7547,7 @@
           "label": "Everything, for troubleshooting"
         },
         "revealButton": {
-          "label": "Reveal log"
+          "label": "Open log file"
         },
         "whereMessage": {
           "text": "Logging to ${path}."
