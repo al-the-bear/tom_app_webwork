@@ -2,13 +2,13 @@
 ///
 /// The root's own tests drive the dialog on the VM (`web_root_test.dart`,
 /// WONEQRC5-1/-2) and prove `main.dart`'s wiring: one `TomSignIn` bound as
-/// both the status line's item and the token keeper, over the one in-memory
+/// both the Account area's item and the token keeper, over the one in-memory
 /// source the backend reads. This is the same parts compiled for Chrome, where
 /// `dart:io` does not exist: the shell, the web root's `WebworkRepositoryActions`
 /// (its locator dialog, then the shell's open flow), the shipping GitHub
 /// backend driven against the testkit's fake server through the backend's
 /// client factory, and the session keeper. What it proves is the DONE WHEN: a
-/// token pasted into the status line's "Sign in" is the one the backend's
+/// token pasted into the Account area's "Sign in" is the one the backend's
 /// requests carry, the document opens, and the token is in the session's
 /// memory and in nothing the browser keeps — `localStorage`, `sessionStorage`,
 /// the root's journal medium.
@@ -76,7 +76,7 @@ Future<void> _pumpUntil(
 
 void main() {
   testWidgets(
-    'WONEQRC5-B1: signed in from the status line, the browser build opens a '
+    'WONEQRC5-B1: signed in from the Account area, the browser build opens a '
     'github: document from the fake server with the pasted token, and the '
     'token is persisted nowhere [1006]',
     (tester) async {
@@ -166,8 +166,13 @@ void main() {
       );
       await tester.pump();
 
-      // Sign in from the status line.
+      // Sign in from the Account area (D4 §2.1).
+      app.areaLayout.showPinned(TomPinnedAreaKind.account);
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('tom-sign-in')), findsOneWidget);
+      // Below the Account tiles: scrolled into view first.
+      await tester.ensureVisible(find.byKey(const Key('tom-sign-in')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('tom-sign-in')));
       await tester.pumpAndSettle();
       await tester.enterText(

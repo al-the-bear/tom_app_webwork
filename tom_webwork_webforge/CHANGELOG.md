@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- The Configuration and Account areas' texts and grades are mounted (webwork 06_woneb10, D4 §2.1).
 - Reminders and appointments ring as the operating system's notifications under Webforge's own name (webwork 06_woneb6, D4 §2.10).
 - The right panel's Activity tab and the notification texts of `tom_webwork_ui` are mounted (webwork 06_woneb5, D4 §2.10).
 - The analyzer pin moves from 14.7.0 to 14.8.0 with `tom_webwork_views`, and the script-editor summary bundles (`assets/summaries/sdk_summary.sum`, `webwork-script/packages.sum`) are rebuilt with it on Flutter 3.47.9: the bundler refused an app on another analyzer, and WONEPRPD143-B1 found the committed bundles stale (webwork wwbundles1).

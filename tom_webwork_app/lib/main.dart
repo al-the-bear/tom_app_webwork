@@ -866,6 +866,7 @@ class _WebworkAppState extends State<WebworkApp> {
     // D3 §1.2 `notifications` (D4 §2.10): which sources show, the history
     // bound.
     _app.notificationSettings.value = settings.notifications;
+    _app.persistNotificationSettings = settings.persistNotifications;
     // D3 §1.2 `locations`: bound here rather than at construction because the
     // actions are built in `initState` and the container is read after the
     // first frame. Until then the open flow offers nothing and registers

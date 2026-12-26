@@ -3712,6 +3712,175 @@
       }
     }
   },
+  "tom_configuration_ui": {
+    "controls": {
+      "resetIconButton": {
+        "tooltip": "Reset to default"
+      },
+      "helpIconButton": {
+        "tooltip": "Show help"
+      },
+      "browseButton": {
+        "label": "Browse…"
+      },
+      "addButton": {
+        "label": "Add"
+      },
+      "removeIconButton": {
+        "tooltip": "Remove"
+      },
+      "newItemText": {
+        "label": "New item"
+      },
+      "keyText": {
+        "label": "Key"
+      },
+      "valueText": {
+        "label": "Value"
+      },
+      "noneText": {
+        "label": "None"
+      },
+      "loadingText": {
+        "label": "Loading…"
+      },
+      "fontSearchField": {
+        "hint": "Search…"
+      },
+      "noMatchesText": {
+        "label": "Nothing matches."
+      },
+      "chooseFontText": {
+        "label": "Choose a font"
+      },
+      "defaultFontText": {
+        "label": "Default font"
+      },
+      "monospaceOnlyText": {
+        "label": "Fixed-width fonts only"
+      },
+      "pressKeysText": {
+        "label": "Press a key combination…"
+      },
+      "pressChordText": {
+        "label": "Press the keys one after the other…"
+      },
+      "unboundText": {
+        "label": "Not bound"
+      },
+      "changeButton": {
+        "label": "Change"
+      },
+      "clearButton": {
+        "label": "Clear"
+      },
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "doneButton": {
+        "label": "Done"
+      },
+      "okButton": {
+        "label": "OK"
+      },
+      "resetAllButton": {
+        "label": "Reset all"
+      },
+      "resetBindingIconButton": {
+        "tooltip": "Reset to the default binding"
+      },
+      "allEditorsText": {
+        "label": "All editors"
+      },
+      "bindForAllIconButton": {
+        "tooltip": "Bind for every editor"
+      },
+      "removeBindingIconButton": {
+        "tooltip": "Remove binding"
+      },
+      "detectButton": {
+        "label": "Detect"
+      },
+      "checkAgainButton": {
+        "label": "Check again"
+      },
+      "searchingText": {
+        "label": "Searching…"
+      },
+      "noCandidatesText": {
+        "label": "Nothing found."
+      },
+      "useButton": {
+        "label": "Use"
+      },
+      "runningText": {
+        "label": "Running…"
+      },
+      "succeededText": {
+        "label": "Done."
+      },
+      "failedText": {
+        "label": "Failed."
+      },
+      "cancelledText": {
+        "label": "Cancelled."
+      },
+      "stopButton": {
+        "label": "Stop"
+      },
+      "noDateText": {
+        "label": "No date"
+      },
+      "pickDateIconButton": {
+        "tooltip": "Pick a date"
+      },
+      "pickTimeIconButton": {
+        "tooltip": "Pick a time"
+      },
+      "utcText": {
+        "label": "UTC"
+      },
+      "chooseColourText": {
+        "label": "Choose a colour"
+      },
+      "hueText": {
+        "label": "Hue"
+      },
+      "opacityText": {
+        "label": "Opacity"
+      },
+      "continueButton": {
+        "label": "Continue"
+      },
+      "copyButton": {
+        "label": "Copy"
+      },
+      "showGroupIconButton": {
+        "tooltip": "Show settings"
+      },
+      "hideGroupIconButton": {
+        "tooltip": "Hide settings"
+      },
+      "conflictText": {
+        "label": "Also bound to ${actions}."
+      },
+      "prefixConflictText": {
+        "label": "Begins the chord of ${actions}."
+      },
+      "scopeText": {
+        "label": "In ${scope}"
+      },
+      "versionText": {
+        "label": "Version ${version}"
+      },
+      "moreItemsText": {
+        "label": "and ${count} more"
+      },
+      "unknownKindMessage": {
+        "text": "No editor for settings of the kind \"${kind}\"."
+      }
+    }
+  },
   "tom_tool_installer_ui": {
     "common": {
       "notPermittedText": {
@@ -6163,8 +6332,8 @@
         }
       },
       "account": {
-        "tokensTab": {
-          "text": "Sign-in and tokens"
+        "accountTab": {
+          "text": "Account"
         }
       },
       "switchAreaDialog": {
@@ -6377,7 +6546,7 @@
         "label": "Review"
       },
       "openSettingsAction": {
-        "label": "Open settings"
+        "label": "Open Configuration"
       },
       "retryAction": {
         "label": "Retry"
@@ -6423,9 +6592,6 @@
       }
     },
     "tabs": {
-      "settingsEditor": {
-        "title": "Settings"
-      },
       "noWorkspaceText": {
         "label": "No Workspace browser in this build"
       },
@@ -6777,13 +6943,65 @@
       }
     },
     "configuration": {
-      "notificationsPanel": {
+      "moduleNameText": {
+        "label": "Webwork settings"
+      },
+      "syncedText": {
+        "label": "My settings · synced"
+      },
+      "deviceText": {
+        "label": "This device"
+      },
+      "areaDocumentsText": {
+        "label": "Area documents"
+      },
+      "areaDocumentsEmptyText": {
+        "label": "The documents the areas open — the journal, the contacts, the idea inbox — are chosen here once those areas exist."
+      },
+      "documentPropertiesText": {
+        "label": "Document properties"
+      },
+      "noActiveDocumentText": {
+        "label": "Open a document to see its properties."
+      },
+      "documentPropertiesButton": {
+        "label": "Document properties…"
+      },
+      "webworkPreferencesPanel": {
+        "title": "Preferences",
+        "preferencesSection": {
+          "title": "Preferences"
+        },
+        "themeModeSelect": {
+          "label": "Theme"
+        },
+        "themeSystemOption": {
+          "label": "Follow the system"
+        },
+        "themeLightOption": {
+          "label": "Light"
+        },
+        "themeDarkOption": {
+          "label": "Dark"
+        },
+        "defaultCategoriesField": {
+          "label": "Default categories",
+          "helper": "The categories a new document starts with."
+        }
+      },
+      "webworkNotificationsPanel": {
         "title": "Notifications",
         "notificationsSection": {
-          "title": "Notifications"
-        },
-        "sourcesSection": {
-          "title": "Sources"
+          "title": "Notifications",
+          "sourcesSection": {
+            "title": "Sources"
+          },
+          "remindersSection": {
+            "title": "Reminders"
+          },
+          "historySection": {
+            "title": "History"
+          }
         },
         "remindersPanelSwitch": {
           "label": "Reminders in the right panel"
@@ -6827,29 +7045,192 @@
         "appSystemSwitch": {
           "label": "App as system notifications"
         },
-        "remindersSection": {
-          "title": "Reminders"
-        },
         "snoozeStepsField": {
           "label": "Snooze steps"
         },
         "dateOnlyTimeField": {
           "label": "Time a date-only reminder rings"
         },
-        "quietFromField": {
+        "quietHoursFromField": {
           "label": "Quiet hours from"
         },
-        "quietToField": {
+        "quietHoursToField": {
           "label": "Quiet hours to"
-        },
-        "historySection": {
-          "title": "History"
         },
         "historyDaysField": {
           "label": "Keep for days"
         },
         "historyEntriesField": {
           "label": "Keep at most entries"
+        }
+      },
+      "webworkIdentityPanel": {
+        "title": "Identity",
+        "identitySection": {
+          "title": "Identity"
+        },
+        "authorIdField": {
+          "label": "Author id",
+          "helper": "Stamped on everything you write. Changing it does not rename what you have already written."
+        },
+        "displayNameField": {
+          "label": "Display name",
+          "helper": "Kept in your settings and shown only here. Every annotation shows its author's id, yours included, because Webwork knows no one else's name."
+        }
+      },
+      "webworkAppearancePanel": {
+        "title": "Appearance",
+        "appearanceSection": {
+          "title": "Appearance"
+        },
+        "themeOverrideSelect": {
+          "label": "Theme on this device",
+          "helper": "Overrides your synced theme on this machine only."
+        },
+        "themeSyncedOption": {
+          "label": "My synced theme"
+        },
+        "themeSystemOption": {
+          "label": "Follow the system"
+        },
+        "themeLightOption": {
+          "label": "Light"
+        },
+        "themeDarkOption": {
+          "label": "Dark"
+        }
+      },
+      "webworkFormulaPanel": {
+        "title": "Formula evaluation",
+        "formulaSection": {
+          "title": "Formula evaluation"
+        },
+        "backendSelect": {
+          "label": "Backend",
+          "helper": "Both backends compute the same values. The interpreter evaluates each formula's Dart form and is slower; it is here to be measured. A change takes effect at the next start."
+        },
+        "nativeOption": {
+          "label": "Native (default)"
+        },
+        "d4rtOption": {
+          "label": "D4rt interpreter (diagnostic)"
+        }
+      },
+      "webworkLocationsPanel": {
+        "title": "Locations",
+        "locationsSection": {
+          "title": "Locations"
+        },
+        "locationsField": {
+          "label": "Where your documents live: add, rename or forget a place."
+        }
+      },
+      "webworkSyncPanel": {
+        "title": "Sync",
+        "syncSection": {
+          "title": "Sync"
+        },
+        "syncField": {
+          "label": "How documents sync in the background."
+        }
+      },
+      "webworkCollaborationPanel": {
+        "title": "Collaboration",
+        "collaborationSection": {
+          "title": "Collaboration"
+        },
+        "collaborationField": {
+          "label": "Where each location keeps its annotations."
+        }
+      },
+      "webworkAiPanel": {
+        "title": "AI",
+        "aiSection": {
+          "title": "AI"
+        },
+        "aiField": {
+          "label": "The AI window and where AI may be used."
+        }
+      },
+      "webworkScriptingPanel": {
+        "title": "Scripting",
+        "scriptingSection": {
+          "title": "Scripting"
+        },
+        "scriptingField": {
+          "label": "What scripts may do on this machine."
+        }
+      },
+      "webworkAgentToolsPanel": {
+        "title": "Agents",
+        "agentToolsSection": {
+          "title": "Agents"
+        },
+        "agentToolsField": {
+          "label": "What an agent may do with your documents."
+        }
+      },
+      "webworkKeysPanel": {
+        "title": "Keys",
+        "keysSection": {
+          "title": "Keys"
+        },
+        "keysField": {
+          "label": "The keys documents and collaboration files open with; never shown."
+        }
+      },
+      "webworkCachePanel": {
+        "title": "Cache",
+        "cacheSection": {
+          "title": "Cache"
+        },
+        "cacheField": {
+          "label": "What this device keeps of each location."
+        }
+      },
+      "webworkDeviceLocationsPanel": {
+        "title": "Locations on this device",
+        "deviceLocationsSection": {
+          "title": "Locations on this device"
+        },
+        "deviceLocationsField": {
+          "label": "What this device kept for each place."
+        }
+      },
+      "webworkLayoutPanel": {
+        "title": "Layout",
+        "layoutSection": {
+          "title": "Layout"
+        },
+        "layoutField": {
+          "label": "Put the panes and panels back where a first start puts them."
+        }
+      },
+      "webworkAiTrailPanel": {
+        "title": "AI trail",
+        "aiTrailSection": {
+          "title": "AI trail"
+        },
+        "aiTrailField": {
+          "label": "When the trail opens and where it is written."
+        }
+      },
+      "webworkLogsPanel": {
+        "title": "Log",
+        "logsSection": {
+          "title": "Log"
+        },
+        "logsField": {
+          "label": "Where the log is and how much it keeps."
+        }
+      },
+      "webworkTokensPanel": {
+        "title": "Tokens",
+        "tokensSection": {
+          "title": "Tokens"
+        },
+        "tokensField": {
+          "label": "The credentials Webwork holds, by host; never shown."
         }
       }
     },
@@ -7036,6 +7417,20 @@
       },
       "emptyText": {
         "label": "Nothing here yet"
+      }
+    },
+    "account": {
+      "accountText": {
+        "label": "Account"
+      },
+      "signInText": {
+        "label": "Sign-in"
+      },
+      "teamsText": {
+        "label": "Teams"
+      },
+      "teamsComingText": {
+        "label": "Teams come with team messaging: the Webwork teams you belong to, and their tokens, will be listed here."
       }
     }
   },

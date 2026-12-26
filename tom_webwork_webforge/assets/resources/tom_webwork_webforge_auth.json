@@ -5221,7 +5221,7 @@
         },
         "accountPanel": {},
         "account": {
-          "tokensTab": {}
+          "accountTab": {}
         },
         "switchAreaDialog": {}
       },
@@ -5469,7 +5469,6 @@
         "runScriptSectionAction": {}
       },
       "tabs": {
-        "settingsEditor": {},
         "locateButton": {},
         "closeButton": {},
         "unlockButton": {}
@@ -5523,9 +5522,17 @@
         "appChip": {}
       },
       "configuration": {
-        "notificationsPanel": {
-          "notificationsSection": {},
-          "sourcesSection": {},
+        "webworkPreferencesPanel": {
+          "preferencesSection": {},
+          "themeModeSelect": {},
+          "defaultCategoriesField": {}
+        },
+        "webworkNotificationsPanel": {
+          "notificationsSection": {
+            "sourcesSection": {},
+            "remindersSection": {},
+            "historySection": {}
+          },
           "remindersPanelSwitch": {},
           "remindersSystemSwitch": {},
           "calendarPanelSwitch": {},
@@ -5540,15 +5547,101 @@
           "messagesSystemSwitch": {},
           "appPanelSwitch": {},
           "appSystemSwitch": {},
-          "remindersSection": {},
           "snoozeStepsField": {},
           "dateOnlyTimeField": {},
-          "quietFromField": {},
-          "quietToField": {},
-          "historySection": {},
+          "quietHoursFromField": {},
+          "quietHoursToField": {},
           "historyDaysField": {},
           "historyEntriesField": {}
-        }
+        },
+        "webworkIdentityPanel": {
+          "identitySection": {},
+          "authorIdField": {},
+          "displayNameField": {}
+        },
+        "webworkAppearancePanel": {
+          "appearanceSection": {},
+          "themeOverrideSelect": {}
+        },
+        "webworkFormulaPanel": {
+          "formulaSection": {},
+          "backendSelect": {}
+        },
+        "webworkLocationsPanel": {
+          "locationsSection": {},
+          "locationsField": {}
+        },
+        "webworkSyncPanel": {
+          "syncSection": {},
+          "syncField": {}
+        },
+        "webworkCollaborationPanel": {
+          "collaborationSection": {},
+          "collaborationField": {}
+        },
+        "webworkAiPanel": {
+          "aiSection": {},
+          "aiField": {}
+        },
+        "webworkScriptingPanel": {
+          "scriptingSection": {},
+          "scriptingField": {}
+        },
+        "webworkAgentToolsPanel": {
+          "agentToolsSection": {},
+          "agentToolsField": {}
+        },
+        "webworkKeysPanel": {
+          "keysSection": {
+            "tags": [
+              "secret"
+            ]
+          },
+          "keysField": {
+            "tags": [
+              "secret"
+            ]
+          },
+          "tags": [
+            "secret"
+          ]
+        },
+        "webworkCachePanel": {
+          "cacheSection": {},
+          "cacheField": {}
+        },
+        "webworkDeviceLocationsPanel": {
+          "deviceLocationsSection": {},
+          "deviceLocationsField": {}
+        },
+        "webworkLayoutPanel": {
+          "layoutSection": {},
+          "layoutField": {}
+        },
+        "webworkAiTrailPanel": {
+          "aiTrailSection": {},
+          "aiTrailField": {}
+        },
+        "webworkLogsPanel": {
+          "logsSection": {},
+          "logsField": {}
+        },
+        "webworkTokensPanel": {
+          "tokensSection": {
+            "tags": [
+              "secret"
+            ]
+          },
+          "tokensField": {
+            "tags": [
+              "secret"
+            ]
+          },
+          "tags": [
+            "secret"
+          ]
+        },
+        "documentPropertiesButton": {}
       },
       "bottomPanel": {
         "problemsTab": {},

@@ -140,6 +140,11 @@ tom-resources:
     # its package's scope (webworkInPackageScope, 05d_woneb9).
     - scope: tom_ai_trail_ui
       package: tom_ai_trail_ui
+    # The configuration tiles of the Configuration and Account areas: their
+    # own words (Reset to default, Add, ...), under the package's name
+    # (webwork 06_woneb10).
+    - scope: tom_configuration_ui
+      package: tom_configuration_ui
     # The AI server install's words, the Node search's account and the AI
     # gate's reasons (tom_webwork_ui words tom_tool_installer's values with
     # them), under its package name (webwork agentsdkreasons1).

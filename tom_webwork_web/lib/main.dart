@@ -609,6 +609,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     // D3 §1.2 `notifications` (D4 §2.10): which sources show, the history
     // bound.
     _app.notificationSettings.value = settings.notifications;
+    _app.persistNotificationSettings = settings.persistNotifications;
   }
 
   @override

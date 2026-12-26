@@ -23,8 +23,6 @@ void main() {
       expect(app.actions, isA<WebworkLocationPicker>());
 
       app.areaLayout.showPinned(TomPinnedAreaKind.configuration);
-      // The Settings activity opens the page in the editing area (wonetestb12).
-      app.tabs.openSettings();
       await tester.pumpAndSettle();
       final add = find.byKey(const Key('webwork-settings-location-add'));
       await tester.ensureVisible(add);

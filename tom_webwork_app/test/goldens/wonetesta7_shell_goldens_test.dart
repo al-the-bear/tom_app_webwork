@@ -519,27 +519,33 @@ void main() {
       },
     );
 
-    for (final (tab, key) in [
-      ('device', 'webwork-settings-tab-device'),
-      ('user', 'webwork-settings-tab-user'),
-    ]) {
-      _case(
-        'WONETESTA7-A6/$tab',
-        'Settings, the "$tab" tab with every '
-            'section, in a window tall enough to show them all',
-        (tester) async {
-          await _boot(tester, size: const Size(1280, 4400));
-          await _configuration(tester);
-          await tester.tap(find.byKey(Key(key)));
-          await _realSettle(tester);
-          expect(
-            find.byKey(const Key('webwork-settings-panel')),
-            findsOneWidget,
-          );
-          await _shot(tester, 'settings_$tab');
-        },
-      );
-    }
+    // D4 §2.1: the settings are the Configuration and Account areas' left
+    // panels, one column of tiles; drawn tall, so every tile is in the shot.
+    _case(
+      'WONETESTA7-A6/configuration',
+      'Configuration: every settings group as a tile, in a window tall '
+          'enough to show them all',
+      (tester) async {
+        await _boot(tester, size: const Size(1280, 4400));
+        await _configuration(tester);
+        expect(find.byKey(const Key('webwork-settings-panel')), findsOneWidget);
+        await _shot(tester, 'configuration');
+      },
+    );
+
+    _case(
+      'WONETESTA7-A6/account',
+      'Account: identity, tokens and the teams to come',
+      (tester) async {
+        await _boot(tester, size: const Size(1280, 1400));
+        await tester.tap(
+          find.byKey(TomAreaLayout.pinnedEntryKey(TomPinnedAreaKind.account)),
+        );
+        await _realSettle(tester);
+        expect(find.byKey(const Key('webwork-account-panel')), findsOneWidget);
+        await _shot(tester, 'account');
+      },
+    );
   });
 
   group('the status line (W4)', () {
@@ -1080,14 +1086,14 @@ void main() {
       await _shot(tester, 'explorer_dark');
     });
 
-    _case('WONETESTA7-K2', 'Settings, "My settings"', (tester) async {
+    _case('WONETESTA7-K2', 'Configuration', (tester) async {
       await _boot(
         tester,
         brightness: Brightness.dark,
         size: const Size(1280, 4400),
       );
       await _configuration(tester);
-      await _shot(tester, 'settings_user_dark');
+      await _shot(tester, 'configuration_dark');
     });
 
     _case('WONETESTA7-K3', 'the W11 key prompt', (tester) async {
@@ -1139,25 +1145,21 @@ void main() {
       await _shot(tester, 'phone_text_scale2');
     }, platform: TargetPlatform.iOS);
 
-    _case('WONETESTA7-X4', 'Settings, "My settings"', (tester) async {
+    _case('WONETESTA7-X4', 'Configuration', (tester) async {
       await _boot(tester, textScale: 2.0, size: const Size(1280, 4400));
       await _configuration(tester);
-      await _shot(tester, 'settings_user_scale2');
+      await _shot(tester, 'configuration_scale2');
     });
 
-    // D4 §5 on a phone (wonetestb12): the drawer's Settings contents open
-    // the page full screen. Drawn tall, so every section is in the shot.
-    _case('WONETESTA7-X5', 'Settings on the phone, "My settings"', (
-      tester,
-    ) async {
-      final app = await _boot(
-        tester,
-        textScale: 2.0,
-        size: const Size(390, 6000),
-      );
-      app.tabs.openSettings();
+    // D4 §3.2 on a phone: Configuration is an entry of the drawer. Drawn
+    // tall, so every tile is in the shot.
+    _case('WONETESTA7-X5', 'Configuration on the phone', (tester) async {
+      await _boot(tester, textScale: 2.0, size: const Size(390, 6000));
+      await tester.tap(find.byKey(const Key('webwork-overlay-menu')));
       await _realSettle(tester);
-      await _shot(tester, 'settings_phone_scale2');
+      await tester.tap(find.byKey(const Key('webwork-drawer-tab-configuration')));
+      await _realSettle(tester);
+      await _shot(tester, 'configuration_phone_scale2');
     }, platform: TargetPlatform.iOS);
   });
 }

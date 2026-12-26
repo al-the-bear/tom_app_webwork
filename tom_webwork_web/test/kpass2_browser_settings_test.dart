@@ -30,7 +30,7 @@ Future<WebworkAppState> _visit(
   );
   await tester.pumpAndSettle();
   final app = WebworkAppState.of(tester.element(find.byType(WebworkShell)));
-  app.tabs.openSettings();
+  app.areaLayout.showPinned(TomPinnedAreaKind.configuration);
   await tester.pumpAndSettle();
   return app;
 }
