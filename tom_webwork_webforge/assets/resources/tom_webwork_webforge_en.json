@@ -13930,6 +13930,9 @@
     "application": {
       "notActiveText": {
         "label": "Webwork is not active."
+      },
+      "showNotificationText": {
+        "label": "Show"
       }
     },
     "messages": {

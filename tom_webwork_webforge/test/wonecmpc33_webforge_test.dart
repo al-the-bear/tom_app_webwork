@@ -208,6 +208,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('webwork-application')), findsOneWidget);
       expect(find.byType(WebworkShell), findsOneWidget);
+      // D37 as amended (06_woneb11): one command stack — Webwork's icon bar,
+      // Forge's title bar without its action cluster — and one status row,
+      // Forge's, with Webwork's fields as the application's item.
+      expect(find.byType(ForgeActionBar), findsOneWidget);
+      expect(find.byType(ForgeStatusBarWidget), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('webwork-application')),
+          matching: find.byType(ForgeStatusBar),
+        ),
+        findsNothing,
+      );
+      expect(find.byKey(webworkApplicationStatusKey), findsOneWidget);
+      // The frame's commands are Forge's while Webwork is shown.
+      expect(
+        shell.actionRegistry.getAction('webwork.toggleLeftPanel'),
+        isNotNull,
+      );
 
       // D2 §2.5: Webforge takes dropped files (05a_woneb16). The module's state
       // carries tom_webwork_file_drop's target — the drop itself needs the
@@ -236,6 +254,8 @@ void main() {
       shell.applications.activate(forgeApplicationId);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('webwork-application')), findsNothing);
+      expect(find.byKey(webworkApplicationStatusKey), findsNothing);
+      expect(shell.actionRegistry.getAction('webwork.toggleLeftPanel'), isNull);
 
       // The scaffold disposes the shell it renders, deactivating the modules.
       await tester.pumpWidget(const SizedBox());
