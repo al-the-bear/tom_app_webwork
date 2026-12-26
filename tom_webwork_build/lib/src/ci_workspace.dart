@@ -33,8 +33,8 @@ class WebworkCiWorkspace {
   WebworkCiWorkspace({
     required this.repoRoot,
     this.workspaceRoot,
-    String? librariesRoot,
-  }) : _librariesRoot = librariesRoot;
+    this._librariesRoot,
+  });
 
   /// Finds the repository from [from] (default: the current directory) by its
   /// `tom_repository.yaml` landmark, and the workspace by
