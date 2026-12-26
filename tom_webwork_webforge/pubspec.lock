@@ -1500,10 +1500,10 @@ packages:
     dependency: transitive
     description:
       name: system_info2
-      sha256: "2d5e586c5e6b569d2e3afab1e61542d8fc0603be2d6ee671e573c041541a1541"
+      sha256: dc05c2d111b59d7efffa4e17fe5ef477b3e1618218f36928924200ea363c1d48
       url: "https://pub.dev"
     source: hosted
-    version: "4.2.0"
+    version: "4.2.1"
   table_calendar:
     dependency: transitive
     description:
@@ -1718,10 +1718,10 @@ packages:
     dependency: transitive
     description:
       name: tom_core_server
-      sha256: "0bc21b5c2a894053858aa6562148051c199fb73d6dc26da216c87246bffb6794"
+      sha256: "872217803787117fee5f4cd6284bc666e7a7043d9e70d046ec37a5d8e15ca2ee"
       url: "https://pub.dev"
     source: hosted
-    version: "1.47.0"
+    version: "1.47.1"
   tom_core_storage:
     dependency: "direct main"
     description:
@@ -1749,10 +1749,10 @@ packages:
     dependency: transitive
     description:
       name: tom_crypto
-      sha256: "11176e563df21b8b9ad999ed8359eac4d7e9f4282d61246db73f675ef366ad35"
+      sha256: c78fe1d24613fcb0291963f20cb0d1268211339dc569eed46514b9571da7b4bf
       url: "https://pub.dev"
     source: hosted
-    version: "1.16.0"
+    version: "1.17.0"
   tom_d4rt:
     dependency: transitive
     description:
