@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- The right panel's Activity tab and the notification texts of `tom_webwork_ui` are mounted (webwork 06_woneb5, D4 §2.10).
 - The analyzer pin moves from 14.7.0 to 14.8.0 with `tom_webwork_views`, and the script-editor summary bundles (`assets/summaries/sdk_summary.sum`, `webwork-script/packages.sum`) are rebuilt with it on Flutter 3.47.9: the bundler refused an app on another analyzer, and WONEPRPD143-B1 found the committed bundles stale (webwork wwbundles1).
 - Webwork's Forge module is constructed under `tom_webwork_forge` and mounted there, with `tom_forge_agentic` and `tom_forge_platform_secrets` (webwork 05d_woneb7). RA-3 holds the mounts and the not-yet-mounted list level with the graph.
 - Loads Forge's shell texts (webwork 05d_woneb5): Tom Forge's mount list in `tom-resources:` — the suite under `tom_forge_suite`, the panel shell under `shell`, its views, editors, terminal, desktop host, quests, PDF and office adapters and the website editor — and the TomSpecs document editor with the MD Browser component it renders with. The authorization file is installed at start beside the texts, and the tests read Webforge's own assembled file instead of Tom Forge's.

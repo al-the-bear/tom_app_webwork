@@ -174,11 +174,10 @@ Future<WebworkAppState> _boot(
   for (final folder in ['garden', 'kitchen']) {
     browser.toggle(folder);
   }
-  await tester.tap(find.byKey(TomAreaLayout.leftTabKey(WebworkAreaIds.workspaceTab)));
-  app.tabs.openFile(
-    root: _root.path,
-    path: 'garden/todos.garden.todo.yaml',
+  await tester.tap(
+    find.byKey(TomAreaLayout.leftTabKey(WebworkAreaIds.workspaceTab)),
   );
+  app.tabs.openFile(root: _root.path, path: 'garden/todos.garden.todo.yaml');
   await _real(tester);
   return app;
 }
@@ -301,7 +300,9 @@ void main() {
   _case('WONETESTA11-G3', 'the board over the file, a column per status', (
     tester,
   ) async {
-    await _boot(tester);
+    final app = await _boot(tester);
+    // The board's columns want the width the right panel would take.
+    app.areaLayout.toggleRightPanel();
     await tester.tap(
       find.descendant(
         of: find.byKey(const Key('tom-todo-file-view')),

@@ -251,7 +251,10 @@ void main() {
     tester,
   ) async {
     final state = await open(tester, idCalendar);
-    await tester.tap(find.byKey(tomCalendarEventKey('a1', appointmentStart)));
+    final event = find.byKey(tomCalendarEventKey('a1', appointmentStart));
+    await tester.ensureVisible(event);
+    await tester.pumpAndSettle();
+    await tester.tap(event);
     await tester.pumpAndSettle();
 
     expect(state.blockSelection?.blockId, 'a1');

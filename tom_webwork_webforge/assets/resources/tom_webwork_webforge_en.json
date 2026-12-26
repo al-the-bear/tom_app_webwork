@@ -12592,6 +12592,51 @@
       },
       "startFreshAction": {
         "label": "Start fresh"
+      },
+      "markAllReadAction": {
+        "label": "Mark all read"
+      },
+      "clearDoneAction": {
+        "label": "Clear done"
+      },
+      "openNotificationAction": {
+        "label": "Open"
+      },
+      "dismissNotificationAction": {
+        "label": "Dismiss"
+      },
+      "snoozeAction": {
+        "label": "Snooze"
+      },
+      "completeReminderAction": {
+        "label": "Complete"
+      },
+      "replyAction": {
+        "label": "Reply"
+      },
+      "showOutputAction": {
+        "label": "Show output"
+      },
+      "reviewConflictAction": {
+        "label": "Review"
+      },
+      "openSettingsAction": {
+        "label": "Open settings"
+      },
+      "retryAction": {
+        "label": "Retry"
+      },
+      "detailsAction": {
+        "label": "Details"
+      },
+      "enterKeyAction": {
+        "label": "Enter key"
+      },
+      "installAiAction": {
+        "label": "Install"
+      },
+      "saveNowAction": {
+        "label": "Save"
       }
     },
     "tabs": {
@@ -12821,6 +12866,196 @@
       },
       "discardButton": {
         "label": "Discard and start fresh"
+      }
+    },
+    "rightPanel": {
+      "title": "Right panel",
+      "activityTab": {
+        "text": "Activity"
+      },
+      "annotationsPanel": {
+        "title": "Annotations"
+      },
+      "notificationsPanel": {
+        "title": "Notifications"
+      },
+      "annotationsEmptyText": {
+        "label": "Open a section to see and add its comments, todos and appointments here."
+      }
+    },
+    "notifications": {
+      "syncConflictMessage": {
+        "one": "\"${document}\" has a conflict to review: the same part was changed here and elsewhere.",
+        "other": "\"${document}\" has ${count} conflicts to review: the same parts were changed here and elsewhere."
+      },
+      "syncRefusedMessage": {
+        "text": "\"${document}\" cannot sync now: its storage refused or blocked the changes."
+      },
+      "syncOfflineMessage": {
+        "text": "\"${document}\" has been offline for a while; its saved changes wait to be sent."
+      },
+      "keyNeededMessage": {
+        "text": "\"${document}\" needs its key to open."
+      },
+      "settingsLockedMessage": {
+        "text": "Your settings are locked: enter their passphrase to use them."
+      },
+      "settingsUnreadableMessage": {
+        "text": "Your settings could not be read."
+      },
+      "aiNotInstalledMessage": {
+        "text": "AI is not installed on this device."
+      },
+      "localCopyNotKeptMessage": {
+        "text": "The unsaved changes of \"${document}\" cannot be kept on this device: save them, or free some space."
+      },
+      "annotationsUndeliveredMessage": {
+        "one": "One section's comments or todos in \"${folder}\" have not been delivered yet.",
+        "other": "${count} sections' comments or todos in \"${folder}\" have not been delivered yet."
+      },
+      "teamAnnotationMessage": {
+        "text": "${author} added a comment or todo on \"${section}\"."
+      },
+      "anchorLostMessage": {
+        "text": "${author} added a comment or todo on \"${section}\" on a part that is no longer there."
+      },
+      "scriptFailedMessage": {
+        "text": "The script \"${section}\" finished with errors."
+      },
+      "appointmentStartingMessage": {
+        "text": "\"${title}\" starts in ${minutes} min."
+      },
+      "remindersDueMessage": {
+        "one": "One reminder due",
+        "other": "${count} reminders due"
+      },
+      "caughtUpText": {
+        "label": "You are all caught up."
+      },
+      "needsYouText": {
+        "label": "Needs you"
+      },
+      "todayText": {
+        "label": "Today"
+      },
+      "yesterdayText": {
+        "label": "Yesterday"
+      },
+      "allChip": {
+        "label": "All"
+      },
+      "needsYouChip": {
+        "label": "Needs you"
+      },
+      "remindersChip": {
+        "label": "Reminders"
+      },
+      "calendarChip": {
+        "label": "Calendar"
+      },
+      "teamChip": {
+        "label": "Team"
+      },
+      "aiChip": {
+        "label": "AI"
+      },
+      "syncChip": {
+        "label": "Sync"
+      },
+      "messagesChip": {
+        "label": "Messages"
+      },
+      "appChip": {
+        "label": "App"
+      },
+      "snoozeTomorrowText": {
+        "label": "Until tomorrow"
+      },
+      "snoozeForText": {
+        "label": "For ${step}"
+      },
+      "detailsDialog": {
+        "title": "Details"
+      },
+      "closeButton": {
+        "label": "Close"
+      }
+    },
+    "configuration": {
+      "notificationsPanel": {
+        "title": "Notifications",
+        "notificationsSection": {
+          "title": "Notifications"
+        },
+        "sourcesSection": {
+          "title": "Sources"
+        },
+        "remindersPanelSwitch": {
+          "label": "Reminders in the right panel"
+        },
+        "remindersSystemSwitch": {
+          "label": "Reminders as system notifications"
+        },
+        "calendarPanelSwitch": {
+          "label": "Calendar in the right panel"
+        },
+        "calendarSystemSwitch": {
+          "label": "Calendar as system notifications"
+        },
+        "teamPanelSwitch": {
+          "label": "Team in the right panel"
+        },
+        "teamSystemSwitch": {
+          "label": "Team as system notifications"
+        },
+        "aiPanelSwitch": {
+          "label": "AI in the right panel"
+        },
+        "aiSystemSwitch": {
+          "label": "AI as system notifications"
+        },
+        "syncPanelSwitch": {
+          "label": "Sync in the right panel"
+        },
+        "syncSystemSwitch": {
+          "label": "Sync as system notifications"
+        },
+        "messagesPanelSwitch": {
+          "label": "Messages in the right panel"
+        },
+        "messagesSystemSwitch": {
+          "label": "Messages as system notifications"
+        },
+        "appPanelSwitch": {
+          "label": "App in the right panel"
+        },
+        "appSystemSwitch": {
+          "label": "App as system notifications"
+        },
+        "remindersSection": {
+          "title": "Reminders"
+        },
+        "snoozeStepsField": {
+          "label": "Snooze steps"
+        },
+        "dateOnlyTimeField": {
+          "label": "Time a date-only reminder rings"
+        },
+        "quietFromField": {
+          "label": "Quiet hours from"
+        },
+        "quietToField": {
+          "label": "Quiet hours to"
+        },
+        "historySection": {
+          "title": "History"
+        },
+        "historyDaysField": {
+          "label": "Keep for days"
+        },
+        "historyEntriesField": {
+          "label": "Keep at most entries"
+        }
       }
     }
   },

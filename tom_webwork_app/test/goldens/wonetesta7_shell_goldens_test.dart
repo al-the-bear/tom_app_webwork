@@ -495,21 +495,29 @@ void main() {
       await _shot(tester, 'boards');
     });
 
-    _case('WONETESTA7-A5', 'Collaboration with the section annotation panel', (
-      tester,
-    ) async {
-      await _boot(tester);
-      await _tab(tester, WebworkAreaIds.collaborationTab);
-      // The title names the section and is whole beside its actions; what a
-      // new annotation anchors on is a line of its own (wonetestb13).
-      expectTomTextWhole(tester, find.byKey(const Key('tom-annotation-title')));
-      expectTomTextWhole(
-        tester,
-        find.byKey(const Key('tom-annotation-anchor')),
-        maxLines: 3,
-      );
-      await _shot(tester, 'collaboration');
-    });
+    _case(
+      'WONETESTA7-A5',
+      'Collaboration with the folder index, the section '
+          'annotation panel in the right panel',
+      (tester) async {
+        final app = await _boot(tester);
+        await _tab(tester, WebworkAreaIds.collaborationTab);
+        app.revealActivity(annotations: true);
+        await tester.pumpAndSettle();
+        // The title names the section and is whole beside its actions; what a
+        // new annotation anchors on is a line of its own (wonetestb13).
+        expectTomTextWhole(
+          tester,
+          find.byKey(const Key('tom-annotation-title')),
+        );
+        expectTomTextWhole(
+          tester,
+          find.byKey(const Key('tom-annotation-anchor')),
+          maxLines: 3,
+        );
+        await _shot(tester, 'collaboration');
+      },
+    );
 
     for (final (tab, key) in [
       ('device', 'webwork-settings-tab-device'),

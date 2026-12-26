@@ -5442,7 +5442,22 @@
           "tags": [
             "destructive"
           ]
-        }
+        },
+        "markAllReadAction": {},
+        "clearDoneAction": {},
+        "openNotificationAction": {},
+        "dismissNotificationAction": {},
+        "snoozeAction": {},
+        "completeReminderAction": {},
+        "replyAction": {},
+        "showOutputAction": {},
+        "reviewConflictAction": {},
+        "openSettingsAction": {},
+        "retryAction": {},
+        "detailsAction": {},
+        "enterKeyAction": {},
+        "installAiAction": {},
+        "saveNowAction": {}
       },
       "tabs": {
         "settingsEditor": {},
@@ -5478,6 +5493,52 @@
           "tags": [
             "destructive"
           ]
+        }
+      },
+      "rightPanel": {
+        "activityTab": {},
+        "annotationsPanel": {},
+        "notificationsPanel": {}
+      },
+      "notifications": {
+        "detailsDialog": {},
+        "closeButton": {},
+        "allChip": {},
+        "needsYouChip": {},
+        "remindersChip": {},
+        "calendarChip": {},
+        "teamChip": {},
+        "aiChip": {},
+        "syncChip": {},
+        "messagesChip": {},
+        "appChip": {}
+      },
+      "configuration": {
+        "notificationsPanel": {
+          "notificationsSection": {},
+          "sourcesSection": {},
+          "remindersPanelSwitch": {},
+          "remindersSystemSwitch": {},
+          "calendarPanelSwitch": {},
+          "calendarSystemSwitch": {},
+          "teamPanelSwitch": {},
+          "teamSystemSwitch": {},
+          "aiPanelSwitch": {},
+          "aiSystemSwitch": {},
+          "syncPanelSwitch": {},
+          "syncSystemSwitch": {},
+          "messagesPanelSwitch": {},
+          "messagesSystemSwitch": {},
+          "appPanelSwitch": {},
+          "appSystemSwitch": {},
+          "remindersSection": {},
+          "snoozeStepsField": {},
+          "dateOnlyTimeField": {},
+          "quietFromField": {},
+          "quietToField": {},
+          "historySection": {},
+          "historyDaysField": {},
+          "historyEntriesField": {}
         }
       }
     },

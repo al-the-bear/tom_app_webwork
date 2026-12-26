@@ -400,6 +400,11 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       // unavailable, and both §2.3 transports are local processes a browser tab
       // cannot start.
     );
+    // D4 §2.10: the notification history is device-local, in IndexedDB
+    // beside the journal; an entry about an encrypted document stays in memory.
+    _app.notifications.historyStore =
+        WebworkMediumNotificationHistory(_deviceMedium);
+    unawaited(_app.notifications.loadHistory());
     // D4 §2.2: the kit the Documents area's editors are drawn with.
     _app.kitApi = webworkKitApi(_app);
     // D2 §2.5: a file dragged in from the operating system becomes an item.
@@ -576,6 +581,9 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       ..persist = settings.persistPreferences;
     _app.sync.adoptSettings(settings.sync);
     _app.annotations?.adoptSettings(settings.collaboration);
+    // D3 §1.2 `notifications` (D4 §2.10): which sources show, the history
+    // bound.
+    _app.notificationSettings.value = settings.notifications;
   }
 
   @override

@@ -680,6 +680,11 @@ class _WebworkAppState extends State<WebworkApp> {
             await _settings?.persistScripting(settings) ?? false,
       ),
     );
+    // D4 §2.10: the notification history is device-local, beside the
+    // journal; an entry about an encrypted document stays in memory.
+    _app.notifications.historyStore =
+        WebworkMediumNotificationHistory(_deviceMedium);
+    unawaited(_app.notifications.loadHistory());
     // D4 §2.2: the kit the Documents area's editors are drawn with.
     _app.kitApi = webworkKitApi(_app);
     // D13 §2.3 / §9: the hosted workspace pin reaches the transport. The
@@ -835,6 +840,9 @@ class _WebworkAppState extends State<WebworkApp> {
     _app.preferences
       ..adopt(settings.preferences)
       ..persist = settings.persistPreferences;
+    // D3 §1.2 `notifications` (D4 §2.10): which sources show, the history
+    // bound.
+    _app.notificationSettings.value = settings.notifications;
     // D3 §1.2 `locations`: bound here rather than at construction because the
     // actions are built in `initState` and the container is read after the
     // first frame. Until then the open flow offers nothing and registers
