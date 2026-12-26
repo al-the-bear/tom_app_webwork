@@ -93,8 +93,8 @@ WebworkDocument doc() {
         headline: 'Sprint',
         type: WebworkBodyKind.list,
         children: webworkInlineItems([
-            {'id': 'i1', 'title': 'Write the spec', 'status': 'not-started'},
-          ]),
+          {'id': 'i1', 'title': 'Write the spec', 'status': 'not-started'},
+        ]),
       ),
       WebworkSection(
         id: idCalendar,
@@ -233,6 +233,29 @@ void main() {
     expect(state.blockSelection?.blockId, 'A1');
     expect(state.blockSelection!.appliesTo(locator, idSheet), isTrue);
     expect(quoted(state), '42');
+  });
+
+  testWidgets('WONEB7-J1: a Problems jump to a cell selects it once the '
+      'grid has loaded (D4 §2.11)', (tester) async {
+    final state = buildState();
+    addTearDown(state.dispose);
+    await tester.pumpWidget(host(state));
+    state.workspace.openDocument(
+      WebworkOpenDocument(locator: locator, document: doc()),
+    );
+    state.requestBlockReveal(locator, idSheet, 'A1');
+    state.tabs.openSection(locator: locator, sectionId: idSheet);
+    await tester.pumpAndSettle();
+    final grid = tester.state<WebworkSheetSectionViewState>(
+      find.byType(WebworkSheetSectionView),
+    );
+    expect(grid.stateManager!.currentCellPosition?.rowIdx, 0);
+    expect(grid.stateManager!.currentColumnField, 'A');
+    // Taken once.
+    expect(
+      state.takeBlockReveal(const WebworkSectionTarget(locator, idSheet)),
+      isNull,
+    );
   });
 
   testWidgets('C67-36: the checklist\'s focused row reaches the shell [0921]', (

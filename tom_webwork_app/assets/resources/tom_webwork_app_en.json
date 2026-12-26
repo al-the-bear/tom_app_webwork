@@ -5218,6 +5218,23 @@
       "offByDocumentMessage": {
         "text": "This document has AI switched off."
       }
+    },
+    "problems": {
+      "partUnreadableText": {
+        "label": "Part ${part} could not be read: ${cause}"
+      },
+      "referenceCycleText": {
+        "label": "${section} refers back to ${target}, which contains it"
+      },
+      "formulaErrorText": {
+        "label": "${cell} evaluates to ${error}"
+      },
+      "missingDependencyText": {
+        "label": "${item} depends on ${missing}, which is not in this document"
+      },
+      "dependencyCycleText": {
+        "label": "Dependency cycle: ${items}"
+      }
     }
   },
   "tom_webwork_export": {
@@ -6379,6 +6396,9 @@
       },
       "allowSystemNotificationsAction": {
         "label": "Allow system notifications"
+      },
+      "toggleProblemsAction": {
+        "label": "Show or hide Problems"
       }
     },
     "tabs": {
@@ -6810,6 +6830,80 @@
         "historyEntriesField": {
           "label": "Keep at most entries"
         }
+      }
+    },
+    "bottomPanel": {
+      "title": "Bottom panel",
+      "problemsTab": {
+        "text": "Problems"
+      }
+    },
+    "problems": {
+      "emptyText": {
+        "label": "No problems in what is open"
+      },
+      "errorsChip": {
+        "label": "Errors ${count}"
+      },
+      "warningsChip": {
+        "label": "Warnings ${count}"
+      },
+      "infosChip": {
+        "label": "Info ${count}"
+      },
+      "documentPartsChip": {
+        "label": "Document parts"
+      },
+      "referencesChip": {
+        "label": "References"
+      },
+      "formulasChip": {
+        "label": "Formulas"
+      },
+      "syncChip": {
+        "label": "Sync"
+      },
+      "annotationsChip": {
+        "label": "Annotations"
+      },
+      "scriptsChip": {
+        "label": "Scripts"
+      },
+      "todoFilesChip": {
+        "label": "Todo files"
+      },
+      "itemsChip": {
+        "label": "Items"
+      },
+      "datasetsChip": {
+        "label": "Datasets"
+      },
+      "cellText": {
+        "label": "Cell ${cell}"
+      },
+      "lineText": {
+        "label": "Line ${line}"
+      },
+      "syncConflictText": {
+        "label": "A sync conflict waits to be resolved"
+      },
+      "syncKeyRequiredText": {
+        "label": "Cannot sync: the document needs its key"
+      },
+      "syncRefusedText": {
+        "label": "Cannot sync: the storage refuses it"
+      },
+      "annotationsUndeliveredText": {
+        "label": "Annotations not delivered yet"
+      },
+      "annotationAnchorLostText": {
+        "label": "An annotation is on a block that is gone"
+      },
+      "scriptDiagnosticText": {
+        "label": "Line ${line}: ${message}"
+      },
+      "scriptRunFailedText": {
+        "label": "The last run failed: ${message}"
       }
     }
   },

@@ -2306,7 +2306,8 @@
         "enterKeyAction": {},
         "installAiAction": {},
         "saveNowAction": {},
-        "allowSystemNotificationsAction": {}
+        "allowSystemNotificationsAction": {},
+        "toggleProblemsAction": {}
       },
       "tabs": {
         "settingsEditor": {},
@@ -2389,6 +2390,23 @@
           "historyDaysField": {},
           "historyEntriesField": {}
         }
+      },
+      "bottomPanel": {
+        "problemsTab": {}
+      },
+      "problems": {
+        "errorsChip": {},
+        "warningsChip": {},
+        "infosChip": {},
+        "documentPartsChip": {},
+        "referencesChip": {},
+        "formulasChip": {},
+        "syncChip": {},
+        "annotationsChip": {},
+        "scriptsChip": {},
+        "todoFilesChip": {},
+        "itemsChip": {},
+        "datasetsChip": {}
       }
     },
     "tom_forge_quest_view": {
