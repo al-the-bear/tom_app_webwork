@@ -1248,14 +1248,14 @@ packages:
       path: "../../tom_ai/modules/tom_calendar_model"
       relative: true
     source: path
-    version: "0.3.0"
+    version: "0.4.0"
   tom_calendar_ui:
     dependency: "direct main"
     description:
       path: "../../tom_ai/modules/tom_calendar_ui"
       relative: true
     source: path
-    version: "0.3.0"
+    version: "0.4.0"
   tom_configuration_ui:
     dependency: transitive
     description:

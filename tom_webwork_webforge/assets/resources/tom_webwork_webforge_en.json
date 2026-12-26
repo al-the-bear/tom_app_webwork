@@ -8180,6 +8180,41 @@
         "label": "Save"
       }
     },
+    "alerts": {
+      "ownTile": {
+        "label": "Alerts of its own"
+      },
+      "defaultText": {
+        "label": "Rings with the alerts set in the settings."
+      },
+      "noneText": {
+        "label": "No alerts."
+      },
+      "amountField": {
+        "label": "Before"
+      },
+      "amountMessage": {
+        "text": "A number from 0 to ${max}"
+      },
+      "unitField": {
+        "label": "Unit"
+      },
+      "minutesText": {
+        "label": "minutes"
+      },
+      "hoursText": {
+        "label": "hours"
+      },
+      "daysText": {
+        "label": "days"
+      },
+      "addButton": {
+        "label": "Add alert"
+      },
+      "removeIconButton": {
+        "tooltip": "Remove alert"
+      }
+    },
     "recurrence": {
       "repeatField": {
         "label": "Repeat"
@@ -11017,6 +11052,12 @@
       "alarmTriggerText": {
         "label": "an alarm of VTODO ${uid} has a TRIGGER that could not be read and was skipped"
       },
+      "eventAlarmText": {
+        "label": "an alarm of VEVENT ${uid} %{if ${placeholder}}is a placeholder that rings nothing (ACTION:NONE)%{elseif ${trigger}}rings at \"${trigger}\", which is no time before the start%{else}has no TRIGGER%{endif}; it was dropped"
+      },
+      "eventAlarmLimitText": {
+        "label": "VEVENT ${uid} has ${count} alarms; an appointment keeps ${limit}, the soonest before the start, and the others were dropped"
+      },
       "fieldsText": {
         "label": "${prefix}-FIELDS of VTODO ${uid} could not be read: ${error}"
       },
@@ -12896,7 +12937,11 @@
         "text": "The script \"${section}\" finished with errors."
       },
       "appointmentStartingMessage": {
-        "text": "\"${title}\" starts in ${minutes} min."
+        "text": "\"${title}\" starts %{if ${unit} == 'now'}now%{elseif ${unit} == 'minutes'}in ${amount} min%{elseif ${unit} == 'hours'}in ${amount} h%{else}in @{..appointmentDaysMessage.${amount|plural}}%{endif}."
+      },
+      "appointmentDaysMessage": {
+        "one": "1 day",
+        "other": "${amount} days"
       },
       "remindersDueMessage": {
         "one": "One reminder due",
@@ -13080,6 +13125,13 @@
         },
         "snoozeStepsField": {
           "label": "Snooze steps"
+        },
+        "appointmentAlertsField": {
+          "label": "Appointment alerts",
+          "helper": "How long before an appointment its alerts come — up to 5, each like 10m, 2h or 1d. An appointment with alerts of its own rings those."
+        },
+        "appointmentAlertsLimitMessage": {
+          "text": "At most ${limit} alerts."
         },
         "dateOnlyTimeField": {
           "label": "Time a date-only reminder rings"
