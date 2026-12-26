@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- Unsaved work is kept in IndexedDB (webwork 06_woneb3, D4 §4.3): the lifecycle's local copies in the store `webwork.localCopies` (`WebworkWebApp.localCopiesMedium` for tests); a copy the autosave wrote survives the tab and comes back unsaved (WONEB3-W1, in Chrome); the leave prompt no longer counts unsaved documents the browser keeps.
 - The root builds the kit API the Documents area's editors are drawn with (`webworkKitApi`) and restores the area layout through `restoreWebworkWorkspace` (webwork 06_woneb13).
 
 - The root ships the time-zone database the browser fetches at startup (`web/packages/timezone/data/latest.tzf`, the locked `timezone` version's, held equal by WEBTZDB1-1/-2); the web build checks the built page carries it, and the Chrome suite that startup sets the reader's zone (WEBTZDB1-B1/-B2) (webwork webtzdb1).

@@ -22,6 +22,7 @@ meaning. The shell is shared; the root is not.
 | Document formats | `.webwork`, `.webwork.zip`, `.webwork.kdbx` | the same three |
 | Password sections (P7) | yes, in KDBX | yes, in KDBX (read-only in wave 1, as on the desktop) |
 | Settings | `settings.webwork.kdbx` + platform keychain | **`settings.webwork.kdbx` in IndexedDB + a passphrase per session** |
+| Unsaved work (D4 §4.3) | local copies in `<data>/local-copies/` | **local copies in IndexedDB (`webwork.localCopies`)**; the leave prompt only for undelivered work |
 | GitHub credential | settings container | the tab; the settings container once unlocked |
 | P8 document keys | persisted `keys` group | the tab; the `keys` group once unlocked |
 | Annotations (D11) | issues, YAML sidecar, KDBX sidecar | **issues, KDBX sidecar** |

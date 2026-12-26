@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- Unsaved work is kept on the device (webwork 06_woneb3, D4 §4.3): the lifecycle's local copies in `<dataDirectory>/local-copies/`, the autosave interval from the device file.
 - The root builds the kit API the Documents area's editors are drawn with (`webworkKitApi`; webwork 06_woneb13), the tabs being kit editors in the area layout's panes.
 
 - WONEPRPC108-E5: a refused DOM call shows in the script result panel in the root's words (webwork scriptmarkers1).

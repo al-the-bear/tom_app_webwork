@@ -133,6 +133,11 @@ class WebworkWebApp extends StatefulWidget {
   /// `main` leaves it null and gets IndexedDB; a test passes an in-memory one.
   final TomBundleMedium? settingsMedium;
 
+  /// The medium the local copies of documents with unsaved changes are kept
+  /// on (D4 §4.3). `main` leaves it null and gets IndexedDB; a test passes an
+  /// in-memory one.
+  final TomBundleMedium? localCopiesMedium;
+
   /// The D35 §6 audit trail — IndexedDB in [main], and required for the
   /// reason the desktop root's is: the only default a widget could write is
   /// the in-memory log, which is not a record.
@@ -153,6 +158,7 @@ class WebworkWebApp extends StatefulWidget {
     this.gitClient,
     this.journalMedium,
     this.settingsMedium,
+    this.localCopiesMedium,
   });
 
   @override
@@ -319,6 +325,9 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
         ],
         diagnostics: _diagnostics,
       ),
+      localCopiesMedium:
+          widget.localCopiesMedium ??
+          tomOpenBrowserMedium(webworkLocalCopiesBrowserStore),
     );
     _scheduler = TomSyncScheduler(diagnostics: _diagnostics);
     // Durable across reloads, which is the only version of this that does

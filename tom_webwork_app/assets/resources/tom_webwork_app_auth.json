@@ -2301,6 +2301,14 @@
         "sectionButton": {},
         "dirtyButton": {},
         "viewModeSelect": {}
+      },
+      "unsaved": {
+        "quitDialog": {},
+        "saveAllDialog": {},
+        "cancelButton": {},
+        "keepButton": {},
+        "saveNowButton": {},
+        "saveAllButton": {}
       }
     },
     "tom_forge_quest_view": {

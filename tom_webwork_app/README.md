@@ -95,8 +95,9 @@ This root binds them.
   form and a plaintext form — configured, or a `collaboration.webwork.yaml`
   already in the repository — is refused (D11 §2.1, §4.2). What this root still
   decides is what the factory is built *over*: the key registry, the token
-  source, the journal medium under its data directory and the storage-backend
-  set the documents resolve through. This root names `tom_github_api` for the
+  source, the journal medium under its data directory, the local copies of
+  unsaved documents in `<dataDirectory>/local-copies/` (D4 §4.3) and the
+  storage-backend set the documents resolve through. This root names `tom_github_api` for the
   direct GitHub storage tier (D3 §2.3); the issue store's own client is built
   in the desktop package.
 - **`WebworkLocalFileActions`** — the shell's `WebworkShellActions` over the

@@ -5453,6 +5453,14 @@
         "sectionButton": {},
         "dirtyButton": {},
         "viewModeSelect": {}
+      },
+      "unsaved": {
+        "quitDialog": {},
+        "saveAllDialog": {},
+        "cancelButton": {},
+        "keepButton": {},
+        "saveNowButton": {},
+        "saveAllButton": {}
       }
     },
     "tom_webwork_forge": {

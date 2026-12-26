@@ -460,6 +460,11 @@ class _WebworkAppState extends State<WebworkApp> {
         WebworkKdbxDocumentCodec(keys: _documentKeys),
       ],
       diagnostics: _diagnostics,
+      // D4 §4.3: the copies of documents with unsaved changes, beside the
+      // device file and outside the cache, so a crash or a quit loses none.
+      localCopiesMedium: TomDirectoryBundleMedium(
+        Directory('${widget.dataDirectory}/$webworkLocalCopiesFolder'),
+      ),
     );
     // The scheduler owns the clock and nothing else (D28 §9): it drives whatever
     // units it is given — documents and collaboration sidecars alike — and asks

@@ -6487,6 +6487,43 @@
       "viewModeSelect": {
         "label": "View mode"
       }
+    },
+    "unsaved": {
+      "keptOnDeviceText": {
+        "label": "unsaved — kept on this device"
+      },
+      "notKeptOnDeviceText": {
+        "label": "unsaved — not kept on this device"
+      },
+      "copyUnreadableMessage": {
+        "text": "The unsaved changes this device kept for \"${document}\" could not be read, so it opened as it was last saved. They are set aside, not deleted, until you start fresh."
+      },
+      "quitDialog": {
+        "title": "Save before you quit?"
+      },
+      "quitMessage": {
+        "one": "One document has unsaved changes. They are kept on this device and come back the next time you open Webwork; until you save them, no other device and nobody else has them.",
+        "other": "${count} documents have unsaved changes. They are kept on this device and come back the next time you open Webwork; until you save them, no other device and nobody else has them."
+      },
+      "saveAllDialog": {
+        "title": "Save all"
+      },
+      "saveAllMessage": {
+        "one": "One document has unsaved changes, kept on this device. Saving sends it to its storage.",
+        "other": "${count} documents have unsaved changes, kept on this device. Saving sends them to their storage."
+      },
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "keepButton": {
+        "label": "Quit"
+      },
+      "saveNowButton": {
+        "label": "Save all and quit"
+      },
+      "saveAllButton": {
+        "label": "Save all"
+      }
     }
   },
   "tom_forge_quest_view": {

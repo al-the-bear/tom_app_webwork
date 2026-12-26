@@ -74,14 +74,17 @@ void main() {
           await medium.inner.delete(path);
         }
       });
+      final unit = WebworkDocumentSyncUnit(store: store, open: open);
       final engine = TomSyncEngine(
-        unit: WebworkDocumentSyncUnit(store: store, open: open),
+        unit: unit,
         journal: TomMediumCommitJournal(medium: medium),
       );
       addTearDown(engine.dispose);
 
       storage.goOffline();
       open.document.updateHeadline(idRoot, 'Plan, revised offline');
+      // Saved, so the loop pushes it (D28 §3: an edit alone is not pushed).
+      unit.requestSave();
       final refused = await engine.syncNow();
       expect(refused.isUnqueued, isTrue);
       expect(

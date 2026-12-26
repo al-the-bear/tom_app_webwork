@@ -1661,6 +1661,14 @@
         "sectionButton": {},
         "dirtyButton": {},
         "viewModeSelect": {}
+      },
+      "unsaved": {
+        "quitDialog": {},
+        "saveAllDialog": {},
+        "cancelButton": {},
+        "keepButton": {},
+        "saveNowButton": {},
+        "saveAllButton": {}
       }
     }
   }

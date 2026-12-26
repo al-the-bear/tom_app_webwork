@@ -548,8 +548,8 @@ void main() {
 
     _case(
       'WONETESTA7-S2',
-      'an edited document: the modified dot and '
-          'unsynced changes',
+      'an edited document: the modified dot, its unsaved changes kept on '
+          'this device (D4 §4.3)',
       (tester) async {
         final app = await _boot(tester);
         app.workspace.documents[_locator]!.updateHeadline(
@@ -557,7 +557,7 @@ void main() {
           'Plan (edited)',
         );
         await _realSettle(tester);
-        expect(find.text('updated'), findsWidgets);
+        expect(find.text('unsaved — kept on this device'), findsWidgets);
         await _shot(tester, 'status_modified');
       },
     );
