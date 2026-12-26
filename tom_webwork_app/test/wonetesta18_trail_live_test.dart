@@ -103,7 +103,7 @@ void main() {
       () => app.ai.isAvailable && app.aiTrail.isAvailable,
       what: 'AI to be available',
     );
-    expect(find.byKey(const Key('tom-ai-trail-panel')), findsNothing);
+    expect(find.byKey(webworkAiTabBodyKey), findsNothing);
 
     // A §5 action, through the shell's own controller.
     final summary = app.ai.start(
@@ -120,7 +120,7 @@ void main() {
     final run = transport.runs.first;
 
     // Opened by the run starting (auto-open is on by default).
-    expect(find.byKey(const Key('tom-ai-trail-panel')), findsOneWidget);
+    expect(find.byKey(webworkAiTabBodyKey), findsOneWidget);
     expect(find.text('Summarize the notes.'), findsOneWidget);
 
     run.add(

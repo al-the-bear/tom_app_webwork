@@ -93,6 +93,27 @@ void main() {
     expect(identical(state.scripts.audit, log), isTrue);
   });
 
+  testWidgets('WONEB9-W1: the browser root has no AI tab and no AI command: '
+      'absent, not disabled (D4 §2.11)', (tester) async {
+    await tester.pumpWidget(app());
+    await tester.pump();
+    final state = stateOf(tester);
+    expect(state.aiTrail.isAvailable, isFalse);
+    expect(
+      [for (final tab in state.areaLayout.activeArea.bottomTabs) tab.id],
+      contains(webworkAiTabId),
+      reason: 'the Documents area declares it',
+    );
+    expect(
+      [for (final tab in state.areaLayout.bottomTabs) tab.id],
+      isNot(contains(webworkAiTabId)),
+    );
+    expect(
+      [for (final action in webworkFrameActions(state)) action.id],
+      isNot(contains('webwork.toggleAi')),
+    );
+  });
+
   testWidgets('WONECODEPRPC6-1: the shell boots with GitHub as the only '
       'backend [0917]', (tester) async {
     await tester.pumpWidget(app());

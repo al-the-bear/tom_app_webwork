@@ -5462,6 +5462,7 @@
         "toggleProblemsAction": {},
         "toggleOutputAction": {},
         "toggleScriptsAction": {},
+        "toggleAiAction": {},
         "openLogFileAction": {},
         "cancelScriptRunAction": {},
         "showScriptResultAction": {},
@@ -5552,7 +5553,8 @@
       "bottomPanel": {
         "problemsTab": {},
         "outputTab": {},
-        "scriptsTab": {}
+        "scriptsTab": {},
+        "aiTab": {}
       },
       "problems": {
         "errorsChip": {},

@@ -18,8 +18,8 @@
 ///    fills the docked panel event by event; then an agent run on a second
 ///    document and a second summarize run on the first run at the same time,
 ///    in two session tabs; closing the summarize dialog cancels its run; the
-///    tabs are switched, the panel resized by its splitter, closed and
-///    reopened from the status chip.
+///    tabs are switched, the bottom panel's AI tab resized by its separator,
+///    closed and reopened from the status chip.
 /// 2. **The quest view** — opened from the Workspace tree's row menu over a
 ///    quest folder the app writes its own trail files into, its sub-tabs and
 ///    sessions switched.
@@ -400,7 +400,7 @@ void main() {
         rootId: '00000000-0000-4000-8000-000000a22002', title: 'Kitchen', headline: 'Kitchen list');
     app.tabs.openSection(locator: garden, sectionId: notes);
     await settle(tester);
-    expect(find.byKey(const Key('tom-ai-trail-panel')), findsNothing);
+    expect(find.byKey(webworkAiTabBodyKey), findsNothing);
     await flow.shot(tester, 'two_documents');
 
     // --- One run, watched as it fills. -----------------------------------
@@ -408,10 +408,14 @@ void main() {
     await waitFor(tester, () => ai.runs.length == 1,
         what: 'the summarize run to reach the transport');
     final rich = ai.runs.single;
-    expect(find.byKey(const Key('tom-ai-trail-panel')), findsOneWidget,
+    expect(find.byKey(webworkAiTabBodyKey), findsOneWidget,
         reason: 'a starting run opens the panel');
     expect(find.byKey(const Key('tom-ai-trail-running-default')),
         findsOneWidget);
+    // The AI tab shares the bottom panel with its tab strip and the docked
+    // run: taller, so the trail's newest entries show beside the run.
+    app.areaLayout.bottomHeight = 380;
+    await settle(tester);
     await flow.shot(tester, 'run_started');
 
     rich.releaseThrough((e) => e is LlmSystemInit);
@@ -560,26 +564,27 @@ void main() {
         hasLength(3));
     await flow.shot(tester, 'tab_all');
 
-    // --- The panel: resized, closed, reopened. ---------------------------
-    final before = app.aiTrail.height;
-    await tester.drag(find.byKey(const Key('tom-ai-trail-splitter')),
+    // --- The panel: resized, closed, reopened. It is the bottom panel's
+    // AI tab (D4 §2.11), resized by the bottom panel's separator. --------
+    final before = app.areaLayout.bottomHeight;
+    await tester.drag(find.byKey(TomAreaLayout.bottomSeparatorKey),
         const Offset(0, -160));
     await settle(tester);
-    expect(app.aiTrail.height, greaterThan(before + 100));
-    final resized = app.aiTrail.height;
+    expect(app.areaLayout.bottomHeight, greaterThan(before + 100));
+    final resized = app.areaLayout.bottomHeight;
     await flow.shot(tester, 'panel_resized');
 
     await tapOn(tester, find.byKey(const Key('tom-ai-trail-close')));
-    expect(find.byKey(const Key('tom-ai-trail-panel')), findsNothing);
+    expect(find.byKey(webworkAiTabBodyKey), findsNothing);
     expect(app.aiTrail.isOpen, isFalse);
     await flow.shot(tester, 'panel_closed');
 
     await tapOn(tester, find.byKey(const Key('tom-ai-trail-chip')));
-    expect(find.byKey(const Key('tom-ai-trail-panel')), findsOneWidget);
-    expect(app.aiTrail.height, resized);
+    expect(find.byKey(webworkAiTabBodyKey), findsOneWidget);
+    expect(app.areaLayout.bottomHeight, resized);
     await flow.shot(tester, 'panel_reopened');
 
-    // The height and the open state reached the device file.
+    // The open state reached the device file (the height is the layout's).
     await waitFor(
       tester,
       () {
@@ -588,7 +593,7 @@ void main() {
         if (!file.existsSync()) return false;
         final panel = (yaml.loadYaml(file.readAsStringSync()) as Map?)?[
             WebworkDeviceKeys.aiTrailPanelKey] as Map?;
-        return panel?['open'] == true && panel?['height'] == resized;
+        return panel?['open'] == true;
       },
       what: 'the panel state to be written',
     );

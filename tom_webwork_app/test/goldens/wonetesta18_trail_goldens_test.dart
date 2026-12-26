@@ -1,5 +1,5 @@
 /// wonetesta18 — golden shots of the D13 §12.5 trail view in the real desktop
-/// root, light and dark: the panel docked below the editing area with two
+/// root, light and dark: the bottom panel's AI tab with two
 /// sessions under All, one session's tab with its thinking open and a failed
 /// tool call, and the phone's bottom sheet.
 ///
@@ -246,13 +246,13 @@ void main() {
     final dark = brightness == Brightness.dark;
     _case(
       'WONETESTA18-G${dark ? 2 : 1}',
-      'the panel below the editing area, two sessions under All '
+      'the bottom panel\'s AI tab, two sessions under All '
           '(${brightness.name})',
       (tester) async {
         final app = await _boot(tester, brightness: brightness);
         _twoSessions(app);
         await settle(tester);
-        expect(find.byKey(const Key('tom-ai-trail-panel')), findsOneWidget);
+        expect(find.byKey(webworkAiTabBodyKey), findsOneWidget);
         expect(
           find.byKey(const Key('tom-ai-trail-tab-chat')),
           findsOneWidget,
@@ -274,9 +274,13 @@ void main() {
       (tester) async {
         final app = await _boot(tester, brightness: brightness);
         _twoSessions(app);
-        app.aiTrail
-          ..adopt(height: 520)
-          ..select('default');
+        // The AI tab is as tall as the bottom panel (D4 §2.11), at most half
+        // the window: maximized over the middle section, the whole run shows.
+        app.areaLayout.maximize(
+          TomAreaMaximizable.bottomPanel,
+          TomAreaMaximizeMode.coverMiddle,
+        );
+        app.aiTrail.select('default');
         await settle(tester);
         await tester.tap(
           find.byKey(const Key('tom-ai-trail-thinking-toggle')),

@@ -97,7 +97,7 @@ same on any machine. Its shots are `trail_*.png`, each in both themes.
 
 | Shot | Shows |
 | --- | --- |
-| `trail_all`, `_all_dark` | the panel docked below the editing area: the All tab, two sessions (one running), a tool call that failed, a retry, the answer |
+| `trail_all`, `_all_dark` | the bottom panel's AI tab: the All tab, two sessions (one running), a tool call that failed, a retry, the answer |
 | `trail_session`, `_session_dark` | one session's tab: the memory header, its instruction and context summary, thinking open, a tool card with its result, the Markdown answer and the run summary |
 | `trail_phone`, `_phone_dark` | the phone: the trail as a bottom sheet opened from the status chip |
 

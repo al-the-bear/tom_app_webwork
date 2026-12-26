@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- No AI tab and no AI command: the browser root has no AI transport (webwork 06_woneb9, WONEB9-W1).
 - The session log (webwork 06_woneb8, D4 §2.11): `main` binds `WebworkSessionLog` (memory only) and adopts the device's `outputBounds`.
 - Reminders and appointments ring through the browser's Notification API while a Webwork tab is open and the user allows it (webwork 06_woneb6, D4 §2.10): `WebworkWebApp.systemNotifier`, asked for from the Notifications section's button.
 - Notifications (webwork 06_woneb5, D4 §2.10): the root hands the `notifications` group to the app state and keeps the notification history in IndexedDB beside the local copies; the right panel's Activity tab and its texts are mounted.
