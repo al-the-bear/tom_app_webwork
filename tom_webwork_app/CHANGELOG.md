@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- The session log (webwork 06_woneb8, D4 §2.11): `main` binds `WebworkSessionLog` over the rolling file, so the bottom panel's Output shows the session's events beside the file.
 - Reminders and appointments ring as the operating system's notifications (webwork 06_woneb6, D4 §2.10): `main` binds `WebworkLocalSystemNotifier` (`WebworkApp.systemNotifier`).
 - Notifications (webwork 06_woneb5, D4 §2.10): the root hands the user settings' `notifications` group to the app state and keeps the notification history on the device medium (`notifications.webwork.json`); the right panel's Activity tab and its texts are mounted.
 - Unsaved work is kept on the device (webwork 06_woneb3, D4 §4.3): the lifecycle's local copies in `<dataDirectory>/local-copies/`, the autosave interval from the device file.

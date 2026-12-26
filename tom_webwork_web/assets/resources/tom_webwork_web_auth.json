@@ -1667,7 +1667,13 @@
         "installAiAction": {},
         "saveNowAction": {},
         "allowSystemNotificationsAction": {},
-        "toggleProblemsAction": {}
+        "toggleProblemsAction": {},
+        "toggleOutputAction": {},
+        "toggleScriptsAction": {},
+        "openLogFileAction": {},
+        "cancelScriptRunAction": {},
+        "showScriptResultAction": {},
+        "runScriptSectionAction": {}
       },
       "tabs": {
         "settingsEditor": {},
@@ -1752,7 +1758,9 @@
         }
       },
       "bottomPanel": {
-        "problemsTab": {}
+        "problemsTab": {},
+        "outputTab": {},
+        "scriptsTab": {}
       },
       "problems": {
         "errorsChip": {},
@@ -1767,6 +1775,12 @@
         "todoFilesChip": {},
         "itemsChip": {},
         "datasetsChip": {}
+      },
+      "output": {
+        "channelSelect": {},
+        "levelSelect": {},
+        "operationField": {},
+        "copyButton": {}
       }
     }
   }

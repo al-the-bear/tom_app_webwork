@@ -27,7 +27,6 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_basics/diagnostics.dart';
 import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_core_storage/github.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
@@ -76,7 +75,7 @@ void main() {
       await tester.pump();
       final state = stateOf(tester);
       expect(state.scriptSourceEditor, isNull);
-      final logged = (state.diagnostics as TomInMemoryDiagnostics).events.where(
+      final logged = (state.diagnostics as WebworkSessionLog).ring.events.where(
         (e) => e.operation == 'script.editor.unavailable',
       );
       expect(logged.single.fields['reason'], 'no summaries here');

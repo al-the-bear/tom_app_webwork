@@ -5669,6 +5669,24 @@
       },
       "toggleProblemsAction": {
         "label": "Show or hide Problems"
+      },
+      "toggleOutputAction": {
+        "label": "Show or hide Output"
+      },
+      "toggleScriptsAction": {
+        "label": "Show or hide Scripts"
+      },
+      "openLogFileAction": {
+        "label": "Open log file"
+      },
+      "cancelScriptRunAction": {
+        "label": "Cancel"
+      },
+      "showScriptResultAction": {
+        "label": "Show result"
+      },
+      "runScriptSectionAction": {
+        "label": "Run"
       }
     },
     "tabs": {
@@ -6106,6 +6124,12 @@
       "title": "Bottom panel",
       "problemsTab": {
         "text": "Problems"
+      },
+      "outputTab": {
+        "text": "Output"
+      },
+      "scriptsTab": {
+        "text": "Scripts"
       }
     },
     "problems": {
@@ -6174,6 +6198,108 @@
       },
       "scriptRunFailedText": {
         "label": "The last run failed: ${message}"
+      }
+    },
+    "scripts": {
+      "secondsText": {
+        "label": "${seconds} s"
+      },
+      "minutesText": {
+        "label": "${minutes} min"
+      },
+      "sectionsText": {
+        "label": "Script sections"
+      },
+      "noSectionsText": {
+        "label": "No script section in the open documents"
+      },
+      "runsText": {
+        "label": "Runs"
+      },
+      "noRunsText": {
+        "label": "No runs yet"
+      },
+      "agentText": {
+        "label": "agent"
+      },
+      "noResultText": {
+        "label": "Run a script to see its result here"
+      },
+      "finishedLineText": {
+        "label": "${outcome} in ${time}"
+      },
+      "runningLineText": {
+        "label": "Running for ${time}"
+      }
+    },
+    "output": {
+      "channelSelect": {
+        "label": "Channel"
+      },
+      "levelSelect": {
+        "label": "Level"
+      },
+      "operationField": {
+        "label": "Operation",
+        "hint": "Part of an operation's name"
+      },
+      "copyButton": {
+        "label": "Copy"
+      },
+      "scriptsOption": {
+        "label": "Scripts"
+      },
+      "webworkOption": {
+        "label": "Webwork"
+      },
+      "syncOption": {
+        "label": "Sync"
+      },
+      "aiTransportOption": {
+        "label": "AI transport"
+      },
+      "errorOption": {
+        "label": "Errors"
+      },
+      "warnOption": {
+        "label": "Warnings and errors"
+      },
+      "infoOption": {
+        "label": "Info and above"
+      },
+      "debugOption": {
+        "label": "Everything"
+      },
+      "runHeaderText": {
+        "label": "── ${section} · ${time} · ${outcome}"
+      },
+      "droppedLinesMessage": {
+        "one": "${count} line dropped by the worker's caps",
+        "other": "${count} lines dropped by the worker's caps"
+      },
+      "runningText": {
+        "label": "running"
+      },
+      "succeededText": {
+        "label": "succeeded"
+      },
+      "failedText": {
+        "label": "failed"
+      },
+      "cancelledText": {
+        "label": "cancelled"
+      },
+      "timedOutText": {
+        "label": "timed out"
+      },
+      "holdsFromText": {
+        "label": "Holds text from ${time}"
+      },
+      "holdsFromTrimmedText": {
+        "label": "Holds text from ${time}; older text was dropped"
+      },
+      "emptyText": {
+        "label": "Nothing here yet"
       }
     }
   }

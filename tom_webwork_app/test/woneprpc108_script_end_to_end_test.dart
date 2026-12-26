@@ -336,6 +336,9 @@ void main() {
         section: doc.sections[_idScript]!,
       ),
     );
+    // The result is in the bottom panel's Scripts tab (D4 §2.11): opened as
+    // the section's Show result opens it.
+    built.app.showScriptResult(const WebworkSectionTarget(_locator, _idScript));
     await tester.pumpAndSettle();
 
     const sentence = 'Keine Sektion "$_idMissing" in diesem Dokument.';

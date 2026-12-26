@@ -330,7 +330,12 @@ class _WebworkAppState extends State<WebworkApp> {
   ///
   /// `late` rather than an initialiser because the path is under
   /// [WebworkApp.dataDirectory], which only exists once the widget does.
-  late final TomFileDiagnostics _diagnostics;
+  /// The rolling log file (D3 §7.1).
+  late final TomFileDiagnostics _logFile;
+
+  /// Every event: into [_logFile] and into the session's ring that the
+  /// Output view's channels read (D4 §2.11).
+  late final WebworkSessionLog _diagnostics;
 
   /// What `tomLog` wrote to before this root bound it, restored on dispose.
   late final TomLogOutput _previousTomLogOutput;
@@ -414,10 +419,11 @@ class _WebworkAppState extends State<WebworkApp> {
     // publishes this path there (making it discoverable, which is the point of
     // §7.1 naming that file) and repoints the sink if the device already states
     // another.
-    _diagnostics = TomFileDiagnostics(
+    _logFile = TomFileDiagnostics(
       path: '${widget.dataDirectory}/logs/webwork.log',
     );
-    _diagnosticsLog = WebworkDesktopDiagnosticsLog(_diagnostics);
+    _diagnostics = WebworkSessionLog(sink: _logFile);
+    _diagnosticsLog = WebworkDesktopDiagnosticsLog(_logFile);
     // One log, whichever surface a producer uses: a `tomLog` line from any
     // dependency lands in the same file as the structured events.
     _previousTomLogOutput = tomLog.logOutput;
@@ -978,14 +984,14 @@ class _WebworkAppState extends State<WebworkApp> {
     final device = settings.device;
     if (device == null) return;
     _diagnosticsLog.device = device;
-    _diagnostics.minimumLevel =
+    _logFile.minimumLevel =
         device.diagnosticsLogLevel ?? TomDiagnosticLevel.info;
     final stated = device.diagnosticsLogPath;
     if (stated != null) {
-      _diagnostics.path = stated;
+      _logFile.path = stated;
       return;
     }
-    device.diagnosticsLogPath = _diagnostics.path;
+    device.diagnosticsLogPath = _logFile.path;
     try {
       await device.save(message: 'Record the Webwork diagnostics log location');
     } on TomStorageException {
@@ -1020,6 +1026,7 @@ class _WebworkAppState extends State<WebworkApp> {
     unawaited(_scriptHost.dispose());
     _workspaceBrowser.dispose();
     _app.dispose();
+    _diagnostics.dispose();
     // The remote backends hold HTTP clients; the store closes each one.
     _lifecycle.close();
     _settingsStorage.dispose();

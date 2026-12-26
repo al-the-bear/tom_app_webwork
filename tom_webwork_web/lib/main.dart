@@ -230,7 +230,9 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
   /// `WebworkAppState.diagnosticsLog` is correspondingly **not** bound below,
   /// so the Settings area's Diagnostics section is absent rather than offering
   /// to reveal a file that cannot exist.
-  final TomDiagnostics _diagnostics = TomInMemoryDiagnostics();
+  /// The session's diagnostics, in memory (a tab keeps no file): the ring
+  /// the Output view's channels read (D4 §2.11).
+  final WebworkSessionLog _diagnostics = WebworkSessionLog();
 
   /// D3 §1.3/§1.4 — the Settings area's banner: "passphrase required" until
   /// the session's passphrase opens the container, then writable.
@@ -493,6 +495,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     }
 
     _app.device.adoptAutosaveInterval(device.autosaveInterval);
+    _app.device.adoptOutputBounds(device.outputBounds);
     _app.layoutPersistence
       ..write = (layout) {
         device
@@ -613,6 +616,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     _removeUnloadGuard();
     unawaited(_scheduler.dispose());
     _app.dispose();
+    _diagnostics.dispose();
     // The remote backends hold HTTP clients; the store closes each one.
     _lifecycle.close();
     _signIn.dispose();
