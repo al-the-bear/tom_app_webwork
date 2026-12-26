@@ -176,6 +176,11 @@ const webworkBrowserSettingsLocator =
     '$webworkBrowserPrefix$webworkSettingsFileName';
 
 class _WebworkWebAppState extends State<WebworkWebApp> {
+  /// The IndexedDB store of the settings container and, beside it, the
+  /// device file (D3 §1.1).
+  late final TomBundleMedium _settingsMedium =
+      widget.settingsMedium ?? tomOpenBrowserMedium('webwork.settings');
+
   late final WebworkKeyController _keys;
   late final TomKdbxKeyProvider _documentKeys;
   late final TomKdbxKeyProvider _collaborationKeys;
@@ -261,8 +266,7 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       TomKdbxSettingsContainer(
         locator: webworkBrowserSettingsLocator,
         storage: TomMediumFileStorage(
-          medium:
-              widget.settingsMedium ?? tomOpenBrowserMedium('webwork.settings'),
+          medium: _settingsMedium,
           prefix: webworkBrowserPrefix,
         ),
         keys: TomKdbxKeyProvider(),
@@ -352,8 +356,9 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       // unlocked, kept in the `tokens` group. The sign-in is the keeper, so
       // all three write to the one source and the item follows.
       signIn: _signIn,
-      // No `device`: a browser tab has no device settings file, and the
-      // Settings area's "This device" tab says that nothing on it is kept.
+      // No `device` controller: the Settings area's "This device" tab edits a
+      // device file it can name; the browser's, in IndexedDB, keeps only the
+      // layout and the autosave interval (`_restoreDeviceState`).
       sync: WebworkSyncController(
         scheduler: _scheduler,
         journal: _journal,
@@ -424,11 +429,62 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
       );
     }
     _scheduler.start();
-    // D4 §2.7: the browser keeps no device settings yet, so the area layout
-    // is kept for the tab only; restoring it with no store lets it work.
-    unawaited(restoreWebworkWorkspace(_app));
+    unawaited(_restoreDeviceState());
     unawaited(_announceLockedSettings());
     _removeUnloadGuard = installUnloadGuard(() => webworkWorkAtRisk(_app));
+  }
+
+  /// D4 §2.7, §4.3: what the browser keeps of a session — the area layout
+  /// with every tab's place, the phone overlay cluster, the autosave
+  /// interval — in the device file beside the settings container in
+  /// IndexedDB, unencrypted like the desktop's (it names positions, never
+  /// content); and the start's question whether to continue where the user
+  /// left off. A device file that cannot be read starts on the defaults and
+  /// keeps the layout for the tab only.
+  Future<void> _restoreDeviceState() async {
+    final device = TomDeviceSettings(
+      locator: '$webworkBrowserPrefix${WebworkDeviceKeys.fileName}',
+      storage: TomMediumFileStorage(
+        medium: _settingsMedium,
+        prefix: webworkBrowserPrefix,
+      ),
+    );
+    try {
+      await device.load();
+    } on TomStorageException {
+      await restoreWebworkWorkspace(_app);
+      return;
+    }
+    if (!mounted) return;
+    Future<bool> save(String message) async {
+      try {
+        await device.save(message: message);
+        return true;
+      } on TomStorageException {
+        return false;
+      }
+    }
+
+    _app.device.adoptAutosaveInterval(device.autosaveInterval);
+    _app.layoutPersistence
+      ..write = (layout) {
+        device
+          ..overlayClusterCorner = layout.overlayCorner?.name
+          ..overlayClusterArrangement = layout.overlayArrangement?.name;
+        return save('Record the Webwork overlay cluster');
+      }
+      ..clear = () {
+        device.clearLayout();
+        return save('Reset the Webwork workspace layout');
+      };
+    await restoreWebworkWorkspace(
+      _app,
+      store: WebworkDeviceLayoutStore(device, save: save),
+      overlayCorner: WebworkOverlayCorner.named(device.overlayClusterCorner),
+      overlayArrangement: WebworkOverlayArrangement.named(
+        device.overlayClusterArrangement,
+      ),
+    );
   }
 
   /// The D3 §1.2 `locations` group: held for the tab until the settings are

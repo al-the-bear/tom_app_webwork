@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- The device state is kept (webwork 06_woneb4, D4 §2.7, §4.3): `device.webwork.yaml` in IndexedDB beside the settings container holds the area layout with every tab's place, the overlay cluster and the autosave interval; a second visit asks whether to continue where it left off (WONEB4-W1, in Chrome).
 - Unsaved work is kept in IndexedDB (webwork 06_woneb3, D4 §4.3): the lifecycle's local copies in the store `webwork.localCopies` (`WebworkWebApp.localCopiesMedium` for tests); a copy the autosave wrote survives the tab and comes back unsaved (WONEB3-W1, in Chrome); the leave prompt no longer counts unsaved documents the browser keeps.
 - The root builds the kit API the Documents area's editors are drawn with (`webworkKitApi`) and restores the area layout through `restoreWebworkWorkspace` (webwork 06_woneb13).
 

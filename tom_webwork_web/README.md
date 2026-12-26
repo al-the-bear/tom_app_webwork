@@ -23,6 +23,7 @@ meaning. The shell is shared; the root is not.
 | Password sections (P7) | yes, in KDBX | yes, in KDBX (read-only in wave 1, as on the desktop) |
 | Settings | `settings.webwork.kdbx` + platform keychain | **`settings.webwork.kdbx` in IndexedDB + a passphrase per session** |
 | Unsaved work (D4 §4.3) | local copies in `<data>/local-copies/` | **local copies in IndexedDB (`webwork.localCopies`)**; the leave prompt only for undelivered work |
+| Device state (D4 §2.7) | `device.webwork.yaml` in the data directory | **`device.webwork.yaml` in IndexedDB beside the settings container**: the area layout with every tab's place, the overlay cluster, the autosave interval |
 | GitHub credential | settings container | the tab; the settings container once unlocked |
 | P8 document keys | persisted `keys` group | the tab; the `keys` group once unlocked |
 | Annotations (D11) | issues, YAML sidecar, KDBX sidecar | **issues, KDBX sidecar** |

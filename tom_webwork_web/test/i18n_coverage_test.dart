@@ -18,6 +18,20 @@ void main() {
               'the product name, the same in every language (the page '
               'title)',
         ),
+        AllowedLiteral(
+          file: 'lib/main.dart',
+          text: 'Record the Webwork overlay cluster',
+          reason:
+              'the device file\'s commit message in IndexedDB, read by no '
+              'one (the desktop binding writes the same one)',
+        ),
+        AllowedLiteral(
+          file: 'lib/main.dart',
+          text: 'Reset the Webwork workspace layout',
+          reason:
+              'the device file\'s commit message in IndexedDB, read by no '
+              'one (the desktop binding writes the same one)',
+        ),
       ],
     );
   });

@@ -1645,12 +1645,18 @@
         "toggleSourceAction": {},
         "syncNowAction": {},
         "showFormattingAction": {},
-        "commandSearchAction": {}
+        "commandSearchAction": {},
+        "startFreshAction": {
+          "tags": [
+            "destructive"
+          ]
+        }
       },
       "tabs": {
         "settingsEditor": {},
         "locateButton": {},
-        "closeButton": {}
+        "closeButton": {},
+        "unlockButton": {}
       },
       "icons": {
         "moreIconButton": {}
@@ -1669,6 +1675,18 @@
         "keepButton": {},
         "saveNowButton": {},
         "saveAllButton": {}
+      },
+      "continue": {
+        "continueDialog": {},
+        "startFreshDialog": {},
+        "continueButton": {},
+        "startFreshButton": {},
+        "cancelButton": {},
+        "discardButton": {
+          "tags": [
+            "destructive"
+          ]
+        }
       }
     }
   }

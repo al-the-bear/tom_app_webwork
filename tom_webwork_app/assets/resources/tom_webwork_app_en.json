@@ -6328,6 +6328,9 @@
       },
       "commandSearchAction": {
         "label": "Search commands…"
+      },
+      "startFreshAction": {
+        "label": "Start fresh"
       }
     },
     "tabs": {
@@ -6344,7 +6347,7 @@
         "text": "\"${name}\" was not reopened."
       },
       "needsKeyMessage": {
-        "text": "It needs its key, and a start does not ask for one; open it to enter the key."
+        "text": "It needs its key, and a start does not ask for one. Enter the key to open it."
       },
       "needsTokenMessage": {
         "text": "It needs an access token, and a start does not ask for one; open it to enter the token."
@@ -6354,6 +6357,12 @@
       },
       "closeButton": {
         "label": "Close"
+      },
+      "lockedMessage": {
+        "text": "\"${name}\" is locked."
+      },
+      "unlockButton": {
+        "label": "Enter key…"
       }
     },
     "icons": {
@@ -6523,6 +6532,34 @@
       },
       "saveAllButton": {
         "label": "Save all"
+      }
+    },
+    "continue": {
+      "continueDialog": {
+        "title": "Continue where you left off?"
+      },
+      "continueMessage": {
+        "one": "Last time you left unsaved changes in one document. They were kept on this device.",
+        "other": "Last time you left unsaved changes in ${count} documents. They were kept on this device."
+      },
+      "startFreshDialog": {
+        "title": "Start fresh?"
+      },
+      "startFreshMessage": {
+        "one": "Starting fresh closes everything and discards the unsaved changes of this document. They cannot be brought back.",
+        "other": "Starting fresh closes everything and discards the unsaved changes of these ${count} documents. They cannot be brought back."
+      },
+      "continueButton": {
+        "label": "Continue where you left off"
+      },
+      "startFreshButton": {
+        "label": "Start fresh"
+      },
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "discardButton": {
+        "label": "Discard and start fresh"
       }
     }
   },
