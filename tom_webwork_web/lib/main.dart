@@ -617,6 +617,10 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     // bound.
     _app.notificationSettings.value = settings.notifications;
     _app.persistNotificationSettings = settings.persistNotifications;
+    // D3 §1.2 `areaDocuments` (D4 §2.1): each shortcut area's document.
+    _app.areaDocuments
+      ..adopt(settings.areaDocuments)
+      ..persist = settings.persistAreaDocuments;
   }
 
   @override

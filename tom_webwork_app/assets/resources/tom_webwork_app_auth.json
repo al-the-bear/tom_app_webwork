@@ -2596,7 +2596,11 @@
             "secret"
           ]
         },
-        "documentPropertiesButton": {}
+        "documentPropertiesButton": {},
+        "webworkAreaDocumentsPanel": {
+          "areaDocumentsSection": {},
+          "areaDocumentsField": {}
+        }
       },
       "bottomPanel": {
         "problemsTab": {},
@@ -2648,6 +2652,32 @@
             "edit"
           ]
         }
+      },
+      "areaDocuments": {
+        "firstUseDialog": {},
+        "createButton": {},
+        "otherPlaceButton": {},
+        "addRepositoryButton": {},
+        "localFolderButton": {},
+        "cancelButton": {},
+        "candidatesDialog": {},
+        "useCandidateButton": {},
+        "noneButton": {},
+        "importDialog": {},
+        "importButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "skipButton": {},
+        "createAgainButton": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "chooseButton": {},
+        "chooseDialog": {},
+        "clearButton": {}
       }
     },
     "tom_forge_quest_view": {

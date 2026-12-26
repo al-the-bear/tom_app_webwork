@@ -13505,9 +13505,6 @@
       "areaDocumentsText": {
         "label": "Area documents"
       },
-      "areaDocumentsEmptyText": {
-        "label": "The documents the areas open — the journal, the contacts, the idea inbox — are chosen here once those areas exist."
-      },
       "documentPropertiesText": {
         "label": "Document properties"
       },
@@ -14209,6 +14206,15 @@
         "daysText": {
           "label": "days"
         }
+      },
+      "webworkAreaDocumentsPanel": {
+        "title": "Journal, contacts and ideas",
+        "areaDocumentsSection": {
+          "title": "Journal, contacts and ideas"
+        },
+        "areaDocumentsField": {
+          "label": "The document each shortcut area keeps its items in, kept in your synced settings."
+        }
       }
     },
     "bottomPanel": {
@@ -14522,6 +14528,104 @@
       },
       "createButton": {
         "label": "Create"
+      }
+    },
+    "areaDocuments": {
+      "personalJournalText": {
+        "label": "personal journal"
+      },
+      "contactsText": {
+        "label": "contacts"
+      },
+      "ideasText": {
+        "label": "idea inbox"
+      },
+      "personalJournalTitleText": {
+        "label": "Personal journal"
+      },
+      "contactsTitleText": {
+        "label": "Contacts"
+      },
+      "ideasTitleText": {
+        "label": "Idea inbox"
+      },
+      "firstUseDialog": {
+        "title": "Create the ${area} document"
+      },
+      "defaultPlaceText": {
+        "label": "Webwork keeps your ${area} in a document of its own. It is created where your settings are kept, so it syncs like them: ${place}."
+      },
+      "noRemoteText": {
+        "label": "Webwork keeps your ${area} in a document of its own. Your settings are kept on this device only, so there is no shared place for it yet: add a repository for it, or choose a folder on this device."
+      },
+      "createButton": {
+        "label": "Create"
+      },
+      "otherPlaceButton": {
+        "label": "Choose another place…"
+      },
+      "addRepositoryButton": {
+        "label": "Add a repository…"
+      },
+      "localFolderButton": {
+        "label": "Choose a folder on this device…"
+      },
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "candidatesDialog": {
+        "title": "Use the ${area} document found in ${place}?"
+      },
+      "useCandidateButton": {
+        "label": "Use this document"
+      },
+      "candidatesText": {
+        "label": "Choose one, or None to keep the area without a document. Configuration’s area documents group can change it at any time."
+      },
+      "noneButton": {
+        "label": "None"
+      },
+      "importDialog": {
+        "title": "Import the contacts in ${file}?"
+      },
+      "importText": {
+        "label": "The cards are added to your contacts document; a card it already holds is updated."
+      },
+      "importCreateText": {
+        "label": "Your contacts document is created first."
+      },
+      "importButton": {
+        "label": "Import"
+      },
+      "skipButton": {
+        "label": "Skip"
+      },
+      "importedMessage": {
+        "text": "Contacts imported: ${added} added, ${updated} updated, ${problems} not readable."
+      },
+      "notChosenText": {
+        "label": "No document chosen yet."
+      },
+      "missingText": {
+        "label": "The ${area} document is missing: nothing is stored at ${place}."
+      },
+      "createAgainButton": {
+        "label": "Create it again"
+      },
+      "chooseButton": {
+        "label": "Choose another…"
+      },
+      "chooseDialog": {
+        "title": "Choose the ${area} document"
+      },
+      "chooseText": {
+        "label": "The open documents and the documents opened recently; a team’s document can be chosen too."
+      },
+      "noDocumentsText": {
+        "label": "No document is open, and none was opened recently: open the document first."
+      },
+      "clearButton": {
+        "label": "No document"
       }
     }
   },

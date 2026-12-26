@@ -867,6 +867,10 @@ class _WebworkAppState extends State<WebworkApp> {
     // bound.
     _app.notificationSettings.value = settings.notifications;
     _app.persistNotificationSettings = settings.persistNotifications;
+    // D3 §1.2 `areaDocuments` (D4 §2.1): each shortcut area's document.
+    _app.areaDocuments
+      ..adopt(settings.areaDocuments)
+      ..persist = settings.persistAreaDocuments;
     // D3 §1.2 `locations`: bound here rather than at construction because the
     // actions are built in `initState` and the container is read after the
     // first frame. Until then the open flow offers nothing and registers
