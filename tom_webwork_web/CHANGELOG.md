@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- Reminders and appointments ring through the browser's Notification API while a Webwork tab is open and the user allows it (webwork 06_woneb6, D4 §2.10): `WebworkWebApp.systemNotifier`, asked for from the Notifications section's button.
 - Notifications (webwork 06_woneb5, D4 §2.10): the root hands the `notifications` group to the app state and keeps the notification history in IndexedDB beside the local copies; the right panel's Activity tab and its texts are mounted.
 - The device state is kept (webwork 06_woneb4, D4 §2.7, §4.3): `device.webwork.yaml` in IndexedDB beside the settings container holds the area layout with every tab's place, the overlay cluster and the autosave interval; a second visit asks whether to continue where it left off (WONEB4-W1, in Chrome).
 - Unsaved work is kept in IndexedDB (webwork 06_woneb3, D4 §4.3): the lifecycle's local copies in the store `webwork.localCopies` (`WebworkWebApp.localCopiesMedium` for tests); a copy the autosave wrote survives the tab and comes back unsaved (WONEB3-W1, in Chrome); the leave prompt no longer counts unsaved documents the browser keeps.

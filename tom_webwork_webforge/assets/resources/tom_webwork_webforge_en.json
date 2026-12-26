@@ -12637,6 +12637,9 @@
       },
       "saveNowAction": {
         "label": "Save"
+      },
+      "allowSystemNotificationsAction": {
+        "label": "Allow system notifications"
       }
     },
     "tabs": {
@@ -12979,6 +12982,18 @@
       },
       "closeButton": {
         "label": "Close"
+      },
+      "systemTitleText": {
+        "label": "Webwork"
+      },
+      "systemReminderText": {
+        "label": "A reminder is due"
+      },
+      "systemAppointmentText": {
+        "label": "An appointment is starting"
+      },
+      "systemChannelText": {
+        "label": "Reminders and appointments"
       }
     },
     "configuration": {

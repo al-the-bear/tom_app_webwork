@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- Reminders and appointments ring as the operating system's notifications (webwork 06_woneb6, D4 §2.10): `main` binds `WebworkLocalSystemNotifier` (`WebworkApp.systemNotifier`).
 - Notifications (webwork 06_woneb5, D4 §2.10): the root hands the user settings' `notifications` group to the app state and keeps the notification history on the device medium (`notifications.webwork.json`); the right panel's Activity tab and its texts are mounted.
 - Unsaved work is kept on the device (webwork 06_woneb3, D4 §4.3): the lifecycle's local copies in `<dataDirectory>/local-copies/`, the autosave interval from the device file.
 - The root builds the kit API the Documents area's editors are drawn with (`webworkKitApi`; webwork 06_woneb13), the tabs being kit editors in the area layout's panes.

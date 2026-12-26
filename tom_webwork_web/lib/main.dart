@@ -3,6 +3,7 @@ import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
     show tomSetReaderTimeZone;
 import 'package:tom_credentials_ui/tom_credentials_ui.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -29,9 +30,12 @@ import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 import 'generated/summary_scopes.g.dart';
 import 'src/annotation_stores.dart';
 import 'src/texts.dart';
+
 import 'package:tom_webwork_views/tom_webwork_views.dart';
+
 import 'src/repository_actions.dart';
 import 'src/unload_guard.dart';
+
 import 'package:tom_webwork_scripts/tom_webwork_scripts.dart';
 import 'package:tom_ui_support/tom_ui_support.dart';
 
@@ -66,7 +70,16 @@ Future<void> main() async {
   final scriptEditor = await openWebworkDartScriptEditor(
     initializeScopes: SummaryScopes.initialize,
   );
-  runApp(WebworkWebApp(auditLog: audit, scriptEditor: scriptEditor));
+  runApp(
+    WebworkWebApp(
+      auditLog: audit,
+      scriptEditor: scriptEditor,
+      // D4 §2.10: reminders and appointments also ring through the browser's
+      // Notification API while a Webwork tab is open and the user allows it
+      // (asked from the Notifications section's button).
+      systemNotifier: WebworkLocalSystemNotifier(),
+    ),
+  );
 }
 
 /// The Webwork **browser** application: the `tom_webwork_ui` shell over the
@@ -159,7 +172,12 @@ class WebworkWebApp extends StatefulWidget {
     this.journalMedium,
     this.settingsMedium,
     this.localCopiesMedium,
+    this.systemNotifier,
   });
+
+  /// The browser's notifications the reminders and appointments ring
+  /// through (D4 §2.10); none: the Notifications section alone.
+  final WebworkSystemNotifier? systemNotifier;
 
   @override
   State<WebworkWebApp> createState() => _WebworkWebAppState();
@@ -402,9 +420,13 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     );
     // D4 §2.10: the notification history is device-local, in IndexedDB
     // beside the journal; an entry about an encrypted document stays in memory.
-    _app.notifications.historyStore =
-        WebworkMediumNotificationHistory(_deviceMedium);
+    _app.notifications.historyStore = WebworkMediumNotificationHistory(
+      _deviceMedium,
+    );
     unawaited(_app.notifications.loadHistory());
+    if (widget.systemNotifier case final notifier?) {
+      unawaited(_app.bindSystemNotifier(notifier));
+    }
     // D4 §2.2: the kit the Documents area's editors are drawn with.
     _app.kitApi = webworkKitApi(_app);
     // D2 §2.5: a file dragged in from the operating system becomes an item.

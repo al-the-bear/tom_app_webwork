@@ -87,6 +87,18 @@ same terms as Webwork.
   Apache-2.0 at the user's choice (used under Apache-2.0); the full list is in
   `tom_ai/modules/tom_mermaid_view/THIRD_PARTY.md`.
 
+- **`notifications_service_worker.js` — BSD-3-Clause.** From
+  `flutter_local_notifications_web` (<https://pub.dev/packages/flutter_local_notifications_web>,
+  Michael Bui), unmodified, a Flutter asset of that package
+  (`web/notifications_service_worker.js`). The browser root registers it as
+  its notifications' service worker, so a system notification's action
+  buttons reach the page (D4 §2.10). It comes with
+  `flutter_local_notifications`, which `tom_webwork_desktop` declares (listed
+  in the libraries' `THIRD_PARTY.md`), so every root's bundle carries the
+  file; only the browser root runs it. The Linux half of the same plugin talks
+  to the notification server through `dbus`, MPL-2.0, which the libraries'
+  file states.
+
 ## Fonts in test support
 
 `tom_ui_testing` (`tom_ai/modules/tom_ui_testing`, a dev dependency) carries one

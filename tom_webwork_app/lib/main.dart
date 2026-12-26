@@ -4,6 +4,7 @@ import 'package:tom_dart_editor/tom_dart_editor.dart'
     show registerDartCodeBlockHighlighting;
 import 'package:tom_core_agentic/agent_tools.dart';
 import 'package:tom_core_sync/tom_core_sync.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -27,13 +28,16 @@ import 'package:tom_webwork_file_drop/tom_webwork_file_drop.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
 
 import 'generated/summary_scopes.g.dart';
+
 import 'package:tom_webwork_views/tom_webwork_views.dart';
 import 'package:tom_webwork_workspace/tom_webwork_workspace.dart';
 import 'package:tom_llm/io.dart';
+
 import 'src/diagnostics_log.dart';
 import 'src/launch_arguments.dart';
 import 'src/local_file_actions.dart';
 import 'src/texts.dart';
+
 import 'package:tom_webwork_scripts/d4rt.dart';
 import 'package:tom_ui_support/tom_ui_support.dart';
 
@@ -101,6 +105,9 @@ Future<void> main(List<String> arguments) async {
       // the directory the app was opened from.
       trailDirectory: webworkLaunchTrailDirectory(arguments),
       workingDirectory: Directory.current.path,
+      // D4 §2.10: reminders and appointments also ring as the operating
+      // system's notifications.
+      systemNotifier: WebworkLocalSystemNotifier(),
     ),
   );
 }
@@ -236,10 +243,16 @@ class WebworkApp extends StatefulWidget {
     this.sessionTokens = const [],
     this.trailDirectory,
     this.workingDirectory,
+    this.systemNotifier,
   });
 
   /// D13 §12.6: the trail directory `--trail-dir` named, or null.
   final String? trailDirectory;
+
+  /// The platform's notifications the reminders and appointments ring
+  /// through (D4 §2.10); none: the Notifications section alone. `main`
+  /// binds the plugin; a test builds the app without it.
+  final WebworkSystemNotifier? systemNotifier;
 
   /// The directory the app was opened from, for §12.6's third rule — [main]
   /// passes the process's. Null skips that rule, so a widget test that does
@@ -682,9 +695,13 @@ class _WebworkAppState extends State<WebworkApp> {
     );
     // D4 §2.10: the notification history is device-local, beside the
     // journal; an entry about an encrypted document stays in memory.
-    _app.notifications.historyStore =
-        WebworkMediumNotificationHistory(_deviceMedium);
+    _app.notifications.historyStore = WebworkMediumNotificationHistory(
+      _deviceMedium,
+    );
     unawaited(_app.notifications.loadHistory());
+    if (widget.systemNotifier case final notifier?) {
+      unawaited(_app.bindSystemNotifier(notifier));
+    }
     // D4 §2.2: the kit the Documents area's editors are drawn with.
     _app.kitApi = webworkKitApi(_app);
     // D13 §2.3 / §9: the hosted workspace pin reaches the transport. The

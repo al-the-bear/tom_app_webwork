@@ -29,6 +29,8 @@ import 'package:tom_forge_kit/tom_forge_kit.dart' show forgeInScope;
 import 'package:tom_forge_suite/forge_suite.dart';
 import 'package:tom_specs_editor/tom_specs_editor.dart';
 import 'package:tom_webwork_ai/tom_webwork_ai.dart';
+import 'package:tom_webwork_desktop/tom_webwork_desktop.dart'
+    show WebworkLocalSystemNotifier, WebworkNotifierIdentity;
 import 'package:tom_webwork_file_drop/tom_webwork_file_drop.dart';
 import 'package:tom_webwork_forge/tom_webwork_forge.dart';
 import 'package:tom_webwork_ui/tom_webwork_ui.dart';
@@ -88,6 +90,11 @@ List<ForgeSuiteExtension> webforgeExtensions({
           auditLog: auditLog,
           formulaBackend: formulaBackend,
           fileDrop: webworkFileDrop,
+          // D4 §2.10: reminders and appointments ring as the operating
+          // system's notifications, under Webforge's own name.
+          systemNotifier: WebworkLocalSystemNotifier(
+            identity: WebworkNotifierIdentity.webforge,
+          ),
         ),
       ),
     ],
@@ -172,9 +179,9 @@ class WebforgeLaunch {
     if (!Platform.isWindows) return File(path).absolute.path;
     final windows = path.replaceAll('/', r'\');
     if (windows.startsWith(r'\') && !windows.startsWith(r'\\')) {
-      final drive = RegExp(
-        r'^[A-Za-z]:',
-      ).firstMatch(Directory.current.path)?.group(0);
+      final drive = RegExp(r'^[A-Za-z]:')
+          .firstMatch(Directory.current.path)
+          ?.group(0);
       if (drive != null) return '$drive$windows';
     }
     return File(windows).absolute.path;
