@@ -443,15 +443,13 @@ void main() {
   group('the activity areas (W1, W2, W15, W16)', () {
     _case(
       'WONETESTA7-A1',
-      'the Explorer with the tree, the TOC and '
-          'locations, a text section open',
+      'the Explorer with the tree and locations, a text section open',
       (tester) async {
         await _boot(tester);
         expect(
           find.byKey(TomAreaLayout.leftTabKey(WebworkAreaIds.explorerTab)),
           findsOneWidget,
         );
-        expect(find.text('TOC'), findsOneWidget);
         expect(find.text('LOCATIONS'), findsOneWidget);
         await _shot(tester, 'explorer');
       },

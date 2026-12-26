@@ -495,6 +495,13 @@ class _WebworkWebAppState extends State<WebworkWebApp> {
     }
 
     _app.device.adoptAutosaveInterval(device.autosaveInterval);
+    // D4 §2.1: the documents the empty state lists to open again.
+    _app.recentDocuments
+      ..adopt(device.recentDocuments)
+      ..persist = (locators) {
+        device.recentDocuments = locators;
+        return save('Record the recent Webwork documents');
+      };
     _app.device.adoptOutputBounds(device.outputBounds);
     _app.layoutPersistence
       ..write = (layout) {

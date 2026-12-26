@@ -20,6 +20,13 @@ void main() {
         ),
         AllowedLiteral(
           file: 'lib/main.dart',
+          text: 'Record the recent Webwork documents',
+          reason:
+              'the device file\'s commit message in IndexedDB, read by no '
+              'one (the desktop binding writes the same one)',
+        ),
+        AllowedLiteral(
+          file: 'lib/main.dart',
           text: 'Record the Webwork overlay cluster',
           reason:
               'the device file\'s commit message in IndexedDB, read by no '

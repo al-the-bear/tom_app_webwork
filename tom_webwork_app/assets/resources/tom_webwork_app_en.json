@@ -6736,6 +6736,9 @@
         "explorerTab": {
           "text": "Explorer"
         },
+        "outlineTab": {
+          "text": "Outline"
+        },
         "categoriesTab": {
           "text": "Categories"
         },
@@ -6756,6 +6759,25 @@
         },
         "linksTab": {
           "text": "Links"
+        },
+        "outline": {
+          "noDocumentText": {
+            "label": "No active document: open a section to see its document's outline."
+          }
+        },
+        "welcome": {
+          "newButton": {
+            "label": "New document…"
+          },
+          "openButton": {
+            "label": "Open document…"
+          },
+          "registerLocationButton": {
+            "label": "Register a location…"
+          },
+          "recentText": {
+            "label": "Recent documents"
+          }
         }
       },
       "configuration": {
@@ -8340,6 +8362,74 @@
         "contactsText": {
           "label": "Contacts"
         }
+      }
+    },
+    "create": {
+      "createDialog": {
+        "title": "Create document"
+      },
+      "nameField": {
+        "label": "Name"
+      },
+      "untitledText": {
+        "label": "Untitled"
+      },
+      "startSelect": {
+        "label": "Start with"
+      },
+      "startEmptyText": {
+        "label": "Empty document"
+      },
+      "startTextText": {
+        "label": "Text"
+      },
+      "startMindmapText": {
+        "label": "Mindmap"
+      },
+      "startSpreadsheetText": {
+        "label": "Spreadsheet"
+      },
+      "formatText": {
+        "label": "Format"
+      },
+      "folderBundleText": {
+        "label": "Folder bundle (.webwork/)"
+      },
+      "zipBundleText": {
+        "label": "ZIP bundle (.webwork.zip)"
+      },
+      "kdbxText": {
+        "label": "Encrypted KDBX (.webwork.kdbx)"
+      },
+      "plainConsequenceText": {
+        "label": "Readable files; no password sections"
+      },
+      "encryptedConsequenceText": {
+        "label": "Encrypted with a key; can hold password sections"
+      },
+      "locationText": {
+        "label": "Location"
+      },
+      "notChosenText": {
+        "label": "Not chosen yet"
+      },
+      "chooseButton": {
+        "label": "Choose…"
+      },
+      "changeButton": {
+        "label": "Change…"
+      },
+      "defaultKeyText": {
+        "label": "My default document key"
+      },
+      "noDefaultKeyText": {
+        "label": "No default document key is set."
+      },
+      "cancelButton": {
+        "label": "Cancel"
+      },
+      "createButton": {
+        "label": "Create"
       }
     }
   },

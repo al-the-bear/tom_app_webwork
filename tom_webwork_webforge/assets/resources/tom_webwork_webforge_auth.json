@@ -5247,12 +5247,26 @@
         "documentsView": {},
         "documents": {
           "explorerTab": {},
+          "outlineTab": {},
           "categoriesTab": {},
           "searchTab": {},
           "workspaceTab": {},
           "boardsTab": {},
           "collaborationTab": {},
-          "linksTab": {}
+          "linksTab": {},
+          "welcome": {
+            "registerLocationButton": {
+              "tags": [
+                "edit"
+              ]
+            },
+            "newButton": {
+              "tags": [
+                "edit"
+              ]
+            },
+            "openButton": {}
+          }
         },
         "configurationPanel": {},
         "configuration": {
@@ -5769,6 +5783,23 @@
           ]
         },
         "showInAreaButton": {}
+      },
+      "create": {
+        "startSelect": {
+          "tags": [
+            "edit"
+          ]
+        },
+        "createDialog": {},
+        "nameField": {},
+        "chooseButton": {},
+        "changeButton": {},
+        "cancelButton": {},
+        "createButton": {
+          "tags": [
+            "edit"
+          ]
+        }
       }
     },
     "tom_webwork_forge": {
