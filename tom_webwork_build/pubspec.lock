@@ -273,14 +273,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.2.0"
-  globbing:
-    dependency: transitive
-    description:
-      name: globbing
-      sha256: "4f89cfaf6fa74c9c1740a96259da06bd45411ede56744e28017cc534a12b6e2d"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.0.0"
   http:
     dependency: transitive
     description:
@@ -613,10 +605,10 @@ packages:
     dependency: transitive
     description:
       name: system_info2
-      sha256: dc05c2d111b59d7efffa4e17fe5ef477b3e1618218f36928924200ea363c1d48
+      sha256: "904eb96cece14add9bdb821aa6e91dac70e7f25886ecb6f503220f9019332e54"
       url: "https://pub.dev"
     source: hosted
-    version: "4.2.1"
+    version: "4.2.2"
   term_glyph:
     dependency: transitive
     description:
@@ -661,10 +653,10 @@ packages:
     dependency: transitive
     description:
       name: tom_aibuild_base
-      sha256: da2b286c700c779662b648ac7497dd5a478dd3392725fcd9232481a4a2c2839b
+      sha256: "49b970b9ecd2a62ac4e799cb72a1706120be9089d7e2d7e3ea431e6b5fe2c2d3"
       url: "https://pub.dev"
     source: hosted
-    version: "0.28.0"
+    version: "0.29.0"
   tom_basics:
     dependency: transitive
     description:
@@ -687,15 +679,15 @@ packages:
       path: "../../tom_ai/basics/tom_build_kit"
       relative: true
     source: path
-    version: "1.93.1"
+    version: "1.94.0"
   tom_core_kernel:
     dependency: transitive
     description:
       name: tom_core_kernel
-      sha256: "188160ac5257b4ccb950dff1d470639cf1626b390b22935e5c16db1852b33bfb"
+      sha256: "01a32c8c4d559a1295948d091583967414c42db03d51b320be9baba090e17040"
       url: "https://pub.dev"
     source: hosted
-    version: "1.26.0"
+    version: "1.26.1"
   tom_core_kernel_base:
     dependency: transitive
     description:
@@ -708,10 +700,10 @@ packages:
     dependency: transitive
     description:
       name: tom_crypto
-      sha256: c78fe1d24613fcb0291963f20cb0d1268211339dc569eed46514b9571da7b4bf
+      sha256: dd607a8a44854cf2a4d4e95167e15d8868e9cdf7c747efca3034c86b4825d5b4
       url: "https://pub.dev"
     source: hosted
-    version: "1.17.0"
+    version: "1.18.0"
   tom_d4rt:
     dependency: transitive
     description:
