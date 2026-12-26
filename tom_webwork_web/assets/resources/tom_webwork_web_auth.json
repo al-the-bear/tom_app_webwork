@@ -1649,6 +1649,13 @@
       },
       "icons": {
         "moreIconButton": {}
+      },
+      "status": {
+        "documentButton": {},
+        "keyButton": {},
+        "sectionButton": {},
+        "dirtyButton": {},
+        "viewModeSelect": {}
       }
     }
   }

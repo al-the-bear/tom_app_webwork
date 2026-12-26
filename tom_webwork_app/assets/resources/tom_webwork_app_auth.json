@@ -2289,6 +2289,13 @@
       },
       "icons": {
         "moreIconButton": {}
+      },
+      "status": {
+        "documentButton": {},
+        "keyButton": {},
+        "sectionButton": {},
+        "dirtyButton": {},
+        "viewModeSelect": {}
       }
     },
     "tom_forge_quest_view": {

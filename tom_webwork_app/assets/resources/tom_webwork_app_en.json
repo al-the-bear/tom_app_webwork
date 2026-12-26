@@ -6339,11 +6339,135 @@
       }
     },
     "icons": {
-      "noSourceViewMessage": {
-        "text": "A password section has no source view"
-      },
       "moreIconButton": {
         "tooltip": "More"
+      }
+    },
+    "common": {
+      "noSourceViewMessage": {
+        "text": "A password section has no source view"
+      }
+    },
+    "status": {
+      "noActiveSectionText": {
+        "label": "No active section"
+      },
+      "sectionUnavailableText": {
+        "label": "section unavailable"
+      },
+      "detailRowText": {
+        "label": "${label}: "
+      },
+      "documentButton": {
+        "label": "Document"
+      },
+      "document": {
+        "nameText": {
+          "label": "${name} (${mode})"
+        },
+        "locatorText": {
+          "label": "Locator"
+        },
+        "formatText": {
+          "label": "Format"
+        },
+        "folderBundleMessage": {
+          "text": "dir — a folder bundle"
+        },
+        "zipBundleMessage": {
+          "text": "zip — a ZIP bundle"
+        },
+        "kdbxMessage": {
+          "text": "kdbx — an encrypted KDBX container"
+        }
+      },
+      "keyButton": {
+        "label": "Key"
+      },
+      "key": {
+        "lockedMessage": {
+          "text": "Locked — encrypted"
+        },
+        "unlockedMessage": {
+          "text": "Unlocked — plaintext"
+        },
+        "stateText": {
+          "label": "Key state"
+        },
+        "sourceText": {
+          "label": "Key source"
+        },
+        "encryptedStateMessage": {
+          "text": "Locked: encrypted at rest, opened with a loaded key"
+        },
+        "perFileKeyMessage": {
+          "text": "A per-file key for this document"
+        },
+        "defaultKeyMessage": {
+          "text": "The default document key"
+        },
+        "plaintextStateMessage": {
+          "text": "Unlocked: plaintext, not encrypted"
+        },
+        "noKeyMessage": {
+          "text": "None — save as .webwork.kdbx to encrypt this document"
+        }
+      },
+      "sectionButton": {
+        "label": "Section"
+      },
+      "section": {
+        "summaryText": {
+          "label": "${headline} · ${type} · ${id}"
+        },
+        "typeText": {
+          "label": "Type"
+        },
+        "idText": {
+          "label": "Id"
+        }
+      },
+      "dirtyButton": {
+        "label": "Changes"
+      },
+      "dirty": {
+        "updatedText": {
+          "label": "updated"
+        },
+        "notSavedYetText": {
+          "label": "not saved yet"
+        },
+        "modifiedSavedText": {
+          "label": "modified · saved ${time}"
+        },
+        "savedText": {
+          "label": "saved ${time}"
+        },
+        "unsavedMessage": {
+          "text": "Unsaved changes"
+        },
+        "noUnsavedMessage": {
+          "text": "No unsaved changes"
+        },
+        "noneUnsavedMessage": {
+          "text": "None unsaved"
+        },
+        "settingsUnsavedMessage": {
+          "text": "Unsaved document settings"
+        },
+        "sectionsUnsavedMessage": {
+          "one": "1 section unsaved",
+          "other": "${count} sections unsaved"
+        },
+        "lastSaveText": {
+          "label": "Last save"
+        },
+        "neverSavedMessage": {
+          "text": "Not saved since it was opened"
+        }
+      },
+      "viewModeSelect": {
+        "label": "View mode"
       }
     }
   },
